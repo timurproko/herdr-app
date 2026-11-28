@@ -71,7 +71,10 @@ try{
  async function noteBoot(enabled,generation,execution=noteHome){
   const input=new PassThrough(),out=new PassThrough();let text='',sent=false;
   out.on('data',chunk=>{text+=chunk;if(!sent&&text.includes('"phase":"ready"')){sent=true;input.write(JSON.stringify({version:1,kind:'owner',payload:{action:'discovery.prepare',enabled,generation}})+'\n');}});
-  await bootstrap.main({version:1,machine,expected:p.revision},fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs'),'utf8'),{input,output:out,getHello:async()=>({core:{id:machine.id},generation:1}),executionHome:()=>({home:execution,user:'fake-user',uid:1000,userHome:noteUser}),checkWindows:()=>{}});
+  const source=fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs'),'utf8');
+  const executionFacts={home:execution,user:'fake-user',uid:1000,userHome:noteUser};
+  const done=bootstrap.main({version:1,machine,expected:p.revision},installer.hash(Buffer.from(source)),{input,output:out,platform:'linux',executionHome:()=>({...executionFacts}),connectCore:()=>({current:()=>true,close(){},async call(method){if(method==='hello')return {core:{id:machine.id},generation:1};assert.equal(method,'machine.exec');return {code:0,stdout:Buffer.from(JSON.stringify({...executionFacts,elevated:false})).toString('base64')};}})});
+  input.write(JSON.stringify({phase:'bootstrap',source})+'\n');await done;
   return text.trim().split('\n').map(JSON.parse).at(-1).result;
  }
  const noteResult=await noteBoot(true,100);assert.equal(noteResult.ok,true,JSON.stringify(noteResult));assert.deepEqual(noteResult.data.launch.pathEntries,[noteBin]);assert.ok(fs.existsSync(path.join(noteUser,'.agents/skills/herdr-trello/SKILL.md')));assert.equal((await noteBoot(false,101)).ok,true);assert.equal((await noteBoot(true,100)).error.code,'STALE');assert.ok(!fs.existsSync(path.join(noteUser,'.claude/skills/herdr-trello/SKILL.md')));

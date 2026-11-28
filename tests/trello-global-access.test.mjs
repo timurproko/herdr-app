@@ -13,8 +13,8 @@ try{
  const spawn=(program,args)=>{
   assert.equal(program,'ssh');const name=args.at(-2);if(offline)throw Error('FAKE_SECRET_HOSTILE_ERROR');
   const child=new EventEmitter();child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{child.stdin.destroy();child.stdout.destroy();};
-  child.stdin.on('data',async bytes=>{sent++;const request=JSON.parse(bytes);if(request.payload.action==='control')controlOrder.push(name);const result=await owner.execute(request.payload,{store:stores.get(name),transport:provider,binding:binding(name),initialControl:request.initialControl});if(result.ok)result.data.destination=binding(name);if(lostSetup&&request.payload.action==='save'){child.emit('close',1);return;}child.stdout.write(JSON.stringify({version:1,phase:'result',result})+'\n');});
-  queueMicrotask(()=>child.stdout.write(JSON.stringify({version:1,phase:'ready',binding:binding(name),runtime:'ready'})+'\n'));return child;
+  child.stdin.on('data',async bytes=>{const request=JSON.parse(bytes);if(request.phase==='bootstrap'){assert.equal(typeof request.source,'string');child.stdout.write(JSON.stringify({version:1,phase:'ready',binding:binding(name),runtime:'ready'})+'\n');return;}sent++;if(request.payload.action==='control')controlOrder.push(name);const result=await owner.execute(request.payload,{store:stores.get(name),transport:provider,binding:binding(name),initialControl:request.initialControl});if(result.ok)result.data.destination=binding(name);if(lostSetup&&request.payload.action==='save'){child.emit('close',1);return;}child.stdout.write(JSON.stringify({version:1,phase:'result',result})+'\n');});
+  return child;
  };
  const options={runtime,spawn,spawnSync:()=>({status:0,stdout:JSON.stringify({machines:[...stores.keys()].filter(Boolean).map(machine)})}),storeOptions:{security:()=>{}},ownerOptions:{store:stores.get(null),transport:provider}};
  const call=(name,payload)=>service.dispatch(home,{machine:name},payload,()=>{},options);
