@@ -3,7 +3,7 @@ import { machines } from './host.js';
 import { pluginUpdateSnapshot, refreshPluginUpdates, updatePlugins } from './plugins-updates.js';
 import { pluginUpdateRowState } from './plugins-update-model.js';
 import { customizationUpdateSnapshot } from './customization-updates.js';
-import { recentlyAsked, updateCheckSlot } from './update-check-feedback.js';
+import { beginUpdateCheck, recentlyAsked, updateCheckSlot } from './update-check-feedback.js';
 
 export function pluginUpdateRow(owner, theme) {
   const state = () => pluginUpdateRowState(pluginUpdateSnapshot(), {
@@ -21,7 +21,7 @@ export function pluginUpdateRow(owner, theme) {
       const current = state();
       if (!current.enabled || current.action !== row.action || (current.current && recentlyAsked(owner, 'pluginUpdateAsked'))) return;
       if (current.action === 'check') {
-        owner.pluginUpdateAsked = Date.now();
+        beginUpdateCheck(owner, 'pluginUpdateAsked');
         refreshPluginUpdates(owner, cx, { force: true });
       } else updatePlugins(owner, cx);
     },

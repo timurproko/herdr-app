@@ -806,8 +806,14 @@ and invalidation, exact description retention during first/current/failed/availa
 checks, the shared action-slot dimensions and recent-check feedback, concise
 availability/progress/results, named failures, stale
 callbacks, and real-controller owner retirement immediately before/at/after expiry.
-The existing Settings feedback cadence includes one final expiry redraw without arming
-check confirmation. The marker fixture checks all four update rows, no separate Plugins
+`tests/update-check-feedback.test.mjs` fake-clock fixtures cover the shared
+completion-based three-second confirmation, fast and slow reads, exact expiry,
+native checked/null transitions, unchanged same-second timestamps, background,
+failed/obsolete and abandoned requests. Real Settings fixtures exercise both
+native slots together and a slow plugin completion, while the Custom row fixture
+completes a slow read without an intervening feedback tick. The existing single
+300 ms Settings feedback cadence includes one final expiry redraw without arming
+check confirmation; no per-row timer or frame loop is added. The marker fixture checks all four update rows, no separate Plugins
 section, the unchanged explanation and native/Custom/plugin notification parity.
 Crew's plugin fixture verifies update-only
 checks reuse its exact existing callback and skip unrelated projects/accounts/tool scans.

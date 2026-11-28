@@ -14,7 +14,7 @@ let clock = 1000000;
 class Clock extends Date { static now() { return clock; } }
 let revision = null;
 let snapshot = {}, checks = 0, updates = 0, layout = [{ name: 'pc2', layout: 'ready' }];
-const { pluginUpdateRow, pluginUpdateRowState, initUpdateCheckFeedback } = await loadMod({ globals: { Date: Clock }, host: { machines: () => layout }, modules: {
+const { pluginUpdateRow, pluginUpdateRowState, initUpdateCheckFeedback, beginUpdateCheck, completeUpdateCheck } = await loadMod({ globals: { Date: Clock }, host: { machines: () => layout }, modules: {
   'gpui-kit': { div: element }, 'gpui-base': { h_flex: element, v_flex: element }, 'ui.js': { U: { field: 28 } },
   'customization-updates.js': { customizationUpdateSnapshot: () => ({ revision }) },
   'plugins-updates.js': {
@@ -22,7 +22,7 @@ const { pluginUpdateRow, pluginUpdateRowState, initUpdateCheckFeedback } = await
     refreshPluginUpdates: (_owner, _cx, options) => { assert.equal(options.force, true); checks++; snapshot.scan = { expires: clock + 90000 }; },
     updatePlugins: () => { updates++; snapshot.batch = { running: true }; },
   },
-}, entry: "export { pluginUpdateRow } from './plugins-update-row.js'; export { pluginUpdateRowState } from './plugins-update-model.js'; export { initUpdateCheckFeedback } from './update-check-feedback.js';" });
+}, entry: "export { pluginUpdateRow } from './plugins-update-row.js'; export { pluginUpdateRowState } from './plugins-update-model.js'; export { initUpdateCheckFeedback, beginUpdateCheck, completeUpdateCheck } from './update-check-feedback.js';" });
 const drawn = [], owner = {
   heading() { throw Error('Plugins must not add a heading'); },
   button: (_t, id, label, click, options) => element().id(id).child(label).on_click(click).options(options),
@@ -77,7 +77,7 @@ for (const previous of [
   assert.equal(button(tree).kids[0], 'Checking…');
 }
 snapshot = { check }; draw();
-owner.pluginUpdateAsked = clock;
+completeUpdateCheck(owner, 'pluginUpdateAsked', beginUpdateCheck(owner, 'pluginUpdateAsked'), true);
 assert.equal(button(draw()).kids[0], '✓ Up to date'); assert.equal(enabled(draw()), false);
 clock += 3000;
 assert.equal(button(draw()).kids[0], 'Check now', 'native three-second feedback expires');

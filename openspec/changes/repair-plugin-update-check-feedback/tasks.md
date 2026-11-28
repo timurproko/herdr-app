@@ -14,6 +14,6 @@
 
 ## 3. All four rows share completion-based check-button feedback
 
-- [ ] 3.1 Refine the existing shared feedback helper and its Settings channels to arm the same three-second confirmation only from a successful explicit current check; cover fast and slow completions, exact expiry, background checks, failures and obsolete replies with a fake clock.
-- [ ] 3.2 Integrate shared feedback consistently in native App/Core, Custom and Plugins check slots while preserving shared native command behavior and independent custom channels; cover duplicate retained callbacks and available-update transitions in targeted Settings/row fixtures.
-- [ ] 3.3 Update README and testing guidance for the common feedback lifecycle and run only affected fixtures, including tests/plugin-updates.test.mjs, tests/plugin-update-row.test.mjs, tests/update-row.test.mjs and tests/update-markers.test.mjs plus any provider fixture changed by outcome 1; list commands and results in the implementation report.
+- [x] 3.1 Refine the existing shared feedback helper and its Settings channels to arm the same three-second confirmation only from a successful explicit current check; cover fast and slow completions, exact expiry, background checks, failures and obsolete replies with a fake clock.
+- [x] 3.2 Integrate shared feedback consistently in native App/Core, Custom and Plugins check slots while preserving shared native command behavior and independent custom channels; cover duplicate retained callbacks and available-update transitions in targeted Settings/row fixtures.
+- [x] 3.3 Update README and testing guidance for the common feedback lifecycle and run only affected fixtures, including tests/plugin-updates.test.mjs, tests/plugin-update-row.test.mjs, tests/update-row.test.mjs and tests/update-markers.test.mjs plus any provider fixture changed by outcome 1; list commands and results in the implementation report.

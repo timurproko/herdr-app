@@ -27,7 +27,7 @@ const api = await loadMod({ globals: { Date: Clock }, modules: {
   exec: async (_program, args) => {
     assert.equal(args[1], '--probe', 'discovery must not install or read credentials');
     reads.push(['Trello', JSON.parse(args.at(-1))]);
-    return { code: 1, stdout: '', stderr: "node:internal/modules/cjs/loader:1424\n  throw err;\nError: Cannot find module 'X:/fixture/.customizations/runtime/lib/private-actions/trello-transport.cjs'\n    at Function._resolveFilename\n  code: 'MODULE_NOT_FOUND',\n  requireStack: []\nNode.js v24.11.1\n" };
+    return { code: 1, stdout: '', stderr: "node:internal/modules/cjs/loader:1424\n  throw err;\nError: Cannot find module 'X:/fixture/.customizations/runtime/lib/private-actions/trello-transport.cjs'\n    at Function._resolveFilename\n  code: 'MODULE_NOT_FOUND',\n  requireStack: []\nNode.js v24.21.0\n" };
   },
 }, entry: "export * from './plugins-updates.js'; export {pluginUpdateRowState} from './plugins-update-model.js';" });
 const cx = { notify() {}, sleep: async () => {}, spawn(fn) {

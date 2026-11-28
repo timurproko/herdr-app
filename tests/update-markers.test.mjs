@@ -29,9 +29,10 @@ let rendering = false;
 const duringRender = fn => { const before=rendering; rendering=true; try{return fn();}finally{rendering=before;} };
 let width = 248, nativeReady = false, coreReady = false, managed = false, failExec = false, transport = null;
 let nativeStatus = {}, pluginPending = false;
-const pluginReads = [], pluginWrites = [];
+const pluginReads = [], pluginWrites = [], nativeCommands = [];
+let pluginHold = null;
 const updatePlugin = { id: 'probe', name: 'Probe', prerequisites: [{ id: 'tool', updates: true,
-  check: async cx => { pluginReads.push(cx.machine); return { update: pluginPending, status: 'ready', fix: { run: async () => pluginWrites.push('update') } }; },
+  check: async cx => { pluginReads.push(cx.machine); if (pluginHold) await pluginHold; return { update: pluginPending, status: 'ready', fix: { run: async () => pluginWrites.push('update') } }; },
 }] };
 let clock = Date.now();
 class Clock extends Date { static now() { return clock; } }
@@ -51,6 +52,7 @@ const realFiles = {
   './customization-update-model.js': 'src/shared/customization-update-model.js',
   './customization-update-row.js': 'src/features/settings/customization-update-row.js',
   './update-check-feedback.js': 'src/features/settings/update-check-feedback.js',
+  './update-check-state.js': 'src/shared/update-check-state.js',
 };
 async function mount(kind, props) {
   const context = vm.createContext({ Date: Clock, console }), cache = new Map(), requested = new Map();
@@ -72,7 +74,7 @@ async function mount(kind, props) {
     keys: () => [], spaces: () => [], terminals: () => [], panes: () => [], agents: () => [], machines: () => [],
     hc: async () => ({ code: 0, stdout: '{"machines":[]}' }),
     readTextFile: async () => null,
-    run: noop, openOverlay: spec => { copy.openings.push(clone(spec)); return 'o1'; },
+    run: command => nativeCommands.push(command), openOverlay: spec => { copy.openings.push(clone(spec)); return 'o1'; },
     closeOverlay: id => calls.push({ kind, action: 'closeOverlay', id }),
   };
   const primitives = { View: class {}, div: element, svg: element, image: element, h_flex: element, v_flex: element,
@@ -198,6 +200,37 @@ for (const test of nativeCases) {
   if (test.name === 'updating') assert.equal(rows[1].description, 'Updating… your terminals keep running.');
   if (test.name === 'checking') assert.ok(find(settings.tree, 'st-check-app').kids.includes('Checking…'));
 }
+nativeStatus = { checked: 1700000000 }; settings.render();
+const beforeNative = captureUpdateRows().slice(0, 2).map(row => row.description);
+const nativeButton = find(settings.tree, 'st-check-app'), beforeCommands = nativeCommands.length;
+nativeButton.attrs.on_click[0]({}, settings.cx); nativeButton.attrs.on_click[0]({}, settings.cx);
+assert.equal(nativeCommands.length, beforeCommands + 1, 'both native rows keep one duplicate-guarded native check command');
+settings.render();
+assert.ok(find(settings.tree, 'st-check-core').kids.includes('Checking…'), 'queued native check does not reuse cached success');
+nativeStatus = { checking: true, checked: null }; settings.render();
+assert.deepEqual(captureUpdateRows().slice(0, 2).map(row => row.description), beforeNative);
+clock += 6000; nativeStatus = { checking: false, checked: 1700000010 }; settings.render();
+for (const id of ['st-check-app', 'st-check-core']) assert.ok(find(settings.tree, id).kids.includes('✓ Up to date'));
+const completedNative = captureUpdateRows().slice(0, 2).map(row => row.description);
+clock += 2999; settings.render();
+for (const id of ['st-check-app', 'st-check-core']) assert.ok(find(settings.tree, id).kids.includes('✓ Up to date'));
+clock++; settings.render();
+for (const id of ['st-check-app', 'st-check-core']) assert.ok(find(settings.tree, id).kids.includes('Check now'));
+assert.deepEqual(captureUpdateRows().slice(0, 2).map(row => row.description), completedNative);
+// A real plugin-controller completion drives the same slot even after a slow
+// check with no feedback tick, retaining the exact prior description throughout.
+const pluginDescription = captureUpdateRows()[3].description;
+let releasePlugin; pluginHold = new Promise(resolve => { releasePlugin = resolve; });
+const pluginsButton = find(settings.tree, 'st-update-plugins');
+pluginsButton.attrs.on_click[0]({}, settings.cx); pluginsButton.attrs.on_click[0]({}, settings.cx);
+settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('Checking…'));
+assert.equal(captureUpdateRows()[3].description, pluginDescription);
+clock += 6000; releasePlugin(); pluginHold = null; await settle();
+assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('✓ Up to date'));
+const pluginCompletedDescription = captureUpdateRows()[3].description;
+clock += 2999; settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('✓ Up to date'));
+clock++; settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('Check now'));
+assert.equal(captureUpdateRows()[3].description, pluginCompletedDescription);
 nativeStatus = {}; settings.render();
 // Review regression: a failed manual check followed immediately by Updates
 // navigation must not turn the unchanged cached success into confirmation.

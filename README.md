@@ -1760,7 +1760,11 @@ directly below **herdr-app-custom**, with the same status and action-slot stylin
 Its name includes the seven-character verified installed customization-bundle
 commit, not an individual Crew/Trello tool version. Missing or invalidated ownership
 provenance omits the commit. During checking the description keeps its previous
-text; progress belongs only to the disabled **Checking…** button.
+text; progress belongs only to the disabled **Checking…** button. All four rows
+use the same explicit-check feedback: a successful no-update completion shows
+**✓ Up to date** for three seconds, then **Check now**. That interval starts at
+completion, not at the click; background, failed and obsolete checks never arm it.
+Native Herdr/Core checks still share their native command and hourly schedule.
 A successful check with nothing pending shows **Up to date. Checked at
 HH:MM.** and **Check now**. If an optional provider cannot be probed, the row
 keeps the checked providers' results and quietly names **Could not check** plus

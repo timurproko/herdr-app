@@ -2,6 +2,8 @@ import { hc, machines, shared, setShared, checking } from './host.js';
 import { PLUGINS, pluginSetting } from './plugins.js';
 import { pluginMachineContext, checkPluginUpdate, runPluginFixes, reconcilePluginFix, pluginOperationId, latestPluginUpdateCheck } from './plugins-operations.js';
 import { settingsCommands } from './settings-requests.js';
+import { completeUpdateCheck } from './update-check-state.js';
+import { pluginUpdateRowState } from './plugins-update-model.js';
 
 export const PLUGIN_UPDATES_KEY = 'custom.plugin-updates';
 const INTERVAL = 120000, LEASE = 90000;
@@ -155,6 +157,7 @@ export function refreshPluginUpdates(owner, cx, { force = false } = {}) {
   const before = pluginUpdateSnapshot(), now = Date.now();
   const captured = configuration();
   if (before.batch?.running || (before.scan?.expires > now && before.scan.configuration === captured) || (!force && before.nextCheck > now)) return;
+  const feedback = owner.pluginUpdateAsked;
   const token = `${now}-${Math.random()}`, scan = { token, configuration: captured, expires: now + LEASE };
   publish({ ...before, scan, check: { ...before.check, attempted: now } });
   let task;
@@ -201,7 +204,10 @@ export function refreshPluginUpdates(owner, cx, { force = false } = {}) {
           check: { ...snapshot.check, completed: Date.now(), known: false, usable: false, error: errorText(error) } });
       }
     } finally {
-      if (current()) { publish({ ...pluginUpdateSnapshot(), scan: null }); cx.notify(); }
+      const accepted = current();
+      if (accepted) publish({ ...pluginUpdateSnapshot(), scan: null });
+      completeUpdateCheck(owner, 'pluginUpdateAsked', feedback, accepted && pluginUpdateRowState(pluginUpdateSnapshot(), { machines: machines() }).current);
+      if (accepted) cx.notify();
     }
   });
 }
