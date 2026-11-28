@@ -25,7 +25,14 @@ export function closeWithConfirmation(command, args = {}, expectedStart = null) 
     // A Start header may outlive its pane or acquire work before the click.
     const space=all.find(s=>s.id===expectedStart.space), tab=space?.tabs.find(t=>t.id===expectedStart.tab);
     const pane=allPanes.find(p=>p.pane===args.pane);
-    if (!tab || pane?.tab!==tab.id || pane.mod!=='custom-space-start' || !isStartTab(tab,allPanes)) return;
+    if (!tab || pane?.tab!==tab.id || pane.mod!=='custom-space-start' || pane.terminal) return;
+    if (expectedStart.split) {
+      // A freshly rendered split header closes only its still-present Start pane.
+      // If the other pane disappeared, never upgrade this stale action to space close.
+      if (command==='pane.close' && allPanes.filter(p=>p.tab===tab.id).length>1) return run(command,args);
+      return;
+    }
+    if (!isStartTab(tab,allPanes)) return;
   }
   let tabId = args.id;
   if (command === 'pane.close') {

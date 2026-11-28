@@ -1224,14 +1224,19 @@ workspace menu, Jump, palette and shortcut) finish on **Start**, where you choos
 Terminal or a Profile. Ordinary worktree creation/opening does too; an explicitly
 requested agent in worktree creation keeps its launch behavior.
 The current host cannot create a mod-only space directly. One isolated interim
-adapter starts a plain shell with startup profiles disabled (CMD `/d` on Windows,
-profile-free `/bin/sh` on POSIX), adds Start and closes only that captured initial
-tab after Start is acknowledged. It prepares in the background when a space is
-already shown. Native first-space creation can briefly reveal that shell even with
-background focus requested. Failed/ambiguous swaps keep the plain terminal rather
-than an empty space; there is no automatic creation replay, agent/profile launch,
-Core-document edit or native patch. A future native mod-only creation API will
-replace this bridge.
+adapter requests fixed inner shell arguments (CMD `/d` on Windows or `/bin/sh`
+on POSIX), adds Start and closes only the captured initial tab after Start is
+acknowledged and its shell identity still matches. **Native creation wraps those
+arguments in the user's interactive/login shell, whose startup profiles still run.**
+The inner flags cannot suppress those outer profiles: they can start agents, block
+or take over the terminal before the inner command runs. This is an accepted limit
+of the interim route, not a guarantee of an idle terminal. If Start preparation
+times out, the terminal and any profile-started work stay as-is, with no automatic
+second attempt. Background preparation is used when a space is already shown;
+native first-space creation may briefly reveal the terminal. The adapter itself
+selects no configured agent/Profile launch and makes no Core-document edits or
+native patches. A future native mod-only creation API must eliminate both the
+startup-profile execution and the transient first-space terminal.
 
 **Settings → Spaces** also exposes two independent, persistent switches:
 
@@ -1241,6 +1246,8 @@ replace this bridge.
   exits never prompt. Explicit Close space asks when work remains, but closes a
   Start-only empty space immediately, regardless of these switches. The Start
   pane header's **X** also closes that space silently: no confirmation or toast.
+  When Start shares a split with work, X closes only that Start pane through the
+  ordinary pane-close path; the other pane and space remain.
 - **Close space when the last tab closes** (on by default): turn off to retain the
   space in the sidebar after its terminals exit or you close its last work tab.
   Its pane header shows a checkered racing flag before **Start**, matching the robot

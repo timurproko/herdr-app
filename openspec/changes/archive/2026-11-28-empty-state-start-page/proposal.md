@@ -7,10 +7,11 @@ The main window can show a right sidebar with no open space, and new-space actio
 ## What Changes
 
 - Hide the right sidebar whenever no space is shown; keep its title-bar toggle visible but dimmed and inert, including its shortcut, and restore the prior sidebar choice when a space opens.
-- Make every ordinary user new-space entry point, local and remote, create a terminal-free Start page listing Terminal and Profiles without automatically launching an agent or profile; an explicitly approved interim plain-shell swap bridges the missing native capability.
+- Route ordinary local/remote new-space entry points toward Start listing Terminal and Profiles rather than selecting a configured agent/Profile launch. The approved interim swap uses fixed inner shell arguments, but the host still executes the user's outer startup profiles, which may start agents or other work.
 - Make the pane-header X close a Start-only space immediately and silently, independently of last-tab preferences; preserve protection for real work and mixed splits.
 - Add focused behavioral regressions and update the relevant user/architecture documentation.
-- Approved interim exception: one isolated adapter creates a plain shell with startup profiles disabled, adds Start, and closes only that initial terminal after Start is acknowledged. Prefer background preparation; on failure preserve the shell. Replace this adapter with a native mod-only space capability later; no Core-document edits or native patches.
+- Approved interim exception: one isolated adapter requests fixed inner shell argv through native interactive/login-shell wrapping, adds Start, and closes only the initial terminal after Start acknowledgement and unchanged shell identity. Startup profiles still run and may block or take over; failed preparation retains the terminal as-is without retry. Replace this with native mod-only creation later; no Core-document edits or native patches.
+- Fresh split Start-header X closes only that captured pane through ordinary pane.close, preserving its sibling and the space.
 - Preserve worktree creation that explicitly forwards an agent; ordinary worktree opening/creation uses Start.
 
 ## Capabilities

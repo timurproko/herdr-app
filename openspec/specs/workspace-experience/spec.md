@@ -711,15 +711,16 @@ When no space is shown in Custom, the right sidebar SHALL be hidden and its avai
 - **AND** obsolete callbacks cannot reopen the sidebar in the no-space state or overwrite the restored choice
 
 ### Requirement: User-created spaces begin at Start
-Ordinary user new-space actions in Custom SHALL finish on the Start launcher listing Terminal and Profiles, preserving machine and folder without automatically launching an agent or profile. Until native mod-only creation exists, one isolated adapter MAY bootstrap a plain shell with startup profiles disabled, replacing it only after Start is acknowledged. Failed swaps SHALL retain the shell.
+Ordinary Custom new-space actions SHALL request Start with the captured machine and folder, not select a configured agent/Profile launch. Until native mod-only creation exists, the adapter MAY request a fixed inner shell; the host still runs the user's interactive/login shell profiles first. Profiles may start agents or block preparation. Only acknowledged Start and unchanged shell identity SHALL permit closing the initial terminal; failed swaps SHALL retain it without replay.
 
 #### Scenario: Machine plus and New space row
 - **WHEN** the person activates a connected local or remote machine's plus button or New space row, including the compact rail
-- **THEN** a new space opens on Start on that exact machine through the guarded plain-shell swap, without starting an agent or profile
+- **THEN** Start preparation uses that exact machine and the shared guarded adapter rather than selecting a configured agent/Profile launch
+- **AND** the native outer shell still runs the user's startup profiles before the fixed inner command
 
 #### Scenario: Menu shortcut picker and palette
 - **WHEN** the person chooses New space through the tab-bar plus menu, workspace menu, picker, command palette or new-space shortcut
-- **THEN** the action opens Start on the captured or applicable current machine without inheriting an agent launch
+- **THEN** the action requests Start on the captured or applicable current machine through the shared adapter, subject to the documented native startup-profile limitation
 - **AND** native terminal-spawning creation is contained in the guarded interim bridge rather than bypassing the Start choice
 
 #### Scenario: Worktree space creation
@@ -734,9 +735,14 @@ Ordinary user new-space actions in Custom SHALL finish on the Start launcher lis
 
 #### Scenario: Interim swap and safe fallback
 - **WHEN** the host lacks terminal-free space creation
-- **THEN** the approved adapter creates only a fixed plain shell, prepares Start in the background where possible and closes only its captured initial terminal after Start is acknowledged
-- **AND** failed or ambiguous swaps leave the shell rather than closing the space, never mutate Core documents or native files, and never replay creation automatically
-- **AND** with no existing space, the native first-space reveal may briefly show the plain shell; this remains a documented limit pending a native capability
+- **THEN** the approved adapter requests a fixed inner shell through the native user-profile wrapper, prepares Start in the background where possible and closes only its captured initial terminal after Start is acknowledged
+- **AND** failed or ambiguous swaps leave the terminal and any profile-started work rather than closing the space, never mutate Core documents or native files, and never replay creation automatically
+- **AND** native startup-profile execution and a possible first-space terminal reveal remain accepted limits pending native mod-only creation
+
+#### Scenario: Startup profile blocks or takes over
+- **WHEN** native creation runs a blocking or exec-style startup profile and Start preparation reaches its deadline
+- **THEN** the original terminal, including any profile-started agent, remains as-is in its nonempty space
+- **AND** neither subsequent lifecycle turns nor expiry of the request lease starts a second creation or destructive swap attempt
 
 ### Requirement: Silent close of a Start-only space
 The pane-header close action in a space containing only terminal-free Start tabs SHALL close that exact space immediately, with no confirmation or toast, regardless of last-tab confirmation or retention preferences. A Start pane mixed with terminals or other work SHALL NOT qualify for this bypass.
@@ -750,6 +756,11 @@ The pane-header close action in a space containing only terminal-free Start tabs
 - **WHEN** a Start pane shares a split or space with a terminal, agent or other work pane
 - **THEN** the Start-only space-close bypass does not close that work
 - **AND** existing ordinary close and confirmation rules remain authoritative
+
+#### Scenario: Fresh Start header in a split
+- **WHEN** a freshly rendered Start pane header shares its tab with a terminal or another work pane
+- **THEN** its X issues the ordinary pane-close operation for only that captured Start pane, preserving the other pane and space under every last-tab preference
+- **AND** a stale split header cannot escalate to whole-space close if its sibling disappears
 
 #### Scenario: Close target changes before handling
 - **WHEN** the original Start pane disappears or the captured space gains work before its close action is handled

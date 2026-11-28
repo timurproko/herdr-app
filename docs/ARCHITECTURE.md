@@ -1414,7 +1414,10 @@ work remains, but bypasses it for a Start-only empty space across all preference
 combinations, including pane-header X. This path dispatches confirmed close of the
 captured space without toast or retention work. Start headers carry captured
 space/tab identity so stale controls cannot close replacement work; a split or
-contradictory mod/terminal snapshot is not terminal-free. A Start tab alongside
+contradictory mod/terminal snapshot is not terminal-free. A freshly rendered Start
+header in a split uses ordinary pane.close for only its captured Start pane; an
+old sole-Start header cannot escalate after a split appears, and an old split
+header cannot become space-close after its sibling disappears. A Start tab alongside
 work never grants whole-space close: retention keeps it, or only that Start tab
 closes. Other mod panes and mixed Start/terminal splits remain protected.
 `shared/space-actions.js` captures ordinary new-space machine/folder requests into
@@ -1424,14 +1427,22 @@ one isolated `features/tabs/space-creation.js` bridge: fixed CMD `/d /q` or POSI
 marker, acknowledged Start creation, then confirmed close of only the captured
 sole-shell tab. It rechecks exact machine, pane, terminal and shell identity and
 refuses destructive cleanup after extra work appears. The lifecycle skips that
-space during the bounded session lease. Failed/uncertain swaps retain the shell,
-clear its internal tab marker and never replay creation. Ready remote shell probes
-use fixed no-profile commands, not Node or a companion. Successful background swaps
-reveal only after acknowledgement and do not override subsequent user navigation.
-With no existing space, native creation reveals the shell immediately; this bridge
-cannot promise zero transient shell frames. Explicit-agent worktree creation stays
-native. This is the coordinator-authorized interim exception, pending native
-`space.new {mod,props}` support; no Core document or native source is changed.
+space during the bounded session lease. These are fixed inner arguments, not the
+native terminal argv: native agent_argv wraps them in local PowerShell without
+-NoProfile, POSIX $SHELL -ic (macOS -lic), or the remote login/interactive shell
+through remote_shell::launch, with a PowerShell fallback on Windows. The user's
+outer startup profiles run first and may start agents, block or take over; inner
+CMD /d or unset ENV/BASH_ENV cannot undo those effects. This native behavior is an
+accepted interim limitation. Failed/uncertain preparation leaves the terminal and
+any profile-started work untouched, clears its internal tab marker and never
+replays creation or swap. Ready remote platform probes use fixed commands, not
+Node or a companion. Successful background swaps reveal only after acknowledgement
+and do not override subsequent user navigation. With no existing space, native
+creation reveals the terminal immediately; this bridge cannot promise zero
+transient terminal frames. Explicit-agent worktree creation stays native. The
+future native `space.new {mod,props}` capability must avoid both terminal creation
+and user-profile execution, eliminating these limitations. No Core document or
+native source is changed.
 
 `shared/profile-actions.js` is the shared +/Start-page launch path, using existing
 machine-scoped discovery and the tab bar's profile worker. Merely showing a Start

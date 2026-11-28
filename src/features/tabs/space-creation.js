@@ -1,5 +1,6 @@
 // Interim host gap, intentionally isolated here. Replace with native mod-only
-// space creation when available. Never inherit a configured shell/profile argv.
+// space creation when available. Fixed inner argv does NOT bypass the native
+// interactive/login wrapper: the user's shell profiles still run first.
 import { spaces, panes, machines, window, exec, run, notify, checking } from './host.js';
 import { spaceCreations, saveSpaceCreations } from './space-actions.js';
 const START = 'custom-space-start';
@@ -7,8 +8,8 @@ const START = 'custom-space-start';
 export async function createSpaceAtStart(job,cx,live,record) {
   const prior=new Set(spaces().map(s=>s.id));
   const ready=()=>machines().some(m=>m.name===job.machine && m.layout==='ready');
-  const check=()=>{if(!live() || !ready())throw Error('Space preparation was interrupted; any initial plain terminal was left untouched.');};
-  const wait=async read=>{for(let i=0;i<80;i++){check();const value=read();if(value)return value;await cx.sleep(100);}throw Error('Start was not acknowledged; the initial plain terminal was left in place.');};
+  const check=()=>{if(!live() || !ready())throw Error('Space preparation was interrupted; any initial terminal was left untouched.');};
+  const wait=async read=>{for(let i=0;i<80;i++){check();const value=read();if(value)return value;await cx.sleep(100);}throw Error('Start was not acknowledged; the initial terminal was left in place.');};
   let id=null;
   const current=()=>spaces().find(s=>s.id===id && (s.machine??null)===job.machine);
   const reveal=()=>{
@@ -20,7 +21,7 @@ export async function createSpaceAtStart(job,cx,live,record) {
     const platform=window()?.platform;
     let windows=job.machine===null && platform ? platform==='windows' : null;
     if(windows===null) {
-      // Fixed, no-profile probes; no Node/companion installation is required.
+      // Fixed platform probes; no Node/companion installation is required.
       try { windows=(await exec('cmd.exe',['/d','/c','exit','0'],{on:job.machine,timeout:5000})).code===0; } catch { windows=false; }
       check();
       if(!windows) {
@@ -68,7 +69,7 @@ export async function createSpaceAtStart(job,cx,live,record) {
     });
     reveal();return id;
   } catch(error) {
-    // No rollback/kill/retry: preserving a shell is safer than an empty space.
+    // No rollback/kill/retry: retain the terminal, including any profile-started work.
     const bootstrap=current()?.tabs.find(t=>t.name===job.token);
     if(bootstrap && ready()) run('tab.rename',{id:bootstrap.id,name:''});
     reveal();throw error;
@@ -92,7 +93,7 @@ export function startSpaceCreations(owner,cx) {
         update({phase:'done',until:Date.now()+1000});
       } catch(error) {
         update({phase:'failed',until:Date.now()+1000});
-        notify({title:'Could not open Start',body:error?.message??'Any initial plain terminal was left untouched.',level:'error'});
+        notify({title:'Could not open Start',body:error?.message??'Any initial terminal was left untouched.',level:'error'});
       } finally {owner.spaceCreationJobs.delete(job.token);cx.notify();}
     });
   }

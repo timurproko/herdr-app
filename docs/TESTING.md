@@ -4,8 +4,10 @@
 
 `node --experimental-vm-modules tests/close-space.test.mjs` covers direct helpers
 and the actual pane-header X: local/remote Start-only spaces close silently under
-all confirmation/retention combinations; stale/replaced/split/contradictory panes
-cannot close new work. Start beside work cannot close that space. Existing ordinary
+all confirmation/retention combinations; stale/replaced/contradictory panes
+cannot close new work. Fresh local/remote split Start headers issue only pane.close;
+stale sole-Start/split handlers cannot escalate when sibling membership changes.
+Start beside work cannot close that space. Existing ordinary
 work, other-mod, agent/terminal counts, native split, focus and confirmation cases
 remain in the same targeted synthetic suite. No terminal is actually closed.
 
@@ -13,9 +15,14 @@ remain in the same targeted synthetic suite. No terminal is actually closed.
 
 `node --experimental-vm-modules tests/space-creation.test.mjs` executes the real
 request queue, adapter and lifecycle against queued host snapshots on local/remote
-Windows/POSIX fixtures, with/without an existing space. It asserts fixed profile-free
-shell argv, exact routing, claim-once behavior, acknowledged Start before close,
-interrupted/stale/split/changed-shell refusal, safe fallback, no replay and navigation
+Windows/Linux/macOS fixtures, with/without an existing space. Its pinned native
+launch model in `tests/fixtures/space-creation/native-launch.mjs` transforms fixed
+inner argv into the actual local/remote startup-shell wrapper before projecting
+terminal facts. A profile sentinel precedes the inner command. Blocked profiles
+with delayed Start acknowledgement and exec-style takeover both time out, retaining
+the original terminal/program/output and space without close, kill or replay,
+including after lease expiry. It also checks exact routing, claim-once behavior,
+acknowledged Start before close, stale/split/changed-shell refusal and navigation
 preservation. `tests/space-creation-routes.test.mjs` executes the actual plus/row,
 compact, menu, picker, palette, shortcut and worktree handlers, including explicit
 agent argv and existing-worktree exceptions. They start no native process.

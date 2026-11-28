@@ -265,6 +265,23 @@ paneList[1]={...oldPane,mod:null,terminal:'pc2/new-agent'};x.attrs.on_click[0]({
 paneList[1]={...oldPane,terminal:'pc2/new-agent'};x.attrs.on_click[0]({},cx);assert.equal(calls.length,paneBefore,'Contradictory mod/terminal identity is not empty');
 paneList[1]=oldPane;paneList.push({pane:'new-work',tab:oldPane.tab,terminal:'pc2/new-agent'});x.attrs.on_click[0]({},cx);assert.equal(calls.length,paneBefore);paneList.pop();
 paneList[1]={...oldPane,pane:'replacement-pane'};x.attrs.on_click[0]({},cx);assert.equal(calls.length,paneBefore);paneList[1]=oldPane;
+// A fresh split header, unlike the stale sole-Start handler above, closes only
+// the captured Start pane via native pane.close, independently of preferences.
+for(const [paneId,tabId] of [['local-start-pane','local-start'],['pc2/empty-pane','pc2/empty-start']]){
+ const work={pane:paneId+'-work',tab:tabId,terminal:paneId+'-running-agent'};
+ paneList.push(work);p={pane:paneId};
+ for(const confirmLastTab of [false,true])for(const closeOnLastTab of [false,true]){
+  spacePrefs={version:1,confirmLastTab,closeOnLastTab};
+  const freshX=find(header.render(cx),`ph-x-${paneId}`);assert.ok(freshX);
+  const before=calls.length,dialogs=overlays.length,topology=JSON.stringify([world,paneList]);
+  freshX.attrs.on_click[0]({},cx);
+  assert.equal(calls.length,before+1);assert.equal(JSON.stringify(calls.at(-1)),JSON.stringify(['pane.close',{pane:paneId}]));
+  assert.equal(overlays.length,dialogs);assert.equal(JSON.stringify([world,paneList]),topology,'Other split work is never targeted');
+ }
+ const freshX=find(header.render(cx),`ph-x-${paneId}`);paneList.pop();const before=calls.length;
+ freshX.attrs.on_click[0]({},cx);assert.equal(calls.length,before,'An old split handler cannot escalate to whole-space close after its sibling leaves');
+}
+p={pane:'pc2/empty-pane'};
 // New work in a separate tab can never be closed by a Start-only bypass.
 world[1].tabs.push({id:'pc2/new-work'});paneList.push({pane:'new-work',tab:'pc2/new-work',terminal:'pc2/new-agent'});
 for(const confirmLastTab of [false,true])for(const closeOnLastTab of [false,true]){

@@ -4,10 +4,10 @@ Verdict: accepted only when an authorized human directly merges the containing e
 
 The maintainer integration decision accepts these scenarios:
 - No-space windows hide the right sidebar and disable its toggle and shortcut without erasing prior visibility, view or session hold.
-- Ordinary local and remote new-space controls finish on Start through one isolated plain-shell adapter, never an automatic agent or profile command.
-- The initial shell closes only after Start is acknowledged; failed, ambiguous or changed-target swaps retain it and never replay creation.
-- Native first-space creation may briefly reveal the plain shell; background preparation is used whenever an existing space permits it.
-- Start-only pane-header close is silent under every last-tab preference, while stale headers and mixed work cannot use the empty-space bypass.
+- Ordinary local and remote new-space controls request fixed inner shell argv rather than a configured agent/Profile launch; native startup profiles still execute.
+- The initial terminal closes only after Start acknowledgement and unchanged shell identity; failed preparation retains it and any profile-started work without replay.
+- Native startup profiles can start agents or block preparation, and first-space creation may briefly reveal the terminal; these are accepted interim limits.
+- Start-only header X is silent under every last-tab preference; fresh split X closes only the captured Start pane, while stale headers cannot remove real work.
 - Explicit-agent worktree creation and existing-space worktree navigation retain their existing behavior.
 
 ```openspec-delivery
@@ -22,10 +22,10 @@ The maintainer integration decision accepts these scenarios:
   "specBaseSha": "f57e14473f88302458717bb33f81843f693cc53c",
   "acceptanceScenarios": [
     "No-space windows hide the right sidebar and disable its toggle and shortcut without erasing prior visibility, view or session hold.",
-    "Ordinary local and remote new-space controls finish on Start through one isolated plain-shell adapter, never an automatic agent or profile command.",
-    "The initial shell closes only after Start is acknowledged; failed, ambiguous or changed-target swaps retain it and never replay creation.",
-    "Native first-space creation may briefly reveal the plain shell; background preparation is used whenever an existing space permits it.",
-    "Start-only pane-header close is silent under every last-tab preference, while stale headers and mixed work cannot use the empty-space bypass.",
+    "Ordinary local and remote new-space controls request fixed inner shell argv rather than a configured agent/Profile launch; native startup profiles still execute.",
+    "The initial terminal closes only after Start acknowledgement and unchanged shell identity; failed preparation retains it and any profile-started work without replay.",
+    "Native startup profiles can start agents or block preparation, and first-space creation may briefly reveal the terminal; these are accepted interim limits.",
+    "Start-only header X is silent under every last-tab preference; fresh split X closes only the captured Start pane, while stale headers cannot remove real work.",
     "Explicit-agent worktree creation and existing-space worktree navigation retain their existing behavior."
   ],
   "archiveDigest": "aaa2e832b3ca47276a0d0e0e6475d2742dcc4ac7ad9f56fb9e047291ce2bf6ec",
