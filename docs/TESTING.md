@@ -561,8 +561,14 @@ Only the disposable Windows console shim is compiled with the in-box .NET compil
 no native Herdr component is built. Startup-command regressions simulate a profile's
 PATH addition before the exact generated command and check both bare and explicit
 agent paths. Disabled-plugin fixtures cover custom-via/outdated/unavailable unused
-hosts without entering the mandatory Trello gate, while owned notes still require
-cleanup.
+hosts without entering Trello's optional preparation, while owned notes still get
+safe cleanup attempts that cannot veto startup. `tests/optional-profile-preparation.test.mjs`
+covers real registry/controller/worker routing for local and remote ordinary/Claude
+Crew launches, including an actually missing fixture transport, refused checks,
+timeouts, malformed/obsolete capabilities and preserved mandatory role/account gates.
+`tests/trello-preparation-diagnostics.test.mjs` checks code-only sanitized diagnostics
+and silent startup/reload reconciliation. These use fake host/Core/account files,
+never real agents or credentials.
 Remote tests run the actual bootstrap/owner/discovery path with fake host identities
 and homes, including stale enable after disable and no desktop-bin substitution.
 `src/plugins/trello/remote-errors.test.mjs` checks additive HTTP status/reasons,
