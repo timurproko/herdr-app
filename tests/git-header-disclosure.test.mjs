@@ -137,9 +137,13 @@ ordinary();tree=render();assert.ok(find(tree,'pr-2'));assert.equal(p.foldedRepos
 const retired=button(tree),writesBefore=uiStore.writes;enabled=false;retired.attrs.on_click[0]({},cx);render();assert.equal(uiStore.writes,writesBefore);
 otherView.toggleAll();enabled=true;ordinary();tree=render();assert.equal(find(tree,'pr-2'),undefined,'Re-enable adopts current saved disclosure before content');
 p.foldedRepositories=new RepositoryDisclosure(uiStore);ordinary();tree=render();assert.equal(find(tree,'pr-2'),undefined,'Panel recreation restores global state');
-// Cold ordinary feedback and headerless failures retain their policy.
+// Intentionally deferred folded data has no Loading/empty assertion; expanded
+// admitted cold work and genuine headerless failures keep their existing policy.
 p.pulls.open=null;p.pullLoading=true;p.loading=false;p.agentPull=null;p.agentResolved=JSON.stringify(place);tree=render();
+assert.equal(find(tree,'git-empty'),undefined);assert.equal(find(tree,'task-repo-header-owner/repo'),undefined);
+p.foldedRepositories.toggleAll();p.invalidateDisclosure();tree=render();
 assert.ok(find(tree,'git-empty'));assert.equal(find(tree,'task-repo-header-owner/repo'),undefined);
+p.foldedRepositories.toggleAll();p.invalidateDisclosure();
 p.pullLoading=false;p.pullError='Fixture read failed; refresh to retry';p.pulls.open=[];tree=render();
 assert.match(words(find(tree,'git-empty')).join(' '),/Fixture read failed/);p.pullError=null;
 assert.equal(reads,0);assert.equal(h.focus.length,0,'Disclosure performs no navigation');

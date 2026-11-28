@@ -6,7 +6,9 @@ export class Publication {
   commit(value, pending = false) { if (!pending) this.value = value; return this.value; }
   project(current, pending) { return pending ? this.value : current; }
 }
-const weight = value => value.entries?.length ?? Object.values(value.pulls ?? {}).reduce((n, rows) => n + (rows?.length ?? 0), 0);
+const weight = value => value.entries
+  ? Math.max(value.entries.length,new Set([...value.entries.map(([key])=>key),...(value.frozen??[]).flatMap(([,rows])=>[...rows.keys()])]).size)
+  : Object.values(value.pulls ?? {}).reduce((n, rows) => n + (rows?.length ?? 0), 0);
 export class PresentationMemory extends Map {
   constructor() { super(); this.folders = new Map(); }
   set(key, value) {

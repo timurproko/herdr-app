@@ -23,13 +23,20 @@ for(const flag of ['loading','pullLoading','relatedRequest','fallbackRequest']) 
  p[flag]=false;assert.equal(track(h.render(()=>p.render(h.cx))),undefined,`${flag}: completion stops motion`);
 }
 p.loading=true;p.pullLoading=true;p.loading=false;assert.ok(track(h.render(()=>p.render(h.cx))));p.pullLoading=false;
-// Identity is already known, but its first page is not. A remembered fold must
-// hide neither Loading nor an actionable first-page failure.
-p.sectionEntry=true;p.pulls.open=null;p.loading=false;p.pullLoading=true;p.foldedRepositories.add('owner/repo');
+// Identity is already known, but its first page is not. An admitted cold read
+// of an expanded repository shows Loading and an actionable first-page failure.
+p.sectionEntry=true;p.pulls.open=null;p.loading=false;p.pullLoading=true;
 const ordinary=h.render(()=>p.render(h.cx));pulse(ordinary);assert.ok(words(find(ordinary,'git-empty')).includes('Loading'));
 assert.equal(find(ordinary,'task-repo-header-owner/repo'),undefined);
 p.pullLoading=false;p.pullError='Synthetic page failure';let failure=h.render(()=>p.render(h.cx));assert.ok(words(failure).includes('Synthetic page failure'));assert.equal(animations(failure).length,0);
-p.pullError=null;p.foldedRepositories.clear();
+// A deliberately deferred collapsed repository has no read in flight: no Loading,
+// empty assertion or animation, yet an actionable failure stays visible.
+p.foldedRepositories.add('owner/repo');p.invalidateDisclosure();
+failure=h.render(()=>p.render(h.cx));assert.ok(words(failure).includes('Synthetic page failure'),'Folding never hides an actionable failure');assert.equal(animations(failure).length,0);
+p.pullError=null;const deferred=h.render(()=>p.render(h.cx));
+assert.equal(find(deferred,'git-empty'),undefined,'Deferred collapsed data shows no Loading or empty message');assert.equal(animations(deferred).length,0);noBulbs(deferred);
+assert.equal(find(deferred,'task-repo-header-owner/repo'),undefined);
+p.foldedRepositories.clear();p.invalidateDisclosure();
 const a=new h.AggregatePulls({shown:()=>shown});p.aggregate=a;a.context=context;p.context='tasks:one';
 let coordinator;
 for(const state of ['cold','warm','background','verification','safety']) {

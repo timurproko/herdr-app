@@ -183,27 +183,38 @@ panel.setView('closed',cx);tree=panel.render(cx);assert.equal(header('a'),undefi
 toggle('b');assert.equal(find(tree,'task-repo-body-example/b'),undefined);assert.equal(header('a'),undefined);nameOnly('b');assert.equal(find(tree,'git-task-empty'),undefined);
 panel.setView('open',cx);tree=panel.render(cx);assert.ok(header('a'));assert.equal(find(tree,'task-repo-body-example/a'),undefined,'Tab switches retain folded state when a section returns');assert.equal(header('b'),undefined);
 panel.setView('closed',cx);tree=panel.render(cx);assert.equal(find(tree,'task-repo-body-example/b'),undefined,'Both folds remain independent');
-// A recreated panel restores local state without loading a new source or altering preferences.
+// A recreated panel restores saved folds before any read. Without a PR snapshot
+// it starts no read for the folded repositories and invents no header, count
+// or empty result for them, without loading a new source or altering preferences.
+const restoreCalls=calls.length;
 const restored=new Main();restored.init({},cx);await drain();restored.render(cx);await drain();const restoredTree=restored.render(cx);
-assert.equal(find(restoredTree,'task-repo-body-example/a'),undefined);assert.equal(find(restoredTree,'task-repo-body-example/b'),undefined);nameOnly('b',restoredTree);restored.close();
+assert.equal(find(restoredTree,'task-repo-body-example/a'),undefined);assert.equal(find(restoredTree,'task-repo-body-example/b'),undefined);
+assert.equal(header('b',restoredTree),undefined);assert.equal(find(restoredTree,'git-task-empty'),undefined);
+assert.ok(calls.slice(restoreCalls).every(call=>!/example\/(a|b)/.test(JSON.stringify(call))),'Folded repositories stay quiet on recreation');restored.close();
 // Restore original panel presentation; both toggles are independent and only affect UI.
-toggle('b');panel.setView('open',cx);tree=panel.render(cx);toggle('a');
+const expandCalls=calls.length;toggle('b');panel.setView('open',cx);tree=panel.render(cx);toggle('a');await drain();tree=panel.render(cx);
+assert.deepEqual(calls.slice(expandCalls).map(args=>args[args.indexOf('--repo')+1]).sort(),['example/a','example/b'],'Each expansion refreshes its repository once');
 assert.equal(state['custom.spaces.preferences'].connectFleetToCoordinator,true);
 panel.setView('closed',cx);tree=panel.render(cx);assert.ok(find(tree,'pr-example/b#12'));assert.ok(find(tree,'pr-labels-example/b#12'));assert.equal(find(tree,'pr-example/a#12'),undefined);
 find(tree,'pr-agent-example/b#12').attrs.on_click[0]({},cx);assert.deepEqual(JSON.parse(JSON.stringify(focus.at(-1))),['agent.focus',{terminal:'t3'}]);
 const captured=find(tree,'pr-agent-example/b#12');list[2].state='finished';captured.attrs.on_click[0]({},cx);assert.equal(focus.length,1,'Removed worker cannot be focused by stale callback');list[2].state='live';
 const stableCalls=calls.length;for(let i=0;i<4;i++)panel.render(cx);await drain();assert.equal(calls.length,stableCalls,'Local context refresh does not poll GitHub facts');
-tree=panel.render(cx);toggle('b');const vanishedHeader=header('b'),savedAbsentFolds=storage.get('custom.git.repositories.disclosure');
-status.tasks[1].pr=null;f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();panel.render(cx);await drain();assert.equal(panel.aggregate.rows('closed').length,0,'Null recorded links are not guessed from branches');assert.equal(find(panel.render(cx),'task-repo-example/b'),undefined);vanishedHeader.attrs.on_click[0]({},cx);assert.equal(storage.get('custom.git.repositories.disclosure'),savedAbsentFolds,'Removed repository headers cannot change saved folds');
-status.tasks[1].pr=url('b');f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();panel.render(cx);await drain();assert.equal(panel.aggregate.rows('closed').length,1,'A newly recorded link enters without changing coordinator cwd');tree=panel.render(cx);assert.ok(header('b'));assert.equal(find(tree,'task-repo-body-example/b'),undefined,'A temporarily absent repository keeps its fold');toggle('b');
+tree=panel.render(cx);toggle('b');const vanishedHeader=header('b');
+// While folded, membership changes and manual refresh start no read and keep the
+// last-known section; expansion reconciles membership under the normal rules.
+const quietRemoval=calls.length;status.tasks[1].pr=null;f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();panel.render(cx);await drain();tree=panel.render(cx);
+assert.equal(calls.length,quietRemoval,'Folded membership changes start no read');assert.equal(panel.aggregate.rows('closed').length,1,'Folded section keeps its last-known rows');nameOnly('b');assert.equal(find(tree,'task-repo-body-example/b'),undefined);
+toggle('b');await drain();tree=panel.render(cx);assert.equal(panel.aggregate.rows('closed').length,0,'Null recorded links are not guessed from branches');assert.equal(find(tree,'task-repo-example/b'),undefined);const savedAbsentFolds=storage.get('custom.git.repositories.disclosure');vanishedHeader.attrs.on_click[0]({},cx);assert.equal(storage.get('custom.git.repositories.disclosure'),savedAbsentFolds,'Removed repository headers cannot change saved folds');
+status.tasks[1].pr=url('b');f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();panel.render(cx);await drain();assert.equal(panel.aggregate.rows('closed').length,1,'A newly recorded link enters without changing coordinator cwd');tree=panel.render(cx);assert.ok(header('b'));assert.ok(find(tree,'task-repo-body-example/b'),'A returning expanded repository stays expanded');
 failRepo='example/b';panel.aggregate.refresh(cx);await drain();assert.equal(panel.aggregate.rows('closed').length,1,'A read failure retains same-binding facts');assert.ok([...panel.aggregate.entries.values()].find(e=>e.link.repo===failRepo).error);
 noticeModes['example/b']='repository';panel.setView('open',cx);tree=panel.render(cx);assert.equal(find(tree,'task-error-example/b'),undefined,'A cached Closed failure never appears under Open');
 panel.setView('closed',cx);tree=panel.render(cx);assert.ok(find(tree,'task-error-example/b'));assert.ok(find(tree,'git-enrollment-footer'));
 toggle('b');assert.equal(find(tree,'task-error-example/b'),undefined);assert.ok(find(tree,'git-enrollment-footer'),'Folding cannot hide enrollment');nameOnly('b');
-failRepo=null;bClosed=false;panel.aggregate.refresh(cx);await drain();tree=panel.render(cx);
+const quietReopen=calls.length;failRepo=null;bClosed=false;panel.aggregate.refresh(cx);await drain();tree=panel.render(cx);assert.ok(calls.slice(quietReopen).every(args=>args[args.indexOf('--repo')+1]!=='example/b'),'Manual refresh does not read a folded repository');nameOnly('b');
+toggle('b');await drain();tree=panel.render(cx);
 assert.equal(header('b'),undefined,'Reopened PR no longer leaves an empty Closed header');assert.ok(find(tree,'git-enrollment-footer'),'Hidden section still contributes enrollment');assert.equal(text(find(tree,'git-task-empty')),'No closed pull requests','Header-position feedback retains the complete empty-tab text');
-assert.equal(text(find(tree,'git-view-open')),'Open','Tabs stay label-only while folded');assert.equal(panel.aggregate.counts().open,2);assert.equal(find(tree,'task-repo-body-example/b'),undefined);
-bClosed=true;panel.aggregate.refresh(cx);await drain();tree=panel.render(cx);toggle('b');assert.ok(find(tree,'git-enrollment-footer'),'Reopening keeps the one footer');delete noticeModes['example/b'];
+assert.equal(text(find(tree,'git-view-open')),'Open','Tabs stay label-only');assert.equal(panel.aggregate.counts().open,2);assert.equal(find(tree,'task-repo-body-example/b'),undefined);
+bClosed=true;panel.aggregate.refresh(cx);await drain();tree=panel.render(cx);assert.ok(find(tree,'task-repo-body-example/b'),'A reclosed PR returns to its expanded section');assert.ok(find(tree,'git-enrollment-footer'),'Reopening keeps the one footer');delete noticeModes['example/b'];
 assert.equal(A.taskPullLink('https://github.com/example/a/pull/12').key,'example/a#12');for(const bad of ['https://evil.test/a/b/pull/12','https://github.com/a/b/pull/0','https://github.com/a/b/pull/1?x=1'])assert.equal(A.taskPullLink(bad),null);
 // The same authenticated subscription routes only relevant repositories, coalescing bursts.
 failRepo=null;pendingCI=true;defer=true;

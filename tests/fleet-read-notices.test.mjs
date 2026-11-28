@@ -67,7 +67,8 @@ for(const n of [5,6,7])failures.set(key(n),{code:1,stderr:'GraphQL: Could not re
 tree=render('open');assert.equal(errors(tree).length,1);assert.ok(find(tree,`task-error-${other}`));checkRows(tree,[8]);checkRows(tree,[5],other);
 tree=render('closed');assert.equal(errors(tree).length,1);assert.ok(find(tree,`task-error-${repo}`));checkRows(tree,[5,6,7]);assert.equal(find(tree,`task-repo-${other}`),undefined,'Open rows and their failures do not keep a Closed section');
 const beforeFold=calls.length;find(tree,`task-repo-header-${repo}`).attrs.on_click[0]({},cx);tree=panel.render(cx);assert.equal(errors(tree).length,0);assert.ok(find(tree,'git-enrollment-footer'),'Folding hides the read notice, not enrollment');assert.equal(calls.length,beforeFold);assert.equal(panel.aggregate.counts().closed,3);
-find(tree,`task-repo-header-${repo}`).attrs.on_click[0]({},cx);tree=panel.render(cx);assert.equal(errors(tree).length,1);
+const beforeExpand=calls.length;find(tree,`task-repo-header-${repo}`).attrs.on_click[0]({},cx);await drain();tree=panel.render(cx);assert.equal(errors(tree).length,1);
+assert.ok(calls.length>beforeExpand && calls.slice(beforeExpand).every(k=>k.startsWith(`${repo}#`)),'Expansion refreshes only the reopened repository');
 // Expiration removes old historical rows AND their failures/empty headers.
 const beforeAge=calls.length;now+=DAY;tree=panel.render(cx);assert.equal(panel.aggregate.counts().closed,0);assert.equal(find(tree,`task-repo-${repo}`),undefined,'Live Open rows cannot keep an empty Closed header');assert.equal(find(tree,`task-repo-${other}`),undefined);assert.equal(text(find(tree,'git-task-empty')),'No closed pull requests');assert.equal(find(tree,`task-error-${repo}`),undefined);assert.equal(calls.length,beforeAge);
 tree=render('open');assert.ok(find(tree,`task-repo-${repo}`),'Eligible live Open row retains its own tab section');
