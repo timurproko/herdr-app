@@ -6,7 +6,7 @@ Settings Updates reports a failed plugins check and never shows an installed plu
 
 ## What Changes
 
-- Reproduce the reported read-only discovery failure, identify the failing inventory/provider boundary, and repair it with a regression test rather than masking unknown evidence as success.
+- Reproduce the read-only discovery failure and preserve useful verified results when an optional provider cannot be probed. Name the unchecked provider and machine without claiming it is current; only a check with no usable results is a failure.
 - Show a short verified installed bundle revision beside herdr-app-plugins, using deployment provenance rather than the developer checkout or an unrelated tool version.
 - Preserve each row's previous description during checking; successful current checks use Up to date. Checked at HH:MM., with consistent available and failed sentence patterns.
 - Give all four rows the same brief successful-check button confirmation before returning to Check now, without changing update actions, native scheduling or notification semantics.

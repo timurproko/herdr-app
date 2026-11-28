@@ -793,7 +793,14 @@ with connected-machine inventories and mocked plugin callbacks: local-first sequ
 order, cross-copy coalescing, preserved unknown evidence, fresh preflight, shared action
 reuse, failure continuation, disconnect/close retirement, per-target read tickets and
 uncertain-write guards, aggregate successful check time versus failed/unknown evidence,
-and recovery after an expired discovery lease. `tests/plugin-update-row.test.mjs` checks
+and recovery after an expired discovery lease. `tests/plugin-update-partial.test.mjs`
+uses the real Crew/Trello callbacks with the observed Node exit-1, empty-stdout,
+MODULE_NOT_FOUND response for an uninstalled Trello transport on pc2. It covers
+useful partial results with named unchecked provider/machine notices, peer
+continuation, retained availability and total/inventory failure without claiming
+the failed provider is current. The reproduction used real read-only probes on
+pc2; the person's desktop itself was not observed.
+`tests/plugin-update-row.test.mjs` checks
 one always-visible **herdr-app-plugins** row, the shared action-slot dimensions and
 recent-check feedback, concise availability/progress/results, named failures, stale
 callbacks, and real-controller owner retirement immediately before/at/after expiry.

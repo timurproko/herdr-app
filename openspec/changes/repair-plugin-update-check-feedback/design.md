@@ -18,9 +18,9 @@ Custom already obtains a deployment-verified installed revision through its snap
 
 ### Reproduce the failure at the actual read boundary
 
-After approval, capture the read-only machine-inventory response and the Crew/Trello update-check results using the existing host/request path. Distinguish inventory parsing, transport failure, provider error and legitimate unknown evidence. Add a deterministic failing fixture based on the observed boundary, then repair that boundary and demonstrate the fixture passing. Do not change the aggregate known predicate merely to turn errors green, skip a supported installed provider, or hide a real authentication/transport failure. If real reads are unavailable, report that limitation rather than claiming the root cause is reproduced.
+Real read-only probes on pc2 reproduce Crew current alongside Trello error: Node exits 1 because its installed trello-transport.cjs is absent. The coordinator identifies pc2 as the screenshot desktop's remote execution machine and approves this as the working root cause; the desktop itself is not observed.
 
-The exact failing boundary is not proven by the screenshot or current mocked fixtures; implementation outcome 1 includes this bounded diagnosis. No install or update action is needed to reproduce a check.
+Keep the aggregate known flag strict, but separately record whether any provider was successfully checked, the completion time, and named unchecked provider/machine facts. Present verified current/available results with a quiet Could not check notice for the remainder. Only an inventory failure or no usable provider results yields the overall Check failed description. Do not suppress provider errors, infer their currency, discard confirmed pending facts, change install permissions, or skip further providers after one fails. Add a regression using the actual Node exit-1/missing-module probe response through the real Trello callback and controller. No install or update action is needed.
 
 ### Reuse installed provenance, not a second version source
 

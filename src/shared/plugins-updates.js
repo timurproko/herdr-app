@@ -35,7 +35,8 @@ export function recordPluginUpdate(machine, plugin, result) {
   const pending = result.update === true && typeof result.fix?.run === 'function' ? true
     : result.update === false ? false : Boolean(old?.pending);
   const row = { id: key, machine, plugin: plugin.id, prerequisite: result.id, name: plugin.name,
-    pending, known: knownUpdate(result), detail: typeof result.detail === 'string' ? result.detail.slice(0, 240) : '',
+    pending, known: knownUpdate(result), absent: result.update === false && result.status === 'missing',
+    detail: typeof result.detail === 'string' ? result.detail.slice(0, 240) : '',
     ...(old?.outcome && !(old.outcome === 'updated' && pending) && !(result.update === false && result.status !== 'ready')
       ? { outcome: result.update === false ? 'updated' : old.outcome, error: result.update === false ? null : old.error } : {}) };
   publish({ ...snapshot, machines: [...new Set([null, ...(snapshot.machines ?? []), machine])],
@@ -163,7 +164,7 @@ export function refreshPluginUpdates(owner, cx, { force = false } = {}) {
     const done = () => Boolean(task?.is_done?.());
     const current = () => !owner.pluginUpdatesClosed && !done() && pluginUpdateSnapshot().scan?.token === token && configuration() === captured;
     const context = { isCurrent: current };
-    let known = true;
+    let known = true, usable = 0;
     try {
       const targets = await pluginUpdateMachines(context, taskContext, done);
       if (!current()) return;
@@ -172,24 +173,32 @@ export function refreshPluginUpdates(owner, cx, { force = false } = {}) {
       for (const machine of targets) for (const { plugin, pre } of providers()) {
         if (!current()) return;
         publish({ ...pluginUpdateSnapshot(), scan: { token, configuration: captured, expires: Date.now() + LEASE } });
-        const result = await checkPluginUpdate(plugin, pre, pluginMachineContext(plugin, {
-          machine, current, task: taskContext, done,
-        }), taskContext, done);
+        let result;
+        try {
+          result = await checkPluginUpdate(plugin, pre, pluginMachineContext(plugin, {
+            machine, current, task: taskContext, done,
+          }), taskContext, done);
+        } catch (error) {
+          if (!current() || error.obsolete) return;
+          result = { ...pre, status: 'error', fix: null, detail: errorText(error) };
+        }
         if (!current()) return;
-        known &&= knownUpdate(result);
+        const verified = knownUpdate(result);
+        known &&= verified;
+        if (verified) usable++;
         recordPluginUpdate(machine, plugin, result);
       }
       if (current()) {
         const snapshot = pluginUpdateSnapshot(), completed = Date.now();
         publish({ ...snapshot, error: null, nextCheck: completed + INTERVAL,
-          check: { ...snapshot.check, completed, known, machines: targets,
-            ...(known ? { checked: completed } : {}), error: known ? null : 'Check failed. Try again.' } });
+          check: { ...snapshot.check, completed, known, usable: usable > 0, machines: targets,
+            ...(usable ? { checked: completed } : {}), error: usable ? null : 'Check failed. Try again.' } });
       }
     } catch (error) {
       if (current()) {
         const snapshot = pluginUpdateSnapshot();
         publish({ ...snapshot, error: errorText(error), nextCheck: Date.now() + INTERVAL,
-          check: { ...snapshot.check, completed: Date.now(), known: false, error: errorText(error) } });
+          check: { ...snapshot.check, completed: Date.now(), known: false, usable: false, error: errorText(error) } });
       }
     } finally {
       if (current()) { publish({ ...pluginUpdateSnapshot(), scan: null }); cx.notify(); }

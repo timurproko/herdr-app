@@ -17,9 +17,15 @@ Settings Updates SHALL show one `herdr-app-plugins` row directly below `herdr-ap
 - **AND** merely opening Updates, checking or reconnecting does not install anything
 
 #### Scenario: Unknown or failed first check
-- **WHEN** there is no successful complete discovery or the check fails
-- **THEN** the row uses `Not checked.` or `Check failed. Try again.` and Check now rather than inventing an up-to-date claim or check time
+- **WHEN** there is no completed discovery, inventory fails, or no provider can be checked
+- **THEN** the row uses `Not checked.` or `Check failed. Try again.` and Check now rather than inventing an up-to-date claim or successful check time
 - **AND** confirmed pending facts survive uncertain rechecks and continue contributing to the existing dots
+
+#### Scenario: Optional provider cannot be probed
+- **WHEN** at least one provider can be checked but another is not installed, not set up or cannot be probed on its execution machine
+- **THEN** the row reports current or available results for the checked providers with their completion time and quietly names the provider and machine that could not be checked
+- **AND** it does not claim that unchecked provider is current or show an overall Check failed description
+- **AND** an unavailable provider does not prevent later providers or machines from being checked
 
 #### Scenario: Explicit check and busy feedback
 - **WHEN** Check now is used

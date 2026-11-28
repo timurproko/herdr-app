@@ -2,9 +2,9 @@
 
 ## 1. Plugin checks complete truthfully across connected machines
 
-- [ ] 1.1 Reproduce the reported check using the existing read-only inventory and Crew/Trello provider paths; record the failing boundary and sanitized evidence in the task report without installing or updating anything.
-- [ ] 1.2 Add a failing regression fixture from the observed inventory/provider response and repair its root cause; demonstrate that an authoritative current result succeeds while real errors and unknown results remain failures.
-- [ ] 1.3 Cover missing tools, partial/failed reads, captured machine routes, retained pending evidence and obsolete/expired scans in the directly affected controller/provider fixtures; update relevant testing guidance with the actual reproduction and coverage limits.
+- [x] 1.1 Reproduce the reported check using the existing read-only inventory and Crew/Trello provider paths; record the failing boundary and sanitized evidence in the task report without installing or updating anything.
+- [x] 1.2 Add a regression using the observed Trello Node exit-1 missing-transport response; preserve checked providers' current/available results and completion time with named unchecked provider/machine notices, failing overall only when nothing can be checked.
+- [x] 1.3 Cover missing tools, partial/failed reads, captured machine routes, retained pending evidence and obsolete/expired scans in the directly affected controller/provider fixtures; update relevant testing guidance with the actual reproduction and coverage limits.
 
 ## 2. Plugins row shows verified revision and stable status wording
 
