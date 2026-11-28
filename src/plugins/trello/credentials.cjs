@@ -53,11 +53,11 @@ function safePath(file) {
 function aclEnvironment(env, file) {
   return {...Object.fromEntries(Object.entries(env).filter(([k]) => k.toLowerCase() !== 'psmodulepath' && k.toLowerCase() !== 'trello_private_path')), TRELLO_PRIVATE_PATH: file};
 }
-function windowsSecurity(file, create, directory, {execute = cp.execFileSync, env = process.env, budget} = {}) {
+function windowsSecurity(file, create, directory, {execute = cp.execFileSync, env = process.env, budget, allowInherited = false} = {}) {
   budget?.check();
   const script = `try { $ErrorActionPreference='Stop'; $p=$env:TRELLO_PRIVATE_PATH; $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; ` +
     (create ? `$a=New-Object System.Security.AccessControl.${directory ? 'DirectorySecurity' : 'FileSecurity'}; $a.SetOwner($sid); $a.SetAccessRuleProtection($true,$false); $r=New-Object System.Security.AccessControl.FileSystemAccessRule($sid,'FullControl',${directory ? "'ContainerInherit,ObjectInherit','None'," : ''}'Allow'); $a.AddAccessRule($r); Set-Acl -LiteralPath $p -AclObject $a; ` : '') +
-    `$a=Get-Acl -LiteralPath $p; $owner=$a.GetOwner([System.Security.Principal.SecurityIdentifier]).Value; if($owner -ne $sid.Value){exit 21}; $ok=@($sid.Value,'S-1-5-18','S-1-5-32-544'); foreach($r in $a.Access){if($r.AccessControlType -eq 'Allow' -and $r.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -notin $ok){exit 21}}; exit 0 } catch { exit 22 }`;
+    `$a=Get-Acl -LiteralPath $p; $owner=$a.GetOwner([System.Security.Principal.SecurityIdentifier]).Value; if($owner -ne $sid.Value${allowInherited ? '' : ' -or -not $a.AreAccessRulesProtected'}){exit 21}; $ok=@($sid.Value,'S-1-5-18','S-1-5-32-544'); $userAccess=$false; foreach($r in $a.Access){$who=$r.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value; if($r.AccessControlType -eq 'Deny'){exit 21}; if($r.AccessControlType -eq 'Allow' -and $who -notin $ok){exit 21}; if($r.AccessControlType -eq 'Allow' -and $who -eq $sid.Value -and ($r.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -eq 0 -and ($r.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -eq [System.Security.AccessControl.FileSystemRights]::FullControl){$userAccess=$true}}; if(-not $userAccess){exit 21}; exit 0 } catch { exit 22 }`;
   const systemRoot = Object.entries(env).find(([k]) => k.toLowerCase() === 'systemroot')?.[1];
   if (!systemRoot || !path.win32.isAbsolute(systemRoot)) fail('STORE_PERMISSION_CHECK');
   try {

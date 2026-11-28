@@ -228,8 +228,8 @@ direct-SSH destinations through the local bridge: Core/session/user/home readine
 precedes stdin secrets, strict existing host trust is required and no remote socket
 or arbitrary command facility is exposed. The planned elevated Windows SSH route
 requires the same SID/profile/home as a selected normal-user Core, but remains
-hard-refused until protected-output implementation and real two-token storage
-proof are complete. This refusal precedes even a Core pipe connection. Windows
+hard-refused until protected-output behavior is verified by real two-token storage
+proof. This refusal precedes even a Core pipe connection. Windows
 public RPC opens use an explicit .NET Identification-level client, not Node's
 impersonation-capable default pipe open. A fake server therefore cannot borrow
 an elevated client's authority. Fixed public identity probes use an existing Core

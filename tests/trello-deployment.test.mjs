@@ -5,6 +5,7 @@ import os from 'node:os';
 import cp from 'node:child_process';
 import {build,project} from '../tools/build.mjs';
 import {digest} from '../tools/files.mjs';
+import credentials from '../src/plugins/trello/credentials.cjs';
 import {deploy,shellPaths} from '../tools/deploy.mjs';
 import {rollback} from '../tools/rollback.mjs';
 import {planLaunchers,applyLaunchers,withLauncherLock,removalLaunchers,installedBin} from '../tools/trello-launchers.mjs';
@@ -135,7 +136,7 @@ try {
  // Migrate a real legacy ownership record and roll back only still-owned bytes.
  const legacyScript=path.join(probeBin,'herdr-trello.ps1'),recordFile=path.join(probeHome,'.customizations/trello-launchers.json');
  fs.writeFileSync(legacyScript,'# owned legacy script\n');const legacy=JSON.parse(fs.readFileSync(recordFile));legacy.version=1;delete legacy.recipe;delete legacy.files['herdr-trello.exe'];if(fs.existsSync(path.join(probeBin,'herdr-trello.exe')))fs.unlinkSync(path.join(probeBin,'herdr-trello.exe'));legacy.files['herdr-trello.ps1']=digest(fs.readFileSync(legacyScript));fs.writeFileSync(recordFile,JSON.stringify(legacy)+'\n');
- const upgrade=planLaunchers(probeHome,probeBin,'');applyLaunchers(probeHome,upgrade);assert.ok(!fs.existsSync(legacyScript));assert.equal(JSON.parse(fs.readFileSync(recordFile)).version,3);
+ const upgrade=planLaunchers(probeHome,probeBin,'');if(process.platform==='win32'){assert.throws(()=>applyLaunchers(probeHome,upgrade),{code:'STORE_PERMISSIONS'},'An inherited legacy ACL must not be silently repaired');credentials.security(legacyScript,true);}applyLaunchers(probeHome,upgrade);assert.ok(!fs.existsSync(legacyScript));assert.equal(JSON.parse(fs.readFileSync(recordFile)).version,3);
  applyLaunchers(probeHome,upgrade,true);assert.equal(fs.readFileSync(legacyScript,'utf8'),'# owned legacy script\n');
  fs.appendFileSync(legacyScript,'personal');assert.throws(()=>planLaunchers(probeHome,probeBin,''),/conflict/);fs.writeFileSync(legacyScript,'# owned legacy script\n');applyLaunchers(probeHome,planLaunchers(probeHome,probeBin,''));
  const v2=JSON.parse(fs.readFileSync(recordFile));v2.version=2;delete v2.recipe;delete v2.files['herdr-trello.exe'];if(fs.existsSync(path.join(probeBin,'herdr-trello.exe')))fs.unlinkSync(path.join(probeBin,'herdr-trello.exe'));fs.writeFileSync(recordFile,JSON.stringify(v2)+'\n');

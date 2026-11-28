@@ -16,6 +16,7 @@ export function build(root = project) {
   for (const [dest, source] of Object.entries(config.files)) {
     safeRelative(dest); safeRelative(source);
     let bytes = fs.readFileSync(path.join(root, source));
+    if(dest==='scripts/trello-launchers.mjs')bytes=Buffer.from(bytes.toString().replace("'../src/plugins/trello/credentials.cjs'","'../lib/trello/credentials.cjs'"));
     // hc's Windows remote exec quotes the entire node -e source. Package
     // large, built-ins-only workers as deterministic gzip wrappers so both
     // local and remote calls stay well below CreateProcess's 32K limit.

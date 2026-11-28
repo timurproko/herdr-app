@@ -221,8 +221,9 @@ changed Core sessions and unsupported shell arrangements are refused.
 
 An administrator/elevated SSH login currently remains refused **before any Core
 pipe connection, READY, installation, owner action or credential dispatch**.
-Same-user proof alone is insufficient: protected elevated output and real
-elevated-writer/non-elevated-reader storage proof are not yet complete. There is
+Same-user proof alone is insufficient: protected-output code is implemented,
+but its elevated creation behavior and real elevated-writer/non-elevated-reader
+storage proof are not yet verified. There is
 no bypass setting. Connect without elevation as the Core user and press Check,
 or configure locally as that normal user; local setup does not unblock the
 current elevated SSH connection. Unix root remains unsupported.
@@ -278,9 +279,33 @@ second one. For direct `node <installed-runtime>/lib/trello/cli.cjs` invocation,
 the home is explicit `--home`, otherwise nonempty `HERDR_APP_HOME`, otherwise
 `~/.config/herdr-app`. Private files live at
 `.customizations/trello/{credentials,policy}.json` within that home. Unix stores
-use 0700/0600; Windows uses a verified current-user ACL (OS administrators remain
-administrators). Linked paths, checkout-local stores and unsafe/unverifiable
-permissions are refused. Build/deploy never provision credentials.
+use 0700/0600. Windows private directories and all six record types require the
+current user SID as owner, protected ACL inheritance, an explicit effective
+FullControl grant for that user, no deny entries and no grants to other ordinary
+users. SYSTEM and Administrators remain trusted OS principals. New private locks
+and atomic replacement files receive this protection while empty, before any
+credential contents are written; final files are checked again after publication.
+Existing inherited, insufficient, overbroad or wrong-owner ACLs are refused,
+not automatically repaired. Linked paths, checkout-local stores and unverifiable
+permissions are also refused. Build/deploy never provision credentials.
+
+`tests/trello-private-acl.test.mjs` exercises these rules on real disposable
+Windows storage with the current token. A non-elevated run is not evidence of an
+elevated writer or of a same-SID reader in a separate normal token. The elevated
+SSH gate stays closed until the full two-token installed-lifecycle proof is
+complete; this private-store regression alone cannot authorize elevated setup.
+
+The Trello-only installer and owned launcher writer reuse the same Windows ACL
+implementation for runtime/help, records/backups, locks and atomic replacements.
+New output directories are user-owned and protected. Existing shared parents are
+checked for current-user ownership and trusted effective grants without changing
+their inheritance or ACLs; unrelated output is not recursively secured. Existing
+unsafe target files, including legacy inherited ACLs, are refused even when their
+content hashes match ownership records. Update/rollback replaces only still-owned
+bytes through protected temporary files; it does not repair unsafe legacy output.
+A normal-user full deployment is not proof that all older output already satisfies
+these stricter Trello-only update checks. A refusal needs explicit local inspection,
+not a blind install retry or an automatic ACL migration.
 
 Add canonical 24-character lowercase board IDs explicitly:
 
@@ -501,7 +526,7 @@ race or prevent another same-user process from using the token directly.
 | INPUT | Unknown command/field, invalid ID/date/position or invalid/oversized JSON; use help and correct input |
 | STORE_MISSING | A private setup file is missing; status distinguishes absent credentials from incomplete policy without pretending the account vanished |
 | STORE_MALFORMED | Invalid private JSON/schema; inspect locally, never paste secrets into errors or chat; no automatic replacement |
-| STORE_PERMISSIONS | Wrong owner or another user has access; restrict storage before continuing |
+| STORE_PERMISSIONS | Wrong owner, inherited/insufficient ACL or another user's access; restore the documented private permissions before continuing |
 | STORE_PERMISSION_CHECK | Permission tooling could not verify storage; check ACL tooling, not credential setup |
 | STORE_IN_CHECKOUT / STORE_UNSAFE_PATH | Checkout-local, linked, non-regular or multiply linked storage is refused |
 | STORE_BUSY / STORE_IO | Active setup lock or filesystem failure; inspect the operation/access before an explicit retry |

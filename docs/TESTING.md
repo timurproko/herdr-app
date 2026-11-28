@@ -587,6 +587,39 @@ directory: production setup intentionally refuses any store inside a checkout,
 including an ignored `.artifacts/` under one. Fixtures never discover/read real
 Trello credentials. These tests are not live API or native Settings UI proof.
 
+`tests/trello-private-acl.test.mjs` checks actual Windows user-SID ownership,
+protected inheritance and effective FullControl on all six private record types,
+new directories, empty locks/replacements and rotated final files. It tampers
+with inherited, insufficient and overbroad DACLs and checks refusal without
+repair, plus hard links, junctions and failed ACL tooling. Its instrumentation
+calls the real security function; no security-success stub is used. It reports
+the actual token SID/elevation and explicitly does not claim two-token proof.
+Run with `TRELLO_TEST_ROOT` pointing outside the checkout. It needs neither
+elevation nor Core/SSH/provider access; its ACL-tamper fixture changes only DACLs,
+not audit rules or process privileges. A normal-token pass cannot unlock the
+remaining elevated-SSH gate.
+
+`tests/trello-output-acl.test.mjs` exercises the real Trello-only installer,
+canonical ACL implementation and owned launcher writer on disposable Windows
+storage: install/update/rollback, user ownership/protected output directories,
+runtime/help, records/backups, untouched private bytes/shared ancestor ACLs, and
+unsafe/hard-linked output refusal before publication. This is current-token proof,
+not an elevated-write/normal-read result.
+
+The opt-in `tests/features/trello-elevated-storage.mjs` has separate `--writer ROOT`
+and `--reader ROOT` phases. Supply the same absolute disposable root outside the
+checkout, first from an already-authorized elevated Windows shell and then from
+that SID/profile's normal shell. The writer refuses an existing root, installs and
+updates real runtime/launchers, saves fake credentials only through protected final
+storage, exercises owner account/board/access actions and records its actual token.
+The reader checks a matching SID/profile, runs the installed native shim and CLI,
+reads applied board/access state, changes controls and removes the fake account.
+Both audit actual ACLs; public receipts remain in the supplied root. There are no
+security-success stubs, real provider calls, Core/SSH operations, token-switching,
+UAC prompts or scheduled tasks. A missing/wrong token is a blocking exit 2 before
+storage work, not a passing skipped test. A syntax check or normal-token refusal
+is not a completed two-token proof and does not permit lifting the SSH gate.
+
 ### Trello Settings setup
 
 `tests/plugin-transient-forms.test.mjs` exercises the actual shared renderer with a
