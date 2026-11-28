@@ -121,9 +121,16 @@ pending facts; disconnected machines do not contribute notification dots.
 
 The ordinary requirement Update and Updates' batch share `plugins-operations.js`:
 check, captured context, fix callback, settling recheck and update-action ownership.
-`plugins-updates.js` owns discovery/connected-machine projection and batch ordering;
-the Settings section uses existing row/heading/button components. Check tickets
-reject older result publications across entrypoints. Runtime availability, read tickets,
+`plugins-updates.js` owns discovery/connected-machine projection and batch ordering.
+Settings Updates renders one **herdr-app-plugins** row directly after **herdr-app-custom**,
+using the same row and check-action slot, without a Plugins heading or machine block.
+A complete successful discovery supplies the local checked-at time and **Check now**;
+confirmed availability names plugins/machines and offers **Update**. Checks, progress,
+results and named failures share that row's bounded two-line status. Unknown or failed
+checks cannot renew successful check time or confirm currency. Check tickets
+reject older result publications across entrypoints; expired 90-second discovery
+leases release row actions and reject late replies. The existing Settings feedback
+cadence redraws expiry even when the initiating owner is gone, without another timer. Runtime availability, read tickets,
 progress and uncertain-action guards use `custom.plugin-updates`,
 `custom.plugin-update-reads` and `custom.plugin-update-actions`, outside portable
 preferences. A successful command still needs a fresh authoritative check to clear
@@ -381,16 +388,17 @@ in the Spaces sidebar (Crew: the space running its coordinator), drawn like a pa
 role pill. Synchronous and cheap: it runs on every draw, from live data only (`panes()`,
 `terminals()` through the plugin API). Only enabled plugins are asked; at most 3 tags each.
 
-## Existing-session group priority
+## Agents Space-mode ordering
 
-`agentGroupFirst(group, {terminals})` is a pure metadata contribution for the grouped
-Agents panel. The registry asks declarations, including disabled ones because turning
-a plugin off does not end existing sessions. Providers must use only the supplied
-snapshot: no reads, writes or action authority. Agents stably partitions complete group
-objects, promoting marked groups without changing member order, ids, folds, counts,
-selection or drag handlers. Crew marks groups containing a live terminal whose exact
-address matches a member and whose coordinator-launch metadata is present. Group names
-never establish a role. Priority mode retains its existing ordering.
+Group agents by: Space follows the displayed Spaces order, machine by machine,
+without a coordinator-priority contribution. Agents reuses the pure connected-space
+projection and existing `pluginWorkspaceLinks({presentation:true})` facts, without
+starting provider work or granting native action authority. Pinned agents keep their
+separate leading section. Same-name groups can combine within one machine, anchored
+to their earliest represented space, but never across machine blocks. Native reorders
+update the projection while group folds/counts/navigation remain independently owned.
+Group agents by: Priority retains its exact existing ordering and does not request
+attachment presentation facts. The former `agentGroupFirst` contribution is removed.
 
 ## A page of its own
 
