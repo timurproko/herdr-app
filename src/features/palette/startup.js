@@ -32,7 +32,7 @@ export function initPalettePolicy(owner,cx){
         const io={
           guard:async()=>{
             if(!live())throw Error('Repair superseded');
-            const result=await exec('node',[`${home}/.customizations/runtime/scripts/palette-policy.mjs`,'inspect',home],{on:null,timeout:10000});
+            const result=await exec('node',[`${home}/.customizations/runtime/scripts/palette-policy.mjs`,'inspect',home],{on:null,timeout:10000,read:true});
             if(!live())throw Error('Repair superseded');
             if(result.code!==0){let detail='';try{detail=JSON.parse(result.stderr).error;}catch{}throw Error(detail?.startsWith('Palette repair waits')||detail?.startsWith('Owned palette capabilities unavailable:')?detail:'Owned palette validation failed; check customization ownership');}
             const validation=JSON.parse(result.stdout);

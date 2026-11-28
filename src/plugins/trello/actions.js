@@ -106,13 +106,13 @@ async function invoke(cx, action, expected, extra = {}) {
   return d;
 }
 async function readStatus(cx) {
-  if (!reads.has(cx)) reads.set(cx, exec('node', [`${appHome()}/.customizations/runtime/lib/private-actions/trello-transport.cjs`, '--status', appHome(), JSON.stringify(cx.machine ?? null)], {timeout: 60000}).then(r => { const result=JSON.parse(r.stdout);rememberGlobal(cx,result);return result; }));
+  if (!reads.has(cx)) reads.set(cx, exec('node', [`${appHome()}/.customizations/runtime/lib/private-actions/trello-transport.cjs`, '--status', appHome(), JSON.stringify(cx.machine ?? null)], {timeout: 60000,read:true,current:()=>cx.isCurrent?.()!==false}).then(r => { const result=JSON.parse(r.stdout);rememberGlobal(cx,result);return result; }));
   return reads.get(cx);
 }
 export async function runtimeStatus(cx = {}) {
   if (checking()) return {status: 'recommended', statusLabel: 'Check in app', fix: null};
   try {
-    const probe = () => exec('node', [`${appHome()}/.customizations/runtime/lib/private-actions/trello-transport.cjs`, '--probe', appHome(), JSON.stringify(cx.machine ?? null)], {timeout: 60000});
+    const probe = () => exec('node', [`${appHome()}/.customizations/runtime/lib/private-actions/trello-transport.cjs`, '--probe', appHome(), JSON.stringify(cx.machine ?? null)], {timeout: 60000,read:true,current:()=>cx.isCurrent?.()!==false});
     const r = await (cx.request ? cx.request(probe, {timeout: 62000}) : probe());
     const result = JSON.parse(r.stdout); rememberGlobal(cx, result);
     if (!result.ok) throw Object.assign(Error(safeErrors[result.error?.code] ?? 'Runtime check failed.'), {code: result.error?.code});

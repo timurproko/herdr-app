@@ -74,7 +74,7 @@ export class CIFix {
       &&targetReady(target,identity,states);
     const gh=async endpoint=>{
       if(!live())return null;
-      const result=await exec('gh',['api',endpoint],{cwd:options.root,on:options.on,timeout:15000});
+      const result=await exec('gh',['api',endpoint],{cwd:options.root,on:options.on,timeout:15000,read:true,current:live});
       if(!live())return null;
       if(result.code!==0)throw Error('GitHub verification failed.');
       return result.stdout;

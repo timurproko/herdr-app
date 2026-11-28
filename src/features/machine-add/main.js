@@ -26,7 +26,7 @@ async function includeFiles(value) {
       files.push(p);
       continue;
     }
-    const r = await exec("sh", ["-c", 'for f in $1; do [ -f "$f" ] && printf "%s\\n" "$f"; done', "sh", p]).catch(() => null);
+    const r = await exec("sh", ["-c", 'for f in $1; do [ -f "$f" ] && printf "%s\\n" "$f"; done', "sh", p], {read:true}).catch(() => null);
     files.push(...(r?.stdout ?? "").split("\n").filter(Boolean));
   }
   return files;
@@ -138,7 +138,7 @@ export default class MachineAdd extends View {
   async checkMac(target) {
     const m = this.added.find((x) => x.target === target || x.name === target);
     if (!m) return;
-    const r = await exec("sh", ["-c", 'uname; command -v herdr-core || echo "$HOME/.local/bin/herdr-core"'], { on: m.name }).catch(() => null);
+    const r = await exec("sh", ["-c", 'uname; command -v herdr-core || echo "$HOME/.local/bin/herdr-core"'], { on: m.name, read:true }).catch(() => null);
     const [os, core] = (r?.stdout ?? "").trim().split("\n");
     if (os === "Darwin") this.macs[target] = { name: m.name, core: core ?? "~/.local/bin/herdr-core" };
   }

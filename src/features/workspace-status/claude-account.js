@@ -19,7 +19,7 @@ export class ClaudeAccount {
     const source=await readTextFile(`${appHome()}/mods/custom-workspace-status/session-account.cjs`);
     if (!source) throw Error('The Claude account worker is missing. Reinstall Custom.');
     const request={action,terminal:opening.address.split('/').at(-1),session:opening.session,scope:opening.control?'isolated':'shared',current:opening.current,...extra};
-    const result=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify(request)],{on:opening.machine??null,timeout:action==='switch'&&!opening.control?120000:15000});
+    const result=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify(request)],{on:opening.machine??null,timeout:action==='switch'&&!opening.control?120000:15000,read:action==='list',current:()=>this.opening===opening});
     let value;try {value=JSON.parse(result.stdout);}catch {throw Error('Cannot reach the Claude account helper. Node and hc are required on that machine.');}
     if(result.code!==0 || value.error) throw Error(value.error??'Cannot access the Claude session.');
     return value;

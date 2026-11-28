@@ -18,7 +18,7 @@ export async function prepareProfile(cx){
  if(!enabled){
   let cleanup=shared(key+'.hosts')?.[hostKey(cx.machine)]===true;
   try{
-   const probe=await exec('node',['-e',ownershipProbe,cx.machine==null?appHome():''],{on:cx.machine??null,timeout:10000});
+   const probe=await exec('node',['-e',ownershipProbe,cx.machine==null?appHome():''],{on:cx.machine??null,timeout:10000,read:true,current:()=>cx.isCurrent?.()!==false});
    const value=probe.code===0?JSON.parse(probe.stdout):null;
    if(typeof value?.owned==='boolean')cleanup=value.owned;
   }catch{ /* A never-announced disabled plugin cannot become a launch prerequisite. */ }

@@ -23,8 +23,8 @@ export const LIST_SCRIPT = [
 ].join('\n');
 
 // { path, parent, dirs }: path '' is the list of drives, parent null means no way up.
-export async function listFolder(machine, path) {
-  const r = await exec('powershell', ['-NoProfile', '-NonInteractive', '-Command', `${LIST_SCRIPT} ${psQuote(path)}`], { on: machine, timeout: 20000 });
+export async function listFolder(machine, path, options={}) {
+  const r = await exec('powershell', ['-NoProfile', '-NonInteractive', '-Command', `${LIST_SCRIPT} ${psQuote(path)}`], { on: machine, timeout: 20000, read:true, ...options });
   if (r.code !== 0) throw new Error(String(r.stderr || 'Cannot list that folder.').trim().split(/\r?\n/)[0].slice(0, 200));
   const out = JSON.parse(String(r.stdout || '{}').trim() || '{}');
   const dirs = Array.isArray(out.dirs) ? out.dirs : out.dirs ? [out.dirs] : [];
@@ -66,7 +66,7 @@ function browse(view, cx, path, fallback = null) {
   b.loading = true; b.error = null;
   cx.spawn(async (cx) => {
     try {
-      const listed = await listFolder(b.machine, path);
+      const listed = await listFolder(b.machine, path, {current:()=>view.folderBrowser===b&&b.serial===serial,sleep:ms=>cx.sleep(ms)});
       if (view.folderBrowser !== b || b.serial !== serial) return;
       Object.assign(b, listed, { loading: false });
     } catch (e) {

@@ -224,7 +224,7 @@ export default class Changes extends View {
       if (!current()) return;
       let completed=false;
       try {
-        const top = await exec('git', ['rev-parse', '--show-toplevel'], { cwd, on, timeout: 15000 });
+        const top = await exec('git', ['rev-parse', '--show-toplevel'], { cwd, on, timeout: 15000, read:true, current, sleep:ms=>cx.sleep(ms) });
         if (!current()) return;
         const abnormal = top.timed_out || top.timedOut || top.signal || top.code < 0 || top.code >= 0x80000000;
         const root = !abnormal && top.code === 0 ? top.stdout.trim() : null;
@@ -242,7 +242,7 @@ export default class Changes extends View {
         if (root) {
           // Resolve in the terminal's live folder/worktree, not the space's
           // launch folder. Detached HEAD has no related branch to highlight.
-          const head = await exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000 }).catch(() => null);
+          const head = await exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000, read:true, current, sleep:ms=>cx.sleep(ms) }).catch(() => null);
           if (!current()) return;
           if (head && !head.timed_out && !head.timedOut && !head.signal && [0,1].includes(head.code)) {
             this.branch = head.code === 0 ? head.stdout.trim() || null : null;
@@ -313,7 +313,7 @@ export default class Changes extends View {
     request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});
     cx.spawn(async cx => {
       try {
-        const screen = await Promise.resolve().then(()=>hc(['read', target.terminal, '--json', '--lines', '0'])).catch(() => null);
+        const screen = await Promise.resolve().then(()=>hc(['read', target.terminal, '--json', '--lines', '0'],{read:true,current:()=>sidebarPanelEnabled('changes')&&this.agentRequest===request&&this.context===context&&agentKey(location())===selection,sleep:ms=>cx.sleep(ms)})).catch(() => null);
         if (!sidebarPanelEnabled('changes') || this.agentRequest !== request || this.context !== context || key() !== context || agentKey(location()) !== selection) return;
         if(screen?.code!==0 || screen.timed_out || screen.timedOut || screen.signal){failed();return;}
         this.agentRetry=null;
@@ -1560,7 +1560,7 @@ export default class Changes extends View {
         `Add-Type '[System.Runtime.InteropServices.DllImport("user32.dll")]public static extern bool SystemParametersInfo(uint a,uint b,out int c,uint d);' -Name GitMotion -Namespace Native;$enabled=0;if(![Native.GitMotion]::SystemParametersInfo(0x1042,0,[ref]$enabled,0)){exit 1};if($enabled -eq 0){'true'}else{'false'}`]
         :platform==='macos'?['read','com.apple.universalaccess','reduceMotion']:['get','org.gnome.desktop.interface','enable-animations'];
       try {
-        const result=await exec(command,args,{timeout:5000});
+        const result=await exec(command,args,{timeout:5000,read:true,current:()=>!this.renderClosed});
         if(this.renderClosed||!this.shown()||!this.motionObserved)return;
         const value=result?.stdout?.trim();
         if(result?.code===0&&['true','false','0','1'].includes(value))this.motionReduced=platform==='linux'?value==='false':['true','1'].includes(value);

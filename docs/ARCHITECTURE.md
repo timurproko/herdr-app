@@ -133,6 +133,26 @@ Only opaque token/expiry metadata lives in `custom.exec.admission`; commands, pa
 credentials, outputs and replay payloads never do. Existing preference allowlists do
 not export this scheduler state. Build and temporary-mod packaging include the helper.
 
+`exec(command,args,{read:true,current,done,signal,sleep,coalesce,key,...native})`
+opts a verified read into queuing/coalescing and quiet capacity retries. The metadata is
+consumed by the facade; native receives only cwd, on and its finite timeout. `current`
+is rechecked before dispatch and publication. Matching current reads share a flight
+within their mod graph; route, cwd, payload, timeout and optional key must match.
+`coalesce:false` preserves a deliberately fresh read. Independent mod graphs still
+share the App reservation budget. hc's safe read/get/ls and machine-ls verbs use read
+semantics; hc exec requires explicit classification from its read-only caller.
+
+Git page/targeted/aggregate reads forward their effective surviving-subscriber guard;
+root, branch, footer, notice and action-time identity reads carry captured generations.
+Files batched listings/marks, Settings folder browsers, Crew checks/fleet/project lists,
+Usage collection, profile catalogs, status branches, palette metadata and update status
+use the same read contract. Existing domain controllers keep their single-flight and
+one-catch-up rules; no scheduler wake may admit a collapsed Git group. Profile catalogs
+remain machine-scoped services, not disposable popup reads. Confirmed recycle, launch,
+setup, reset, access-policy and native-management operations remain non-coalesced
+actions: identical commands never imply permission to replay them. Retiring an owner
+stops queued reads and follow-ups, not its already-dispatched native process.
+
 Herdr 0.1.16's public SDK, commands and stock provenance are reviewed in
 [the compatibility record](HERDR-0.1.16-REVIEW.md). The separate tab-move document review below also permits App 0.1.16; neither
 review opts in additional native patches.

@@ -6,17 +6,17 @@ import {updateNoticeState} from './notice-state.js';
 import {addedRepositories,saveAddedRepositories,changeAddedRepositories} from './added-repositories.js';
 const rounds=new WeakMap();
 function once(cx,key,fn){let memo=rounds.get(cx);if(!memo)rounds.set(cx,memo=new Map());if(!memo.has(key))memo.set(key,fn());return memo.get(key);}
-export async function worker(script,args=[],timeout=30000){
-  const r=await exec('node',[pluginFile('git',script),...args],{timeout});
+export async function worker(script,args=[],timeout=30000,options={}){
+  const r=await exec('node',[pluginFile('git',script),...args],{timeout,...options});
   try{return JSON.parse(r.stdout);}catch{return {status:'error',detail:'Setup could not start. Check Node.js and try again.'};}
 }
 const file=()=>credentialPath(appHome());
-export const setup=(mode,cx,repo=cx.setting('repository')??'',githubAccount=cx.setting('githubAccount')??'')=>worker('setup.cjs',[mode,file(),cx.setting('relay')??'',repo,githubAccount],mode==='repositories'?120000:mode==='set-repositories'?600000:30000);
-export const cloud=(mode,account='',timeout=30000)=>worker('cloudflare.cjs',[mode,file(),account],timeout);
+export const setup=(mode,cx,repo=cx.setting('repository')??'',githubAccount=cx.setting('githubAccount')??'')=>worker('setup.cjs',[mode,file(),cx.setting('relay')??'',repo,githubAccount],mode==='repositories'?120000:mode==='set-repositories'?600000:30000,{read:['guide','credentials','relay','repositories'].includes(mode),current:()=>cx.isCurrent?.()!==false});
+export const cloud=(mode,account='',timeout=30000)=>worker('cloudflare.cjs',[mode,file(),account],timeout,{read:mode==='status'});
 export const cloudState=cx=>once(cx,'cloud',()=>cloud('status'));
-export const githubAccounts=cx=>once(cx,'github',()=>worker('github.cjs',['accounts']));
+export const githubAccounts=cx=>once(cx,'github',()=>worker('github.cjs',['accounts'],30000,{read:true,current:()=>cx.isCurrent?.()!==false}));
 // The same accounts, each probed for at least one repository it can administer.
-export const repositoryAccounts=cx=>once(cx,'github-repositories',()=>worker('github.cjs',['repository-accounts'],60000));
+export const repositoryAccounts=cx=>once(cx,'github-repositories',()=>worker('github.cjs',['repository-accounts'],60000,{read:true,current:()=>cx.isCurrent?.()!==false}));
 export const relayState=cx=>once(cx,'relay',()=>setup('relay',cx));
 export async function requireReady(result){if(result.status!=='ready')throw Error(result.detail||'Setup did not finish.');return result;}
 export async function createCredentials(cx){const result=await requireReady(await setup('create',cx));updateNoticeState(cx.setting('relay')??'');return result;}

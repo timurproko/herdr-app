@@ -30,7 +30,7 @@ const admitExec=createExecAdmission({read:key=>call('shared',[key]),write:(key,v
 export const exec = (command,args=[],options={}) => admitExec(([name,argv],nativeOptions)=>call('exec',[name,argv,nativeOptions]),[command,[...args]],options);
 // hc also runs a program on the native side. Include it in the same budget;
 // retain its native one-argument API and built-in finite 30-second deadline.
-export const hc = (args,options={}) => admitExec(([argv])=>call('hc',[argv]),[[...args]],{...options,timeout:30000});
+export const hc = (args,options={}) => admitExec(([argv])=>call('hc',[argv]),[[...args]],{read:['read','get','ls'].includes(args[0]) || args[0]==='machine'&&args[1]==='ls',...options,timeout:30000});
 export const home = (...args) => call('home', args);
 export const appHome = (...args) => call('appHome', args);
 export const checking = (...args) => call('checking', args);

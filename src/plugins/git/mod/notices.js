@@ -31,7 +31,7 @@ export class GitNotices {
       if(!this.active||this.serial!==serial)return;
       let result;try{
         const args=[pluginFile('git','setup.cjs'),mode,credentialPath(appHome()),relay,repository??'',account];
-        const read=()=>exec('node',args,{timeout:45000});
+        const read=()=>exec('node',args,{timeout:45000,read:true,current:()=>this.active&&this.serial===serial,sleep:ms=>cx.sleep(ms)});
         const r=mode==='notice'?await read():await gitReads(exec).read(args,repository,{credentialScope:account,current:()=>this.active&&this.serial===serial},read);
         result=JSON.parse(r.stdout);
       }catch(error){result=quietRead(error)?{}:mode==='notice'?{setup:'missing'}:{};}

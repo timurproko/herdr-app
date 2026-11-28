@@ -50,14 +50,14 @@ function visibleFiles(node) {
   return children.some(visibleFiles);
 }
 
-export async function directory(path, on) {
+export async function directory(path, on, options={}) {
   const windowsDirectory = async () => {
     // Windows PowerShell otherwise uses the console code page; exec decodes UTF-8.
     // Links keep directory attributes even when dangling; check their target.
     // Other reparse points (OneDrive's folders) have no LinkType and are folders.
     // PowerShell reads curly single quotes as quotes too, so they're doubled like '.
     // Probe just one child, including hidden/.git entries; unreadable stays unknown.
-    const r = await exec("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); & { param($p) @(Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Where-Object Name -ne '.git' | Select-Object -First 501 | ForEach-Object { $d=($_.PSIsContainer -and (-not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not $_.LinkType -or ($_.Target -and [IO.Directory]::Exists(([IO.Path]::Combine([IO.Path]::GetDirectoryName($_.FullName), $_.Target[0])))))); $content=$null; if ($d) { $it=$null; try { $it=[IO.Directory]::EnumerateFileSystemEntries($_.FullName).GetEnumerator(); $content=$it.MoveNext() } catch {} finally { if ($it -is [IDisposable]) { $it.Dispose() } } }; @{ name=$_.Name; dir=$d; hasContent=$content } }) | ConvertTo-Json -Compress } '" + path.replace(/['‘’‚‛]/g, "$&$&") + "'"], { on });
+    const r = await exec("powershell", ["-NoProfile", "-Command", "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); & { param($p) @(Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Where-Object Name -ne '.git' | Select-Object -First 501 | ForEach-Object { $d=($_.PSIsContainer -and (-not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not $_.LinkType -or ($_.Target -and [IO.Directory]::Exists(([IO.Path]::Combine([IO.Path]::GetDirectoryName($_.FullName), $_.Target[0])))))); $content=$null; if ($d) { $it=$null; try { $it=[IO.Directory]::EnumerateFileSystemEntries($_.FullName).GetEnumerator(); $content=$it.MoveNext() } catch {} finally { if ($it -is [IDisposable]) { $it.Dispose() } } }; @{ name=$_.Name; dir=$d; hasContent=$content } }) | ConvertTo-Json -Compress } '" + path.replace(/['‘’‚‛]/g, "$&$&") + "'"], { on, ...options, read:true });
     if (r.code !== 0) throw new Error(r.stderr || "Cannot list this folder");
     const result = JSON.parse(r.stdout || "[]");
     return Array.isArray(result) ? result : [result];
@@ -65,7 +65,7 @@ export async function directory(path, on) {
   if ((!on && window()?.platform === "windows") || /^[A-Za-z]:[\\/]|^\\\\/.test(path)) return windowsDirectory();
   const script = 'n=0; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; name=${p##*/}; [ "$name" = .git ] && continue; if [ -d "$p" ]; then kind=d; if [ -r "$p" ] && [ -x "$p" ]; then kind=d0; for child in "$p"/* "$p"/.[!.]* "$p"/..?*; do [ -e "$child" ] || [ -L "$child" ] || continue; kind=d1; break; done; fi; else kind=f; fi; printf "%s\\0%s\\0" "$kind" "$name"; n=$((n+1)); [ "$n" -gt 500 ] && break; done; test -d "$1"';
   let r;
-  try { r = await exec("sh", ["-c", script, "files", path], { on }); }
+  try { r = await exec("sh", ["-c", script, "files", path], { on, ...options, read:true }); }
   catch (e) {
     if (on && String(e).includes("cannot start sh: program not found")) return windowsDirectory();
     throw e;
@@ -79,14 +79,14 @@ export async function directory(path, on) {
 // Several folders in one request: one PowerShell or sh process (one SSH round trip
 // for a remote space) instead of one per folder. Answers in the order asked, each
 // { entries } or { error }; a single folder goes through directory() unchanged.
-export async function directories(paths, on) {
+export async function directories(paths, on, options={}) {
   if (paths.length < 2) {
-    return Promise.all(paths.map(path => directory(path, on).then(entries => ({ entries }), e => ({ error: String(e?.message ?? e) }))));
+    return Promise.all(paths.map(path => directory(path, on, options).then(entries => ({ entries }), e => ({ error: String(e?.message ?? e) }))));
   }
   const windowsDirectories = async () => {
     // Same listing as directory()'s, per folder, with failures kept per folder.
     const list = "@(Get-ChildItem -LiteralPath $p -Force -ErrorAction Stop | Where-Object Name -ne '.git' | Select-Object -First 501 | ForEach-Object { $d=($_.PSIsContainer -and (-not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not $_.LinkType -or ($_.Target -and [IO.Directory]::Exists(([IO.Path]::Combine([IO.Path]::GetDirectoryName($_.FullName), $_.Target[0])))))); $content=$null; if ($d) { $it=$null; try { $it=[IO.Directory]::EnumerateFileSystemEntries($_.FullName).GetEnumerator(); $content=$it.MoveNext() } catch {} finally { if ($it -is [IDisposable]) { $it.Dispose() } } }; @{ name=$_.Name; dir=$d; hasContent=$content } })";
-    const r = await exec("powershell", ["-NoProfile", "-Command", `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); & { ConvertTo-Json -Compress -Depth 5 -InputObject @(foreach ($p in $args) { try { @{ entries = ${list} } } catch { @{ error = $_.Exception.Message } } }) } ${paths.map(psQuote).join(" ")}`], { on });
+    const r = await exec("powershell", ["-NoProfile", "-Command", `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); & { ConvertTo-Json -Compress -Depth 5 -InputObject @(foreach ($p in $args) { try { @{ entries = ${list} } } catch { @{ error = $_.Exception.Message } } }) } ${paths.map(psQuote).join(" ")}`], { on, ...options, read:true });
     if (r.code !== 0) throw new Error(r.stderr || "Cannot list these folders");
     const result = JSON.parse(r.stdout || "[]");
     return paths.map((_, i) => {
@@ -99,7 +99,7 @@ export async function directories(paths, on) {
   // Each folder starts with an "@" record (ok or missing), then directory()'s kind/name pairs.
   const script = 'for d in "$@"; do if [ -d "$d" ]; then printf "@\\0ok\\0"; else printf "@\\0missing\\0"; continue; fi; n=0; for p in "$d"/* "$d"/.[!.]* "$d"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; name=${p##*/}; [ "$name" = .git ] && continue; if [ -d "$p" ]; then kind=d; if [ -r "$p" ] && [ -x "$p" ]; then kind=d0; for child in "$p"/* "$p"/.[!.]* "$p"/..?*; do [ -e "$child" ] || [ -L "$child" ] || continue; kind=d1; break; done; fi; else kind=f; fi; printf "%s\\0%s\\0" "$kind" "$name"; n=$((n+1)); [ "$n" -gt 500 ] && break; done; done';
   let r;
-  try { r = await exec("sh", ["-c", script, "files", ...paths], { on }); }
+  try { r = await exec("sh", ["-c", script, "files", ...paths], { on, ...options, read:true }); }
   catch (e) {
     if (on && String(e).includes("cannot start sh: program not found")) return windowsDirectories();
     throw e;
@@ -213,7 +213,7 @@ export default class Files extends View {
   // reports the first failure (as one folder's read always did).
   async loadFolders(paths, context) {
     const { on, cwd: root } = context;
-    const results = await directories(paths.map(path => path ? `${root}/${path}` : root), on);
+    const results = await directories(paths.map(path => path ? `${root}/${path}` : root), on, {current:()=>this.current(context)});
     let failure = null;
     paths.forEach((path, i) => {
       if (results[i]?.error != null) failure ??= results[i].error;
@@ -233,12 +233,12 @@ export default class Files extends View {
   async loadMarks(context) {
     const { cwd, on } = context;
     this.marksAt = Date.now();
-    const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on }).catch(() => null);
+    const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on, read:true, current:()=>this.current(context) }).catch(() => null);
     if (!this.current(context)) return;
     const marks = {};
     if (top?.code === 0) {
       // Keep status read-only: no optional index locks or fsmonitor process.
-      const status = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { cwd, on }).catch(() => null);
+      const status = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { cwd, on, read:true, current:()=>this.current(context) }).catch(() => null);
       if (status?.code === 0) for (const entry of status.stdout.split("\0").filter(Boolean).slice(0, TOTAL)) {
         const xy = entry.slice(0, 2);
         marks[`${top.stdout.trim()}/${entry.slice(3)}`] = xy === "??" || xy.includes("A") ? "A" : xy.includes("U") ? "U" : xy.includes("D") ? "D" : "M";

@@ -9,7 +9,7 @@ async function request(owner, action, force = false, invalidate = false, authori
   const expiredLaunch = pending && Number.isFinite(pending.deadline) && pending.deadline < Date.now()
     ? { started: pending.started, deadline: pending.deadline, ticket: pending.ticket, previousToken: pending.previousToken } : null;
   const reply = await exec('node', [`${appHome()}/mods/${owner.customUpdateMod}/update-worker.cjs`, JSON.stringify({ action, home: appHome(), force, invalidate,
-    ...(expiredLaunch ? { expiredLaunch } : {}), ...(['retry', 'recover'].includes(action) ? authorization : {}) })], { on: null, timeout: 22000 });
+    ...(expiredLaunch ? { expiredLaunch } : {}), ...(['retry', 'recover'].includes(action) ? authorization : {}) })], { on: null, timeout: 22000, read:['status','check'].includes(action), current:()=>!owner.customUpdateClosed });
   let value;
   try { value = JSON.parse(reply.stdout); } catch { throw Error('Update status unavailable. Check now.'); }
   if (reply.code !== 0 || value.error) throw Error(value.error || 'Update status unavailable. Check now.');

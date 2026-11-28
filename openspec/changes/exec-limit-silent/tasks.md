@@ -8,9 +8,9 @@
 
 ## 2. Superseded queued reads stop and equivalent read demand coalesces
 
-- [ ] 2.1 Connect Git root/branch/footer/page/targeted/safety and aggregate read guards to common admission; verify navigation, hide, disable and collapse discard queued work and preserve PR #119 behavior.
-- [ ] 2.2 Audit and classify remaining exec producers including Files, Settings, Crew/fleet, Usage, profiles, status, updates and explicit-action wrappers; verify representative local/remote lifetime guards and unchanged action authorization.
-- [ ] 2.3 Coalesce equivalent reads with captured route/args and preserve bounded controller catch-up without joining actions; verify burst demand, independent subscribers, cancelled reads and late replies and document the read/action API.
+- [x] 2.1 Connect Git root/branch/footer/page/targeted/safety and aggregate read guards to common admission; verify navigation, hide, disable and collapse discard queued work and preserve PR #119 behavior.
+- [x] 2.2 Audit and classify remaining exec producers including Files, Settings, Crew/fleet, Usage, profiles, status, updates and explicit-action wrappers; verify representative local/remote lifetime guards and unchanged action authorization.
+- [x] 2.3 Coalesce equivalent reads with captured route/args and preserve bounded controller catch-up without joining actions; verify burst demand, independent subscribers, cancelled reads and late replies and document the read/action API.
 
 ## 3. Capacity pressure stays quiet for reads and never automatically replays actions
 

@@ -26,7 +26,7 @@ export async function privateAction(target, payload, context = {}) {
   context.onCancel?.(() => { cancelled = true; if (socket) Promise.resolve(socket.close()).catch(() => {}); });
   const current = () => !cancelled && context.isCurrent?.() !== false;
   try {
-    const result = await exec('node', [`${appHome()}/.customizations/runtime/lib/private-actions/bridge.cjs`, '--start', appHome(), target, JSON.stringify({machine: context.machine ?? null, ...(context.privateDestination ? {binding: context.privateDestination} : {})})], { timeout: 10000 });
+    const result = await exec('node', [`${appHome()}/.customizations/runtime/lib/private-actions/bridge.cjs`, '--start', appHome(), target, JSON.stringify({machine: context.machine ?? null, ...(context.privateDestination ? {binding: context.privateDestination} : {})})], { timeout: 10000, current });
     if (!current() || result.code !== 0) throw Error('Private action unavailable');
     const address = JSON.parse(result.stdout);
     if (!Number.isInteger(address.port) || address.port < 1 || address.port > 65535 || !/^[a-f0-9]{64}$/.test(address.session) || !(address.expires > Date.now() && address.expires <= Date.now() + 60000)) throw Error('Private action unavailable');
