@@ -1,10 +1,22 @@
-import {exec, appHome, checking, shared, setShared, notify} from '../api.js';
+import {exec, appHome, checking, shared, setShared} from '../api.js';
 const key='custom.trello.discovery';
+// Diagnostic categories only: never retain process text, paths, stacks or secrets.
+const failureCodes=new Set(['INPUT','INTERNAL','STALE','DISABLED','PUBLIC_STATE_INVALID','CONTROL_CONFLICT',
+ 'DISCOVERY_CONFLICT','DISCOVERY_BUSY','STORE','STORE_MISSING','STORE_MALFORMED','STORE_PERMISSIONS',
+ 'STORE_PERMISSION_CHECK','STORE_IN_CHECKOUT','STORE_UNSAFE_PATH','STORE_BUSY','STORE_IO',
+ 'SSH_UNAVAILABLE','MACHINE_UNAVAILABLE','MACHINE_CHANGED','MACHINE_IDENTITY','MACHINE_ELEVATED','MACHINE_UNSUPPORTED',
+ 'RUNTIME_PREREQUISITE','RUNTIME_MISSING','RUNTIME_OUTDATED','RUNTIME_CONFLICT','RUNTIME_BUSY','RUNTIME_INVALID','RUNTIME_PATH','CONFIG_UNKNOWN']);
+const failureCode=code=>failureCodes.has(code)?code:'PREPARATION_UNAVAILABLE';
+const refusal=code=>Object.assign(Error('Trello preparation unavailable. Check runtime and setup in Settings.'),{code:failureCode(code)});
+function diagnostic(error){setShared(key+'.failure',error?{code:failureCode(error.code),at:Date.now()}:null);}
 function nextGeneration(){const clock=key+'.clock',value=Math.max(Date.now(),(shared(clock)??0)+1);setShared(clock,value);return value;}
 async function request(mode,machine,enabled){
- const r=await exec('node',[`${appHome()}/.customizations/runtime/lib/private-actions/trello-transport.cjs`,mode,appHome(),JSON.stringify(machine??null),String(enabled),String(nextGeneration())],{timeout:60000});
- let result;try{result=JSON.parse(r.stdout);}catch{}
- if(r.code!==0||result?.ok!==true)throw Error('Trello agent preparation failed. Check skill/launcher ownership and setup on the execution machine in Settings.');
+ let r;
+ try{r=await exec('node',[`${appHome()}/.customizations/runtime/lib/private-actions/trello-transport.cjs`,mode,appHome(),JSON.stringify(machine??null),String(enabled),String(nextGeneration())],{timeout:60000});}
+ catch{throw refusal();}
+ let result;try{result=JSON.parse(r?.stdout);}catch{}
+ if(r?.code!==0||result?.ok!==true)throw refusal(result?.error?.code);
+ if(!result.data||typeof result.data!=='object'||Array.isArray(result.data)||mode==='--prepare'&&typeof result.data.announced!=='boolean')throw refusal();
  return result.data;
 }
 // This public existence/schema probe uses ordinary Core execution, not the
@@ -14,6 +26,16 @@ const hostKey=machine=>JSON.stringify(machine??null);
 function rememberHost(machine,owned){const hosts={...(shared(key+'.hosts')??{})},id=hostKey(machine);if(owned)hosts[id]=true;else delete hosts[id];setShared(key+'.hosts',hosts);}
 export async function prepareProfile(cx){
  if(checking())return {};
+ try{
+  const result=await prepareCurrentProfile(cx);
+  if(cx.isCurrent?.()!==false)diagnostic(null);
+  return result;
+ }catch(e){
+  if(cx.isCurrent?.()!==false)diagnostic(e);
+  throw refusal(e.code); // The registry discards this optional contribution, silently.
+ }
+}
+async function prepareCurrentProfile(cx){
  const enabled=cx.enabled===true;
  if(!enabled){
   let cleanup=shared(key+'.hosts')?.[hostKey(cx.machine)]===true;
@@ -47,8 +69,9 @@ async function synchronize(enabled){
   for(const machine of result.announced??[])rememberHost(machine,true);
   for(const machine of result.cleaned??[])rememberHost(machine,false);
   setShared(key,{enabled,generation:token,phase:'done',pending:result.pending});
-  if(result.pending?.length)notify({title:'Trello agent notes pending',body:`Check ${result.pending.join(', ')} before launching agents there.`,level:'error'});
- }catch(e){if(shared(key)?.generation===token){setShared(key,{enabled,generation:token,phase:'done',pending:true});throw e;}}
+  if(!result.pending?.length)diagnostic(null);
+ }catch(e){if(shared(key)?.generation===token){setShared(key,{enabled,generation:token,phase:'done',pending:true});diagnostic(e);}}
+ // Startup/reload reconciliation is optional too: no error toast or retry loop.
 }
 export function syncLifecycle({owner,cx,enabled}){
  if(checking()||!cx?.spawn)return;

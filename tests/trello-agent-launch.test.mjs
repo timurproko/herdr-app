@@ -59,6 +59,17 @@ try{
  assert.equal(publicOwnership(),true);
  const removed=await transport.dispatch(home,{machine:null},{action:'discovery.prepare',enabled:false},()=>{},options);assert.equal(removed.ok,true);assert.ok(!fs.existsSync(path.join(userHome,'.claude/skills/herdr-trello/SKILL.md')));assert.equal(publicOwnership(),false);
  assert.equal((await transport.dispatch(home,{machine:null},{action:'discovery.prepare',enabled:true,token:'forbidden'},()=>{},options)).error.code,'INPUT');
+ // A refused capability must not grant a launch environment or overwrite skills.
+ const foreign=path.join(userHome,'.claude/skills/herdr-trello/SKILL.md');fs.mkdirSync(path.dirname(foreign),{recursive:true});fs.writeFileSync(foreign,'personal skill');
+ const conflict=await transport.dispatch(home,{machine:null},{action:'discovery.prepare',enabled:true},()=>{},options);
+ assert.equal(conflict.ok,false);assert.equal(conflict.error.code,'DISCOVERY_CONFLICT');assert.equal(conflict.data,undefined);assert.equal(fs.readFileSync(foreign,'utf8'),'personal skill');fs.unlinkSync(foreign);
+ const launcher=path.join(bin,'herdr-trello'),originalLauncher=fs.readFileSync(launcher);fs.appendFileSync(launcher,'\n# personal change');
+ const blocked=await transport.dispatch(home,{machine:null},{action:'discovery.prepare',enabled:true},()=>{},options);
+ assert.equal(blocked.ok,false);assert.equal(blocked.error.code,'DISCOVERY_CONFLICT');assert.equal(blocked.data,undefined);assert.ok(!fs.existsSync(foreign));assert.ok(fs.readFileSync(launcher,'utf8').includes('# personal change'));fs.writeFileSync(launcher,originalLauncher);
+ const uninstalled=path.join(root,'uninstalled');fs.mkdirSync(uninstalled);fs.writeFileSync(path.join(uninstalled,'shared.json'),JSON.stringify({'custom.plugins':{trello:{enabled:true}}}));
+ const unavailable=await transport.dispatch(uninstalled,{machine:null},{action:'discovery.prepare',enabled:true},()=>{},{...options,discoveryOptions:{userHome:path.join(root,'uninstalled-user')}});
+ assert.equal(unavailable.ok,false);assert.equal(unavailable.data,undefined);assert.ok(!fs.existsSync(path.join(uninstalled,'.customizations/runtime')));assert.ok(!fs.existsSync(path.join(root,'uninstalled-user/.agents/skills/herdr-trello/SKILL.md')));
+ assert.ok(!fs.existsSync(path.join(home,'.customizations/trello/credentials.json')),'Discovery never creates credentials or private grants');
  const {Store}=require('../src/plugins/trello/credentials.cjs'),controller=require('../src/services/private-actions/trello-controller.cjs');
  const privateStore=new Store(home,{security:()=>{}}),record=controller.fresh();record.hosts.push({machine:'offline',binding:{id:'remote',session:'default',principal:'a'.repeat(64),home:'b'.repeat(64)},access:'read-only',intent:record.intent});privateStore.write('controller',record);
  const all=await transport.dispatch(home,{machine:null},{action:'discovery.all',enabled:false},()=>{},{...options,storeOptions:{security:()=>{}},spawnSync:()=>({status:0,stdout:JSON.stringify({machines:[]})})});

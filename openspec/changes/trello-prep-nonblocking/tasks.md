@@ -9,7 +9,7 @@
 
 ## 2. Trello preparation retains secure refusals and quiet actionable diagnostics
 
-- [ ] 2.1 Preserve an allowlisted preparation refusal category without raw process output or a fabricated ownership diagnosis; injected hostile error fixtures must yield silence or at most one neutral sanitized note per launch.
-- [ ] 2.2 Obtain a sanitized read-only category for the original execution-machine failure where access permits, or explicitly record unavailable evidence; document whether PR #117 owns the underlying SSH remedy without changing its bootstrap, ACL or Settings setup implementation.
-- [ ] 2.3 Add or retain focused fake-home assertions that refused ownership, runtime and storage checks cannot grant preparation-provided Trello access, overwrite unknown skills, substitute a local host or alter private authorization; run only the affected launch/discovery security tests.
-- [ ] 2.4 Record the supported refusal categories, recovery through existing explicit setup and same-user ambient-access limitation in docs/TRELLO.md; validate this change with openspec validate trello-prep-nonblocking --strict and list targeted test results without claiming live pc2 or provider coverage.
+- [x] 2.1 Preserve an allowlisted preparation refusal category without raw process output or a fabricated ownership diagnosis; injected hostile error fixtures must yield silence or at most one neutral sanitized note per launch.
+- [x] 2.2 Obtain a sanitized read-only category for the original execution-machine failure where access permits, or explicitly record unavailable evidence; document whether PR #117 owns the underlying SSH remedy without changing its bootstrap, ACL or Settings setup implementation.
+- [x] 2.3 Add or retain focused fake-home assertions that refused ownership, runtime and storage checks cannot grant preparation-provided Trello access, overwrite unknown skills, substitute a local host or alter private authorization; run only the affected launch/discovery security tests.
+- [x] 2.4 Record the supported refusal categories, recovery through existing explicit setup and same-user ambient-access limitation in docs/TRELLO.md; validate this change with openspec validate trello-prep-nonblocking --strict and list targeted test results without claiming live pc2 or provider coverage.

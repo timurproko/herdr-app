@@ -39,6 +39,23 @@ to reload. Offline hosts also cannot be updated atomically. No credentials, acco
 identity or board inventory are included in the note, and publishing it contacts no
 Trello service and grants no permission.
 
+Startup and reload preparation failures stay silent. The last current failure keeps
+only an allowlisted code and timestamp in runtime diagnostic
+`custom.trello.discovery.failure`, not raw process output, paths or credentials.
+`PREPARATION_UNAVAILABLE` covers a missing/unstartable transport, unreadable output
+or an incomplete response; it does not assert a skill ownership problem. A verified
+worker can report more specific runtime, SSH/identity, discovery-conflict/busy,
+private-store or activation categories, including `RUNTIME_MISSING`,
+`RUNTIME_OUTDATED`, `MACHINE_IDENTITY`, `MACHINE_ELEVATED`, `SSH_UNAVAILABLE`,
+`DISCOVERY_CONFLICT` and `STORE_PERMISSION_CHECK`. A successful current preparation
+clears the diagnostic. Settings Requirements remains the place to inspect setup
+and explicitly Install/Update or repair the selected execution machine; launch never
+automatically provisions it or retries refused work. In particular, a missing
+execution-machine Trello runtime is not fixed by granting broader SSH privileges.
+Omitting preparation adds no Trello access, but does not revoke an independently
+configured PATH, already-loaded note or the OS user's existing permissions. CLI
+activation and private authorization still apply: this is not a same-user sandbox.
+
 ## Installation and shell discovery
 
 Normal `npm run build` packages the complete runtime. Normal **full**
