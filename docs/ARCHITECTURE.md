@@ -647,7 +647,12 @@ change that source. View and visibility edits update only the hold; Unpin return
 to the shared default and current selection. Availability remains a projection:
 disabled held views fall back to an enabled panel, both disabled hides it, and
 re-enabling restores the remembered choice unless deliberately changed. Width is
-native/global. No Core or layout-document writes or new polling are involved.
+native/global. No shown space is another temporary availability constraint: hide
+without saving that forced state, disable the visible toggle and shortcut, then
+restore intent on entry. `workspace-keys.js` inherits only native panel-toggle
+bindings into Custom scope using expected-value file writes after init/checking;
+personal scoped bindings win, and other layouts/global keys are untouched.
+No Core or layout-document writes or new polling are involved.
 
 Files/Git `location.js` adapters expose that held source without changing Git's
 render or animation path. Files retains an explorer behind its file-viewer tab;

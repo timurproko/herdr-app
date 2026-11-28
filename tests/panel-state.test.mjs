@@ -93,4 +93,29 @@ for(const disabled of [[],['files'],['changes'],['files','changes']]) {
  const before=JSON.stringify(h.pin());h.api.togglePanelPin(undefined,true);assert.equal(JSON.stringify(h.pin()),before,'Desired-state events are idempotent');
  h.values.set('layout','main');assert.equal(h.api.panelSource(),null);h.sync();await h.drain();
 }
-console.log('PASS: one session-only sidebar source, cross-mod sharing, unpinned restart, legacy migration, stale controls, native acknowledgement and availability guards');
+for (const open of [true,false]) for (const pinned of [true,false]) {
+ const h=await harness();h.body.active='changes';h.panel.hidden=!open;
+ if(pinned) h.api.togglePanelPin();
+ const before=h.pin();h.spaces.forEach(s=>s.active=false);
+ const calls=h.calls.length;assert.equal(h.api.panelAvailable(),false);
+ assert.equal(h.api.changePanel({open:true}),false);assert.equal(h.api.togglePanel(),false);assert.equal(h.calls.length,calls);
+ h.sync();await h.drain();assert.equal(h.panel.hidden,true);
+ assert.equal(h.state().default.open,open,'Suspension preserves initial native choice');
+ assert.deepEqual(h.pin(),before,'Held source survives suspension');
+ h.switchTo('a');h.sync();await h.drain();assert.deepEqual(h.snapshot(),{open,view:'changes'});
+ assert.equal(h.api.panelAvailable(),true);
+}
+{
+ const h=await harness();h.api.togglePanelPin();const tab=h.api.panelTab();h.delay();h.spaces.forEach(s=>s.active=false);
+ h.sync();await h.drain();assert.equal(h.pending.length,1);
+ assert.equal(h.api.changePanel({open:true},tab),false,'Stale control cannot reopen a suspended sidebar');
+ h.switchTo('a');h.sync();await h.drain();h.acknowledge(); // late hide after resume
+ h.sync();await h.drain();h.acknowledge();h.sync();await h.drain();
+ assert.deepEqual(h.snapshot(),{open:true,view:'files'});assert.equal(h.pin().open,true,'Late hide cannot become a preference');
+}
+{
+ const h=await harness();h.values.set(KEY,{version:9,default:{open:true,view:'files'}});const raw=JSON.stringify(h.state());
+ h.spaces.forEach(s=>s.active=false);h.sync();await h.drain();assert.equal(h.panel.hidden,true);
+ h.switchTo('a');h.sync();await h.drain();assert.equal(h.panel.hidden,false);assert.equal(JSON.stringify(h.state()),raw,'Future formats remain untouched');
+}
+console.log('PASS: held/default sidebar state, no-space suspension/restoration, stale controls, delayed acknowledgements and plugin/future-format guards');

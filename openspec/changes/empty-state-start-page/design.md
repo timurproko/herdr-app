@@ -19,7 +19,7 @@ See proposal.md for motivation and specs/workspace-experience/spec.md for the be
 
 Generic paths do not themselves select an agent in this checkout; they delegate to the host, which always starts a terminal. Worktree create can forward an agent argv. Explicit Terminal/Profile choices are launch actions, not ordinary New space actions, and must remain functional.
 
-### Host boundary: blocked prerequisite
+### Host boundary and approved interim decision
 
 Reviewed upstream tag `v0.1.18` resolves to commit `9a9ae13d998e6ed74c76e8eb13bdeb2e1420f50c`. Read-only GitHub inspection shows:
 
@@ -31,7 +31,9 @@ Reviewed upstream tag `v0.1.18` resolves to commit `9a9ae13d998e6ed74c76e8eb13bd
 
 Source: https://github.com/herdrdev/herdr-app/blob/9a9ae13d998e6ed74c76e8eb13bdeb2e1420f50c/src/window.rs
 
-This is a blocking dependency, not a deferrable design choice. The maintainer must arrange a supported terminal-free new-space API, or explicitly authorize separate upstream work and its delivery scope. No native source or installed files will be changed under this plan. No particular nonexistent API name is assumed.
+The coordinator approved an interim plain-shell swap after this investigation: isolate it in one function, never launch an agent or configured profile, confirm Start before closing the initial terminal, and retain the plain terminal if the swap fails. Prefer background creation while an existing space is shown; with no space open the native API reveals the shell immediately even with focus false, so zero transient shell frames cannot be guaranteed. Replace this bridge when native mod-only space creation exists. No native source, patches or Core documents will be changed.
+
+Upstream request text (also recorded in the PR): Please extend space.new to accept mod and props for a terminal-free first tab, with machine, folder, name and focus semantics matching ordinary creation. Return the created space/tab/pane identity, permit binding Start to that generated space, and create no terminal or process on local or remote machines. A mod-only tab.new should also be able to bootstrap an empty window. This would remove the temporary plain-shell swap and its unavoidable first-space reveal.
 
 ### Existing sidebar and close behavior
 
@@ -43,7 +45,7 @@ This is a blocking dependency, not a deferrable design choice. The maintainer mu
 
 **Goals:** Keep preference intent distinct from forced no-space visibility; share creation and close policies across all listed entry points; preserve captured machine-qualified identity across queued host updates.
 
-**Non-Goals:** Native patches/rebuilds, new Core-document writers, throwaway terminals, input injection, new polling loops, existing-session migration, changing ordinary explicit launcher choices, or broad sidebar/Start visual redesign.
+**Non-Goals:** Native patches/rebuilds, new Core-document writers, automatic agents/profiles, input injection, new polling loops, existing-session migration, changing ordinary explicit launcher choices, or broad sidebar/Start visual redesign.
 
 ## Decisions
 
@@ -53,13 +55,13 @@ Extend the existing sidebar projection so no shown space forces effective `open:
 
 Prefer a Custom-scoped shortcut route to the same policy over repeatedly undoing native shortcut layout toggles: the latter is clickable and can flash. Discover the actual binding and preserve unrelated/personal shortcuts through the existing field-aware ownership pattern. Test preference preservation, delayed snapshots, open/closed restoration, held contexts and both-disabled plugins without adding timers.
 
-### 2. One creation adapter, only after a supported host primitive exists
+### 2. One isolated interim creation adapter
 
-After the host prerequisite is resolved and plan implementation approved, add a shared adapter using the supported terminal-free creation operation. Route every table entry through it, preserve explicit machine/folder, and initialize a sole `custom-space-start` tab without process launch. The Start page currently needs `props.spaceId`; bind that to the authoritative created space or resolve its own pane membership if the new API cannot supply the generated id in props. Never use the currently focused replacement space as a fallback.
+Use public commands only: capture machine/folder and original selection; create a space with focus false and a unique initial-tab marker plus a fixed plain-shell argv that bypasses profiles; observe its exact marker and machine, then add `custom-space-start` with the authoritative spaceId and focus false. After a later snapshot proves the Start pane exists, select Start and close only the exact original sole-terminal tab with confirmed true. Revalidate membership, pane identity and unchanged initial shell before every destructive step. Await native acknowledgement before revealing the prepared space where possible. Missing acknowledgement, changed identity or failed preparation preserves the shell and does not retry a destructive swap or create another space. Use a bounded ephemeral cross-mod request serviced by mounted Tabs, never persisted/replayed jobs or a new polling loop.
 
-Add Custom-scoped new-space shortcut routing and update private palette routing without opting into legacy native palette patches. Package shared files once through `customization.json`. Worktree creation/opening preserves its folder but stops forwarding implicit startup argv. Existing-space worktree navigation and explicit launcher selections keep their current roles.
+All ordinary routes enqueue through this adapter and Custom-scoped shortcut routing. Private palette routing uses the same adapter without legacy native patches. Worktree create with explicit argv retains its native agent launch; ordinary create/open preserves the worktree folder but uses Start. Existing-space worktree navigation and explicit launcher selections remain unchanged. Package helpers through `customization.json`.
 
-Reject spawn-then-replace/kill, `tab.new {mod}` against a nonexistent space, and repurposing the tab-move CAS writer: each violates either the strict zero-process behavior or the documented ownership boundary. The second implementation outcome cannot be ticked until real supported host semantics and targeted tests prove it.
+This is the coordinator-authorized exception to the initial no-placeholder plan, not a claim of zero process creation. No configured shell/profile command or agent is inherited. Do not use `tab.new {mod}` against nonexistent spaces or expand the tab-move CAS writer. The future native operation replaces this one isolated adapter.
 
 ### 3. Reuse the Start-only space-close fast path
 
@@ -67,11 +69,11 @@ Resolve pane/tab/space freshly, then recognize the complete Start-only space bef
 
 ### 4. Outcome-aligned targeted regressions
 
-Extend panel-state and toggle/shortcut VM tests for no-space suspension and restoration. Add creation-route tests that execute actual entry handlers against a synthetic supported host boundary for local/remote plus, rows, menu, picker, palette, shortcut and worktree paths; assert zero terminal/agent/placeholder commands and exact machine/folder propagation. Extend `tests/close-space.test.mjs` for pane-close Start-only spaces across all preference combinations, local/remote, stale targets and mixed work. Retain `tests/space-start.test.mjs` idle-launch and explicit launch coverage. Update only relevant test/docs contracts, not the full suite.
+Extend panel-state and toggle/shortcut VM tests for no-space suspension and restoration. Add creation-route tests that execute actual entry handlers against a synthetic supported host boundary for local/remote plus, rows, menu, picker, palette, shortcut and worktree paths; assert only the fixed plain-shell bootstrap, safe acknowledged swap/fallback, and exact machine/folder propagation. Extend `tests/close-space.test.mjs` for pane-close Start-only spaces across all preference combinations, local/remote, stale targets and mixed work. Retain `tests/space-start.test.mjs` idle-launch and explicit launch coverage. Update only relevant test/docs contracts, not the full suite.
 
 ## Risks / Trade-offs
 
-- [No supported terminal-free creation primitive] → Block the creation outcome and obtain a separately authorized host change; do not fabricate capability or quietly weaken the requirement.
+- [No supported terminal-free creation primitive] → Use only the explicitly approved isolated shell swap, document transient first-space reveal and safe fallback, and record the native replacement request.
 - [A forced hidden snapshot overwrites the prior sidebar preference] → Preserve intent before applying suspension; keep native acknowledgement and stale-binding guards.
 - [Scoped key routing clobbers personal bindings or affects other layouts] → Use ownership-aware field changes and Custom scope; test conflicts and rollback.
 - [Start props cannot know the generated space id] → Bind from authoritative pane membership or a supported creation result; never infer from focus after an await.
@@ -79,4 +81,4 @@ Extend panel-state and toggle/shortcut VM tests for no-space suspension and rest
 
 ## Migration Plan
 
-No existing space, terminal, native binary or Core document is migrated. Implement only after plan approval and supported host capability resolution; use ordinary guarded customization build/deploy for any later authorized installation. Preserve original scoped key bindings for rollback, and remove only owned bindings when reverting. No app/server is needed for this planning handoff; any later disposable UI proof must stop its processes and place pictures outside the checkout.
+No existing space, terminal, native binary or Core document is migrated. Implement the coordinator-approved interim revision; use ordinary guarded customization build/deploy for any later authorized installation. Preserve original scoped key bindings for rollback, and remove only owned bindings when reverting. No app/server is needed for this planning handoff; any later disposable UI proof must stop its processes and place pictures outside the checkout.

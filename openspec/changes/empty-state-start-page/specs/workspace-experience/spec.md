@@ -26,11 +26,11 @@ When no space is shown in Custom, the right sidebar SHALL be hidden and its avai
 - **AND** obsolete callbacks cannot reopen the sidebar in the no-space state or overwrite the restored choice
 
 ### Requirement: User-created spaces begin at Start
-Every ordinary user new-space action in Custom SHALL open a space whose initial content is the terminal-free Start launcher listing Terminal and Profiles. Creation SHALL preserve the requested machine and folder and SHALL NOT launch an agent, terminal or placeholder process. Launching work SHALL require an explicit launcher choice.
+Ordinary user new-space actions in Custom SHALL finish on the Start launcher listing Terminal and Profiles, preserving machine and folder without automatically launching an agent or profile. Until native mod-only creation exists, one isolated adapter MAY bootstrap a plain shell with startup profiles disabled, replacing it only after Start is acknowledged. Failed swaps SHALL retain the shell.
 
 #### Scenario: Machine plus and New space row
 - **WHEN** the person activates a connected local or remote machine's plus button or New space row, including the compact rail
-- **THEN** a new space opens on Start on that exact machine with no automatically started process
+- **THEN** a new space opens on Start on that exact machine through the guarded plain-shell swap, without starting an agent or profile
 
 #### Scenario: Menu shortcut picker and palette
 - **WHEN** the person chooses New space through the tab-bar plus menu, workspace menu, picker, command palette or new-space shortcut
@@ -39,18 +39,19 @@ Every ordinary user new-space action in Custom SHALL open a space whose initial 
 
 #### Scenario: Worktree space creation
 - **WHEN** the person creates or opens a worktree requiring a new space
-- **THEN** that space opens on Start with the requested worktree folder retained and no implicit terminal or agent
-- **AND** selecting an already-open worktree space retains ordinary navigation without adding a Start tab
+- **THEN** ordinary worktree creation/opening finishes on Start with the requested folder retained through the guarded plain-shell swap
+- **AND** creation explicitly forwarding an agent retains its existing behavior, and selecting an already-open space adds no Start tab
 
 #### Scenario: Launcher remains idle
 - **WHEN** Start is mounted, warmed, rendered or revisited before a launch choice
 - **THEN** no terminal or agent starts
 - **AND** explicit Terminal or Profile selection retains existing machine-scoped launch and prerequisite checks
 
-#### Scenario: Unsupported host creation capability
-- **WHEN** the host cannot create a space with a terminal-free first pane
-- **THEN** the customization does not substitute a briefly running process, mutate Core documents or patch native binaries to claim terminal-free creation
-- **AND** the missing capability remains an explicit delivery blocker rather than a silently weakened acceptance condition
+#### Scenario: Interim swap and safe fallback
+- **WHEN** the host lacks terminal-free space creation
+- **THEN** the approved adapter creates only a fixed plain shell, prepares Start in the background where possible and closes only its captured initial terminal after Start is acknowledged
+- **AND** failed or ambiguous swaps leave the shell rather than closing the space, never mutate Core documents or native files, and never replay creation automatically
+- **AND** with no existing space, the native first-space reveal may briefly show the plain shell; this remains a documented limit pending a native capability
 
 ### Requirement: Silent close of a Start-only space
 The pane-header close action in a space containing only terminal-free Start tabs SHALL close that exact space immediately, with no confirmation or toast, regardless of last-tab confirmation or retention preferences. A Start pane mixed with terminals or other work SHALL NOT qualify for this bypass.

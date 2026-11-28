@@ -234,6 +234,11 @@ preferences are not deleted. A disabled pinned view projects onto an enabled pan
 re-enabling restores the remembered view unless you deliberately choose another.
 Native `workspace.panels` preferences remain untouched.
 
+With **No space open**, the right sidebar is temporarily hidden. Its title-bar
+icon stays visible but dimmed and inactive (its shortcut also does nothing).
+Opening a space restores the previous open/closed choice, view and session pin,
+subject to enabled plugins; the empty window never saves a new closed preference.
+
 The implementations and assets live in `src/plugins/files/mod/` and
 `src/plugins/git/mod/`. Their `plugin.js` declarations contribute sidebar metadata;
 `panel.json` owns each independent mod's packaging/shared dependencies. Other mods

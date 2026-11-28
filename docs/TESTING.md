@@ -1,5 +1,14 @@
 # Testing the repository split
 
+## Empty-window sidebar
+
+`node --experimental-vm-modules tests/panel-state.test.mjs`,
+`tests/panel-toggle.test.mjs` and `tests/workspace-keys.test.mjs` cover no-space
+suspension, initial open/closed and held-state restoration, delayed acknowledgements,
+inert/stale controls, plugin/future-format guards and Custom-only native shortcut
+inheritance with personal conflicts and CAS retry. These synthetic tests start no
+app, server, terminal or real key-file mutation.
+
 ## PR 101 combined review and hosted correction
 
 Crew's `tool-inventory.test.mjs` now checks all sixteen actual prerequisites, not a
