@@ -29,9 +29,10 @@ let rendering = false;
 const duringRender = fn => { const before=rendering; rendering=true; try{return fn();}finally{rendering=before;} };
 let width = 248, nativeReady = false, coreReady = false, managed = false, failExec = false, transport = null;
 let nativeStatus = {}, pluginPending = false;
-const pluginReads = [], pluginWrites = [];
+const pluginReads = [], pluginWrites = [], nativeCommands = [];
+let pluginHold = null;
 const updatePlugin = { id: 'probe', name: 'Probe', prerequisites: [{ id: 'tool', updates: true,
-  check: async cx => { pluginReads.push(cx.machine); return { update: pluginPending, status: 'ready', fix: { run: async () => pluginWrites.push('update') } }; },
+  check: async cx => { pluginReads.push(cx.machine); if (pluginHold) await pluginHold; return { update: pluginPending, status: 'ready', fix: { run: async () => pluginWrites.push('update') } }; },
 }] };
 let clock = Date.now();
 class Clock extends Date { static now() { return clock; } }
@@ -51,6 +52,7 @@ const realFiles = {
   './customization-update-model.js': 'src/shared/customization-update-model.js',
   './customization-update-row.js': 'src/features/settings/customization-update-row.js',
   './update-check-feedback.js': 'src/features/settings/update-check-feedback.js',
+  './update-check-state.js': 'src/shared/update-check-state.js',
 };
 async function mount(kind, props) {
   const context = vm.createContext({ Date: Clock, console }), cache = new Map(), requested = new Map();
@@ -72,7 +74,7 @@ async function mount(kind, props) {
     keys: () => [], spaces: () => [], terminals: () => [], panes: () => [], agents: () => [], machines: () => [],
     hc: async () => ({ code: 0, stdout: '{"machines":[]}' }),
     readTextFile: async () => null,
-    run: noop, openOverlay: spec => { copy.openings.push(clone(spec)); return 'o1'; },
+    run: command => nativeCommands.push(command), openOverlay: spec => { copy.openings.push(clone(spec)); return 'o1'; },
     closeOverlay: id => calls.push({ kind, action: 'closeOverlay', id }),
   };
   const primitives = { View: class {}, div: element, svg: element, image: element, h_flex: element, v_flex: element,
@@ -142,7 +144,7 @@ compact.render = () => duringRender(() => { const before = width; width = 44; co
 compact.render();
 const updateBody = duringRender(() => settings.view.updates(theme));
 assert.equal(find(updateBody, 'st-plugin-updates'), undefined, 'no separate Plugins section');
-assert.equal(updateBody.kids.at(-2).attrs.id[0], 'st-row-herdr-app-plugins', 'the fourth native-style row follows Custom');
+assert.equal(updateBody.kids.at(-2).attrs.id[0], 'st-row-herdr-app-plugins aaaaaaa', 'the fourth native-style row follows Custom with the verified installed bundle revision');
 assert.ok(updateBody.kids.at(-1).kids.includes('Herdr looks for both every hour and tells you in the corner. herdr-core runs your terminals, so they keep running through its updates.'), 'native explanation remains immediately below all four rows');
 assert.ok(find(updateBody, 'st-update-plugins').kids.includes('Check now'), 'current plugin row offers Check now');
 const settingsEntry = () => {
@@ -164,6 +166,14 @@ const captureUpdateRows = () => {
   };
   try { settings.render(); return rows; } finally { settings.view.row = original; }
 };
+const installedSnapshot = store.get(KEY);
+for (const revision of [null, 'c'.repeat(40), null]) {
+  store.set(KEY, { ...installedSnapshot, revision });
+  const rows = captureUpdateRows();
+  assert.equal(rows[3].title, revision ? `herdr-app-plugins ${revision.slice(0, 7)}` : 'herdr-app-plugins', 'plugins follows the verified installed projection, including invalidation');
+}
+store.set(KEY, installedSnapshot);
+settings.render();
 const nativeCases = [
   { name: 'unchecked', status: {} },
   { name: 'current', status: { checked: 1700000000 } },
@@ -180,7 +190,7 @@ for (const test of nativeCases) {
   nativeStatus = test.status;
   const rows = captureUpdateRows();
   assert.equal(rows.length, 4, test.name);
-  assert.equal(rows[3].title, 'herdr-app-plugins');
+  assert.equal(rows[3].title, `herdr-app-plugins ${next.revision.slice(0, 7)}`);
   for (const row of rows) {
     assert.match(row.description, /[^.]\.$/, `${test.name}: ${row.title}`);
     assert.doesNotMatch(row.description, /\.\./, `${test.name}: ${row.title}`);
@@ -190,6 +200,37 @@ for (const test of nativeCases) {
   if (test.name === 'updating') assert.equal(rows[1].description, 'Updating… your terminals keep running.');
   if (test.name === 'checking') assert.ok(find(settings.tree, 'st-check-app').kids.includes('Checking…'));
 }
+nativeStatus = { checked: 1700000000 }; settings.render();
+const beforeNative = captureUpdateRows().slice(0, 2).map(row => row.description);
+const nativeButton = find(settings.tree, 'st-check-app'), beforeCommands = nativeCommands.length;
+nativeButton.attrs.on_click[0]({}, settings.cx); nativeButton.attrs.on_click[0]({}, settings.cx);
+assert.equal(nativeCommands.length, beforeCommands + 1, 'both native rows keep one duplicate-guarded native check command');
+settings.render();
+assert.ok(find(settings.tree, 'st-check-core').kids.includes('Checking…'), 'queued native check does not reuse cached success');
+nativeStatus = { checking: true, checked: null }; settings.render();
+assert.deepEqual(captureUpdateRows().slice(0, 2).map(row => row.description), beforeNative);
+clock += 6000; nativeStatus = { checking: false, checked: 1700000010 }; settings.render();
+for (const id of ['st-check-app', 'st-check-core']) assert.ok(find(settings.tree, id).kids.includes('✓ Up to date'));
+const completedNative = captureUpdateRows().slice(0, 2).map(row => row.description);
+clock += 2999; settings.render();
+for (const id of ['st-check-app', 'st-check-core']) assert.ok(find(settings.tree, id).kids.includes('✓ Up to date'));
+clock++; settings.render();
+for (const id of ['st-check-app', 'st-check-core']) assert.ok(find(settings.tree, id).kids.includes('Check now'));
+assert.deepEqual(captureUpdateRows().slice(0, 2).map(row => row.description), completedNative);
+// A real plugin-controller completion drives the same slot even after a slow
+// check with no feedback tick, retaining the exact prior description throughout.
+const pluginDescription = captureUpdateRows()[3].description;
+let releasePlugin; pluginHold = new Promise(resolve => { releasePlugin = resolve; });
+const pluginsButton = find(settings.tree, 'st-update-plugins');
+pluginsButton.attrs.on_click[0]({}, settings.cx); pluginsButton.attrs.on_click[0]({}, settings.cx);
+settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('Checking…'));
+assert.equal(captureUpdateRows()[3].description, pluginDescription);
+clock += 6000; releasePlugin(); pluginHold = null; await settle();
+assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('✓ Up to date'));
+const pluginCompletedDescription = captureUpdateRows()[3].description;
+clock += 2999; settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('✓ Up to date'));
+clock++; settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('Check now'));
+assert.equal(captureUpdateRows()[3].description, pluginCompletedDescription);
 nativeStatus = {}; settings.render();
 // Review regression: a failed manual check followed immediately by Updates
 // navigation must not turn the unchanged cached success into confirmation.
@@ -242,7 +283,7 @@ for (const native of [false, true]) for (const custom of [false, true]) for (con
   assert.deepEqual(markers().map(Boolean), Array(4).fill(native || custom || pending));
   const body = duringRender(() => settings.view.updates(theme));
   assert.equal(find(body, 'st-plugin-updates'), undefined, 'Plugins never adds a separate block');
-  assert.equal(body.kids.at(-2).attrs.id[0], 'st-row-herdr-app-plugins');
+  assert.equal(body.kids.at(-2).attrs.id[0], `st-row-herdr-app-plugins ${next.revision.slice(0, 7)}`);
   assert.ok(find(body, 'st-update-plugins').kids.includes(pending ? 'Update' : 'Check now'));
   if (pending) assert.ok(captureUpdateRows()[3].description.includes('Update available: Probe on This computer.'));
   if (pending && !native && !custom) assert.deepEqual(markers().map(signature), customSignatures, 'plugin-only markers reuse exact native styling');

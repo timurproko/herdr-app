@@ -1767,9 +1767,20 @@ schedule does not apply to Custom.
 
 In **Settings → Updates**, **herdr-app-plugins** is one more row in the Herdr list,
 directly below **herdr-app-custom**, with the same status and action-slot styling.
-A complete successful check with nothing pending shows **Up to date. Checked at
-HH:MM.** and **Check now**; unknown or failed checks never invent currency or a
-check time. Confirmed updates name the plugins and machines in a concise status
+Its name includes the seven-character verified installed customization-bundle
+commit, not an individual Crew/Trello tool version. Missing or invalidated ownership
+provenance omits the commit. During checking the description keeps its previous
+text; progress belongs only to the disabled **Checking…** button. All four rows
+use the same explicit-check feedback: a successful no-update completion shows
+**✓ Up to date** for three seconds, then **Check now**. That interval starts at
+completion, not at the click; background, failed and obsolete checks never arm it.
+Native Herdr/Core checks still share their native command and hourly schedule.
+A successful check with nothing pending shows **Up to date. Checked at
+HH:MM.** and **Check now**. If an optional provider cannot be probed, the row
+keeps the checked providers' results and quietly names **Could not check** plus
+the provider and machine; that provider is not claimed current. Only an inventory
+failure or no usable provider results shows **Check failed. Try again.** Unknown
+providers never acquire a successful check result. Confirmed updates name the plugins and machines in a concise status
 and offer **Update**. That action applies the existing plugin actions sequentially:
 this computer first, then connected peers in the all-machine inventory order.
 Progress, named machine failures and results stay in that row, not a separate

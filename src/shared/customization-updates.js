@@ -1,6 +1,8 @@
 import { exec, appHome, shared, setShared, checking, window } from './host.js';
 import { CUSTOMIZATION_UPDATE_KEY, updateProjection, updateAvailable, customizationRowState, updateTarget, updateLaunchProgress, sameUpdateRun } from './customization-update-model.js';
 
+import { completeUpdateCheck } from './update-check-state.js';
+
 const BUSY_CHECK_RETRY = 30000;
 export const customizationUpdateSnapshot = () => shared(CUSTOMIZATION_UPDATE_KEY) || null;
 export const customizationUpdateAvailable = () => updateAvailable(customizationUpdateSnapshot());
@@ -22,6 +24,7 @@ export function refreshCustomizationUpdates(owner, cx, action = 'status', force 
   if (checking() || owner.customUpdateClosed || owner.customUpdatePending) return;
   owner.customUpdatePending = action; owner.customUpdateError = null;
   if (action === 'check') owner.customUpdateOnCheck?.(cx);
+  const feedback = owner.customUpdateAsked;
   const before = customizationUpdateSnapshot(), ticket = (before?.request || 0) + 1;
   const launching = action === 'launch' || action === 'retry';
   // Launch intent must survive before exec returns: deployment can replace this
@@ -89,7 +92,8 @@ export function refreshCustomizationUpdates(owner, cx, action = 'status', force 
     } finally {
       // Do not let a later status reload revive a failed/unknown requested check
       // using its old timestamp and an unchanged cached current result.
-      if (!checkedCurrent) owner.customUpdateAsked = null;
+      if (action === 'check') completeUpdateCheck(owner, 'customUpdateAsked', feedback, checkedCurrent);
+      else if (!checkedCurrent && owner.customUpdateAsked === feedback) owner.customUpdateAsked = null;
       owner.customUpdatePending = null;
       if (owner.customUpdateChrome) scheduleCustomizationCheck(owner, cx, true);
       cx.notify();

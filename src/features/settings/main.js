@@ -31,7 +31,7 @@ import { refreshPluginUpdates, pluginUpdateAvailable, pluginUpdateSnapshot } fro
 import { pluginUpdateRow } from './plugins-update-row.js';
 import { customizationUpdateRow } from './customization-update-row.js';
 import { CUSTOMIZATION_UPDATE_KEY, updateSentence } from './customization-update-model.js';
-import { initUpdateCheckFeedback, updateCheckSlot } from './update-check-feedback.js';
+import { beginUpdateCheck, pendingUpdateCheck, recentlyAsked, observeUpdateCheck, initUpdateCheckFeedback, updateCheckSlot } from './update-check-feedback.js';
 
 const I = (name) => `mods/custom-settings/${name}.svg`;
 const SETTINGS_NAV_WIDTH = 176;
@@ -137,7 +137,7 @@ export default class Settings extends View {
     // After "Check now": follow the look (the answer comes from the app), then
     // "Up to date" for a moment.
     initUpdateCheckFeedback(this, cx, [
-      { key: 'asked', checking: () => updates().checking },
+      { key: 'asked', observation: () => { const u = updates(); return { checking: u.checking, result: u.checked, success: Boolean(u.checked) }; } },
       { key: 'customUpdateAsked', checking: () => this.customUpdatePending === 'check' || customizationUpdateSnapshot()?.checking },
       { key: 'pluginUpdateAsked', checking: () => pluginUpdateSnapshot().scan?.expires > Date.now(),
         watching: () => { const snapshot = pluginUpdateSnapshot(); return Boolean(snapshot.scan || snapshot.batch?.running); } },
@@ -872,6 +872,7 @@ export default class Settings extends View {
 
   updates(t) {
     const u = updates();
+    observeUpdateCheck(this, 'asked', { checking: u.checking, result: u.checked, success: Boolean(u.checked) });
     const at = (secs) => {
       const d = new Date(secs * 1000);
       return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -880,15 +881,16 @@ export default class Settings extends View {
     const outcome = u.checked ? `Up to date.${checked}`
       : "No successful check. Check your connection and try again.";
     // Keep the existing description during a check; progress belongs to the button.
-    if (!u.checking) this.updateCheckDescription = outcome;
+    if (!u.checking && !pendingUpdateCheck(this, 'asked')) this.updateCheckDescription = outcome;
     const result = this.updateCheckDescription ?? outcome;
     // Pressed: "Checking\u2026" while it looks, then "Up to date" for a moment
     // (a find changes the row instead). One per row: an element shows once.
     const check = (id) => !u.checks ? null : updateCheckSlot(this, t, {
-      id, key: 'asked', checking: u.checking, checked: u.checked,
+      id, key: 'asked', checking: u.checking || pendingUpdateCheck(this, 'asked'), checked: u.checked,
       onClick: (_e, cx) => {
-        if (updates().checking) return;
-        this.asked = Date.now();
+        const latest = updates();
+        if (this.customUpdateClosed || latest.checking || pendingUpdateCheck(this, 'asked') || recentlyAsked(this, 'asked')) return;
+        beginUpdateCheck(this, 'asked', latest.checked);
         run("app.check_updates");
         cx.notify();
       },

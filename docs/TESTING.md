@@ -793,12 +793,27 @@ with connected-machine inventories and mocked plugin callbacks: local-first sequ
 order, cross-copy coalescing, preserved unknown evidence, fresh preflight, shared action
 reuse, failure continuation, disconnect/close retirement, per-target read tickets and
 uncertain-write guards, aggregate successful check time versus failed/unknown evidence,
-and recovery after an expired discovery lease. `tests/plugin-update-row.test.mjs` checks
-one always-visible **herdr-app-plugins** row, the shared action-slot dimensions and
-recent-check feedback, concise availability/progress/results, named failures, stale
+and recovery after an expired discovery lease. `tests/plugin-update-partial.test.mjs`
+uses the real Crew/Trello callbacks with the observed Node exit-1, empty-stdout,
+MODULE_NOT_FOUND response for an uninstalled Trello transport on pc2. It covers
+useful partial results with named unchecked provider/machine notices, peer
+continuation, retained availability and total/inventory failure without claiming
+the failed provider is current. The reproduction used real read-only probes on
+pc2; the person's desktop itself was not observed.
+`tests/plugin-update-row.test.mjs` checks
+one always-visible **herdr-app-plugins** row, verified installed revision projection
+and invalidation, exact description retention during first/current/failed/available
+checks, the shared action-slot dimensions and recent-check feedback, concise
+availability/progress/results, named failures, stale
 callbacks, and real-controller owner retirement immediately before/at/after expiry.
-The existing Settings feedback cadence includes one final expiry redraw without arming
-check confirmation. The marker fixture checks all four update rows, no separate Plugins
+`tests/update-check-feedback.test.mjs` fake-clock fixtures cover the shared
+completion-based three-second confirmation, fast and slow reads, exact expiry,
+native checked/null transitions, unchanged same-second timestamps, background,
+failed/obsolete and abandoned requests. Real Settings fixtures exercise both
+native slots together and a slow plugin completion, while the Custom row fixture
+completes a slow read without an intervening feedback tick. The existing single
+300 ms Settings feedback cadence includes one final expiry redraw without arming
+check confirmation; no per-row timer or frame loop is added. The marker fixture checks all four update rows, no separate Plugins
 section, the unchanged explanation and native/Custom/plugin notification parity.
 Crew's plugin fixture verifies update-only
 checks reuse its exact existing callback and skip unrelated projects/accounts/tool scans.
