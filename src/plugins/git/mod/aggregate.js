@@ -151,12 +151,14 @@ export class AggregatePulls {
   unresolved(entry) {return !entry.pr && !entry.missing;}
   get countsLoading() {return [...this.entries.values()].some(e=>this.unresolved(e)) || Boolean(this.context?.stale && !this.entries.size);}
   loading(repository) {return [...this.entries.values()].some(e=>e.link.repo===repository && this.readable(e) && this.unresolved(e) && !e.error);}
-  get waiting() {return Boolean(this.returning && [...this.entries.values()].some(e=>this.readable(e))) || [...this.entries.values()].some(e=>this.readable(e) && this.unresolved(e) && !e.error);}
+  // A return reconciliation is live work unless every retained entry is deliberately deferred.
+  get returningLive() {return Boolean(this.returning) && (!this.entries.size || [...this.entries.values()].some(e=>this.readable(e)));}
+  get waiting() {return this.returningLive || [...this.entries.values()].some(e=>this.readable(e) && this.unresolved(e) && !e.error);}
   get published() {return this.publication.value;}
   set published(value) {this.publication.value=value;}
-  get publicationPending() {return Boolean(this.context?.stale || this.busy || this.dirty);}
+  get publicationPending() {return Boolean(this.context?.stale || this.returningLive || this.busy || this.dirty);}
   get hasPresentation() {return this.published!==null || !this.publicationPending && !this.waiting;}
-  get updating() {return Boolean(this.context?.stale || this.busy || (!this.readWake || this.readWake.due<=Date.now()) && this.dirty);}
+  get updating() {return Boolean(this.context?.stale || this.busy || (!this.readWake || this.readWake.due<=Date.now()) && (this.returningLive || this.dirty));}
   // Pure projection: a cold partial read cannot become warm on re-entry.
   presentationEntries() {return this.publication.project(this.sectionEntries(),this.publicationPending || this.waiting)??new Map();}
   presentationRows(state) {

@@ -474,8 +474,10 @@ export default class Changes extends View {
 
   // Keep an explicitly linked PR pinnable even when it is older than page 1.
   // This one targeted lookup does not load earlier list pages or alter cursors.
+  // A branch-only match prefers the shown tab, like the per-tab row selection.
   pinNumber() {
-    return this.agentPull ?? location().pullNumber ?? [...(this.pulls.open??[]),...(this.pulls.closed??[])]
+    const [first,second]=this.view==='closed'?['closed','open']:['open','closed'];
+    return this.agentPull ?? location().pullNumber ?? [...(this.pulls[first]??[]),...(this.pulls[second]??[])]
       .find(pr=>this.branch && pr.headRefName===this.branch)?.number;
   }
 
