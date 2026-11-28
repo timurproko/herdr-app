@@ -1757,6 +1757,10 @@ schedule does not apply to Custom.
 
 In **Settings → Updates**, **herdr-app-plugins** is one more row in the Herdr list,
 directly below **herdr-app-custom**, with the same status and action-slot styling.
+Its name includes the seven-character verified installed customization-bundle
+commit, not an individual Crew/Trello tool version. Missing or invalidated ownership
+provenance omits the commit. During checking the description keeps its previous
+text; progress belongs only to the disabled **Checking…** button.
 A successful check with nothing pending shows **Up to date. Checked at
 HH:MM.** and **Check now**. If an optional provider cannot be probed, the row
 keeps the checked providers' results and quietly names **Could not check** plus

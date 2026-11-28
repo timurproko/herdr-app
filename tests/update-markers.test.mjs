@@ -142,7 +142,7 @@ compact.render = () => duringRender(() => { const before = width; width = 44; co
 compact.render();
 const updateBody = duringRender(() => settings.view.updates(theme));
 assert.equal(find(updateBody, 'st-plugin-updates'), undefined, 'no separate Plugins section');
-assert.equal(updateBody.kids.at(-2).attrs.id[0], 'st-row-herdr-app-plugins', 'the fourth native-style row follows Custom');
+assert.equal(updateBody.kids.at(-2).attrs.id[0], 'st-row-herdr-app-plugins aaaaaaa', 'the fourth native-style row follows Custom with the verified installed bundle revision');
 assert.ok(updateBody.kids.at(-1).kids.includes('Herdr looks for both every hour and tells you in the corner. herdr-core runs your terminals, so they keep running through its updates.'), 'native explanation remains immediately below all four rows');
 assert.ok(find(updateBody, 'st-update-plugins').kids.includes('Check now'), 'current plugin row offers Check now');
 const settingsEntry = () => {
@@ -164,6 +164,14 @@ const captureUpdateRows = () => {
   };
   try { settings.render(); return rows; } finally { settings.view.row = original; }
 };
+const installedSnapshot = store.get(KEY);
+for (const revision of [null, 'c'.repeat(40), null]) {
+  store.set(KEY, { ...installedSnapshot, revision });
+  const rows = captureUpdateRows();
+  assert.equal(rows[3].title, revision ? `herdr-app-plugins ${revision.slice(0, 7)}` : 'herdr-app-plugins', 'plugins follows the verified installed projection, including invalidation');
+}
+store.set(KEY, installedSnapshot);
+settings.render();
 const nativeCases = [
   { name: 'unchecked', status: {} },
   { name: 'current', status: { checked: 1700000000 } },
@@ -180,7 +188,7 @@ for (const test of nativeCases) {
   nativeStatus = test.status;
   const rows = captureUpdateRows();
   assert.equal(rows.length, 4, test.name);
-  assert.equal(rows[3].title, 'herdr-app-plugins');
+  assert.equal(rows[3].title, `herdr-app-plugins ${next.revision.slice(0, 7)}`);
   for (const row of rows) {
     assert.match(row.description, /[^.]\.$/, `${test.name}: ${row.title}`);
     assert.doesNotMatch(row.description, /\.\./, `${test.name}: ${row.title}`);
@@ -242,7 +250,7 @@ for (const native of [false, true]) for (const custom of [false, true]) for (con
   assert.deepEqual(markers().map(Boolean), Array(4).fill(native || custom || pending));
   const body = duringRender(() => settings.view.updates(theme));
   assert.equal(find(body, 'st-plugin-updates'), undefined, 'Plugins never adds a separate block');
-  assert.equal(body.kids.at(-2).attrs.id[0], 'st-row-herdr-app-plugins');
+  assert.equal(body.kids.at(-2).attrs.id[0], `st-row-herdr-app-plugins ${next.revision.slice(0, 7)}`);
   assert.ok(find(body, 'st-update-plugins').kids.includes(pending ? 'Update' : 'Check now'));
   if (pending) assert.ok(captureUpdateRows()[3].description.includes('Update available: Probe on This computer.'));
   if (pending && !native && !custom) assert.deepEqual(markers().map(signature), customSignatures, 'plugin-only markers reuse exact native styling');

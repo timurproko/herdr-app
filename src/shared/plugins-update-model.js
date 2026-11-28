@@ -9,7 +9,7 @@ const summary = (rows, text = target) => {
 
 // Pure presentation only. Notification availability and write ownership stay in
 // the existing shared controller, independently of this row's current feedback.
-export function pluginUpdateRowState(snapshot = {}, { machines = [], fixing = false, closed = false, now = Date.now() } = {}) {
+export function pluginUpdateRowState(snapshot = {}, { machines = [], revision = null, fixing = false, closed = false, now = Date.now() } = {}) {
   const connected = machine => machine === null || machines.some(m => m.name === machine && m.layout === 'ready');
   const order = snapshot.machines ?? [null];
   const rank = machine => machine === null ? -1 : order.includes(machine) ? order.indexOf(machine) : order.length;
@@ -34,7 +34,6 @@ export function pluginUpdateRowState(snapshot = {}, { machines = [], fixing = fa
     else if (updated) description += ` ${updated} updated.`;
   } else if (failed.length) description = `${failure()}${updated ? ` ${updated} updated.` : ''}`;
   else if (pending.length) description = `Update available: ${updateSentence(summary(pending))}`;
-  else if (checking) description = 'Checking.';
   else if (updated && snapshot.batch?.completed && (!check?.known || !covered)
     && (check?.completed ?? 0) <= snapshot.batch.completed) description = 'Updated. Check now.';
   else if (check?.error || snapshot.error) description = 'Check failed. Try again.';
@@ -42,11 +41,12 @@ export function pluginUpdateRowState(snapshot = {}, { machines = [], fixing = fa
     description = `Up to date. Checked at ${at(check.checked)}.`;
     current = true;
   } else description = 'Not checked.';
-  if (!busy && !checking) {
+  if (!busy) {
     if (unchecked.length) description += ` Could not check ${updateSentence(summary(unchecked))}`;
     if (absent.length) description += ` Not installed: ${updateSentence(summary(absent))}`;
   }
-  return { title: 'herdr-app-plugins', description, current: current && !checking,
+  const installed = typeof revision === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(revision) ? ` ${revision.slice(0, 7)}` : '';
+  return { title: `herdr-app-plugins${installed}`, description, checking, current: current && !checking,
     action: pending.length ? 'update' : 'check',
     label: busy ? 'Updating…' : checking ? 'Checking…' : pending.length ? 'Update' : 'Check now',
     enabled: !closed && !fixing && !busy && !checking };

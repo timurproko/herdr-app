@@ -12,9 +12,11 @@ const nodes = el => el && typeof el === 'object' ? [el, ...(el.kids ?? []).flatM
 const find = (tree, id) => nodes(tree).find(el => el.attrs?.id?.[0] === id);
 let clock = 1000000;
 class Clock extends Date { static now() { return clock; } }
+let revision = null;
 let snapshot = {}, checks = 0, updates = 0, layout = [{ name: 'pc2', layout: 'ready' }];
 const { pluginUpdateRow, pluginUpdateRowState, initUpdateCheckFeedback } = await loadMod({ globals: { Date: Clock }, host: { machines: () => layout }, modules: {
   'gpui-kit': { div: element }, 'gpui-base': { h_flex: element, v_flex: element }, 'ui.js': { U: { field: 28 } },
+  'customization-updates.js': { customizationUpdateSnapshot: () => ({ revision }) },
   'plugins-updates.js': {
     pluginUpdateSnapshot: () => snapshot,
     refreshPluginUpdates: (_owner, _cx, options) => { assert.equal(options.force, true); checks++; snapshot.scan = { expires: clock + 90000 }; },
@@ -42,6 +44,7 @@ assert.equal(checks + updates, 0, 'render starts no work');
 click(tree); click(tree);
 assert.equal(checks, 1, 'explicit Check now is forced and duplicate retained callbacks respect the active lease');
 assert.equal(enabled(draw()), false); assert.equal(button(draw()).kids[0], 'Checking…');
+assert.equal(drawn[0].about, 'Not checked.', 'first check preserves its prior description');
 let tick, notifications = 0;
 const passive = {};
 const feedbackCx = { notify: () => notifications++, timer: { every: (ms, fn) => { assert.equal(ms, 300); tick = fn; } } };
@@ -60,6 +63,20 @@ tree = draw();
 const date = new Date(clock), time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 assert.equal(drawn[0].about, `Up to date. Checked at ${time}.`);
 assert.equal(button(tree).kids[0], 'Check now');
+for (const value of ['879d1ea' + 'a'.repeat(33), null, 'invalid', 'b'.repeat(64)]) {
+  revision = value; draw();
+  assert.equal(drawn[0].title, value?.length === 40 || value?.length === 64 ? `herdr-app-plugins ${value.slice(0, 7)}` : 'herdr-app-plugins');
+}
+revision = null;
+for (const previous of [
+  { check }, { check: { ...check, error: 'unavailable' } }, { check, rows: [pending] },
+]) {
+  snapshot = previous; draw(); const description = drawn[0].about;
+  snapshot = { ...snapshot, scan: { expires: clock + 90000 }, rows: [{ ...pending, name: 'New facts during scan' }] };
+  tree = draw(); assert.equal(drawn[0].about, description, 'current, failed and available descriptions remain exact while checking');
+  assert.equal(button(tree).kids[0], 'Checking…');
+}
+snapshot = { check }; draw();
 owner.pluginUpdateAsked = clock;
 assert.equal(button(draw()).kids[0], '✓ Up to date'); assert.equal(enabled(draw()), false);
 clock += 3000;

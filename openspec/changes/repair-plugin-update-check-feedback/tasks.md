@@ -8,9 +8,9 @@
 
 ## 2. Plugins row shows verified revision and stable status wording
 
-- [ ] 2.1 Project the verified installed bundle revision into the plugins row title, updating package mappings only if required; cover known, missing and invalidated provenance in focused row/Settings fixtures.
-- [ ] 2.2 Preserve the previous description during a check and publish truthful current, available and failure descriptions at completion; cover first check, repeated current checks, retained failures and pending updates in row fixtures.
-- [ ] 2.3 Document the installed bundle revision and description behavior in README and relevant testing guidance; demonstrate the rendered four-row Settings body still has the unchanged explanation and notification markers.
+- [x] 2.1 Project the verified installed bundle revision into the plugins row title, updating package mappings only if required; cover known, missing and invalidated provenance in focused row/Settings fixtures.
+- [x] 2.2 Preserve the previous description during a check and publish truthful current, available and failure descriptions at completion; cover first check, repeated current checks, retained failures and pending updates in row fixtures.
+- [x] 2.3 Document the installed bundle revision and description behavior in README and relevant testing guidance; demonstrate the rendered four-row Settings body still has the unchanged explanation and notification markers.
 
 ## 3. All four rows share completion-based check-button feedback
 

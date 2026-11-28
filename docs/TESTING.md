@@ -801,8 +801,10 @@ continuation, retained availability and total/inventory failure without claiming
 the failed provider is current. The reproduction used real read-only probes on
 pc2; the person's desktop itself was not observed.
 `tests/plugin-update-row.test.mjs` checks
-one always-visible **herdr-app-plugins** row, the shared action-slot dimensions and
-recent-check feedback, concise availability/progress/results, named failures, stale
+one always-visible **herdr-app-plugins** row, verified installed revision projection
+and invalidation, exact description retention during first/current/failed/available
+checks, the shared action-slot dimensions and recent-check feedback, concise
+availability/progress/results, named failures, stale
 callbacks, and real-controller owner retirement immediately before/at/after expiry.
 The existing Settings feedback cadence includes one final expiry redraw without arming
 check confirmation. The marker fixture checks all four update rows, no separate Plugins
