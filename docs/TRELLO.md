@@ -19,13 +19,16 @@ user/home-bound ownership refuses personal, modified, linked or other-home targe
 Intentionally disabled/custom skill loaders are not bypassed.
 
 Enable/disable and startup/reload reconcile owned notes on this computer and known
-configured execution hosts. Enabled agent profiles await target-host preparation
-before loading resources. With Trello off, a public, read-only ownership probe keeps
-never-announced hosts out of the Trello SSH/runtime gate; unsupported connections,
-an unused old runtime or unavailable optional tooling cannot block those launches.
-Hosts with owned announcements still require safe cleanup. An unavailable/offline
-cleanup host is reported as pending rather
-than replaced with this computer's files; a later reachable launch reconciles again.
+configured execution hosts. Agent profiles attempt target-host preparation before
+loading resources, but this optional step never vetoes an otherwise valid agent or
+Crew coordinator launch. A missing runtime, failed verification or obsolete/malformed
+preparation adds no Trello launch environment; startup continues quietly without
+claiming Trello is ready. Required coordinator gates, machine/space checks and Claude
+account isolation remain mandatory. With Trello off, a public read-only ownership
+probe keeps never-announced hosts out of the Trello SSH/runtime gate. Previously
+owned announcements still get a safe cleanup attempt; failed cleanup cannot block
+startup or overwrite unknown/modified skills. An unavailable cleanup host remains
+pending, never replaced with this computer's files; a later preparation reconciles again.
 The note uses invariant conditional write wording, not a saved claim of write rights,
 so Access changes require no prompt rewrite and never replay a grant. CLI activation,
 board scope and private write gates remain authoritative on every call.

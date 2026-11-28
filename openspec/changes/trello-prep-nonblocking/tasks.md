@@ -2,10 +2,10 @@
 
 ## 1. Optional preparation failures preserve valid agent and coordinator launches
 
-- [ ] 1.1 Make registry preparation best-effort per provider and discard obsolete results; use injected registry tests to show rejection and settings changes yield no optional launch contribution and do not veto valid startup.
-- [ ] 1.2 Isolate invalid optional launch payloads without weakening required role or environment validation; controller/worker tests must preserve literal argv, cwd, role labels and coordinator PATH and reject required gate, target and account-isolation failures.
-- [ ] 1.3 Extend targeted launch regressions for local/remote ordinary profiles and Claude Code Start Crew with refused identity/elevation, unavailable SSH, missing/outdated runtime, ownership/ACL failures, malformed output and timeout; assert the worker is called once, no failed preparation environment is applied and no launch-failure toast is emitted.
-- [ ] 1.4 Keep successful preparation and disabled never-announced host behavior covered by the existing fake-home tests; update the agent-discovery section of docs/TRELLO.md to describe degraded startup, stale-note limits and unchanged CLI authority.
+- [x] 1.1 Make registry preparation best-effort per provider and discard obsolete results; use injected registry tests to show rejection and settings changes yield no optional launch contribution and do not veto valid startup.
+- [x] 1.2 Isolate invalid optional launch payloads without weakening required role or environment validation; controller/worker tests must preserve literal argv, cwd, role labels and coordinator PATH and reject required gate, target and account-isolation failures.
+- [x] 1.3 Extend targeted launch regressions for local/remote ordinary profiles and Claude Code Start Crew with refused identity/elevation, unavailable SSH, missing/outdated runtime, ownership/ACL failures, malformed output and timeout; assert the worker is called once, no failed preparation environment is applied and no launch-failure toast is emitted.
+- [x] 1.4 Keep successful preparation and disabled never-announced host behavior covered by the existing fake-home tests; update the agent-discovery section of docs/TRELLO.md to describe degraded startup, stale-note limits and unchanged CLI authority.
 
 ## 2. Trello preparation retains secure refusals and quiet actionable diagnostics
 
