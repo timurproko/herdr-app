@@ -137,7 +137,7 @@ export function pluginPullContext(space, {presentation = false} = {}) {
   const found=[];
   for(const plugin of PLUGINS) {
     if(!pluginEnabled(plugin) || !plugin.pullContext) continue;
-    try { const value=plugin.pullContext({space,presentation,...pluginContext(plugin)});if(value?.kind==='tasks' && typeof value.scope==='string' && Array.isArray(value.links)) found.push(value); }
+    try { const value=plugin.pullContext({space,presentation,...pluginContext(plugin)});if(value?.kind==='tasks' && typeof value.scope==='string' && Array.isArray(value.links)) found.push({...value,provider:plugin.id}); }
     catch(e) { failed(plugin,'pullContext',e); }
   }
   return found.length===1 ? found[0] : null;
@@ -172,19 +172,17 @@ export function pluginMenuItems(name, context = {}) {
   return PLUGINS.flatMap(plugin => {
     if (!pluginEnabled(plugin) || !plugin.menus?.[name]) return [];
     try {
-      return plugin.menus[name]({ ...context, ...pluginContext(plugin) }).map(item => ({ ...item,
-        run(cx) { if (pluginEnabled(plugin)) return item.run(cx); },
-      }));
+      return plugin.menus[name]({ ...context, ...pluginContext(plugin) }).flatMap(item => {
+        const toggle=typeof item.setting==='string' && field(plugin,item.setting)?.type==='toggle';
+        if(item.setting!=null&&!toggle)return [];
+        return [{...item,...(toggle?{checked:pluginSetting(plugin,item.setting)}:{}),
+          run(cx) {
+            if(!pluginEnabled(plugin))return;
+            if(toggle){setPluginSetting(plugin,item.setting,!pluginSetting(plugin,item.setting));cx?.notify();}
+            else return item.run(cx);
+          }}];
+      });
     } catch (error) { failed(plugin, name, error); return []; }
-  });
-}
-
-// Pure metadata for existing sessions, not plugin work or action permission.
-// Kept even when a plugin is off: turning it off does not end its coordinator.
-export function pluginAgentGroupFirst(group, context = {}) {
-  return PLUGINS.some(plugin=>{
-    try {return plugin.agentGroupFirst?.(group,context)===true;}
-    catch(error){failed(plugin,'agentGroupFirst',error);return false;}
   });
 }
 
@@ -237,6 +235,21 @@ export async function pluginTransform(name, value, context = {}) {
   return current;
 }
 
+// Awaited startup preparation is not a best-effort transform. Disabled providers
+// participate too so they can remove previously advertised owned instructions.
+export async function pluginPrepareProfile(context = {}) {
+  const prepared=[];
+  const signature=()=>JSON.stringify(PLUGINS.map(p=>[p.id,pluginEnabled(p),object(stored(p.id).settings)]));
+  const captured=signature(),isCurrent=()=>signature()===captured&&context.isCurrent?.()!==false;
+  for(const plugin of PLUGINS) {
+    if(!plugin.prepareProfile)continue;
+    const value=await plugin.prepareProfile({...context,...pluginContext(plugin),enabled:pluginEnabled(plugin),isCurrent});
+    if(!isCurrent())throw Error('Plugin settings changed. Reopen the profile menu.');
+    if(value)prepared.push(value);
+  }
+  return prepared;
+}
+
 // A gate is a REQUIRED moment: exactly one enabled plugin must claim it and return a
 // prepared object, or the feature refuses. Unlike hooks/transforms nothing is swallowed
 // here and there is no "carry on without it": a disabled, missing, duplicated, throwing or
@@ -266,8 +279,7 @@ export async function pluginGate(name, context = {}) {
 // Runs a plugin's prerequisite checks: [{ id, label, about, status, detail, fix }].
 // status: 'ready' | 'missing' | 'recommended' | 'error'. A result may set fix: null
 // to hide the fix where it can't help.
-export async function checkPlugin(plugin) {
-  const context = pluginContext(plugin);
+export async function checkPlugin(plugin, context = pluginContext(plugin)) {
   return Promise.all((plugin.prerequisites ?? []).map(async pre => {
     try {
       const result = await pre.check(context);

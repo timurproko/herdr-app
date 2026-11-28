@@ -21,11 +21,11 @@ try{
  // Metadata ownership remains enforced independently of the separate elevation gate.
  for(const elevated of [true,false])b.windowsUser('named',{env:{LOCALAPPDATA:root,SystemRoot:'C:/Windows'},execute(_file,args,options){const script=Buffer.from(args.at(-1),'base64').toString('utf16le');assert.ok(!script.includes('exit 31'));assert.ok(script.includes('$o -ne $i.User.Value'));assert.equal(options.env.HC_SESSION,'named');assert.equal(typeof elevated,'boolean');}});
  process.env.LOCALAPPDATA=root;const metadata=path.join(root,'herdr-core/named/core.json');fs.mkdirSync(path.dirname(metadata),{recursive:true});
- async function boot({beforeReady,afterReady,verify=b.proveCore,source=installer,kind='probe',current=()=>true,prepare,windowsCheck=()=>{},sshElevated=false,onConnect=()=>{}}={}){
+ async function boot({beforeReady,afterReady,verify=b.proveCore,source=installer,kind='probe',current=()=>true,prepare,windowsCheck=()=>{},sshElevated=false,onConnect=()=>{},expected={},payload={action:'runtime.probe'}}={}){
   fs.writeFileSync(metadata,JSON.stringify({id:machine.id}));prepare?.(metadata);const input=new PassThrough(),output=new PassThrough();let text='',sent=false;
-  output.on('data',chunk=>{text+=chunk;if(!sent&&text.includes('"phase":"ready"')){sent=true;afterReady?.();input.write(JSON.stringify({version:1,kind,payload:{action:'runtime.probe'}})+'\n');}});
+  output.on('data',chunk=>{text+=chunk;if(!sent&&text.includes('"phase":"ready"')){sent=true;afterReady?.();input.write(JSON.stringify({version:1,kind,payload})+'\n');}});
   let verifications=0;
-  const done=b.main({version:1,machine,expected:{}},require('node:crypto').createHash('sha256').update(source).digest('hex'),{platform:'win32',input,output,executionHome:()=>({...execution}),checkWindows:windowsCheck,getWindowsFacts:()=>({sid:execution.sid,profile:root,elevated:sshElevated}),connectCore:()=>{onConnect();return {...fake(),current};},verifyCore:async(...args)=>{await verify(...args);if(++verifications===1)beforeReady?.();}});
+  const done=b.main({version:1,machine,expected},require('node:crypto').createHash('sha256').update(source).digest('hex'),{platform:'win32',input,output,executionHome:()=>({...execution}),checkWindows:windowsCheck,getWindowsFacts:()=>({sid:execution.sid,profile:root,elevated:sshElevated}),connectCore:()=>{onConnect();return {...fake(),current};},verifyCore:async(...args)=>{await verify(...args);if(++verifications===1)beforeReady?.();}});
   input.write(JSON.stringify({phase:'bootstrap',source})+'\n');await done;
   return text.trim().split('\n').map(JSON.parse);
  }
@@ -41,6 +41,12 @@ try{
   try{frames=await boot();assert.equal(frames[0].result.error.code,'MACHINE_IDENTITY');}finally{fs.unlinkSync(path.dirname(metadata));fs.renameSync(actual,path.dirname(metadata));}
  }
  let guards=0;frames=await boot({kind:'install',source:`module.exports={probe:()=>({runtime:'missing'}),validate(){},async install(home,p,{beforeCommit}){beforeCommit();throw Error('Must refuse at commit');}};`,current:()=>++guards<3});assert.equal(frames.at(-1).result.error.code,'MACHINE_CHANGED');assert.equal(guards,3);
+ const installSource=`module.exports={probe:()=>({runtime:'missing'}),validate(){},async install(home,p,{beforeCommit}){beforeCommit();return {runtime:'ready'};}};`;
+ frames=await boot({kind:'install',source:installSource,expected:'a'.repeat(64),payload:{revision:'a'.repeat(64)}});assert.equal(frames.at(-1).result.ok,true,'Pinned runtime revision survives merge with commit guard');
+ frames=await boot({kind:'install',source:installSource,expected:'a'.repeat(64),payload:{revision:'b'.repeat(64)}});assert.equal(frames.at(-1).result.error.code,'RUNTIME_INVALID');
+ frames=await boot({kind:'owner',payload:{action:'discovery.prepare',enabled:false}});assert.equal(frames.at(-1).result.data.announced,false,'Unannounced missing runtime needs no cleanup worker');
+ const ownerFile=path.join(execution.home,'.customizations/runtime/lib/trello/owner.cjs');fs.mkdirSync(path.dirname(ownerFile),{recursive:true});fs.writeFileSync(ownerFile,`exports.execute=async(payload,options)=>({version:1,ok:true,data:{userHome:options.userHome,guarded:options.isCurrent()}});`);
+ frames=await boot({kind:'owner',payload:{action:'discovery.prepare',enabled:true},source:`module.exports={probe:()=>({runtime:'ready'})};`});assert.equal(frames.at(-1).result.data.userHome,execution.userHome);assert.equal(frames.at(-1).result.data.guarded,true,'Discovery owner receives captured profile and the stronger commit guard');
  facts={...facts,elevated:true};frames=await boot();assert.equal(frames.length,1);assert.equal(frames[0].result.error.code,'CORE_ELEVATED');facts.elevated=false;
  // Real public RPC IO, injected endpoint only: no hc subprocess or Core startup.
  const address=process.platform==='win32'?`\\\\.\\pipe\\trello-fixture-${process.pid}`:path.join(root,'rpc.sock');

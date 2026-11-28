@@ -7,7 +7,7 @@ import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } 
 import { U, slot, description, button, control, chevron, emptyState, dropdown, menuSurface, searchField, settingsRow, iconButton, chevronSlot } from "./ui.js";
 import { KIT, descriptionHint, badge, statusText, workingStatus, statusRail, actionButton, actionTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
   disclosure, fieldRow, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
-import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginContext, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
+import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
 import { machinePicker } from './machine-picker.js';
 import { editorActionButton } from './modal-layout.js';
@@ -15,6 +15,8 @@ import { folderBrowser, openBrowser, closeBrowser } from './folder-browser.js';
 import {spaces,panes,terminals,focused,settings} from './host.js';
 import {spaceDirectory} from './directory.js';
 import {settingsGroups, settingsCommands} from './settings-requests.js';
+import { pluginMachineContext, runPluginFixes, beginPluginUpdateCheck } from './plugins-operations.js';
+import { recordPluginUpdate } from './plugins-updates.js';
 
 // The app's launch profiles, handed in by Settings (main.js) so this renderer stays free of
 // the profile model: `{ list(machine) -> Promise<profile[]>, setRole(machine, key, role, on),
@@ -374,8 +376,9 @@ function actionForm(view, t, plugin, item) {
 }
 
 export function prerequisiteContext(plugin, alive = () => true, machine = null) {
-  return {...pluginContext(plugin), machine, isCurrent: alive,
-    enabled:()=>pluginEnabled(plugin),
+  // Existing list scopes (including a folder picked on another machine) retain
+  // their plugin-owned setting; update discovery/batches explicitly pin theirs.
+  return {...pluginMachineContext(plugin, { machine, current: alive, captureMachine: false }),
     directory() {
       const space=spaces().find(s=>s.active);if(!space)return null;
       const all=panes(),list=terminals(),focus=focused(),tab=space.tabs?.find(t=>t.active)?.id;
@@ -413,7 +416,7 @@ export function recheckAllPlugins(view, cx) {
   for (const key of Object.keys(view.pluginFixError ?? {})) delete view.pluginFixError[key];
   reloadPlugins(view, cx);
 }
-export function reloadPlugins(view, cx, only = null, checkingTarget = null, {reason = 'automatic'} = {}) {
+export function reloadPlugins(view, cx, only = null, checkingTarget = null, {reason = 'automatic', refreshLists = true} = {}) {
   if(view.pluginClosed)return;
   for (const plugin of PLUGINS) {
     if (!plugin.prerequisites?.length || (only && plugin.id !== only)) continue;
@@ -423,7 +426,8 @@ export function reloadPlugins(view, cx, only = null, checkingTarget = null, {rea
       const selected=plugin.prerequisites.filter(pre=>(pre.section?pre.id:'requirements')===group);
       if(!selected.length)continue;
       const machine=view.settingsMachine??null,session=view.pluginSessions?.[plugin.id];
-      const previous=view.pluginChecks[plugin.id],round={loading:true,target:checkingTarget??group};
+      const previous=view.pluginChecks[plugin.id],round={loading:true,target:checkingTarget??group,
+        refreshList:refreshLists && selected.some(pre=>pre.list?.refreshOnOpen === true && (checkingTarget === pre.id || view.pluginOpen[`${plugin.id}-${pre.id}`] === true))};
       const groups={...previous?.groups,[group]:round};
       view.pluginChecks[plugin.id]={...previous,loading:true,serial:(previous?.serial??0)+1,groups,
         items:previous?.items??plugin.prerequisites.map(pre=>({...pre,status:null}))};
@@ -434,12 +438,24 @@ export function reloadPlugins(view, cx, only = null, checkingTarget = null, {rea
         const done=()=>{try{return Boolean(task?.is_done?.());}catch{return true;}};
         await settingsGroups(async()=>{
         if(!alive())return;
-        const context={...viewContext(view,plugin,alive,machine,cx,done),checkReason:reason,checkMemo};
+        const context={...viewContext(view,plugin,alive,machine,cx,done),checkReason:reason,checkMemo,refreshList:round.refreshList};
         // Keep the registry's checking/error boundary, but run only this group.
         // Benign same-round probe facts may coalesce; completion tokens stay group-local.
-        const items=await checkPlugin({...plugin,prerequisites:selected.map(pre=>({...pre,check:()=>pre.check(context)}))});
+        const items=await checkPlugin({...plugin,prerequisites:selected.map(pre=>({...pre,
+          ...(pre.updates ? {updateRead:beginPluginUpdateCheck(machine,plugin,pre)} : {}),
+          check:()=>pre.check(pre.list?.refreshOnOpen === true ? {...context,
+          // A refreshing list can publish its local snapshot first. Controls remain
+          // locked by the group until the bounded provider read settles.
+          publish: result => {
+            if (!alive() || !pluginEnabled(plugin)) return;
+            const item={...pre,...result}, current=view.pluginChecks[plugin.id];
+            prepareRowChoices(view,cx,plugin,item);
+            view.pluginChecks[plugin.id]={...current,items:current.items.map(old=>old.id===pre.id?item:old)};
+            cx.notify();
+          }} : context)}))});
         if(!alive())return;
         for(const pre of selected)delete view.pluginSettling?.[`${plugin.id}:${pre.id}`];
+        for(const item of items)if(item.updates)recordPluginUpdate(machine,plugin,item);
         if (group === 'requirements') for (const key of Object.keys(view.pluginSettling ?? {}))
           if (key.startsWith(`${plugin.id}:live-`)) delete view.pluginSettling[key];
         for (const item of items) prepareRowChoices(view, cx, plugin, item);
@@ -453,7 +469,9 @@ export function reloadPlugins(view, cx, only = null, checkingTarget = null, {rea
           if (view.pluginConfirm?.plugin===plugin.id) view.pluginConfirm=null;
         }
         if (group === 'requirements' && items.some(item => item.refreshSections === true))
-          for (const pre of plugin.prerequisites.filter(pre => pre.section)) reloadPlugins(view, cx, plugin.id, pre.id);
+          for (const pre of plugin.prerequisites.filter(pre => pre.section)) reloadPlugins(view, cx, plugin.id, pre.id, {refreshLists:false});
+        if (group !== 'requirements' && items.some(item => item.refreshRequirements === true))
+          reloadPlugins(view, cx, plugin.id, 'requirements', {refreshLists:false});
         cx.notify();
         },{current:alive,done,sleep:ms=>cx.sleep(ms)}).catch(error=>{if(alive()&&!error.obsolete)throw error;});
       });
@@ -472,17 +490,16 @@ function runFixes(view, cx, plugin, items, confirmed = false) {
   for (const item of items) view.pluginFixError[`${plugin.id}:${item.id}`] = null;
   view.pluginFixing = `${plugin.id}:${items[0].id}`; view.pluginFixOperation = operation;
   cx.spawn(async (cx) => {
-    for (const item of items) {
-      if (!current()) break;
-      const key = `${plugin.id}:${item.id}`;
-      view.pluginFixing = key; cx.notify();
-      if((item.fix.confirm||item.fix.requiresEnabled)&&!pluginEnabled(plugin))break;
-      (view.pluginSettling ??= {})[key] = true;
-      try {
-        if (!current()) break;
-        await item.fix.run(viewContext(view,plugin,()=>current()&&view.pluginFixing===key,machine,cx));
-      } catch (e) { if (current()) view.pluginFixError[key] = String(e?.message ?? e).slice(0, 300); break; }
-    }
+    try {
+      await runPluginFixes(plugin, items, viewContext(view, plugin, current, machine, cx), {
+        confirmed,
+        onItem: item => {
+          view.pluginFixing = `${plugin.id}:${item.id}`;
+          (view.pluginSettling ??= {})[view.pluginFixing] = true; cx.notify();
+        },
+        recheck: () => reloadPlugins(view, cx, plugin.id),
+      });
+    } catch (e) { if (current()) view.pluginFixError[view.pluginFixing] = String(e?.message ?? e).slice(0, 300); }
     if (view.pluginFixOperation !== operation) return;
     const active = current();
     view.pluginFixOperation = null; view.pluginFixing = null;
@@ -493,7 +510,7 @@ function runFixes(view, cx, plugin, items, confirmed = false) {
     for(const def of plugin.settings??[])if(def.type==='text'){
       const input=view.pluginInputs[`${plugin.id}-${def.key}`];if(input&&!input.focused)input.state.set_value(pluginSetting(plugin,def.key));
     }
-    reloadPlugins(view, cx, plugin.id); cx.notify();
+    cx.notify();
   });
   cx.notify();
 }
@@ -837,6 +854,7 @@ function prerequisiteSections(view,t,plugin) {
   if (setupUnavailable(view,plugin)) return [];
   const check=view.pluginChecks[plugin.id];
   return (check?.items??plugin.prerequisites??[]).filter(item=>item.section&&item.list).map(item=>{
+    const machine=view.settingsMachine??null,session=view.pluginSessions?.[plugin.id];
     const key=sectionKey(plugin,item),busy=view.pluginFixing===key||view.pluginSettling?.[key]===true,checking=itemState(view,plugin,item.id);
     const summary=busy?workingStatus(t,'Applying'):item.status&&item.statusLabel!==null?badge(t,item.status,item.statusLabel):checking.loading?workingStatus(t):null;
     const tools=checkButton(t,`st-plugin-refresh-${plugin.id}-${item.id}`,Boolean(checking.loading),(_e,cx)=>{
@@ -844,7 +862,12 @@ function prerequisiteSections(view,t,plugin) {
     },!checking.loading&&!view.pluginFixing);
     // Lists start closed: their header already says how many there are.
     return v_flex().id(`st-plugin-section-${plugin.id}-${item.id}`).w_full()
-      .child(disclosure(view,t,`${plugin.id}-${item.id}`,item.label,{summary,tools},()=>listSection(view,t,plugin,item,Boolean(checking.loading))));
+      .child(disclosure(view,t,`${plugin.id}-${item.id}`,item.label,{summary,tools,
+        onOpen: item.list.refreshOnOpen === true ? cx => {
+          const state=itemState(view,plugin,item.id);
+          if (!view.pluginClosed && pluginEnabled(plugin) && !view.pluginFixing && (view.settingsMachine??null)===machine && view.pluginSessions?.[plugin.id]===session && (!state.loading || !state.refreshList))
+            reloadPlugins(view,cx,plugin.id,item.id);
+        } : null},()=>listSection(view,t,plugin,item,Boolean(checking.loading))));
   });
 }
 

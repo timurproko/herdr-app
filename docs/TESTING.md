@@ -28,25 +28,35 @@ capacity admission/retry, retained facts, batching and captured kind acknowledge
 
 `node --experimental-vm-modules tests/git-stage-box-geometry.test.mjs` checks
 ordinary/coordinator and visible/ghost/probe geometry at 100%/130%, all rounds 2–99,
-long-round local growth, centred captions and unchanged title/right-rail/row geometry.
+stable longest-supported-caption width, centred captions and unchanged title/right-rail/row geometry.
 The existing full row geometry and stage interaction fixtures remain independent.
-`tests/agents-grouping.test.mjs` additionally exercises the real Crew/registry
-metadata contribution with interleaved coordinator groups on several machines,
-no-coordinator and misleading-name cases, and unchanged folds/counts/focus/pins.
-Fixed verdict boxes yield whole before labels on real overflow, rather than shrinking
-their hit target. One clipped invisible column supplies the native maximum width;
-it is measured once per panel/zoom and reused by all captions and natural probes.
+`tests/agents-grouping.test.mjs` exercises the actual Agents renderer and shared
+Spaces block projection with interleaved local/remote snapshots, live native and
+attached-child reorder, independent equal-name machine groups, stable local folds,
+counts/focus/pins and missing-space fallback. It asserts the original exact Priority
+order across native reorder and role-label changes, with no attachment query there.
+Verdict boxes yield whole before labels on real overflow, rather than shrinking
+their hit target. Stage and verdict boxes share the longest supported caption's width plus 6px
+side padding, including all accepted round lengths independently of current rows.
+A bounded panel-level intrinsic probe keeps per-row elements and builder limits unchanged.
+
+`node --experimental-vm-modules tests/pr-stage-native-contract.test.mjs` evaluates
+the exact generated native fixture renderer with the production width callback.
+Both views at 100%/130% cover cold measurement, repeated cached renders and a
+pre-change baseline without the probe helper; mutation guards reject null and
+undefined native children. This call-contract check starts no app or server.
 
 Disposable pixel proof (explicit opt-in, output outside the checkout):
 `HERDR_APP_BIN=<verified-exe> node tests/features/pr-stage-native.mjs --run --sizing --zoom 1 --output <outside>`;
 repeat with `--zoom 1.3` and add `--baseline <before-commit>` for paired pictures.
 The existing fixture still supports its original non-sizing pointer scenarios.
 The sizing mode uses synthetic agents/PRs, including a long title, Build 10/99,
-Changes requested and a rare long round. Native 0.1.18 measured Changes requested
-as widest: 121×18 at 100%, 158×23.5 at 130% (native rounding); a long round was
-145×18 / 189×23.5 without enlarging other rows. Receipts record geometry, screenshots,
-checksum provenance and confirmed disposable App/Core shutdown. Failed exploratory
-frames are not accepted proof; use the successful sizing receipts and matching pictures.
+Changes requested and the longest supported round. Sizing assertions require Build,
+Review, Approved, Changes requested and every supported round length to share one
+tight common width while retaining 18px height (with native zoom rounding).
+Older caption-sized or extra-wide common-width receipts are not current proof.
+Receipts record geometry, screenshots, checksum provenance and confirmed disposable
+App/Core shutdown. Failed exploratory frames are not accepted proof.
 
 
 The split retained imported suites, apart from neutral status-reveal labels
@@ -61,7 +71,8 @@ to reproduce hosted CI.
 ## Crew Projects tooltip and slow-list regressions
 
 `node --experimental-vm-modules tests/plugin-description-hint.test.mjs` checks the
-three bold-name explanations, wrapping/spacing, identical passive hover/focus content,
+three aligned two-column explanations with regular foreground names and muted
+descriptions, no separating dashes, wrapping/spacing, identical passive hover/focus content,
 no reads and retained support for other declarative table hints.
 `node --experimental-vm-modules tests/crew-project-list-wait.test.mjs` drives the real
 Crew provider and Settings renderer with synthetic transport time: cold and warm
@@ -147,17 +158,38 @@ terminal, uses no real Crew home and verifies disposable app/Core shutdown.
 ## Connected project Spaces and coherent coordinator inventory
 
 `spaces-worktree-layout.test.mjs` covers the fixed metadata grid: Crew and child
-count stay in place through disclosure. Count, machine + and rename Confirm share
+count stay in place through disclosure when children exist. Without children or
+with combined view off, Crew ends on the machine-chevron glyph's right edge
+without reserving empty count/disclosure slots.
+Count, machine + and rename Confirm share
 a centred inner axis; chevron and Cancel share the outer axis, including 1/12/123
 children, 160–360px, local/pc2 and 100%/130%. Agents' numeric defaults are unchanged.
 Machine/coordinator chevrons share a centre and a 24px target, including hover.
 `agents-dot-column.test.mjs` protects existing numeric/status geometry; unrelated
 tags, native selection/numbering, connectors and captured block reorder stay intact.
+`git-right-edge.test.mjs` retains the connected label's 79px panel inset and checks
+childless Crew against the chevron glyph's actual right edge with no empty rails.
+Its Git 3px inner-inset oracle remains independent. These assertions supersede
+PR 103's fixed-childless-column expectations.
+
+`tests/spaces-crew-label.test.mjs` mounts the real Spaces, Crew and registry code
+with synthetic local/remote spaces. It checks the default-on Crew label entry,
+typed persistence, enablement guards, checkmarks, menu staying open, contribution-aware
+popup height, independent built-in toggles, connected/independent row labels,
+unchanged count/disclosure geometry, unrelated tags and unscoped terminal badges.
+Any external operation or navigation fails the fixture.
 
 `tests/fleet-project-spaces.test.mjs` uses the Crew PR #22 placement-v1 contract
 with combined-only, project-only and mixed populations on local/qualified remote
-models. It covers exact native membership, malformed labels, project names versus
-user renames, durable registry links and colour authority. `fleet-command.test.mjs`
+models. It covers exact native membership, malformed labels, repository display
+names versus project IDs and user renames, durable registry links and colour
+authority. Its Crew PR #28 regression combines an application child and an internal
+`crew:self` repair named `core`: actual Spaces rows retain count/disclosure and
+child connectors. Alias/case/dot captions, legacy `crew`, the shared repair project
+exception, cold provider restoration, off/on and unsafe/conflicting-name refusals
+use the same real provider. `fleet-git.test.mjs` renders this two-child shape both
+locally and qualified as `pc2`, with task PRs in Open/Closed and a guard forbidding
+any coordinator directory Git probe. `fleet-command.test.mjs`
 checks actual PowerShell project projection; set `FLEET_TEST_ROOT` to an existing
 outside-checkout scratch directory for local disposable output.
 
@@ -296,13 +328,24 @@ outside folder, and finally verifies both processes stop.
 
 `git-motion-preference.test.mjs` fakes Windows/macOS/Linux accessibility reads,
 checking local routing, static unknown/refused defaults and no per-frame reads.
-`git-loading-line.test.mjs` checks matching 2400ms opacity-only line/dot loops,
-nonzero bounds, static reduced-motion feedback and unchanged work admission,
+`git-loading-line.test.mjs` checks 2400ms opacity-only line/dot cadence,
+zero-based line breathing, unchanged nonzero cold-dot bounds, static reduced-motion
+feedback and unchanged work admission. Fake one-shot timers cover initial hiding,
+zero-target transition arming, reveal, 140ms exit, overlap/resumption, short work,
+context/hide/disable/close retirement and no per-render pulse reset. It also checks
 plus the cold ordinary/coordinator
 Loading, equal message placement at 100%/130%, no simultaneous repository headers
 or moving line, warm/background/verification/safety line activity, overlap,
 completion, cooldown and retired callbacks. Folded cold failures stay visible.
 Refresh remains static during its 600ms disabled feedback; other panels are unchanged.
+`pinned-pr-refresh.test.mjs` additionally exercises that lifecycle through an actual
+webhook refresh: exactly two 16ms entrance callbacks, no callbacks during sustained
+native breathing, then one 140ms exit callback after the read completes. CI run
+46146489908 exposed its obsolete zero-total-timer and bright-endpoint expectations;
+the updated assertions retain the no-polling/no-frame-loop guards and check the
+transparent/armed/visible/exiting states rather than skipping timer validation.
+The deferred-redraw case drains callbacks without rendering and requires that
+reveal remain unqueued until the armed zero-opacity tree is actually built.
 `tests/features/git-loading-native.mjs --run --zoom 1|1.3 --output <outside>`
 uses a checksum-verified release 0.1.18 executable, synthetic data and isolated
 app/Core homes. It captures ordinary/coordinator cold Loading (two pulse phases),
@@ -311,7 +354,43 @@ Loading blue pixels occupy y=241–261 at 100% and y=312–338 at 130% in the sa
 2560×1640 capture geometry; dot brightness changes while text stays fixed. Cold
 frames have no repository header or line, and loaded tabs have no badge space.
 `--stress` adds frequent four-PR updates beside a repainting sibling; see
-[GIT-RENDER-BUDGET.md](GIT-RENDER-BUDGET.md) for the honest non-reproduction result.
+[GIT-RENDER-BUDGET.md](GIT-RENDER-BUDGET.md) for that renderer-only non-reproduction
+and the later successful production-provider reproduction.
+`--lifecycle` captures bounded parallel native surface screenshots of ordinary and
+coordinator entrance, breathing, completion, short work and static reduced motion.
+Request/start/save/end times accompany each sample; CLI capture is not every native
+paint, so deterministic first-frame style guards remain independent. Paired
+100%/130% native samples show transparent entry, gradual rise, and exit returning
+to the idle pixels. HWND BitBlt video was black on the accelerated host and is
+rejected as proof; no desktop recording substitutes for the disposable surface.
+The separate `git-refresh-native.mjs` production-provider replay now defaults to
+four workers initially, adds unrelated agents at tick 10 and grows to fourteen
+mixed ship/review workers in the same child at tick 20. It requires all fourteen
+rows actually mounted, no native interruption/continuation errors and at most
+35ms measured construction, without changing the native 50ms watchdog. Repeat
+`--workers 14 --unrelated 20 --cycles 60` three times at each `--zoom 1` / `1.3`;
+120 unrelated agents provide an additional stress matrix. `--profile` records
+bounded method/native-read counters and times. The real production location helper
+is exercised rather than stubbed. Samples are buffered during render
+and flushed outside it, so synchronous tracing cannot manufacture a render abort.
+`--expect-interruption` checks inert baseline sources; a baseline that does not
+interrupt is reported honestly, not accepted as reproduction. See the full
+controller profile and retained timing-limit evidence in GIT-RENDER-BUDGET.md.
+`git-refresh-frame.test.mjs` independently tests fresh dispatch/publication after
+yields and awaited error handling; `pr-agent-links.test.mjs` additionally bounds
+provider/settings reads and forbids directory resolution for unrelated candidates.
+`git-location.test.mjs` separately proves repeated same-frame location projections
+reuse captured native collections, while unframed read/action lookups stay live.
+Thin coordinator-renderer fixtures must expose `frameContext()` as well as
+`currentContext()`. The enrollment, measurement-lifetime, native-scroll, anchor
+and fade fixtures delegate it to their current context getter, so before-redraw
+scope mutations still invalidate retained callbacks. These fixtures do not mock
+or bypass the real frame-cache authority tests above.
+After preserving the published natural-caption sizing changes, the final combined
+revision passed all 12 growth replays (three per zoom and unrelated population),
+with 14 rows fully mounted, no interruptions and maxima 15–30ms. Earlier
+pre-integration 36ms/40ms margin failures remain in the task evidence; the 35ms
+guard and native 50ms watchdog were not relaxed.
 The fixture checks native logs as well as status.errors, writes proof outside the
 checkout, and stops every owned desktop/Core instance in finally. It is not a
 live-agent, network or native pointer hit-test.
@@ -461,6 +540,39 @@ limits 1/50/100, and checks multi-page read/write membership with explicit `sort
 repeated local CAS conflicts, checking that the longest deadline persists and a
 new invocation cannot dispatch early. It makes no real HTTP request.
 `tests/trello-contract.test.mjs` checks documentation/catalog and payload boundaries.
+`src/plugins/trello/discovery.test.mjs` covers the full automatically advertised
+skill description for A1/Codex/Claude, Claude mirror links, off/on/access behavior,
+exact-name conflicts, undo-journal recovery, stale generations and transactional
+rollback. Set `PI_SKILLS_MODULE` to an explicitly selected installed Pi skills module
+to additionally check its real metadata loader; no model is called. Other metadata
+and mirror checks are fixtures, not live Claude/Codex session acceptance.
+`tests/trello-agent-launch.test.mjs` exercises awaited plugin preparation and actual
+Bash login/nonlogin, Windows PowerShell, PowerShell 7 when installed and CMD tool
+subprocesses from a restricted starting PATH. Help/status resolve by name with no
+execution-policy bypass; prior BASH_ENV and coordinator prefixes are preserved.
+All stores, skills, binaries and hooks are disposable under `TRELLO_TEST_ROOT`;
+no real agent, account, App or Core is started. Deployment tests additionally cover
+version-1/2 to version-3 launcher migration, safe `.ps1` retirement, native shim
+ownership and rollback. Actual PowerShell 5/7 by-name calls preserve percent-delimited
+literals such as `%USERNAME%` without invoking CMD, and propagate the child exit code.
+Only the disposable Windows console shim is compiled with the in-box .NET compiler;
+no native Herdr component is built. Startup-command regressions simulate a profile's
+PATH addition before the exact generated command and check both bare and explicit
+agent paths. Disabled-plugin fixtures cover custom-via/outdated/unavailable unused
+hosts without entering the mandatory Trello gate, while owned notes still require
+cleanup.
+Remote tests run the actual bootstrap/owner/discovery path with fake host identities
+and homes, including stale enable after disable and no desktop-bin substitution.
+`src/plugins/trello/remote-errors.test.mjs` checks additive HTTP status/reasons,
+fixed safe reason mapping, hostile/oversized/stalled bodies and rate-limit details.
+`src/plugins/trello/deadline.test.mjs` checks a shared monotonic command budget
+before authority acquisition, request preflight, stalled headers/JSON/error/image
+streams, non-finishing cancellation, late replies and expired-output cleanup.
+It injects ACL execution to verify remaining subprocess timeouts, kills one
+purpose-built disposable Node child at its deadline, and runs a fake-only CLI
+subprocess with a retained provider handle to require prompt JSON/exit. No real
+Trello setup or network fallback is used; the main-machine card/image remains a
+separate live acceptance check for the person after merge.
 `src/plugins/trello/attachments.test.mjs` and `download.test.mjs` use loopback fake
 Trello/external servers with test-only production-URL mapping and no live-fetch
 fallback. They cover metadata/card counts, parent proofs, original/scaled preview
@@ -496,6 +608,11 @@ checks. `tests/trello-installed-setup.test.mjs` uses actual installed owner/brid
 subprocesses, real fake-store permissions, injected fetch with no live fallback,
 Unicode board names, agent allowlisted listing, actual preference export/import
 and credential removal. No fixture reads a real token or account.
+`tests/trello-saved-names.test.mjs` exercises ID-keyed renames on Boards opening,
+already-open entry and both Check paths; cached names stay visible while pending
+or offline, partial discovery preserves unseen grants, and obsolete target/account
+results cannot replace the current view. `tests/plugin-list-refresh.test.mjs` covers
+the opt-in disclosure hook, cached publication and unchanged ordinary-list behavior.
 
 The opt-in Windows `tests/features/trello-settings-native.mjs --run --output
 <outside-checkout-directory>` uses an explicitly supplied `HERDR_APP_BIN`, a
@@ -529,8 +646,9 @@ CMD on Windows and sh on Ubuntu with default UUID and maximum-length captured
 identities for every remote action, preserving at least 512 characters of CMD
 headroom. Its public-only preload replaces only the bootstrap entry call, so no
 real Core, SSH or private setup is consulted. It also checks the production
-installer/bootstrap retain RUNTIME_PATH after successful fake identity readiness
-and before any installation write.
+installer/bootstrap permit an off-PATH installation after successful fake identity
+readiness without editing persistent PATH; actual profile preparation supplies the
+agent's owned-bin route.
 `tests/plugin-saved-rows.test.mjs` checks generic declarations against the same Crew
 row kit, header-machine scope without a stray selection dropdown, fixed description
 links and category-local search/selection. These fixtures start no real SSH or Trello
@@ -668,10 +786,23 @@ known target and peer-only scope until durable status acknowledges it, or become
 The real Settings controller harness covers the same section-and-row flow together,
 including final success, partial, failure and unknown outcomes. No fixture launches
 a real update or demonstrates native process survival.
+`tests/plugin-updates.test.mjs` exercises the shared plugin discovery/action controller
+with connected-machine inventories and mocked plugin callbacks: local-first sequential
+order, cross-copy coalescing, preserved unknown evidence, fresh preflight, shared action
+reuse, failure continuation, disconnect/close retirement, per-target read tickets and
+uncertain-write guards. `tests/plugin-update-section.test.mjs` checks minimal heading,
+rows, one action and inline machine outcomes. Crew's plugin fixture verifies update-only
+checks reuse its exact existing callback and skip unrelated projects/accounts/tool scans.
+The existing prerequisite UI fixture proves its original Update button claims the same
+executor. No fixture installs tools or starts a native app; native pixels and real
+remote-process survival are not proven by these tests.
+
 `tests/update-markers.test.mjs` uses separate Settings/header/footer/menu VM
 contexts, the real controller/helper and a changed-shared-value refresh queue:
-manual checks reach already-mounted roots, and all native/Custom combinations
-produce the same marker markup. The Settings harness also runs real initialization
+manual checks reach already-mounted roots, and all native/Custom/plugin combinations
+produce the same marker markup. Plugin-only availability and clearing are covered through
+real discovery publications; the actual Updates body retains its native rows/explanation
+and appends Plugins beneath them. The Settings harness also runs real initialization
 and navigation, replacing the complete module graph with original overlay props
 and retained shared state to check update-only restoration and lifecycle teardown.
 The actual Settings opener supplies fresh per-opening identities: native/backdrop
@@ -1052,6 +1183,38 @@ for full-inventory 1/10/100 counts in both tabs and fold states, including unrev
 rows. Agents keeps its shared 32px numeric rail; Git compensates the larger 24px
 chevron slot and 8px surrounding gap to retain the same painted number-to-glyph
 gap. The existing Agents column suite protects its unchanged time/count geometry.
+
+## Global Git repository disclosure
+
+`node --experimental-vm-modules tests/git-header-disclosure.test.mjs` checks the
+versioned local disclosure policy with fake localStorage: legacy fold migration,
+initial expanded default, canonical individual exceptions, bulk reset including
+hidden/unseen repositories, malformed/unknown versions, storage refusal, retained
+writers and restart. It also drives the actual ordinary/coordinator button and
+chevron callbacks with synthetic PRs, proving Enter/Space behavior, unchanged
+pins/counts/cursors, fold-selection epochs, incompatible motion cancellation,
+coordinator reveal/caps, headerless failures and cold feedback. Retained/recreated
+views and disable/re-enable adopt saved disclosure before target content paints.
+At 100%/130% and 280/390/480px, the geometry fixture checks one right-aligned 24px
+control in the unchanged 40px strip with existing 8px tab-label padding and no
+count badges, repeat tooltip or extra messages. There is no real transport,
+installed preference read, worker navigation or live app interaction. These are
+deterministic render-tree/geometry assertions, not native pixel or hit-test proof.
+Existing Closed-fold, section-reveal, entry-cache, safety-paging, label-only-tab
+and loading-line fixtures guard their respective unchanged contracts. The older
+hand-linked menu, pinned-refresh and sidebar-refresh VMs load the real disclosure
+helper through `git-scroll-modules.mjs`. Pinned refresh checks the finite native
+line entrance/exit lifecycle rather than the retired instantaneous-line contract.
+The mounted-row budget accounts separately for exactly three fixed disclosure
+chrome elements (spacer/button/SVG), 29 subtree builder operations and two strip
+attachment calls. These costs stay constant across row counts, tabs and zoom.
+The frozen row/probe baseline and two-decoration-operations-per-row ceiling are
+unchanged; mutation checks reject extra row/chrome/probe subtrees and additional
+row or chrome builder operations.
+
+Use `delivery openspec validate <change> --type change --strict --no-interactive`
+for the workflow-pinned validator, rather than a potentially older global CLI;
+strict CI also checks the length of modified requirement paragraphs.
 
 ## Closed-section fold exploration
 
@@ -1775,6 +1938,7 @@ deploy, enroll hooks, authorize accounts or send to real agents.
 
 - Lifecycle: checkout build; full/scoped/shell-only deployment and guarded rollback; installed shell reload/export and preference-home fixtures; ownership-report; preferences/frame-registry/frame-palette; host-facade and tab-move compatibility. Architecture verifies single-source packaging and the native boundary.
 - Workspace: close-space, rename-selection, panel-state/pin, profile-workflow/Firstmate-role, new-menu, tab-move and tab-move-ui fixtures. Real native interactions remain excluded.
+- Sidebar hold: `tests/panel-state.test.mjs` covers session-only storage, legacy migration, restart, stale controls and native acknowledgements. `tests/panel-context.test.mjs` joins real packaged Files/Git location adapters with independent mod graphs, coordinator scope/authority and all availability combinations. Built `dist/scripts/files-location.test.mjs` and `tests/git-location.test.mjs` exercise the unchanged panel consumers through held navigation, refresh and release races; Files also covers captured remote file actions and file-viewer origin. Review regressions additionally cover queued creation followed by later native acknowledgement and repeat-open without fixture-published routes (including lease expiry and browser recreation), remote-open into a local space followed by unpin/local-same-path open, ambiguous/unknown routes, and coordinator replacement at the same parent. `tests/panel-cold-coordinator.test.mjs` uses the actual Crew provider, registry, pin capture and aggregate to refuse provisional capture, complete initial verification and successfully pin its canonical scope. Same-scope owner/home/provider/tab/pane changes, folder-to-coordinator refusal and stale-only retention remain covered. These are fake-data tests, not live native interaction proof.
 - Plugins: plugin lifecycle/UI, file viewer/recycle policy, Git/PR/CI policy and webhook mocks, Usage/Claude/account fixtures, A1 adapters and Crew fixtures. External service correctness is not inferred from mocks.
 
 The scaffold package contract and scripts/ci-required.test.mjs also run in each lane.
@@ -1942,12 +2106,16 @@ tests/native-selection.test.mjs
 tests/ownership-report.test.mjs
 tests/pane-crew-role.test.mjs
 tests/panel-kit.test.mjs
+tests/panel-context.test.mjs
+tests/panel-cold-coordinator.test.mjs
 tests/panel-pin-ui.test.mjs
 tests/panel-state.test.mjs
 tests/palette-native-stock.test.mjs
 tests/pin-swap.test.mjs
 tests/pinned-pr-refresh.test.mjs
 tests/plugin-prerequisite-ui.test.mjs
+tests/plugin-update-section.test.mjs
+tests/plugin-updates.test.mjs
 tests/plugin-section-geometry.test.mjs
 tests/plugin-ui-contract.test.mjs
 tests/plugins.test.mjs

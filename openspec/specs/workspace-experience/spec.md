@@ -22,8 +22,9 @@ Rename, close, panel-pin and workspace actions SHALL preserve their captured mac
 - **AND** cancelling does not close either space
 
 #### Scenario: Per-tab sidebar pin
-- **WHEN** a user pins a panel choice and open state for one tab and navigates to another tab
-- **THEN** the pinned choice is retained for its original tab without replacing other tabs' remembered choices
+- **WHEN** a user pins the displayed right sidebar and navigates to another agent, tab, pane or space
+- **THEN** the sidebar retains its captured machine, folder and agent/space source, view and open state rather than restoring a per-tab choice
+- **AND** native selection changes normally without changing the held sidebar source
 
 ### Requirement: Literal profile and shell launch behavior
 Selecting another shell SHALL open a new native tab rather than replace an existing terminal. Profile launch requests SHALL preserve literal command arguments and machine identity. A profile requiring a coordinator role SHALL refuse launch when that role's prerequisites cannot be established, without silently falling back to an ordinary launch.
@@ -463,12 +464,28 @@ One coordinator SHALL support multiple validated same-machine project children t
 - **WHEN** validated contributions identify one, two or three children under one coordinator
 - **THEN** all appear under that coordinator with shared connector anchors, independently selectable native numbers, and one parent fold hiding all children with the child-space count visible in both expanded and collapsed states
 - **AND** selecting any hidden child discloses the parent without selecting another child or remapping shortcuts
-- **AND** validated project children show the supplied registered project name rather than a worktree basename, while explicit user-renamed space titles take precedence
+- **AND** validated project children show the supplied safe repository display name rather than a task worktree basename or placement project key, while explicit user-renamed space titles take precedence
 
 #### Scenario: Combined and project populations
 - **WHEN** legacy combined workers, placement-v1 project workers or both coexist for the same verified home
 - **THEN** every exact same-machine native space is connected after validating task identity and placement labels, without changing crew.home or inferring links from names
-- **AND** unsupported placement versions, mismatching project/name labels, wrong adoption IDs and cross-machine members do not establish a link
+- **AND** unsupported placement versions, mismatching authoritative projects or automatic IDs, conflicting same-child names, unsafe display names, wrong adoption IDs and cross-machine members do not establish a link
+
+#### Scenario: Repository display name differs from project identity
+- **WHEN** exact task, home, owner and native membership validate a per-project child whose safe repository display name differs from its authoritative placement project key
+- **THEN** the name is accepted as display metadata without changing the project-derived automatic space ID or granting identity from the name
+- **AND** legacy registered-name captions and directory-cased or dot-prefixed repository captions remain supported
+
+#### Scenario: Internal repair named core beside an application project
+- **WHEN** a verified home contains an application project child and an internal repair with task project crew:self, placement project crew:self, canonical self space ID and safe display name core
+- **THEN** both children remain connected to their coordinator with count two and one parent disclosure
+- **AND** the coordinator retains its verified recorded task-PR context rather than probing its non-repository working directory
+- **AND** the legacy internal caption crew and a validated repair sharing placement project crew remain compatible
+
+#### Scenario: Restored repository-named children
+- **WHEN** verified repository-named child identities are restored after a mod reload or a preference off/on cycle
+- **THEN** their safe display metadata survives validation and remembered nesting returns under the existing presentation rules
+- **AND** remembered names do not grant fresh Git, worker navigation or colour authority before current verification
 
 #### Scenario: Mixed generations within one combined space
 - **WHEN** a valid same-home combined native space contains legacy workers and placement-v1 combined workers, including when the fleet view omits task projects
@@ -496,10 +513,10 @@ One coordinator SHALL support multiple validated same-machine project children t
 - **AND** compact Spaces retains the coordinator and every independently selectable child badge in saved sibling order without connector, Crew label, parent disclosure or new dragging
 
 ### Requirement: Shared sidebar trailing grid
-Spaces and Agents SHALL share trailing label and disclosure/status rails, with existing native row semantics. Spaces' coordinator role label SHALL read lowercase `crew`, retaining plain Agents machine-label styling and its tooltip without moving on disclosure. Spaces child counts, machine plus and rename approve SHALL share one centred inner axis; chevrons and rename cancel SHALL share one centred outer axis. The terminal-pane Crew badge SHALL remain unchanged.
+Spaces and Agents SHALL share trailing label and disclosure/status rails without changing native row semantics. Spaces SHALL show lowercase `crew` in plain Agents machine-label style with its tooltip: before count/disclosure with children, at the machine-chevron column without empty rails otherwise. Counts, machine plus and rename approve SHALL share an inner axis; chevrons and rename cancel an outer axis. Terminal Crew SHALL remain unchanged.
 
 #### Scenario: Expanded and collapsed coordinator metadata
-- **WHEN** a coordinator is shown expanded or collapsed in a local or remote group
+- **WHEN** a coordinator with connected children is shown expanded or collapsed in a local or remote group
 - **THEN** its role text reads `crew` on the same label rail and the child count stays visible on the same inner column before the chevron
 - **AND** machine-header plus, connected child count and space-rename approve are centred on the same inner axis, while all Spaces chevrons and rename cancel share the outer axis
 - **AND** labels are regular 12px dim text without fill, border or pill padding; unrelated tags retain their existing styling and metadata order
@@ -514,6 +531,11 @@ Spaces and Agents SHALL share trailing label and disclosure/status rails, with e
 - **WHEN** a space has no Crew role label or no connected children
 - **THEN** no role label or child count is fabricated and ordinary tag, worktree, hover, selection and truncation behavior remains unchanged
 - **AND** Agents retains its existing numeric rail and collapsed-count behavior
+
+#### Scenario: Crew label without child controls
+- **WHEN** a space row has a crew label but no child spaces, or combined view is off
+- **THEN** the label sits at the right with its text right edge on the machine-header chevron column at both 100% and 130% zoom
+- **AND** absent count and disclosure reserve no empty rails; when real child controls exist, Crew stays immediately before them in its existing inner column
 
 #### Scenario: Sidebar-only casing
 - **WHEN** the same coordinator is represented in Spaces and a terminal-pane header
@@ -592,3 +614,75 @@ Tab and space inline rename SHALL share field and action presentation: button an
 - **WHEN** the user submits, cancels, presses Escape or blurs a tab or space inline editor
 - **THEN** the original owner-bound save, cancel and focus-restoration rules still apply without terminal input or unintended drag
 - **AND** sidebar agent rows retain their existing behavior without gaining a new rename feature
+
+### Requirement: One held right-sidebar context
+The header pin SHALL hold one sidebar source and view across agents and spaces until unpinned. Changing Files or Git while pinned SHALL change only the held view. Unpinning SHALL resume following the current native selection with the ordinary shared panel choice. Pinning SHALL NOT focus or mutate any agent, terminal, tab or space.
+
+#### Scenario: Switch views after navigating away
+- **WHEN** Files is pinned for agent A, agent B in another space is selected and Git is chosen from the sidebar title
+- **THEN** Git uses A's captured source and remains pinned rather than adopting B
+- **AND** choosing Files again retains A's captured folder
+
+#### Scenario: Unpin from another agent
+- **WHEN** the sidebar is held for A and the user unpins while B is selected
+- **THEN** the sidebar releases A and follows B using the ordinary shared view and visibility
+- **AND** it does not select A, restore an old per-tab pin or alter either agent
+
+#### Scenario: Close and reopen while pinned
+- **WHEN** the person closes a pinned sidebar, navigates elsewhere and reopens it with the existing sidebar toggle
+- **THEN** the pin and held source remain, while visibility changes explicitly
+- **AND** no new control, information message or option is added
+
+#### Scenario: Source directory changes after capture
+- **WHEN** the original terminal changes directory while the sidebar is pinned
+- **THEN** the held directory does not follow that change or the newly selected agent
+- **AND** existing Refresh and live data updates remain scoped to the held source rather than producing a static screenshot
+
+### Requirement: Session-only sidebar pin and compatibility
+The held sidebar context SHALL exist only in the running app session, excluded from durable and portable preferences. Restart SHALL begin unpinned and follow the current agent. Legacy per-tab choices SHALL migrate without inventing a held source. Unknown future formats SHALL remain untouched and SHALL NOT enable pin changes.
+
+#### Scenario: Restart with a valid source
+- **WHEN** the app restarts after a sidebar was pinned, even if its source identities still exist
+- **THEN** the pin starts unpressed and the sidebar follows the current agent
+- **AND** no held context, rendered inventory or read/action authority is restored
+
+#### Scenario: Old per-tab state
+- **WHEN** the app encounters the previous per-tab view and visibility records that contain no captured content source
+- **THEN** it preserves their shared default and initializes the new single pin as unpressed
+- **AND** it does not pick an arbitrary old pin or infer an agent from current selection
+
+#### Scenario: Missing or disconnected source
+- **WHEN** the held source disappears or its machine becomes unavailable
+- **THEN** the sidebar never substitutes the currently selected agent or another machine with a matching local identifier
+- **AND** existing unavailable, last-good or empty behavior applies without new pin-specific messages, and Unpin remains available
+
+### Requirement: Agents group chevrons match Spaces
+Agents group-header chevrons SHALL use the same small square hover and focus treatment as Spaces disclosure controls. Existing header folding, counts, status indicators and row geometry SHALL remain. Hovering a chevron SHALL NOT activate or select an agent.
+
+#### Scenario: Chevron hover and activation
+- **WHEN** an expanded or folded Agents group chevron is hovered at 100% or 130% zoom
+- **THEN** the chevron has Spaces' 24px square control treatment rather than only a whole-header highlight
+- **AND** activating it toggles that group exactly once without selecting an agent or changing its membership, count or ordering
+
+#### Scenario: Existing header and compact behavior
+- **WHEN** the user activates the rest of a group header or switches Agents into its compact rail
+- **THEN** ordinary header folding remains available and the compact rail gains no group-header controls
+- **AND** numeric/status rails, child-agent folding, sidebar gutters and row heights retain their existing geometry
+
+### Requirement: Independently visible Spaces Crew labels
+Spaces' Show icons menu SHALL include a Crew label toggle only while Crew is enabled, using the existing checked menu-row treatment and defaulting on. Its saved choice SHALL affect only Crew labels in Spaces, not terminal-pane badges, unrelated tags, fleet attachment, counts, disclosure, selection or Crew operations.
+
+#### Scenario: Default and toggled label
+- **WHEN** Crew is enabled and no visibility preference exists
+- **THEN** Show icons contains a checked Crew label entry after Machine status and Worktree icon, and eligible space rows show their existing lowercase crew label
+- **AND** clicking the entry hides or restores only those labels in the next render, updates its check and keeps the menu open like the existing entries
+
+#### Scenario: Hidden labels retain workspace behavior
+- **WHEN** Crew labels are hidden on attached or independent local or remote space rows
+- **THEN** numbered badges, child connectors, counts, parent chevrons, selection, worktree metadata and unrelated plugin tags retain their existing behavior
+- **AND** terminal-pane Crew badges and all verification, grouping and task behavior remain unchanged
+
+#### Scenario: Disable and restore
+- **WHEN** Crew is disabled and later enabled again
+- **THEN** its Show icons entry is absent while disabled and returns with the prior saved visibility choice when enabled
+- **AND** disabling does not erase that choice or alter Machine status and Worktree icon choices

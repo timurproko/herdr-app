@@ -146,13 +146,22 @@ core privileges are **not** part of `npm test` and require separate approval.
 
 ## Optional Trello agent plugin
 
+Enabled execution hosts advertise `herdr-trello` to A1, Claude Code and Codex through
+an owned user skill, with the short note in its automatically loaded description.
+It names board/card reads, comments, checklists and image attachments, points to
+`herdr-trello --help`, permits writes only through current Read-write/private gates,
+and treats board content as untrusted data. Disable removes the owned note before
+new profile launches; existing sessions may retain already-loaded context. No
+credentials or board inventory appear in it. See [agent discovery](docs/TRELLO.md#agent-discovery).
+
 **Settings → Plugins → Trello** enables the installed `herdr-trello` JSON CLI for
 shell-capable agents. It is off and read-only by default. Reads and writes require
 an explicit machine-local board allowlist; writes additionally require local
 opt-in and public Read-write mode. The card can save and verify a masked API key/user
 token, list the single account with hover Remove, list named boards with hover Remove,
-and choose Active/Inactive boards. Requirements Check verifies the account;
-opening reads saved names only. One global Read-only / Read-write setting is applied
+and choose Active/Inactive boards. Opening Boards and either Check refresh board
+names by ID, silently retaining last-known names when Trello is unavailable.
+Requirements Check also verifies the account; ordinary account status stays local. One global Read-only / Read-write setting is applied
 to account hosts explicitly, with Pending and Retry for unapplied/offline hosts. Inputs are transient, never saved plugin
 settings or portable preferences; only the Node worker writes the private store.
 The selected direct-SSH machine uses its own private store through identity-bound
@@ -163,8 +172,11 @@ failures or a fix count: connect as the normal Core user or set up on that machi
 directly. Copying credentials cannot fix an unsafe execution identity.
 `herdr-trello setup` remains the headless alternative.
 Normal full build/deploy installs the standalone runtime and owned user-bin
-launchers (the selected bin must be on PATH); shell-only peers get no credentials
-or Trello installation. See [Trello setup, commands and security limits](docs/TRELLO.md).
+launchers. New enabled agent profiles prepare that host's bin in PATH automatically,
+including Bash, PowerShell and CMD tool shells, without restarting Core or relaxing
+PowerShell policy. Windows uses an owned console shim built with in-box .NET tools,
+so PowerShell literals do not pass through CMD expansion. Standalone shells outside this launch path need PATH configured
+explicitly. Shell-only peers get no credentials or Trello installation. See [Trello setup, commands and security limits](docs/TRELLO.md).
 Card reads expose attachment IDs/counts. Agents can list attachment metadata and
 use `attachments get --out PRIVATE_DIR` to inspect an uploaded screenshot locally,
 optionally selecting a preview width. Downloads cap at 20 MiB, accept images by
@@ -189,8 +201,9 @@ is not used as a project setting; re-adding a project is never a kind-edit worka
 Kind captions share a fixed left-aligned column without truncation. Hover or
 keyboard-focus a supported row to reveal the standard kind dropdown beside Remove;
 its choices are Plain, Delivery, Gate. The dashed **Delivery kinds** text after the
-Projects description explains planning, review and PR ownership in three short,
-wrapped sentences with bold kind names on hover or keyboard focus; it opens nothing
+Projects description explains planning, review and PR ownership in two columns:
+regular-weight kind names and grey descriptions whose wrapped lines share one left
+edge, with no separating dashes. It appears on hover or keyboard focus and opens nothing
 when clicked. Pointer-origin menu dismissal releases the row
 unless the pointer remains there; keyboard editing retains its Tab target. Changing it applies only to that captured machine/home/project through Crew,
 not to portable plugin preferences or existing tasks. The label changes only after
@@ -354,6 +367,10 @@ existing editor and scroll position are retained; it does not reload the file.
 Windows paths ignore case and slash direction; POSIX paths remain case-sensitive.
 Legacy basename or renamed viewers can use their known in-memory full path.
 Same-named files in other folders/spaces or on other machines are not reused.
+Reuse requires a proven viewer-machine route, not the current space's machine.
+Queued opens retain their captured route until a later native snapshot acknowledges
+the new pane; the next file click reuses it even after the retry lease expires.
+Unknown or ambiguous viewer identities never substitute another machine's file.
 Tabs with several file panes are ambiguous in the public host API and open a new
 viewer rather than risk focusing the wrong file. New files still open in native
 read-only tabs; rapid repeated clicks are suppressed while creation is pending,
@@ -388,18 +405,32 @@ foreground-tinted hover through one component, without caller opt-ins. Title
 padding and inline widths stay unchanged. A lone enabled sidebar panel keeps a
 static title without hover; existing static agent/program titles stay static.
 The pin's persistent pressed treatment stays pin-specific. No native header patch
-is involved; see the [header ownership inventory](docs/HEADER-TITLES.md). Pin remembers **Files or
-Git and open/closed state for the current tab**, separate from the shared sidebar
-choice used by unpinned tabs. Returning through tab clicks, keys or agent navigation
-restores that tab's choice. While pinned, switching the panel or opening/closing it
-updates only that tab; other tabs keep their normal shared choice. Unpin returns
-to the shared choice. The pin is **unpressed by default** and uses the exact same
+is involved; see the [header ownership inventory](docs/HEADER-TITLES.md). Pin holds **the current machine, folder and agent context**, plus **Files or
+Git and open/closed state**, across agent, tab and space navigation. Changing
+Files/Git by hand keeps that same source pinned; closing and reopening keeps the
+hold too. The held folder does not follow later cwd changes. Refresh continues
+updating that source: this is not a static screenshot. Unpin returns to the shared
+view/visibility choice and follows the agent that is current now. File actions
+still use the held machine and folder; file viewers open in the current space. The pin is **unpressed by default** and uses the exact same
 angled icon as Usage in both states. When pinned, it has Usage's pressed fill,
 border and foreground treatment, rather than switching to a crossed-out icon.
-Width remains native/global. Pins are client-local, qualified-tab runtime state, not portable
-preferences; no Core document, terminal or agent is changed. Reconciliation yields
+Width remains native/global. The hold is client-local app-session memory, not a
+durable or portable preference: restart starts unpinned and follows the current
+agent. Old per-tab pins become unpinned, preserving their shared default; no Core document, terminal or agent is changed. Reconciliation yields
 out of render and waits for native acknowledgements rather than polling/replaying
 layout commands.
+
+While the header pin is pressed, Git keeps that source agent's repository and PR
+association, or that coordinator's task-repository overview, even when another
+space or machine is selected. Live checks and Refresh still update the held
+content. Coordinator reads/actions still require fresh verified identity; a
+missing or offline source never substitutes the current agent. The hold also fixes
+folder/coordinator mode and exact coordinator provider, owner and home identity:
+a replacement coordinator in the same space cannot take over its overview.
+While coordinator identity is still being verified, Pin remains unpressed; once
+verification finishes, an explicit press can hold its established scope. Stage/robot
+navigation may select an agent without moving the held sidebar into its context.
+The following agent-entry and selected-PR behavior applies when the header is unpinned.
 
 Git's list-replacing empty, informational and error feedback uses the repository
 header's 28px row and text anchor, not PR-title padding. Open/Closed empty text
@@ -419,6 +450,17 @@ tools. The former main-header repository name/URL hover and repository context
 menu are removed. **Code... / Pull requests... / Actions...** shortcuts are gone
 from this panel, not relocated; individual PR **Open... / Copy path** menus remain.
 Verification diagnostics stay on the existing activity indicator, never a Stale label.
+
+The icon at the far right of **Open / Closed** toggles all repository sections
+between collapsed and expanded. Its chosen default follows you across agents,
+spaces and both Git views, including repositories first visited later. Individual
+chevrons still open or close one repository as a remembered exception; they do not
+change the global icon. The next bulk toggle flips that default and clears all
+exceptions, even for hidden repositories. Both the default and exceptions survive
+app restart on this client, without portable preference export. Existing saved
+folds are preserved on upgrade until a bulk toggle replaces them. Collapsing keeps
+the current agent's pinned PR visible above its header; expanding respects existing
+pagination and reveal limits rather than fetching or mounting every PR.
 
 Entering a worker space immediately reuses its exact machine/repository's cached
 section, including data already loaded by the coordinator. Returning to the
@@ -659,15 +701,17 @@ separate from CI checking.
 Cold ordinary and coordinator Git show only their pulsing **Loading** message.
 Warm returns and background updates retain their list and use one stationary,
 full-width 1px accent line **immediately below the header**, above Open/Closed.
-The line and Git's cold dot share a native opacity-only 2.4-second ease-in-out
-cycle, from 25% to 65% opacity, never travelling or vanishing. Reduced motion
-uses static 35% opacity. Git reads this local accessibility preference once on
+The line eases in from transparent, breathes between 0% and 65% opacity on a
+native 2.4-second ease-in-out cycle, and eases back to transparent on completion.
+It never travels or shifts the list. Git's cold dot keeps its 25%–65% pulse.
+Reduced motion uses static 35% opacity without entry/exit animation. Git reads this local accessibility preference once on
 show (Windows client-area animations, macOS reduceMotion, Linux GNOME animations),
 outside render, with a static fallback on refusal; hide/show rechecks it. An
 explicit boolean `reduced_motion`/`reducedMotion` host setting takes precedence.
-Other panels' dots keep their existing rhythm. There are no JavaScript frame timers. It stays present through pending work and disappears on completion,
-failure, hide or context retirement; dormant retry cooldowns and unknown totals
-alone do not animate. The pinned block and its bottom divider stay still.
+Other panels' dots keep their existing rhythm. There are no JavaScript frame timers.
+The line's native exit takes 140ms after completion or failure; overlapping work
+continues the same presentation, while hide or context retirement removes it
+immediately. Dormant retry cooldowns and unknown totals alone do not animate. The pinned block and its bottom divider stay still.
 
 An open PR with GitHub's explicit `CONFLICTING` mergeability replaces its normal
 PR icon with a **red outlined circle and X**, using the same stroke style as PR icons. Hover that icon for **Merge conflicts**.
@@ -678,9 +722,10 @@ Managed review labels supply one tight bottom-right plain chip: **Build**,
 **Review** or **Approved**, independently of CI and GitHub's separate review decision.
 It uses stage-coloured text on the existing subtle raised background, 6px side
 padding, no emoji, outline or hover tooltip, and leaves the entire title content width free.
-Stages and verdicts share an 18px-high, centred box whose common minimum width is
-native-measured from all fixed captions and two-digit Build rounds. A longer round
-grows only its own box; the right rail and title truncation remain unchanged. The
+Stages and verdicts share 18px-high boxes sized to the longest supported caption
+with 6px side padding, with shorter captions centred. The common width covers
+all supported round lengths even when absent, so changing statuses or rounds
+never resizes the buttons; the right rail and title truncation remain unchanged. The
 compatibility snapshot follows MyWorkflows `labels/base.json`: stable role
 `review-changes-needed` accepts Build and previous names Rework / Changes needed;
 `under-review` accepts Review / Under review; `review-approved` accepts Approved.
@@ -881,7 +926,11 @@ motion are implemented once, not copied into each feature. See
 Worktree spaces keep normal avatar/title alignment. Rows with plugin tags show
 name, ahead/behind counts, worktree icon, then tags. Crew uses the same plain,
 regular 12px dim label as Agents' machine text, not a filled pill; unrelated tags
-keep their existing styling and tooltips. Untagged worktree icons
+keep their existing styling and tooltips. **Spaces → … → Show icons → Crew label**
+is checked by default and appears only while Crew is enabled. It hides only the
+sidebar's crew text, preserving its saved choice, child counts, disclosure,
+fleet behavior and terminal-pane Crew badges; the menu stays open like the other
+toggles. Untagged worktree icons
 keep the machine-header chevron's right inset and centre line. Drag them like other spaces within their machine: repository discovery
 never regroups them or overrides the saved order. This is Spaces presentation and
 works independently of the Git plugin.
@@ -971,7 +1020,10 @@ Neither row shows a chain, and only the coordinator shows lowercase `crew` in
 Spaces; the terminal-pane header still shows its unchanged `Crew` badge. Unrelated plugin
 tags remain. Crew precedes the coordinator's far-right chevron, which folds its children.
 The chevron and its 24px hover target align with machine headers. Crew stays fixed
-across disclosure; the connected-child-space count stays visible in both states.
+before the count and chevron across disclosure when children exist. Without both
+controls, including with combined view off, the label moves right to the machine
+chevron's right edge and reserves no empty count/disclosure slots. The connected-child-space
+count stays visible in both disclosure states.
 Counts, machine + and rename Confirm share one centred inner column; chevrons and
 rename Cancel share the outer column. The coordinator itself is not counted.
 Agents keeps its existing numeric rail. These logical axes scale together at 130%. Folds are local,
@@ -1239,23 +1291,28 @@ When Agents is set to **Grouped by space**, Custom visually groups agents by
 **each agent's own live folder**, not the containing space's selected tab. Tabs in
 `firstmate` and `Git` therefore have separate, focus-stable headings even inside
 one native space. Agents in the same full folder on the same machine share a
-heading across tabs/spaces; different paths or machines stay separate even when
-their folder names match. Windows slash/case variants count as the same folder.
+heading across tabs/spaces on that machine; different machines keep separate
+groups even when their names match. Windows slash/case variants count as the same folder.
 An actual directory change moves that agent's row; selecting another tab does not
 rename its siblings' headings. Missing directory data falls back to the native
 space name. This is presentation only: native spaces, tabs, titles and running
 sessions are untouched; the upper Spaces list and tab strip are unchanged.
-Coordinator-containing groups always come first, preserving their existing relative
-order, including across machines. Every other group keeps its existing relative order.
-Classification uses live coordinator metadata, never the displayed name; disabling
-Crew does not relabel or end an already-running coordinator. Fold keys, counts,
-selection and drag behavior are unchanged; keyboard navigation follows the combined
-list. Remote rows still show their machine, pinned agents stay separate, and
+With **Group agents by: Space**, groups follow the Spaces list top to bottom,
+machine by machine: this computer first, then remote machines in the same order
+as Spaces. Attached fleet children keep their projected positions under their
+coordinator. There is no coordinator-first rule. Same-machine shared-name groups
+use their earliest represented space; unavailable spaces stay at their machine's
+tail. Native space/sibling reorders update the order without moving sessions.
+Same-name groups on different machines have independent counts and folds; local
+fold keys and same-machine grouping are retained. Keyboard navigation follows
+the displayed groups, including folded members. Remote rows still show their machine, pinned agents stay separate, and
 Priority sorting is unchanged. The sort icon has no hover tooltip; its accessible
 label and sort menu remain available. Group counts are right-aligned in a fixed
 three-digit slot, even when expanded. Collapsed group status dots share one column
 across Working and Done states; agent-row dots keep their separate rightmost rail
-(shared with the group chevrons), without moving the time text.
+(shared with the group chevrons), without moving the time text. Group chevrons
+use Spaces' 24px square inset hover/focus treatment; either the header or its
+chevron folds that group, without selecting an agent.
 
 ## A1 session names
 
@@ -1643,6 +1700,17 @@ the cache under the same single-flight lease. No public network-return event is
 assumed: timer retry and supported activation signals are the fallback.
 The native Herdr and herdr-core rows retain their hourly update checks; that
 schedule does not apply to Custom.
+
+Below Herdr, **Settings → Updates → Plugins** lists confirmed plugin-tool updates
+on this computer and connected peers, such as an outdated Crew tool. These share
+the existing Settings/Updates dots. One **Update** applies the existing plugin actions
+sequentially: this computer first, then peers in the all-machine inventory order.
+Progress and machine-specific failures stay in that section; a failure does not
+stop other machines. Separate read-only plugin checks run on mounted update-check
+opportunities and on entering Updates; they do not install missing tools or change
+the Plugins machine selection. A timed-out submitted update is never automatically
+replayed: check that machine's actual tool state before retrying. Existing Plugins
+Update buttons remain available and use the same action path.
 
 For near-immediate discovery, the updater independently subscribes to the shared
 Git relay while Git is enabled: only `timurproko/herdr-app` main pushes or closed,

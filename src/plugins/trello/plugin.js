@@ -1,6 +1,10 @@
 import {localStatus, runtimeStatus, credentialAction, removeAccount, boardCheck, boardCandidates, removeBoard, accessState, setAccess} from './actions.js';
+import {prepareProfile, enabledChanged, syncLifecycle} from './discovery.js';
 export default {
-  id: 'trello', name: 'Trello', category: 'Agents', version: '1.3.0', icon: 'code',
+  id: 'trello', name: 'Trello', category: 'Agents', version: '1.4.0', icon: 'code',
+  prepareProfile,
+  onEnabledChange: enabledChanged,
+  lifecycle: {'sidebar.sync': syncLifecycle},
   description: 'Let agents read and update cards on the boards you choose.',
   descriptionLinks: [{label: 'API key and token', url: 'https://trello.com/apps/admin'}],
   defaultEnabled: false, machineScoped: true,
@@ -10,7 +14,7 @@ export default {
       live: {state: accessState, set: setAccess}, about: 'All configured machines'},
   ],
   prerequisites: [
-    {id: 'runtime', label: 'Trello runtime', check: runtimeStatus},
+    {id: 'runtime', updates: true, label: 'Trello runtime', check: runtimeStatus},
     {id: 'local-setup', label: 'Account', check: localStatus,
       saved: {
         replace: true,
@@ -32,7 +36,7 @@ export default {
         ],
       }},
     {id: 'boards', label: 'Boards', section: true, check: boardCheck,
-      list: {recheck: 'plugin', hideUnavailable: true, scope: {header: true, divider: 'items'}, picker: {kind: 'items', label: 'Add boards', search: 'Search boards…',
+      list: {recheck: 'plugin', refreshOnOpen: true, hideUnavailable: true, scope: {header: true, divider: 'items'}, picker: {kind: 'items', label: 'Add boards', search: 'Search boards…',
         tabStyle: 'tabs', tabs: [['active', 'Active'], ['inactive', 'Inactive']]}, candidates: boardCandidates, remove: removeBoard}},
   ],
 };

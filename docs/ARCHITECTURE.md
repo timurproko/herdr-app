@@ -295,12 +295,17 @@ action freshness, while existing same-home rows remain unverified with the movin
 
 Spaces accepts multiple verified same-machine children per coordinator through the
 existing registry contribution. Crew placement v1 validates `crew.space.version=1`,
-`mode`, `project` and `name` against each supplied status task project and exact native
-membership. The minimal fleet view omits task projects: only combined placement can
+`mode` and `project` against each supplied status task project and exact native
+membership. Saved `name` is independently validated repository display metadata,
+not a project-identity equality check: aliases, directory case/dots and internal
+repair `core` captions are accepted alongside legacy project/`crew` names. Live
+and durable decoding share the nonblank, control/separator-free basename check
+with a 4096-character bound; conflicting names within one child still refuse.
+Older minimal fleet views omit task projects: only combined placement can
 accept that absence, because its child identity is project-independent. Present
 malformed/contradictory projects still refuse; per-project placement always requires
 matching authoritative task project evidence. Legacy/combined `fm-crew-<home>`,
-`-project-<registered-name>` and internal `-self` (`crew:self`, display `crew`) are supported together; `crew.home` remains
+`-project-<registered-name>` and internal `-self` (`crew:self`, repository display name) are supported together; `crew.home` remains
 unchanged. The transport keeps task project, not reports or placement authority.
 Durable display identity may contain multiple child placement records, never PRs.
 Projected child order follows native order; explicit user names override project
@@ -316,7 +321,9 @@ colour inheritance, but is indented; neither row has a chain and only the parent
 shows lowercase `crew`. Casing is changed only at the Spaces rendering boundary;
 the shared plugin contribution and terminal-pane `Crew` badge remain unchanged.
 Unrelated tags and worktree metadata keep their ordinary trailing
-edge. A separate local `custom.spaces.parents.folded` set is bounded to 256 exact
+edge. Childless Crew labels end at the machine-chevron glyph's right edge with
+no empty count/disclosure rails; connected parents retain their label/count/chevron
+grid across folding. A separate local `custom.spaces.parents.folded` set is bounded to 256 exact
 machine/block/binding keys and is never exported. Full block order remains the
 reorder authority; only drawing/drop geometry filters hidden children. A folded
 parent moves its hidden child too, and native selection transitions disclose a
@@ -371,7 +378,8 @@ still cannot be inferred by the app from transcripts or branches.
 
 `ui/ui.js` owns `sidebarSectionHeader`, the common machine/repository header shell
 and right-edge chevron; Spaces retains its own actions and guarded folding.
-Aggregate repository headers start expanded and show canonical owner/name,
+Aggregate repository headers inherit Git's disclosure default (initially expanded)
+and individual exceptions, and show canonical owner/name,
 the selected-tab eligible task PR count and the shared chevron. The count uses
 Agents' shared numeric rail, compensating surrounding gap and chevron-slot width
 without moving Git's existing trailing rail; it counts full task inventory rather
@@ -380,8 +388,19 @@ uses all remaining width; a clipped invisible natural-width probe and the label'
 available width enable its full-name tooltip only on actual overflow. Geometry is
 local, scope-keyed and updated after layout with changed-only notifications, not
 render-time effects. Internal task totals still include folded repositories; Open/Closed controls show labels only, without badge subtrees or reservations.
-Sections persist a canonical repository-key set in localStorage
-(`custom.git.task-repositories.folded`), like Spaces' `machines.folded` set.
+Git's `repository-disclosure.js` owns a version-1 localStorage record
+(`custom.git.repositories.disclosure`) with a global collapsed default and
+canonical repository exceptions. Initially expanded, it imports the previous
+`custom.git.task-repositories.folded` set as collapsed exceptions until an explicit
+new-format save; the old key remains rollback data. Individual chevrons toggle
+only that repository's exception; the strip's bulk toggle inverts the default and
+clears all exceptions, including hidden repositories. Its icon reflects the
+chosen default, even when individual exceptions differ. The policy survives
+agent/space/tab changes, panel recreation, disable/re-enable and app restart on
+this client, separately from PR snapshots and without portable preference export.
+An unchanged or refused store preserves unsaved in-memory choices; restart
+persistence requires working localStorage. Unsupported data is not rewritten by
+restoration. Retained views reconcile saved disclosure before section publication.
 Explicit toggles are UI-only: no preference export or Crew/host-document writes,
 and no new fetch or cancellation. Fold state survives tab/context changes and
 panel recreation. Scoped rows/errors and repository-specific diagnostics fold with
@@ -503,9 +522,19 @@ or immediate retry loop. Invalid payloads and actionable transport/access failur
 are not hidden by text matching. The audit found adjacent superseded-request and
 facts-retirement paths already quiet; they now share the explicit constructor.
 
-Git's loading line is a stationary full-width 1px accent surface. It and the cold
-Loading dot use only native opacity loops, 0.25–0.65 over 2400ms ease-in-out;
-reduced motion is static 0.35. Existing work admission/retirement remains intact.
+Git's loading line is a stationary full-width 1px accent surface with a native
+0–0.65 opacity pulse over 2400ms ease-in-out. The cold dot retains 0.25–0.65;
+reduced motion is static 0.35 without entrance/exit animation. A separate 140ms
+native opacity envelope first hides without a transition, then arms at zero,
+then reveals, following StatusReveal's native-default guard. The reveal callback
+is queued only after constructing the armed opacity-zero tree, never just after
+another elapsed interval; a deferred redraw cannot skip that tree. The pulse uses
+`to: 0` because this host starts native loops at the `to` endpoint. Completion
+fades the envelope before retirement; resumption reverses the same transition.
+Only two one-shot arming callbacks and one guarded exit callback are used, never
+a JS frame loop. Context/enable generation, hide and close retire old callbacks;
+exiting presentation no longer asserts active-work accessibility. Existing read
+admission is unchanged.
 Because the SDK exposes no OS reduced-motion fact, the panel reads local OS
 accessibility on show outside render (no timer), defaults static on refusal,
 and rechecks after hide/show. Explicit host reduced_motion/reducedMotion booleans
@@ -516,6 +545,11 @@ owner action; Review targets the reviewer. Common interaction decoration provide
 hover, focus, Enter/Space and pointer handling without verdict tooltips or PR-link
 fallback. Missing/ended/disconnected targets are dim and inert. The original
 single-element verdict projection keeps its row element count and fixed height.
+Stage and verdict boxes share a tight caption-derived width with 6px side padding
+and 18px height. One intrinsic panel-level probe per zoom measures the supported
+fixed captions and the widest 16-digit safe-integer Build round; it never derives
+width from displayed statuses or a stretched container. The bounded zoom cache
+adds no per-row probe elements, verdict wrappers or animation scheduler.
 
 Git's optional `crew.round` is Crew's current work/review round, initialized to
 1 and incremented on actual requested-changes reviews. The stage caption uses
@@ -576,23 +610,63 @@ and resets only after complete branch-resolution success; page errors are per ta
 keep actual diagnostics and a safe fixed-height fallback. Native aborts bypass catch:
 a surviving render marker gets one deferred 64ms retry, not a frame loop. Successful
 frames allocate no retry timer. Presentation collections/provider context may be
-shared within one frame only; every focus action resolves live identity again. Repository name/count/folding live in the shared
+shared within one frame only; every focus action resolves live identity again.
+A strict frame context also supplies its presentation, safety-job scheduling and
+repository-order projection. Provider refresh hints yield before their separate
+witness/proof work. Enumeration filters membership before directory resolution,
+role candidates are indexed per frame, and frame settings/zoom are read once.
+`location(snapshot)` reuses those collections and memoizes pure selection/cwd
+facts within the frame, avoiding a native collection walk for every stage/robot
+control. Unframed location calls for reads and actions always resolve live state.
+Post-yield reads never borrow these objects: one fresh membership check admits a
+synchronous alias commit, and any awaited error path renews that check before the
+next alias. Pending token, entry, scope and generation guards remain per entry.
+A freshly bound Crew child needs no additional remembered-display lookup; only
+childless history follows that existing fallback. No native callback tree is
+cached, and no additional healthy polling or animation scheduler is introduced. Repository name/count/folding live in the shared
 section header. The main header's repository label and repository-page popup
 (including keyboard actions) are removed; diagnostics remain on existing native
 activity/count feedback and PR row menus are unchanged.
 
-## Right-sidebar tab pins
+## Right-sidebar context pin
 
-`shared/panel-state.js` is the single owner of `custom.panel.tabs` (version 1):
-`{ default: {open,view}, pins: { [qualifiedTabId]: {space,open,view} } }`. Valid views
-come from plugin sidebar declarations (the shipped stable IDs remain `files` and
-`changes`). It uses supported native layout commands; no Core or layout-document
-writes. Availability is only a projection: disabled pinned views fall back to the
-first enabled panel and both disabled hides the sidebar. Stored choices survive
-so re-enabling restores them. With no pins, the existing global choice is captured
-only when availability first masks it; ordinary navigation stays native. This tab-runtime state is deliberately excluded from
-preference export. The unpinned default stays separate from pinned choices; the
-legacy `custom.panel.view` reopen hint follows only the shared/default choice.
+`shared/panel-state.js` owns one sidebar hold for the running app session.
+Durable `custom.panel.tabs` version 2 contains only `{default:{open,view}}`;
+legacy version-1 per-tab pins migrate to unpinned, preserving their shared default.
+The held `{open,view,source}` record lives only in cross-mod `sessionStorage`
+(`custom.panel.session`), like the file-header/reload bridge. Restart always starts
+unpinned and follows the current agent. Neither durable shared values nor portable
+preferences receive the held machine, folder or agent context. This header hold is
+separate from Git's selected PR-row pin.
+
+The pure `shared/panel-context.js` registration boundary captures a bounded source
+from the displayed panel's resolver at the pin event. Native navigation does not
+change that source. View and visibility edits update only the hold; Unpin returns
+to the shared default and current selection. Availability remains a projection:
+disabled held views fall back to an enabled panel, both disabled hides it, and
+re-enabling restores the remembered choice unless deliberately changed. Width is
+native/global. No Core or layout-document writes or new polling are involved.
+
+Files/Git `location.js` adapters expose that held source without changing Git's
+render or animation path. Files retains an explorer behind its file-viewer tab;
+file opens still target the current native space with the held machine in viewer
+props. Reuse requires an exact pane's proven path and read-machine record in the
+session-only file-header bridge. Before queuing a new tab, a bounded open receipt
+captures its route, destination and pre-command tab IDs. Later file-open events
+acknowledge a unique new pane before reuse; receipt lifetime is independent of the
+three-second duplicate-click lease and survives browser recreation. Conflicting
+routes or ambiguous native arrivals never qualify, and no poller or IO is added.
+Space machine and filename alone never prove a viewer route.
+Git's ordinary PR association uses the held terminal. Capture also fixes folder
+versus coordinator mode and the registry's provider ID plus exact scope, owner,
+home, parent, machine and owner tab/pane scalars. A stale/provisional provider
+cannot install a new hold: Pin stays unpressed until a fresh coordinator identity
+is established, then a new explicit press captures it. Already-held identities
+still retain stale last-good presentation during outages. `AggregatePulls.currentContext`
+rejects replacement identities even at the same parent. Unavailable held scope
+retains only existing stale/last-good presentation, never new inventory or action
+authority. Live facts and independent fresh provider/action checks remain.
+Native stage/robot navigation cannot settle the hold into its destination.
 
 Files/Git headers share `ui/panel-pin.js`. Their Close actions, the tab-bar toggle
 and the panel switcher all use `changePanel`, recording the source tab before
@@ -751,6 +825,11 @@ src/plugins/
     returns a new one or `undefined`. Transforms: `profile.launch` (the argv a profile
     starts with; `{ space, machine, profile }`).
   A throwing plugin is reported once per moment and skipped; the feature carries on.
+  `pluginPrepareProfile(context)` is separate awaited startup preparation: disabled
+  providers participate to retire owned instructions, and failures stop that launch
+  rather than silently falling back. It captures plugin settings through completion;
+  validated path/hook contributions become scoped target-machine launch environment,
+  never arbitrary plugin environment keys or a replacement for a role gate.
   Moment names avoid Herdr's command namespaces (`agent.`, `tab.` …), which the
   host-API audit treats as native commands.
   - `pluginGate(name, context)` is the one **required** moment: exactly one enabled plugin
@@ -762,6 +841,19 @@ src/plugins/
 - Add a hook only where a feature can fall back cleanly. Integration plugins keep
   their hooks free of UI; Settings draws their controls from their declaration
   (`features/settings/plugins-ui.js`).
+
+### Plugin-owned Spaces label visibility
+
+Spaces composes `pluginMenuItems('spaces.icons')` after its two built-in Show icons
+entries using the same checked menu row and contribution-aware popup height.
+A menu contribution can name one declared toggle with `setting`; the registry
+derives `checked` and rechecks plugin enablement before flipping the current typed
+value. Ordinary `run` menu contributions keep their existing behavior. Crew owns
+one hidden, default-true `showSpaceLabel` setting and the Crew label entry; no second
+Settings switch or feature-to-Crew import is needed. Spaces supplies
+`{surface:'spaces'}` to the existing tag query, so Crew can suppress only that
+surface's tag. Default/unscoped queries keep terminal-pane Crew badges unchanged.
+The choice never invalidates fleet identity, counts or disclosure and starts no IO.
 
 ### Plugin-owned agent context actions
 
@@ -1117,6 +1209,14 @@ Claude-card refresh collects every Claude account on the selected machine, inclu
 hidden accounts and new discoveries, without querying or replacing other providers.
 The selected report ID still owns feedback; per-account Retry-After and last-success
 history remain intact. Account selection and pins are not rewritten by refreshing.
+A reset's follow-up is narrower than an ordinary Claude card refresh: it forces
+one authoritative read for the captured machine/report, then publishes through
+the same shared cache consumed by the dialog and mounted sidebar. It waits through
+an existing collector's full 135-second lease rather than dropping the forced
+read after 60 seconds. Other accounts and machine caches are preserved; no quota
+is optimistically set to full. Reset worker reads, results and waiting refresh
+continuations retain their enable generation, so disabling/re-enabling cannot
+revive an old reset's collection. No additional timer or success UI is added.
 The Usage view coordinates one active refresh icon: only the initiating provider or
 global icon rotates; all refresh controls stay disabled through collection and
 the existing 600ms feedback floor. Live click guards also reject stale pre-paint

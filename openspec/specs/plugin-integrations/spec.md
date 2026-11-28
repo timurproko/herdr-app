@@ -346,11 +346,11 @@ PR metadata separators SHALL use one visibly larger but muted dot treatment with
 - **AND** ordinary and coordinator views show the same separator treatment
 
 ### Requirement: Collapsible coordinator repository sections
-Each nonempty coordinator repository section SHALL default expanded with independent locally persisted folding. Headers SHALL show canonical repository name, selected-tab eligible task PR count and chevron, using existing section styling and Agents group number styling and number-to-chevron spacing. Names SHALL truncate only on overflow with a full-name tooltip then. Folding SHALL preserve top-level totals without starting reads. Notice-only sections SHALL have no header.
+Nonempty coordinator sections SHALL inherit the initially expanded global default with locally persisted exceptions. Headers SHALL show canonical repository, selected-tab eligible task PR count and chevron, using existing section styling and Agents number styling and number-to-chevron spacing. Names SHALL truncate only on overflow, with a full-name tooltip then. Folding SHALL preserve totals without reads. Notice-only sections SHALL have no header.
 
 #### Scenario: First display
-- **WHEN** a repository has selected-tab PRs, no saved folded state and appears in the coordinator overview
-- **THEN** its section is expanded with the existing section header and expanded chevron
+- **WHEN** a repository has selected-tab PRs, no saved individual exception and appears in the coordinator overview
+- **THEN** its section follows the saved global disclosure default, or starts expanded when no global choice exists, with the corresponding section chevron
 - **AND** its header shows canonical repository name and selected-tab count immediately before the chevron, with the same number style and number-to-chevron gap as an Agents group header
 
 #### Scenario: Collapse and expand one repository
@@ -361,7 +361,7 @@ Each nonempty coordinator repository section SHALL default expanded with indepen
 - **AND** the single enrollment footer remains visible independently of section folding
 
 #### Scenario: Fold state survives panel changes
-- **WHEN** a repository is collapsed and the user changes Open/Closed tabs, refreshes, changes coordinator selection, or closes and reopens the panel
+- **WHEN** a repository is collapsed and the user changes Open/Closed tabs, refreshes, changes coordinator selection, or closes and reopens the panel without a later bulk toggle
 - **THEN** it retains its local folded state independently of other repositories
 - **AND** panel recreation restores saved state through the same local persistence mechanism as Spaces machine folding
 - **AND** this UI state is not exported as a portable preference or written to Crew records
@@ -1567,35 +1567,40 @@ Build and Review chips SHALL be dimmed and non-clickable when their target has e
 - **AND** only a fresh verified exact live task binding restores its focus action
 
 ### Requirement: Agent navigation shares pin motion
-Build and Review chips and fallback robots SHALL share one navigation-first pin-motion controller in ordinary and coordinator views, with or without an existing pin. The clicked row SHALL rise to the ordinary pinned position after destination selection resolves, using native 320ms motion and guarded settlement. Coordinator handoff SHALL retain only bounded inert presentation, not add a permanent coordinator pin or infer read authority.
+Build and Review chips and fallback robots SHALL share one navigation-first pin-motion controller in ordinary and coordinator views, with or without an existing PR pin, when the sidebar follows selection. The clicked row SHALL rise after destination selection resolves using native 320ms motion and guarded settlement. A held header pin SHALL permit guarded navigation but SHALL NOT retarget or animate its content into the destination. Handoff SHALL grant no read or action authority.
 
 #### Scenario: Ordinary click with an existing pin
-- **WHEN** a live Build or Review chip or fallback robot links another agent PR and the user clicks it from a pinned list
+- **WHEN** a live Build or Review chip or fallback robot links another agent PR and the user clicks it from an unheld list with a selected PR
 - **THEN** focus changes immediately and the existing row slots are retained while the destination resolves
-- **AND** the clicked row moves to the pinned position, the former pin returns to the list and affected rows move without a final jump
+- **AND** the clicked row moves to the pinned position, the former PR pin returns to the list and affected rows move without a final jump
 
 #### Scenario: Ordinary click before any pin exists
-- **WHEN** the user clicks a live Build or Review chip or fallback robot from an initially unpinned ordinary list
+- **WHEN** the user clicks a live Build or Review chip or fallback robot from an initially unpinned ordinary list with the header pin unpressed
 - **THEN** the same controller moves that row to the pinned position with no former-pin return
-- **AND** timing, overlay, affected-row motion, cancellation and settlement remain the same as for a pinned list
+- **AND** timing, overlay, affected-row motion, cancellation and settlement remain the same as for a list with a selected PR
 
 #### Scenario: Coordinator click into another agent space
-- **WHEN** the user clicks a live Build or Review chip or fallback robot in a verified coordinator list
+- **WHEN** the user clicks a live Build or Review chip or fallback robot in an unheld verified coordinator list
 - **THEN** focus changes immediately to that exact agent and a bounded inert source presentation retains the clicked row's measured origin
-- **AND** the same controller moves that row to the destination's ordinary pinned position after selection resolves, without a permanent active pin in the coordinator list
+- **AND** the same controller moves that row to the destination's ordinary pinned position after selection resolves, without a permanent active PR pin in the coordinator list
 - **AND** the destination independently reads its repository inventory and totals rather than treating the coordinator subset as complete
 
 #### Scenario: Reviewer on its base branch
-- **WHEN** a clicked reviewer has a matching full crew.pr but remains on the base branch without a PR footer
-- **THEN** that current label resolves the destination pin for the animation without a fabricated head-branch match or transcript read
+- **WHEN** a clicked reviewer has a matching full crew.pr but remains on the base branch without a PR footer in an unheld panel
+- **THEN** that current label resolves the destination PR pin for the animation without a fabricated head-branch match or transcript read
 
 #### Scenario: Cancelled or ghost navigation
 - **WHEN** a destination cannot resolve within three seconds, context or Open/Closed changes, scrolling cancels the motion, or a different target is selected
-- **THEN** the existing controller cancels retention without replaying focus or committing a false settled pin
+- **THEN** the existing controller cancels retention without replaying focus or committing a false settled PR pin
 - **AND** moving ghost rows and retained coordinator presentation never become navigation or worker authority
 
+#### Scenario: Navigation from a held panel
+- **WHEN** the user activates a currently valid stage or robot target while the header pin is pressed
+- **THEN** native navigation still targets that exact live agent, but the sidebar remains on its held source and view
+- **AND** no destination pin-swap animation, optimistic source change or automatic unpin occurs
+
 ### Requirement: One complete-lifecycle Git loading animation
-Ordinary and coordinator Git SHALL show one loading animation at a time: a cold Loading dot or a stationary full-width 1px accent line immediately below the header for warm pending work. Both SHALL breathe by opacity only with a 2400ms ease-in-out cycle and a nonzero minimum opacity. Reduced motion SHALL use static dim feedback. Existing work-only visibility and retirement conditions SHALL remain; other panels SHALL remain unchanged.
+Ordinary and coordinator Git SHALL show one loading animation at a time: a cold Loading dot or a stationary full-width 1px accent line immediately below the header for warm work. The line SHALL ease from zero opacity without a full-line first frame, breathe from zero on a 2400ms ease-in-out cycle, and ease back to zero on completion. The cold dot SHALL retain its nonzero breathing minimum. Reduced motion SHALL stay static. Other panels SHALL remain unchanged.
 
 #### Scenario: Cold ordinary and coordinator work
 - **WHEN** enabled shown Git begins work without compatible previously shown content
@@ -1604,17 +1609,23 @@ Ordinary and coordinator Git SHALL show one loading animation at a time: a cold 
 
 #### Scenario: Warm background and manual work
 - **WHEN** shown Git performs warm return, verification, manual, webhook or safety work
-- **THEN** one full-width thin accent line breathes without positional motion, stepping or vanishing, while the existing list remains mounted without body Loading or Stale text
-- **AND** overlapping work retains the line until the last pending operation finishes and Refresh stays static with its existing disabled feedback
+- **THEN** one full-width thin accent line eases in from transparent and breathes by opacity only without positional motion, stepping or a sudden full-line first frame, while the existing list remains mounted without body Loading or Stale text
+- **AND** overlapping work retains the same animation lifecycle until the last pending operation finishes and Refresh stays static with its existing disabled feedback
+- **AND** routine rerenders do not restart the line at full opacity or reset its phase
 
 #### Scenario: Idle failure cooldown and retired callbacks
-- **WHEN** work completes, fails, awaits a dormant retry, or the panel hides, disables or changes context
-- **THEN** obsolete work cannot retain or clear a newer context's loading feedback
+- **WHEN** work completes or fails
+- **THEN** the warm line eases smoothly to zero before its presentation retires, without changing list geometry or asserting additional active work
+- **AND** hide, disable or context retirement removes obsolete feedback immediately; obsolete work cannot retain or clear a newer context's loading feedback
 - **AND** dormant cooldowns and uncertain totals do not assert active warm work; unresolved cold inventory may retain Loading
+
+#### Scenario: Work resumes during exit
+- **WHEN** new eligible same-context work starts while the line is fading out
+- **THEN** the line resumes smoothly without a full-opacity flash or a stale cleanup removing current activity
 
 #### Scenario: Reduced motion
 - **WHEN** reduced motion is requested
-- **THEN** Git uses a static dim line or dot with the same geometry and admission conditions, without an animation loop
+- **THEN** Git uses a static dim line or dot with the same geometry and work admission conditions, without an animation loop or animated entrance or exit
 - **AND** other panels' loading feedback is unchanged
 
 ### Requirement: Shared warm Git repository entry
@@ -1659,23 +1670,23 @@ Reusable Git presentation SHALL be bounded runtime-only data qualified by machin
 - **AND** hidden snapshots do no reads and contain no native handles, callback trees, credentials or portable or restart-persisted PR inventory
 
 ### Requirement: Space entry preserves order without pin motion
-The selected agent's resolved PR SHALL pin above its section for every selection path, without direct-entry motion. Only panel stage/robot activation SHALL animate under existing guards. Collapse SHALL retain the pin; headers SHALL count only remaining rows and disappear for lone pins, while tab totals stay full. Remaining rows and coordinator returns SHALL retain relative order.
+The effective sidebar agent's resolved PR SHALL pin above its section on every selection path without entry motion. A pressed header pin SHALL hold that context across native selection changes. Only panel stage/robot activation SHALL animate under existing guards when following selection. Collapse SHALL retain the PR pin; headers SHALL count remaining rows and disappear for lone pins. Tab totals SHALL stay full. Remaining rows and coordinator returns SHALL retain relative order.
 
 #### Scenario: Direct agent-space entry
-- **WHEN** the user enters an agent space directly and its PR or branch matches a row in the cached section
+- **WHEN** the unheld sidebar follows direct entry to an agent space and its PR or branch matches a row in the cached section
 - **THEN** the selected PR pins first, followed by a section header only if other rows remain; that header counts only those remaining rows
 - **AND** entry starts no pin animation, including for a selected Draft PR
 
 #### Scenario: Return to coordinator
-- **WHEN** the user returns from a worker space to the coordinator
+- **WHEN** the unheld sidebar follows a return from a worker space to the coordinator
 - **THEN** the coordinator's cached sections and ordering are restored directly with existing header refresh activity
-- **AND** no permanent coordinator pin or entry-driven pin motion appears
+- **AND** no permanent coordinator PR pin or entry-driven pin motion appears
 
 #### Scenario: Existing chip and robot navigation
-- **WHEN** the user clicks another agent PR's live stage label or fallback robot inside the panel
+- **WHEN** the user clicks another agent PR's live stage label or fallback robot inside the unheld panel
 - **THEN** existing click-origin navigation and move-to-top animation retain confirmation and cancellation rules and settle above the destination repository header
 - **AND** native selection acknowledgement neither starts a second animation nor cancels the first because cached entry ran
-- **AND** Approved opens the PR and unavailable targets retain their refusals
+- **AND** existing role-aware Approved navigation and unavailable-target refusals remain unchanged
 
 #### Scenario: Empty or unverified coordinator seed
 - **WHEN** the destination worker has no seed, a zero-count empty seed or an unverified coordinator source
@@ -1684,12 +1695,17 @@ The selected agent's resolved PR SHALL pin above its section for every selection
 
 #### Scenario: Collapsed section and remaining counts
 - **WHEN** one of four repository PRs is selected and its section is expanded or collapsed
-- **THEN** the pin stays visible above the header, its header count is 3 and the tab total is 4
-- **AND** unpinning restores header count 4, while a lone pin has no empty section header
+- **THEN** the PR pin stays visible above the header, its header count is 3 and the tab total is 4
+- **AND** releasing that PR selection restores header count 4, while a lone PR pin has no empty section header
 
 #### Scenario: Agent selection changes without a chip click
-- **WHEN** tab, sidebar or keyboard selection changes between two agents or to a terminal with no PR
-- **THEN** the pin follows the resolved selected-agent PR or clears for a resolved no-PR target, without entry animation or clickPin authority
+- **WHEN** tab, sidebar or keyboard selection changes between two agents or to a terminal with no PR while the header pin is unpressed
+- **THEN** the PR pin follows the resolved selected-agent PR or clears for a resolved no-PR target, without entry animation or clickPin authority
+
+#### Scenario: Header pin takes precedence over navigation
+- **WHEN** the header pin holds agent A and native selection changes to B
+- **THEN** A's effective PR association remains above the section without navigation-driven pin motion, removal or replacement by B
+- **AND** unpinning the header resolves B under the ordinary coherent-entry rules
 
 ### Requirement: Repository identity belongs to the Git section header
 The main Git header SHALL show only its Git title/chevron, tools and existing refresh/status feedback, not a duplicate repository name or repository popup. Canonical repository identity, counts and folding SHALL remain in the section header. Code, Pull requests and Actions page shortcuts SHALL be removed, not relocated. Existing PR Open and Copy path menus SHALL remain unchanged.
@@ -1832,16 +1848,21 @@ The one stage control SHALL use plain Build, Review or Approved text on the bott
 - **AND** unavailable targets remain dimmed/inert with accessible semantics, while probes and ghosts cannot navigate
 
 ### Requirement: Selected-agent pin and remaining-section projection
-The resolved currently selected agent PR SHALL own the pin independently of clickPin state. Direct tab/sidebar/keyboard selection SHALL pin without animation; existing row-control clicks alone SHALL retain move-to-top motion. The pin SHALL appear above its section and remain visible when collapsed. A header SHALL count only unpinned rows beneath it and SHALL disappear for a lone pin; tab totals SHALL remain full.
+The resolved effective sidebar agent PR SHALL own the PR pin independently of clickPin. A pressed header pin SHALL hold the captured agent source. Unheld tab/sidebar/keyboard selection SHALL pin without animation; only existing row-control clicks SHALL retain move-to-top motion. The PR pin SHALL remain above its section, visible when collapsed. Headers SHALL count only unpinned rows beneath them and disappear for a lone PR pin; tab totals SHALL remain full.
 
 #### Scenario: Selection follows the agent
-- **WHEN** tab, sidebar or keyboard selection switches between agents or to a resolved no-PR terminal
-- **THEN** the pin follows the resolved PR or clears without entry motion or stale click ownership
+- **WHEN** tab, sidebar or keyboard selection switches between agents or to a resolved no-PR terminal while the header pin is unpressed
+- **THEN** the PR pin follows the resolved PR or clears without entry motion or stale click ownership
 
 #### Scenario: Collapsed, lone and unpinned sections
-- **WHEN** one of four PRs is pinned
+- **WHEN** one of four PRs is pinned above its section
 - **THEN** its header shows 3 and its tab total remains 4; collapse hides only the three remaining rows
-- **AND** unpinning restores header count 4, while a section consisting only of the pin has no empty header
+- **AND** releasing the PR selection restores header count 4, while a section consisting only of the PR pin has no empty header
+
+#### Scenario: Held agent remains the association source
+- **WHEN** the header pin is pressed and another agent or space is selected
+- **THEN** the panel's PR pin is still resolved against the held agent, not current focus
+- **AND** the header pin is independent of the PR row's selected presentation
 
 ### Requirement: Label-only Git tabs
 Ordinary and coordinator Git panels SHALL display only Open and Closed labels in their tab controls, without count bubbles, count reservations or count-only tooltips. Existing selected styling, accessible tab names and selection behavior SHALL remain. Repository section counts SHALL remain unchanged.
@@ -2075,37 +2096,27 @@ Ordinary and coordinator Git SHALL omit a repository's header, count and chevron
 - **THEN** folding alone does not make the section empty and existing remaining-row counts and lone-pin header suppression remain intact
 - **AND** omitted empty sections retain their saved fold keys for later reappearance
 
-### Requirement: Coordinator-first Agents groups
-The grouped Agents panel SHALL place all coordinator-containing groups before all other groups. Coordinator groups SHALL retain their current relative order, and non-coordinator groups SHALL retain theirs. Existing membership, selection, collapse state, counts and drag behavior SHALL remain unchanged. Displayed names alone SHALL NOT identify a coordinator.
-
-#### Scenario: Interleaved groups and multiple machines
-- **WHEN** project and coordinator groups arrive interleaved, including coordinators on several machines
-- **THEN** all coordinator groups appear first in their existing order, followed by other groups in their existing order
-- **AND** the same group ids, members, folds, counts, selection and drag operations remain
-
-#### Scenario: No coordinator
-- **WHEN** there is no coordinator group
-- **THEN** the existing group order remains unchanged
-
 ### Requirement: Consistent Git stage and verdict boxes
-Git stage and verdict controls SHALL share one measured minimum width covering all fixed captions and two-digit Build rounds, equal height and padding, and centred text. Longer round captions SHALL grow only their own box. Interaction bounds SHALL match that box. Existing right alignment, title truncation, row height, guarded actions and tooltip suppression SHALL remain unchanged.
+Git stage and verdict controls SHALL share a tight width equal to the longest supported caption's natural text width plus 6px side padding on each side, with equal 18px height and centred text. There SHALL be no additional common-width allowance. Interaction bounds SHALL match the visible boxes. Existing right alignment, title truncation, row height, guarded actions and tooltip suppression SHALL remain unchanged.
 
 #### Scenario: Common geometry across captions
 - **WHEN** ordinary or coordinator rows show Build, Build 2 through Build 99, Review, Approved or another fixed verdict such as Changes requested at 100% or 130% zoom
-- **THEN** each control has the same outer width and height, padding and centred caption, sized from native text measurements rather than assuming Approved is widest
+- **THEN** all stage and verdict controls use the same width, with the longest supported caption retaining exactly 6 logical pixels on either side and shorter captions centred
+- **AND** the baseline accounts for every supported fixed caption and every accepted Build round length even when absent, without extra width beyond the longest natural caption and its padding
 - **AND** hover, focus and click share that box without tooltip or a changed right rail, title reservation or block height
 
 #### Scenario: Rare longer round
-- **WHEN** a supported Build caption contains more than two round digits and exceeds the common width
-- **THEN** only that control grows to fit it while keeping its right anchor
-- **AND** ordinary two-digit and fixed-caption controls retain the common width
+- **WHEN** a supported Build caption contains more than two round digits
+- **THEN** the common width already accommodates the longest accepted safe-integer round caption with normal side padding, and every stage and verdict stays equally wide and right anchored
+- **AND** switching between statuses, missing round data and any accepted round never changes that width or the accepted round metadata and wording
 
 #### Scenario: Long title and retained presentations
 - **WHEN** long-title rows appear in ordinary, coordinator, pinned, scrolling, probe or ghost presentations at either zoom
 - **THEN** the existing title truncation and full-title hover remain intact and the stage/verdict does not gain a title-line reservation
+- **AND** visible, probe and ghost boxes use identical sizing, while probes and ghosts retain their noninteractive behavior
 
 ### Requirement: Non-actionable delivery kind explanation
-The Projects description SHALL append Delivery kinds in inline accent styling with a dashed underline. Hover or keyboard focus SHALL show three readable, wrapped explanations, each with a bold kind name followed by one plain-language sentence, using the existing tooltip treatment with comfortable width and spacing. Clicking SHALL do nothing. The explanation SHALL NOT use column headers or a table.
+The Projects description SHALL append Delivery kinds in inline accent styling with a dashed underline. Hover or keyboard focus SHALL show three two-column explanations: regular-weight foreground kind names on the left and muted descriptions on the right. All descriptions and their wrapped lines SHALL share one left edge, with no separating dashes or column headers. Clicking SHALL do nothing, using the existing tooltip treatment.
 
 #### Scenario: Complete explanation
 - **WHEN** the person hovers or focuses Delivery kinds after Git folders crew may work in on this machine.
@@ -2113,7 +2124,8 @@ The Projects description SHALL append Delivery kinds in inline accent styling wi
 - **AND** Delivery explains that the worker plans in a draft pull request and codes after approval; Crew reviews
 - **AND** Gate explains that the gate tool reviews, tests and opens the pull request
 - **AND** each entry stays one short sentence, without small-fix or gate-skip detail
-- **AND** each kind is understandable without column headings and long sentences wrap without overlapping or clipping
+- **AND** Plain, Delivery and Gate use regular-weight white foreground styling in one left column, while descriptions use the existing grey tooltip text style in a second column
+- **AND** descriptions share a single left edge across entries and wrapped lines, without dashes, overlap, clipping or column headings
 - **AND** clicking does not open a URL, menu or action, and no command or machine read is started
 
 ### Requirement: Concurrency-safe Settings checks
@@ -2163,3 +2175,136 @@ Crew Projects SHALL allow up to 60 seconds for each dispatched project-list comm
 - **WHEN** the machine changes, Settings closes, the plugin is disabled or a newer refresh replaces a pending read
 - **THEN** its late response cannot publish into the new context
 - **AND** no controls or write authority are derived from the obsolete response
+
+### Requirement: Usage resets reconcile pinned quotas
+After a successful explicit quota reset and its authoritative usage read, the Usage dialog and pinned sidebar summary SHALL display the updated quotas for the captured machine and account without Refresh all. Pins and inspected accounts SHALL remain unchanged. Success SHALL add no messages, controls or options. Failed or obsolete responses SHALL NOT fabricate refilled values or overwrite another target.
+
+#### Scenario: Successful local or remote reset
+- **WHEN** a Claude or Codex quota reset succeeds on the selected local or remote machine and the subsequent usage read returns updated values
+- **THEN** an already-mounted summary for that machine displays the updated pinned quotas without a manual refresh, reopening the dialog or waiting for the periodic refresh
+- **AND** the dialog displays the same authoritative values with its existing silent success treatment
+
+#### Scenario: Other accounts and machines
+- **WHEN** several accounts have pinned quotas or the person changes the dialog machine or account while a reset is pending
+- **THEN** the reset and subsequent result remain bound to the originally captured machine and account
+- **AND** another machine's cache, unrelated account quotas, pins and inspected account selection are not rewritten by the reset reconciliation
+
+#### Scenario: Failed read or obsolete completion
+- **WHEN** a reset is refused, its follow-up usage read fails, or its enable or request generation becomes obsolete
+- **THEN** the app preserves its existing failure and last-known-value handling without inventing a successful refill
+- **AND** obsolete completions cannot replace a newer target's quota values or start disabled follow-up collection
+
+### Requirement: Routine Git refresh completes without interrupted-render fallback
+Routine same-context refreshes in ordinary and coordinator Git SHALL preserve the displayed list until a coherent replacement is available and SHALL NOT trigger the host's interrupted-render fallback. Genuine unexpected render failures SHALL retain existing diagnostics; suppressing the banner, increasing the host deadline or replacing rows with placeholders SHALL NOT constitute a fix.
+
+#### Scenario: Repeated background refresh of a loaded list
+- **WHEN** manual, local-context, webhook, verification or checks updates repeatedly refresh a shown same-context list
+- **THEN** loaded rows, pins, folds, pagination and scroll remain stable until authoritative changes publish in place, without a blank frame, replacement Loading or interrupted-render banner
+- **AND** existing row geometry, measured render budgets, reveal limits and stale-reply rejection remain intact
+
+#### Scenario: Actual render failure remains diagnosable
+- **WHEN** an unexpected row exception or native render abort occurs outside the corrected routine-refresh path
+- **THEN** existing component diagnostics, fixed-height row fallback where applicable and bounded once-only recovery remain available without claiming an unobserved cause
+
+### Requirement: Sidebar source selection respects the header pin
+Files and Git source-selection requirements SHALL use the sidebar's held source while its header pin is pressed, and the current native selection otherwise. This scope SHALL cover directory, machine, agent association and ordinary or coordinator Git mode. Navigation SHALL NOT replace held content; existing refresh, plugin lifecycle, identity and action-safety checks SHALL remain authoritative.
+
+#### Scenario: Different repositories and machines
+- **WHEN** a sidebar held for A remains shown while the person selects B with another directory, repository or machine
+- **THEN** Files retains A's directory and machine, and Git retains A's repository and agent association or coordinator scope
+- **AND** selection alone does not reset the held list, pagination, folds or scroll or initiate source reads for B
+
+#### Scenario: Coordinator source remains selected for the panel
+- **WHEN** a verified coordinator's Git overview is held and a worker or unrelated space is selected
+- **THEN** the sidebar stays in that coordinator's task-repository mode rather than switching to the selected space's folder mode
+- **AND** current same-home verification still gates inventory reads and worker actions; the pin grants no fresh authority
+
+#### Scenario: Plugin availability masks the view
+- **WHEN** a held view is disabled or both sidebar plugins are disabled
+- **THEN** existing enabled-view fallback or sidebar hiding applies without erasing the held source or preferred view
+- **AND** re-enabling restores the held choice unless the person explicitly chose another enabled view
+
+#### Scenario: Refresh and late replies
+- **WHEN** manual or existing automatic refresh runs while pinned, or a reply arrives after unpinning or recapturing a different source
+- **THEN** refresh updates only the held source under existing lifecycle rules, and obsolete replies cannot populate a newer effective context
+- **AND** hidden or disabled plugins start no new work and the pin persists no file tree, PR inventory, callbacks or credentials
+
+### Requirement: Global Git repository disclosure control
+Ordinary and coordinator Git SHALL show exactly one icon-only bulk disclosure button at the right end of the Open/Closed strip using existing button styling. The icon SHALL reflect the chosen global expanded or collapsed default and its accessible action SHALL name the opposite choice. Activation SHALL invert that default and reset all individual exceptions, including hidden repositories. No other controls, messages or options SHALL be added.
+
+#### Scenario: Collapse globally and visit another agent
+- **WHEN** the default is expanded and the person activates Collapse all repository sections, then selects another agent or space
+- **THEN** every repository section without a subsequent individual exception is collapsed, including a previously unseen repository
+- **AND** the icon reflects the collapsed default and offers Expand all repository sections
+- **AND** the selected agent's pinned PR remains visible above its collapsed section, and a lone pin still has no empty header
+
+#### Scenario: Expand globally across both views and tabs
+- **WHEN** the default is collapsed and the person activates Expand all repository sections
+- **THEN** every eligible section uses expanded disclosure in ordinary and coordinator Git and both Open/Closed tabs
+- **AND** sections encountered later follow the expanded default, subject to existing reveal limits and pagination rather than automatic mounting or fetching of every PR
+
+#### Scenario: Individual exception and next bulk action
+- **WHEN** the global default is collapsed and the person opens one repository by its chevron
+- **THEN** only that canonical repository opens, and the global icon remains collapsed with Expand all as its next action
+- **AND** other repositories remain collapsed; returning to that repository restores the exception in either Git view
+- **AND** the next bulk action expands all and clears every individual exception, including exceptions outside the current view
+- **AND** the symmetric behavior applies to closing one repository under the expanded default
+
+#### Scenario: Disclosure changes presentation only
+- **WHEN** a bulk or individual fold changes
+- **THEN** it changes no PR facts, counts, selected tab, repository order or agent selection and starts no Git, GitHub, filesystem or Crew request
+- **AND** existing pending-read and safety-selection guards still reject obsolete work, without cancelling unrelated reads
+- **AND** cold Loading, headerless actionable failures, enrollment, remaining-row counts and pin behavior retain their existing policies
+
+### Requirement: Durable client-local Git disclosure choice
+The global disclosure default and canonical repository exceptions SHALL survive panel recreation, agent/space changes, Git disable/re-enable and app restart on the same client. Without saved new-format state, existing saved folded repositories SHALL become collapsed exceptions to an expanded default. The first bulk action SHALL replace that legacy choice. This presentation state SHALL NOT be exported as portable preferences or written to native/Core or Crew documents.
+
+#### Scenario: Upgrade preserves individual folds
+- **WHEN** the client has a valid legacy saved folded-repository set and no new-format disclosure state
+- **THEN** those repositories stay collapsed and other repositories default expanded until an individual or bulk action changes them
+- **AND** after the first bulk action, a restart cannot reintroduce the legacy folds over the new global default
+
+#### Scenario: Restart and disabled panel
+- **WHEN** the person chooses a global default, creates one individual exception, then restarts the app or disables and re-enables Git
+- **THEN** the saved default, icon and individual exception are restored before eligible repository sections paint
+- **AND** restoring disclosure grants no PR-cache, worker-navigation or read authority and causes no new hidden-panel work
+
+#### Scenario: Missing or invalid saved data
+- **WHEN** saved disclosure data is missing, malformed or of an unsupported version
+- **THEN** Git remains renderable using expanded disclosure and valid legacy folds when available, without a new message or overwriting unsupported-version data merely by rendering
+
+### Requirement: Space-mode Agents groups follow Spaces order
+The Agents menu's Space mode SHALL follow displayed Spaces order, local machine first then remote machines in Spaces order, including connected children. No role SHALL promote a group. Equal names on different machines SHALL remain separate; same-machine groups spanning spaces SHALL use the earliest represented row. Pinned agents SHALL retain their leading section. Priority mode SHALL remain unchanged.
+
+#### Scenario: Interleaved agent groups and machines
+- **WHEN** agents arrive in a different order from Spaces, with coordinators on multiple machines
+- **THEN** their Space-mode groups follow the Spaces machine blocks and row order, not agent arrival or coordinator-first promotion
+- **AND** equal names across machines remain independent groups with their own counts and folds
+
+#### Scenario: Native reorder and attached children
+- **WHEN** a native space or connected sibling changes position
+- **THEN** Space-mode groups follow the updated full Spaces projection, with attached children under their coordinator even if folded in Spaces
+- **AND** group order changes no space, terminal, tab or fleet identity and starts no discovery work
+
+#### Scenario: Shared group or unavailable space
+- **WHEN** one same-machine group represents several spaces or its native space is temporarily unavailable
+- **THEN** a shared group uses its earliest represented Spaces position, while unavailable groups remain in stable order at their machine's tail
+- **AND** existing same-machine grouping, fold identities, counts and full navigation membership remain intact
+
+#### Scenario: Pinned rows and Priority mode
+- **WHEN** agents are pinned or the person selects Group agents by: Priority
+- **THEN** pinned agents retain their separate leading section and Priority retains its existing urgency, time and sequence ordering
+- **AND** native space reorder and coordinator metadata changes do not alter Priority or start attachment presentation queries there
+
+### Requirement: Crew owns its Spaces label visibility contribution
+The enabled Crew plugin SHALL contribute its own Crew label toggle to Spaces through the generic plugin boundary. The choice SHALL default true, survive plugin disablement and affect only its Spaces tag presentation. Disabled-plugin or obsolete popup callbacks SHALL NOT change it. Opening or toggling the entry SHALL start no plugin work or external operation.
+
+#### Scenario: Enabled-only checked menu contribution
+- **WHEN** Spaces opens Show icons with Crew enabled
+- **THEN** Crew contributes its existing-style toggle using its saved value or the true default, without a Crew-specific feature import
+- **AND** popup sizing includes the contributed row and existing built-in entries retain their styling, order and values
+
+#### Scenario: Disable while the menu is open
+- **WHEN** Crew becomes disabled after its menu entry was built
+- **THEN** a retained callback cannot change the hidden plugin's setting
+- **AND** the current menu projection omits its entry and re-enabling restores the last saved choice without replaying an action

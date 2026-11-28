@@ -108,6 +108,27 @@ machine has a confirmed available update, retaining Update and the installed rev
 This is an attention notice, not a new coordinator-launch or project-action block;
 unknown update evidence does not claim outdated, and optional tools remain Optional.
 
+A prerequisite with `updates: true` also participates in connected-machine update
+discovery. Its same check receives `updateCheck: true` (skip unrelated setup/list reads)
+and returns `update: true` only for a confirmed pending update, `false` for confirmed
+current/absent tools, or `null`/omitted for unknown evidence. A pending result retains
+its existing `fix.run` update action; missing-tool installation is never a pending update.
+Crew's tool and Trello's runtime declare this capability; Trello retains its existing
+enabled-plugin and identity-bound runtime-install restrictions. Discovery captures
+machine context without changing saved machine settings and runs
+read-only checks through bounded execution admission. Unknown reads preserve confirmed
+pending facts; disconnected machines do not contribute notification dots.
+
+The ordinary requirement Update and Updates' batch share `plugins-operations.js`:
+check, captured context, fix callback, settling recheck and update-action ownership.
+`plugins-updates.js` owns discovery/connected-machine projection and batch ordering;
+the Settings section uses existing row/heading/button components. Check tickets
+reject older result publications across entrypoints. Runtime availability, read tickets,
+progress and uncertain-action guards use `custom.plugin-updates`,
+`custom.plugin-update-reads` and `custom.plugin-update-actions`, outside portable
+preferences. A successful command still needs a fresh authoritative check to clear
+pending state; no check, reconnect or abandoned Task automatically replays a write.
+
 - `fix: { label, busyLabel?, statusLabel?, primary?, manual?, requiresEnabled?, confirm?, run(cx) }`:
   the row's button. `manual` fixes are left out of Install all; `confirm: { title, detail, label }`
   asks first.
@@ -182,7 +203,7 @@ Action/check context includes captured `machine` (`null` for this computer) and
 `isCurrent()`. Check context also has `checkReason: 'automatic' | 'manual'`:
 only an explicit Requirements Check is manual, not opening or an action recheck.
 A requirement returning `refreshSections: true` refreshes its list sections after
-publication without rerunning Requirements. `result(id)` reads that view’s latest prerequisite result and an
+publication without rerunning Requirements or repeating an opted-in list refresh. `result(id)` reads that view’s latest prerequisite result and an
 opaque `session` object permits non-secret view/machine-local hint memoization.
 `machineScoped: true` on a plugin rechecks it on header-machine
 changes without a portable machine setting. A form action additionally receives
@@ -229,6 +250,18 @@ A saved row can replace a `form.when`-controlled empty state. Labels/confirmatio
 contain public names only; no stored credential is loaded into input fields.
 
 ## List sections
+
+A list may opt into `list.refreshOnOpen: true`. Its existing disclosure then
+rechecks that group on opening; an already-open section refreshes on entry or
+machine change too. Check refreshes it even when collapsed. The check context's
+`refreshList` boolean distinguishes these provider refreshes from local status
+reads and post-Requirements result publication. A list result can return
+`refreshRequirements: true` when changed metadata requires fresh account-row revisions;
+this rechecks Requirements locally without repeating list refresh or manual verification.
+No polling or new control is added.
+An opted-in list check can call `publish(result)` with cached local rows before its
+bounded refresh finishes; the same captured group/machine guards apply, and controls
+remain locked until completion. Unopted lists retain their existing behavior.
 
 A list of things added to the plugin (project folders, repositories): a scope row (what it
 belongs to, then Add), the description, and one row per item with **Remove** on hover.
@@ -362,16 +395,17 @@ in the Spaces sidebar (Crew: the space running its coordinator), drawn like a pa
 role pill. Synchronous and cheap: it runs on every draw, from live data only (`panes()`,
 `terminals()` through the plugin API). Only enabled plugins are asked; at most 3 tags each.
 
-## Existing-session group priority
+## Agents Space-mode ordering
 
-`agentGroupFirst(group, {terminals})` is a pure metadata contribution for the grouped
-Agents panel. The registry asks declarations, including disabled ones because turning
-a plugin off does not end existing sessions. Providers must use only the supplied
-snapshot: no reads, writes or action authority. Agents stably partitions complete group
-objects, promoting marked groups without changing member order, ids, folds, counts,
-selection or drag handlers. Crew marks groups containing a live terminal whose exact
-address matches a member and whose coordinator-launch metadata is present. Group names
-never establish a role. Priority mode retains its existing ordering.
+Group agents by: Space follows the displayed Spaces order, machine by machine,
+without a coordinator-priority contribution. Agents reuses the pure connected-space
+projection and existing `pluginWorkspaceLinks({presentation:true})` facts, without
+starting provider work or granting native action authority. Pinned agents keep their
+separate leading section. Same-name groups can combine within one machine, anchored
+to their earliest represented space, but never across machine blocks. Native reorders
+update the projection while group folds/counts/navigation remain independently owned.
+Group agents by: Priority retains its exact existing ordering and does not request
+attachment presentation facts. The former `agentGroupFirst` contribution is removed.
 
 ## A page of its own
 
