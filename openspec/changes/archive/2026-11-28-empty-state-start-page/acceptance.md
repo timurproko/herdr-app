@@ -28,9 +28,9 @@ The maintainer integration decision accepts these scenarios:
     "Start-only header X is silent under every last-tab preference; fresh split X closes only the captured Start pane, while stale headers cannot remove real work.",
     "Explicit-agent worktree creation and existing-space worktree navigation retain their existing behavior."
   ],
-  "archiveDigest": "aaa2e832b3ca47276a0d0e0e6475d2742dcc4ac7ad9f56fb9e047291ce2bf6ec",
-  "specDigest": "80615fbd2ffb1a5c181e631eecea12feb46017bdf0a4274b9fb90077952465d6",
-  "tasksDigest": "a63ad6d1df5482dd8c998167cc1f066e855dc9b5ea03a29084b7b5f2b723e29c",
+  "archiveDigest": "3c39b7f1f506b1de30313642ab036543661a4443d4f8a56c29cf4975816c757c",
+  "specDigest": "5b86795eec94e440842072abd3ba98ed09a30302dbc58fb0dd5dffde38fd8adf",
+  "tasksDigest": "3a44e146e701f88d2cdae4adaea3f088f2d71ce975fbd7538e8356443c0cfc3a",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
 }
