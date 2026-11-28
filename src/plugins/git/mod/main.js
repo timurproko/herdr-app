@@ -158,7 +158,7 @@ export default class Changes extends View {
     this.selection = null;this.agentRequest?.timeout?.cancel?.();this.agentRequest=null;this.agentResolved=null;this.agentPending=null;this.agentRefresh=null;this.agentFailure=null;this.agentRetry=null;this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;
     this.pinKey = null; this.pinRevealed = true;
     this.relatedKey = null; this.relatedPull = null; this.relatedRequest = null;this.relatedRetry=null;
-    this.webhooks?.stop(); this.webhookDirty = false;
+    this.webhooks?.stop(); this.webhookDirty = false;this.disclosureDemand=false;
     this.pullErrors={open:null,closed:null};this.pullError = null; this.pullLoading = false; this.pullRequest = null;
   }
 
@@ -725,6 +725,7 @@ export default class Changes extends View {
   // selected PR, preserving expanded lists/cursors and handling newly opened PRs.
   // Reconnection/opening performs the same catch-up; no periodic GitHub requests.
   flushWebhook(cx) {
+    this.resumeDisclosure(cx);
     if (!this.repositoryOnline() || this.entryVerify || this.loading || this.readWake?.due>Date.now() || !this.webhookDirty || !this.repo || !this.root || this.pullLoading || !this.shown() || key() !== this.context) return;
     this.webhookDirty = false;
     if(this.groupReadToken(this.repo.name)===null) {this.loadRelatedPull(cx,true);return;}
@@ -893,16 +894,33 @@ export default class Changes extends View {
     this.disclosureReads??=new Map();
     let state=this.disclosureReads.get(name);
     if(!state || state.folded!==folded) {
-      state={folded,epoch:(state?.epoch??0)+1};this.disclosureReads.set(name,state);
+      state={folded,epoch:this.disclosureReadSequence=(this.disclosureReadSequence??0)+1};this.disclosureReads.set(name,state);
       while(this.disclosureReads.size>256)this.disclosureReads.delete(this.disclosureReads.keys().next().value);
     }
     return folded?null:state.epoch;
   }
 
-  invalidateDisclosure() {
-    for(const name of this.disclosureReads?.keys()??[])this.disclosureToken(name);
+  invalidateDisclosure(cx) {
+    for(const [name,prior]of this.disclosureReads??[]) {
+      this.disclosureToken(name);
+      if(prior.folded && !this.disclosureReads.get(name)?.folded)this.disclosureDemand=true;
+    }
+    this.aggregate?.reconcileDisclosure?.();
     this.taskSelectionEpoch=(this.taskSelectionEpoch??0)+1;
     this.pinMotion?.cancel();
+    if(cx)this.resumeDisclosure(cx);
+  }
+
+  resumeDisclosure(cx) {
+    if(!this.disclosureDemand || !this.shown())return;
+    if(this.context?.startsWith('tasks:')) {
+      this.disclosureDemand=false;this.aggregate?.pump?.(cx);return;
+    }
+    if(!this.repo || !this.root || this.loading || this.pullLoading || this.entryRootPending() || key()!==this.context)return;
+    this.disclosureDemand=false;
+    if(this.groupReadToken(this.repo.name)===null)return;
+    if(this.pulls[this.view]===null || this.seedTabs?.[this.view] || this.entryVerify)this.loadPulls(this.view,cx,true,false);
+    else {this.webhookDirty=true;this.flushWebhook(cx);}
   }
 
   syncDisclosure() {
@@ -914,7 +932,7 @@ export default class Changes extends View {
     const activate=cx=>{
       if(!this.shown())return;
       this.foldedRepositories.toggleAll();
-      this.invalidateDisclosure();cx.notify();
+      this.invalidateDisclosure(cx);cx.notify();
     };
     return iconButton(t,{id:'git-disclosure',icon:`mods/custom-changes/${collapsed?'sections-collapsed':'sections-expanded'}.svg`,
       label:`${collapsed?'Expand':'Collapse'} all repository sections`,onClick:(_event,cx)=>activate(cx)})
@@ -1398,6 +1416,7 @@ export default class Changes extends View {
   pullFeedback(rows = this.pinMotion?.current?.snapshot.rows ?? this.pullSelection().liveRows) {
     if(this.associationPending())return {text:'Loading…',cold:true};
     const list=this.repositoryPresentation().pulls[this.view];
+    if(this.root && this.repo && this.groupReadToken(this.repo.name)===null && list===null && !this.error && !this.pullError && !this.associationError())return {text:null,cold:false};
     const text=this.error || this.pullError || this.associationError() || (!this.root ? (this.loading || location().cwd ? 'Loading…' : 'No folder')
       : list === null ? 'Loading…' : `No ${this.view} pull requests`);
     return {text,cold:!rows.length && text==='Loading…'};
@@ -1481,7 +1500,7 @@ export default class Changes extends View {
             .when(Boolean(!cold&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(this.repositoryHeader(t,sectionRepo,this.context,rows.length-(pinned?1:0),Boolean(this.entrySeed || this.seedTabs?.[this.view]))))
             .children(remaining.map(pr => this.pullRow(t, pr)
               .when(Boolean(swap?.cards.some(card => card.pr.number === pr.number)), el => el.invisible())))
-            .when(!rows.length, el => el.child(cold
+            .when(!rows.length && empty!=null, el => el.child(cold
               ? this.loadingMessage(t,'git-empty')
               : this.bodyMessage(t,'git-empty',empty,{error:Boolean(this.error||this.pullError||this.associationError())})))
             .when(Boolean(rows.length) && Boolean(this.error || this.pullError || this.associationError()), el => el.child(div().id('git-read-error').px(8).py(4).text_size(11).text_color(t.ansi1).child(this.error || this.pullError || this.associationError())))
@@ -1610,10 +1629,10 @@ export default class Changes extends View {
         .when(loading,el=>el.tooltip(`Count loading; showing ${count}`)),
     ]}).cursor_pointer().hover(s=>s.bg(t.selected)).on_click((_e,cx)=>{
       cx.stop_propagation();if(!this.repositoryScopeCurrent(repo,scope))return;
-      this.syncDisclosure();this.invalidateDisclosure();
+      this.syncDisclosure();this.disclosureToken(repo);
       this.foldedRepositories.has(repo)?this.foldedRepositories.delete(repo):this.foldedRepositories.add(repo);
       this.foldedRepositories.save?.();
-      cx.notify();
+      this.invalidateDisclosure(cx);cx.notify();
     });
   }
 
@@ -1857,7 +1876,7 @@ export default class Changes extends View {
                 .accessibility_label(taskWindow.more?'Show more task pull requests':'Show first task pull requests again')
                 .tooltip(taskWindow.more?'Show the next mounted batch':'Return to the first mounted batch')
                 .on_click((_event,cx)=>this.nextTaskChunk(taskWindow,scope,cx)).child('Show more')))
-              .when(!sections.length && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
+              .when(!sections.length && !aggregate.deferredUnknown && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
             .when(Boolean(anchor),el=>el.child(div().id('task-pulls-anchor').absolute().left(0).w(1).h(1)
               .top(anchor.to+(anchor.to>anchor.from?taskWindow.viewport-1:0)))))
           .when(taskWindow.metrics.moreAbove,el=>el.child(topFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))
@@ -1939,6 +1958,7 @@ export default class Changes extends View {
           return Boolean(current && current.scope===scope && (current.tasks??current.links).some(task=>!task.historical && task.terminal===address));
         },{snapshot:this.agentPresentation,select:address=>members.has(address)});
       }
+      this.resumeDisclosure(cx);
       return this.renderPart('coordinator',()=>this.renderAggregate(cx,theme()));
     }
     this.enrollmentPicker?.stop();
@@ -1953,7 +1973,7 @@ export default class Changes extends View {
       if(rows.some((pr,index)=>pr!==old[index]))this.pulls[state]=rows;
     }
     if(this.relatedPull)this.relatedPull=retimePull(this.relatedPull);
-    this.syncAgent(cx);
+    this.syncAgent(cx);this.resumeDisclosure(cx);
     if (this.shown() && this.pullsDue(this.view)) this.loadPulls(this.view, cx, false, false);
     this.loadRelatedPull(cx);
     this.syncWebhooks(cx);

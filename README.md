@@ -456,8 +456,10 @@ wait too; expanded siblings keep updating without waiting for those quiet groups
 resolved selected-agent PR is refreshed through targeted reads and existing safety
 cadence. Explicit PR/footer links and cached branch matches can select it without
 listing the collapsed repository; a cold branch-only match waits for expansion.
-Expanding respects existing pagination and reveal limits rather than fetching or
-mounting every PR.
+Expanding refreshes that repository at once and respects existing pagination and
+reveal limits rather than fetching or mounting every PR. After a restart, saved folds
+apply before the first read: a collapsed repository with no PR data from this session
+shows no header, count, Loading or empty message until it is expanded.
 
 Entering a worker space immediately reuses its exact machine/repository's cached
 section, including data already loaded by the coordinator. Returning to the

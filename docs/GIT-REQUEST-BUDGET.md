@@ -136,6 +136,10 @@ sections/counts retain the last-known per-tab snapshot until expansion; removed
 members cannot acquire actions from that presentation. Counts/history aging do
 not trigger reads. Expanded groups retain the measured budgets above; collapsed
 groups use zero panel PR operations, apart from the ordinary pin exception.
+This includes startup: saved folds are restored before the first list/count read,
+and an all-collapsed restart reads only the explicit or cached pin. Expansion
+consumes accumulated demand once with one immediate bounded refresh of the shown
+tab; hidden tabs and contexts are not fetched.
 Local root/branch/footer identity, enrollment/setup checks, Crew/native status,
 independent Custom update attention and Core-side CI/conflict/merge monitoring
 are not disabled. No external consumer of panel-derived PR stages/checklists or

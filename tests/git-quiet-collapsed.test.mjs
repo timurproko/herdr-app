@@ -13,23 +13,30 @@ async function fixture({collapsed=false,coordinator=false}={}) {
   const calls=[],data=new Map([1,2,3,4].map(n=>[n,raw(n)])),jobs=[],timers=[];
   let hold=null,enabled=true,shown=true;
   const context={scope:'quiet',parent:'parent',machine:null,links:[]};
-  const h=await rowHarness({globals:{localStorage:saved},host:{exec:async(command,args,options)=>{
+  const h=await rowHarness({globals:{localStorage:saved},host:{shared:()=>0,setShared(){},spaces:()=>[],machines:()=>[],exec:async(command,args,options)=>{
     if(command==='git')return {code:0,stdout:args[0]==='rev-parse'?'/repo':'branch-1'};
     const query=args.find(arg=>arg.startsWith('query='))??'',repo=options.env?.GH_REPO??'owner/repo';
     const call={args,query,repo};calls.push(call);
     if(hold?.when(call)){const gate=hold;hold=null;await new Promise(resolve=>gate.release=resolve);}
     if(args[0]==='repo')return {code:0,stdout:JSON.stringify({nameWithOwner:repo})};
     const repository={open:{totalCount:4},closed:{totalCount:0}};
-    if(query.includes('pullRequests(first:'))repository.pullRequests={nodes:[...data.values()],totalCount:4,pageInfo:{hasNextPage:false,endCursor:null}};
-    else for(const [,number]of query.matchAll(/pr(\d+):pullRequest/g))repository[`pr${number}`]=data.get(Number(number));
+    const value=number=>{
+      const row=structuredClone(data.get(number));
+      if(row && !query.includes('contexts(first:'))delete row.commits.nodes[0].commit.statusCheckRollup.contexts;
+      return row;
+    };
+    if(query.includes('pullRequests(first:'))repository.pullRequests={nodes:[...data.keys()].map(value),totalCount:4,pageInfo:{hasNextPage:false,endCursor:null}};
+    else for(const [,number]of query.matchAll(/pr(\d+):pullRequest/g))repository[`pr${number}`]=value(Number(number));
     return {code:0,stdout:JSON.stringify({data:{repository}})};
-  }},modules:{...(coordinator?{'aggregate.js':'src/plugins/git/mod/aggregate.js'}:{}),
+  }},modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js',
+    'agent-links.js':{AgentLinks:class {refresh(){} related(){return null;} cachedRepository(){return null;} pullNumber(){return null;}}},
     'plugins.js':{sidebarPanelEnabled:()=>enabled,pluginPullContext:()=>coordinator?context:null,pluginEvent(){}}}});
   const {panel:p}=h;
-  const cx={notify(){},stop_propagation(){},spawn(fn){const job=Promise.resolve().then(()=>fn(cx));jobs.push(job);return {is_done:()=>false};},timer:{after(ms,fn){timers.push({ms,fn});return {cancel(){}};},every(){}}};
+  const cx={focus_handle:()=>({}),notify(){},stop_propagation(){},spawn(fn){const job=Promise.resolve().then(()=>fn(cx));jobs.push(job);return {is_done:()=>false};},timer:{after(ms,fn){timers.push({ms,fn});return {cancel(){}};},every(){}}};
   const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
   Object.assign(p,{foldedRepositories:folds,sectionEntry:true,shown:()=>shown&&enabled,agentPull:null});
-  p.agentLinks.refresh=()=>{};p.notices={sync(){},stop(){}};
+  p.agentLinks.refresh=()=>{};p.notices={sync(){},stop(){},presentation(){return null;}};
+  p.enrollmentPicker={render(){},stop(){}};p.syncMotionPreference=()=>{};
   const rows=[1,2,3,4].map(n=>h.facts.pullRow(data.get(n),'owner'));
   p.pulls={open:rows,closed:[]};p.counts={open:4,closed:0};
   const fold=repo=>{folds.toggle(repo);p.invalidateDisclosure();};
@@ -76,8 +83,13 @@ for(const expandAgain of [false,true]) {
   p.loadPulls('open',cx,true);for(let i=0;i<30&&!held.release;i++)await Promise.resolve();assert.ok(held.release);
   f.fold('owner/repo');if(expandAgain)f.fold('owner/repo');
   held.release();await f.drain();
-  assert.equal(calls.length,1,'Retired metadata starts no detail/count/account read even after collapse-expand');
-  assert.equal(p.pulls.open,f.rows,'Retired response never replaces the frozen snapshot');
+  if(expandAgain) {
+    assert.equal(calls.filter(c=>c.query.includes('pullRequests(first:')).length,2,'Expansion immediately requests a current page');
+    assert.equal(calls[1].query.includes('pullRequests(first:'),true,'No obsolete detail read precedes the expansion page');
+  } else {
+    assert.equal(calls.length,1,'Retired metadata starts no detail/count/account read');
+    assert.equal(p.pulls.open,f.rows,'Retired response never replaces the frozen snapshot');
+  }
 }
 console.log('PASS collapse during ordinary metadata and collapse-expand retire follow-ups/publication');
 
@@ -95,7 +107,7 @@ async function coordinatorFixture(options={}) {
   data.set(101,raw(101,'other/repo'));
   context.links=[...data.values()].map(pr=>({url:pr.url,terminal:'worker'}));
   p.context='tasks:quiet';
-  const aggregate=p.aggregate=new f.AggregatePulls({shown:()=>p.shown(),readToken:repo=>p.groupReadToken(repo)});
+  const aggregate=p.aggregate=new f.AggregatePulls({shown:()=>p.shown(),readToken:(repo,sync)=>p.groupReadToken(repo,sync)});
   aggregate.sync(cx);return {...f,aggregate};
 }
 
@@ -137,7 +149,7 @@ console.log('PASS coordinator frozen counts/membership presentation, independent
 for(const expandAgain of [false,true]) {
   const f=await fixture({coordinator:true}),{p,cx,calls,context}=f;
   context.links=[{url:raw(1).url,terminal:'worker'},{url:raw(2).url,terminal:'worker'}];p.context='tasks:quiet';
-  const a=p.aggregate=new f.AggregatePulls({shown:()=>p.shown(),readToken:repo=>p.groupReadToken(repo)});
+  const a=p.aggregate=new f.AggregatePulls({shown:()=>p.shown(),readToken:(repo,sync)=>p.groupReadToken(repo,sync)});
   const held=f.hold(c=>c.query.includes('title'));a.sync(cx);
   for(let i=0;i<60&&!held.release;i++)await Promise.resolve();assert.ok(held.release);
   f.fold('owner/repo');if(expandAgain)f.fold('owner/repo');
@@ -159,3 +171,68 @@ console.log('PASS coordinator held metadata, collapsed follow-up retirement and 
   }
 }
 console.log('PASS folded history presentation ages quietly and hidden/disabled/unverified scopes do no new reads');
+
+for(const linked of [false,true])for(const view of ['open','closed']) {
+  const f=await fixture({collapsed:true}),{p,cx,calls}=f;
+  f.saved.setItem('custom.git.view',view);
+  f.place.space='worker';f.place.app='codex';f.place.pullNumber=linked?99:null;
+  f.data.set(99,raw(99));p.aggregate=null;p.context=null;
+  p.init(null,cx);assert.equal(p.view,view,'Startup restores the selected tab before reads');
+  for(let i=0;i<4;i++){await f.drain();f.render(()=>p.renderPanel(cx));}
+  await f.drain();const tree=f.render(()=>p.renderPanel(cx));
+  assert.equal(p.foldedRepositories.collapsed,true);
+  assert.equal(p.pulls.open,null);assert.equal(p.pulls.closed,null);
+  assert.ok(calls.every(c=>!c.query.includes('pullRequests(')),'Saved folds gate first-page/count requests before startup');
+  const aliases=calls.flatMap(c=>[...c.query.matchAll(/pr(\d+):pullRequest/g)].map(m=>Number(m[1])));
+  assert.ok(aliases.every(n=>linked && n===99));
+  assert.equal(Boolean(find(tree,'active-pull')),linked&&view==='open');
+  assert.equal(find(tree,'git-empty'),undefined,'Intentional cold deferral has no perpetual Loading or false empty message');
+  assert.equal(find(tree,'task-repo-header-owner/repo'),undefined,'Restart invents no count/header');
+  assert.ok(find(tree,'git-disclosure'));
+  const before=calls.length;find(tree,'git-disclosure').attrs.on_click[0]({},cx);await f.drain();
+  assert.ok(calls.length>before);assert.ok(calls.slice(before).some(c=>c.query.includes('pullRequests(first:')),'Bulk expansion starts its page without another event');
+}
+console.log('PASS real ordinary init with saved folds, linked older pin/branch-only deferral, both tabs and immediate bulk expansion');
+
+for(const view of ['open','closed']) {
+  const f=await coordinatorFixture({collapsed:true}),{p,aggregate:a,cx,calls}=f;p.view=view;await f.drain();
+  const tree=f.render(()=>p.renderAggregate(cx,t));await f.drain();
+  assert.equal(find(tree,'git-task-empty'),undefined,'All deliberately deferred groups show no false empty result or Loading');
+  assert.equal(find(tree,'git-task-waiting'),undefined);assert.equal(calls.length,0);
+  find(tree,'git-disclosure').attrs.on_click[0]({},cx);await f.drain();
+  assert.ok(calls.some(c=>c.repo==='owner/repo'));assert.ok(calls.some(c=>c.repo==='other/repo'));
+  assert.equal(a.waiting,false);assert.equal(a.deferredUnknown,false);
+  assert.ok(a.presentationRows('open').length);
+}
+console.log('PASS coordinator all-collapsed cold render and bulk expansion refresh filter-hidden repositories immediately');
+
+for(const coordinator of [false,true]) {
+  const f=coordinator?await coordinatorFixture():await fixture(),{p,cx,calls}=f;await f.drain();
+  if(coordinator)f.aggregate.rememberCounts();
+  // Real chevron callbacks, not direct policy edits. The first render registers
+  // the same repository's read epoch; opening can then consume its deferred work.
+  p.groupReadToken('owner/repo');
+  let header=p.repositoryHeader(t,'owner/repo',coordinator?'quiet':p.context,4);
+  header.attrs.on_click[0]({},cx);await f.drain();calls.length=0;
+  header=p.repositoryHeader(t,'owner/repo',coordinator?'quiet':p.context,4);
+  header.attrs.on_click[0]({},cx);await f.drain();
+  assert.ok(calls.some(c=>c.repo==='owner/repo'),'Individual expansion refreshes immediately');
+  assert.ok(calls.every(c=>c.repo==='owner/repo'),'Unchanged sibling sections do not refresh on an individual chevron');
+  assert.equal(p.foldedRepositories.collapsed,false,'Individual exception never changes the global default');
+}
+console.log('PASS actual ordinary/coordinator chevrons refresh only the expanded repository');
+
+{
+  const f=await fixture(),{p,cx,calls}=f;p.groupReadToken('owner/repo');
+  const held=f.hold(c=>c.query.includes('pullRequests(first:'));p.loadPulls('open',cx,true);
+  for(let i=0;i<30&&!held.release;i++)await Promise.resolve();assert.ok(held.release);
+  // Another mounted copy saves a fold without this panel receiving a frame.
+  new RepositoryDisclosure(f.saved).toggleAll();held.release();await f.drain();
+  assert.equal(calls.length,1,'Asynchronous admission synchronizes another view\'s saved policy before follow-ups');
+  const other=new RepositoryDisclosure(f.saved);other.toggleAll();p.syncDisclosure();p.resumeDisclosure(cx);await f.drain();
+  assert.ok(calls.slice(1).some(c=>c.query.includes('pullRequests(first:')));
+  const previous=p.groupReadToken('owner/repo');
+  for(let n=0;n<300;n++)p.groupReadToken(`owner/repo-${n}`);
+  assert.notEqual(p.groupReadToken('owner/repo'),previous,'Bounded epoch eviction never revives a retired token');
+}
+console.log('PASS retained-view save reconciliation before IO and monotonic bounded read epochs');

@@ -404,7 +404,11 @@ restoration. Retained views reconcile saved disclosure before section publicatio
 Toggles now also gate panel PR-read admission: no preference export or
 Crew/host-document writes. Collapsing starts no group list, targeted PR, count-only
 or detail work; already-dispatched requests cannot start follow-ups or publish
-into the folded snapshot. Expanding schedules the normal eligible bounded refresh.
+into the folded snapshot. Expanding (chevron, bulk toggle or another view's save)
+schedules the normal eligible bounded refresh at once in the shown context only.
+Startup and panel recreation restore saved disclosure before first read admission;
+PR snapshots are not persisted, so cold collapsed repositories render no invented
+header/count, perpetual Loading or authoritative empty result.
 Repository-scoped epochs reject collapse-expand races without retiring unrelated
 repositories. Fold state survives tab/context changes and panel recreation.
 Scoped rows/errors and repository-specific diagnostics fold with the body; global
