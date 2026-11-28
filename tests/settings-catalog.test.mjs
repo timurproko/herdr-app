@@ -48,7 +48,8 @@ const mocks = {
     interactionFill: t => t.hover, menuSurface: (_t, el) => el, hotkey: value => value,
     emptyState: element, badge: element, spaceBadgeColor: () => '#abcdef', menuHeading: (_t,text,el=element()) => el.child(text) },
   // Shared rows and buttons from the real ui.js (filled below).
-  './directory.js': { displaySpace: s => s },
+  './space-actions.js': { requestSpaceStart() {} },
+  './directory.js': { displaySpace: s => s, spaceDirectory:()=>({cwd:null}) },
   './tab-moves.js': { inspectTabMove: async () => ({ok:false}), tabMoveDestinations: () => [], requestTabMove: () => false },
   './modal-layout.js': { sectionRow: (_t, el) => el, divider: element, dividerHeight: () => 17 },
   './palette-startup.js': { initPalettePolicy() {} },

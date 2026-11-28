@@ -1219,6 +1219,20 @@ are unchanged. Off retains today's
 independent spaces and folder-based Git. Only the boolean is portable; pair bindings,
 homes, task/terminal identities and in-flight ordering are not exported.
 
+Ordinary **New space** actions (local/remote machine plus and rows, **+** menu,
+workspace menu, Jump, palette and shortcut) finish on **Start**, where you choose
+Terminal or a Profile. Ordinary worktree creation/opening does too; an explicitly
+requested agent in worktree creation keeps its launch behavior.
+The current host cannot create a mod-only space directly. One isolated interim
+adapter starts a plain shell with startup profiles disabled (CMD `/d` on Windows,
+profile-free `/bin/sh` on POSIX), adds Start and closes only that captured initial
+tab after Start is acknowledged. It prepares in the background when a space is
+already shown. Native first-space creation can briefly reveal that shell even with
+background focus requested. Failed/ambiguous swaps keep the plain terminal rather
+than an empty space; there is no automatic creation replay, agent/profile launch,
+Core-document edit or native patch. A future native mod-only creation API will
+replace this bridge.
+
 **Settings → Spaces** also exposes two independent, persistent switches:
 
 - **Confirm before closing the last tab** (off by default): Custom's tab/pane

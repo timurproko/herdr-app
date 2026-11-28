@@ -46,6 +46,7 @@ async function load(file){if(cache.has(file))return cache.get(file);const mod=ne
   if(name==='./ui.js')return load(path.join(root,'lib/ui.js'));
   if(name==='./model.js')return load(path.join(root,'mods/custom-palette/model.js'));
   if(name==='./plugins.js')return synthetic(name,{pluginIsEnabled:()=>true});
+  if(name==='./space-actions.js')return synthetic(name,{requestSpaceStart:args=>calls.push(['start-space',args])});
   if(name==='./settings-dialog.js')return load(path.join(root,'mods/custom-palette/settings-dialog.js'));
   if(name==='./scroll-fade.js')return load(path.join(root,'mods/custom-palette/scroll-fade.js'));
   throw Error(`Unexpected import ${name} in ${ref.identifier}`);

@@ -11,11 +11,11 @@ Coordinator approved implementation, including the isolated interim plain-shell 
 
 ## 2. Ordinary local and remote new-space actions finish on Start through a guarded plain-shell swap
 
-- [ ] 2.1 Record the approved interim swap and future native capability request in design and PR; validate revised artifacts with OpenSpec.
-- [ ] 2.2 Add one isolated plain-shell creation/swap adapter with authoritative Start binding; test fixed shell argv, delayed acknowledgements, exact machine/folder, bounded failures, changed identities and safe shell fallback.
-- [ ] 2.3 Route machine plus and New space rows, tab-bar plus menu, workspace menu, picker, private palette and new-space shortcut through the adapter; execute handler-level tests for local/remote, expanded/compact and no-current-space cases.
-- [ ] 2.4 Route ordinary worktree create/open through Start while preserving explicit agent argv creation and existing-space selection; add targeted folder/machine and explicit-agent exception tests.
-- [ ] 2.5 Register shared packaging mappings, preserve idle Start and explicit Terminal/Profile launch behavior, and update README and architecture/testing guidance with actual capability requirements; run only affected creation-route, shortcut, packaging and `tests/space-start.test.mjs` regressions.
+- [x] 2.1 Record the approved interim swap and future native capability request in design and PR; validate revised artifacts with OpenSpec.
+- [x] 2.2 Add one isolated plain-shell creation/swap adapter with authoritative Start binding; test fixed shell argv, delayed acknowledgements, exact machine/folder, bounded failures, changed identities and safe shell fallback.
+- [x] 2.3 Route machine plus and New space rows, tab-bar plus menu, workspace menu, picker, private palette and new-space shortcut through the adapter; execute handler-level tests for local/remote, expanded/compact and no-current-space cases.
+- [x] 2.4 Route ordinary worktree create/open through Start while preserving explicit agent argv creation and existing-space selection; add targeted folder/machine and explicit-agent exception tests.
+- [x] 2.5 Register shared packaging mappings, preserve idle Start and explicit Terminal/Profile launch behavior, and update README and architecture/testing guidance with actual capability requirements; run only affected creation-route, shortcut, packaging and `tests/space-start.test.mjs` regressions.
 
 ## 3. Closing a Start-only pane closes its space silently while real work stays protected
 

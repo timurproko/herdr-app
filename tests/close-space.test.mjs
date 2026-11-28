@@ -41,7 +41,7 @@ async function load(name) {
   }, { context });
   else {
     const file = name === 'confirm' ? 'src/features/confirm/main.js' : name === './ui.js' ? 'src/ui/ui.js' : name === './panel-kit.js' ? 'src/ui/panel-kit.js'
-      : ['./space-preferences.js', './space-lifecycle.js', './fleet-display.js'].includes(name) ? 'src/shared/' + name.slice(2) : 'src/ui/close-space.js';
+      : ['./space-preferences.js', './space-lifecycle.js', './fleet-display.js', './space-creation-state.js'].includes(name) ? 'src/shared/' + name.slice(2) : 'src/ui/close-space.js';
     mod = new vm.SourceTextModule(fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8'), { context });
   }
   cache.set(name, mod);

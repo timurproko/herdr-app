@@ -2,10 +2,13 @@
 import { appHome, checking, keys, readTextFile, writeTextFile, shared } from './host.js';
 import { normalizeKeystroke } from './palette-binding.js';
 const SCOPE = 'layout:Custom';
-const ROUTES = {'layout.toggle:panel':'custom-tabs.toggle-panel'};
+const ROUTES = Object.assign(Object.create(null),{'layout.toggle:panel':'custom-tabs.toggle-panel','space.new':'custom-tabs.new-space'});
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 function action(value) {
-  if (typeof value === 'string') return value;
+  if (typeof value === 'string') {
+    if (!value.startsWith('{')) return value;
+    try { value=JSON.parse(value); } catch { return null; }
+  }
   if (!object(value) || !object(value.args ?? {})) return null;
   const args = value.args ?? {};
   return value.command === 'layout.toggle' && Object.keys(args).length === 1 && args.id === 'panel' ? 'layout.toggle:panel'
@@ -13,11 +16,11 @@ function action(value) {
 }
 export function planWorkspaceKeys(raw, bindings = [], platform = 'windows', remove = false) {
   const value = raw == null ? Object.fromEntries([...new Set(bindings.map(b=>b.section))].map(section =>
-    [section,Object.fromEntries(bindings.filter(b=>b.section===section && b.keys!=='ctrl-alt-shift-escape').map(b=>[b.keys,b.action]))])) : JSON.parse(raw);
+    [section,Object.fromEntries(bindings.filter(b=>b.section===section && b.keys!=='ctrl-alt-shift-escape').map(b=>[b.keys,typeof b.action==='string' && b.action.startsWith('{') ? JSON.parse(b.action) : b.action]))])) : JSON.parse(raw);
   if (!object(value) || Object.values(value).some(section=>!object(section))) throw Error('Malformed workspace keys');
   const before = JSON.stringify(value), scoped = {...value[SCOPE]};
   if (remove) {
-    for (const [key,command] of Object.entries(scoped)) if (Object.values(ROUTES).includes(action(command))) delete scoped[key];
+    for (const [key,command] of Object.entries(scoped)) if (Object.values(ROUTES).includes(action(command))) scoped[key]=Object.keys(ROUTES).find(native=>ROUTES[native]===action(command));
   } else {
     const candidates = {...value.global,...scoped};
     for (const [key,command] of Object.entries(candidates)) {

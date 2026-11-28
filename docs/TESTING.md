@@ -1,5 +1,16 @@
 # Testing the repository split
 
+## Start creation bridge
+
+`node --experimental-vm-modules tests/space-creation.test.mjs` executes the real
+request queue, adapter and lifecycle against queued host snapshots on local/remote
+Windows/POSIX fixtures, with/without an existing space. It asserts fixed profile-free
+shell argv, exact routing, claim-once behavior, acknowledged Start before close,
+interrupted/stale/split/changed-shell refusal, safe fallback, no replay and navigation
+preservation. `tests/space-creation-routes.test.mjs` executes the actual plus/row,
+compact, menu, picker, palette, shortcut and worktree handlers, including explicit
+agent argv and existing-worktree exceptions. They start no native process.
+
 ## Empty-window sidebar
 
 `node --experimental-vm-modules tests/panel-state.test.mjs`,

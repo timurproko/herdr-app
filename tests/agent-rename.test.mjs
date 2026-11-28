@@ -20,7 +20,7 @@ const host={updates:()=>({app:{}}),props:()=>props,agents:()=>[{address:'pc2/t1'
 const mocks={
  'gpui-kit':{View:class{},div(){},svg(){}},'gpui-base':{v_flex(){},h_flex(){}},
  './host.js':host,'./ui.js':withKitUi({U:{},slot(){},menuSurface(){},hotkey(){},badge(){},spaceBadgeColor(){},menuHeading(){}}),
- './directory.js':{displaySpace:x=>x},'./tab-moves.js':{inspectTabMove(){},tabMoveDestinations(){},requestTabMove(){}},
+ './space-actions.js':{requestSpaceStart(){}},'./directory.js':{displaySpace:x=>x,spaceDirectory:()=>({cwd:null})},'./tab-moves.js':{inspectTabMove(){},tabMoveDestinations(){},requestTabMove(){}},
  './sidebar-footer.js':{footerItems:()=>[]},'./modal-layout.js':{divider(){},dividerHeight(){}},
  './space-colors.js':{spaceColorPicker(){},setSpaceColor(){},selectedColorIndex(){},colorAt(){},COLOR_COUNT:0},
  './tab-rename.js':{requestInlineTabRename:job=>{commands.push(job.command);return true;}},

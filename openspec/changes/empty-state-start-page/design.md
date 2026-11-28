@@ -81,4 +81,4 @@ Extend panel-state and toggle/shortcut VM tests for no-space suspension and rest
 
 ## Migration Plan
 
-No existing space, terminal, native binary or Core document is migrated. Implement the coordinator-approved interim revision; use ordinary guarded customization build/deploy for any later authorized installation. Preserve original scoped key bindings for rollback, and remove only owned bindings when reverting. No app/server is needed for this planning handoff; any later disposable UI proof must stop its processes and place pictures outside the checkout.
+No existing space, terminal, native binary or Core document is migrated. Implement the coordinator-approved interim revision; use ordinary guarded customization build/deploy for any later authorized installation. Personal scoped key bindings remain untouched; the key policy's removal mode maps only its exact owned actions back to native panel-toggle/new-space commands when reverting. Targeted synthetic proof needs no app/server; any disposable UI proof must stop its processes and place pictures outside the checkout.

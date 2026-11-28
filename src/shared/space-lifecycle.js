@@ -3,6 +3,7 @@
 import { spaces, panes, machines, focused, run, notify, shared, setShared } from './host.js';
 import { spacePreferences } from './space-preferences.js';
 import { rememberSpaceDirectory } from './directory.js';
+import { creatingSpace } from './space-creation-state.js';
 export const START_MOD = 'custom-space-start';
 const PENDING = 'custom.spaces.start-pending';
 const RETRY_MS = 5000, PREPARE_TIMEOUT_MS = 10000;
@@ -70,6 +71,8 @@ export function reconcileSpaceStarts() {
   const prefs = spacePreferences(), snapshot = spaces(), issues = [], now = Date.now();
   for (const id of waiting.keys()) if (prefs.closeOnLastTab || !snapshot.some(s => s.id === id)) waiting.delete(id);
   for (const initial of snapshot) {
+    // The new-space adapter owns its initial shell/Start until swap or fallback.
+    if (creatingSpace(initial)) continue;
     if (!machineReady(initial)) { waiting.delete(initial.id); continue; }
     const state = waiting.get(initial.id) ?? { since: now, reported: false, retryAt: 0 };
     if (state.retryAt > now) continue;

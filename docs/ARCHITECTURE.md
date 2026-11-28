@@ -1412,6 +1412,22 @@ counts only work tabs, and ensures retention before closing the final work tab.
 never fall back to focus. Explicit Close space retains its confirmation when
 work remains, but bypasses it for a Start-only empty space across all preference
 combinations. Other mod panes and mixed Start/terminal splits remain protected.
+`shared/space-actions.js` captures ordinary new-space machine/folder requests into
+sessionStorage, never durable shared values. Mounted Tabs services them through
+one isolated `features/tabs/space-creation.js` bridge: fixed CMD `/d /q` or POSIX
+`/bin/sh -c 'unset ENV BASH_ENV; exec /bin/sh -i'`, focus false, unique initial-tab
+marker, acknowledged Start creation, then confirmed close of only the captured
+sole-shell tab. It rechecks exact machine, pane, terminal and shell identity and
+refuses destructive cleanup after extra work appears. The lifecycle skips that
+space during the bounded session lease. Failed/uncertain swaps retain the shell,
+clear its internal tab marker and never replay creation. Ready remote shell probes
+use fixed no-profile commands, not Node or a companion. Successful background swaps
+reveal only after acknowledgement and do not override subsequent user navigation.
+With no existing space, native creation reveals the shell immediately; this bridge
+cannot promise zero transient shell frames. Explicit-agent worktree creation stays
+native. This is the coordinator-authorized interim exception, pending native
+`space.new {mod,props}` support; no Core document or native source is changed.
+
 `shared/profile-actions.js` is the shared +/Start-page launch path, using existing
 machine-scoped discovery and the tab bar's profile worker. Merely showing a Start
 page never starts a terminal or agent. Compact icon rows mirror menu visibility,

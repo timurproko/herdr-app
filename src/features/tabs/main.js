@@ -16,6 +16,7 @@ import { reorder, insertionIndex, insertionSlot } from './reorder.js';
 import { syncPanelState } from './panel-state.js';
 import { panelToggle } from './panel-toggle.js';
 import { sidebarPanels } from './plugins.js';
+import { startSpaceCreations } from './space-creation.js';
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -66,6 +67,7 @@ export default class Tabs extends View {
   }
 
   render(cx) {
+    startSpaceCreations(this, cx);
     startProfileLaunches(this, cx);
     syncTabRename(this, cx); // Native editor allocation yields out of the render phase.
     syncPanelState(this, cx);
