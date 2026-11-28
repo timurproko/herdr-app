@@ -123,6 +123,11 @@ npm run check:host-api
 Temporary diagnostic mods also receive the same facade through
 `tools/temporary-mod.mjs`.
 
+The [native exec lifecycle audit](EXECUTION-CAPACITY-AUDIT.md) records why independent
+feature execution budgets do not compose, and why an abandoned view or elapsed script
+timeout alone cannot prove native exec completion. Shared exec admission is not yet
+implemented; do not substitute expiring reservations for native cancellation evidence.
+
 Herdr 0.1.16's public SDK, commands and stock provenance are reviewed in
 [the compatibility record](HERDR-0.1.16-REVIEW.md). The separate tab-move document review below also permits App 0.1.16; neither
 review opts in additional native patches.
