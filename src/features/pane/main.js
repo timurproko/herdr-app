@@ -117,6 +117,6 @@ export default class Pane extends View {
         .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))
         .child(this.button(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }, canZoom))
         .child(this.button(t, `ph-x-${pane}`, "close", "pane.close", { pane }, true,
-          () => closeWithConfirmation('pane.close', { pane }))));
+          () => closeWithConfirmation('pane.close', { pane }, start ? {space:space?.id,tab:p.tab} : null))));
   }
 }

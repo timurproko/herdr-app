@@ -1,5 +1,14 @@
 # Testing the repository split
 
+## Silent Start close
+
+`node --experimental-vm-modules tests/close-space.test.mjs` covers direct helpers
+and the actual pane-header X: local/remote Start-only spaces close silently under
+all confirmation/retention combinations; stale/replaced/split/contradictory panes
+cannot close new work. Start beside work cannot close that space. Existing ordinary
+work, other-mod, agent/terminal counts, native split, focus and confirmation cases
+remain in the same targeted synthetic suite. No terminal is actually closed.
+
 ## Start creation bridge
 
 `node --experimental-vm-modules tests/space-creation.test.mjs` executes the real

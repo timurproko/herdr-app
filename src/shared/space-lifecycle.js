@@ -9,8 +9,9 @@ const PENDING = 'custom.spaces.start-pending';
 const RETRY_MS = 5000, PREPARE_TIMEOUT_MS = 10000;
 const waiting = new Map();
 export function isStartTab(tab, allPanes = panes()) {
+  if (!tab) return false;
   const members = allPanes.filter(p => p.tab === tab.id);
-  return members.length === 1 && members[0].mod === START_MOD;
+  return members.length === 1 && members[0].mod === START_MOD && !members[0].terminal;
 }
 // Firstmate's hc backend puts each worker terminal in a space it names itself
 // (`herdr.space=fm-<home>`), and Herdr adopts that id. Nobody opened such a space, so

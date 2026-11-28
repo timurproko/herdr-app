@@ -1411,7 +1411,12 @@ counts only work tabs, and ensures retention before closing the final work tab.
 `features/confirm` captures the space and (for retention) tab ID; stale targets
 never fall back to focus. Explicit Close space retains its confirmation when
 work remains, but bypasses it for a Start-only empty space across all preference
-combinations. Other mod panes and mixed Start/terminal splits remain protected.
+combinations, including pane-header X. This path dispatches confirmed close of the
+captured space without toast or retention work. Start headers carry captured
+space/tab identity so stale controls cannot close replacement work; a split or
+contradictory mod/terminal snapshot is not terminal-free. A Start tab alongside
+work never grants whole-space close: retention keeps it, or only that Start tab
+closes. Other mod panes and mixed Start/terminal splits remain protected.
 `shared/space-actions.js` captures ordinary new-space machine/folder requests into
 sessionStorage, never durable shared values. Mounted Tabs services them through
 one isolated `features/tabs/space-creation.js` bridge: fixed CMD `/d /q` or POSIX

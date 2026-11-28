@@ -19,6 +19,6 @@ Coordinator approved implementation, including the isolated interim plain-shell 
 
 ## 3. Closing a Start-only pane closes its space silently while real work stays protected
 
-- [ ] 3.1 Extend the existing Start-only close fast path to pane-header X using freshly resolved captured identities before retention policy; extend `tests/close-space.test.mjs` across all confirmation/retention combinations on local and remote spaces with no overlay, toast or replacement Start.
-- [ ] 3.2 Preserve mixed-split, other-mod, work-beside-Start and stale-pane behavior; add targeted close-policy and pane-header integration assertions showing no accidental work or replacement-space close.
-- [ ] 3.3 Update README and close-policy/testing guidance for silent Start-header close; run only affected close-policy, pane-header and Start regressions and record results.
+- [x] 3.1 Extend the existing Start-only close fast path to pane-header X using freshly resolved captured identities before retention policy; extend `tests/close-space.test.mjs` across all confirmation/retention combinations on local and remote spaces with no overlay, toast or replacement Start.
+- [x] 3.2 Preserve mixed-split, other-mod, work-beside-Start and stale-pane behavior; add targeted close-policy and pane-header integration assertions showing no accidental work or replacement-space close.
+- [x] 3.3 Update README and close-policy/testing guidance for silent Start-header close; run only affected close-policy, pane-header and Start regressions and record results.

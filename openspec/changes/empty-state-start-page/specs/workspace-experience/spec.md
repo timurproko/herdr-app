@@ -35,7 +35,7 @@ Ordinary user new-space actions in Custom SHALL finish on the Start launcher lis
 #### Scenario: Menu shortcut picker and palette
 - **WHEN** the person chooses New space through the tab-bar plus menu, workspace menu, picker, command palette or new-space shortcut
 - **THEN** the action opens Start on the captured or applicable current machine without inheriting an agent launch
-- **AND** it does not bypass the Start choice through native terminal-spawning creation
+- **AND** native terminal-spawning creation is contained in the guarded interim bridge rather than bypassing the Start choice
 
 #### Scenario: Worktree space creation
 - **WHEN** the person creates or opens a worktree requiring a new space

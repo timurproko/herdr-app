@@ -18,9 +18,15 @@ function closeWorkTab(command, args, space, tab, allPanes) {
   return run(command, explicit);
 }
 
-export function closeWithConfirmation(command, args = {}) {
+export function closeWithConfirmation(command, args = {}, expectedStart = null) {
   if (!['space.close', 'tab.close', 'pane.close'].includes(command) || args.confirmed === true) return run(command, args);
   const all = spaces(), allPanes = panes();
+  if (expectedStart) {
+    // A Start header may outlive its pane or acquire work before the click.
+    const space=all.find(s=>s.id===expectedStart.space), tab=space?.tabs.find(t=>t.id===expectedStart.tab);
+    const pane=allPanes.find(p=>p.pane===args.pane);
+    if (!tab || pane?.tab!==tab.id || pane.mod!=='custom-space-start' || !isStartTab(tab,allPanes)) return;
+  }
   let tabId = args.id;
   if (command === 'pane.close') {
     // Composition/peek focus must retain native validation, not borrow a pane.
@@ -34,14 +40,18 @@ export function closeWithConfirmation(command, args = {}) {
     : all.find(s => s.tabs?.some(tab => tabId != null ? tab.id === tabId : s.active && tab.active));
   if (!space) return run(command, args);
   const prefs = spacePreferences(), explicit = command === 'space.close';
-  // A terminal-free Start page has no work to end; an explicit space close
-  // should remove it immediately, regardless of last-tab confirmation settings.
-  if (explicit && space.tabs.length > 0 && space.tabs.every(t => isStartTab(t, allPanes))) {
+  // A proven Start-only space has nothing running, including from pane-header X.
+  // Resolve this before retention or last-tab confirmation can block it.
+  if (space.tabs.length > 0 && space.tabs.every(t => isStartTab(t, allPanes))) {
     return run('space.close', { id: space.id, confirmed: true });
   }
   const tab = !explicit && space.tabs.find(t => tabId != null ? t.id === tabId : t.active);
   if (!explicit) {
-    if (isStartTab(tab, allPanes) && !prefs.closeOnLastTab) return;
+    if (isStartTab(tab, allPanes)) {
+      // Start beside real work is never permission to close that whole space.
+      if (!prefs.closeOnLastTab) return;
+      return run('tab.close', {id:tab.id,confirmed:true});
+    }
     if (workTabs(space, allPanes).length > 1) return closeWorkTab(command, args, space, tab, allPanes);
     if (!isStartTab(tab, allPanes) && workTabs(space, allPanes).length !== 1) return run(command, args);
     tabId = tab.id;

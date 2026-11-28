@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const memory = new Map(), writes=[],tasks=[];let checking=false,layout='Custom',failed=false;
 let raw=JSON.stringify({global:{'ctrl-shift-e':'layout.toggle:panel','ctrl-shift-n':'space.new',f9:'personal.action'},'layout:Other':{f8:'personal.action'}});
-const host={appHome:()=>'/fixture',checking:()=>checking,keys:()=>[],shared:()=>layout,
+const host={appHome:()=>'/fixture',checking:()=>checking,keys:()=>[],shared:()=>layout,window:()=>({platform:'windows'}),
  readTextFile:async()=>raw,writeTextFile:async(_path,value,expected)=>{assert.equal(expected,raw);if(failed){failed=false;throw Error('CAS');}raw=value;writes.push(value);}};
 const ctx=vm.createContext({}),modules=new Map();
 async function load(name){if(modules.has(name))return modules.get(name);const exports=name==='./host.js'?host:null;

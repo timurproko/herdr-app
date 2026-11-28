@@ -1,5 +1,5 @@
 // Only inherit native workspace actions into Custom. Personal bindings win.
-import { appHome, checking, keys, readTextFile, writeTextFile, shared } from './host.js';
+import { appHome, checking, keys, readTextFile, writeTextFile, shared, window as hostWindow } from './host.js';
 import { normalizeKeystroke } from './palette-binding.js';
 const SCOPE = 'layout:Custom';
 const ROUTES = Object.assign(Object.create(null),{'layout.toggle:panel':'custom-tabs.toggle-panel','space.new':'custom-tabs.new-space'});
@@ -44,7 +44,7 @@ export function startWorkspaceKeys(owner,cx) {
       if (shared('layout') !== 'Custom') return;
       try {
         const file = `${appHome()}/keys.json`, raw = await readTextFile(file);
-        const next = planWorkspaceKeys(raw,keys());
+        const next = planWorkspaceKeys(raw,keys(),hostWindow()?.platform??'windows');
         if (shared('layout') !== 'Custom' || next === raw) return;
         await writeTextFile(file,next,raw); return;
       } catch { if (attempt) owner.workspaceKeysError = true; }
