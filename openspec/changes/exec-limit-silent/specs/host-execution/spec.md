@@ -2,69 +2,59 @@
 
 ## Purpose
 
-Keep customization-owned native execution bounded and recover quietly from temporary Core capacity contention without losing confirmed content or replaying uncertain actions.
+Reduce customization-owned execution contention and recover quietly without losing confirmed content, exposing raw native capacity errors or replaying uncertain actions.
 
 ## ADDED Requirements
 
-### Requirement: Shared bounded native execution
-Every app call to `herdr.exec` SHALL use one shared admission policy across packaged mods and duplicate mounts. At most eight app-owned native execs SHALL be admitted concurrently. Waiting work SHALL retain its captured machine and arguments and receive fair admission without acquiring a native slot before dispatch.
+### Requirement: Shared soft execution admission
+Every app exec SHALL use one shared admission policy across independent mods and duplicate mounts. At most eight unexpired app reservations SHALL be admitted at once. Queued calls SHALL retain their captured machine and arguments and receive fair admission. This soft bound SHALL NOT be described as a hard limit on native processes.
 
-#### Scenario: Several features refresh together
-- **WHEN** Git, fleet, Files, Settings, Usage and other app callers collectively request more than eight native execs
-- **THEN** no more than eight app-owned execs are active across their separate mod instances
-- **AND** remaining current requests wait without reporting capacity errors or being rerouted to the current selection
+#### Scenario: Many independent mods refresh
+- **WHEN** Git, fleet, Files, Settings, Usage and other callers collectively request more than eight execs
+- **THEN** all facade copies share eight active reservations and remaining current requests wait
+- **AND** per-policy session stores or facade replacement cannot multiply that reservation budget
 
-#### Scenario: A sandbox or mount is replaced
-- **WHEN** another copy loads while previously admitted native execs can still be running
-- **THEN** replacement copies respect the same outstanding execution accounting rather than each admitting eight more calls
+### Requirement: Finite execution leases
+Every dispatch SHALL have a finite native timeout and a reservation lease of that timeout plus fifteen seconds. Settlement or lease expiry SHALL retire the reservation exactly once. Native work can outlive its lease; the eight-slot headroom SHALL be documented as mitigation rather than cancellation or completion proof.
 
-### Requirement: Superseded refresh demand is retired
-Obsolete queued refreshes SHALL stop before native dispatch. Equivalent current read demand SHALL coalesce with at most one pending catch-up rather than accumulating repeated refreshes. Superseded replies SHALL NOT publish or start follow-up work. Explicit actions SHALL NOT be coalesced merely because their commands match.
+#### Scenario: An owner disappears without cleanup
+- **WHEN** cancellation or replacement prevents JavaScript finally from running
+- **THEN** abandoned waiting demand expires and dispatched accounting recovers by its bounded lease
+- **AND** no native cancellation, guaranteed completion or mutation retry is inferred from that expiry
 
-#### Scenario: Context changes while a read waits
-- **WHEN** a queued refresh loses its captured context through navigation, hide, disablement, close or a newer refresh generation
-- **THEN** it is removed without invoking the native command
-- **AND** current work for other contexts continues to progress
+#### Scenario: Old completion follows expiry
+- **WHEN** an expired call eventually settles after a new reservation has been admitted
+- **THEN** its cleanup cannot remove the new reservation or corrupt the shared count
 
-#### Scenario: Repeated refresh events during an active read
-- **WHEN** multiple lifecycle, manual or webhook triggers request equivalent read work
-- **THEN** one current read and at most one catch-up represent that demand
-- **AND** collapsed Git groups retain PR #119's no-new-group-read behavior
+### Requirement: Superseded read demand is retired
+Obsolete queued reads SHALL stop before native dispatch. Equivalent current reads SHALL coalesce rather than accumulate repeated refreshes. Superseded replies SHALL NOT publish or start follow-ups. Explicit actions SHALL NOT be coalesced merely because their commands match.
 
-### Requirement: Execution accounting survives timeout and owner abort
-Every dispatched exec SHALL have a finite native execution timeout. Its admission SHALL be released exactly once after completion or proven timeout/cancellation. Abandoning a JavaScript owner SHALL NOT release a slot while its native exec can still run. Abandoned waits and completed execs SHALL NOT permanently block subsequent work when JavaScript cleanup is skipped.
+#### Scenario: A queued panel refresh is superseded
+- **WHEN** navigation, hide, disablement, close or a new generation invalidates its captured read context
+- **THEN** the obsolete request is removed without dispatch and other current requests progress
+- **AND** PR #119 collapsed-group read admission remains unchanged
 
-#### Scenario: A command completes, rejects or times out
-- **WHEN** an admitted command succeeds, fails to start, rejects or reaches its native timeout
-- **THEN** its accounting is retired exactly once at the safe completion boundary
-- **AND** subsequent current requests can use the freed admission
+### Requirement: Read capacity contention is silent
+Positively identified pre-start exec-capacity refusals for read-type calls SHALL retry silently with exponential delays capped at two seconds while still current. Warm views SHALL retain last-good content; cold views SHALL retain ordinary pending feedback. No panel SHALL render raw exec-capacity text.
 
-#### Scenario: Native Task abort skips finally
-- **WHEN** a view Task ends without settling its JavaScript promise or running cleanup
-- **THEN** queued requests from that owner cannot start and its already-dispatched exec remains counted until its safe native completion bound
-- **AND** later owners recover admission without counting the unfinished native exec as stopped merely because its view ended
+#### Scenario: Core slots are exhausted
+- **WHEN** Core refuses a read because sixteen execs are already running
+- **THEN** the read releases its unused reservation and retries after shared backoff without exposing the refusal
+- **AND** Git rows, counts, pins and paging and other confirmed panel facts remain intact
 
-### Requirement: Capacity contention is silent and retryable
-Proven pre-start Core exec-capacity refusals SHALL be handled in the shared execution boundary with exponential retry delays capped at two seconds. Such contention SHALL NOT reach user-visible error text, badges or notices. Current views SHALL retain same-context last-good content or ordinary cold pending feedback until a current read settles.
+#### Scenario: Capacity returns without another event
+- **WHEN** the shared backoff expires and the read is still current
+- **THEN** it rejoins admission automatically and publishes a successful replacement coherently
 
-#### Scenario: Other Core clients consume the available slots
-- **WHEN** Core refuses an app exec before process start because sixteen execs are already running
-- **THEN** the request releases its unused admission and retries silently after backoff while still current
-- **AND** Git retains rows, counts, pin and pagination, and other consumers retain their confirmed content
+### Requirement: Explicit actions never replay automatically
+An action or mutation SHALL dispatch at most once per explicit invocation. Any capacity refusal SHALL become a short plain busy message instead of raw host text. Submitted writes SHALL NOT be replayed after timeout, transport uncertainty, lease expiry or even a proven pre-start refusal.
 
-#### Scenario: Capacity becomes available without another user event
-- **WHEN** the backoff expires and the request remains current
-- **THEN** it rejoins fair admission automatically and a successful response replaces content coherently
+#### Scenario: An explicit action encounters capacity pressure
+- **WHEN** Core refuses an action or a capacity-like diagnostic is returned
+- **THEN** the action is not automatically retried and the user receives a short plain message
+- **AND** the message contains no raw herdr.exec or execs-are-running wording
 
-### Requirement: Quiet recovery preserves error and mutation safety
-Only positively identified pre-start capacity refusal SHALL authorize capacity retry. Child output containing similar words, permission failures, transport uncertainty and command timeouts SHALL NOT authorize replay of a submitted mutation. Genuine non-capacity errors SHALL retain their actionable handling and captured authorization checks.
-
-#### Scenario: Lookalike output or uncertain action result
-- **WHEN** a child prints capacity-like text or a submitted action loses its acknowledgement or times out
-- **THEN** the action is not automatically replayed or misclassified as a safe pre-start refusal
-- **AND** existing failure or unknown-outcome feedback remains available
-
-#### Scenario: A mutation is positively refused before start
-- **WHEN** the native boundary proves that Core refused an explicit action before process creation
-- **THEN** only the still-authorized captured action can rejoin admission after backoff
-- **AND** superseded or cancelled authorization cannot dispatch it later
+#### Scenario: Child output resembles a capacity refusal
+- **WHEN** child output quotes capacity wording or an action loses its acknowledgement
+- **THEN** it does not authorize replay or get misrepresented as proven non-start
+- **AND** genuine non-capacity failures and unknown outcomes retain their existing handling

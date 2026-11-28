@@ -2,6 +2,8 @@
 // Features import this file, never `herdr` directly. Keep wrappers deliberately thin.
 import * as native from 'herdr';
 import { apiCandidates, nativeCommand, normalizeList, normalizeObject } from './compatibility.js';
+import { createExecAdmission } from './exec-admission.js';
+import { execSleep } from './exec-clock.js';
 
 let version;
 export function hostVersion() {
@@ -24,8 +26,11 @@ const call = (name, args) => method(name)(...args);
 // Resolve capability aliases without invoking commands or side effects.
 export function requireHostCapabilities(names) { for (const name of names) method(name); }
 
-export const exec = (...args) => call('exec', args);
-export const hc = (...args) => call('hc', args);
+const admitExec=createExecAdmission({read:key=>call('shared',[key]),write:(key,value)=>call('setShared',[key,value]),sleep:execSleep});
+export const exec = (command,args=[],options={}) => admitExec(([name,argv],nativeOptions)=>call('exec',[name,argv,nativeOptions]),[command,[...args]],options);
+// hc also runs a program on the native side. Include it in the same budget;
+// retain its native one-argument API and built-in finite 30-second deadline.
+export const hc = (args,options={}) => admitExec(([argv])=>call('hc',[argv]),[[...args]],{...options,timeout:30000});
 export const home = (...args) => call('home', args);
 export const appHome = (...args) => call('appHome', args);
 export const checking = (...args) => call('checking', args);

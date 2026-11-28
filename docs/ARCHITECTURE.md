@@ -123,10 +123,15 @@ npm run check:host-api
 Temporary diagnostic mods also receive the same facade through
 `tools/temporary-mod.mjs`.
 
-The [native exec lifecycle audit](EXECUTION-CAPACITY-AUDIT.md) records why independent
-feature execution budgets do not compose, and why an abandoned view or elapsed script
-timeout alone cannot prove native exec completion. Shared exec admission is not yet
-implemented; do not substitute expiring reservations for native cancellation evidence.
+The facade shares eight soft exec reservations through the public App model, not
+policy-local sessionStorage. Every dispatch has a finite native timeout (30 seconds by
+default, capped at ten minutes); accounting expires fifteen seconds later if an owner
+cannot settle. FIFO tickets also expire if their task stops renewing them. The
+[native exec lifecycle audit](EXECUTION-CAPACITY-AUDIT.md) explains why native work may
+rarely outlive these leases: eight-slot headroom is mitigation, not completion proof.
+Only opaque token/expiry metadata lives in `custom.exec.admission`; commands, paths,
+credentials, outputs and replay payloads never do. Existing preference allowlists do
+not export this scheduler state. Build and temporary-mod packaging include the helper.
 
 Herdr 0.1.16's public SDK, commands and stock provenance are reviewed in
 [the compatibility record](HERDR-0.1.16-REVIEW.md). The separate tab-move document review below also permits App 0.1.16; neither

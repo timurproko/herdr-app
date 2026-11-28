@@ -1,8 +1,9 @@
 # Native exec capacity and lifecycle audit
 
-Status: investigation for `exec-limit-silent`; the shared scheduler is **not implemented**.
-The proposed eight-slot scheduler needs a safe native-completion witness before it can
-recover reservations abandoned by an unloaded mod. An arbitrary lease cannot supply one.
+Status: the `exec-limit-silent` guard uses an explicitly **best-effort** eight-reservation
+budget. Reservations expire at the finite native timeout plus fifteen seconds when a
+caller cannot report completion. Native work may rarely outlive its lease; eight slots
+of headroom mitigate this risk, not prove native completion or a hard concurrency bound.
 
 ## Confirmed app-side amplification
 
@@ -46,9 +47,11 @@ on a JavaScript `finally` or a late promise callback after mod replacement.
 
 Source: [policy.rs](https://github.com/herdrdev/herdr-app/blob/v0.1.18/vendor/gpui-kit/crates/shell/src/policy.rs),
 `Policy.session`, and [storage.rs](https://github.com/herdrdev/herdr-app/blob/v0.1.18/vendor/gpui-kit/crates/shell/src/storage.rs).
-Session storage is shared by copies of an application policy on the foreground thread.
-Synchronous no-await ledger claims can coordinate those copies, but storage alone cannot
-observe completion of a native thread whose promise was abandoned.
+Session storage is shared only by copies of the same application policy. App's
+`mod_policy` creates a fresh policy for each mod, so sessionStorage is not a cross-mod
+semaphore. The guard instead uses public `shared`/`setShared`, backed by the single App
+model on its foreground thread. Synchronous no-await claims coordinate all mod copies;
+the ledger stores only opaque expiring scheduling metadata, never commands or secrets.
 
 ### Core v0.1.22
 
@@ -74,20 +77,20 @@ The current public API therefore does not justify the approved design's automati
 native-completion-bound reclamation for every existing exec call. Do not implement a
 shorter lease and describe it as cancellation or exact native concurrency accounting.
 
-## Decision needed before implementation resumes
+## Accepted mitigation and upstream follow-up
 
-Revise the design to supply independent completion/containment evidence, for example an
-app-owned execution transport that bounds output draining and retains process-tree
-ownership through cancellation. It must cover bootstrap/probe calls too, must not assume
-Node exists before checking it, and must preserve uncertain-write semantics. Its own
-native invocation and replacement lifecycle must also be accounted for; moving the
-same timeout assumption into a worker is not sufficient.
+The person authorized a practical app-level mitigation rather than waiting for native
+completion proof: eight shared soft reservations, timeout-plus-fifteen-second leases,
+queued/coalesced current reads, silent capped capacity backoff and no automatic action
+replay. The rare native-overrun risk above is accepted explicitly. Lease expiry releases
+app accounting only; it is not native cancellation or permission to repeat a mutation.
 
-Alternatively, a supported host API could expose cancellation with completion
-acknowledgement or an independently queryable execution identity. That would require a
-separately authorized upstream/native change, not a customization-side patch.
+An upstream request for supported cancellation with completion acknowledgement or an
+independently queryable execution identity remains a follow-up, not a prerequisite.
+It would allow stronger accounting without assuming completion at a fixed deadline.
+This task does not authorize editing native sources or binaries.
 
-This finding does not justify weakening the silent-capacity requirement: once execution
-ownership is settled, confirmed pre-start refusals can be queued and retried centrally
-without reaching panel presentation. Raw child output, timeouts and uncertain submitted
-writes must still never grant automatic replay permission.
+Confirmed pre-start read refusals are queued and retried centrally without reaching
+panel presentation. Actions always require deliberate user retry, even for a proven
+pre-start refusal. Raw child output, timeouts and uncertain submitted writes never
+grant automatic replay permission.

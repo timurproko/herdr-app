@@ -40,7 +40,7 @@ function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.
 const plugins=pluginLayout(project,config);
 const mappedSources=new Set([...Object.values(config.files),...plugins.files.map(f=>f.source),...plugins.modFiles.map(f=>f.source),...plugins.ids.filter(id=>fs.existsSync(path.join(project,PLUGIN_SOURCE,id,'panel.json'))).map(id=>`${PLUGIN_SOURCE}/${id}/panel.json`),...pluginTests(project)]);
 const agentSources=walk(path.join(project,'src/integration/agent-context')).filter(file=>file.endsWith('.js')).map(file=>path.relative(project,file).replaceAll('\\','/'));
-const intentionallyInjected=[...['compatibility.js','host.js','identity.js','terminal-labels.js'].map(name=>`src/integration/herdr/${name}`),...agentSources].sort();
+const intentionallyInjected=[...['compatibility.js','host.js','identity.js','terminal-labels.js','exec-admission.js','exec-clock.js'].map(name=>`src/integration/herdr/${name}`),...agentSources].sort();
 for(const feature of config.features)for(const source of agentSources) {
  const relative=source.slice('src/'.length),dest=`mods/${feature.mod}/${relative}`;
  assert.equal(bundle.files[dest].source,source,'Provider code has one canonical source and is independently source-selectable');
