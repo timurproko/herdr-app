@@ -30,7 +30,7 @@ See proposal.md for motivation and the native reproduction limitation. Read-only
 
 ## Risks / Trade-offs
 
-- [No native desktop or configured peers in this session] -> Record reproduction as blocked; obtain the screenshot environment before implementation's real-provider reproduction. Do not install an App or invent pc2 to manufacture evidence.
+- [No route from this pc2 worker to the person's desktop] -> The coordinator explicitly withdrew native reproduction as a prerequisite. Use the strict expiring-context regression and real provider callbacks with mocked transport; state that the desktop itself was not observed. Do not install an App or invent a desktop route.
 - [A context regression fixes notifications but misses an admission-clock failure] -> Include delayed request/admission and preflight/action/recheck continuations, and review the shared clock's actual API semantics.
 - [Historical pending facts have no explicit provenance version] -> Keep previously confirmed evidence per the existing spec, reject fresh error-derived availability, and cover retained facts separately from failed-first-check cases; avoid deleting runtime state wholesale.
 - [Generic sanitization hides a useful failure cause] -> Keep the row intentionally quiet; preserve structured missing-runtime and unknown-write distinctions without exposing raw exceptions.

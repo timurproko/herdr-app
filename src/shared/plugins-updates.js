@@ -82,7 +82,7 @@ export function updatePlugins(owner, cx) {
       const snapshot = pluginUpdateSnapshot();
       publish({ ...snapshot, batch: { ...snapshot.batch, expires: Date.now() + 360000 },
         rows: snapshot.rows.map(row => row.id === key ? { ...row, ...values } : row) });
-      cx.notify();
+      taskContext.notify();
     };
     let targets;
     try {
@@ -146,7 +146,7 @@ export function updatePlugins(owner, cx) {
           ...(checked ? { error: null, check: { ...snapshot.check, completed: Date.now(), checked: Date.now(), known: true, machines: targets, error: null } } : {}),
           rows: snapshot.rows.map(row => ['running', 'checking', 'queued'].includes(row.outcome)
             ? { ...row, outcome: row.outcome === 'running' ? 'unknown' : 'failed', error: row.outcome === 'running' ? 'Could not verify the update.' : 'Not updated.' } : row) });
-        cx.notify();
+        taskContext.notify();
       }
     }
   });
@@ -207,7 +207,7 @@ export function refreshPluginUpdates(owner, cx, { force = false } = {}) {
       const accepted = current();
       if (accepted) publish({ ...pluginUpdateSnapshot(), scan: null });
       completeUpdateCheck(owner, 'pluginUpdateAsked', feedback, accepted && pluginUpdateRowState(pluginUpdateSnapshot(), { machines: machines() }).current);
-      if (accepted) cx.notify();
+      if (accepted) taskContext.notify();
     }
   });
 }

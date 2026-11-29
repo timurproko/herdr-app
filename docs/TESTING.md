@@ -891,8 +891,19 @@ uses the real Crew/Trello callbacks with the observed Node exit-1, empty-stdout,
 MODULE_NOT_FOUND response for an uninstalled Trello transport on pc2. It covers
 useful partial results with named unchecked provider/machine notices, peer
 continuation, retained availability and total/inventory failure without claiming
-the failed provider is current. The reproduction used real read-only probes on
+the failed provider is current. The earlier reproduction used real read-only probes on
 pc2; the person's desktop itself was not observed.
+`node --experimental-vm-modules tests/plugin-update-context.test.mjs` models the
+host's callback lifetime: a synchronous event/init/timer context expires when its
+call returns, while spawn supplies a distinct async context for that task. It
+checks local/remote discovery, a repeated check, admission retry sleeps, the actual
+mounted-chrome scheduler callback after an hour, update preflight/actions/rechecks,
+failed completion and uncertain-write guards. The real Crew/Trello callback fixture
+also uses these strict contexts. Both fixtures failed before the notification fix
+with `cx is no longer valid: call.notify was captured during an earlier call`;
+they pass after replacing the three outer-context notifications with task-context
+notifications. These are synthetic host-boundary regressions, not observation of
+the person's desktop; no desktop, provider installation or real update is started.
 `tests/plugin-update-row.test.mjs` checks
 one always-visible **herdr-app-plugins** row, verified installed revision projection
 and invalidation, exact description retention during first/current/failed/available

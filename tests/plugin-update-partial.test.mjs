@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { loadMod } from '../tools/plugin-harness.mjs';
+import { callbackContexts } from './support/callback-context.mjs';
 
 // Real Crew/Trello declarations, callbacks, request admission and aggregate. The
 // Trello response reproduces pc2's missing installed transport: Node exit 1 with
 // empty stdout, not a made-up successful/absent prerequisite result.
 let clock = 1000000, mode = 'current', inventoryFailed = false;
 class Clock extends Date { static now() { return clock; } }
-const state = {}, jobs = [], reads = [];
+const state = {}, reads = [], contexts = callbackContexts();
 const b64 = text => Buffer.from(text).toString('base64');
 const peers = [{ name: 'pc2', layout: 'ready' }];
 const api = await loadMod({ globals: { Date: Clock }, modules: {
@@ -30,11 +31,11 @@ const api = await loadMod({ globals: { Date: Clock }, modules: {
     return { code: 1, stdout: '', stderr: "node:internal/modules/cjs/loader:1424\n  throw err;\nError: Cannot find module 'X:/fixture/.customizations/runtime/lib/private-actions/trello-transport.cjs'\n    at Function._resolveFilename\n  code: 'MODULE_NOT_FOUND',\n  requireStack: []\nNode.js v24.21.0\n" };
   },
 }, entry: "export * from './plugins-updates.js'; export {pluginUpdateRowState} from './plugins-update-model.js';" });
-const cx = { notify() {}, sleep: async () => {}, spawn(fn) {
-  const task = { done: false, is_done() { return this.done; } };
-  jobs.push(Promise.resolve().then(() => fn(cx)).finally(() => { task.done = true; })); return task;
-} };
-const refresh = async () => { clock += 1000; api.refreshPluginUpdates({}, cx, { force: true }); while (jobs.length) await Promise.all(jobs.splice(0)); };
+const refresh = async () => {
+  clock += 1000;
+  contexts.call(cx => api.refreshPluginUpdates({}, cx, { force: true }));
+  await contexts.drain();
+};
 const row = () => api.pluginUpdateRowState(api.pluginUpdateSnapshot(), { machines: peers });
 await refresh();
 let snapshot = api.pluginUpdateSnapshot();

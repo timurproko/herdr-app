@@ -2,10 +2,10 @@
 
 ## 1. Callback-safe plugin discovery and update execution
 
-- [ ] 1.1 Reproduce the existing failure with real Crew and Trello providers on this computer and pc2 before code changes; record native host version, provider results and screenshots outside the checkout in the crew task folder, or report the unavailable desktop/peer blocker explicitly.
-- [ ] 1.2 Add a strict context-lifetime regression that fails on the original code, with distinct expiring parent/callback contexts, local and remote provider checks, a repeated check, delayed admission and the actual passive scheduler callback after one hour; verify failure before the fix and success afterward.
-- [ ] 1.3 Replace every expired-context use found in update discovery, preflight, actions, rechecks and completion with its valid callback/task context; audit the shared execution clock only along that path and verify scan/batch cleanup, captured targets, cancellation and no automatic write replay in focused tests.
-- [ ] 1.4 Document the context-lifetime regression and native reproduction limits in docs/TESTING.md; verify the documented targeted command runs without requiring the full suite.
+- [x] 1.1 Record the coordinator's withdrawal of real-desktop reproduction because this pc2 worker has no desktop route; preserve pre-fix lifetime failure logs in the crew task folder and state that the desktop itself was not observed.
+- [x] 1.2 Add a strict context-lifetime regression that fails on the original code, with distinct expiring parent/callback contexts, local and remote provider checks, a repeated check, delayed admission and the actual passive scheduler callback after one hour; verify failure before the fix and success afterward.
+- [x] 1.3 Replace every expired-context use found in update discovery, preflight, actions, rechecks and completion with its valid callback/task context; audit the shared execution clock only along that path and verify scan/batch cleanup, captured targets, cancellation and no automatic write replay in focused tests.
+- [x] 1.4 Document the context-lifetime regression and native reproduction limits in docs/TESTING.md; verify the documented targeted command runs without requiring the full suite.
 
 ## 2. Quiet provider failures and missing-runtime status
 
