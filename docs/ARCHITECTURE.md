@@ -634,6 +634,23 @@ approval, first implementation and the first requested-changes transition.
 
 ## Git repository entry presentation
 
+### Controller-split entry adapter contract
+
+The approved split permits exactly one native render-entry exception: compare
+live folder/agent/machine/tab identity with the published context and record one
+coalesced controller-turn request on mismatch. `entry-adapter.js` implements this
+wake primitive and the immutable catching-up value projection; integrating it with
+the panel/controllers is separate work, not delivered by the primitive alone.
+The requested turn yields before any controller access, read admission, IO,
+notice/retiming/provider demand or notification. Matching frames request nothing.
+A mismatched frame projects Refresh busy/disabled and withholds incompatible rows;
+only an actually painted, committed same-folder list/pin may be retained. Builders
+remain pure. The controller must finish reads/publication after a single mismatch
+render, without relying on a second render to advance demand. Neither a new poller
+nor changes to `sidebar-refresh` orchestration are permitted. `git-entry-adapter`
+covers the isolated wake/projection contract; complete-panel integration remains a
+required gate before claiming the split.
+
 `plugins/git/mod/presentations.js` owns pure committed publication and the shared
 bounded entry memory used by the ordinary and coordinator adapters. The existing
 coordinator warm-entry policy is shared with worker entry: restore a compatible

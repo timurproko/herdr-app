@@ -516,6 +516,16 @@ phases) and completion. It stops its own desktop and isolated Core in finally;
 inspect both screenshots and cleanup/error receipts. Controller-driven actions
 are not real pointer/keyboard or live-SSH proof. No installed app or PATH changes.
 
+## Git controller entry adapter
+
+`node tests/git-entry-adapter.test.mjs` exercises the approved isolated render-entry
+wake primitive with inline spawn. It requires zero synchronous controller/read/
+notify work, duplicate coalescing, current identity at execution, immutable busy
+catch-up projection, same-folder painted pin/no-pin retention, incompatible-row
+withholding, close retirement and completion after only one render. This is not
+complete-panel adapter evidence: `sidebar-refresh` must also remain byte-unchanged
+and pass when the split integrates the primitive with real controller lifecycles.
+
 ## Instant Git repository entry
 
 `node --experimental-vm-modules tests/git-entry-cache.test.mjs` uses production
