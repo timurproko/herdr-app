@@ -64,13 +64,22 @@ The same test covers ordinary recovery, no-hover visible/usable header Refresh a
 manual transient-cooldown bypass (previously bypassed only rate cooldown, and so a
 manual click could perform no actual read). Its fixture now omits check contexts
 from list/target responses unless the query actually requests them. This reproduces
-the review finding where the first successful manual request left its old cooldown
-blocking dependent checks or Closed's target request. The successful exact-operation
-probe now retires only that unchanged client cooldown; required subsequent requests
-complete and publish before the former backoff expires. Only one bounded manual
-bypass is used. `git-manual-cooldown.test.mjs` separately proves operation/route/
-credential identity, newer-failure/rate ordering, live-subscriber and server-deadline
-guards, including invalid GraphQL success envelopes. Automatic deadlines, folds
+the review finding where a successful prefix left the old cooldown blocking a
+later checks/target dependency, including when only checks detail fails. Recovery
+is now a captured manual-refresh scope, not a first-request or exact-key probe.
+Every distinct operation in that scope may cross its captured client backoff once;
+only successful completion retires its covered, unchanged cooldowns. Newer failures
+and explicit server deadlines remain authoritative; rate-limit credit stays separate.
+`git-manual-cooldown.test.mjs` runs 20 ordinary/coordinator and local/remote
+cooldown-origin cases across list, target, checks detail, association and counts,
+with all five requests in each refresh. It also checks local footer scopes,
+covered-only retirement, duplicate-wake rejection, route/credential identity,
+newer-failure/rate ordering, lifetime/current guards and invalid GraphQL envelopes.
+`git-manual-refresh-matrix.test.mjs` drives 17 real-controller cases: five origin
+kinds across ordinary Open/Closed and coordinator, plus actual selected-footer and
+fallback-count failures. Query-faithful responses require real dependent reads and
+fresh publication before backoff expires. Coordinator totals remain derived from
+targeted facts; the fixture does not invent production list/count requests there. Automatic deadlines, folds
 and context authority remain unchanged. Existing transient,
 bootstrap, busy-refresh and recovered-outage fixtures retain sibling and retirement
 coverage. This is a deterministic synthetic reproduction, not observation of the

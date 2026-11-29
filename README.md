@@ -327,7 +327,11 @@ click uses Usage's shared rotating icon and brief 600 ms disabled feedback to
 prevent duplicate clicks; the same timer restores clickability even if the read
 is abandoned, without waiting on a stuck busy latch. A busy click supersedes
 old demand with one latest fresh replacement after dispatched work settles, using
-the same shared exec admission rather than accumulating duplicate reads. Manual clicks
+the same shared exec admission rather than accumulating duplicate reads. That one
+manual refresh can retry all of its dependent reads through existing client
+transient backoff, including when checks or another later dependency caused it;
+only a completed successful refresh retires the covered cooldowns. Server deadlines,
+new failures and obsolete contexts remain guarded. Manual clicks
 and Settings loads in Core, Profiles and Terminals stay visibly busy for at
 least **600 ms** to avoid a flash, including returning to an already-cached
 section. Each new section entry restarts that minimum. Refreshed data and

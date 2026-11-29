@@ -116,6 +116,26 @@ export class GitReads {
     }
     for(const map of [this.lists,this.targets])for(const [key,job]of map)if(obsolete(job))map.delete(key);
   }
+  beginManual(options={},current=()=>true) {
+    const manual={remaining:1,expires:this.now()+120000,fresh:true};
+    manual.recovery={owner:this,route:this.route(options),current,closed:false,failed:false,
+      snapshots:new Map(this.cooldowns),attempts:new Set(),covered:new Map()};
+    return manual;
+  }
+  manualCurrent(manual,options) {
+    const r=manual?.recovery;
+    return Boolean(r?.owner===this && !r.closed && !r.failed && manual.expires>=this.now()
+      && (!options || r.route===this.route(options)) && r.current());
+  }
+  finishManual(manual,success=true) {
+    const r=manual?.recovery;if(r?.owner!==this || r.closed)return;
+    if(success && this.manualCurrent(manual))for(const [scope,{cooldown,state,version}]of r.covered) {
+      if(this.cooldowns.get(scope)!==cooldown || (state.version??0)!==version || state.until>this.now())continue;
+      this.cooldowns.delete(scope);
+      for(const [key,value]of this.failures)if(value.cooldown===cooldown)this.failures.delete(key);
+    }
+    r.closed=true;r.snapshots.clear();r.covered.clear();r.attempts.clear();
+  }
   route(options={}) {return JSON.stringify([options.on??null,options.credentialScope??null]);}
   state(options) {const key=options?.local?JSON.stringify(['local',options.on??null]):options?.on??'';if(!this.routes.has(key))this.routes.set(key,{until:0,episode:false});return this.routes.get(key);}
   refusal(result,repository,options={}) {
@@ -143,7 +163,7 @@ export class GitReads {
     const scope=this.failureScope(repository,options),id=JSON.stringify([scope,key]),old=this.failures.get(id);
     const attempt=(old?.attempt??0)+1,delay=Math.min(60000,2000*2**Math.min(attempt-1,6));
     const error=Object.assign(new Error('Git read deferred'),{kind,quiet:true,quietCause:'transient',since:old?.since??this.now(),remote:!options.local,
-      retryAt:this.now()+Math.max(readRetryDelay(result,this.now()),delay*(0.5+0.5*this.random()))});
+      retryAt:this.now()+Math.max(readRetryDelay(result,this.now()),delay*(0.5+0.5*this.random())),serverRetryAt:this.now()+readRetryDelay(result,this.now())});
     this.failures.delete(id);this.failures.set(id,{attempt,since:error.since,cooldown:error,serverRetryAt:this.now()+readRetryDelay(result,this.now())});this.cooldowns.delete(scope);this.cooldowns.set(scope,error);
     while(this.failures.size>256)this.failures.delete(this.failures.keys().next().value);
     while(this.cooldowns.size>256)this.cooldowns.delete(this.cooldowns.keys().next().value);
@@ -152,8 +172,9 @@ export class GitReads {
   async read(key,repository,options,run) {
     if(options.current && !options.current())throw obsoleteRead('request-retired',this.now());
     const state=this.state(options),id=JSON.stringify([this.route(options),repository?.toLowerCase()??[options.cwd??'',++this.generation],key,...(options.fresh?[++this.generation]:[])]);
-    const bypass=options.manual?.remaining>0 && (options.manual.expires==null || options.manual.expires>=this.now());
-    if(bypass)options.manual.remaining--; // An earlier healthy click is not a future bypass credit.
+    const bypass=options.manual?.remaining>0 && (options.manual.expires==null || options.manual.expires>=this.now())
+      && (!options.manual.recovery || this.manualCurrent(options.manual,options));
+    if(bypass && !options.local)options.manual.remaining--; // An earlier healthy click is not a future bypass credit.
     if(this.pending.has(id)) {
       const job=this.pending.get(id);job.consumers.push(options.current??(()=>true));return job;
     }
@@ -163,14 +184,22 @@ export class GitReads {
       const error=Object.assign(new Error('GitHub read deferred'),{kind:'rate',quiet:true,quietCause:'cooldown',retryAt:state.until});
       this.recordDiagnostic(diagnostic,'cooldown-skip',error);throw error;
     }
-    const failureScope=this.failureScope(repository,options),deferred=()=>{const error=this.cooldowns.get(failureScope);return error?.retryAt>this.now()?Object.assign(new Error('Git read deferred'),error,{quietCause:'cooldown'}):null;};
-    const skipped=!bypass&&deferred();if(skipped){this.recordDiagnostic(diagnostic,'cooldown-skip',skipped);throw skipped;}
+    const failureScope=this.failureScope(repository,options),operation=JSON.stringify([failureScope,key]),recovery=options.manual?.recovery;
+    const manualCurrent=()=>this.manualCurrent(options.manual,options);
+    const permits=()=>{
+      const cooldown=this.cooldowns.get(failureScope);
+      return manualCurrent() && !recovery.attempts.has(operation) && recovery.snapshots.get(failureScope)===cooldown
+        && cooldown?.serverRetryAt<=this.now();
+    };
+    const deferred=()=>{const error=this.cooldowns.get(failureScope);return error?.retryAt>this.now()?Object.assign(new Error('Git read deferred'),error,{quietCause:'cooldown'}):null;};
+    const skipped=!permits()&&deferred();if(skipped){this.recordDiagnostic(diagnostic,'cooldown-skip',skipped);throw skipped;}
     const scope=repository?JSON.stringify([this.route(options),repository.toLowerCase()]):null,previous=scope?this.tails.get(scope):null;
     const job=(async()=>{
       if(previous)await previous.catch(()=>{});
       if(state.until>this.now() && !bypass)throw Object.assign(new Error('GitHub read deferred'),{kind:'rate',quiet:true,quietCause:'cooldown',retryAt:state.until});
       if(!current())throw obsoleteRead('request-retired',this.now());
-      if(!bypass && deferred())throw deferred();
+      if(!permits() && deferred())throw deferred();
+      if(manualCurrent())recovery.attempts.add(operation);
       this.recordDiagnostic(diagnostic,'reading');
       const admitted=state.version??0,failureId=JSON.stringify([failureScope,key]);
       const failure=this.failures.get(failureId),cooldown=this.cooldowns.get(failureScope);let result;
@@ -179,20 +208,21 @@ export class GitReads {
       const success=result?.code===0 && !result.signal && !result.timed_out && !result.timedOut
         && !responsePayload(result)?.errors?.length && !/^HTTP[^\n]*\b[45]\d\d\b/im.test(result.stdout??'');
       if(success && current()) {
-        // A successful manual probe retires only the exact failed operation's
-        // unchanged client cooldown. Its dependent detail/target reads can then
-        // complete normally; another key/route, a newer failure or an explicit
-        // server deadline cannot inherit that one-use bypass.
-        if(bypass && (state.version??0)===admitted && failure && failure.cooldown===cooldown
-          && failure.serverRetryAt<=this.now() && this.cooldowns.get(failureScope)===cooldown)this.cooldowns.delete(failureScope);
+        // Every operation in this one refresh may cross its captured client
+        // backoff once. Only the owner completing the whole refresh retires
+        // covered cooldowns; no successful prefix consumes recovery permission.
+        if(manualCurrent() && recovery.snapshots.get(failureScope)===cooldown && cooldown?.serverRetryAt<=this.now()
+          && this.cooldowns.get(failureScope)===cooldown)recovery.covered.set(failureScope,{cooldown,state,version:admitted});
         if(this.failures.get(failureId)===failure)this.failures.delete(failureId);
         if((state.version??0)===admitted){state.until=0;state.episode=false;}
       }
       return result;
     })();
     job.consumers=consumers;job.scope=scope;this.pending.set(id,job);if(scope)this.tails.set(scope,job);
-    try{const result=await job;this.recordDiagnostic(diagnostic,result?.code===0?'success':'failure');return result;}
-    catch(error){this.recordDiagnostic(diagnostic,error?.quietCause==='refusal'?'quiet-refusal':error?.quietCause==='cooldown'?'cooldown-skip':error?.quietCause==='transient'?'quiet-refusal':quietRead(error)?'obsolete':'failure',error);throw error;}
+    try{const result=await job;
+      if(manualCurrent() && (result?.code!==0 || responsePayload(result)?.errors?.length))recovery.failed=true;
+      this.recordDiagnostic(diagnostic,result?.code===0?'success':'failure');return result;}
+    catch(error){if(manualCurrent())recovery.failed=true;this.recordDiagnostic(diagnostic,error?.quietCause==='refusal'?'quiet-refusal':error?.quietCause==='cooldown'?'cooldown-skip':error?.quietCause==='transient'?'quiet-refusal':quietRead(error)?'obsolete':'failure',error);throw error;}
     finally{if(this.pending.get(id)===job)this.pending.delete(id);if(scope && this.tails.get(scope)===job)this.tails.delete(scope);}
   }
 }

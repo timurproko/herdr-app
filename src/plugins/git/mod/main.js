@@ -124,7 +124,11 @@ export default class Changes extends View {
     if(demand.context!==this.context || demand.epoch!==this.readEpoch() || !this.shown()){this.refreshDemand=null;return;}
     if(this.loading || this.pullLoading || this.relatedRequest || this.fallbackRequest || this.agentRequest)return;
     this.refreshDemand=null;
-    this.rootRetryAuthorized=true;this.manualRead={remaining:1,expires:Date.now()+30000,fresh:true};this.readWake=null;this.rootReadWake=null;this.agentLinks?.invalidate?.();
+    const context=this.context,epoch=this.readEpoch();
+    gitReads(exec).finishManual(this.manualRead,false);
+    const manual=gitReads(exec).beginManual({on:location().on},()=>this.manualRead===manual && this.context===context
+      && this.readEpoch()===epoch && this.shown() && sidebarPanelEnabled('changes'));
+    this.rootRetryAuthorized=true;this.manualRead=manual;this.readWake=null;this.rootReadWake=null;this.agentLinks?.invalidate?.();
     this.relatedKey=null;this.relatedRetry=null;this.relatedAbsent=null;this.agentRetry=null;
     if(this.entryVerify){this.entryRefreshing=true;this.entryAttempted=false;}
     this.refresh(cx,notify);this.loadPulls(this.view,cx,true,notify);
@@ -210,7 +214,15 @@ export default class Changes extends View {
         else this.setPullError(state,repeated?'Pull request read interrupted; refresh to retry':null);}
       this.entryRefreshing=!repeated;this.entryAttempted=false;
     }
-    if(retired)gitReads(exec).retireObsolete();
+    if(retired){gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;gitReads(exec).retireObsolete();}
+  }
+
+  settleManualRefresh() {
+    const manual=this.manualRead,reads=gitReads(exec);if(!manual?.recovery)return;
+    if(!reads.manualCurrent(manual)) {reads.finishManual(manual,false);this.manualRead=null;return;}
+    if(manual.pageDone && !this.loading && !this.pullLoading && !this.agentRequest && !this.relatedRequest) {
+      reads.finishManual(manual);this.manualRead=null;
+    }
   }
 
   refresh(cx, notify = true, f) {
@@ -250,7 +262,7 @@ export default class Changes extends View {
     if (!this.shown() || !cwd || this.loading || this.rootReadWake?.readWake?.due>Date.now() || !this.repositoryOnline(f)) return;
     // A UI refresh permits one root attempt, independently of GitHub rate credit.
     this.rootRetryAuthorized=false;
-    const request = this.rootRequest = {},epoch=this.readEpoch();
+    const request = this.rootRequest = {},epoch=this.readEpoch(),manual=this.manualRead;
     const current = () => this.shown() && this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.rootRequest === request && this.context === context && key() === context;
     this.loading = true;
     if (notify) cx.notify();
@@ -259,7 +271,7 @@ export default class Changes extends View {
       try {
         await Promise.resolve(); // spawn may begin inline during render
         if (!current()) return;
-        const top = await localRead(exec,'root',{cwd,on,current},active=>exec('git', ['rev-parse', '--show-toplevel'], { cwd, on, timeout: 15000, read:true, current:active, coalesce:!this.manualRead?.fresh, sleep:ms=>cx.sleep(ms) }));
+        const top = await localRead(exec,'root',{cwd,on,current,manual},active=>exec('git', ['rev-parse', '--show-toplevel'], { cwd, on, timeout: 15000, read:true, current:active, coalesce:!this.manualRead?.fresh, sleep:ms=>cx.sleep(ms) }));
         if (!current()) return;
         const abnormal = top.timed_out || top.timedOut || top.signal || top.code < 0 || top.code >= 0x80000000;
         const root = !abnormal && top.code === 0 ? top.stdout.trim() : null;
@@ -277,7 +289,7 @@ export default class Changes extends View {
         if (root) {
           // Resolve in the terminal's live folder/worktree, not the space's
           // launch folder. Detached HEAD has no related branch to highlight.
-          const head = await localRead(exec,'branch',{cwd,on,current},active=>exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000, read:true, current:active, coalesce:!this.manualRead?.fresh, sleep:ms=>cx.sleep(ms) })).catch(error => {if(quietRead(error))throw error;return null;});
+          const head = await localRead(exec,'branch',{cwd,on,current,manual},active=>exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000, read:true, current:active, coalesce:!this.manualRead?.fresh, sleep:ms=>cx.sleep(ms) })).catch(error => {if(quietRead(error))throw error;return null;});
           if (!current()) return;
           if (head && !head.timed_out && !head.timedOut && !head.signal && [0,1].includes(head.code)) {
             this.branch = head.code === 0 ? head.stdout.trim() || null : null;
@@ -285,6 +297,7 @@ export default class Changes extends View {
         }
         completed=!root || !this.error;
       } catch (error) {
+        gitReads(exec).finishManual(manual,false);
         if(current() && !error?.obsolete) {
           this.rootReadWake??={};if(quietRead(error))this.rootDeferred=true;
           if(!retryRead(this.rootReadWake,cx,error,view=>{if(this.context===context&&this.readEpoch()===epoch)this.refresh(view);}))this.error='Could not read repository; refresh to retry';
@@ -341,10 +354,11 @@ export default class Changes extends View {
     if(!this.root || this.entryRootPending() || this.loading)return;
     if(!footer){resolve(null);return;}
     if(this.agentRequest?.selection===selection || !force&&this.agentRetry?.selection===selection&&this.agentRetry.until>Date.now())return;
-    const request = this.agentRequest = {selection};this.agentRefresh=null;
+    const request = this.agentRequest = {selection},manual=this.manualRead;this.agentRefresh=null;
     const failed=(error)=>{
       if(this.readEpoch()!==epoch || this.agentRequest!==request || this.context!==context || agentKey(location())!==selection)return;
       request.timeout?.cancel?.();this.agentRequest=null;this.agentPending=null;
+      gitReads(exec).finishManual(manual,false);
       const deferred=gitReads(exec).defer(error??{timed_out:true},['footer',target.terminal],null,{cwd:target.cwd,on:target.on,local:true});
       this.agentRetry={selection,until:deferred?.retryAt??Date.now()+LOCAL_CONTEXT_TTL};
       if(deferred){this.agentPending=selection;retryRead(request,cx,deferred,view=>{if(this.readEpoch()===epoch&&this.context===context&&agentKey(location())===selection&&this.shown())this.syncAgent(view,true);});}
@@ -353,7 +367,7 @@ export default class Changes extends View {
     request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});
     cx.spawn(async cx => {
       try {
-        const screen = await localRead(exec,['footer',target.terminal],{cwd:target.cwd,on:target.on,current:()=>this.readEpoch()===epoch&&this.shown()&&this.agentRequest===request&&this.context===context&&agentKey(location())===selection},active=>hc(['read', target.terminal, '--json', '--lines', '0'],{read:true,current:active,sleep:ms=>cx.sleep(ms),onWait:()=>request.timeout?.cancel?.(),onDispatch:()=>{request.timeout?.cancel?.();request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});}}));
+        const screen = await localRead(exec,['footer',target.terminal],{cwd:target.cwd,on:target.on,manual,current:()=>this.readEpoch()===epoch&&this.shown()&&this.agentRequest===request&&this.context===context&&agentKey(location())===selection},active=>hc(['read', target.terminal, '--json', '--lines', '0'],{read:true,current:active,coalesce:!manual?.fresh,sleep:ms=>cx.sleep(ms),onWait:()=>request.timeout?.cancel?.(),onDispatch:()=>{request.timeout?.cancel?.();request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});}}));
         if (!sidebarPanelEnabled('changes') || this.readEpoch()!==epoch || this.agentRequest !== request || this.context !== context || key() !== context || agentKey(location()) !== selection) return;
         if(screen?.code!==0 || screen.timed_out || screen.timedOut || screen.signal){failed(screen);return;}
         this.agentRetry=null;
@@ -425,18 +439,18 @@ export default class Changes extends View {
     if (this.refreshDemand || !this.shown() || !this.repositoryOnline(f) || this.entryRootPending() || !VIEWS.includes(state) || !this.root || this.pullLoading || key(f) !== this.context || (!force && !this.pullsDue(state))) return;
     if(!force && this.pulls[state]!==null && this.pullRechecks?.[state]?.event){if(state===this.view){this.webhookDirty=true;this.flushWebhook(cx);}return;}
     if(!force && !append && this.pullRechecks?.[state]?.append)append=true;
-    if(this.repo && !this.entryVerify && this.groupReadToken(this.repo.name,true)===null) {if(force&&!append)this.loadRelatedPull(cx,true);return;}
+    if(this.repo && !this.entryVerify && this.groupReadToken(this.repo.name,true)===null) {if(force&&!append){if(this.manualRead)this.manualRead.pageDone=true;this.loadRelatedPull(cx,true);}return;}
     const after = append ? this.pages[state].cursor : null;
     if (append && (!this.pages[state].hasMore || !after || state !== this.view || !this.shown())) return;
     const root = this.root, on = this.on, context = this.context;
-    const request = this.pullRequest = {state},read=this.factOrder.begin(),epoch=this.readEpoch();
+    const request = this.pullRequest = {state},read=this.factOrder.begin(),epoch=this.readEpoch(),manual=this.manualRead;
     let repo=this.repo,repository=repo?.name,admission,group=false;
     const current = () => (!group || admission!==null && admission===this.groupReadToken(repository,true)) && this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.pullRequest === request && this.root === root && this.context === context && key() === context && this.repo===repo && this.repo?.name===repository;
     this.pullLoading = true; this.loadingState = state; this.appending = append; this.pageError = null;this.entryAttempted=true;
     if (notify) cx.notify();
     request.task=cx.spawn(async cx => {
       try {
-        const gh = args => repositoryRead(exec, args, repository, { cwd: root, on, timeout: 30000, current:()=>current() && this.shown(), manual:this.manualRead, fresh:Boolean(this.manualRead?.fresh) });
+        const gh = args => repositoryRead(exec, args, repository, { cwd: root, on, timeout: 30000, current:()=>current() && this.shown(), manual, fresh:Boolean(manual?.fresh) });
         if (!repo || this.entryVerify) {
           const r = await gh(REPO_ARGS);
           if (!current()) return;
@@ -459,7 +473,7 @@ export default class Changes extends View {
         }
         repository=repo.name;admission=this.groupReadToken(repository);group=true;
         if(!current())return;
-        const page = await readPullPage(exec,state,repository,after,{cwd:root,on,timeout:30000,current:()=>current()&&this.shown(),manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
+        const page = await readPullPage(exec,state,repository,after,{cwd:root,on,timeout:30000,current:()=>current()&&this.shown(),manual,fresh:Boolean(manual?.fresh)});
         if (!current()) return;
         const countReply=page.counts?null:await gh(countArgs(repository)).catch(error=>{if(quietRead(error))throw error;return null;});
         if(!current())return;
@@ -476,11 +490,13 @@ export default class Changes extends View {
         this.counts = totals ?? {...this.counts,[state]:page.total ?? this.counts?.[state] ?? null};
         this.entrySeed=Boolean(this.entrySeed && !totals);this.seedTabs[state]=false;this.entryRefreshing=false;this.commitRepository();
         this.pullsAt[state] = Date.now(); this.clearPullRead(state);this.orphanReadRetries?.delete('page');
+        if(manual)manual.pageDone=true;
         // All list and webhook reads share pullRequest/pullLoading: one writer.
         if (append) return;
         this.relatedKey = null;this.relatedRetry=null;
         // Rows and available totals publish together, including warm seeds.
       } catch (e) {
+        gitReads(exec).finishManual(manual,false);
         if (current() && this.shown()) {
           if(quietRead(e))this.pullDeferrals[state]=e;
           if(retryRead(this,cx,e,view=>{
@@ -499,7 +515,7 @@ export default class Changes extends View {
         }
       } finally {
         await Promise.resolve(); // even a synchronous transport throw must yield
-        if (this.pullRequest === request) { this.pullLoading = false; this.loadingState = null; this.appending = false; this.manualRead=null;this.entryRefreshing=false; }
+        if (this.pullRequest === request) { this.pullLoading = false; this.loadingState = null; this.appending = false;this.entryRefreshing=false; }
         this.flushWebhook(cx);this.resumeRefresh(cx);
         cx.notify();
       }
@@ -563,7 +579,7 @@ export default class Changes extends View {
     const known = [...(this.pulls.open ?? []), ...(this.pulls.closed ?? [])].find(pr => pr.number === number);
     if (known && !force) {this.relatedPull=known;this.relatedFailure=null;this.relatedDeferred=null;return;}
     const context = this.context, repo = this.repo, root = this.root, on = this.on;
-    const request = this.pullRequest = this.relatedRequest = {scope},read=this.factOrder.begin(),epoch=this.readEpoch();
+    const request = this.pullRequest = this.relatedRequest = {scope},read=this.factOrder.begin(),epoch=this.readEpoch(),manual=this.manualRead;
     this.pullLoading=true;
     const current = () => this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.pullRequest===request && this.relatedRequest === request && this.relatedKey === scope && this.context === context
       && key() === context && this.shown() && this.pinNumber() === number;
@@ -572,7 +588,7 @@ export default class Changes extends View {
       try {
         await Promise.resolve();if(!current())return;
         cx.notify();
-        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)})).get(number);
+        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh)})).get(number);
         if (!current())return;
         if(result.error)throw Object.assign(new Error(result.error.stderr??result.error.message),result.error);
         this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;this.relatedReadDeferral=null;
@@ -590,6 +606,7 @@ export default class Changes extends View {
           if(accepted)this.ciRevision=(this.ciRevision??0)+1;
         }
       } catch(error) {
+        gitReads(exec).finishManual(manual,false);
         if(!current())return;
         if(quietRead(error)) {this.relatedReadDeferral={scope,error};this.relatedDeferred=scope;this.relatedRetry={scope,until:error.retryAt};retryRead(this,cx,error,view=>{if(this.shown()&&this.readEpoch()===epoch&&this.context===context)this.loadRelatedPull(view);});}
         else {
@@ -2222,6 +2239,7 @@ export default class Changes extends View {
     this.syncAgent(cx,false,f);this.resumeDisclosure(cx);
     if (this.shown() && this.pullsDue(this.view)) this.loadPulls(this.view, cx, false, false, false, f);
     this.loadRelatedPull(cx,false,f);
+    this.settleManualRefresh();
     this.syncWebhooks(cx);
     this.scheduleDiscovery(cx);
     if (!this.shown()) this.pinMotion?.cancel();

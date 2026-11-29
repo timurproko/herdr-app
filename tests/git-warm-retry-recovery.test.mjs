@@ -38,11 +38,11 @@ for(const coordinator of [true,false]) {
  assert.equal(reservations.get(EXEC_LEDGER).active.length,0);
  assert.ok(!readLeases||readLeases.pending.size===0);
 }
-for(const [coordinator,state] of [[true,'open'],[false,'open'],[false,'closed']]) {
+for(const [coordinator,state] of [[true,'open'],[false,'open'],[false,'closed']])for(const failedPhase of ['initial','checks-detail']) {
  const f=await fixture({coordinator,queryFaithful:true}),{p,cx,calls,data}=f;
  p.view=state;if(state==='closed')data.set(1,raw(1,'owner/repo','MERGED'));
  for(let i=0;i<4;i++){f.render();await f.drain();}
- f.setFailure({code:1,stderr:'HTTP 502 Bad Gateway'});
+ f.setFailure(call=>failedPhase==='initial'||call.query.includes('contexts(')?{code:1,stderr:'HTTP 502 Bad Gateway'}:null);
  if(coordinator)f.event('owner/repo');else p.loadPulls(state,cx,true);
  await f.drain();await f.advance(300001);f.render();await f.drain();
  f.setFailure(null);data.set(1,{...raw(1,'owner/repo',state==='closed'?'MERGED':'OPEN'),body:'- [x] manual recovery'});calls.length=0;

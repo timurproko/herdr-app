@@ -638,13 +638,20 @@ their existing disabled treatment. Last-good content and the pulse stay mounted.
 Aggregate abandoned-task retirement schedules the existing guarded ten-second
 recheck and clears its obsolete transient deferral, rather than leaving warm rows
 clean with neither a flight nor a retry. Shared native reservations are not released
-early. A bounded explicit manual bypass covers transient as well as rate
-cooldowns. After a successful live retry of the exact failed operation, only its
-unchanged client transient cooldown is retired, allowing dependent checks/target
-requests without another bypass. Captured failure identity, route/credential scope,
-rate version and server deadline prevent clearing another operation's or newer
-failure's cooldown. Invalid GraphQL envelopes grant no recovery evidence; automatic
-retries still respect their deadlines.
+early. Explicit manual recovery owns one runtime-only refresh scope for the
+captured route/credential and current owner, bounded to two minutes. It snapshots
+existing client transient cooldown identities and admits each distinct operation
+once through that captured backoff, independent of which dependency originally
+failed. List, target, checks, selected-footer association and count reads share the
+same scope. Ordinary ownership lasts through root/page and pending association/
+related work; coordinator ownership lasts through its bounded batches. Successful
+completion retires only covered unchanged cooldowns. Failure, retirement, superseding,
+context/plugin/visibility loss and expiry revoke recovery; a newer failure is never
+in the snapshot and duplicate wakes get no repeated bypass. Explicit server deadlines
+still gate every dependency. GitHub rate-refusal credit remains separately single-use,
+and shared exec admission and per-repository serialization remain unchanged.
+Invalid GraphQL envelopes grant no success evidence. Automatic reads never inherit
+an expired or completed manual scope; no new polling or persisted permission exists.
 
 Git's loading line is a stationary full-width 1px accent glow with a native
 0–0.65 opacity pulse over 2400ms ease-in-out. Two mirrored native two-stop horizontal
