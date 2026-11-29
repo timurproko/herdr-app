@@ -2,12 +2,18 @@
 // Logical pixels at zoom=1; the person's app zoom remains untouched.
 import { div, svg } from "gpui-kit";
 import { Popover, Input } from "gpui-base";
+// The only trailing-header geometry definition. Insets are measured from the
+// panel's inner edge; nested rows subtract their enclosing content gutter.
+export const TRAILING = Object.freeze({slot:24, inset:8, gap:4});
+export const trailingCentre = () => TRAILING.inset + TRAILING.slot / 2;
+export const trailingInset = (target=TRAILING.slot, gutter=0) => trailingCentre() - target / 2 - gutter;
+export const trailingWidth = count => count * TRAILING.slot + Math.max(0,count-1) * TRAILING.gap;
 export const U = Object.freeze({
-  row: 28, rowGap: 2, subrow: 26, section: 32, control: 28, insetControl: 24, insetRadius: 4, field: 32,
+  row: 28, rowGap: 2, subrow: 26, section: 32, control: 28, insetControl: TRAILING.slot, insetRadius: 4, field: 32,
   icon: 16, smallIcon: 14, tinyIcon: 12, statusSize: 7,
   font: 13, meta: 12, radius: 6, dialogRadius: 8, gap: 8, gutter: 12, descriptionGap: 4,
 });
-const INLINE_RENAME_ACTION_GAP=2;
+const INLINE_RENAME_ACTION_GAP=TRAILING.gap;
 export const INLINE_RENAME = Object.freeze({gap:4, actionGap:INLINE_RENAME_ACTION_GAP, minFieldWidth:120,
   actionsWidth:2*U.insetControl+INLINE_RENAME_ACTION_GAP, labelGap:21});
 // One presentation for tab and sidebar editors; callers retain input ownership,
@@ -91,7 +97,7 @@ export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, sp
 }
 // Pane and panel tools share exact anchors, glyph geometry and hover motion.
 export function headerTools(element = div()) {
-  return element.absolute().right(8).top(4).h(U.insetControl).flex().items_center().gap(4);
+  return element.absolute().right(trailingInset()).top(4).h(U.insetControl).flex().items_center().gap(TRAILING.gap);
 }
 // A header title that opens a menu: the right panel's (Files / Git switcher) and a
 // terminal pane's (its shell menu). `icon` is an asset path or a ready element (a
@@ -301,7 +307,7 @@ export function button(t, id, label, onClick, { primary = false, danger = false,
 }
 // Dialogs share a title rail and a close action at the window's top-right.
 export function dialogHeader(t, title, close, tools) {
-  return div().id("dialog-header").relative().w_full().h(48).flex_none().pl(16).pr(8).flex().items_center().gap(8).border_b(1).border_color(t.border)
+  return div().id("dialog-header").relative().w_full().h(48).flex_none().pl(16).pr(trailingInset(U.control)).flex().items_center().gap(TRAILING.gap).border_b(1).border_color(t.border)
     .child(div().id("dialog-title").flex_1().text_size(16).font_semibold().text_color(t.foreground).child(title))
     .when(Boolean(tools), e => e.child(tools))
     .child(div().id("dialog-close").size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
@@ -358,11 +364,11 @@ export function sidebarDisclosure(t, { id, open, label, onClick, enabled = true 
 }
 // Machine and repository sections share the same shell and trailing chevron.
 // Callers own click/hover guards and persistence; compact machines retain their icon.
-export function sidebarSectionHeader(t, { id, label, open, compact = false, children = [], trailingSize = U.icon, trailingInset = 4, disclosure = null, gap = U.gap }) {
-  return div().id(id).h(U.control).flex_none().flex().pl(compact ? 0 : 8).pr(compact ? 0 : trailingInset)
+export function sidebarSectionHeader(t, { id, label, open, compact = false, children = [], trailingSize = TRAILING.slot, gutter = 8, disclosure = null, gap = TRAILING.gap }) {
+  return div().id(id).h(U.control).flex_none().flex().pl(compact ? 0 : 8).pr(compact ? 0 : trailingInset(trailingSize,gutter))
     .gap(gap).items_center().rounded(U.radius).text_size(U.meta).text_color(t.muted)
     .role('button').accessibility_label(`${open ? 'Collapse' : 'Expand'} ${label}`)
-    .when(compact, el => el.w(U.control).self_center().justify_center())
+    .when(compact, el => el.w(U.control).self_end().mr(trailingInset(U.control,gutter)).justify_center())
     .children(children)
     .when(!compact, el => el.child(disclosure ?? slot(chevron(t, open), trailingSize)));
 }
@@ -416,8 +422,9 @@ export function chevronSlot(t, direction, id = null) {
   return div().when(Boolean(id), el => el.id(id)).size(U.control).flex_none().flex().items_center().justify_center().text_color(t.muted)
     .child(svg(`mods/custom-workspace-chrome/chevron-${direction}.svg`).size(U.smallIcon));
 }
+// `keyboard` opts a header into Tab/Enter/Space; interactive trailing controls must consume their own events.
 export function collapsible(t, { id, title, open, onToggle, chevron: side = "start", trailing = null, label = null,
-  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1 }, body) {
+  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1, keyboard = false }, body) {
   const panel = fill ?? collapsiblePanel(t, on, tint);
   // A body slides open and shut when its height is known: given (Usage's Resets), or
   // `measured`, an object the caller keeps: the body is then laid out even while closed (in
@@ -433,6 +440,11 @@ export function collapsible(t, { id, title, open, onToggle, chevron: side = "sta
     .role("button").accessibility_label(label ?? `${open ? "Collapse" : "Expand"} ${title}`)
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .on_click(onToggle)
+    .when(keyboard, el => el.tab_index(0).focus(e => e.bg(raisedHover(t, open ? panel : on)))
+      .on_key_down((e, cx) => {
+        if (!['enter', 'space', ' '].includes(e.key)) return;
+        cx.stop_propagation(); onToggle(e, cx);
+      }))
     .when(side !== "end", el => el.child(arrow))
     .child(div().flex_1().min_w(0).truncate().text_size(U.font).text_color(t.foreground).child(title))
     .when(Boolean(trailing), el => el.child(trailing))

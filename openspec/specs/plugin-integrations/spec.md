@@ -1069,38 +1069,41 @@ Every successful row refresh SHALL read authoritative Open/Draft/Merged/Closed s
 - **AND** unrelated row order, saved folds and ordinary pagination and pin geometry remain intact
 
 ### Requirement: Git trailing alignment with Spaces
-Git PR rows and coordinator repository headers SHALL retain their 3px logical trailing inset inside each highlight, independent of Spaces Crew. Bottom-right labels and the 24px header chevron SHALL share the trailing edge. Managed stages SHALL have no title-line reservation or separate robot; only a live no-managed-stage fallback robot SHALL occupy its existing 24px target. All row variants SHALL retain captured actions and vertical geometry.
+Git SHALL use the shared header trailing column, measured from each panel's inner edge, for main-header tools, bulk disclosure, repository disclosures and stage-button right edges. Icon centres SHALL share the column and stage boxes SHALL end on it. Row highlights SHALL retain their outer gutters, leading padding and radius. Managed stages SHALL have no title reservation; live fallback robots SHALL retain their 24px targets, captured actions and row geometry.
 
 #### Scenario: Complete panel alignment
 - **WHEN** ordinary or coordinator Git panels render at 280, 320, 360, 390 or 480 logical pixels and 75%, 100%, 125%, 130%, 150% or 200% zoom
-- **THEN** repository-header chevron slots, live fallback robot controls and actual trailing Git label pill right edges retain a 3px inset from their own row highlight edge
-- **AND** complete-panel border and list padding are included without using the restyled Spaces Crew label as a pill-edge oracle
-- **AND** Git and Spaces highlights retain equal 8px left and right panel/sidebar gutters, with Git's control-to-panel inset remaining 11px
-- **AND** Git row highlights match Spaces' 6px corner radius and their leading content starts 8px inside the highlight, matching Spaces' highlight-to-badge inset
+- **THEN** Close, bulk disclosure and every repository-chevron glyph have equal horizontal centre in panel-relative coordinates, and the stage button's right edge lies on that axis
+- **AND** Refresh and Pin keep the shared adjacent-tool spacing before Close
+- **AND** complete-panel borders, list padding and target sizes are included rather than independently hardcoding per-row right padding
+- **AND** Git and Spaces highlights retain equal 8px left and right panel/sidebar gutters and 6px corner radius, with leading content 8px inside the highlight
 
 #### Scenario: Different glyph sizes
-- **WHEN** a 16px robot glyph and a 14px repository-header chevron are shown
-- **THEN** each remains centred within its 24px control at the shared trailing edge
-- **AND** their literal SVG right edges may differ by 1px without shifting control or pill edges
+- **WHEN** controls contain different glyph sizes or preserve different existing hit-target sizes
+- **THEN** each glyph remains centred on the shared column through a derived target inset
+- **AND** literal glyph edges need not coincide, but their centres do
+- **AND** a fallback robot retains its 24px target centred on the same icon axis
 
 #### Scenario: Missing agent, folded header and motion preview
 - **WHEN** an agent is absent, a repository header folds or a PR is pinned, scrolled or shown as a motion-preview row
-- **THEN** the existing trailing edge and row/header heights and line positions are preserved without an empty 80px stage reservation
+- **THEN** the shared axis and row/header heights and line positions are preserved without an empty stage reservation
 - **AND** live fallback robot hit targets remain 24px square, ghost controls remain noninteractive and existing captured actions remain guarded
-- **AND** hover, selected/pinned and ghost highlights retain equal Spaces-derived left and right gutters and corner radius
+- **AND** hover, selected/pinned and ghost highlights retain equal Spaces-derived left/right gutters and corner radius
 
 #### Scenario: Text chips replace the robot
 - **WHEN** otherwise identical rows show Build, Review, Approved, a fallback robot or no control
 - **THEN** managed stages appear only in the bottom-right label group and titles reclaim the removed stage reservation without overlap or an additional line
-- **AND** all retain the existing 74px height, three fixed line boxes and label right anchor
+- **AND** all retain the existing 74px height and three fixed line boxes
+- **AND** the stage's right edge shares the trailing icon centre line; absent controls reserve nothing
 
 ### Requirement: Consistent Git list content gutters
-Ordinary and coordinator Git panels SHALL align repository section headers, notices, Loading/empty states, scroll fades and the bottom enrollment banner to the same 8px left and right outer gutters as PR row highlights. Inner content padding SHALL remain separate from these outer gutters. Header chrome and the Open/Closed tab strip SHALL remain unchanged unless they share the list gutter.
+Ordinary and coordinator Git panels SHALL align repository section highlights, notices, Loading/empty states, scroll fades and the bottom enrollment banner to the same 8px left and right outer gutters as PR row highlights. Inner padding SHALL remain separate from those outer gutters. Header chrome and the Open/Closed strip SHALL use the shared trailing-column contract without changing those gutters.
 
 #### Scenario: Panel feedback and footer
 - **WHEN** either Git view shows repository sections, read notices, Loading or empty feedback, scroll fades or an enrollment banner
-- **THEN** each uses the same left and right outer content-column edges as the row highlights, including both ordinary and coordinator enrollment banners
+- **THEN** each uses the same left and right outer content-column edges as row highlights, including ordinary and coordinator enrollment banners
 - **AND** existing feedback semantics, enrollment actions, pagination, scrolling and vertical geometry remain unchanged
+- **AND** changing the shared trailing-column inset moves trailing header/list controls without moving the outer highlights or feedback column
 
 ### Requirement: Shared Git scroll edge hints
 Ordinary and coordinator Git lists SHALL reuse Spaces/Agents passive fade rendering and a pure scroll-metrics projection. At render, fades SHALL use the native scroll handle's actual offset, viewport and content. Fades SHALL disappear at their respective ends and never intercept input. Host-consumed scrollbar movement MAY delay their repaint until another event/render; this limitation SHALL be stated, not hidden by a guessed scroll observer.
@@ -2098,23 +2101,33 @@ Ordinary and coordinator Git SHALL omit a repository's header, count and chevron
 - **AND** omitted empty sections retain their saved fold keys for later reappearance
 
 ### Requirement: Consistent Git stage and verdict boxes
-Git stage and verdict controls SHALL share a tight width equal to the longest supported caption's natural text width plus 6px side padding on each side, with equal 18px height and centred text. There SHALL be no additional common-width allowance. Interaction bounds SHALL match the visible boxes. Existing right alignment, title truncation, row height, guarded actions and tooltip suppression SHALL remain unchanged.
+Git stage controls SHALL share one fixed width equal to the widest natural caption in the finite stage set plus 6px padding on each side. The set SHALL include Build, Review, Approved and Build 2–99, not GitHub verdicts or larger rounds. Width SHALL follow the current interface font/style and zoom, never available space or historical labels. Stage and verdict controls SHALL retain 18px height, centred text and their guarded interactions.
 
 #### Scenario: Common geometry across captions
-- **WHEN** ordinary or coordinator rows show Build, Build 2 through Build 99, Review, Approved or another fixed verdict such as Changes requested at 100% or 130% zoom
-- **THEN** all stage and verdict controls use the same width, with the longest supported caption retaining exactly 6 logical pixels on either side and shorter captions centred
-- **AND** the baseline accounts for every supported fixed caption and every accepted Build round length even when absent, without extra width beyond the longest natural caption and its padding
-- **AND** hover, focus and click share that box without tooltip or a changed right rail, title reservation or block height
+- **WHEN** ordinary or coordinator rows show Build, Build 2 through Build 99, Review or Approved at 100% or 130% zoom
+- **THEN** all stage controls use the same width, with the widest finite-set caption retaining exactly 6 logical pixels on either side and shorter captions centred
+- **AND** the size accounts for the entire finite set even when captions are absent, without extra allowance or fill-width growth
+- **AND** hover, focus and click share that box without a repeat-only tooltip or a changed title reservation or block height
+- **AND** changing interface font/style at unchanged zoom remeasures the box and rejects callbacks from the retired font/style
 
 #### Scenario: Rare longer round
-- **WHEN** a supported Build caption contains more than two round digits
-- **THEN** the common width already accommodates the longest accepted safe-integer round caption with normal side padding, and every stage and verdict stays equally wide and right anchored
-- **AND** switching between statuses, missing round data and any accepted round never changes that width or the accepted round metadata and wording
+- **WHEN** an accepted Build caption contains more than two round digits and exceeds the fixed box's content width
+- **THEN** it clips or ellipsises inside the same width and an overflow tooltip exposes its complete original caption
+- **AND** switching between statuses, missing round data and accepted rounds never enlarges the shared width or changes accepted round metadata
+
+#### Scenario: Independent verdict presentation
+- **WHEN** a PR has an Approved or Changes requested GitHub review decision
+- **THEN** at most one corresponding verdict control occupies its existing position in the left metadata run using only its own natural caption width and normal padding
+- **AND** Changes requested is displayed as Changes, with Changes requested in its tooltip and accessible name; Approved remains unchanged
+- **AND** it neither replaces the stage nor adds a second chip at the right
+- **AND** it never contributes to the shared stage width or creates a second metadata line
+- **AND** existing overflow priority yields the whole verdict before clipping checks or compact task fractions, preserving its action and unavailable-state handling
 
 #### Scenario: Long title and retained presentations
 - **WHEN** long-title rows appear in ordinary, coordinator, pinned, scrolling, probe or ghost presentations at either zoom
-- **THEN** the existing title truncation and full-title hover remain intact and the stage/verdict does not gain a title-line reservation
-- **AND** visible, probe and ghost boxes use identical sizing, while probes and ghosts retain their noninteractive behavior
+- **THEN** existing title truncation and full-title hover remain intact and the stage/verdict does not gain a title-line reservation
+- **AND** visible, probe and ghost stages use identical sizing, while probes and ghosts retain their noninteractive behavior
+- **AND** released stage space remains available to checks, tasks and review metadata without earlier truncation than the baseline
 
 ### Requirement: Non-actionable delivery kind explanation
 The Projects description SHALL append Delivery kinds in inline accent styling with a dashed underline. Hover or keyboard focus SHALL show three two-column explanations: regular-weight foreground kind names on the left and muted descriptions on the right. All descriptions and their wrapped lines SHALL share one left edge, with no separating dashes or column headers. Clicking SHALL do nothing, using the existing tooltip treatment.
@@ -2313,7 +2326,7 @@ The enabled Crew plugin SHALL contribute its own Crew label toggle to Spaces thr
 - **AND** the current menu projection omits its entry and re-enabling restores the last saved choice without replaying an action
 
 ### Requirement: Machine-scoped automatic reset selection
-Settings Usage SHALL offer an Automatic reset toggle, off by default. Turning it on SHALL reveal an expandable Resets-style area with simple unchecked checkboxes grouped by provider and account, one per reported reset type. Selection SHALL be machine-local and bound to exact account and reset scope. Newly discovered types SHALL remain unchecked. The UI SHALL reuse existing components without extra explanatory messages, buttons or options.
+Settings Usage SHALL offer an Automatic reset toggle, off by default, whose enabled row itself expands the provider/account/type checkbox inventory. Selection SHALL remain machine-local and bound to exact account and reset scope; newly discovered types SHALL remain unchecked. The UI SHALL reuse existing components without extra explanatory messages, buttons or options.
 
 #### Scenario: Initial and per-machine settings
 - **WHEN** the person opens Usage settings on a machine without saved automatic-reset choices
@@ -2325,6 +2338,36 @@ Settings Usage SHALL offer an Automatic reset toggle, off by default. Turning it
 - **THEN** the area groups rows by provider and account and shows one checkbox per reported reset type, not one per credit
 - **AND** a newly reported model reset is unchecked even if Full reset is selected
 - **AND** unknown or unavailable inventory creates no guessed reset types or authority
+- **AND** account labels are indented beneath their provider and checkboxes one further standard Settings nesting step beneath their account
+
+#### Scenario: Readable reset names
+- **WHEN** reset inventory includes known or unfamiliar reset types
+- **THEN** known types have readable labels, including Included overage reset instead of Overage_included reset
+- **AND** unfamiliar type names replace underscores with spaces and use sentence case rather than exposing raw identifiers
+- **AND** presentation changes do not change consent identity, applicability or eligibility
+
+#### Scenario: Off disclosure state
+- **WHEN** Automatic reset is off
+- **THEN** its row has no disclosure chevron or inventory list
+- **AND** no separate Resets header row is shown
+
+#### Scenario: Enabled collapsed disclosure state
+- **WHEN** Automatic reset is enabled and the person collapses its block
+- **THEN** the Automatic reset row shows its switch followed by the standard trailing disclosure chevron and hides the inventory
+- **AND** the current disclosure memory remains scoped to the page, field and selected machine as before
+- **AND** no separate Resets header or divider between the row and inventory is shown
+
+#### Scenario: Enabled expanded disclosure state
+- **WHEN** Automatic reset is enabled and its disclosure is expanded
+- **THEN** the nested provider/account/checkbox list appears directly below the Automatic reset row inside the same block, with no separating line
+- **AND** the switch and standard trailing chevron remain beside each other on that row
+- **AND** operating the switch does not accidentally operate the disclosure, nor does folding change authorization
+
+#### Scenario: Accessible disclosure and checkboxes
+- **WHEN** the person navigates Automatic reset with a keyboard or screen reader
+- **THEN** the switch, disclosure and native checkboxes retain accessible names and independent operation
+- **AND** keyboard activation can expand and collapse the block and its accessible disclosure state matches the visible state
+- **AND** callbacks captured for another machine, disabled feature or obsolete inventory cannot change consent
 
 #### Scenario: Disabled setting and portable preferences
 - **WHEN** the toggle is off, Usage is disabled, or Check usage is off for the machine

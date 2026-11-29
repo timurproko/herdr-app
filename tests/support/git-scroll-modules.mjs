@@ -1,6 +1,7 @@
 // Real new scroll dependencies for the older hand-linked ordinary-panel VMs.
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
 const files={
  './frame-recovery.js':'../../src/plugins/git/mod/frame-recovery.js',
  './repository-controller.js':'../../src/plugins/git/mod/repository-controller.js',
@@ -12,6 +13,8 @@ const files={
  './scroll-fade.js':'../../src/ui/scroll-fade.js',
 };
 export function scrollModule(context,name) {
- return files[name] ? new vm.SourceTextModule(fs.readFileSync(new URL(files[name],import.meta.url),'utf8'),{context}) : null;
+ if(!files[name])return null;
+ const file=new URL(files[name],import.meta.url);
+ return new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:fileURLToPath(file)});
 }
 export const Background={linear_gradient:()=>({color_space(){return this;}})};

@@ -28,7 +28,7 @@ tabs, Spaces, every popup menu, Settings rows), not only by plugins:
 | `menuSeparator(t, id)` | a line between menu groups |
 | `tag(t, id, label, { compact, tone })` | a pill; `tone` (a color) for a status such as "Needs you" |
 | `panelTitle(t, { id, icon, label, labelId, labelColor, medium, shrink, menuLabel }, onOpen)` | a header title that opens a menu (the right panel's switcher, a terminal's shell menu); `icon` may be an element |
-| `collapsible(t, { id, title, open, onToggle, chevron, trailing, label, on, tint, panel, inset, bodyInset, bodyPadY, bodyGap, bodyHeight }, body)` | the one expandable section (Settings' Requirements/Settings/list sections via `disclosure`, Usage's Resets): open, header and body share one panel that fades in behind both. `chevron` `"start"` (right/down before the title) or `"end"` (down/up after `trailing`); `on` is the card color it sits on, `tint` (default 0.5) how strongly the panel stands out from it (Plugins use 1), `panel` an exact color; a known `bodyHeight` slides the body open |
+| `collapsible(t, { id, title, open, onToggle, chevron, trailing, label, on, tint, panel, inset, bodyInset, bodyPadY, bodyGap, bodyHeight, keyboard }, body)` | the one expandable section (Settings' Requirements/Settings/list sections via `disclosure`, Usage's Resets): open, header and body share one panel that fades in behind both. `chevron` `"start"` (right/down before the title) or `"end"` (down/up after `trailing`); `on` is the card color it sits on, `tint` (default 0.5) how strongly the panel stands out from it (Plugins use 1), `panel` an exact color; a known `bodyHeight` slides the body open |
 
 `tests/plugin-ui-contract.test.mjs` fails on any hand-built icon button or menu row in `src/`,
 apart from a short, explained allowlist (the definitions, the pin toggle, colour swatches,
@@ -428,11 +428,19 @@ export const usagePage = {
 };
 ```
 
-A page toggle can declare `checkboxGroups: {title, groups(machine), selected(machine),
-set(machine, key, on, cx)}`. While on, the shared renderer shows an initially open
-collapsible panel beneath the row, using the existing panel and native checkboxes.
+A page toggle can declare `checkboxGroups: {groups(machine), selected(machine),
+set(machine, key, on, cx)}`. While on, the field row itself is an initially open
+collapsible block: field label, existing switch, then the shared trailing chevron.
+Its native-checkbox body appears directly inside the same panel, with no second
+heading or interior divider. While off, only the ordinary switch row is shown.
+The switch and disclosure are independent Tab targets with Enter/Space activation;
+their accessible labels announce on/off and expanded/collapsed respectively.
+`collapsible`'s optional `keyboard: true` supplies the header Tab target and activation;
+other callers keep their existing behavior.
 `groups` returns `[{id,label,groups:[{id,label,options:[{key,label}]}]}]`;
-`selected` returns checked keys. The renderer rechecks machine, toggle, page
+`selected` returns checked keys. Each account nests one shared Settings gutter beneath
+its provider; its native checkbox rows nest one further gutter beneath the account.
+The renderer rechecks machine, toggle, page
 availability and current option membership before calling `set`. No plugin draws
 its own checkbox markup. Folding is view-local and machine-qualified.
 
