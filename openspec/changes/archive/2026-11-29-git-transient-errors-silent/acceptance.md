@@ -20,7 +20,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-11-29-git-transient-errors-silent/",
   "acceptanceManifest": "openspec/changes/archive/2026-11-29-git-transient-errors-silent/acceptance.md",
   "finalizedDate": "2026-11-29",
-  "specBaseSha": "c838883c305c8f3da8711a8c9f7a13f3b743f0f6",
+  "specBaseSha": "cd3b9ab6870a6925679f5e9e2386765bd669dc2a",
   "acceptanceScenarios": [
     "GraphQL server incidents, HTTP 5xx, EOF, DNS, resets and timeouts retry silently without exposing raw gh output or request IDs.",
     "Transient backoff doubles from two seconds to a sixty-second cap with equal jitter, respecting Retry-After and reset deadlines plus the existing rate floor.",
@@ -31,7 +31,7 @@ The maintainer integration decision accepts these scenarios:
     "Shared execution admission and action semantics remain unchanged; hidden, collapsed, disabled and superseded demand cannot launch retired reads."
   ],
   "archiveDigest": "d03ea1fc285c88d82a9cb6e244aac4394a46f4eb14930aadb55bc3a878212cd8",
-  "specDigest": "932db610a57696adfd7caf61de469de0d86d2209163ba992436b9860b04b4cdc",
+  "specDigest": "626540b7076e21baf2a446af746be998d28c44f209f92fd637751b2c2af6b3ac",
   "tasksDigest": "e049ba5fa983bc9c124d67dde6b9037b6d9ce60edee180f620fdcf955c715406",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
