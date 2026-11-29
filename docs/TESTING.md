@@ -908,8 +908,16 @@ missing, existing, repeated and ellipsis terminators, without duplicate sentence
 stops or changes to dotted paths. The real Settings renderer also covers every native
 App/Core branch, including ready-to-restart, managed/source builds, checking, updating
 and Core failures, preserving existing button ellipses and restart/retry controls.
-Unknown revisions show only `herdr-app-custom` with no trailing space;
-known revisions retain their seven-character suffix. Missing evidence cannot claim
+Unknown revisions show only `herdr-custom` with no trailing space;
+known revisions retain their seven-character suffix.
+`node --experimental-vm-modules tests/update-display-names.test.mjs` checks
+**herdr-custom** and **herdr-plugins** across idle/checking/available/unknown states,
+unchanged verified commit suffixes and current prose, while asserting the original
+repository, package, storage keys and managed update path. The corner update
+indicators carry no component label; their existing dot markup/behavior is covered
+by the mounted-marker fixture. What's new remains the native App action; no
+customization-specific notification, tooltip or news control is introduced.
+Missing evidence cannot claim
 current even with a cached no-update result. The check fixture separately confirms
 that changed ownership evidence still offers Update after a successful main read.
 A focused Settings copy assertion preserves the exact short paragraph from before
@@ -932,10 +940,41 @@ uses the real Crew/Trello callbacks with the observed Node exit-1, empty-stdout,
 MODULE_NOT_FOUND response for an uninstalled Trello transport on pc2. It covers
 useful partial results with named unchecked provider/machine notices, peer
 continuation, retained availability and total/inventory failure without claiming
-the failed provider is current. The reproduction used real read-only probes on
+the failed provider is current. The earlier reproduction used real read-only probes on
 pc2; the person's desktop itself was not observed.
+`node --experimental-vm-modules tests/plugin-update-context.test.mjs` models the
+host's callback lifetime: a synchronous event/init/timer context expires when its
+call returns, while spawn supplies a distinct async context for that task. It
+checks local/remote discovery, a repeated check, admission retry sleeps, the actual
+mounted-chrome scheduler callback after an hour, update preflight/actions/rechecks,
+failed completion and uncertain-write guards. The real Crew/Trello callback fixture
+also uses these strict contexts. Both fixtures failed before the notification fix
+with `cx is no longer valid: call.notify was captured during an earlier call`;
+they pass after replacing the three outer-context notifications with task-context
+notifications. The partial-provider fixture distinguishes a successful target-bound
+missing-runtime probe from unbound `RUNTIME_MISSING`, unknown, SSH, elevated-user
+and identity refusals: only positive target absence says **Trello is not set up on
+pc2.** `tests/plugin-update-runtime-origin.test.mjs` exercises the real transport
+with an incomplete desktop payload and fake machine inventory: `RUNTIME_MISSING`
+occurs before any SSH call. The real provider and aggregate preserve the remote
+verified pending fact and uncertain-write guard across repeated failures and a
+malformed unbound success; only a successful destination-bound missing-runtime
+probe clears them. `HERDR_TEST_ARTIFACTS` can select its disposable fixture root.
+The row fixture includes legacy persisted
+host exceptions and duplicate unchecked/batch facts; fixed check/update/unknown
+sentences never interpolate error or detail text. These are synthetic
+host-boundary regressions, not observation of
+the person's desktop; no desktop, provider installation or real update is started.
+`node --experimental-vm-modules tests/plugin-update-evidence.test.mjs` covers
+failed first reads, malformed error-plus-update and error-plus-no-update results,
+install-only/missing-runtime evidence, real pending targets beside failed providers,
+retained earlier availability, rejected preflight, offline targets and uncertain-write
+reconciliation. The same verified-result predicate controls publication and preflight:
+an error cannot create availability, clear it, or authorize replay. The existing row,
+feedback and mounted-marker fixtures preserve title provenance, exact in-flight
+descriptions and completion-based current confirmation.
 `tests/plugin-update-row.test.mjs` checks
-one always-visible **herdr-app-plugins** row, verified installed revision projection
+one always-visible **herdr-plugins** row, verified installed revision projection
 and invalidation, exact description retention during first/current/failed/available
 checks, the shared action-slot dimensions and recent-check feedback, concise
 availability/progress/results, named failures, stale
