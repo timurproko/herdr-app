@@ -1,27 +1,18 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import zlib from 'node:zlib';import {createRequire} from 'node:module';import {EventEmitter} from 'node:events';import {PassThrough} from 'node:stream';
 import {build} from '../tools/build.mjs';
-const require=createRequire(import.meta.url),installer=require('../src/services/private-actions/trello-install.cjs'),transport=require('../src/services/private-actions/trello-transport.cjs'),bootstrap=require('../src/services/private-actions/trello-bootstrap.cjs');
+const require=createRequire(import.meta.url),installer=require('../src/services/private-actions/trello-install.cjs'),transport=require('../src/services/private-actions/trello-transport.cjs');
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-remote-'));
-const local=path.join(root,'local'),remote=path.join(root,'remote'),runtime=path.join(root,'runtime'),bin=path.join(root,'bin');
+const local=path.join(root,'local'),remote=path.join(root,'remote'),runtime=path.join(root,'runtime');
 const key='FAKE_REMOTE_KEY_NOT_REAL',token='FAKE_REMOTE_TOKEN_NOT_REAL',A='a'.repeat(24);
 const machine={name:'pc2',id:'fake-core',session:'test',target:'fixture-host',state:'connected'};
 const binding={id:machine.id,session:machine.session,principal:'e'.repeat(64),home:'f'.repeat(64)};
 try{
  const {output}=build();fs.mkdirSync(runtime,{recursive:true});fs.cpSync(path.join(output,'lib'),path.join(runtime,'lib'),{recursive:true});fs.cpSync(path.join(output,'scripts'),path.join(runtime,'scripts'),{recursive:true});fs.writeFileSync(path.join(runtime,'package.json'),'{"type":"module"}\n');
  const p=installer.payload(runtime);assert.ok(JSON.stringify(p).length<262144);assert.ok(!JSON.stringify(p).includes(token));
- fs.mkdirSync(path.join(remote,'.customizations/trello'),{recursive:true});const privateFile=path.join(remote,'.customizations/trello/credentials.json');fs.writeFileSync(privateFile,'private sentinel never read by installer');fs.mkdirSync(bin);
- const unknownJournal=path.join(remote,'.customizations/trello-runtime-backup.json');fs.writeFileSync(unknownJournal,'personal journal, do not replace');
- const read=fs.readFileSync;try{fs.readFileSync=(file,...args)=>{assert.notEqual(String(file),privateFile);return read(file,...args);};await installer.install(remote,p,{bin,envPath:bin});}finally{fs.readFileSync=read;}
- assert.equal(fs.readFileSync(privateFile,'utf8'),'private sentinel never read by installer');assert.equal(fs.readFileSync(unknownJournal,'utf8'),'personal journal, do not replace');
- const expected=Object.fromEntries(Object.entries(p.files).map(([n,v])=>[n,installer.hash(Buffer.from(v,'base64'))]));assert.equal(installer.probe(path.join(remote,'.customizations/runtime'),expected).runtime,'ready');
- const changed=structuredClone(p);changed.files['lib/trello/help.cjs']=Buffer.from(Buffer.from(changed.files['lib/trello/help.cjs'],'base64').toString()+'\n// fake update').toString('base64');changed.revision=installer.revision(changed.files);
- await installer.install(remote,changed,{bin,envPath:bin});await installer.rollback(remote);assert.equal(installer.probe(path.join(remote,'.customizations/runtime'),expected).runtime,'ready');
- fs.appendFileSync(path.join(remote,'.customizations/runtime/lib/trello/help.cjs'),'\n// personal');await assert.rejects(installer.install(remote,p,{bin,envPath:bin}),{code:'RUNTIME_CONFLICT'});fs.writeFileSync(path.join(remote,'.customizations/runtime/lib/trello/help.cjs'),Buffer.from(p.files['lib/trello/help.cjs'],'base64'));
- assert.equal((await installer.install(path.join(root,'offpath'),p,{bin:path.join(root,'offpath-bin'),envPath:''})).runtime,'ready','Off-PATH installation is paired with agent launch preparation');
- const failedHome=path.join(root,'failed');await assert.rejects(installer.install(failedHome,p,{bin:path.join(root,'failed-bin'),envPath:path.join(root,'failed-bin'),beforeCommit(){throw Error('fake failure');}}));assert.ok(!fs.existsSync(path.join(failedHome,'.customizations/runtime/lib/trello/cli.cjs')));
- fs.unlinkSync(privateFile);
- const installedRequire=createRequire(path.join(remote,'.customizations/runtime/lib/trello/owner.cjs')),owner=installedRequire('./owner.cjs'),{Store}=installedRequire('./credentials.cjs'),store=new Store(remote,{security:()=>{}});
+ // Installer transitions and real bootstrap/discovery run in their own bounded
+ // entries; this injected SSH suite loads the same built owner module directly.
+ const runtimeRequire=createRequire(path.join(runtime,'lib/trello/owner.cjs')),owner=runtimeRequire('./owner.cjs'),{Store}=runtimeRequire('./credentials.cjs'),store=new Store(remote,{security:()=>{}});
  let provider=0;const fakeFetch=async url=>{provider++;return Response.json(new URL(url).pathname.endsWith('/boards')?[{id:A,name:'Remote board',closed:false}]:{id:A,username:'remote-owner',fullName:'Remote owner'});};
  const spawnSync=()=>({status:0,stdout:JSON.stringify({machines:[machine]})});
  let sends=0,starts=0,lastCommand,mode='normal';
@@ -42,7 +33,7 @@ try{
   if(mode!=='hang')queueMicrotask(()=>child.stdout.write(mode==='malformed'?'not a frame\n':JSON.stringify({version:1,phase:'ready',binding:mode==='wrong'?{...binding,id:'wrong-core'}:binding,runtime:'ready'})+'\n'));
   return child;
  };
- const options={runtime,spawn,spawnSync};
+ const options={runtime,spawn,spawnSync,coreCapability:()=>false}; // Explicit legacy SSH fixture; Core has its own transport suite.
  let state=await transport.dispatch(local,{machine:'pc2'},{action:'status'},()=>{},options);assert.equal(state.ok,true);assert.equal(state.data.configured,false);
  const run=async(action,extra={})=>{const r=await transport.dispatch(local,{machine:'pc2',binding},{action,...(action==='status'?{}:{expected:state.data.revision}),...extra},()=>{},options);if(r.ok)state=r;return r;};
  assert.equal((await run('save',{apiKey:key,token})).data.account.name,'Remote owner');assert.equal(fs.existsSync(path.join(local,'.customizations/trello/credentials.json')),false);
@@ -66,31 +57,5 @@ try{
  const oldRevision=state.data.revision;let active=true;const refusedCommit=await owner.execute({action:'replace',expected:oldRevision,apiKey:key,token},{store,isCurrent:()=>active,transport:async()=>{active=false;return Response.json({id:A,username:'late',fullName:'Late owner'});}});assert.equal(refusedCommit.error.code,'STALE');assert.equal((await run('status')).data.account.name,'Remote owner');
  for(const action of ['status','verify']){let observations=0;const changed=await transport.dispatch(local,{machine:'pc2',binding},{action,...(action==='verify'?{expected:state.data.revision}:{})},()=>{},{...options,spawnSync:()=>({status:0,stdout:JSON.stringify({machines:[++observations<3?machine:{...machine,id:'replacement-after-dispatch'}]})})});assert.equal(changed.error.code,action==='status'?'MACHINE_CHANGED':'CONFIG_UNKNOWN');assert.equal(changed.data,undefined,'Old peer facts cannot be published for its replacement');}
  assert.ok(provider>0);assert.ok(starts>0);
- // Run the real bootstrap/owner/discovery path against a separate fake host.
- const noteHome=path.join(root,'note-host'),noteUser=path.join(root,'note-user'),noteBin=path.join(root,'note-bin');await installer.install(noteHome,p,{bin:noteBin,envPath:''});fs.writeFileSync(path.join(noteHome,'shared.json'),JSON.stringify({'custom.plugins':{trello:{enabled:true}}}));
- async function noteBoot(enabled,generation,execution=noteHome){
-  const input=new PassThrough(),out=new PassThrough();let text='',sent=false;
-  out.on('data',chunk=>{text+=chunk;if(!sent&&text.includes('"phase":"ready"')){sent=true;input.write(JSON.stringify({version:1,kind:'owner',payload:{action:'discovery.prepare',enabled,generation}})+'\n');}});
-  await bootstrap.main({version:1,machine,expected:p.revision},fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs'),'utf8'),{input,output:out,getHello:async()=>({core:{id:machine.id},generation:1}),executionHome:()=>({home:execution,user:'fake-user',uid:1000,userHome:noteUser}),checkWindows:()=>{}});
-  return text.trim().split('\n').map(JSON.parse).at(-1).result;
- }
- const noteResult=await noteBoot(true,100);assert.equal(noteResult.ok,true,JSON.stringify(noteResult));assert.deepEqual(noteResult.data.launch.pathEntries,[noteBin]);assert.ok(fs.existsSync(path.join(noteUser,'.agents/skills/herdr-trello/SKILL.md')));assert.equal((await noteBoot(false,101)).ok,true);assert.equal((await noteBoot(true,100)).error.code,'STALE');assert.ok(!fs.existsSync(path.join(noteUser,'.claude/skills/herdr-trello/SKILL.md')));
- // An unused disabled plugin must not demand a remote runtime upgrade. Once
- // an owned announcement/journal exists, strict cleanup still cannot be skipped.
- const outdated=path.join(root,'disabled-outdated');await installer.install(outdated,p,{bin:path.join(root,'disabled-bin'),envPath:''});fs.appendFileSync(path.join(outdated,'.customizations/runtime/lib/trello/cli.cjs'),'\n// fake old runtime');
- assert.equal((await noteBoot(false,200,outdated)).ok,true);
- const announcement=path.join(outdated,'.customizations/trello-announcement.json');fs.writeFileSync(announcement,'owned cleanup required');assert.equal((await noteBoot(false,201,outdated)).error.code,'RUNTIME_OUTDATED');assert.equal(fs.readFileSync(announcement,'utf8'),'owned cleanup required');
- // Exercise the production bootstrap with only identity/Core/IO injected, never real SSH.
- const source=fs.readFileSync(new URL('../src/services/private-actions/trello-install.cjs',import.meta.url),'utf8');
- async function boot(kind,identity={core:{id:machine.id},generation:1}){
-  const input=new PassThrough(),out=new PassThrough();let text='',ready;
-  out.on('data',chunk=>{text+=chunk;for(const line of text.trim().split('\n')){try{const r=JSON.parse(line);if(r.phase==='ready'&&!ready){ready=r;input.write(JSON.stringify({version:1,kind,payload:{action:'status'}})+'\n');}}catch{}}});
-  await bootstrap.main({version:1,machine,expected},source,{input,output:out,getHello:async()=>{if(identity==='unavailable')throw Object.assign(Error(),{code:'MACHINE_UNAVAILABLE'});return identity;},executionHome:()=>({home:remote,user:'fake-user',uid:1000,userHome:root}),checkWindows:()=>{}});
-  return text.trim().split('\n').map(line=>JSON.parse(line));
- }
- const fullHome=path.join(root,'full-home'),fullBin=path.join(root,'full-bin');await installer.install(fullHome,p,{bin:fullBin,envPath:fullBin});const owned=JSON.parse(fs.readFileSync(path.join(fullHome,'.customizations/trello-runtime.json')));const fullManifest=path.join(fullHome,'.customizations/manifest.json');fs.writeFileSync(fullManifest,JSON.stringify({version:2,id:'custom',files:{...owned.files,'unrelated-owned-file':'f'.repeat(64)}}));await installer.install(fullHome,changed,{bin:fullBin,envPath:fullBin});assert.equal(JSON.parse(fs.readFileSync(fullManifest)).files['unrelated-owned-file'],'f'.repeat(64));
- fs.writeFileSync(path.join(fullBin,'.herdr-trello.lock'),'other installer');await assert.rejects(installer.install(fullHome,changed,{bin:fullBin,envPath:fullBin}),{code:'RUNTIME_BUSY'});fs.unlinkSync(path.join(fullBin,'.herdr-trello.lock'));
- for(const [exit,code] of [[31,'MACHINE_ELEVATED'],[32,'MACHINE_IDENTITY'],[33,'MACHINE_IDENTITY']])assert.throws(()=>bootstrap.windowsUser('test',{env:{SystemRoot:'C:/Windows',LOCALAPPDATA:'C:/fake'},execute(){throw Object.assign(Error('hostile'),{status:exit});}}),{code});
- const frames=await boot('probe');assert.equal(frames[0].phase,'ready');assert.equal(frames.at(-1).result.data.runtime,'ready');assert.equal((await boot('probe',{core:{id:'wrong-core'},generation:1}))[0].result.error.code,'MACHINE_CHANGED');assert.equal((await boot('probe','unavailable'))[0].result.error.code,'MACHINE_UNAVAILABLE');
- console.log('PASS: injected direct SSH/stdin routing, pre-secret identity refusal, per-host owner lifecycle, unknown outcome, bootstrap proof and conflict-safe Trello-only install/rollback');
+ console.log('PASS: injected direct SSH/stdin routing, pre-secret identity refusal, per-host owner lifecycle and unknown outcomes');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

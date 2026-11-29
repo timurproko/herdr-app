@@ -17,7 +17,8 @@ try {
  const enter=()=>{form().fields.apiKey.set_value(key);form().fields.token.set_value(token);assert.equal(form().fields.token.masked,true);};
  assert.equal(view.pluginChecks.trello.items.find(i=>i.id==='local-setup').statusLabel,'Add');
  assert.ok(words(find(render(),id+'-save')).includes('Save'));assert.ok(!words(render()).includes('Save & verify'));
- assert.ok(words(render()).includes('Let agents read and update cards on the boards you choose.'));
+ assert.ok(words(render()).some(t=>t.startsWith('Let agents read and update cards on the boards you choose.')));
+ assert.ok(words(render()).some(t=>t.includes('Agents running as your user on this machine can read its token. Use a separate token for this machine.')));
  assert.ok(find(render(),'st-plugin-trello-description-link-0'));
  assert.equal(find(render(),'st-plugin-list-trello-boards-where').attrs.border_b_1,undefined,'No divider for empty Boards');
  enter();click(id+'-save');assert.ok(words(find(render(),id+'-save')).includes('Saving'));click(id+'-save');await flush();assert.equal(store.read('credentials').token,token);assert.equal(form().fields.token.value(),'');assert.ok(words(render()).join(' ').includes('Fake Owner'));assert.equal(view.pluginChecks.trello.items.find(i=>i.id==='local-setup').status,'ready');assert.ok(words(render()).includes('All ready'));

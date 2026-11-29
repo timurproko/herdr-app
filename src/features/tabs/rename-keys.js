@@ -12,6 +12,7 @@ import { warmSpaceStartFolder } from './directory.js';
 import { togglePanel } from './panel-state.js';
 import { startWorkspaceKeys } from './workspace-keys.js';
 import { requestSpaceStart } from './space-actions.js';
+import { routeSpaceCreation } from './space-creation.js';
 
 // New tab from the keyboard (Ctrl+Shift+T in Custom): the + menu's Terminal row, so it starts
 // where that row does: the selected tab's folder, except a crew worker's copy.
@@ -60,7 +61,7 @@ export function startRenameKeys(cx) {
   cx.spawn(async cx => {
     for (;;) {
       const command = await nextCommand();
-      if (routeTabMove(command, cx) || routeRename(command) || routeClose(command) || routeNewTab(command) || routePanel(command) || routeNewSpace(command)) cx.notify();
+      if (routeSpaceCreation(command, cx) || routeTabMove(command, cx) || routeRename(command) || routeClose(command) || routeNewTab(command) || routePanel(command) || routeNewSpace(command)) cx.notify();
     }
   });
   // A key has no menu opening first: keep the shown space's start folder known (a worker

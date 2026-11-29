@@ -2,7 +2,7 @@
 import { agents, panes, spaces, terminals, exec, hc } from './host.js';
 import * as host from './host.js';
 import { paneDirectory } from './directory.js';
-import { agentPullNumber, REPO_ARGS, repositoryRead } from './pulls.js';
+import { agentPullNumber, REPO_ARGS, repositoryRead, localRead, quietRead, retryRead } from './pulls.js';
 import { namedPullNumber } from './location.js';
 
 const TTL = 10000;
@@ -54,7 +54,7 @@ export function agentTargets(snapshot,select=()=>true) {
 }
 
 export class AgentLinks {
-  constructor(enabled = () => true) { this.enabled = enabled; this.entries = new Map(); this.pending = new Map(); this.repositories=new Map(); this.branchPresentations=new Map(); }
+  constructor(enabled = () => true, generation=()=>0) { this.enabled = enabled;this.generation=generation;this.epoch=generation(); this.entries = new Map(); this.pending = new Map(); this.repositories=new Map(); this.retries=new Map(); this.branchPresentations=new Map(); }
 
   presentationSnapshot() {
     return {all:panes(),list:terminals(),groups:spaces(),liveAgents:agents(),hosts:host.machines?.()??[]};
@@ -84,7 +84,7 @@ export class AgentLinks {
     const live=()=>this.enabled() && current() && this.repositories.get(key)===cached;
     // Effective Git routing is local IO, not a GitHub read. Include gh's
     // default-remote marker (also from inherited config), not just remote URLs.
-    const config=await exec('git',['config','--get-regexp','^(remote\\..*\\.(url|pushurl|gh-resolved)|branch\\..*\\.(remote|merge))$'],{cwd:target.cwd,on:target.on,timeout:15000,read:true,current:live}).catch(()=>null);
+    const config=await localRead(exec,'config',{cwd:target.cwd,on:target.on,current:live},active=>exec('git',['config','--get-regexp','^(remote\\..*\\.(url|pushurl|gh-resolved)|branch\\..*\\.(remote|merge))$'],{cwd:target.cwd,on:target.on,timeout:15000,read:true,current:active})).catch(error=>{if(quietRead(error))throw error;return null;});
     if(!live())return null;
     const fingerprint=config && [0,1].includes(config.code) && !config.signal && !config.timed_out ? config.stdout : null;
     if(fingerprint!=null && cached?.fingerprint===fingerprint)return cached.repo;
@@ -144,6 +144,8 @@ export class AgentLinks {
 
   refresh(cx, admit=()=>true, {snapshot, select=admit}={}) {
     if (!this.enabled()) return;
+    const generation=this.generation();
+    if(this.epoch!==generation){this.epoch=generation;for(const map of [this.entries,this.pending,this.repositories,this.retries,this.branchPresentations])map.clear();}
     // Enumeration may use this frame's pure membership projection. Every
     // continuation still calls fresh `admit` after yielding, never `select`.
     const targets = agentTargets(snapshot,select), keys = new Map(targets.map(t => [t.address,t.key]));
@@ -152,7 +154,8 @@ export class AgentLinks {
       else this.entries.delete(address);
     }
     for (const [address, request] of this.pending) if (keys.get(address) !== request.key) this.pending.delete(address);
-    const due = targets.filter(t => !this.pending.has(t.address) && Date.now() - (this.entries.get(t.address)?.at ?? 0) >= TTL);
+    for(const [address,retry]of this.retries)if(keys.get(address)!==retry.key)this.retries.delete(address);
+    const due = targets.filter(t => !this.pending.has(t.address) && !(this.retries.get(t.address)?.retryAt>Date.now()) && Date.now() - (this.entries.get(t.address)?.at ?? 0) >= TTL);
     if (!due.length) return;
     // Use the panel's own canonical GitHub lookup: gh handles SSH host aliases,
     // upstream/fork defaults and worktrees. Parsing origin URLs ourselves misses
@@ -160,7 +163,7 @@ export class AgentLinks {
     // machine/folder; footer reads remain session-specific, never history.
     // One lookup per machine/folder for every target kind, Crew-labelled too.
     // It stays wanted while any of that folder's due targets is still current.
-    const live=target=>()=>this.enabled() && admit(target.address) && agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
+    const live=target=>()=>this.enabled() && this.generation()===generation && admit(target.address) && agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
     const groups = new Map();
     for (const target of due) {
       const folder=JSON.stringify([target.on,target.cwd]);
@@ -170,7 +173,7 @@ export class AgentLinks {
     const folders = new Map();
     for (const [folder,members] of groups) {
       const wanted=()=>members.some(target=>live(target)());
-      folders.set(folder,{lookup:null,start:()=>folders.get(folder).lookup??=this.wave(wanted,()=>this.repository(members[0],wanted)).catch(()=>null)});
+      folders.set(folder,{lookup:null,start:()=>folders.get(folder).lookup??=this.wave(wanted,()=>this.repository(members[0],wanted))});
     }
     for (const target of due) {
       const liveTarget=live(target);
@@ -189,12 +192,18 @@ export class AgentLinks {
           let number = target.number;
           if (repo && ['a1','claude-code'].includes(target.app)) {
             const current=()=>liveTarget()&&this.pending.get(target.address)===request;
-            const screen = await this.wave(current,()=>hc(['read',target.address,'--json','--lines','0'],{read:true,current,sleep:ms=>cx.sleep(ms)})).catch(() => null);
-            number = (screen?.code === 0 ? agentPullNumber(screen.stdout, target.app) : null) ?? number;
+            const screen = await this.wave(current,()=>localRead(exec,['footer',target.address],{cwd:target.cwd,on:target.on,current},active=>hc(['read',target.address,'--json','--lines','0'],{read:true,current:active,sleep:ms=>cx.sleep(ms)})));
+            if(screen?.code!==0)throw Object.assign(new Error('Footer read failed'),screen);
+            number = agentPullNumber(screen.stdout, target.app) ?? number;
           }
           if (!liveTarget() || this.pending.get(target.address) !== request) return;
           const entry={...target,repo,canonicalRepo:repo,number,at:Date.now()};
-          this.entries.set(target.address,entry);this.rememberBranch(entry);
+          this.entries.set(target.address,entry);this.rememberBranch(entry);this.retries.delete(target.address);
+        } catch(error) {
+          if(liveTarget() && this.pending.get(target.address)===request && quietRead(error)) {
+            this.retries.set(target.address,{key:target.key,retryAt:error.retryAt});
+            retryRead(request,cx,error,view=>{if(liveTarget())this.refresh(view,admit);});
+          }
         } finally {
           if (this.pending.get(target.address) === request) this.pending.delete(target.address);
           cx.notify();
@@ -206,7 +215,8 @@ export class AgentLinks {
   // Fresh action-time verification. Matching stays identical to the robot link,
   // including non-A1 agents linked through explicit tab names or live branches.
   async confirm(target, pr, repo, current = () => true) {
-    const live=()=>this.enabled()&&current()&&agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
+    const generation=this.generation();
+    const live=()=>this.enabled()&&this.generation()===generation&&current()&&agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
     if(!live())return false;
     const result=await repositoryRead(exec,REPO_ARGS,null,{cwd:target.cwd,on:target.on,timeout:15000,current:live}).catch(()=>null);
     if(!live()||!result||result.code!==0||repositoryName(result.stdout)!==repoKey(repo))return false;

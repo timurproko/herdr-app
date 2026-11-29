@@ -8,6 +8,7 @@ import {build} from '../tools/build.mjs';
 import {framePatch} from '../tools/runtime/frame-patch.mjs';
 import {HOST_CONTRACT} from '../src/integration/herdr/compatibility.js';
 import {fixture,git,clean,project} from './support/deploy-all.mjs';
+import {protectFixtureDirectories} from './support/trello-windows-acl.mjs';
 import worker from '../tools/deploy-all-worker.cjs';
 import updates from '../src/services/updates/update-worker.cjs';
 import {customizationRowState,updateProjection} from '../src/shared/customization-update-model.js';
@@ -35,6 +36,7 @@ try {
  cp.execFileSync=function(c,a,o){if(c===process.env.HERDR_APP_BIN){if(process.env.NO_HOST)throw Error('shell must not probe App');if(a[0]==='--version')return 'herdr-app 0.1.17';if(a[0]==='commands')return fs.readFileSync(${JSON.stringify(catalog)},'utf8');throw Error('unapproved native operation');}return exec(c,a,o);};
  cp.spawnSync=function(c,a,o){if(c==='hc'){if(a.join(' ')==='machine ls --json')return {status:0,stdout:'{"machines":[]}',stderr:''};throw Error('no remote operations allowed');}return spawn(c,a,o);};
  global.fetch=async()=>{throw Error('synthetic offline source audit');};`);
+ protectFixtureDirectories(f.base,f.base,home,path.join(home,'.customizations'),f.env.HERDR_TRELLO_BIN);
  const env={...f.env,NODE_OPTIONS:`--require ${JSON.stringify(preload.replace(/\\/g,'/'))}`};
  const p=updates.files(home),token='real-pipeline-fixture';updates.atomic(p.lock,{token});updates.atomic(p.status,{token,state:'running',started:Date.now(),pid:process.pid});put(p.log,'fixture Update\n');
  const job=await updates.runUpdate(home,token,{userHome,deadlineMs:150000,

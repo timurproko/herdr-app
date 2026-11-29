@@ -57,6 +57,6 @@ export function projectRepositoryEntry({target,view,current,context,saved,associ
     lineActive:Boolean(target.cwd&&online&&(!sameFolder||current?.work?.root||current?.work?.page||current?.work?.related||current?.work?.fallback||catchingUp&&selectedKnown&&!knownNumber&&!absent)),
     feedback:quiet||visible.length?null:error??(!target.cwd?'No folder':cold?'Loading…':`No ${view} pull requests`),
     section: Boolean(target.space&&repo),
-    refresh:{visible:catchingUp?Boolean(target.cwd)&&error!=='Not a git repository':Boolean(source?.root||repo||sameFolder&&source?.errors?.root&&source.errors.root!=='Not a git repository'),busy:Boolean(catchingUp||current?.work?.root||current?.work?.page),disabled:Boolean(catchingUp||current?.work?.root||current?.work?.page)},
+    refresh:{visible:catchingUp?Boolean(target.cwd)&&error!=='Not a git repository':Boolean(source?.root||repo||sameFolder&&source?.work?.root||sameFolder&&source?.deferrals?.root||sameFolder&&source?.errors?.root&&source.errors.root!=='Not a git repository'),busy:Boolean(catchingUp||current?.work?.root||current?.work?.page),disabled:Boolean(catchingUp||current?.work?.root||current?.work?.page)},
   });
 }

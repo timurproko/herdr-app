@@ -17,13 +17,19 @@ export function pluginMachineContext(plugin, { machine = null, current = () => t
 const OPERATIONS = 'custom.plugin-update-actions';
 export const pluginOperationId = (machine, plugin, pre) => JSON.stringify([machine, plugin.id, pre.id]);
 const operation = key => shared(OPERATIONS)?.[key];
+// Errors, malformed results and install-only callbacks never establish update
+// availability or clear uncertain-write ownership. Both Settings entrypoints use
+// this predicate for authoritative current/absent/pending transitions.
+export const knownPluginUpdate = result => ['ready', 'missing', 'recommended'].includes(result.status) &&
+  (result.update === false || (result.update === true && result.problem !== 'RUNTIME_MISSING' && typeof result.fix?.run === 'function'));
+export const pendingPluginUpdate = result => knownPluginUpdate(result) && result.update === true;
 export function pluginFixUncertain(machine, plugin, pre) {
   const state = operation(pluginOperationId(machine, plugin, pre));
   return Boolean(state && (state.state === 'unknown' || state.expires <= Date.now()));
 }
 export function reconcilePluginFix(machine, plugin, pre, result) {
   const key = pluginOperationId(machine, plugin, pre);
-  if (result.update === false && pluginFixUncertain(machine, plugin, pre)) {
+  if (knownPluginUpdate(result) && result.update === false && pluginFixUncertain(machine, plugin, pre)) {
     const all = { ...shared(OPERATIONS) }; delete all[key]; setShared(OPERATIONS, all);
   }
 }

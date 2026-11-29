@@ -1,8 +1,8 @@
 // Real selection owner; immutable values and live guards, no page/controller double.
 import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
-const reads=[],timers=[],jobs=[];let notifications=0;
-const {SelectionController,selectionTarget,selectionKey,selectedPullNumber}=await loadMod({mod:'custom-changes',
+const reads=[],timers=[],jobs=[];let notifications=0,now=Date.now();
+const {SelectionController,selectionTarget,selectionKey,selectedPullNumber}=await loadMod({mod:'custom-changes',globals:{Date:class extends Date{static now(){return now;}}},
   host:{hc:(args,options)=>new Promise(resolve=>reads.push({args,options,resolve}))},
   entry:'export {SelectionController,selectionTarget,selectionKey,selectedPullNumber} from "./selection-controller.js";'});
 const target={cwd:'/repo',on:null,terminal:'t1',app:'claude-code',tab:'tab',space:'space'};
@@ -13,7 +13,7 @@ const input=()=>({target:selectionTarget(target,[native]),context:JSON.stringify
   repository,generation,root:facts.root,branch:facts.branch,rootPending:false,loading,error:null,labelled,cached});
 const owner=new SelectionController({input,current:input,enabled:()=>enabled});
 const cx={notify:()=>notifications++,spawn:fn=>{const job=fn(cx);jobs.push(job);return job;},sleep:async()=>{},
-  timer:{after:(ms,fn)=>{const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}};
+  timer:{after:(ms,fn)=>{const timer={ms,at:now+ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}};
 const tick=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
 const footer=number=>({code:0,stdout:JSON.stringify({how:'screen',complete:true,text:`Fable 5.2 · 166.0k/200.0k 83% · $4.6684\n⏵⏵ auto mode on (shift+tab to cycle) · PR #${number}`})});
 const reply=async(index,number)=>{reads[index].resolve(footer(number));await tick();};
@@ -45,11 +45,11 @@ assert.equal(owner.published.branchHint,'worker');assert.equal(facts.branch,'mai
 // Live labels supersede a previously resolved number without waiting for a poll.
 labelled=7;owner.sync(cx);assert.equal(owner.published.number,7);labelled=8;owner.sync(cx);assert.equal(owner.published.number,8);
 labelled=null;cached=null;target.terminal='hung';native.address='hung';owner.sync(cx);await tick();
-const hung=reads.length-1,deadline=timers.at(-1);assert.equal(deadline.ms,15000);deadline.fn(cx);await tick();
-const failed=owner.published;assert.equal(failed.busy,false);assert.match(failed.failure.message,/refresh to retry/);
+const hung=reads.length-1,deadline=timers.at(-1);assert.equal(deadline.ms,15000);now=deadline.at;deadline.fn(cx);await tick();
+const failed=owner.published;assert.equal(failed.busy,false);assert.equal(failed.failure,null,'A footer timeout follows main’s silent transient policy');assert.equal(failed.pending,failed.key);assert.ok(failed.retryUntil>now);
 owner.sync(cx);await tick();assert.equal(reads.length-1,hung,'A finite failure cannot hot-loop reads');
-owner.sync(cx,true);await tick();const retry=reads.length-1;await reply(retry,9);await reply(hung,666);
-assert.equal(owner.published.number,9);assert.match(failed.failure.message,/refresh to retry/);assert.ok(notifications>0);
+const wake=timers.find(timer=>!timer.cancelled&&timer.at===failed.retryUntil);assert.ok(wake);now=failed.retryUntil;wake.fn(cx);await tick();const retry=reads.length-1;await reply(retry,9);await reply(hung,666);
+assert.equal(owner.published.number,9);assert.equal(failed.failure,null);assert.equal(failed.pending,failed.key,'An old quiet publication stays unchanged after recovery');assert.ok(notifications>0);
 const precedence={key:'known',resolved:'known',number:null,identity:{pullNumber:null},branch:'worker'};
 const inventory=Object.freeze({pulls:Object.freeze({open:Object.freeze([{number:3,headRefName:'worker'}]),closed:Object.freeze([{number:4,headRefName:'worker'}])})});
 assert.equal(selectedPullNumber(precedence,inventory,'open'),3);assert.equal(selectedPullNumber(precedence,inventory,'closed'),4);

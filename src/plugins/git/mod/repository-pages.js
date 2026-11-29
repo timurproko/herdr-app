@@ -11,6 +11,8 @@ export function loadRepositoryPage(owner,state,cx,force=false,notify=true,append
   const api=owner.adapters;
   const frameContext=()=>{const {cwd,on}=location(frame);return JSON.stringify([cwd,on]);};
   if(!api.shown()||!owner.online(frame)||owner.rootPending()||!VIEWS.includes(state)||!owner.root||owner.pullLoading||frameContext()!==owner.context||(!force&&!owner.pullsDue(state)))return;
+  if(!force&&owner.pulls[state]!==null&&owner.pullRechecks?.[state]?.event){if(state===api.view()){owner.webhookDirty=true;api.flushWebhook(cx);}return;}
+  if(!force&&!append&&owner.pullRechecks?.[state]?.append)append=true;
   if(owner.repo&&!owner.entryVerify&&api.groupReadToken(owner.repo.name,true)===null){if(force&&!append)api.refreshPin(cx,true);return;}
   const after=append?owner.pages[state].cursor:null;
   if(append&&(!owner.pages[state].hasMore||!after||state!==api.view()||!api.shown()))return;
@@ -26,9 +28,9 @@ export function loadRepositoryPage(owner,state,cx,force=false,notify=true,append
       if(!repo||owner.entryVerify) {
         const result=await gh(REPO_ARGS);
         if(!current())return;
-        if(result.code!==0||result.timed_out||result.timedOut||result.signal)throw Error(pullError(result));
+        if(result.code!==0||result.timed_out||result.timedOut||result.signal)throw Object.assign(new Error('GitHub discovery failed'),result);
         const value=JSON.parse(result.stdout||'{}');
-        if(!value?.nameWithOwner)throw Error('No GitHub repository');
+        if(!value?.nameWithOwner)throw Object.assign(new Error('GitHub repository unavailable'),{kind:'repository'});
         if(!current())return;
         const mapped=api.cachedRepository(location());
         if(mapped&&mapped.toLowerCase()!==value.nameWithOwner.toLowerCase())api.forgetRepository(location());
@@ -59,20 +61,23 @@ export function loadRepositoryPage(owner,state,cx,force=false,notify=true,append
       owner.pages[state]={cursor:page.cursor,hasMore:page.hasMore&&page.cursor!==after,expanded:append};
       owner.counts=totals??{...owner.counts,[state]:page.total??owner.counts?.[state]??null};
       owner.entrySeed=Boolean(owner.entrySeed&&!totals);owner.seedTabs[state]=false;owner.entryRefreshing=false;owner.commit();
-      owner.pullsAt[state]=Date.now();owner.setPullError(state,null);owner.orphanReadRetries.delete('page');
+      owner.pullsAt[state]=Date.now();owner.clearPullRead(state);owner.orphanReadRetries.delete('page');
       if(append)return;
       owner.relatedKey=null;owner.relatedRetry=null;
     } catch(error) {
       if(current()&&api.shown()) {
+        if(quietRead(error))owner.pullDeferrals[state]=error;
         if(retryRead(owner,view,error,next=>{
-          if(!api.shown()||owner.context!==context)return;
+          if(!api.shown()||owner.readEpoch()!==epoch||owner.context!==context)return;
           if(api.view()!==state&&owner.pulls[api.view()]!==null){owner.webhookDirty=true;api.flushWebhook(next);}
           else owner.loadPulls(api.view(),next,true,true,append&&api.view()===state);
         }))return;
+        owner.pullDeferrals[state]=null;
         const failure=await repositoryFailure(exec,error,repository,{cwd:root,on,current:()=>current()&&api.shown()});
         if(!current())return;
         if(append)owner.pageError={state,message:failure.message};
         else {owner.setPullError(state,failure.message);owner.pullsAt[state]=Date.now();}
+        owner.recheckPullRead(state,failure,view,{append});
       }
     } finally {
       await Promise.resolve();

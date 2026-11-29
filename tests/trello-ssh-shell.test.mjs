@@ -7,6 +7,7 @@ import cp from 'node:child_process';
 import {PassThrough} from 'node:stream';
 import {createRequire} from 'node:module';
 import {build} from '../tools/build.mjs';
+import {protectFixtureDirectories} from './support/trello-windows-acl.mjs';
 
 const require=createRequire(import.meta.url);
 const transport=require('../src/services/private-actions/trello-transport.cjs');
@@ -14,6 +15,7 @@ const installer=require('../src/services/private-actions/trello-install.cjs');
 const bootstrap=require('../src/services/private-actions/trello-bootstrap.cjs');
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-shell-'));
 try {
+  protectFixtureDirectories(root);
   const {output}=build(),runtime=path.join(root,'runtime');
   fs.mkdirSync(runtime);
   for(const folder of ['lib','scripts'])fs.cpSync(path.join(output,folder),path.join(runtime,folder),{recursive:true});
@@ -95,7 +97,7 @@ global.Function=new Proxy(Function,{construct(target,parameters){
   fs.appendFileSync(bootstrapFile,'\n// '+crypto.randomBytes(16384).toString('hex'));
   assert.throws(()=>transport.commandFor(shapes[0],null,expected,runtime),{code:'RUNTIME_INVALID'});
   let spawned=false;
-  const refused=await transport.dispatch(path.join(root,'local'),{machine:'fixture'},{action:'status'},()=>{},{runtime,
+  const refused=await transport.dispatch(path.join(root,'local'),{machine:'fixture'},{action:'status'},()=>{},{runtime,coreCapability:()=>false,
     spawn(){spawned=true;throw Error('Must not spawn');},
     spawnSync:()=>({status:0,stdout:JSON.stringify({machines:[{name:'fixture',...shapes[0],target:'fixture-host'}]})}),
   });

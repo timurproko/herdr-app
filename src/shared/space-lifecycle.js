@@ -132,8 +132,9 @@ export function reconcileSpaceStarts() {
   }
   return issues;
 }
-export function startSpaceLifecycle(owner, cx) {
-  const tick = () => {
+export function startSpaceLifecycle(owner, cx, onTick = () => {}) {
+  const tick = (currentCx = cx) => {
+    onTick(currentCx);
     if (Date.now() < (owner.spaceRetryAt ?? 0)) return;
     try {
       for (const issue of reconcileSpaceStarts()) notify({ title: 'Empty space could not be prepared', body: issue.message, level: 'error' });
@@ -144,6 +145,6 @@ export function startSpaceLifecycle(owner, cx) {
       owner.spaceLifecycleError = error;
     }
   };
-  cx.spawn(async cx => { await cx.sleep(0); tick(); });
+  cx.spawn(async cx => { await cx.sleep(0); tick(cx); });
   cx.timer.every(250, tick);
 }

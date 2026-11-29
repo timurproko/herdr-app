@@ -18,7 +18,7 @@ async function readKeys(file) {
 }
 async function verifyRelay(base, keys, request = fetch) {
   const r = await request(`${base}/configuration`, {headers:{Authorization:`Bearer ${keys.token}`}, redirect:'error', signal:AbortSignal.timeout(10000)});
-  if (!r.ok) throw Object.assign(Error('Relay is unavailable or its client token does not match.'),{setupMissing:[401,403,404].includes(r.status)});
+  if (!r.ok) throw Object.assign(Error('Relay is unavailable or its client token does not match.'),{setupMissing:[401,403,404].includes(r.status),readFailure:{code:1,stderr:`HTTP ${r.status}`}});
   const data = await r.json();
   if (data.protocol !== 1 || data.secretHash !== createHash('sha256').update(keys.secret).digest('hex')) throw Object.assign(Error('Relay webhook secret does not match the local credentials.'),{setupMissing:true});
   return data.noticeVersion === 2 ? 2 : 1;
@@ -32,7 +32,7 @@ async function run(mode, file, relay, repository, io = {}, githubAccount = '') {
   }
   if(mode==='notice'){
     try{const result=await run('relay',file,relay,'',io);return {setup:result.status==='ready'?'ready':'missing'};}
-    catch(error){return {setup:error?.setupMissing?'missing':'unknown'};} // connectivity is not missing setup
+    catch(error){return {setup:error?.setupMissing?'missing':'unknown',...(!error?.setupMissing?{readFailure:error.readFailure??{code:1,stderr:[error.message,error.cause?.code,error.cause?.message].filter(Boolean).join('\n')}}:{})};} // connectivity is not missing setup
   }
   if (mode === 'create') {
     await fs.mkdir(path.dirname(file), {recursive:true});
@@ -72,6 +72,6 @@ async function run(mode, file, relay, repository, io = {}, githubAccount = '') {
 }
 module.exports = {run, verifyRelay, baseURL, readKeys};
 if (require.main === module) run(...process.argv.slice(2,6),{},process.argv[6]??'').then(value => console.log(JSON.stringify(value))).catch(error => {
-  console.log(JSON.stringify({status:'error',...(error?.rateLimited?{rateLimited:true,retryAfter:error.retryAfter??0}:{}),detail:error?.safe===true?error.message:'Setup check failed. Check the relay deployment, matching credentials, gh login and webhook administration permission.'}));
+  console.log(JSON.stringify({status:'error',...(process.argv[2]==='notice-repository'&&error.readFailure?{readFailure:error.readFailure}:{}),...(error?.rateLimited?{rateLimited:true,retryAfter:error.retryAfter??0}:{}),detail:error?.safe===true?error.message:'Setup check failed. Check the relay deployment, matching credentials, gh login and webhook administration permission.'}));
   process.exitCode = 1;
 });

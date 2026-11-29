@@ -107,8 +107,9 @@ owned installation through normal removal before deploying to a different bin.
 install Trello. Consequently deploy:all's shell-only peers do not get this CLI or
 credentials. Every execution host needs its own explicit Trello runtime installation, activation,
 private credential setup and board/write policy. Settings can install only the
-Trello runtime/launchers on a safely configured direct-SSH peer; no full App
-installation is needed there. Merely mounting a
+Trello runtime/launchers through a verified normal-user Core connection; no full App
+installation or separate SSH login is needed there. Strict normal-user direct SSH
+remains a compatibility route only for definitively unsupported Core stdin. Merely mounting a
 remote agent on this desktop does not authorize its host.
 
 ## Offline installed help
@@ -169,6 +170,8 @@ on hover, without a redundant Account heading. With ready runtime/activation and
 named account, Requirements says **All ready** even with no boards. The empty
 account state says **Add**; adding board grants belongs only in Boards. The short card description
 links directly to https://trello.com/apps/admin; there is no separate help button.
+It also reminds you that agents running as your user on that machine can read its
+token and recommends a separate token for that machine.
 
 Expand **Boards → Add boards** to discover visible boards by name. Tick
 only the boards agents may use and press **Add**; discovery, search and Cancel
@@ -221,10 +224,28 @@ with preferences.
 Credential-bearing snapshot fields, including `apiKey` and `token`, are refused
 rather than imported into shared plugin state.
 
-For an SSH-selected machine, status and explicit account/board actions use only
-that machine's private store. The local one-shot bridge resolves the configured
-machine, pins its Core identity/session and execution user/home, then sends secrets
-only over strict noninteractive SSH stdin after a readiness handshake. There is no
+For a remote-selected machine, status, Install/Update, account/board actions,
+Access application and agent preparation use only that machine's own runtime and
+private store. The preferred path is the existing authenticated Core machine
+connection, not a second SSH login. The local one-shot bridge runs a public probe
+to verify the captured Core identity/session, normal execution user/profile/home
+and runtime revision before sending credential input through `hc exec -i`. The
+worker rechecks its binding and runtime before use/commit. An elevated independent
+SSH login does not block a verified normal-user Core.
+
+**Core is a trusted secret recipient.** It receives the complete stdin request in
+memory before the worker can recheck it; this is not SSH's same-connection
+READY-before-secret guarantee. The existing machine connection encrypts transport;
+base64 is serialization, not encryption. A compromised trusted Core or same-user
+process can steal the token, forge evidence/results or bypass client board/write
+policy. Public preflight prevents accidental misrouting; it is not independent
+attestation and cannot undo disclosure after receipt. Prefer a separate short-lived
+token for this machine, read-only where sufficient.
+
+Only a positively unsupported Core stdin capability permits the legacy strict
+noninteractive SSH route, which still requires a readiness handshake before secrets.
+Core offline/identity/permission failures or a possibly dispatched action never
+trigger a retry over SSH. There is no
 local fallback, remote listener, secret-bearing command/environment or temporary
 credential input file. Child SSH forwarding, agent forwarding, local commands,
 trust-store updates and persistent multiplexing are disabled for this request.
@@ -236,7 +257,9 @@ all actions and credentials still travel only through stdin after READY.
 Temporary/custom-via connections, unprovable or elevated execution identities,
 changed Core sessions and unsupported shell arrangements are refused.
 
-An administrator/elevated SSH login is refused **before credentials are sent**.
+When compatibility SSH is needed, an administrator/elevated SSH login is still
+refused **before credentials are sent**. An elevated Core is also refused; use a
+Core running as the normal user, not an elevated writer.
 The card says this once for the whole setup, with Requirements **Unavailable**
 instead of counting runtime/account/board failures as items to fix. It directs
 you to connect as the normal user running Herdr Core, or set up the plugin on
@@ -258,12 +281,21 @@ owned installation keeps uniquely named public rollback records and preserves
 private setup and unrelated journals. Monotonic request budgets are checked
 again before secret dispatch and private-file commits, including after slow ACL work.
 
-A timeout after possible commit means **setup outcome unknown**. A safe storage
+A Core or SSH timeout, cancellation or lost reply after possible commit means
+**setup outcome unknown**. Cancelling the desktop cannot prove remote work stopped. A safe storage
 error can also retain its specific code with `outcome: unknown` after a partial
 private transition; it does not claim nothing changed. Check destination
 status before an explicit retry; cancelling cannot recall an already committed
 change and there is no replay. Shell-only deployment remains shell-only, and no
 credential is copied between machines or provisioned by deployment.
+
+After setup, the execution-host CLI reads its protected local credentials, grants
+and last acknowledged control and contacts Trello directly. The desktop/bridge is
+not a data-access dependency: an already running or locally started agent can use
+Trello while the desktop is off. Runtime updates preserve private setup; explicit
+rotation/removal clears old board/write authority and requires new grants. Offline
+hosts retain their last acknowledged rights until an explicit successful control
+application; reconnect alone never replays a grant.
 
 ## Headless local setup
 
@@ -291,9 +323,38 @@ second one. For direct `node <installed-runtime>/lib/trello/cli.cjs` invocation,
 the home is explicit `--home`, otherwise nonempty `HERDR_APP_HOME`, otherwise
 `~/.config/herdr-app`. Private files live at
 `.customizations/trello/{credentials,policy}.json` within that home. Unix stores
-use 0700/0600; Windows uses a verified current-user ACL (OS administrators remain
-administrators). Linked paths, checkout-local stores and unsafe/unverifiable
-permissions are refused. Build/deploy never provision credentials.
+use 0700/0600. Windows private directories and all six record types require the
+current user SID as owner, protected ACL inheritance, an explicit effective
+FullControl grant for that user, no deny entries and no grants to other ordinary
+users. SYSTEM and Administrators remain trusted OS principals. New private locks
+and atomic replacement files receive this protection while empty, before any
+credential contents are written; final files are checked again after publication.
+Existing inherited, insufficient, overbroad or wrong-owner ACLs are refused,
+not automatically repaired. Linked paths, checkout-local stores and unverifiable
+permissions are also refused. Build/deploy never provision credentials.
+Storage and authorization remain private to each execution machine; a configured
+remote machine does not need the main PC online to use its local setup.
+
+The Trello-only installer and owned launcher writer reuse the same Windows ACL
+implementation for runtime/help, records/backups, locks and atomic replacements.
+New and existing owned output directories require user ownership and protected
+inheritance, including runtime intermediates and backup directories. Before a
+journal or runtime transaction is published, the complete relevant directory
+chains are checked, not just the targets' immediate parents. Only explicit shared
+parents (the execution home/bookkeeping parent, user bin and their shared ancestors
+to the user profile, or an external output parent's boundary) may retain safe
+inheritance; ownership and trusted effective grants are still required. Existing
+ancestor ACLs are never repaired, and unrelated trees/system ancestors are not
+recursively secured. Rechecks use the same read-only ACL predicate in bounded
+batches, without persisting or caching authority. Existing unsafe target files,
+including legacy inherited ACLs, are refused even when their
+content hashes match ownership records. Update/rollback replaces only still-owned
+bytes through protected temporary files; it does not repair unsafe legacy output.
+A normal-user full deployment is not proof that all older output already satisfies
+these stricter Trello-only update checks: generic full-deployment runtime, manifest
+and backup writers are not converted to this ACL writer. A refusal needs explicit
+local inspection, not a blind install retry or an automatic ACL migration.
+Normal-token regression success does not change the elevated-SSH refusal.
 
 Add canonical 24-character lowercase board IDs explicitly:
 
@@ -514,14 +575,15 @@ race or prevent another same-user process from using the token directly.
 | INPUT | Unknown command/field, invalid ID/date/position or invalid/oversized JSON; use help and correct input |
 | STORE_MISSING | A private setup file is missing; status distinguishes absent credentials from incomplete policy without pretending the account vanished |
 | STORE_MALFORMED | Invalid private JSON/schema; inspect locally, never paste secrets into errors or chat; no automatic replacement |
-| STORE_PERMISSIONS | Wrong owner or another user has access; restrict storage before continuing |
+| STORE_PERMISSIONS | Wrong owner, inherited/insufficient ACL or another user's access; restore the documented private permissions before continuing |
 | STORE_PERMISSION_CHECK | Permission tooling could not verify storage; check ACL tooling, not credential setup |
 | STORE_IN_CHECKOUT / STORE_UNSAFE_PATH | Checkout-local, linked, non-regular or multiply linked storage is refused |
 | STORE_BUSY / STORE_IO | Active setup lock or filesystem failure; inspect the operation/access before an explicit retry |
 | PUBLIC_STATE_INVALID | Host activation or Access could not be validated; no authority granted |
 | INTERNAL | Unclassified internal failure, with no raw exception or automatic retry |
 | MACHINE_CHANGED / MACHINE_IDENTITY / MACHINE_ELEVATED / MACHINE_UNSUPPORTED | Captured machine changed, its user/home cannot be proved, login is elevated, or temporary/custom-via routing is unsupported; no local fallback |
-| MACHINE_UNAVAILABLE | The configured Core session could not be queried; this is not proof that its identity changed |
+| MACHINE_UNAVAILABLE | The configured Core session could not be queried; reconnect and Check, never assume its identity changed or retry over SSH |
+| CORE_ELEVATED / CORE_STDIN_UNSUPPORTED | Use a normal-user Core with stdin support; only positively unsupported capability can select safe compatibility SSH |
 | SSH_UNAVAILABLE / RUNTIME_MISSING / RUNTIME_OUTDATED / RUNTIME_CONFLICT | Check SSH prerequisites or use the explicit Requirements runtime fix; modified/unknown owned files are never overwritten |
 | CONFIG_UNKNOWN | Private setup may have committed without acknowledgement; read destination status before an explicit retry |
 | DISCOVERY_CONFLICT / DISCOVERY_BUSY | Agent skill or launcher preparation conflicts with an owned/personal file or active preparation; inspect setup before another launch, never overwrite instructions |

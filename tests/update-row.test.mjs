@@ -50,9 +50,9 @@ await main.link(link); await main.evaluate(); return main.namespace;
 }
 const api = await modules();
 for (const revision of [null, undefined, '', 'a'.repeat(40)]) {
-  assert.equal(api.customizationRowState({ revision }).title, revision ? 'herdr-app-custom aaaaaaa' : 'herdr-app-custom');
+  assert.equal(api.customizationRowState({ revision }).title, revision ? 'herdr-custom aaaaaaa' : 'herdr-custom');
 }
-assert.equal(api.customizationRowState(null).title, 'herdr-app-custom');
+assert.equal(api.customizationRowState(null).title, 'herdr-custom');
 const cx = { notify() { assert.equal(rendering,false,'No updater notify during render'); }, spawn(fn) { jobs.push(fn(cx)); }, timer: { every(ms, callback) { timers.push({ ms, callback }); }, after(ms, callback) { timers.push({ ms, callback, once: true }); } } };
 async function flush() { while (jobs.length) await Promise.all(jobs.splice(0)); }
 const owner = { section: 'updates', button(_theme, id, label, callback, options) { this.buttonCalls.push({ id, label, callback, options }); return builder(); }, row(_theme, title, description, control) { return { title, description, control }; }, buttonCalls: [] };
@@ -84,7 +84,7 @@ for (const revision of [null, 'a'.repeat(40)]) {
     state.set(api.CUSTOMIZATION_UPDATE_KEY, snapshot);
     const rendered = duringRender(() => api.customizationUpdateRow(view, {}));
     const button = view.buttonCalls.at(-1), context = `${test.name}, revision=${revision}`;
-    assert.equal(rendered.title, revision ? 'herdr-app-custom aaaaaaa' : 'herdr-app-custom', context);
+    assert.equal(rendered.title, revision ? 'herdr-custom aaaaaaa' : 'herdr-custom', context);
     assert.equal(rendered.description, model.description, context);
     assert.match(rendered.description, /[^.]\.$/, `${context}: exactly one final full stop`);
     assert.doesNotMatch(rendered.description, /\.\./, `${context}: no double stops`);
@@ -126,7 +126,7 @@ for (const phase of [
     const row = api.customizationRowState(snapshot, { now: clock, ...phase.options });
     assert.equal(row.description, [target, 'C'.repeat(64)].includes(value) ? `Updating this machine to ${value.slice(0, 7).toLowerCase()}.` : 'Updating.');
     assert.equal(row.label, 'Updating…'); assert.equal(row.enabled, false);
-    assert.equal(row.title, 'herdr-app-custom aaaaaaa');
+    assert.equal(row.title, 'herdr-custom aaaaaaa');
   }
 }
 const targetJob = { state: 'running', token: 'target-run', deadline: clock + 30000 };
@@ -161,7 +161,7 @@ for (const phase of [
 ]) {
   const snapshot = { revision: target, check: { target, available: false }, ...phase.snapshot };
   const row = api.customizationRowState(snapshot, { now: clock, ...phase.options });
-  assert.equal(row.title, 'herdr-app-custom 4c4bff1');
+  assert.equal(row.title, 'herdr-custom 4c4bff1');
   assert.equal(row.description, 'Updating other machines to 4c4bff1.', 'verified installed target narrows scope even without launch progress or deferred peers');
   assert.equal(row.label, 'Updating…'); assert.equal(row.enabled, false);
 }
@@ -178,7 +178,7 @@ state.delete(api.CUSTOMIZATION_UPDATE_KEY);
 api.initCustomizationUpdates(owner, cx, 'custom-settings'); await flush();
 assert.equal(calls[0].action, 'status'); assert.equal(timers[0].ms, 1000);
 let row = api.customizationUpdateRow(owner, {});
-assert.equal(row.title, 'herdr-app-custom aaaaaaa'); assert.equal(owner.buttonCalls.length, 1); assert.equal(owner.buttonCalls[0].label, 'Check now');
+assert.equal(row.title, 'herdr-custom aaaaaaa'); assert.equal(owner.buttonCalls.length, 1); assert.equal(owner.buttonCalls[0].label, 'Check now');
 // The real native helper/timer also drives Custom: no completion timeout or
 // independently invented confirmation markup. Initial cached success stays idle.
 let nativeChecking = false;
@@ -358,14 +358,14 @@ const current = { ...complete, check: { attempted: clock + 1, checked: clock + 1
 respond = request => reply(request.action === 'check' ? current : complete);
 const completionCalls = calls.length; tick(during); await during.settle();
 assert.deepEqual(calls.slice(completionCalls).map(call => call.action), ['status', 'check']);
-assert.equal(render(duringApi, during).title, 'herdr-app-custom bbbbbbb');
+assert.equal(render(duringApi, during).title, 'herdr-custom bbbbbbb');
 assert.match(render(duringApi, during).description, /^Up to date\. Checked at/);
 assert.equal(render(duringApi, during).button.label, 'Check now');
 retire(during);
 respond = () => reply(current);
 const finishedApi = await modules(), finished = fixture();
 finishedApi.initCustomizationUpdates(finished.view, finished.cx, 'custom-settings'); await finished.settle();
-assert.equal(render(finishedApi, finished).title, 'herdr-app-custom bbbbbbb', 'replacement just after completion keeps the verified result');
+assert.equal(render(finishedApi, finished).title, 'herdr-custom bbbbbbb', 'replacement just after completion keeps the verified result');
 assert.match(render(finishedApi, finished).description, /^Up to date/);
 retire(finished);
 // Pending peer work is runtime projection, not availability; fresh module graphs

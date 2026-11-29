@@ -1,11 +1,62 @@
 # Testing the repository split
 
+## Transient Git reads and sanitized notices
+
+Run `node --experimental-vm-modules tests/git-transient-reads.test.mjs`,
+`tests/git-transient-presentation.test.mjs` and `tests/git-read-notice-policy.test.mjs`
+with the same flags. These source-module fixtures inject the exact screenshot
+GraphQL incident/request ID, 502/other 5xx, EOF/DNS/reset/timeouts, Retry-After and
+quota resets, plus real auth/access/missing-CLI failures. Fake clocks and jitter
+prove 2-second exponential growth to a 60-second cap, server deadline lower bounds,
+rate floors, success reset, sibling isolation and guarded recovery without a click.
+Ordinary/coordinator warm content and cold Loading remain; footer uncertainty
+retains the painted pin. Only after five continuous minutes can one neutral outage
+line appear; quota and local-only failures never assert a GitHub outage.
+
+The notice fixture checks rendered text and neutral colour, complete private debug
+evidence with credential redaction, bounded in-memory retention and sink failure.
+The private host console/debug sink uses `[custom-changes:debug]`; shared diagnostics
+stay sanitized. Related focused tests are `fleet-read-failures`, `fleet-read-notices`,
+`git-rate-quiet`, `git-association-recovery`, `git-entry-review`, `git-discovery-waves`,
+`git-checks-fallback`, `git-notices`, `git-read-diagnostics` and `exec-capacity`.
+These are synthetic transport/render-tree proofs, not native pixels or a live
+GitHub outage. No credentials, live server, app restart or deployment is needed.
+
+The hosted CI regression group also includes `fleet-git`, `fleet-missing-pulls`,
+`git-location`, `git-navigation-retention`, `git-panel-errors`, `pulls-pagination`
+and `sidebar-refresh`. Rebuild with `npm run build` before `git-location`, which
+checks the actual packaged controller. Deadline-aware fixtures now assert silent
+root/branch/footer/page recovery and exact retained pins/cursors, while real auth
+and repository refusals still exercise visible notices. Missing-PR diagnostic
+counts exclude the separate private debug sink. The 100-row render-budget fixture
+first asserts cold partial successes stay hidden, then settles that demand before
+measuring the unchanged mounted-row and element limits; warm deferred history
+keeps those rows without an immediate notice.
+
+`git-actionable-recovery.test.mjs` starts with a valid Git root but no canonical
+repository and exercises actual discovery through CLI missing/not-recognized,
+authentication, access and non-GitHub-remotes failures. It asserts plain wording,
+no Loading trap, ten-second guarded rechecks, automatic recovery, coordinator
+recovery and stale/hidden-context cancellation. `git-recovered-outage.test.mjs`
+reproduces Open failure → Closed recovery → Open event success and proves successful
+replacement removes only the applicable old outage, including targeted association
+recovery. Use `node --experimental-vm-modules` for both. Pagination additionally
+proves a hidden actionable recheck resumes with its twenty revealed rows intact.
+`git-cold-event-recovery.test.mjs` covers first-page auth failure followed by a
+failed queued/in-flight event, sign-in and timer/render-driven recovery on both
+tabs. It rejects counts-only cold recovery, requires an actual loaded first page
+(including authoritative empty pages) and retired recheck state, and proves subsequent renders start no requests.
+Warm event pagination continues using the depth-preserving path.
+
 ## Usage automatic-reset Settings presentation
 
-`node tests/usage-reset-model.test.mjs` covers readable known reset labels and
-underscore-free sentence-case fallback without changing report facts, consent keys
-or applicability. `node --experimental-vm-modules tests/usage-settings-layout.test.mjs`
-loads the real generic renderer and shared collapsible/chevron helpers with inert
+`node tests/usage-reset-model.test.mjs` covers the verified Fable reset alias and
+underscore-free sentence-case fallback without changing report facts, literal consent
+keys, saved selections or applicability. After `npm run build`,
+`node dist/scripts/usage-summary.test.mjs` compares dialog names and accessible reset
+actions with Settings choices for known/unknown names and single/multiple credits
+on local/remote machines, retaining the existing row geometry.
+`node --experimental-vm-modules tests/usage-settings-layout.test.mjs` loads the real generic renderer and shared collapsible/chevron helpers with inert
 native elements. It covers provider/account/checkbox nesting, one checkbox per type,
 off/collapsed/expanded states, absence of the second heading and interior divider,
 shared trailing geometry, fold memory, native checkbox callbacks, stale-context
@@ -77,6 +128,19 @@ work, other-mod, agent/terminal counts, native split, focus and confirmation cas
 remain in the same targeted synthetic suite. No terminal is actually closed.
 
 ## Start creation bridge
+
+`node --experimental-vm-modules tests/space-creation-dispatch.test.mjs` joins actual
+Spaces header/empty-row/compact handlers, the shared request adapter, Tabs' existing
+native command pump and guarded Start creation with **independent per-mod storage**.
+It covers local/pc2 empty and populated targets, one-time delivery, cross-mod swap
+protection, unavailable machine/receiver, queue saturation, dispatch/storage failure
+and restart no-replay. Joined real exec-admission fixtures hold eight reservations,
+release capacity, retry native pre-start refusals, and exhaust the 45-second request
+lifetime without choosing the wrong platform or replaying a mutation. Dropped
+messages, abandoned tasks and a hung dispatched read get one lifecycle reason.
+A screenshot-shaped remote coordinator/two-child fixture leaves local space count
+zero; its existing work is unchanged. These synthetic fixtures start no native
+processes and do not claim observation of the owner's desktop or real Core load.
 
 `node --experimental-vm-modules tests/space-creation.test.mjs` executes the real
 request queue, adapter and lifecycle against queued host snapshots on local/remote
@@ -808,6 +872,48 @@ directory: production setup intentionally refuses any store inside a checkout,
 including an ignored `.artifacts/` under one. Fixtures never discover/read real
 Trello credentials. These tests are not live API or native Settings UI proof.
 
+`tests/trello-private-acl.test.mjs` checks actual Windows user-SID ownership,
+protected inheritance and effective FullControl on all six private record types,
+new directories, empty locks/replacements and rotated final files. It tampers
+with inherited, insufficient, overbroad, deny and inherit-only DACLs and checks
+refusal without repair, plus hard links, junctions and failed ACL tooling. Its
+instrumentation calls the real security function; no security-success stub is
+used. Run with `TRELLO_TEST_ROOT` pointing outside the checkout. It needs neither
+elevation nor Core/SSH/provider access; its ACL-tamper fixture changes only DACLs,
+not audit rules or process privileges. It reports the actual token SID/elevation;
+a normal-token pass is not elevated-writer/normal-reader proof and does not
+change the existing elevated-SSH refusal.
+
+`tests/trello-output-acl.test.mjs` exercises the real Trello-only installer,
+canonical ACL implementation and owned launcher writer on disposable Windows
+storage: install/update, user ownership/protected output directories,
+runtime/help, records/backups, untouched private bytes/shared ancestor ACLs, and
+unsafe/hard-linked output refusal before publication. It observes real empty
+replacement files before their first content write. This is current-token proof,
+not an elevated-write/normal-read result, and does not establish that generic
+full-deployment output already satisfies the stricter Trello-only checks.
+`tests/trello-output-rollback-acl.test.mjs` separately audits real rollback ACLs
+and every empty rollback replacement before its first content write. Its real
+install/update setup retains production checks, while their per-write observer
+already runs in the install/update entry. Rollback also restores exact prior
+runtime/help, launcher, ownership and journal bytes. This avoids duplicating
+expensive live write instrumentation in one oversized process, preserving all
+operation coverage and the unchanged 180-second per-entry timeout.
+`tests/trello-output-chain.test.mjs` adds real installer and rollback refusals for
+a broad grant on a non-immediate runtime ancestor, inheritance enabled on owned
+runtime/backup directories, and an unsafe shared bookkeeping parent. It checks
+unchanged ACLs, file bytes and journal inventory on refusal, plus successful
+untouched safe inheritance on an explicitly shared parent. Direct scoped output
+writes also refuse unsafe chains. The canonical diagnostic test checks batched
+ACL predicates and removal of inherited batch-environment overrides.
+Fixture-created output parents are explicitly prepared with user-owned ACLs,
+including on elevated hosted Windows runners whose default owner can otherwise
+be Administrators. Only listed disposable directories are prepared; production
+checks are never stubbed or relaxed, and unsafe-target refusal assertions remain.
+Deployment-pipeline and copied-checkout preference fixtures use outside-checkout
+scratch (`RUNNER_TEMP`, otherwise OS temp). Copied source import graphs include
+the launcher's canonical credential/error modules even for export-only commands.
+
 ### Trello Settings setup
 
 `tests/plugin-transient-forms.test.mjs` exercises the actual shared renderer with a
@@ -839,15 +945,19 @@ The opt-in Windows `tests/features/trello-settings-native.mjs --run --output
 <outside-checkout-directory>` uses an explicitly supplied `HERDR_APP_BIN`, a
 random outside-checkout home and isolated Core session. It mounts packaged Settings
 as a terminal-free root and runs native masked inputs, the card, fixed confirmation
-footer, WebSocket bridge, controller, owner and protected file writer. Only provider,
-SSH and machine inventory are injected. The fake remote uses a second disposable
-home and the real Trello-only installer; no real remote/Core routing is attempted.
+footer, WebSocket bridge, controller, owner and protected file writer. Provider, Core IO/identity and machine inventory are injected. This native-pixel
+fixture also memoizes already-verified private ACL reads within each disposable
+worker to avoid cold PowerShell checks exhausting the provider budget; this is not
+uncached ACL acceptance, which the separate real-Core fixture exercises. The fake remote uses a second disposable
+home, the production Core worker and Trello-only installer; no real remote/Core
+routing is attempted in this native-card fixture.
 Test-only exports invoke the same handlers as the controls; this is native pixels
 and handler composition, not a mouse-hit-test or live Trello/SSH acceptance claim.
 
 The driver captures empty/masked inputs, Saving, the single saved account at rest
 and with hover Remove, zero-board readiness, Active/Inactive/search picker states,
-added-board hover Remove, an injected elevated-SSH whole-card refusal,
+added-board hover Remove, injected Core offline/elevated and legacy elevated-SSH
+refusals, unknown setup outcome and fresh-status recovery,
 global Access, a remote runtime Install prerequisite, remote account/board lifecycle,
 read-only new-host and explicitly applied global write states, captured-machine
 removal confirmation and an injected permission-check error without Save. Its receipt
@@ -856,9 +966,41 @@ Node workers. The older seven-state SSH-refusal proof describes the prior versio
 not the current supported SSH flow. Every instance/server/worker started for proof
 is stopped before handoff. Hosted tests never launch this opt-in fixture.
 
-`tests/trello-remote.test.mjs` exercises the public bootstrap, injected strict SSH,
-pre-secret READY/identity refusal, distinct homes, lost replies, deadlines and owned
-runtime conflict/update/rollback behavior. `tests/trello-global-access.test.mjs`
+`tests/trello-core-transport.test.mjs` and `trello-core-identity.test.mjs` cover the
+Core public-preflight/input protocol, captured identity/runtime proof, secret-free
+argv/environment/results, positive-only compatibility fallback, cancellation and
+unknown outcomes without action replay. `trello-core-lifecycle.test.mjs` composes
+the installed Core worker, installer, owner and controller with injected Core IO
+and provider responses, including board/access/preparation and offline retained
+rights. Its runtime installer uses the real output hardening and also refuses a
+broad non-immediate ancestor grant through Core without ACL repair or a new
+journal. Its owner-store unit seam is still not private-store Windows ACL proof.
+
+Opt in to real local-Core proof (never part of the hosted suite):
+`node tests/features/trello-core-proof.mjs --run --lifecycle --output ABSOLUTE_OUTSIDE_CHECKOUT_DIRECTORY`.
+It uses the existing normal-user Core and production bridge/adapter/stdin worker,
+real SID/profile/process proof and protected fake Store writes in disposable
+homes/bins. Fixture machine inventory maps to LOCAL Core exec by removing `--on`;
+this is not real remote routing evidence. Fixture-only home/bin/skill paths and
+provider injection cannot be supplied to shipped setup. Only fake credentials and
+provider responses are used; no real Trello login/network or production store is
+read. Installed CLI reads run after every disposable bridge is closed, without a
+source checkout dependency. The JSON receipt records seams, steps, current remote
+inventory and owned-child cleanup; no existing Core is stopped. Omit `--lifecycle`
+for a public stdin/identity probe only. Genuine remote acceptance requires an
+available configured remote machine and must be recorded separately.
+
+`tests/trello-remote.test.mjs` explicitly selects legacy compatibility SSH and
+exercises pre-secret READY/identity refusal, distinct homes, lost replies and
+deadlines with the built owner module. Its former real installer/bootstrap cases
+run as separate entries: `trello-runtime-install.test.mjs` covers
+install/update/rollback, sentinel/journal preservation and conflict/failure
+handling; `trello-runtime-manifest.test.mjs` covers full-manifest coexistence,
+busy locks and off-PATH installation; `trello-bootstrap.test.mjs` covers real
+bootstrap/owner/discovery, stale enablement, disabled-outdated cleanup and
+identity/elevation refusal. This keeps all assertions and real ACL work within
+the unchanged 180-second per-entry CI limit rather than batching every protected
+installation into one process. `tests/trello-global-access.test.mjs`
 composes the real controller and card setter with installed CLI gates on fake hosts,
 including preference refusal, offline retained rights, explicit same-value Retry,
 new-host read-only defaults, missing control and local disable precedence.
@@ -993,8 +1135,16 @@ missing, existing, repeated and ellipsis terminators, without duplicate sentence
 stops or changes to dotted paths. The real Settings renderer also covers every native
 App/Core branch, including ready-to-restart, managed/source builds, checking, updating
 and Core failures, preserving existing button ellipses and restart/retry controls.
-Unknown revisions show only `herdr-app-custom` with no trailing space;
-known revisions retain their seven-character suffix. Missing evidence cannot claim
+Unknown revisions show only `herdr-custom` with no trailing space;
+known revisions retain their seven-character suffix.
+`node --experimental-vm-modules tests/update-display-names.test.mjs` checks
+**herdr-custom** and **herdr-plugins** across idle/checking/available/unknown states,
+unchanged verified commit suffixes and current prose, while asserting the original
+repository, package, storage keys and managed update path. The corner update
+indicators carry no component label; their existing dot markup/behavior is covered
+by the mounted-marker fixture. What's new remains the native App action; no
+customization-specific notification, tooltip or news control is introduced.
+Missing evidence cannot claim
 current even with a cached no-update result. The check fixture separately confirms
 that changed ownership evidence still offers Update after a successful main read.
 A focused Settings copy assertion preserves the exact short paragraph from before
@@ -1017,10 +1167,41 @@ uses the real Crew/Trello callbacks with the observed Node exit-1, empty-stdout,
 MODULE_NOT_FOUND response for an uninstalled Trello transport on pc2. It covers
 useful partial results with named unchecked provider/machine notices, peer
 continuation, retained availability and total/inventory failure without claiming
-the failed provider is current. The reproduction used real read-only probes on
+the failed provider is current. The earlier reproduction used real read-only probes on
 pc2; the person's desktop itself was not observed.
+`node --experimental-vm-modules tests/plugin-update-context.test.mjs` models the
+host's callback lifetime: a synchronous event/init/timer context expires when its
+call returns, while spawn supplies a distinct async context for that task. It
+checks local/remote discovery, a repeated check, admission retry sleeps, the actual
+mounted-chrome scheduler callback after an hour, update preflight/actions/rechecks,
+failed completion and uncertain-write guards. The real Crew/Trello callback fixture
+also uses these strict contexts. Both fixtures failed before the notification fix
+with `cx is no longer valid: call.notify was captured during an earlier call`;
+they pass after replacing the three outer-context notifications with task-context
+notifications. The partial-provider fixture distinguishes a successful target-bound
+missing-runtime probe from unbound `RUNTIME_MISSING`, unknown, SSH, elevated-user
+and identity refusals: only positive target absence says **Trello is not set up on
+pc2.** `tests/plugin-update-runtime-origin.test.mjs` exercises the real transport
+with an incomplete desktop payload and fake machine inventory: `RUNTIME_MISSING`
+occurs before any SSH call. The real provider and aggregate preserve the remote
+verified pending fact and uncertain-write guard across repeated failures and a
+malformed unbound success; only a successful destination-bound missing-runtime
+probe clears them. `HERDR_TEST_ARTIFACTS` can select its disposable fixture root.
+The row fixture includes legacy persisted
+host exceptions and duplicate unchecked/batch facts; fixed check/update/unknown
+sentences never interpolate error or detail text. These are synthetic
+host-boundary regressions, not observation of
+the person's desktop; no desktop, provider installation or real update is started.
+`node --experimental-vm-modules tests/plugin-update-evidence.test.mjs` covers
+failed first reads, malformed error-plus-update and error-plus-no-update results,
+install-only/missing-runtime evidence, real pending targets beside failed providers,
+retained earlier availability, rejected preflight, offline targets and uncertain-write
+reconciliation. The same verified-result predicate controls publication and preflight:
+an error cannot create availability, clear it, or authorize replay. The existing row,
+feedback and mounted-marker fixtures preserve title provenance, exact in-flight
+descriptions and completion-based current confirmation.
 `tests/plugin-update-row.test.mjs` checks
-one always-visible **herdr-app-plugins** row, verified installed revision projection
+one always-visible **herdr-plugins** row, verified installed revision projection
 and invalidation, exact description retention during first/current/failed/available
 checks, the shared action-slot dimensions and recent-check feedback, concise
 availability/progress/results, named failures, stale

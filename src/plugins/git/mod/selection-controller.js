@@ -1,6 +1,6 @@
 // Selected/held association only: no page inventory, native geometry or renderer.
-import { hc } from './host.js';
-import { agentPullNumber } from './pulls.js';
+import { hc,exec } from './host.js';
+import { agentPullNumber,gitReads,localRead,retryRead,pullError } from './pulls.js';
 import { snapshotValue } from './snapshot-values.js';
 
 export const ASSOCIATION_TTL = 10000;
@@ -55,17 +55,22 @@ export class SelectionController {
 
   current(request) {
     const live=this.adapters.current();
-    return this.adapters.enabled() && this.request===request
+    return this.adapters.enabled() && this.adapters.shown?.()!==false && this.request===request
       && live.context===request.context && folderKey(live.target)===request.context
       && selectionKey(live.target)===request.selection
       && (live.repository??null)===request.repository && (live.generation??null)===request.generation;
   }
 
-  fail(request) {
+  fail(request,error,cx) {
     if(!this.current(request))return false;
     request.timeout?.cancel?.();this.request=null;this.pending=null;
-    this.retry={selection:request.selection,until:Date.now()+ASSOCIATION_TTL};
-    this.failure={selection:request.selection,message:'Could not read selected agent pull request; refresh to retry'};
+    const target=request.target;
+    const deferred=gitReads(exec).defer(error??{timed_out:true},['footer',target.terminal],null,{cwd:target.cwd,on:target.on,local:true});
+    this.retry={selection:request.selection,until:deferred?.retryAt??Date.now()+ASSOCIATION_TTL};this.pending=request.selection;
+    if(deferred) {
+      this.failure=null;
+      retryRead(request,cx,deferred,next=>{const live=this.adapters.current();if(this.adapters.enabled()&&live.context===request.context&&selectionKey(live.target)===request.selection&&(live.generation??null)===request.generation)this.sync(next,true);});
+    } else {const message=pullError(error);this.failure=message?{selection:request.selection,message}:null;}
     this.commit(this.admitted);return true;
   }
 
@@ -79,7 +84,7 @@ export class SelectionController {
     if(scope!==this.scope){this.scope=scope;this.resolved=null;this.branchHint=null;this.request?.timeout?.cancel?.();this.request=null;}
     this.admitted={target,context,repository:input.repository??null,generation:input.generation??null,branch:input.branch??null};
     try {
-      if(this.request?.task?.is_done?.())this.fail(this.request);
+      if(this.request?.task?.is_done?.())this.fail(this.request,undefined,cx);
       force ||= this.refresh?.selection===selection && this.refresh.context===context;
       if(folderKey(target)!==context)return;
       // Revocation/remapping is also a change, not just a different number.
@@ -104,23 +109,23 @@ export class SelectionController {
       if(input.error&&!input.loading || !input.root || input.rootPending || input.loading)return;
       if(!['a1','claude-code'].includes(target.app) || !target.terminal){resolve(null);return;}
       if(this.request?.selection===selection || !force&&this.retry?.selection===selection&&this.retry.until>Date.now())return;
-      const request=this.request={selection,context,repository:input.repository??null,generation:input.generation??null};
+      const request=this.request={selection,context,repository:input.repository??null,generation:input.generation??null,target};
       this.refresh=null;
-      const deadline=view=>{if(this.fail(request))view.notify();};
+      const deadline=view=>{if(this.fail(request,undefined,view))view.notify();};
       request.timeout=cx.timer?.after(DEADLINE,deadline);
       request.task=cx.spawn(async view=>{
         try {
-          const screen=await Promise.resolve().then(()=>hc(['read',target.terminal,'--json','--lines','0'],{
-            read:true,current:()=>this.current(request),sleep:ms=>view.sleep(ms),
+          const screen=await localRead(exec,['footer',target.terminal],{cwd:target.cwd,on:target.on,current:()=>this.current(request)},active=>hc(['read',target.terminal,'--json','--lines','0'],{
+            read:true,current:active,sleep:ms=>view.sleep(ms),
             onWait:()=>request.timeout?.cancel?.(),
             onDispatch:()=>{request.timeout?.cancel?.();request.timeout=view.timer?.after(DEADLINE,deadline);},
-          })).catch(()=>null);
+          }));
           if(!this.current(request))return;
-          if(screen?.code!==0 || screen.timed_out || screen.timedOut || screen.signal){this.fail(request);return;}
+          if(screen?.code!==0 || screen.timed_out || screen.timedOut || screen.signal){this.fail(request,screen,view);return;}
           this.retry=null;const number=agentPullNumber(screen.stdout,target.app);resolve(number,true);
           this.history.delete(associationKey);this.history.set(associationKey,{number,at:Date.now()});
           while(this.history.size>256)this.history.delete(this.history.keys().next().value);
-        } finally {
+        } catch(error) {if(!error?.obsolete)this.fail(request,error,view);} finally {
           request.timeout?.cancel?.();if(this.request===request)this.request=null;
           const live=this.adapters.current();this.commit(this.admitted);
           if(this.refresh?.selection===selectionKey(live.target) && this.refresh.context===live.context && !live.loading)this.sync(view,true);

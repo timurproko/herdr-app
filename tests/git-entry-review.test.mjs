@@ -121,7 +121,7 @@ const cases=[
     assert.equal(h.calls.length,0,'forced list and related reads cannot bypass destination-root verification');
     p.agentPull=null; // Restore this fixture's known no-PR association after the forced-read probe.
     const tree=h.render(()=>p.renderPanel(h.cx));assert.ok(find(tree,'pr-1'));assert.deepEqual({...p.counts},{open:1,closed:0});
-    assert.ok(find(tree,'git-read-error'),'failed root retains cached presentation and actionable error');
+    assert.equal(find(tree,'git-read-error'),undefined,'Transient root failure retains cached presentation without a red notice');
   }],
   ['warm-root-failure-unknown-association',async()=>{
     for(const failure of [{code:0,timed_out:true,stdout:''},{code:1,stderr:'failed'}])for(const savedRoot of ['/repo',null]){
@@ -132,7 +132,7 @@ const cases=[
       let tree=h.render(()=>p.renderPanel(h.cx));assert.ok(find(tree,'git-association-pending'));await tick();
       h.calls.shift().resolve(failure);await tick();p.headerHovered=true;
       tree=h.render(()=>p.renderPanel(h.cx));assert.ok(find(tree,'pr-1'),'Failed verification retains cached rows without known association');
-      assert.ok(find(tree,'git-read-error'));assert.equal(find(tree,'git-association-pending'),undefined);assert.equal(p.associationPending(),false);
+      assert.equal(Boolean(find(tree,'git-read-error')),!failure.timed_out);assert.equal(find(tree,'git-association-pending'),undefined);assert.equal(p.associationPending(),false);
       const refresh=find(tree,'git-refresh');assert.ok(refresh);assert.equal(refresh.attrs.disabled[0],false,'Root failure remains manually retryable even without a cached root');
       const before=h.calls.length;for(let i=0;i<3;i++)h.render(()=>p.renderPanel(h.cx));await tick();assert.equal(h.calls.length,before,'Failed verification cannot hot-loop');
     }
@@ -142,7 +142,7 @@ const cases=[
     const {AgentLinks}=await loadMod({host:{agents:()=>[],panes:()=>[],spaces:()=>[],terminals:()=>[],
       exec:(cmd,args,options)=>new Promise(resolve=>linkCalls.push({cmd,args,options,resolve}))},
       modules:{'agent-links.js':'src/plugins/git/mod/agent-links.js','location.js':{namedPullNumber:()=>null},'directory.js':{paneDirectory:()=>({cwd:'/new-worktree'})},
-        'pulls.js':{agentPullNumber:()=>null,REPO_ARGS:['repo','view'],repositoryRead:(exec,args,_repo,options)=>exec('gh',args,options)}},
+        'pulls.js':{localRead:(_exec,_key,options,run)=>run(options.current),quietRead:()=>false,retryRead(){},agentPullNumber:()=>null,REPO_ARGS:['repo','view'],repositoryRead:(exec,args,_repo,options)=>exec('gh',args,options)}},
       entry:'export {AgentLinks} from "./agent-links.js";'});
     const links=p.agentLinks=new AgentLinks();
     links.repositories.set(JSON.stringify([null,'/new-worktree']),{repo:'owner/repo',fingerprint:'old'});

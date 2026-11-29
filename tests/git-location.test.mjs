@@ -17,7 +17,8 @@ const space = {id:'pc2/space', active:true, machine:'pc2', folder:repo, tabs:[{i
 const pane = {pane:'pc2/p1', tab:'pc2/tab', terminal:'pc2/t1', cwd:repo, focused:true};
 const terminal = {address:'pc2/t1', cwd:repo, foreground:{name:'bash.exe',cwd:repo}, labels:{'custom.cwd':home}};
 let focus = {space:space.id, tab:pane.tab, pane:pane.pane, terminal:pane.terminal, cwd:repo};
-const pending = [], tasks = [];
+const pending = [], tasks = [], timers=[];
+let clockOffset=0;
 let branch = 'fix/active-agent', heldBranch = null;
 const branchCalls = [], screenCalls = [];
 let screenReply = {code:1,stdout:''};
@@ -58,7 +59,7 @@ const native = {
     return new Promise((resolve,reject)=>pending.push({cmd,args,options,resolve,reject}));
   },
 };
-const context = vm.createContext({window:{paint_path:(shape,background)=>element('paint-path').native_path(shape).background(background)},localStorage:{getItem:()=>null,setItem(){}},sessionStorage:{getItem:key=>session.get(key)??null,setItem:(key,value)=>session.set(key,value),removeItem:key=>session.delete(key)}});
+const context = vm.createContext({Date:class extends Date{static now(){return Date.now()+clockOffset;}},window:{paint_path:(shape,background)=>element('paint-path').native_path(shape).background(background)},localStorage:{getItem:()=>null,setItem(){}},sessionStorage:{getItem:key=>session.get(key)??null,setItem:(key,value)=>session.set(key,value),removeItem:key=>session.delete(key)}});
 const cache = new Map();
 function synthetic(exports) {
   return new vm.SyntheticModule(Object.keys(exports), function() {
@@ -155,7 +156,7 @@ for(const key of ['spaces','panes','terminals'])assert.equal(locationReads[key]-
 terminal.labels['custom.cwd']=home;
 
 const view = new main.namespace.default();
-const cx = {focus_handle(){assert.equal(rendering,false,'No focus allocation from render');return {};},spawn:fn=>tasks.push(fn(cx)),notify:()=>assert.equal(rendering,false,'No synchronous notify from render'),timer:{every(){},after(){return {cancel(){}};}}};
+const cx = {focus_handle(){assert.equal(rendering,false,'No focus allocation from render');return {};},spawn:fn=>tasks.push(fn(cx)),notify:()=>assert.equal(rendering,false,'No synchronous notify from render'),timer:{every(){},after(ms,fn){const timer={at:Date.now()+clockOffset+ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}};
 const receipts=nativePaintReceipts(tree=>rowGeometry(tree,300,1,400));
 const render = () => {rendering=true;let tree;try{tree=view.render(cx);}finally{rendering=false;}receipts(tree,cx);return tree;};
 const tick = async () => {for(let i=0;i<16;i++) await Promise.resolve();};
@@ -307,7 +308,12 @@ assert.equal(view.branch,'fix/next-agent');
 for(const failure of [{code:0,stdout:'wrong',timed_out:true},{code:128,stdout:'',stderr:'permission denied'},null]){
   heldBranch=Promise.resolve(failure);view.refresh(cx);await reply(take('git'),repo);
   assert.equal(view.branch,'fix/next-agent','An inconclusive branch refresh cannot unpin the loaded branch PR');
-  assert.equal(view.error,'Could not read branch; refresh to retry');
+  if(failure?.timed_out) {
+    assert.equal(view.error,null,'A timed-out branch read stays quiet');assert.equal(view.rootDeferred,true);
+    const deadline=view.rootReadWake.readWake.due,wake=timers.find(timer=>!timer.cancelled&&Math.abs(timer.at-deadline)<10);assert.ok(wake);
+    clockOffset=deadline-Date.now();wake.fn(cx);await reply(take('git'),repo);
+    assert.equal(view.branch,'fix/next-agent');assert.equal(view.rootDeferred,false,'Existing root wake recovers the branch without a click');
+  } else assert.equal(view.error,'Could not read branch; refresh to retry');
 }
 branch = null; view.refresh(cx); await reply(take('git'),repo);
 assert.equal(view.branch,null,'Detached HEAD does not select any PR');
@@ -450,7 +456,12 @@ for(const result of [
   assert.equal(view.root,kept.root);assert.equal(view.repo,kept.repo);assert.equal(view.pulls,kept.pulls);assert.equal(view.pages,kept.pages);assert.equal(view.counts,kept.counts);
   assert.equal(view.pinMotion.bodySize,kept.body);assert.equal(view.pinMotion.sizes,kept.rows);assert.equal(view.loading,false);
   assert.deepEqual(ids(view.renderPulls(native.theme())),rowsBefore,'A failed root read cannot emit an empty frame');
-  assert.equal(findId(view.renderPulls(native.theme()),'git-read-error').kids[0],'Could not read repository; refresh to retry');
+  if(result?.timed_out) {
+    assert.equal(view.rootDeferred,true,'A root timeout defers without clearing repository facts');
+    const deadline=view.rootReadWake.readWake.due,wake=timers.find(timer=>!timer.cancelled&&Math.abs(timer.at-deadline)<10);assert.ok(wake);
+    clockOffset=deadline-Date.now();wake.fn(cx);await reply(take('git'),worktree);
+    assert.equal(view.rootDeferred,false);assert.equal(view.error,null);assert.deepEqual(ids(view.renderPulls(native.theme())),rowsBefore,'Silent root recovery retains row slots');
+  } else assert.equal(findId(view.renderPulls(native.theme()),'git-read-error').kids[0],'Could not read repository; refresh to retry');
 }
 view.refresh(cx);await reply(take('git'),worktree);
 assert.equal(view.error,null);assert.deepEqual(ids(view.renderPulls(native.theme())),rowsBefore);assert.equal(view.pages,kept.pages);
@@ -480,11 +491,11 @@ await reply(pinnedRead,repo);assert.equal(view.pulls,heldRows,'Held refresh upda
 // The existing motion controller may wait for native selection, but cannot
 // arrive at a destination which the held resolver deliberately does not follow.
 view.shown=()=>true;view.repo={name:'example/xrbuild'};view.view='open';
-const first={number:109,state:'open'},clicked={number:110,state:'open'};view.pulls.open=[first,clicked];view.pullsAt.open=Date.now();
+const first={number:109,state:'open'},clicked={number:110,state:'open'};view.pulls.open=[first,clicked];view.pullsAt.open=Date.now()+clockOffset;
 view.pinMotion.measureBody({width:300,height:400});view.pinMotion.bodyPointer({bounds:{x:0,y:100,width:300,height:400}});
 for(const n of [109,110])view.pinMotion.measureRow(n,{width:292,height:74});
 view.pullPresentation={context:view.context,state:'open',rows:[first,clicked],pinned:first};
-assert.equal(view.beginAgentMotion(clicked,{number:110,at:Date.now(),bounds:{x:268,y:190,width:24,height:24}},{address:'local-agent',cwd:'/another-repo',on:null,repo:'example/xrbuild'},cx),true);
+assert.equal(view.beginAgentMotion(clicked,{number:110,at:Date.now()+clockOffset,bounds:{x:268,y:190,width:24,height:24}},{address:'local-agent',cwd:'/another-repo',on:null,repo:'example/xrbuild'},cx),true);
 view.pinMotion.resolve(location().terminal,109,true);assert.equal(view.pinMotion.current.phase,'waiting','No destination animation while held');
 assert.equal(view.pinMotion.current.arrived,undefined);view.pinMotion.cancel();view.shown=originalShown;
 view.refresh(cx);const obsolete=await take('git');assert.equal(panelState.togglePanelPin(undefined,false),true);render();const released=await take('git');

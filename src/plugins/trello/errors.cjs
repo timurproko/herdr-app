@@ -5,7 +5,7 @@ const messages = {
   STORE: 'Private Trello storage is missing, invalid or unsafe. Check local setup and permissions.',
   STORE_MISSING: 'A private Trello setup file is missing on this machine.',
   STORE_MALFORMED: 'Private Trello configuration has invalid JSON or an unsupported schema. It was not replaced.',
-  STORE_PERMISSIONS: 'Private Trello storage has the wrong owner or allows another user access. Restrict it before continuing.',
+  STORE_PERMISSIONS: 'Private Trello storage ownership or protected access is unsafe. Restore the documented user-only permissions before continuing.',
   STORE_PERMISSION_CHECK: 'Private Trello storage permissions could not be verified. Check this machine’s ACL tooling; access remains refused.',
   STORE_IN_CHECKOUT: 'Private Trello storage is inside a Git checkout. Use a private home outside the checkout.',
   STORE_UNSAFE_PATH: 'Linked, non-regular or multiply linked private Trello storage is refused.',

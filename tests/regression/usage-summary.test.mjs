@@ -415,6 +415,35 @@ for(const sourceLabel of ['Claude','Codex'])for(const available of [2,12]) {
   assert.equal(nodes(anchor).some(n=>n.events.on_size_change),false,'Alignment has no measurement callbacks');
   byId(tree,rid).events.on_hover(false,cx);assert.equal(byId(render(),bid),undefined);
 }
+// Dialog and Settings share names even for cached raw provider names. Formatting
+// changes neither native row geometry nor provider facts or consent identities.
+for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(const left of [1,3])for(const [name,expected] of [
+  ['Overage_included reset','Fable reset'],['Included overage reset','Fable reset'],
+  ['Fable reset','Fable reset'],['Full reset','Full reset'],['FUTURE_MODEL_reset','Future model reset'],
+]){
+  const field=sourceLabel==='Claude'?'claudeResets':'codexResets';
+  const group={name,typeId:'["model:overage_included","session"]',covers:['model:overage_included','session'],left,grantId:'naming',usable:true};
+  const entry={...cardEntry,sourceId:sourceLabel.toLowerCase(),sourceLabel,account:{id:'naming-account',organizationId:'naming-org'},
+    report:{status:'available',windows:[],[field]:{available:left,groups:[group]}}};
+  const before=structuredClone(entry);
+  setup({host,reports:[entry]});summaryMode=false;viewInstance.machine=host;viewInstance.resetsOpen=new Set([entry.id]);
+  context.resetLabelEntry=entry;
+  const option=vm.runInContext('resetChoiceGroups([resetLabelEntry])[0].groups[0].options[0]',context);
+  assert.equal(option.label,expected);
+  assert.equal(option.key,JSON.stringify([entry.sourceId,entry.account.id,entry.account.organizationId,group.typeId]));
+  const render=()=>card(entry),rid=`usage-claude-reset-line-${entry.id}:naming`,bid=`usage-claude-reset-${entry.id}:naming`;
+  const line=byId(render(),rid);
+  assert.equal(text(line.kids[0]),left>1?`${option.label} · ${left}`:option.label);
+  assert.doesNotMatch(text(line.kids[0]),/_/);
+  assert.equal(line.kids[0].style.w[0],132,'Naming does not resize the reset name column');
+  byId(render(),rid).events.on_hover(true,cx);
+  assert.equal(byId(render(),bid).style.accessibility_label[0],`${option.label}: reset for free`);
+  byId(render(),bid).events.on_click({},cx);
+  assert.equal(byId(render(),bid).style.accessibility_label[0],`${option.label}: confirm reset`);
+  viewInstance.claiming=`${entry.id}:naming`;
+  assert.equal(byId(render(),bid).style.accessibility_label[0],`${option.label}: resetting`);
+  assert.deepEqual(entry,before,'Names never rewrite provider facts');
+}
 // Reset success is silent for every kind/provider. Exercise the actual card,
 // claim controller, store refresh and shared collapsible; only transport is fake.
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};

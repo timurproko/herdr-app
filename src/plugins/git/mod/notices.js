@@ -2,7 +2,7 @@
 // connection state. Checks run once per configuration/Settings change or explicit
 // Refresh, never on a timer or merely because the selected agent changed.
 import {exec,checking} from './host.js';
-import {gitReads,quietRead} from './pulls.js';
+import {gitReads,quietRead,retryRead} from './pulls.js';
 import {pluginById,pluginSetting} from './plugins.js';
 import {appHome,pluginFile} from './plugins/api.js';
 import {relayURL,credentialPath,repositoryName} from './plugins/git/relay-config.js';
@@ -23,7 +23,7 @@ export class GitNotices {
     return {choices,key:JSON.stringify([this.scope,this.serial,this.setup,choices])};
   }
   request(cx,mode,repository,callback){
-    const serial=this.serial,relay=this.relay,account=this.account;
+    const serial=this.serial,relay=this.relay,account=this.account,retry={};
     cx.spawn(async cx=>{
       // spawn can begin inline in render; even a synchronous exec refusal must
       // not run the fallback callback/notify in that render transaction.
@@ -31,10 +31,17 @@ export class GitNotices {
       if(!this.active||this.serial!==serial)return;
       let result;try{
         const args=[pluginFile('git','setup.cjs'),mode,credentialPath(appHome()),relay,repository??'',account];
-        const read=()=>exec('node',args,{timeout:45000,read:true,current:()=>this.active&&this.serial===serial,sleep:ms=>cx.sleep(ms)});
-        const r=mode==='notice'?await read():await gitReads(exec).read(args,repository,{credentialScope:account,current:()=>this.active&&this.serial===serial},read);
+        const read=async()=>{
+          const result=await exec('node',args,{timeout:45000,read:true,current:()=>this.active&&this.serial===serial,sleep:ms=>cx.sleep(ms)});
+          let payload;try{payload=JSON.parse(result.stdout);}catch{}
+          return payload?.readFailure??result;
+        };
+        const r=await gitReads(exec).read(args,repository,{credentialScope:account,current:()=>this.active&&this.serial===serial},read);
         result=JSON.parse(r.stdout);
-      }catch(error){result=quietRead(error)?{}:mode==='notice'?{setup:'missing'}:{};}
+      }catch(error){
+        if(quietRead(error)) {retryRead(retry,cx,error,view=>{if(this.active&&this.serial===serial)this.request(view,mode,repository,callback);});return;}
+        result=mode==='notice'?{setup:'unknown'}:{};
+      }
       if(this.serial!==serial)return;
       callback(result);if(this.active)cx.notify();
     });

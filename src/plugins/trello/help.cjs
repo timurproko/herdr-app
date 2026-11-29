@@ -12,7 +12,11 @@ in an owner-only file outside any Git checkout. Then:
   herdr-trello setup --input PRIVATE_FILE
   herdr-trello setup --rotate --input PRIVATE_FILE
 Protected stdin is also supported; do not use an echo command containing secrets.
-Unix files require 0600 and directories 0700; Windows requires a verified user ACL.
+Unix files require 0600 and directories 0700. Windows requires the current user SID
+as owner, protected inheritance and explicit effective user FullControl, with no
+deny ACEs or Allow grants outside that user, SYSTEM and Administrators.
+Unsafe existing ACLs refuse without automatic repair. New private locks and
+replacements are protected while empty, before contents are written.
 Rotation clears board grants, write opt-in and saved names. Remove input copies when done.
 Add canonical 24-character lowercase board IDs explicitly (example IDs are fake):
   herdr-trello policy allow aaaaaaaaaaaaaaaaaaaaaaaa
@@ -23,10 +27,17 @@ plus a write-capable Trello token. Imported preferences cannot grant scope or wr
 Headless policy writes on cannot bypass the Settings gate. No wildcard board grant.
 Use Requirements Check once to learn names for older headless setup; opening the
 card only reads saved names/status and does not verify a token over the network.
+Settings prefers the verified normal-user Core connection for Install/Update,
+credentials, boards, Access and launch preparation. Public identity preflight
+precedes credential stdin; Core receives the complete input before worker rechecks.
+Core is trusted: a compromised Core can steal the token. Use a separate token for
+this machine. Once configured, its CLI contacts Trello without the desktop.
+Only positively unsupported Core stdin permits strict compatibility SSH.
 An administrator/elevated SSH login is refused before credentials are sent.
 Connect as the normal user running Herdr Core, or set up the plugin on that machine
 directly as that user. Importing another account cannot repair that unsafe login;
-no credential-copy or SSH/UAC change is provided. Safe direct SSH setup is supported.
+no credential-copy or SSH/UAC change is provided. Core failures never replay via SSH.
+An unknown setup result requires fresh destination status before explicit retry.
 `;
 const commands = `COMMANDS (JSON results unless help is requested)
   herdr-trello status --json

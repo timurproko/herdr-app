@@ -169,12 +169,19 @@ names by ID, silently retaining last-known names when Trello is unavailable.
 Requirements Check also verifies the account; ordinary account status stays local. One global Read-only / Read-write setting is applied
 to account hosts explicitly, with Pending and Retry for unapplied/offline hosts. Inputs are transient, never saved plugin
 settings or portable preferences; only the Node worker writes the private store.
-The selected direct-SSH machine uses its own private store through identity-bound
-SSH stdin, never this computer's setup. Requirements offers explicit Trello-only
-runtime Install/Update; temporary/custom-via or unverifiable/elevated execution
-identities refuse. An elevated SSH connection gets one explanation, not three
-failures or a fix count: connect as the normal Core user or set up on that machine
-directly. Copying credentials cannot fix an unsafe execution identity.
+The selected remote machine uses its own runtime/store through the existing
+normal-user Core execution/stdin connection, never this computer's setup. Public
+preflight pins Core identity/session and execution user/profile/home before secret
+dispatch; the worker rechecks before use/commit. Core is a trusted in-memory token
+recipient, not an interactive READY-before-secret handshake or protection against a
+compromised remote. Requirements offers explicit Trello-only Install/Update; the
+same Core route handles credentials, boards, Access and launch preparation. Once
+configured, the host CLI contacts Trello directly with the desktop off. Same-user
+agents can read that machine's token; use a separate token for it. Strict normal-user
+SSH remains only for positively unsupported Core stdin; elevated SSH stays refused
+and is unnecessary when normal Core works. Offline/unsafe identities refuse without
+local fallback; an uncertain change needs fresh status before explicit retry, never
+an automatic transport retry. Copying credentials cannot fix an unsafe identity.
 `herdr-trello setup` remains the headless alternative.
 Normal full build/deploy installs the standalone runtime and owned user-bin
 launchers. New enabled agent profiles prepare that host's bin in PATH automatically,
@@ -325,7 +332,20 @@ Refresh controls and the Usage settings gear have no hover tooltips;
 accessibility labels remain available. Git silently discards a PR snapshot that changes during its detail read, and
 obsolete/superseded refreshes, retaining last-good rows without a transient
 notice or layout change. One existing bounded retry is scheduled after 10 seconds;
-persistent actionable failures retain their normal feedback.
+genuine sign-in, missing-CLI, repository access/not-found and non-GitHub-remote
+conditions retain plain feedback. While their source remains shown and eligible,
+read-only rechecks run at ten-second intervals so installing gh, signing in or
+fixing access/remotes recovers without Refresh; no credentials or settings are
+changed automatically.
+Transient GitHub server/network failures retry silently with jittered exponential
+backoff (2 seconds up to 60 seconds), honoring Retry-After and quota reset deadlines.
+The same policy covers pages, targeted PRs, counts, checks, discovery and footer
+association; uncertainty never clears known rows, pagination or the selected pin.
+Cold first reads stay Loading. After five continuous minutes of server/network
+failure, at most one neutral “GitHub is not responding. Retrying.” line may appear
+without replacing content. Quota waits and local footer failures never claim an
+outage. Raw failed stderr/request IDs stay in the private customization debug log,
+not notices, tooltips or toasts. Execution admission remains shared and actions never replay.
 Git keeps loaded rows, counts, pagination and
 pin measurements while a same-context refresh runs or a Git-root/branch probe
 fails inconclusively. An older active PR also stays pinned during its targeted
@@ -1484,8 +1504,9 @@ provider, with their checkboxes one step further in. The disclosure remembers
 its fold for that machine in this Settings view; enabling the switch opens it.
 When off, neither the chevron nor the choices is shown. Enter/Space operates
 the focused switch or disclosure independently. Type names are readable, including
-**Included overage reset**; unfamiliar names use spaces and sentence case rather
-than raw identifiers. Only types that Claude or Codex reports appear;
+**Fable reset** for Claude's Fable weekly limit, in both the dialog and Settings;
+unfamiliar names use spaces and sentence case rather than raw identifiers.
+Only types that Claude or Codex reports appear;
 nothing is selected automatically, including newly discovered reset types.
 Several credits of one type share one checkbox. Turning the switch off preserves
 choices. Account-bound reset authorization is not a portable preference.
@@ -1790,9 +1811,9 @@ adopt unknown files, replay old shell/core actions, or copy live session state.
 
 ## Update all machines
 
-**Settings → Updates → herdr-app-custom** is one row beside Herdr and herdr-core,
+**Settings → Updates → herdr-custom** is one row beside Herdr and herdr-core,
 showing a short installed revision when known and **Check now** or **Update**.
-Without trustworthy revision evidence, the title is just **herdr-app-custom**;
+Without trustworthy revision evidence, the title is just **herdr-custom**;
 a successful check still offers **Update**. Update uses the
 existing all-machine command through an independent, finite runner: full deploy
 on this desktop and shell deploy on eligible peers. Its desktop source is only
@@ -1808,8 +1829,10 @@ assumed: timer retry and supported activation signals are the fallback.
 The native Herdr and herdr-core rows retain their hourly update checks; that
 schedule does not apply to Custom.
 
-In **Settings → Updates**, **herdr-app-plugins** is one more row in the Herdr list,
-directly below **herdr-app-custom**, with the same status and action-slot styling.
+In **Settings → Updates**, **herdr-plugins** is one more row in the Herdr list,
+directly below **herdr-custom**, with the same status and action-slot styling.
+These are display names only: repository/package names, storage keys, runtime
+paths and update sources remain unchanged.
 Its name includes the seven-character verified installed customization-bundle
 commit, not an individual Crew/Trello tool version. Missing or invalidated ownership
 provenance omits the commit. During checking the description keeps its previous
