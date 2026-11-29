@@ -33,7 +33,7 @@ async function fixture({collapsed=false,coordinator=true}={}) {
   const {panel:p}=h;p.aggregate=null;p.context=null;p.foldedRepositories=folds;p.shown=()=>shown&&enabled;
   h.place.space='coordinator';h.place.app='codex';
   p.agentLinks={refresh(){},related(){return null;},cachedRepository(){return null;},pullNumber(){return null;}};
-  p.notices={sync(){return null;},stop(){},presentation(){return null;}};p.enrollmentPicker={render(){},stop(){}};p.syncMotionPreference=()=>{};
+  p.notices={sync(){return null;},stop(){},retryNow(){},presentation(){return null;}};p.enrollmentPicker={render(){},stop(){}};p.syncMotionPreference=()=>{};
   const cx={notify(){},stop_propagation(){},focus_handle:()=>({focus(){}}),spawn(fn){
     const task={done:false,is_done(){return this.done;}};tasks.push(task);
     const job=Promise.resolve().then(()=>fn(cx)).finally(()=>task.done=true);jobs.push(job);return task;

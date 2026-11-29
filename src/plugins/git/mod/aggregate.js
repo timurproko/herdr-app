@@ -236,7 +236,7 @@ export class AggregatePulls {
     return counts;
   }
   invalidate(repository=null) {this.rememberCounts();this.diagnostics.clear();for(const e of this.entries.values())if((!repository || e.link.repo===repository.toLowerCase()) && !finalPull(e.pr))e.dirty=true;}
-  refresh(cx) {pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true});this.manualRead={remaining:1,expires:Date.now()+30000};this.readWake=null;this.invalidate();this.pump(cx);}
+  refresh(cx) {pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true});this.readRevision=(this.readRevision??0)+1;this.manualRead={remaining:1,expires:Date.now()+30000,fresh:true};this.readWake=null;this.invalidate();this.pump(cx);}
   pump(cx,snapshot) {
     // A native deadline can abandon JS finally. Retire completed task leases
     // with actionable feedback, never a cold Loading state without live work.
@@ -259,7 +259,7 @@ export class AggregatePulls {
       if(retryAt>Date.now() && (!deferred || retryAt<deferred.retryAt))deferred={quiet:true,retryAt};
     }
     if(deferred)retryRead(this,cx,deferred,next=>this.pump(next));
-    const context=this.context,scope=context.scope,serial=this.serial,epoch=this.presentationEpoch(),providerGeneration=context.presentationGeneration??0,groups=new Map();
+    const context=this.context,scope=context.scope,serial=this.serial,revision=this.readRevision,epoch=this.presentationEpoch(),providerGeneration=context.presentationGeneration??0,groups=new Map();
     for(const [key,entry]of this.entries) {
       if(!entry.dirty || !this.readable(entry) || this.pending.has(key))continue;
       const manual=this.manualRead?.remaining>0 && (this.manualRead.expires==null || this.manualRead.expires>=Date.now());
@@ -276,7 +276,7 @@ export class AggregatePulls {
       const batch=entries.slice(at,at+20),token={},read=this.factOrder.begin(),admission=this.readToken(repository,true);
       if(admission===null)continue;
       for(const entry of batch) {entry.dirty=false;this.pending.set(entry.link.key,token);}
-      const live=()=>this.serial===serial && this.shown() && this.presentationEpoch()===epoch && admission!==null && this.readToken(repository,true)===admission;
+      const live=()=>this.serial===serial && this.readRevision===revision && this.shown() && this.presentationEpoch()===epoch && admission!==null && this.readToken(repository,true)===admission;
       const liveContext=()=>{
         if(!live())return null;
         const latest=this.currentContext();
@@ -306,7 +306,7 @@ export class AggregatePulls {
         try {
           await Promise.resolve();if(!current())return;
           view.notify(); // Show pending-work feedback for timer-driven retries too.
-          const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,timeout:30000,current,manual:this.manualRead});
+          const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
           // One fresh verification admits this synchronous commit, not one
           // complete native/Crew rebind per alias. No success below yields;
           // any error path that awaits must acquire fresh membership again.

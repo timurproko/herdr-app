@@ -97,4 +97,27 @@ for(const kind of ['page','cold','root','aggregate']) {
  assert.equal(p.error??null,null);assert.equal(p.pullError??null,null);
  valid=false;time+=2000;waits.splice(0).forEach(w=>w.resolve());await Promise.all(jobs);assert.equal(readCalls,1,`${kind}: obsolete retry is not dispatched`);
 }
-console.log('PASS exact capacity refusal/backoff, silent retained Git reads, cancellation, short action diagnostics, no mutation replay and child-output exclusions');
+// Busy manual replacement also cancels queued capacity retries before starting
+// its one fresh read through this same ledger (not another admission queue).
+{
+ let time=1000,available=false,attempts=0;const store=new Map(),waits=[],jobs=[];
+ const sleep=ms=>new Promise(resolve=>waits.push(resolve));
+ const admission=createExecAdmission({read:k=>store.get(k),write:(k,v)=>store.set(k,structuredClone(v)),sleep,now:()=>time});
+ const h=await rowHarness({host:{shared:()=>0,exec:(command,args,options)=>admission(()=>{
+   attempts++;if(!available)throw Error(raw);
+   if(command==='git')return {code:0,stdout:args[0]==='rev-parse'?'/repo':'main'};
+   return {code:0,stdout:JSON.stringify({data:{repository:{open:{totalCount:1},closed:{totalCount:0},pullRequests:{nodes:[{number:1,title:'Fresh',state:'OPEN',headRefName:'feature',commits:{nodes:[]}}],totalCount:1,pageInfo:{hasNextPage:false,endCursor:null}}}}})};
+ },[command,args],{...options,sleep})}});
+ const p=h.panel,cx={...h.cx,sleep,spawn:fn=>{const job=Promise.resolve().then(()=>fn(cx));jobs.push(job);return {is_done:()=>false};},timer:{after:()=>({cancel(){}})}};
+ p.aggregate=null;p.syncAggregate=()=>false;p.shown=()=>true;
+ p.pulls.open=[h.facts.pullRow({number:1,title:'Last good',state:'OPEN',headRefName:'feature'})];p.commitRepository();
+ p.loadPulls('open',cx,true);for(let i=0;i<60;i++)await Promise.resolve();assert.equal(attempts,1);
+ for(let i=0;i<5;i++)p.requestRefresh(cx);
+ assert.equal(attempts,1,'Busy clicks cannot flood capacity retries');assert.equal(p.pulls.open[0].title,'Last good');
+ available=true;
+ for(let i=0;i<20;i++){time+=2500;waits.splice(0).forEach(resolve=>resolve());await tick();}
+ while(jobs.length)await Promise.all(jobs.splice(0));
+ assert.equal(p.pulls.open[0].title,'Fresh');assert.equal(p.pullError,null);assert.equal(p.error,null);
+ assert.equal(store.get(EXEC_LEDGER).active.length,0,'Replacement releases the original shared ledger reservations');
+}
+console.log('PASS exact capacity refusal/backoff, silent retained Git reads, busy replacement, cancellation, short action diagnostics, no mutation replay and child-output exclusions');

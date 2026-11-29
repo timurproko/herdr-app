@@ -605,6 +605,16 @@ or immediate retry loop. Invalid payloads and actionable transport/access failur
 are not hidden by text matching. The audit found adjacent superseded-request and
 facts-retirement paths already quiet; they now share the explicit constructor.
 
+Git opts into the shared Refresh control's interruptible mode: busy/minimum-feedback
+styling does not dim or disable it, and Enter/Space uses the same guarded action.
+Ordinary manual generations retire old subscriber authority without clearing native
+busy latches; one latest context-scoped replacement runs after settlement. Coordinator
+manual revisions likewise retire old batches and refresh each eligible repository
+without duplicate same-repository flights. Fresh replacements bypass equivalent
+in-flight read coalescing, while retaining the same shared execution admission,
+quiet capacity backoff, route and disclosure guards. Other Refresh consumers retain
+their existing disabled treatment. Last-good content and the pulse stay mounted.
+
 Git's loading line is a stationary full-width 1px accent glow with a native
 0–0.65 opacity pulse over 2400ms ease-in-out. Two mirrored native two-stop horizontal
 path gradients fade from transparent ends to the full accent at the centre; their

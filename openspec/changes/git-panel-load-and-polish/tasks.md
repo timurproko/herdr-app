@@ -15,9 +15,9 @@
 
 ## 3. Busy Git Refresh requests one fresh replacement
 
-- [ ] 3.1 Keep Git Refresh at normal contrast and enabled for pointer/keyboard during busy work while preserving the existing pulse; prove other panels retain their existing control behavior with targeted refresh-control fixtures.
-- [ ] 3.2 Implement a latest-only fresh replacement for ordinary and coordinator reads, including already-dispatched settlement, queued cancellation, stale-publication rejection and non-coalesced replacement demand; assert repeated clicks create no duplicate concurrent flights.
-- [ ] 3.3 Exercise quiet execution-capacity refusal and hidden/changed-context cancellation using targeted refresh and exec-capacity/read-lifecycle fixtures; update README/loading-feedback guidance, then commit and push this outcome.
+- [x] 3.1 Keep Git Refresh at normal contrast and enabled for pointer/keyboard during busy work while preserving the existing pulse; prove other panels retain their existing control behavior with targeted refresh-control fixtures.
+- [x] 3.2 Implement a latest-only fresh replacement for ordinary and coordinator reads, including already-dispatched settlement, queued cancellation, stale-publication rejection and non-coalesced replacement demand; assert repeated clicks create no duplicate concurrent flights.
+- [x] 3.3 Exercise quiet execution-capacity refusal and hidden/changed-context cancellation using targeted refresh and exec-capacity/read-lifecycle fixtures; update README/loading-feedback guidance, then commit and push this outcome.
 
 ## 4. Stage chips use half the trailing row gap without moving headers
 

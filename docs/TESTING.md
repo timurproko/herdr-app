@@ -1,5 +1,15 @@
 # Testing the repository split
 
+## Busy Git Refresh
+
+`node --experimental-vm-modules tests/git-busy-refresh.test.mjs` holds actual ordinary
+and coordinator reads, activates Refresh repeatedly by pointer and Enter, and proves
+one fresh replacement, rejected old publication, retained warm rows and hidden-demand
+retirement. `exec-capacity.test.mjs` also supersedes a real read waiting on the shared
+admission helper: no duplicate refusal flood or raw capacity error, and ledger leases
+release after the replacement. `sidebar-refresh` retains single-current-request error
+coverage; `refresh-feedback` checks unchanged defaults for other consumers.
+
 ## Independent Git section progress
 
 `node --experimental-vm-modules tests/git-panel-progress.test.mjs` drives the shown
@@ -547,7 +557,8 @@ plus the cold ordinary/coordinator
 Loading, equal message placement at 100%/130%, no simultaneous repository headers
 or moving line, warm/background/verification/safety line activity, overlap,
 completion, cooldown and retired callbacks. Folded cold failures stay visible.
-Refresh remains static during its 600ms disabled feedback; other panels are unchanged.
+Refresh remains static and usable at normal contrast during busy/minimum feedback;
+other panels retain their existing disabled treatment.
 `pinned-pr-refresh.test.mjs` additionally exercises that lifecycle through an actual
 webhook refresh: exactly two 16ms entrance callbacks, no callbacks during sustained
 native breathing, then one 140ms exit callback after the read completes. CI run
