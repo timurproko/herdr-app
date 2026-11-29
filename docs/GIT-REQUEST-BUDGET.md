@@ -36,6 +36,11 @@ Every successful page/event/tab replacement clears that tab's old read deferral
 and actionable-recheck state, not another tab's unresolved failure. A successfully
 resolved event-time PR association also retires its old association deferral.
 Healthy content therefore cannot acquire a delayed false outage notice.
+If a selected page is still null, event/reconnect catch-up and event rechecks use
+ordinary first-page loading, not a count-only probe. Once loaded, the event path
+keeps its existing expanded-depth/cursor behavior. Consuming cold event demand
+before that first-page read prevents a successful count response from stranding
+Loading or creating a request on every render.
 
 Failed stderr/exception text is sent best-effort to the host's private customization
 console/debug log under `[custom-changes:debug]`, with common token, Authorization,

@@ -393,7 +393,7 @@ export default class Changes extends View {
 
   loadPulls(state, cx, force = false, notify = true, append = false, f) {
     if (!this.shown() || !this.repositoryOnline(f) || this.entryRootPending() || !VIEWS.includes(state) || !this.root || this.pullLoading || key(f) !== this.context || (!force && !this.pullsDue(state))) return;
-    if(!force && this.pullRechecks?.[state]?.event){if(state===this.view){this.webhookDirty=true;this.flushWebhook(cx);}return;}
+    if(!force && this.pulls[state]!==null && this.pullRechecks?.[state]?.event){if(state===this.view){this.webhookDirty=true;this.flushWebhook(cx);}return;}
     if(!force && !append && this.pullRechecks?.[state]?.append)append=true;
     if(this.repo && !this.entryVerify && this.groupReadToken(this.repo.name,true)===null) {if(force&&!append)this.loadRelatedPull(cx,true);return;}
     const after = append ? this.pages[state].cursor : null;
@@ -774,6 +774,9 @@ export default class Changes extends View {
     if (!this.repositoryOnline() || this.entryVerify || this.loading || this.readWake?.due>Date.now() || !this.webhookDirty || !this.repo || !this.root || this.pullLoading || !this.shown() || key() !== this.context) return;
     this.webhookDirty = false;
     if(this.groupReadToken(this.repo.name)===null) {this.loadRelatedPull(cx,true);return;}
+    // A cold event must populate the first page. Counts-only success cannot
+    // release its recheck/error state. Warm lists keep their depth below.
+    if(this.pulls[this.view]===null){this.loadPulls(this.view,cx,true,false);return;}
     // Related/older reads cannot overlap this snapshot's queue lease.
     const root=this.root,on=this.on,repo=this.repo,context=this.context,requestedState=this.view;
     const request=this.pullRequest={state:requestedState},read=this.factOrder.begin(),epoch=this.readEpoch(),admission=this.groupReadToken(repo.name);this.pullLoading=true;

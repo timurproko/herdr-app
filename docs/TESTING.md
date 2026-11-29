@@ -42,6 +42,11 @@ reproduces Open failure → Closed recovery → Open event success and proves su
 replacement removes only the applicable old outage, including targeted association
 recovery. Use `node --experimental-vm-modules` for both. Pagination additionally
 proves a hidden actionable recheck resumes with its twenty revealed rows intact.
+`git-cold-event-recovery.test.mjs` covers first-page auth failure followed by a
+failed queued/in-flight event, sign-in and timer/render-driven recovery on both
+tabs. It rejects counts-only cold recovery, requires an actual loaded first page
+(including authoritative empty pages) and retired recheck state, and proves subsequent renders start no requests.
+Warm event pagination continues using the depth-preserving path.
 
 ## Usage automatic-reset Settings presentation
 
