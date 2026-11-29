@@ -516,11 +516,22 @@ phases) and completion. It stops its own desktop and isolated Core in finally;
 inspect both screenshots and cleanup/error receipts. Controller-driven actions
 are not real pointer/keyboard or live-SSH proof. No installed app or PATH changes.
 
+## Git repository controller
+
+`node --experimental-vm-modules tests/git-repository-controller.test.mjs` drives
+independent repository owners with real root/page/read normalization and fake
+transport. It covers admission before dispatch, stale-folder refusal, independent
+inventories, retained immutable root/page/time/error/work values, structural
+sharing, bounded-memory restore and collapsed-group silence. Existing entry,
+pagination, association, routing and cancellation fixtures remain the interaction
+oracles; this test is not proof of complete panel render purity.
+
 ## Git controller entry adapter
 
 `node tests/git-entry-adapter.test.mjs` exercises the approved isolated render-entry
-wake primitive with inline spawn. It requires zero synchronous controller/read/
-notify work, duplicate coalescing, current identity at execution, immutable busy
+wake primitive with inline spawn. Its render-contract guard allows only unchanged
+frame-recovery instrumentation and the identity-mismatch request; no synchronous
+controller/read/notify work is allowed. It requires duplicate coalescing, current identity at execution, immutable busy
 catch-up projection, same-folder painted pin/no-pin retention, incompatible-row
 withholding, close retirement and completion after only one render. This is not
 complete-panel adapter evidence: `sidebar-refresh` must also remain byte-unchanged

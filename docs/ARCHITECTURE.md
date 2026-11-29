@@ -636,9 +636,12 @@ approval, first implementation and the first requested-changes transition.
 
 ### Controller-split entry adapter contract
 
-The approved split permits exactly one native render-entry exception: compare
-live folder/agent/machine/tab identity with the published context and record one
-coalesced controller-turn request on mismatch. `entry-adapter.js` implements this
+The approved split permits exactly two named render-effect categories: unchanged
+frame-recovery instrumentation and one native entry wake. Instrumentation writes
+and clears attempted-frame/component/retry markers and registers one deferred
+incomplete-frame check arming the existing single 64ms retry; it is not controller
+work. The entry wake compares live folder/agent/machine/tab identity with the
+published context and records one coalesced controller-turn request on mismatch. `entry-adapter.js` implements this
 wake primitive and the immutable catching-up value projection; integrating it with
 the panel/controllers is separate work, not delivered by the primitive alone.
 The requested turn yields before any controller access, read admission, IO,
@@ -651,8 +654,18 @@ nor changes to `sidebar-refresh` orchestration are permitted. `git-entry-adapter
 covers the isolated wake/projection contract; complete-panel integration remains a
 required gate before claiming the split.
 
-`plugins/git/mod/presentations.js` owns pure committed publication and the shared
-bounded entry memory used by the ordinary and coordinator adapters. The existing
+`plugins/git/mod/repository-controller.js` now owns ordinary repository state,
+root/branch IO, fact ordering and qualified reset/restore. `repository-pages.js`
+executes page/canonical/count reads under that owner's existing single-flight
+lease. Repository publications copy/freeze newly owned value records and share
+already owned immutable facts; retained references cannot change after page,
+time/error or busy updates. Restore consumes facts but never restores another
+request's busy/error state as authority. This is an intermediate extraction:
+main still has named migration accessors and render-driven demand, which must be
+removed at the pure-consumer switch. It is not the completed controller split.
+
+`plugins/git/mod/presentations.js` owns the shared bounded entry memory and the
+coordinator's existing publication adapter. The existing
 coordinator warm-entry policy is shared with worker entry: restore a compatible
 section before IO, keep the native header activity while refreshing, publish
 coherent replacement in place, and reserve body Loading for cold data/identity.

@@ -1,0 +1,172 @@
+// Qualified repository inventory/root lifetime. Selected-terminal association
+// and native geometry are dependencies, not fields of this owner.
+import {exec} from './host.js';
+import * as host from './host.js';
+import {location} from './location.js';
+import {sidebarPanelEnabled} from './plugins.js';
+import {PullFactsOrder,retimePull,PR_PAGE_SIZE} from './pulls.js';
+import {loadRepositoryPage} from './repository-pages.js';
+
+const VIEWS=['open','closed'];
+const folderKey=({cwd,on})=>JSON.stringify([cwd,on]);
+const ROOT_INTERRUPTED='Repository read interrupted; refresh to retry';
+const owned=new WeakSet();
+function own(value) {
+  if(value===null||typeof value!=='object') {
+    if(typeof value==='function')throw Error('Repository publications cannot contain callbacks');
+    return value;
+  }
+  if(owned.has(value))return value;
+  if(!Array.isArray(value)&&Object.prototype.toString.call(value)!=='[object Object]')throw Error('Repository publications contain value records only');
+  const copy=Array.isArray(value)?value.map(own):Object.fromEntries(Object.entries(value).map(([key,item])=>[key,own(item)]));
+  Object.freeze(copy);owned.add(copy);return copy;
+}
+export class RepositoryPublication {
+  constructor(value=null){this.value=value===null?null:own(value);}
+  commit(value,pending=false){if(!pending)this.value=own(value);return this.value;}
+  project(current,pending){return pending?this.value:current;}
+}
+
+export class RepositoryController {
+  constructor(adapters) {
+    this.adapters=adapters;
+    this.context=null;this.on=null;this.loading=false;this.rootRequest=null;this.error=null;
+    this.reset();
+  }
+  rootPending(){return this.entryVerify&&(this.loading||!this.entryRootReady);}
+  setPullError(state,message){this.pullErrors[state]=message;this.pullError=this.pullErrors[this.adapters.view()]??null;}
+  pullsDue(state){
+    if(this.repo&&!this.entryVerify&&this.adapters.groupReadToken(this.repo.name)===null)return false;
+    return Boolean(!(this.readWake?.due>Date.now())&&this.root&&!this.pullLoading&&!this.rootPending()&&(this.entryRefreshing&&!this.entryAttempted||this.pulls[state]===null&&!this.pullErrors[state]));
+  }
+  loadPulls(...args){return loadRepositoryPage(this,...args);}
+  publishPull(pr,read,repo=this.repo?.name){return this.factOrder.publish(read,`${repo.toLowerCase()}#${pr.number}`,()=>own(pr));}
+  clearPublication(){this.repositoryPublication=new RepositoryPublication();}
+  reconcilePulls(values,previous=[]) {
+    const updates=new Map(values.filter(Boolean).map(pr=>[pr.number,pr])),moved=new Map();
+    const group=pr=>['open','draft'].includes(pr.state)?'open':'closed';
+    for(const old of previous.filter(Boolean)){const pr=updates.get(old.number);if(pr&&group(pr)!==group(old))moved.set(pr.number,pr);}
+    for(const state of VIEWS)for(const old of this.pulls[state]??[]){const pr=updates.get(old.number)??old;if(group(pr)!==state)moved.set(pr.number,pr);}
+    for(const state of VIEWS) {
+      const old=this.pulls[state];if(!old)continue;
+      this.pullDepth[state]=Math.max(this.pullDepth[state]??0,Math.ceil(old.length/PR_PAGE_SIZE));
+      const rows=old.map(pr=>updates.get(pr.number)??pr).filter(pr=>group(pr)===state),seen=new Set(rows.map(pr=>pr.number));
+      for(const pr of moved.values())if(group(pr)===state&&!seen.has(pr.number)) {
+        const index=rows.findIndex(row=>(Date.parse(row.createdAt)||row.number)<(Date.parse(pr.createdAt)||pr.number));
+        rows.splice(index<0?rows.length:index,0,pr);seen.add(pr.number);
+      }
+      this.pulls[state]=rows;
+    }
+    if(this.relatedPull&&updates.has(this.relatedPull.number))this.relatedPull=updates.get(this.relatedPull.number);
+    if(moved.size&&VIEWS.some(state=>this.pages[state].hasMore))this.webhookDirty=true;
+    return moved.size>0;
+  }
+  readEpoch(){try{return host.shared('custom.git.presentation-generation')??0;}catch{return 0;}}
+  online(frame){if(!this.on)return true;try{return (frame?.hosts??host.machines()).some(m=>m.name===this.on&&m.layout==='ready');}catch{return false;}}
+  reset({preserveRootRetry=false}={}) {
+    const retryingRoot=preserveRootRetry&&this.orphanReadRetries?.has('root');
+    this.orphanReadRetries=new Set(retryingRoot?['root']:[]);this.rootRetryAuthorized=false;
+    this.factOrder??=new PullFactsOrder();this.factOrder.reset();this.ciRevision=(this.ciRevision??0)+1;
+    this.repositoryPublication=new RepositoryPublication();
+    this.entrySeed=false;this.seedTabs={open:false,closed:false};this.entrySource=null;
+    this.entryRefreshing=false;this.entryAttempted=false;this.entryRootReady=false;this.entryVerify=false;
+    this.root=null;this.repo=null;this.counts=null;this.branch=null;
+    this.pulls={open:null,closed:null};this.pullsAt={open:0,closed:0};this.pullDepth={open:0,closed:0};
+    this.pages={open:{cursor:null,hasMore:false,expanded:false},closed:{cursor:null,hasMore:false,expanded:false}};
+    this.pageError=null;this.loadingState=null;this.appending=false;
+    this.relatedKey=null;this.relatedPull=null;this.relatedRequest=null;this.relatedRetry=null;
+    this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;
+    this.pullErrors={open:null,closed:null};this.pullError=null;this.pullLoading=false;this.pullRequest=null;
+    this.readWake=null;this.manualRead=null;this.fallbackRequest=null;this.webhookDirty=false;this.disclosureDemand=false;
+  }
+  snapshot() {
+    return {repository:true,on:this.on??null,root:this.root,repo:{...this.repo},seed:Boolean(this.entrySeed),seedTabs:{...this.seedTabs},
+      pulls:Object.fromEntries(VIEWS.map(state=>[state,this.pulls[state]?[...this.pulls[state]]:null])),counts:this.counts?{...this.counts}:null,
+      source:this.entrySource??null,pages:Object.fromEntries(VIEWS.map(state=>[state,{...this.pages[state]}])),pullDepth:{...this.pullDepth},pullsAt:{...this.pullsAt},
+      errors:{root:this.error,pulls:{...this.pullErrors},page:this.pageError?{...this.pageError}:null},
+      work:{root:Boolean(this.loading),page:Boolean(this.pullLoading),related:Boolean(this.relatedRequest),fallback:Boolean(this.fallbackRequest)}};
+  }
+  commit() {
+    if(this.repo&&VIEWS.some(state=>this.pulls[state]!==null))this.repositoryPublication.commit(this.snapshot());
+    return this.repositoryPublication.value;
+  }
+  remember() {
+    const source=this.adapters.presentationSource();
+    if(!source.memory||!this.repo||!this.root||this.context?.startsWith('tasks:')||this.repositoryGeneration!==source.generation)return;
+    const value=this.repositoryPublication.value;if(!value)return;
+    const id=JSON.stringify(['repository',this.on??null,this.repo.name.toLowerCase()]);
+    source.memory.set(id,value);source.memory.rememberFolder(this.entryCwd??this.root,this.on,this.repo.name);
+  }
+  restore(target,name) {
+    const saved=this.adapters.presentationSource().memory?.repository?.(target.on,name,source=>this.adapters.sourceCurrent(source));
+    if(!saved)return;
+    this.root??=saved.root??null;this.repo={...saved.repo};this.counts=saved.counts?{...saved.counts}:null;
+    this.pulls=Object.fromEntries(VIEWS.map(state=>[state,saved.pulls[state]?.map(pr=>retimePull(pr))??null]));
+    if(saved.pages)this.pages=Object.fromEntries(VIEWS.map(state=>[state,{...saved.pages[state]}]));
+    if(saved.pullDepth)this.pullDepth={...saved.pullDepth};
+    this.pullsAt={...saved.pullsAt??{open:0,closed:0}};
+    this.entrySeed=Boolean(saved.seed);this.seedTabs={...saved.seedTabs??{open:Boolean(saved.seed),closed:Boolean(saved.seed)}};
+    this.entrySource=saved.source??null;this.entryRefreshing=true;this.entryVerify=true;
+    this.repositoryPublication=new RepositoryPublication(this.snapshot());
+  }
+  refresh(cx,notify=true,frame) {
+    if(!sidebarPanelEnabled('changes')||this.adapters.beforeRefresh(cx))return;
+    const target=location(frame),{cwd,on}=target,context=folderKey(target);
+    if(context!==this.context) {
+      const retained=this.adapters.retainsDestination(target,context,this.repo?.name);
+      this.remember();
+      this.context=context;this.on=on;this.error=null;this.orphanReadRetries.clear();this.rootRetryAuthorized=false;
+      this.entryCwd=cwd;this.repositoryGeneration=this.adapters.presentationSource().generation;
+      this.rootRequest=null;this.loading=false;
+      this.adapters.enterContext(target,context,retained);
+      if(retained) {
+        this.root=null;this.factOrder.reset();this.pullRequest=null;this.pullLoading=false;
+        this.relatedRequest=null;this.relatedKey=null;this.webhookDirty=false;
+      } else {
+        this.adapters.resetRepository();
+        const name=this.adapters.cachedRepository(target,frame)??this.adapters.presentationSource().memory?.name?.(cwd,on);
+        this.restore(target,name);
+      }
+    }
+    if(this.error===ROOT_INTERRUPTED&&!this.rootRetryAuthorized)return;
+    if(!this.adapters.shown()||!cwd||this.loading||!this.online(frame))return;
+    this.rootRetryAuthorized=false;
+    const request=this.rootRequest={},epoch=this.readEpoch();
+    const current=()=>this.adapters.shown()&&this.readEpoch()===epoch&&this.online()&&sidebarPanelEnabled('changes')&&this.rootRequest===request&&this.context===context&&folderKey(location())===context;
+    this.loading=true;this.commit();if(notify)cx.notify();
+    request.task=cx.spawn(async view=>{
+      let completed=false;
+      try {
+        await Promise.resolve();
+        if(!current())return;
+        const top=await exec('git',['rev-parse','--show-toplevel'],{cwd,on,timeout:15000,read:true,current,sleep:ms=>view.sleep(ms)});
+        if(!current())return;
+        const abnormal=top.timed_out||top.timedOut||top.signal||top.code<0||top.code>=0x80000000;
+        const root=!abnormal&&top.code===0?top.stdout.trim():null;
+        const absent=!abnormal&&top.code===128&&/(?:^|\n)fatal: not a git repository(?:[ (:]|$)/i.test(top.stderr??'');
+        if(!root&&!absent)throw Error('Could not read repository; refresh to retry');
+        const retained=root&&this.adapters.retainsRoot(context,this.repo?.name);
+        if(!root||(root!==this.root&&!retained&&!this.entryRefreshing)) {
+          if(!root){this.adapters.presentationSource().memory?.folders?.delete(folderKey(target));this.adapters.forgetRepository(target);}
+          this.adapters.resetRepository({preserveRootRetry:true});
+        }
+        this.root=root;this.entryRootReady=Boolean(root);this.error=root?null:'Not a git repository';
+        if(root) {
+          const head=await exec('git',['symbolic-ref','--quiet','--short','HEAD'],{cwd,on,timeout:15000,read:true,current,sleep:ms=>view.sleep(ms)}).catch(error=>{if(error?.obsolete)throw error;return null;});
+          if(!current())return;
+          if(head&&!head.timed_out&&!head.timedOut&&!head.signal&&[0,1].includes(head.code))this.branch=head.code===0?head.stdout.trim()||null:null;
+          else this.error='Could not read branch; refresh to retry';
+        }
+        completed=!root||!this.error;
+      } catch(error) {
+        if(!error?.obsolete&&current())this.error='Could not read repository; refresh to retry';
+      } finally {
+        if(this.rootRequest===request) {
+          this.loading=false;
+          if(completed){this.orphanReadRetries.delete('root');if(this.root)this.adapters.syncSelection(view,true);}
+        }
+        this.commit();view.notify();
+      }
+    });
+  }
+}

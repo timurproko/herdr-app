@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {EntryAdapter,entryIdentity,entryKey,catchingUp} from '../src/plugins/git/mod/entry-adapter.js';
+import {recoverFrame,framePart} from '../src/plugins/git/mod/frame-recovery.js';
 
 const old=entryIdentity({cwd:'/repo',on:'pc2',terminal:'pc2/old',space:'s',tab:'old'});
 const next=entryIdentity({...old,terminal:'pc2/new',tab:'new'});
@@ -79,4 +80,37 @@ const follow=new EntryAdapter(()=>{continued++;if(continued===1)follow.request(c
 follow.request(cx);
 while(tasks.length)await Promise.all(tasks.splice(0));
 assert.equal(continued,2,'A completion wake inside a turn is not lost');
-console.log('PASS entry adapter coalesces one render-only wake, defers all controller work, completes after a single render and projects immutable context-safe busy feedback');
+// Strict entry-shell contract: exactly the two approved effect categories.
+// The builder gets frozen facts; any domain write, read scheduling, persistence
+// or notify during construction fails rather than being hidden by the shell.
+const allowedMarkers=new Set(['renderAttempt','renderRetryPending','reportedRenderError','renderComponent']);
+const contractJobs=[],effects=[];
+let category=null,inFrame=false,controllerRuns=0;
+const within=(name,fn)=>{const previous=category;category=name;try{return fn();}finally{category=previous;}};
+const owner=new Proxy({view:'open',shown:()=>true},{set(target,key,value){
+  assert.equal(category,'frame-recovery',`Unexpected render write ${String(key)}`);
+  assert.ok(allowedMarkers.has(key),`Non-instrumentation owner write ${String(key)}`);
+  effects.push({category,key});target[key]=value;return true;
+}});
+const contractCx={spawn(fn){
+  assert.ok(['frame-recovery','entry-wake'].includes(category),'Builder cannot schedule work');
+  effects.push({category,operation:'spawn'});
+  const task=fn(contractCx);contractJobs.push(task);return task;
+},notify(){assert.equal(inFrame,false,'Render cannot notify');},timer:{after(){throw Error('Healthy frame armed a retry timer');}}};
+const contractEntry=new EntryAdapter(()=>{assert.equal(inFrame,false);controllerRuns++;});
+const contractRender=()=>{
+  inFrame=true;
+  try{return within('frame-recovery',()=>recoverFrame(owner,contractCx,()=>framePart(owner,'panel',()=>within('builder',()=>{
+    within('entry-wake',()=>contractEntry.observe(next,published.identity,contractCx));
+    return catchingUp(published,next);
+  }))));}finally{inFrame=false;}
+};
+assert.equal(contractRender().refresh.disabled,true);
+assert.equal(controllerRuns,0);
+assert.deepEqual([...new Set(effects.map(effect=>effect.category))].sort(),['entry-wake','frame-recovery']);
+assert.equal(effects.filter(effect=>effect.category==='entry-wake').length,1);
+assert.equal(effects.filter(effect=>effect.category==='frame-recovery'&&effect.operation==='spawn').length,1);
+assert.equal(owner.renderAttempt,null);
+while(contractJobs.length)await Promise.all(contractJobs.splice(0));
+assert.equal(controllerRuns,1);
+console.log('PASS entry contract permits only unchanged frame instrumentation and one coalesced identity wake; controller work waits, one-render completion and immutable context-safe feedback hold');

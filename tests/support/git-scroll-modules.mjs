@@ -2,6 +2,9 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 const files={
+ './frame-recovery.js':'../../src/plugins/git/mod/frame-recovery.js',
+ './repository-controller.js':'../../src/plugins/git/mod/repository-controller.js',
+ './repository-pages.js':'../../src/plugins/git/mod/repository-pages.js',
  './task-reveal.js':'../../src/plugins/git/mod/task-reveal.js',
  './repository-disclosure.js':'../../src/plugins/git/mod/repository-disclosure.js',
  './row-presentation.js':'../../src/plugins/git/mod/row-presentation.js',

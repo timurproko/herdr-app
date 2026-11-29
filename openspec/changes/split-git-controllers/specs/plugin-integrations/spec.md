@@ -21,7 +21,7 @@ Git SHALL expose a context-qualified presentation in which pending read admissio
 - **AND** busy feedback and retained content reflect the admitted work without a one-frame idle gap
 
 ### Requirement: Consuming Git presentation has no controller effects
-Snapshot and row/list builders SHALL consume prepared facts without read demand, controller mutation, persistence, notifications or per-row live identity/authority lookups. Native render entry MAY only compare live folder/agent/machine/tab identity and record one coalesced controller-turn request on mismatch. Admission, reads, notices, retiming and provider demand SHALL run in that later turn. Mismatch frames SHALL use a pure busy catching-up projection.
+Builders SHALL consume prepared facts without read demand, controller mutation, persistence, notifications or per-row live authority lookups. Native entry SHALL allow only unchanged frame-recovery instrumentation and one coalesced controller-turn request on folder/agent/machine/tab mismatch. Admission, reads, notices, retiming and provider demand SHALL run later. Mismatch frames SHALL use a pure busy catching-up projection.
 
 #### Scenario: Repeated ordinary and coordinator consumption
 - **WHEN** the same prepared ordinary or coordinator presentation is drawn repeatedly with unchanged theme and geometry
@@ -31,7 +31,7 @@ Snapshot and row/list builders SHALL consume prepared facts without read demand,
 #### Scenario: A single mismatch render eventually completes
 - **WHEN** live context changes and the native entry renders once before any controller publication for that context
 - **THEN** the frame projects catching-up feedback without enabled Refresh or incompatible content, and records only one coalesced controller-turn request
-- **AND** that turn completes the required reads and publication without requiring another render, duplicate mismatch frames do not duplicate turns, and no read admission or other controller effect occurs inside render
+- **AND** that turn completes the required reads and publication without requiring another render, duplicate mismatch frames do not duplicate turns, and no read admission or other controller effect occurs inside render; unchanged frame-recovery instrumentation remains the only other allowed effect category
 
 #### Scenario: Selected remote repository
 - **WHEN** an ordinary frame selects a ready remote machine and evaluates synchronous webhook eligibility
