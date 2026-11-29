@@ -22,6 +22,17 @@ stay sanitized. Related focused tests are `fleet-read-failures`, `fleet-read-not
 These are synthetic transport/render-tree proofs, not native pixels or a live
 GitHub outage. No credentials, live server, app restart or deployment is needed.
 
+The hosted CI regression group also includes `fleet-git`, `fleet-missing-pulls`,
+`git-location`, `git-navigation-retention`, `git-panel-errors`, `pulls-pagination`
+and `sidebar-refresh`. Rebuild with `npm run build` before `git-location`, which
+checks the actual packaged controller. Deadline-aware fixtures now assert silent
+root/branch/footer/page recovery and exact retained pins/cursors, while real auth
+and repository refusals still exercise visible notices. Missing-PR diagnostic
+counts exclude the separate private debug sink. The 100-row render-budget fixture
+first asserts cold partial successes stay hidden, then settles that demand before
+measuring the unchanged mounted-row and element limits; warm deferred history
+keeps those rows without an immediate notice.
+
 ## Usage automatic-reset Settings presentation
 
 `node tests/usage-reset-model.test.mjs` covers readable known reset labels and

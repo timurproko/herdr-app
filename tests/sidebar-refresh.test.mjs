@@ -120,7 +120,7 @@ async function harness(feature, pluginOn = true) {
   const render = () => { rendering = true; try { return view.render(cx); } finally { rendering = false; } };
   return {view, cx, tasks, calls, timers, render,
     enablePlugin: value => { pluginOn = value; },
-    finishFeedback: () => { while(timers.length) { const timer=timers.shift();assert.equal(timer.ms,600);timer.fn(cx); } },
+    finishFeedback: () => { for(let i=0;i<timers.length;) { if(timers[i].ms===600){const [timer]=timers.splice(i,1);timer.fn(cx);}else i++; } },
     get notify() { return notify; },
     changeFolder: cwd => { place.cwd = cwd; },
     linkPull: number => { place.pullNumber = number; },
@@ -174,13 +174,14 @@ for (const feature of ['files', 'changes']) {
 }
 
 // Git refresh covers both independent jobs, including Open and Closed PR reads.
-for (const view of ['open', 'closed']) for (const fail of [false, true]) {
+for (const view of ['open', 'closed']) for (const fail of [false, 'transport', 'auth']) {
   const h = await harness('changes');
   h.showGit();h.button();await Promise.all(h.tasks.splice(0));
   h.view.view = view;
   h.view.pulls[view]??=[]; // A real loaded page, not a timestamp masking null data.
   h.view.pullsAt[view] = Date.now();
   h.view.commitRepository(); // Publish the simulated loaded tab before refreshing it.
+  const rows=h.view.pulls[view],counts=h.view.counts,page=h.view.pages[view];
   const pending = h.hold('gh');
   h.button().attrs.on_click[0]({}, h.cx);
   state(h.button(), true);
@@ -192,11 +193,15 @@ for (const view of ['open', 'closed']) for (const fail of [false, true]) {
   const count = h.calls.length;
   h.button().attrs.on_click[0]({}, h.cx);
   assert.equal(h.calls.length, count);
-  if (fail) pending.reject(new Error('network failed'));
+  if (fail) pending.reject(new Error(fail==='transport'?'connection reset by peer':'HTTP 401: Bad credentials'));
   else pending.resolve({code:0,stdout:JSON.stringify({data:{repository:{open:{totalCount:0},closed:{totalCount:0},pullRequests:{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}}}}})});
   await h.view.pullRequest.task;
   state(h.button(), true);assert.equal(h.progress(),undefined,'Completion stops the line while disabled feedback remains static');h.finishFeedback();state(h.button(), false);
-  if (fail) assert.ok(h.view.pullError);
+  if(fail) {
+    assert.equal(h.view.pulls[view],rows);assert.equal(h.view.counts,counts);assert.equal(h.view.pages[view],page);
+    if(fail==='auth')assert.match(h.view.pullError,/sign in|Sign in/);
+    else {assert.equal(h.view.pullError,null);assert.ok(h.view.readWake);assert.ok(h.timers.some(timer=>timer.ms!==600),'Quiet recovery uses its own deadline, not the visual minimum');}
+  }
   else assert.ok(h.calls.some(([cmd, args]) => cmd === 'gh' && args.some(a=>a.includes(`states:${view === 'closed' ? '[CLOSED,MERGED]' : '[OPEN]'}`))));
 }
 // Context changes and automatic TTL loads may begin inside render, where native

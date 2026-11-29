@@ -8,7 +8,7 @@ const source=(n,historical=true,r=repo)=>({url:url(n,r),task:`private-task-${n}`
 const context={scope:'home',machine:'pc2',links:[source(36),source(37),source(38)]};
 const missing=n=>({code:1,stderr:`GraphQL: Could not resolve to a PullRequest with the number of ${n}. (repository.pullRequest)`});
 const found=(n,r=repo)=>({code:0,stdout:JSON.stringify({number:n,url:url(n,r),title:`PR ${n}`,state:'MERGED',mergedAt:new Date(now-1000).toISOString(),labels:[],statusCheckRollup:[]})});
-const results=new Map([[key(36),missing(36)],[key(37),{code:1,stderr:'HTTP 404: Not Found'}],[key(38),found(38)]]),calls=[],logs=[],jobs=[];
+const results=new Map([[key(36),missing(36)],[key(37),{code:1,stderr:'HTTP 404: Not Found'}],[key(38),found(38)]]),calls=[],logs=[],debugLogs=[],jobs=[];
 const cx={notify(){},spawn:fn=>jobs.push(Promise.resolve().then(()=>fn(cx))),timer:{after(){}, every(){throw Error('No new timer');}}};
 const tick=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
 const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
@@ -20,11 +20,12 @@ const host={run(){throw Error('No worker action');},exec:async(cmd,args,options)
  const value=results.get(k);assert.ok(value,`Missing fixture ${k}`);if(value instanceof Error)throw value;return value;
 }};
 host.exec=legacyTargetResponses(host.exec);
-const load=(log=line=>logs.push(line))=>loadMod({host,modules:{'presentations.js':'src/plugins/git/mod/presentations.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','plugins.js':{sidebarPanelEnabled:()=>enabled,pluginPullContext:()=>context,pluginEvent(){}},'location.js':{location:()=>({space:'coordinator'})}},globals:{Date:class extends Date{static now(){return now;}},console:{log}},entry:'export {AggregatePulls} from "./aggregate.js";export {gitReads} from "./pulls.js";'});
-const {AggregatePulls,gitReads}=await load();let a=new AggregatePulls({shown:()=>shown});
+const load=(log=line=>line.startsWith('[custom-changes:debug] ')?debugLogs.push(line):logs.push(line))=>loadMod({host,modules:{'presentations.js':'src/plugins/git/mod/presentations.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','plugins.js':{sidebarPanelEnabled:()=>enabled,pluginPullContext:()=>context,pluginEvent(){}},'location.js':{location:()=>({space:'coordinator'})}},globals:{Date:class extends Date{static now(){return now;}},console:{log}},entry:'export {AggregatePulls} from "./aggregate.js";export {gitReads,readFailureKind} from "./pulls.js";'});
+const {AggregatePulls,gitReads,readFailureKind}=await load();let a=new AggregatePulls({shown:()=>shown});
 const reads=k=>calls.filter(c=>c===k).length;
 const silent=()=>{for(const state of ['open','closed'])assert.equal(a.readNotice(repo,state),null);};
 a.sync(cx);await drain();silent();assert.deepEqual(Array.from(a.rows('closed'),pr=>pr.number),[38]);assert.equal(a.counts().closed,1);assert.equal(logs.length,2);assert.equal(identityReads,0);
+assert.ok(debugLogs.some(line=>line.includes('Could not resolve to a PullRequest')),'Full missing-resource failure evidence stays in the separate private debug sink');
 assert.equal(logs[0],'[custom-changes] task PR not found: example/crew #36');assert.ok(!logs.join('\n').includes('private-task'));
 for(let i=0;i<3;i++){a.refresh(cx);a.invalidate(repo);a.pump(cx);await drain();}
 shown=false;a.sync(cx);shown=true;a.sync(cx);await drain();
@@ -66,8 +67,14 @@ const failures=[
 ];
 for(const [i,[failure,kind]]of failures.entries()){
  const n=100+i;context.links=[source(n)];results.set(key(n),failure);a.sync(cx);await drain();
- if(kind==='rate') {assert.equal(a.entries.get(key(n)).error,null);assert.equal(a.readNotice(repo,'closed'),null);now+=900001;a.readWake=null;continue;}
- assert.equal(a.entries.get(key(n)).error.kind,kind);assert.ok(a.readNotice(repo,'closed'));const before=reads(key(n));a.refresh(cx);await drain();assert.equal(reads(key(n)),before+1);
+ const entry=a.entries.get(key(n));assert.equal(entry.missing??false,false,'An ambiguous failure never becomes cached absence');
+ if(readFailureKind(failure)) {
+  assert.equal(entry.error,null);assert.equal(a.readNotice(repo,'closed'),null);assert.ok(entry.deferred?.quiet);
+  const before=reads(key(n));a.pump(cx);await drain();assert.equal(reads(key(n)),before,'Transient failure waits for its deadline instead of hot-looping');
+  now=entry.deferred.retryAt+1;a.readWake=null;continue;
+ }
+ assert.equal(entry.error.kind,kind);assert.equal(Boolean(a.readNotice(repo,'closed')),Boolean(entry.error.message));
+ const before=reads(key(n));a.refresh(cx);await drain();assert.equal(reads(key(n)),before+1);
 }
 // Missing replies from obsolete hidden/disabled/superseded contexts cannot log
 // or poison the module-session cache for a later legitimate read.

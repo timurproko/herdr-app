@@ -7,8 +7,8 @@ import {ordinaryContent} from './support/git-scroll.mjs';
 const raw=(n,state='OPEN')=>({number:n,url:`https://github.com/owner/repo/pull/${n}`,title:`PR ${n}`,state,isDraft:false,headRefOid:`sha-${n}`,createdAt:new Date(1700000000000+n*1000).toISOString(),mergedAt:state==='MERGED'?new Date().toISOString():null,closedAt:state==='OPEN'?null:new Date().toISOString(),labels:{nodes:[{name:'label',color:'840479'}]},author:{login:'fixture'},body:'- [x] done'});
 async function harness() {
  const data=new Map([...Array.from({length:50},(_,i)=>raw(i+1)),...Array.from({length:30},(_,i)=>raw(i+51,'MERGED')),raw(908)].map(pr=>[pr.number,pr]));
- const calls=[],jobs=[],timers=[];let hold=null,failed=false,shown=true,enabled=true;
- const h=await rowHarness({host:{layout:()=>({id:'panel',hidden:!shown,children:[{id:'panel-body',active:'changes'}]}),exec:async(_cmd,args,options)=>{
+ const calls=[],jobs=[],timers=[];let hold=null,failed=false,shown=true,enabled=true,now=Date.now();
+ const h=await rowHarness({globals:{Date:class extends Date{static now(){return now;}}},host:{layout:()=>({id:'panel',hidden:!shown,children:[{id:'panel-body',active:'changes'}]}),exec:async(_cmd,args,options)=>{
   assert.equal(options.env.GH_REPO,'owner/repo');const query=args.find(a=>a.startsWith('query='));calls.push(args);
   const failure=typeof failed==='function'?failed(query):failed?{code:1,stderr:'connection refused'}:null;
   if(failure)return failure;
@@ -26,7 +26,7 @@ async function harness() {
  const cx={...h.cx,timer:{after:(ms,fn)=>timers.push({ms,fn})},spawn(fn){jobs.push(fn(cx));}};
  const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));for(let i=0;i<30;i++)await Promise.resolve();};
  h.panel.aggregate=null;h.panel.repo.owner='owner';
- return {...h,cx,data,calls,timers,drain,hold(){return hold={};},fail(value){failed=value;},hide(){shown=false;},disable(){enabled=false;}};
+ return {...h,cx,data,calls,timers,drain,setTime:at=>{now=at;},hold(){return hold={};},fail(value){failed=value;},hide(){shown=false;},disable(){enabled=false;}};
 }
 for(const state of ['open','closed']) {
  const h=await harness(),v=h.panel;v.view=state;
@@ -35,7 +35,7 @@ for(const state of ['open','closed']) {
  assert.equal(v.counts.open,51);assert.equal(v.counts.closed,30);
  assert.ok(v.pulls[state].every(pr=>pr.labels[0].name==='label' && pr.checks.label==='1/1'));
  const loaded=v.pulls[state];
- h.fail(true);v.morePulls(state,h.cx);await h.drain();assert.equal(v.pulls[state],loaded);assert.ok(v.pageError);assert.equal(v.pages[state].cursor,'10');
+ h.fail(()=>({code:1,stderr:'HTTP 404: Not Found'}));v.morePulls(state,h.cx);await h.drain();assert.equal(v.pulls[state],loaded);assert.match(v.pageError.message,/not found/);assert.equal(v.pages[state].cursor,'10');
  h.fail(false);v.morePulls(state,h.cx);v.morePulls(state,h.cx);await h.drain();
  assert.equal(v.pulls[state].length,20);assert.equal(v.pages[state].cursor,'20');assert.equal(v.pages[state].expanded,true);
  v.agentPull=state==='open'?5:55;
@@ -45,6 +45,18 @@ for(const state of ['open','closed']) {
  v.morePulls(state,h.cx);await h.drain();v.morePulls(state,h.cx);await h.drain();
  if(state==='closed') {assert.equal(v.pages[state].hasMore,false);const done=h.calls.length;v.morePulls(state,h.cx);await h.drain();assert.equal(h.calls.length,done);}
  assert.ok(h.calls.every(args=>!args.some(a=>a.startsWith('query=')&&a.includes('totalCount')&&!a.includes('pullRequests(first:'))),'Complete page totals do not start separate count reads');
+}
+// A transient append retains the exact page and retries silently at its deadline.
+for(const state of ['open','closed']) {
+ const h=await harness(),v=h.panel;v.view=state;v.loadPulls(state,h.cx,true);await h.drain();
+ const rows=v.pulls[state],counts=v.counts,page=v.pages[state];
+ h.fail(true);v.morePulls(state,h.cx);await h.drain();
+ assert.equal(v.pulls[state],rows);assert.equal(v.counts,counts);assert.equal(v.pages[state],page);assert.equal(v.pageError,null);assert.equal(v.pullError,null);
+ assert.ok(v.readWake);const deadline=v.readWake.due,wake=h.timers.at(-1),before=h.calls.length;
+ v.morePulls(state,h.cx);await h.drain();assert.equal(h.calls.length,before,'Repeated append demand cannot bypass backoff');
+ h.fail(false);h.setTime(deadline);wake.fn(h.cx);await h.drain();
+ assert.equal(v.pulls[state].length,20);assert.equal(v.pages[state].cursor,'20');assert.equal(v.pageError,null);
+ const recovered=h.calls.length;wake.fn(h.cx);await h.drain();assert.equal(h.calls.length,recovered,'A consumed wake cannot append twice');
 }
 {
  const h=await harness(),v=h.panel;v.view='closed';v.loadPulls('closed',h.cx,true);await h.drain();
