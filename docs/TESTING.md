@@ -710,12 +710,19 @@ change the existing elevated-SSH refusal.
 
 `tests/trello-output-acl.test.mjs` exercises the real Trello-only installer,
 canonical ACL implementation and owned launcher writer on disposable Windows
-storage: install/update/rollback, user ownership/protected output directories,
+storage: install/update, user ownership/protected output directories,
 runtime/help, records/backups, untouched private bytes/shared ancestor ACLs, and
 unsafe/hard-linked output refusal before publication. It observes real empty
 replacement files before their first content write. This is current-token proof,
 not an elevated-write/normal-read result, and does not establish that generic
 full-deployment output already satisfies the stricter Trello-only checks.
+`tests/trello-output-rollback-acl.test.mjs` separately audits real rollback ACLs
+and every empty rollback replacement before its first content write. Its real
+install/update setup retains production checks, while their per-write observer
+already runs in the install/update entry. Rollback also restores exact prior
+runtime/help, launcher, ownership and journal bytes. This avoids duplicating
+expensive live write instrumentation in one oversized process, preserving all
+operation coverage and the unchanged 180-second per-entry timeout.
 `tests/trello-output-chain.test.mjs` adds real installer and rollback refusals for
 a broad grant on a non-immediate runtime ancestor, inheritance enabled on owned
 runtime/backup directories, and an unsafe shared bookkeeping parent. It checks

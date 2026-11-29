@@ -15,12 +15,13 @@ else{
   function audit(){const files=[ownedRoot,backup,bin].flatMap(base=>[base,...fs.readdirSync(base,{recursive:true}).map(rel=>path.join(base,rel))]);files.push(...['trello-runtime.json','trello-launchers.json'].map(name=>path.join(home,'.customizations',name)));assertAcls(files);assert.deepEqual(fs.readFileSync(store.file('credentials')),privateBytes);assert.deepEqual(inspectMany(shared).map(facts=>facts.sddl),sharedSddl,'Shared ancestors must not be chmod/ACL repaired');}
   audit();
   const changed=structuredClone(p);changed.files['lib/trello/help.cjs']=Buffer.from(Buffer.from(changed.files['lib/trello/help.cjs'],'base64').toString()+'\n// disposable update\n').toString('base64');changed.revision=installer.revision(changed.files);
-  await installer.install(home,changed,{bin});audit();await installer.rollback(home);audit();
+  await installer.install(home,changed,{bin});audit();
+  // Real rollback ACL auditing has its own entry and protected-write observer.
   const target=path.join(ownedRoot,'lib/trello/help.cjs'),sddl=inspect(target).sddl,before=fs.readFileSync(target),journals=fs.readdirSync(backup);
   try{powershell("$a=[Security.AccessControl.FileSecurity]::new();$a.SetSecurityDescriptorSddlForm((Get-Acl -LiteralPath $env:TRELLO_PRIVATE_PATH).Sddl,[Security.AccessControl.AccessControlSections]::Access);$a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new('S-1-1-0'),'Read','Allow'));[IO.File]::SetAccessControl($env:TRELLO_PRIVATE_PATH,$a)",target);const unsafe=inspect(target).sddl;await assert.rejects(installer.install(home,p,{bin}),{code:'RUNTIME_CONFLICT'});assert.equal(inspect(target).sddl,unsafe);assert.deepEqual(fs.readFileSync(target),before);assert.deepEqual(fs.readdirSync(backup),journals);}finally{restoreDacl(target,sddl);}
   const link=path.join(root,'hardlink');fs.linkSync(target,link);try{await assert.rejects(installer.install(home,p,{bin}),{code:'RUNTIME_CONFLICT'});assert.deepEqual(fs.readdirSync(backup),journals);}finally{fs.unlinkSync(link);}
   assert.ok(observation.writes>0,'Actual empty transaction files must be observed before content writes');
-  console.log('PASS: real protected runtime/help/launchers, records/backups and created directories survive install/update/rollback; private bytes and shared ACLs unchanged; unsafe and hard-linked output refuses before publication');
+  console.log('PASS: real protected runtime/help/launchers, records/backups and created directories survive install/update; private bytes and shared ACLs unchanged; unsafe and hard-linked output refuses before publication');
   console.log('Token context: '+JSON.stringify({...tokenFacts(),twoTokenProof:false}));
  }finally{observation.restore();fs.rmSync(root,{recursive:true,force:true});}
 }
