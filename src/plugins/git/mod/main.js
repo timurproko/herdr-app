@@ -7,7 +7,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, headerTools, reveal, subtleActionFill, refreshButton, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
+import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
 import { exec, hc, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import { AgentLinks } from './agent-links.js';
@@ -25,7 +25,7 @@ import { headerTool, contextMenu } from './panel-kit.js';
 import { changePanel } from './panel-state.js';
 import { sidebarPanelEnabled } from './plugins.js';
 import { sidebarTitle } from './sidebar-title.js';
-import { stageLabels, REPO_ARGS, countArgs, parseCounts, agentPullNumber, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readPullPage, readTargetPulls, rememberPull, retimePull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, PullFactsOrder, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
+import { MANAGED_STAGES, stageLabels, REPO_ARGS, countArgs, parseCounts, agentPullNumber, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readPullPage, readTargetPulls, rememberPull, retimePull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, PullFactsOrder, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
 
 const VIEWS = ['open', 'closed'];
 const VIEW_KEY = 'custom.git.view';
@@ -1030,13 +1030,13 @@ export default class Changes extends View {
     };
     // Do not send inert conditional builders across the native bridge for
     // every visible/probe verdict. Keep the same elements and interactions.
-    if(!probe&&role&&!available)element.opacity(0.45).cursor_default().accessibility_label(reason);
+    if(!probe&&role&&!available)element.opacity(0.45).cursor_default().accessibility_label(`${descriptor.verdictCaption?`${descriptor.verdictCaption}. `:''}${reason}`);
     if(interactive)element.on_mouse_down('left',(event,cx)=>{
       cx.stop_propagation();
       if(available)this.agentPress={number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()};
     }).on_click(activate);
     if(interactive&&(!role||available))element.role('button').tab_index(0)
-      .accessibility_label(role?`Open ${role==='review'?'reviewer':'build agent'} for ${repo} #${pr.number}`:`Open pull request #${pr.number}`)
+      .accessibility_label(`${descriptor.verdictCaption?`${descriptor.verdictCaption}. `:''}${role?`Open ${role==='review'?'reviewer':'build agent'} for ${repo} #${pr.number}`:`Open pull request #${pr.number}`}`)
       .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){this.agentPress=null;activate(event,cx);}})
       .cursor_pointer().hover(s=>s.bg(subtleActionFill(t))).focus(s=>s.bg(subtleActionFill(t)));
     return element;
@@ -1047,26 +1047,29 @@ export default class Changes extends View {
     return zoom>0?zoom:1;
   }
 
+  stageBoxStyle() {
+    const look=this.agentPresentation?.settings??settings();
+    return JSON.stringify([look.zoom>0?look.zoom:1,look.ui_font_family??'',look.ui_font_size??'',U.meta]);
+  }
+
   stageBoxWidth() {
-    return this.stageBoxWidths?.get(this.renderZoom())??0;
+    return this.stageBoxWidths?.get(this.stageBoxStyle())??0;
   }
 
   stageBoxProbe() {
-    const zoom=this.renderZoom();
+    const zoom=this.renderZoom(),style=this.stageBoxStyle();
     this.stageBoxWidths??=new Map();
-    if(this.stageBoxWidths.has(zoom))return null;
-    // crew.round accepts safe integers below MAX_SAFE_INTEGER: at most 16
-    // digits. Use a valid widest-digit round, not the currently visible round.
-    // Measure intrinsic text only: an allocated/stretch width made the old
-    // common boxes too wide. No extra minimum beyond the existing 6px padding.
-    const captions=['Build 8888888888888888','Review','Approved','Changes requested'];
-    return h_flex().id(`pr-stage-box-probes-${zoom}`).absolute().left(0).top(0).w(0).h(0).overflow_hidden().invisible()
-      .child(v_flex().id(`pr-stage-box-measure-${zoom}`).flex_none().items_start().text_size(U.meta).line_height('18px')
+    if(this.stageBoxWidths.has(style))return null;
+    // Only actual stages and normal rounds set the common width. Verdicts
+    // and rare huge rounds must never reserve space in every other PR row.
+    const captions=[...MANAGED_STAGES.map(stage=>stage.name),...Array.from({length:98},(_,i)=>`Build ${i+2}`)];
+    return h_flex().id(`pr-stage-box-probes-${style}`).absolute().left(0).top(0).w(0).h(0).overflow_hidden().invisible()
+      .child(v_flex().id(`pr-stage-box-measure-${style}`).flex_none().items_start().text_size(U.meta).line_height('18px')
         .children(captions.map(caption=>div().h(18).px(6).flex_none().whitespace_nowrap().child(caption)))
         .on_size_change((size,cx)=>{
-          if(!(size.width>0)||this.renderZoom()!==zoom||!this.shown())return;
-          if(this.stageBoxWidths.get(zoom)===size.width/zoom)return;
-          this.stageBoxWidths.set(zoom,size.width/zoom);
+          if(!(size.width>0)||this.stageBoxStyle()!==style||!this.shown())return;
+          if(this.stageBoxWidths.get(style)===size.width/zoom)return;
+          this.stageBoxWidths.set(style,size.width/zoom);
           if(this.stageBoxWidths.size>8)this.stageBoxWidths.delete(this.stageBoxWidths.keys().next().value);
           cx.notify();
         }));
@@ -1075,18 +1078,38 @@ export default class Changes extends View {
   stageChip(t,pr,interactive=true,probe=false,descriptor=this.stageDescriptor(pr)) {
     if(!descriptor)return null;
     const color=pr.stage==='approved'?t.ansi2:descriptor.role==='review'?t.ansi5:t.ansi3;
+    const width=this.stageBoxWidth(),caption=descriptor.label.name;
+    const text=div().h(18).min_w(0).overflow_hidden().whitespace_nowrap().child(caption);
     const element=div().id(`${probe?'probe-':interactive?'':'swap-'}pr-stage-${pr.key??pr.number}`)
-      .h(18).min_w(this.stageBoxWidth()).px(6).flex_none().flex().items_center().justify_center().rounded(U.insetRadius)
-      .bg(t.raised).text_color(color).text_size(U.meta).overflow_hidden()
-      .child(div().h(18).min_w(0).overflow_hidden().whitespace_nowrap().child(descriptor.label.name));
-    return this.stageInteraction(element,t,pr,interactive,probe,descriptor);
+      .h(18).w(width||12).px(6).flex_none().flex().items_center().justify_center().rounded(U.insetRadius)
+      .bg(t.raised).text_color(color).text_size(U.meta).overflow_hidden();
+    // Rare long rounds use the existing caption element, not a hidden probe.
+    // Measure its intrinsic width while the fixed parent clips the overflow.
+    if(descriptor.round>99&&!probe){
+      const style=this.stageBoxStyle(),zoom=this.renderZoom(),key=`${style}\0${caption}`;
+      text.id(`${interactive?'':'swap-'}pr-stage-caption-${pr.key??pr.number}-${JSON.stringify([style,caption])}`)
+        .flex_none().on_size_change((size,cx)=>{
+        if(this.stageBoxStyle()!==style||!this.shown()||!(size.width>0))return;
+        this.stageCaptionWidths??=new Map();
+        if(this.stageCaptionWidths.get(key)===size.width/zoom)return;
+        this.stageCaptionWidths.set(key,size.width/zoom);
+        if(this.stageCaptionWidths.size>64)this.stageCaptionWidths.delete(this.stageCaptionWidths.keys().next().value);
+        cx.notify();
+      });
+      if(this.stageCaptionWidths?.get(key)>width-12)element.justify_start().tooltip(caption);
+    }
+    return this.stageInteraction(element.child(text),t,pr,interactive,probe,descriptor);
   }
 
   verdictChip(t,pr,id,caption,interactive,probe) {
     const descriptor=this.stageDescriptor({...pr,stage:'approved'});
-    const element=div().id(id).h(18).min_w(this.stageBoxWidth()).px(6).rounded(U.insetRadius).bg(t.raised)
-      .whitespace_nowrap().text_size(U.meta).text_center().text_color(pr.review==='approved'?t.ansi2:t.ansi1).child(caption);
-    return this.stageInteraction(element,t,pr,interactive,probe,{...descriptor,verdict:pr.review});
+    // Verdict policy stays isolated: natural-width in the left run, never a
+    // stage-width input. Only the shortened Changes caption adds a full hint.
+    const short=pr.review==='changes';
+    const element=div().id(id).h(18).min_w(0).px(6).rounded(U.insetRadius).bg(t.raised)
+      .whitespace_nowrap().text_size(U.meta).text_center().text_color(pr.review==='approved'?t.ansi2:t.ansi1).child(short?'Changes':caption);
+    if(short&&!probe)element.tooltip(caption);
+    return this.stageInteraction(element,t,pr,interactive,probe,{...descriptor,verdict:pr.review,verdictCaption:short?caption:null});
   }
 
   agentButton(t, pr, interactive = true) {
@@ -1310,12 +1333,13 @@ export default class Changes extends View {
           .child(div().flex_none().whitespace_nowrap().underline().child(pr.checks.label));
       }}] : []),
       ...(pr.review ? [{kind:'review', measureKey:`${pr.review}\0${this.stageBoxWidth()}`,  scopedTooltip:true, render:(_short, probe) => this.verdictChip(t,pr,groupId('review',probe),presentation.review,!ghost&&!probe,probe)}] : []),
-      ...(labels.length ? [{kind:'labels', trailing:true, scopedTooltip:Boolean(stage), tooltip:labelNames, omitted:presentation.omittedLabels, measureKey:`${presentation.labelKey}\0${this.stageBoxWidth()}`,  render:(_short, probe, tooltip) => h_flex().id(groupId('labels', probe)).min_w(0).h(18).gap(4).items_center().justify_end().overflow_hidden()
+      ...(labels.length ? [{kind:'labels', trailing:true, scopedTooltip:Boolean(stage), tooltip:labelNames, omitted:presentation.omittedLabels, measureKey:`${presentation.labelKey}\0${this.stageBoxWidth()}`,  render:(_short, probe, tooltip) => h_flex().id(groupId('labels', probe)).min_w(0).pr(TRAILING.slot/2).gap(4).items_center().justify_end().overflow_hidden()
         .children(labels.map((label,index)=>label.stage?this.stageChip(t,pr,!ghost&&!probe,probe,stage):this.labelPill(t,label,`${groupId('label',probe)}-${index}`)
-          .when(Boolean(stage&&!probe&&tooltip),el=>el.tooltip(tooltip))))}] : []),
+          .when(Boolean(stage&&!probe&&tooltip),el=>el.tooltip(stage.round>99?`${stage.label.name}\n${tooltip}`:tooltip))))}] : []),
     ], ['review', 'labels']);
-    // Spaces' row padding (8) minus its trailing pill margin (5) leaves 3px inside the highlight.
-    return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(3).py(6).gap(U.gap).items_start().rounded(U.radius)
+    // Targets end on the shared rail; half-slot label-group padding puts
+    // the stage's right edge on that rail's icon centre instead.
+    return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(trailingInset(U.insetControl,LIST_INSET)).py(6).gap(U.gap).items_start().rounded(U.radius)
       .when(!ghost, el => el.cursor_pointer().role('button').accessibility_label(presentation.accessibility)
         .hover(s => s.bg(t.hover)).on_click(() => this.openPull(pr))
         .on_mouse_down('right', (_event, cx) => { cx.stop_propagation(); this.showPullMenu(pr, cx); })
@@ -1515,8 +1539,8 @@ export default class Changes extends View {
       .on_mouse_down('left',(_event,cx)=>cx.stop_propagation()).on_click((_event,cx)=>cx.stop_propagation())
       .children(retained.snapshot.backdrop.map(item=>div().id(`pin-origin-${item.key}`).absolute().left(LIST_INSET).right(LIST_INSET).top(item.top).h(item.height)
         .when(Boolean(swap&&item.key===retained.snapshot.originKey),el=>el.invisible())
-        .child(item.row?this.pullRow(t,item.row,true):item.header?sidebarSectionHeader(t,{id:`pin-origin-header-${item.repo}`,label:item.repo,open:!item.folded,trailingSize:U.insetControl,trailingInset:3,children:[
-          div().flex_1().min_w(0).truncate().child(item.repo),sidebarNumericSlot(t,`pin-origin-count-${item.repo}`,String(item.count??0),{gap:U.gap,trailingSize:U.insetControl}),
+        .child(item.row?this.pullRow(t,item.row,true):item.header?sidebarSectionHeader(t,{id:`pin-origin-header-${item.repo}`,label:item.repo,open:!item.folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
+          div().flex_1().min_w(0).truncate().child(item.repo),sidebarNumericSlot(t,`pin-origin-count-${item.repo}`,String(item.count??0),{centered:true}),
         ]}):div().px(8).py(4).text_size(U.meta).text_color(t.ansi1).child(item.error??''))))
       .when(Boolean(swap),el=>el.child(this.swapOverlay(t,swap)));
     return v_flex().id('pulls-body').relative().flex_1().min_h(0).overflow_hidden()
@@ -1684,9 +1708,9 @@ export default class Changes extends View {
 
   repositoryHeader(t,repo,scope,count,loading=false) {
     const folded=this.foldedRepositories.has(repo);
-    return sidebarSectionHeader(t,{id:`task-repo-header-${repo}`,label:repo,open:!folded,trailingSize:U.insetControl,trailingInset:3,children:[
+    return sidebarSectionHeader(t,{id:`task-repo-header-${repo}`,label:repo,open:!folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
       this.repositoryNameLabel(repo,scope),
-      sidebarNumericSlot(t,`task-repo-count-${repo}`,String(count),{gap:U.gap,trailingSize:U.insetControl})
+      sidebarNumericSlot(t,`task-repo-count-${repo}`,String(count),{centered:true})
         .accessibility_label(`${count} ${this.view} pull requests${loading?' (loading)':''}`)
         .when(loading,el=>el.tooltip(`Count loading; showing ${count}`)),
     ]}).cursor_pointer().hover(s=>s.bg(t.selected)).on_click((_e,cx)=>{
@@ -1915,7 +1939,7 @@ export default class Changes extends View {
             onClick:(_e,view)=>{if(aggregate.context?.scope===scope && !aggregate.busy) {this.webhooks?.retryNow();this.notices?.retryNow();aggregate.refresh(view);}}}))
           .child(panelPin(t,{id:'git-pin',enabled:this.headerHovered}))
           .child(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}))))
-      .child(h_flex().id('git-views').h(40).flex_none().px(4).gap(2).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().id('git-views').h(40).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
         .child(this.segment(t,'git-view-open','Open',this.view==='open',view=>this.setView('open',view)))
         .child(this.segment(t,'git-view-closed','Closed',this.view==='closed',view=>this.setView('closed',view)))
         .child(div().flex_1()).child(this.disclosureButton(t)))
@@ -2089,7 +2113,7 @@ export default class Changes extends View {
           .child(panelPin(t,{id:'git-pin',enabled:this.headerHovered}))
           .child(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: this.headerHovered, onClick: () => changePanel({open:false}) }))))
       .child(v_flex().id('git-panel-body').relative().flex_1().min_h(0)
-      .child(h_flex().id('git-views').h(40).flex_none().px(4).gap(2).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().id('git-views').h(40).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
         .child(this.segment(t, 'git-view-open', 'Open', this.view === 'open', cx => this.setView('open', cx)))
         .child(this.segment(t, 'git-view-closed', 'Closed', this.view === 'closed', cx => this.setView('closed', cx)))
         .child(div().flex_1()).child(this.disclosureButton(t)))

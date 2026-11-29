@@ -145,7 +145,7 @@ compact.render = () => duringRender(() => { const before = width; width = 44; co
 compact.render();
 const updateBody = duringRender(() => settings.view.updates(theme));
 assert.equal(find(updateBody, 'st-plugin-updates'), undefined, 'no separate Plugins section');
-assert.equal(updateBody.kids.at(-2).attrs.id[0], 'st-row-herdr-app-plugins aaaaaaa', 'the fourth native-style row follows Custom with the verified installed bundle revision');
+assert.equal(updateBody.kids.at(-2).attrs.id[0], 'st-row-herdr-plugins aaaaaaa', 'the fourth native-style row follows Custom with the verified installed bundle revision');
 assert.ok(updateBody.kids.at(-1).kids.includes('Herdr looks for both every hour and tells you in the corner. herdr-core runs your terminals, so they keep running through its updates.'), 'native explanation remains immediately below all four rows');
 assert.ok(find(updateBody, 'st-update-plugins').kids.includes('Check now'), 'current plugin row offers Check now');
 const settingsEntry = () => {
@@ -171,7 +171,7 @@ const installedSnapshot = store.get(KEY);
 for (const revision of [null, 'c'.repeat(40), null]) {
   store.set(KEY, { ...installedSnapshot, revision });
   const rows = captureUpdateRows();
-  assert.equal(rows[3].title, revision ? `herdr-app-plugins ${revision.slice(0, 7)}` : 'herdr-app-plugins', 'plugins follows the verified installed projection, including invalidation');
+  assert.equal(rows[3].title, revision ? `herdr-plugins ${revision.slice(0, 7)}` : 'herdr-plugins', 'plugins follows the verified installed projection, including invalidation');
 }
 store.set(KEY, installedSnapshot);
 settings.render();
@@ -191,7 +191,7 @@ for (const test of nativeCases) {
   nativeStatus = test.status;
   const rows = captureUpdateRows();
   assert.equal(rows.length, 4, test.name);
-  assert.equal(rows[3].title, `herdr-app-plugins ${next.revision.slice(0, 7)}`);
+  assert.equal(rows[3].title, `herdr-plugins ${next.revision.slice(0, 7)}`);
   for (const row of rows) {
     assert.match(row.description, /[^.]\.$/, `${test.name}: ${row.title}`);
     assert.doesNotMatch(row.description, /\.\./, `${test.name}: ${row.title}`);
@@ -284,7 +284,7 @@ for (const native of [false, true]) for (const custom of [false, true]) for (con
   assert.deepEqual(markers().map(Boolean), Array(4).fill(native || custom || pending));
   const body = duringRender(() => settings.view.updates(theme));
   assert.equal(find(body, 'st-plugin-updates'), undefined, 'Plugins never adds a separate block');
-  assert.equal(body.kids.at(-2).attrs.id[0], `st-row-herdr-app-plugins ${next.revision.slice(0, 7)}`);
+  assert.equal(body.kids.at(-2).attrs.id[0], `st-row-herdr-plugins ${next.revision.slice(0, 7)}`);
   assert.ok(find(body, 'st-update-plugins').kids.includes(pending ? 'Update' : 'Check now'));
   if (pending) assert.ok(captureUpdateRows()[3].description.includes('Update available: Probe on This computer.'));
   if (pending && !native && !custom) assert.deepEqual(markers().map(signature), customSignatures, 'plugin-only markers reuse exact native styling');
@@ -401,10 +401,10 @@ const final = { revision: 'b'.repeat(40), job: { ...running.job, state: 'complet
 next = final;
 const completing = await mount('settings', settings.props); await settle();
 assert.equal(completing.view.section, 'updates');
-assert.match(text(completing), /herdr-app-custom bbbbbbb/); assert.match(text(completing), /Up to date\. Checked at/);
+assert.match(text(completing), /herdr-custom bbbbbbb/); assert.match(text(completing), /Up to date\. Checked at/);
 retire(completing);
 const justFinished = await mount('settings', settings.props); await settle();
-assert.equal(justFinished.view.section, 'updates'); assert.match(text(justFinished), /herdr-app-custom bbbbbbb/);
+assert.equal(justFinished.view.section, 'updates'); assert.match(text(justFinished), /herdr-custom bbbbbbb/);
 assert.match(text(justFinished), /Up to date/); retire(justFinished);
 for (const destination of [undefined, 'privacy']) {
   const reopened = await mount('settings', { ...restartProps, overlay: 'o1', section: destination }); await settle();
@@ -415,7 +415,7 @@ for (const [state, expected] of [['partial', /some machines skipped or failed/],
   const result = await mount('settings', settings.props);
   assert.equal(result.view.section, 'updates'); assert.ok(rowButton(result).kids.includes('Updating…'));
   await settle();
-  const customRow = nodes(result.tree).find(node => node.attrs.id?.[0]?.startsWith('st-row-herdr-app-custom'));
+  const customRow = nodes(result.tree).find(node => node.attrs.id?.[0]?.startsWith('st-row-herdr-custom'));
   const customText = text({ tree: customRow });
   assert.match(customText, expected); assert.ok(!customText.includes('Up to date'), 'a current plugin sibling cannot mask Custom failure feedback');
   retire(result);

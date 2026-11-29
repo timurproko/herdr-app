@@ -8,7 +8,20 @@ requests, disable compression and cap input at 256 KiB. Closing an authenticated
 socket terminates the bridge and any still-running worker; a possibly completed
 setup must be reconciled from destination status, never replayed automatically.
 
-The Trello route additionally captures a configured direct-SSH Core/session and
+The preferred Trello route uses the existing authenticated Core machine connection
+and `hc exec -i`. A public preflight verifies captured Core ID/session, normal
+execution user/profile/home and runtime revision before a separate secret-bearing
+request is sent. The worker rechecks binding and revision before using/committing
+input. Core necessarily receives the complete stdin request first: this is **not**
+SSH's same-connection READY-before-secret guarantee. The configured Core is trusted;
+a compromised Core or same-user process can capture the token or forge evidence.
+No credential is placed in argv/environment, a transcript or a handoff file. Core
+results are bounded and sanitized, cancellation cannot promise remote rollback,
+and uncertain changes require a fresh status before explicit retry, never replay.
+
+Only positively unsupported Core stdin capability permits compatibility SSH;
+identity/offline/permission/uncertain Core failures never trigger that fallback.
+The legacy SSH route additionally captures a configured direct-SSH Core/session and
 execution user/home, verifies READY before stdin payload, and uses only existing
 host-key/key-auth trust. The bridge remains local; no listener runs remotely.
 Temporary/custom-via/unverifiable/elevated identities refuse rather than falling

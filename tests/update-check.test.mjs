@@ -26,7 +26,7 @@ try {
   worker.atomic(p.result, { complete: true, desktop: { commit: target, verified: true, manifest: createHash('sha256').update(manifest).digest('hex') }, results: [{ machine: 'local', action: 'deployed' }] });
   let snapshot = worker.checkMain(home, options);
   assert.equal(snapshot.revision, target); assert.equal(snapshot.check.available, false);
-  assert.equal(customizationRowState(updateProjection(snapshot)).title, 'herdr-app-custom aaaaaaa');
+  assert.equal(customizationRowState(updateProjection(snapshot)).title, 'herdr-custom aaaaaaa');
   assert.match(customizationRowState(updateProjection(snapshot)).description, /^Up to date\. Checked at \d\d:\d\d\.$/);
   worker.checkMain(home, options); assert.equal(calls, 1, 'mounts coalesce within the persisted healthy delay');
   assert.equal(snapshot.check.nextAttempt, clock + worker.CHECK_MIN);
@@ -46,9 +46,9 @@ try {
   clock += 21000; fail = false; worker.checkMain(home, { ...options, force: true }); assert.equal(calls, 4);
   worker.atomic(p.manifest, JSON.stringify({ version: 2, id: 'custom', files: { changed: 'hash' } }));
   assert.equal(worker.inspect(home).revision, null);
-  assert.equal(customizationRowState(updateProjection(worker.inspect(home))).title, 'herdr-app-custom');
+  assert.equal(customizationRowState(updateProjection(worker.inspect(home))).title, 'herdr-custom');
   row = customizationRowState(updateProjection(worker.checkMain(home, { ...options, force: true })));
-  assert.equal(row.title, 'herdr-app-custom');
+  assert.equal(row.title, 'herdr-custom');
   assert.equal(row.label, 'Update', 'unknown installed evidence still offers Update after a successful check');
   assert.equal(row.action, 'launch');
   assert.equal(row.enabled, true);
@@ -144,7 +144,7 @@ try {
   assert.match(row.description, /fixture conflict.*documented rollback.*fixture/); assert.equal(row.action, 'check');
   row = customizationRowState({ ...current, partial: true }); assert.match(row.description, /some machines skipped or failed.*fixture/);
   row = customizationRowState({ ...current, job: { state: 'complete', finished: clock + 1 } }); assert.equal(row.description, 'Updated. Check now.');
-  assert.equal(CUSTOMIZATION_LABEL, 'herdr-app-custom');
+  assert.equal(CUSTOMIZATION_LABEL, 'herdr-custom');
   // Runtime projection and sidecars are never preference export inputs.
   fs.writeFileSync(path.join(home, 'shared.json'), JSON.stringify({ [CUSTOMIZATION_UPDATE_KEY]: { log: '/private', token: 'private', deferredPeers: ['private-peer'], resume: { opening: 'private-opening', started: 1000 } }, 'custom.settings.navigation': { version: 1, dialogs: [{ overlay: 'private-dialog', section: 'updates' }] }, 'custom.git.relay-runtime': { owner:'private-lease', repositories:{ 'private/repo':{ revision:3,main:2 } } }, 'custom.git.relay-retry': 4, 'sidebar.width': 268 }));
   worker.atomic(p.result, { ...worker.read(p.result), deferredPeers: ['private-peer'] });

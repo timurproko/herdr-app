@@ -49,8 +49,8 @@ for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
       if(g===0){dotX=x;countRight=right;chevronX=center(boxes,meta.kids.at(-1));}
       near(x,dotX,'Mixed-state 1/2/3-digit group dots occupy one column');
       near(right,countRight,'Count slots have one fixed right edge');
-      near(box.width,32*zoom,'Three-digit count slot stays fixed');
-      assert.ok(count.kids[0].attrs.text_right,'Digits are right aligned, not centred');
+      near(box.width,24*zoom,'Shared count slot stays fixed and fits three digits');
+      assert.ok(count.kids[0].attrs.text_center,'Header counts centre on the adjacent plus/confirm column');
       assert.ok(count.attrs.flex_none,'Count width cannot shrink');
       near(center(boxes,meta.kids.at(-1)),chevronX,'Chevron rail stays fixed');comparisons++;
     }
@@ -60,7 +60,7 @@ for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
       const count=find(expanded.tree,`agent-count-sp-Group ${g}`),box=expanded.boxes.get(count);
       near(box.x+box.width,countRight,'Expanded and collapsed count slots align');
       const age=find(expanded.tree,`agent-age-t${g}-0`),ageBox=expanded.boxes.get(age);
-      near(ageBox.x+ageBox.width,countRight,'Time text keeps its existing right edge');
+      near(ageBox.x+ageBox.width,countRight-5*zoom,'Non-header time text retains its original 32px rail independently of centred header counts');
       const row=find(expanded.tree,`ag-t${g}-0`),bulb=nodes(row).find(n=>n.attrs.size?.[0]===7);
       near(center(expanded.boxes,bulb),chevronX,'Agent-row dots remain on the chevron rail by design');
     }

@@ -12,14 +12,14 @@ function spacesInset(width,zoom) {
     const row=find(tree,`space-${id}`),pill=find(tree,`space-tag-${id}-crew-0`);
     const badge=find(tree,`space-content-${id}`).kids[0],box=geometry.get(row);
     const metrics={left:box.x,right:width*zoom-right(box),leading:geometry.get(badge).x-box.x,
-      trailing:3*zoom,radius:row.attrs.rounded[0]};
+      trailing:zoom,radius:row.attrs.rounded[0]};
     near(metrics.left,8*zoom,'Spaces left highlight gutter');near(metrics.right,8*zoom,'Spaces right highlight gutter');
     near(metrics.leading,8*zoom,'Spaces badge starts 8px inside its highlight');
-    near(metrics.trailing,3*zoom,'Git preserves its independent 3px inset after Crew is restyled');
+    near(metrics.trailing,zoom,'Git shared target inset compensates its existing list gutter');
     near(metrics.radius,6,'Spaces radius remains 6 logical pixels');
     const disclosure=find(tree,'space-fold-coordinator'),glyph=disclosure.kids[0];
     near(right(geometry.get(pill)),right(geometry.get(glyph)),'Childless Crew right edge aligns with the machine chevron');
-    near(width*zoom-right(geometry.get(find(tree,'space-tag-coordinator-crew-0'))),79*zoom,'Connected Crew retains its inner label/count/disclosure grid');
+    near(width*zoom-right(geometry.get(find(tree,'space-tag-coordinator-crew-0'))),81*zoom,'Connected Crew retains its label before shared count/disclosure columns');
     const metadata=find(tree,`space-meta-${id}`);
     assert.equal(metadata.kids.length,1,'Childless Crew reserves no empty control rails');
     return metrics;
@@ -28,7 +28,7 @@ function spacesInset(width,zoom) {
   assert.ok(find(tree,'space-branch-fleet'),'The child has its own indented connector instead');
   const parentContent=find(tree,'space-content-coordinator');assert.equal(find(parentContent,'space-meta-coordinator').kids.at(-1),find(tree,'space-fold-coordinator'),'The connected parent now reserves its far-right edge for disclosure, after Crew');
   spacesMeasurements.set(`${width}/${zoom}`,measurements[0]);
-  return measurements[0].trailing;
+  return 1*zoom; // Shared 8px target inset minus Git's 7px list gutter.
 }
 function gitColumn(geometry,node,width,zoom) {
   const expected=spacesMeasurements.get(`${width}/${zoom}`),box=geometry.get(node);
@@ -81,12 +81,12 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       const robot=geometry.get(slot),pill=geometry.get(find(block,`${prefix}pr-labels-${id}`).kids.at(-1));
       gitHighlight(geometry,block,width,zoom);
       if(slot)near(inset(geometry,block,slot),expectedInset,'Live robot slot retains its highlight inset');
-      near(right(geometry.get(block))-right(pill),expectedInset,'Actual label pill retains the independent Git highlight-relative inset');
-      if(robot)near(width*zoom-right(robot),11*zoom,'Git control ends 11px from the panel, matching Spaces');
+      near(right(geometry.get(block))-right(pill),expectedInset+12*zoom,'Trailing pill edge shares the icon centre, not its square target edge');
+      if(robot)near(width*zoom-right(robot),9*zoom,'Target ends at the shared inner-panel inset plus border');
       near(geometry.get(find(block,`${prefix}pr-state-slot-${id}`)).x-geometry.get(block).x,
         spacesMeasurements.get(`${width}/${zoom}`).leading,'Git state slot matches actual Spaces highlight-to-badge inset');
       const title=geometry.get(find(block,`${prefix}pr-title-${id}`)),titleKey=`${state}-${mode}-${id}`;
-      near(right(title),robot?robot.x-4*zoom:right(geometry.get(block))-3*zoom,'Title uses all width except a present fallback robot');
+      near(right(title),robot?robot.x-4*zoom:right(geometry.get(block))-zoom,'Title uses all width except a present fallback robot');
       if(agent)near(right(title)+28*zoom,titles.get(titleKey),'Only the live robot and gap consume title width');
       else titles.set(titleKey,right(title));
       if(robot)near(robot.width,24*zoom,'Fallback robot keeps its original target, not an 80px stage reservation');near(geometry.get(block).height,74*zoom,'PR vertical geometry stays fixed');
@@ -111,7 +111,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       const header=find(tree,'task-repo-header-owner/repo'),slot=header.kids.at(-1),glyph=slot.kids[0],box=geometry.get(slot);
       gitHighlight(geometry,header,width,zoom);
       near(inset(geometry,header,slot),expectedInset,'Header chevron slot shares the Spaces highlight-relative inset');
-      near(right(box),right(geometry.get(find(tree,'pr-labels-owner/repo#17').kids.at(-1))),'Header chevron slot right edge equals the actual pill edge');
+      near(centre(box),right(geometry.get(find(tree,'pr-labels-owner/repo#17').kids.at(-1))),'Header chevron centre equals the actual pill edge');
       near(box.width,24*zoom,'Header chevron reserves 24px');near(box.height,24*zoom,'Header slot remains inside 28px header');
       near(geometry.get(header).height,28*zoom,'Header vertical geometry is unchanged');
       near(centre(geometry.get(glyph)),centre(box),'Chevron glyph is centred in the robot column');
@@ -133,9 +133,9 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
     if(mode==='coordinator' && agent && state==='OPEN') {
       const row=find(tree,'pr-owner/repo#17'),header=find(tree,'task-repo-header-owner/repo');
       row.pr(6);
-      assert.notEqual(inset(rowGeometry(tree,width,zoom,600),row,find(row,'pr-agent-slot-owner/repo#17')),expectedInset);row.pr(3);
+      assert.notEqual(inset(rowGeometry(tree,width,zoom,600),row,find(row,'pr-agent-slot-owner/repo#17')),expectedInset);row.pr(1);
       header.pr(6);
-      assert.notEqual(inset(rowGeometry(tree,width,zoom,600),header,header.kids.at(-1)),expectedInset);header.pr(3);
+      assert.notEqual(inset(rowGeometry(tree,width,zoom,600),header,header.kids.at(-1)),expectedInset);header.pr(1);
       header.kids.at(-1).size(16);
       near(inset(rowGeometry(tree,width,zoom,600),header,header.kids.at(-1)),expectedInset,'Inset alone cannot detect a shrunken chevron slot');
       assert.notEqual(rowGeometry(tree,width,zoom,600).get(header.kids.at(-1)).width,24*zoom);header.kids.at(-1).size(24);
@@ -186,7 +186,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       gitHighlight(geometry,row,width,zoom);
       near(inset(geometry,row,find(row,`pr-agent-slot-${id}`)),expectedInset,'Paged robot slot shares the Spaces highlight-relative inset');
       near(inset(geometry,row,find(row,`pr-agent-${id}`)),expectedInset,'Paged robot hover box shares the Spaces highlight-relative inset');
-      near(inset(geometry,row,find(row,`pr-labels-${id}`).kids.at(-1)),expectedInset,'Paged actual pill shares the Spaces highlight-relative inset');
+      near(inset(geometry,row,find(row,`pr-labels-${id}`).kids.at(-1)),expectedInset+12*zoom,'Paged pill edge shares the icon centre');
       near(geometry.get(row).height,74*zoom,'Paged rows preserve their vertical geometry');pagedComparisons++;
     }
     measureTask(panel,tree,h.cx,400,width,zoom);

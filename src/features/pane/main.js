@@ -7,7 +7,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { U, slot, subtleActionFill, reveal, headerTools, refreshButton, rolePill, iconButton, panelTitle, tag, statusBulb } from "./ui.js";
+import { U, trailingInset, trailingWidth, slot, subtleActionFill, reveal, headerTools, refreshButton, rolePill, iconButton, panelTitle, tag, statusBulb } from "./ui.js";
 import { spaces, panes, terminals, props, run, hc, theme, openOverlay } from "./host.js";
 
 import { fileIconAsset } from './file-icons.js';
@@ -74,7 +74,7 @@ export default class Pane extends View {
     const pane = p.pane;
     const role = p.terminal ? crewRole(terminals().find(t => t.address === p.terminal)?.labels) : null;
     const reloading = file && fileReloadPending(space?.id, fileName);
-    const actionWidth = U.insetControl * (file ? 5 : 4) + 4 * (file ? 4 : 3);
+    const actionWidth = trailingWidth(file ? 5 : 4);
     return h_flex()
       .id(`pane-head-${pane}`)
       .relative().size_full().overflow_hidden()
@@ -92,14 +92,14 @@ export default class Pane extends View {
         ? panelTitle(t, { id: 'pane-title-slot', icon: pic, label: name, labelId: 'pane-name', labelColor: p.focused ? t.foreground : t.muted, medium: false, shrink: true, menuLabel: 'Open tab' },
             () => openOverlay({mod:'custom-new-menu',kind:'popup',frame:'none',width:200,height:360,props:{switchPane:pane,switchTerminal:p.terminal}})).max_w(200)
         : h_flex().id('pane-title-slot').min_w(0).items_center()
-          .when(file, el=>el.flex_1().pr(actionWidth + 16 - U.gutter))
+          .when(file, el=>el.flex_1().pr(actionWidth + trailingInset() + U.gap - U.gutter))
           .when(!file, el=>el.max_w(200))
           .child(div().id('pane-name').min_w(0).max_w_full().flex_shrink(1).truncate()
             .when(file, el=>el.tooltip(name))
             .text_color(p.focused ? t.foreground : t.muted).child(name)))
       .when(st === "blocked", el => el.child(tag(t, `pane-needs-you-${pane}`, "Needs you", { tone: t.blocked })))
       .when(st === "done", el => el.child(statusBulb(t, "done")))
-      .when(!file, el=>el.child(h_flex().id('pane-folder-slot').flex_1().min_w(0).items_center().pr(actionWidth + 16 - U.gutter)
+      .when(!file, el=>el.child(h_flex().id('pane-folder-slot').flex_1().min_w(0).items_center().pr(actionWidth + trailingInset() + U.gap - U.gutter)
         // Shell titles already have 8px trailing button padding; match that gap for agents/programs.
         .when(!canSwitchShell, el=>el.pl(U.gap))
         .child(div().id('pane-folder').min_w(0).max_w_full().flex_shrink(1).truncate().text_color(t.muted)

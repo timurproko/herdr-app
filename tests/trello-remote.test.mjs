@@ -33,7 +33,7 @@ try{
   if(mode!=='hang')queueMicrotask(()=>child.stdout.write(mode==='malformed'?'not a frame\n':JSON.stringify({version:1,phase:'ready',binding:mode==='wrong'?{...binding,id:'wrong-core'}:binding,runtime:'ready'})+'\n'));
   return child;
  };
- const options={runtime,spawn,spawnSync};
+ const options={runtime,spawn,spawnSync,coreCapability:()=>false}; // Explicit legacy SSH fixture; Core has its own transport suite.
  let state=await transport.dispatch(local,{machine:'pc2'},{action:'status'},()=>{},options);assert.equal(state.ok,true);assert.equal(state.data.configured,false);
  const run=async(action,extra={})=>{const r=await transport.dispatch(local,{machine:'pc2',binding},{action,...(action==='status'?{}:{expected:state.data.revision}),...extra},()=>{},options);if(r.ok)state=r;return r;};
  assert.equal((await run('save',{apiKey:key,token})).data.account.name,'Remote owner');assert.equal(fs.existsSync(path.join(local,'.customizations/trello/credentials.json')),false);
