@@ -355,6 +355,11 @@ first, then connected peers in `hc machine ls --json` inventory order, sequentia
 Progress, completion and named machine failures stay in that row's status; a failure
 does not prevent other machines from being attempted. No missing tools are installed
 by this shortcut. An expired 90-second discovery lease cannot strand its actions.
+Failed checks name only the provider and machine, such as **Could not check Crew
+on This computer.**, never a host exception or command diagnostic. A positively
+identified missing Trello runtime says **Trello is not set up on pc2.**; an unknown,
+SSH, permission or identity failure remains **Could not check Trello on pc2.**
+Failed update actions and unknown outcomes use the same quiet named wording.
 
 Pending connected-machine plugin updates contribute to the existing Settings and
 Updates dots. Checks are read-only and share bounded Settings execution admission;

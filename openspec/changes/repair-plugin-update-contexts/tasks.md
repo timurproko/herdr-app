@@ -9,9 +9,9 @@
 
 ## 2. Quiet provider failures and missing-runtime status
 
-- [ ] 2.1 Carry structured runtime-missing evidence from Trello into aggregate rows and render fixed provider/machine check, update and unknown-outcome sentences; verify Crew's local error wording and Trello's pc2 not-set-up wording without matching arbitrary error strings.
-- [ ] 2.2 Add renderer/controller regressions for raw and previously persisted host exceptions, missing-runtime results, generic Trello failures, retained old outcomes and partial provider success; verify no raw diagnostic or duplicate failure sentence reaches the row.
-- [ ] 2.3 Document concise failure and missing-runtime wording in docs/COMMANDS.md and the targeted scenarios in docs/TESTING.md; verify the row remains usable while the unavailable provider stays unknown or absent as appropriate.
+- [x] 2.1 Carry structured runtime-missing evidence from Trello into aggregate rows and render fixed provider/machine check, update and unknown-outcome sentences; verify Crew's local error wording and Trello's pc2 not-set-up wording without matching arbitrary error strings.
+- [x] 2.2 Add renderer/controller regressions for raw and previously persisted host exceptions, missing-runtime results, generic Trello failures, retained old outcomes and partial provider success; verify no raw diagnostic or duplicate failure sentence reaches the row.
+- [x] 2.3 Document concise failure and missing-runtime wording in docs/COMMANDS.md and the targeted scenarios in docs/TESTING.md; verify the row remains usable while the unavailable provider stays unknown or absent as appropriate.
 
 ## 3. Verified-only Update action and preserved row feedback
 

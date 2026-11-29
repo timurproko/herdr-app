@@ -7,6 +7,16 @@ const summary = (rows, text = target) => {
   return values.slice(0, 2).join('; ') + (values.length > 2 ? `; ${values.length - 2} more` : '');
 };
 
+const sentences = (rows, text) => {
+  const values = [...new Set(rows.map(text))];
+  return values.slice(0, 2).join(' ') + (values.length > 2 ? ` ${values.length - 2} more.` : '');
+};
+const setupMissing = row => row.problem === 'RUNTIME_MISSING';
+// Never interpolate stored error/detail text, including facts from older builds.
+const failureSentence = row => row.outcome === 'unknown' || row.failure === 'unknown'
+  ? `Could not verify the update for ${target(row)}.`
+  : `Could not ${row.failure === 'update' ? 'update' : 'check'} ${target(row)}.`;
+
 // Pure presentation only. Notification availability and write ownership stay in
 // the existing shared controller, independently of this row's current feedback.
 export function pluginUpdateRowState(snapshot = {}, { machines = [], revision = null, fixing = false, closed = false, now = Date.now() } = {}) {
@@ -15,9 +25,10 @@ export function pluginUpdateRowState(snapshot = {}, { machines = [], revision = 
   const rank = machine => machine === null ? -1 : order.includes(machine) ? order.indexOf(machine) : order.length;
   const rows = [...(snapshot.rows ?? [])].sort((a, b) => rank(a.machine) - rank(b.machine));
   const pending = rows.filter(row => row.pending && connected(row.machine));
-  const unchecked = rows.filter(row => row.known === false && connected(row.machine));
-  const absent = rows.filter(row => row.absent && connected(row.machine));
-  const failed = rows.filter(row => row.error || ['failed', 'unknown'].includes(row.outcome));
+  const failed = rows.filter(row => !setupMissing(row) && (row.error || ['failed', 'unknown'].includes(row.outcome)));
+  const unchecked = rows.filter(row => row.known === false && connected(row.machine) && !setupMissing(row) && !failed.includes(row));
+  const absent = rows.filter(row => row.absent && connected(row.machine) && !setupMissing(row) && !failed.includes(row));
+  const notSetUp = rows.filter(row => setupMissing(row) && connected(row.machine));
   const updated = rows.filter(row => row.outcome === 'updated').length;
   const busy = snapshot.batch?.running === true;
   const checking = snapshot.scan?.expires > now;
@@ -26,7 +37,7 @@ export function pluginUpdateRowState(snapshot = {}, { machines = [], revision = 
     .every(machine => check?.machines?.includes(machine));
   const usable = (check?.known && !unchecked.length) || (check?.usable && rows.some(row => row.known && connected(row.machine)));
   let description, current = false;
-  const failure = () => updateSentence(summary(failed, row => `${target(row)}: ${String(row.error || 'Update outcome unknown').slice(0, 120)}`));
+  const failure = () => sentences(failed, failureSentence);
   if (busy) {
     const active = rows.find(row => row.outcome === 'running') ?? rows.find(row => row.outcome === 'checking') ?? rows.find(row => row.outcome === 'queued');
     description = active ? `${active.outcome === 'checking' ? 'Checking' : 'Updating'} ${target(active)}.` : 'Updating.';
@@ -42,7 +53,8 @@ export function pluginUpdateRowState(snapshot = {}, { machines = [], revision = 
     current = true;
   } else description = 'Not checked.';
   if (!busy) {
-    if (unchecked.length) description += ` Could not check ${updateSentence(summary(unchecked))}`;
+    if (unchecked.length) description += ` ${sentences(unchecked, row => `Could not check ${target(row)}.`)}`;
+    if (notSetUp.length) description += ` ${sentences(notSetUp, row => `${row.name} is not set up on ${row.machine ?? 'This computer'}.`)}`;
     if (absent.length) description += ` Not installed: ${updateSentence(summary(absent))}`;
   }
   const installed = typeof revision === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(revision) ? ` ${revision.slice(0, 7)}` : '';

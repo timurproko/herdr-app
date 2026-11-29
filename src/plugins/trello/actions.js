@@ -121,7 +121,8 @@ export async function runtimeStatus(cx = {}) {
     if (cx.isCurrent?.() === false) return {status: 'error', statusLabel: 'Check again', fix: null};
     hints(cx).destination = binding;
     const ready = d.runtime === 'ready';
-    return {status: ready ? 'ready' : 'missing', update: d.runtime === 'outdated', statusLabel: ready ? 'Ready' : d.runtime === 'missing' ? 'Not installed' : 'Outdated',
+    return {status: ready ? 'ready' : 'missing', update: d.runtime === 'outdated', problem: d.runtime === 'missing' ? 'RUNTIME_MISSING' : null,
+      statusLabel: ready ? 'Ready' : d.runtime === 'missing' ? 'Not installed' : 'Outdated',
       fix: ready ? null : {label: d.runtime === 'missing' ? 'Install' : 'Update', manual: true, requiresEnabled: true,
         run: async current => {
           let result;

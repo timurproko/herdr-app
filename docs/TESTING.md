@@ -902,7 +902,13 @@ failed completion and uncertain-write guards. The real Crew/Trello callback fixt
 also uses these strict contexts. Both fixtures failed before the notification fix
 with `cx is no longer valid: call.notify was captured during an earlier call`;
 they pass after replacing the three outer-context notifications with task-context
-notifications. These are synthetic host-boundary regressions, not observation of
+notifications. The partial-provider fixture distinguishes a structured
+`RUNTIME_MISSING` refusal and a successful missing-runtime probe from unknown,
+SSH, elevated-user and identity refusals: only positive missing-runtime evidence
+says **Trello is not set up on pc2.** The row fixture includes legacy persisted
+host exceptions and duplicate unchecked/batch facts; fixed check/update/unknown
+sentences never interpolate error or detail text. These are synthetic
+host-boundary regressions, not observation of
 the person's desktop; no desktop, provider installation or real update is started.
 `tests/plugin-update-row.test.mjs` checks
 one always-visible **herdr-app-plugins** row, verified installed revision projection

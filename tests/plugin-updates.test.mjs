@@ -126,7 +126,8 @@ assert.ok(!api.pluginUpdateRows().some(row => row.machine === 'z-peer'), 'absent
 await prepare(); failures.set(null, Error('Local update refused'));
 api.updatePlugins(owner, cx); await drain();
 assert.deepEqual(writes, [null, 'z-peer', 'a-peer'], 'failure does not stop other machines');
-assert.equal(snapshot().rows.find(row => row.machine === null).error, 'Local update refused');
+assert.equal(snapshot().rows.find(row => row.machine === null).error, 'Could not update.');
+assert.equal(snapshot().rows.find(row => row.machine === null).failure, 'update');
 assert.ok(snapshot().rows.filter(row => row.machine !== null).every(row => row.outcome === 'updated'));
 
 await prepare();
@@ -143,7 +144,8 @@ failures.clear(); writes.length = 0;
 await refresh(); assert.deepEqual(writes, [], 'read does not replay uncertain writes');
 other.updatePlugins({}, cx); await drain();
 assert.deepEqual(writes, [], 'another module cannot repeat an unresolved submitted write');
-assert.match(snapshot().rows.find(row => row.machine === 'z-peer').error, /outcome unknown/);
+assert.equal(snapshot().rows.find(row => row.machine === 'z-peer').error, 'Could not check.');
+assert.equal(snapshot().rows.find(row => row.machine === 'z-peer').failure, 'check', 'fresh refusal to replay is a failed preflight, not another uncertain write');
 modes.set('z-peer', false); await refresh();
 assert.equal(api.pluginUpdateAvailable(), false, 'authoritative current result reconciles late success');
 

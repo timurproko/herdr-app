@@ -92,7 +92,19 @@ snapshot.rows[0].outcome = 'updated'; snapshot.rows[0].pending = false;
 snapshot.rows[1].outcome = 'running'; draw();
 assert.equal(drawn[0].about, 'Updating Crew on pc2. 1 updated.');
 snapshot.batch.running = false; snapshot.rows[1].outcome = 'failed'; snapshot.rows[1].error = 'Permission denied'; draw();
-assert.equal(drawn[0].about, 'Crew on pc2: Permission denied. 1 updated.');
+assert.equal(drawn[0].about, 'Could not check Crew on pc2. 1 updated.');
+assert.doesNotMatch(drawn[0].about, /Permission denied/);
+// Older persisted rows must be safe too; a raw error cannot become the row text.
+const hostError = 'cx is no longer valid: it was captured during an earlier call. Use cx.spawn or take cx from the callback.';
+for (const error of [hostError, 'node:internal secret/path', 'SSH authentication failed']) {
+  const legacy = pluginUpdateRowState({ rows: [{ name: 'Crew', machine: null, known: false, outcome: 'failed', error }] });
+  assert.equal(legacy.description, 'Could not check Crew on This computer.');
+  assert.equal(legacy.action, 'check');
+}
+for (const [outcome, failure, sentence] of [
+  ['failed', 'update', 'Could not update Crew on This computer.'],
+  ['unknown', 'unknown', 'Could not verify the update for Crew on This computer.'],
+]) assert.equal(pluginUpdateRowState({ rows: [{ name: 'Crew', machine: null, known: false, outcome, failure, error: hostError }] }).description, sentence);
 snapshot.rows[1] = { ...snapshot.rows[1], pending: false, outcome: 'updated', error: null };
 tree = draw(); assert.equal(drawn[0].about, `Up to date. Checked at ${time}.`); assert.equal(button(tree).kids[0], 'Check now');
 for (const value of [{}, { check: { ...check, known: false } }, { check: { ...check, error: 'unavailable' } },

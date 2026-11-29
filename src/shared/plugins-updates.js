@@ -23,7 +23,7 @@ const id = pluginOperationId;
 const connected = machine => machine === null || machines().some(m => m.name === machine && m.layout === 'ready');
 export const pluginUpdateAvailable = () => (pluginUpdateSnapshot().rows ?? []).some(row => row.pending && connected(row.machine));
 const knownUpdate = result => result.status !== 'error' && (result.update === false || (result.update === true && typeof result.fix?.run === 'function'));
-const errorText = error => String(error?.message ?? error).split(/[\r\n]/)[0].slice(0, 240);
+const problem = result => result.problem === 'RUNTIME_MISSING' ? 'RUNTIME_MISSING' : null;
 const publish = value => setShared(PLUGIN_UPDATES_KEY, value);
 const generation = plugin => JSON.stringify((plugin.settings ?? []).filter(def => def.type !== 'machine').map(def => [def.key, pluginSetting(plugin, def.key)]));
 const configuration = () => JSON.stringify(providers().map(({ plugin, pre }) => [plugin.id, pre.id, generation(plugin)]));
@@ -38,7 +38,7 @@ export function recordPluginUpdate(machine, plugin, result) {
     : result.update === false ? false : Boolean(old?.pending);
   const row = { id: key, machine, plugin: plugin.id, prerequisite: result.id, name: plugin.name,
     pending, known: knownUpdate(result), absent: result.update === false && result.status === 'missing',
-    detail: typeof result.detail === 'string' ? result.detail.slice(0, 240) : '',
+    problem: problem(result),
     ...(old?.outcome && !(old.outcome === 'updated' && pending) && !(result.update === false && result.status !== 'ready')
       ? { outcome: result.update === false ? 'updated' : old.outcome, error: result.update === false ? null : old.error } : {}) };
   publish({ ...snapshot, machines: [...new Set([null, ...(snapshot.machines ?? []), machine])],
@@ -103,35 +103,38 @@ export function updatePlugins(owner, cx) {
           const { plugin, pre } = provider;
           const captured = generation(plugin);
           const context = pluginMachineContext(plugin, { machine, current: () => current() && connected(machine) && generation(plugin) === captured, task: taskContext, done });
-          let result;
+          let result, attempted = false;
           const recheck = async () => {
             result = await checkPluginUpdate(plugin, pre, { ...context, session: {} }, taskContext, done);
             if (!current()) return;
             reconcilePluginFix(machine, plugin, pre, result);
-            change(row.id, { pending: result.update === false ? false : true, known: knownUpdate(result) });
+            change(row.id, { pending: result.update === false ? false : true, known: knownUpdate(result),
+              problem: problem(result), absent: result.update === false && result.status === 'missing' });
           };
           try {
-            change(row.id, { outcome: 'checking' });
+            change(row.id, { outcome: 'checking', failure: null });
             await recheck();
             if (!current()) return;
             if (result.update === false) { change(row.id, { outcome: result.status === 'ready' ? 'updated' : null, error: null }); continue; }
-            if (result.update !== true || typeof result.fix?.run !== 'function') throw Error(result.status === 'error' && result.detail ? result.detail : 'Could not verify the pending update.');
+            if (result.update !== true || typeof result.fix?.run !== 'function') throw Error('Could not verify the pending update.');
             await runPluginFixes(plugin, [result], context, {
-              onItem: () => change(row.id, { outcome: 'running' }), recheck,
+              onItem: () => { attempted = true; change(row.id, { outcome: 'running' }); }, recheck,
             });
             if (!current()) return;
             const verified = result.update === false && result.status === 'ready';
             failed = !verified;
             change(row.id, verified ? { outcome: 'updated', error: null }
-              : { outcome: 'failed', error: result.update === true ? 'Update is still available.' : 'Could not verify the update.' });
+              : { outcome: 'failed', failure: 'update', error: 'Could not verify the update.' });
           } catch (error) {
             failed = true;
-            change(row.id, { outcome: error.uncertain ? 'unknown' : 'failed', error: errorText(error) });
+            change(row.id, { outcome: error.uncertain ? 'unknown' : 'failed',
+              failure: error.uncertain ? 'unknown' : attempted ? 'update' : 'check',
+              error: error.uncertain ? 'Update outcome unknown.' : attempted ? 'Could not update.' : 'Could not check.' });
           }
         }
       }
     } catch (error) {
-      for (const row of rows) change(row.id, { outcome: 'failed', error: errorText(error) });
+      for (const row of rows) change(row.id, { outcome: 'failed', failure: 'check', error: 'Could not check connected machines.' });
     } finally {
       if (pluginUpdateSnapshot().batch?.token === token) {
         const snapshot = pluginUpdateSnapshot();
@@ -183,7 +186,7 @@ export function refreshPluginUpdates(owner, cx, { force = false } = {}) {
           }), taskContext, done);
         } catch (error) {
           if (!current() || error.obsolete) return;
-          result = { ...pre, status: 'error', fix: null, detail: errorText(error) };
+          result = { ...pre, status: 'error', fix: null };
         }
         if (!current()) return;
         const verified = knownUpdate(result);
@@ -200,8 +203,8 @@ export function refreshPluginUpdates(owner, cx, { force = false } = {}) {
     } catch (error) {
       if (current()) {
         const snapshot = pluginUpdateSnapshot();
-        publish({ ...snapshot, error: errorText(error), nextCheck: Date.now() + INTERVAL,
-          check: { ...snapshot.check, completed: Date.now(), known: false, usable: false, error: errorText(error) } });
+        publish({ ...snapshot, error: 'Could not check connected machines.', nextCheck: Date.now() + INTERVAL,
+          check: { ...snapshot.check, completed: Date.now(), known: false, usable: false, error: 'Could not check connected machines.' } });
       }
     } finally {
       const accepted = current();
