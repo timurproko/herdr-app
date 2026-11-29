@@ -32,4 +32,25 @@ for(const coordinator of [false,true])for(const long of [false,true])for(const z
  text=null;const cleared=f.render(),cg=rowGeometry(cleared,390,zoom,height);
  assert.equal(find(cleared,'git-read-footer'),undefined);near(cg.get(find(cleared,scrollerId)).height,initial.height,'No-notice footer takes no space');
 }
-console.log('PASS ordinary/coordinator short/overflowing lists, pinned/wrapping read footers at 100/130%, independent scrolling, no duplicates/overlap and reclaimed height');
+// Actual mixed-success inventory, not a mocked single notice. Many failing
+// siblings must not displace the healthy repository's entire PR viewport.
+for(const zoom of [1,1.3])for(const height of [250,500])for(const width of [280,390]) {
+ const f=await fixture(),{p,cx}=f;f.setZoom(zoom);
+ for(let n=2;n<=23;n++)f.data.set(n,raw(n,`owner/repo${n}`));f.links();
+ f.setFailure(({repo})=>repo==='owner/repo'?null:{code:1,stderr:'cannot start gh: program not found'});
+ for(let i=0;i<4;i++){f.render();await f.drain();}
+ let tree=f.render();tree.attrs.on_size_change?.[0]({width:width*zoom,height:height*zoom},cx);tree=f.render();
+ const footer=find(tree,'git-read-footer'),list=find(tree,'task-pulls-scroll'),g=rowGeometry(tree,width,zoom,height),fb=g.get(footer),lb=g.get(list);
+ assert.ok(lb.height>=84*zoom,'Healthy rows retain a usable PR viewport with 23 failing siblings');
+ assert.ok(fb.height<=120*zoom+.001,'Notice region has a finite logical cap');
+ assert.ok(fb.height<=(height-72)*zoom/3+.001,'Small panels reserve at least two thirds of body height for the list');
+ near(fb.y+fb.height,height*zoom-zoom,'All notices remain within the panel bottom');
+ assert.ok(footer.attrs.overflow_y_scrollbar,'Capped notices scroll independently');
+ assert.ok(footer.kids.length>=22,'All repository-specific recovery details remain mounted and reachable');
+ assert.ok(find(tree,'pr-owner/repo#1'),'Healthy repository row remains mounted');
+ assert.equal(find(list,'git-read-footer'),undefined);
+ const before=lb.height;f.setFailure(null);p.aggregate.refresh(cx);await f.drain();tree=f.render();
+ assert.equal(find(tree,'git-read-footer'),undefined,'All recovered failures reclaim the footer');
+ assert.ok(rowGeometry(tree,width,zoom,height).get(find(tree,'task-pulls-scroll')).height>before);
+}
+console.log('PASS ordinary/coordinator short/long lists and mixed-success many-notice inventory; bounded independently scrolling footer preserves usable PR viewport at 100/130%');

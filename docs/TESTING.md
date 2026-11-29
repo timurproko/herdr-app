@@ -9,10 +9,25 @@ no inline duplicate or overlap, stationary footer geometry after list scroll-sta
 changes, native wrapping enabled without truncation, and full space reclamation
 when the final notice clears. This reuses the existing Git setup/enrollment footer
 pattern: a non-shrinking flex sibling after the list, not an absolute overlay.
+A mixed-success regression adds 23 failing sibling repositories beside healthy
+rows at 250px/500px panel heights and 280px/390px widths. The footer is capped at
+120 logical pixels and at one third of the measured panel body, with its own
+scrollbar and every repository message retained. A changed-only panel-size callback
+adjusts the cap after resize/zoom; there is no poller or per-notice measurement.
+The geometry model now honors intrinsic max-height, including in parent flex
+allocation, so a capped footer cannot falsely starve the simulated list.
 The synthetic box model does not prove native pixels or native text shaping.
 `fleet-read-notices`, `git-read-notice-policy`, `git-empty-state`, `git-right-edge`
 and `git-panel-errors` cover scope/fold/history applicability, cold notices without
-fake headers, recovery, gutter geometry and mounted-row budgets. Notice-only
+fake headers, recovery, gutter geometry and mounted-row budgets. Hosted CI's
+legacy assertions now require no completed robots, repository-qualified footer
+text, no notice-only reveal slots and the real inner motion-region callbacks.
+`git-measurement-lifecycle` proves notice text cannot alter list spacers or leave
+obsolete notice-height measurements. `git-row-render-budget` accounts separately
+for exactly one ordinary footer shell (nine fixed operations), with a mutation
+check rejecting growth; its per-row element, probe and operation limits remain
+unchanged. Legacy import-stripping harnesses receive the real shared compact-item
+helper rather than introducing another implementation. Notice-only
 repositories no longer consume scrolling reveal slots. Empty/non-repository body
 messages, Loading and existing setup/enrollment cards retain their own presentation.
 
@@ -41,14 +56,22 @@ rows at multiple widths/zooms with unchanged stages, title hover and 74px height
 warm rows → timed-out reads → prolonged Retrying → abandoned native retry task
 whose promise never settles → healthy changed checklist facts. Before the fix,
 coordinator lease retirement set `dirty=false` with no retry deadline and retained
-the old outage deferral: healthy GitHub never received a replacement list read.
+the old outage deferral: healthy GitHub never received a replacement PR read.
 Retirement now clears that obsolete deferral and uses the existing guarded
 10-second recheck. Real exec-admission accounting stays held until native settlement;
 automatic replacement publishes fresh facts and rejects late retired replies.
 The same test covers ordinary recovery, no-hover visible/usable header Refresh and
 manual transient-cooldown bypass (previously bypassed only rate cooldown, and so a
-manual click could perform no actual read). Only one bounded manual bypass is used;
-automatic deadlines, folds and context authority remain unchanged. Existing transient,
+manual click could perform no actual read). Its fixture now omits check contexts
+from list/target responses unless the query actually requests them. This reproduces
+the review finding where the first successful manual request left its old cooldown
+blocking dependent checks or Closed's target request. The successful exact-operation
+probe now retires only that unchanged client cooldown; required subsequent requests
+complete and publish before the former backoff expires. Only one bounded manual
+bypass is used. `git-manual-cooldown.test.mjs` separately proves operation/route/
+credential identity, newer-failure/rate ordering, live-subscriber and server-deadline
+guards, including invalid GraphQL success envelopes. Automatic deadlines, folds
+and context authority remain unchanged. Existing transient,
 bootstrap, busy-refresh and recovered-outage fixtures retain sibling and retirement
 coverage. This is a deterministic synthetic reproduction, not observation of the
 owner's desktop or proof that this was their exact runtime chain.

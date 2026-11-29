@@ -5,7 +5,7 @@ import {createExecAdmission,EXEC_LEDGER} from '../src/integration/herdr/exec-adm
 const tick=async()=>{for(let i=0;i<400;i++)await Promise.resolve();};
 for(const coordinator of [true,false]) {
  const reservations=new Map(),admit=createExecAdmission({read:k=>reservations.get(k),write:(k,v)=>reservations.set(k,structuredClone(v)),sleep:async()=>{}});
- const f=await fixture({coordinator,admit}),{p,cx,data,calls}=f;
+ const f=await fixture({coordinator,queryFaithful:true,admit}),{p,cx,data,calls}=f;
  for(let i=0;i<4;i++){f.render();await f.drain();}
  const rows=()=>coordinator?p.aggregate.presentationRows('open'):p.repositoryPresentation().pulls.open;
  const notice=()=>coordinator?p.aggregate.readNotice('owner/repo','open'):p.outageNotice();
@@ -38,15 +38,19 @@ for(const coordinator of [true,false]) {
  assert.equal(reservations.get(EXEC_LEDGER).active.length,0);
  assert.ok(!readLeases||readLeases.pending.size===0);
 }
-for(const coordinator of [true,false]) {
- const f=await fixture({coordinator}),{p,cx,calls,data}=f;
+for(const [coordinator,state] of [[true,'open'],[false,'open'],[false,'closed']]) {
+ const f=await fixture({coordinator,queryFaithful:true}),{p,cx,calls,data}=f;
+ p.view=state;if(state==='closed')data.set(1,raw(1,'owner/repo','MERGED'));
  for(let i=0;i<4;i++){f.render();await f.drain();}
  f.setFailure({code:1,stderr:'HTTP 502 Bad Gateway'});
- if(coordinator)f.event('owner/repo');else p.loadPulls('open',cx,true);
+ if(coordinator)f.event('owner/repo');else p.loadPulls(state,cx,true);
  await f.drain();await f.advance(300001);f.render();await f.drain();
- f.setFailure(null);data.set(1,{...raw(1),body:'- [x] manual recovery'});calls.length=0;
+ f.setFailure(null);data.set(1,{...raw(1,'owner/repo',state==='closed'?'MERGED':'OPEN'),body:'- [x] manual recovery'});calls.length=0;
  find(f.render(),'git-refresh').attrs.on_click[0]({},cx);await f.drain();f.render();await f.drain();
  assert.ok(calls.some(c=>c.repo==='owner/repo'&&c.query.includes('title')),'Manual Refresh bypasses transient cooldown for a real fresh read');
- assert.equal((coordinator?p.aggregate.presentationRows('open'):p.repositoryPresentation().pulls.open).find(pr=>pr.number===1).tasks.done,1);
+ assert.ok(calls.some(c=>c.repo==='owner/repo'&&c.query.includes('contexts(')),'Successful manual refresh completes its required dependent checks read');
+ if(state==='closed')assert.ok(calls.some(c=>c.query.includes('pullRequests(first:')) && calls.some(c=>c.query.includes('pr1:pullRequest')),'Closed refresh completes list → target → checks');
+ assert.equal((coordinator?p.aggregate.presentationRows(state):p.repositoryPresentation().pulls[state]).find(pr=>pr.number===1).tasks.done,1);
+ assert.equal(coordinator?p.aggregate.readNotice('owner/repo',state):p.outageNotice(),null,'Successful multi-request refresh clears Retrying before cooldown expiry');
 }
 console.log('PASS warm timeout/outage → abandoned retry → automatic healthy publication, retained native leases and visible real-read Refresh including cooldown bypass');

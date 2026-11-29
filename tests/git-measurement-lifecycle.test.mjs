@@ -70,20 +70,21 @@ async function coordinator(count=1,modules={}) {
  const size=nativeSizes();
  return {h,panel,cx,render,size,rows:list,notice:value=>{notice=value;},repos:value=>{repos=value;},scope:value=>{scope=value;panel.context=`tasks:${scope}`;panel.aggregate.context={scope};}};
 }
-// Review #1: replacement text has a new cache key but the exact same 41px
-// native dimensions. The new measurement ID, not an unconditional callback,
-// must recover the measured height and the complete spacer extent.
+// Notice replacement no longer changes any scrolling spacer/reveal extent.
+// The pinned footer is bounded by the native panel size, not per-notice probes.
 if(selected('notice')) {
  const c=await coordinator(),{panel,cx,render,size}=c;
- let tree=render();size(first(tree,'task-pulls-frame-'),{width:390,height:400},cx);tree=render();
- let notice=first(tree,'task-notice-measure-');assert.ok(size(notice,{width:382,height:41},cx));tree=render();
- const w=taskWindow(panel),total=w.height,oldId=notice.attrs.id[0],stale=notice.attrs.on_size_change[0];assert.equal(w.items.at(-1).height,41);
- c.notice('Task history: owner/repo #37 could not be read');tree=render();notice=first(tree,'task-notice-measure-');
- assert.notEqual(notice.attrs.id[0],oldId);assert.equal(w.items.at(-1).height,28,'Unmeasured replacement reserves one header-height feedback row');
- assert.ok(size(notice,{width:382,height:41},cx),'A fresh native ID emits the same dimensions again');tree=render();
- assert.equal(w.items.at(-1).height,41);assert.equal(w.height,total,'Measured wrapper retains the multiline height');
- assert.equal(first(tree,'task-item-notice:').attrs.h[0],41);assert.equal(size(first(tree,'task-notice-measure-'),{width:382,height:41},cx),false);
- stale({width:382,height:99},cx);assert.equal(w.noticeHeights.size,2,'Obsolete notice callbacks are rejected');
+ let tree=render();size(first(tree,'task-pulls-frame-'),{width:390,height:400},cx);
+ assert.ok(size(tree,{width:390,height:500},cx));tree=render();
+ const w=taskWindow(panel),total=w.height,limit=find(tree,'git-read-footer').attrs.max_h[0];
+ assert.equal(limit,120);assert.equal(first(tree,'task-notice-measure-'),undefined,'No per-notice native measurement is added');
+ assert.ok(w.items.every(item=>!item.error),'Notices reserve no list spacers');
+ c.notice('Task history: owner/repo #37 could not be read');tree=render();
+ assert.equal(size(tree,{width:390,height:500},cx),false,'Equal panel dimensions emit no repeated callback');
+ assert.equal(find(tree,'git-read-footer').attrs.max_h[0],limit);assert.equal(w.height,total,'Text replacement cannot change list reveal extent');
+ assert.ok(size(tree,{width:390,height:250},cx));tree=render();
+ assert.ok(find(tree,'git-read-footer').attrs.max_h[0]<limit,'Actual resize reduces the footer budget');
+ assert.equal(w.noticeHeights.size,0,'No obsolete notice-height cache can affect scrolling');
 }
 // Second review: equal-height replacement cannot emit a native size callback.
 // An insertion above the viewport plus deletion at the tail reaches the end

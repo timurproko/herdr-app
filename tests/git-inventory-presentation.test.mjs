@@ -41,13 +41,14 @@ context={...context,stale:false};a.context=context;a.fallbackBusy=true;tree=rend
 a.context=context;a.rememberPresentation();const saved=a.presentations.get('one');assert.ok(saved.published.length===2);
 a.published=null;a.entries.clear();context={scope:'other',parent:'other',links:[]};a.context=context;
 context={scope:'one',parent:'coordinator',stale:true,loading:true,links:[]};a.sync(h.cx);tree=render();assert.equal(bodyLoading(tree),undefined);assert.ok(activity(tree));assert.ok(find(tree,'pr-fixture/a#1'));assert.equal(a.target(a.rows('open')[0]),null);
-// Headerless cold failures still use measured, capped reveal (not an unbounded
-// second list). Saved folds cannot suppress these notices.
+// Headerless cold failures live in the independently bounded pinned footer,
+// never consume scrolling reveal slots, and remain visible through saved folds.
 a.entries.clear();a.published=null;a.lastCounts=null;a.fallbackBusy=false;context={scope:'cold-notices',parent:'coordinator',stale:false,links:[]};a.context=context;
 for(let n=0;n<140;n++){const repo=`fixture/failed-${n}`,e=entry(repo,n,false);e.error={kind:'read',message:`${repo}: Refresh to retry`};a.entries.set(repo,e);p.foldedRepositories.add(repo);}
 a.entries.set('unread',entry('fixture/unread',999,false));tree=render();while(p.selectedTaskWindow.revealMore())tree=render();
-assert.ok(bodyLoading(tree));assert.equal(p.selectedTaskWindow.range().items.length,100);assert.equal(p.selectedTaskWindow.leading,0);
-assert.ok(p.selectedTaskWindow.canTurn);assert.equal(nodes(tree).filter(n=>n.attrs.id?.[0]?.startsWith('task-repo-header-')).length,0);
-assert.equal(nodes(tree).filter(n=>n.attrs.id?.[0]?.startsWith('task-error-')).length,100);
-p.nextTaskChunk(p.selectedTaskWindow,context.scope,h.cx);tree=render();while(p.selectedTaskWindow.revealMore())tree=render();assert.equal(p.selectedTaskWindow.range().items.length,40);
+assert.ok(bodyLoading(tree));assert.equal(p.selectedTaskWindow.range().items.length,0);assert.equal(p.selectedTaskWindow.leading,0);
+assert.equal(p.selectedTaskWindow.canTurn,false);assert.equal(nodes(tree).filter(n=>n.attrs.id?.[0]?.startsWith('task-repo-header-')).length,0);
+const footer=find(tree,'git-read-footer');assert.equal(footer.kids.length,140,'Every scoped failure remains reachable outside the list');
+assert.ok(footer.attrs.overflow_y_scrollbar);assert.ok(footer.attrs.max_h[0]<=120,'Footer cannot grow without bound');
+assert.equal(nodes(find(tree,'task-pulls-scroll')).filter(n=>n.attrs.id?.[0]?.startsWith('task-error-')).length,0);
 console.log('PASS cold coherent inventory, immediate failures, no partial return leak, warm atomic replacement/header-only native activity, quiet cooldown, retained verification and action refusal');

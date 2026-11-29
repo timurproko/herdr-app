@@ -10,11 +10,11 @@ for(const control of ['chip','robot'])for(const zoom of [1,1.3])for(const initia
  p.agentLinks={related:pr=>pr.number===2?agent:null,confirm:async()=>true,pullNumber:terminal=>terminal==='b'?2:null};
  let tree=h.render(()=>p.renderPulls(t));assert.equal(Boolean(find(tree,'active-pull')),initiallyPinned,'Only a matching selected-agent PR pins on entry');assert.equal(p.pinMotion.current,null);
  assert.ok(find(tree,'task-repo-header-owner/repo'));
- const geometry=rowGeometry(tree,320,zoom,500),body=geometry.get(tree);
- tree.attrs.on_size_change[0]({width:body.width,height:body.height},h.cx);
+ const geometry=rowGeometry(tree,320,zoom,500),bodyNode=find(tree,'pulls-body'),body=geometry.get(bodyNode);
+ bodyNode.attrs.on_size_change[0]({width:body.width,height:body.height},h.cx);
  for(const n of [1,2]){const node=find(tree,`pr-${n}`),box=geometry.get(node);node.attrs.on_size_change[0]({width:box.width,height:box.height},h.cx);}
  const row=find(tree,'pr-2'),box=geometry.get(row),button=find(tree,control==='chip'?'pr-stage-2':'pr-agent-2'),bounds=geometry.get(button),event={bounds,position:{x:bounds.x+2,y:bounds.y+2}};
- tree.attrs.on_mouse_move[0]({bounds:body,position:event.position});row.attrs.on_mouse_move[0]({bounds:box,position:event.position});
+ bodyNode.attrs.on_mouse_move[0]({bounds:body,position:event.position});row.attrs.on_mouse_move[0]({bounds:box,position:event.position});
  button.mouse.left(event,h.cx);button.attrs.on_click[0]({},h.cx);for(let i=0;i<20;i++)await Promise.resolve();
  const swap=p.pinMotion.current;assert.ok(swap,'click from unpinned cached list uses #87 controller');assert.equal(swap.snapshot.pinned?.number??null,initiallyPinned?1:null);assert.equal(swap.phase,'waiting');
  assert.equal(h.focus.length,1);assert.equal(h.focus[0][0],'agent.focus');assert.equal(h.focus[0][1].terminal,'b','navigation is immediate');

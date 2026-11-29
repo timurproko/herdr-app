@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {rowHarness,find,t} from './support/git-row.mjs';
+import {rowHarness,find,nodes,t} from './support/git-row.mjs';
 import {taskWindow} from './support/git-scroll.mjs';
 import {assertTaskSections} from './support/git-section-invariant.mjs';
 const context={scope:'sections-home',links:[]};
@@ -58,16 +58,16 @@ for(let n=0;n<50;n++)add(`owner/single-${String(n).padStart(2,'0')}`,n);
 tree=render();revealAll();const itemCapped=taskWindow(panel).range().revealedRows.map(row=>row.key);assert.equal(itemCapped.length,50);assert.equal(taskWindow(panel).range().items.length,100);
 add('aaa/header-heavy-arrival',1000);tree=render();assert.equal(find(tree,'task-repo-aaa/header-heavy-arrival'),undefined);
 assert.deepEqual(taskWindow(panel).range().revealedRows.map(row=>row.key),itemCapped);assert.ok(taskWindow(panel).canTurn);
-// Settled notice-only repositories remain visible and headerless through the
-// 100-item cap, continuation batches, saved folds and recovery to real rows.
+// Settled notice-only repositories stay visible in the bounded footer without
+// consuming any of the 100 list-item slots, through saved folds and recovery.
 panel.aggregate.entries.clear();panel.aggregate.published=null;panel.view='closed';context.scope='settled-notices';panel.context='tasks:settled-notices';
 for(let n=0;n<140;n++) {const repo=`notice/repo-${String(n).padStart(3,'0')}`,e=add(repo,n);e.pr=null;e.error={kind:'read',message:`${repo}: Refresh to retry`};panel.foldedRepositories.add(repo);}
 tree=render();revealAll();let window=taskWindow(panel);
-assert.equal(window.range().items.length,100);assert.equal(window.leading,0);
-assert.ok(window.range().items.every(item=>!item.header));assert.ok(find(tree,'task-error-notice/repo-000'));
-panel.nextTaskChunk(window,context.scope,cx);tree=render();revealAll();window=taskWindow(panel);
-assert.equal(window.range().items.length,40);assert.ok(window.range().items.every(item=>!item.header));assert.equal(window.leading,0);
-const recovered=add('notice/repo-139',139,'CLOSED');tree=render();
+assert.equal(window.range().items.length,0);assert.equal(window.leading,0);assert.equal(window.canTurn,false);
+assert.ok(find(tree,'task-error-notice/repo-000'));assert.ok(find(tree,'task-error-notice/repo-139'),'Final repository notice stays reachable too');
+const footer=find(tree,'git-read-footer');assert.equal(footer.kids.length,140);assert.ok(footer.attrs.overflow_y_scrollbar);assert.ok(footer.attrs.max_h[0]<=120);
+assert.equal(nodes(find(tree,'task-pulls-scroll')).some(node=>String(node.attrs.id?.[0]).startsWith('task-error-')),false);
+const recovered=add('notice/repo-139',139,'CLOSED');tree=render();revealAll();
 assert.ok(find(tree,'task-repo-header-notice/repo-139'),'Nonempty recovered repository restores its saved fold');
 assert.equal(find(tree,'task-repo-body-notice/repo-139'),undefined);
 await Promise.all(jobs);

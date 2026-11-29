@@ -144,7 +144,7 @@ export class GitReads {
     const attempt=(old?.attempt??0)+1,delay=Math.min(60000,2000*2**Math.min(attempt-1,6));
     const error=Object.assign(new Error('Git read deferred'),{kind,quiet:true,quietCause:'transient',since:old?.since??this.now(),remote:!options.local,
       retryAt:this.now()+Math.max(readRetryDelay(result,this.now()),delay*(0.5+0.5*this.random()))});
-    this.failures.delete(id);this.failures.set(id,{attempt,since:error.since});this.cooldowns.delete(scope);this.cooldowns.set(scope,error);
+    this.failures.delete(id);this.failures.set(id,{attempt,since:error.since,cooldown:error,serverRetryAt:this.now()+readRetryDelay(result,this.now())});this.cooldowns.delete(scope);this.cooldowns.set(scope,error);
     while(this.failures.size>256)this.failures.delete(this.failures.keys().next().value);
     while(this.cooldowns.size>256)this.cooldowns.delete(this.cooldowns.keys().next().value);
     return error;
@@ -172,11 +172,22 @@ export class GitReads {
       if(!current())throw obsoleteRead('request-retired',this.now());
       if(!bypass && deferred())throw deferred();
       this.recordDiagnostic(diagnostic,'reading');
-      const admitted=state.version??0;let result;
+      const admitted=state.version??0,failureId=JSON.stringify([failureScope,key]);
+      const failure=this.failures.get(failureId),cooldown=this.cooldowns.get(failureScope);let result;
       try{result=await run(current);}catch(error){throw this.defer(error,key,repository,options)??error;}
       const error=this.defer(result,key,repository,options);if(error)throw error;
-      if(result?.code===0 && !result.signal && !result.timed_out && !result.timedOut)this.failures.delete(JSON.stringify([failureScope,key]));
-      if((state.version??0)===admitted && result?.code===0 && !result.signal && !result.timed_out && !result.timedOut) {state.until=0;state.episode=false;}
+      const success=result?.code===0 && !result.signal && !result.timed_out && !result.timedOut
+        && !responsePayload(result)?.errors?.length && !/^HTTP[^\n]*\b[45]\d\d\b/im.test(result.stdout??'');
+      if(success && current()) {
+        // A successful manual probe retires only the exact failed operation's
+        // unchanged client cooldown. Its dependent detail/target reads can then
+        // complete normally; another key/route, a newer failure or an explicit
+        // server deadline cannot inherit that one-use bypass.
+        if(bypass && (state.version??0)===admitted && failure && failure.cooldown===cooldown
+          && failure.serverRetryAt<=this.now() && this.cooldowns.get(failureScope)===cooldown)this.cooldowns.delete(failureScope);
+        if(this.failures.get(failureId)===failure)this.failures.delete(failureId);
+        if((state.version??0)===admitted){state.until=0;state.episode=false;}
+      }
       return result;
     })();
     job.consumers=consumers;job.scope=scope;this.pending.set(id,job);if(scope)this.tails.set(scope,job);

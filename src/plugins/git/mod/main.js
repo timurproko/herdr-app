@@ -32,6 +32,8 @@ const VIEW_KEY = 'custom.git.view';
 const LOCAL_CONTEXT_TTL = 10000; // shell branch/footer only, never a GitHub poll
 const BREATHE_MS = 2400;
 const LINE_FADE_MS = 140;
+const GIT_VIEWS_HEIGHT = 40;
+const NOTICE_FOOTER_MAX = 120;
 // The panel's 1px border plus this padding matches Spaces' 8px outer gutter.
 const LIST_INSET = 7;
 // Halve the complete stage-to-row gap (row inset + old half-slot padding),
@@ -1595,6 +1597,20 @@ export default class Changes extends View {
       .child(div().min_w(0).whitespace_normal().child(text));
   }
 
+  noticeFooterLimit() {
+    // Before the first native size callback, a two-row cap is already safe for
+    // ordinary panels. Afterwards preserve two thirds of the available body.
+    const available=this.noticePanelHeight==null?U.row*6
+      :Math.max(0,this.noticePanelHeight/this.renderZoom()-U.section-GIT_VIEWS_HEIGHT-2);
+    return Math.min(NOTICE_FOOTER_MAX,available/3);
+  }
+
+  measureNoticePanel(size,cx) {
+    if(!Number.isFinite(size.height) || size.height<=0)return;
+    const before=this.noticeFooterLimit();this.noticePanelHeight=size.height;
+    if(Math.abs(before-this.noticeFooterLimit())>.5)cx.notify();
+  }
+
   readNoticeFooter(t,notices) {
     const seen=new Set(),applicable=notices.filter(n=>{
       const key=n.text===GITHUB_RETRYING?n.text:JSON.stringify([n.repository,n.text]);
@@ -1603,7 +1619,8 @@ export default class Changes extends View {
     if(!applicable.length)return null;
     // Same non-shrinking sibling pattern as liveCIInfo/enrollment, never an
     // absolute overlay or a child of either list's scrolling content.
-    return v_flex().id('git-read-footer').flex_none().w_full().py(4).px(LIST_INSET).border_t(1).border_color(t.border)
+    return v_flex().id('git-read-footer').flex_none().w_full().min_h(0).max_h(this.noticeFooterLimit())
+      .overflow_y_scrollbar().py(4).px(LIST_INSET).border_t(1).border_color(t.border)
       .children(applicable.map(n=>this.bodyMessage(t,n.id,
         n.repository && n.text!==GITHUB_RETRYING && !n.text.includes(n.repository)?`${n.repository}: ${n.text}`:n.text,{error:n.error})));
   }
@@ -2049,7 +2066,7 @@ export default class Changes extends View {
     const enrollment=this.enrollmentPicker.render(t,setup?null:this.enrollmentPresentation(this.agentPresentation));
     this.syncChecksFallback(cx,this.agentPresentation);
     const loading=this.panelLoading();
-    return v_flex().id('changes').relative().size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
+    return v_flex().id('changes').relative().size_full().min_h(0).on_size_change((size,view)=>this.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
       .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered,view)=>{this.headerHovered=hovered;view.notify();})
         .child(sidebarTitle(t,'changes','git-title'))
@@ -2059,7 +2076,7 @@ export default class Changes extends View {
             onClick:(_e,view)=>{if(aggregate.context?.scope===scope)this.requestRefresh(view);}}))
           .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
           .child(reveal(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}),this.headerHovered))))
-      .child(h_flex().id('git-views').h(40).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().id('git-views').h(GIT_VIEWS_HEIGHT).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
         .child(this.segment(t,'git-view-open','Open',this.view==='open',view=>this.setView('open',view)))
         .child(this.segment(t,'git-view-closed','Closed',this.view==='closed',view=>this.setView('closed',view)))
         .child(div().flex_1()).child(this.disclosureButton(t,this.agentPresentation)))
@@ -2215,7 +2232,7 @@ export default class Changes extends View {
     const t = theme(), busy = Boolean(this.loading || this.pullLoading);
     const cold=this.pullFeedback(undefined,f).cold,loading=this.panelLoading()&&!cold;
     const rootRetryable=Boolean(this.rootDeferred || this.error&&this.error!=='Not a git repository');
-    return v_flex().id('changes').size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
+    return v_flex().id('changes').size_full().min_h(0).on_size_change((size,view)=>this.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
       .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered, cx) => { this.headerHovered = hovered; cx.notify(); })
         .child(sidebarTitle(t, 'changes', 'git-title'))
@@ -2230,7 +2247,7 @@ export default class Changes extends View {
           .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
           .child(reveal(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: this.headerHovered, onClick: () => changePanel({open:false}) }),this.headerHovered))))
       .child(v_flex().id('git-panel-body').relative().flex_1().min_h(0)
-      .child(h_flex().id('git-views').h(40).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().id('git-views').h(GIT_VIEWS_HEIGHT).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
         .child(this.segment(t, 'git-view-open', 'Open', this.view === 'open', cx => this.setView('open', cx)))
         .child(this.segment(t, 'git-view-closed', 'Closed', this.view === 'closed', cx => this.setView('closed', cx)))
         .child(div().flex_1()).child(this.disclosureButton(t,f)))

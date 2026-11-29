@@ -178,7 +178,8 @@ for(const change of ['folder','machine','hidden','disabled','reset']) {
   v.notices={kind:'setup',sync(){return this.kind;}};
   v.webhooks={status:'Live CI: configure webhooks in Settings › Plugins › Git',sync(){},stop(){}};
   const tree=h.render(),body=find(tree,'git-panel-body'),footer=find(tree,'git-live-ci-footer');
-  assert.ok(footer);assert.ok(footer.attrs.flex_none);assert.equal(body.kids.at(-1),footer,'The info notice is fixed below the scrolling PR area, not above it');
+  assert.ok(footer);assert.ok(footer.attrs.flex_none);assert.equal(find(body,'git-pulls-region').kids.at(-1),footer,'The info notice is fixed below the scrolling PR area, not above it');
+  assert.equal(find(find(body,'pulls-body'),'git-live-ci-footer'),undefined,'Configuration notice is outside the PR scrolling/motion region');
   assert.equal(footer.attrs.border_t[0],1);assert.ok(find(footer,'git-live-ci-icon'));assert.ok(find(footer,'git-live-ci-info').attrs.rounded);
   assert.deepEqual(find(footer,'git-live-ci-title').kids.flatMap(n=>n.kids),['Set up Git in','Settings']);
   assert.equal(find(footer,'git-live-ci-icon').attrs.size[0],16);assert.equal(find(footer,'git-live-ci-title').attrs.text_size[0],12,'Configuration notice matches the normal empty-state text size');assert.equal(find(footer,'git-live-ci-title').attrs.text_color[0],'dim');assert.ok(find(footer,'git-live-ci-title').attrs.font_normal,'Configuration notice uses regular text, including its Settings link');assert.equal(find(footer,'git-live-ci-title').attrs.font_semibold,undefined);

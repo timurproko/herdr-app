@@ -164,6 +164,10 @@ view.view='open';view.pulls={open:[],closed:[]};view.pullsAt={open:Date.now(),cl
 place.terminal='pc2/t6';
 for(const [state,color] of [['open','green'],['draft','dim'],['closed','red'],['merged','purple']]) {
   const row=view.pullRow(colors,{...pr,state}),button=find(row,'pr-agent-922');
+  if(['closed','merged'].includes(state)) {
+    assert.equal(button,undefined,'Completed PR omits the live-agent robot');assert.equal(find(row,'pr-agent-slot-922'),undefined);
+    const icon=descendants(row).find(n=>n?.asset?.startsWith('mods/custom-changes/git-'));assert.equal(icon.attrs.text_color[0],color);continue;
+  }
   assert.ok(button);assert.equal(button.attrs.size[0],24);assert.equal(button.attrs.rounded[0],4);
   assert.equal(button.attrs.text_color[0],'white');assert.equal(button.kids[0].asset,'icons/agent.svg');
   assert.equal(button.kids[0].attrs.text_color[0],'white');
@@ -496,7 +500,7 @@ for(const mode of ['ordinary','coordinator'])for(const state of ['open','closed'
     assert.equal(approved.kids[0].kids[0],'Approved');assert.equal(approved.attrs.tooltip,undefined);assert.equal(approved.attrs.opacity?.[0],model.related(row,'owner/repo',null,'build')?.availability==='live'?undefined:0.45);assert.equal(Boolean(approved.attrs.on_click),!ghost);
     const fallback=find(panel.pullRow(colors,{...row,stage:null},ghost),`${ghost?'swap-':''}pr-agent-${row.key??number}`);
     const initialBuild=robot&&state==='open'&&role==='build';
-    assert.equal(Boolean(fallback),robot&&!initialBuild);
+    assert.equal(Boolean(fallback),robot&&state==='open'&&!initialBuild);
     if(initialBuild)assert.ok(find(panel.pullRow(colors,{...row,stage:null},ghost),`${ghost?'swap-':''}pr-stage-${row.key??number}`),'Unlabelled live builds use the bottom chip');
     if(fallback&&ghost)assert.equal(fallback.attrs.on_click,undefined);
   };
@@ -573,6 +577,10 @@ for(const mode of ['ordinary','coordinator'])for(const role of ['build','review'
   const timers=[],motionCx={...cx,timer:{after:(ms,fn)=>{const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}};
   const isChip=control==='chip'||role==='build'&&state==='open';
   const sourceId=mode==='coordinator'?`owner/repo#${number}`:number,kind=isChip?'stage':'agent',button=find(source,`pr-${kind}-${sourceId}`),before=actions.length,offset=isChip?50:4;
+  if(state==='closed'&&control==='robot') {
+    assert.equal(button,undefined,'Closed PR has no live-agent fallback action');assert.equal(find(source,`pr-agent-slot-${sourceId}`),undefined);
+    assert.equal(actions.length,before);assert.equal(panel.pinMotion?.current??null,null,'Absent closed robot cannot arm pin motion');continue;
+  }
   button.attrs.on_mouse_down[1]({position:{x:280*zoom,y:(100+from+10)*zoom},bounds:{x:(isChip?213:269)*zoom,y:(100+from+offset)*zoom,width:(isChip?80:24)*zoom,height:(isChip?18:24)*zoom}},motionCx);button.attrs.on_click[0]({},motionCx);
   assert.equal(actions.length,before+1,'Chip focuses immediately, before animation');assert.equal(actions.at(-1)[1].terminal,address);
   const swap=panel.pinMotion.current;assert.ok(swap,`${mode}/${role}/${state}: pin motion armed`);assert.equal(swap.phase,'waiting');assert.equal(swap.target,address);

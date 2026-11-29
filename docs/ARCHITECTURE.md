@@ -562,7 +562,10 @@ Plain read-status/actionable feedback is projected into `git-read-footer` in bot
 Git views using the existing setup/enrollment pattern: a non-shrinking flex sibling
 after the independently scrolling list (and setup/enrollment cards), not an absolute
 overlay. With no applicable notice the element is absent. Long text uses native
-wrapping. Repository/tab/history/fold applicability remains in the existing notice
+wrapping. The footer scrolls independently within a 120-logical-pixel maximum and
+one-third-panel-body cap. A changed-only native panel-size callback updates this
+budget at resize/zoom, with no per-notice probes or timer. All scoped messages
+remain reachable while healthy PRs keep their viewport. Repository/tab/history/fold applicability remains in the existing notice
 projection; notice-only repositories create neither headers nor mounted reveal
 items. Empty/non-repository body messages and cold Loading remain where they were.
 
@@ -635,8 +638,13 @@ their existing disabled treatment. Last-good content and the pulse stay mounted.
 Aggregate abandoned-task retirement schedules the existing guarded ten-second
 recheck and clears its obsolete transient deferral, rather than leaving warm rows
 clean with neither a flight nor a retry. Shared native reservations are not released
-early. A bounded explicit manual bypass now covers transient as well as rate
-cooldowns; automatic retries still respect their deadlines.
+early. A bounded explicit manual bypass covers transient as well as rate
+cooldowns. After a successful live retry of the exact failed operation, only its
+unchanged client transient cooldown is retired, allowing dependent checks/target
+requests without another bypass. Captured failure identity, route/credential scope,
+rate version and server deadline prevent clearing another operation's or newer
+failure's cooldown. Invalid GraphQL envelopes grant no recovery evidence; automatic
+retries still respect their deadlines.
 
 Git's loading line is a stationary full-width 1px accent glow with a native
 0–0.65 opacity pulse over 2400ms ease-in-out. Two mirrored native two-stop horizontal
