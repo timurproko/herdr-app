@@ -6,7 +6,7 @@ import {build} from '../../tools/build.mjs';import {deploy} from '../../tools/de
 const require=createRequire(import.meta.url),{WebSocket}=require('../../src/services/private-actions/vendor/ws/index.js');
 export async function installedSetup(phase){
 assert.ok(['account','privacy'].includes(phase));
-const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-installed-')),home=path.join(root,'home'),bin=path.join(root,'bin');
+const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-installed-')),home=path.join(root,'home');
 const apiKey='FAKE_INSTALLED_API_KEY',token='FAKE_INSTALLED_TOKEN',A='a'.repeat(24),B='b'.repeat(24),M='c'.repeat(24);
 const preload=path.join(root,'injected.cjs');
 fs.writeFileSync(preload,`globalThis.fetch=async(url,options)=>{const u=new URL(url);if(u.origin!=='https://api.trello.com'||options.method!=='GET')throw Error('No live fetch fallback');if(!u.searchParams.get('key')?.startsWith('FAKE_')||!u.searchParams.get('token')?.startsWith('FAKE_'))throw Error('Bad fake auth');if(u.pathname==='/1/members/me')return Response.json({id:'${M}',username:'fixture',fullName:'Fixture Owner'});if(u.pathname==='/1/members/me/boards')return Response.json([{id:'${A}',name:'Board A 🐑',closed:false},{id:'${B}',name:'Board B',closed:false}]);if(u.pathname==='/1/boards/${A}')return Response.json({id:'${A}',name:'Board A 🐑'});throw Error('Unfaked route');};`);
@@ -27,7 +27,11 @@ async function action(payload){
 try{
  fs.mkdirSync(path.join(home,'.customizations'),{recursive:true});
  protectFixtureDirectories(root,root,home,path.join(home,'.customizations'));
- const previous=process.env.PATH;process.env.PATH=bin+path.delimiter+previous;try{deploy(build().output,home,{repair:false,trelloBin:bin});}finally{process.env.PATH=previous;}
+ // This suite exercises installed workers by absolute Node paths, not bin
+ // discovery. Keep the public bundle deployment, but leave launcher/installer
+ // ACL transactions to the dedicated deployment/output suites. Private-store
+ // permissions and every owner/bridge operation here remain real, not mocked.
+ deploy(build().output,home,{repair:false});
  let state=status().data;assert.equal(state.configured,false);
  state=await action({action:'save',expected:state.revision,apiKey,token});assert.equal(state.account.name,'Fixture Owner');assert.equal(state.configured,true);
  if(phase==='account'){const discovered=await action({action:'discover',expected:state.revision});assert.equal(discovered.items[0].label,'Board A 🐑');assert.equal(discovered.items.length,2);}

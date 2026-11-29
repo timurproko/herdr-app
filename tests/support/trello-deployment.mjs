@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import cp from 'node:child_process';
-import {build,project} from '../../tools/build.mjs';
+import {build} from '../../tools/build.mjs';
 import {digest} from '../../tools/files.mjs';
-import {protectFixtureDirectories,ownFixturePaths} from './trello-windows-acl.mjs';
+import {protectFixtureDirectories,ownFixturePaths,existingFixturePaths} from './trello-windows-acl.mjs';
 import {deploy,shellPaths,trelloPayload} from '../../tools/deploy.mjs';
 import {rollback} from '../../tools/rollback.mjs';
-import {planLaunchers,applyLaunchers,withLauncherLock,removalLaunchers,installedBin} from '../../tools/trello-launchers.mjs';
+import {planLaunchers,applyLaunchers,withLauncherLock,removalLaunchers,installedBin,prepareTrello} from '../../tools/trello-launchers.mjs';
 export function trelloDeployment(group){
 assert.ok(['deployment','argv'].includes(group));
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-deploy-'));
@@ -41,9 +41,11 @@ try {
  // The preceding no-Trello library deployment used the runner's default owner.
  // Model the intended same-user legacy output without changing any legacy DACL.
  const legacyRuntime=path.join(home,'.customizations/runtime');
- const legacyPaths=new Set([legacyRuntime]);
- for(const rel of fs.readdirSync(legacyRuntime,{recursive:true}).filter(rel=>trelloPayload('.customizations/runtime/'+rel.replaceAll('\\','/'))))for(let file=path.join(legacyRuntime,rel);;file=path.dirname(file)){legacyPaths.add(file);if(file===legacyRuntime)break;}
- ownFixturePaths(root,...legacyPaths);
+ const trelloTargets=Object.keys(manifest.files).filter(trelloPayload).map(rel=>path.join(home,rel));
+ // Trello files are deliberately absent after the locked first install. Derive
+ // their existing parents from desired targets, not from present Trello files.
+ ownFixturePaths(root,...existingFixturePaths(legacyRuntime,trelloTargets));
+ prepareTrello(home,bin,trelloTargets,[],{migrate:false});
  const read=fs.readFileSync,rename=fs.renameSync,heldAt=new Set();let first;
  try {
   fs.readFileSync=(file,...args)=>{assert.ok(!privateFiles.includes(String(file)),'Build/deploy must not read private Trello files');return read(file,...args);};
@@ -57,6 +59,7 @@ try {
   };
   first=deploy(output,home,{repair:false,trelloBin:bin});
  }finally{fs.readFileSync=read;fs.renameSync=rename;}
+ assert.equal(first.trelloCLI.installed,true,'The same-user fixture must really install Trello, not silently skip it');
  assert.equal(heldAt.size,2);assert.ok(!fs.existsSync(binLock),'successful installation releases its bin lock');
  const candidate=path.join(root,'candidate');fs.cpSync(output,candidate,{recursive:true});
  const updated=JSON.parse(fs.readFileSync(path.join(candidate,'bundle.json')));
@@ -74,31 +77,8 @@ try {
  assert.equal(first.trelloCLI.installed,true);assert.ok(first.backup);
  deploy(output,home,{repair:false,trelloBin:bin});
  assert.equal(deploy(output,home,{repair:false,trelloBin:bin}).backup,null);
- env.PATH=process.env.PATH;
- const entry=path.join(home,'.customizations/runtime/lib/trello/cli.cjs');
- assert.match(run(process.execPath,[entry,'--help']),/herdr-trello/);
- const help=run(process.execPath,[entry,'help','commands']);
- for(const term of ['attachments get','--preview-width','--allow-other-types','20 MiB','data.path'])assert.ok(help.includes(term),term);
- assert.equal(run(process.execPath,['-e',`const r=require(${JSON.stringify(entry.replace(/cli\.cjs$/,'download.cjs'))});console.log(r.MAX_BYTES)`]).trim(),String(20*1024*1024));
- const statusResult=cp.spawnSync(process.execPath,[entry,'--home',home,'status'],{env,cwd:root,encoding:'utf8',timeout:30000});
- assert.equal(statusResult.status,3);assert.match(JSON.parse(statusResult.stdout).error.code,/^STORE_/,'Corrupt preserved setup must not masquerade as missing');
- for(const topic of ['setup','commands','errors','security','docs']) assert.ok(run(process.execPath,[entry,'--home',home,'help',topic]).length>200);
- const doc=path.join(home,'.customizations/runtime/lib/trello/TRELLO.txt'),docBytes=fs.readFileSync(doc);
- assert.equal(docBytes.toString(),fs.readFileSync(path.join(project,'docs/TRELLO.md'),'utf8'));
- assert.equal(run(process.execPath,[entry,'help','docs']),docBytes.toString());
- fs.unlinkSync(doc);assert.match(run(process.execPath,[entry,'help','docs']),/UNKNOWN_WRITE/);fs.writeFileSync(doc,docBytes);
- if(process.platform==='win32') {
-  assert.match(run('cmd.exe',['/d','/s','/c',`""${path.join(bin,'herdr-trello.cmd')}" --help"`]),/herdr-trello/);
-  assert.match(run('cmd.exe',['/d','/s','/c',`""${path.join(bin,'herdr-trello.cmd')}" help errors"`]),/STORE_PERMISSION_CHECK/);
-  assert.ok(!fs.existsSync(path.join(bin,'herdr-trello.ps1')));
-  assert.match(run('cmd.exe',['/d','/s','/c','herdr-trello --help']),/herdr-trello/);
-  assert.match(run('powershell.exe',['-NoProfile','-NonInteractive','-Command','herdr-trello help security']),/untrusted data/);
-  const pwsh=cp.spawnSync('pwsh',['-NoProfile','-Command','$PSVersionTable.PSVersion.Major'],{encoding:'utf8',windowsHide:true});
-  if(!pwsh.error&&pwsh.status===0)assert.match(run('pwsh',['-NoProfile','-NonInteractive','-Command','herdr-trello help setup']),/PowerShell|Read-only/);
- }
- assert.match(run(bash,['-c','herdr-trello --help']),/herdr-trello/);
- assert.match(run(bash,['-c','herdr-trello help commands']),/cards get/);
- assert.match(run(bash,['-c','herdr-trello help docs']),/Trello for shell agents/);
+ // Installed help and shell discovery run independently in
+ // trello-installed-help.test.mjs, retaining every assertion with more margin.
  assert.equal(planLaunchers(home,bin,'').bin,bin,'Installer PATH is not agent reachability evidence');
  assert.equal(installedBin(home),bin);
  assert.throws(()=>planLaunchers(path.join(root,'another-home'),bin),/conflict/);
@@ -115,11 +95,6 @@ try {
  assert.ok(!fs.existsSync(path.join(bin,'herdr-trello')));
  assert.ok(!fs.existsSync(path.join(home,'.customizations/trello-launchers.json')));
  privateFiles.forEach(f=>assert.equal(fs.readFileSync(f,'utf8'),'fake-private-bytes-do-not-read'));
- const plan=planLaunchers(home,bin);
- assert.throws(()=>withLauncherLock(home,plan,false,()=>{assert.ok(fs.existsSync(binLock));throw Error('fixture transaction failure');}),/fixture transaction failure/);
- assert.ok(!fs.existsSync(binLock),'failed transactions release their own bin lock');
- applyLaunchers(home,plan);
- const removal=removalLaunchers(home);applyLaunchers(home,removal,true);assert.ok(!fs.existsSync(path.join(bin,'herdr-trello.cmd')));
  const conflict=path.join(root,'conflict');fs.mkdirSync(conflict);fs.writeFileSync(path.join(bin,'herdr-trello'),'personal');
  assert.equal(deploy(output,conflict,{repair:false,trelloBin:bin}).trelloCLI.skipped,true);assert.ok(!fs.existsSync(path.join(conflict,'.customizations/runtime/lib/trello/cli.cjs')));
  }
@@ -160,6 +135,13 @@ try {
  fs.appendFileSync(legacyScript,'personal');assert.throws(()=>planLaunchers(probeHome,probeBin,''),/conflict/);fs.writeFileSync(legacyScript,'# owned legacy script\n');applyLaunchers(probeHome,planLaunchers(probeHome,probeBin,''));
  const v2=JSON.parse(fs.readFileSync(recordFile));v2.version=2;delete v2.recipe;delete v2.files['herdr-trello.exe'];if(fs.existsSync(path.join(probeBin,'herdr-trello.exe')))fs.unlinkSync(path.join(probeBin,'herdr-trello.exe'));fs.writeFileSync(recordFile,JSON.stringify(v2)+'\n');
  const upgrade2=planLaunchers(probeHome,probeBin,'');applyLaunchers(probeHome,upgrade2);assert.equal(JSON.parse(fs.readFileSync(recordFile)).version,3);applyLaunchers(probeHome,upgrade2,true);assert.equal(JSON.parse(fs.readFileSync(recordFile)).version,2);applyLaunchers(probeHome,planLaunchers(probeHome,probeBin,''));
+ // Standalone launcher transactions share this independent fixture's budget,
+ // rather than repeating them after the full deployment/rollback lifecycle.
+ const plan=planLaunchers(probeHome,probeBin),binLock=path.join(probeBin,'.herdr-trello.lock');
+ assert.throws(()=>withLauncherLock(probeHome,plan,false,()=>{assert.ok(fs.existsSync(binLock));throw Error('fixture transaction failure');}),/fixture transaction failure/);
+ assert.ok(!fs.existsSync(binLock),'failed transactions release their own bin lock');
+ applyLaunchers(probeHome,plan);
+ const removal=removalLaunchers(probeHome);applyLaunchers(probeHome,removal,true);assert.ok(!fs.existsSync(path.join(probeBin,'herdr-trello.cmd')));
  }
  console.log('PASS: Trello '+group+' fixtures, including every original ownership, rollback, shell and literal-argument assertion');
 }finally{
