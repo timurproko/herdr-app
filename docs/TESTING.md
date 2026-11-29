@@ -1,5 +1,13 @@
 # Testing the repository split
 
+## Completed PR agent controls
+
+`node --experimental-vm-modules tests/git-completed-agent.test.mjs` covers live
+related targets in ordinary/coordinator and ghost rows: Closed/Merged omit the
+robot and title slot, Open/Draft retain eligibility and captured actions. The
+existing `git-row-geometry` matrix also exercises pinned and scrolling Closed/Merged
+rows at multiple widths/zooms with unchanged stages, title hover and 74px height.
+
 ## Warm Git retry abandonment recovery
 
 `node --experimental-vm-modules tests/git-warm-retry-recovery.test.mjs` reproduces

@@ -1190,6 +1190,7 @@ export default class Changes extends View {
   }
 
   agentButton(t, pr, interactive = true) {
+    if(!['open','draft'].includes(pr.state))return null;
     if(pr.key) {
       const target=this.aggregate?.target(pr,this.agentPresentation),scope=this.aggregate?.context?.scope;
       const name=target?this.agentLinks?.displayName?.(target.terminal,this.agentPresentation):null;

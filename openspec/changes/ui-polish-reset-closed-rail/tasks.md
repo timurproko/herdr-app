@@ -16,8 +16,8 @@
 
 ## 3. Completed pull requests omit fallback agent robots
 
-- [ ] 3.1 Add a minimal completed-state guard at the shared agent-button rendering boundary; focused rendering tests must show no robot, reserved slot or interaction for closed/merged rows with a live linked agent and unchanged eligible open/draft robots.
-- [ ] 3.2 Exercise ordinary, pinned/coordinator and noninteractive transition variants as applicable; run focused row/agent rendering and geometry regressions proving unchanged title hover, PR height and stage controls, then document coverage and commit/push this outcome without controller extraction.
+- [x] 3.1 Add a minimal completed-state guard at the shared agent-button rendering boundary; focused rendering tests must show no robot, reserved slot or interaction for closed/merged rows with a live linked agent and unchanged eligible open/draft robots.
+- [x] 3.2 Exercise ordinary, pinned/coordinator and noninteractive transition variants as applicable; run focused row/agent rendering and geometry regressions proving unchanged title hover, PR height and stage controls, then document coverage and commit/push this outcome without controller extraction.
 
 ## 4. Compact sidebar alignment and machine folding are consistent
 
