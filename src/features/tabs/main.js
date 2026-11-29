@@ -41,7 +41,7 @@ export default class Tabs extends View {
   init(_props, cx) {
     startProfileWarm(cx);
     startRenameKeys(cx);
-    startSpaceLifecycle(this, cx, () => startSpaceCreations(this, cx));
+    startSpaceLifecycle(this, cx, currentCx => startSpaceCreations(this, currentCx));
     this.actionHovered = null;
     this.rename = null;
     this.titleWidths = new Map();

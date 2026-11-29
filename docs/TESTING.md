@@ -83,7 +83,13 @@ Spaces header/empty-row/compact handlers, the shared request adapter, Tabs' exis
 native command pump and guarded Start creation with **independent per-mod storage**.
 It covers local/pc2 empty and populated targets, one-time delivery, cross-mod swap
 protection, unavailable machine/receiver, queue saturation, dispatch/storage failure
-and restart no-replay. These synthetic fixtures start no native processes.
+and restart no-replay. Joined real exec-admission fixtures hold eight reservations,
+release capacity, retry native pre-start refusals, and exhaust the 45-second request
+lifetime without choosing the wrong platform or replaying a mutation. Dropped
+messages, abandoned tasks and a hung dispatched read get one lifecycle reason.
+A screenshot-shaped remote coordinator/two-child fixture leaves local space count
+zero; its existing work is unchanged. These synthetic fixtures start no native
+processes and do not claim observation of the owner's desktop or real Core load.
 
 `node --experimental-vm-modules tests/space-creation.test.mjs` executes the real
 request queue, adapter and lifecycle against queued host snapshots on local/remote

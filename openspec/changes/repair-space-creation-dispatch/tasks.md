@@ -10,8 +10,8 @@
 
 ## 2. Busy or interrupted preparation finishes with Start or a short reason
 
-- [ ] 2.1 Add failing focused tests for delayed shared admission, confirmed native capacity refusal, permanently busy probes and interrupted owners, joining the real dispatch path to guarded creation with separate policy storage.
-- [ ] 2.2 Classify fixed platform probes as current-request reads with a finite request deadline; verify temporary contention resumes creation once, permanent contention reports a short reason, and busy/obsolete results cannot select the wrong platform fallback.
-- [ ] 2.3 Use the existing lifecycle for expired acknowledgement/progress diagnosis independent of finally; verify no accepted current-session request disappears silently and no submitted mutation is replayed after cancellation, lease expiry or restart.
-- [ ] 2.4 Complete targeted local/pc2 header/row/compact tests with target-zero, empty-window and coordinator-plus-two-children topology fixtures under busy execs; verify initial terminals/profile-started work survive failures, silent Start X remains unchanged and raw exec-limit text never reaches notices.
-- [ ] 2.5 Update focused testing/behavior documentation with commands and synthetic/native limits; run only relevant dispatch, creation, close and exec tests and record exact outcomes without claiming desktop reproduction.
+- [x] 2.1 Add failing focused tests for delayed shared admission, confirmed native capacity refusal, permanently busy probes and interrupted owners, joining the real dispatch path to guarded creation with separate policy storage.
+- [x] 2.2 Classify fixed platform probes as current-request reads with a finite request deadline; verify temporary contention resumes creation once, permanent contention reports a short reason, and busy/obsolete results cannot select the wrong platform fallback.
+- [x] 2.3 Use the existing lifecycle for expired acknowledgement/progress diagnosis independent of finally; verify no accepted current-session request disappears silently and no submitted mutation is replayed after cancellation, lease expiry or restart.
+- [x] 2.4 Complete targeted local/pc2 header/row/compact tests with target-zero, empty-window and coordinator-plus-two-children topology fixtures under busy execs; verify initial terminals/profile-started work survive failures, silent Start X remains unchanged and raw exec-limit text never reaches notices.
+- [x] 2.5 Update focused testing/behavior documentation with commands and synthetic/native limits; run only relevant dispatch, creation, close and exec tests and record exact outcomes without claiming desktop reproduction.

@@ -1,7 +1,7 @@
 // Interim host gap, intentionally isolated here. Replace with native mod-only
 // space creation when available. Fixed inner argv does NOT bypass the native
 // interactive/login wrapper: the user's shell profiles still run first.
-import { spaces, panes, machines, window, exec, run, notify, checking } from './host.js';
+import { spaces, panes, machines, window, exec, run, checking } from './host.js';
 import { spaceCreations, saveSpaceCreations, creationProgress, saveCreationProgress, spaceCreationNotice, SPACE_CREATION_PREFIX, SPACE_CREATION_LIFETIME } from './space-creation-state.js';
 const START = 'custom-space-start';
 // A fresh runtime identity: persisted progress never authorizes a new owner.
@@ -46,11 +46,22 @@ export async function createSpaceAtStart(job,cx,live,record) {
     const platform=window()?.platform;
     let windows=job.machine===null && platform ? platform==='windows' : null;
     if(windows===null) {
-      // Fixed platform probes; no Node/companion installation is required.
-      try { windows=(await exec('cmd.exe',['/d','/c','exit','0'],{on:job.machine,timeout:5000})).code===0; } catch { windows=false; }
+      // Read admission may wait/retry, but never beyond this captured request.
+      const options={on:job.machine,timeout:5000,read:true,current:()=>live() && ready()};
+      const missing=value=>/not found|no such file|cannot find|os error 2|not recognized/i.test(String(value??''));
+      try {
+        const result=await exec('cmd.exe',['/d','/c','exit','0'],options);
+        if(result.stderr?.trim()==='App is busy. Try again shortly.')throw Error('The target shell could not be checked. Try again.');
+        if(result.code===0)windows=true;
+        else if(result.code===127 || missing(result.stderr))windows=false;
+        else throw Error('The target shell could not be checked. Try again.');
+      } catch(error) {
+        if(error?.obsolete || error?.kind==='capacity' || !missing(error?.message))throw Error('The target shell could not be checked. Try again.');
+        windows=false;
+      }
       check();
       if(!windows) {
-        const result=await exec('/bin/sh',['-c','printf custom-start-shell'],{on:job.machine,timeout:5000});
+        const result=await exec('/bin/sh',['-c','printf custom-start-shell'],options);
         if(result.code!==0 || result.stdout.trim()!=='custom-start-shell') throw Error('The target plain shell could not be verified.');
       }
     }
@@ -131,9 +142,13 @@ export function startSpaceCreations(_owner,cx) {
         await createSpaceAtStart(job,cx,live,space=>update({space}));
         update({phase:'done',until:Date.now()+1000});
       } catch(error) {
-        const report=live();
+        // Expiry can happen inside admission before the lifecycle tick. Report
+        // it here unless that tick already settled/reported the same token.
+        const report=creationProgress().requests.some(j=>j.token===job.token && j.phase==='starting');
         update({phase:'failed',until:Date.now()+1000});
-        if(report)spaceCreationNotice(error?.message??'Opening a space failed.');
+        if(report)spaceCreationNotice(Date.now()>=job.until ? 'Opening a space took too long. Check spaces before trying again.'
+          : /execs? are running already/i.test(error?.message??'') || error?.kind==='capacity' ? 'App is busy. Try again shortly.'
+          : error?.message??'Opening a space failed.');
       } finally {cx.notify();}
     });
   }

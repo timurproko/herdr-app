@@ -1515,8 +1515,12 @@ Mounted Tabs services them through one isolated `features/tabs/space-creation.js
 bridge, maintained by its existing lifecycle rather than render: fixed CMD `/d /q` or POSIX
 `/bin/sh -c 'unset ENV BASH_ENV; exec /bin/sh -i'`, focus false, unique initial-tab
 marker, acknowledged Start creation, then confirmed close of only the captured
-sole-shell tab. It rechecks exact machine, pane, terminal and shell identity and
-refuses destructive cleanup after extra work appears. The lifecycle skips that
+sole-shell tab. Platform probes are current-request reads, sharing normal capacity
+admission and retries within a 45-second request lifetime; inconclusive busy reads
+cannot pick the POSIX fallback. The existing lifecycle reports expired/abandoned
+requests even when their task cannot settle, and never reconstructs a mutation.
+It rechecks exact machine, pane, terminal and shell identity and refuses destructive
+cleanup after extra work appears. The lifecycle skips that
 space during the bounded session lease. These are fixed inner arguments, not the
 native terminal argv: native agent_argv wraps them in local PowerShell without
 -NoProfile, POSIX $SHELL -ic (macOS -lic), or the remote login/interactive shell

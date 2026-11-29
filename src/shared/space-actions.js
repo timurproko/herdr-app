@@ -23,7 +23,8 @@ export function requestSpaceStart(args = {}) {
       originTab:origin?.tabs.find(t=>t.active)?.id??null,until:now+SPACE_CREATION_LIFETIME};
     const command=SPACE_CREATION_PREFIX+JSON.stringify(job);
     if(command.length>16384) return refuse('The space folder is too long.');
-    saveCreationProgress({...state,requests:[...pending,{token,receiver:job.receiver,key,phase:'queued',until:job.until}]});
+    // Leave expired pending tokens for the lifecycle to explain, not silently prune.
+    saveCreationProgress({...state,requests:[...state.requests.filter(j=>['queued','starting'].includes(j.phase)),{token,receiver:job.receiver,key,phase:'queued',until:job.until}]});
     run(`custom-tabs.${command}`);
     return true;
   } catch {
