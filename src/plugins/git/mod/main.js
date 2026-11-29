@@ -1440,8 +1440,20 @@ export default class Changes extends View {
     return !known && this.relatedAbsent!==JSON.stringify([this.context,this.repo.name,number]);
   }
 
+  // Same-folder agent navigation keeps the last committed, painted list and its
+  // previous pin while the destination footer resolves; the resolved pin then
+  // publishes once. A new folder, cold list or uncommitted rows still wait.
+  // Presentation only: reads and actions re-resolve the live selection.
+  retainsAssociation() {
+    const previous=this.pullPresentation;
+    return Boolean(previous && this.agentPending===agentKey(location()) && this.repositoryPublication?.value
+      && previous.context===this.context && previous.repo===this.repo?.name && previous.state===this.view && previous.rows.length);
+  }
+
+  associationMasked() {return this.associationPending() && !this.retainsAssociation();}
+
   pullFeedback(rows = this.pinMotion?.current?.snapshot.rows ?? this.pullSelection().liveRows) {
-    if(this.associationPending())return {text:'Loading…',cold:true};
+    if(this.associationMasked())return {text:'Loading…',cold:true};
     const list=this.repositoryPresentation().pulls[this.view];
     if(this.root && this.repo && this.groupReadToken(this.repo.name)===null && list===null && !this.error && !this.pullError && !this.associationError())return {text:null,cold:false};
     const text=this.error || this.pullError || this.associationError() || (!this.root ? (this.loading || location().cwd ? 'Loading…' : 'No folder')
@@ -1459,7 +1471,7 @@ export default class Changes extends View {
   }
 
   renderPulls(t) {
-    if(this.associationPending())return v_flex().id('git-association-pending').flex_1().min_h(0).pt(4).px(LIST_INSET)
+    if(this.associationMasked())return v_flex().id('git-association-pending').flex_1().min_h(0).pt(4).px(LIST_INSET)
       .child(this.loadingMessage(t,'git-agent-loading'));
     const state = this.view, selection = this.pullSelection(),liveRows=selection.liveRows;
     // Every selection path uses the resolved selected-agent PR, never click state.

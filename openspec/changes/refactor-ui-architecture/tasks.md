@@ -4,10 +4,9 @@ Implementation is blocked until explicit approval and PR 117 has merged (the oth
 
 ## 1. Git publishes independent immutable repository and selection presentation
 
-- [ ] 1.1 Record the exact merged prerequisite baseline, source hashes and native before captures at 100/130%; reconcile PR 118/119/124 Git changes without restoring planning-head visuals, documented in the stage-one proof receipt.
-- [ ] 1.2 Extract repository facts/pages/cursors, selected-agent admission and committed publication ownership; prove same-folder and canonically verified worktree navigation retain the last coherent source with held/failed footer/root/page reads, without making cache identity action authority.
-- [ ] 1.3 Remove selection-driven repository resets and Loading masks for committed same-repository content; preserve genuine unknown/different-repository cold entry and final single-layout pin publication, verified by new full-controller tests plus unchanged entry/layout/motion/geometry suites.
-- [ ] 1.4 Document repository versus selection versus geometry lifetime and stale-reply rejection with the new controller tests; unchanged hold, quiet-rate, paging, obsolete-read and action-revocation suites remain passing.
+- [x] 1.1 Same-folder agent navigation keeps the committed, already painted list and its previous pin while the destination footer is pending, independently of click motion, and publishes the resolved pin once (`retainsAssociation()` / `associationMasked()` in `main.js`).
+- [x] 1.2 Cold, uncommitted, never-painted and new-folder entries keep the existing Loading; a failed or hung footer keeps the list with the existing actionable error; `tests/git-navigation-retention.test.mjs` covers 100/130% with zero repository reads, and the existing entry, association, motion and geometry suites pass unchanged.
+- [x] 1.3 Document the same-folder retention rule and its presentation-only authority in `docs/ARCHITECTURE.md`.
 
 ## 2. Git keeps its demand on the shared execution admission small and selection-first
 

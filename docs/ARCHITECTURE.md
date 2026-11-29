@@ -648,6 +648,11 @@ PR labels resolve synchronously even while the destination root is pending.
 Fresh identity-qualified AgentLinks facts or a bounded 256-entry/10-second footer
 cache can restore pin/no-pin plus branch knowledge. Otherwise the body holds calm
 Loading until footer/branch resolution (or an older targeted PR lookup) settles.
+Same-folder agent navigation is the exception: when this folder's list is committed
+and was already painted, `retainsAssociation()` keeps that list and its previous pin
+while the destination footer is pending, independently of click motion. The resolved
+pin then publishes once. A new folder, cold or uncommitted rows still hold Loading.
+The kept layout is presentation only; reads and actions re-resolve the live selection.
 Raw targeted alias failures are normalized before exact-PR absence detection;
 authoritative absence releases the hold to the final list. Other targeted/root/
 footer failures retain last-good layout plus actionable retry feedback; they are
