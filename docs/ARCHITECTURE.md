@@ -555,9 +555,12 @@ GitHub facts or CI. Repository failures retain same-binding rows with one applic
 repository and selected tab. Known Closed failures never leak into Open; expired
 historical rows and their errors cannot leave empty sections. Cold historical-only
 failures are a Closed history-load notice, not invented PR state. Execution results
-retain exit/signal/timeout facts: local spawn failures, abnormal Windows NTSTATUS
-and process timeouts offer Refresh to retry, not an automatic retry promise or a
-GitHub outage claim. Authoritative targeted task-PR absence (exact PR resource
+retain exit/signal/timeout facts. Shared Git classification quietly retries
+server/HTTP 5xx and network/DNS/reset/EOF/timeout failures through the existing
+quiet-read wake and unchanged exec admission. Last-good rows, counts, paging and
+association remain; cold reads stay Loading. Local-only footer/root failures do
+not claim a GitHub outage. Abnormal local process failures stay diagnostically
+distinct rather than becoming invented network or absence evidence. Authoritative targeted task-PR absence (exact PR resource
 resolution or HTTP 404) clears that PR's facts and leaves no row, count, notice,
 hint, tooltip or empty repository header, for both live and historical sources.
 A module-session canonical repository/number cache survives entry resets, context
@@ -661,12 +664,12 @@ existing error; authoritative absence releases to the final unpinned list. This 
 independent of click motion. A new folder, cold or uncommitted rows still hold Loading.
 The kept layout is presentation only; reads and actions re-resolve the live selection.
 Raw targeted alias failures are normalized before exact-PR absence detection;
-authoritative absence releases the hold to the final list. Other targeted/root/
-footer failures retain last-good layout plus actionable retry feedback; they are
-not indefinitely active Loading. No-folder contexts keep their ordinary explanation;
+authoritative absence releases the hold to the final list. Transient targeted/root/
+footer failures retain last-good layout and retry quietly rather than publishing
+null association or raw errors. Actionable auth/access/CLI failures remain plain. No-folder contexts keep their ordinary explanation;
 unavailable remote machines retain compatible content with reconnect/retry feedback.
 Footer requests have a 15-second deadline and
-10-second retry bounds. Abandoned targeted Tasks release their admission latch.
+share the jittered 2-second-to-60-second transient retry policy. Abandoned targeted Tasks release their admission latch.
 Forced footer demand runs after root loading clears (or after an older pending
 footer), including same-terminal replacement/removal. Obsolete replies cannot
 resolve another selection. No click-motion controller is

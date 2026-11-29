@@ -65,11 +65,12 @@ async function harness(){let relay='',account='',snapshot=null;const pending=[],
  h.sync('owner/a');await h.reply({rateLimited:true,retryAfter:900000});
  h.sync('owner/b');for(let i=0;i<20;i++)await Promise.resolve();
  assert.equal(h.pending.length,0,'A second membership is quiet during the shared cooldown');
- assert.equal(h.timers.length,0,'Enrollment uses main lifecycle checks, never a deferred retry timer');
- assert.equal(h.n.members.get('owner/a'),'unknown');assert.equal(h.n.members.get('owner/b'),'unknown');
+ assert.equal(h.timers.length,2,'Each unresolved repository reuses one quiet-read wake without a new scheduler');
+ assert.equal(h.n.members.get('owner/a'),'pending');assert.equal(h.n.members.get('owner/b'),'pending');
  for(const state of h.reads.routes.values())state.until=0;
  h.sync('owner/a');assert.equal(h.pending.length,0,'Renders do not schedule enrollment retries');
  h.n.retryNow();h.sync('owner/a');await h.reply({setup:'ready'});h.sync('owner/a');await h.reply({status:'ready'});
- assert.equal(h.sync('owner/a'),null);assert.equal(h.timers.length,0);
+ assert.equal(h.sync('owner/a'),null);assert.equal(h.timers.length,2);
+ for(const timer of h.timers)timer.fn(h.cx);await Promise.resolve();assert.equal(h.pending.length,0,'Superseded retry callbacks cannot restart enrollment');
 }
-console.log('PASS: stable global setup, immediate repo-switch dismissal, quiet pending enrollment, cached repo results, quiet rate refusals without deferred retries, Settings updates and stale/disabled guards');
+console.log('PASS: stable global setup, immediate repo-switch dismissal, quiet pending enrollment, cached repo results, quiet rate recovery with guarded shared-helper wakes, Settings updates and stale/disabled guards');

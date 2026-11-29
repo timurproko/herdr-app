@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {rowHarness,find,words,t} from './support/git-row.mjs';
-const tick=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
+const tick=async()=>{for(let i=0;i<80;i++)await Promise.resolve();};
 const footer=number=>({code:0,stdout:JSON.stringify({how:'screen',complete:true,text:`Fable 5.2 · 166.0k/200.0k 83%\n⏵⏵ auto mode on (shift+tab to cycle) · PR #${number}`})});
 const layout=tree=>{
   if(find(tree,'git-association-pending'))return 'loading';
@@ -12,15 +12,15 @@ const layout=tree=>{
 const rows=tree=>[1,2,3,4,5,6,7,8,9].filter(n=>find(tree,'pr-'+n)).length;
 
 async function setup(zoom,{commit=true,exec}={}) {
-  let execCalls=0;const reads=[];
-  const h=await rowHarness({host:{hc:()=>new Promise((resolve,reject)=>reads.push({resolve,reject})),exec:exec??(async()=>{execCalls++;throw Error('unexpected data read');})}}),p=h.panel;
-  h.setZoom(zoom);p.shown=()=>true;p.sectionEntry=true;h.cx.timer={after:()=>({cancel(){}})};
+  let execCalls=0,clock=Date.now();const reads=[],timers=[];
+  const h=await rowHarness({globals:{Date:class extends Date{static now(){return clock;}}},host:{hc:()=>new Promise((resolve,reject)=>reads.push({resolve,reject})),exec:exec??(async()=>{execCalls++;throw Error('unexpected data read');})}}),p=h.panel;
+  h.setZoom(zoom);p.shown=()=>true;p.sectionEntry=true;h.cx.timer={after(ms,fn){const timer={at:clock+ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}};
   p.agentLinks={pullNumber:terminal=>terminal==='known'?3:null,related:()=>null};
   p.pulls.open=Array.from({length:9},(_,i)=>h.facts.pullRow({number:i+1,title:'Known PR '+(i+1),state:'OPEN'}));
   if(commit)p.commitRepository();
   Object.assign(h.place,{terminal:'known',app:'codex'});p.syncAgent(h.cx);
   const paint=()=>h.render(()=>p.renderPulls(t));
-  return {h,p,reads,paint,execs:()=>execCalls};
+  return {h,p,reads,paint,timers,setTime:at=>{clock=at;},execs:()=>execCalls};
 }
 
 for(const zoom of [1,1.3]) {
@@ -40,13 +40,21 @@ for(const zoom of [1,1.3]) {
     assert.ok(resolved.every(tree=>layout(tree)==='pin-7'),'The resolved destination publishes once');
     assert.ok(resolved.every(tree=>rows(tree)===9));
   }
-  // A failed or hung footer keeps the list and shows the existing actionable error.
-  for(const failure of ['exit','reject']) {
-    const {h,p,reads,paint}=await setup(zoom);paint();
+  // Unknown/transient footer failures retain the pin quietly; real auth stays
+  // actionable. Transient deadlines recover through the existing owner wake.
+  for(const failure of ['exit','reject','auth','timeout','reset']) {
+    const {h,p,reads,paint,timers,setTime}=await setup(zoom);paint();
     Object.assign(h.place,{terminal:'footer',app:'claude-code'});p.syncAgent(h.cx);await tick();
     assert.equal(layout(paint()),'pin-3');
-    if(failure==='reject')reads[0].reject(Error('offline'));else reads[0].resolve({code:1,stdout:''});await tick();
-    const failed=paint();assert.equal(rows(failed),9);assert.ok(find(failed,'git-read-error'));assert.doesNotMatch(words(failed).join(' '),/Loading/);
+    if(failure==='reject'||failure==='reset')reads[0].reject(Error(failure==='reset'?'connection reset by peer':'offline'));
+    else reads[0].resolve(failure==='timeout'?{code:0,timed_out:true}:failure==='auth'?{code:1,stderr:'HTTP 401: Bad credentials'}:{code:1,stdout:''});await tick();
+    const failed=paint();assert.equal(rows(failed),9);assert.equal(layout(failed),'pin-3');assert.equal(Boolean(find(failed,'git-read-error')),failure==='auth');assert.doesNotMatch(words(failed).join(' '),/Loading|Bad credentials|connection reset/);
+    if(failure==='auth')assert.match(words(failed).join(' '),/Sign in/);
+    p.syncAgent(h.cx);await tick();assert.equal(reads.length,1,'Unresolved footer cannot hot-loop from rendering');
+    const deadline=p.agentRetry.until;setTime(deadline);
+    if(['timeout','reset'].includes(failure)){const wake=timers.find(timer=>!timer.cancelled&&timer.at===deadline);assert.ok(wake);wake.fn(h.cx);}
+    else p.syncAgent(h.cx,true);
+    await tick();assert.equal(reads.length,2);assert.equal(layout(paint()),'pin-3');reads[1].resolve(footer(7));await tick();assert.equal(layout(paint()),'pin-7');assert.equal(rows(paint()),9);
   }
   // Cold or uncommitted rows have nothing coherent to keep: existing Loading stays.
   {
@@ -68,7 +76,7 @@ for(const zoom of [1,1.3]) {
   // footer read and the targeted read, until replacement, failure or absence.
   for(const outcome of ['success','503','missing']) {
     const targets=[];
-    const {h,p,reads,paint}=await setup(zoom,{exec:()=>new Promise(resolve=>targets.push(resolve))});paint();
+    const {h,p,reads,paint,timers,setTime}=await setup(zoom,{exec:()=>new Promise(resolve=>targets.push(resolve))});paint();
     Object.assign(h.place,{terminal:'footer',app:'claude-code'});p.syncAgent(h.cx);await tick();
     reads[0].resolve(footer(99));await tick();
     assert.equal(layout(paint()),'pin-3','Footer resolved to an older PR: previous layout stays');
@@ -80,7 +88,11 @@ for(const zoom of [1,1.3]) {
     await tick();
     const settled=paint();assert.equal(rows(settled),9);assert.doesNotMatch(words(settled).join(' '),/Loading/);
     if(outcome==='success')assert.ok(find(find(settled,'active-pull'),'pr-99'),'The resolved older PR is pinned once it arrives');
-    if(outcome==='503'){assert.equal(layout(settled),'pin-3');assert.ok(find(settled,'git-read-error'),'Failure keeps the list with the existing error');}
+    if(outcome==='503'){
+      assert.equal(layout(settled),'pin-3');assert.equal(find(settled,'git-read-error'),undefined,'Transient target failure keeps the list without red text');
+      const deadline=p.readWake.due,wake=timers.find(timer=>!timer.cancelled&&timer.at===deadline);assert.ok(wake);setTime(deadline);wake.fn(h.cx);await tick();
+      assert.equal(targets.length,2);assert.equal(layout(paint()),'pin-3');targets[1]({code:0,stdout:JSON.stringify({data:{repository:{pr99:metadata(99)}}})});await tick();assert.ok(find(find(paint(),'active-pull'),'pr-99'));
+    }
     if(outcome==='missing')assert.equal(layout(settled),'list','Authoritative absence releases to the final unpinned list');
   }
   // The previous pin is the one actually painted, whatever produced it; a

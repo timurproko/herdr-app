@@ -332,7 +332,20 @@ Refresh controls and the Usage settings gear have no hover tooltips;
 accessibility labels remain available. Git silently discards a PR snapshot that changes during its detail read, and
 obsolete/superseded refreshes, retaining last-good rows without a transient
 notice or layout change. One existing bounded retry is scheduled after 10 seconds;
-persistent actionable failures retain their normal feedback.
+genuine sign-in, missing-CLI, repository access/not-found and non-GitHub-remote
+conditions retain plain feedback. While their source remains shown and eligible,
+read-only rechecks run at ten-second intervals so installing gh, signing in or
+fixing access/remotes recovers without Refresh; no credentials or settings are
+changed automatically.
+Transient GitHub server/network failures retry silently with jittered exponential
+backoff (2 seconds up to 60 seconds), honoring Retry-After and quota reset deadlines.
+The same policy covers pages, targeted PRs, counts, checks, discovery and footer
+association; uncertainty never clears known rows, pagination or the selected pin.
+Cold first reads stay Loading. After five continuous minutes of server/network
+failure, at most one neutral “GitHub is not responding. Retrying.” line may appear
+without replacing content. Quota waits and local footer failures never claim an
+outage. Raw failed stderr/request IDs stay in the private customization debug log,
+not notices, tooltips or toasts. Execution admission remains shared and actions never replay.
 Git keeps loaded rows, counts, pagination and
 pin measurements while a same-context refresh runs or a Git-root/branch probe
 fails inconclusively. An older active PR also stays pinned during its targeted

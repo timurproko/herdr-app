@@ -1,5 +1,53 @@
 # Testing the repository split
 
+## Transient Git reads and sanitized notices
+
+Run `node --experimental-vm-modules tests/git-transient-reads.test.mjs`,
+`tests/git-transient-presentation.test.mjs` and `tests/git-read-notice-policy.test.mjs`
+with the same flags. These source-module fixtures inject the exact screenshot
+GraphQL incident/request ID, 502/other 5xx, EOF/DNS/reset/timeouts, Retry-After and
+quota resets, plus real auth/access/missing-CLI failures. Fake clocks and jitter
+prove 2-second exponential growth to a 60-second cap, server deadline lower bounds,
+rate floors, success reset, sibling isolation and guarded recovery without a click.
+Ordinary/coordinator warm content and cold Loading remain; footer uncertainty
+retains the painted pin. Only after five continuous minutes can one neutral outage
+line appear; quota and local-only failures never assert a GitHub outage.
+
+The notice fixture checks rendered text and neutral colour, complete private debug
+evidence with credential redaction, bounded in-memory retention and sink failure.
+The private host console/debug sink uses `[custom-changes:debug]`; shared diagnostics
+stay sanitized. Related focused tests are `fleet-read-failures`, `fleet-read-notices`,
+`git-rate-quiet`, `git-association-recovery`, `git-entry-review`, `git-discovery-waves`,
+`git-checks-fallback`, `git-notices`, `git-read-diagnostics` and `exec-capacity`.
+These are synthetic transport/render-tree proofs, not native pixels or a live
+GitHub outage. No credentials, live server, app restart or deployment is needed.
+
+The hosted CI regression group also includes `fleet-git`, `fleet-missing-pulls`,
+`git-location`, `git-navigation-retention`, `git-panel-errors`, `pulls-pagination`
+and `sidebar-refresh`. Rebuild with `npm run build` before `git-location`, which
+checks the actual packaged controller. Deadline-aware fixtures now assert silent
+root/branch/footer/page recovery and exact retained pins/cursors, while real auth
+and repository refusals still exercise visible notices. Missing-PR diagnostic
+counts exclude the separate private debug sink. The 100-row render-budget fixture
+first asserts cold partial successes stay hidden, then settles that demand before
+measuring the unchanged mounted-row and element limits; warm deferred history
+keeps those rows without an immediate notice.
+
+`git-actionable-recovery.test.mjs` starts with a valid Git root but no canonical
+repository and exercises actual discovery through CLI missing/not-recognized,
+authentication, access and non-GitHub-remotes failures. It asserts plain wording,
+no Loading trap, ten-second guarded rechecks, automatic recovery, coordinator
+recovery and stale/hidden-context cancellation. `git-recovered-outage.test.mjs`
+reproduces Open failure → Closed recovery → Open event success and proves successful
+replacement removes only the applicable old outage, including targeted association
+recovery. Use `node --experimental-vm-modules` for both. Pagination additionally
+proves a hidden actionable recheck resumes with its twenty revealed rows intact.
+`git-cold-event-recovery.test.mjs` covers first-page auth failure followed by a
+failed queued/in-flight event, sign-in and timer/render-driven recovery on both
+tabs. It rejects counts-only cold recovery, requires an actual loaded first page
+(including authoritative empty pages) and retired recheck state, and proves subsequent renders start no requests.
+Warm event pagination continues using the depth-preserving path.
+
 ## Usage automatic-reset Settings presentation
 
 `node tests/usage-reset-model.test.mjs` covers readable known reset labels and

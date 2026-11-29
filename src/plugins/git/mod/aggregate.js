@@ -4,7 +4,7 @@ import { exec, run, spaces } from './host.js';
 import { pluginPullContext, pluginEvent, sidebarPanelEnabled } from './plugins.js';
 import { location } from './location.js';
 import { Publication, PresentationMemory } from './presentations.js';
-import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, PullFactsOrder } from './pulls.js';
+import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, actionableRead, READ_RECHECK_INTERVAL, readOutage, PullFactsOrder } from './pulls.js';
 export function taskPullLink(url) {
   const match=/^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)\/?$/.exec(url??'');
   const number=Number(match?.[2]);
@@ -40,7 +40,7 @@ function missingTaskPull(result, number) {
 function liveLink(link) {return link.targets.some(t=>!t.historical && typeof t.terminal==='string' && t.terminal);}
 function rememberMissing(entry) {
   missingPulls.set(entry.link.key,Date.now());
-  entry.pr=null;entry.error=null;entry.missing=true;entry.completedAt=NaN;entry.dirty=false;
+  entry.pr=null;entry.error=null;entry.deferred=null;entry.failureRetryAt=null;entry.missing=true;entry.completedAt=NaN;entry.dirty=false;
   if(!loggedMissingPulls.has(entry.link.key)) {
     loggedMissingPulls.add(entry.link.key);
     try {console.log(`[custom-changes] task PR not found: ${entry.link.repo} #${entry.link.number}`);}catch {}
@@ -87,7 +87,7 @@ export class AggregatePulls {
     if(context?.scope!==previous?.scope || !compatible) {
       if(previous && compatible && sidebarPanelEnabled('changes') && (context || location(snapshot).space!==previous.parent))this.rememberPresentation();
       else if(previous && !context)this.presentations.delete(previous.scope);
-      this.readWake=null;this.manualRead=null;this.serial++;this.factOrder.reset();this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();this.lastCounts=null;this.returning=false;this.published=null;
+      this.contextSince=Date.now();this.readWake=null;this.manualRead=null;this.serial++;this.factOrder.reset();this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();this.lastCounts=null;this.returning=false;this.published=null;
       if(context && !context.stale && context.parent)for(const [scope,saved]of this.presentations)if(scope!==context.scope && saved.parent===context.parent && saved.machine===context.machine)this.presentations.delete(scope);
       const saved=context && this.presentations.get(context.scope);
       if(saved){this.returning=true;this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link},dirty:true}]));this.lastCounts=saved.lastCounts;this.frozen=new Map(saved.frozen??[]);this.published=saved.published?new Map(saved.published):null;this.presentations.delete(context.scope);}
@@ -150,10 +150,10 @@ export class AggregatePulls {
   get busy() {return this.pending.size>0 || Boolean(this.fallbackBusy);}
   unresolved(entry) {return !entry.pr && !entry.missing;}
   get countsLoading() {return [...this.entries.values()].some(e=>this.unresolved(e)) || Boolean(this.context?.stale && !this.entries.size);}
-  loading(repository) {return [...this.entries.values()].some(e=>e.link.repo===repository && this.readable(e) && this.unresolved(e) && !e.error);}
+  loading(repository) {return [...this.entries.values()].some(e=>e.link.repo===repository && this.readable(e) && this.unresolved(e) && !e.error?.message);}
   // A return reconciliation is live work unless every retained entry is deliberately deferred.
   get returningLive() {return Boolean(this.returning) && (!this.entries.size || [...this.entries.values()].some(e=>this.readable(e)));}
-  get waiting() {return this.returningLive || [...this.entries.values()].some(e=>this.readable(e) && this.unresolved(e) && !e.error);}
+  get waiting() {return this.returningLive || [...this.entries.values()].some(e=>this.readable(e) && this.unresolved(e) && !e.error?.message);}
   get published() {return this.publication.value;}
   set published(value) {this.publication.value=value;}
   get publicationPending() {return Boolean(this.context?.stale || this.returningLive || this.busy || this.dirty);}
@@ -182,12 +182,18 @@ export class AggregatePulls {
   }
   readNotice(repository, state) {
     const now=Date.now();
-    const failed=[...this.entries.values()].filter(e=>e.link.repo===repository && e.error && (e.pr
+    const failed=[...this.entries.values()].filter(e=>e.link.repo===repository && e.error?.message && (e.pr
       ? this.eligible(e,now) && (state==='open'?['open','draft']:['closed','merged']).includes(e.pr.state)
       // On cold failure there is no GitHub state to invent. Historical-only
       // reads belong to the history notice, never to the live Open list.
       : state==='closed' || e.link.targets.some(t=>!t.historical && t.terminal)));
-    if(!failed.length)return null;
+    if(!failed.length) {
+      const notice=e=>[e.deferred,e.checksDeferred].reduce((value,error)=>value || (error?readOutage({...error,since:Math.max(error.since,this.contextSince??0)}):null),null);
+      const outage=[...this.entries.values()].find(e=>notice(e) && this.readable(e) && (e.pr
+        ? this.eligible(e,now) && (state==='open'?['open','draft']:['closed','merged']).includes(e.pr.state)
+        : state==='closed' || e.link.targets.some(t=>!t.historical&&t.terminal)));
+      return outage?.link.repo===repository?notice(outage):null;
+    }
     const missing=failed.filter(e=>e.error.kind==='notfound'),other=failed.filter(e=>e.error.kind!=='notfound');
     const missingMessage=missing.length?`${repository} ${[...new Set(missing.map(e=>`#${e.link.number}`))].join(', ')} not found`:null;
     const messages=[...new Set([missingMessage,...other.map(e=>e.error.message)].filter(Boolean))];
@@ -223,13 +229,25 @@ export class AggregatePulls {
   refresh(cx) {pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true});this.manualRead={remaining:1,expires:Date.now()+30000};this.readWake=null;this.invalidate();this.pump(cx);}
   pump(cx,snapshot) {
     this.reconcileDisclosure();
-    if(this.fallbackBusy || this.readWake?.due>Date.now())return;
+    if(this.fallbackBusy)return;
     // A frame may project demand once; the spawned read always revalidates
     // live provider identity after yielding before dispatch or publication.
     if(!this.context || this.context.stale || !this.shown() || this.frameContext(snapshot)?.scope!==this.context.scope) {this.manualRead=null;return;}
+    let deferred;
+    for(const entry of this.entries.values()) {
+      if(entry.failureRetryAt!=null && entry.pr && !this.eligible(entry)){entry.failureRetryAt=null;continue;}
+      if(entry.failureRetryAt==null && !(entry.dirty && entry.deferred?.retryAt>Date.now()))continue;
+      if(!this.readable(entry))continue;
+      if(entry.failureRetryAt!=null && entry.failureRetryAt<=Date.now()){entry.failureRetryAt=null;entry.dirty=true;}
+      const retryAt=entry.dirty?entry.deferred?.retryAt:entry.failureRetryAt;
+      if(retryAt>Date.now() && (!deferred || retryAt<deferred.retryAt))deferred={quiet:true,retryAt};
+    }
+    if(deferred)retryRead(this,cx,deferred,next=>this.pump(next));
     const context=this.context,scope=context.scope,serial=this.serial,epoch=this.presentationEpoch(),providerGeneration=context.presentationGeneration??0,groups=new Map();
     for(const [key,entry]of this.entries) {
       if(!entry.dirty || !this.readable(entry) || this.pending.has(key))continue;
+      const manual=this.manualRead?.remaining>0 && (this.manualRead.expires==null || this.manualRead.expires>=Date.now());
+      if(entry.deferred?.retryAt>Date.now() && !(manual&&entry.deferred.kind==='rate'))continue;
       const missingAt=missingPulls.get(key);
       if(missingAt!==undefined && (!liveLink(entry.link) || Date.now()-missingAt<MISSING_LIVE_MS)) {
         entry.pr=null;entry.error=null;entry.missing=true;entry.dirty=false;continue;
@@ -256,13 +274,17 @@ export class AggregatePulls {
         let updated=false;
         const failed=async(entry,error)=>{
           if(!member(entry))return;
-          if(quietRead(error)) {entry.dirty=true;retryRead(this,view,error,next=>this.pump(next));return;}
+          if(quietRead(error)) {entry.deferred=error;entry.dirty=true;retryRead(this,view,error,next=>this.pump(next));return;}
           if(missingTaskPull(error,entry.link.number)) {
             const published=this.factOrder.publish(read,entry.link.key,()=>null);
             if(published.accepted)rememberMissing(entry);else entry.dirty=true;
           } else {
             const failure=await repositoryFailure(exec,error,repository,{on:context.machine,current:()=>member(entry)},this.diagnostics);
-            if(member(entry)) {missingPulls.delete(entry.link.key);entry.missing=false;entry.error=failure;}
+            if(member(entry)) {
+              missingPulls.delete(entry.link.key);entry.missing=false;entry.deferred=null;entry.error=failure;
+              entry.failureRetryAt=actionableRead(failure)?Date.now()+READ_RECHECK_INTERVAL:null;
+              if(entry.failureRetryAt!=null)retryRead(this,view,{quiet:true,retryAt:entry.failureRetryAt},next=>this.pump(next));
+            }
           }
         };
         try {
@@ -281,7 +303,7 @@ export class AggregatePulls {
             if(!published.accepted) {entry.dirty=true;continue;}
             missingPulls.delete(key);entry.missing=false;entry.pr=published.value;
             const completedAt=Date.parse(value.mergedAt??value.closedAt??'');
-            entry.completedAt=completedAt<=Date.now()?completedAt:NaN;entry.error=null;updated=true;
+            entry.completedAt=completedAt<=Date.now()?completedAt:NaN;entry.error=null;entry.deferred=null;entry.failureRetryAt=null;updated=true;
           }
         }catch(error){for(const entry of batch)await failed(entry,error);}
         finally {
