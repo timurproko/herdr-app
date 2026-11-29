@@ -177,7 +177,12 @@ export default class Changes extends View {
     const wrap=handler=>next=>handler(this.controllerContext(next));
     const timerHandler=handler=>{
       const epoch=this.readEpoch(false),context=this.context;
-      return next=>{if(this.readEpoch(false)===epoch&&this.context===context)return handler(this.controllerContext(next));};
+      return next=>{
+        const view=this.controllerContext(next);
+        // Let timer owners retire their own wake/lease even after navigation.
+        // Only their obsolete notification must not admit a new panel turn.
+        return handler({...view,notify:()=>{if(this.readEpoch(false)===epoch&&this.context===context)view.notify();}});
+      };
     };
     return {[CONTROLLER_CONTEXT]:true,[BASE_CONTEXT]:base,
       notify:()=>{if(!admission&&this.entryAdapter.started)this.entryAdapter.request(base);return base.notify?.();},
@@ -578,7 +583,7 @@ export default class Changes extends View {
     }
     const selection=this.pullSelection(snapshot);
     const admission=this.repo?this.groupReadToken(this.repo.name):null;
-    return {enabled,scope:JSON.stringify([this.context,on,this.view,this.repo?.name,admission,this.disclosureReads?.get(this.repo?.name?.toLowerCase())?.epoch]),repositories:this.repo?[{name:this.repo.name,uncovered:uncovered(this.repo.name),rows:admission===null?(selection.active?[selection.active]:[]):[...selection.liveRows,...(selection.active?[selection.active]:[])]}]:[]};
+    return {enabled,scope:JSON.stringify([this.context,on,this.view,this.repo?.name,admission,this.disclosureReads?.get(this.repo?.name?.toLowerCase())?.epoch]),repositories:this.repo?[{name:this.repo.name,uncovered:uncovered(this.repo.name),rows:admission===null?(selection.active?[selection.active]:[]):[...(this.pulls[this.view]??[]),...(selection.active?[selection.active]:[])]}]:[]};
   }
 
   syncChecksFallback(cx,snapshot) {
