@@ -727,6 +727,12 @@ context, and a replacement owner cannot inherit the old scope.
 
 ## Git selection publications and painted layout
 
+`node --experimental-vm-modules tests/git-selection-evidence.test.mjs` covers
+fresh accepted footer disagreement with discovery/history, authoritative null
+and measured-branch decisions, and actual panel pins at 100%/130%. It also keeps
+a fresh shown page independent of an incompatible unselected task seed while
+excluding that seed from fallback evidence.
+
 `node --experimental-vm-modules tests/git-selection-publication.test.mjs` uses the
 real independent selection owner with held footer transport. Old publications
 remain immutable through completion, same-address session replacement, canonical
@@ -740,7 +746,10 @@ after constructing a different pin and proves the actual prior pin/no-pin (also 
 targeted-only #88) remains the source through held PR 99. Same-height no-pin row
 reordering versions the existing content observer activation and produces a real
 post-layout receipt. Painting cold Loading retires warm layout. Old receipts stay
-immutable at 100% and 130%.
+immutable at 100% and 130%. Same-size title/check/task replacements reactivate
+the existing native observer through publication revisions, preserve scroll and
+measurement owners, and remain displayed through unresolved navigation; discarded
+fact frames never enter the retained receipt.
 
 `node --experimental-vm-modules tests/git-selection-entry.test.mjs` drives the
 actual ordinary panel and both real owners through footer -> PR 99 -> success,

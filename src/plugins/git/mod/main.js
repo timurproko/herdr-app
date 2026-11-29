@@ -193,8 +193,9 @@ export default class Changes extends View {
 
   controllerTurn(cx) {
     if(this.renderClosed)return;
+    this.recoverReadTasks();
     const frame=this.captureInput({live:true}),next=this.controllerContext(cx,true);
-    this.recoverReadTasks();this.resumeRefresh(next,false);this.syncMotionPreference(next,frame);this.syncDisclosure(next);
+    this.resumeRefresh(next,false);this.syncMotionPreference(next,frame);this.syncDisclosure(next);
     if(!sidebarPanelEnabled('changes')) {
       this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();this.enrollmentPicker?.stop();this.selectionOwner().stop();
       this.rootRequest=null;this.pullRequest=null;this.loading=false;this.pullLoading=false;this.resetRepository();this.context=null;
@@ -238,7 +239,10 @@ export default class Changes extends View {
       frame.targets??=agentModel.agentTargets?.(frame,members?address=>members.has(address):undefined);
       if(frame.targets)frame.targetMap??=new Map(frame.targets.map(target=>[target.address,target]));
     }
-    frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([this.shown(),sidebarPanelEnabled('changes'),frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,target.app,target.pullNumber,target.git,this.selectedTarget(frame).incarnation,
+    // Native Task completion can skip JS finally. Observe only its terminal
+    // lease state here; the coalesced post-yield turn performs bounded recovery.
+    const endedReads=[Boolean(this.loading&&this.rootRequest?.task?.is_done?.()),Boolean(this.pullLoading&&this.pullRequest?.task?.is_done?.())];
+    frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([this.shown(),sidebarPanelEnabled('changes'),frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,this.selectedTarget(frame).incarnation,
       frame.hosts?.map(m=>[m.name,m.layout]),frame.targets?.map(t=>t.key),frame.groups?.map(s=>[s.id,s.machine,s.tabs?.map(t=>[t.id,t.active,t.name])]),
       frame.list?.map(t=>[t.address,t.state,t.labels?.['crew.kind'],t.labels?.['crew.pr'],t.labels?.['crew.round'],t.labels?.['crew.finding'],t.labels?.['crew.approved']])])});
     return frame;
@@ -256,8 +260,13 @@ export default class Changes extends View {
       const context=frame.pullPresentations?.[source?.parent];
       return Boolean(context?.kind==='tasks'&&context.scope===source?.scope&&(context.machine??null)===(source.machine??null)&&(context.presentationGeneration??0)===(source.providerGeneration??0));
     };
-    const qualifies=state=>!(state?.seed||Object.values(state?.seedTabs??{}).some(Boolean))||validSource(state.source);
-    const current=validGeneration&&qualifies(owner.published)?{...owner.published,committed:Boolean(owner.repositoryPublication.value)}:null;
+    const state=owner.published,sourceValid=validSource(state?.source);
+    const seeded=tab=>state?.seedTabs?.[tab]??state?.seed;
+    // A fresh page does not depend on an unselected tab's old task seed.
+    // Incompatible seed rows must still be excluded from branch/pin fallback.
+    const current=validGeneration&&(!seeded(this.view)||sourceValid)?{...state,
+      pulls:Object.fromEntries(VIEWS.map(tab=>[tab,!seeded(tab)||sourceValid?state.pulls[tab]:null])),
+      committed:Boolean(owner.repositoryPublication.value)}:null;
     // Project the same remember-before-restore order without touching the
     // bounded controller cache. The real turn performs the actual transfer.
     const published=owner.repositoryPublication.value;
@@ -278,8 +287,12 @@ export default class Changes extends View {
     const resolved=selection?.key===agentKey(selected)&&selection.resolved===selection.key&&selection.context===scope
       &&(selection.repository??null)===(repo??null)&&selection.generation===frame.providerEpoch;
     const known=labelled!=null||Boolean(cached)||Boolean(footerFresh)||resolved||!['a1','claude-code'].includes(target.app)&&current?.context===scope&&Boolean(current.root)&&!current.work?.root&&(!current.entryVerify||current.entryRootReady);
-    const association={known,number:labelled??cached?.number??(footerFresh?footer.number:resolved?selection.number:null),branch:cached?.branch??(resolved?selection.branch:current?.context===scope?current.branch:null),
-      error:this.associationError(frame)};
+    // The qualified owner has already reconciled live evidence. Its accepted
+    // null/branch decision is authoritative too; discovery/history are hints
+    // only until that selection has a resolved publication.
+    const association=resolved?{known:true,number:selection.number,branch:selection.branch,error:this.associationError(frame)}
+      :{known,number:labelled??cached?.number??(footerFresh?footer.number:null),branch:cached?.branch??(current?.context===scope?current.branch:null),
+        error:this.associationError(frame)};
     return frame.entryProjection=projectRepositoryEntry({target,view:this.view,current,context:validGeneration&&current?current.context:null,saved,association,previous:this.pullPresentation,related:current?.target?.pull,handoff,absentScope:current?.target?.absent,catchingUp,online:!target.on||Boolean(frame.hosts?.some(machine=>machine.name===target.on&&machine.layout==='ready')),
       folded:Boolean(repo&&this.foldedRepositories?.has(repo))});
   }

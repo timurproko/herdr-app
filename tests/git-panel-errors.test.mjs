@@ -35,7 +35,7 @@ const deferredHistoryLink={url:'https://github.com/timurproko/crew/pull/37',task
 context.links.push(deferredHistoryLink);
 const cx={focus_handle(){assert.equal(rendering,false);return {};},notify(){assert.equal(rendering,false,'notify must yield out of render');},stop_propagation(){},timer:{every(){},after(){}},spawn(fn){jobs.push(fn(cx));}};
 const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
-const host={props:()=>null,theme:()=>theme,settings:()=>({zoom}),window:()=>({platform:'windows'}),layout:()=>({id:'panel',children:[{id:'panel-body',active:'changes'}]}),checking:()=>false,appHome:()=>'/fixture',shared:()=>null,setShared(){assert.equal(rendering,false);},notify(){assert.equal(rendering,false);},closeOverlay(){},openOverlay(){},nextCommand(){},run(){},
+const host={terminals:()=>[],props:()=>null,theme:()=>theme,settings:()=>({zoom}),window:()=>({platform:'windows'}),layout:()=>({id:'panel',children:[{id:'panel-body',active:'changes'}]}),checking:()=>false,appHome:()=>'/fixture',shared:()=>null,setShared(){assert.equal(rendering,false);},notify(){assert.equal(rendering,false);},closeOverlay(){},openOverlay(){},nextCommand(){},run(){},
  exec:(command,args)=>{if(syncFailure)throw Error('fixture synchronous transport failure');assert.equal(rendering,false,'reads must yield out of render');reads++;
   if(command==='node'&&args[0]==='-e')assert.fail('Missing PRs and timeouts must not start an account-diagnosis child');
   if(command==='node')return Promise.resolve({code:0,stdout:JSON.stringify({setup:'ready',status:'ready'})});

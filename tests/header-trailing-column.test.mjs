@@ -12,7 +12,7 @@ async function git(ui,zoom,coordinator){
  const h=await rowHarness({modules:{'ui.js':ui,'panel-kit.js':'src/ui/panel-kit.js','panel-pin.js':'src/ui/panel-pin.js',
   'panel-state.js':{changePanel:no,panelTab:()=>({tab:'tab'}),panelPinned:()=>false,togglePanelPin:no},
   'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{},Toggle:{new:id=>element().id(id)}}}}),p=h.panel;
- h.setZoom(zoom);p.context=coordinator?'tasks:home':JSON.stringify(['/repo',null]);p.headerHovered=true;p.sectionEntry=true;p.motionPreference={reduced:true};
+ h.place.space='fixture-space';h.setZoom(zoom);p.context=coordinator?'tasks:home':JSON.stringify(['/repo',null]);p.headerHovered=true;p.sectionEntry=true;p.motionPreference={reduced:true};
  for(const method of ['syncAgent','loadRelatedPull','syncWebhooks','syncChecksFallback','syncMotionPreference','scheduleDiscovery'])p[method]=no;
  p.pullsDue=()=>false;p.agentLinks.refresh=no;p.notices={sync:no,presentation:no};p.enrollmentPresentation=no;p.enrollmentPicker={render:no,stop:no};
  const pr=h.facts.pullRow({number:17,title:'A PR',state:'OPEN',labels:[{name:'Build'}],author:{login:'fixture'}});
@@ -21,6 +21,7 @@ async function git(ui,zoom,coordinator){
  p.aggregate={context:{scope:'home',tasks:[]},currentContext:()=>({scope:'home',tasks:[]}),repositories:()=>['owner/repo'],rows:()=>rows,readNotice:no,
   counts:()=>({open:2,closed:0}),entries:new Map(rows.map(pr=>[pr.key,{pr,link:{repo:'owner/repo'}}])),target:no};
  p.syncAggregate=()=>coordinator;
+ p.commitRepository();p.selectionOwner().commit(p.selectionInput());p.publishedEntryIdentity=p.captureInput().entryIdentity;
  const {tree,geometry}=h.settle(()=>p.render(h.cx),320,zoom,600),edge=right(geometry.get(tree))-zoom,axis=edge-ui.trailingCentre()*zoom;
  const close=find(tree,'git-close'),bulk=find(tree,'git-disclosure'),pin=find(tree,'git-pin'),refresh=find(tree,'git-refresh');
  for(const control of [close,bulk]){assert.ok(control);near(centre(geometry.get(control)),axis,'Git header/strip centre');near(geometry.get(control).width,24*zoom,'Target retained');}

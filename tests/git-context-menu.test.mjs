@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import * as labelColors from '../src/plugins/git/mod/label-colors.js';
 import {loadMod} from '../tools/plugin-harness.mjs';
 const pullHelpers=await loadMod({mod:'custom-changes',modules:{'pulls.js':'src/plugins/git/mod/pulls.js'},entry:'export * from "./pulls.js";'});
-import {Publication} from '../src/plugins/git/mod/presentations.js';
+import {Publication,PresentationMemory} from '../src/plugins/git/mod/presentations.js';
 const U={row:28,gap:8,radius:6,smallIcon:14};
 
 function element() {
@@ -34,7 +34,7 @@ const host={props:()=>properties,openOverlay:spec=>opened.push(spec),closeOverla
 const modules={
   './enrollment-picker.js':{EnrollmentPicker:class{}},
   './label-colors.js':labelColors,
-  './presentations.js':{Publication},
+  './presentations.js':{Publication,PresentationMemory},
   './aggregate.js':{AggregatePulls:class {sync(){return false;}stop(){}}},
   './ci-fix.js':{CIFix:class {sync(){}stop(){}}},
   './notices.js':{GitNotices:class {sync(){return null;}stop(){}retryNow(){}}},

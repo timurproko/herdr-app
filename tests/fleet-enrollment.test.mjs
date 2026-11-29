@@ -11,7 +11,7 @@ let repositories=['owner/c','owner/a','owner/b','owner/a'];
 const reads=[],settings=[],jobs=[],handles=[];let notifications=0;
 const cx={focus_handle(){assert.equal(rendering,false,'Never create a focus handle inside render');const handle={};handles.push(handle);return handle;},notify(){assert.equal(rendering,false,'Never notify inside render');notifications++;},stop_propagation(){},spawn(fn){jobs.push(Promise.resolve().then(()=>fn(cx)));}};
 const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
-const host={checking:()=>false,props:()=>null,closeOverlay(){},openOverlay(){},nextCommand(){},notify(){},settings:()=>({zoom:1}),theme:()=>t,run(){},layout:()=>({id:'panel',hidden:!visible,children:[{id:'panel-body',active:'changes'}]}),
+const host={terminals:()=>[],checking:()=>false,props:()=>null,closeOverlay(){},openOverlay(){},nextCommand(){},notify(){},settings:()=>({zoom:1}),theme:()=>t,run(){},layout:()=>({id:'panel',hidden:!visible,children:[{id:'panel-body',active:'changes'}]}),
  appHome:()=>'/fixture',shared:()=>snapshot,setShared(){throw Error('No shared writes from presentation');},
  exec:async(command,args)=>{assert.equal(rendering,false);reads.push([command,args]);assert.equal(command,'node','No GitHub read or enrollment');assert.ok(['notice','notice-repository','notice-repositories'].includes(args[1]),'Only existing readiness reads, never enrollment');return {code:0,stdout:JSON.stringify(args[1]==='notice'?{setup:'ready'}:args[1]==='notice-repositories'?{members:Object.fromEntries(JSON.parse(args[4]).map(name=>[name,{status:snapshot.members[name]===false?'missing':snapshot.members[name]===true?'ready':'error'}]))}:{status:snapshot.members[args[4]]===false?'missing':snapshot.members[args[4]]===true?'ready':'error'})};}};
 const modules={...choiceModules,'label-colors.js':'src/plugins/git/mod/label-colors.js','gpui-kit':{View:class{},div:element,svg,PathBuilder:{}},'gpui-base':{Popover,Input:{},h_flex:element,v_flex:element},
@@ -23,6 +23,7 @@ const modules={...choiceModules,'label-colors.js':'src/plugins/git/mod/label-col
 const {Main,GitNotices}=await loadMod({mod:'custom-changes',host,modules,globals:{URL},entry:'export {default as Main} from "./main.js";export * from "./notices.js";'});
 const panel=new Main();panel.refresh=()=>{};panel.init({}, {...cx,timer:{every(){}}});delete panel.refresh;
 assert.equal(handles.length,1,'Initialization owns exactly one enrollment focus handle');
+panel.syncAggregate=()=>true; // This fixture supplies the coordinator owner below.
 panel.view='open';panel.foldedRepositories=new Set();panel.context='tasks:fixture';panel.notices=new GitNotices();
 const entries=new Map();
 for(let i=0;i<80;i++){const repo=i%2?'owner/a':'owner/b',key=`${repo}#${i+1}`;entries.set(key,{link:{repo,key},pr:{key,repo,number:i+1,title:`Fixture ${i}`,state:'open',url:`https://github.com/${repo}/pull/${i+1}`,labels:[]},error:null});}

@@ -1,9 +1,11 @@
 // A native post-layout receipt, not a render-attempt cache or read permission.
 // Keep one last-shown value; row facts already owned by publishers are shared.
-import {snapshotValue} from './snapshot-values.js';
+// Publisher revisions reactivate the existing observer for same-size fact
+// replacements, without changing measurement scope or the parent scroll owner.
+import {snapshotValue,snapshotRevision} from './snapshot-values.js';
 export function layoutKey(layout) {
   return JSON.stringify([layout.context,layout.repo??null,layout.state,layout.generation??null,
-    layout.pinned?.number??null,layout.rows.map(pr=>pr.number)]);
+    [layout.pinned?.number??null,snapshotRevision(layout.pinned)],layout.rows.map(pr=>[pr.number,snapshotRevision(pr)])]);
 }
 export class PaintedLayout {
   constructor(){this.value=null;}

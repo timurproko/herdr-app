@@ -53,4 +53,40 @@ for(const zoom of [1,1.3])for(const sourcePin of [null,1,88]) {
   p.repositoryOwner().clearPublication();p.pulls.open=null;p.agentPending=JSON.stringify(h.place);p.agentResolved=null;p.root=null;p.loading=true;
   const cold=h.render(()=>p.renderPulls(t));assert.ok(find(cold,'git-association-pending'));assert.equal(p.pullPresentation.rows.length,0);
 }
-console.log('PASS native-receipted pin/no-pin retention after discarded frames, targeted-only source, immutable replacement, same-height reorder and cold retirement at 100/130%');
+// Fixed-height fact replacements need a native receipt even when pin/order and
+// every measured dimension are unchanged. Never promote a discarded replacement.
+for(const zoom of [1,1.3])for(const pin of [null,1]) {
+  const h=await rowHarness(),p=h.panel;h.setZoom(zoom);
+  h.cx.timer={after:()=>({cancel(){}})};
+  p.shown=()=>true;p.syncAggregate=()=>false;p.pullsDue=()=>false;
+  p.syncChecksFallback=()=>{};p.syncWebhooks=()=>{};p.syncMotionPreference=()=>{};
+  p.agentLinks={related:()=>null,pullNumber:()=>null,refresh(){}};
+  const own=(title,done)=>p.publishPull(h.facts.pullRow({number:1,title,state:'OPEN',
+    body:done?'- [x] task':'- [ ] task',statusCheckRollup:[{name:'CI',status:done?'COMPLETED':'IN_PROGRESS',conclusion:done?'SUCCESS':null}]}),p.factOrder.begin()).value;
+  const sibling=p.publishPull(h.facts.pullRow({number:2,title:'Sibling',state:'OPEN'}),p.factOrder.begin()).value;
+  p.pulls.open=[own('Old title',0),sibling];p.counts={open:2,closed:0};p.agentPull=pin;
+  p.agentResolved=JSON.stringify(h.place);p.selectionOwner().commit(p.selectionInput());p.commitRepository();
+  p.publishedEntryIdentity=p.captureInput().entryIdentity;
+  const paint=()=>h.render(()=>p.render(h.cx)),first=paint(),before=p.pullPresentation;
+  const metrics=p.ordinaryScroll.get('open'),measurement=metrics.measurement;
+  let releases=0;
+  const handle=metrics.handle={release:()=>releases++,offset:()=>({y:12}),viewport_size:()=>({height:40}),content_size:()=>({height:200})};
+  p.pulls.open=[own('Discarded title',1),sibling];p.commitRepository();
+  assert.throws(()=>h.render(()=>{p.render(h.cx);throw Error('discarded fact frame');}),/discarded fact frame/);
+  assert.equal(p.pullPresentation,before,'Same-layout facts from an attempted frame are not accepted');
+  p.pulls.open=[own('New title',1),sibling];p.commitRepository();const fresh=paint(),accepted=p.pullPresentation;
+  assert.equal(find(fresh,'pr-title-1').kids[0],'New title');
+  assert.equal(accepted.rows[0].title,'New title');assert.equal(accepted.rows[0].tasks.done,1);assert.equal(accepted.rows[0].checks.label,'1/1');
+  assert.equal(before.rows[0].title,'Old title');assert.equal(before.rows[0].tasks.done,0,'Prior receipt stays immutable');
+  const content=tree=>find(tree,'pulls-list-open').kids[0];
+  assert.notEqual(content(first).attrs.id[0],content(fresh).attrs.id[0],'Fact revision reactivates the existing native content observer');
+  const firstBox=rowGeometry(first,390,zoom,600).get(find(first,'pr-1')),freshBox=rowGeometry(fresh,390,zoom,600).get(find(fresh,'pr-1'));
+  assert.deepEqual(freshBox,firstBox,'Fact acknowledgement does not alter fixed row geometry');
+  assert.equal(p.ordinaryScroll.get('open'),metrics);assert.equal(metrics.measurement,measurement);assert.equal(metrics.handle,handle);
+  assert.equal(metrics.offset,12*zoom,'Native scroll offset survives observer reactivation');
+  Object.assign(h.place,{terminal:'destination',app:'claude-code'});const waiting=paint();
+  assert.equal(find(waiting,'pr-title-1').kids[0],'New title','Unresolved navigation cannot roll back accepted same-size facts');
+  assert.equal(p.pullPresentation.rows[0].tasks.done,1);assert.equal(p.pullPresentation.rows[0].checks.label,'1/1');
+  assert.equal(p.pullPresentation.pinned?.number??null,pin);assert.equal(releases,0);p.close();assert.equal(releases,1,'The original scroll handle lives until close');
+}
+console.log('PASS native-receipted pin/no-pin and same-size fact retention, discarded frames, stable geometry/scroll, reorder and cold retirement at 100/130%');

@@ -696,7 +696,10 @@ nor changes to `sidebar-refresh` orchestration are permitted. `git-entry-adapter
 covers the isolated wake/projection contract. `git-entry-turn` also exercises the
 actual ordinary panel: duplicate frames coalesce, queued work follows current
 native identity, repository owners cannot mutate in render, and completion hooks
-finish root/branch/canonical/page publication without a second render. Coordinator
+finish root/branch/canonical/page publication without a second render. Native
+completed-Task status also versions entry input when a busy lease survived its
+JavaScript finally; only the post-yield turn performs bounded abandoned-read
+recovery. Coordinator
 lifecycle preparation and complete ordinary/coordinator builder purity are
 outside the owner's approved repository/selection delivery.
 
@@ -724,7 +727,9 @@ label/cache/footer resolution, selected-PR intent and immutable publications. It
 only repository input is scoped root/branch/verification facts: it owns no pages,
 cursors, counts or native geometry. Cached branch association stays a selection
 hint and never overwrites the repository owner's branch fact. A pure selector
-preserves label/footer, explicit-tab and shown-tab-first branch precedence.
+preserves label/footer, explicit-tab and shown-tab-first branch precedence. Once
+the qualified selection owner accepts a footer (including null and its branch
+decision), projection consumes that publication before any discovery/history hint.
 A retained pin is not unresolved targeted-read permission. Footer deadlines,
 queued forced demand, quiet retry and the existing 256-entry session history
 remain bounded. Native runtime/session, Crew PR and liveness hints invalidate
@@ -738,9 +743,12 @@ through the pure projection. Repository publications also own related-PR facts,
 scoped absence/failure and defer state. `painted-layout.js` separately owns one
 immutable native post-layout receipt, sharing publisher-owned facts. Builders
 cannot commit it. The existing content observer's activation ID includes logical
-layout (existing measurement scope, tab, generation, pin and row order), so a same-height no-pin reorder
-also produces a real receipt; no extra warm row/probe or measurement subtree is
-added. Cold association uses its existing wrapper's post-layout callback to
+layout (existing measurement scope, tab, generation, pin and row order) and
+publisher-owned row/pin fact revisions. Same-height reorder and same-size title,
+check or task replacements therefore receive native acknowledgement before they
+can become retained facts. Revisions are assigned during value ownership, not
+while drawing. Parent scroll/measurement owners remain stable; no extra warm
+row/probe or measurement subtree is added. Cold association uses its existing wrapper's post-layout callback to
 retire the warm receipt. Discarded or interrupted trees deliver no receipt and
 cannot replace the actual source pin/no-pin. Receipt values are display-only,
 qualified by repository/context/tab/generation, and close rejects late callbacks.
