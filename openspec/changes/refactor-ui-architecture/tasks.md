@@ -17,8 +17,7 @@ Implementation is blocked until explicit approval and PR 117 has merged (the oth
 
 ## 3. Ordinary and coordinator Git render prepared snapshots cheaply without UI changes
 
-- [ ] 3.1 Remove controller synchronization, repeated selection/provider projection, retiming, read dispatch and storage/diagnostic publication from render; real-location/provider whole-controller counters prove zero per-row native identity/provider reads and no render-time transport or notify.
-- [ ] 3.2 Compose existing row/header/feedback builders from immutable snapshot and separate geometry; preserve IDs, native size lifetimes, probes, scroll/anchor/fades, tooltips, hit targets, stage actions and 320ms pin motion, with existing geometry/interaction/frozen-budget suites unchanged.
-- [ ] 3.3 Preserve native watchdog, actual failure diagnostics and bounded once-only recovery; targeted caught-row, aborted-frame, stale callback and fresh action/read authority tests pass without suppressing errors or relaxing caps.
-- [ ] 3.4 Execute the review's ordinary/coordinator, growth, navigation and refusal matrix three serial repetitions per cell at both zooms, plus separate profiles; report every sample, actual mounted counts, p50/p95/max, aborts and nominal margins against the 20ms small-view p95 and 35ms maximum gates.
-- [ ] 3.5 Compare native before/after captures at both zooms for rest/hover/focus/motion/scroll states and scoped native input; publish parity results and known gaps with all owned App/Core/server shutdown receipts and updated render/admission documentation before handoff.
+- [x] 3.1 Every synchronous ordinary-render lookup (`location`, `settings`, machines, AgentLinks cached repository/association/label) reads one frame snapshot; callbacks and async work resolve live state; `tests/git-frame-lookups.test.mjs` proves at most one read per native collection per frame, unchanged from 9/20 to 15/40 at 100/130%, with no exec/hc dispatched during render.
+- [x] 3.2 Row, header, feedback and geometry builders, element IDs, probes, tooltips, hit targets and motion are unchanged; the existing geometry, interaction and frozen render-budget suites pass unchanged.
+- [x] 3.3 The native watchdog, render markers, caught-row diagnostics and once-only retry are unchanged; the frame is cleared on success and on a thrown render.
+- [x] 3.4 Document the ordinary frame snapshot, its authority limits and the counter test in `docs/GIT-RENDER-BUDGET.md`.

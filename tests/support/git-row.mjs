@@ -8,7 +8,7 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
   const place={cwd:'/repo',on:null,terminal:'t1'},focus=[];
   const chain=new Proxy({},{get:(_n,key)=>key==='build'?()=>({}):()=>chain});
   const transport=host.exec?((command,args,options)=>{const call=githubInvocation(command,args,options);return host.exec(call.command,call.args,call.options);}):undefined;
-  const {Main,facts,U,AggregatePulls}=await loadMod({mod:'custom-changes',globals:{window:{paint_path:(shape,background)=>element().native_path(shape).background(background)},...globals},
+  const {Main,facts,U,AggregatePulls,AgentLinks}=await loadMod({mod:'custom-changes',globals:{window:{paint_path:(shape,background)=>element().native_path(shape).background(background)},...globals},
     host:{props:()=>null,settings:()=>({zoom}),theme:()=>t,closeOverlay(){},openOverlay(){},nextCommand(){},run:(...args)=>focus.push(args),
       layout:()=>({id:'panel',children:[{id:'panel-body',active:'changes'}]}),...host,
       ...(transport?{exec:transport}:{})},
@@ -20,7 +20,7 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
       'aggregate.js':{AggregatePulls:class{}},'webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'notices.js':{GitNotices:class{}},
       'enrollment-picker.js':{EnrollmentPicker:class{}},'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},
       'panel-state.js':{changePanel(){}},'settings-dialog.js':{openSettings(){}},'panel-kit.js':{headerTool:element,contextMenu:element,panelMessage:element},...modules},
-    entry:'export {default as Main} from "./main.js"; export * as facts from "./pulls.js"; export {U} from "./ui.js"; export {AggregatePulls} from "./aggregate.js";'});
+    entry:'export {default as Main} from "./main.js"; export * as facts from "./pulls.js"; export {U} from "./ui.js"; export {AggregatePulls} from "./aggregate.js"; export {AgentLinks} from "./agent-links.js";'});
   const panel=new Main();panel.resetRepository();panel.root='/repo';panel.repo={name:'owner/repo'};panel.context=JSON.stringify(['/repo',null]);panel.view='open';panel.foldedRepositories=new Set();
   panel.agentLinks={related:()=>agent?{key:'agent',address:'t2'}:null};
   panel.aggregate={context:{scope:'home'},target:()=>agent?{terminal:'t2'}:null,focus:(...args)=>focus.push(args)};
@@ -43,7 +43,7 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
     }
     throw Error('Natural row layout must converge without a measurement/render loop');
   };
-  return {panel,facts,U,AggregatePulls,cx,transport,render,settle,settleChanged:(build,width,zoom=1,height)=>settle(build,width,zoom,height,true),focus,place,setAgent:value=>{agent=value;},setZoom:value=>{zoom=value;}};
+  return {panel,facts,U,AggregatePulls,AgentLinks,cx,transport,render,settle,settleChanged:(build,width,zoom=1,height)=>settle(build,width,zoom,height,true),focus,place,setAgent:value=>{agent=value;},setZoom:value=>{zoom=value;}};
 }
 
 // Deterministic flex/absolute box model for these real render trees, not GPUI

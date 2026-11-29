@@ -254,6 +254,23 @@ proves repeated frame projections do not reread collections/focus, while an
 unframed call immediately observes changed live cwd. The frozen mounted-row
 budget still passes without new PR elements or intrinsic probes.
 
+## Ordinary-panel frame snapshot
+
+The ordinary panel now uses the same rule as the coordinator: one native identity
+snapshot per render. `main.js` keeps it in a module-level `frame` for the duration of
+`render()`; every synchronous `location()`, `settings()`, machine and AgentLinks
+cached repository/association/label lookup in that render reads it. Callbacks, timers
+and async continuations run with no frame and resolve live state, so the snapshot is
+never read, focus or action authority.
+
+`tests/git-frame-lookups.test.mjs` renders complete frames through the real
+`location.js` and `agent-links.js`. Each of `spaces`, `panes`, `terminals`, `agents`,
+`focused` and `machines` is read at most once per frame, for 9 rows/20 agents and
+15 rows/40 agents alike, at 100% and 130%. On the previous head the same 9/20 frame
+read `spaces()` 31 times. No exec or hc is dispatched synchronously during render.
+Controller scheduling (`refresh`, `syncAgent`, `loadPulls`, notices) is still invoked
+from render and still yields before any IO.
+
 ## Measurement lifetime audit
 
 - Notice measurement IDs include text/width/zoom and owner identity; equal-height

@@ -8,8 +8,8 @@ import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
 import { U, headerTools, reveal, subtleActionFill, refreshButton, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
-import { exec, hc, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
-import { location } from './location.js';
+import { exec, hc, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings as liveSettings } from './host.js';
+import { location as liveLocation } from './location.js';
 import { AgentLinks } from './agent-links.js';
 import { AggregatePulls } from './aggregate.js';
 import { Publication } from './presentations.js';
@@ -38,6 +38,13 @@ const TEXT_CACHE_LIMIT = 512;
 const STAGE_CONTROL_OFFSET = 50; // 6px inset + title/byline and their gaps.
 function find(node, id) { return node?.id === id ? node : (node?.children ?? []).map(c => find(c, id)).find(Boolean); }
 // Repository data survives agent/tab changes in the same machine and folder.
+// One native identity snapshot per render. Every synchronous lookup in that
+// render reads it; callbacks and async continuations run with no frame and
+// resolve live state, so the snapshot never becomes read or action authority.
+let frame = null;
+const location = snapshot => liveLocation(snapshot ?? frame ?? undefined);
+const settings = () => frame?.settings ?? liveSettings();
+const machines = () => frame?.hosts ?? host.machines();
 const folderKey = ({cwd,on}) => JSON.stringify([cwd,on]);
 const key = () => folderKey(location());
 const agentKey = target => JSON.stringify(target);
@@ -96,7 +103,7 @@ export default class Changes extends View {
   }
 
   readEpoch() {try{return host.shared('custom.git.presentation-generation')??0;}catch{return 0;}}
-  repositoryOnline() {if(!this.on)return true;try{return host.machines().some(m=>m.name===this.on && m.layout==='ready');}catch{return false;}}
+  repositoryOnline() {if(!this.on)return true;try{return machines().some(m=>m.name===this.on && m.layout==='ready');}catch{return false;}}
 
   // A restored root belongs to the cached presentation, not this destination.
   entryRootPending() {return this.entryVerify && (this.loading || !this.entryRootReady);}
@@ -207,7 +214,7 @@ export default class Changes extends View {
         this.relatedRequest = null; this.relatedKey = null; this.webhookDirty = false;
       } else {
         this.resetRepository();
-        const name=this.agentLinks?.cachedRepository?.(target)??this.aggregate?.presentations?.name?.(cwd,on);
+        const name=this.agentLinks?.cachedRepository?.(target,frame??undefined)??this.aggregate?.presentations?.name?.(cwd,on);
         this.restoreRepository(target,name);
       }
     }
@@ -260,7 +267,7 @@ export default class Changes extends View {
 
   syncAggregate(cx,snapshot) {
     this.aggregate ??= new AggregatePulls({shown:()=>this.shown(),readToken:(repo,sync)=>this.groupReadToken(repo,sync),presentationEpoch:()=>host.shared('custom.git.presentation-generation')??0,
-      presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
+      presentationAlive:saved=>!saved.parent || Boolean(saved.machine && machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
         || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
     if(!this.aggregate.sync(cx,snapshot)) return false;
     const scope=`tasks:${this.aggregate.context.scope}`;
@@ -286,11 +293,11 @@ export default class Changes extends View {
     this.selection = selection;
     // Canonical restored identity is enough for a known terminal PR label;
     // waiting for the worktree root used to paint its unpinned list first.
-    const labelled=this.repo?this.agentLinks?.pullNumber?.(target.terminal,this.repo.name):null;
+    const labelled=this.repo?this.agentLinks?.pullNumber?.(target.terminal,this.repo.name,frame??undefined):null;
     const resolve=(number,preserveQueued=false)=>{this.agentRequest?.timeout?.cancel?.();this.agentRequest=null;this.agentPull=number;this.agentResolved=selection;this.agentPending=null;if(!preserveQueued)this.agentRefresh=null;this.agentFailure=null;};
     if(!target.cwd){resolve(null);return;}
     if(labelled!=null) {resolve(labelled);return;}
-    const cached=this.repo?this.agentLinks?.cachedAssociation?.(target,this.repo.name):null;
+    const cached=this.repo?this.agentLinks?.cachedAssociation?.(target,this.repo.name,frame??undefined):null;
     if(!force&&cached){this.branch=cached.branch;resolve(cached.number);return;}
     const footer=['a1','claude-code'].includes(target.app)&&target.terminal;
     const associationKey=JSON.stringify([selection,this.repo?.name?.toLowerCase()]);
@@ -573,7 +580,7 @@ export default class Changes extends View {
     const aggregate=this.aggregate,task=this.context?.startsWith('tasks:');
     const on=task?aggregate?.context?.machine:this.on;
     let online=!on;
-    if(on)try {online=host.machines().some(m=>m.name===on && m.layout==='ready');}catch {}
+    if(on)try {online=machines().some(m=>m.name===on && m.layout==='ready');}catch {}
     const enabled=this.shown() && online && (task
       ? !aggregate?.context?.stale && aggregate?.frameContext(snapshot)?.scope===aggregate?.context?.scope
       : key()===this.context && !this.entryVerify && !this.loading && Boolean(this.root && this.repo));
@@ -1979,11 +1986,12 @@ export default class Changes extends View {
       // always re-query without this frame-local snapshot before granting focus.
       this.agentPresentation=this.shown()?(this.agentLinks?.presentationSnapshot?.()??{}):null;
       if(this.agentPresentation)this.agentPresentation.settings=settings();
+      frame=this.agentPresentation;
       const tree=this.renderPart('panel',()=>this.renderPanel(cx));
       if(this.shown()){const probe=this.stageBoxProbe();if(probe)tree.child(probe);}
-      this.renderAttempt=null;this.agentPresentation=null;
+      this.renderAttempt=null;this.agentPresentation=null;frame=null;
       return tree;
-    } catch(error) { this.renderAttempt=null;this.agentPresentation=null;throw error; }
+    } catch(error) { this.renderAttempt=null;this.agentPresentation=null;frame=null;throw error; }
   }
 
   renderPanel(cx) {
@@ -2012,7 +2020,7 @@ export default class Changes extends View {
       return this.renderPart('coordinator',()=>this.renderAggregate(cx,theme()));
     }
     this.enrollmentPicker?.stop();
-    const mappedRepository=this.agentLinks?.cachedRepository?.(location());
+    const mappedRepository=this.agentLinks?.cachedRepository?.(location(),frame??undefined);
     if(this.repositoryGeneration!==undefined && this.repositoryGeneration!==this.aggregate?.presentationGeneration || (this.entrySeed || Object.values(this.seedTabs??{}).some(Boolean)) && !this.sourceCurrent(this.entrySource)
       || key()===this.context && this.repo && mappedRepository && this.repo.name.toLowerCase()!==mappedRepository.toLowerCase()) {
       this.resetRepository();this.rootRequest=null;this.loading=false;this.context=null;

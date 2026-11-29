@@ -97,16 +97,16 @@ export class AgentLinks {
 
   // A full task URL identifies a PR, not the terminal's current directory.
   // Only an exact live target with a canonical folder lookup can seed entry.
-  cachedRepository(place) {
-    const target=agentTargets(undefined,address=>address===place.terminal).find(t=>t.cwd===place.cwd && (t.on??null)===(place.on??null));
+  cachedRepository(place,snapshot) {
+    const target=this.targetsAt(place.terminal,snapshot).find(t=>t.cwd===place.cwd && (t.on??null)===(place.on??null));
     const entry=target && this.entries.get(target.address);
     const folder=target && this.repositories.get(JSON.stringify([target.on,target.cwd]));
     return entry && target && entry.key===target.key && folder?.repo===entry.canonicalRepo ? entry.canonicalRepo??null : null;
   }
 
-  cachedAssociation(place,repo) {
-    if(this.cachedRepository(place)!==repoKey(repo))return null;
-    const target=agentTargets(undefined,address=>address===place.terminal).find(t=>t.cwd===place.cwd&&(t.on??null)===(place.on??null));
+  cachedAssociation(place,repo,snapshot) {
+    if(this.cachedRepository(place,snapshot)!==repoKey(repo))return null;
+    const target=this.targetsAt(place.terminal,snapshot).find(t=>t.cwd===place.cwd&&(t.on??null)===(place.on??null));
     const entry=target&&this.entries.get(target.address);
     return entry&&target&&entry.key===target.key&&Date.now()-entry.at<TTL?{number:entry.number??null,branch:entry.branch??null}:null;
   }
@@ -119,11 +119,16 @@ export class AgentLinks {
 
   displayName(address,snapshot) {return displayName((snapshot?.liveAgents??agents()).find(agent=>agent.address===address));}
 
+  // A render frame enumerates its targets once; without a frame this is live.
+  targetsAt(address,snapshot) {
+    return snapshot?(snapshot.targets??=agentTargets(snapshot)).filter(t=>t.address===address):agentTargets(undefined,value=>value===address);
+  }
+
   liveTarget(address) {return agentTargets(undefined,value=>value===address)[0]??null;}
 
-  pullNumber(address,repo) {
-    const terminal=terminals().find(t=>t.address===address),crew=crewMetadata(terminal?.labels),link=crewPull(crew.pr);
-    return terminal?.state==='live' && connected(machineOf(address)) && ['ship','fix','review'].includes(crew.kind)
+  pullNumber(address,repo,snapshot) {
+    const terminal=(snapshot?.list??terminals()).find(t=>t.address===address),crew=crewMetadata(terminal?.labels),link=crewPull(crew.pr);
+    return terminal?.state==='live' && connected(machineOf(address),snapshot) && ['ship','fix','review'].includes(crew.kind)
       && link?.repo===repoKey(repo)?link.number:null;
   }
 
