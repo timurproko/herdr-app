@@ -34,7 +34,7 @@ const enabled = tree => button(tree).attrs.options[0].enabled;
 const click = tree => button(tree).attrs.on_click[0](null, {});
 const pending = { name: 'Crew', machine: null, pending: true };
 let tree = draw();
-assert.deepEqual(drawn, [{ title: 'herdr-app-plugins', about: 'Not checked.' }]);
+assert.deepEqual(drawn, [{ title: 'herdr-plugins', about: 'Not checked.' }]);
 assert.equal(button(tree).kids[0], 'Check now'); assert.equal(enabled(tree), true);
 assert.deepEqual(find(tree, 'st-plugins-slot').attrs.w, [112]);
 assert.deepEqual(find(tree, 'st-plugins-slot').attrs.h, [28]);
@@ -65,7 +65,7 @@ assert.equal(drawn[0].about, `Up to date. Checked at ${time}.`);
 assert.equal(button(tree).kids[0], 'Check now');
 for (const value of ['879d1ea' + 'a'.repeat(33), null, 'invalid', 'b'.repeat(64)]) {
   revision = value; draw();
-  assert.equal(drawn[0].title, value?.length === 40 || value?.length === 64 ? `herdr-app-plugins ${value.slice(0, 7)}` : 'herdr-app-plugins');
+  assert.equal(drawn[0].title, value?.length === 40 || value?.length === 64 ? `herdr-plugins ${value.slice(0, 7)}` : 'herdr-plugins');
 }
 revision = null;
 for (const previous of [

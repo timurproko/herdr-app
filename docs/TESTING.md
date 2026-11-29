@@ -867,8 +867,16 @@ missing, existing, repeated and ellipsis terminators, without duplicate sentence
 stops or changes to dotted paths. The real Settings renderer also covers every native
 App/Core branch, including ready-to-restart, managed/source builds, checking, updating
 and Core failures, preserving existing button ellipses and restart/retry controls.
-Unknown revisions show only `herdr-app-custom` with no trailing space;
-known revisions retain their seven-character suffix. Missing evidence cannot claim
+Unknown revisions show only `herdr-custom` with no trailing space;
+known revisions retain their seven-character suffix.
+`node --experimental-vm-modules tests/update-display-names.test.mjs` checks
+**herdr-custom** and **herdr-plugins** across idle/checking/available/unknown states,
+unchanged verified commit suffixes and current prose, while asserting the original
+repository, package, storage keys and managed update path. The corner update
+indicators carry no component label; their existing dot markup/behavior is covered
+by the mounted-marker fixture. What's new remains the native App action; no
+customization-specific notification, tooltip or news control is introduced.
+Missing evidence cannot claim
 current even with a cached no-update result. The check fixture separately confirms
 that changed ownership evidence still offers Update after a successful main read.
 A focused Settings copy assertion preserves the exact short paragraph from before
@@ -919,7 +927,7 @@ an error cannot create availability, clear it, or authorize replay. The existing
 feedback and mounted-marker fixtures preserve title provenance, exact in-flight
 descriptions and completion-based current confirmation.
 `tests/plugin-update-row.test.mjs` checks
-one always-visible **herdr-app-plugins** row, verified installed revision projection
+one always-visible **herdr-plugins** row, verified installed revision projection
 and invalidation, exact description retention during first/current/failed/available
 checks, the shared action-slot dimensions and recent-check feedback, concise
 availability/progress/results, named failures, stale

@@ -1779,9 +1779,9 @@ adopt unknown files, replay old shell/core actions, or copy live session state.
 
 ## Update all machines
 
-**Settings → Updates → herdr-app-custom** is one row beside Herdr and herdr-core,
+**Settings → Updates → herdr-custom** is one row beside Herdr and herdr-core,
 showing a short installed revision when known and **Check now** or **Update**.
-Without trustworthy revision evidence, the title is just **herdr-app-custom**;
+Without trustworthy revision evidence, the title is just **herdr-custom**;
 a successful check still offers **Update**. Update uses the
 existing all-machine command through an independent, finite runner: full deploy
 on this desktop and shell deploy on eligible peers. Its desktop source is only
@@ -1797,8 +1797,10 @@ assumed: timer retry and supported activation signals are the fallback.
 The native Herdr and herdr-core rows retain their hourly update checks; that
 schedule does not apply to Custom.
 
-In **Settings → Updates**, **herdr-app-plugins** is one more row in the Herdr list,
-directly below **herdr-app-custom**, with the same status and action-slot styling.
+In **Settings → Updates**, **herdr-plugins** is one more row in the Herdr list,
+directly below **herdr-custom**, with the same status and action-slot styling.
+These are display names only: repository/package names, storage keys, runtime
+paths and update sources remain unchanged.
 Its name includes the seven-character verified installed customization-bundle
 commit, not an individual Crew/Trello tool version. Missing or invalidated ownership
 provenance omits the commit. During checking the description keeps its previous

@@ -4,18 +4,17 @@ import { callbackContexts } from './support/callback-context.mjs';
 
 let now = 1000000, available = false, failWrite = false, closed = false;
 class Clock extends Date { static now() { return now; } }
-const state = {}, reads = [], writes = [], contexts = callbackContexts();
+const state = {}, reads = [], writes = [], installed = new Set(), contexts = callbackContexts();
 const refusal = { code: 1, stdout: JSON.stringify({ error: { kind: 'unavailable', message: '16 execs are running already' } }) };
 const plugin = { id: 'probe', name: 'Probe', prerequisites: [{ id: 'tool', updates: true,
   async check(cx) {
     reads.push(cx.machine);
     let attempts = 0;
     await cx.request(async () => ++attempts === 1 ? refusal : { code: 0 });
-    return { status: 'ready', update: available, fix: { async run(target) {
+    return { status: 'ready', update: available && !installed.has(cx.machine), fix: { async run(target) {
       writes.push(target.machine); await Promise.resolve();
       if (failWrite) throw Object.assign(Error('Lost acknowledgement'), { uncertain: true });
-      // Both machines remain available until each has passed its own write.
-      if (target.machine === 'pc2') available = false;
+      installed.add(target.machine);
     } } };
   },
 }] };
@@ -55,9 +54,10 @@ available = true; await refresh();
 contexts.call(cx => api.updatePlugins(owner, cx)); await contexts.drain();
 assert.deepEqual(writes, [null, 'pc2'], 'preflight, action and recheck keep local-first captured routes');
 assert.equal(api.pluginUpdateSnapshot().batch.running, false);
-assert.ok(api.pluginUpdateSnapshot().rows.every(row => !['checking', 'queued', 'running'].includes(row.outcome)));
+assert.ok(api.pluginUpdateSnapshot().rows.every(row => !row.pending && row.outcome === 'updated'));
+assert.equal(api.pluginUpdateSnapshot().check.known, true, 'both successful task-context rechecks establish currency');
 
-available = true; failWrite = true; await refresh();
+installed.clear(); available = true; failWrite = true; await refresh();
 contexts.call(cx => api.updatePlugins(owner, cx)); await contexts.drain();
 assert.equal(api.pluginUpdateSnapshot().batch.running, false);
 assert.ok(api.pluginUpdateSnapshot().rows.every(row => row.outcome === 'unknown'));

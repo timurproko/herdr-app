@@ -137,7 +137,7 @@ peer, including source refusals, machine outcomes and printed backup IDs. A
 successful full desktop result records its source SHA and ownership-manifest
 digest; only matching evidence without a later local failure identifies an
 installed revision. Old or changed installations omit the revision from the
-Settings title, showing only `herdr-app-custom`, never checkout HEAD or a stale
+Settings title, showing only `herdr-custom`, never checkout HEAD or a stale
 SHA. A successful main check still offers Update when the revision is unknown. Peer skips/failures preserve a successful desktop revision;
 dry-run writes no result sidecar. Main can advance between peers, so SHAs may differ.
 Any failed machine, unsafe source, inventory or option error exits 1; only deployed,
@@ -346,8 +346,8 @@ uncertain remote request.
 
 ### Plugin-tool updates on connected machines
 
-**Settings → Updates → herdr-app-plugins** is the fourth row in the Herdr list,
-directly below **herdr-app-custom**, not a separate Plugins section. A complete
+**Settings → Updates → herdr-plugins** is the fourth row in the Herdr list,
+directly below **herdr-custom**, not a separate Plugins section. A complete
 successful check shows **Up to date. Checked at HH:MM.** with **Check now**. Pending
 updates name their plugins and machines and offer **Update**, invoking the same
 plugin-declared actions as the individual Plugins requirement rows: this computer
@@ -380,7 +380,7 @@ Native Herdr and customization update controls, cadence and recovery stay separa
 ### Retrying the App 0.1.17 blocked update after merge
 
 For an installation that already has the Updates row, no manual deployment or
-installation is needed first. Open **Settings → Updates → herdr-app-custom**,
+installation is needed first. Open **Settings → Updates → herdr-custom**,
 click **Check now**, then click **Update** once offered. The existing runner
 fetches and fast-forwards fixed published main in `~/.local/share/herdr-app`
 **before** loading its deployment CLI/host check, so the old exact-version refusal
@@ -406,7 +406,7 @@ existing host/A1 compatibility gates still apply.
    installation, including the new row. This command updates eligible peers too.
    Do not run npm install/prepare, switch an unsafe clone, or deploy automatically.
 2. Open **Custom Settings → Updates**. Beside unchanged Herdr/herdr-core rows,
-   **herdr-app-custom <short revision>** should use the same typography and one
+   **herdr-custom <short revision>** should use the same typography and one
    button. **Check now** must disable as Checking… and show **Up to date. Checked
    at HH:MM.** when installed and published main match. Its button briefly shows
    disabled **✓ Up to date** using the native recent-request window: the request

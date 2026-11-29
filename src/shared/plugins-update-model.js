@@ -58,7 +58,7 @@ export function pluginUpdateRowState(snapshot = {}, { machines = [], revision = 
     if (absent.length) description += ` Not installed: ${updateSentence(summary(absent))}`;
   }
   const installed = typeof revision === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(revision) ? ` ${revision.slice(0, 7)}` : '';
-  return { title: `herdr-app-plugins${installed}`, description, checking, current: current && !checking,
+  return { title: `herdr-plugins${installed}`, description, checking, current: current && !checking,
     action: pending.length ? 'update' : 'check',
     label: busy ? 'Updating…' : checking ? 'Checking…' : pending.length ? 'Update' : 'Check now',
     enabled: !closed && !fixing && !busy && !checking };
