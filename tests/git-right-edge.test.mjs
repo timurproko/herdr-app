@@ -12,14 +12,14 @@ function spacesInset(width,zoom) {
     const row=find(tree,`space-${id}`),pill=find(tree,`space-tag-${id}-crew-0`);
     const badge=find(tree,`space-content-${id}`).kids[0],box=geometry.get(row);
     const metrics={left:box.x,right:width*zoom-right(box),leading:geometry.get(badge).x-box.x,
-      trailing:3*zoom,radius:row.attrs.rounded[0]};
+      trailing:zoom,radius:row.attrs.rounded[0]};
     near(metrics.left,8*zoom,'Spaces left highlight gutter');near(metrics.right,8*zoom,'Spaces right highlight gutter');
     near(metrics.leading,8*zoom,'Spaces badge starts 8px inside its highlight');
-    near(metrics.trailing,3*zoom,'Git preserves its independent 3px inset after Crew is restyled');
+    near(metrics.trailing,zoom,'Git shared target inset compensates its existing list gutter');
     near(metrics.radius,6,'Spaces radius remains 6 logical pixels');
     const disclosure=find(tree,'space-fold-coordinator'),glyph=disclosure.kids[0];
     near(right(geometry.get(pill)),right(geometry.get(glyph)),'Childless Crew right edge aligns with the machine chevron');
-    near(width*zoom-right(geometry.get(find(tree,'space-tag-coordinator-crew-0'))),79*zoom,'Connected Crew retains its inner label/count/disclosure grid');
+    near(width*zoom-right(geometry.get(find(tree,'space-tag-coordinator-crew-0'))),81*zoom,'Connected Crew retains its label before shared count/disclosure columns');
     const metadata=find(tree,`space-meta-${id}`);
     assert.equal(metadata.kids.length,1,'Childless Crew reserves no empty control rails');
     return metrics;

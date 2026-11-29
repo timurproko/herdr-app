@@ -433,8 +433,8 @@ and right-edge chevron; Spaces retains its own actions and guarded folding.
 Aggregate repository headers inherit Git's disclosure default (initially expanded)
 and individual exceptions, and show canonical owner/name,
 the selected-tab eligible task PR count and the shared chevron. The count uses
-Agents' shared numeric rail, compensating surrounding gap and chevron-slot width
-without moving Git's existing trailing rail; it counts full task inventory rather
+the shared 24px centred header slot with TRAILING's adjacent gap and icon axis;
+it counts full task inventory rather
 than mounted rows or GitHub repository totals. The flexible name
 uses all remaining width; a clipped invisible natural-width probe and the label's
 available width enable its full-name tooltip only on actual overflow. Geometry is

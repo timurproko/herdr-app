@@ -107,9 +107,9 @@ export function rowGeometry(root,width,zoom=1,height) {
       offset+=r.leading;
       const size=Math.max(r.min,r.base+(free>0&&grow?free*r.grow/grow:free<0&&shrink?free*r.shrink*r.base/shrink:0));
       const cross=row?v(r.a,'h',v(r.a,'size',a.items_start||a.items_center?r.n.h:innerH)):v(r.a,'w',v(r.a,'size',innerW));
-      const crossOffset=a.items_center?((row?innerH:innerW)-cross)/2:0;
+      const crossOffset=r.a.self_end?(row?innerH:innerW)-cross-v(r.a,row?'mb':'mr'):r.a.self_center||a.items_center?((row?innerH:innerW)-cross)/2:0;
       place(r.child,x+p.l+(row?offset:crossOffset),y+p.t+(row?crossOffset:offset),row?size:cross,row?cross:size,s,[...ancestors,n]);
-      offset+=size+r.trailing+gap;
+      offset+=size+r.trailing+gap+(a.justify_between&&free>0&&!grow&&records.length>1?free/(records.length-1):0);
     }
     for(const child of children(n).filter(absolute)){
       const ca=attrs(child),cn=intrinsic(child,s),cw=v(ca,'w',v(ca,'size',ca.size_full||ca.inset_0?innerW:ca.right&&ca.left?innerW-v(ca,'left')-v(ca,'right'):cn.w)),ch=v(ca,'h',v(ca,'size',ca.size_full||ca.inset_0?innerH:ca.bottom?innerH-v(ca,'top')-v(ca,'bottom'):cn.h));

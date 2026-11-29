@@ -25,6 +25,8 @@ for(const zoom of [1,1.3])for(const coordinator of [false,true])for(const ghost 
  near(row.geometry.get(chip).width,common*zoom,'Large round cannot widen stage');
  text.attrs.on_size_change[0](row.geometry.get(text),h.cx);
  row=h.settle(()=>panel.pullRow(t,pr,ghost),700,zoom);chip=find(row.tree,`${prefix}pr-stage-${pr.key??17}`);assert.equal(chip.attrs.tooltip[0],'Build 8888888888888888');
+ const mixed={...pr,labels:[{name:'An unrelated label that must clip',color:'840479'},...pr.labels]};
+ const mixedRow=h.settle(()=>panel.pullRow(t,mixed,ghost),180,zoom),mixedChip=find(mixedRow.tree,`${prefix}pr-stage-${mixed.key??17}`);assert.match(mixedChip.attrs.tooltip?.[0]??'',/Build 8888888888888888/,'A clipped-label summary cannot replace the full long-round hint');
  const verdict=facts.pullRow({...source,state:'CLOSED',reviewDecision:'CHANGES_REQUESTED',labels:[]});if(coordinator)Object.assign(verdict,{key:'owner/repo#17',repo:'owner/repo'});
  row=h.settle(()=>panel.pullRow(t,verdict,ghost),700,zoom);const v=find(row.tree,`${prefix}pr-review-${verdict.key??17}`),line=row.geometry.visibleTextLines.find(l=>l.ancestors.includes(v));near(row.geometry.get(v).width,line.naturalWidth+12*zoom,'Verdict owns only its natural width');assert.equal(line.text,'Changes');assert.equal(v.attrs.tooltip[0],'Changes requested');if(!ghost)assert.match(v.attrs.accessibility_label[0],/^Changes requested\./);near(panel.stageBoxWidth(),common,'Verdict cannot change stage width');
 }

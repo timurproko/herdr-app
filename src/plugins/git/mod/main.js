@@ -1087,7 +1087,8 @@ export default class Changes extends View {
     // Measure its intrinsic width while the fixed parent clips the overflow.
     if(descriptor.round>99&&!probe){
       const style=this.stageBoxStyle(),zoom=this.renderZoom(),key=`${style}\0${caption}`;
-      text.flex_none().on_size_change((size,cx)=>{
+      text.id(`${interactive?'':'swap-'}pr-stage-caption-${pr.key??pr.number}-${JSON.stringify([style,caption])}`)
+        .flex_none().on_size_change((size,cx)=>{
         if(this.stageBoxStyle()!==style||!this.shown()||!(size.width>0))return;
         this.stageCaptionWidths??=new Map();
         if(this.stageCaptionWidths.get(key)===size.width/zoom)return;
@@ -1334,7 +1335,7 @@ export default class Changes extends View {
       ...(pr.review ? [{kind:'review', measureKey:`${pr.review}\0${this.stageBoxWidth()}`,  scopedTooltip:true, render:(_short, probe) => this.verdictChip(t,pr,groupId('review',probe),presentation.review,!ghost&&!probe,probe)}] : []),
       ...(labels.length ? [{kind:'labels', trailing:true, scopedTooltip:Boolean(stage), tooltip:labelNames, omitted:presentation.omittedLabels, measureKey:`${presentation.labelKey}\0${this.stageBoxWidth()}`,  render:(_short, probe, tooltip) => h_flex().id(groupId('labels', probe)).min_w(0).pr(TRAILING.slot/2).gap(4).items_center().justify_end().overflow_hidden()
         .children(labels.map((label,index)=>label.stage?this.stageChip(t,pr,!ghost&&!probe,probe,stage):this.labelPill(t,label,`${groupId('label',probe)}-${index}`)
-          .when(Boolean(stage&&!probe&&tooltip),el=>el.tooltip(tooltip))))}] : []),
+          .when(Boolean(stage&&!probe&&tooltip),el=>el.tooltip(stage.round>99?`${stage.label.name}\n${tooltip}`:tooltip))))}] : []),
     ], ['review', 'labels']);
     // Targets end on the shared rail; half-slot label-group padding puts
     // the stage's right edge on that rail's icon centre instead.
@@ -1539,7 +1540,7 @@ export default class Changes extends View {
       .children(retained.snapshot.backdrop.map(item=>div().id(`pin-origin-${item.key}`).absolute().left(LIST_INSET).right(LIST_INSET).top(item.top).h(item.height)
         .when(Boolean(swap&&item.key===retained.snapshot.originKey),el=>el.invisible())
         .child(item.row?this.pullRow(t,item.row,true):item.header?sidebarSectionHeader(t,{id:`pin-origin-header-${item.repo}`,label:item.repo,open:!item.folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
-          div().flex_1().min_w(0).truncate().child(item.repo),sidebarNumericSlot(t,`pin-origin-count-${item.repo}`,String(item.count??0),{gap:U.gap,trailingSize:U.insetControl}),
+          div().flex_1().min_w(0).truncate().child(item.repo),sidebarNumericSlot(t,`pin-origin-count-${item.repo}`,String(item.count??0),{centered:true}),
         ]}):div().px(8).py(4).text_size(U.meta).text_color(t.ansi1).child(item.error??''))))
       .when(Boolean(swap),el=>el.child(this.swapOverlay(t,swap)));
     return v_flex().id('pulls-body').relative().flex_1().min_h(0).overflow_hidden()
@@ -1709,7 +1710,7 @@ export default class Changes extends View {
     const folded=this.foldedRepositories.has(repo);
     return sidebarSectionHeader(t,{id:`task-repo-header-${repo}`,label:repo,open:!folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
       this.repositoryNameLabel(repo,scope),
-      sidebarNumericSlot(t,`task-repo-count-${repo}`,String(count),{gap:U.gap,trailingSize:U.insetControl})
+      sidebarNumericSlot(t,`task-repo-count-${repo}`,String(count),{centered:true})
         .accessibility_label(`${count} ${this.view} pull requests${loading?' (loading)':''}`)
         .when(loading,el=>el.tooltip(`Count loading; showing ${count}`)),
     ]}).cursor_pointer().hover(s=>s.bg(t.selected)).on_click((_e,cx)=>{

@@ -907,7 +907,8 @@ field with their usual placeholder. Invoking rename again while already editing
 preserves the draft, cursor and selection; it does not select everything again.
 Sidebar Cancel uses the machine/coordinator chevron's column on parent, child and
 ordinary rows, replacing disclosure while editing. The 24px Confirm/Cancel tools
-retain tab rename's 2px gap and 4px input-to-tools gap, with an 8px sidebar gutter.
+share the trailing rail's 4px action gap and a 4px input-to-tools gap with tab rename,
+with an 8px sidebar gutter.
 Both editors use the same field shell, icons, hover/focus and shared geometry tokens.
 Rows keep their height; tabs expand only enough for the editable field and tools.
 
@@ -1049,7 +1050,8 @@ chevron's right edge and reserves no empty count/disclosure slots. The connected
 count stays visible in both disclosure states.
 Counts, machine + and rename Confirm share one centred inner column; chevrons and
 rename Cancel share the outer column. The coordinator itself is not counted.
-Agents keeps its existing numeric rail. These logical axes scale together at 130%. Folds are local,
+Agents group and Git repository counts use the same centred 24px header slot;
+ordinary agent time/status rails remain unchanged. These axes scale together at 130%. Folds are local,
 identity-scoped and restored on reload, never portable preferences. Selecting a
 hidden child through native shortcuts/navigation discloses its parent without
 changing the native selection target. Explicit folding itself never selects the

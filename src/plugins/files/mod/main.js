@@ -2,7 +2,7 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
-import { U, slot, headerTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
+import { U, trailingWidth, trailingInset, slot, headerTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
 import { spaces, panes, terminals, focused, home, exec, readTextFile, writeTextFile, notify, theme, window, run, props, openOverlay, closeOverlay, nextCommand, layout } from "./host.js";
 import { fileIconAsset } from './file-icons.js';
 import { fullFilePath, fileHeader, publishFileHeader, fileViewerRoute, beginFileViewerOpen, cancelFileViewerOpen, acknowledgeFileViewers, fileReloadStamp, finishFileReload } from './file-header.js';
@@ -590,7 +590,7 @@ export default class Files extends View {
         .on_hover((hovered,cx)=>{this.headerHovered=hovered;cx.notify();})
         .child(sidebarTitle(t, 'files', 'files-title'))
         .when(Boolean(this.file), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
-        .child(h_flex().id('files-folder-slot').flex_1().min_w(0).pr(U.insetControl * 3 + 8 + 16 - U.gutter).items_center()
+        .child(h_flex().id('files-folder-slot').flex_1().min_w(0).pr(trailingWidth(3) + trailingInset() + U.gap - U.gutter).items_center()
           .child(div().id('files-folder').min_w(0).max_w_full().flex_shrink(1).truncate().text_size(U.meta).text_color(t.dim)
             .tooltip(this.root??'No folder').child(this.file ?? folderName(this.root, this.on))))
         .child(reveal(headerTools(h_flex()).id('files-actions').bg(t.surface),this.headerHovered)

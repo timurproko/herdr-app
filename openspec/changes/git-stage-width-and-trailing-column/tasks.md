@@ -18,10 +18,10 @@ All three outcomes and shared values are approved. Final verdict choice: natural
 
 ## 3. Universal header adoption and propagation proof
 
-- [ ] 3.1 Migrate Spaces/Agents headings, machine plus/disclosure, connected-space count/disclosure, agent-group count/disclosure and dependent childless metadata/rename axes to derived shared geometry; extend `spaces-worktree-layout.test.mjs`, `inline-rename-layout.test.mjs` and `agents-grouping.test.mjs` for target sizes, counts, compact/expanded and folded/open variants at both zooms.
-- [ ] 3.2 Migrate centre-pane tools and action-width reservations, workspace brand/sidebar-toggle header and shared modal title rows to the same definition; extend real-renderer `sidebar-plugins.test.mjs` and focused modal/header tests while retaining terminal/agent/Start/file, split/remote, hover/focus/busy and captured-action behavior.
-- [ ] 3.3 Add one cross-surface complete-renderer test asserting common panel-relative icon centre and Git-stage right edge at 100%/130%; mutate only the shared inset and gap and prove all named consumers move by the derived delta while border/highlight/target dimensions remain unchanged.
-- [ ] 3.4 Complete README/header/testing inventory for all consumers and explicit non-header/native exclusions; capture disposable native compact/expanded left-sidebar and pane/header geometry at both zooms, keep evidence outside the checkout and stop every owned App/Core before handoff.
+- [x] 3.1 Migrate Spaces/Agents headings, machine plus/disclosure, connected-space count/disclosure, agent-group count/disclosure and dependent childless metadata/rename axes to derived shared geometry; extend `spaces-worktree-layout.test.mjs`, `inline-rename-layout.test.mjs` and `agents-grouping.test.mjs` for target sizes, counts, compact/expanded and folded/open variants at both zooms.
+- [x] 3.2 Migrate centre-pane tools and action-width reservations, workspace brand/sidebar-toggle header and shared modal title rows to the same definition; extend real-renderer `sidebar-plugins.test.mjs` and focused modal/header tests while retaining terminal/agent/Start/file, split/remote, hover/focus/busy and captured-action behavior.
+- [x] 3.3 Add one cross-surface complete-renderer test asserting common panel-relative icon centre and Git-stage right edge at 100%/130%; mutate only the shared inset and gap and prove all named consumers move by the derived delta while border/highlight/target dimensions remain unchanged.
+- [x] 3.4 Complete README/header/testing inventory for all consumers and explicit non-header/native exclusions; capture disposable native compact/expanded left-sidebar and pane/header geometry at both zooms, keep evidence outside the checkout and stop every owned App/Core before handoff.
 
 ## Workflow follow-up
 

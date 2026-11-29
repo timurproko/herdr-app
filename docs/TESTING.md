@@ -109,8 +109,10 @@ builders. Original render-budget and agent-link assertions remain unchanged.
 
 `node --experimental-vm-modules tests/header-trailing-column.test.mjs` mounts the
 actual UI helpers and complete ordinary/coordinator Git panel at 100%/130%. It
-compares Close/bulk/repository icon centres with stage right edges and mutates
-only TRAILING's inset/gap. `git-right-edge` and `git-row-geometry` retain independent
+compares Close/bulk/repository icon centres with stage right edges, and mounts
+actual Files, Spaces/Agents (compact/expanded, folded/open), terminal/agent/Start/file
+pane variants, workspace brand and shared modal headers. It mutates only TRAILING's
+inset/gap and proves each named consumer follows without changing its hit size. `git-right-edge` and `git-row-geometry` retain independent
 outer-gutter, title, three-line, checks/task overflow and mounted-row guards. The
 fixed tab-strip operation increase is one separate right-padding call, not a
 per-row budget allowance; builder mutation guards remain active.
@@ -343,7 +345,8 @@ children, shared stem/last corner, native numbering, hidden-child selection,
 compact membership, any-member block reorder, ambiguity/cycles and changed captured
 membership without replay. Spaces additionally checks the shared machine/coordinator 24px disclosure bounds,
 fixed Crew placement, centred count/plus/Confirm columns, plain label styling and persistent child counts
-at 100%/130%. Agents supplies the unchanged time/count and label rails. Git's
+at 100%/130%. Agents retains its non-header time/status rails while header counts
+share the centred trailing-control slots. Git's
 right-edge oracle now asserts its independent preserved 3px inset rather than
 borrowing a filled Crew pill that Spaces no longer renders. Git geometry is unchanged.
 
@@ -1310,9 +1313,9 @@ checker never contacts the live app/Core; see GIT-RENDER-BUDGET.md for results.
 
 `tests/git-repository-counts.test.mjs` checks the actual aggregate/header renderer
 for full-inventory 1/10/100 counts in both tabs and fold states, including unrevealed
-rows. Agents keeps its shared 32px numeric rail; Git compensates the larger 24px
-chevron slot and 8px surrounding gap to retain the same painted number-to-glyph
-gap. The existing Agents column suite protects its unchanged time/count geometry.
+rows. Git and Agents headers use the same centred 24px count/disclosure columns
+and shared adjacent-tool gap. The Agents column suite additionally protects
+unchanged non-header time/status geometry.
 
 ## Global Git repository disclosure
 
@@ -1985,14 +1988,15 @@ synthetic tests, not live space creation.
 `node --experimental-vm-modules tests/agents-dot-column.test.mjs` resolves the real
 Agents renderer and shared status helpers at 220–390px widths and 75–200% zoom,
 including 130%. Mixed Working/Done states and 1/10/100 counts share a dot column;
-9/10 and 99/100 transitions retain it. Expanded counts keep the same right-aligned
-32px slot; time and chevron rails stay unchanged. Resolving Done's horizontal
+9/10 and 99/100 transitions retain it. Expanded and folded header counts keep the
+same centred 24px slot on the shared adjacent-control column; non-header time and
+status rails stay unchanged. Resolving Done's horizontal
 margins is essential: the regression fails on the original mixed-state renderer.
 Compact Agents indices 1–12 additionally use one 10px text size at 100%/130%,
 with the existing 8px/12px number slots, 2px gap and 14px status rail unchanged in
 both sorting modes and 44px/76px sidebars. `spaces-worktree-layout.test.mjs` checks
 actual compact Spaces badges 1/9/10/11/12: they already share a fixed 10px font and
-16px centred badge, so that renderer needs no change.
+16px centred badge; compact row placement follows the shared inner-edge axis.
 These are synthetic box assertions, not native pixels.
 
 The explicitly opt-in Windows command
