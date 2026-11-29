@@ -12,7 +12,7 @@ for(const mode of ['healthy','retired-read','retired-error']) {
   'aggregate.js':'src/plugins/git/mod/aggregate.js',
   'location.js':{location:()=>({space:'owner'})},
   'plugins.js':{sidebarPanelEnabled:()=>true,pluginEvent(){hints++;},pluginPullContext:()=>{providerReads++;return context;}},
-  'pulls.js':{PullFactsOrder,retimePull:pr=>pr,finalPull:()=>false,quietRead:()=>false,retryRead(){},pullFailure:()=>({kind:'read'}),
+  'pulls.js':{PullFactsOrder,retimePull:pr=>pr,finalPull:()=>false,quietRead:()=>false,retryRead(){},readOutage:()=>null,pullFailure:()=>({kind:'read'}),
    repositoryFailure:async()=>{diagnoses++;await failure.promise;return {kind:'read',message:'Synthetic read failed'};},
    readTargetPulls:async(_exec,numbers,_repo,options)=>{
     assert.equal(options.current(),true,'Read dispatch revalidates after yielding');reads++;

@@ -330,7 +330,11 @@ Transient GitHub server/network failures retry silently with jittered exponentia
 backoff (2 seconds up to 60 seconds), honoring Retry-After and quota reset deadlines.
 The same policy covers pages, targeted PRs, counts, checks, discovery and footer
 association; uncertainty never clears known rows, pagination or the selected pin.
-Cold first reads stay Loading. Execution admission remains shared and actions never replay.
+Cold first reads stay Loading. After five continuous minutes of server/network
+failure, at most one neutral “GitHub is not responding. Retrying.” line may appear
+without replacing content. Quota waits and local footer failures never claim an
+outage. Raw failed stderr/request IDs stay in the private customization debug log,
+not notices, tooltips or toasts. Execution admission remains shared and actions never replay.
 Git keeps loaded rows, counts, pagination and
 pin measurements while a same-context refresh runs or a Git-root/branch probe
 fails inconclusively. An older active PR also stays pinned during its targeted

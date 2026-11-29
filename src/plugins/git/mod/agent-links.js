@@ -54,7 +54,7 @@ export function agentTargets(snapshot,select=()=>true) {
 }
 
 export class AgentLinks {
-  constructor(enabled = () => true) { this.enabled = enabled; this.entries = new Map(); this.pending = new Map(); this.repositories=new Map(); this.retries=new Map(); this.branchPresentations=new Map(); }
+  constructor(enabled = () => true, generation=()=>0) { this.enabled = enabled;this.generation=generation;this.epoch=generation(); this.entries = new Map(); this.pending = new Map(); this.repositories=new Map(); this.retries=new Map(); this.branchPresentations=new Map(); }
 
   presentationSnapshot() {
     return {all:panes(),list:terminals(),groups:spaces(),liveAgents:agents(),hosts:host.machines?.()??[]};
@@ -144,6 +144,8 @@ export class AgentLinks {
 
   refresh(cx, admit=()=>true, {snapshot, select=admit}={}) {
     if (!this.enabled()) return;
+    const generation=this.generation();
+    if(this.epoch!==generation){this.epoch=generation;for(const map of [this.entries,this.pending,this.repositories,this.retries,this.branchPresentations])map.clear();}
     // Enumeration may use this frame's pure membership projection. Every
     // continuation still calls fresh `admit` after yielding, never `select`.
     const targets = agentTargets(snapshot,select), keys = new Map(targets.map(t => [t.address,t.key]));
@@ -161,7 +163,7 @@ export class AgentLinks {
     // machine/folder; footer reads remain session-specific, never history.
     // One lookup per machine/folder for every target kind, Crew-labelled too.
     // It stays wanted while any of that folder's due targets is still current.
-    const live=target=>()=>this.enabled() && admit(target.address) && agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
+    const live=target=>()=>this.enabled() && this.generation()===generation && admit(target.address) && agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
     const groups = new Map();
     for (const target of due) {
       const folder=JSON.stringify([target.on,target.cwd]);
@@ -213,7 +215,8 @@ export class AgentLinks {
   // Fresh action-time verification. Matching stays identical to the robot link,
   // including non-A1 agents linked through explicit tab names or live branches.
   async confirm(target, pr, repo, current = () => true) {
-    const live=()=>this.enabled()&&current()&&agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
+    const generation=this.generation();
+    const live=()=>this.enabled()&&this.generation()===generation&&current()&&agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
     if(!live())return false;
     const result=await repositoryRead(exec,REPO_ARGS,null,{cwd:target.cwd,on:target.on,timeout:15000,current:live}).catch(()=>null);
     if(!live()||!result||result.code!==0||repositoryName(result.stdout)!==repoKey(repo))return false;

@@ -27,9 +27,9 @@ for(const zoom of [1,1.3])for(const pinned of [false,true,'targeted'])for(const 
  if(pinned==='targeted')p.relatedPull=h.facts.pullRow({number:88,title:'Prior targeted-only pin',state:'OPEN'});
  p.agentResolved=JSON.stringify(h.place);const before=paint(h,zoom);
  p.agentPull=99;assert.equal(p.associationPending(),true);p.loadRelatedPull(h.cx);await tick();
- const after=paint(h,zoom);assert.ok(find(after.tree,'pr-1'));assert.equal(find(after.tree,'git-association-pending'),undefined);assert.equal(p.associationPending(),false);
+ const after=paint(h,zoom);assert.ok(find(after.tree,'pr-1'));assert.equal(find(after.tree,'git-association-pending'),undefined);assert.equal(p.associationPending(),kind==='rejected');
  if(['missing','scoped-404'].includes(kind)) {assert.ok(p.relatedAbsent);assert.equal(p.associationError(),null);assert.equal(find(after.tree,'active-pull'),undefined,'Authoritative absence releases to the final ordinary layout');assert.equal(find(after.tree,'pr-88'),undefined);}
- else {assert.equal(p.relatedAbsent,null,'Endpoint/repository/other-target failures never prove PR absence');assert.equal(after.y,before.y,'Failed/deferred read retains the last-good row position');if(pinned==='targeted')assert.ok(find(find(after.tree,'active-pull'),'pr-88'),'Out-of-page previous pin remains mounted');if(['quiet','503','timeout'].includes(kind))assert.equal(p.associationError(),null);else assert.match(words(find(after.tree,'git-read-error')).join(' '),/retry|unavailable|not found/i);}
+ else {assert.equal(p.relatedAbsent,null,'Endpoint/repository/other-target failures never prove PR absence');assert.equal(after.y,before.y,'Failed/deferred read retains the last-good row position');if(pinned==='targeted')assert.ok(find(find(after.tree,'active-pull'),'pr-88'),'Out-of-page previous pin remains mounted');if(['quiet','503','timeout','rejected'].includes(kind))assert.equal(p.associationError(),null);else assert.match(words(find(after.tree,'git-read-error')).join(' '),/retry|unavailable|not found/i);}
  if(pinned==='targeted'&&['503','quiet','endpoint-404'].includes(kind))pinMeasurements.push({zoom,kind,beforeY:before.y,afterY:after.y});
  const count=calls.length;for(let n=0;n<4;n++){p.loadRelatedPull(h.cx);const next=paint(h,zoom);if(pinned==='targeted'&&!['missing','scoped-404'].includes(kind))assert.equal(next.y,before.y);}await tick();assert.equal(calls.length,count,'Failed target never hot-loops from render');
 }
@@ -74,15 +74,14 @@ for(const incompatible of ['repository','folder','tab','closed-fact']) {
  const reads=[],h=await rowHarness({host:{hc:()=>new Promise(resolve=>reads.push(resolve))}}),p=setup(h);Object.assign(h.place,{app:'claude-code'});h.cx.timer={after:()=>({cancel(){}})};
  p.syncAgent(h.cx);await tick();p.syncAgent(h.cx,true);assert.ok(p.agentRefresh);reads[0](footer(1));await tick();assert.equal(reads.length,2);assert.equal(p.agentPull,1);reads[1](footer(2));await tick();assert.equal(p.agentPull,2);assert.equal(p.agentRefresh,null);
 }
-// Genuine non-transient failures stay actionable; timeout/hung reads retain
+// Unknown local failures stay debug-only; timeout/hung reads retain
 // the painted association and recover silently after their bounded deadline.
 for(const failure of ['exit','timeout','reject','hung']) {
  const timers=[],reads=[];const h=await rowHarness({modules:{'panel-kit.js':'src/ui/panel-kit.js'},host:{hc:()=>new Promise((resolve,reject)=>reads.push({resolve,reject}))}}),p=setup(h);
  h.cx.timer={after:(ms,fn)=>{const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}};
  p.agentPull=1;paint(h);Object.assign(h.place,{terminal:'unknown',app:'claude-code'});p.syncAgent(h.cx);await tick();assert.equal(p.associationPending(),true);
  const stale=reads[0];if(failure==='hung')timers.find(timer=>timer.ms===15000).fn(h.cx);else if(failure==='reject')stale.reject(Error('offline'));else stale.resolve({code:failure==='exit'?1:0,timed_out:failure==='timeout',stdout:''});await tick();
- const transient=['timeout','hung'].includes(failure);
- assert.equal(p.associationPending(),transient);const failed=paint(h);assert.ok(find(failed.tree,'pr-1'));assert.equal(Boolean(find(failed.tree,'git-read-error')),!transient);assert.doesNotMatch(words(failed.tree).join(' '),/Loading/);
+ assert.equal(p.associationPending(),true);const failed=paint(h);assert.ok(find(failed.tree,'pr-1'));assert.equal(find(failed.tree,'git-read-error'),undefined);assert.doesNotMatch(words(failed.tree).join(' '),/Loading/);
  p.syncAgent(h.cx);await tick();assert.equal(reads.length,1,'Failure cooldown prevents read-per-render');
  clock+=60001;p.syncAgent(h.cx,true);await tick();reads[1].resolve(footer(2));await tick();assert.equal(p.agentPull,2);assert.equal(p.associationError(),null);
  if(failure==='hung'){stale.resolve(footer(1));await tick();assert.equal(p.agentPull,2,'Timed-out reply cannot repin after recovery');}

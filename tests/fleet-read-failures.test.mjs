@@ -28,7 +28,7 @@ a.invalidate=()=>{gitReads(host.exec).facts.clear();for(const e of a.entries.val
 assert.equal(calls.length,4);assert.ok(peak<=3);assert.equal(JSON.stringify(a.counts()),JSON.stringify({open:1,closed:3}));
 assert.deepEqual(Array.from(a.rows('open'),p=>p.number),[8]);assert.deepEqual(Array.from(a.rows('closed'),p=>p.number),[5,6,7]);
 for(const p of a.rows('closed'))assert.equal(a.target(p),null);assert.equal(a.target(a.rows('open')[0]).terminal,'live-worker');
-const transient='Could not read pull requests; refresh to retry';
+const transient='';
 const access='Repository or pull request is not accessible with the GitHub account';
 const missing='Repository or pull request not found';
 const cases=[
@@ -46,12 +46,12 @@ const cases=[
  [{code:1,stderr:'HTTP 404: Not Found'},'notfound',missing],
  [{code:1,stderr:'HTTP 403: Resource not accessible by integration'},'access',access],
  [{code:1,stderr:'HTTP 401: Bad credentials'},'auth','Sign in first: gh auth login'],
- [{code:1,stderr:'HTTP 403: API rate limit exceeded'},'rate','Could not read pull requests: GitHub rate limit exceeded'],
- [{code:1,stderr:'HTTP 502: timeout at GitHub gateway'},'response','Could not read pull requests: GitHub returned an error'],
- [{code:1,stderr:'GraphQL: error in network field'},'response','Could not read pull requests: GitHub returned an error'],
- [{code:1,stderr:'Could not resolve host: api.github.com'},'unreachable','GitHub is unreachable'],
- [{code:1,stderr:'dial tcp: connect: connection refused'},'unreachable','GitHub is unreachable'],
- [{code:1,stderr:'dial tcp: i/o timeout'},'unreachable','GitHub is unreachable'],
+ [{code:1,stderr:'HTTP 403: API rate limit exceeded'},'rate',''],
+ [{code:1,stderr:'HTTP 502: timeout at GitHub gateway'},'response',''],
+ [{code:1,stderr:'GraphQL: error in network field'},'response',''],
+ [{code:1,stderr:'Could not resolve host: api.github.com'},'unreachable',''],
+ [{code:1,stderr:'dial tcp: connect: connection refused'},'unreachable',''],
+ [{code:1,stderr:'dial tcp: i/o timeout'},'unreachable',''],
 ];
 for(const [failure,kind,message]of cases){
  const f=pullFailure(failure);assert.equal(f.kind,kind);assert.equal(f.message,message);
@@ -73,7 +73,7 @@ for(const [failure,kind,message]of cases){
 assert.equal(pullError(new Error('cannot start gh: program not found')),'GitHub CLI (gh) is not installed');
 failures.clear();a.invalidate();a.pump(cx);await drain();for(const e of a.entries.values())assert.equal(e.error,null);
 failures.set(key(5),{code:0,stdout:'not JSON'});a.invalidate();a.pump(cx);await drain();
-assert.equal(a.entries.get(key(5)).error.message,'Could not read pull requests: invalid GitHub response');assert.equal(a.counts().closed,3);
+assert.equal(a.entries.get(key(5)).error.message,'');assert.equal(a.counts().closed,3);
 failures.clear();
 // Same PR number in a different repository retains independent facts and identity.
 context.links.push({url:url(5,'example/other'),task:'other',terminal:'other-worker',historical:false});facts.set(key(5,'example/other'),{number:5,url:url(5,'example/other'),state:'CLOSED',closedAt:iso(now-10*DAY)});

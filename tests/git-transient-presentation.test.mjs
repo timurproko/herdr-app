@@ -29,7 +29,9 @@ for(const warm of [false,true]){
  if(warm){failed=true;a.invalidate();a.pump(cx);await drain();}
  assert.equal(a.readNotice('owner/repo','open'),null);assert.equal(JSON.stringify(a.counts()),counts);
  if(warm)assert.equal(a.presentationRows('open')[0].title,previous.title);else assert.equal(a.waiting,true);
- const wake=timers.find(timer=>timer.at===a.readWake.due);clock=wake.at;failed=false;wake.fn(cx);await drain();assert.equal(a.rows('open').length,1);assert.equal(a.waiting,false);
+ clock+=300000;assert.equal(a.readNotice('owner/repo','open'),'GitHub is not responding. Retrying.');
+ assert.equal(a.readNotice('other/repo','open'),null,'Only one applicable neutral outage line is projected');
+ const wake=timers.find(timer=>timer.at===a.readWake.due);clock=Math.max(clock,wake.at);failed=false;wake.fn(cx);await drain();assert.equal(a.rows('open').length,1);assert.equal(a.waiting,false);assert.equal(a.readNotice('owner/repo','open'),null);
  failed=true;a.invalidate();a.pump(cx);await drain();shown=false;const entries=a.entries.size;clock=a.readWake.due;timers.at(-1).fn(cx);await drain();assert.equal(a.entries.size,entries);
 }
 // Quiet footer timeout preserves the painted pin during same-repository entry,
@@ -42,5 +44,12 @@ for(const warm of [false,true]){
  Object.assign(h.place,{app:'claude-code',terminal:'next'});failed=true;h.cx.timer={after(ms,fn){const timer={at:clock+ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}};
  p.syncAgent(h.cx);await tick();assert.equal(p.associationError(),null);assert.equal(p.agentPending,JSON.stringify(h.place));assert.ok(find(h.render(()=>p.renderPulls(t)),'pr-1'));
  const wake=timers.find(timer=>!timer.cancelled&&timer.at===p.agentRetry.until);clock=wake.at;failed=false;wake.fn(h.cx);await tick();assert.equal(p.agentPull,2);assert.equal(p.agentPending,null);
+}
+// Old enable-generation wakes cannot create new work after off/on.
+{
+ let epoch=0,calls=0;const timers=[];
+ const h=await rowHarness({host:{shared:()=>epoch,exec:async()=>{calls++;return {code:1,stderr:'HTTP 502'};}}}),p=h.panel;
+ p.aggregate=null;p.shown=()=>true;h.cx.timer={after(_ms,fn){timers.push(fn);}};
+ p.loadPulls('open',h.cx,true);await tick();assert.equal(calls,1);epoch++;for(const wake of timers)wake(h.cx);await tick();assert.equal(calls,1,'Retired wake cannot dispatch in a replacement generation');
 }
 console.log('PASS transient warm/cold ordinary/coordinator retention, pin/count/paging stability, silent owner-wake recovery and footer association retry');

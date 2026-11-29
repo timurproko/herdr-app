@@ -66,5 +66,12 @@ for(const agents of [20,40])for(const mode of ['crew-same-folder','footer-same-f
   enabled=false;await Promise.all(h.tasks);await later(50);
   assert.ok(h.calls.filter(call=>call.command==='git').length<=2,'Only the reads already admitted when the panel was disabled ran');
 }
+// A disable/re-enable generation retires old discovery and its retry demand.
+{
+ const h=await harness();h.add('generation-worker',{crew:7});let generation=0;
+ const links=new h.AgentLinks(()=>true,()=>generation);links.refresh(h.cx);await later(5);generation++;
+ await Promise.all(h.tasks);assert.equal(links.entries.size,0,'Old generation cannot publish a canonical association');
+ links.refresh(h.cx);await Promise.all(h.tasks);assert.equal(links.entries.size,1,'Current generation resolves normally');
+}
 console.log(JSON.stringify(result));
 console.log('PASS discovery reads one lookup per folder, waves of two on the real shared admission, selection never behind a sweep');

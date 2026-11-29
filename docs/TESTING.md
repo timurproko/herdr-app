@@ -1,5 +1,27 @@
 # Testing the repository split
 
+## Transient Git reads and sanitized notices
+
+Run `node --experimental-vm-modules tests/git-transient-reads.test.mjs`,
+`tests/git-transient-presentation.test.mjs` and `tests/git-read-notice-policy.test.mjs`
+with the same flags. These source-module fixtures inject the exact screenshot
+GraphQL incident/request ID, 502/other 5xx, EOF/DNS/reset/timeouts, Retry-After and
+quota resets, plus real auth/access/missing-CLI failures. Fake clocks and jitter
+prove 2-second exponential growth to a 60-second cap, server deadline lower bounds,
+rate floors, success reset, sibling isolation and guarded recovery without a click.
+Ordinary/coordinator warm content and cold Loading remain; footer uncertainty
+retains the painted pin. Only after five continuous minutes can one neutral outage
+line appear; quota and local-only failures never assert a GitHub outage.
+
+The notice fixture checks rendered text and neutral colour, complete private debug
+evidence with credential redaction, bounded in-memory retention and sink failure.
+The private host console/debug sink uses `[custom-changes:debug]`; shared diagnostics
+stay sanitized. Related focused tests are `fleet-read-failures`, `fleet-read-notices`,
+`git-rate-quiet`, `git-association-recovery`, `git-entry-review`, `git-discovery-waves`,
+`git-checks-fallback`, `git-notices`, `git-read-diagnostics` and `exec-capacity`.
+These are synthetic transport/render-tree proofs, not native pixels or a live
+GitHub outage. No credentials, live server, app restart or deployment is needed.
+
 ## Shared exec admission and quiet capacity recovery
 
 Run the focused fixtures with `node --experimental-vm-modules tests/exec-admission.test.mjs`,

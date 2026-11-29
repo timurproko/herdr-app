@@ -41,6 +41,12 @@ for(const [result,deadline]of [
  const reader=new f.GitReads({now:()=>0,random:()=>1,log(){}});
  await assert.rejects(reader.read('x','owner/repo',{},()=>result),e=>e.quiet&&e.retryAt===deadline);
 }
+// GitHub quota does not pause local Git/Core identity reads on that machine.
+{
+ const reader=new f.GitReads({now:()=>0,log(){},debug(){}});
+ await assert.rejects(reader.read('page','owner/repo',{},()=>({code:1,stderr:'secondary rate limit'})));
+ assert.equal((await reader.read('footer',null,{cwd:'/repo',local:true},()=>({code:0,stdout:'local identity'}))).stdout,'local identity');
+}
 // Current guards stop a retry without dispatch; different machines remain independent.
 await reads.read('page','owner/repo',{on:'peer'},()=>({code:0}));
 await assert.rejects(reads.read('page','owner/repo',{current:()=>false},()=>assert.fail()),e=>e.quietCause==='obsolete');

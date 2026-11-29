@@ -15,6 +15,26 @@ X-RateLimit-Reset / GraphQL resetAt are lower bounds. Rate refusals retain their
 a repository cooldown blocks fan-out without reserving an exec slot. Episodes
 are read-scoped, so unrelated successful siblings cannot erase repeated failures.
 Only current shown/enabled demand may retry; collapsed groups remain quiet.
+A deferred coordinator repository does not block healthy expanded siblings.
+
+After five continuous minutes of server/network failures in the current scope,
+one neutral `GitHub is not responding. Retrying.` line may appear, retaining rows
+or cold Loading. Rate waits and local-only root/footer failures never assert an
+outage. Applicable success or context replacement clears that presentation.
+Immediate read notices are limited to plain sign-in, missing CLI and repository
+access/not-found wording; exact missing task PRs retain their silent absence policy.
+Unknown failures remain debug-only and cannot trigger an automatic render loop.
+
+Failed stderr/exception text is sent best-effort to the host's private customization
+console/debug log under `[custom-changes:debug]`, with common token, Authorization,
+credential-environment and URL-userinfo redaction. No successful stdout, PR bodies,
+commands or environments are logged. A module-local `GitReads.debugEntries` ring
+also retains complete error entries: up to 64 entries and roughly 1 MiB of text,
+keeping one full latest error if it alone exceeds the budget. Identical consecutive
+failures deduplicate. The host controls disk-log rotation; this change adds no file
+writer. Debug text never enters shared runtime diagnostics or portable preferences,
+and log-sink failure cannot affect reads. Existing ordinary episode lines remain
+sanitized and separate from this private debug evidence.
 
 ## Repository read evidence
 

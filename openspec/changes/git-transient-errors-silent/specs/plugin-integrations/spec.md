@@ -107,6 +107,34 @@ Same-context refresh SHALL retain rows, pins and pagination until replacement is
 - **AND** the cache is bounded, starts no hidden reads, and persists no PR/task inventory to disk, portable preferences or restart state
 - **AND** Git, Crew or attachment disablement and authoritative ownership loss invalidate affected cached presentations
 
+### Requirement: Selected-tab batched Git refresh
+Ordinary Git refresh SHALL read only the selected tab's pages, refreshing pending numeric checks even with unchanged head/summary and reusing unchanged settled details. Cooldown retries SHALL re-evaluate current demand. Events SHALL retain main's immediate lifecycle without debounce or inactive-window pause. Enrollment SHALL retain its configuration/Refresh triggers and reuse shared quiet recovery for transient failures. Shown-open safety SHALL retain existing 45/120-second cadences.
+
+#### Scenario: Open shown after Closed was visited
+- **WHEN** Open is shown and refresh, webhook or reconnect occurs after Closed rows have loaded
+- **THEN** Closed row pages are not reread and last-good Closed totals remain until an authoritative totals/state update arrives
+- **AND** a later Closed selection can lazily reconcile its demanded membership without clearing cached final facts first
+
+#### Scenario: Current demand after cooldown
+- **WHEN** a Closed page or append is rate-refused and Open is selected before the retry fires
+- **THEN** recovery reads Open rather than the hidden Closed tab
+- **AND** an already-loaded selected destination retains its expanded depth
+
+#### Scenario: Unchanged checks on any refresh trigger
+- **WHEN** an existing row is refreshed and its head and rollup summary are unchanged
+- **THEN** known settled check contexts are reused, but pending numeric checks are reread on event, manual, list, targeted and safety paths
+- **AND** new rows or changed heads/summaries fetch bounded details under the same read lease without overwriting unrelated row fields
+
+#### Scenario: Main event and window lifecycle
+- **WHEN** three repository events are separately dispatched inside two seconds to a shown panel, including an inactive window
+- **THEN** main's immediate event path invokes three repository-batched refreshes rather than one debounced refresh
+- **AND** enrollment remains per-repository configuration or explicit Refresh work, with failed transient reads recovering through the shared quiet retry policy rather than an independent enrollment scheduler
+
+#### Scenario: Effective repository default changes
+- **WHEN** remote gh-resolved routing changes while remote URLs remain unchanged
+- **THEN** the canonical agent repository cache is invalidated and rechecked
+- **AND** unchanged effective routing still reuses verified identity without a GitHub lookup each footer tick
+
 ## ADDED Requirements
 
 ### Requirement: Shared transient Git read recovery
