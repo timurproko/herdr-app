@@ -27,7 +27,8 @@ assert.equal(resetChoiceGroups([entry])[0].groups[0].options.length,3);
 assert.deepEqual(resetChoiceGroups([{...entry,report:{status:'error',lastSuccessful:report}}]),[]);
 for(const [name,label] of [
  ['Full reset','Full reset'],['Limit reset','Limit reset'],['Fable reset','Fable reset'],
- ['Overage_included reset','Included overage reset'],['overage_included_reset','Included overage reset'],
+ ['Overage_included reset','Fable reset'],['overage_included_reset','Fable reset'],
+ ['Included overage reset','Fable reset'],
  ['FUTURE_MODEL_reset','Future model reset'],['  new__TYPE  reset  ','New type reset'],
  ['', 'Reset'],[undefined,'Reset'],[null,'Reset'],['constructor','Constructor'],
 ])assert.equal(resetChoiceLabel(name),label);
@@ -37,10 +38,30 @@ const overageReport=bridge.claudeReport({cedar_ember:{eligible:true,grants:[
 const overage={...entry,report:{...overageReport,windows:[{id:'model:overage_included',usedPct:99}]}};
 const before=structuredClone(overage),rawType=resetTypes(overage)[0];
 const [option]=resetChoiceGroups([overage])[0].groups[0].options;
-assert.equal(option.label,'Included overage reset');assert.equal(rawType.label,'Overage_included reset');
+assert.equal(option.label,'Fable reset');assert.equal(rawType.label,'Overage_included reset');
+assert.equal(rawType.id,'["model:overage_included"]');
+const savedKey='["claude","account","org","[\\"model:overage_included\\"]"]';
+const saved=prefs({automaticReset:true,resetSelections:[savedKey]});
+assert.equal(option.key,savedKey);assert.ok(saved.resetSelections.includes(option.key),'Existing consent remains selected');
 assert.equal(option.key,resetSelectionKey(overage,rawType.id));assert.deepEqual(overage,before,'Formatting never mutates reports');
+assert.deepEqual(rawType.grants[0].covers,['model:overage_included']);
+assert.equal(automaticCandidate(overage,saved).type.id,rawType.id);
 assert.equal(automaticCandidate(overage,prefs({automaticReset:true})),null,'Readable names confer no consent');
 assert.equal(automaticCandidate(overage,prefs({automaticReset:true,resetSelections:[option.key]})).type.id,rawType.id);
+// Reproduce the verified provider shape without changing its existing coverage mismatch.
+const liveShape=bridge.claudeReport({limits:[{kind:'weekly_scoped',percent:99,scope:{model:{display_name:'Fable'}}}],
+ cedar_ember:{eligible:true,grants:[{id:'fable',label:'Fable reset',resets_left:1,
+  clears:['five_hour','seven_day_overage_included'],usable_now:true}]}});
+const fable={...entry,report:liveShape},fableBefore=structuredClone(fable);
+const fableType=resetTypes(fable)[0],fableOption=resetChoiceGroups([fable])[0].groups[0].options[0];
+assert.equal(liveShape.windows[0].label,'Fable · Weekly');assert.equal(fableOption.label,'Fable reset');
+assert.equal(fableType.id,'["model:overage_included","session"]');
+assert.deepEqual(fableType.grants[0].covers,['model:overage_included','session']);
+assert.equal(automaticCandidate(fable,prefs({automaticReset:true,resetSelections:[fableOption.key]})),null,
+ 'Matching display names do not infer coverage or authorize a previously inapplicable reset');
+assert.deepEqual(fable,fableBefore);
+assert.equal(types[0].id,'["session","weekly"]');
+assert.equal(types[2].id,'unknown:fable reset','Unknown consent identities stay raw and unchanged');
 const unknown={...entry,sourceId:'codex',report:{status:'available',resetCredits:{applicable:1},windows:[{id:'weekly',usedPct:99}],
  codexResets:{groups:[{...codex.groups[2],name:'FUTURE_MODEL_reset'}]}}};
 const unknownOption=resetChoiceGroups([unknown])[0].groups[0].options[0];

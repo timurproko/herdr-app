@@ -43,10 +43,11 @@ for(const provider of ['claude','codex']){
   assert.equal(account.kids[0].kids[0],`${key}@example.test`);
   assert.equal(options.attrs.pl[0],ui.U.gutter,'Checkboxes are one more inset below account');
   assert.equal(checks(options).length,2,'Duplicate credits share one type checkbox');
-  assert.deepEqual(checks(options).map(n=>n.attrs.accessibility_label[0]),['Full reset','Included overage reset']);
+  assert.deepEqual(checks(options).map(n=>n.attrs.accessibility_label[0]),['Full reset','Fable reset']);
  }
 }
 assert.equal(checks(tree).length,8);
+assert.match(words(tree),/Fable reset/);assert.doesNotMatch(words(tree),/Overage_included|Included overage/);
 const checkbox=checks(tree)[0],key=checkbox.attrs.id[0].slice(`${id}-check-`.length);
 assert.equal(checkbox.attrs.checked[0],false);assert.equal(checkbox.attrs.on_click,undefined,'Native on_change owns checkbox activation');
 checkbox.attrs.on_change[0](true,cx);assert.deepEqual(settings.get(null).resetSelections,[key]);

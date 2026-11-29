@@ -7,7 +7,7 @@ import { machinePicker } from './machine-picker.js';
 import { tag, inlineDropdown, hintTable } from './panel-kit.js';
 import { liveTheme as theme } from './look.js';
 import { preferences, updatePreferences, cache, refresh, signIn, claimReset, refreshAfterReset, openPrivate } from './store.js';
-import { percentage, summaryWindows, windowKey, togglePin, resetInfo, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports } from './model.js';
+import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports } from './model.js';
 import { reorder } from './reorder.js';
 import { pluginIsEnabled } from './plugins.js';
 import { claudeSelection, selectClaude, usageOpeningContext, claudeContext, claudeView } from './accounts.js';
@@ -217,7 +217,7 @@ export default class Usage extends View {
   resetLine(t,entry,g,date,open=true,label='') {
     const key=`${entry.id}:${g.grantId}`,busy=Boolean(this.claiming),mine=this.claiming===key,confirming=this.resetConfirm===key;
     const why=g.usable?null:g.reason==='plan'?'Not included in this plan':g.needsLimit?'Available once you hit a limit':g.cooldownUntil?`Available after ${date(g.cooldownUntil)}`:'Not available right now';
-    const enabled=g.usable&&!busy;
+    const enabled=g.usable&&!busy,name=resetChoiceLabel(g.name);
     const click=(_e,cx)=>{
       if(!enabled)return;
       if(!confirming){this.resetConfirm=key;cx.notify();cx.spawn(async cx=>{await cx.sleep(4000);if(this.resetConfirm===key){this.resetConfirm=null;cx.notify();}});return;}
@@ -226,7 +226,7 @@ export default class Usage extends View {
     // Settings' row button: 80 × 24, 12px medium text; Confirm is the solid (primary) one.
     const button=uiButton(t,`usage-claude-reset-${key}`,mine?'Resetting…':confirming?'Confirm':'Reset',click,{enabled,primary:confirming&&!mine})
       .w(RESET_BUTTON).min_w(RESET_BUTTON).max_w(RESET_BUTTON).h(RESET_BUTTON_HEIGHT).min_h(RESET_BUTTON_HEIGHT).max_h(RESET_BUTTON_HEIGHT).px(6).whitespace_nowrap().text_size(12)
-      .accessibility_label(`${g.name}: ${mine?'resetting':confirming?'confirm reset':'reset for free'}`)
+      .accessibility_label(`${name}: ${mine?'resetting':confirming?'confirm reset':'reset for free'}`)
       .when(Boolean(why),e=>e.tooltip(why))
       .on_mouse_down('left',(_e,cx)=>cx.stop_propagation());
     // One line that highlights on hover (like Settings' repository rows); the button shows
@@ -237,7 +237,7 @@ export default class Usage extends View {
     return h_flex().id(rid).h(U.control).flex_none().px(8).gap(8).items_center().rounded(U.radius)
       .when(shown,e=>e.bg(resetsHover(t,true)))
       .on_hover((hovered,cx)=>{if(hovered&&open)this.resetHover=rid;else if(this.resetHover===rid)this.resetHover=null;cx.notify();})
-      .child(div().w(RESET_NAME).flex_none().truncate().child(g.left>1?`${g.name} · ${g.left}`:g.name))
+      .child(div().w(RESET_NAME).flex_none().truncate().child(g.left>1?`${name} · ${g.left}`:name))
       .child(div().flex_1().min_w(0).truncate().text_size(U.meta).text_color(t.muted)
         .child(g.endsAt?`${g.left>1?'All expire':'Expires'} ${date(g.endsAt)}`:''))
       .child(div().id(`${rid}-slot`).w(RESET_BUTTON).h(U.control).flex_none().flex().items_center().justify_end()

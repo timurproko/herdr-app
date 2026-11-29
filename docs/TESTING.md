@@ -50,10 +50,13 @@ Warm event pagination continues using the depth-preserving path.
 
 ## Usage automatic-reset Settings presentation
 
-`node tests/usage-reset-model.test.mjs` covers readable known reset labels and
-underscore-free sentence-case fallback without changing report facts, consent keys
-or applicability. `node --experimental-vm-modules tests/usage-settings-layout.test.mjs`
-loads the real generic renderer and shared collapsible/chevron helpers with inert
+`node tests/usage-reset-model.test.mjs` covers the verified Fable reset alias and
+underscore-free sentence-case fallback without changing report facts, literal consent
+keys, saved selections or applicability. After `npm run build`,
+`node dist/scripts/usage-summary.test.mjs` compares dialog names and accessible reset
+actions with Settings choices for known/unknown names and single/multiple credits
+on local/remote machines, retaining the existing row geometry.
+`node --experimental-vm-modules tests/usage-settings-layout.test.mjs` loads the real generic renderer and shared collapsible/chevron helpers with inert
 native elements. It covers provider/account/checkbox nesting, one checkbox per type,
 off/collapsed/expanded states, absence of the second heading and interior divider,
 shared trailing geometry, fold memory, native checkbox callbacks, stale-context
