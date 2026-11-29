@@ -107,9 +107,11 @@ function privateChecks(home) {
 }
 function preparePrivateStore(home,{budget}={}) {
   budget?.check();
-  const checks=privateChecks(home);
+  const checks=privateChecks(home),dir=path.join(homePath(home),'.customizations','trello');
+  const checked=checks.some(check=>check.file===dir)?stat(dir):null;
   budget?.check();
   if(process.platform==='win32'&&checks.length)windowsSecurity(checks[0].file,false,false,{checks,migrate:true,budget});
+  return checked;
 }
 class Store {
   constructor(home, options = {}) { this.home = homePath(home); this.dir = path.join(this.home, '.customizations', 'trello'); this.security = options.security || security; this.prepare = options.security ? null : preparePrivateStore; this.beforeCommit = options.beforeCommit || (() => {}); }
@@ -124,13 +126,21 @@ class Store {
   directory(create = false) {
     try {
       this.budget?.check(); safePath(this.dir);
-      this.prepare?.(this.home,{budget:this.budget});
+      const checked=this.prepare?.(this.home,{budget:this.budget});let created=false;
       if (!stat(this.dir)) {
         if (!create) fail('STORE_MISSING');
-        fs.mkdirSync(this.dir, {recursive: true, mode: 0o700}); this.secure(this.dir, true, true);
+        // Protect only directories we just created, while still empty. An
+        // elevated token may otherwise make their owner Administrators rather
+        // than the current user SID. Existing ancestors are never repaired.
+        const createMissing = dir => {if(stat(dir))return;createMissing(path.dirname(dir));fs.mkdirSync(dir,{mode:0o700});this.secure(dir,true,true);};
+        createMissing(this.dir);created=true;
       }
-      if (!stat(this.dir)?.isDirectory()) fail('STORE_UNSAFE_PATH');
-      this.secure(this.dir, false, true);
+      const current=stat(this.dir);
+      if (!current?.isDirectory()) fail('STORE_UNSAFE_PATH');
+      // The same directory invocation's Windows batch already verified this
+      // directory (or creation did). Do not spawn a duplicate ACL subprocess.
+      const verified=process.platform==='win32'&&this.prepare&&(created||checked&&checked.dev===current.dev&&checked.ino===current.ino);
+      if(!verified)this.secure(this.dir, false, true);
     } catch (e) { storageError(e); }
   }
   read(name, optional = false) {

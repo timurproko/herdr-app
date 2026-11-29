@@ -227,6 +227,7 @@ export function acquireLauncherLock(home,plan,restore=false) {
         safe(j.file);const actual=bytesAt(j.file),value=direction?j.before:j.after;
         const expected=direction?[j.after,j.before]:[j.before];
         if(!expected.includes(actual?.toString('base64')??null))throw Error('Concurrent Trello launcher edit.');
+        if((actual?.toString('base64')??null)===value){if(value!==null&&j.name==='herdr-trello'&&process.platform!=='win32')fs.chmodSync(j.file,0o755);continue;}
         const scope=j.name?binOutputScope(plan.bin):homeOutputScope(home);
         if(value===null){if(actual!==null)removeTrelloOutput(j.file,scope,digest(actual));}else {writeTrelloOutput(j.file,Buffer.from(value,'base64'),digest(actual),()=>{},scope);if(j.name==='herdr-trello'&&process.platform!=='win32')fs.chmodSync(j.file,0o755);}
       }

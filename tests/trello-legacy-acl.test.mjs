@@ -1,7 +1,7 @@
 // Metadata-only automatic migration, real normal-token ACLs and fake records.
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
 import credentials from '../src/plugins/trello/credentials.cjs';
-import {assertAcls,inspectMany,powershell,restoreDacl,protectFixtureDirectories,tokenFacts} from './support/trello-windows-acl.mjs';
+import {assertAcls,inspectMany,powershell,restoreDacl,protectFixtureDirectories,ownFixturePaths,tokenFacts} from './support/trello-windows-acl.mjs';
 if(process.platform!=='win32')console.log('SKIP: real Windows legacy private-store migration');
 else{
  const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-legacy-acl-')),home=path.join(root,'home'),dir=path.join(home,'.customizations/trello');
@@ -10,6 +10,7 @@ else{
  try{
   fs.mkdirSync(path.dirname(dir),{recursive:true});protectFixtureDirectories(root,root,home,path.dirname(dir));fs.mkdirSync(dir);
   const files=Object.keys(values).map(name=>path.join(dir,name+'.json'));for(const [name,value]of Object.entries(values))fs.writeFileSync(path.join(dir,name+'.json'),JSON.stringify(value));
+  ownFixturePaths(root,dir,...files);
   const shared=[root,home,path.dirname(dir)],sharedBefore=inspectMany(shared).map(v=>v.sddl),bytes=files.map(file=>fs.readFileSync(file));
   assert.ok(inspectMany([dir,...files]).some(v=>!v.protected));
   const store=new credentials.Store(home);for(const [name,value]of Object.entries(values))assert.deepEqual(store.read(name),value);
