@@ -1,7 +1,5 @@
 # Spec Delta
 
-The independent-verdict scenarios below propose the natural-width option for explicit approval; implementation must wait for that decision.
-
 ## MODIFIED Requirements
 
 ### Requirement: Consistent Git stage and verdict boxes
