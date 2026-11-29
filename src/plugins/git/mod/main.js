@@ -1999,21 +1999,19 @@ export default class Changes extends View {
     } catch(error) { this.renderAttempt=null;this.agentPresentation=null;throw error; }
   }
 
-  // Read demand is not dispatched while a frame is built. Each ordinary render
-  // schedules one controller turn after it; only the latest turn runs, against
-  // live state, and notifies when it starts work. An aborted frame cannot
-  // strand it: the next render schedules a fresh turn.
-  scheduleReads(cx) {
-    const turn=this.readTurn={};
+  // Background agent discovery changes nothing in the frame being built, so it
+  // is not dispatched during render: each ordinary render schedules one turn
+  // after it; only the latest runs, against live state. Page, targeted,
+  // webhook and disclosure reads stay in render because starting them sets the
+  // busy state this same frame shows (Refresh, activity line). An aborted frame
+  // cannot strand discovery: the next render schedules a fresh turn.
+  scheduleDiscovery(cx) {
+    const turn=this.discoveryTurn={};
     cx.spawn?.(async view=>{
       await Promise.resolve();
-      if(this.readTurn!==turn || this.renderClosed)return;
-      this.readTurn=null;
+      if(this.discoveryTurn!==turn || this.renderClosed)return;
+      this.discoveryTurn=null;
       if(!sidebarPanelEnabled('changes') || this.context?.startsWith('tasks:'))return;
-      this.resumeDisclosure(view);
-      if (this.shown() && this.pullsDue(this.view)) this.loadPulls(this.view, view, false, true);
-      this.loadRelatedPull(view);
-      this.syncWebhooks(view);
       // The selected agent's footer read goes first; its completion notifies
       // and the deferred background sweep starts on a later turn.
       if (this.repo && this.shown() && !this.agentRequest) this.agentLinks?.refresh(view);
@@ -2058,8 +2056,11 @@ export default class Changes extends View {
       if(rows.some((pr,index)=>pr!==old[index]))this.pulls[state]=rows;
     }
     if(this.relatedPull)this.relatedPull=retimePull(this.relatedPull);
-    this.syncAgent(cx,false,f);
-    this.scheduleReads(cx);
+    this.syncAgent(cx,false,f);this.resumeDisclosure(cx);
+    if (this.shown() && this.pullsDue(this.view)) this.loadPulls(this.view, cx, false, false, false, f);
+    this.loadRelatedPull(cx,false,f);
+    this.syncWebhooks(cx);
+    this.scheduleDiscovery(cx);
     if (!this.shown()) this.pinMotion?.cancel();
     this.notices??=new GitNotices();
     const notice=this.notices.sync(cx,{enabled:this.shown(),repository:this.repo?.name,

@@ -266,11 +266,13 @@ the frame; `tests/git-navigation-retention.test.mjs` aborts a render with an
 uncatchable VM timeout and proves later `syncAgent`, `pinNumber` and `refresh` follow
 the live selection and folder.
 
-Read demand is not dispatched while a frame is built. `scheduleReads()` registers one
-controller turn after each ordinary render; only the latest turn runs, against live
-state: disclosure resume, due page reads, the targeted pin read, webhooks and agent
-discovery. The test asserts render itself makes no such call, the turn does, and in
-steady state the turn requests no further frame.
+Background agent discovery is not dispatched while a frame is built.
+`scheduleDiscovery()` registers one turn after each ordinary render; only the latest
+turn runs, against live state. The test asserts render itself starts no discovery,
+the turn does, and in steady state the turn requests no further frame. Page,
+targeted, webhook and disclosure reads stay in render: starting them sets the busy
+state that the same frame shows (Refresh disabled, activity line), and deferring them
+by one turn painted one frame with an enabled Refresh first (`sidebar-refresh`).
 
 `tests/git-frame-lookups.test.mjs` renders complete frames through the real
 `location.js` and `agent-links.js`. Each of `spaces`, `panes`, `terminals`, `agents`,
@@ -287,14 +289,14 @@ cell, no method instrumentation. Complete synchronous construction in ms, not pa
 
 | Rows / agents | Zoom | Before p50 / p95 / max | After p50 / p95 / max | Interrupted frames |
 | --- | --- | --- | --- | --- |
-| 9 / 20 | 100% | 12 / 16 / 18 | 7 / 9 / 10 | 0 / 0 |
-| 9 / 20 | 130% | 12 / 17 / 22 | 7 / 9 / 13 | 0 / 0 |
-| 15 / 40 | 100% | 19 / 26 / 31 | 10 / 13 / 15 | 0 / 0 |
-| 15 / 40 | 130% | 19 / 24 / 32 | 10 / 13 / 14 | 0 / 0 |
+| 9 / 20 | 100% | 12 / 16 / 18 | 7 / 10 / 13 | 0 / 0 |
+| 9 / 20 | 130% | 12 / 17 / 22 | 7 / 10 / 12 | 0 / 0 |
+| 15 / 40 | 100% | 19 / 26 / 31 | 10 / 16 / 22 | 0 / 0 |
+| 15 / 40 | 130% | 19 / 24 / 32 | 10 / 14 / 19 | 0 / 0 |
 
-"After" is the final code with explicit frame passing and the post-render read turn
-(main.js sha256 prefix `c97254c0`); "before" is origin/main (`c034d884`). Every after
-cell meets the 20ms p95 and 35ms maximum targets with at least 35ms nominal margin to
+"After" is the final code with explicit frame passing and post-render discovery
+(main.js sha256 prefix `0e991864`); "before" is origin/main (`c034d884`). Every after
+cell meets the 20ms p95 and 35ms maximum targets with at least 28ms nominal margin to
 the unchanged 50ms watchdog. Workstation measurements, not a latency guarantee.
 
 The settled screenshot (2560×1640) of every after run was compared pixel by pixel

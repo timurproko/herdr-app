@@ -2,7 +2,7 @@
 
 ## Delivered scope (revision after review)
 
-Stage one delivered a narrower boundary than decisions 1 and 3 below describe, and this needs the person's acceptance: same-folder retention of the committed, painted list and pin through footer and older-PR reads; one discovery lookup per folder in waves of two on the shared admission; one explicitly passed identity snapshot per ordinary render with no ambient render state; and read demand dispatched from a post-render controller turn rather than during render. Not delivered: separate repository/selection controller classes, immutable repository/selection publications consumed by pure builders, and moving identity synchronisation, retiming and notice presentation out of render. Those remain proposed follow-up work.
+Stage one delivered a narrower boundary than decisions 1 and 3 below describe, and this needs the person's acceptance: same-folder retention of the committed, painted list and pin through footer and older-PR reads; one discovery lookup per folder in waves of two on the shared admission; one explicitly passed identity snapshot per ordinary render with no ambient render state; and background agent discovery dispatched from a post-render turn rather than during render. Not delivered: separate repository/selection controller classes, immutable repository/selection publications consumed by pure builders, and moving identity synchronisation, page/targeted/webhook read demand, retiming and notice presentation out of render; those set state the same frame shows, so moving them needs the publication boundary first to keep the UI unchanged. Those remain proposed follow-up work.
 
 ## Context
 
