@@ -116,12 +116,19 @@ for(const action of [()=>{owner.settingsMachine='pc2';},()=>{enabled=false;},()=
 }
 owner.settingsMachine='pc2';oldSwitch.attrs.on_click[0]({},cx);owner.settingsMachine=null;assert.equal(settings.get(null).automaticReset,true);
 enabled=false;oldSwitch.attrs.on_click[0]({},cx);enabled=true;assert.equal(settings.get(null).automaticReset,true);
-const surrounding={...page,fields:[{...field,key:'before',label:'Before',checkboxGroups:null},field,{...field,key:'after',label:'After',checkboxGroups:null}]};
+const surrounding={...page,fields:[{...field,key:'before',label:'Before',checkboxGroups:null},field,{...field,key:'after',label:'Percentages',checkboxGroups:null}]};
 const withNeighbours=renderer.pluginPage(owner,{},surrounding);
-assert.equal(find(withNeighbours,'row-Automatic reset').attrs.border_b[0],1);
+assert.equal(find(withNeighbours,'row-Automatic reset').attrs.border_b,undefined,'Switch has no internal divider');
+assert.equal(find(withNeighbours,`${id}-row`).attrs.border_b[0],1,'Composite ends after provider groups');
+assert.equal(find(withNeighbours,`${id}-row`).kids.at(-1).attrs.id[0],`${id}-details`);
 assert.equal(find(withNeighbours,'row-Before').attrs.border_b[0],1);
-assert.equal(find(withNeighbours,'row-After').attrs.border_b,undefined);
-// Approved account layout: the actual fieldRow helper, never nested labels or offset clones.
+assert.equal(find(withNeighbours,'row-Percentages').attrs.border_b,undefined);
+settings.get(null).automaticReset=false;
+const offNeighbours=renderer.pluginPage(owner,{},surrounding);
+assert.equal(find(offNeighbours,'row-Automatic reset').attrs.border_b[0],1,'Off state has the ordinary divider');
+assert.equal(find(offNeighbours,`${id}-details`),undefined);
+settings.get(null).automaticReset=true;
+// Email-first account layout with left-indented child options.
 toggleGroup('claude');tree=render();
 assert.match(words(tree),/Fable reset/);assert.doesNotMatch(words(tree),/Overage_included|Included overage/);
 for(const provider of ['claude','codex']){
@@ -130,11 +137,11 @@ for(const provider of ['claude','codex']){
  assert.ok(words(summary).includes(`${provider==='claude'?1:0} selected`));
  for(const suffix of ['one','two']){
   const accountId=`${provider}-${suffix}`,row=find(group,`${id}-account-${accountId}`),options=find(row,`${id}-options-${accountId}`);
-  const expected=kit.fieldRow({}, {id:`${id}-account-${accountId}`,label:`${accountId}@example.test`,widget:element()});
-  assert.deepEqual(row.attrs,expected.attrs,'Exact normal account field row');
-  assert.equal(row.attrs.pl,undefined);assert.equal(options.attrs.pl,undefined,'No account/option nesting');
+  assert.ok(row.attrs.flex_col,'Email and options form one vertical account');
+  assert.equal(row.attrs.pl,undefined);assert.equal(options.attrs.pl[0],ui.U.gutter,'One shared indent for child options');
   assert.equal(words(row.kids[0]),`${accountId}@example.test`);
-  assert.equal(row.kids[1].kids[0],options,'Checkboxes belong to this row’s normal trailing widget');
+  assert.equal(row.kids[1],options,'Checkboxes directly follow their email');
+  assert.equal(options.attrs.items_start.length,0,'Child options stay left aligned');
   assert.equal(checks(options).length,2,'Several credits share one type checkbox');
   assert.deepEqual(checks(options).map(n=>n.attrs.accessibility_label[0]),[
    `${accountId}@example.test, Full reset`,`${accountId}@example.test, Fable reset`,
@@ -151,7 +158,7 @@ tree=render();const newType=checks(tree).find(c=>c.attrs.accessibility_label[0].
 assert.ok(newType);assert.equal(newType.attrs.checked[0],false,'New types remain unchecked');
 reports[0].report.claudeResets.groups.pop();
 // Existing synthetic flex layout at both zooms: email titles and header share a left edge,
-// account controls stay at the normal body's right edge, summary and chevron are unchanged.
+// account controls sit beneath their email; summary and chevron are unchanged.
 const longEmail='a.long.account.address.for.layout.regression@example.test';
 reports[0].account.email=longEmail;
 for(const zoom of [1,1.3]){
@@ -162,9 +169,12 @@ for(const zoom of [1,1.3]){
  const head=header(tree,'claude'),account=find(actual,`${id}-account-claude-one`),title=account.kids[0];
  assert.equal(boxes.get(title).x,boxes.get(head.kids[0]).x,'Email uses normal header/body title anchor');
  const optionBox=boxes.get(find(account,`${id}-options-claude-one`));
- const arrowBox=boxes.get(find(actual,`${blockId('claude')}-chevron`));
- assert.ok(Math.abs(optionBox.x+optionBox.width-(arrowBox.x+arrowBox.width))<0.001,'Normal trailing controls share the content edge');
- assert.equal(title.attrs.min_w[0],0);assert.ok(title.attrs.flex_1,'Long email retains normal flex/wrapping behavior');
+ const checkBox=boxes.get(checks(account)[0]);
+ assert.ok(optionBox.y>=boxes.get(title).y+boxes.get(title).height,'Options are below email, not vertically centred beside it');
+ assert.equal(checkBox.x,boxes.get(title).x+ui.U.gutter*zoom,'Checkbox children use shared left indent');
+ const second=find(actual,`${id}-account-claude-two`),accountGap=boxes.get(second).y-(boxes.get(account).y+boxes.get(account).height);
+ assert.ok(accountGap>account.attrs.gap[0]*zoom,'Inter-account gap exceeds internal gap');
+ assert.equal(title.attrs.min_w[0],0);assert.ok(title.attrs.whitespace_normal,'Long email wraps without a trailing column');
  assert.equal(words(title),longEmail);
  const reference=kit.disclosure({pluginOpen:{[groupKey('claude')]:true},pluginHeights:{}},{},groupKey('claude'),'Claude',
   {summary:element().child('2 selected')},element);
@@ -188,4 +198,4 @@ for(const inventory of [[],saved.map(r=>({...r,report:{status:'error',lastSucces
 }
 reports=saved;
 assert.equal(prefs().automaticReset,false);assert.deepEqual(prefs().resetSelections,[]);
-console.log('PASS: ordinary switch, exact Plugins groups/rows, 100%/130% anchors, stacked account checkboxes, summaries, empty providers, machine folds, keyboard and consent guards');
+console.log('PASS: ordinary switch, composite divider, Plugins disclosure, 100%/130% email-first indented account geometry, summaries, empty providers, machine folds, keyboard and consent guards');

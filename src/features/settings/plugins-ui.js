@@ -10,7 +10,7 @@ import { KIT, descriptionHint, badge, statusText, workingStatus, statusRail, act
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
 import { machinePicker } from './machine-picker.js';
-import { editorActionButton } from './modal-layout.js';
+import { M, sectionRow, editorActionButton } from './modal-layout.js';
 import { folderBrowser, openBrowser, closeBrowser } from './folder-browser.js';
 import {spaces,panes,terminals,focused,settings} from './host.js';
 import {spaceDirectory} from './directory.js';
@@ -1081,14 +1081,14 @@ export function pluginPage(owner, t, page) {
         return disclosure(state,t,groupId,group.label,{keyboard:true,summary,
           label:`${group.label}, ${open?'expanded. Collapse':'collapsed. Expand'}`,
           canToggle:()=>Boolean(liveGroup())&&(state.pluginOpen[groupId]===true)===open},
-          ()=>v_flex().gap(U.gap).children(group.groups.map(account=>fieldRow(t,{
-            id:`${id}-account-${account.id}`,label:account.label,
-            widget:v_flex().id(`${id}-options-${account.id}`).gap(U.gap)
-              .children(account.options.map(option=>check(account,option))),
-          }))));
+          ()=>v_flex().gap(U.gutter).children(group.groups.map(account=>v_flex()
+            .id(`${id}-account-${account.id}`).w_full().min_w(0).gap(U.descriptionGap)
+            .child(div().w_full().min_w(0).whitespace_normal().child(account.label))
+            .child(v_flex().id(`${id}-options-${account.id}`).pl(U.gutter).gap(U.gap).items_start()
+              .children(account.options.map(option=>check(account,option)))))));
       };
-      return v_flex().id(`${id}-row`).w_full()
-        .child(owner.row(t,field.label,field.about,switchControl,last))
+      return sectionRow(t,v_flex(),{last}).id(`${id}-row`).py(0).pb(M.sectionInset)
+        .child(owner.row(t,field.label,field.about,switchControl,true))
         .child(v_flex().id(`${id}-details`).gap(U.gap).children(groups.map(providerGroup)));
     }));
 }

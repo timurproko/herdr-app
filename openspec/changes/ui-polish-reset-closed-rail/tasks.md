@@ -10,9 +10,9 @@
 
 ## 2. Automatic reset reads as one clearly grouped setting
 
-- [ ] 2.1 Move the enabled composite setting's normal lower divider below Codex, with no switch-to-Claude divider; extend usage-settings-layout to prove off, collapsed, expanded and Percentages boundary placement.
-- [ ] 2.2 Replace reset account right-side widgets with email-first vertical stacks and directly indented left-aligned checkbox children using shared spacing; geometry tests must cover multiple accounts, long emails, empty providers and 100%/130% zoom with larger inter-account than intra-account gaps.
-- [ ] 2.3 Preserve native checkbox callbacks, Plugins disclosure, selected counts, shared Full reset/Fable reset names, consent keys and stale-context refusal; run usage-settings-layout, usage-reset-model and relevant automatic-reset safety tests, and update the outdated layout description in docs/TESTING.md before committing and pushing this outcome.
+- [x] 2.1 Move the enabled composite setting's normal lower divider below Codex, with no switch-to-Claude divider; extend usage-settings-layout to prove off, collapsed, expanded and Percentages boundary placement.
+- [x] 2.2 Replace reset account right-side widgets with email-first vertical stacks and directly indented left-aligned checkbox children using shared spacing; geometry tests must cover multiple accounts, long emails, empty providers and 100%/130% zoom with larger inter-account than intra-account gaps.
+- [x] 2.3 Preserve native checkbox callbacks, Plugins disclosure, selected counts, shared Full reset/Fable reset names, consent keys and stale-context refusal; run usage-settings-layout, usage-reset-model and relevant automatic-reset safety tests, and update the outdated layout description in docs/TESTING.md before committing and pushing this outcome.
 
 ## 3. Completed pull requests omit fallback agent robots
 

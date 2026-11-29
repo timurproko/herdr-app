@@ -113,8 +113,9 @@ native elements. It covers ordinary switch-row parity, off/on-collapsed/on-expan
 states, shared header/panel/measurement geometry, independent provider/machine folds,
 off/on memory, hidden disabled checkbox Tab targets, native checkbox callbacks,
 stale-context refusals and independent pointer/Enter/Space switch and group actions.
-It also checks the real `fieldRow()` account layout, stacked right-side checkboxes,
-100%/130% title/trailing anchors including long email, selected-type summaries,
+It also checks the composite setting divider after Codex/before Percentages,
+email-first account stacks with left-indented child checkboxes, wider inter-account
+spacing and 100%/130% title/header anchors including long email, selected-type summaries,
 duplicate grants, unchecked new types, the Fable reset alias and one/both empty or
 unavailable providers.
 These are synthetic structural/event checks, not native pixels or a screen-reader
