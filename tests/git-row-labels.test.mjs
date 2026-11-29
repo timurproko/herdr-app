@@ -92,7 +92,7 @@ for(t.background of ['#191d28','#ffffff','#191d28'])for(zoom of [0.75,1,1.25,1.3
   const right=find(row,`${prefix}pr-meta-${id}-right`);
   assert.ok(right.attrs.flex_1 && right.attrs.justify_end);assert.equal(right.kids.length,1,'No dot before labels');
   assert.equal(meta.attrs.h[0],18);assert.equal(meta.attrs.min_w[0],0);assert.equal(meta.attrs.flex_wrap,undefined);assert.ok(meta.attrs.overflow_hidden);
-  const strip=find(row,`${prefix}pr-labels-${id}`);assert.equal(strip.attrs.min_w[0],0);assert.equal(rowGeometry(strip,390,zoom).get(strip).height,18*zoom,'Intrinsic single-line label strip retains its 18px height');assert.equal(strip.attrs.pr[0],TRAILING.slot/2,'Label edge ends on the shared icon centre');assert.ok(strip.attrs.flex_none);assert.equal(strip.attrs.flex_grow,undefined);assert.ok(strip.attrs.overflow_hidden);
+  const strip=find(row,`${prefix}pr-labels-${id}`);assert.equal(strip.attrs.min_w[0],0);assert.equal(rowGeometry(strip,390,zoom).get(strip).height,18*zoom,'Intrinsic single-line label strip retains its 18px height');assert.equal(strip.attrs.pr[0],(TRAILING.slot/2-1)/2,'Stage-bearing strip alone uses half the complete trailing gap');assert.ok(strip.attrs.flex_none);assert.equal(strip.attrs.flex_grow,undefined);assert.ok(strip.attrs.overflow_hidden);
   assert.equal(strip.attrs.tooltip,undefined,'Unmeasured complete labels have no repeat-only group hover');
   assert.equal(meta.attrs.tooltip,undefined,'The metadata parent cannot repeat complete visible facts');
   for(const [index,label] of facts.stageLabels(pr).entries()) {

@@ -183,15 +183,23 @@ panel.setView('closed',cx);tree=panel.render(cx);assert.equal(header('a'),undefi
 toggle('b');assert.equal(find(tree,'task-repo-body-example/b'),undefined);assert.equal(header('a'),undefined);nameOnly('b');assert.equal(find(tree,'git-task-empty'),undefined);
 panel.setView('open',cx);tree=panel.render(cx);assert.ok(header('a'));assert.equal(find(tree,'task-repo-body-example/a'),undefined,'Tab switches retain folded state when a section returns');assert.equal(header('b'),undefined);
 panel.setView('closed',cx);tree=panel.render(cx);assert.equal(find(tree,'task-repo-body-example/b'),undefined,'Both folds remain independent');
-// A recreated panel restores saved folds before any read. Without a PR snapshot
-// it starts no read for the folded repositories and invents no header, count
-// or empty result for them, without loading a new source or altering preferences.
+// A recreated panel bootstraps authoritative sections before applying saved
+// folds. It retains real headers/counts, hides folded bodies, and returns to
+// quiet read admission without changing the source or saved preferences.
 const restoreCalls=calls.length;
 const restored=new Main();restored.init({},cx);await drain();restored.render(cx);await drain();const restoredTree=restored.render(cx);
 assert.equal(find(restoredTree,'task-repo-body-example/a'),undefined);assert.equal(find(restoredTree,'task-repo-body-example/b'),undefined);
-assert.equal(header('b',restoredTree),undefined);assert.equal(find(restoredTree,'git-task-empty'),undefined);
-assert.ok(calls.slice(restoreCalls).every(call=>!/example\/(a|b)/.test(JSON.stringify(call))),'Folded repositories stay quiet on recreation');restored.close();
+assert.ok(header('b',restoredTree),'Cold bootstrap restores a real Closed header with its saved fold');nameOnly('b',restoredTree);
+assert.equal(find(restoredTree,'git-task-empty'),undefined);assert.equal(restored.aggregate.bootstrap,false);
+assert.equal(restored.aggregate.rows('open').length,1);assert.equal(restored.aggregate.rows('closed').length,1);
+assert.ok(calls.slice(restoreCalls).some(call=>/example\/a/.test(JSON.stringify(call))),'Cold bootstrap reads mutable first facts; final facts may use the qualified session cache');
+const initializedCalls=calls.length;restored.aggregate.refresh(cx);await drain();
+assert.equal(calls.length,initializedCalls,'After bootstrap, folded repositories stay quiet even on manual Refresh');
+assert.deepEqual(JSON.parse(storage.get('custom.git.repositories.disclosure')),{version:1,collapsed:false,exceptions:['example/a','example/b']},'Bootstrap preserves saved folds');restored.close();
 // Restore original panel presentation; both toggles are independent and only affect UI.
+// As with this fixture's invalidate adapter, inject fresh facts for the expansion
+// case after separately proving bootstrap's qualified final-cache reuse above.
+gitReads(host.exec).facts.clear();
 const expandCalls=calls.length;toggle('b');panel.setView('open',cx);tree=panel.render(cx);toggle('a');await drain();tree=panel.render(cx);
 assert.deepEqual(calls.slice(expandCalls).map(args=>args[args.indexOf('--repo')+1]).sort(),['example/a','example/b'],'Each expansion refreshes its repository once');
 assert.equal(state['custom.spaces.preferences'].connectFleetToCoordinator,true);

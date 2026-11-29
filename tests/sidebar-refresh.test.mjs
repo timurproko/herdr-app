@@ -36,11 +36,12 @@ function state(node, busy, spinning = busy) {
   assert.equal(node.kids[0].attrs.size[0],12,'Files and Git refresh use the same 12px glyph, idle or spinning');
   assert.equal(node.attrs.tooltip, undefined, 'Refresh has no hover tooltip');
   assert.ok(node.attrs.accessibility_label[0], 'Refresh retains its accessibility label');
-  assert.equal(node.attrs.disabled[0], busy);
-  assert.equal(node.attrs.opacity?.[0], busy ? 0.4 : undefined);
+  const disabled=busy && node.attrs.id?.[0]!=='git-refresh';
+  assert.equal(node.attrs.disabled[0], disabled);
+  assert.equal(node.attrs.opacity?.[0], disabled ? 0.4 : undefined);
   assert.equal(node.kids[0].attrs.spin?.[0], node.attrs.id?.[0] !== 'git-refresh' && spinning ? 900 : undefined,'Git stays static during requests/minimum feedback; Files keeps its existing rotation');
-  assert.equal(Boolean(node.attrs.cursor_pointer), !busy);
-  assert.equal(Boolean(node.attrs.hover), !busy);
+  assert.equal(Boolean(node.attrs.cursor_pointer), !disabled);
+  assert.equal(Boolean(node.attrs.hover), !disabled);
 }
 async function harness(feature, pluginOn = true) {
   const context = vm.createContext({window:{paint_path:()=>element()},localStorage: {getItem: () => 'changes', setItem() {}}});
@@ -153,11 +154,11 @@ for (const feature of ['files', 'changes']) {
     assert.equal(h.calls.length, count, 'Busy refresh does not launch duplicate work');
     if (fail) pending.reject(new Error('read failed'));
     else pending.resolve({code: 0, stdout: feature === 'files' ? '' : '/repo\n'});
-    await Promise.all(h.tasks.splice(0));
+    while(h.tasks.length)await Promise.all(h.tasks.splice(0));
     state(h.button(), true);
     if(feature==='changes'&&fail) {
       assert.equal(h.view.root,'/repo','An inconclusive same-context failure retains the known repository');
-      assert.equal(h.view.error,'Could not read repository; refresh to retry');
+      assert.equal(h.view.error,'Could not read repository; refresh to retry','The latest dispatched root failure keeps actionable feedback');
     }
     assert.equal(h.view.loading,false,'Real work finishes before the visual minimum');
     h.finishFeedback();
@@ -192,12 +193,14 @@ for (const view of ['open', 'closed']) for (const fail of [false, 'transport', '
   assert.ok(h.progress(),'Shown Git uses the moving line while GitHub is pending, with no rotating Refresh');
   state(h.button(), true);
   const count = h.calls.length;
-  h.button().attrs.on_click[0]({}, h.cx);
+  // Keep this failure on the current request. Busy-click supersession is
+  // exercised separately by git-busy-refresh with a held dispatched flight.
+  assert.equal(h.button().attrs.disabled[0],false);
   assert.equal(h.calls.length, count);
   if (fail) pending.reject(new Error(fail==='transport'?'connection reset by peer':'HTTP 401: Bad credentials'));
   else pending.resolve({code:0,stdout:JSON.stringify({data:{repository:{open:{totalCount:0},closed:{totalCount:0},pullRequests:{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}}}}})});
   await h.view.pullRequest.task;
-  state(h.button(), true);assert.equal(h.progress(),undefined,'Completion stops the line while disabled feedback remains static');h.finishFeedback();state(h.button(), false);
+  state(h.button(), true);assert.equal(h.progress(),undefined,'Completion stops the line while Git Refresh remains usable');h.finishFeedback();state(h.button(), false);
   if(fail) {
     assert.equal(h.view.pulls[view],rows);assert.equal(h.view.counts,counts);assert.equal(h.view.pages[view],page);
     if(fail==='auth')assert.match(h.view.pullError,/sign in|Sign in/);

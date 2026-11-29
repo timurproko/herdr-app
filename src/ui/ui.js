@@ -80,20 +80,22 @@ export function startRefreshFeedback(owner, id, scope, cx, restart = false) {
 }
 // Refresh actions share one busy treatment, including compact panel headers.
 export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, spinning = busy, enabled = true, onClick, owner, scope,
-  size = U.control, iconSize = U.smallIcon, radius = U.radius, color = t.muted, hover = t.hover, animate = true }) {
+  size = U.control, iconSize = U.smallIcon, radius = U.radius, color = t.muted, hover = t.hover, animate = true, interruptible = false }) {
   const feedback = Boolean(owner && refreshFeedbackActive(owner, id, scope));
-  const active = enabled && !busy && !feedback;
-  return div().id(id).size(size).flex_none().flex().items_center().justify_center().rounded(radius).text_color(color)
+  const active = enabled && (interruptible || !busy && !feedback);
+  const activate=(e,cx)=>{
+    cx.stop_propagation();
+    if (!active || (owner && !startRefreshFeedback(owner, id, scope, cx) && !interruptible)) return;
+    onClick(e,cx);
+  };
+  const button=div().id(id).size(size).flex_none().flex().items_center().justify_center().rounded(radius).text_color(color)
     .role('button').accessibility_label(label).disabled(!active)
-    .when(active, e => e.cursor_pointer().hover(s => s.bg(hover)))
-    .when(!active, e => e.opacity(0.4))
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
-    .on_click((e, cx) => {
-      cx.stop_propagation();
-      if (!active || (owner && !startRefreshFeedback(owner, id, scope, cx))) return;
-      onClick(e, cx);
-    })
+    .on_click(activate)
     .child(svg(icon).size(iconSize).when(Boolean(animate && ((busy && spinning) || feedback)), e => e.spin(900)));
+  if(active)button.cursor_pointer().hover(s=>s.bg(hover));else button.opacity(0.4);
+  if(interruptible)button.tab_index(active?0:-1).on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key))activate(event,cx);});
+  return button;
 }
 // Pane and panel tools share exact anchors, glyph geometry and hover motion.
 export function headerTools(element = div()) {

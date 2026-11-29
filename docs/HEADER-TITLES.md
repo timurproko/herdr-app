@@ -23,8 +23,12 @@ inner edge; `trailingInset(target, gutter)` compensates 28px hit targets and nes
 list gutters, and `trailingWidth(count)` owns tool-group reservations. No caller
 should recreate these constants. HeaderTools and repository sections use this
 contract; Git's main Close, bulk disclosure and repository chevrons share the
-centre line, while a stage/label group's right edge ends on that same axis. Git's
-1px border is outside that calculation; list highlights retain their 8px outer
+centre line, while an unmanaged-only label group's right edge ends on that same
+axis. Git's stage-bearing strips use the local `STAGE_TRAILING_PADDING` derivation
+in `src/plugins/git/mod/main.js`: 5.5px strip padding plus the unchanged 1px row
+inset halves the complete row gap from 13px to 6.5px. Unmanaged pills preceding a
+stage share that strip; unmanaged-only strips keep 12px padding. Common stage
+width, fallback robots and all header axes stay unchanged. Git's 1px border is outside that calculation; list highlights retain their 8px outer
 gutters and 6px radius. Changing the shared inset moves controls, not highlights.
 
 All consumers derive their anchors and reservations from these helpers: Git/Files
@@ -39,7 +43,7 @@ remain owned by their existing renderers.
 
 `tests/header-trailing-column.test.mjs` mounts these real renderers at 100%/130%,
 compact/expanded and folded/open, then changes only the shared inset/gap to reject
-any locally hardcoded consumer. It preserves target sizes and even tool spacing.
+any locally hardcoded consumer, including the derived stage half-gap exception. It preserves target sizes and even tool spacing.
 Disposable `tests/features/sidebar-alignment-native.mjs --run --rail --zoom 1|1.3
 --output <outside>` captures expanded/folded and a genuinely resized 44px compact
 sidebar beside the actual Git and pane renderers. Only that isolated App layout is

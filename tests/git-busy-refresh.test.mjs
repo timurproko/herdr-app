@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {find} from './support/git-row.mjs';
+import {fixture,raw} from './git-panel-progress.test.mjs';
+
+for(const coordinator of [true,false]) {
+  const f=await fixture({coordinator}),{p,cx,calls,data}=f;
+  for(let i=0;i<4;i++){f.render();await f.drain();}p.headerHovered=true;calls.length=0;
+  const gate=f.hold(call=>call.repo==='owner/repo'&&call.query.includes('title'));
+  if(coordinator)f.event('owner/repo');else p.loadPulls('open',cx,true);
+  for(let i=0;i<100&&!gate.release;i++)await Promise.resolve();assert.ok(gate.release);
+  const refresh=find(f.render(),'git-refresh');
+  assert.equal(refresh.attrs.disabled[0],false,'Busy Git Refresh stays enabled');assert.equal(refresh.attrs.opacity,undefined,'Busy Git Refresh keeps normal contrast');
+  for(let i=0;i<3;i++)refresh.attrs.on_click[0]({},cx);
+  refresh.attrs.on_key_down[0]({key:'enter'},cx);
+  assert.equal(calls.length,1,'Repeated busy clicks do not dispatch duplicate native reads');
+  data.set(1,{...raw(1),body:'- [x] task'});
+  gate.release();const replacement=f.hold(call=>call.repo==='owner/repo'&&call.query.includes('title'));
+  for(let i=0;i<300&&!replacement.release;i++){await Promise.resolve();if(i%30===29)f.render();}
+  assert.ok(replacement.release,'The latest busy click starts a genuinely fresh replacement');
+  const rows=()=>coordinator?p.aggregate.presentationRows('open'):p.repositoryPresentation().pulls.open;
+  assert.equal(rows().find(pr=>pr.number===1).tasks.done,0,'Superseded completion cannot publish before the replacement');
+  assert.equal(calls.filter(call=>call.repo==='owner/repo'&&call.query.includes('title')).length,2,'Four busy clicks retain exactly one replacement');
+  replacement.release();await f.drain();f.render();await f.drain();
+  assert.equal(rows().find(pr=>pr.number===1).tasks.done,1,'Fresh facts publish after replacement settles');
+  assert.equal(find(f.render(),'git-refresh').attrs.disabled[0],false,'Minimum visual feedback never locks Git Refresh');
+}
+console.log('PASS normal-contrast busy Git Refresh, one fresh latest replacement, stale-result rejection and retained warm rows');
+
+for(const coordinator of [true,false]) {
+  const f=await fixture({coordinator}),{p,cx,calls}=f;
+  for(let i=0;i<4;i++){f.render();await f.drain();}p.headerHovered=true;calls.length=0;
+  const gate=f.hold(call=>call.repo==='owner/repo'&&call.query.includes('title'));
+  if(coordinator)f.event('owner/repo');else p.loadPulls('open',cx,true);
+  for(let i=0;i<100&&!gate.release;i++)await Promise.resolve();assert.ok(gate.release);
+  find(f.render(),'git-refresh').attrs.on_click[0]({},cx);f.setShown(false);
+  gate.release();await f.drain();f.render();assert.equal(calls.length,1,'Hidden replacement demand is discarded, not replayed');
+}
+console.log('PASS hidden ordinary/coordinator busy-refresh demand starts no follow-up reads');

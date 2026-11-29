@@ -108,11 +108,12 @@ async function coordinatorFixture(options={}) {
   context.links=[...data.values()].map(pr=>({url:pr.url,terminal:'worker'}));
   p.context='tasks:quiet';
   const aggregate=p.aggregate=new f.AggregatePulls({shown:()=>p.shown(),readToken:(repo,sync)=>p.groupReadToken(repo,sync)});
+  if(options.initialized){aggregate.context=context;aggregate.presentationGeneration=JSON.stringify([0,0]);aggregate.published=new Map();aggregate.bootstrap=false;}
   aggregate.sync(cx);return {...f,aggregate};
 }
 
 for(const view of ['open','closed']) {
-  const f=await coordinatorFixture({collapsed:true}),{p,aggregate:a,cx,calls}=f;p.view=view;
+  const f=await coordinatorFixture({collapsed:true,initialized:true}),{p,aggregate:a,cx,calls}=f;p.view=view;
   a.refresh(cx);a.invalidate();a.pump(cx);await f.drain();
   assert.equal(calls.length,0);assert.equal(a.waiting,false);assert.equal(a.updating,false);assert.equal(a.busy,false);
   assert.equal(a.deferredUnknown,true);assert.equal(a.presentationRows(view).length,0);
@@ -150,6 +151,7 @@ for(const expandAgain of [false,true]) {
   const f=await fixture({coordinator:true}),{p,cx,calls,context}=f;
   context.links=[{url:raw(1).url,terminal:'worker'},{url:raw(2).url,terminal:'worker'}];p.context='tasks:quiet';
   const a=p.aggregate=new f.AggregatePulls({shown:()=>p.shown(),readToken:(repo,sync)=>p.groupReadToken(repo,sync)});
+  a.context=context;a.presentationGeneration=JSON.stringify([0,0]);a.published=new Map();a.bootstrap=false;
   const held=f.hold(c=>c.query.includes('title'));a.sync(cx);
   for(let i=0;i<60&&!held.release;i++)await Promise.resolve();assert.ok(held.release);
   f.fold('owner/repo');if(expandAgain)f.fold('owner/repo');
@@ -181,30 +183,30 @@ for(const linked of [false,true])for(const view of ['open','closed']) {
   for(let i=0;i<4;i++){await f.drain();f.render(()=>p.renderPanel(cx));}
   await f.drain();const tree=f.render(()=>p.renderPanel(cx));
   assert.equal(p.foldedRepositories.collapsed,true);
-  assert.equal(p.pulls.open,null);assert.equal(p.pulls.closed,null);
-  assert.ok(calls.every(c=>!c.query.includes('pullRequests(')),'Saved folds gate first-page/count requests before startup');
-  const aliases=calls.flatMap(c=>[...c.query.matchAll(/pr(\d+):pullRequest/g)].map(m=>Number(m[1])));
-  assert.ok(aliases.every(n=>linked && n===99));
-  assert.equal(Boolean(find(tree,'active-pull')),linked&&view==='open');
-  assert.equal(find(tree,'git-empty'),undefined,'Intentional cold deferral has no perpetual Loading or false empty message');
-  assert.equal(find(tree,'task-repo-header-owner/repo'),undefined,'Restart invents no count/header');
+  assert.notEqual(p.pulls[view],null,'Saved folds do not block the cold first page');
+  assert.ok(calls.some(c=>c.query.includes('pullRequests(')),'Bootstrap reads a real page before saved folds gate refresh');
+  assert.equal(Boolean(find(tree,'active-pull')),view==='open','Cold bootstrap also resolves a branch-only pin from its first page');
+  assert.doesNotMatch(words(find(tree,'git-empty')).join(''),/Loading/,'Settled bootstrap cannot leave idle Loading');
+  if(view==='closed')assert.equal(words(find(tree,'git-empty')).join(''),'No closed pull requests');
+  if(view==='open')assert.ok(find(tree,'task-repo-header-owner/repo'),'Bootstrap establishes a real last-known header');
   assert.ok(find(tree,'git-disclosure'));
   const before=calls.length;find(tree,'git-disclosure').attrs.on_click[0]({},cx);await f.drain();
   assert.ok(calls.length>before);assert.ok(calls.slice(before).some(c=>c.query.includes('pullRequests(first:')),'Bulk expansion starts its page without another event');
 }
-console.log('PASS real ordinary init with saved folds, linked older pin/branch-only deferral, both tabs and immediate bulk expansion');
+console.log('PASS real ordinary init bootstraps saved folds, linked older pin, both tabs and immediate bulk expansion');
 
 for(const view of ['open','closed']) {
   const f=await coordinatorFixture({collapsed:true}),{p,aggregate:a,cx,calls}=f;p.view=view;await f.drain();
   const tree=f.render(()=>p.renderAggregate(cx,t));await f.drain();
-  assert.equal(find(tree,'git-task-empty'),undefined,'All deliberately deferred groups show no false empty result or Loading');
-  assert.equal(find(tree,'git-task-waiting'),undefined);assert.equal(calls.length,0);
+  assert.equal(find(tree,'git-task-waiting'),undefined);assert.ok(calls.length>0,'Cold saved folds bootstrap real PR facts');
+  if(view==='open')assert.ok(find(tree,'task-repo-header-owner/repo'));
+  assert.equal(find(tree,'git-disclosure').attrs.disabled[0],false);
   find(tree,'git-disclosure').attrs.on_click[0]({},cx);await f.drain();
   assert.ok(calls.some(c=>c.repo==='owner/repo'));assert.ok(calls.some(c=>c.repo==='other/repo'));
   assert.equal(a.waiting,false);assert.equal(a.deferredUnknown,false);
   assert.ok(a.presentationRows('open').length);
 }
-console.log('PASS coordinator all-collapsed cold render and bulk expansion refresh filter-hidden repositories immediately');
+console.log('PASS coordinator all-collapsed bootstrap and bulk expansion refresh filter-hidden repositories immediately');
 
 for(const coordinator of [false,true]) {
   const f=coordinator?await coordinatorFixture():await fixture(),{p,cx,calls}=f;await f.drain();
