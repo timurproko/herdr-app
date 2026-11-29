@@ -30,9 +30,9 @@ The maintainer integration decision accepts these scenarios:
     "Native 15-row/40-agent frames build in p95 16ms and max 19ms at 100%, down from p95 26ms and max 31ms.",
     "Layout, text, controls, motion, settings and the shared exec admission are unchanged."
   ],
-  "archiveDigest": "021238a853bc51c16170a86be19c7107a7deae5e4031427a87f6f0422f7e7eb6",
-  "specDigest": "cd435e33c629d94cd922e0a58e6a254f0a542ad453417c3f03be3cb82bdbb3b3",
-  "tasksDigest": "58af11d5d41148c4f99153183e831d92310d75514969e20f2c954d21459cdf41",
+  "archiveDigest": "967bc921d6b0d5167fe63424df3292e54ac8ae85613a536d85fbe6e311fcc752",
+  "specDigest": "d0d5aab735b08a064ac205554aed830c9fa6d51b43a1bbd8a2855323abba190f",
+  "tasksDigest": "c5a674b6ad42c69b3efd4f6c317686fc4a005adbd4a9bd350746cbfe652f76f0",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
 }
