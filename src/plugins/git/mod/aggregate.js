@@ -141,6 +141,13 @@ export class AggregatePulls {
     }
     if(closing.size)for(const [key,e]of this.published??this.entries)if(closing.has(e.link.repo) && this.eligible(e))
       this.frozen.get(e.link.repo).set(key,{...e,link:{...e.link}});
+    // A dispatched folded read may outlive its demand. Retire its logical
+    // lease now: it must not keep expanded publication or safety globally busy.
+    // The facade still owns native capacity until the dispatched work settles.
+    for(const key of this.pending.keys()) {
+      const entry=this.entries.get(key);
+      if(!entry || !this.readable(entry))this.pending.delete(key);
+    }
     if(opening.size)for(const entry of this.entries.values())if(opening.has(entry.link.repo))entry.dirty=true;
     // Same bounds as retained repository identities and PR presentation memory.
     for(const [repo,rows]of this.frozen)if(!rows.size && !repositories.has(repo))this.frozen.delete(repo);

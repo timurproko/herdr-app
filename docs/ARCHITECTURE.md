@@ -464,7 +464,9 @@ Startup and panel recreation restore saved disclosure before first read admissio
 PR snapshots are not persisted, so cold collapsed repositories render no invented
 header/count, perpetual Loading or authoritative empty result.
 Repository-scoped epochs reject collapse-expand races without retiring unrelated
-repositories. Fold state survives tab/context changes and panel recreation.
+repositories. Folding also removes that group's pending logical leases immediately:
+an already-dispatched native request retains its shared capacity reservation until
+settlement, but cannot hold expanded-group publication or safety globally busy. Fold state survives tab/context changes and panel recreation.
 Scoped rows/errors and repository-specific diagnostics fold with the body; global
 setup stays visible. Folded per-tab headers/counts retain the last-known section,
 including across local task membership/history aging, until expansion; action

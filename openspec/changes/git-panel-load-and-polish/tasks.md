@@ -2,9 +2,9 @@
 
 ## 1. Expanded repositories keep updating beside collapsed sections
 
-- [ ] 1.1 Add a failing shown-panel regression with one collapsed and one expanded coordinator repository; drive safety timers, webhook and manual Refresh and assert updated tasks, checks, stages and PR membership in the expanded section without folded-group reads.
-- [ ] 1.2 Identify and fix the actual demand, busy-latch or publication blocker with minimal repository-local edits; demonstrate the regression passes and collapse during a held read does not retire unrelated expanded work.
-- [ ] 1.3 Cover prompt unfolding and existing bounded concurrency/authority guards in targeted git-quiet-collapsed, git-read-scheduling and relevant safety fixtures; update README and architecture/testing descriptions for independent progress, then commit and push this outcome.
+- [x] 1.1 Add a failing shown-panel regression with one collapsed and one expanded coordinator repository; drive safety timers, webhook and manual Refresh and assert updated tasks, checks, stages and PR membership in the expanded section without folded-group reads.
+- [x] 1.2 Identify and fix the actual demand, busy-latch or publication blocker with minimal repository-local edits; demonstrate the regression passes and collapse during a held read does not retire unrelated expanded work.
+- [x] 1.3 Cover prompt unfolding and existing bounded concurrency/authority guards in targeted git-quiet-collapsed, git-read-scheduling and relevant safety fixtures; update README and architecture/testing descriptions for independent progress, then commit and push this outcome.
 
 ## 2. Cold startup establishes sections before applying saved folds
 

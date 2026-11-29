@@ -1,5 +1,14 @@
 # Testing the repository split
 
+## Independent Git section progress
+
+`node --experimental-vm-modules tests/git-panel-progress.test.mjs` drives the shown
+coordinator's real render/event/manual/safety lifecycle with one folded and one
+expanded repository. It holds a dispatched folded read while expanded facts finish
+and asserts the expanded publication and busy latch settle without that reply.
+It also covers mutable facts, new/merged membership and prompt unfolding. This is
+synthetic controller/render proof, not native pixels or a live GitHub session.
+
 ## Transient Git reads and sanitized notices
 
 Run `node --experimental-vm-modules tests/git-transient-reads.test.mjs`,

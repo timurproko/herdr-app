@@ -493,7 +493,9 @@ the current agent's pinned PR visible and live above its header. Collapsed ordin
 and coordinator repositories do no list, sibling/task-PR or count-only refresh
 work, including on manual Refresh and webhook updates; their header keeps its
 last-known per-tab count. New task links in collapsed or filter-hidden repositories
-wait too; expanded siblings keep updating without waiting for those quiet groups. Only the
+wait too; expanded siblings keep updating without waiting for those quiet groups. Folding an
+in-flight group retires its panel busy/publication lease immediately; the dispatched
+read may settle later without blocking expanded sections or their safety timers. Only the
 resolved selected-agent PR is refreshed through targeted reads and existing safety
 cadence. Explicit PR/footer links and cached branch matches can select it without
 listing the collapsed repository; a cold branch-only match waits for expansion.
