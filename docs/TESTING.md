@@ -131,6 +131,17 @@ outer-gutter, title, three-line, checks/task overflow and mounted-row guards. Th
 fixed tab-strip operation increase is one separate right-padding call, not a
 per-row budget allowance; builder mutation guards remain active.
 
+CI run 46244396525 exposed six older fixture contracts after finalization. The
+packaged Files location test now links the real packaged UI; the source-evaluated
+pane-folder and tab-arrival fixtures inject the real trailing helpers. Fleet and
+pinned-refresh assertions derive the new inset from that shared helper rather
+than retaining the former 3px rule. The label fixture checks actual intrinsic 18px
+strip geometry and the half-slot right padding, plus the shortened Changes caption's
+full tooltip/accessibility. All original routing, folding, animation, label-colour,
+clipping, pinned-order and stale-result assertions remain active. Rebuild before
+running `dist/scripts/files-location.test.mjs` and `dist/scripts/pane-folder.test.mjs`;
+the other four remain source tests, all with `--experimental-vm-modules`.
+
 ## Project-kind polish and Git stage sizing
 
 Targeted fake checks: `tests/plugin-row-dismissal.test.mjs`,
