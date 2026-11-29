@@ -303,6 +303,20 @@ permissions are also refused. Build/deploy never provision credentials.
 Storage and authorization remain private to each execution machine; a configured
 remote machine does not need the main PC online to use its local setup.
 
+The Trello-only installer and owned launcher writer reuse the same Windows ACL
+implementation for runtime/help, records/backups, locks and atomic replacements.
+New output directories are user-owned and protected. Existing shared parents are
+checked for current-user ownership and trusted effective grants without changing
+their inheritance or ACLs; unrelated output is not recursively secured. Existing
+unsafe target files, including legacy inherited ACLs, are refused even when their
+content hashes match ownership records. Update/rollback replaces only still-owned
+bytes through protected temporary files; it does not repair unsafe legacy output.
+A normal-user full deployment is not proof that all older output already satisfies
+these stricter Trello-only update checks: generic full-deployment runtime, manifest
+and backup writers are not converted to this ACL writer. A refusal needs explicit
+local inspection, not a blind install retry or an automatic ACL migration.
+Normal-token regression success does not change the elevated-SSH refusal.
+
 Add canonical 24-character lowercase board IDs explicitly:
 
 ```sh

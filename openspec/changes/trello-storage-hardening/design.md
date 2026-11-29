@@ -83,7 +83,7 @@ Use fake inputs and a disposable `TRELLO_TEST_ROOT` beneath the crew task folder
 - `node tests/trello-output-acl.test.mjs`
 - `node tests/trello-deployment.test.mjs`
 - `node tests/trello-remote.test.mjs`
-- `node tests/trello-unavailable.test.mjs` (unchanged elevated refusal/copy)
+- `node --experimental-vm-modules tests/trello-unavailable.test.mjs` (unchanged elevated refusal/copy; required VM harness flag)
 - `node tests/trello-contract.test.mjs` (offline documentation/help)
 - `openspec validate trello-storage-hardening --strict` and `delivery check-body`.
 

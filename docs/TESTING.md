@@ -708,6 +708,15 @@ not audit rules or process privileges. It reports the actual token SID/elevation
 a normal-token pass is not elevated-writer/normal-reader proof and does not
 change the existing elevated-SSH refusal.
 
+`tests/trello-output-acl.test.mjs` exercises the real Trello-only installer,
+canonical ACL implementation and owned launcher writer on disposable Windows
+storage: install/update/rollback, user ownership/protected output directories,
+runtime/help, records/backups, untouched private bytes/shared ancestor ACLs, and
+unsafe/hard-linked output refusal before publication. It observes real empty
+replacement files before their first content write. This is current-token proof,
+not an elevated-write/normal-read result, and does not establish that generic
+full-deployment output already satisfies the stricter Trello-only checks.
+
 ### Trello Settings setup
 
 `tests/plugin-transient-forms.test.mjs` exercises the actual shared renderer with a
