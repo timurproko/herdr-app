@@ -234,6 +234,11 @@ preferences are not deleted. A disabled pinned view projects onto an enabled pan
 re-enabling restores the remembered view unless you deliberately choose another.
 Native `workspace.panels` preferences remain untouched.
 
+With **No space open**, the right sidebar is temporarily hidden. Its title-bar
+icon stays visible but dimmed and inactive (its shortcut also does nothing).
+Opening a space restores the previous open/closed choice, view and session pin,
+subject to enabled plugins; the empty window never saves a new closed preference.
+
 The implementations and assets live in `src/plugins/files/mod/` and
 `src/plugins/git/mod/`. Their `plugin.js` declarations contribute sidebar metadata;
 `panel.json` owns each independent mod's packaging/shared dependencies. Other mods
@@ -1224,13 +1229,35 @@ are unchanged. Off retains today's
 independent spaces and folder-based Git. Only the boolean is portable; pair bindings,
 homes, task/terminal identities and in-flight ordering are not exported.
 
+Ordinary **New space** actions (local/remote machine plus and rows, **+** menu,
+workspace menu, Jump, palette and shortcut) finish on **Start**, where you choose
+Terminal or a Profile. Ordinary worktree creation/opening does too; an explicitly
+requested agent in worktree creation keeps its launch behavior.
+The current host cannot create a mod-only space directly. One isolated interim
+adapter requests fixed inner shell arguments (CMD `/d` on Windows or `/bin/sh`
+on POSIX), adds Start and closes only the captured initial tab after Start is
+acknowledged and its shell identity still matches. **Native creation wraps those
+arguments in the user's interactive/login shell, whose startup profiles still run.**
+The inner flags cannot suppress those outer profiles: they can start agents, block
+or take over the terminal before the inner command runs. This is an accepted limit
+of the interim route, not a guarantee of an idle terminal. If Start preparation
+times out, the terminal and any profile-started work stay as-is, with no automatic
+second attempt. Background preparation is used when a space is already shown;
+native first-space creation may briefly reveal the terminal. The adapter itself
+selects no configured agent/Profile launch and makes no Core-document edits or
+native patches. A future native mod-only creation API must eliminate both the
+startup-profile execution and the transient first-space terminal.
+
 **Settings → Spaces** also exposes two independent, persistent switches:
 
 - **Confirm before closing the last tab** (off by default): Custom's tab/pane
   buttons, Agents context-menu Close, Jump, palette and close shortcuts ask before
   closing the final work tab. Split panes and non-last tabs close normally. Process
   exits never prompt. Explicit Close space asks when work remains, but closes a
-  Start-only empty space immediately, regardless of these switches.
+  Start-only empty space immediately, regardless of these switches. The Start
+  pane header's **X** also closes that space silently: no confirmation or toast.
+  When Start shares a split with work, X closes only that Start pane through the
+  ordinary pane-close path; the other pane and space remain.
 - **Close space when the last tab closes** (on by default): turn off to retain the
   space in the sidebar after its terminals exit or you close its last work tab.
   Its pane header shows a checkered racing flag before **Start**, matching the robot
@@ -1996,7 +2023,8 @@ Custom palette tab/pane close entries follow Settings → Spaces for the last wo
 tab. Defaults close immediately and remove the space; retention and confirmation
 are independent opt-ins. Explicit Close space actions use the private
 `custom-confirm` dialog only when work remains. A space containing only terminal-free
-Start pages closes immediately, including from its context menu; other mod panes
+Start pages closes immediately, including from its context menu and Start's
+pane-header X, with no confirmation or toast; other mod panes
 or a Start page split with a terminal still require confirmation. Closing an ordinary split or non-last tab retains its
 native behavior without an extra dialog. The explicit space dialog follows
 the shared dialog surface, header, buttons and current theme. The body explains

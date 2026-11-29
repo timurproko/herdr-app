@@ -13,6 +13,7 @@ const clean=p=>fs.readFileSync(new URL(p,import.meta.url),'utf8').replace(/^impo
 // This color/menu fixture has no pending plugin updates; dedicated marker tests
 // exercise the real update controller in separate module graphs.
 context.pluginUpdateAvailable=()=>false;
+context.spaceDirectory=s=>({cwd:s.folder??null});context.requestSpaceStart=()=>{};
 vm.createContext(context);
 vm.runInContext(clean('../mods/custom-menu/space-color-state.js')+'\nglobalThis.spaceColorState={savedSpaceColors,reconcileSpaceColors};',context);
 vm.runInContext(clean('../mods/custom-menu/ui.js'),context);

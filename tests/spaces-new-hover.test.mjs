@@ -34,6 +34,7 @@ function fixture(main = source) {
     displaySpace: space => space, spaceDirectory: () => ({}), reconcileSpaceColors() {}, syncSpaceRename() {},
     sidebarScroll: (_owner, id, _theme, children) => element().id(id).children(children),
     run: (command, args) => calls.push([command, args]),
+    requestSpaceStart: args => calls.push(['request-space-start', args]),
   });
   vm.runInContext(script(read('../src/ui/reorder.js')) + '\nglobalThis.reorder = reorder;', context);
   vm.runInContext(script(read('../src/ui/space-title.js')) + '\nglobalThis.spaceTitle = spaceTitle;', context);
@@ -88,7 +89,7 @@ function check(compact, main = source) {
     }
     assert.equal(calls.length, ids.indexOf(id), 'Rendering and resolving state styles cannot create a space');
     row.attrs.on_click[0]();
-    assert.equal(calls.at(-1)[0], 'space.new');
+    assert.equal(calls.at(-1)[0], 'request-space-start');
     assert.equal(calls.at(-1)[1]?.machine, id === 'machine-new-local' ? '' : 'pc2', 'Creation keeps its original machine routing');
   }
   // Real shared reorder controls continue suppressing New space hover/actions.
@@ -131,7 +132,7 @@ for(const populated of [false,true])for(const folded of [false,true])for(const l
    assert.equal(list.kids.filter(n=>n.attrs.id?.[0]===`machine-new-${key}`).length,1,'Empty machines never duplicate the plus');
    assert.equal(plus.attrs.w[0],28);assert.equal(plus.attrs.h[0],28);assert.equal(plus.kids[0].attrs.size[0],12);
    assert.equal(plus.attrs.tooltip[0],`New space on ${machine??'this computer'}`);
-   plus.attrs.on_click[0]();assert.deepEqual(JSON.parse(JSON.stringify(fixtureState.calls.at(-1))),['space.new',{machine:machine??''}]);
+   plus.attrs.on_click[0]();assert.deepEqual(JSON.parse(JSON.stringify(fixtureState.calls.at(-1))),['request-space-start',{machine:machine??''}]);
   }
   const span=fixtureState.view.spans[machine];
   if(populated&&!folded&&!loading) {
