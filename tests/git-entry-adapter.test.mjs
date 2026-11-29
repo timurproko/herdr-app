@@ -1,13 +1,27 @@
 import assert from 'node:assert/strict';
-import {EntryAdapter,entryIdentity,entryKey,catchingUp} from '../src/plugins/git/mod/entry-adapter.js';
+import {EntryAdapter,entryIdentity,entryKey} from '../src/plugins/git/mod/entry-adapter.js';
+import {projectRepositoryEntry} from '../src/plugins/git/mod/entry-projection.js';
+import {snapshotValue} from '../src/plugins/git/mod/snapshot-values.js';
 import {recoverFrame,framePart} from '../src/plugins/git/mod/frame-recovery.js';
 
 const old=entryIdentity({cwd:'/repo',on:'pc2',terminal:'pc2/old',space:'s',tab:'old'});
 const next=entryIdentity({...old,terminal:'pc2/new',tab:'new'});
-const rows=Object.freeze([Object.freeze({number:3,title:'Painted source'})]);
-const published=Object.freeze({identity:old,painted:true,committed:true,rows,pinned:rows[0],busy:false});
-const prior=JSON.stringify(published);
-assert.equal(catchingUp(published,old),published,'Unchanged consumption retains its immutable value');
+const seed=[{number:3,state:'open',title:'Painted source'}];
+const published=snapshotValue({identity:old,painted:true,committed:true,rows:seed,pinned:seed[0],busy:false});
+const rows=published.rows;
+// Drive the actual production selector with value facts and a native receipt,
+// rather than retaining the superseded prototype catch-up implementation.
+const catchingUp=(publication,place)=>{
+  const scope=JSON.stringify([publication.identity.cwd,publication.identity.on]);
+  const same=entryKey(publication.identity)===entryKey(place);
+  return projectRepositoryEntry({target:place,view:'open',context:scope,
+    current:{root:publication.identity.cwd,repo:{name:'owner/repo'},generation:0,committed:publication.committed,pulls:{open:publication.rows,closed:[]}},
+    association:{known:same,number:same?publication.pinned?.number:null},catchingUp:!same,
+    previous:publication.painted?{context:scope,repo:'owner/repo',state:'open',generation:0,rows:publication.rows,pinned:publication.pinned}:null});
+};
+const prior=JSON.stringify(published),matching=catchingUp(published,old);
+assert.equal(matching.rows[0],published.rows[0],'Unchanged consumption structurally shares immutable row values');
+assert.equal(matching.refresh.disabled,false);
 const retained=catchingUp(published,next);
 assert.equal(retained.rows,rows);
 assert.equal(retained.pinned,rows[0],'Destination tab cannot change the painted source pin');

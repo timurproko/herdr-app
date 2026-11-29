@@ -30,11 +30,22 @@ assert.equal(project({...input,saved:partial,target:{cwd:'/b',on:null},associati
 const unread={...current,pulls:{open:null,closed:[row(9,'merged')]}};
 const folded=project({target:{cwd:'/a',on:null},view:'open',context:scope,current:unread,folded:true,association:{known:true,number:9}});
 assert.equal(folded.quiet,true);assert.equal(folded.feedback,null);assert.equal(folded.cold,false,'A known pin in the other tab does not turn a quiet folded group into Loading');
+const bootstrap=project({target:{cwd:'/a',on:null},view:'open',context:scope,
+  current:{...unread,pulls:{open:null,closed:null}},folded:true,association:{known:true}});
+assert.equal(bootstrap.quiet,false);assert.equal(bootstrap.cold,true);assert.equal(bootstrap.feedback,'Loading…','Saved folds cannot hide a known-association first-page bootstrap');
 const active=project({target:{cwd:'/a',on:null},view:'open',context:scope,current:unread,related:row(9),folded:true,association:{known:true,number:9}});
 assert.equal(active.pinned.number,9);assert.equal(active.cold,false);assert.equal(active.rows.length,1,'Independent known pin remains visible over an unread folded group');
 const moved=project({target:{cwd:'/a',on:null},view:'closed',context:scope,current:unread,related:row(9),association:{known:true,number:9}});
 assert.equal(moved.rows.length,0,'A fresh related state cannot leave its duplicate in the frozen sibling tab');
 const absent=project({target:{cwd:'/a',on:null},view:'open',context:scope,current,association:{known:true,number:99},absentScope:JSON.stringify([scope,'owner/repo',99])});
 assert.equal(absent.cold,false);assert.equal(absent.pinned,null);assert.equal(absent.lineActive,false,'Scoped authoritative absence does not invent admission activity');
+for(const root of ['/a',null]) {
+  const deferred=project({target:{cwd:'/a',on:null},view:'open',context:scope,
+    current:{...current,root,deferrals:{root:true}},association:{known:false}});
+  assert.equal(deferred.cold,false,'Quiet root uncertainty retains qualified warm cache, including a missing cached root');
+  assert.equal(deferred.mask,false);assert.deepEqual(deferred.rows.map(pr=>pr.number),[1,2]);
+  assert.equal(deferred.pinned,null,'Unresolved destination association cannot invent a pin');
+  assert.equal(deferred.associationResolved,false);assert.equal(deferred.refresh.visible,true);
+}
 assert.throws(()=>project({...input,target:{...target,callback(){}}}),/values only/);
 console.log('PASS immutable pure entry facts, shared pin identity, actual painted pin/no-pin, cold/empty distinctions, quiet unread groups, cross-tab state and scoped absence');

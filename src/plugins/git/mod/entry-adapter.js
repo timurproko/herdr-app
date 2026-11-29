@@ -1,7 +1,6 @@
 // The only permitted render-entry effect: record one coalesced wake-up when
 // live identity differs from the publication. Domain work starts after yielding.
 // This module has no host, reader, provider, geometry or persistence dependency.
-const EMPTY_ROWS = Object.freeze([]);
 export function entryIdentity(place) {
   return Object.freeze({cwd:place?.cwd??null,on:place?.on??null,
     terminal:place?.terminal??null,space:place?.space??null,tab:place?.tab??null,revision:place?.revision??null});
@@ -43,18 +42,4 @@ export class EntryAdapter {
   }
 
   close() { this.closed=true;this.requested=null; }
-}
-
-// Values only. A mismatched frame must never expose an idle Refresh or borrow
-// another folder's rows. Same-folder association retains the actual painted
-// pin/list, including an unpinned source, independently of click-motion state.
-export function catchingUp(publication, place) {
-  if(publication&&entryKey(publication.identity)===entryKey(place))return publication;
-  const identity=entryIdentity(place),source=publication?.identity;
-  const retain=Boolean(publication?.painted&&publication?.committed&&publication.rows?.length
-    && (source?.on??null)===identity.on&&(source?.cwd??null)===identity.cwd);
-  return Object.freeze({identity,catchingUp:true,busy:true,cold:!retain,
-    rows:retain?publication.rows:EMPTY_ROWS,pinned:retain?publication.pinned??null:null,
-    feedback:retain?null:'Loading…',
-    refresh:Object.freeze({visible:true,busy:true,disabled:true})});
 }

@@ -670,6 +670,11 @@ are not real pointer/keyboard or live-SSH proof. No installed app or PATH change
 
 ## Git repository controller
 
+The owner-approved scope of PR #126 is the repository and selection boundary only.
+The lifecycle/builder/native follow-up and five failed extraction cases are recorded
+in [GIT-CONTROLLER-FOLLOWUP.md](GIT-CONTROLLER-FOLLOWUP.md), not pending tasks in that PR.
+Historical native controls are not current-head performance or parity acceptance.
+
 `node --experimental-vm-modules tests/git-repository-controller.test.mjs` drives
 independent repository owners with real root/page/read normalization and fake
 transport. It covers admission before dispatch, stale-folder refusal, independent
@@ -682,7 +687,8 @@ oracles; this test is not proof of complete panel render purity.
 ## Git controller entry adapter
 
 `node tests/git-entry-adapter.test.mjs` exercises the approved isolated render-entry
-wake primitive with inline spawn. Its render-contract guard allows only unchanged
+wake primitive with inline spawn and the production repository-entry selector
+(rather than a separate prototype projection). Its render-contract guard allows only unchanged
 frame-recovery instrumentation and the identity-mismatch request; no synchronous
 controller/read/notify work is allowed. It requires duplicate coalescing, current identity at execution, immutable busy
 catch-up projection, same-folder painted pin/no-pin retention, incompatible-row
@@ -699,8 +705,10 @@ one entry request plus the unchanged diagnostic checks, mutate no repository
 owner, and start no transport inline. A subsequent native identity change before
 the queued turn is honored. Actual completion hooks finish branch/canonical/page
 publication without another render or a test-driven controller tick. This is not
-yet the full ordinary/coordinator pure-consumer guard. `sidebar-refresh` and
-`git-render-recovery` remain byte-unchanged interaction/diagnostic oracles.
+the full ordinary/coordinator pure-consumer guard; that is explicitly deferred.
+`sidebar-refresh` and `git-render-recovery` remain interaction/diagnostic oracles
+matching current main, including upstream #135's Refresh updates. This refactor
+adds no edits to their current-main assertions.
 The packaged `git-location` fixture now checks cleared destination display plus
 unchanged source ownership before the turn, and recognizes valid automatic new-root
 reconciliation rather than mistaking it for a stale count request. Its association-only

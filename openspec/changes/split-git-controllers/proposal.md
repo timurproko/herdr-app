@@ -2,16 +2,16 @@
 
 ## Why
 
-PR #120 delivered navigation retention, discovery waves and explicit frame identity capture, but deliberately left repository/selection ownership and read demand inside Git's roughly 2,100-line view. Complete that boundary as a Git-only refactor: drawing a frame must not advance controllers, and moving reads must not expose an idle Refresh frame during context changes. Native render keeps its existing frame-recovery instrumentation and may additionally request one coalesced controller turn on identity mismatch; pure catch-up projection covers the frame until that turn publishes. These are the only two named effect categories; neither admits controller work.
+Git repository and selected-agent state need independent ownership so navigation can publish coherent inventory and retain the actual painted pin without authorizing stale reads. The owner explicitly narrowed PR #126 to its two delivered outcomes after the broader lifecycle extraction failed integration; this change delivers that useful boundary without claiming a complete renderer/controller separation.
 
 ## What Changes
 
-- Introduce independent repository and selection controllers publishing immutable, identity-qualified value snapshots, with an atomic admission/publication barrier that preserves existing busy feedback before deferred transport starts.
-- Move root/page/targeted/webhook/check demand, notice synchronization, retiming and coordinator preparation out of Git rendering into lifecycle/effect owners; preserve shared execution admission, quiet folds, discovery waves and all current cadences.
-- Split ordinary/coordinator list builders, PR-row builders, geometry/motion and guarded actions by responsibility. Reduce `main.js` to lifetime/composition wiring, rather than transferring its methods wholesale to another large controller.
-- Keep every existing visible and interaction policy, including same-folder painted-pin retention, the current unknown-new-worktree Loading rule, disabled static Refresh and native motion. No new UX, framework, queue, poller, watchdog override or persistent schema.
-- Include the two review follow-ups: reuse captured machine availability for synchronous remote webhook eligibility, and explicitly correct the historical 100% timing attribution while reporting new exact-head before/after evidence.
-- Deliver one PR in five ordered, independently reviewable implementation outcomes. This PR is not complete after extraction alone: the pure-consumer switch and native gates are mandatory. No implementation is authorized by this planning commit.
+- Give ordinary repository identity, root/branch facts, pages/counts/cursors, fact ordering and qualified reset/restore an independent owner publishing immutable values.
+- Use a pure ordinary-entry projection and one coalesced post-yield mismatch wake: the first destination frame withholds incompatible content and shows busy/disabled Refresh until its controller context is admitted, and read completion progresses without another render.
+- Give selected/held identity, label/cache/footer precedence, deadline/retry and bounded history an independent owner, separate from repository inventory.
+- Retain the exact actually painted list and pin/no-pin through unresolved same-folder association, using native post-layout receipts rather than attempted frames. Cached/provider display facts never grant read or action authority.
+- Preserve main's #129/#135 read recovery, cold bootstrap before saved folds, updating expanded sections, and usable admitted busy Refresh. Integrate current main, including #136, without new transport, polling, visual budgets or private/runtime changes.
+- Deliver exactly two completed outcomes. Former outcomes 3–5 are explicitly deferred to a fresh task described in `docs/GIT-CONTROLLER-FOLLOWUP.md`; their failing extraction is not part of this branch.
 
 ## Capabilities
 
@@ -21,12 +21,11 @@ None.
 
 ### Modified Capabilities
 
-- `plugin-integrations`: strengthen Git's publication-consumption contract: coherent read-admission feedback, effect-free repeated frame consumption, and stable immutable publications that never confer action authority. Existing visual/navigation/disclosure requirements remain unchanged.
+- `plugin-integrations`: ordinary-entry publication coherence, independent selection/inventory lifetime, immutable non-authoritative values and actual-painted-layout retention.
 
 ## Impact
 
-- Authored Git modules under `src/plugins/git/mod/`, their existing aggregate/AgentLinks/notices/webhook adapters, packaging declarations as needed, targeted test support, and Git ownership/testing/render-budget documentation.
-- Existing `Publication`, `PresentationMemory`, `RowPresentations`, `PinSwap`, `SidebarScrollState`, `AggregatePulls`, `GitReads` and the shared host facade remain foundations, not replacements with parallel state stores.
-- New controller contract tests and full-frame guards complement unchanged interaction/geometry suites. `tests/sidebar-refresh.test.mjs` remains byte-for-byte unchanged.
-- Synthetic native fixtures at 100% and 130% provide fresh before/after measurements and visual/input evidence; all accepted matrix cells require p95 <=20ms, max <=35ms and no interrupted frames. No full local suite or live desktop/account/terminal mutation.
-- No changes to `exec-admission.js`, its eight shared reservations, Core/App binaries, other panel designs, saved preferences or private authentication/runtime state.
+- Git repository/page/selection ownership, entry projection, painted receipts, passive provider presentation adapters, and their targeted fixtures and ownership documentation.
+- Existing aggregate, notice, webhook, safety, geometry and list/row rendering paths remain active. Used view forwarding methods route to one owner; no dormant alternate extraction is shipped.
+- Whole-panel effect freedom, pure builders, composition-only `main.js`, remote-selected webhook lookup coverage, historical timing correction and fresh native performance/parity acceptance are outside this approved scope. Historical native controls are not current-head acceptance.
+- Existing shared eight-slot execution admission, request cadences, retained-memory bounds, geometry/probe budgets and live authority checks remain unchanged. No native binaries, live deployments, preferences or private state are modified.

@@ -8,7 +8,7 @@ import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
 import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
-import { exec, hc, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
+import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
 import { AgentLinks } from './agent-links.js';
@@ -64,9 +64,8 @@ const BASE_CONTEXT=Symbol('git.base-context');
 
 export default class Changes extends View {
   constructor(...args){super(...args);this.entryAdapter=new EntryAdapter(cx=>this.controllerTurn(cx));this.repositoryOwner();this.selectionOwner();this.paintedLayout=new PaintedLayout();}
-  // Named migration accessors keep the existing action/test surface while each
-  // caller moves to the owning controller. Render consumers will lose these
-  // aliases when they switch to the immutable panel publication.
+  // Active view integration: existing orchestration/actions forward to the
+  // independent owners. These accessors hold no duplicate domain state.
   repositoryOwner() {
     return this.repositoryController??=new RepositoryController({
       shown:()=>this.shown(),view:()=>this.view,
@@ -112,7 +111,6 @@ export default class Changes extends View {
   get agentRequest(){return this.selectionOwner().request;} set agentRequest(value){this.selectionOwner().request=value;}
   get agentResolved(){return this.selectionOwner().resolved;} set agentResolved(value){this.selectionOwner().resolved=value;}
   get agentPending(){return this.selectionOwner().pending;} set agentPending(value){this.selectionOwner().pending=value;}
-  get agentRefresh(){return this.selectionOwner().refresh;} set agentRefresh(value){this.selectionOwner().refresh=value;}
   get agentFailure(){return this.selectionOwner().failure;} set agentFailure(value){this.selectionOwner().failure=value;}
   get agentRetry(){return this.selectionOwner().retry;} set agentRetry(value){this.selectionOwner().retry=value;}
   get agentAssociations(){return this.selectionOwner().history;} set agentAssociations(value){this.selectionOwner().history=value;}
@@ -150,7 +148,6 @@ export default class Changes extends View {
   get entryAttempted(){return this.repositoryOwner().entryAttempted;} set entryAttempted(value){this.repositoryOwner().entryAttempted=value;}
   get entryRootReady(){return this.repositoryOwner().entryRootReady;} set entryRootReady(value){this.repositoryOwner().entryRootReady=value;}
   get entryVerify(){return this.repositoryOwner().entryVerify;} set entryVerify(value){this.repositoryOwner().entryVerify=value;}
-  get entryCwd(){return this.repositoryOwner().entryCwd;} set entryCwd(value){this.repositoryOwner().entryCwd=value;}
   get repositoryGeneration(){return this.repositoryOwner().repositoryGeneration;} set repositoryGeneration(value){this.repositoryOwner().repositoryGeneration=value;}
   get repositoryPublication(){return this.repositoryOwner().repositoryPublication;} set repositoryPublication(value){this.repositoryOwner().repositoryPublication=value;}
   get orphanReadRetries(){return this.repositoryOwner().orphanReadRetries;} set orphanReadRetries(value){this.repositoryOwner().orphanReadRetries=value;}
@@ -164,7 +161,6 @@ export default class Changes extends View {
   get rootReadWake(){return this.repositoryOwner().rootReadWake;} set rootReadWake(value){this.repositoryOwner().rootReadWake=value;}
   get rootDeferred(){return this.repositoryOwner().rootDeferred;} set rootDeferred(value){this.repositoryOwner().rootDeferred=value;}
   get pullDeferrals(){return this.repositoryOwner().pullDeferrals;} set pullDeferrals(value){this.repositoryOwner().pullDeferrals=value;}
-  get pullRechecks(){return this.repositoryOwner().pullRechecks;} set pullRechecks(value){this.repositoryOwner().pullRechecks=value;}
   get checksReadDeferral(){return this.repositoryOwner().checksReadDeferral;} set checksReadDeferral(value){this.repositoryOwner().checksReadDeferral=value;}
   get relatedReadDeferral(){return this.repositoryOwner().relatedReadDeferral;} set relatedReadDeferral(value){this.repositoryOwner().relatedReadDeferral=value;}
   get readScopeSince(){return this.repositoryOwner().readScopeSince;} set readScopeSince(value){this.repositoryOwner().readScopeSince=value;}
@@ -364,13 +360,12 @@ export default class Changes extends View {
     if(this.entryVerify){this.entryRefreshing=true;this.entryAttempted=false;}
     this.refresh(cx,notify);this.loadPulls(this.view,cx,true,notify);
   }
-  repositoryOnline(f) {if(!this.on)return true;try{return machinesOf(f).some(m=>m.name===this.on && m.layout==='ready');}catch{return false;}}
+  repositoryOnline(f) {return this.repositoryOwner().online(f);}
 
   // A restored root belongs to the cached presentation, not this destination.
-  entryRootPending() {return this.entryVerify && (this.loading || !this.entryRootReady);}
+  entryRootPending() {return this.repositoryOwner().rootPending();}
 
   rememberRepository() {this.repositoryOwner().remember();}
-  repositorySnapshot() {return this.repositoryOwner().snapshot();}
   commitRepository() {return this.repositoryOwner().commit();}
 
   sourceCurrent(source) {
@@ -379,8 +374,6 @@ export default class Changes extends View {
     return context?.scope===source.scope && (context.machine??null)===(source.machine??null)
       && (context.presentationGeneration??0)===(source.providerGeneration??0);
   }
-
-  restoreRepository(target,name) {this.repositoryOwner().restore(target,name);}
 
   resetRepository(options={}) {
     this.repositoryOwner().reset(options);this.checksFallback?.stop();this.refreshDemand=null;
@@ -2026,7 +2019,7 @@ export default class Changes extends View {
     });
   }
 
-  // Background discovery alone is deferred until the controller-turn migration.
+  // Coalesce background discovery behind current-context lifecycle turns.
   scheduleDiscovery(cx) {
     const turn=this.discoveryTurn={};
     cx.spawn?.(async view=>{

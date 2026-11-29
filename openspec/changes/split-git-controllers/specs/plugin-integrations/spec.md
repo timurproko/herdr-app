@@ -2,66 +2,56 @@
 
 ## ADDED Requirements
 
-### Requirement: Git read admission and feedback are coherent
-Git SHALL expose a context-qualified presentation in which pending read admission and its existing busy feedback agree before content is shown. Deferring transport SHALL NOT introduce an enabled Refresh frame, discard compatible last-good content, or change cold versus warm loading policy.
+### Requirement: Ordinary Git entry publishes coherent repository feedback
+An ordinary Git entry SHALL project qualified repository facts and existing cold/warm feedback coherently before deferred context admission. Its first unadmitted destination frame SHALL show busy, disabled Refresh rather than an idle control or incompatible content. Once admitted, existing interruptible Refresh and read recovery behavior SHALL remain intact.
 
 #### Scenario: Folder changes before deferred work starts
-- **WHEN** the selected folder changes while Git is shown and its new root or page request has not reached transport
-- **THEN** the first applicable frame already has the existing disabled Refresh and correct context-specific loading presentation
-- **AND** no old request authorizes new-context content or actions, and an authoritative non-repository result retains the existing hidden Refresh policy
+- **WHEN** a shown ordinary Git panel first observes a different folder or machine before its controller context is admitted
+- **THEN** its frame shows compatible display-only cached facts or the existing cold loading presentation, with busy disabled Refresh
+- **AND** old requests authorize neither new-context publication nor actions, and an authoritative non-repository result hides Refresh
 
-#### Scenario: Association changes in an already painted folder
-- **WHEN** the destination footer and then an older linked PR remain unresolved during same-folder navigation
-- **THEN** the exact previously painted list and pin, including an unpinned source, remain coherent until final association, actionable failure or authoritative absence
-- **AND** no intermediate destination tab or branch fallback changes the pin and no extra group read bypasses saved disclosure
+#### Scenario: A single ordinary mismatch render eventually completes
+- **WHEN** ordinary native identity changes and entry renders once before that context has a controller publication
+- **THEN** its pure catching-up projection records one coalesced turn request without admitting reads or mutating the repository owner during construction
+- **AND** the turn yields, follows current native identity and completes required reads/publication without another render; repeated mismatch frames do not duplicate the queued turn
 
-#### Scenario: Read sources overlap
-- **WHEN** manual, page, targeted, webhook, disclosure or safety demand overlaps an admitted request
-- **THEN** existing single-flight, quiet-refusal, retry, cadence and pagination behavior remains intact
-- **AND** busy feedback and retained content reflect the admitted work without a one-frame idle gap
+#### Scenario: Admitted Refresh replaces stale work
+- **WHEN** a warm admitted repository is loading, folded sections coexist with expanded sections, or an earlier native read is abandoned
+- **THEN** existing fresh manual replacement, bootstrap-before-saved-folds, expanded-section progress, single-flight and recovery behavior remain available
+- **AND** manual supersession does not erase compatible warm publications or strand another tab's context-qualified actionable retry
 
-### Requirement: Consuming Git presentation has no controller effects
-Builders SHALL consume prepared facts without read demand, controller mutation, persistence, notifications or per-row live authority lookups. Native entry SHALL allow only unchanged frame-recovery instrumentation and one coalesced controller-turn request on folder/agent/machine/tab mismatch. Admission, reads, notices, retiming and provider demand SHALL run later. Mismatch frames SHALL use a pure busy catching-up projection.
-
-#### Scenario: Repeated ordinary and coordinator consumption
-- **WHEN** the same prepared ordinary or coordinator presentation is drawn repeatedly with unchanged theme and geometry
-- **THEN** controller revisions, immutable facts, read demand, storage and notification counts remain unchanged
-- **AND** elements and inert action bindings are constructed afresh without caching native trees
-
-#### Scenario: A single mismatch render eventually completes
-- **WHEN** live context changes and the native entry renders once before any controller publication for that context
-- **THEN** the frame projects catching-up feedback without enabled Refresh or incompatible content, and records only one coalesced controller-turn request
-- **AND** that turn completes the required reads and publication without requiring another render, duplicate mismatch frames do not duplicate turns, and no read admission or other controller effect occurs inside render; unchanged frame-recovery instrumentation remains the only other allowed effect category
-
-#### Scenario: Selected remote repository
-- **WHEN** an ordinary frame selects a ready remote machine and evaluates synchronous webhook eligibility
-- **THEN** it uses the same captured machine availability as the rest of that frame, without a second live machine enumeration
-- **AND** later dispatch, publication and activated actions revalidate live availability rather than borrowing frame facts
-
-### Requirement: Published Git values remain stable and non-authoritative
-A published Git repository or selection value SHALL remain unchanged when later reads, selection changes or retiming occur. Compatible replacement values SHALL publish atomically. Published presentation SHALL contain no credentials, native handles or authority-bearing callbacks and SHALL NOT authorize reads, focus or writes after identity or generation revocation.
-
-#### Scenario: An old publication is still retained
-- **WHEN** a consumer retains a publication while new PR facts, counts, paging, association or relative-time facts arrive
-- **THEN** the retained value and its nested values remain unchanged and the replacement contains a coherent revision
-- **AND** bounded session-only retention and existing geometry lifetimes are preserved without introducing persistent PR inventory
-
-#### Scenario: Passive provider identity is captured
-- **WHEN** native entry captures provider display identity from its native input snapshot
-- **THEN** the capture starts no work, records no runtime verification witness and cannot turn a completed stored token into read or action authority
-- **AND** source qualification remains provider-owned, while later live APIs reject display-only contributions and do not accept a prepared-native override
+### Requirement: Git selection and repository inventory have independent lifetimes
+Selected-agent association SHALL be qualified independently of repository inventory. Changing terminal, held selection or same-address runtime/session identity SHALL NOT reset compatible repository pages, counts or cursors. Earlier footer replies and deadlines SHALL NOT resolve a replacement selection, and cached association hints SHALL NOT rewrite measured repository branch facts.
 
 #### Scenario: A terminal is replaced at the same address
-- **WHEN** the selected terminal keeps its address and folder but its reported runtime/session or owning PR identity changes
-- **THEN** earlier footer replies, deadlines and targeted-read leases cannot resolve the replacement selection
-- **AND** the independent selection publication and existing inventory lifetime remain separate
+- **WHEN** the terminal retains its address/folder but its runtime/session or owning PR identity changes
+- **THEN** earlier association replies and targeted-read leases cannot resolve that replacement
+- **AND** compatible inventory retains its independent lifetime while selection follows existing label/footer, explicit-tab and shown-tab-first branch precedence
+
+#### Scenario: Association remains unresolved in an already painted folder
+- **WHEN** same-folder navigation waits for its destination footer and then an older linked PR
+- **THEN** the actual previously painted rows and exact pin, including a no-pin source, remain coherent until scoped replacement or authoritative absence is available
+- **AND** a speculative destination fallback does not replace the accepted layout or authorize extra group reads
 
 #### Scenario: An attempted pin layout never paints
-- **WHEN** a different pin is built but its containing frame is discarded before native layout, and another association then becomes unresolved
-- **THEN** retention uses the actual last native post-layout receipt, including a no-pin source, rather than the discarded pin
-- **AND** same-height row reordering and cold retirement are acknowledged outside builders without another inventory or measurement subtree
+- **WHEN** a different pin is built but its containing frame is discarded before native layout, and another association becomes unresolved
+- **THEN** retention uses the last accepted native layout rather than the discarded pin
+- **AND** same-height reorder and cold retirement use existing post-layout evidence without an additional measurement subtree or inventory
 
-#### Scenario: Frame construction aborts
-- **WHEN** frame construction is interrupted without JavaScript cleanup and the selected folder, machine, terminal or enable generation changes
-- **THEN** subsequent callbacks and asynchronous guards use current identity, not the interrupted frame
-- **AND** existing native failure diagnostics and the bounded recovery policy remain intact
+### Requirement: Published Git values remain stable and non-authoritative
+Published repository and selection values SHALL remain unchanged through later reads, selection changes and retiming; compatible replacements SHALL be coherent. Publications SHALL contain no credentials, native handles or authority-bearing callbacks. Display-only facts SHALL NOT authorize reads, focus or writes after scope, identity or generation revocation.
+
+#### Scenario: An old publication is retained
+- **WHEN** a consumer retains a publication while PR facts, counts, paging, association or relative-time values change
+- **THEN** that value and its nested records remain unchanged while its replacement represents a coherent revision
+- **AND** existing bounded session retention and geometry lifetimes remain intact without persistent PR inventory
+
+#### Scenario: Passive provider identity is captured
+- **WHEN** entry captures cached/provider display identity using a native input snapshot
+- **THEN** capture starts no work, persists no state, records no verification witness and does not promote a stored token into authority
+- **AND** live read/action APIs reject display-only contributions and caller-provided prepared-native authority overrides
+
+#### Scenario: A frame aborts before identity changes
+- **WHEN** construction is interrupted without JavaScript cleanup and folder, machine, terminal or plugin generation subsequently changes
+- **THEN** deferred read guards and actions resolve current identity rather than borrowing the interrupted frame
+- **AND** existing native failure diagnostics and bounded recovery remain intact

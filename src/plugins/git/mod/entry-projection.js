@@ -40,8 +40,12 @@ export function projectRepositoryEntry({target,view,current,context,saved,associ
   let shownRows=retain?retained.rows:rows;
   if(!retain&&associated&&!shownRows.some(pr=>pr.number===associated.number)&&inView(associated,view))shownRows=[...shownRows,associated];
   const pinned=retain?retained.pinned??null:error&&pending?null:shownRows.find(pr=>number!=null?pr.number===number:Boolean(association?.branch&&pr.headRefName===association.branch))??null;
-  const cold=Boolean(target.cwd)&&!error&&!retain&&(!repo||pending||!shownRows.length&&(source?.pulls?.[view]===null||!source?.root));
-  const quiet=Boolean(!error&&repo&&folded&&source?.pulls?.[view]===null&&selectedKnown&&knownNumber&&!inView(associated,view));
+  // A quiet root refusal is uncertainty, not loss of a qualified warm cache.
+  // Match the established recovery path while leaving association unresolved.
+  const deferredRoot=Boolean(sameFolder&&source?.committed&&source?.deferrals?.root&&source?.pulls?.[view]!==null);
+  const cold=Boolean(target.cwd)&&!error&&!retain&&(!repo||pending&&!deferredRoot||!shownRows.length&&(source?.pulls?.[view]===null||!source?.root));
+  const bootstrap=source&&['open','closed'].every(state=>source.pulls?.[state]===null);
+  const quiet=Boolean(!bootstrap&&!error&&repo&&folded&&source?.pulls?.[view]===null&&selectedKnown&&knownNumber&&!inView(associated,view));
   const visible=quiet?EMPTY:cold?EMPTY:shownRows;
   const repository=repo?{
     ...source,displayOnly:catchingUp,on:target.on??null,context:scope,
@@ -49,8 +53,8 @@ export function projectRepositoryEntry({target,view,current,context,saved,associ
     seed:Boolean(source.seed),seedTabs:source.seedTabs??{open:Boolean(source.seed),closed:Boolean(source.seed)},
     errors:sameFolder?source.errors??{root:null,pulls:{open:null,closed:null},page:null}:{root:null,pulls:{open:null,closed:null},page:null},
   }:null;
-  return value({context:scope,identity:{...target},repository,rows:visible,pinned:visible.length?pinned:null,
-    retained:retain,motion:Boolean(handoff?.motion),catchingUp,cold:cold&&!quiet,mask:Boolean(target.cwd&&pending&&!retain&&!error),quiet,
+  return value({context:scope,identity:{...target},repository,rows:visible,pinned:visible.length&&!(deferredRoot&&pending&&!retain)?pinned:null,
+    retained:retain,motion:Boolean(handoff?.motion),catchingUp,cold:cold&&!quiet,mask:Boolean(target.cwd&&pending&&!retain&&!error&&!deferredRoot),quiet,
     selectedNumber:selectedKnown&&associated&&inView(associated,view)?associated.number:null,associationResolved:selectedKnown,
     busy:Boolean(catchingUp||current?.work?.root||current?.work?.page),error,rootError:sameFolder?source?.errors?.root??null:null,
     // A mere same-folder association wake does not invent server activity.

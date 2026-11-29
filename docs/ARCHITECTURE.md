@@ -670,8 +670,10 @@ approval, first implementation and the first requested-changes transition.
 
 ### Controller-split entry adapter contract
 
-The approved split permits exactly two named render-effect categories: unchanged
-frame-recovery instrumentation and one native entry wake. Instrumentation writes
+The delivered two-owner boundary permits two effect categories at ordinary
+repository entry: unchanged frame-recovery instrumentation and one native entry wake.
+It does not claim whole-panel effect freedom; coordinator, row and geometry
+preparation retain their existing active paths. Instrumentation writes
 and clears attempted-frame/component/retry markers and registers one deferred
 incomplete-frame check arming the existing single 64ms retry; it is not controller
 work. The entry wake compares live folder/agent/machine/tab identity with the
@@ -687,15 +689,16 @@ Cached destination facts require the existing canonical name and provider scope,
 machine and generation; they are not permission to read. Unresolved same-folder
 association instead retains the actually painted list and exact pin/no-pin.
 Existing verified click-motion handoff is separate, not general cross-worktree
-retention. The projection is pure; complete builder purity is a later split gate. The controller must finish reads/publication after a single mismatch
+retention. The projection is pure; complete builder purity is explicitly deferred
+outside this change (see [the follow-up handoff](GIT-CONTROLLER-FOLLOWUP.md)). The controller must finish reads/publication after a single mismatch
 render, without relying on a second render to advance demand. Neither a new poller
 nor changes to `sidebar-refresh` orchestration are permitted. `git-entry-adapter`
 covers the isolated wake/projection contract. `git-entry-turn` also exercises the
 actual ordinary panel: duplicate frames coalesce, queued work follows current
 native identity, repository owners cannot mutate in render, and completion hooks
 finish root/branch/canonical/page publication without a second render. Coordinator
-lifecycle preparation and complete ordinary/coordinator builder purity remain
-later gates, not claims made by this repository-entry checkpoint.
+lifecycle preparation and complete ordinary/coordinator builder purity are
+outside the owner's approved repository/selection delivery.
 
 `plugins/git/mod/repository-controller.js` now owns ordinary repository state,
 root/branch IO, fact ordering and qualified reset/restore. `repository-pages.js`
@@ -706,12 +709,15 @@ owned value when loaded. `snapshot-values.js` copies/freezes newly owned records
 outside rendering; pure selectors only recognize those records for structural
 sharing. Controller-owned retiming adopts immutable rows too, so retained
 references cannot change after page, time/error or busy updates. Restore consumes facts but never restores another
-request's busy/error state as authority. This is an intermediate extraction:
-main still has named migration accessors and coordinator/render-geometry
-preparation, which must be removed at the lifecycle and pure-consumer switches.
+request's busy/error state as authority. Main retains used forwarding APIs for
+its active action/read/render integration; they own no duplicate state. Unused
+aliases and the superseded prototype catch-up helper have been removed. Existing
+coordinator/render-geometry preparation is deliberately retained, not an optional
+half-migrated implementation.
 Ordinary root/page/association/notice/check reconciliation now runs in lifecycle
 turns. Its narrow native-context capability adapter queues a successor after real
-async completions, without another transport queue or a new poller. It is not the completed controller split.
+async completions, without another transport queue or a new poller. This completes
+the approved two-owner scope, not the broader renderer/lifecycle separation.
 
 `selection-controller.js` independently owns selected/held association identity,
 label/cache/footer resolution, selected-PR intent and immutable publications. Its
@@ -741,7 +747,7 @@ qualified by repository/context/tab/generation, and close rejects late callbacks
 Domain reset does not pretend a different layout was painted. A verified motion
 handoff can rebase the identical visible receipt with its existing native content
 identity and scroll measurements intact; it does not remount the content. Complete geometry
-and coordinator preparation extraction are still later gates.
+and coordinator preparation extraction are deferred to a fresh planned task.
 
 Provider identity input remains provider-owned. The registry's passive
 `pluginPullPresentations` batch reuses captured native collections and returns

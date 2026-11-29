@@ -3,7 +3,7 @@
 import {exec} from './host.js';
 import {location} from './location.js';
 import {sidebarPanelEnabled} from './plugins.js';
-import {REPO_ARGS,countArgs,parseCounts,pullError,repositoryRead,repositoryFailure,quietRead,retryRead,readPullPage} from './pulls.js';
+import {REPO_ARGS,countArgs,parseCounts,repositoryRead,repositoryFailure,quietRead,retryRead,readPullPage} from './pulls.js';
 const VIEWS=['open','closed'];
 const key=()=>{const {cwd,on}=location();return JSON.stringify([cwd,on]);};
 
