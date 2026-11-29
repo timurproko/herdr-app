@@ -10,7 +10,7 @@ import { KIT, descriptionHint, badge, statusText, workingStatus, statusRail, act
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
 import { machinePicker } from './machine-picker.js';
-import { editorActionButton } from './modal-layout.js';
+import { M, editorActionButton } from './modal-layout.js';
 import { folderBrowser, openBrowser, closeBrowser } from './folder-browser.js';
 import {spaces,panes,terminals,focused,settings} from './host.js';
 import {spaceDirectory} from './directory.js';
@@ -1037,6 +1037,8 @@ function settingsBlock(view, t, plugin) {
 export function pluginPage(owner, t, page) {
   const scope = page.machine ? owner.settingsMachine ?? null : null;
   const act = (field, value) => (_e, cx) => {
+    // A grouped field's switch is inside its disclosure header, but is an independent action.
+    if (field.checkboxGroups) cx.stop_propagation();
     if ((page.machine ? owner.settingsMachine ?? null : null) !== scope || page.enabled?.() === false) return;
     if(field.checkboxGroups&&value===true)owner.pageCheckboxFolds?.delete(JSON.stringify([page.id,field.key,scope]));
     field.set(scope, value, cx); cx.notify();
@@ -1045,11 +1047,16 @@ export function pluginPage(owner, t, page) {
     .child(owner.heading(t, page.title, page.about))
     .children(page.fields.map((field, index) => {
       const id = `st-${page.id}-${field.key}`, value = field.get(scope);
+      const body=field.checkboxGroups, last=index===page.fields.length-1;
       const widget = field.type === 'toggle' ? owner.toggle(t, id, value, act(field, !value))
         : choice(t, id, field.options, value, (v, cx) => act(field, v)(null, cx));
-      const row=owner.row(t, field.label, field.about, widget, index === page.fields.length - 1);
-      const body=field.checkboxGroups;
-      if(!body||!value)return row;
+      const switchControl=body?div().id(`${id}-switch`).flex_none().role('button').tab_index(0)
+        .accessibility_label(`${field.label}, ${value?'on':'off'}`).focus(e=>e.bg(t.hover))
+        .on_mouse_down('left',(_e,cx)=>cx.stop_propagation())
+        .on_click(act(field,!value))
+        .on_key_down((e,cx)=>{if(['enter','space',' '].includes(e.key))act(field,!value)(e,cx);})
+        .child(widget):widget;
+      if(!body||!value)return owner.row(t,field.label,field.about,switchControl,last);
       const groups=body.groups(scope),selected=body.selected(scope),foldKey=JSON.stringify([page.id,field.key,scope]);
       const open=!(owner.pageCheckboxFolds??=new Set()).has(foldKey);
       const current=()=>page.enabled?.()!==false&&(page.machine?owner.settingsMachine??null:null)===scope&&field.get(scope);
@@ -1061,13 +1068,16 @@ export function pluginPage(owner, t, page) {
           .bg(selected.includes(option.key)?t.solid:'#00000000').flex().items_center().justify_center()
           .when(selected.includes(option.key),e=>e.child(svg(I('check')).size(10).text_color(t.solid_foreground))))
         .child(div().child(option.label));
-      const contents=()=>v_flex().gap(10).children(groups.map(group=>v_flex().gap(6)
+      const contents=()=>v_flex().gap(10).children(groups.map(group=>v_flex().id(`${id}-group-${group.id}`).gap(6)
         .child(div().text_size(U.font).child(group.label))
-        .children(group.groups.map(account=>v_flex().gap(4)
+        .children(group.groups.map(account=>v_flex().id(`${id}-account-${account.id}`).pl(U.gutter).gap(4)
           .child(div().text_size(U.meta).text_color(t.muted).child(account.label))
-          .children(account.options.map(check))))));
-      return v_flex().child(row).child(collapsible(t,{id:`${id}-resets`,title:body.title,open,chevron:'end',on:t.background,
-        onToggle:(_e,cx)=>{if(!current())return;open?owner.pageCheckboxFolds.add(foldKey):owner.pageCheckboxFolds.delete(foldKey);cx.notify();}},contents));
+          .child(v_flex().id(`${id}-options-${account.id}`).pl(U.gutter).gap(4).children(account.options.map(check)))))));
+      return v_flex().id(`${id}-row`).w_full().when(!last,e=>e.border_b(1).border_color(t.border))
+        .child(collapsible(t,{id:`${id}-resets`,title:field.label,open,chevron:'end',on:t.background,
+          height:M.rowMin,keyboard:true,trailing:switchControl,
+          label:`${field.label}, ${open?'expanded. Collapse':'collapsed. Expand'}`,
+          onToggle:(_e,cx)=>{if(!current())return;open?owner.pageCheckboxFolds.add(foldKey):owner.pageCheckboxFolds.delete(foldKey);cx.notify();}},contents));
     }));
 }
 
