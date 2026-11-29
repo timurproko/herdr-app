@@ -164,13 +164,13 @@ export class GitReads {
       this.recordDiagnostic(diagnostic,'cooldown-skip',error);throw error;
     }
     const failureScope=this.failureScope(repository,options),deferred=()=>{const error=this.cooldowns.get(failureScope);return error?.retryAt>this.now()?Object.assign(new Error('Git read deferred'),error,{quietCause:'cooldown'}):null;};
-    const skipped=deferred();if(skipped){this.recordDiagnostic(diagnostic,'cooldown-skip',skipped);throw skipped;}
+    const skipped=!bypass&&deferred();if(skipped){this.recordDiagnostic(diagnostic,'cooldown-skip',skipped);throw skipped;}
     const scope=repository?JSON.stringify([this.route(options),repository.toLowerCase()]):null,previous=scope?this.tails.get(scope):null;
     const job=(async()=>{
       if(previous)await previous.catch(()=>{});
       if(state.until>this.now() && !bypass)throw Object.assign(new Error('GitHub read deferred'),{kind:'rate',quiet:true,quietCause:'cooldown',retryAt:state.until});
       if(!current())throw obsoleteRead('request-retired',this.now());
-      if(deferred())throw deferred();
+      if(!bypass && deferred())throw deferred();
       this.recordDiagnostic(diagnostic,'reading');
       const admitted=state.version??0;let result;
       try{result=await run(current);}catch(error){throw this.defer(error,key,repository,options)??error;}

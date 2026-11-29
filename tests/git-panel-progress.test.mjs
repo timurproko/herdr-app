@@ -40,7 +40,7 @@ async function fixture({collapsed=false,coordinator=true,admit=read=>read()}={})
   },timer:{after(ms,fn){const timer={at:now+ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;},every(){}}};
   const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
   const render=()=>h.render(()=>p.renderPanel(cx));
-  const advance=async ms=>{now+=ms;const due=timers.filter(timer=>!timer.cancelled&&timer.at<=now);for(const timer of due){timer.cancelled=true;timer.fn(cx);}await drain();};
+  const advance=async (ms,{settle=true}={})=>{now+=ms;const due=timers.filter(timer=>!timer.cancelled&&timer.at<=now);for(const timer of due){timer.cancelled=true;timer.fn(cx);}if(settle)await drain();};
   const fold=repo=>{folds.toggle(repo);p.invalidateDisclosure(cx);};
   return {...h,p,cx,data,calls,folds,tasks,timers,context,links,render,drain,advance,fold,hold:when=>hold={when},event:repo=>webhook.onChange({repository:repo},cx),setFailure:value=>failure=value,setGeneration:value=>generation=value,setShown:value=>shown=value,setEnabled:value=>enabled=value};
 }

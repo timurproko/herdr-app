@@ -1,5 +1,23 @@
 # Testing the repository split
 
+## Warm Git retry abandonment recovery
+
+`node --experimental-vm-modules tests/git-warm-retry-recovery.test.mjs` reproduces
+warm rows → timed-out reads → prolonged Retrying → abandoned native retry task
+whose promise never settles → healthy changed checklist facts. Before the fix,
+coordinator lease retirement set `dirty=false` with no retry deadline and retained
+the old outage deferral: healthy GitHub never received a replacement list read.
+Retirement now clears that obsolete deferral and uses the existing guarded
+10-second recheck. Real exec-admission accounting stays held until native settlement;
+automatic replacement publishes fresh facts and rejects late retired replies.
+The same test covers ordinary recovery, no-hover visible/usable header Refresh and
+manual transient-cooldown bypass (previously bypassed only rate cooldown, and so a
+manual click could perform no actual read). Only one bounded manual bypass is used;
+automatic deadlines, folds and context authority remain unchanged. Existing transient,
+bootstrap, busy-refresh and recovered-outage fixtures retain sibling and retirement
+coverage. This is a deterministic synthetic reproduction, not observation of the
+owner's desktop or proof that this was their exact runtime chain.
+
 ## Busy Git Refresh
 
 `node --experimental-vm-modules tests/git-busy-refresh.test.mjs` holds actual ordinary

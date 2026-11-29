@@ -2,11 +2,11 @@
 
 ## 1. Git recovers from timed-out or abandoned warm reads
 
-- [ ] 1.1 Add a failing regression using the real shown coordinator controller, a previously published PR list, fake time and a timeout/abandoned task followed by healthy changed checklist facts; record the demonstrated failure chain and distinguish it from the unobservable owner desktop incident.
-- [ ] 1.2 Repair only the demonstrated retry/lease/publication path; the new regression must prove a scheduled or in-flight retry whenever Retrying is shown, automatic fresh-row publication and applicable notice clearing on first success, with no indefinitely latched rows.
-- [ ] 1.3 Keep header Refresh visibly available through shown eligible repository busy/outage states; pointer and keyboard tests must prove an actual fresh read, single latest busy replacement and no cache-only repaint or stale late publication.
-- [ ] 1.4 Cover ordinary and coordinator recovery, late abandoned replies, sibling failure isolation and hidden/disabled/folded/context retirement using focused real-controller fixtures; preserve native reservation accounting and run the relevant transient, bootstrap, recovered-outage and busy-refresh tests with node --experimental-vm-modules.
-- [ ] 1.5 Document the actual reproduced cause, limits and targeted command results in testing guidance; commit and push this first outcome and tick its PR checkbox immediately after targeted checks pass, before editing the remaining UI outcomes.
+- [x] 1.1 Add a failing regression using the real shown coordinator controller, a previously published PR list, fake time and a timeout/abandoned task followed by healthy changed checklist facts; record the demonstrated failure chain and distinguish it from the unobservable owner desktop incident.
+- [x] 1.2 Repair only the demonstrated retry/lease/publication path; the new regression must prove a scheduled or in-flight retry whenever Retrying is shown, automatic fresh-row publication and applicable notice clearing on first success, with no indefinitely latched rows.
+- [x] 1.3 Keep header Refresh visibly available through shown eligible repository busy/outage states; pointer and keyboard tests must prove an actual fresh read, single latest busy replacement and no cache-only repaint or stale late publication.
+- [x] 1.4 Cover ordinary and coordinator recovery, late abandoned replies, sibling failure isolation and hidden/disabled/folded/context retirement using focused real-controller fixtures; preserve native reservation accounting and run the relevant transient, bootstrap, recovered-outage and busy-refresh tests with node --experimental-vm-modules.
+- [x] 1.5 Document the actual reproduced cause, limits and targeted command results in testing guidance; commit and push this first outcome and tick its PR checkbox immediately after targeted checks pass, before editing the remaining UI outcomes.
 
 ## 2. Automatic reset reads as one clearly grouped setting
 

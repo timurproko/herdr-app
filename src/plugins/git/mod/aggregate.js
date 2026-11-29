@@ -241,11 +241,12 @@ export class AggregatePulls {
   refresh(cx) {pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true});this.readRevision=(this.readRevision??0)+1;this.manualRead={remaining:1,expires:Date.now()+30000,fresh:true};this.readWake=null;this.invalidate();this.pump(cx);}
   pump(cx,snapshot) {
     // A native deadline can abandon JS finally. Retire completed task leases
-    // with actionable feedback, never a cold Loading state without live work.
+    // and schedule the existing guarded recheck. Leaving dirty=false without
+    // a deadline stranded warm rows (and their old Retrying deferral) forever.
     let retired=false;
     for(const [key,token]of this.pending)if(token.task?.is_done?.()) {
       token.retired=true;retired=true;this.pending.delete(key);const entry=this.entries.get(key);
-      if(entry){entry.dirty=false;entry.error={kind:'read',message:'Pull request read interrupted; refresh to retry'};}
+      if(entry){entry.dirty=false;entry.deferred=null;entry.error={kind:'read',message:'Pull request read interrupted; refresh to retry'};entry.failureRetryAt=Date.now()+READ_RECHECK_INTERVAL;}
     }
     // Only domain/subscriber leases retire. Native execution reservations stay
     // owned by the facade until dispatched work settles or its lease expires.
@@ -269,7 +270,7 @@ export class AggregatePulls {
     for(const [key,entry]of this.entries) {
       if(!entry.dirty || !this.readable(entry) || this.pending.has(key))continue;
       const manual=this.manualRead?.remaining>0 && (this.manualRead.expires==null || this.manualRead.expires>=Date.now());
-      if(entry.deferred?.retryAt>Date.now() && !(manual&&entry.deferred.kind==='rate'))continue;
+      if(entry.deferred?.retryAt>Date.now() && !manual)continue;
       const missingAt=missingPulls.get(key);
       if(missingAt!==undefined && (!liveLink(entry.link) || Date.now()-missingAt<MISSING_LIVE_MS)) {
         entry.pr=null;entry.error=null;entry.missing=true;entry.dirty=false;continue;
