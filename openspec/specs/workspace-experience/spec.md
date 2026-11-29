@@ -774,7 +774,7 @@ Customization-owned sidebar and pane header-type rows SHALL derive trailing slot
 - **THEN** their rightmost glyph centres have the same inset from their respective panel inner edges
 - **AND** Files and Git header Close, Git bulk disclosure and repository disclosures use that same inset
 - **AND** the customization-owned workspace brand header and shared modal title rows derive their trailing icon placement from that definition too, while modal body margins and heights remain unchanged
-- **AND** a Git stage's right edge lies on that icon axis, not on a separately chosen list-padding edge
+- **AND** Git stages use a local derived exception that halves the stage-to-row-right-edge gap rather than ending on the icon axis, without moving any header control
 - **AND** adjacent tools and numeric controls derive their placement from the same shared spacing, without changing counts, ordering, actions, hover/focus/busy treatments or hit-target sizes
 
 #### Scenario: Compact and expanded layouts
@@ -785,7 +785,8 @@ Customization-owned sidebar and pane header-type rows SHALL derive trailing slot
 
 #### Scenario: One adjustment reaches every consumer
 - **WHEN** only the shared trailing inset or spacing is changed
-- **THEN** complete-renderer geometry for each sidebar heading, machine, connected-space, agent group, Git header/tab/repository/stage, pane header, workspace brand header and shared modal header changes by the derived common amount
+- **THEN** complete-renderer geometry for each sidebar heading, machine, connected-space, agent group, Git header/tab/repository, pane header, workspace brand header and shared modal header changes by the derived common amount
+- **AND** the Git stage trailing inset derives its reduced-gap exception locally without replacing or changing that shared definition
 - **AND** nested gutters and differently sized 24px/28px targets cannot retain independent hardcoded centre lines
 - **AND** borders and outer highlight gutters do not change
 

@@ -1,5 +1,38 @@
 # Testing the repository split
 
+## Busy Git Refresh
+
+`node --experimental-vm-modules tests/git-busy-refresh.test.mjs` holds actual ordinary
+and coordinator reads, activates Refresh repeatedly by pointer and Enter, and proves
+one fresh replacement, rejected old publication, retained warm rows and hidden-demand
+retirement. `git-refresh-recovery.test.mjs` covers failed cold Open followed by
+successful Closed manual Refresh and automatic Open recovery, plus the reverse;
+plugin-generation and context retirement still reject obsolete rechecks.
+`exec-capacity.test.mjs` also supersedes a real read waiting on the shared
+admission helper: no duplicate refusal flood or raw capacity error, and ledger leases
+release after the replacement. `sidebar-refresh` retains single-current-request error
+coverage; `refresh-feedback` checks unchanged defaults for other consumers.
+
+## Independent Git section progress
+
+`node --experimental-vm-modules tests/git-panel-progress.test.mjs` drives the shown
+coordinator's real render/event/manual/safety lifecycle with one folded and one
+expanded repository. It holds a dispatched folded read while expanded facts finish
+and asserts the expanded publication and busy latch settle without that reply.
+It also covers mutable facts, new/merged membership and prompt unfolding. This is
+synthetic controller/render proof, not native pixels or a live GitHub session.
+
+`node --experimental-vm-modules tests/git-panel-bootstrap.test.mjs` covers saved
+all-collapsed/mixed ordinary and coordinator startup, disabled pointer/keyboard
+bulk disclosure, real header/count publication, transient/actionable retry recovery,
+abandoned native Tasks and hidden/disabled retirement. The abandoned-task case
+uses the real exec-admission helper and leaves the old native promise unresolved
+until after Refresh dispatches and publishes. It asserts the abandoned subscriber
+and GitReads queue lease retire while its native reservation remains held, then
+checks late cleanup preserves replacement facts. Old cold no-read assertions
+in `git-quiet-collapsed` and `git-loading-line` now assert bounded bootstrap instead;
+initialized collapsed-group and selected-pin quieting assertions remain.
+
 ## Transient Git reads and sanitized notices
 
 Run `node --experimental-vm-modules tests/git-transient-reads.test.mjs`,
@@ -56,11 +89,16 @@ keys, saved selections or applicability. After `npm run build`,
 `node dist/scripts/usage-summary.test.mjs` compares dialog names and accessible reset
 actions with Settings choices for known/unknown names and single/multiple credits
 on local/remote machines, retaining the existing row geometry.
-`node --experimental-vm-modules tests/usage-settings-layout.test.mjs` loads the real generic renderer and shared collapsible/chevron helpers with inert
-native elements. It covers provider/account/checkbox nesting, one checkbox per type,
-off/collapsed/expanded states, absence of the second heading and interior divider,
-shared trailing geometry, fold memory, native checkbox callbacks, stale-context
-refusals and independent pointer/Enter/Space switch and disclosure actions.
+`node --experimental-vm-modules tests/usage-settings-layout.test.mjs`
+loads the real generic renderer and exact Plugins `disclosure()` wrapper with inert
+native elements. It covers ordinary switch-row parity, off/on-collapsed/on-expanded
+states, shared header/panel/measurement geometry, independent provider/machine folds,
+off/on memory, hidden disabled checkbox Tab targets, native checkbox callbacks,
+stale-context refusals and independent pointer/Enter/Space switch and group actions.
+It also checks the real `fieldRow()` account layout, stacked right-side checkboxes,
+100%/130% title/trailing anchors including long email, selected-type summaries,
+duplicate grants, unchecked new types, the Fable reset alias and one/both empty or
+unavailable providers.
 These are synthetic structural/event checks, not native pixels or a screen-reader
 session. Existing `usage-plugin.test.mjs` and `usage-auto-reset.test.mjs` remain the
 focused lifecycle and spending-safety fixtures (use the same VM flag).
@@ -185,9 +223,17 @@ builders. Original render-budget and agent-link assertions remain unchanged.
 
 ## Shared header trailing-column geometry
 
+`node --experimental-vm-modules tests/git-stage-trailing-gap.test.mjs` proves the
+full-panel 13px-to-6.5px stage gap in 72 ordinary/coordinator/pinned/ghost cases at
+100%/130% and 280/390/480px widths. It also asserts unchanged common chip widths,
+74px rows and header axes. Stage-bearing strips move their preceding unmanaged
+pills with them; unmanaged-only strip alignment retains its existing guards in
+`git-right-edge`. This is deterministic render-tree geometry, not native pixel proof.
+
 `node --experimental-vm-modules tests/header-trailing-column.test.mjs` mounts the
 actual UI helpers and complete ordinary/coordinator Git panel at 100%/130%. It
-compares Close/bulk/repository icon centres with stage right edges, and mounts
+compares unchanged Close/bulk/repository icon centres and the stage's derived
+half-gap exception, and mounts
 actual Files, Spaces/Agents (compact/expanded, folded/open), terminal/agent/Start/file
 pane variants, workspace brand and shared modal headers. It mutates only TRAILING's
 inset/gap and proves each named consumer follows without changing its hit size. `git-right-edge` and `git-row-geometry` retain independent
@@ -531,7 +577,8 @@ plus the cold ordinary/coordinator
 Loading, equal message placement at 100%/130%, no simultaneous repository headers
 or moving line, warm/background/verification/safety line activity, overlap,
 completion, cooldown and retired callbacks. Folded cold failures stay visible.
-Refresh remains static during its 600ms disabled feedback; other panels are unchanged.
+Refresh remains static and usable at normal contrast during busy/minimum feedback;
+other panels retain their existing disabled treatment.
 `pinned-pr-refresh.test.mjs` additionally exercises that lifecycle through an actual
 webhook refresh: exactly two 16ms entrance callbacks, no callbacks during sustained
 native breathing, then one 140ms exit callback after the read completes. CI run

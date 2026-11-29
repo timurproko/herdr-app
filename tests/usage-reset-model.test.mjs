@@ -24,7 +24,10 @@ const codex=await bridge.codexResetList({},async()=>({status:200,body:{credits:[
 assert.equal(resetTypes({sourceId:'codex',account:{id:'codex'},report:{codexResets:codex}}).length,2);
 assert.deepEqual(codex.groups[0].covers,['session','weekly']);assert.deepEqual(codex.groups[2].covers,[]);
 assert.equal(resetChoiceGroups([entry])[0].groups[0].options.length,3);
-assert.deepEqual(resetChoiceGroups([{...entry,report:{status:'error',lastSuccessful:report}}]),[]);
+const emptyProviders=[{id:'claude',label:'Claude',groups:[]},{id:'codex',label:'Codex',groups:[]}];
+assert.deepEqual(resetChoiceGroups([]),emptyProviders);
+assert.deepEqual(resetChoiceGroups([{...entry,report:{status:'error',lastSuccessful:report}}]),emptyProviders);
+assert.deepEqual(resetChoiceGroups([entry])[1],emptyProviders[1]);
 for(const [name,label] of [
  ['Full reset','Full reset'],['Limit reset','Limit reset'],['Fable reset','Fable reset'],
  ['Overage_included reset','Fable reset'],['overage_included_reset','Fable reset'],
@@ -64,7 +67,7 @@ assert.equal(types[0].id,'["session","weekly"]');
 assert.equal(types[2].id,'unknown:fable reset','Unknown consent identities stay raw and unchanged');
 const unknown={...entry,sourceId:'codex',report:{status:'available',resetCredits:{applicable:1},windows:[{id:'weekly',usedPct:99}],
  codexResets:{groups:[{...codex.groups[2],name:'FUTURE_MODEL_reset'}]}}};
-const unknownOption=resetChoiceGroups([unknown])[0].groups[0].options[0];
+const unknownOption=resetChoiceGroups([unknown]).find(group=>group.id==='codex').groups[0].options[0];
 assert.equal(unknownOption.label,'Future model reset');assert.equal(unknownOption.key,resetTypes(unknown)[0].key);
 assert.equal(automaticCandidate(unknown,prefs({automaticReset:true,resetSelections:[unknownOption.key]})),null,'A humanized unknown type still has no applicability');
 console.log('PASS: reset metadata, exact-account consent, readable choice labels and unchanged reset authority');

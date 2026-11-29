@@ -321,7 +321,10 @@ session account switching remains independent of optional Usage statistics.
 ## Refresh feedback and Git
 
 Refresh icons dim/disable and rotate while their request runs, except Git:
-Git keeps Refresh static and uses its stationary under-header breathing line for warm loading. Manual clicks
+Git keeps Refresh static, enabled and at normal contrast while working, with its
+stationary under-header breathing line for warm loading. A busy click supersedes
+old demand with one latest fresh replacement after dispatched work settles, using
+the same shared exec admission rather than accumulating duplicate reads. Manual clicks
 and Settings loads in Core, Profiles and Terminals stay visibly busy for at
 least **600 ms** to avoid a flash, including returning to an already-cached
 section. Each new section entry restarts that minimum. Refreshed data and
@@ -358,7 +361,7 @@ coordinator, or any background refresh, retains the previous list with no body
 Loading: only the moving line below Git's header animates during the update,
 stops when work finishes or fails, and replacement sections update in place.
 Git has no header activity bulb or tooltip. Cold Loading retains the existing
-blue text and shared pulsing dot at the same vertical position in both views, without the moving line; Git Refresh stays static and disabled
+blue text and shared pulsing dot at the same vertical position in both views, without the moving line; Git Refresh stays static and usable
 while busy, including its minimum-feedback interval. Other panels are unchanged. No Stale
 label appears. Unknown-only repositories never flash empty headers. Cooldown expiry
 still retries without a new event; warm refusals keep their rows and counts. Cold loading
@@ -493,14 +496,18 @@ the current agent's pinned PR visible and live above its header. Collapsed ordin
 and coordinator repositories do no list, sibling/task-PR or count-only refresh
 work, including on manual Refresh and webhook updates; their header keeps its
 last-known per-tab count. New task links in collapsed or filter-hidden repositories
-wait too; expanded siblings keep updating without waiting for those quiet groups. Only the
+wait too; expanded siblings keep updating without waiting for those quiet groups. Folding an
+in-flight group retires its panel busy/publication lease immediately; the dispatched
+read may settle later without blocking expanded sections or their safety timers. Only the
 resolved selected-agent PR is refreshed through targeted reads and existing safety
 cadence. Explicit PR/footer links and cached branch matches can select it without
 listing the collapsed repository; a cold branch-only match waits for expansion.
 Expanding refreshes that repository at once and respects existing pagination and
-reveal limits rather than fetching or mounting every PR. After a restart, saved folds
-apply before the first read: a collapsed repository with no PR data from this session
-shows no header, count, Loading or empty message until it is expanded.
+reveal limits rather than fetching or mounting every PR. After a restart, Git completes its bounded first discovery/read before saved folds
+gate refreshes. Bulk disclosure is disabled during that first Loading; real headers
+and counts then appear with the remembered folds applied. Quiet failures retain a
+scheduled retry, and actionable failures expose recovery instead of idle Loading.
+Folded sections return to quiet admission after bootstrap; expanding loads promptly.
 
 Entering a worker space immediately reuses its exact machine/repository's cached
 section, including data already loaded by the coordinator. Returning to the
@@ -580,7 +587,10 @@ spacing. Managed stages use one tight plain-text chip on the bottom-right checks
 Only a live unlabelled agent reserves a 24px title-line robot target; absent agents
 reserve nothing. Git header Close, bulk disclosure, repository chevrons and
 fallback robot glyphs share one centre line, 20 logical pixels from the panel's
-inner right edge. Stage/label groups end on that same axis. One shared definition
+inner right edge. Unmanaged-only label groups end on that same axis. Stage-bearing
+strips instead use half their previous row-edge gap: 6.5 logical pixels instead of
+13, including the unchanged 1px row inset. Chip width is unchanged. This Git-row-only
+exception does not move header icons or fallback robots. One shared definition
 owns the 24px trailing slot, 8px slot-right inset and 4px adjacent-tool gap; the
 panel border and nested list gutters are compensated, not copied per row.
 Git and Spaces highlights still sit 8 logical pixels inside their panel/sidebar
@@ -593,8 +603,9 @@ naturally from the left: **number · author · opened 4 hours ago**, with consta
 gaps and unused space at the end. The metadata line keeps **tasks · checks · review
 decision** naturally on the left, while assigned GitHub label pills form one
 right-aligned group in their existing order, with no dot before it. The trailing
-pill ends on the shared trailing icon-centre axis, independently of the title's
-fallback-robot reservation. Free space is between the left run and pills,
+pill ends on the shared trailing icon-centre axis for unmanaged-only strips;
+a stage-bearing strip uses the reduced row-edge gap instead, independently of the
+title's fallback-robot reservation. Free space is between the left run and pills,
 so changing or missing task/check values never move that right edge. Without labels,
 there is no right-hand placeholder or reservation. Full task and time wording
 stays visible while its whole line fits, including around 390px panel width. Only
@@ -1497,16 +1508,19 @@ without waiting for the refresh icon's separate visual minimum.
 ## Automatic Usage resets
 
 **Settings → Usage → Automatic reset** is off by default for each machine.
-Turning it on makes that same row expandable: its switch is followed by the
-standard trailing chevron, and the choices appear directly inside the block
-without a separate Resets heading or divider. Account emails nest beneath each
-provider, with their checkboxes one step further in. The disclosure remembers
-its fold for that machine in this Settings view; enabling the switch opens it.
-When off, neither the chevron nor the choices is shown. Enter/Space operates
-the focused switch or disclosure independently. Type names are readable, including
-**Fable reset** for Claude's Fable weekly limit, in both the dialog and Settings;
-unfamiliar names use spaces and sentence case rather than raw identifiers.
-Only types that Claude or Codex reports appear;
+It always stays an ordinary Settings switch row, without a disclosure chevron
+or tinted panel. Turning it on shows separate **Claude** and **Codex** groups
+below, using the exact collapsible component from Plugins. Each starts collapsed
+and remembers its own fold for the selected machine within this Settings view;
+switching off hides the groups without clearing their folds or selections.
+Enter/Space operates the focused switch or provider disclosure independently.
+Each provider header shows **N selected**, counting displayed checked reset types,
+not credits. Account emails use normal left-aligned row titles; each account's
+checkboxes stack in its right-hand control column. An empty provider keeps its
+header with **0 selected**, without invented accounts or reset types.
+Type names are readable, including **Fable reset** for Claude's Fable weekly limit,
+in both the dialog and Settings; unfamiliar names use spaces and sentence case
+rather than raw identifiers. Only types that Claude or Codex reports appear;
 nothing is selected automatically, including newly discovered reset types.
 Several credits of one type share one checkbox. Turning the switch off preserves
 choices. Account-bound reset authorization is not a portable preference.

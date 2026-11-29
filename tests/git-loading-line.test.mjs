@@ -29,12 +29,12 @@ p.sectionEntry=true;p.pulls.open=null;p.loading=false;p.pullLoading=true;
 const ordinary=h.render(()=>p.render(h.cx));pulse(ordinary);assert.ok(words(find(ordinary,'git-empty')).includes('Loading'));
 assert.equal(find(ordinary,'task-repo-header-owner/repo'),undefined);
 p.pullLoading=false;p.pullError='Synthetic page failure';let failure=h.render(()=>p.render(h.cx));assert.ok(words(failure).includes('Synthetic page failure'));assert.equal(animations(failure).length,0);
-// A deliberately deferred collapsed repository has no read in flight: no Loading,
-// empty assertion or animation, yet an actionable failure stays visible.
+// Saved folding cannot suppress a cold bootstrap; actionable failures still
+// replace Loading, and the next admitted retry restores the cold dot.
 p.foldedRepositories.add('owner/repo');p.invalidateDisclosure();
 failure=h.render(()=>p.render(h.cx));assert.ok(words(failure).includes('Synthetic page failure'),'Folding never hides an actionable failure');assert.equal(animations(failure).length,0);
-p.pullError=null;const deferred=h.render(()=>p.render(h.cx));
-assert.equal(find(deferred,'git-empty'),undefined,'Deferred collapsed data shows no Loading or empty message');assert.equal(animations(deferred).length,0);noBulbs(deferred);
+p.pullError=null;p.pullLoading=true;const deferred=h.render(()=>p.render(h.cx));
+assert.ok(words(find(deferred,'git-empty')).includes('Loading'),'Saved folds retain cold Loading during bootstrap');pulse(deferred);p.pullLoading=false;
 assert.equal(find(deferred,'task-repo-header-owner/repo'),undefined);
 p.foldedRepositories.clear();p.invalidateDisclosure();
 const a=new h.AggregatePulls({shown:()=>shown});p.aggregate=a;a.context=context;p.context='tasks:one';
