@@ -429,20 +429,21 @@ export const usagePage = {
 ```
 
 A page toggle can declare `checkboxGroups: {groups(machine), selected(machine),
-set(machine, key, on, cx)}`. While on, the field row itself is an initially open
-collapsible block: field label, existing switch, then the shared trailing chevron.
-Its native-checkbox body appears directly inside the same panel, with no second
-heading or interior divider. While off, only the ordinary switch row is shown.
-The switch and disclosure are independent Tab targets with Enter/Space activation;
-their accessible labels announce on/off and expanded/collapsed respectively.
-`collapsible`'s optional `keyboard: true` supplies the header Tab target and activation;
-other callers keep their existing behavior.
+set(machine, key, on, cx)}`. Its field always uses the ordinary Settings switch row,
+without a chevron or panel. While on, separate provider groups below reuse the exact
+`settings-kit.js` `disclosure()` component used by Plugins Requirements and lists.
+While off, no details are shown. Groups start collapsed; independent folds and
+measured heights use the component's view-state contract, qualified by page, field,
+machine and provider. Off/on preserves those folds, not just consent selections.
+The switch and provider headers are independent Tab targets with Enter/Space
+activation and on/off or expanded/collapsed accessible labels. `disclosure()` accepts
+optional `keyboard`, `label` and `canToggle` inputs; existing callers keep their defaults.
 `groups` returns `[{id,label,groups:[{id,label,options:[{key,label}]}]}]`;
-`selected` returns checked keys. Each account nests one shared Settings gutter beneath
-its provider; its native checkbox rows nest one further gutter beneath the account.
-The renderer rechecks machine, toggle, page
-availability and current option membership before calling `set`. No plugin draws
-its own checkbox markup. Folding is view-local and machine-qualified.
+`selected` returns checked keys. The renderer rechecks machine, toggle, page
+availability, open provider and current account/option membership before calling
+`set`; obsolete headers cannot change another context's fold. Closed measured bodies
+keep their checkboxes disabled and out of Tab order. No plugin draws checkbox markup.
+Folding is view-local, not a portable or app-restart preference.
 
 The plugin owns where values live (`get`/`set`); the generated `plugin-pages.js` passes the
 declaration to `pluginPage()`, which draws it with Settings' own rows.

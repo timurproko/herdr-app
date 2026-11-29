@@ -1477,13 +1477,12 @@ without waiting for the refresh icon's separate visual minimum.
 ## Automatic Usage resets
 
 **Settings → Usage → Automatic reset** is off by default for each machine.
-Turning it on makes that same row expandable: its switch is followed by the
-standard trailing chevron, and the choices appear directly inside the block
-without a separate Resets heading or divider. Account emails nest beneath each
-provider, with their checkboxes one step further in. The disclosure remembers
-its fold for that machine in this Settings view; enabling the switch opens it.
-When off, neither the chevron nor the choices is shown. Enter/Space operates
-the focused switch or disclosure independently. Type names are readable, including
+It always stays an ordinary Settings switch row, without a disclosure chevron
+or tinted panel. Turning it on shows separate **Claude** and **Codex** groups
+below, using the exact collapsible component from Plugins. Each starts collapsed
+and remembers its own fold for the selected machine within this Settings view;
+switching off hides the groups without clearing their folds or selections.
+Enter/Space operates the focused switch or provider disclosure independently. Type names are readable, including
 **Included overage reset**; unfamiliar names use spaces and sentence case rather
 than raw identifiers. Only types that Claude or Codex reports appear;
 nothing is selected automatically, including newly discovered reset types.

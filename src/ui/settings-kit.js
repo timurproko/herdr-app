@@ -136,18 +136,22 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
   return dropdown(`${id}-popup`, trigger, list, { open, focus, onOpen });
 }
 
-// A collapsible group (ui.js collapsible, chevron first): open, the header and its body
+// A collapsible group (ui.js collapsible, chevron last): open, the header and its body
 // share one panel, at full tint: the plugin card is already dark, so half a step barely
 // shows. The header carries a summary (a badge or the working bulb) and its
 // tools on the right, in the same column as the body's own actions.
-export function disclosure(state, t, id, title, { summary = null, tools = null, open: fallback = false, onOpen = null } = {}, body) {
+export function disclosure(state, t, id, title, { summary = null, tools = null, open: fallback = false, onOpen = null,
+  keyboard = false, label = null, canToggle = null } = {}, body) {
   const open = state.pluginOpen[id] ?? fallback;
   // The chevron at the right edge, after the summary, like Usage's Resets: one look for every
   // collapsible block.
   // `measured`: the bodies slide open and shut like Usage's Resets (heights kept on the view).
   return collapsible(t, { id: `st-plugin-${id}`, title, open, on: t.background, tint: 1, bodyPadY: 8, bodyGap: 12, chevron: 'end',
-    measured: state.pluginHeights ??= {}, zoom: settings().zoom ?? 1,
-    onToggle: (_e, cx) => { state.pluginOpen[id] = !open; if (!open) onOpen?.(cx); cx.notify(); },
+    measured: state.pluginHeights ??= {}, zoom: settings().zoom ?? 1, keyboard, label,
+    onToggle: (_e, cx) => {
+      if (canToggle?.() === false) return;
+      state.pluginOpen[id] = !open; if (!open) onOpen?.(cx); cx.notify();
+    },
     trailing: summary || tools ? statusRail(summary, tools, `st-plugin-${id}-status-rail`) : null }, body);
 }
 

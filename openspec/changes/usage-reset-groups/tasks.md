@@ -2,10 +2,10 @@
 
 ## 1. Ordinary toggle and shared provider disclosures
 
-- [ ] 1.1 Keep the checkbox-group field on `owner.row()` in both toggle states and gate the separate details subtree solely on the switch; assert off/on row parity and absence of an Automatic reset chevron or panel in `usage-settings-layout.test.mjs`.
-- [ ] 1.2 Compose each provider with the exact Plugins `disclosure()` wrapper, adding optional accessible keyboard/label and live toggle guards while preserving defaults; cover Enter/Space, stale headers and existing Plugins behavior with the layout and prerequisite fixtures.
-- [ ] 1.3 Scope the wrapper's view-local fold/height maps by page, field, machine and provider with initially collapsed groups and no switch-driven fold reset; cover independent providers, machine switching, rerenders, off/on cycles and hidden-control refusal in the layout fixture.
-- [ ] 1.4 Document ordinary-toggle visibility, exact shared group reuse, scoped fold lifetime and optional disclosure inputs in README, PLUGIN-UI and TESTING alongside the fixtures; check descriptions match the implemented states.
+- [x] 1.1 Keep the checkbox-group field on `owner.row()` in both toggle states and gate the separate details subtree solely on the switch; assert off/on row parity and absence of an Automatic reset chevron or panel in `usage-settings-layout.test.mjs`.
+- [x] 1.2 Compose each provider with the exact Plugins `disclosure()` wrapper, adding optional accessible keyboard/label and live toggle guards while preserving defaults; cover Enter/Space, stale headers and existing Plugins behavior with the layout and prerequisite fixtures.
+- [x] 1.3 Scope the wrapper's view-local fold/height maps by page, field, machine and provider with initially collapsed groups and no switch-driven fold reset; cover independent providers, machine switching, rerenders, off/on cycles and hidden-control refusal in the layout fixture.
+- [x] 1.4 Document ordinary-toggle visibility, exact shared group reuse, scoped fold lifetime and optional disclosure inputs in README, PLUGIN-UI and TESTING alongside the fixtures; check descriptions match the implemented states.
 
 ## 2. Standard account rows and selected-type summaries
 
