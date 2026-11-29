@@ -1,5 +1,9 @@
 # Design
 
+## Delivered scope (revision after review)
+
+Stage one delivered a narrower boundary than decisions 1 and 3 below describe, and this needs the person's acceptance: same-folder retention of the committed, painted list and pin through footer and older-PR reads; one discovery lookup per folder in waves of two on the shared admission; one explicitly passed identity snapshot per ordinary render with no ambient render state; and read demand dispatched from a post-render controller turn rather than during render. Not delivered: separate repository/selection controller classes, immutable repository/selection publications consumed by pure builders, and moving identity synchronisation, retiming and notice presentation out of render. Those remain proposed follow-up work.
+
 ## Context
 
 See `proposal.md` for scope and `docs/UI-ARCHITECTURE-REVIEW.md` for findings, baseline source/line evidence, native measurements, cross-panel inventory and the five-PR roadmap. This change implements only stage one after approval and the named prerequisite merges. The review baseline is main `5219874`, re-checked against `36f2766` (PRs 111-124); implementation's visual oracle must be the merged head on implementation day. PR 124 added the shared execution admission this design builds on.

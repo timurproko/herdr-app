@@ -36,11 +36,18 @@ async function measure(rows,agentCount,zoom) {
   p.pullsAt.open=Date.now();p.counts={open:rows,closed:0};p.commitRepository();
   // Fresh discovery facts for every agent, as a warm panel has them.
   for(const target of p.agentLinks.presentationSnapshot().liveAgents.map(a=>a.address))p.agentLinks.pending.set(target,{key:'held'});
+  // Read demand belongs to the post-render controller turn, never the frame.
+  let renderDemand=0,turnDemand=0;
+  for(const name of ['loadPulls','loadRelatedPull','syncWebhooks','resumeDisclosure']){const original=p[name].bind(p);p[name]=(...args)=>{if(rendering)renderDemand++;else turnDemand++;return original(...args);};}
+  const refresh=p.agentLinks.refresh.bind(p.agentLinks);p.agentLinks.refresh=(...args)=>{if(rendering)renderDemand++;else turnDemand++;return refresh(...args);};
   const paint=()=>{rendering=true;try{return h.render(()=>p.render(h.cx));}finally{rendering=false;}};
   paint();await tick();paint();await tick();
   for(const key of Object.keys(reads))delete reads[key];
-  const tree=paint();
-  return {reads:{...reads},renderReads,tree};
+  const tree=paint(),frameReads={...reads};
+  // Steady state: the post-render controller turn starts nothing and does not
+  // ask for another frame, so rendering cannot loop on its own read turn.
+  let notifies=0;const notify=h.cx.notify;h.cx.notify=()=>{notifies++;};await tick();h.cx.notify=notify;
+  return {reads:frameReads,renderReads,tree,notifies,renderDemand,turnDemand};
 }
 
 const samples=[];
@@ -52,6 +59,9 @@ for(const zoom of [1,1.3]) {
     for(const name of ['spaces','panes','terminals','agents','focused','machines'])
       assert.ok((sample.reads[name]??0)<=1,`${label} @${zoom}: ${name} read ${sample.reads[name]} times in one frame`);
     assert.equal(sample.renderReads,0,`${label}: no exec/hc dispatched synchronously during render`);
+    assert.equal(sample.renderDemand,0,`${label}: render dispatches no read demand`);
+    assert.ok(sample.turnDemand>0,`${label}: the post-render turn evaluates read demand`);
+    assert.equal(sample.notifies,0,`${label}: the post-render read turn requests no frame when nothing is due`);
     samples.push({zoom,label,reads:sample.reads});
   }
   assert.deepEqual(large.reads,small.reads,'Per-frame lookups do not grow with rows or agents');

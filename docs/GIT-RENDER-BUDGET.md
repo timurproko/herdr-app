@@ -257,19 +257,29 @@ budget still passes without new PR elements or intrinsic probes.
 ## Ordinary-panel frame snapshot
 
 The ordinary panel now uses the same rule as the coordinator: one native identity
-snapshot per render. `main.js` keeps it in a module-level `frame` for the duration of
-`render()`; every synchronous `location()`, `settings()`, machine and AgentLinks
-cached repository/association/label lookup in that render reads it. Callbacks, timers
-and async continuations run with no frame and resolve live state, so the snapshot is
-never read, focus or action authority.
+snapshot per render. `renderPanel()` captures it once as `f` and passes it explicitly
+to every synchronous `location(f)`, settings, machine and AgentLinks cached
+repository/association/label lookup. No helper reads it ambiently: callbacks, timers
+and async guards call the same helpers without a frame and resolve live state. A
+native deadline abort skips render's cleanup, so ambient render state would outlive
+the frame; `tests/git-navigation-retention.test.mjs` aborts a render with an
+uncatchable VM timeout and proves later `syncAgent`, `pinNumber` and `refresh` follow
+the live selection and folder.
+
+Read demand is not dispatched while a frame is built. `scheduleReads()` registers one
+controller turn after each ordinary render; only the latest turn runs, against live
+state: disclosure resume, due page reads, the targeted pin read, webhooks and agent
+discovery. The test asserts render itself makes no such call, the turn does, and in
+steady state the turn requests no further frame.
 
 `tests/git-frame-lookups.test.mjs` renders complete frames through the real
 `location.js` and `agent-links.js`. Each of `spaces`, `panes`, `terminals`, `agents`,
 `focused` and `machines` is read at most once per frame, for 9 rows/20 agents and
 15 rows/40 agents alike, at 100% and 130%. On the previous head the same 9/20 frame
 read `spaces()` 31 times. No exec or hc is dispatched synchronously during render.
-Controller scheduling (`refresh`, `syncAgent`, `loadPulls`, notices) is still invoked
-from render and still yields before any IO.
+Identity synchronisation (`refresh`'s folder switch, `syncAgent`'s label/cache
+resolution), row retiming and notice presentation still run inside render because
+they decide what this frame shows; their IO still starts only after a yield.
 
 Native before/after, Windows App 0.1.18, disposable homes, synthetic topology and rich
 rows (tasks, 13 checks, Build/Review), agents growing while open, three serial runs per
@@ -277,13 +287,22 @@ cell, no method instrumentation. Complete synchronous construction in ms, not pa
 
 | Rows / agents | Zoom | Before p50 / p95 / max | After p50 / p95 / max | Interrupted frames |
 | --- | --- | --- | --- | --- |
-| 9 / 20 | 100% | 12 / 16 / 18 | 8 / 10 / 11 | 0 / 0 |
-| 9 / 20 | 130% | 12 / 17 / 22 | 7 / 11 / 12 | 0 / 0 |
-| 15 / 40 | 100% | 19 / 26 / 31 | 12 / 16 / 19 | 0 / 0 |
-| 15 / 40 | 130% | 19 / 24 / 32 | 11 / 15 / 17 | 0 / 0 |
+| 9 / 20 | 100% | 12 / 16 / 18 | 7 / 9 / 10 | 0 / 0 |
+| 9 / 20 | 130% | 12 / 17 / 22 | 7 / 9 / 13 | 0 / 0 |
+| 15 / 40 | 100% | 19 / 26 / 31 | 10 / 13 / 15 | 0 / 0 |
+| 15 / 40 | 130% | 19 / 24 / 32 | 10 / 13 / 14 | 0 / 0 |
 
-Every after cell meets the 20ms p95 and 35ms maximum targets with at least 31ms nominal
-margin to the unchanged 50ms watchdog. Workstation measurements, not a latency guarantee.
+"After" is the final code with explicit frame passing and the post-render read turn
+(main.js sha256 prefix `c97254c0`); "before" is origin/main (`c034d884`). Every after
+cell meets the 20ms p95 and 35ms maximum targets with at least 35ms nominal margin to
+the unchanged 50ms watchdog. Workstation measurements, not a latency guarantee.
+
+The settled screenshot (2560×1640) of every after run was compared pixel by pixel
+with the before run of the same cell and repetition. All differences fall inside one
+box of at most 40×23 pixels at the same position; serial before-vs-before repetitions
+differ in that same box, so it is changing time text, not a rendering change. Outside
+it the frames are identical. Settled frames only: hover, focus and motion phases were
+not captured natively.
 
 ## Measurement lifetime audit
 

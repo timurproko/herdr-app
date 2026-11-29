@@ -649,9 +649,13 @@ Fresh identity-qualified AgentLinks facts or a bounded 256-entry/10-second foote
 cache can restore pin/no-pin plus branch knowledge. Otherwise the body holds calm
 Loading until footer/branch resolution (or an older targeted PR lookup) settles.
 Same-folder agent navigation is the exception: when this folder's list is committed
-and was already painted, `retainsAssociation()` keeps that list and its previous pin
-while the destination footer is pending, independently of click motion. The resolved
-pin then publishes once. A new folder, cold or uncommitted rows still hold Loading.
+and was already painted, `retainsAssociation()` keeps that list and the exact pin last
+painted (from a footer, tab, branch or none) while the destination association is
+unresolved: its footer read and then any targeted read of an older destination PR.
+`pullSelection()` holds that painted pin, so a destination tab number cannot repin
+early. The destination layout publishes once; a failure keeps the list with the
+existing error; authoritative absence releases to the final unpinned list. This is
+independent of click motion. A new folder, cold or uncommitted rows still hold Loading.
 The kept layout is presentation only; reads and actions re-resolve the live selection.
 Raw targeted alias failures are normalized before exact-PR absence detection;
 authoritative absence releases the hold to the final list. Other targeted/root/

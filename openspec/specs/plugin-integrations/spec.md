@@ -2442,13 +2442,14 @@ Repository collapse SHALL quiet panel-derived PR facts and totals only. Independ
 Agent navigation within an already shown qualified repository SHALL retain the last coherent list while destination association resolves. Retention SHALL NOT depend on click animation admission or grant action authority. Existing pin placement, motion, layout, controls, text and settings SHALL remain unchanged.
 
 #### Scenario: Same-folder unknown footer
-- **WHEN** a pointer or keyboard navigation changes the selected agent in the same machine and repository while its footer read is pending
-- **THEN** the previously committed coherent list remains visible without cold Loading or an error-only replacement
-- **AND** the resolved destination is published in one final pin/list layout without an intermediate unpinned destination
+- **WHEN** a pointer or keyboard navigation changes the selected agent in the same machine and folder while its footer read, or a targeted read of an older destination pull request, is pending
+- **THEN** the previously committed and painted list stays visible with the pin that was last painted, without cold Loading or an error-only replacement
+- **AND** the resolved destination is published in one final pin/list layout, a failure keeps the list with existing actionable feedback, and authoritative absence releases to the final unpinned list
 
 #### Scenario: Same-repository worktree and failed refresh
-- **WHEN** navigation targets another canonically verified worktree of that qualified repository, or its replacement read fails or is refused
-- **THEN** the last coherent repository list, paging and scroll remain until an authoritative replacement is available
+- **WHEN** navigation targets another worktree whose folder is canonically mapped to that qualified repository, or a replacement read fails or is refused
+- **THEN** the repository list is restored from bounded presentation memory, or kept, until an authoritative replacement is available
+- **AND** while the destination agent's association in a new folder is still unknown, the existing calm Loading hold applies
 - **AND** existing actionable feedback and diagnostics remain without granting stale reads or agent actions
 
 #### Scenario: Incompatible or unknown destination
