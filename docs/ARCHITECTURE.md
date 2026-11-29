@@ -645,27 +645,54 @@ and clears attempted-frame/component/retry markers and registers one deferred
 incomplete-frame check arming the existing single 64ms retry; it is not controller
 work. The entry wake compares live folder/agent/machine/tab identity with the
 published context and records one coalesced controller-turn request on mismatch. `entry-adapter.js` implements this
-wake primitive and the immutable catching-up value projection; integrating it with
-the panel/controllers is separate work, not delivered by the primitive alone.
+wake primitive. The ordinary panel now integrates it with an immutable
+`entry-projection.js` display: compatible canonical repository snapshots or admitted
+task subsets are selected from a frame-local copy of the bounded memory, without
+restoring the controller or changing the real cache.
 The requested turn yields before any controller access, read admission, IO,
 notice/retiming/provider demand or notification. Matching frames request nothing.
-A mismatched frame projects Refresh busy/disabled and withholds incompatible rows;
-only an actually painted, committed same-folder list/pin may be retained. Builders
-remain pure. The controller must finish reads/publication after a single mismatch
+A mismatched frame projects Refresh busy/disabled and withholds incompatible rows.
+Cached destination facts require the existing canonical name and provider scope,
+machine and generation; they are not permission to read. Unresolved same-folder
+association instead retains the actually painted list and exact pin/no-pin.
+Existing verified click-motion handoff is separate, not general cross-worktree
+retention. The projection is pure; complete builder purity is a later split gate. The controller must finish reads/publication after a single mismatch
 render, without relying on a second render to advance demand. Neither a new poller
 nor changes to `sidebar-refresh` orchestration are permitted. `git-entry-adapter`
-covers the isolated wake/projection contract; complete-panel integration remains a
-required gate before claiming the split.
+covers the isolated wake/projection contract. `git-entry-turn` also exercises the
+actual ordinary panel: duplicate frames coalesce, queued work follows current
+native identity, repository owners cannot mutate in render, and completion hooks
+finish root/branch/canonical/page publication without a second render. Coordinator
+lifecycle preparation and complete ordinary/coordinator builder purity remain
+later gates, not claims made by this repository-entry checkpoint.
 
 `plugins/git/mod/repository-controller.js` now owns ordinary repository state,
 root/branch IO, fact ordering and qualified reset/restore. `repository-pages.js`
 executes page/canonical/count reads under that owner's existing single-flight
-lease. Repository publications copy/freeze newly owned value records and share
-already owned immutable facts; retained references cannot change after page,
-time/error or busy updates. Restore consumes facts but never restores another
+lease. The always-present `published` state includes cold/root/work/error facts; the
+coherent-list publication is absent until inventory is known. Both share the same
+owned value when loaded. `snapshot-values.js` copies/freezes newly owned records
+outside rendering; pure selectors only recognize those records for structural
+sharing. Controller-owned retiming adopts immutable rows too, so retained
+references cannot change after page, time/error or busy updates. Restore consumes facts but never restores another
 request's busy/error state as authority. This is an intermediate extraction:
-main still has named migration accessors and render-driven demand, which must be
-removed at the pure-consumer switch. It is not the completed controller split.
+main still has named migration accessors and coordinator/render-geometry
+preparation, which must be removed at the lifecycle and pure-consumer switches.
+Ordinary root/page/association/notice/check reconciliation now runs in lifecycle
+turns. Its narrow native-context capability adapter queues a successor after real
+async completions, without another transport queue or a new poller. It is not the completed controller split.
+
+Provider identity input remains provider-owned. The registry's passive
+`pluginPullPresentations` batch reuses captured native collections and returns
+explicitly display-only contexts; it cannot record a verification witness, start
+work or publish state. Crew's passive path does not mutate pending/verified-token
+registries. Missing/ambiguous input refuses a task seed rather than inferring
+provider policy in Git. Live `pluginPullContext` rejects display-only contributions
+and the public Crew live API accepts no prepared-native override. Coordinator
+identity capture skips its irrelevant selected directory and filters exact task
+membership before resolving candidate directories; the existing one-capture
+native collection budget is unchanged. Deferred reads
+and actions continue to resolve live authority, independently of these values.
 
 `plugins/git/mod/presentations.js` owns the shared bounded entry memory and the
 coordinator's existing publication adapter. The existing

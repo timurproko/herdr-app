@@ -17,13 +17,13 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
       'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{}},
       'pin-swap.js':'src/plugins/git/mod/pin-swap.js',
       'location.js':{location:()=>place},'plugins.js':{sidebarPanelEnabled:()=>true},'agent-links.js':{AgentLinks:class{}},
-      'aggregate.js':{AggregatePulls:class{}},'webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'notices.js':{GitNotices:class{}},
+      'aggregate.js':{AggregatePulls:class{sync(){return false;}recoverTasks(){}stop(){}}},'webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'notices.js':{GitNotices:class{sync(){return null;}presentation(){return null;}stop(){}}},
       'enrollment-picker.js':{EnrollmentPicker:class{}},'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},
       'panel-state.js':{changePanel(){}},'settings-dialog.js':{openSettings(){}},'panel-kit.js':{headerTool:element,contextMenu:element,panelMessage:element},...modules},
     entry:'export {default as Main} from "./main.js"; export * as facts from "./pulls.js"; export {U} from "./ui.js"; export {AggregatePulls} from "./aggregate.js"; export {AgentLinks} from "./agent-links.js";'});
   const panel=new Main();panel.resetRepository();panel.root='/repo';panel.repo={name:'owner/repo'};panel.context=JSON.stringify(['/repo',null]);panel.view='open';panel.foldedRepositories=new Set();
   panel.agentLinks={related:()=>agent?{key:'agent',address:'t2'}:null};
-  panel.aggregate={context:{scope:'home'},target:()=>agent?{terminal:'t2'}:null,focus:(...args)=>focus.push(args)};
+  panel.aggregate={sync:()=>false,recoverTasks(){},stop(){},context:{scope:'home'},target:()=>agent?{terminal:'t2'}:null,focus:(...args)=>focus.push(args)};
   const cx={focus_handle(){if(rendering)throw Error('focus handle during render');return {};},notify(){if(rendering)throw Error('notify during render');},stop_propagation(){},spawn:fn=>fn(cx)};
   const render=fn=>{panel.pullTextPending=new Set();rendering=true;try{return fn();}finally{rendering=false;}};
   const nativeSizes=new Map();

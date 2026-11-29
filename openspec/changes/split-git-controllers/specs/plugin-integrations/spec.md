@@ -46,6 +46,11 @@ A published Git repository or selection value SHALL remain unchanged when later 
 - **THEN** the retained value and its nested values remain unchanged and the replacement contains a coherent revision
 - **AND** bounded session-only retention and existing geometry lifetimes are preserved without introducing persistent PR inventory
 
+#### Scenario: Passive provider identity is captured
+- **WHEN** native entry captures provider display identity from its native input snapshot
+- **THEN** the capture starts no work, records no runtime verification witness and cannot turn a completed stored token into read or action authority
+- **AND** source qualification remains provider-owned, while later live APIs reject display-only contributions and do not accept a prepared-native override
+
 #### Scenario: Frame construction aborts
 - **WHEN** frame construction is interrupted without JavaScript cleanup and the selected folder, machine, terminal or enable generation changes
 - **THEN** subsequent callbacks and asynchronous guards use current identity, not the interrupted frame

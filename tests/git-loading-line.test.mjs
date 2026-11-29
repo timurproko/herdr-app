@@ -12,7 +12,7 @@ const track=tree=>find(tree,'git-loading-track');
 const noBulbs=tree=>{assert.equal(find(tree,'git-task-activity'),undefined);assert.equal(find(tree,'git-task-stale'),undefined);};
 const pulse=tree=>{const animation=animations(tree);assert.equal(animation.length,1);assert.equal(animation[0].attrs.loop[0],'opacity');assert.equal(track(tree),undefined);noBulbs(tree);};
 // Warm authoritative empty results keep their empty presentation and only the line.
-p.pulls.open=[];
+p.pulls.open=[];p.commitRepository();p.publishedEntryIdentity=p.captureInput().entryIdentity;
 for(const flag of ['loading','pullLoading','relatedRequest','fallbackRequest']) {
  p[flag]=true;let tree=h.render(()=>p.render(h.cx));assert.ok(track(tree),flag);noBulbs(tree);
  assert.equal(animations(tree).length,1,`${flag}: line is the only warm animation`);
@@ -25,7 +25,7 @@ for(const flag of ['loading','pullLoading','relatedRequest','fallbackRequest']) 
 p.loading=true;p.pullLoading=true;p.loading=false;assert.ok(track(h.render(()=>p.render(h.cx))));p.pullLoading=false;
 // Identity is already known, but its first page is not. An admitted cold read
 // of an expanded repository shows Loading and an actionable first-page failure.
-p.sectionEntry=true;p.pulls.open=null;p.loading=false;p.pullLoading=true;
+p.sectionEntry=true;p.pulls.open=null;p.loading=false;p.pullLoading=true;p.repositoryOwner().clearPublication();p.commitRepository();
 const ordinary=h.render(()=>p.render(h.cx));pulse(ordinary);assert.ok(words(find(ordinary,'git-empty')).includes('Loading'));
 assert.equal(find(ordinary,'task-repo-header-owner/repo'),undefined);
 p.pullLoading=false;p.pullError='Synthetic page failure';let failure=h.render(()=>p.render(h.cx));assert.ok(words(failure).includes('Synthetic page failure'));assert.equal(animations(failure).length,0);

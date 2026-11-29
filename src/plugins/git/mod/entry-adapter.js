@@ -4,14 +4,15 @@
 const EMPTY_ROWS = Object.freeze([]);
 export function entryIdentity(place) {
   return Object.freeze({cwd:place?.cwd??null,on:place?.on??null,
-    terminal:place?.terminal??null,space:place?.space??null,tab:place?.tab??null});
+    terminal:place?.terminal??null,space:place?.space??null,tab:place?.tab??null,revision:place?.revision??null});
 }
 export function entryKey(place) {
-  return JSON.stringify([place?.cwd??null,place?.on??null,place?.terminal??null,place?.space??null,place?.tab??null]);
+  return JSON.stringify([place?.cwd??null,place?.on??null,place?.terminal??null,place?.space??null,place?.tab??null,place?.revision??null]);
 }
 
 export class EntryAdapter {
-  constructor(turn) { this.turn=turn;this.requested=null;this.closed=false; }
+  constructor(turn) { this.turn=turn;this.requested=null;this.closed=false;this.started=false; }
+  start(){this.started=true;}
 
   observe(identity, publishedIdentity, cx) {
     const mismatch=!publishedIdentity||entryKey(identity)!==entryKey(publishedIdentity);
@@ -21,6 +22,7 @@ export class EntryAdapter {
 
   request(cx) {
     if(this.closed||this.requested)return false;
+    this.started=true;
     const request=this.requested={};
     try {
       cx.spawn(async view=>{

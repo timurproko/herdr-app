@@ -133,11 +133,35 @@ export function pluginWorkspaceLinks({presentation = false} = {}) {
     catch(e) { failed(plugin,'workspaceLinks',e);return []; }
   });
 }
+// Passive revision metadata only. Unlike pullContext, these getters must not
+// witness reads, bind providers, schedule work or mutate plugin/controller state.
+export function pluginPullRevisions() {
+  const revisions={};
+  for(const plugin of PLUGINS)if(plugin.pullContext&&pluginEnabled(plugin)&&plugin.pullContextRevision) {
+    try {const revision=plugin.pullContextRevision();if(typeof revision==='string'||Number.isSafeInteger(revision))revisions[plugin.id]=revision;}catch{}
+  }
+  return Object.freeze(revisions);
+}
+// Display-only identity facts. Providers reuse captured native inputs and must
+// not witness/verify tokens or start work. Actions/reads still use pullContext.
+export function pluginPullPresentations(spaces,{snapshot}={}) {
+  const found=new Map(spaces.map(space=>[space,[]]));
+  if(spaces.length)for(const plugin of PLUGINS)if(pluginEnabled(plugin)&&plugin.pullPresentationContexts) {
+    try {
+      const values=plugin.pullPresentationContexts({spaces,snapshot});
+      for(let at=0;at<spaces.length;at++) {
+        const value=values?.[at];
+        if(value?.kind==='tasks'&&typeof value.scope==='string'&&Array.isArray(value.links))found.get(spaces[at]).push({...value,provider:plugin.id,displayOnly:true});
+      }
+    }catch{}
+  }
+  return Object.freeze(Object.fromEntries([...found].map(([space,values])=>[space,values.length===1?values[0]:null])));
+}
 export function pluginPullContext(space, {presentation = false} = {}) {
   const found=[];
   for(const plugin of PLUGINS) {
     if(!pluginEnabled(plugin) || !plugin.pullContext) continue;
-    try { const value=plugin.pullContext({space,presentation,...pluginContext(plugin)});if(value?.kind==='tasks' && typeof value.scope==='string' && Array.isArray(value.links)) found.push({...value,provider:plugin.id}); }
+    try { const value=plugin.pullContext({space,presentation,...pluginContext(plugin)});if(value?.kind==='tasks' && value.displayOnly!==true && typeof value.scope==='string' && Array.isArray(value.links)) found.push({...value,provider:plugin.id}); }
     catch(e) { failed(plugin,'pullContext',e); }
   }
   return found.length===1 ? found[0] : null;

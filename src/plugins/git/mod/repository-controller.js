@@ -6,21 +6,11 @@ import {location} from './location.js';
 import {sidebarPanelEnabled} from './plugins.js';
 import {PullFactsOrder,retimePull,PR_PAGE_SIZE} from './pulls.js';
 import {loadRepositoryPage} from './repository-pages.js';
+import {snapshotValue as own} from './snapshot-values.js';
 
 const VIEWS=['open','closed'];
 const folderKey=({cwd,on})=>JSON.stringify([cwd,on]);
 const ROOT_INTERRUPTED='Repository read interrupted; refresh to retry';
-const owned=new WeakSet();
-function own(value) {
-  if(value===null||typeof value!=='object') {
-    if(typeof value==='function')throw Error('Repository publications cannot contain callbacks');
-    return value;
-  }
-  if(owned.has(value))return value;
-  if(!Array.isArray(value)&&Object.prototype.toString.call(value)!=='[object Object]')throw Error('Repository publications contain value records only');
-  const copy=Array.isArray(value)?value.map(own):Object.fromEntries(Object.entries(value).map(([key,item])=>[key,own(item)]));
-  Object.freeze(copy);owned.add(copy);return copy;
-}
 export class RepositoryPublication {
   constructor(value=null){this.value=value===null?null:own(value);}
   commit(value,pending=false){if(!pending)this.value=own(value);return this.value;}
@@ -78,16 +68,27 @@ export class RepositoryController {
     this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;
     this.pullErrors={open:null,closed:null};this.pullError=null;this.pullLoading=false;this.pullRequest=null;
     this.readWake=null;this.manualRead=null;this.fallbackRequest=null;this.webhookDirty=false;this.disclosureDemand=false;
+    this.statePublication??=new RepositoryPublication();this.statePublication.commit(this.snapshot());
   }
+  get published(){return this.statePublication.value;}
   snapshot() {
-    return {repository:true,on:this.on??null,root:this.root,repo:{...this.repo},seed:Boolean(this.entrySeed),seedTabs:{...this.seedTabs},
+    return {repository:true,context:this.context,on:this.on??null,root:this.root,repo:this.repo?{...this.repo}:null,branch:this.branch,
+      generation:this.repositoryGeneration,entryVerify:Boolean(this.entryVerify),entryRootReady:Boolean(this.entryRootReady),seed:Boolean(this.entrySeed),seedTabs:{...this.seedTabs},
       pulls:Object.fromEntries(VIEWS.map(state=>[state,this.pulls[state]?[...this.pulls[state]]:null])),counts:this.counts?{...this.counts}:null,
       source:this.entrySource??null,pages:Object.fromEntries(VIEWS.map(state=>[state,{...this.pages[state]}])),pullDepth:{...this.pullDepth},pullsAt:{...this.pullsAt},
       errors:{root:this.error,pulls:{...this.pullErrors},page:this.pageError?{...this.pageError}:null},
       work:{root:Boolean(this.loading),page:Boolean(this.pullLoading),related:Boolean(this.relatedRequest),fallback:Boolean(this.fallbackRequest)}};
   }
+  retime(now=Date.now()) {
+    for(const state of VIEWS)if(this.pulls[state]) {
+      const old=this.pulls[state],rows=old.map(pr=>{const next=retimePull(pr,now);return next===pr?pr:own(next);});
+      if(rows.some((pr,index)=>pr!==old[index]))this.pulls[state]=rows;
+    }
+    if(this.relatedPull){const next=retimePull(this.relatedPull,now);if(next!==this.relatedPull)this.relatedPull=own(next);}
+  }
   commit() {
-    if(this.repo&&VIEWS.some(state=>this.pulls[state]!==null))this.repositoryPublication.commit(this.snapshot());
+    const state=this.snapshot();this.statePublication.commit(state);
+    if(this.repo&&VIEWS.some(tab=>this.pulls[tab]!==null))this.repositoryPublication.commit(this.statePublication.value);
     return this.repositoryPublication.value;
   }
   remember() {
@@ -101,13 +102,13 @@ export class RepositoryController {
     const saved=this.adapters.presentationSource().memory?.repository?.(target.on,name,source=>this.adapters.sourceCurrent(source));
     if(!saved)return;
     this.root??=saved.root??null;this.repo={...saved.repo};this.counts=saved.counts?{...saved.counts}:null;
-    this.pulls=Object.fromEntries(VIEWS.map(state=>[state,saved.pulls[state]?.map(pr=>retimePull(pr))??null]));
+    this.pulls=Object.fromEntries(VIEWS.map(state=>[state,saved.pulls[state]?.map(pr=>own(retimePull(pr)))??null]));
     if(saved.pages)this.pages=Object.fromEntries(VIEWS.map(state=>[state,{...saved.pages[state]}]));
     if(saved.pullDepth)this.pullDepth={...saved.pullDepth};
     this.pullsAt={...saved.pullsAt??{open:0,closed:0}};
     this.entrySeed=Boolean(saved.seed);this.seedTabs={...saved.seedTabs??{open:Boolean(saved.seed),closed:Boolean(saved.seed)}};
     this.entrySource=saved.source??null;this.entryRefreshing=true;this.entryVerify=true;
-    this.repositoryPublication=new RepositoryPublication(this.snapshot());
+    this.repositoryPublication=new RepositoryPublication(this.snapshot());this.statePublication.commit(this.snapshot());
   }
   refresh(cx,notify=true,frame) {
     if(!sidebarPanelEnabled('changes')||this.adapters.beforeRefresh(cx))return;
@@ -150,7 +151,7 @@ export class RepositoryController {
           if(!root){this.adapters.presentationSource().memory?.folders?.delete(folderKey(target));this.adapters.forgetRepository(target);}
           this.adapters.resetRepository({preserveRootRetry:true});
         }
-        this.root=root;this.entryRootReady=Boolean(root);this.error=root?null:'Not a git repository';
+        this.root=root;this.entryRootReady=Boolean(root);this.error=root?null:'Not a git repository';this.commit();
         if(root) {
           const head=await exec('git',['symbolic-ref','--quiet','--short','HEAD'],{cwd,on,timeout:15000,read:true,current,sleep:ms=>view.sleep(ms)}).catch(error=>{if(error?.obsolete)throw error;return null;});
           if(!current())return;

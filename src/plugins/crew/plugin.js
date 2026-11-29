@@ -7,8 +7,8 @@
 // identity labels) or refuses with the reason; the only thing it ever writes is the crew
 // home itself, the first time.
 import { hc, shared, setShared, panes, terminals, pluginMod } from '../api.js';
-import { refreshFleets, fleetContexts, fleetWitnessMachines, fleetPullContext, fleetColorAllowed, fleetLinks, invalidateFleet, knownFleetHomes } from './fleet.js';
-import { fleetError } from './fleet-diagnostics.js';
+import { refreshFleets, fleetContexts, fleetWitnessMachines, fleetPullContext, fleetPullPresentations, fleetColorAllowed, fleetLinks, invalidateFleet, knownFleetHomes } from './fleet.js';
+import { fleetError, fleetGeneration } from './fleet-diagnostics.js';
 import { fleetStatusScript } from './fleet-command.js';
 import { workerSpaceRows, WORKER_SPACE_SETTING } from './worker-space-state.js';
 import { refreshWorkerSpaces, invalidateWorkerSpaces, observeWorkerHome } from './worker-space.js';
@@ -1103,6 +1103,8 @@ export default {
   events: { 'workspace.context.refresh': requestFleetContext },
   workspaceLinks: ({presentation = false} = {}) => fleetContexts({presentation}).flatMap(fleetLinks),
   guards: { 'spaces.color': ({pair}) => fleetColorAllowed(pair) },
+  pullContextRevision: fleetGeneration,
+  pullPresentationContexts: ({spaces,snapshot}) => fleetPullPresentations(spaces,snapshot),
   pullContext: ({space,presentation = false}) => fleetPullContext(space,{presentation}),
   onEnabledChange: () => { invalidateFleet(); invalidateWorkerSpaces(); },
   // The Spaces sidebar's tag for a space the coordinator or crew workers run in.

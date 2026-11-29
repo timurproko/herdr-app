@@ -73,6 +73,9 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
     panel.syncAggregate=()=>mode==='coordinator';
     panel.pinMotion=mode==='ghost'?{current:{id:'geometry',phase:'moving',snapshot:{rows,pinned:pr},
       cards:rows.map((pr,i)=>({pr,from:i*76,to:(1-i)*76}))},active:no,resolve:no,settled:()=>true}:null;
+    // This is a prepared-frame geometry oracle, not an entry/read scheduler.
+    // Publish its injected inventory and already-accepted native identity.
+    panel.commitRepository();panel.publishedEntryIdentity=panel.captureInput().entryIdentity;
     const {tree,geometry}=h.settle(()=>panel.render(h.cx),width,zoom,600);
     assert.equal(tree.attrs.id[0],'changes');assert.ok(tree.attrs.border_1,'Include the real panel border, not an isolated row');
     const prefix=mode==='ghost'?'swap-':'';
@@ -202,7 +205,7 @@ let feedbackComparisons=0;
 for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,2])for(const view of ['open','closed']) {
   h.setZoom(zoom);h.setAgent(false);panel.view=view;panel.pinMotion=null;panel.agentPull=null;
   panel.foldedRepositories.clear();panel.taskWindows?.clear();panel.error=null;panel.pullError=null;panel.pageError=null;
-  panel.pages[view]={hasMore:false};panel.enrollmentPresentation=()=>null;panel.notices.sync=()=>null;
+  panel.pages[view]={hasMore:false};panel.enrollmentPresentation=()=>null;panel.notices.sync=()=>null;panel.panelNotice=null;
   spacesInset(width,zoom);
   const check=(tree,geometry,id,{leading=false,radius=false}={})=>{
     const node=find(tree,id);assert.ok(node,id);gitColumn(geometry,node,width,zoom);
@@ -230,10 +233,10 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
   }
   panel.pullError=null;panel.pageError=null;
   for(const notice of ['setup','repository']) {
-    panel.notices.sync=()=>notice;
+    panel.notices.sync=()=>notice;panel.panelNotice=notice;
     const {tree,geometry}=render();check(tree,geometry,'git-live-ci-info',{leading:true,radius:true});
   }
-  panel.notices.sync=()=>null;panel.syncAggregate=()=>true;
+  panel.notices.sync=()=>null;panel.panelNotice=null;panel.syncAggregate=()=>true;
   const aggregate=panel.aggregate;
   aggregate.context={scope:'home'};aggregate.currentContext=()=>aggregate.context;
   aggregate.repositories=()=>[];aggregate.rows=()=>[];aggregate.entries=new Map();aggregate.readNotice=()=>null;

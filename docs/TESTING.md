@@ -562,7 +562,8 @@ are not real pointer/keyboard or live-SSH proof. No installed app or PATH change
 `node --experimental-vm-modules tests/git-repository-controller.test.mjs` drives
 independent repository owners with real root/page/read normalization and fake
 transport. It covers admission before dispatch, stale-folder refusal, independent
-inventories, retained immutable root/page/time/error/work values, structural
+inventories, retained immutable root/page/time/error/work values, shared loaded
+state/list values, controller-owned retiming and restored-row ownership, structural
 sharing, bounded-memory restore and collapsed-group silence. Existing entry,
 pagination, association, routing and cancellation fixtures remain the interaction
 oracles; this test is not proof of complete panel render purity.
@@ -574,9 +575,36 @@ wake primitive with inline spawn. Its render-contract guard allows only unchange
 frame-recovery instrumentation and the identity-mismatch request; no synchronous
 controller/read/notify work is allowed. It requires duplicate coalescing, current identity at execution, immutable busy
 catch-up projection, same-folder painted pin/no-pin retention, incompatible-row
-withholding, close retirement and completion after only one render. This is not
-complete-panel adapter evidence: `sidebar-refresh` must also remain byte-unchanged
-and pass when the split integrates the primitive with real controller lifecycles.
+withholding, close retirement and completion after only one render.
+
+`node tests/git-entry-projection.test.mjs` checks immutable seed rows/counts,
+shared row/pin identity, exact painted pin/no-pin, no-folder/machine isolation,
+cold subsets versus known empty pages, quiet folded unread groups, fresh related
+state across tabs and scoped authoritative absence. It has no host dependency.
+
+`node --experimental-vm-modules tests/git-entry-turn.test.mjs` exercises actual
+ordinary entry with an inert provider contribution: twelve content frames make
+one entry request plus the unchanged diagnostic checks, mutate no repository
+owner, and start no transport inline. A subsequent native identity change before
+the queued turn is honored. Actual completion hooks finish branch/canonical/page
+publication without another render or a test-driven controller tick. This is not
+yet the full ordinary/coordinator pure-consumer guard. `sidebar-refresh` and
+`git-render-recovery` remain byte-unchanged interaction/diagnostic oracles.
+The packaged `git-location` fixture now checks cleared destination display plus
+unchanged source ownership before the turn, and recognizes valid automatic new-root
+reconciliation rather than mistaking it for a stale count request. Its association-only
+section keeps real catalog objects while isolating target hydration, which is covered
+by the actual entry/navigation tests. Prepared-frame right-edge fixtures explicitly
+publish their injected inventory, accepted native identity and cached notice value;
+all geometry counts, coordinates and mutation assertions remain unchanged.
+
+`node --experimental-vm-modules tests/git-provider-presentation.test.mjs` uses two
+real registry/Crew module copies and memory-only transport/storage. A passive
+batch consumes frozen captured collections with zero native enumerations, work,
+writes or witness registration. A completed token observed only by that display
+cannot authorize the consumer; the existing Spaces lifecycle must verify it.
+Prepared-native overrides and display-only contributions cannot grant live
+context, and a replacement owner cannot inherit the old scope.
 
 ## Instant Git repository entry
 
@@ -584,7 +612,11 @@ and pass when the split integrates the primitive with real controller lifecycles
 controller/aggregate renderers and held transport to sample the first worker frame,
 coordinator return and cross-machine cold entry. It covers bounded pure publication,
 task-section seed provenance, shared section chrome/header activity and no entry-driven
-pin or reorder. It does not use live GitHub, credentials, Core or agents. The existing
+pin or reorder. First-frame count/seed assertions consume the immutable display
+projection and additionally require the repository controller/publication to stay
+unrestored until its real queued turn. Page completion automatically reconciles a
+selected PR missing from page one without another render; a subsequent selection
+change rejects that held reply before the next worker's root begins. It does not use live GitHub, credentials, Core or agents. The existing
 inventory-presentation and paging suites remain guards for coherent warm replacement,
 quiet retry and cursor retention. Chip/robot motion remains owned by the existing
 click controller; direct entry does not start it.
