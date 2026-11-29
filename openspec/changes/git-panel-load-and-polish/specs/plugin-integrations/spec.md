@@ -127,7 +127,7 @@ Ordinary and coordinator Git SHALL show one loading animation at a time: a cold 
 - **AND** other panels' loading feedback is unchanged
 
 ### Requirement: Git trailing alignment with Spaces
-Git SHALL use the shared header trailing column, measured from each panel's inner edge, for main-header tools, bulk disclosure and repository disclosures. Icon centres SHALL share the column. The stage-button-to-row-right-edge gap SHALL be half its prior value, derived locally without moving header icons. Row highlights SHALL retain their outer gutters, leading padding and radius. Managed stages SHALL have no title reservation; live fallback robots SHALL retain their 24px targets, captured actions and row geometry.
+Git SHALL align main-header tools, bulk disclosure and repository disclosures on the shared header icon-centre column measured from each panel's inner edge. Stage-to-row-right-edge gaps SHALL be halved locally without moving header icons. Highlights SHALL retain outer gutters, leading padding and radius. Managed stages SHALL reserve no title space; live fallback robots SHALL retain 24px targets, captured actions and row geometry.
 
 #### Scenario: Complete panel alignment
 - **WHEN** ordinary or coordinator Git panels render at 280, 320, 360, 390 or 480 logical pixels and 75%, 100%, 125%, 130%, 150% or 200% zoom
