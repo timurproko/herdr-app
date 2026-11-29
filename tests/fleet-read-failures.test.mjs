@@ -20,7 +20,7 @@ const host={run(){},exec:async(cmd,args,options)=>{
  return {code:0,stdout:JSON.stringify(facts.get(k))};
 }};
 host.exec=legacyTargetResponses(host.exec);
-const {AggregatePulls,pullFailure,pullError,gitReads}=await loadMod({host,modules:{'presentations.js':'src/plugins/git/mod/presentations.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>context,pluginEvent(){}},'location.js':{location:()=>({space:'coordinator'})}},globals:{Date:class extends Date{static now(){return now;}}},entry:'export {AggregatePulls} from "./aggregate.js";export {pullFailure,pullError,gitReads} from "./pulls.js";'});
+const {AggregatePulls,pullFailure,pullError,gitReads,readFailureKind}=await loadMod({host,modules:{'presentations.js':'src/plugins/git/mod/presentations.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>context,pluginEvent(){}},'location.js':{location:()=>({space:'coordinator'})}},globals:{Date:class extends Date{static now(){return now;}}},entry:'export {AggregatePulls} from "./aggregate.js";export {pullFailure,pullError,gitReads,readFailureKind} from "./pulls.js";'});
 const a=new AggregatePulls({shown:()=>shown});a.sync(cx);await drain();
 // These fixtures inject precise contradictory evidence; generic events do not
 // invalidate final history (raw request budgets cover that separately).
@@ -28,7 +28,7 @@ a.invalidate=()=>{gitReads(host.exec).facts.clear();for(const e of a.entries.val
 assert.equal(calls.length,4);assert.ok(peak<=3);assert.equal(JSON.stringify(a.counts()),JSON.stringify({open:1,closed:3}));
 assert.deepEqual(Array.from(a.rows('open'),p=>p.number),[8]);assert.deepEqual(Array.from(a.rows('closed'),p=>p.number),[5,6,7]);
 for(const p of a.rows('closed'))assert.equal(a.target(p),null);assert.equal(a.target(a.rows('open')[0]).terminal,'live-worker');
-const transient='Could not read pull requests; refresh to retry';
+const transient='';
 const access='Repository or pull request is not accessible with the GitHub account';
 const missing='Repository or pull request not found';
 const cases=[
@@ -46,12 +46,12 @@ const cases=[
  [{code:1,stderr:'HTTP 404: Not Found'},'notfound',missing],
  [{code:1,stderr:'HTTP 403: Resource not accessible by integration'},'access',access],
  [{code:1,stderr:'HTTP 401: Bad credentials'},'auth','Sign in first: gh auth login'],
- [{code:1,stderr:'HTTP 403: API rate limit exceeded'},'rate','Could not read pull requests: GitHub rate limit exceeded'],
- [{code:1,stderr:'HTTP 502: timeout at GitHub gateway'},'response','Could not read pull requests: GitHub returned an error'],
- [{code:1,stderr:'GraphQL: error in network field'},'response','Could not read pull requests: GitHub returned an error'],
- [{code:1,stderr:'Could not resolve host: api.github.com'},'unreachable','GitHub is unreachable'],
- [{code:1,stderr:'dial tcp: connect: connection refused'},'unreachable','GitHub is unreachable'],
- [{code:1,stderr:'dial tcp: i/o timeout'},'unreachable','GitHub is unreachable'],
+ [{code:1,stderr:'HTTP 403: API rate limit exceeded'},'rate',''],
+ [{code:1,stderr:'HTTP 502: timeout at GitHub gateway'},'response',''],
+ [{code:1,stderr:'GraphQL: error in network field'},'response',''],
+ [{code:1,stderr:'Could not resolve host: api.github.com'},'unreachable',''],
+ [{code:1,stderr:'dial tcp: connect: connection refused'},'unreachable',''],
+ [{code:1,stderr:'dial tcp: i/o timeout'},'unreachable',''],
 ];
 for(const [failure,kind,message]of cases){
  const f=pullFailure(failure);assert.equal(f.kind,kind);assert.equal(f.message,message);
@@ -61,9 +61,10 @@ for(const [failure,kind,message]of cases){
  // uncertain repository resolution it is no longer a retained row/error.
  if(kind==='notfound' && /PullRequest|HTTP 404/.test(failure.stderr??''))continue;
  for(const n of [5,6,7])failures.set(key(n),failure);
+ const previousErrors=[5,6,7].map(n=>a.entries.get(key(n)).error);
  a.invalidate();a.pump(cx);await drain();assert.equal(JSON.stringify(a.counts()),JSON.stringify({open:1,closed:3}));
- if(kind==='rate') {
-  assert.ok([5,6,7].every(n=>a.entries.get(key(n)).error?.kind!=='rate'),'Rate refusal does not create a notice or erase a previous actionable error');
+ if(readFailureKind(failure)) {
+  [5,6,7].forEach((n,i)=>assert.equal(a.entries.get(key(n)).error,previousErrors[i],'Transient/rate refusal does not create a notice or erase a previous actionable error'));
   now+=900001;a.readWake=null;failures.clear();a.invalidate();a.pump(cx);await drain();continue;
  }
  for(const n of [5,6,7]){const e=a.entries.get(key(n));assert.equal(e.error.kind,kind);assert.equal(e.error.message,kind==='notfound'?'example/crew not found':['access','auth'].includes(kind)?`example/crew not accessible with the GitHub account fixture-user${kind==='auth'?'; sign in with gh auth login':''}`:message);assert.equal(e.pr.state,'merged');}
@@ -72,7 +73,7 @@ for(const [failure,kind,message]of cases){
 assert.equal(pullError(new Error('cannot start gh: program not found')),'GitHub CLI (gh) is not installed');
 failures.clear();a.invalidate();a.pump(cx);await drain();for(const e of a.entries.values())assert.equal(e.error,null);
 failures.set(key(5),{code:0,stdout:'not JSON'});a.invalidate();a.pump(cx);await drain();
-assert.equal(a.entries.get(key(5)).error.message,'Could not read pull requests: invalid GitHub response');assert.equal(a.counts().closed,3);
+assert.equal(a.entries.get(key(5)).error.message,'');assert.equal(a.counts().closed,3);
 failures.clear();
 // Same PR number in a different repository retains independent facts and identity.
 context.links.push({url:url(5,'example/other'),task:'other',terminal:'other-worker',historical:false});facts.set(key(5,'example/other'),{number:5,url:url(5,'example/other'),state:'CLOSED',closedAt:iso(now-10*DAY)});

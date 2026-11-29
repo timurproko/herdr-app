@@ -67,9 +67,9 @@ for(const entryRefreshing of [false,true]) {
  p.rootRequest.task.done=true;p.refresh(h.cx);await tick();assert.equal(calls.length,0,'Abandoning the manual attempt cannot start another automatic attempt');assert.match(p.error,/interrupted/);
  for(let i=0;i<4;i++){p.refresh(h.cx);await tick();assert.equal(calls.length,0,'Retained manual rate credit cannot loop root retries');}
 }
-// Tab-local page errors must not suppress the other tab's first read.
+// Tab-local actionable page errors must not suppress the other tab's first read.
 for(const failed of ['open','closed']) {
- const calls=[],h=await rowHarness({host:{exec:async(cmd,args)=>{calls.push({cmd,args});return {code:1,stderr:'HTTP 503 Service Unavailable'};}}}),p=h.panel;
+ const calls=[],h=await rowHarness({host:{exec:async(cmd,args)=>{calls.push({cmd,args});return {code:1,stderr:'HTTP 404 Not Found'};}}}),p=h.panel;
  p.view=failed;p.loadPulls(failed,h.cx);await tick();assert.ok(p.pullError);assert.equal(p.pullsDue(failed),false);
  const other=failed==='open'?'closed':'open';p.setView(other,h.cx);assert.equal(p.pullError,null);assert.equal(p.pullsDue(other),true,'A failed sibling tab does not suppress this tab');
  const before=calls.length;p.loadPulls(other,h.cx);await tick();assert.ok(calls.length>before);assert.ok(p.pullError);p.setView(failed,h.cx);assert.equal(p.pullsDue(failed),false,'Both tabs retain their own failures');

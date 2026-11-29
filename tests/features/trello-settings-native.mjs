@@ -1,4 +1,4 @@
-// Explicit disposable native proof. Provider, SSH and machine inventory are injected;
+// Explicit disposable native proof. Provider, Core transport and machine inventory are injected;
 // no production home, real remote machine or real Trello request is used.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';
@@ -25,27 +25,29 @@ const runtime=path.join(home,'.customizations/runtime'),owner=path.join(runtime,
 fs.writeFileSync(owner,`globalThis.fetch=async(url,options)=>{if(require('node:fs').readFileSync(${JSON.stringify(control)},'utf8').trim()==='saving')await new Promise(r=>setTimeout(r,3500));if(options.method!=='GET'||new URL(url).origin!=='https://api.trello.com')throw Error('Fixture forbids real network');const u=new URL(url),route=u.pathname;
 if(route==='/1/members/me')return Response.json({id:'${'a'.repeat(24)}',username:'fixture-owner',fullName:u.searchParams.get('token').includes('REMOTE')?'Remote Owner':'Fixture Owner'});
 if(route==='/1/members/me/boards')return Response.json([{id:'${'a'.repeat(24)}',name:'Design board',closed:false},{id:'${'b'.repeat(24)}',name:'Engineering board',closed:false},{id:'${'c'.repeat(24)}',name:'Archive board',closed:true}]);throw Error('Fixture forbids unfaked route');};\n`+fs.readFileSync(owner,'utf8'));
+// Native-pixel fixture only: memoize verified private ACL reads within a worker.
+// Cold real PowerShell checks here can consume a provider's 20s budget; uncached
+// ACL acceptance is exercised separately by trello-core-proof, never this seam.
+fs.appendFileSync(path.join(runtime,'lib/trello/credentials.cjs'),`\nconst fixtureAcl=new Map();module.exports.Store=class FixtureStore extends Store{constructor(home,options={}){super(home,{...options,security(file,create,dir,opts){const s=fs.statSync(file),tag=s.mtimeMs+':'+s.size;if(create||fixtureAcl.get(file)!==tag){security(file,create,dir,opts);fixtureAcl.set(file,tag);}}});}};\n`);
 // Preserve the production dispatcher verbatim and wrap only its injected IO options.
 const transportFile=path.join(runtime,'lib/private-actions/trello-transport.cjs');fs.renameSync(transportFile,path.join(runtime,'lib/private-actions/trello-transport-real.cjs'));
 fs.writeFileSync(transportFile,`const fs=require('node:fs'),path=require('node:path'),{EventEmitter}=require('node:events'),{PassThrough}=require('node:stream');
-const service=require('./trello-transport-real.cjs'),installer=require('./trello-install.cjs');
+const service=require('./trello-transport-real.cjs'),installer=require('./trello-install.cjs'),worker=require('./trello-core-bootstrap.cjs');
 const runtime=${JSON.stringify(runtime)},remoteHome=${JSON.stringify(remoteHome)},remoteBin=${JSON.stringify(remoteBin)},phaseFile=${JSON.stringify(control)};
 const machine={name:'fixture-ssh',id:'fake-core',session:'fixture',target:'fixture-ssh',state:'connected'};
 const binding=()=>({...service.bindingFor(remoteHome),id:machine.id,session:machine.session});
 const remoteState=()=>installer.probe(path.join(remoteHome,'.customizations/runtime'),Object.fromEntries(Object.entries(installer.payload(runtime).files).map(([n,b])=>[n,installer.hash(Buffer.from(b,'base64'))]))).runtime;
-const options={runtime,spawnSync:()=>({status:0,stdout:JSON.stringify({machines:[machine]})}),spawn:(program,args)=>{
- if(program!=='ssh')throw Error('Fixture forbids non-SSH spawn');
- const child=new EventEmitter();let alive=true;child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();child.stdout.on('error',()=>{});child.kill=()=>{alive=false;child.stdin.destroy();child.stdout.destroy();};
- child.stdin.on('data',async bytes=>{let result;try{const request=JSON.parse(bytes);
- if(request.kind==='probe')result={version:1,ok:true,data:{runtime:remoteState(),destination:binding()}};
- else if(request.kind==='install')result={version:1,ok:true,data:{...await installer.install(remoteHome,request.payload,{bin:remoteBin,envPath:remoteBin}),destination:binding()}};
- else if(remoteState()!=='ready')result={version:1,ok:false,error:{code:'RUNTIME_MISSING'}};
- else{const owner=require(path.join(remoteHome,'.customizations/runtime/lib/trello/owner.cjs'));result=await owner.execute(request.payload,{home:remoteHome,binding:binding(),initialControl:request.initialControl,isCurrent:()=>alive});if(result.ok)result.data.destination=binding();}
- }catch{result={version:1,ok:false,error:{code:'INTERNAL'}};}if(alive)child.stdout.write(JSON.stringify({version:1,phase:'result',result})+'\\n');});
- queueMicrotask(()=>child.stdout.write(JSON.stringify({version:1,phase:'ready',binding:binding(),runtime:remoteState()})+'\\n'));return child;
+const options={runtime,spawnSync:(_p,args)=>({status:0,stdout:JSON.stringify(args[0]==='schema'?{methods:[{name:'machine.exec',params:[{name:'input'}]}]}:{machines:[machine]})}),spawn:(program,args)=>{
+ if(!/hc(?:\\.exe)?$/.test(program))throw Error('Fixture forbids non-Core spawn');
+ const child=new EventEmitter();let alive=true,text='';child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();child.stdout.on('error',()=>{});child.kill=()=>{alive=false;};
+ child.stdin.on('data',bytes=>text+=bytes);child.stdin.on('end',async()=>{let result;try{const request=JSON.parse(text),execution={home:remoteHome,user:require('node:os').userInfo().username,uid:require('node:os').userInfo().uid,userHome:require('node:os').homedir()};
+ const sources={bootstrap:fs.readFileSync(path.join(runtime,'lib/private-actions/trello-bootstrap.cjs'),'utf8')+'\\nmodule.exports.privateHome=()=>('+JSON.stringify(execution)+');',installer:fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs'),'utf8')};
+ if(fs.readFileSync(phaseFile,'utf8').trim()==='remote-unknown'&&request.payload?.action==='save')result={version:1,ok:false,error:{code:'CONFIG_UNKNOWN',outcome:'unknown'}};
+ else result=await worker.run({version:1,machine,binding:request.kind==='probe'?null:binding(),expected:installer.payload(runtime).revision},request,sources,{attest:async()=>({execution,binding:binding(),proof:'d'.repeat(64)}),installOptions:{bin:remoteBin},ownerOptions:{userHome:path.join(remoteHome,'skills-user')},isCurrent:()=>alive});
+ }catch(e){result={version:1,ok:false,error:{code:Object.hasOwn(service.safeMessages,e.code)?e.code:'INTERNAL'}};}if(alive){child.stdout.write(JSON.stringify({code:0,stdout:Buffer.from(JSON.stringify(result)).toString('base64')}));child.emit('close',0);}});return child;
 }};
 module.exports={...service,dispatch:async(home,destination,payload,register)=>{
- const phase=fs.readFileSync(phaseFile,'utf8').trim();if(phase==='elevated')return {version:1,ok:false,error:{code:'MACHINE_ELEVATED'}};if(phase==='storage-error'&&payload.action==='status'){const r=await service.dispatch(home,{machine:null},{action:'global.status'},register,options);return {version:1,ok:false,error:{code:'STORE_PERMISSION_CHECK'},global:r.data.global};}
+ const phase=fs.readFileSync(phaseFile,'utf8').trim();if(['elevated','core-elevated','core-offline'].includes(phase))return {version:1,ok:false,error:{code:phase==='elevated'?'MACHINE_ELEVATED':phase==='core-elevated'?'CORE_ELEVATED':'MACHINE_UNAVAILABLE'}};if(phase==='storage-error'&&payload.action==='status'){const r=await service.dispatch(home,{machine:null},{action:'global.status'},register,options);return {version:1,ok:false,error:{code:'STORE_PERMISSION_CHECK'},global:r.data.global};}
  return service.dispatch(home,destination,payload,register,options);
 }};
 if(require.main===module){const [mode,home,machine]=process.argv.slice(2);module.exports.dispatch(home,{machine:JSON.parse(machine??'null')},{action:mode==='--probe'?'runtime.probe':'status'},()=>{}).then(r=>{console.log(JSON.stringify(r));process.exitCode=r.ok?0:3;});}
@@ -79,6 +81,8 @@ export default class Fixture extends Settings {
  if(command==='writable'||command==='remote-writable'){const def=plugin.settings[0],snapshot=access();runFixes(this,cx,plugin,[{id:'live-access',fix:{requiresEnabled:true,run:context=>def.live.set(context,'read-write',snapshot)}}]);}
  if(command==='remote-missing'){this.settingsMachine='fixture-ssh';followSettingsMachine(this);reloadPlugins(this,cx,'trello');}
  if(command==='remote-installed')runFixes(this,cx,plugin,[item('runtime')]);
+ if(command==='remote-unknown'){const s=this.pluginForms['trello:local-setup'];s.fields.apiKey.set_value('FAKE_UNKNOWN_KEY');s.fields.token.set_value('FAKE_UNKNOWN_TOKEN');const i=item('local-setup');submitActionForm(this,cx,plugin,i,i.form.actions.find(a=>a.id==='save'));}
+ if(command==='core-elevated'||command==='core-offline'){this.pluginConfirm=null;reloadPlugins(this,cx,'trello');}
  if(command==='remove-confirm'){const i=item('local-setup'),context=viewContext(this,plugin);runFixes(this,cx,plugin,[{...i,fix:{requiresEnabled:true,confirm:i.saved.confirm(context,i),run:context=>i.saved.remove(context,i)}}]);this.phase=command;}
  if(command==='elevated'){this.pluginConfirm=null;this.settingsMachine='fixture-ssh';followSettingsMachine(this);reloadPlugins(this,cx,'trello');}
  if(command==='storage-error'){this.pluginConfirm=null;this.settingsMachine=null;followSettingsMachine(this);reloadPlugins(this,cx,'trello');}}
@@ -90,8 +94,11 @@ export default class Fixture extends Settings {
  if((this.command==='writable'||this.command==='remote-writable')&&s?.localWrites)this.phase=this.command;
  if(this.command==='remote-missing'&&this.settingsMachine==='fixture-ssh'&&item('runtime')?.statusLabel==='Not installed')this.phase=this.command;
  if(this.command==='remote-installed'&&item('runtime')?.status==='ready'&&s?.configured===false)this.phase=this.command;
+ if(this.command==='remote-unknown'&&this.pluginForms['trello:local-setup']?.result?.detail?.includes('outcome unknown'))this.phase=this.command;
+ if(this.command==='core-elevated'&&item('runtime')?.problem==='CORE_ELEVATED')this.phase=this.command;
+ if(this.command==='core-offline'&&item('runtime')?.problem==='MACHINE_UNAVAILABLE')this.phase=this.command;
  if(this.command==='storage-error'&&s?.problem==='STORE_PERMISSION_CHECK')this.phase=this.command;}
- setShared('proof.snapshot',{phase:this.phase,machine:this.settingsMachine??null,configured:s?.configured??false,allowed:s?.allowedBoards??0,writes:s?.localWrites??false,access:access()?.value,pending:access()?.statusLabel});cx.notify();}));}
+ setShared('proof.snapshot',{phase:this.phase,machine:this.settingsMachine??null,configured:s?.configured??false,allowed:s?.allowedBoards??0,writes:s?.localWrites??false,access:access()?.value,pending:access()?.statusLabel,errors:this.pluginFixError,problem:s?.detail});cx.notify();}));}
 }
 `);
 fs.writeFileSync(control,'');
@@ -100,10 +107,11 @@ for(const file of [path.join(dir,'host.js'),path.join(dir,'main.js')]){
 }
 const log=fs.openSync(path.join(root,'app.log'),'w'),child=spawn(appBin,[],{env,stdio:['ignore',log,log]});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
-const result={home,remoteHome,session,pid:child.pid,version,synthetic:true,interaction:'Production native controls/handlers; injected provider, SSH and inventory; not a mouse hit-test or real remote acceptance',pictures:[]};
+const result={home,remoteHome,session,pid:child.pid,version,synthetic:true,interaction:'Production native controls/handlers and Core worker; injected provider, Core IO/identity, inventory and fixture-only ACL-read memo; not a mouse hit-test or real remote acceptance',pictures:[]};
 const wait=async phase=>{for(let i=0;i<480;i++){await sleep(250);assert.equal(child.exitCode,null,'Disposable app exited');try{const data=JSON.parse(fs.readFileSync(path.join(home,'shared.json'),'utf8'))['proof.snapshot'];if(data?.phase===phase)return data;}catch{}}throw Error('Timed out waiting for '+phase);};
 try{
- for(const phase of ['missing','entered','saving','saved','saved-rest','picker-active','picker-inactive','picker-search','allowed','writable','remote-missing','remote-installed','remote-entered','remote-saved','remote-picker','remote-allowed','remote-writable','remove-confirm','elevated','storage-error']){
+ const phaseArg=process.argv.indexOf('--phases');
+ for(const phase of (phaseArg>=0?process.argv[phaseArg+1].split(','):['missing','entered','saving','saved','saved-rest','picker-active','picker-inactive','picker-search','allowed','writable','remote-missing','remote-installed','remote-unknown','remote-entered','remote-saved','remote-picker','remote-allowed','remote-writable','remove-confirm','core-offline','core-elevated','elevated','storage-error'])){
   if(phase!=='missing')fs.writeFileSync(control,phase);const state=await wait(phase);await sleep(500);const picture=path.join(output,phase+'.png');app(['shot',picture]);result.pictures.push({phase,picture,state});const status=JSON.parse(app(['status']));assert.deepEqual(status.errors,[],JSON.stringify(status.errors));
  }
  result.status=JSON.parse(app(['status']));

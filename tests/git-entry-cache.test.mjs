@@ -59,7 +59,7 @@ tree=h.render(()=>p.renderPanel(cx));assert.ok(find(tree,'pr-7'));assert.equal(p
 for(let i=0;i<20;i++)await Promise.resolve();const rootB=calls.shift();assert.equal(rootB.args[0],'rev-parse');rootB.resolve({code:0,stdout:'/worktree-b'});
 for(let i=0;i<20;i++)await Promise.resolve();calls.shift().resolve({code:0,stdout:'branch-2'});for(let i=0;i<20;i++)await Promise.resolve();
 h.render(()=>p.renderPanel(cx));for(let i=0;i<20;i++)await Promise.resolve();const failedIdentity=calls.shift();failedIdentity.resolve({code:1,stderr:'local command failed'});for(let i=0;i<40;i++)await Promise.resolve();
-tree=h.render(()=>p.renderPanel(cx));assert.ok(find(tree,'pr-7'));assert.equal(p.counts.open,19);assert.equal(p.pages.open.cursor,'next');assert.equal(find(tree,'git-empty'),undefined);assert.ok(find(tree,'git-read-error'));assert.equal(calls.length,0,'failure does not create a render-driven retry loop');
+tree=h.render(()=>p.renderPanel(cx));assert.ok(find(tree,'pr-7'));assert.equal(p.counts.open,19);assert.equal(p.pages.open.cursor,'next');assert.equal(find(tree,'git-empty'),undefined);assert.equal(find(tree,'git-read-error'),undefined,'Unknown tool failures remain private debug evidence');assert.equal(calls.length,0,'failure does not create a render-driven retry loop');
 // A direct return restores coordinator presentation with no fetch flash.
 Object.assign(place,{space:'coordinator',terminal:'owner',cwd:'/home'});context={scope:'home',parent:'coordinator',machine:null,presentationGeneration:0,stale:true,links:[]};
 tree=h.render(()=>p.renderPanel(cx));assert.ok(find(tree,'pr-fixture/repo#1'));assert.ok(find(tree,'task-repo-header-fixture/repo'));assert.equal(find(tree,'git-task-waiting'),undefined);assert.equal(find(tree,'active-pull'),undefined);

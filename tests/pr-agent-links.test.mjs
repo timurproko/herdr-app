@@ -55,7 +55,7 @@ const host={
     if (heldRemote) {const result=heldRemote;heldRemote=null;return result;}
     return {code:0,stdout:remotes.get(JSON.stringify([options.on,options.cwd]))??''};
   },
-  hc:async args=>{calls.push({cmd:'hc',args});return screens.get(args[1])??{code:1};},
+  hc:async args=>{calls.push({cmd:'hc',args});return screens.get(args[1])??{code:0,stdout:'{}'};},
 };
 const colors={foreground:'white',ansi1:'red',ansi2:'green',ansi3:'yellow',ansi5:'purple',dim:'dim',hover:'usual-hover'};
 const context=vm.createContext({localStorage:{getItem:()=>null,setItem(){}}});
@@ -96,7 +96,7 @@ await main.link((specifier,ref)=>{
 await main.evaluate();
 const {AgentLinks,repositoryName}=cache.get(path.join(folder,'agent-links.js')).namespace;
 const cx={notify(){},stop_propagation(){},spawn:fn=>tasks.push(fn(cx))};
-const tick=async()=>{for(let i=0;i<24;i++)await Promise.resolve();};
+const tick=async()=>{for(let i=0;i<80;i++)await Promise.resolve();};
 const footer=number=>({code:0,stdout:JSON.stringify({how:'screen',complete:true,text:`/repo (feature) • #${number}\n13.1%/500k (auto)`})});
 function add(address,{repo='owner/repo',cwd='/repo',branch='feature',app='a1',name='1',named=false}={}) {
   const on=address.includes('/')?address.split('/')[0]:null,space=`${on??'local'}-space`,tab=`${address}-tab`;

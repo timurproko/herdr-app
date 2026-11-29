@@ -169,12 +169,19 @@ names by ID, silently retaining last-known names when Trello is unavailable.
 Requirements Check also verifies the account; ordinary account status stays local. One global Read-only / Read-write setting is applied
 to account hosts explicitly, with Pending and Retry for unapplied/offline hosts. Inputs are transient, never saved plugin
 settings or portable preferences; only the Node worker writes the private store.
-The selected direct-SSH machine uses its own private store through identity-bound
-SSH stdin, never this computer's setup. Requirements offers explicit Trello-only
-runtime Install/Update; temporary/custom-via or unverifiable/elevated execution
-identities refuse. An elevated SSH connection gets one explanation, not three
-failures or a fix count: connect as the normal Core user or set up on that machine
-directly. Copying credentials cannot fix an unsafe execution identity.
+The selected remote machine uses its own runtime/store through the existing
+normal-user Core execution/stdin connection, never this computer's setup. Public
+preflight pins Core identity/session and execution user/profile/home before secret
+dispatch; the worker rechecks before use/commit. Core is a trusted in-memory token
+recipient, not an interactive READY-before-secret handshake or protection against a
+compromised remote. Requirements offers explicit Trello-only Install/Update; the
+same Core route handles credentials, boards, Access and launch preparation. Once
+configured, the host CLI contacts Trello directly with the desktop off. Same-user
+agents can read that machine's token; use a separate token for it. Strict normal-user
+SSH remains only for positively unsupported Core stdin; elevated SSH stays refused
+and is unnecessary when normal Core works. Offline/unsafe identities refuse without
+local fallback; an uncertain change needs fresh status before explicit retry, never
+an automatic transport retry. Copying credentials cannot fix an unsafe identity.
 `herdr-trello setup` remains the headless alternative.
 Normal full build/deploy installs the standalone runtime and owned user-bin
 launchers. New enabled agent profiles prepare that host's bin in PATH automatically,
@@ -325,7 +332,20 @@ Refresh controls and the Usage settings gear have no hover tooltips;
 accessibility labels remain available. Git silently discards a PR snapshot that changes during its detail read, and
 obsolete/superseded refreshes, retaining last-good rows without a transient
 notice or layout change. One existing bounded retry is scheduled after 10 seconds;
-persistent actionable failures retain their normal feedback.
+genuine sign-in, missing-CLI, repository access/not-found and non-GitHub-remote
+conditions retain plain feedback. While their source remains shown and eligible,
+read-only rechecks run at ten-second intervals so installing gh, signing in or
+fixing access/remotes recovers without Refresh; no credentials or settings are
+changed automatically.
+Transient GitHub server/network failures retry silently with jittered exponential
+backoff (2 seconds up to 60 seconds), honoring Retry-After and quota reset deadlines.
+The same policy covers pages, targeted PRs, counts, checks, discovery and footer
+association; uncertainty never clears known rows, pagination or the selected pin.
+Cold first reads stay Loading. After five continuous minutes of server/network
+failure, at most one neutral “GitHub is not responding. Retrying.” line may appear
+without replacing content. Quota waits and local footer failures never claim an
+outage. Raw failed stderr/request IDs stay in the private customization debug log,
+not notices, tooltips or toasts. Execution admission remains shared and actions never replay.
 Git keeps loaded rows, counts, pagination and
 pin measurements while a same-context refresh runs or a Git-root/branch probe
 fails inconclusively. An older active PR also stays pinned during its targeted

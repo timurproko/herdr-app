@@ -22,7 +22,7 @@ async function harness() {
   }),[command,[...args]],options);
   const screens=new Map();
   const hc=(args,options={})=>admit(([argv])=>native(options.selection?'selection':'discovery',()=>{
-    calls.push({command:'hc',args:argv,selection:Boolean(options.selection)});return screens.get(argv[1])??{code:1};
+    calls.push({command:'hc',args:argv,selection:Boolean(options.selection)});return screens.get(argv[1])??{code:0,stdout:'{}'};
   }),[[...args]],{read:true,...options});
   const {AgentLinks}=await loadMod({mod:'custom-changes',host:{agents:()=>agents,panes:()=>panes,spaces:()=>spaces,terminals:()=>terminals,
     machines:()=>[],focused:()=>null,home:()=>'/home/test',shared:()=>null,setShared(){},exec,hc},modules:{'terminal-labels.js':'src/integration/herdr/terminal-labels.js','plugins/git/ci-footer.js':'src/plugins/git/ci-footer.js','integration/agent-context/context.js':'src/integration/agent-context/context.js','integration/agent-context/providers.js':'src/integration/agent-context/providers.js','integration/agent-context/validation.js':'src/integration/agent-context/validation.js','integration/agent-context/providers/a1.js':'src/integration/agent-context/providers/a1.js','integration/agent-context/providers/claude-code.js':'src/integration/agent-context/providers/claude-code.js'},entry:'export {AgentLinks} from "./agent-links.js";'});
@@ -65,6 +65,13 @@ for(const agents of [20,40])for(const mode of ['crew-same-folder','footer-same-f
   const links=new h.AgentLinks(()=>enabled);links.refresh(h.cx);await later(0);await later(5);
   enabled=false;await Promise.all(h.tasks);await later(50);
   assert.ok(h.calls.filter(call=>call.command==='git').length<=2,'Only the reads already admitted when the panel was disabled ran');
+}
+// A disable/re-enable generation retires old discovery and its retry demand.
+{
+ const h=await harness();h.add('generation-worker',{crew:7});let generation=0;
+ const links=new h.AgentLinks(()=>true,()=>generation);links.refresh(h.cx);await later(5);generation++;
+ await Promise.all(h.tasks);assert.equal(links.entries.size,0,'Old generation cannot publish a canonical association');
+ links.refresh(h.cx);await Promise.all(h.tasks);assert.equal(links.entries.size,1,'Current generation resolves normally');
 }
 console.log(JSON.stringify(result));
 console.log('PASS discovery reads one lookup per folder, waves of two on the real shared admission, selection never behind a sweep');

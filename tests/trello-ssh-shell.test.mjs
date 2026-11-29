@@ -95,7 +95,7 @@ global.Function=new Proxy(Function,{construct(target,parameters){
   fs.appendFileSync(bootstrapFile,'\n// '+crypto.randomBytes(16384).toString('hex'));
   assert.throws(()=>transport.commandFor(shapes[0],null,expected,runtime),{code:'RUNTIME_INVALID'});
   let spawned=false;
-  const refused=await transport.dispatch(path.join(root,'local'),{machine:'fixture'},{action:'status'},()=>{},{runtime,
+  const refused=await transport.dispatch(path.join(root,'local'),{machine:'fixture'},{action:'status'},()=>{},{runtime,coreCapability:()=>false,
     spawn(){spawned=true;throw Error('Must not spawn');},
     spawnSync:()=>({status:0,stdout:JSON.stringify({machines:[{name:'fixture',...shapes[0],target:'fixture-host'}]})}),
   });

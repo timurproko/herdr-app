@@ -1,5 +1,58 @@
 # Git panel request budget
 
+## Transient read recovery
+
+Git's existing shared read boundary also defers GraphQL server incidents (including
+“Something went wrong while executing your query”), HTTP 5xx, timeouts, DNS/network
+failures, resets and unexpected EOF. Returned failures, thrown errors and scoped
+GraphQL alias errors share classification; successful PR text is never scanned.
+Existing execution admission remains unchanged. No action is replayed.
+
+Transient retries use 2-second exponential growth capped at 60 seconds, with equal
+jitter between half and the full delay. Retry-After (seconds or HTTP date) and
+X-RateLimit-Reset / GraphQL resetAt are lower bounds. Rate refusals retain their
+15-minute floor and bounded explicit manual bypass. Equivalent reads coalesce;
+a repository cooldown blocks fan-out without reserving an exec slot. Episodes
+are read-scoped, so unrelated successful siblings cannot erase repeated failures.
+Only current shown/enabled demand may retry; collapsed groups remain quiet.
+A deferred coordinator repository does not block healthy expanded siblings.
+
+After five continuous minutes of server/network failures in the current scope,
+one neutral `GitHub is not responding. Retrying.` line may appear, retaining rows
+or cold Loading. Rate waits and local-only root/footer failures never assert an
+outage. Applicable success or context replacement clears that presentation.
+Immediate read notices use plain sign-in, missing CLI, repository access/not-found
+or non-GitHub-remotes wording; exact missing task PRs retain their silent absence
+policy. Discovery preserves the original execution/classification facts rather
+than throwing formatted text and parsing that text again. Actionable notices stay
+visible during ten-second read-only rechecks on the existing retry helper, so a
+fixed tool/login/access/remote configuration recovers automatically. Only selected
+ordinary tabs and eligible coordinator entries recheck; hidden, folded, superseded,
+offline or expired historical demand cannot start work. No auth/configuration fix
+or action is replayed. Unknown failures remain debug-only and cannot trigger an
+automatic render loop.
+
+Every successful page/event/tab replacement clears that tab's old read deferral
+and actionable-recheck state, not another tab's unresolved failure. A successfully
+resolved event-time PR association also retires its old association deferral.
+Healthy content therefore cannot acquire a delayed false outage notice.
+If a selected page is still null, event/reconnect catch-up and event rechecks use
+ordinary first-page loading, not a count-only probe. Once loaded, the event path
+keeps its existing expanded-depth/cursor behavior. Consuming cold event demand
+before that first-page read prevents a successful count response from stranding
+Loading or creating a request on every render.
+
+Failed stderr/exception text is sent best-effort to the host's private customization
+console/debug log under `[custom-changes:debug]`, with common token, Authorization,
+credential-environment and URL-userinfo redaction. No successful stdout, PR bodies,
+commands or environments are logged. A module-local `GitReads.debugEntries` ring
+also retains complete error entries: up to 64 entries and roughly 1 MiB of text,
+keeping one full latest error if it alone exceeds the budget. Identical consecutive
+failures deduplicate. The host controls disk-log rotation; this change adds no file
+writer. Debug text never enters shared runtime diagnostics or portable preferences,
+and log-sink failure cannot affect reads. Existing ordinary episode lines remain
+sanitized and separate from this private debug evidence.
+
 ## Repository read evidence
 
 The shown Git panel retains bounded local evidence in shared runtime key
@@ -22,8 +75,9 @@ and existing cooldown policy remain unchanged.
 
 The panel needs no relay redeployment for quiet refusals, batching, final-history
 caching, shared in-flight facts or selected-tab reads. Event delivery, window
-activity and enrollment scheduling deliberately retain main behavior: no two-second
-debounce, pending-demand transfer, inactive pause/catch-up or enrollment retry queue. Optional exact numbered
+activity deliberately retain main behavior: no two-second debounce, pending-demand
+transfer or inactive pause/catch-up. Transient enrollment/setup reads reuse the
+same guarded quiet-read wake, without a separate enrollment queue. Optional exact numbered
 relay hints are **not implemented**; they are a separate, default-off follow-up.
 Known final coordinator history is session-cached: external reopen/metadata edits
 are not polled. An authoritative Open inventory can contradict cached final facts
@@ -185,7 +239,7 @@ one folder (with and without Crew labels) and in distinct worktrees.
 | Inactive window | Shown panel continues reads | Same as main; no activity pause or inactive-return catch-up |
 | Rate cooldown | Safety blocked; other paths could retry | All panel API starts share cooldown; manual admits one bypass attempt, refusal stops fan-out |
 | Access identity diagnosis | REST user, at most once per repository/refresh | Same; pure rate refusal starts no account diagnosis; refused diagnosis preserves original access notice |
-| Enrollment | REST hooks pages, named-account REST user per worker | Same per-repository checks and account verification; no membership batching or deferred retry timer |
+| Enrollment | REST hooks pages, named-account REST user per worker | Same per-repository checks and account verification; no membership batching; transient failures reuse the existing quiet-read wake |
 | Global setup notice | Relay configuration HTTP, not GitHub | Same; not counted as GraphQL |
 | Ordinary agent linking | Canonical repo query per distinct machine/folder every ten seconds | Reuse verified unchanged folder identity; footer reads remain local; action confirmation stays fresh |
 | Coordinator agent/older pin discovery | None: explicit task identities | None |

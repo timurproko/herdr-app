@@ -17,10 +17,10 @@ const cx={focus_handle:()=>({}),notify(){},stop_propagation(){},timer:{every(){}
 const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
 const host={shared:()=>null,props:()=>null,theme:()=>({}),settings:()=>({zoom:1}),window:()=>({platform:'windows'}),layout:()=>({id:'panel',hidden:!shown,children:[{id:'panel-body',active:'changes'}]}),notify(){},run(){throw Error('No worker navigation authorized');},closeOverlay(){},openOverlay(){},nextCommand:()=>new Promise(()=>{}),exec:async(cmd,args)=>{assert.equal(cmd,'gh');const k=key(Number(args[2]),args[args.indexOf('--repo')+1]);calls.push(k);await Promise.resolve();const f=failures.get(k);if(f instanceof Error)throw f;if(f)return f;return {code:0,stdout:JSON.stringify(facts.get(k))};}};
 host.exec=legacyTargetResponses(host.exec);
-const {Main,gitReads}=await loadMod({host,modules:{'enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js','choice-menu.js':'src/ui/choice-menu.js','label-colors.js':'src/plugins/git/mod/label-colors.js','main.js':'src/plugins/git/mod/main.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','ui.js':'src/ui/ui.js','space-color-state.js':{currentSpaceColor:()=>null},
+const {Main,gitReads,readFailureKind}=await loadMod({host,modules:{'enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js','choice-menu.js':'src/ui/choice-menu.js','label-colors.js':'src/plugins/git/mod/label-colors.js','main.js':'src/plugins/git/mod/main.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','ui.js':'src/ui/ui.js','space-color-state.js':{currentSpaceColor:()=>null},
  'plugins.js':{sidebarPanelEnabled:()=>enabled,pluginPullContext:(_space,options)=>!enabled?null:context.stale&&!options?.presentation?null:context,pluginEvent(){}},'location.js':{location:()=>({space:'coordinator',cwd:'/not-git',on:null,terminal:'coordinator'})},
  'gpui-kit':{View:class{},div:element,svg:element,PathBuilder:{}},'gpui-base':{v_flex:element,h_flex:element,Popover:{new:id=>element().id(id)},Input:{}},'agent-links.js':{AgentLinks:class{}},'pin-swap.js':{PinSwap:class{cancel(){}},PIN_SWAP_MS:320},'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},'settings-dialog.js':{openSettings(){}},'panel-state.js':{changePanel(){}},'panel-kit.js':{headerTool:element,contextMenu:element,panelMessage:(_t,id,o)=>element().id(id).child(o.text)},
- 'webhooks.js':{GitWebhooks:class{sync(_cx,o){socket=o;}stop(){}retryNow(){}}},'notices.js':{GitNotices:class{sync(_cx,{repository}){return repository?'repository':null;}presentation(repositories){return {choices:repositories,key:JSON.stringify(repositories)};}stop(){}retryNow(){}}}},globals:{Date:class extends Date{static now(){return now;}},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export {gitReads} from "./pulls.js";'});
+ 'webhooks.js':{GitWebhooks:class{sync(_cx,o){socket=o;}stop(){}retryNow(){}}},'notices.js':{GitNotices:class{sync(_cx,{repository}){return repository?'repository':null;}presentation(repositories){return {choices:repositories,key:JSON.stringify(repositories)};}stop(){}retryNow(){}}}},globals:{Date:class extends Date{static now(){return now;}},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export {gitReads,readFailureKind} from "./pulls.js";'});
 const panel=new Main(),build=panel.render.bind(panel);panel.render=(...args)=>{const tree=build(...args);assertTaskSections(tree,panel);return tree;};panel.init({},cx);await drain();let tree=panel.render(cx);await drain();tree=panel.render(cx);
 const render=tab=>{panel.setView(tab,cx);return panel.render(cx);};
 const checkRows=(tree,ns,r=repo)=>{for(const n of ns)assert.ok(find(tree,`pr-${key(n,r)}`));};
@@ -34,19 +34,21 @@ const refresh=async()=>{
  panel.aggregate.refresh(cx);await drain();
 };
 for(const failure of [new Error('failed to spawn gh: EAGAIN'),{code:3221225794,stderr:''},{code:-1073741502,stderr:''},{code:1,stderr:''},{code:0,timed_out:true,stderr:''},{code:1,stderr:'GraphQL: Could not resolve to a Repository with the name example/crew'},{code:1,stderr:'Could not resolve host: api.github.com'}]){
+ const previousNoticeCount=errors(render('closed')).length;
  for(const n of [5,6,7])failures.set(key(n),failure);await refresh();checkCounts();
  tree=render('open');checkRows(tree,[8]);assert.equal(errors(tree).length,0,'No finished Closed read errors in Open');
- tree=render('closed');checkRows(tree,[5,6,7]);assert.equal(errors(tree).length,1,'Exactly one notice, not three PR errors');assert.ok(find(tree,`task-error-${repo}`));
- if(failure.stderr?.includes('resolve host'))assert.match(text(errors(tree)[0]),/GitHub is unreachable/);
- else{assert.doesNotMatch(text(errors(tree)[0]),/unreachable/);assert.match(text(errors(tree)[0]),failure.stderr?.includes('Repository')?/not found/:/refresh to retry/);}
+ tree=render('closed');checkRows(tree,[5,6,7]);
+ const actionable=failure.stderr?.includes('Repository');assert.equal(errors(tree).length,readFailureKind(failure)?previousNoticeCount:actionable?1:0,'Only actionable conditions create one plain notice; transient/unknown failures stay debug-only');
+ if(actionable)assert.match(text(errors(tree)[0]),/not found/);
+ now+=60001;
 }
 // Distinct failures yield one truthful summary; partial recovery keeps the rest.
-failures.set(key(5),{code:3221225794,stderr:''});failures.set(key(6),{code:1,stderr:'GraphQL: Could not resolve to a Repository with the name example/crew'});failures.set(key(7),{code:1,stderr:'Could not resolve host: api.github.com'});await refresh();
-tree=render('closed');assert.equal(errors(tree).length,1);for(const part of ['local command','example/crew #6 not found','GitHub connection'])assert.ok(text(errors(tree)[0]).includes(part));
-failures.delete(key(5));await refresh();tree=render('closed');assert.equal(errors(tree).length,1);assert.doesNotMatch(text(errors(tree)[0]),/local command/);
+failures.set(key(5),{code:1,stderr:'cannot start gh: program not found'});failures.set(key(6),{code:1,stderr:'GraphQL: Could not resolve to a Repository with the name example/crew'});failures.set(key(7),{code:1,stderr:'unrecognized private failure'});await refresh();
+tree=render('closed');assert.equal(errors(tree).length,1);for(const part of ['GitHub CLI','example/crew #6 not found'])assert.ok(text(errors(tree)[0]).includes(part));
+failures.delete(key(5));await refresh();tree=render('closed');assert.equal(errors(tree).length,1);assert.doesNotMatch(text(errors(tree)[0]),/GitHub CLI/);
 failures.clear();await refresh();assert.equal(errors(render('closed')).length,0);
 // Unknown historical state is a Closed history-load notice, not an Open error.
-gitReads(host.exec).facts.clear();panel.aggregate.stop();for(const n of [5,6,7])failures.set(key(n),{code:3221225794,stderr:''});tree=panel.render(cx);await drain();
+gitReads(host.exec).facts.clear();panel.aggregate.stop();for(const n of [5,6,7])failures.set(key(n),{code:1,stderr:'cannot start gh: program not found'});tree=panel.render(cx);await drain();
 assert.equal(errors(render('open')).length,0);tree=render('closed');assert.equal(errors(tree).length,1);assert.match(text(errors(tree)[0]),/Task PR history/);// A cold read failure leaves totals unknown, not an exact loaded subset.
 assert.deepEqual({...panel.aggregate.counts()},{open:null,closed:null});assert.equal(panel.aggregate.countsLoading,true);
 assert.equal(panel.aggregate.rows('open').length,1);assert.equal(panel.aggregate.rows('closed').length,0);
@@ -64,7 +66,7 @@ context.links.unshift(live);failures.clear();await refresh();panel.render(cx);aw
 // and all other repository facts survive while notices remain repository scoped.
 context.links.push({url:url(5,other),task:'other',terminal:'other-worker',historical:false});facts.set(key(5,other),{number:5,url:url(5,other),state:'OPEN'});panel.render(cx);await drain();failures.set(key(5,other),new Error('execution timed out'));
 for(const n of [5,6,7])failures.set(key(n),{code:1,stderr:'GraphQL: Could not resolve to a Repository with the name example/crew'});await refresh();
-tree=render('open');assert.equal(errors(tree).length,1);assert.ok(find(tree,`task-error-${other}`));checkRows(tree,[8]);checkRows(tree,[5],other);
+tree=render('open');assert.equal(errors(tree).length,0,'Timeouts retain content without immediate red text');checkRows(tree,[8]);checkRows(tree,[5],other);
 tree=render('closed');assert.equal(errors(tree).length,1);assert.ok(find(tree,`task-error-${repo}`));checkRows(tree,[5,6,7]);assert.equal(find(tree,`task-repo-${other}`),undefined,'Open rows and their failures do not keep a Closed section');
 const beforeFold=calls.length;find(tree,`task-repo-header-${repo}`).attrs.on_click[0]({},cx);tree=panel.render(cx);assert.equal(errors(tree).length,0);assert.ok(find(tree,'git-enrollment-footer'),'Folding hides the read notice, not enrollment');assert.equal(calls.length,beforeFold);assert.equal(panel.aggregate.counts().closed,3);
 const beforeExpand=calls.length;find(tree,`task-repo-header-${repo}`).attrs.on_click[0]({},cx);await drain();tree=panel.render(cx);assert.equal(errors(tree).length,1);
@@ -75,13 +77,16 @@ tree=render('open');assert.ok(find(tree,`task-repo-${repo}`),'Eligible live Open
 context.links=context.links.filter(l=>l.url!==url(8));tree=panel.render(cx);assert.equal(find(tree,`task-repo-${repo}`),undefined,'Expired-only repository has no stale error header');
 // Existing refresh path, not a new timer/retry storm; hidden/stale/disabled
 // callbacks cannot start follow-ups or alter retained last-good rows.
+const expiredRetry=calls.length;await drain();assert.equal(calls.length,expiredRetry+1,'An expired transient read retries once on the existing shown lifecycle');assert.equal(calls.at(-1),key(5,other));
 const beforeQuiet=calls.length;for(let i=0;i<4;i++)panel.render(cx);await drain();assert.equal(calls.length,beforeQuiet);
 context.stale=true;panel.render(cx);panel.aggregate.refresh(cx);await drain();assert.equal(calls.length,beforeQuiet);assert.equal(socket.enabled,false);
 context.stale=false;shown=false;panel.render(cx);panel.aggregate.refresh(cx);await drain();assert.equal(calls.length,beforeQuiet);
 enabled=false;panel.aggregate.refresh(cx);await drain();assert.equal(calls.length,beforeQuiet);
 // Authoritative PR absence is different from uncertain repository resolution:
 // silent in both tabs, for live sources too, with no empty sections or enrollment.
-enabled=true;shown=true;context.stale=false;now-=DAY;context.links=[8,5,6,7].map(n=>({url:url(n),task:`task-${n}`,terminal:n===8?'live-worker':null,historical:n!==8}));
+// The real disable lifecycle retires the aggregate; isolate the absence phase
+// from the preceding deliberately unresolved outage and its published snapshot.
+panel.aggregate.stop();enabled=true;shown=true;context.stale=false;now-=DAY;context.links=[8,5,6,7].map(n=>({url:url(n),task:`task-${n}`,terminal:n===8?'live-worker':null,historical:n!==8}));
 failures.clear();await refresh();panel.render(cx);await drain();
 for(const n of [5,6])failures.set(key(n),{code:1,stderr:`GraphQL: Could not resolve to a PullRequest with the number of ${n}.`});
 await refresh();tree=render('closed');assert.equal(errors(tree).length,0);checkRows(tree,[7]);for(const n of [5,6])assert.equal(find(tree,`pr-${key(n)}`),undefined);assert.equal(panel.aggregate.counts().closed,1);

@@ -145,5 +145,5 @@ assert.deepEqual(m.parsePulls(''),[]);assert.deepEqual(m.parsePulls('{}'),[],'A 
 assert.equal(m.pullError(new Error('cannot start gh: program not found')),'GitHub CLI (gh) is not installed');
 assert.equal(m.pullError('', 'To get started with GitHub CLI, please run:  gh auth login'),'Sign in first: gh auth login');
 assert.equal(m.pullError('', 'none of the git remotes configured for this repository point to a known GitHub host'),'No GitHub repository');
-assert.equal(m.pullError(new Error('boom\nmore')),'boom');
+assert.equal(m.pullError(new Error('boom\nmore')),'','Unrecognized stderr never reaches the panel');
 console.log('PASS: gh pull-request facts: args, counts, relative time, tasks, current-workflow checks and reruns, GitHub-style meta line, error reasons');

@@ -14,7 +14,8 @@ function gh(args,input,env=process.env){
     const timer=setTimeout(()=>{expired=true;child.kill();},15000);
     child.on('error',()=>{clearTimeout(timer);reject(safe('Install GitHub CLI and sign in on this computer.'));});
     child.stdout.on('data',bytes=>{size+=bytes.length;if(size>2**20){overflow=true;child.kill();}else out+=bytes;});
-    // Auth/API failures can contain credentials or request bodies. Discard them.
+    // Raw failures never become public detail. Panel-only callers may forward
+    // execution evidence to their shared classifier/private debug sink.
     child.stderr.on('data',bytes=>{if(err.length<8192)err+=bytes;});child.stdin.on('error',()=>{});
     child.on('close',(code,signal)=>{
       clearTimeout(timer);
@@ -27,6 +28,7 @@ function gh(args,input,env=process.env){
       let message='';try{const data=JSON.parse(body);message=(Array.isArray(data)?data.flat():[data]).map(value=>value?.message??'').join('\n');}catch {}
       const text=err+'\n'+message;
       const error=safe('GitHub request failed. Check the selected GitHub login, permissions and API rate limits.');
+      error.readFailure={code,signal,timed_out:expired,stderr:err,stdout:out};
       if(!expired&&!overflow&&!signal&&Number.isInteger(code)&&code>=0&&code<0x80000000
           && !statuses.includes('401') && !/HTTP 401|bad credentials|permission denied|resource not accessible|timeout|timed out/i.test(text)
           && (/API rate limit|secondary rate limit|rate limit exceeded|abuse detection mechanism/i.test(text)||statuses.includes('429')||/\bHTTP(?:\/[\d.]+)?\s+429\b/i.test(err))) {

@@ -3,10 +3,11 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cp=require('node:child_process'),zlib=require('node:zlib');
 const installer=require('./trello-install.cjs');
 const controller=require('./trello-controller.cjs');
+const core=require('./trello-core.cjs');
 const defaults=()=>path.resolve(__dirname,'../..');
 // CMD accepts 8,191 characters, not Windows CreateProcess's 32K. Reserve shell overhead.
 const COMMAND_LIMIT=7600;
-const safeMessages={SSH_UNAVAILABLE:'SSH or Node unavailable. Check host trust and prerequisites.',MACHINE_UNAVAILABLE:'The configured Core session is unavailable.',MACHINE_CHANGED:'Machine changed. Check again.',MACHINE_IDENTITY:'Execution user or home could not be verified.',MACHINE_ELEVATED:'Elevated SSH logins are unsupported. Use the Core user without elevation.',MACHINE_UNSUPPORTED:'Temporary or custom-via machines are unsupported.',RUNTIME_PREREQUISITE:'Node 20+ and the configured Core session are required.',RUNTIME_MISSING:'Install Trello on this machine.',RUNTIME_OUTDATED:'Update Trello on this machine.',RUNTIME_CONFLICT:'Trello runtime ownership conflict.',RUNTIME_BUSY:'Trello installer is busy.',RUNTIME_INVALID:'Trello runtime payload is invalid.',RUNTIME_PATH:'Add the user bin to PATH first.',CONFIG_UNKNOWN:'Setup outcome unknown. Check this machine before retrying.'};
+const safeMessages={SSH_UNAVAILABLE:'SSH or Node unavailable. Check host trust and prerequisites.',MACHINE_UNAVAILABLE:'The configured Core session is unavailable.',MACHINE_CHANGED:'Machine changed. Check again.',MACHINE_IDENTITY:'Execution user or home could not be verified.',MACHINE_ELEVATED:'Elevated SSH logins are unsupported. Use the Core user without elevation.',MACHINE_UNSUPPORTED:'Temporary or custom-via machines are unsupported.',RUNTIME_PREREQUISITE:'Node 20+ and the configured Core session are required.',RUNTIME_MISSING:'Install Trello on this machine.',RUNTIME_OUTDATED:'Update Trello on this machine.',RUNTIME_CONFLICT:'Trello runtime ownership conflict.',RUNTIME_BUSY:'Trello installer is busy.',RUNTIME_INVALID:'Trello runtime payload is invalid.',RUNTIME_PATH:'Add the user bin to PATH first.',CORE_STDIN_UNSUPPORTED:'This Core does not support protected stdin setup.',CORE_ELEVATED:'This Core runs elevated. Use the normal user Core.',CONFIG_UNKNOWN:'Setup outcome unknown. Check this machine before retrying.'};
 const fail=code=>{throw Object.assign(Error(code),{code});};
 function error(code,runtime){let messages={};try{messages=require(path.join(runtime,'lib/trello/errors.cjs')).messages;}catch{}const known=Object.hasOwn(safeMessages,code)||Object.hasOwn(messages,code);code=known?code:'INTERNAL';return {version:1,ok:false,error:{code,message:safeMessages[code]??messages[code]??'Setup failed. No retry was started.',outcome:code==='CONFIG_UNKNOWN'?'unknown':code==='WRITE_CHANGED'?'applied':code==='UNKNOWN_WRITE'?'unknown':'refused'}};}
 function bindingFor(home){return {id:'local',session:'local',principal:installer.hash(Buffer.from(JSON.stringify([os.userInfo().username,os.userInfo().uid,os.homedir()]))),home:installer.hash(Buffer.from(JSON.stringify(path.resolve(home)))) };}
@@ -108,7 +109,17 @@ async function dispatch(home,destination,payload,register=()=>{},options={}){
    if(destination.machine!==null||Object.keys(payload).some(k=>!['action','access','expected'].includes(k)))fail('INPUT');
    const global=await controller.apply(home,payload,{...settings,isCurrent,onApply:()=>{globalAttempted=true;},listMachines:()=>machineList(options.spawnSync),dispatch:(h,d,p)=>dispatch(h,d,p,track,{...options,runtime,isCurrent})});
    result={version:1,ok:true,data:{global}};
-  }else if(destination.machine!==null)result=await remote(home,destination,payload,track,{...options,...settings,isCurrent});
+  }else if(destination.machine!==null){
+   // Local staging errors are unbound: report them before Core capability/route
+   // discovery, without inventing evidence about the selected host's runtime.
+   installer.payload(runtime);
+   const supported=(options.coreCapability??core.capability)(options.spawnSync);
+   if(supported){
+    result=await core.remote(home,destination,payload,track,{...options,...settings,isCurrent,machineAt,error,validBinding});
+    if(result.unsupported===true)result=await remote(home,destination,payload,track,{...options,...settings,isCurrent});
+    else if(!result.ok){const safe=error(result.error?.code==='MACHINE_ELEVATED'?'CORE_ELEVATED':result.error?.code,runtime);if(result.error?.outcome==='unknown')safe.error.outcome='unknown';if(Number.isSafeInteger(result.error?.retryAt))safe.error.retryAt=result.error.retryAt;result=safe;}
+   }else result=await remote(home,destination,payload,track,{...options,...settings,isCurrent});
+  }
   else{
    const binding=bindingFor(home);
    if(destination.binding&&JSON.stringify(destination.binding)!==JSON.stringify(binding))fail('MACHINE_CHANGED');

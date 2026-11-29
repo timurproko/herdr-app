@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';import {loadMod} from '../tools/plugin-harness.mjs';
+const binding={id:'fixture-core',session:'default',principal:'a'.repeat(64),home:'b'.repeat(64)},revision='c'.repeat(64);
+let writes=0,statusReads=0,code=null,unknown=true,holdStatus=false,release;
+const api={shared:()=>null,setShared:()=>{},checking:()=>false,appHome:()=>'/fixture',exec:async(_p,args)=>{
+ if(code)return {stdout:JSON.stringify({version:1,ok:false,error:{code}})};
+ if(args.includes('--status'))statusReads++;
+ const result={stdout:JSON.stringify({version:1,ok:true,data:args.includes('--probe')?{runtime:'ready',destination:binding}:{configured:false,revision,boards:[],allowedBoards:0,localWrites:false,destination:binding}})};
+ if(holdStatus&&args.includes('--status')){holdStatus=false;return new Promise(resolve=>release=()=>resolve(result));}return result;
+},privateAction:async()=>{writes++;return unknown?{version:1,ok:false,error:{code:'STORE_IO',outcome:'unknown'}}:{version:1,ok:true,data:{configured:true,revision,boards:[],allowedBoards:0,localWrites:false,account:{id:'a'.repeat(24),username:'fixture',name:'Fixture owner'},destination:binding}};}};
+const {actions,plugin}=await loadMod({modules:{'plugins/api.js':api},entry:"import * as actions from './plugins/trello/actions.js'; import plugin from './plugins/trello/plugin.js'; export {actions,plugin};"});
+const cx={machine:'pc2',session:{},enabled:()=>true,isCurrent:()=>true},values={apiKey:'FAKE_UI_CORE_KEY',token:'FAKE_UI_CORE_TOKEN'};
+await actions.runtimeStatus(cx);await actions.localStatus(cx);
+const first=await actions.credentialAction(cx,values,{revision},'save');assert.match(first.detail,/outcome unknown/);assert.equal(writes,1);
+assert.match((await actions.credentialAction(cx,values,{revision},'save')).detail,/Check this machine first/);assert.equal(writes,1);
+await actions.runtimeStatus(cx);assert.match((await actions.credentialAction(cx,values,{revision},'save')).detail,/Check this machine first/);assert.equal(writes,1,'Runtime proof alone cannot reconcile a private change');
+await actions.localStatus({...cx});assert.equal(statusReads,2);unknown=false;assert.equal((await actions.credentialAction(cx,values,{revision},'save')).detail,null);assert.equal(writes,2);
+holdStatus=true;const staleStatus=actions.localStatus({...cx});for(let i=0;i<10&&!release;i++)await Promise.resolve();assert.ok(release);
+unknown=true;await actions.credentialAction(cx,values,{revision},'save');assert.equal(writes,3);release();assert.equal((await staleStatus).problem,'STALE');
+assert.match((await actions.credentialAction(cx,values,{revision},'save')).detail,/Check this machine first/);assert.equal(writes,3,'A read started before uncertainty cannot unlock retry');
+code='CORE_ELEVATED';const elevated=await actions.runtimeStatus(cx);assert.ok(elevated.unavailable);assert.match(elevated.detail,/Core runs as administrator/);assert.ok(!elevated.detail.includes('SSH'));
+code='MACHINE_IDENTITY';const identity=await actions.runtimeStatus(cx);assert.ok(identity.unavailable);assert.ok(!identity.unavailable.detail.includes('no credentials were sent'),'Core can receive input before worker refusal');
+code='MACHINE_UNAVAILABLE';const offline=await actions.runtimeStatus(cx);assert.match(offline.detail,/Reconnect/);assert.equal(offline.fix,null);
+assert.match(plugin.description,/Agents running as your user on this machine can read its token/);assert.match(plugin.description,/separate token for this machine/);
+console.log('PASS: Core Settings warning/refusal copy and unknown-outcome write gate requires fresh private status before explicit retry');

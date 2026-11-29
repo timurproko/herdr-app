@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {EventEmitter} from 'node:events';
+import {loadMod} from '../tools/plugin-harness.mjs';
 let reply,captured;
 const module={exports:{}};
 vm.runInNewContext(fs.readFileSync(new URL('../src/plugins/git/github.cjs',import.meta.url),'utf8'),{
@@ -33,4 +34,9 @@ for(const value of [
  {code:null,signal:'SIGTERM',err:'API rate limit exceeded'},
  {code:1,err:'command timed out; check API rate limits'},
 ]) {reply=value;await assert.rejects(read(),e=>e.safe===true&&e.rateLimited!==true);}
-console.log('PASS actual worker API header capture, numeric/date Retry-After, slurped pagination stripping and strict quota-header/auth/process/timeout exclusions');
+const policy=await loadMod({host:{},modules:{'pulls.js':'src/plugins/git/mod/pulls.js'},entry:'export {readFailureKind} from "./pulls.js";'});
+for(const evidence of [
+ {code:1,err:'gh: Something went wrong while executing your query on 2026-11-29T07:50:03Z. Please include `D878:2B671B:14B16B3C:1F474793:6B0BD92A` when reporting this issue.'},
+ {code:1,out:'HTTP/2.0 502 Bad Gateway\r\nRetry-After: 120\r\n\r\n{}'},
+]){reply=evidence;await assert.rejects(read(),error=>error.safe===true && policy.readFailureKind(error.readFailure)==='remote' && !error.message.includes('D878'));}
+console.log('PASS worker API headers, Retry-After, safe action detail and original failure evidence for the single shared panel classifier');
