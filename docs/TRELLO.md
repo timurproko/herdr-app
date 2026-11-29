@@ -58,6 +58,8 @@ activation and private authorization still apply: this is not a same-user sandbo
 
 ## Installation and shell discovery
 
+Full customization updates do not fail because optional Trello storage or launcher checks refuse. They preserve the skipped Trello runtime, launchers and private setup, update unrelated customization files, and show one short line directing you to inspect Trello storage ownership and permissions locally. A skip does not mean Trello is ready or that existing same-user access was revoked; unrelated deployment conflicts still fail normally.
+
 Normal `npm run build` packages the complete runtime. Normal **full**
 `npm run deploy` installs it under the resolved Herdr home and installs owned
 `herdr-trello`, `herdr-trello.cmd` and (on Windows) `herdr-trello.exe` launchers in

@@ -5,7 +5,7 @@ import os from 'node:os';
 import cp from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {digest,read,put,json,contained,safeRelative} from './files.mjs';
-import {planLaunchers,applyLaunchers,withLauncherLock,removalLaunchers,defaultTrelloBin} from './trello-launchers.mjs';
+import {planLaunchers,applyLaunchers,acquireLauncherLock,preflightLaunchers,checkTrelloOutputs,homeOutputScope,removalLaunchers,defaultTrelloBin} from './trello-launchers.mjs';
 // Resolve the current implementation, not the older worker a rollback restores.
 export function reconcilePalette(home){
   const directory=path.dirname(fileURLToPath(import.meta.url)),development=path.join(directory,'runtime/palette-policy.mjs');
@@ -78,6 +78,15 @@ function withLock(home,fn) {
   try{fd=fs.openSync(file,'wx');fs.writeFileSync(fd,String(process.pid));}catch(e){throw Error(`Deployment lock exists or cannot be created (${file}); verify no deployment is running before clearing it.`);}
   try{return fn();}finally{fs.closeSync(fd);fs.unlinkSync(file);}
 }
+export const TRELLO_SKIPPED='Trello skipped. Check its storage ownership and permissions locally.';
+export const trelloPayload=rel=>/^\.customizations\/runtime\/(?:lib\/trello\/|lib\/private-actions\/trello[^/]*\.cjs$|scripts\/trello-launchers\.mjs$)/.test(rel);
+function preflightTrello(home,bin,paths) {
+  // Metadata only, before launcher planning can read any refused output.
+  preflightLaunchers(home,bin);
+  const dir=path.join(home,'.customizations/trello');
+  const privatePaths=fs.existsSync(dir)?fs.readdirSync(dir).map(name=>path.join(dir,name)):[];
+  checkTrelloOutputs([...paths.map(rel=>path.join(home,rel)),...privatePaths],homeOutputScope(home),fs.existsSync(dir)?[dir]:[]);
+}
 export function deploy(root,home=defaultHome(),{adopt={},repair=true,sources=null,shellOnly=false,trelloBin=null}={}) {
   return withLock(home,()=>{
     const bundle=bundleAt(root),owner=contained(home,'.customizations'),stateFile=path.join(owner,'manifest.json');
@@ -85,7 +94,15 @@ export function deploy(root,home=defaultHome(),{adopt={},repair=true,sources=nul
     for(const rel of Object.keys(old?.files??{}))allowedPath(rel);
     const partial=sources!==null,retained=partial||shellOnly;
     // The CLI opts into user-bin installation; library fixtures inject a disposable bin.
-    const launchers=!partial&&!shellOnly&&trelloBin!==null&&bundle.files['.customizations/runtime/lib/trello/cli.cjs']?planLaunchers(home,trelloBin):null;
+    let launchers=null,launcherLock=null,trelloSkipped=false;
+    if(!partial&&!shellOnly&&trelloBin!==null&&bundle.files['.customizations/runtime/lib/trello/cli.cjs']) {
+      try {
+        preflightTrello(home,trelloBin,[...new Set([...Object.keys(bundle.files),...Object.keys(old?.files??{})].filter(trelloPayload))]);
+        launchers=planLaunchers(home,trelloBin);
+        launcherLock=acquireLauncherLock(home,launchers);
+      }catch {trelloSkipped=true;launchers=null;}
+    }
+    try {
     if(shellOnly&&partial)throw Error('Shell-only deployment does not accept source selectors.');
     if(partial && (!old || !Array.isArray(sources) || !sources.length))throw Error('Source-scoped deployment needs an existing owned installation and nonempty source selectors.');
     for(const source of sources??[]) {
@@ -112,7 +129,8 @@ export function deploy(root,home=defaultHome(),{adopt={},repair=true,sources=nul
     const layoutFile='layouts/Custom.json',base=retained?old?.layoutBase:JSON.parse(read(path.join(root,layoutFile))),currentRaw=retained?null:read(contained(home,layoutFile));
     let overrides={...prefs.overrides};
     if(!retained && currentRaw!==null&&old?.layoutBase)overrides={...layoutOverrides(old.layoutBase,JSON.parse(currentRaw)),...overrides};
-    const layout=retained?null:projectLayout(base,overrides),jobs=[],files=retained?{...old?.files}:{};
+    if(trelloSkipped)selected=selected.filter(([rel])=>!trelloPayload(rel));
+    const layout=retained?null:projectLayout(base,overrides),jobs=[],files=retained?{...old?.files}:trelloSkipped?Object.fromEntries(Object.entries(old?.files??{}).filter(([rel])=>trelloPayload(rel))):{};
     for(const [rel,entry]of selected) {
       const file=contained(home,rel),current=fs.existsSync(file)?fs.readFileSync(file):null;
       let bytes=entry.text!==undefined?Buffer.from(entry.text):fs.readFileSync(contained(root,entry.from??rel));
@@ -170,11 +188,12 @@ export function deploy(root,home=defaultHome(),{adopt={},repair=true,sources=nul
     // Native compatibility patches are not regular payload. Refresh only existing opt-ins.
     let patches=null;
     if(!shellOnly&&(repair||palette?.nativeRefreshRequired)){const worker=path.join(owner,'runtime/scripts/startup-frames.mjs');if(fs.existsSync(worker))patches=runStartupFrames(worker,home);}
-    return {changed:changed.length,removed:stale.length,patches,palette,backup,...(launchers?{trelloCLI:{installed:true,bin:launchers.bin}}:{}),...(retained?{...(shellOnly?{scope:'shell'}:{sources}),preserved:Object.keys(old?.files??{}).filter(rel=>!selected.some(([target])=>target===rel)).length}:{})};
+    return {changed:changed.length,removed:stale.length,patches,palette,backup,...(trelloSkipped?{trelloCLI:{installed:false,skipped:true,message:TRELLO_SKIPPED}}:launchers?{trelloCLI:{installed:true,bin:launchers.bin}}:{}),...(retained?{...(shellOnly?{scope:'shell'}:{sources}),preserved:Object.keys(old?.files??{}).filter(rel=>!selected.some(([target])=>target===rel)).length}:{})};
     };
     // Acquire even when launcher bytes are unchanged: runtime/mod upgrades and
     // ownership publication still belong to the same user-bin transaction.
-    return launchers?withLauncherLock(home,launchers,false,commit):commit();
+    return commit(launcherLock?.apply);
+    }finally{launcherLock?.release();}
   });
 }
 export function doctor(home=defaultHome()) {

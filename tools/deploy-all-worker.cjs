@@ -113,7 +113,8 @@ function deployCheckout(root, commit, script, { run = runCommand, env = process.
   };
   if (!result) return { action: 'failed', outcome: 'unknown', reason: 'deployment returned no result; outcome unknown', commit, backup };
   const patched = Object.values(result.patches?.frames || {}).some(frame => / frame applied\b/.test(frame.message || ''));
-  return { action: result.changed || result.removed || backup || patched ? 'deployed' : 'already current', commit, backup };
+  return { action: result.changed || result.removed || backup || patched ? 'deployed' : 'already current', commit, backup,
+    ...(result.trelloCLI?.skipped===true?{trelloSkipped:true}:{}) };
 }
 const SHELL_PATHS = ['bash-cwd-loader.sh', 'bash-cwd.sh', 'powershell-cwd.ps1', 'revision']
   .map(name => `.customizations/runtime/shell/${name}`);

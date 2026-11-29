@@ -191,15 +191,20 @@ export function checkLaunchers(home,plan,restore=false) {
 }
 // Hold the user-bin lock around the caller's whole synchronous transaction, not
 // just launcher writes. Full deployment must acquire it before any payload IO.
-export function withLauncherLock(home,plan,restore,fn) {
+export function preflightLaunchers(home,bin) {
+  checkTrelloOutputs(launcherNames.map(name=>path.join(bin,name)),binOutputScope(bin),[bin]);
+  checkTrelloOutputs([recordPath(home)],homeOutputScope(home));
+}
+export function acquireLauncherLock(home,plan,restore=false) {
   validPlan(home,plan);
+  checkLaunchers(home,plan,restore);
   trelloDirectory(safe(plan.bin),binOutputScope(plan.bin));
   const lock=path.join(plan.bin,'.herdr-trello.lock');let fd,active=false;
   try {
     fd=fs.openSync(safe(lock),'wx',0o600);active=true;
     if(process.platform==='win32')credentials.security(lock,true);
     checkLaunchers(home,plan,restore);
-    return fn(()=>{
+    const apply=()=>{
       if(!active)throw Error('Trello launcher lock is no longer held.');
       checkLaunchers(home,plan,restore);
       for(const j of plan.jobs) {
@@ -209,8 +214,13 @@ export function withLauncherLock(home,plan,restore,fn) {
         const scope=j.name?binOutputScope(plan.bin):homeOutputScope(home);
         if(value===null){if(actual!==null)removeTrelloOutput(j.file,scope);}else {writeTrelloOutput(j.file,Buffer.from(value,'base64'),digest(actual),()=>{},scope);if(j.name==='herdr-trello'&&process.platform!=='win32')fs.chmodSync(j.file,0o755);}
       }
-    });
-  }finally{active=false;if(fd!==undefined){fs.closeSync(fd);fs.unlinkSync(lock);}}
+    };
+    return {apply,release(){if(active){active=false;fs.closeSync(fd);fs.unlinkSync(lock);}}};
+  }catch(error){active=false;if(fd!==undefined){fs.closeSync(fd);fs.unlinkSync(lock);}throw error;}
+}
+export function withLauncherLock(home,plan,restore,fn) {
+  const lock=acquireLauncherLock(home,plan,restore);
+  try{return fn(lock.apply);}finally{lock.release();}
 }
 export function applyLaunchers(home,plan,restore=false) {
   return withLauncherLock(home,plan,restore,apply=>apply());
