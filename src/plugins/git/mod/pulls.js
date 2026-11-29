@@ -152,6 +152,11 @@ export class GitReads {
   }
 }
 export function gitReads(exec) {if(!readers.has(exec))readers.set(exec,new GitReads());return readers.get(exec);}
+// Root/branch/footer reads reuse the same failure policy and admission. They
+// cannot prove a GitHub outage and never turn uncertainty into a null link.
+export function localRead(exec,key,options,run) {
+  return gitReads(exec).read(key,null,{...options,local:true},run);
+}
 export function rateRefusal(result) {
   if(result?.name==='SyntaxError')return false;
   const code=Number(result?.code);
@@ -279,7 +284,7 @@ export class ChecksFallback {
         job.failures++;
         // A shared cooldown's last few seconds are not a new rate refusal.
         // The read gate owns its absolute expiry and fifteen-minute floor.
-        job.due=result.rateLimited && Number.isFinite(result.retryAt) ? Math.max(this.now()+1,result.retryAt)
+        job.due=Number.isFinite(result.retryAt) ? Math.max(this.now()+1,result.retryAt)
           : this.now()+Math.max(result.rateLimited?900000:0,result.retryAfter??0,Math.min(720000,CHECKS_INTERVAL*2**Math.min(job.failures,4)));
         if(result.rateLimited || result.retryAfter)this.cooldowns.set(repo.name,job.due);
         // Repositories in this panel share the machine's account. A secondary

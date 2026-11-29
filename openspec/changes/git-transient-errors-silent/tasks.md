@@ -8,10 +8,10 @@
 
 ## 2. Ordinary and coordinator Git retain coherent content through transient reads
 
-- [ ] 2.1 Propagate structured quiet failures through list, counts, targeted PR, safety/check details and aggregate adapters without publishing partial replacement or negative facts; verify warm rows/pin/counts/paging remain identical and cold groups stay normal Loading in real-controller fixtures.
-- [ ] 2.2 Preserve uncertainty in footer/association and discovery catch paths, reusing PR #120 retention and existing retries; verify the previous list and pin survive until a coherent destination resolves and success resumes without another user event.
-- [ ] 2.3 Keep shown/enabled/current-generation, machine readiness, collapse and selected-pin admission authoritative; verify hide/disable/context replacement cancels retry demand, collapsed siblings remain quiet and unrelated successful reads cannot reset another failure episode.
-- [ ] 2.4 Land the controller regression coverage and update README/docs/ARCHITECTURE.md failure-policy passages; run relevant fleet-read-failures, git-association-recovery, git-discovery-waves, git-checks-fallback and exec-capacity fixtures only, coordinating narrow call-site changes with git-controller-split and avoiding all row presentation code.
+- [x] 2.1 Propagate structured quiet failures through list, counts, targeted PR, safety/check details and aggregate adapters without publishing partial replacement or negative facts; verify warm rows/pin/counts/paging remain identical and cold groups stay normal Loading in real-controller fixtures.
+- [x] 2.2 Preserve uncertainty in footer/association and discovery catch paths, reusing PR #120 retention and existing retries; verify the previous list and pin survive until a coherent destination resolves and success resumes without another user event.
+- [x] 2.3 Keep shown/enabled/current-generation, machine readiness, collapse and selected-pin admission authoritative; verify hide/disable/context replacement cancels retry demand, collapsed siblings remain quiet and unrelated successful reads cannot reset another failure episode.
+- [x] 2.4 Land the controller regression coverage and update README/docs/ARCHITECTURE.md failure-policy passages; run relevant fleet-read-failures, git-association-recovery, git-discovery-waves, git-checks-fallback and exec-capacity fixtures only, coordinating narrow call-site changes with git-controller-split and avoiding all row presentation code.
 
 ## 3. Git notices stay plain while private debug evidence preserves failure details
 

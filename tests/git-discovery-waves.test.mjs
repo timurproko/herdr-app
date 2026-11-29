@@ -22,7 +22,7 @@ async function harness() {
   }),[command,[...args]],options);
   const screens=new Map();
   const hc=(args,options={})=>admit(([argv])=>native(options.selection?'selection':'discovery',()=>{
-    calls.push({command:'hc',args:argv,selection:Boolean(options.selection)});return screens.get(argv[1])??{code:1};
+    calls.push({command:'hc',args:argv,selection:Boolean(options.selection)});return screens.get(argv[1])??{code:0,stdout:'{}'};
   }),[[...args]],{read:true,...options});
   const {AgentLinks}=await loadMod({mod:'custom-changes',host:{agents:()=>agents,panes:()=>panes,spaces:()=>spaces,terminals:()=>terminals,
     machines:()=>[],focused:()=>null,home:()=>'/home/test',shared:()=>null,setShared(){},exec,hc},modules:{'terminal-labels.js':'src/integration/herdr/terminal-labels.js','plugins/git/ci-footer.js':'src/plugins/git/ci-footer.js','integration/agent-context/context.js':'src/integration/agent-context/context.js','integration/agent-context/providers.js':'src/integration/agent-context/providers.js','integration/agent-context/validation.js':'src/integration/agent-context/validation.js','integration/agent-context/providers/a1.js':'src/integration/agent-context/providers/a1.js','integration/agent-context/providers/claude-code.js':'src/integration/agent-context/providers/claude-code.js'},entry:'export {AgentLinks} from "./agent-links.js";'});

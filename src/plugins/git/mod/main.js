@@ -25,7 +25,7 @@ import { headerTool, contextMenu } from './panel-kit.js';
 import { changePanel } from './panel-state.js';
 import { sidebarPanelEnabled } from './plugins.js';
 import { sidebarTitle } from './sidebar-title.js';
-import { stageLabels, REPO_ARGS, countArgs, parseCounts, agentPullNumber, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readPullPage, readTargetPulls, rememberPull, retimePull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, PullFactsOrder, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
+import { stageLabels, REPO_ARGS, countArgs, parseCounts, agentPullNumber, pullError, pullFailure, PR_PAGE_SIZE, gitReads, localRead, repositoryRead, repositoryFailure, quietRead, retryRead, readPullPage, readTargetPulls, rememberPull, retimePull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, PullFactsOrder, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
 
 const VIEWS = ['open', 'closed'];
 const VIEW_KEY = 'custom.git.view';
@@ -197,7 +197,7 @@ export default class Changes extends View {
       const swap = this.pinMotion?.current;
       const retained = swap && swap.target === target.terminal && swap.folder === context && swap.repo === this.repo?.name;
       this.rememberRepository();
-      this.context = context; this.on = on; this.error = null;this.orphanReadRetries?.clear();this.rootRetryAuthorized=false;
+      this.context = context; this.on = on; this.error = null;this.rootReadWake=null;this.orphanReadRetries?.clear();this.rootRetryAuthorized=false;
       this.entryCwd=cwd;this.repositoryGeneration=this.aggregate?.presentationGeneration;
       this.sectionEntry=Boolean(target.space);
       this.rootRequest = null; this.loading = false;
@@ -218,7 +218,7 @@ export default class Changes extends View {
       }
     }
     if(this.error===ROOT_INTERRUPTED&&!this.rootRetryAuthorized)return;
-    if (!this.shown() || !cwd || this.loading || !this.repositoryOnline(f)) return;
+    if (!this.shown() || !cwd || this.loading || this.rootReadWake?.readWake?.due>Date.now() || !this.repositoryOnline(f)) return;
     // A UI refresh permits one root attempt, independently of GitHub rate credit.
     this.rootRetryAuthorized=false;
     const request = this.rootRequest = {},epoch=this.readEpoch();
@@ -230,7 +230,7 @@ export default class Changes extends View {
       try {
         await Promise.resolve(); // spawn may begin inline during render
         if (!current()) return;
-        const top = await exec('git', ['rev-parse', '--show-toplevel'], { cwd, on, timeout: 15000, read:true, current, sleep:ms=>cx.sleep(ms) });
+        const top = await localRead(exec,'root',{cwd,on,current},active=>exec('git', ['rev-parse', '--show-toplevel'], { cwd, on, timeout: 15000, read:true, current:active, sleep:ms=>cx.sleep(ms) }));
         if (!current()) return;
         const abnormal = top.timed_out || top.timedOut || top.signal || top.code < 0 || top.code >= 0x80000000;
         const root = !abnormal && top.code === 0 ? top.stdout.trim() : null;
@@ -248,7 +248,7 @@ export default class Changes extends View {
         if (root) {
           // Resolve in the terminal's live folder/worktree, not the space's
           // launch folder. Detached HEAD has no related branch to highlight.
-          const head = await exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000, read:true, current, sleep:ms=>cx.sleep(ms) }).catch(error => {if(error?.obsolete)throw error;return null;});
+          const head = await localRead(exec,'branch',{cwd,on,current},active=>exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000, read:true, current:active, sleep:ms=>cx.sleep(ms) })).catch(error => {if(quietRead(error))throw error;return null;});
           if (!current()) return;
           if (head && !head.timed_out && !head.timedOut && !head.signal && [0,1].includes(head.code)) {
             this.branch = head.code === 0 ? head.stdout.trim() || null : null;
@@ -256,7 +256,10 @@ export default class Changes extends View {
         }
         completed=!root || !this.error;
       } catch (error) {
-        if (!error?.obsolete && current()) this.error = 'Could not read repository; refresh to retry';
+        if(current() && !error?.obsolete) {
+          this.rootReadWake??={};
+          if(!retryRead(this.rootReadWake,cx,error,view=>{if(this.context===context)this.refresh(view);}))this.error='Could not read repository; refresh to retry';
+        }
       } finally { if (this.rootRequest === request) {
         this.loading=false;
         if(completed){this.orphanReadRetries?.delete('root');if(this.root)this.syncAgent(cx,true);}
@@ -310,24 +313,26 @@ export default class Changes extends View {
     if(!footer){resolve(null);return;}
     if(this.agentRequest?.selection===selection || !force&&this.agentRetry?.selection===selection&&this.agentRetry.until>Date.now())return;
     const request = this.agentRequest = {selection};this.agentRefresh=null;
-    const failed=()=>{
+    const failed=(error)=>{
       if(this.agentRequest!==request || this.context!==context || agentKey(location())!==selection)return;
       request.timeout?.cancel?.();this.agentRequest=null;this.agentPending=null;
-      this.agentRetry={selection,until:Date.now()+LOCAL_CONTEXT_TTL};
-      this.agentFailure={selection,message:'Could not read selected agent pull request; refresh to retry'};
+      const deferred=gitReads(exec).defer(error??{timed_out:true},['footer',target.terminal],null,{cwd:target.cwd,on:target.on,local:true});
+      this.agentRetry={selection,until:deferred?.retryAt??Date.now()+LOCAL_CONTEXT_TTL};
+      if(deferred){this.agentPending=selection;retryRead(request,cx,deferred,view=>{if(this.context===context&&agentKey(location())===selection&&this.shown())this.syncAgent(view,true);});}
+      else this.agentFailure={selection,message:'Could not read selected agent pull request; refresh to retry'};
     };
     request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});
     cx.spawn(async cx => {
       try {
-        const screen = await Promise.resolve().then(()=>hc(['read', target.terminal, '--json', '--lines', '0'],{read:true,current:()=>sidebarPanelEnabled('changes')&&this.agentRequest===request&&this.context===context&&agentKey(location())===selection,sleep:ms=>cx.sleep(ms),onWait:()=>request.timeout?.cancel?.(),onDispatch:()=>{request.timeout?.cancel?.();request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});}})).catch(() => null);
+        const screen = await localRead(exec,['footer',target.terminal],{cwd:target.cwd,on:target.on,current:()=>this.shown()&&this.agentRequest===request&&this.context===context&&agentKey(location())===selection},active=>hc(['read', target.terminal, '--json', '--lines', '0'],{read:true,current:active,sleep:ms=>cx.sleep(ms),onWait:()=>request.timeout?.cancel?.(),onDispatch:()=>{request.timeout?.cancel?.();request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});}}));
         if (!sidebarPanelEnabled('changes') || this.agentRequest !== request || this.context !== context || key() !== context || agentKey(location()) !== selection) return;
-        if(screen?.code!==0 || screen.timed_out || screen.timedOut || screen.signal){failed();return;}
+        if(screen?.code!==0 || screen.timed_out || screen.timedOut || screen.signal){failed(screen);return;}
         this.agentRetry=null;
         const number=agentPullNumber(screen.stdout, target.app);
         resolve(number,true);
         this.agentAssociations??=new Map();this.agentAssociations.delete(associationKey);this.agentAssociations.set(associationKey,{number,at:Date.now()});
         while(this.agentAssociations.size>256)this.agentAssociations.delete(this.agentAssociations.keys().next().value);
-      } finally {
+      } catch(error) {if(!error?.obsolete)failed(error);} finally {
         request.timeout?.cancel?.();if(this.agentRequest===request)this.agentRequest=null;
         if(this.agentRefresh?.selection===agentKey(location())&&this.agentRefresh.context===this.context&&!this.loading)this.syncAgent(cx,true);
         cx.notify();

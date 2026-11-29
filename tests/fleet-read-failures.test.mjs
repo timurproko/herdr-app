@@ -20,7 +20,7 @@ const host={run(){},exec:async(cmd,args,options)=>{
  return {code:0,stdout:JSON.stringify(facts.get(k))};
 }};
 host.exec=legacyTargetResponses(host.exec);
-const {AggregatePulls,pullFailure,pullError,gitReads}=await loadMod({host,modules:{'presentations.js':'src/plugins/git/mod/presentations.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>context,pluginEvent(){}},'location.js':{location:()=>({space:'coordinator'})}},globals:{Date:class extends Date{static now(){return now;}}},entry:'export {AggregatePulls} from "./aggregate.js";export {pullFailure,pullError,gitReads} from "./pulls.js";'});
+const {AggregatePulls,pullFailure,pullError,gitReads,readFailureKind}=await loadMod({host,modules:{'presentations.js':'src/plugins/git/mod/presentations.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>context,pluginEvent(){}},'location.js':{location:()=>({space:'coordinator'})}},globals:{Date:class extends Date{static now(){return now;}}},entry:'export {AggregatePulls} from "./aggregate.js";export {pullFailure,pullError,gitReads,readFailureKind} from "./pulls.js";'});
 const a=new AggregatePulls({shown:()=>shown});a.sync(cx);await drain();
 // These fixtures inject precise contradictory evidence; generic events do not
 // invalidate final history (raw request budgets cover that separately).
@@ -61,9 +61,10 @@ for(const [failure,kind,message]of cases){
  // uncertain repository resolution it is no longer a retained row/error.
  if(kind==='notfound' && /PullRequest|HTTP 404/.test(failure.stderr??''))continue;
  for(const n of [5,6,7])failures.set(key(n),failure);
+ const previousErrors=[5,6,7].map(n=>a.entries.get(key(n)).error);
  a.invalidate();a.pump(cx);await drain();assert.equal(JSON.stringify(a.counts()),JSON.stringify({open:1,closed:3}));
- if(kind==='rate') {
-  assert.ok([5,6,7].every(n=>a.entries.get(key(n)).error?.kind!=='rate'),'Rate refusal does not create a notice or erase a previous actionable error');
+ if(readFailureKind(failure)) {
+  [5,6,7].forEach((n,i)=>assert.equal(a.entries.get(key(n)).error,previousErrors[i],'Transient/rate refusal does not create a notice or erase a previous actionable error'));
   now+=900001;a.readWake=null;failures.clear();a.invalidate();a.pump(cx);await drain();continue;
  }
  for(const n of [5,6,7]){const e=a.entries.get(key(n));assert.equal(e.error.kind,kind);assert.equal(e.error.message,kind==='notfound'?'example/crew not found':['access','auth'].includes(kind)?`example/crew not accessible with the GitHub account fixture-user${kind==='auth'?'; sign in with gh auth login':''}`:message);assert.equal(e.pr.state,'merged');}

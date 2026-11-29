@@ -38,8 +38,9 @@ and existing cooldown policy remain unchanged.
 
 The panel needs no relay redeployment for quiet refusals, batching, final-history
 caching, shared in-flight facts or selected-tab reads. Event delivery, window
-activity and enrollment scheduling deliberately retain main behavior: no two-second
-debounce, pending-demand transfer, inactive pause/catch-up or enrollment retry queue. Optional exact numbered
+activity deliberately retain main behavior: no two-second debounce, pending-demand
+transfer or inactive pause/catch-up. Transient enrollment/setup reads reuse the
+same guarded quiet-read wake, without a separate enrollment queue. Optional exact numbered
 relay hints are **not implemented**; they are a separate, default-off follow-up.
 Known final coordinator history is session-cached: external reopen/metadata edits
 are not polled. An authoritative Open inventory can contradict cached final facts
@@ -201,7 +202,7 @@ one folder (with and without Crew labels) and in distinct worktrees.
 | Inactive window | Shown panel continues reads | Same as main; no activity pause or inactive-return catch-up |
 | Rate cooldown | Safety blocked; other paths could retry | All panel API starts share cooldown; manual admits one bypass attempt, refusal stops fan-out |
 | Access identity diagnosis | REST user, at most once per repository/refresh | Same; pure rate refusal starts no account diagnosis; refused diagnosis preserves original access notice |
-| Enrollment | REST hooks pages, named-account REST user per worker | Same per-repository checks and account verification; no membership batching or deferred retry timer |
+| Enrollment | REST hooks pages, named-account REST user per worker | Same per-repository checks and account verification; no membership batching; transient failures reuse the existing quiet-read wake |
 | Global setup notice | Relay configuration HTTP, not GitHub | Same; not counted as GraphQL |
 | Ordinary agent linking | Canonical repo query per distinct machine/folder every ten seconds | Reuse verified unchanged folder identity; footer reads remain local; action confirmation stays fresh |
 | Coordinator agent/older pin discovery | None: explicit task identities | None |
