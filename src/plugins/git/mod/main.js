@@ -2024,7 +2024,7 @@ export default class Changes extends View {
         .on_hover((hovered,view)=>{this.headerHovered=hovered;view.notify();})
         .child(sidebarTitle(t,'changes','git-title'))
         .child(headerTools(h_flex()).id('git-actions').bg(t.surface)
-          .child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:aggregate.busy,animate:false,interruptible:true,
+          .child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:false,keyboard:true,
             owner:this,scope:this.context,enabled:true,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,color:t.dim,hover:subtleActionFill(t),
             onClick:(_e,view)=>{if(aggregate.context?.scope===scope)this.requestRefresh(view);}}))
           .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
@@ -2190,7 +2190,7 @@ export default class Changes extends View {
         .child(sidebarTitle(t, 'changes', 'git-title'))
         .child(div().flex_1())
         .child(headerTools(h_flex()).id('git-actions').bg(t.surface)
-          .when(Boolean(this.root || this.repo?.name || rootRetryable), el => el.child(refreshButton(t, { id: 'git-refresh', icon: 'mods/custom-changes/refresh.svg', label: 'Refresh', busy, animate: false, interruptible: true, owner: this, scope: this.context,
+          .when(Boolean(this.root || this.repo?.name || rootRetryable), el => el.child(refreshButton(t, { id: 'git-refresh', icon: 'mods/custom-changes/refresh.svg', label: 'Refresh', busy: false, keyboard: true, owner: this, scope: this.context,
             enabled: Boolean(this.root || rootRetryable), size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius, color: t.dim, hover: subtleActionFill(t),
             onClick: (_e, cx) => {
               if (!this.root && !rootRetryable) return;

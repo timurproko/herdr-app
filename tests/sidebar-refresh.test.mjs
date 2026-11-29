@@ -36,10 +36,10 @@ function state(node, busy, spinning = busy) {
   assert.equal(node.kids[0].attrs.size[0],12,'Files and Git refresh use the same 12px glyph, idle or spinning');
   assert.equal(node.attrs.tooltip, undefined, 'Refresh has no hover tooltip');
   assert.ok(node.attrs.accessibility_label[0], 'Refresh retains its accessibility label');
-  const disabled=busy && node.attrs.id?.[0]!=='git-refresh';
+  const disabled=busy;
   assert.equal(node.attrs.disabled[0], disabled);
   assert.equal(node.attrs.opacity?.[0], disabled ? 0.4 : undefined);
-  assert.equal(node.kids[0].attrs.spin?.[0], node.attrs.id?.[0] !== 'git-refresh' && spinning ? 900 : undefined,'Git stays static during requests/minimum feedback; Files keeps its existing rotation');
+  assert.equal(node.kids[0].attrs.spin?.[0], spinning ? 900 : undefined,'Manual feedback shares native rotation; background Git stays static');
   assert.equal(Boolean(node.attrs.cursor_pointer), !disabled);
   assert.equal(Boolean(node.attrs.hover), !disabled);
 }
@@ -169,8 +169,8 @@ for (const feature of ['files', 'changes']) {
   h.view.headerHovered = false;
   const hidden = h.button(), count = h.calls.length;
   if (hidden) {
-    assert.equal(hidden.attrs.disabled[0], true);
-    hidden.attrs.on_click[0]({}, h.cx);
+    assert.equal(hidden.attrs.disabled[0], feature==='files');
+    if(feature==='files')hidden.attrs.on_click[0]({}, h.cx);
   } else assert.equal(feature,'changes','Only non-repository Git controls disappear');
   assert.equal(h.calls.length, count, 'Hidden header controls remain inert');
 }
@@ -190,12 +190,12 @@ for (const view of ['open', 'closed']) for (const fail of [false, 'transport', '
   await h.view.rootRequest.task; // Await root IO, not a render-completion guard.
   assert.equal(h.view.loading, false);
   assert.equal(h.view.pullLoading, true);
-  assert.ok(h.progress(),'Shown Git uses the moving line while GitHub is pending, with no rotating Refresh');
+  assert.ok(h.progress(),'Shown Git keeps its activity line while manual feedback rotates Refresh');
   state(h.button(), true);
   const count = h.calls.length;
   // Keep this failure on the current request. Busy-click supersession is
   // exercised separately by git-busy-refresh with a held dispatched flight.
-  assert.equal(h.button().attrs.disabled[0],false);
+  assert.equal(h.button().attrs.disabled[0],true,'Manual feedback briefly prevents another click');
   assert.equal(h.calls.length, count);
   if (fail) pending.reject(new Error(fail==='transport'?'connection reset by peer':'HTTP 401: Bad credentials'));
   else pending.resolve({code:0,stdout:JSON.stringify({data:{repository:{open:{totalCount:0},closed:{totalCount:0},pullRequests:{nodes:[],pageInfo:{hasNextPage:false,endCursor:null}}}}})});
@@ -236,7 +236,7 @@ oldClick({},git.cx);
 assert.equal(git.calls.length,before,'Non-repository refresh never runs git or gh');
 const valid=git.hold('git');git.changeFolder('/valid-repo');git.button();
 valid.resolve({code:0,stdout:'/valid-repo\\n'});await Promise.all(git.tasks.splice(0));
-state(git.button(),true); // A shown new context still owes its first PR page.
+state(git.button(),false); // Background first-page demand does not disable or rotate Git Refresh.
 while(git.tasks.length)await Promise.all(git.tasks.splice(0));state(git.button(),false);
 // Refresh, Pin and Close share a right-aligned, hover-revealed tool group and sizes.
 const tools = await harness('changes');
@@ -245,13 +245,13 @@ for (const hovered of [true,false]) {
   tools.view.headerHovered = hovered;
   const tree = tools.render(), group = find(tree,'git-actions');
   assert.deepEqual(group.kids.map(node=>node.attrs.id[0]),['git-refresh','git-pin','git-close']);
-  assert.equal(group.attrs.opacity[0],hovered ? 1 : 0);
+  assert.equal(group.attrs.opacity,undefined,'Refresh is always visible; other tools reveal independently');
   assert.equal(group.attrs.right[0],8);
   for (const id of ['git-pin','git-refresh','git-close']) {
     const tool = find(group,id);
     assert.equal(tool.attrs.size[0],24,'All header tools have identical targets');
     assert.equal(tool.kids[0].attrs.size[0],id === 'git-refresh' ? 12 : 14,'Refresh matches Files; Pin and Close retain their glyph sizes');
-    assert.equal(tool.attrs.disabled[0],!hovered,'Hidden tools cannot be clicked');
+    assert.equal(tool.attrs.disabled[0],id==='git-refresh'?false:!hovered,'Only Pin/Close retain hover-only actions');
   }
 }
 tools.view.headerHovered = true; tools.view.repo = null;

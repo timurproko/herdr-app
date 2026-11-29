@@ -86,7 +86,7 @@ export function startRefreshFeedback(owner, id, scope, cx, restart = false) {
 }
 // Refresh actions share one busy treatment, including compact panel headers.
 export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, spinning = busy, enabled = true, onClick, owner, scope,
-  size = U.control, iconSize = U.smallIcon, radius = U.radius, color = t.muted, hover = t.hover, animate = true, interruptible = false }) {
+  size = U.control, iconSize = U.smallIcon, radius = U.radius, color = t.muted, hover = t.hover, animate = true, interruptible = false, keyboard = interruptible }) {
   const feedback = Boolean(owner && refreshFeedbackActive(owner, id, scope));
   const active = enabled && (interruptible || !busy && !feedback);
   const activate=(e,cx)=>{
@@ -100,7 +100,7 @@ export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, sp
     .on_click(activate)
     .child(svg(icon).size(iconSize).when(Boolean(animate && ((busy && spinning) || feedback)), e => e.spin(900)));
   if(active)button.cursor_pointer().hover(s=>s.bg(hover));else button.opacity(0.4);
-  if(interruptible)button.tab_index(active?0:-1).on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key))activate(event,cx);});
+  if(keyboard)button.tab_index(active?0:-1).on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key))activate(event,cx);});
   return button;
 }
 // Pane and panel tools share exact anchors, glyph geometry and hover motion.

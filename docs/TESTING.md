@@ -42,7 +42,10 @@ owner's desktop or proof that this was their exact runtime chain.
 `node --experimental-vm-modules tests/git-busy-refresh.test.mjs` holds actual ordinary
 and coordinator reads, activates Refresh repeatedly by pointer and Enter, and proves
 one fresh replacement, rejected old publication, retained warm rows and hidden-demand
-retirement. `git-refresh-recovery.test.mjs` covers failed cold Open followed by
+retirement. Manual activation now uses Usage's shared 600 ms rotating/disabled
+feedback (including keyboard and stale callback duplicate guards), independently
+of background activity. Pending/failed manual reads cannot keep the icon disabled
+past that shared timer; automatic work remains enabled at normal contrast. `git-refresh-recovery.test.mjs` covers failed cold Open followed by
 successful Closed manual Refresh and automatic Open recovery, plus the reverse;
 plugin-generation and context retirement still reject obsolete rechecks.
 `exec-capacity.test.mjs` also supersedes a real read waiting on the shared
@@ -615,7 +618,8 @@ plus the cold ordinary/coordinator
 Loading, equal message placement at 100%/130%, no simultaneous repository headers
 or moving line, warm/background/verification/safety line activity, overlap,
 completion, cooldown and retired callbacks. Folded cold failures stay visible.
-Refresh remains static and usable at normal contrast during busy/minimum feedback;
+Refresh remains static and usable at normal contrast during background work;
+manual activation reuses Usage's rotation and bounded 600 ms disabled feedback;
 other panels retain their existing disabled treatment.
 `pinned-pr-refresh.test.mjs` additionally exercises that lifecycle through an actual
 webhook refresh: exactly two 16ms entrance callbacks, no callbacks during sustained

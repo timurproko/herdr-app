@@ -321,8 +321,11 @@ session account switching remains independent of optional Usage statistics.
 ## Refresh feedback and Git
 
 Refresh icons dim/disable and rotate while their request runs, except Git:
-Git keeps Refresh static, enabled and at normal contrast while working, with its
-stationary under-header breathing line for warm loading. A busy click supersedes
+Git keeps Refresh visible, static, enabled and at normal contrast during background
+work, with its stationary under-header breathing line for warm loading. A manual
+click uses Usage's shared rotating icon and brief 600 ms disabled feedback to
+prevent duplicate clicks; the same timer restores clickability even if the read
+is abandoned, without waiting on a stuck busy latch. A busy click supersedes
 old demand with one latest fresh replacement after dispatched work settles, using
 the same shared exec admission rather than accumulating duplicate reads. Manual clicks
 and Settings loads in Core, Profiles and Terminals stay visibly busy for at
@@ -362,7 +365,8 @@ Loading: only the moving line below Git's header animates during the update,
 stops when work finishes or fails, and replacement sections update in place.
 Git has no header activity bulb or tooltip. Cold Loading retains the existing
 blue text and shared pulsing dot at the same vertical position in both views, without the moving line; Git Refresh stays static and usable
-while busy, including its minimum-feedback interval. Other panels are unchanged. No Stale
+during background work; only an accepted manual click rotates and briefly disables
+it through the shared 600 ms feedback timer. Other panels are unchanged. No Stale
 label appears. Unknown-only repositories never flash empty headers. Cooldown expiry
 still retries without a new event; warm refusals keep their rows and counts. Cold loading
 and coordinator verification remain panel feedback, never

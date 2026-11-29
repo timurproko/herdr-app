@@ -13,6 +13,8 @@ for(const coordinator of [true,false]) {
   for(let i=0;i<3;i++)refresh.attrs.on_click[0]({},cx);
   refresh.attrs.on_key_down[0]({key:'enter'},cx);
   assert.equal(calls.length,1,'Repeated busy clicks do not dispatch duplicate native reads');
+  const feedback=find(f.render(),'git-refresh');assert.equal(feedback.attrs.disabled[0],true);
+  assert.equal(feedback.kids[0].attrs.spin[0],900,'Manual feedback uses the shared native rotation');
   data.set(1,{...raw(1),body:'- [x] task'});
   gate.release();const replacement=f.hold(call=>call.repo==='owner/repo'&&call.query.includes('title'));
   for(let i=0;i<300&&!replacement.release;i++){await Promise.resolve();if(i%30===29)f.render();}
@@ -22,7 +24,8 @@ for(const coordinator of [true,false]) {
   assert.equal(calls.filter(call=>call.repo==='owner/repo'&&call.query.includes('title')).length,2,'Four busy clicks retain exactly one replacement');
   replacement.release();await f.drain();f.render();await f.drain();
   assert.equal(rows().find(pr=>pr.number===1).tasks.done,1,'Fresh facts publish after replacement settles');
-  assert.equal(find(f.render(),'git-refresh').attrs.disabled[0],false,'Minimum visual feedback never locks Git Refresh');
+  await f.advance(600);
+  assert.equal(find(f.render(),'git-refresh').attrs.disabled[0],false,'Shared timer releases manual feedback independently of work');
 }
 console.log('PASS normal-contrast busy Git Refresh, one fresh latest replacement, stale-result rejection and retained warm rows');
 
@@ -36,3 +39,17 @@ for(const coordinator of [true,false]) {
   gate.release();await f.drain();f.render();assert.equal(calls.length,1,'Hidden replacement demand is discarded, not replayed');
 }
 console.log('PASS hidden ordinary/coordinator busy-refresh demand starts no follow-up reads');
+for(const coordinator of [true,false])for(const fails of [false,true]) {
+ const f=await fixture({coordinator}),{p,cx}=f;for(let i=0;i<4;i++){f.render();await f.drain();}
+ const gate=!fails?f.hold(c=>c.repo==='owner/repo'&&c.query.includes('title')):null;
+ if(fails)f.setFailure({code:1,timed_out:true,stderr:'GitHub command timed out'});
+ const initial=find(f.render(),'git-refresh');assert.equal(initial.attrs.disabled[0],false);assert.equal(initial.attrs.opacity,undefined);
+ initial.attrs.on_key_down[0]({key:'space'},cx);
+ for(let i=0;i<300;i++)await Promise.resolve();
+ assert.equal(find(f.render(),'git-refresh').attrs.disabled[0],true);
+ await f.advance(599,{settle:false});assert.equal(find(f.render(),'git-refresh').attrs.disabled[0],true);
+ await f.advance(1,{settle:false});
+ const ready=find(f.render(),'git-refresh');assert.equal(ready.attrs.disabled[0],false);assert.equal(ready.attrs.opacity,undefined);assert.equal(ready.kids[0].attrs.spin,undefined);
+ if(gate){assert.ok(gate.release);gate.release();}await f.drain();
+}
+console.log('PASS shared 600ms manual rotation/debounce ends even with an unresolved or failed read; background busy stays enabled');

@@ -27,9 +27,9 @@
 
 ## 5. Manual Git Refresh reuses Usage feedback without disabling background refresh
 
-- [ ] 5.1 Reuse refreshButton, startRefreshFeedback and the shared 600 ms timer/native rotation for manual Git header activation rather than implementing a second feedback system; shared and Git fixture assertions must prove visible rotation, brief disabled treatment and rejected repeat pointer/Enter/Space input.
-- [ ] 5.2 Separate manual feedback from background busy state and retire settled/failed/abandoned manual ownership safely; ordinary/coordinator fake-clock tests must prove background Refresh stays enabled at normal contrast, fast results publish immediately, the shared timer re-enables even with an unresolved read, and old-scope callbacks cannot affect newer feedback.
-- [ ] 5.3 Run refresh-feedback, refresh-control, git-busy-refresh and the new targeted recovery cases, updating prior busy-click expectations only for the approved short manual lock; document the distinction in README/docs/TESTING.md and commit/push this outcome.
+- [x] 5.1 Reuse refreshButton, startRefreshFeedback and the shared 600 ms timer/native rotation for manual Git header activation rather than implementing a second feedback system; shared and Git fixture assertions must prove visible rotation, brief disabled treatment and rejected repeat pointer/Enter/Space input.
+- [x] 5.2 Separate manual feedback from background busy state and retire settled/failed/abandoned manual ownership safely; ordinary/coordinator fake-clock tests must prove background Refresh stays enabled at normal contrast, fast results publish immediately, the shared timer re-enables even with an unresolved read, and old-scope callbacks cannot affect newer feedback.
+- [x] 5.3 Run refresh-feedback, sidebar-refresh, git-busy-refresh and the new targeted recovery cases, updating prior busy-click expectations only for the approved short manual lock; document the distinction in README/docs/TESTING.md and commit/push this outcome.
 
 ## 6. Plain Git read notices stay in a bottom-pinned footer
 
