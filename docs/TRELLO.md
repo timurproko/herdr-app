@@ -331,9 +331,7 @@ FullControl grant for that user, no deny entries and no grants to other ordinary
 users. SYSTEM and Administrators remain trusted OS principals. New private locks
 and atomic replacement files receive this protection while empty, before any
 credential contents are written; final files are checked again after publication.
-Existing inherited, insufficient, overbroad or wrong-owner ACLs are refused,
-not automatically repaired. Linked paths, checkout-local stores and unverifiable
-permissions are also refused. Build/deploy never provision credentials.
+Current-user-owned legacy private directories and records with inherited or overbroad grants are tightened automatically before secret access, on the desktop and each execution host. The metadata-only preflight checks all private siblings and the relevant path chain first; tightening protects inheritance and keeps explicit effective current-user FullControl and only trusted OS grants. Ownership and file contents are not changed. Foreign ownership, deny ACEs, reparse points, hard links, unsafe shared ancestors, checkout-local stores, insufficient effective user rights and unverifiable permissions still refuse without repair or secret access. Build/deploy never provision credentials.
 Storage and authorization remain private to each execution machine; a configured
 remote machine does not need the main PC online to use its local setup.
 
@@ -345,17 +343,10 @@ journal or runtime transaction is published, the complete relevant directory
 chains are checked, not just the targets' immediate parents. Only explicit shared
 parents (the execution home/bookkeeping parent, user bin and their shared ancestors
 to the user profile, or an external output parent's boundary) may retain safe
-inheritance; ownership and trusted effective grants are still required. Existing
+inheritance; ownership and trusted effective grants are still required. Shared existing
 ancestor ACLs are never repaired, and unrelated trees/system ancestors are not
 recursively secured. Rechecks use the same read-only ACL predicate in bounded
-batches, without persisting or caching authority. Existing unsafe target files,
-including legacy inherited ACLs, are refused even when their
-content hashes match ownership records. Update/rollback replaces only still-owned
-bytes through protected temporary files; it does not repair unsafe legacy output.
-A normal-user full deployment is not proof that all older output already satisfies
-these stricter Trello-only update checks: generic full-deployment runtime, manifest
-and backup writers are not converted to this ACL writer. A refusal needs explicit
-local inspection, not a blind install retry or an automatic ACL migration.
+batches, without persisting or caching authority. Eligible user-owned legacy output directories and still-owned target files are automatically tightened after metadata and content-ownership preflight, including Trello-only installation on a selected execution machine. Update/rollback replaces only still-owned bytes through protected temporary files; stricter ACLs are not rolled back to broader legacy grants. Foreign ownership, deny entries, links, unsafe shared ancestors and modified/unknown output remain refusals, not permission-reset targets. Shared ancestors are never repaired. Full deployment uses the same protected writer for the Trello payload, not for unrelated runtime, manifests or generic backups. A refused Trello portion is skipped without vetoing unrelated customization updates; a Trello-only refusal is not reported as a successful Trello install.
 Normal-token regression success does not change the elevated-SSH refusal.
 
 Add canonical 24-character lowercase board IDs explicitly:
@@ -577,7 +568,7 @@ race or prevent another same-user process from using the token directly.
 | INPUT | Unknown command/field, invalid ID/date/position or invalid/oversized JSON; use help and correct input |
 | STORE_MISSING | A private setup file is missing; status distinguishes absent credentials from incomplete policy without pretending the account vanished |
 | STORE_MALFORMED | Invalid private JSON/schema; inspect locally, never paste secrets into errors or chat; no automatic replacement |
-| STORE_PERMISSIONS | Wrong owner, inherited/insufficient ACL or another user's access; restore the documented private permissions before continuing |
+| STORE_PERMISSIONS | Unsafe ownership, deny ACL or insufficient safe access; inspect the selected host's storage locally. Eligible user-owned legacy grants migrate automatically |
 | STORE_PERMISSION_CHECK | Permission tooling could not verify storage; check ACL tooling, not credential setup |
 | STORE_IN_CHECKOUT / STORE_UNSAFE_PATH | Checkout-local, linked, non-regular or multiply linked storage is refused |
 | STORE_BUSY / STORE_IO | Active setup lock or filesystem failure; inspect the operation/access before an explicit retry |

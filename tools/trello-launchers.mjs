@@ -42,7 +42,7 @@ function directoryChecks(dir,scope,checks){
     checks.set(parent,{file:parent,allowInherited:true});
   }
 }
-export function checkTrelloOutputs(files,scope,directories=[]){
+export function trelloOutputChecks(files,scope,directories=[]){
   const checks=new Map();
   for(const dir of directories)directoryChecks(dir,scope,checks);
   for(const file of files){
@@ -52,7 +52,11 @@ export function checkTrelloOutputs(files,scope,directories=[]){
       checks.set(path.resolve(file),{file:path.resolve(file),allowInherited:false});
     }
   }
-  if(process.platform==='win32'&&checks.size)credentials.windowsSecurity(checks.values().next().value.file,false,false,{checks:[...checks.values()]});
+  return [...checks.values()];
+}
+export function checkTrelloOutputs(files,scope,directories=[]){
+  const checks=trelloOutputChecks(files,scope,directories);
+  if(process.platform==='win32'&&checks.length)credentials.windowsSecurity(checks[0].file,false,false,{checks,migrate:true});
 }
 export function checkTrelloOutput(file,directory=false,scope){checkTrelloOutputs(directory?[]:[file],scope,directory?[file]:[]);}
 function createDirectories(dir){
@@ -161,6 +165,7 @@ function content(home) {
 }
 export function planLaunchers(home,bin=defaultTrelloBin(),envPath=process.env.PATH||'') {
   bin=safe(bin);home=path.resolve(home);safe(home);
+  preflightLaunchers(home,bin);
   const old=record(home);if(old&&old.bin!==bin)throw Error('Trello launcher bin changed; remove the owned launchers before relocating.');
   const texts=content(home),recipe=digest(texts.nativeSource),jobs=[];
   const current=Object.fromEntries(launcherNames.map(name=>{const before=bytesAt(safe(path.join(bin,name)));if(old?digest(before)!==old.files[name]:before!==null)throw Error(`Personal or other-home Trello launcher conflict: ${name}`);return [name,before];}));
@@ -181,22 +186,26 @@ function validPlan(home,p) {
 }
 export function checkLaunchers(home,plan,restore=false) {
   validPlan(home,plan);
-  // Check the complete scoped directory chains, not only immediate parents.
-  checkTrelloOutputs(plan.jobs.filter(j=>j.name).map(j=>j.file),binOutputScope(plan.bin));
-  checkTrelloOutputs(plan.jobs.filter(j=>!j.name).map(j=>j.file),homeOutputScope(home));
   for(const j of plan.jobs) {
     safe(j.file);const current=bytesAt(j.file)?.toString('base64')??null;
     if(restore?![j.after,j.before].includes(current):current!==j.before)throw Error('Trello launcher changed after deployment.');
   }
+  prepareTrello(home,plan.bin);
 }
 // Hold the user-bin lock around the caller's whole synchronous transaction, not
 // just launcher writes. Full deployment must acquire it before any payload IO.
-export function preflightLaunchers(home,bin) {
-  checkTrelloOutputs(launcherNames.map(name=>path.join(bin,name)),binOutputScope(bin),[bin]);
-  checkTrelloOutputs([recordPath(home)],homeOutputScope(home));
+export function prepareTrello(home,bin,files=[],directories=[],{migrate=true}={}) {
+  // One metadata-only preflight across all targets, before any safe repair.
+  const checks=[...trelloOutputChecks(launcherNames.map(name=>path.join(bin,name)),binOutputScope(bin),[bin]),
+    ...trelloOutputChecks([recordPath(home),...files],homeOutputScope(home),directories),
+    ...credentials.privateChecks(home)];
+  if(process.platform==='win32'&&checks.length)credentials.windowsSecurity(checks[0].file,false,false,{checks:[...new Map(checks.map(c=>[c.file,c])).values()],migrate:true,allowLegacy:!migrate});
 }
+export function preflightLaunchers(home,bin) {prepareTrello(home,bin,[],[],{migrate:false});}
 export function acquireLauncherLock(home,plan,restore=false) {
   validPlan(home,plan);
+  const existing=path.join(plan.bin,'.herdr-trello.lock');
+  if(fs.existsSync(existing))throw Object.assign(Error('Trello installer is busy.'),{code:'EEXIST'});
   checkLaunchers(home,plan,restore);
   trelloDirectory(safe(plan.bin),binOutputScope(plan.bin));
   const lock=path.join(plan.bin,'.herdr-trello.lock');let fd,active=false;
@@ -204,18 +213,18 @@ export function acquireLauncherLock(home,plan,restore=false) {
     fd=fs.openSync(safe(lock),'wx',0o600);active=true;
     if(process.platform==='win32')credentials.security(lock,true);
     checkLaunchers(home,plan,restore);
-    const apply=()=>{
+    const apply=(direction=restore)=>{
       if(!active)throw Error('Trello launcher lock is no longer held.');
-      checkLaunchers(home,plan,restore);
+      checkLaunchers(home,plan,direction);
       for(const j of plan.jobs) {
-        safe(j.file);const actual=bytesAt(j.file),value=restore?j.before:j.after;
-        const expected=restore?[j.after,j.before]:[j.before];
+        safe(j.file);const actual=bytesAt(j.file),value=direction?j.before:j.after;
+        const expected=direction?[j.after,j.before]:[j.before];
         if(!expected.includes(actual?.toString('base64')??null))throw Error('Concurrent Trello launcher edit.');
         const scope=j.name?binOutputScope(plan.bin):homeOutputScope(home);
         if(value===null){if(actual!==null)removeTrelloOutput(j.file,scope);}else {writeTrelloOutput(j.file,Buffer.from(value,'base64'),digest(actual),()=>{},scope);if(j.name==='herdr-trello'&&process.platform!=='win32')fs.chmodSync(j.file,0o755);}
       }
     };
-    return {apply,release(){if(active){active=false;fs.closeSync(fd);fs.unlinkSync(lock);}}};
+    return {apply,rollback:()=>apply(true),release(){if(active){active=false;fs.closeSync(fd);fs.unlinkSync(lock);}}};
   }catch(error){active=false;if(fd!==undefined){fs.closeSync(fd);fs.unlinkSync(lock);}throw error;}
 }
 export function withLauncherLock(home,plan,restore,fn) {

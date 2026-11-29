@@ -15,8 +15,11 @@ Protected stdin is also supported; do not use an echo command containing secrets
 Unix files require 0600 and directories 0700. Windows requires the current user SID
 as owner, protected inheritance and explicit effective user FullControl, with no
 deny ACEs or Allow grants outside that user, SYSTEM and Administrators.
-Unsafe existing ACLs refuse without automatic repair. New private locks and
-replacements are protected while empty, before contents are written.
+Eligible user-owned inherited/broad Trello ACLs are tightened automatically before
+secret access, after metadata-only checks of all records and their path chain.
+Foreign owners, deny ACEs, links and unsafe shared ancestors refuse without repair.
+Full app updates skip refused Trello setup rather than failing unrelated updates.
+New private locks/replacements are protected while empty, before contents are written.
 Rotation clears board grants, write opt-in and saved names. Remove input copies when done.
 Add canonical 24-character lowercase board IDs explicitly (example IDs are fake):
   herdr-trello policy allow aaaaaaaaaaaaaaaaaaaaaaaa

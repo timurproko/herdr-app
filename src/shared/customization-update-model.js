@@ -66,9 +66,9 @@ export function customizationRowState(snapshot, { busy = null, error = null, now
   else if (job?.state === 'failed') description = updateSentence(`Update failed: ${job.error || 'check the update log'}`);
   else if (job?.receiptUnsaved && job.state === 'complete') description = `Deployed, but the result could not be saved.${log}`;
   else if (job?.receiptUnsaved && job.state === 'partial') description = `Desktop deployed, but the result could not be saved. Some machines skipped or failed.${log}`;
-  else if (snapshot?.trelloSkipped) description = 'Updated. Trello skipped; check its storage ownership and permissions locally.';
   else if (check?.error) description = 'Check failed. Try again.';
   else if (snapshot?.partial || job?.state === 'partial') description = `Desktop updated; some machines skipped or failed.${log}`;
+  else if (snapshot?.trelloSkipped) description = 'Updated. Trello skipped; check its storage ownership and permissions locally.';
   else if (['complete', 'partial'].includes(job?.state) && (check?.attempted || 0) < job.finished) description = 'Updated. Check now.';
   else if (updateAvailable(snapshot)) description = 'Update available.';
   else if (check?.checked && snapshot?.revision) {
