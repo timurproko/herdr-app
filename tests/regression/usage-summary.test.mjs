@@ -428,7 +428,7 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   const before=structuredClone(entry);
   setup({host,reports:[entry]});summaryMode=false;viewInstance.machine=host;viewInstance.resetsOpen=new Set([entry.id]);
   context.resetLabelEntry=entry;
-  const option=vm.runInContext('resetChoiceGroups([resetLabelEntry])[0].groups[0].options[0]',context);
+  const option=vm.runInContext('resetChoiceGroups([resetLabelEntry]).find(group=>group.id===resetLabelEntry.sourceId).groups[0].options[0]',context);
   assert.equal(option.label,expected);
   assert.equal(option.key,JSON.stringify([entry.sourceId,entry.account.id,entry.account.organizationId,group.typeId]));
   const render=()=>card(entry),rid=`usage-claude-reset-line-${entry.id}:naming`,bid=`usage-claude-reset-${entry.id}:naming`;
