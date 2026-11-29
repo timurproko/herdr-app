@@ -41,7 +41,7 @@ export default class Tabs extends View {
   init(_props, cx) {
     startProfileWarm(cx);
     startRenameKeys(cx);
-    startSpaceLifecycle(this, cx);
+    startSpaceLifecycle(this, cx, currentCx => startSpaceCreations(this, currentCx));
     this.actionHovered = null;
     this.rename = null;
     this.titleWidths = new Map();
@@ -67,7 +67,6 @@ export default class Tabs extends View {
   }
 
   render(cx) {
-    startSpaceCreations(this, cx);
     startProfileLaunches(this, cx);
     syncTabRename(this, cx); // Native editor allocation yields out of the render phase.
     syncPanelState(this, cx);

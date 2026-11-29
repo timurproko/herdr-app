@@ -1,9 +1,34 @@
 // Interim host gap, intentionally isolated here. Replace with native mod-only
 // space creation when available. Fixed inner argv does NOT bypass the native
 // interactive/login wrapper: the user's shell profiles still run first.
-import { spaces, panes, machines, window, exec, run, notify, checking } from './host.js';
-import { spaceCreations, saveSpaceCreations } from './space-actions.js';
+import { spaces, panes, machines, window, exec, run, checking } from './host.js';
+import { spaceCreations, saveSpaceCreations, creationProgress, saveCreationProgress, spaceCreationNotice, SPACE_CREATION_PREFIX, SPACE_CREATION_LIFETIME } from './space-creation-state.js';
 const START = 'custom-space-start';
+// A fresh runtime identity: persisted progress never authorizes a new owner.
+const RECEIVER = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+const pending = job => ['queued','starting'].includes(job.phase);
+function progress(token,patch) {
+  const state=creationProgress();saveCreationProgress({...state,requests:state.requests.map(j=>j.token===token?{...j,...patch}:j)});
+}
+export function routeSpaceCreation(command,cx) {
+  if(typeof command!=='string' || !command.startsWith(SPACE_CREATION_PREFIX))return false;
+  let job;
+  try {
+    if(command.length>16384)throw Error('The space request is too long.');
+    job=JSON.parse(command.slice(SPACE_CREATION_PREFIX.length));
+    const state=creationProgress(), ticket=state.requests.find(j=>j.token===job?.token && j.receiver===RECEIVER);
+    if(!ticket || ticket.phase!=='queued')return true; // Another copy claimed it, or obsolete intent.
+    if(job.receiver!==RECEIVER || ticket.until<=Date.now() || job.until!==ticket.until
+      || job.until>Date.now()+SPACE_CREATION_LIFETIME || !/^__custom-start-[a-z0-9-]{1,100}$/.test(job.token)
+      || ![job.machine,job.folder,job.origin,job.originTab].every(v=>v===null || typeof v==='string'))throw Error('The space request expired. Try again.');
+    saveSpaceCreations([...spaceCreations(),{...job,phase:'queued'}]);
+    startSpaceCreations({},cx);
+  } catch(error) {
+    if(job?.token)progress(job.token,{phase:'failed',until:Date.now()+1000});
+    spaceCreationNotice('Could not prepare the space request. Try again shortly.');
+  }
+  return true;
+}
 
 export async function createSpaceAtStart(job,cx,live,record) {
   const prior=new Set(spaces().map(s=>s.id));
@@ -21,11 +46,22 @@ export async function createSpaceAtStart(job,cx,live,record) {
     const platform=window()?.platform;
     let windows=job.machine===null && platform ? platform==='windows' : null;
     if(windows===null) {
-      // Fixed platform probes; no Node/companion installation is required.
-      try { windows=(await exec('cmd.exe',['/d','/c','exit','0'],{on:job.machine,timeout:5000})).code===0; } catch { windows=false; }
+      // Read admission may wait/retry, but never beyond this captured request.
+      const options={on:job.machine,timeout:5000,read:true,current:()=>live() && ready()};
+      const missing=value=>/not found|no such file|cannot find|os error 2|not recognized/i.test(String(value??''));
+      try {
+        const result=await exec('cmd.exe',['/d','/c','exit','0'],options);
+        if(result.stderr?.trim()==='App is busy. Try again shortly.')throw Error('The target shell could not be checked. Try again.');
+        if(result.code===0)windows=true;
+        else if(result.code===127 || missing(result.stderr))windows=false;
+        else throw Error('The target shell could not be checked. Try again.');
+      } catch(error) {
+        if(error?.obsolete || error?.kind==='capacity' || !missing(error?.message))throw Error('The target shell could not be checked. Try again.');
+        windows=false;
+      }
       check();
       if(!windows) {
-        const result=await exec('/bin/sh',['-c','printf custom-start-shell'],{on:job.machine,timeout:5000});
+        const result=await exec('/bin/sh',['-c','printf custom-start-shell'],options);
         if(result.code!==0 || result.stdout.trim()!=='custom-start-shell') throw Error('The target plain shell could not be verified.');
       }
     }
@@ -76,25 +112,44 @@ export async function createSpaceAtStart(job,cx,live,record) {
   }
 }
 
-export function startSpaceCreations(owner,cx) {
+export function startSpaceCreations(_owner,cx) {
   if(checking() || !cx?.spawn) return;
-  owner.spaceCreationJobs ??= new Set();
+  const now=Date.now(), state=creationProgress();
+  if(state.receiver?.id!==RECEIVER && state.receiver?.until>now)return;
+  state.receiver={id:RECEIVER,until:now+2000};
+  let interrupted=false;
+  state.requests=state.requests.filter(j=>pending(j) || j.until>now).map(j=>{
+    if(pending(j) && (j.receiver!==RECEIVER || j.until<=now)) {
+      interrupted=true;return {...j,phase:'failed',until:now+1000};
+    }
+    return j;
+  });
+  saveCreationProgress(state);
+  if(interrupted)spaceCreationNotice('Opening a space was interrupted. Check spaces before trying again.');
   for(const job of spaceCreations()) {
-    if(job.phase!=='queued' || owner.spaceCreationJobs.has(job.token))continue;
-    owner.spaceCreationJobs.add(job.token);
+    if(job.receiver!==RECEIVER || job.phase!=='queued')continue;
+    const ticket=creationProgress().requests.find(j=>j.token===job.token);
+    if(ticket?.phase!=='queued' || ticket.until<=now)continue;
+    const update=patch=>{
+      saveSpaceCreations(spaceCreations().map(j=>j.token===job.token?{...j,...patch}:j));
+      progress(job.token,patch.space?{}:patch); // Native space IDs/payloads need not cross mods.
+    };
+    const live=()=>creationProgress().requests.some(j=>j.token===job.token && j.receiver===RECEIVER && j.phase==='starting' && j.until>Date.now());
+    update({phase:'starting'}); // Synchronous one-time claim before spawn/await.
     cx.spawn(async cx=>{
       await cx.sleep(0);
-      const update=patch=>saveSpaceCreations(spaceCreations().map(j=>j.token===job.token?{...j,...patch}:j));
-      const live=()=>spaceCreations().some(j=>j.token===job.token && j.phase==='starting');
       try {
-        if(!spaceCreations().some(j=>j.token===job.token && j.phase==='queued'))return;
-        update({phase:'starting'}); // Claim before any await, across mounted copies.
         await createSpaceAtStart(job,cx,live,space=>update({space}));
         update({phase:'done',until:Date.now()+1000});
       } catch(error) {
+        // Expiry can happen inside admission before the lifecycle tick. Report
+        // it here unless that tick already settled/reported the same token.
+        const report=creationProgress().requests.some(j=>j.token===job.token && j.phase==='starting');
         update({phase:'failed',until:Date.now()+1000});
-        notify({title:'Could not open Start',body:error?.message??'Any initial terminal was left untouched.',level:'error'});
-      } finally {owner.spaceCreationJobs.delete(job.token);cx.notify();}
+        if(report)spaceCreationNotice(Date.now()>=job.until ? 'Opening a space took too long. Check spaces before trying again.'
+          : /execs? are running already/i.test(error?.message??'') || error?.kind==='capacity' ? 'App is busy. Try again shortly.'
+          : error?.message??'Opening a space failed.');
+      } finally {cx.notify();}
     });
   }
 }
