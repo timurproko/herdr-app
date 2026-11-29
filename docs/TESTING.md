@@ -119,6 +119,29 @@ and common sizing must fit the existing mounted-row builder budget. The correcti
 adds the missing mock and centres verdict text without extra elements or excess
 builders. Original render-budget and agent-link assertions remain unchanged.
 
+## Shared header trailing-column geometry
+
+`node --experimental-vm-modules tests/header-trailing-column.test.mjs` mounts the
+actual UI helpers and complete ordinary/coordinator Git panel at 100%/130%. It
+compares Close/bulk/repository icon centres with stage right edges, and mounts
+actual Files, Spaces/Agents (compact/expanded, folded/open), terminal/agent/Start/file
+pane variants, workspace brand and shared modal headers. It mutates only TRAILING's
+inset/gap and proves each named consumer follows without changing its hit size. `git-right-edge` and `git-row-geometry` retain independent
+outer-gutter, title, three-line, checks/task overflow and mounted-row guards. The
+fixed tab-strip operation increase is one separate right-padding call, not a
+per-row budget allowance; builder mutation guards remain active.
+
+CI run 46244396525 exposed six older fixture contracts after finalization. The
+packaged Files location test now links the real packaged UI; the source-evaluated
+pane-folder and tab-arrival fixtures inject the real trailing helpers. Fleet and
+pinned-refresh assertions derive the new inset from that shared helper rather
+than retaining the former 3px rule. The label fixture checks actual intrinsic 18px
+strip geometry and the half-slot right padding, plus the shortened Changes caption's
+full tooltip/accessibility. All original routing, folding, animation, label-colour,
+clipping, pinned-order and stale-result assertions remain active. Rebuild before
+running `dist/scripts/files-location.test.mjs` and `dist/scripts/pane-folder.test.mjs`;
+the other four remain source tests, all with `--experimental-vm-modules`.
+
 ## Project-kind polish and Git stage sizing
 
 Targeted fake checks: `tests/plugin-row-dismissal.test.mjs`,
@@ -129,7 +152,9 @@ capacity admission/retry, retained facts, batching and captured kind acknowledge
 
 `node --experimental-vm-modules tests/git-stage-box-geometry.test.mjs` checks
 ordinary/coordinator and visible/ghost/probe geometry at 100%/130%, all rounds 2–99,
-stable longest-supported-caption width, centred captions and unchanged title/right-rail/row geometry.
+finite common stage width, centred captions, same-zoom font replacement, retired
+font callback rejection, large-round clipping/full hover and independent shortened
+left-run verdict sizing, with unchanged title/row geometry.
 The existing full row geometry and stage interaction fixtures remain independent.
 `tests/agents-grouping.test.mjs` exercises the actual Agents renderer and shared
 Spaces block projection with interleaved local/remote snapshots, live native and
@@ -137,9 +162,9 @@ attached-child reorder, independent equal-name machine groups, stable local fold
 counts/focus/pins and missing-space fallback. It asserts the original exact Priority
 order across native reorder and role-label changes, with no attachment query there.
 Verdict boxes yield whole before labels on real overflow, rather than shrinking
-their hit target. Stage and verdict boxes share the longest supported caption's width plus 6px
-side padding, including all accepted round lengths independently of current rows.
-A bounded panel-level intrinsic probe keeps per-row elements and builder limits unchanged.
+their hit target. Only stages share the finite Build/Review/Approved and Build 2–99
+maximum plus 6px side padding; verdicts keep their own natural width. A bounded
+font/style/zoom-keyed panel probe keeps per-row elements and builder limits unchanged.
 
 `node --experimental-vm-modules tests/pr-stage-native-contract.test.mjs` evaluates
 the exact generated native fixture renderer with the production width callback.
@@ -152,9 +177,10 @@ Disposable pixel proof (explicit opt-in, output outside the checkout):
 repeat with `--zoom 1.3` and add `--baseline <before-commit>` for paired pictures.
 The existing fixture still supports its original non-sizing pointer scenarios.
 The sizing mode uses synthetic agents/PRs, including a long title, Build 10/99,
-Changes requested and the longest supported round. Sizing assertions require Build,
-Review, Approved, Changes requested and every supported round length to share one
-tight common width while retaining 18px height (with native zoom rounding).
+the Changes verdict and a rare sixteen-digit round. Sizing assertions require Build,
+Review, Approved and every round to share one tight fixed stage width while the
+left-run verdict owns its natural width, retaining 18px height (native zoom rounding).
+Add `--font Verdana` (or another installed wider family) for paired interface-font proof.
 Older caption-sized or extra-wide common-width receipts are not current proof.
 Receipts record geometry, screenshots, checksum provenance and confirmed disposable
 App/Core shutdown. Failed exploratory frames are not accepted proof.
@@ -344,7 +370,8 @@ children, shared stem/last corner, native numbering, hidden-child selection,
 compact membership, any-member block reorder, ambiguity/cycles and changed captured
 membership without replay. Spaces additionally checks the shared machine/coordinator 24px disclosure bounds,
 fixed Crew placement, centred count/plus/Confirm columns, plain label styling and persistent child counts
-at 100%/130%. Agents supplies the unchanged time/count and label rails. Git's
+at 100%/130%. Agents retains its non-header time/status rails while header counts
+share the centred trailing-control slots. Git's
 right-edge oracle now asserts its independent preserved 3px inset rather than
 borrowing a filled Crew pill that Spaces no longer renders. Git geometry is unchanged.
 
@@ -881,8 +908,16 @@ missing, existing, repeated and ellipsis terminators, without duplicate sentence
 stops or changes to dotted paths. The real Settings renderer also covers every native
 App/Core branch, including ready-to-restart, managed/source builds, checking, updating
 and Core failures, preserving existing button ellipses and restart/retry controls.
-Unknown revisions show only `herdr-app-custom` with no trailing space;
-known revisions retain their seven-character suffix. Missing evidence cannot claim
+Unknown revisions show only `herdr-custom` with no trailing space;
+known revisions retain their seven-character suffix.
+`node --experimental-vm-modules tests/update-display-names.test.mjs` checks
+**herdr-custom** and **herdr-plugins** across idle/checking/available/unknown states,
+unchanged verified commit suffixes and current prose, while asserting the original
+repository, package, storage keys and managed update path. The corner update
+indicators carry no component label; their existing dot markup/behavior is covered
+by the mounted-marker fixture. What's new remains the native App action; no
+customization-specific notification, tooltip or news control is introduced.
+Missing evidence cannot claim
 current even with a cached no-update result. The check fixture separately confirms
 that changed ownership evidence still offers Update after a successful main read.
 A focused Settings copy assertion preserves the exact short paragraph from before
@@ -905,10 +940,41 @@ uses the real Crew/Trello callbacks with the observed Node exit-1, empty-stdout,
 MODULE_NOT_FOUND response for an uninstalled Trello transport on pc2. It covers
 useful partial results with named unchecked provider/machine notices, peer
 continuation, retained availability and total/inventory failure without claiming
-the failed provider is current. The reproduction used real read-only probes on
+the failed provider is current. The earlier reproduction used real read-only probes on
 pc2; the person's desktop itself was not observed.
+`node --experimental-vm-modules tests/plugin-update-context.test.mjs` models the
+host's callback lifetime: a synchronous event/init/timer context expires when its
+call returns, while spawn supplies a distinct async context for that task. It
+checks local/remote discovery, a repeated check, admission retry sleeps, the actual
+mounted-chrome scheduler callback after an hour, update preflight/actions/rechecks,
+failed completion and uncertain-write guards. The real Crew/Trello callback fixture
+also uses these strict contexts. Both fixtures failed before the notification fix
+with `cx is no longer valid: call.notify was captured during an earlier call`;
+they pass after replacing the three outer-context notifications with task-context
+notifications. The partial-provider fixture distinguishes a successful target-bound
+missing-runtime probe from unbound `RUNTIME_MISSING`, unknown, SSH, elevated-user
+and identity refusals: only positive target absence says **Trello is not set up on
+pc2.** `tests/plugin-update-runtime-origin.test.mjs` exercises the real transport
+with an incomplete desktop payload and fake machine inventory: `RUNTIME_MISSING`
+occurs before any SSH call. The real provider and aggregate preserve the remote
+verified pending fact and uncertain-write guard across repeated failures and a
+malformed unbound success; only a successful destination-bound missing-runtime
+probe clears them. `HERDR_TEST_ARTIFACTS` can select its disposable fixture root.
+The row fixture includes legacy persisted
+host exceptions and duplicate unchecked/batch facts; fixed check/update/unknown
+sentences never interpolate error or detail text. These are synthetic
+host-boundary regressions, not observation of
+the person's desktop; no desktop, provider installation or real update is started.
+`node --experimental-vm-modules tests/plugin-update-evidence.test.mjs` covers
+failed first reads, malformed error-plus-update and error-plus-no-update results,
+install-only/missing-runtime evidence, real pending targets beside failed providers,
+retained earlier availability, rejected preflight, offline targets and uncertain-write
+reconciliation. The same verified-result predicate controls publication and preflight:
+an error cannot create availability, clear it, or authorize replay. The existing row,
+feedback and mounted-marker fixtures preserve title provenance, exact in-flight
+descriptions and completion-based current confirmation.
 `tests/plugin-update-row.test.mjs` checks
-one always-visible **herdr-app-plugins** row, verified installed revision projection
+one always-visible **herdr-plugins** row, verified installed revision projection
 and invalidation, exact description retention during first/current/failed/available
 checks, the shared action-slot dimensions and recent-check feedback, concise
 availability/progress/results, named failures, stale
@@ -1311,9 +1377,9 @@ checker never contacts the live app/Core; see GIT-RENDER-BUDGET.md for results.
 
 `tests/git-repository-counts.test.mjs` checks the actual aggregate/header renderer
 for full-inventory 1/10/100 counts in both tabs and fold states, including unrevealed
-rows. Agents keeps its shared 32px numeric rail; Git compensates the larger 24px
-chevron slot and 8px surrounding gap to retain the same painted number-to-glyph
-gap. The existing Agents column suite protects its unchanged time/count geometry.
+rows. Git and Agents headers use the same centred 24px count/disclosure columns
+and shared adjacent-tool gap. The Agents column suite additionally protects
+unchanged non-header time/status geometry.
 
 ## Global Git repository disclosure
 
@@ -1986,14 +2052,15 @@ synthetic tests, not live space creation.
 `node --experimental-vm-modules tests/agents-dot-column.test.mjs` resolves the real
 Agents renderer and shared status helpers at 220–390px widths and 75–200% zoom,
 including 130%. Mixed Working/Done states and 1/10/100 counts share a dot column;
-9/10 and 99/100 transitions retain it. Expanded counts keep the same right-aligned
-32px slot; time and chevron rails stay unchanged. Resolving Done's horizontal
+9/10 and 99/100 transitions retain it. Expanded and folded header counts keep the
+same centred 24px slot on the shared adjacent-control column; non-header time and
+status rails stay unchanged. Resolving Done's horizontal
 margins is essential: the regression fails on the original mixed-state renderer.
 Compact Agents indices 1–12 additionally use one 10px text size at 100%/130%,
 with the existing 8px/12px number slots, 2px gap and 14px status rail unchanged in
 both sorting modes and 44px/76px sidebars. `spaces-worktree-layout.test.mjs` checks
 actual compact Spaces badges 1/9/10/11/12: they already share a fixed 10px font and
-16px centred badge, so that renderer needs no change.
+16px centred badge; compact row placement follows the shared inner-edge axis.
 These are synthetic box assertions, not native pixels.
 
 The explicitly opt-in Windows command

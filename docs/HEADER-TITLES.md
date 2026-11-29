@@ -15,6 +15,36 @@ content sizing is deliberately separate from shared interaction chrome. Hover
 changes no layout properties. The pane's 200px title cap, folder/tool reservation,
 absolute Crew/Ship pill and sidebar repository/folder labels remain untouched.
 
+## Shared trailing column
+
+`src/ui/ui.js` owns `TRAILING`: **24px slot, 8px slot-right inset, 4px adjacent
+icon gap**. `trailingCentre()` derives the 20px icon-centre inset from the panel's
+inner edge; `trailingInset(target, gutter)` compensates 28px hit targets and nested
+list gutters, and `trailingWidth(count)` owns tool-group reservations. No caller
+should recreate these constants. HeaderTools and repository sections use this
+contract; Git's main Close, bulk disclosure and repository chevrons share the
+centre line, while a stage/label group's right edge ends on that same axis. Git's
+1px border is outside that calculation; list highlights retain their 8px outer
+gutters and 6px radius. Changing the shared inset moves controls, not highlights.
+
+All consumers derive their anchors and reservations from these helpers: Git/Files
+header tools and content reservations, Git tab/repository/stage controls,
+Spaces/Agents headings and group count/disclosure columns, machine plus and space
+rename axes, compact present controls, terminal/agent/Start/file pane tools,
+workspace brand/sidebar toggle and shared modal Close rails. Header numeric slots
+are centred 24px slots; ordinary agent time/status metadata remains independent.
+Settings and Usage no longer override the modal tool gap. This is a presentation
+contract only: actions, parent folds, counts, hover/focus/busy and 24px/28px targets
+remain owned by their existing renderers.
+
+`tests/header-trailing-column.test.mjs` mounts these real renderers at 100%/130%,
+compact/expanded and folded/open, then changes only the shared inset/gap to reject
+any locally hardcoded consumer. It preserves target sizes and even tool spacing.
+Disposable `tests/features/sidebar-alignment-native.mjs --run --rail --zoom 1|1.3
+--output <outside>` captures expanded/folded and a genuinely resized 44px compact
+sidebar beside the actual Git and pane renderers. Only that isolated App layout is
+resized, no terminal is created, and its App/Core are stopped in finally.
+
 ## Inventory
 
 | Header | Ownership and renderer | Treatment |

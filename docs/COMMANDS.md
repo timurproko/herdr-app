@@ -137,7 +137,7 @@ peer, including source refusals, machine outcomes and printed backup IDs. A
 successful full desktop result records its source SHA and ownership-manifest
 digest; only matching evidence without a later local failure identifies an
 installed revision. Old or changed installations omit the revision from the
-Settings title, showing only `herdr-app-custom`, never checkout HEAD or a stale
+Settings title, showing only `herdr-custom`, never checkout HEAD or a stale
 SHA. A successful main check still offers Update when the revision is unknown. Peer skips/failures preserve a successful desktop revision;
 dry-run writes no result sidecar. Main can advance between peers, so SHAs may differ.
 Any failed machine, unsafe source, inventory or option error exits 1; only deployed,
@@ -346,8 +346,8 @@ uncertain remote request.
 
 ### Plugin-tool updates on connected machines
 
-**Settings → Updates → herdr-app-plugins** is the fourth row in the Herdr list,
-directly below **herdr-app-custom**, not a separate Plugins section. A complete
+**Settings → Updates → herdr-plugins** is the fourth row in the Herdr list,
+directly below **herdr-custom**, not a separate Plugins section. A complete
 successful check shows **Up to date. Checked at HH:MM.** with **Check now**. Pending
 updates name their plugins and machines and offer **Update**, invoking the same
 plugin-declared actions as the individual Plugins requirement rows: this computer
@@ -355,11 +355,26 @@ first, then connected peers in `hc machine ls --json` inventory order, sequentia
 Progress, completion and named machine failures stay in that row's status; a failure
 does not prevent other machines from being attempted. No missing tools are installed
 by this shortcut. An expired 90-second discovery lease cannot strand its actions.
+Failed checks name only the provider and machine, such as **Could not check Crew
+on This computer.**, never a host exception or command diagnostic. A positively
+identified missing Trello runtime from a successful target-bound probe says
+**Trello is not set up on pc2.** An unknown, SSH, permission or identity failure
+remains **Could not check Trello on pc2.** A missing desktop payload can fail before
+SSH starts; its unbound runtime error does not prove pc2 lacks Trello and preserves
+pc2's earlier verified update and uncertain-write evidence.
+Failed update actions and unknown outcomes use the same quiet named wording.
 
 Pending connected-machine plugin updates contribute to the existing Settings and
 Updates dots. Checks are read-only and share bounded Settings execution admission;
 entering Updates refreshes them without changing saved plugin machine preferences.
 Unknown checks retain confirmed pending evidence; offline peers do not light the dots.
+**Update** means at least one connected target has a verified available update,
+possibly retained from an earlier successful check. A failed or unknown first check,
+an error carrying an update callback, or a missing runtime alone never offers Update;
+without verified pending evidence the action is **Check now**. Update rechecks each
+target before dispatch and refuses a failed preflight. An error claiming no update
+cannot erase earlier evidence or clear an uncertain-write guard; only an authoritative
+current or absent result can retire those facts.
 Timed-out or interrupted submitted writes are not automatically replayed. A fresh
 confirmed current/absent result can retire an unresolved update; otherwise inspect
 that machine directly rather than deleting runtime guards or repeatedly clicking.
@@ -368,7 +383,7 @@ Native Herdr and customization update controls, cadence and recovery stay separa
 ### Retrying the App 0.1.17 blocked update after merge
 
 For an installation that already has the Updates row, no manual deployment or
-installation is needed first. Open **Settings → Updates → herdr-app-custom**,
+installation is needed first. Open **Settings → Updates → herdr-custom**,
 click **Check now**, then click **Update** once offered. The existing runner
 fetches and fast-forwards fixed published main in `~/.local/share/herdr-app`
 **before** loading its deployment CLI/host check, so the old exact-version refusal
@@ -394,7 +409,7 @@ existing host/A1 compatibility gates still apply.
    installation, including the new row. This command updates eligible peers too.
    Do not run npm install/prepare, switch an unsafe clone, or deploy automatically.
 2. Open **Custom Settings → Updates**. Beside unchanged Herdr/herdr-core rows,
-   **herdr-app-custom <short revision>** should use the same typography and one
+   **herdr-custom <short revision>** should use the same typography and one
    button. **Check now** must disable as Checking… and show **Up to date. Checked
    at HH:MM.** when installed and published main match. Its button briefly shows
    disabled **✓ Up to date** using the native recent-request window: the request

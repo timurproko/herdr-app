@@ -14,12 +14,13 @@ for(const mode of ['ordinary','coordinator'])for(const zoom of [1,1.3]) {
  panel.taskSections=()=>({sections:[{}]});panel.repositorySection=()=>element().id('coordinator-content');
  const render=compile(method,mode,zoom),first=render.call(panel,cx);validChildren(first);
  assert.ok(find(first,`${mode}-content`));
- const probe=find(first,`pr-stage-box-probes-${zoom}`),measure=find(probe,`pr-stage-box-measure-${zoom}`);assert.ok(measure);
+ const key=panel.stageBoxStyle();
+ const probe=find(first,`pr-stage-box-probes-${key}`),measure=find(probe,`pr-stage-box-measure-${key}`);assert.ok(measure);
  measure.attrs.on_size_change[0](rowGeometry(probe,700,zoom).get(measure),cx);
  assert.ok(panel.stageBoxWidth()>0);assert.equal(panel.stageBoxProbe(),null,'Production measurement is cached');
- for(let i=0;i<3;i++){const warm=render.call(panel,cx);validChildren(warm);assert.equal(find(warm,`pr-stage-box-probes-${zoom}`),undefined,'Cached probe is omitted, not appended as null');}
+ for(let i=0;i<3;i++){const warm=render.call(panel,cx);validChildren(warm);assert.equal(find(warm,`pr-stage-box-probes-${key}`),undefined,'Cached probe is omitted, not appended as null');}
  const baseline=Object.create(panel);baseline.stageBoxProbe=undefined;
- validChildren(render.call(baseline,cx));assert.equal(find(render.call(baseline,cx),`pr-stage-box-probes-${zoom}`),undefined,'Pre-change baseline without helper still renders');
+ validChildren(render.call(baseline,cx));assert.equal(find(render.call(baseline,cx),`pr-stage-box-probes-${key}`),undefined,'Pre-change baseline without helper still renders');
  const unguarded=method.replace('if(probe)tree.child(probe);','tree.child(probe);');assert.notEqual(unguarded,method);
  const broken=compile(unguarded,mode,zoom);
  assert.throws(()=>validChildren(broken.call(panel,cx)),/rejects null/,'Regression catches the measured second-render failure');

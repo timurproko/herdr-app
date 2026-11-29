@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import {rowHarness,find,words,nodes,t} from './support/git-row.mjs';
+import {rowHarness,find,words,nodes,t,rowGeometry} from './support/git-row.mjs';
 const h=await rowHarness(),p=h.panel;
 const agent={address:'worker',key:'worker',availability:'live',crew:{round:1,finding:'fix guard'},cwd:'/repo',on:null};
 p.agentLinks={related:(_pr,_repo,_preferred,role)=>role?agent:null};
 p.aggregate.stageTarget=()=>({terminal:'worker',task:'task',agent});
 let count=0;
 for(const width of [280,320,360,390,480])for(const zoom of [.75,1,1.25,1.3,1.5,2])for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(const state of ['OPEN','CLOSED','MERGED']) {
- h.setZoom(zoom);p.view=state==='OPEN'?'open':'closed';let baseline;
+ h.setZoom(zoom);const probe=p.stageBoxProbe();if(probe){const measure=nodes(probe).find(n=>String(n.attrs.id?.[0]).startsWith('pr-stage-box-measure-'));measure.attrs.on_size_change[0](rowGeometry(probe,700,zoom).get(measure),h.cx);}p.view=state==='OPEN'?'open':'closed';let baseline;
  for(const [stage,caption]of [['Rework','Build'],['🤖 Under review','Review'],['Approved','Approved'],[null,null]]) {
   const pr=h.facts.pullRow({number:9,state,title:'A long title '.repeat(30),url:'https://github.com/owner/repo/pull/9',labels:stage?[{name:stage,color:'840479'}]:[],author:{login:'fixture'},statusCheckRollup:[]});
   if(mode==='coordinator')Object.assign(pr,{key:'owner/repo#9',repo:'owner/repo'});
@@ -26,11 +26,11 @@ for(const width of [280,320,360,390,480])for(const zoom of [.75,1,1.25,1.3,1.5,2
    assert.equal(chip.attrs.bg[0],t.raised);assert.equal(chip.attrs.px[0],6,'Plain stage has comfortable symmetric side padding');
    assert.equal(chip.attrs.tooltip,undefined,'Stage chips never show hover popups');
    assert.equal(chip.attrs.text_color[0],pr.stage==='approved'?t.ansi2:pr.stage==='review'?t.ansi5:t.ansi3);
-   assert.equal(chip.attrs.border_1,undefined);assert.equal(chip.attrs.border_color,undefined);assert.equal(chip.attrs.rounded_full,undefined);assert.equal(chip.attrs.w,undefined);
+   assert.equal(chip.attrs.border_1,undefined);assert.equal(chip.attrs.border_color,undefined);assert.equal(chip.attrs.rounded_full,undefined);assert.equal(chip.attrs.w[0],p.stageBoxWidth());
    assert.equal(words(chip).join('').includes('🤖'),false);
-   const box=geometry.get(chip);assert.ok(Math.abs(box.x+box.width-(block.x+block.width-3*zoom))<1e-6,'Bottom stage ends on the existing label anchor');
+   const box=geometry.get(chip);assert.ok(Math.abs(box.x+box.width-(block.x+block.width-13*zoom))<1e-6,'Bottom stage ends on the shared icon centre');
    assert.ok(box.y>=title.y+40*zoom,'Stage is on metadata, not title');
-   assert.ok(Math.abs(title.x+title.width-(block.x+block.width-3*zoom))<1e-6,'Default and narrow titles use the full right content edge');
+   assert.ok(Math.abs(title.x+title.width-(block.x+block.width-zoom))<1e-6,'Default and narrow titles use the full right content edge');
    assert.equal(chip.attrs.opacity,undefined);
    if(mode==='ghost'){assert.equal(chip.attrs.on_click,undefined);assert.equal(chip.attrs.tab_index,undefined);}
    else {assert.ok(chip.attrs.on_click);assert.equal(chip.attrs.tab_index[0],0);assert.ok(chip.attrs.hover);assert.ok(chip.attrs.focus);}

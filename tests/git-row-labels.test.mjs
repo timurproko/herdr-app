@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {withKitUi} from './support/panel-kit.mjs';
 import {labelColors} from '../src/plugins/git/mod/label-colors.js';
+import {rowGeometry} from './support/git-row.mjs';
 
 // Independent oracle: Python colorsys HLS conversion with Primer's rounded inputs,
 // cross-checked in Chrome against the upstream CSS for green, amber and purple.
@@ -67,7 +68,7 @@ const modules={
   'enrollment-picker.js':{EnrollmentPicker:class{}},
   'main.js':'src/plugins/git/mod/main.js','pulls.js':'src/plugins/git/mod/pulls.js',
   'label-colors.js':'src/plugins/git/mod/label-colors.js',
-  'gpui-kit':{View:class{},div:element,svg:element,PathBuilder:{}},'gpui-base':{h_flex:element,v_flex:element},
+  'gpui-kit':{View:class{},div:element,svg:element,PathBuilder:{}},'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col()},
   'ui.js':withKitUi({U,headerTools:e=>e,reveal:e=>e,subtleActionFill:()=>'',refreshButton:element},element),
   'aggregate.js':{AggregatePulls:class{}},'agent-links.js':{AgentLinks:class{}},'pin-swap.js':{PinSwap:class{},PIN_SWAP_MS:320},
   'webhooks.js':{GitWebhooks:class{}},'notices.js':{GitNotices:class{}},'location.js':{location:()=>({})},
@@ -75,7 +76,7 @@ const modules={
   'settings-dialog.js':{openSettings(){}},'plugins.js':{sidebarPanelEnabled:()=>true},
   'panel-kit.js':{headerTool:element,contextMenu:element,panelMessage:element},
 };
-const {Main,facts}=await loadMod({host,modules,mod:'custom-changes',entry:'export {default as Main} from "./main.js"; export * as facts from "./pulls.js";'});
+const {Main,facts,TRAILING}=await loadMod({host,modules,mod:'custom-changes',entry:'export {default as Main} from "./main.js"; export * as facts from "./pulls.js";export {TRAILING} from "./ui.js";'});
 const panel=new Main();panel.agentLinks={related:()=>null};
 const t={background:'#191d28',foreground:'#eeeeee',muted:'#999999',dim:'#666666',raised:'#222222',ansi1:'red',ansi2:'green',ansi3:'yellow',ansi5:'purple'};
 const labels=[{name:'🤖 Under review',color:'840479'},{name:'🚀 Ready · with a deliberately long label name',color:'ffffff'},
@@ -91,7 +92,7 @@ for(t.background of ['#191d28','#ffffff','#191d28'])for(zoom of [0.75,1,1.25,1.3
   const right=find(row,`${prefix}pr-meta-${id}-right`);
   assert.ok(right.attrs.flex_1 && right.attrs.justify_end);assert.equal(right.kids.length,1,'No dot before labels');
   assert.equal(meta.attrs.h[0],18);assert.equal(meta.attrs.min_w[0],0);assert.equal(meta.attrs.flex_wrap,undefined);assert.ok(meta.attrs.overflow_hidden);
-  const strip=find(row,`${prefix}pr-labels-${id}`);assert.equal(strip.attrs.min_w[0],0);assert.equal(strip.attrs.h[0],18);assert.ok(strip.attrs.flex_none);assert.equal(strip.attrs.flex_grow,undefined);assert.ok(strip.attrs.overflow_hidden);
+  const strip=find(row,`${prefix}pr-labels-${id}`);assert.equal(strip.attrs.min_w[0],0);assert.equal(rowGeometry(strip,390,zoom).get(strip).height,18*zoom,'Intrinsic single-line label strip retains its 18px height');assert.equal(strip.attrs.pr[0],TRAILING.slot/2,'Label edge ends on the shared icon centre');assert.ok(strip.attrs.flex_none);assert.equal(strip.attrs.flex_grow,undefined);assert.ok(strip.attrs.overflow_hidden);
   assert.equal(strip.attrs.tooltip,undefined,'Unmeasured complete labels have no repeat-only group hover');
   assert.equal(meta.attrs.tooltip,undefined,'The metadata parent cannot repeat complete visible facts');
   for(const [index,label] of facts.stageLabels(pr).entries()) {
@@ -154,8 +155,9 @@ for(const tasks of [false,true])for(const checks of [false,true])for(const assig
   if(!assigned.length)assert.equal(find(row,'pr-labels-17'),undefined,'No label placeholder');
 }
 const changes=panel.pullRow(t,facts.pullRow({...source,state:'OPEN',reviewDecision:'CHANGES_REQUESTED'},'owner'));
-assert.equal(text(find(changes,'pr-review-17')),'Changes requested');
-assert.equal(find(changes,'pr-review-17').attrs.text_color[0],t.ansi1);
+const verdict=find(changes,'pr-review-17');
+assert.equal(text(verdict),'Changes');assert.equal(verdict.attrs.tooltip[0],'Changes requested');assert.match(verdict.attrs.accessibility_label[0],/^Changes requested\./);
+assert.equal(verdict.attrs.text_color[0],t.ansi1);
 const fallback=panel.labelPill(t,{name:'Untrusted colour',color:'red;bad'},'fallback');
 assert.equal(fallback.attrs.bg[0],t.raised);assert.equal(fallback.attrs.text_color[0],t.foreground);
 assert.equal(facts.pullRow({...source,author:null},'owner').byline.startsWith('opened '),true);

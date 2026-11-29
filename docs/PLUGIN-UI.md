@@ -122,7 +122,7 @@ pending facts; disconnected machines do not contribute notification dots.
 The ordinary requirement Update and Updates' batch share `plugins-operations.js`:
 check, captured context, fix callback, settling recheck and update-action ownership.
 `plugins-updates.js` owns discovery/connected-machine projection and batch ordering.
-Settings Updates renders one **herdr-app-plugins** row directly after **herdr-app-custom**,
+Settings Updates renders one **herdr-plugins** row directly after **herdr-custom**,
 using the same row and check-action slot, without a Plugins heading or machine block.
 A complete successful discovery supplies the local checked-at time and **Check now**;
 confirmed availability names plugins/machines and offers **Update**. Checks, progress,

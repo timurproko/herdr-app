@@ -121,7 +121,8 @@ export async function runtimeStatus(cx = {}) {
     if (cx.isCurrent?.() === false) return {status: 'error', statusLabel: 'Check again', fix: null};
     hints(cx).destination = binding;
     const ready = d.runtime === 'ready';
-    return {status: ready ? 'ready' : 'missing', update: d.runtime === 'outdated', statusLabel: ready ? 'Ready' : d.runtime === 'missing' ? 'Not installed' : 'Outdated',
+    return {status: ready ? 'ready' : 'missing', update: d.runtime === 'outdated', problem: d.runtime === 'missing' ? 'RUNTIME_MISSING' : null,
+      statusLabel: ready ? 'Ready' : d.runtime === 'missing' ? 'Not installed' : 'Outdated',
       fix: ready ? null : {label: d.runtime === 'missing' ? 'Install' : 'Update', manual: true, requiresEnabled: true,
         run: async current => {
           let result;
@@ -129,7 +130,17 @@ export async function runtimeStatus(cx = {}) {
           catch { throw Object.assign(Error('Installation outcome unknown. Check this machine.'), {uncertain: true}); }
           if (!result?.ok) throw Object.assign(Error(safeErrors[result?.error?.code] ?? 'Installation failed. Check again.'), {uncertain: result?.error?.outcome === 'unknown'});
         }}};
-  } catch (e) { if(e?.obsolete)throw e;return {status: 'error', statusLabel: 'Unavailable', problem: e.code ?? 'INTERNAL', ...unavailable(cx,e.code), detail: Object.values(safeErrors).includes(e.message) ? e.message : 'Check Node 20+ and the Trello runtime.', fix: null}; }
+  } catch (e) {
+    if(e?.obsolete)throw e;
+    // RUNTIME_MISSING can describe the desktop payload before SSH even starts.
+    // Only the successful destination-bound probe above proves target absence;
+    // an unbound refusal must preserve that target's pending/uncertain evidence
+    // and must not label the target as not set up in the aggregate row.
+    const unboundMissing = e.code === 'RUNTIME_MISSING';
+    return {status: 'error', statusLabel: 'Unavailable', problem: unboundMissing ? 'INTERNAL' : e.code ?? 'INTERNAL',
+      ...unavailable(cx,e.code), detail: unboundMissing ? 'The Trello runtime could not be checked.'
+        : Object.values(safeErrors).includes(e.message) ? e.message : 'Check Node 20+ and the Trello runtime.', fix: null};
+  }
 }
 export async function localStatus(cx = {}) {
   if (checking()) return {status: 'recommended', detail: 'Private setup is checked only in the running app.', configured: null, usable: false};

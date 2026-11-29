@@ -49,7 +49,7 @@ function assertNaturalRun(geometry,line,zoom) {
     assert.ok(right.attrs.justify_end && labelGroup.attrs.justify_end,'Both the label group and its clipped pills align right');
     const labels=geometry.get(labelGroup),last=geometry.get(labelGroup.kids.at(-1));
     near(labels.x+labels.width,box.x+box.width,'Label group shares the content right edge');
-    near(last.x+last.width,box.x+box.width,'Actual trailing pill shares the content right edge, even when clipped');
+    near(last.x+last.width,box.x+box.width-12*zoom,'Trailing pill ends on the icon centre, even when clipped');
     assert.ok(labels.x>=end+(left.length?6*zoom:0)-1e-6,'Labels cannot overlap the left run');
     assert.ok(left.every((n,i)=>n.attrs.id || (i>0 && i<left.length-1)),'No separator before labels or at a left-run boundary');
     assert.equal(right.kids.length,1,'No separator or placeholder inside the right slot');
@@ -118,12 +118,12 @@ for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(co
     }));
     snapshot.row=plain(box);snapshot.next=plain(geometry.get(find(tree,`${prefix}pr-${pr.key?'owner/repo#18':18}`)));
     near(box.height,74*zoom,'Block height');near(snapshot['title-line'].height,20*zoom,'Title height');near(snapshot.byline.height,18*zoom,'Byline height');near(snapshot.meta.height,18*zoom,'Metadata height');
-    near(snapshot.title.x,(box.x/zoom+32)*zoom,'Title left reservation');near(snapshot.title.width,(box.width/zoom-35-(agent&&!pr.stage?28:0))*zoom,'Only a live fallback robot reserves title width');
-    near(snapshot.title.x+snapshot.title.width,box.x+box.width-3*zoom-(agent&&!pr.stage?28*zoom:0),'Default/narrow title ends only at the row content edge or live fallback robot');
+    near(snapshot.title.x,(box.x/zoom+32)*zoom,'Title left reservation');near(snapshot.title.width,(box.width/zoom-33-(agent&&!pr.stage?28:0))*zoom,'Only a live fallback robot reserves title width');
+    near(snapshot.title.x+snapshot.title.width,box.x+box.width-zoom-(agent&&!pr.stage?28*zoom:0),'Default/narrow title ends only at the row content edge or live fallback robot');
     const labelStrip=find(row,`${prefix}pr-labels-${id}`);
     if(labelStrip) {
       const pill=geometry.get(labelStrip.kids.at(-1));
-      near(pill.x+pill.width,box.x+box.width-3*zoom,'Pills retain the right content edge without a title placeholder');
+      near(pill.x+pill.width,box.x+box.width-13*zoom,'Pills end on the shared icon-centre axis without a title placeholder');
     }
     const button=find(row,`${prefix}pr-agent-${id}`),slot=find(row,`${prefix}pr-agent-slot-${id}`);
     const chip=find(row,`${prefix}pr-stage-${id}`);
@@ -203,7 +203,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
     assertNaturalRun(geometry,meta,zoom);assertChecksFit(geometry,tree);
     const box=geometry.get(strip.kids[0]),rowBox=geometry.get(find(tree,'pr-17'));
     edge??=box.x+box.width;near(box.x+box.width,edge,'Pill edges are equal across changing facts and label names');
-    near(edge,rowBox.x+rowBox.width-3*zoom,'Stage pill retains the content right edge without a title placeholder');
+    near(edge,rowBox.x+rowBox.width-13*zoom,'Stage edge shares the icon-centre axis without a title placeholder');
     const probe=find(tree,'pr-meta-17-probe-labels-full');
     near(geometry.get(strip).width,geometry.get(probe).width,'Review/Rework/Approved retain whole words throughout the supported matrix');
     assert.equal(strip.attrs.tooltip,undefined,'A complete visible label has no repeat-only tooltip');

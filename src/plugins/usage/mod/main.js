@@ -2,7 +2,7 @@
 import { View, div, svg } from 'gpui-kit';
 import { h_flex, v_flex, Toggle, Scrollbar, HoverCard } from 'gpui-base';
 import { props, closeOverlay, openOverlay, spaces, machines, layout, settings, window as appWindow } from './host.js';
-import { U, DIALOG_SCROLL, slot, control, button as uiButton, dialogHeader, dialogSurface, dropdown, menuSurface, itemHover, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, startRefreshFeedback, emptyState, collapsible, collapsiblePanel, raisedHover } from './ui.js';
+import { U, TRAILING, DIALOG_SCROLL, slot, control, button as uiButton, dialogHeader, dialogSurface, dropdown, menuSurface, itemHover, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, startRefreshFeedback, emptyState, collapsible, collapsiblePanel, raisedHover } from './ui.js';
 import { machinePicker } from './machine-picker.js';
 import { tag, inlineDropdown, hintTable } from './panel-kit.js';
 import { liveTheme as theme } from './look.js';
@@ -406,14 +406,14 @@ export default class Usage extends View {
     const shown=orderReports(accounts.reports,p.order),keys=[...new Set(shown.map(orderKey))];
     if(this.drag.current&&!keys.includes(this.drag.current.id))this.drag.reset();
     const preview=this.dragPreview(t,shown);
-    const actions=h_flex().id('usage-header-actions').gap(4).items_center()
+    const actions=h_flex().id('usage-header-actions').gap(TRAILING.gap).items_center()
       .child(this.iconButton(t,'usage-refresh',I('refresh'),'Refresh usage',refreshAll,state.busy,state.id==='usage-refresh'));
     const tools=h_flex().id('usage-header-tools').gap(12).items_center().child(this.hostPicker(t)).child(actions);
     const title=h_flex().gap(10).items_center().child(div().child('Usage'))
       .child(div().id('usage-checking').w(120).flex_none().text_size(U.meta).font_normal().text_color(t.muted).opacity(data.loading?1:0).child('Checking usage…')); 
     return dialogSurface(t,v_flex()).id('usage-dialog').h_full().track_focus(this.handle)
       .on_key_down((e,cx)=>{if(e.key==='escape'){this.close();cx.stop_propagation();}})
-      .child(dialogHeader(t,title,()=>this.close(),tools).gap(4))
+      .child(dialogHeader(t,title,()=>this.close(),tools))
       .child(this.drag.surface(div().id('usage-drag-surface').relative().flex_1().min_h(0).h_full(),{release:(_id,cx)=>this.dropCard(keys,cx)})
         .child(dialogScrollFrame(div()).id('usage-scroll-frame').absolute().inset_0()
           .child(v_flex().id('usage-scroll').size_full().overflow_y_scroll().gap(0)
