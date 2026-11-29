@@ -18,3 +18,9 @@
 - [ ] 3.1 Apply consistent verified availability rules to discovery publication, preflight/recheck transitions, action targets and dots; verify failed-first-check, malformed error-plus-update result, missing-runtime-only, genuine pending, retained prior pending, offline and authoritative-current cases in focused tests.
 - [ ] 3.2 Extend targeted row/feedback regressions to preserve verified revision titles, exact description retention during checking and three-second explicit Up to date confirmation; verify passive, failed and obsolete checks never arm successful confirmation.
 - [ ] 3.3 Document verified pending evidence and legitimate retained Update behavior in docs/COMMANDS.md; verify targeted plugin/controller/model/feedback tests only and repeat read-only native provider checks when the real desktop/pc2 environment is available, recording remaining gaps without deployment or provider updates.
+
+## 4. Consistent display-only update labels
+
+- [ ] 4.1 Rename displayed `herdr-app-custom` to `herdr-custom` and `herdr-app-plugins` to `herdr-plugins` in the models and every existing user-facing consumer, including Settings, corner update notifications, What's new and tooltips; verify the new names appear with unchanged verified version/commit suffixes and unknown provenance adds none.
+- [ ] 4.2 Update focused row/model/runner/marker and applicable notification/tooltip tests for the new display labels; verify repository names, package names, storage keys, update sources, runtime paths, update actions and existing notification behavior are unchanged.
+- [ ] 4.3 Update README.md and current docs/COMMANDS.md, docs/PLUGIN-UI.md, docs/TESTING.md and any other current display-name documentation; verify a repository search leaves no old user-facing labels outside intentional before/after explanations or historical archives, without renaming actual project identifiers.
