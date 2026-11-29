@@ -716,6 +716,13 @@ unsafe/hard-linked output refusal before publication. It observes real empty
 replacement files before their first content write. This is current-token proof,
 not an elevated-write/normal-read result, and does not establish that generic
 full-deployment output already satisfies the stricter Trello-only checks.
+`tests/trello-output-chain.test.mjs` adds real installer and rollback refusals for
+a broad grant on a non-immediate runtime ancestor, inheritance enabled on owned
+runtime/backup directories, and an unsafe shared bookkeeping parent. It checks
+unchanged ACLs, file bytes and journal inventory on refusal, plus successful
+untouched safe inheritance on an explicitly shared parent. Direct scoped output
+writes also refuse unsafe chains. The canonical diagnostic test checks batched
+ACL predicates and removal of inherited batch-environment overrides.
 Fixture-created output parents are explicitly prepared with user-owned ACLs,
 including on elevated hosted Windows runners whose default owner can otherwise
 be Administrators. Only listed disposable directories are prepared; production

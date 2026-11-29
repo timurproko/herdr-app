@@ -305,10 +305,17 @@ remote machine does not need the main PC online to use its local setup.
 
 The Trello-only installer and owned launcher writer reuse the same Windows ACL
 implementation for runtime/help, records/backups, locks and atomic replacements.
-New output directories are user-owned and protected. Existing shared parents are
-checked for current-user ownership and trusted effective grants without changing
-their inheritance or ACLs; unrelated output is not recursively secured. Existing
-unsafe target files, including legacy inherited ACLs, are refused even when their
+New and existing owned output directories require user ownership and protected
+inheritance, including runtime intermediates and backup directories. Before a
+journal or runtime transaction is published, the complete relevant directory
+chains are checked, not just the targets' immediate parents. Only explicit shared
+parents (the execution home/bookkeeping parent, user bin and their shared ancestors
+to the user profile, or an external output parent's boundary) may retain safe
+inheritance; ownership and trusted effective grants are still required. Existing
+ancestor ACLs are never repaired, and unrelated trees/system ancestors are not
+recursively secured. Rechecks use the same read-only ACL predicate in bounded
+batches, without persisting or caching authority. Existing unsafe target files,
+including legacy inherited ACLs, are refused even when their
 content hashes match ownership records. Update/rollback replaces only still-owned
 bytes through protected temporary files; it does not repair unsafe legacy output.
 A normal-user full deployment is not proof that all older output already satisfies

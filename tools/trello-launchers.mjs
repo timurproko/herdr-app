@@ -6,36 +6,76 @@ import {execFileSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
 import credentials from '../src/plugins/trello/credentials.cjs';
 import {digest, contained} from './files.mjs';
-// One ACL implementation for private state and Trello-owned public output.
-// Shared existing parents keep their inheritance, but not unsafe owners/grants.
-export function checkTrelloOutput(file, directory = false) {
-  credentials.safePath(file);
-  if (!fs.existsSync(file)) return;
-  const stat=fs.lstatSync(file);
-  if(directory ? !stat.isDirectory() : !stat.isFile() || stat.nlink!==1)throw Error('Unsafe Trello output path.');
-  if(process.platform==='win32')credentials.windowsSecurity(file,false,directory,{allowInherited:directory});
+// Explicit trust boundaries: only the home/bookkeeping parents and shared bin
+// may retain inheritance. Every owned directory beneath them is strict.
+function sharedOutputScope(anchor,extra=[]){
+  anchor=path.resolve(anchor);
+  const user=path.resolve(os.homedir()),relative=path.relative(user,anchor);
+  // Include shared ancestors to the user profile, or the explicit external
+  // output parent's boundary. Never walk unrelated system/volume ancestors.
+  const profileBoundary=!relative.startsWith('..')&&!path.isAbsolute(relative),root=profileBoundary?user:path.dirname(anchor),sharedParents=[...extra];
+  for(let dir=anchor;;dir=path.dirname(dir)){sharedParents.push(dir);if(path.relative(root,dir)==='')break;}
+  return {root,sharedParents,profileBoundary};
 }
-export function trelloDirectory(dir) {
+export const homeOutputScope=home=>sharedOutputScope(home,[path.resolve(home,'.customizations')]);
+const binOutputScope=bin=>sharedOutputScope(bin);
+function directoryChecks(dir,scope,checks){
+  if(!scope?.root||!Array.isArray(scope.sharedParents))throw Error('Missing Trello output scope.');
+  const root=path.resolve(scope.root),relative=path.relative(root,path.resolve(dir));
+  if(relative.startsWith('..')||path.isAbsolute(relative))throw Error('Output is outside its Trello scope.');
   credentials.safePath(dir);
-  if(fs.existsSync(dir)){checkTrelloOutput(dir,true);return;}
-  trelloDirectory(path.dirname(dir));fs.mkdirSync(dir,{mode:0o700});
+  for(let p=path.resolve(dir);;p=path.dirname(p)){
+    // The OS-managed profile itself may be SYSTEM-owned. It is the trust
+    // boundary, not customization output; all descendants still get checked.
+    if(scope.profileBoundary&&path.relative(root,p)==='')break;
+    if(fs.existsSync(p)){
+      if(!fs.lstatSync(p).isDirectory())throw Error('Unsafe Trello output directory.');
+      checks.set(p,{file:p,allowInherited:scope.sharedParents.some(shared=>path.relative(shared,p)==='')});
+    }
+    if(path.relative(root,p)==='')break;
+  }
+  // On first install, verify the existing parent before creating a missing root.
+  // It is outside owned output and is never repaired or recursively secured.
+  if(!fs.existsSync(root)){
+    let parent=path.dirname(root);while(!fs.existsSync(parent))parent=path.dirname(parent);
+    if(!fs.lstatSync(parent).isDirectory())throw Error('Unsafe Trello output parent.');
+    checks.set(parent,{file:parent,allowInherited:true});
+  }
+}
+export function checkTrelloOutputs(files,scope,directories=[]){
+  const checks=new Map();
+  for(const dir of directories)directoryChecks(dir,scope,checks);
+  for(const file of files){
+    directoryChecks(path.dirname(file),scope,checks);credentials.safePath(file);
+    if(fs.existsSync(file)){
+      const stat=fs.lstatSync(file);if(!stat.isFile()||stat.nlink!==1)throw Error('Unsafe Trello output path.');
+      checks.set(path.resolve(file),{file:path.resolve(file),allowInherited:false});
+    }
+  }
+  if(process.platform==='win32'&&checks.size)credentials.windowsSecurity(checks.values().next().value.file,false,false,{checks:[...checks.values()]});
+}
+export function checkTrelloOutput(file,directory=false,scope){checkTrelloOutputs(directory?[]:[file],scope,directory?[file]:[]);}
+function createDirectories(dir){
+  if(fs.existsSync(dir))return;
+  createDirectories(path.dirname(dir));fs.mkdirSync(dir,{mode:0o700});
   if(process.platform==='win32')credentials.security(dir,true,true);
 }
-export function writeTrelloOutput(file,bytes,expected=digest(null),beforeCommit=()=>{}) {
-  checkTrelloOutput(file);trelloDirectory(path.dirname(file));
+export function trelloDirectory(dir,scope){checkTrelloOutput(dir,true,scope);createDirectories(dir);}
+export function writeTrelloOutput(file,bytes,expected=digest(null),beforeCommit=()=>{},scope){
+  checkTrelloOutput(file,false,scope);createDirectories(path.dirname(file));
   if(digest(bytesAt(file))!==expected)throw Error('Concurrent Trello output edit.');
   const temp=file+'.trello-write-'+randomBytes(12).toString('hex');let fd;
   try{
     fd=fs.openSync(temp,'wx',0o600);
     if(process.platform==='win32')credentials.security(temp,true);
     fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);fs.closeSync(fd);fd=undefined;
-    beforeCommit();checkTrelloOutput(file);
+    beforeCommit();checkTrelloOutput(file,false,scope);
     if(digest(bytesAt(file))!==expected)throw Error('Concurrent Trello output edit.');
     fs.renameSync(temp,file);
     if(process.platform==='win32')credentials.security(file);
   }finally{if(fd!==undefined)fs.closeSync(fd);if(fs.existsSync(temp))fs.unlinkSync(temp);}
 }
-export function removeTrelloOutput(file) {checkTrelloOutput(file);if(fs.existsSync(file))fs.unlinkSync(file);}
+export function removeTrelloOutput(file,scope){checkTrelloOutput(file,false,scope);if(fs.existsSync(file))fs.unlinkSync(file);}
 const legacyNames = ['herdr-trello', 'herdr-trello.cmd', 'herdr-trello.ps1'];
 export const launcherNames = [...legacyNames, 'herdr-trello.exe'];
 export const defaultTrelloBin = () => process.env.HERDR_TRELLO_BIN || path.join(os.homedir(), '.local/bin');
@@ -96,7 +136,7 @@ function compileNative(source) {
   try {
     const input=path.join(root,'launcher.cs'),output=path.join(root,'herdr-trello.exe');
     if(process.platform==='win32')credentials.security(root,true,true);
-    writeTrelloOutput(input,Buffer.from(source));
+    writeTrelloOutput(input,Buffer.from(source),digest(null),()=>{},{root,sharedParents:[]});
     try { execFileSync(compiler,['/nologo','/target:exe','/optimize+','/out:'+output,input],{timeout:20000,windowsHide:true,stdio:'pipe',env:{...process.env,TEMP:root,TMP:root}}); }
     catch { throw Error('Could not build the Windows Trello launcher with the in-box .NET Framework compiler.'); }
     credentials.security(output,true);
@@ -141,9 +181,11 @@ function validPlan(home,p) {
 }
 export function checkLaunchers(home,plan,restore=false) {
   validPlan(home,plan);
-  // Preflight every target before touching any of them, and recheck at commit.
+  // Check the complete scoped directory chains, not only immediate parents.
+  checkTrelloOutputs(plan.jobs.filter(j=>j.name).map(j=>j.file),binOutputScope(plan.bin));
+  checkTrelloOutputs(plan.jobs.filter(j=>!j.name).map(j=>j.file),homeOutputScope(home));
   for(const j of plan.jobs) {
-    safe(j.file);checkTrelloOutput(j.file);const current=bytesAt(j.file)?.toString('base64')??null;
+    safe(j.file);const current=bytesAt(j.file)?.toString('base64')??null;
     if(restore?![j.after,j.before].includes(current):current!==j.before)throw Error('Trello launcher changed after deployment.');
   }
 }
@@ -151,7 +193,7 @@ export function checkLaunchers(home,plan,restore=false) {
 // just launcher writes. Full deployment must acquire it before any payload IO.
 export function withLauncherLock(home,plan,restore,fn) {
   validPlan(home,plan);
-  trelloDirectory(safe(plan.bin));
+  trelloDirectory(safe(plan.bin),binOutputScope(plan.bin));
   const lock=path.join(plan.bin,'.herdr-trello.lock');let fd,active=false;
   try {
     fd=fs.openSync(safe(lock),'wx',0o600);active=true;
@@ -164,7 +206,8 @@ export function withLauncherLock(home,plan,restore,fn) {
         safe(j.file);const actual=bytesAt(j.file),value=restore?j.before:j.after;
         const expected=restore?[j.after,j.before]:[j.before];
         if(!expected.includes(actual?.toString('base64')??null))throw Error('Concurrent Trello launcher edit.');
-        if(value===null){if(actual!==null)removeTrelloOutput(j.file);}else {writeTrelloOutput(j.file,Buffer.from(value,'base64'),digest(actual));if(j.name==='herdr-trello'&&process.platform!=='win32')fs.chmodSync(j.file,0o755);}
+        const scope=j.name?binOutputScope(plan.bin):homeOutputScope(home);
+        if(value===null){if(actual!==null)removeTrelloOutput(j.file,scope);}else {writeTrelloOutput(j.file,Buffer.from(value,'base64'),digest(actual),()=>{},scope);if(j.name==='herdr-trello'&&process.platform!=='win32')fs.chmodSync(j.file,0o755);}
       }
     });
   }finally{active=false;if(fd!==undefined){fs.closeSync(fd);fs.unlinkSync(lock);}}
