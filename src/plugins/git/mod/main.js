@@ -104,7 +104,7 @@ export default class Changes extends View {
     for(const handle of this.retiredTaskHandles??[])handle.release();
   }
 
-  readEpoch() {let epoch=0;try{epoch=host.shared('custom.git.presentation-generation')??0;}catch{}return this.manualEpoch?`${epoch}:${this.manualEpoch}`:epoch;}
+  readEpoch(includeManual=true) {let epoch=0;try{epoch=host.shared('custom.git.presentation-generation')??0;}catch{}return includeManual&&this.manualEpoch?`${epoch}:${this.manualEpoch}`:epoch;}
 
   requestRefresh(cx) {
     if(!this.shown())return;
@@ -401,11 +401,12 @@ export default class Changes extends View {
 
   recheckPullRead(state,failure,cx,{append=false,event=false}={}) {
     if(!actionableRead(failure))return;
-    // Keep the actionable notice visible. This is a bounded read-only recheck,
-    // not a quiet classification, credential repair or action replay.
-    const recheck=this.pullRechecks[state]={retryAt:Date.now()+READ_RECHECK_INTERVAL,context:this.context,epoch:this.readEpoch(),append,event};
+    // Keep the actionable notice visible. Durable per-tab retry eligibility
+    // ignores manual supersession, but retains plugin generation/context guards.
+    // This is read-only demand, not credential repair or action replay.
+    const recheck=this.pullRechecks[state]={retryAt:Date.now()+READ_RECHECK_INTERVAL,context:this.context,epoch:this.readEpoch(false),append,event};
     retryRead(recheck,cx,{quiet:true,retryAt:recheck.retryAt},view=>{
-      if(this.pullRechecks[state]!==recheck || recheck.context!==this.context || recheck.epoch!==this.readEpoch() || !this.shown() || !this.repositoryOnline() || this.view!==state)return;
+      if(this.pullRechecks[state]!==recheck || recheck.context!==this.context || recheck.epoch!==this.readEpoch(false) || !this.shown() || !this.repositoryOnline() || this.view!==state)return;
       if(event){this.webhookDirty=true;this.flushWebhook(view);}
       else if(this.pullsDue(state))this.loadPulls(state,view,false,true,append);
     });
@@ -414,7 +415,7 @@ export default class Changes extends View {
   pullsDue(state) {
     if(this.refreshDemand)return false;
     if(this.repo && !this.entryVerify && this.groupReadToken(this.repo.name)===null)return false;
-    const recheck=this.pullRechecks?.[state],due=recheck && recheck.context===this.context && recheck.epoch===this.readEpoch() && recheck.retryAt<=Date.now();
+    const recheck=this.pullRechecks?.[state],due=recheck && recheck.context===this.context && recheck.epoch===this.readEpoch(false) && recheck.retryAt<=Date.now();
     return Boolean(!(this.readWake?.due>Date.now()) && this.root && !this.pullLoading && !this.entryRootPending() && (this.entryRefreshing && !this.entryAttempted || this.pulls[state] === null && this.pullErrors?.[state]==null || due));
   }
 
@@ -1009,17 +1010,18 @@ export default class Changes extends View {
     if(this.foldedRepositories?.sync?.())this.invalidateDisclosure();
   }
 
-  disclosureButton(t) {
+  disclosureButton(t,f) {
     const collapsed=Boolean(this.foldedRepositories?.collapsed);
-    const cold=()=>this.context?.startsWith('tasks:')?this.aggregateCold():this.pullFeedback([]).cold;
+    const cold=frame=>this.context?.startsWith('tasks:')?this.aggregateCold():this.pullFeedback([],frame).cold;
+    const available=!cold(f);
     const activate=cx=>{
       if(!this.shown() || cold())return;
       this.foldedRepositories.toggleAll();
       this.invalidateDisclosure(cx);cx.notify();
     };
     return iconButton(t,{id:'git-disclosure',icon:`mods/custom-changes/${collapsed?'sections-collapsed':'sections-expanded'}.svg`,
-      label:`${collapsed?'Expand':'Collapse'} all repository sections`,available:!cold(),onClick:(_event,cx)=>activate(cx)})
-      .tab_index(cold()?-1:0).focus(s=>s.bg(subtleActionFill(t)))
+      label:`${collapsed?'Expand':'Collapse'} all repository sections`,available,onClick:(_event,cx)=>activate(cx)})
+      .tab_index(available?0:-1).focus(s=>s.bg(subtleActionFill(t)))
       .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();activate(cx);}});
   }
 
@@ -2029,7 +2031,7 @@ export default class Changes extends View {
       .child(h_flex().id('git-views').h(40).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
         .child(this.segment(t,'git-view-open','Open',this.view==='open',view=>this.setView('open',view)))
         .child(this.segment(t,'git-view-closed','Closed',this.view==='closed',view=>this.setView('closed',view)))
-        .child(div().flex_1()).child(this.disclosureButton(t)))
+        .child(div().flex_1()).child(this.disclosureButton(t,this.agentPresentation)))
       .when(cold,el=>el.child(div().id('git-task-waiting').flex_none().pt(4).px(LIST_INSET)
         .child(this.loadingMessage(t,sections.length?'git-task-loading':'git-task-empty')
           .when(aggregate.context.stale,message=>message.tooltip(verificationHint)))))
@@ -2199,7 +2201,7 @@ export default class Changes extends View {
       .child(h_flex().id('git-views').h(40).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
         .child(this.segment(t, 'git-view-open', 'Open', this.view === 'open', cx => this.setView('open', cx)))
         .child(this.segment(t, 'git-view-closed', 'Closed', this.view === 'closed', cx => this.setView('closed', cx)))
-        .child(div().flex_1()).child(this.disclosureButton(t)))
+        .child(div().flex_1()).child(this.disclosureButton(t,f)))
       .child(this.renderPulls(t,f))
       .when(Boolean(notice), el => el.child(this.liveCIInfo(t,notice)))
       .when(this.syncLoadingLine(loading,cx,cold), el => el.child(this.loadingLine(t,cx))));

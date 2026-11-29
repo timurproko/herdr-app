@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {find,words} from './support/git-row.mjs';
 import {fixture,raw} from './git-panel-progress.test.mjs';
+import {createExecAdmission,EXEC_LEDGER} from '../src/integration/herdr/exec-admission.js';
 
 for(const coordinator of [true,false])for(const mixed of [false,true]) {
   const f=await fixture({collapsed:true,coordinator}),{p,cx,calls}=f;
@@ -55,16 +56,30 @@ console.log('PASS cold transient/actionable failures have scheduled recovery or 
 console.log('PASS partial initial failure retries only unresolved groups while successful folded siblings stay quiet');
 
 {
-  const f=await fixture({collapsed:true}),gate=f.hold(call=>call.repo==='owner/repo');f.render();
+  const reservations=new Map(),admit=createExecAdmission({read:key=>reservations.get(key),write:(key,value)=>reservations.set(key,structuredClone(value)),sleep:async()=>{}});
+  const f=await fixture({collapsed:true,admit}),gate=f.hold(call=>call.repo==='owner/repo');f.render();
   for(let i=0;i<100&&!gate.release;i++)await Promise.resolve();assert.ok(gate.release);
-  await Promise.all(f.tasks.filter(task=>task.done).map(()=>Promise.resolve()));
+  for(let i=0;i<200;i++)await Promise.resolve();
+  assert.deepEqual([...f.p.aggregate.pending.keys()],['owner/repo#1'],'Healthy sibling settles before only the held task is abandoned');
+  const reads=f.facts.gitReads(f.transport),abandoned=[...reads.tails.values()];assert.equal(abandoned.length,1);
   // Model native cancellation: the Task is done but JS finally never resumed.
-  for(const token of f.p.aggregate.pending.values())if(token.task)token.task.done=true;
+  for(const [key,token]of f.p.aggregate.pending)if(key==='owner/repo#1')token.task.done=true;
   f.render();
   assert.equal(f.p.aggregate.busy,false);assert.equal(f.p.aggregate.waiting,false);
   assert.doesNotMatch(words(f.render()).join(' '),/Loading/);
   assert.match(words(f.render()).join(' '),/interrupted; refresh to retry/);
-  gate.release();await f.drain();
+  assert.equal(reservations.get(EXEC_LEDGER).active.length,1,'Retiring a dead domain task does not release its dispatched native reservation');
+  assert.ok(abandoned.every(job=>job.consumers.every(current=>!current())),'Abandoned subscriber authority retires, not just the panel token');
+  f.data.set(1,{...raw(1),body:'- [x] task'});f.calls.length=0;f.p.requestRefresh(f.cx);
+  // Do not settle the abandoned native promise: the replacement must dispatch
+  // and publish independently, not merely clear the panel's busy flag.
+  for(let i=0;i<400;i++){await Promise.resolve();if(i%40===39)f.render();}
+  assert.ok(f.calls.some(call=>call.repo==='owner/repo'),'Refresh dispatches without settling the abandoned native promise');
+  assert.equal(f.p.aggregate.presentationRows('open').find(pr=>pr.number===1)?.tasks.done,1);
+  assert.equal(f.p.aggregate.busy,false);assert.ok(abandoned.every(job=>![...reads.tails.values()].includes(job)),'Obsolete domain queue tails retire');
+  assert.equal(reservations.get(EXEC_LEDGER).active.length,1,'The abandoned native reservation survives successful replacement publication');
+  gate.release();await f.drain();assert.equal(reservations.get(EXEC_LEDGER).active.length,0);
+  assert.equal(f.p.aggregate.presentationRows('open').find(pr=>pr.number===1).tasks.done,1,'Late abandoned cleanup cannot erase replacement facts');
 }
 console.log('PASS abandoned native aggregate task leaves actionable recovery instead of a permanent cold busy latch');
 

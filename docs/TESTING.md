@@ -5,7 +5,10 @@
 `node --experimental-vm-modules tests/git-busy-refresh.test.mjs` holds actual ordinary
 and coordinator reads, activates Refresh repeatedly by pointer and Enter, and proves
 one fresh replacement, rejected old publication, retained warm rows and hidden-demand
-retirement. `exec-capacity.test.mjs` also supersedes a real read waiting on the shared
+retirement. `git-refresh-recovery.test.mjs` covers failed cold Open followed by
+successful Closed manual Refresh and automatic Open recovery, plus the reverse;
+plugin-generation and context retirement still reject obsolete rechecks.
+`exec-capacity.test.mjs` also supersedes a real read waiting on the shared
 admission helper: no duplicate refusal flood or raw capacity error, and ledger leases
 release after the replacement. `sidebar-refresh` retains single-current-request error
 coverage; `refresh-feedback` checks unchanged defaults for other consumers.
@@ -22,7 +25,11 @@ synthetic controller/render proof, not native pixels or a live GitHub session.
 `node --experimental-vm-modules tests/git-panel-bootstrap.test.mjs` covers saved
 all-collapsed/mixed ordinary and coordinator startup, disabled pointer/keyboard
 bulk disclosure, real header/count publication, transient/actionable retry recovery,
-abandoned native Tasks and hidden/disabled retirement. Old cold no-read assertions
+abandoned native Tasks and hidden/disabled retirement. The abandoned-task case
+uses the real exec-admission helper and leaves the old native promise unresolved
+until after Refresh dispatches and publishes. It asserts the abandoned subscriber
+and GitReads queue lease retire while its native reservation remains held, then
+checks late cleanup preserves replacement facts. Old cold no-read assertions
 in `git-quiet-collapsed` and `git-loading-line` now assert bounded bootstrap instead;
 initialized collapsed-group and selected-pin quieting assertions remain.
 

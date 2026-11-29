@@ -4,7 +4,7 @@ import { exec, run, spaces } from './host.js';
 import { pluginPullContext, pluginEvent, sidebarPanelEnabled } from './plugins.js';
 import { location } from './location.js';
 import { Publication, PresentationMemory } from './presentations.js';
-import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, actionableRead, READ_RECHECK_INTERVAL, readOutage, PullFactsOrder } from './pulls.js';
+import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, actionableRead, READ_RECHECK_INTERVAL, readOutage, PullFactsOrder, gitReads } from './pulls.js';
 export function taskPullLink(url) {
   const match=/^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)\/?$/.exec(url??'');
   const number=Number(match?.[2]);
@@ -242,10 +242,14 @@ export class AggregatePulls {
   pump(cx,snapshot) {
     // A native deadline can abandon JS finally. Retire completed task leases
     // with actionable feedback, never a cold Loading state without live work.
+    let retired=false;
     for(const [key,token]of this.pending)if(token.task?.is_done?.()) {
-      this.pending.delete(key);const entry=this.entries.get(key);
+      token.retired=true;retired=true;this.pending.delete(key);const entry=this.entries.get(key);
       if(entry){entry.dirty=false;entry.error={kind:'read',message:'Pull request read interrupted; refresh to retry'};}
     }
+    // Only domain/subscriber leases retire. Native execution reservations stay
+    // owned by the facade until dispatched work settles or its lease expires.
+    if(retired)gitReads(exec).retireObsolete();
     this.reconcileDisclosure();
     if(this.fallbackBusy)return;
     // A frame may project demand once; the spawned read always revalidates
@@ -278,7 +282,7 @@ export class AggregatePulls {
       const batch=entries.slice(at,at+20),token={},read=this.factOrder.begin(),admission=this.readToken(repository,true);
       if(admission===null)continue;
       for(const entry of batch) {entry.dirty=false;this.pending.set(entry.link.key,token);}
-      const live=()=>this.serial===serial && this.readRevision===revision && this.shown() && this.presentationEpoch()===epoch && admission!==null && this.readToken(repository,true)===admission;
+      const live=()=>!token.retired && this.serial===serial && this.readRevision===revision && this.shown() && this.presentationEpoch()===epoch && admission!==null && this.readToken(repository,true)===admission;
       const liveContext=()=>{
         if(!live())return null;
         const latest=this.currentContext();

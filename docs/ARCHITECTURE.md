@@ -467,7 +467,10 @@ are persisted or invented. An ordinary first page or complete coordinator first
 facts end bootstrap admission; failed initial facts retain existing guarded retry
 admission. Compatible warm snapshots retain readiness rather than bootstrapping
 again. Completed native aggregate Tasks that skipped finally retire their pending
-leases with actionable Refresh feedback, never a permanent cold busy latch.
+leases and captured subscriber authority, then prune only obsolete GitReads queue,
+target and list leases. A replacement can dispatch and publish even if the old
+native promise never settles; its facade execution reservation is not released
+early. Actionable Refresh feedback never becomes a permanent cold busy latch.
 Repository-scoped epochs reject collapse-expand races without retiring unrelated
 repositories. Folding also removes that group's pending logical leases immediately:
 an already-dispatched native request retains its shared capacity reservation until
@@ -608,7 +611,10 @@ facts-retirement paths already quiet; they now share the explicit constructor.
 Git opts into the shared Refresh control's interruptible mode: busy/minimum-feedback
 styling does not dim or disable it, and Enter/Space uses the same guarded action.
 Ordinary manual generations retire old subscriber authority without clearing native
-busy latches; one latest context-scoped replacement runs after settlement. Coordinator
+busy latches; one latest context-scoped replacement runs after settlement. Durable
+per-tab actionable retries use the plugin generation rather than that manual
+generation, so refreshing Closed cannot strand a failed cold Open read or vice
+versa. Context and plugin-generation changes still invalidate old retry demand. Coordinator
 manual revisions likewise retire old batches and refresh each eligible repository
 without duplicate same-repository flights. Fresh replacements bypass equivalent
 in-flight read coalescing, while retaining the same shared execution admission,
