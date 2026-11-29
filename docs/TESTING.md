@@ -40,6 +40,11 @@ catalogs, the folder picker and Usage retain quiet cached state without fallback
 Real permission/transport failures retain normal diagnostics. Run both with the same
 `node --experimental-vm-modules` prefix. The refresh-control fixture now uses shown Git
 and settles its first page explicitly; hidden cold root IO is no longer an assumption.
+The packaged `tests/git-location.test.mjs` fixture likewise supplies a genuinely shown
+layout while isolating automatic page discovery/passive inventory from its explicit
+cwd, footer and page scenarios. It asserts that built main.js matches current source,
+so stale output cannot hide an admission regression. Rebuild before running it; hidden
+root/follow-up refusal remains covered by `exec-cancellation.test.mjs`.
 
 These are synthetic regression proofs, not native pixels or a hard process limit.
 A native exec may outlive its timeout-plus-fifteen-second lease. Eight slots of

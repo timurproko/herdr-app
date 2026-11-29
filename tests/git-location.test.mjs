@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const folder = path.join(root, 'dist/mods/custom-changes');
+assert.equal(fs.readFileSync(path.join(folder,'main.js'),'utf8'),fs.readFileSync(path.join(root,'src/plugins/git/mod/main.js'),'utf8'),'Run npm run build before this packaged-controller fixture; stale output cannot validate current read admission');
 const home = 'C:/Users/me', repo = 'D:/Git/xrbuild';
 const space = {id:'pc2/space', active:true, machine:'pc2', folder:repo, tabs:[{id:'pc2/tab',active:true}]};
 const pane = {pane:'pc2/p1', tab:'pc2/tab', terminal:'pc2/t1', cwd:repo, focused:true};
@@ -20,7 +21,7 @@ const branchCalls = [], screenCalls = [];
 let screenReply = {code:1,stdout:''};
 let rendering = false;
 const allSpaces=[space],allPanes=[pane],allTerminals=[terminal],sharedValues=new Map(),session=new Map();
-let pinLayout=null;
+let pinLayout={id:'root',children:[{id:'panel'},{id:'panel-body',active:'changes'}]};
 const locationReads={spaces:0,panes:0,terminals:0,focused:0};
 function element(asset) {
   const node = {asset, attrs:{}, kids:[]}; let proxy;
@@ -167,7 +168,12 @@ function seedRepo() {
   view.repo={name:'example/xrbuild',owner:'example'};
   view.pulls={open:[{number:1}],closed:[]}; view.counts={open:1,closed:6};
 }
+assert.equal(view.shown(),true,'Cwd/routing probes require a shown Git panel');
 view.init({},cx);
+// Isolate explicit root/footer/page scenarios from render-driven repository
+// discovery and passive agent inventory, not from the real visibility guard.
+view.pullsDue=()=>false;
+view.agentLinks.refresh=()=>{};
 let git = await take('git');
 assert.equal(git.options.cwd,home); assert.equal(git.options.on,'pc2');
 await reply(git,'',128);
@@ -226,9 +232,8 @@ await reply(firstA,'D:/stale'); assert.equal(view.root,null); assert.equal(view.
 await reply(secondA,repo); await reply(b,'',128); assert.equal(view.root,repo);
 
 // Late repo discovery must not restore the old header or overwrite new busy state.
-// These explicit GitHub scenarios have a shown panel; hidden panels now refuse
-// even forced starts. Restore the hidden local-context fixture afterward.
-const hiddenShown=view.shown;view.shown=()=>true;
+// Explicit GitHub scenarios share the shown local-context fixture. Automatic
+// page discovery remains isolated above; forced reads exercise the real reader.
 view.loadPulls('open',cx,true); const oldRepo = await take('gh','repo');
 select(home); await reply(take('git'),'',128);
 select(repo); await reply(take('git'),repo);
@@ -275,7 +280,7 @@ view.loadPulls('open',cx,true); const failure = await take('gh','api');
 select(home); const homeGit = await take('git');
 failure.reject(new Error('old machine offline')); await tick();
 assert.equal(view.pullError,null); assert.equal(view.loading,true);
-await reply(homeGit,'',128);view.shown=hiddenShown;
+await reply(homeGit,'',128);
 // A delayed branch reply cannot restore another terminal's highlight.
 select(repo);
 let releaseBranch;
