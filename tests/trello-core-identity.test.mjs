@@ -1,6 +1,6 @@
-import assert from 'node:assert/strict';import {createRequire} from 'node:module';
+import assert from 'node:assert/strict';import os from 'node:os';import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{attest}=require('../src/services/private-actions/trello-core-bootstrap.cjs');
-const execution={home:'/fixture/herdr',user:'fixture',uid:1000,userHome:'/fixture'},config={machine:{id:'fixture-core',session:'default'}},proof='a'.repeat(64);
+const execution={home:'/fixture/herdr',user:os.userInfo().username,uid:os.userInfo().uid,userHome:os.userInfo().homedir},config={machine:{id:'fixture-core',session:'default'}},proof='a'.repeat(64);
 const status={core:{id:'fixture-core'},version:'0.1.19',pid:123},hello={core:{id:'fixture-core'},generation:1};
 const helpers={privateHome:()=>execution,hello:async()=>hello,windowsUser:()=>{}};
 const options={getServer:()=>status,getWindowsProof:()=>proof};

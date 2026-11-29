@@ -20,6 +20,7 @@ function windowsProof(execution,status,session){
 }
 async function attest(config,helpers,{getServer=server,getWindowsProof=windowsProof}={}){
  const execution=helpers.privateHome();if(process.platform==='win32')helpers.windowsUser(config.machine.session);
+ else if(path.resolve(os.userInfo().homedir)!==path.resolve(execution.userHome)||os.userInfo().uid!==execution.uid)fail('MACHINE_IDENTITY');
  const hello=await helpers.hello(config.machine.session),status=getServer(config.machine.session);
  if(hello?.generation!==1||hello.core?.id!==config.machine.id||status.core?.id!==config.machine.id)fail('MACHINE_CHANGED');
  const version=/^(\d+)\.(\d+)\.(\d+)$/.exec(status.version??'');

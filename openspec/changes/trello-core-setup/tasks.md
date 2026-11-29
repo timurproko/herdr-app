@@ -18,8 +18,8 @@
 
 ## 3. Settings and optional launch preparation expose the Core lifecycle with safe recovery guidance
 
-- [ ] 3.1 Preserve selected-machine Install, masked Save/Saving, account/board rows and global Access controls while adding one concise same-user token warning and separate-machine-token suggestion; verify native-card and declaration/renderer regressions.
-- [ ] 3.2 Present honest Core-offline, identity/elevation, permission and unknown-outcome states, retire obsolete inputs and require fresh status before explicit retry; verify unsafe controls stay absent and old-target replies never replace the current selection.
-- [ ] 3.3 Route optional launch preparation/owned announcements and validated bin/PATH through Core; verify supported tool-shell reachability, no auto-install, no persistent PATH/input changes and no ordinary/coordinator launch veto from optional failure.
-- [ ] 3.4 Extend disposable native Settings proof for remote Install/save/boards/access, unknown-outcome recovery and the warning copy; capture outside-checkout pictures and stop every disposable app/Core/server/worker before handoff without stopping the existing Core.
-- [ ] 3.5 Update README, Trello security/help and testing guidance to distinguish real Core evidence, injected providers, compatibility SSH and compromised-Core limits; verify focused contract/packaging tests and reconcile shared installer/docs with PR #130 without importing PR #117.
+- [x] 3.1 Preserve selected-machine Install, masked Save/Saving, account/board rows and global Access controls while adding one concise same-user token warning and separate-machine-token suggestion; verify native-card and declaration/renderer regressions.
+- [x] 3.2 Present honest Core-offline, identity/elevation, permission and unknown-outcome states, retire obsolete inputs and require fresh status before explicit retry; verify unsafe controls stay absent and old-target replies never replace the current selection.
+- [x] 3.3 Route optional launch preparation/owned announcements and validated bin/PATH through Core; verify supported tool-shell reachability, no auto-install, no persistent PATH/input changes and no ordinary/coordinator launch veto from optional failure.
+- [x] 3.4 Extend disposable native Settings proof for remote Install/save/boards/access, unknown-outcome recovery and the warning copy; capture outside-checkout pictures and stop every disposable app/Core/server/worker before handoff without stopping the existing Core.
+- [x] 3.5 Update README, Trello security/help and testing guidance to distinguish real Core evidence, injected providers, compatibility SSH and compromised-Core limits; verify focused contract/packaging tests and reconcile shared installer/docs with PR #130 without importing PR #117.

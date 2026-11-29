@@ -169,12 +169,19 @@ names by ID, silently retaining last-known names when Trello is unavailable.
 Requirements Check also verifies the account; ordinary account status stays local. One global Read-only / Read-write setting is applied
 to account hosts explicitly, with Pending and Retry for unapplied/offline hosts. Inputs are transient, never saved plugin
 settings or portable preferences; only the Node worker writes the private store.
-The selected direct-SSH machine uses its own private store through identity-bound
-SSH stdin, never this computer's setup. Requirements offers explicit Trello-only
-runtime Install/Update; temporary/custom-via or unverifiable/elevated execution
-identities refuse. An elevated SSH connection gets one explanation, not three
-failures or a fix count: connect as the normal Core user or set up on that machine
-directly. Copying credentials cannot fix an unsafe execution identity.
+The selected remote machine uses its own runtime/store through the existing
+normal-user Core execution/stdin connection, never this computer's setup. Public
+preflight pins Core identity/session and execution user/profile/home before secret
+dispatch; the worker rechecks before use/commit. Core is a trusted in-memory token
+recipient, not an interactive READY-before-secret handshake or protection against a
+compromised remote. Requirements offers explicit Trello-only Install/Update; the
+same Core route handles credentials, boards, Access and launch preparation. Once
+configured, the host CLI contacts Trello directly with the desktop off. Same-user
+agents can read that machine's token; use a separate token for it. Strict normal-user
+SSH remains only for positively unsupported Core stdin; elevated SSH stays refused
+and is unnecessary when normal Core works. Offline/unsafe identities refuse without
+local fallback; an uncertain change needs fresh status before explicit retry, never
+an automatic transport retry. Copying credentials cannot fix an unsafe identity.
 `herdr-trello setup` remains the headless alternative.
 Normal full build/deploy installs the standalone runtime and owned user-bin
 launchers. New enabled agent profiles prepare that host's bin in PATH automatically,

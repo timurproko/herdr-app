@@ -170,6 +170,8 @@ on hover, without a redundant Account heading. With ready runtime/activation and
 named account, Requirements says **All ready** even with no boards. The empty
 account state says **Add**; adding board grants belongs only in Boards. The short card description
 links directly to https://trello.com/apps/admin; there is no separate help button.
+It also reminds you that agents running as your user on that machine can read its
+token and recommends a separate token for that machine.
 
 Expand **Boards → Add boards** to discover visible boards by name. Tick
 only the boards agents may use and press **Add**; discovery, search and Cancel
@@ -551,7 +553,8 @@ race or prevent another same-user process from using the token directly.
 | PUBLIC_STATE_INVALID | Host activation or Access could not be validated; no authority granted |
 | INTERNAL | Unclassified internal failure, with no raw exception or automatic retry |
 | MACHINE_CHANGED / MACHINE_IDENTITY / MACHINE_ELEVATED / MACHINE_UNSUPPORTED | Captured machine changed, its user/home cannot be proved, login is elevated, or temporary/custom-via routing is unsupported; no local fallback |
-| MACHINE_UNAVAILABLE | The configured Core session could not be queried; this is not proof that its identity changed |
+| MACHINE_UNAVAILABLE | The configured Core session could not be queried; reconnect and Check, never assume its identity changed or retry over SSH |
+| CORE_ELEVATED / CORE_STDIN_UNSUPPORTED | Use a normal-user Core with stdin support; only positively unsupported capability can select safe compatibility SSH |
 | SSH_UNAVAILABLE / RUNTIME_MISSING / RUNTIME_OUTDATED / RUNTIME_CONFLICT | Check SSH prerequisites or use the explicit Requirements runtime fix; modified/unknown owned files are never overwritten |
 | CONFIG_UNKNOWN | Private setup may have committed without acknowledgement; read destination status before an explicit retry |
 | DISCOVERY_CONFLICT / DISCOVERY_BUSY | Agent skill or launcher preparation conflicts with an owned/personal file or active preparation; inspect setup before another launch, never overwrite instructions |

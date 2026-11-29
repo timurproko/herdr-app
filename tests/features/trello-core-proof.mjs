@@ -9,7 +9,7 @@ fs.mkdirSync(out,{recursive:true});
 const hc=process.platform==='win32'?'hc.exe':'hc',status=JSON.parse(spawnSync(hc,['server','status'],{encoding:'utf8'}).stdout),inventory=JSON.parse(spawnSync(hc,['machine','ls','--json'],{encoding:'utf8'}).stdout);
 const {output}=build(),runtime=fs.mkdtempSync(path.join(out,'public-runtime-'));for(const name of ['lib','scripts'])fs.cpSync(path.join(output,name),path.join(runtime,name),{recursive:true});fs.writeFileSync(path.join(runtime,'package.json'),'{"type":"module"}\n');
 const config={version:1,machine:{id:status.core.id,session:process.env.HC_SESSION||'default'},expected:installer.payload(runtime).revision},children=new Set(),steps=[];
-const receipt={kind:'real-local-Core-public-probe',version:status.version,core:status.core,session:config.machine.session,remoteMachines:inventory.machines?.map(m=>({name:m.name,state:m.state})),productionSetupChanged:false,providerRequests:0,steps};
+const receipt={kind:'real-local-Core-public-probe',version:status.version,core:status.core,session:config.machine.session,remoteMachines:inventory.machines?.map(m=>({name:m.name,state:m.state})),productionSetupChanged:false,realTrelloRequests:0,steps};
 let bridge;
 try{
  assert.equal(core.capability(),true);

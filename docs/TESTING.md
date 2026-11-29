@@ -727,15 +727,19 @@ The opt-in Windows `tests/features/trello-settings-native.mjs --run --output
 <outside-checkout-directory>` uses an explicitly supplied `HERDR_APP_BIN`, a
 random outside-checkout home and isolated Core session. It mounts packaged Settings
 as a terminal-free root and runs native masked inputs, the card, fixed confirmation
-footer, WebSocket bridge, controller, owner and protected file writer. Only provider,
-SSH and machine inventory are injected. The fake remote uses a second disposable
-home and the real Trello-only installer; no real remote/Core routing is attempted.
+footer, WebSocket bridge, controller, owner and protected file writer. Provider, Core IO/identity and machine inventory are injected. This native-pixel
+fixture also memoizes already-verified private ACL reads within each disposable
+worker to avoid cold PowerShell checks exhausting the provider budget; this is not
+uncached ACL acceptance, which the separate real-Core fixture exercises. The fake remote uses a second disposable
+home, the production Core worker and Trello-only installer; no real remote/Core
+routing is attempted in this native-card fixture.
 Test-only exports invoke the same handlers as the controls; this is native pixels
 and handler composition, not a mouse-hit-test or live Trello/SSH acceptance claim.
 
 The driver captures empty/masked inputs, Saving, the single saved account at rest
 and with hover Remove, zero-board readiness, Active/Inactive/search picker states,
-added-board hover Remove, an injected elevated-SSH whole-card refusal,
+added-board hover Remove, injected Core offline/elevated and legacy elevated-SSH
+refusals, unknown setup outcome and fresh-status recovery,
 global Access, a remote runtime Install prerequisite, remote account/board lifecycle,
 read-only new-host and explicitly applied global write states, captured-machine
 removal confirmation and an injected permission-check error without Save. Its receipt

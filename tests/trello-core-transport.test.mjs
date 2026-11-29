@@ -22,7 +22,7 @@ try{
    let result={version:1,ok:true,data:{runtime:'ready',destination:mode==='wrong'?{...binding,id:'wrong-core'}:binding,proof}};
    if(mode==='identity')result={version:1,ok:false,error:{code:'MACHINE_IDENTITY',message:token}};
    if(mode==='echo'&&request.kind!=='probe')result.data.account={name:token};
-   if(mode==='remote-unsupported')result={version:1,ok:false,error:{code:'CORE_STDIN_UNSUPPORTED'}};
+   if(mode==='remote-unsupported'||mode==='action-unsupported'&&request.kind!=='probe')result={version:1,ok:false,error:{code:'CORE_STDIN_UNSUPPORTED'}};
    if(request.kind!=='probe')result.data={...result.data,configured:false,revision:'d'.repeat(64),boards:[],allowedBoards:0,localWrites:false};
    child.stdout.end(JSON.stringify({code:0,stdout:Buffer.from(JSON.stringify(result)).toString('base64'),timed_out:false,truncated:false}));queueMicrotask(()=>child.emit('close',0));
   });return child;
@@ -40,6 +40,11 @@ try{
  assert.equal(core.capability(()=>({status:0,stdout:JSON.stringify({methods:[{name:'machine.exec',params:[]}]})})),false);
  assert.throws(()=>core.capability(()=>({status:1})),{code:'MACHINE_UNAVAILABLE'});
  const before=children;const offline=await run({action:'save',apiKey:key,token},{spawnSync:(_p,args)=>args[0]==='schema'?spawnSync(_p,args):{status:0,stdout:JSON.stringify({machines:[{...machine,state:'disconnected'}]})}});assert.equal(offline.error.code,'MACHINE_UNAVAILABLE');assert.equal(children,before);
+ mode='remote-unsupported';let ssh=0;
+ const unsupported=await run({action:'save',apiKey:key,token},{spawn:(program,...args)=>{if(program==='ssh'){ssh++;throw Error('injected SSH unavailable');}return spawn(program,...args);}});assert.equal(unsupported.error.code,'SSH_UNAVAILABLE');assert.equal(ssh,1);assert.equal(requests.at(-1).kind,'probe');
+ mode='action-unsupported';ssh=0;
+ const noReplay=await run({action:'save',apiKey:key,token},{spawn:(program,...args)=>{if(program==='ssh'){ssh++;throw Error('Must not fall back after owner dispatch');}return spawn(program,...args);}});assert.equal(noReplay.error.code,'CORE_STDIN_UNSUPPORTED');assert.equal(ssh,0);
+ mode='normal';
  // A positively unsupported schema takes the strict SSH path, not an arbitrary fallback.
  const fallback=await run({action:'runtime.probe'},{coreCapability:()=>false,spawn(program){assert.equal(program,'ssh');throw Error('injected SSH unavailable');}});assert.equal(fallback.error.code,'SSH_UNAVAILABLE');
  console.log('PASS: Core public preflight, pipe-only input, binding checks, bounded results, no replay/failure fallback and explicit SSH compatibility');
