@@ -243,9 +243,9 @@ function signature(machine, snapshot, identity) {
   });
   return JSON.stringify([machine,identity.home,identity.parent,inMachine(snapshot,identity.parent,machine),owner?.state,owner?.labels?.['custom.crew.home'],locations(identity.owner),facts]);
 }
-function locallyVerified(key, entry) {
-  if(entry?.token && pendingTokens.get(key)===entry.token)verifiedTokens.set(key,entry.token);
-  return Boolean(entry?.token && verifiedTokens.get(key)===entry.token);
+function locallyVerified(key, entry, observe=true) {
+  if(observe && entry?.token && pendingTokens.get(key)===entry.token)verifiedTokens.set(key,entry.token);
+  return Boolean(entry?.token && (verifiedTokens.get(key)===entry.token || !observe&&pendingTokens.get(key)===entry.token));
 }
 export function fleetWitnessMachines(space) {
   if(!enabled())return [];
@@ -259,11 +259,14 @@ export function fleetWitnessMachines(space) {
   });
 }
 export function fleetContexts({presentation = false} = {}) {
-  if(!enabled()) return [];
-  const state=shared(FLEET_KEY), now=Date.now(), snapshot=model(), hosts=machines();
+  if(!enabled())return [];
+  return fleetContextValues({presentation,snapshot:model(),hosts:machines(),observe:true});
+}
+function fleetContextValues({presentation=false,observe=true,snapshot,hosts}) {
+  const state=shared(FLEET_KEY), now=Date.now();
   // Non-owner copies witness a live verification, never a completed persisted
   // token. Native shared changes redraw them before and after publication.
-  for(const [key,read] of Object.entries(shared(READS)??{}))
+  if(observe)for(const [key,read] of Object.entries(shared(READS)??{}))
     if(read.until>now && read.generation===fleetGeneration() && read.kind!=='discovery' && read.token!==state?.entries?.[key]?.attemptToken)pendingTokens.set(key,read.token);
   if(presentation) return savedDisplays().flatMap(record=>{
     if(!inMachine(snapshot,record.parent,record.machine))return [];
@@ -273,7 +276,7 @@ export function fleetContexts({presentation = false} = {}) {
   if(state?.version!==1) return [];
   return Object.entries(state.entries??{}).flatMap(([key,entry])=> {
     const age=now-entry.at;
-    if(!locallyVerified(key,entry) || !Number.isFinite(age) || age<0 || age>=EXPIRY) return [];
+    if(!locallyVerified(key,entry,observe) || !Number.isFinite(age) || age<0 || age>=EXPIRY) return [];
     if(!readyLayout(entry.machine,hosts) || signature(entry.machine,snapshot,entry.identity)!==entry.signature) return [];
     const bound=bindFleet(entry.status,entry.machine,snapshot);
     return bound && bound.binding===entry.binding ? [{...bound,taskMembershipVerified:taskMembership(bound)===entry.members}] : [];
@@ -430,8 +433,8 @@ export function invalidateFleet() {
   setShared(FLEET_KEY,null);setShared(READS,{}); // Hide, never forget the last verified pair.
   verifiedTokens.clear();pendingTokens.clear();activeReads.clear();
 }
-export function fleetPullContext(space, options = {}) {
-  const context=pullContext(space,options);
+export function fleetPullContext(space, {presentation=false} = {}) {
+  const context=pullContext(space,{presentation});
   return context ? {...context,presentationGeneration:fleetGeneration()} : null;
 }
 // Presentation-only work evidence. An unverified identity or retry deadline is
@@ -441,44 +444,55 @@ function fleetLoading(identity) {
   return Boolean(read && read.generation===fleetGeneration() && read.until>Date.now()
     && read.subject?.parent===identity.parent && read.subject?.owner===identity.owner);
 }
-function pullContext(space, {presentation = false} = {}) {
-  const context=fleetContexts().find(c=>c.parent===space && c.taskMembershipVerified);
+// A display-only batch never records witnesses or grants read/action authority.
+// Reuse its captured native collections and one strict binding for every space.
+export function fleetPullPresentations(spaces,snapshot) {
+  if(!enabled())return spaces.map(()=>null);
+  const input={observe:false,snapshot,hosts:snapshot.hosts};
+  const contexts=fleetContextValues(input),displays=fleetContextValues({...input,presentation:true});
+  return spaces.map(space=>{
+    const context=pullContext(space,{...input,presentation:true,contexts,displays});
+    return context?{...context,presentationGeneration:fleetGeneration(),displayOnly:true}:null;
+  });
+}
+function pullContext(space, {presentation = false,observe=true,snapshot:captured=null,contexts=null,displays=null} = {}) {
+  const context=(contexts??fleetContexts()).find(c=>c.parent===space && c.taskMembershipVerified);
   if(context) {
     // A freshly bound live child already proves this scope exists. Only the
     // childless history case needs remembered-display lookup; rebuilding the
     // native model again for every live Git frame adds no identity evidence.
-    const display=context.child?null:fleetContexts({presentation:true}).find(d=>d.parent===space && d.pullScope===context.pullScope);
+    const display=context.child?null:(displays??fleetContexts({presentation:true})).find(d=>d.parent===space && d.pullScope===context.pullScope);
     if(!context.child && !display && !context.tasks.some(t=>canonicalPull(t.pr)))return null;
     return {...context,kind:'tasks',scope:context.pullScope,stale:false,loading:fleetLoading(context),links:context.tasks.filter(t=>t.pr).map(t=>({url:t.pr,terminal:t.terminal,task:t.id,historical:t.historical===true,...(t.space?{space:t.space}:{})}))};
   }
   if(!presentation || !enabled())return null;
-  let identity=fleetContexts({presentation:true}).find(c=>c.parent===space);
+  let identity=(displays??fleetContexts({presentation:true})).find(c=>c.parent===space);
   // In this runtime, retain the same live owner/home independently of the child.
   // No task/PR inventory is loaded from disk to manufacture action context.
   if(!identity) {
-    const snapshot=model(), state=shared(FLEET_KEY);
+    const snapshot=captured??model(), state=shared(FLEET_KEY);
     if(state?.version===1)for(const [key,entry] of Object.entries(state.entries??{}))
-      if(locallyVerified(key,entry) && entry.identity?.parent===space) {
+      if(locallyVerified(key,entry,observe) && entry.identity?.parent===space) {
         const retained=withScopes(entry.identity), owner=bindFleet({...entry.status,tasks:[]},entry.machine,snapshot);
         if(owner?.pullScope===retained.pullScope)identity=retained;
       }
   }
   if(identity) {
-    const snapshot=model(),candidate=coordinatorCandidate(identity.machine,snapshot),owner=bindFleet({home:identity.home,owner:{terminal:identity.owner,live:true},tasks:[]},identity.machine,snapshot);
+    const snapshot=captured??model(),candidate=coordinatorCandidate(identity.machine,snapshot),owner=bindFleet({home:identity.home,owner:{terminal:identity.owner,live:true},tasks:[]},identity.machine,snapshot);
     const sameCandidate=!candidate || ['parent','owner','ownerTab','ownerPane'].every(k=>candidate[k]===identity[k]);
     if(sameCandidate && owner?.pullScope===identity.pullScope)return {...identity,kind:'tasks',scope:identity.pullScope,stale:true,loading:fleetLoading(identity),links:[],verification:fleetVerification(identity.machine,identity)};
     // Remembered rows can precede live owner facts. Keep an EMPTY Loading scope,
     // not ordinary folder Git or the former owner's retained PR inventory.
     return {...identity,kind:'tasks',scope:JSON.stringify(['remembered-wait',identity.machine,identity.parent,fleetGeneration(),candidate?.owner??null]),stale:true,loading:fleetLoading(candidate?{...candidate,machine:identity.machine}:identity),links:[],verification:candidate?fleetVerification(identity.machine,candidate):null};
   }
-  const snapshot=model(), group=snapshot.groups.find(s=>s.id===space);
+  const snapshot=captured??model(), group=snapshot.groups.find(s=>s.id===space);
   if(!group)return null;
   const machine=group.machine??null,candidate=coordinatorCandidate(machine,snapshot);
   if(candidate?.parent!==space)return null;
   const state=shared(FLEET_KEY),key=machine??'local',entry=state?.version===1?state.entries?.[key]:null;
   // Only a witnessed completed negative for these CURRENT dependencies can
   // suppress Loading. A prior owner's negative (or a diagnostic alone) cannot.
-  const negative=entry?.status && entry.binding===null && locallyVerified(key,entry) && entry.signature===signature(machine,snapshot,null);
+  const negative=entry?.status && entry.binding===null && locallyVerified(key,entry,observe) && entry.signature===signature(machine,snapshot,null);
   if(negative)return null;
   const fact=fleetVerification(machine,candidate);
   const verification=fact && !['no-owner','identity-mismatch','no-fleet'].includes(fact.reason)?fact:null;

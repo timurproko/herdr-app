@@ -102,10 +102,10 @@ for(const state of ['open','closed']) {
  const h=await harness(),v=h.panel;let visible=true;v.shown=()=>visible;
  v.loadPulls('open',h.cx,true);await h.drain();v.morePulls('open',h.cx);await h.drain();assert.equal(v.pulls.open.length,20);
  const rows=v.pulls.open;h.fail(()=>({code:1,stderr:'HTTP 401: Bad credentials'}));v.queueWebhook({repository:'owner/repo'},h.cx);await h.drain();assert.match(v.pullError,/sign in|Sign in/);assert.equal(v.pulls.open,rows);
- const recheck=v.pullRechecks.open,wake=h.timers.find(timer=>timer.ms===h.facts.READ_RECHECK_INTERVAL),before=h.calls.length;assert.ok(recheck.event);assert.ok(wake);
+ const recheck=v.repositoryOwner().pullRechecks.open,wake=h.timers.find(timer=>timer.ms===h.facts.READ_RECHECK_INTERVAL),before=h.calls.length;assert.ok(recheck.event);assert.ok(wake);
  visible=false;h.setTime(recheck.retryAt);wake.fn(h.cx);await h.drain();assert.equal(h.calls.length,before);
  h.fail(false);visible=true;assert.equal(v.pullsDue('open'),true);v.loadPulls('open',h.cx);await h.drain();
- assert.equal(v.pulls.open.length,20);assert.equal(v.pages.open.cursor,'20');assert.equal(v.pullError,null);assert.equal(v.pullRechecks.open,null);
+ assert.equal(v.pulls.open.length,20);assert.equal(v.pages.open.cursor,'20');assert.equal(v.pullError,null);assert.equal(v.repositoryOwner().pullRechecks.open,null);
 }
 for(const refusal of ['HTTP 404: Not Found','HTTP 403: Resource not accessible by integration'])for(const change of ['hidden','disabled','folder','repository','repository-name','machine']) {
  const h=await harness(),v=h.panel;h.fail(()=>({code:1,stderr:refusal}));

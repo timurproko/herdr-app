@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {EventEmitter} from 'node:events';import {PassThrough} from 'node:stream';
-import {createHash} from 'node:crypto';import {build} from '../tools/build.mjs';
+import {createHash} from 'node:crypto';import {mock} from 'node:test';import {build} from '../tools/build.mjs';
 import {protectFixtureDirectories,inspect,powershell,restoreDacl} from './support/trello-windows-acl.mjs';
 const require=createRequire(import.meta.url),service=require('../src/services/private-actions/trello-transport.cjs'),worker=require('../src/services/private-actions/trello-core-bootstrap.cjs'),installer=require('../src/services/private-actions/trello-install.cjs');
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-core-lifecycle-')),home=path.join(root,'desktop'),remote=path.join(root,'remote'),userHome=path.join(root,'remote-user'),bin=path.join(root,'bin');
@@ -7,16 +7,24 @@ const {Store,security}=require('../src/plugins/trello/credentials.cjs'),storeOpt
 const key='FAKE_CORE_LIFECYCLE_KEY',token='FAKE_CORE_LIFECYCLE_TOKEN',A='a'.repeat(24),machine={name:'pc2',id:'fake-core',session:'default',target:'fixture-host',state:'connected'};
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex'),user=os.userInfo();
 const binding={id:machine.id,session:machine.session,principal:hash([user.username,user.uid,os.homedir()]),home:hash(path.resolve(remote))},proof='d'.repeat(64),execution={home:remote,user:user.username,uid:user.uid,userHome:os.homedir()};
+let now=0;
 try{
+ // Core is simulated in-process, but Windows ACL work is real. Drive its
+ // existing finite deadlines explicitly instead of timing fixture filesystem
+ // work against runner speed. Native spawnSync/PowerShell limits stay real.
+ mock.method(performance,'now',()=>now);mock.timers.enable({apis:['setTimeout']});
+ const advance=ms=>{now+=ms;mock.timers.tick(ms);};
  protectFixtureDirectories(root);
  const {output}=build(),runtime=path.join(root,'runtime');fs.mkdirSync(runtime);for(const name of ['lib','scripts'])fs.cpSync(path.join(output,name),path.join(runtime,name),{recursive:true});fs.writeFileSync(path.join(runtime,'package.json'),'{"type":"module"}\n');const p=installer.payload(runtime),sources={bootstrap:fs.readFileSync(path.join(runtime,'lib/private-actions/trello-bootstrap.cjs'),'utf8')+'\nmodule.exports.privateHome=()=>('+JSON.stringify(execution)+');',installer:fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs'),'utf8')};
  const provider=async url=>{const route=new URL(url).pathname;assert.ok(route==='/1/members/me'||route==='/1/members/me/boards');return Response.json(route.endsWith('/boards')?[{id:A,name:'Fixture board',closed:false}]:{id:A,username:'fixture',fullName:'Fixture owner'});};
- let offline=false,lost=false,calls=0;
+ let offline=false,lost=false,hold=false,held=false,calls=0;
  const spawnSync=(_p,args)=>({status:0,stdout:JSON.stringify(args[0]==='schema'?{methods:[{name:'machine.exec',params:[{name:'input'}]}]}:{machines:[{...machine,state:offline?'disconnected':'connected'}]})});
  const spawn=(program,args)=>{
   assert.match(program,/hc(?:\.exe)?$/);assert.ok(!JSON.stringify(args).includes(token));const child=new EventEmitter();child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
   let text='';child.stdin.on('data',b=>text+=b);child.stdin.on('end',async()=>{
    const request=JSON.parse(text);calls++;
+   assert.equal(request.remaining,55000,'Keep the production Core deadline');
+   if(hold&&request.kind==='owner'){hold=false;held=true;return;}
    const result=await worker.run({version:1,machine,binding:request.kind==='probe'?null:binding,proof:request.kind==='probe'?null:proof,expected:p.revision},request,sources,{attest:async()=>({execution,binding,proof}),installOptions:{bin},ownerOptions:{transport:provider,userHome,store,storeOptions}});
    if(lost&&request.kind!=='probe'){lost=false;child.emit('close',1);return;}
    child.stdout.end(JSON.stringify({code:0,stdout:Buffer.from(JSON.stringify(result)).toString('base64')}));child.emit('close',0);
@@ -53,6 +61,19 @@ try{
  lost=true;const before=calls;const unknown=await action('remove');assert.equal(unknown.error.code,'CONFIG_UNKNOWN');assert.equal(calls,before+2,'One probe and one action, never replay');s=await state();assert.equal(s.data.configured,false);
  assert.equal((await action('save',{apiKey:key,token})).ok,true);assert.equal(s.data.allowedBoards,0);assert.equal(s.data.localWrites,false);
  assert.equal((await action('policy',{add:[A]})).data.allowedBoards,1);assert.equal((await action('replace',{apiKey:key,token:token+'_ROTATED'})).ok,true);assert.equal(s.data.allowedBoards,0);assert.equal(s.data.localWrites,false);
+ // The unchanged 55s transport deadline must still settle a lost mutation,
+ // without executing/replaying it or reporting success even one tick early.
+ hold=true;let settled=false;const beforeExpiry=calls,pending=action('remove').then(r=>{settled=true;return r;});
+ for(let turn=0;!held&&turn<20;turn++)await new Promise(setImmediate);
+ assert.equal(held,true);advance(54999);await Promise.resolve();assert.equal(settled,false);
+ advance(1);const expired=await pending;
+ assert.equal(expired.ok,false);assert.equal(expired.error.code,'CONFIG_UNKNOWN');assert.equal(expired.error.outcome,'unknown');
+ assert.equal(calls,beforeExpiry+2,'One probe and one timed-out action, never replay');
+ s=await state();assert.equal(s.data.configured,true,'The held action was not executed');
+ // The worker independently refuses expired admission before installer effects.
+ const journals=path.join(remote,'.customizations/trello-runtime-backups'),beforeJournals=fs.readdirSync(journals);
+ await assert.rejects(worker.run({version:1,machine,binding,proof,expected:p.revision},{version:1,kind:'install',remaining:55000,payload:p},sources,{attest:async()=>{advance(55000);return {execution,binding,proof};},installOptions:{bin}}),{code:'STALE'});
+ assert.deepEqual(fs.readdirSync(journals),beforeJournals);
  assert.equal((await action('remove')).data.configured,false);
- console.log('PASS: Core adapter + installed worker install/update, protected owner lifecycle, offline global access, preparation and uncertain-result reconciliation');
-}finally{fs.rmSync(root,{recursive:true,force:true});}
+ console.log('PASS: Core adapter + installed worker install/update, protected owner lifecycle, offline global access, preparation, uncertain-result reconciliation and exact transport/worker deadlines');
+}finally{mock.timers.reset();mock.restoreAll();fs.rmSync(root,{recursive:true,force:true});}

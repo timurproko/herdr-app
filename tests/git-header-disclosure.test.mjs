@@ -50,6 +50,10 @@ const stale = new RepositoryDisclosure(saved), latest = new RepositoryDisclosure
 latest.toggleAll();stale.toggle('one/repo');
 assert.equal(stale.collapsed, true, 'A stale writer first adopts the current default');
 assert.equal(stale.has('one/repo'), false);assert.equal(stale.has('new/repo'), true);
+const roundTripStore=storage(),firstView=new RepositoryDisclosure(roundTripStore);
+firstView.toggleAll();const secondView=new RepositoryDisclosure(roundTripStore);secondView.toggleAll();
+assert.equal(firstView.sync(),true,'Another view restoring old bytes after our save is still a new observation');
+assert.equal(firstView.collapsed,false,'Own-save acknowledgement prevents a lost ABA preference change');
 console.log('PASS legacy migration, malformed/unknown versions, read/write refusal, unsaved memory and stale writer reconciliation');
 
 // Production renderers/callbacks, no installed app, network or real preferences.
@@ -62,11 +66,12 @@ const h = await rowHarness({globals:{localStorage:uiStore},
   modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js',
     'plugins.js':{sidebarPanelEnabled:()=>enabled, pluginPullContext:()=>context, pluginEvent(){}}}});
 const {panel:p, cx, place} = h;
+place.space='fixture-space';
 p.foldedRepositories = new RepositoryDisclosure(uiStore);
 p.shown = () => enabled;
 p.notices = {sync(){}, presentation(){}, stop(){}};
 p.enrollmentPicker = {render(){}, stop(){}};
-for (const name of ['syncAgent','loadRelatedPull','syncWebhooks','syncChecksFallback','syncMotionPreference']) p[name] = () => {};
+for (const name of ['syncAgent','loadRelatedPull','syncWebhooks','flushWebhook','syncChecksFallback','syncMotionPreference']) p[name] = () => {};
 p.pullsDue = () => false; p.agentLinks.refresh = () => {}; p.sourceCurrent = () => true;
 p.syncAggregate = () => mode === 'coordinator';
 const aggregate = p.aggregate = new h.AggregatePulls({shown:()=>enabled});aggregate.context=context;
@@ -79,9 +84,13 @@ function ordinary(repo='owner/repo') {
   mode='ordinary';p.context=JSON.stringify([place.cwd,place.on]);p.root=place.cwd;p.repo={name:repo};p.sectionEntry=true;
   p.pulls={open:[pr(1,repo),pr(2,repo),pr(3,repo)],closed:[pr(4,repo,'CLOSED'),pr(5,repo,'CLOSED')]};p.counts={open:30,closed:20};
   p.pages.open={cursor:'next',hasMore:true,expanded:true};p.agentPull=1;p.agentResolved=JSON.stringify(place);
+  p.syncDisclosure();p.publishedEntryIdentity=p.captureInput().entryIdentity;
 }
 function coordinator() { mode='coordinator';p.context='tasks:disclosure';aggregate.context=context; }
-const render=()=>h.render(()=>p.renderPanel(cx));
+const render=()=>{
+  if(mode==='ordinary'){p.commitRepository();p.selectionOwner().commit(p.selectionInput());}
+  return h.render(()=>p.renderPanel(cx));
+};
 const button=tree=>find(tree,'git-disclosure');
 const click=tree=>button(tree).attrs.on_click[0]({},cx);
 const key=(tree,key)=>button(tree).attrs.on_key_down[0]({key},cx);

@@ -121,7 +121,8 @@ for(const ordinary of [true,false]) {
  }}),{panel,h}=f;
  panel.syncAggregate=()=>false;panel.syncAgent=()=>{};
  const source=JSON.stringify([h.place.cwd,h.place.on]);panel.context=source;panel.on=h.place.on;panel.root=h.place.cwd;
- panel.pulls.open=f.rows.map(({key,repo,...row})=>row);panel.agentPull=1;
+ // Install facts through the production owner before measuring native IDs.
+ panel.pulls.open=f.rows.map(({key,repo,...row})=>panel.publishPull(row,panel.factOrder.begin()).value);panel.agentPull=1;
  // This is AgentLinks' confirmed canonical repository mapping; cwd alone is
  // never used to infer that two worktrees belong to the same repository.
  const target={key:'verified-worker',address:'t2',cwd:'/worktree',on:null};

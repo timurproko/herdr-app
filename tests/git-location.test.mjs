@@ -1,4 +1,6 @@
 import {githubInvocation} from './support/github-read.mjs';
+import {rowGeometry} from './support/git-row.mjs';
+import {nativePaintReceipts} from './support/git-paint-receipts.mjs';
 import assert from 'node:assert/strict';
 import {Background} from './support/git-scroll-modules.mjs';
 import {withKitUi} from './support/panel-kit.mjs';
@@ -77,7 +79,7 @@ await main.link((specifier,referencing) => {
   if (specifier === './plugins.js') return synthetic({pluginPullContext:()=>null,pluginEvent(){},sidebarPanelEnabled:()=>true,sidebarPanels:()=>[{id:'files',name:'Files',icon:'files.svg'},{id:'changes',name:'Git',icon:'git.svg'}]});
   if (specifier === 'gpui-kit') return synthetic({View:class{},div:element,svg:element,PathBuilder:{fill:()=>element('path')},Background});
   if (specifier === 'gpui-base') return synthetic({h_flex:element,v_flex:element,Toggle:{new:id=>element('toggle').id(id)}});
-  if (specifier === './ui.js') return synthetic(withKitUi({U:{control:28,radius:6,icon:16,insetControl:24,insetRadius:4,smallIcon:14},panelTitle:element,headerTools:x=>x,reveal:(x,visible)=>x.opacity(visible?1:0),subtleActionFill:()=>'',itemHover:()=>'',refreshButton:element,emptyState:element,menuSurface:(_t,el)=>el,menuHeading:(_t,text)=>element().child(text),slot:el=>el},element));
+  if (specifier === './ui.js') return synthetic(withKitUi({U:{control:28,radius:6,icon:16,insetControl:24,insetRadius:4,smallIcon:14,tinyIcon:12,font:13,meta:12,row:28,rowGap:2,section:32,gutter:12,gap:8,statusSize:7},panelTitle:element,headerTools:x=>x,reveal:(x,visible)=>x.opacity(visible?1:0),subtleActionFill:()=>'',itemHover:()=>'',refreshButton:element,emptyState:element,menuSurface:(_t,el)=>el,menuHeading:(_t,text)=>element().child(text),slot:el=>el},element));
   return moduleFor(path.resolve(path.dirname(referencing.identifier),specifier));
 });
 await main.evaluate();
@@ -155,18 +157,21 @@ terminal.labels['custom.cwd']=home;
 
 const view = new main.namespace.default();
 const cx = {focus_handle(){assert.equal(rendering,false,'No focus allocation from render');return {};},spawn:fn=>tasks.push(fn(cx)),notify:()=>assert.equal(rendering,false,'No synchronous notify from render'),timer:{every(){},after(ms,fn){const timer={at:Date.now()+clockOffset+ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}};
-const render = () => {rendering=true;try{return view.render(cx);}finally{rendering=false;}};
+const receipts=nativePaintReceipts(tree=>rowGeometry(tree,300,1,400));
+const render = () => {rendering=true;let tree;try{tree=view.render(cx);}finally{rendering=false;}receipts(tree,cx);return tree;};
 const tick = async () => {for(let i=0;i<16;i++) await Promise.resolve();};
 async function take(cmd,subcommand) {
   await tick();
   const index = pending.findIndex(call=>call.cmd===cmd && (!subcommand || call.args[0]===subcommand));
-  assert.ok(index>=0,`Expected pending ${cmd} ${subcommand ?? ''}`);
+  assert.ok(index>=0,`Expected pending ${cmd} ${subcommand ?? ''}; queued ${JSON.stringify(pending.map(call=>[call.cmd,call.args[0],call.options.cwd]))}; verify=${view.entryVerify}, busy=${view.pullLoading}`);
   return pending.splice(index,1)[0];
 }
 async function reply(call,stdout='',code=0) {(await call).resolve({stdout,code,stderr:code===128?'fatal: not a git repository (or any of the parent directories): .git':''});await tick();}
 function select(cwd) {terminal.labels['custom.cwd']=cwd;render();}
 function seedRepo() {
-  view.repo={name:'example/xrbuild',owner:'example'};
+  // Inject an already verified canonical repository for the independent
+  // list/count cancellation cases, not a cache still awaiting canonical IO.
+  view.repo={name:'example/xrbuild',owner:'example'};view.entryVerify=false;view.entryRefreshing=false;
   view.pulls={open:[{number:1}],closed:[]}; view.counts={open:1,closed:6};
 }
 assert.equal(view.shown(),true,'Cwd/routing probes require a shown Git panel');
@@ -207,14 +212,18 @@ await reply(staleClaude,'D:/worktrees/claude-next');assert.equal(view.root,null)
 for(const key of ['custom.claude.session','custom.claude.at','custom.claude.cwd'])delete terminal.labels[key];delete terminal.report;
 terminal.foreground={name:'bash.exe',cwd:repo};
 
-// A loaded repo is cleared synchronously, before the home check comes back.
+// New-scope display is cleared synchronously, before deferred admission. The
+// old controller publication remains untouched until its real lifecycle turn.
 select(repo); await reply(take('git'),repo); seedRepo();
 assert.equal(view.branch,branch);
 assert.equal(branchCalls.at(-1).options.cwd,repo);
 assert.equal(branchCalls.at(-1).options.on,'pc2','Branch lookup runs on the terminal machine');
-select(home);
-assert.equal(view.branch,null,'A context switch clears the selected PR immediately');
-assert.equal(view.root,null); assert.equal(view.repo,null); assert.equal(view.counts,null); assert.equal(view.pulls.open,null);
+const sourcePublication=view.repositoryPublication.value,sourceRoot=view.root,sourceRepo=view.repo,sourceCounts=view.counts,sourcePulls=view.pulls;
+select(home);const destination=view.presentation.repository;
+assert.equal(destination?.branch??null,null,'A context switch clears the displayed branch immediately');
+assert.equal(destination?.root??null,null);assert.equal(destination?.repo??null,null);assert.equal(destination?.counts??null,null);assert.equal(destination?.pulls.open??null,null);
+assert.equal(view.repositoryPublication.value,sourcePublication,'Render cannot clear or restore controller-owned state');
+assert.equal(view.root,sourceRoot);assert.equal(view.repo,sourceRepo);assert.equal(view.counts,sourceCounts);assert.equal(view.pulls,sourcePulls);assert.equal(view.branch,branch,'The old owner stays unchanged before deferred admission');
 await reply(take('git'),'',128);
 
 // A slow old git request must not block a new location or turn off its spinner.
@@ -267,7 +276,8 @@ selectedTab.named=false;pane.terminal='pc2/t1';terminal.address='pc2/t1';focus=c
 // Reject PR results even if the live location changes before the next render.
 terminal.labels['custom.cwd'] = home;
 await reply(list,JSON.stringify([{number:9,title:'stale'}]));
-assert.equal(view.pulls.open,null); assert.equal(pending.length,0,'No stale count query starts');
+assert.equal(view.pulls.open,null);assert.equal(pending.filter(call=>call.cmd==='gh').length,0,'No stale count query starts');
+assert.equal(pending.length,1);assert.equal(pending[0].cmd,'git');assert.equal(pending[0].options.cwd,home,'The completion hook reconciles fresh native context without waiting for another render');
 render(); await reply(take('git'),'',128); assert.equal(view.repo,null);
 
 // Delayed counts/errors/finalizers cannot leak across a context change either.
@@ -309,6 +319,9 @@ branch = null; view.refresh(cx); await reply(take('git'),repo);
 assert.equal(view.branch,null,'Detached HEAD does not select any PR');
 assert.equal(view.root,repo,'No symbolic branch does not lose the repository');
 // A1's session footer can report a PR while the shell remains on develop.
+// Isolate association from target hydration without emptying its seeded catalog.
+// Actual automatic older-target continuation is covered by entry-turn/navigation.
+const loadRelated=view.loadRelatedPull;view.loadRelatedPull=()=>{};
 pane.app = 'a1';
 screenReply = {code:0,stdout:JSON.stringify({how:'screen',complete:true,text:'D:\\repo (fix/session) • #908\n↑67k 13.1%/500k (auto)'})};
 const beforeAgentRead=branchCalls.length;render();await tick();
@@ -337,7 +350,7 @@ screenReply=new Promise(resolve=>{releaseSamePr=resolve;});render();
 assert.equal(view.agentPull,909);
 releaseSamePr({code:0,stdout:JSON.stringify({how:'screen',complete:true,text:'D:\\repo (fix/other) • #909\n13.1%/500k (auto)'})});await tick();
 assert.equal(view.agentPull,909);assert.equal(view.pages,agentPages);assert.equal(pending.length,0);
-pane.app='bash';render();assert.equal(view.agentPull,null,'Ordinary terminals have no inherited agent PR');
+pane.app='bash';render();assert.equal(view.presentation.pinned,null,'Ordinary terminals have no inherited displayed agent PR');
 assert.equal(view.pulls,agentRows);assert.equal(view.pages,agentPages);assert.equal(pending.length,0,'Ordinary terminals retain the same Git list');
 pane.app='a1';
 screenReply={code:1,stdout:''};
@@ -351,6 +364,7 @@ select(home); await reply(take('git'),'',128);
 releaseScreen({code:0,stdout:JSON.stringify({how:'screen',complete:true,text:'D:\\repo (fix/stale) • #906\n13.1%/500k (auto)'})});
 await tick();
 assert.equal(view.agentPull,null,'Late session replies cannot restore the old PR highlight');
+view.loadRelatedPull=loadRelated;view.agentAssociations?.clear();screenReply={code:1,stdout:''};
 // Repository identity and folding now belong to the section, not main chrome.
 function findId(node,id) {
   if (node?.attrs?.id?.[0] === id) return node;
@@ -399,8 +413,8 @@ assert.equal(headerMenus.length,menusBefore,'No main-header state exposes reposi
 // retained rows. Unrelated location changes above must still clear normally.
 select(repo);await reply(take('git'),repo);seedRepo();
 const originalShown=view.shown;view.shown=()=>true;
-const one={number:1,state:'open'},two={number:2,state:'open'};
-view.pulls.open=[one,two];view.pullsAt={open:Date.now(),closed:Date.now()};view.agentPull=1;view.view='open';
+const one=view.publishPull({number:1,state:'open'},view.factOrder.begin()).value,two=view.publishPull({number:2,state:'open'},view.factOrder.begin()).value;
+view.pulls.open=[one,two];view.pullsAt={open:Date.now(),closed:Date.now()};view.agentPull=1;view.view='open';view.commitRepository();
 const previousRows=view.pulls.open,previousPages=view.pages,worktree='D:/worktrees/related-pr';
 view.pinMotion.measureBody({width:300,height:400});
 for(const number of [1,2])view.pinMotion.measureRow(number,{width:292,height:60});
@@ -490,6 +504,7 @@ await reply(obsolete,'D:/obsolete');assert.equal(view.root,null,'A held reply ca
 await reply(released,'',128);assert.equal(location().terminal,'local-agent');assert.equal(location().pullNumber,110);
 const releasedFrame={groups:allSpaces,all:allPanes,list:allTerminals};
 assert.equal(location(releasedFrame).terminal,'local-agent','A new frame follows native selection after Unpin');
+assert.equal(pending.length,0,`No held transport remains: ${JSON.stringify(pending.map(call=>[call.cmd,call.args[0],call.options.cwd,call.args.find(arg=>arg.startsWith('query='))]))}`);
 await Promise.all(tasks);
 assert.equal(pending.length,0);
 console.log('PASS: Git live shell cwd, selected tab/machine, non-repo clearing, pending git/GitHub replies and A-B-A race protection');

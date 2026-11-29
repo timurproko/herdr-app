@@ -28,9 +28,9 @@ for(const [failure,message]of cases){
  assert.ok(text.includes(message));assert.doesNotMatch(text,/Loading|ENOENT|Bad credentials|internal or external|Resource not accessible by integration/);
  assert.equal(p.outageNotice(),null);assert.equal(p.pullsDue('open'),false);assert.equal(calls.length,1);
  for(let i=0;i<3;i++){p.loadPulls('open',h.cx);await tick();}assert.equal(calls.length,1,'A visible actionable failure never retries per render');
- const recheck=p.pullRechecks.open;assert.equal(recheck.retryAt-clock,h.facts.READ_RECHECK_INTERVAL);const wake=timers.find(timer=>timer.at===recheck.retryAt);assert.ok(wake);
+ const recheck=p.repositoryOwner().pullRechecks.open;assert.equal(recheck.retryAt-clock,h.facts.READ_RECHECK_INTERVAL);const wake=timers.find(timer=>timer.at===recheck.retryAt);assert.ok(wake);
  broken=false;clock=recheck.retryAt;assert.equal(p.pullsDue('open'),true,'An actionable first load becomes due again without Refresh');wake.fn(h.cx);await tick();
- assert.equal(p.repo.name,'owner/repo');assert.equal(p.pullError,null);assert.equal(p.pullRechecks.open,null);assert.equal(p.pulls.open[0].title,'Recovered');
+ assert.equal(p.repo.name,'owner/repo');assert.equal(p.pullError,null);assert.equal(p.repositoryOwner().pullRechecks.open,null);assert.equal(p.pulls.open[0].title,'Recovered');
  const recovered=calls.length;clock+=300001;wake.fn(h.cx);await tick();assert.equal(calls.length,recovered,'A retired actionable wake cannot restart work');assert.equal(p.outageNotice(),null);
 }
 // Structured failures remain idempotent without reparsing sanitized prose.
@@ -43,7 +43,7 @@ for(const mode of ['hidden','disabled','context','generation','tab']){
  let clock=1000000,shown=true,enabled=true,epoch=0,calls=0;const timers=[];
  const h=await rowHarness({globals:{Date:class extends Date{static now(){return clock;}}},modules:{'plugins.js':{sidebarPanelEnabled:()=>enabled}},host:{shared:()=>epoch,exec:async()=>{calls++;return {code:1,stderr:'gh: ENOENT'};}}}),p=h.panel;
  p.aggregate=null;p.shown=()=>shown&&enabled;p.repo=null;p.loadRelatedPull=()=>{};h.cx.timer={after(ms,fn){timers.push({at:clock+ms,fn});}};
- p.loadPulls('open',h.cx,true);await tick();clock=p.pullRechecks.open.retryAt;
+ p.loadPulls('open',h.cx,true);await tick();clock=p.repositoryOwner().pullRechecks.open.retryAt;
  if(mode==='hidden')shown=false;if(mode==='disabled')enabled=false;if(mode==='context'){h.place.cwd='/other';p.context=JSON.stringify(['/other',null]);}if(mode==='generation')epoch++;if(mode==='tab')p.view='closed';
  timers[0].fn(h.cx);await tick();assert.equal(calls,1,`${mode}: obsolete actionable retry starts no read`);
 }
@@ -54,7 +54,7 @@ for(const mode of ['hidden','disabled','context','generation','tab']){
  p.aggregate=null;p.shown=()=>true;p.loadRelatedPull=()=>{};h.cx.timer={after(ms,fn){timers.push({at:clock+ms,fn});}};
  p.pulls.open=[h.facts.pullRow({...row,title:'Kept'})];p.commitRepository();const kept=p.pulls.open;
  p.loadPulls('open',h.cx,true);await tick();assert.match(p.pullError,/sign in|Sign in/);assert.equal(p.pulls.open,kept);
- const recheck=p.pullRechecks.open,before=calls;p.foldedRepositories.add('owner/repo');clock=recheck.retryAt;timers.find(timer=>timer.at===clock).fn(h.cx);await tick();assert.equal(calls,before);
+ const recheck=p.repositoryOwner().pullRechecks.open,before=calls;p.foldedRepositories.add('owner/repo');clock=recheck.retryAt;timers.find(timer=>timer.at===clock).fn(h.cx);await tick();assert.equal(calls,before);
  p.foldedRepositories.clear();broken=false;p.loadPulls('open',h.cx);await tick();assert.equal(p.pullError,null);assert.equal(p.pulls.open[0].title,'Recovered');
 }
 // Coordinator failures stay visible and also recover on the existing owner wake.

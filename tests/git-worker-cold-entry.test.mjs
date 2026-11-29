@@ -45,6 +45,8 @@ for(const seed of ['none','empty','unverified'])for(const orphan of [false,'root
  p.context=JSON.stringify([h.place.cwd,h.place.on]);p.syncAggregate=()=>false;p.syncAgent=()=>{};p.syncWebhooks=()=>{};p.loadRelatedPull=()=>{};p.agentLinks={refresh(){}};p.notices={sync(){},retryNow(){}};p.enrollmentPicker={stop(){}};p.syncChecksFallback=()=>{};p.root=null;p.repo=null;p.counts=null;
  p.orphanReadRetries.add('root');p.loading=true;p.rootRequest={task:{is_done:()=>true}};p.recoverReadTasks();
  assert.match(p.error,/interrupted; refresh to retry/);p.refresh(h.cx);await tick();assert.equal(calls.length,0,'Existing lifecycle ticks cannot retry a repeatedly abandoned root');
+ // This fixture injects already-admitted recovery state, not a new entry.
+ p.publishedEntryIdentity=p.captureInput().entryIdentity;
  h.cx.timer={after(){return {cancel(){}};}};p.headerHovered=true;const tree=h.render(()=>p.renderPanel(h.cx));const refresh=find(tree,'git-refresh');assert.ok(refresh,'Rootless interrupted entry still has a manual Refresh action');
  refresh.attrs.on_click[0]({},h.cx);await tick();assert.equal(calls[0].args[0],'rev-parse','Explicit Refresh permits a guarded retry');
  p.resetRepository();assert.equal(p.orphanReadRetries.size,0,'A new repository context has its own retry budget');
@@ -63,6 +65,7 @@ for(const entryRefreshing of [false,true]) {
  }
  assert.match(p.error,/interrupted; refresh to retry/);assert.equal(calls.length,0,'Two abandoned branch reads exhaust automatic root recovery');
  for(const credit of [{remaining:1,expires:Date.now()-1},{remaining:1,expires:Date.now()+30000}]){p.manualRead=credit;p.refresh(h.cx);await tick();assert.equal(calls.length,0,'Rate credits are not root retry authorization');}
+ p.publishedEntryIdentity=p.captureInput().entryIdentity;
  p.headerHovered=true;find(p.renderPanel(h.cx),'git-refresh').attrs.on_click[0]({},h.cx);await tick();assert.equal(calls.shift().args[0],'rev-parse');assert.equal(p.rootRetryAuthorized,false,'Explicit Refresh consumes one root authorization');
  p.rootRequest.task.done=true;p.refresh(h.cx);await tick();assert.equal(calls.length,0,'Abandoning the manual attempt cannot start another automatic attempt');assert.match(p.error,/interrupted/);
  for(let i=0;i<4;i++){p.refresh(h.cx);await tick();assert.equal(calls.length,0,'Retained manual rate credit cannot loop root retries');}

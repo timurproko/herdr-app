@@ -118,7 +118,7 @@ const links=new AgentLinks();links.refresh(cx);links.refresh(cx);await tick();
 assert.equal(calls.filter(c=>c.cmd==='gh').length,2,'One canonical repository request per machine/folder and single-flight');
 assert.equal(calls.filter(c=>c.cmd==='hc').length,3);
 assert.deepEqual(Array.from(calls.find(c=>c.cmd==='hc').args),['read','pc2/t1','--json','--lines','0']);
-const pr={number:922,headRefName:'feature',state:'open',url:'https://github.com/owner/repo/pull/922'};
+let pr={number:922,headRefName:'feature',state:'open',url:'https://github.com/owner/repo/pull/922'};
 assert.equal(links.related(pr,'owner/repo').address,'pc2/t1','A background remote agent links without selecting its tab');
 assert.equal(links.related(pr,'other/repo').address,'t3','The same number in another repository is separate');
 assert.equal(links.related({...pr,number:924},'owner/repo'),null,'An explicit footer blocks stale branch matching');
@@ -148,6 +148,7 @@ screens.set('pc2/t1',footer(931));assert.equal(await links.confirm(actionTarget,
 assert.equal(await links.confirm(actionTarget,actionPr,'other/repo'),false,'Fresh canonical repo must match');
 const beforeCancelled=calls.length;assert.equal(await links.confirm(actionTarget,actionPr,'owner/repo',()=>false),false);assert.equal(calls.length,beforeCancelled);
 const view=new main.namespace.default();view.resetRepository();view.agentLinks=links;
+pr=view.publishPull(pr,view.factOrder.begin(),'owner/repo').value;
 // The real panel is measured while Git is still loading. Resolving the root
 // resets repository data, but the body keeps its native ID and dimensions:
 // GPUI will NOT send another size callback. The original fixture missed this.
@@ -183,6 +184,8 @@ place.terminal='pc2/t2';place.app='a1';
 view.agentPull=923;view.pulls.open=[pr,{...pr,number:923}];
 const laidOut=view.renderPulls(colors),bodyBounds={x:0,y:100,width:300,height:400};
 // No repeated body size event here: this click must work after the root reset.
+// The newly mounted content activation supplies its actual post-layout receipt.
+find(laidOut,'pulls-list-open').kids[0].attrs.on_size_change[0]({width:300,height:68},cx);
 for(const number of [922,923])find(laidOut,`pr-${number}`).attrs.on_size_change[0]({width:292,height:60});
 const position={x:280,y:183};
 find(laidOut,'pr-922').attrs.on_mouse_move[0]({position,bounds:{x:4,y:173,width:292,height:60}});

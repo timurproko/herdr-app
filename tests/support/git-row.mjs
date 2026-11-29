@@ -1,4 +1,5 @@
 import {loadMod} from '../../tools/plugin-harness.mjs';
+import {nativePaintReceipts} from './git-paint-receipts.mjs';
 import {githubInvocation} from './github-read.mjs';
 import {element,svg,nodes,find,words} from './choice-menu.mjs';
 export {element,svg,nodes,find,words};
@@ -9,7 +10,7 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
   const chain=new Proxy({},{get:(_n,key)=>key==='build'?()=>({}):()=>chain});
   const transport=host.exec?((command,args,options)=>{const call=githubInvocation(command,args,options);return host.exec(call.command,call.args,call.options);}):undefined;
   const {Main,facts,U,AggregatePulls,AgentLinks}=await loadMod({mod:'custom-changes',globals:{window:{paint_path:(shape,background)=>element().native_path(shape).background(background)},...globals},
-    host:{props:()=>null,settings:()=>({zoom}),theme:()=>t,closeOverlay(){},openOverlay(){},nextCommand(){},run:(...args)=>focus.push(args),
+    host:{props:()=>null,settings:()=>({zoom}),theme:()=>t,terminals:()=>[],closeOverlay(){},openOverlay(){},nextCommand(){},run:(...args)=>focus.push(args),
       layout:()=>({id:'panel',children:[{id:'panel-body',active:'changes'}]}),...host,
       ...(transport?{exec:transport}:{})},
     modules:{'main.js':'src/plugins/git/mod/main.js','pulls.js':'src/plugins/git/mod/pulls.js','label-colors.js':'src/plugins/git/mod/label-colors.js',
@@ -17,15 +18,20 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
       'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{}},
       'pin-swap.js':'src/plugins/git/mod/pin-swap.js',
       'location.js':{location:()=>place},'plugins.js':{sidebarPanelEnabled:()=>true},'agent-links.js':{AgentLinks:class{}},
-      'aggregate.js':{AggregatePulls:class{}},'webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'notices.js':{GitNotices:class{}},
+      'aggregate.js':{AggregatePulls:class{sync(){return false;}recoverTasks(){}stop(){}}},'webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'notices.js':{GitNotices:class{sync(){return null;}presentation(){return null;}stop(){}}},
       'enrollment-picker.js':{EnrollmentPicker:class{}},'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},
       'panel-state.js':{changePanel(){}},'settings-dialog.js':{openSettings(){}},'panel-kit.js':{headerTool:element,contextMenu:element,panelMessage:element},...modules},
     entry:'export {default as Main} from "./main.js"; export * as facts from "./pulls.js"; export {U} from "./ui.js"; export {AggregatePulls} from "./aggregate.js"; export {AgentLinks} from "./agent-links.js";'});
   const panel=new Main();panel.resetRepository();panel.root='/repo';panel.repo={name:'owner/repo'};panel.context=JSON.stringify(['/repo',null]);panel.view='open';panel.foldedRepositories=new Set();
   panel.agentLinks={related:()=>agent?{key:'agent',address:'t2'}:null};
-  panel.aggregate={context:{scope:'home'},target:()=>agent?{terminal:'t2'}:null,focus:(...args)=>focus.push(args)};
+  panel.aggregate={sync:()=>false,recoverTasks(){},stop(){},context:{scope:'home'},target:()=>agent?{terminal:'t2'}:null,focus:(...args)=>focus.push(args)};
   const cx={focus_handle(){if(rendering)throw Error('focus handle during render');return {};},notify(){if(rendering)throw Error('notify during render');},stop_propagation(){},spawn:fn=>fn(cx)};
-  const render=fn=>{panel.pullTextPending=new Set();rendering=true;try{return fn();}finally{rendering=false;}};
+  const receipts=nativePaintReceipts(tree=>rowGeometry(tree,390,zoom,600));
+  const render=fn=>{
+    panel.pullTextPending=new Set();rendering=true;let tree;
+    try{tree=fn();}finally{rendering=false;}
+    receipts(tree,cx);return tree;
+  };
   const nativeSizes=new Map();
   const settle=(build,width,zoom=1,height,changedOnly=false)=>{
     // A mounted panel measures its one stage probe before settled row frames.
@@ -69,15 +75,25 @@ export function rowGeometry(root,width,zoom=1,height) {
   const absolute=n=>Boolean(attrs(n).absolute);
   const style=(n,parent={font:13,line:1.5})=>({font:v(attrs(n),'text_size',parent.font),line:v(attrs(n),'line_height',parent.line),align:attrs(n).text_center?'center':attrs(n).text_right?'right':parent.align});
   const pad=a=>{const b=a.border_1?1:0;return {l:v(a,'pl',v(a,'px',v(a,'p')))+b,r:v(a,'pr',v(a,'px',v(a,'p')))+b,t:v(a,'pt',v(a,'py',v(a,'p')))+b,b:v(a,'pb',v(a,'py',v(a,'p')))+b};};
+  // Natural sizes depend on the subtree and inherited font/line-height, not
+  // allocated boxes. Reuse them only within this one immutable layout pass.
+  // Every later measurement, zoom or mutated-tree call starts with an empty map.
+  const intrinsicSizes=new Map();
   const intrinsic=(n,parent)=>{
-    const s=style(n,parent),a=attrs(n);
-    if(typeof n==='string')return {w:[...n].reduce((w,c)=>w+(/[il1 .]/.test(c)?0.3:/[MW🤖🚀]/u.test(c)?0.9:0.56)*s.font,0),h:n?lineHeightPixels(s.line,s.font):0};
-    const p=pad(a),row=Boolean(a.flex&&!a.flex_col),kids=children(n).filter(c=>!absolute(c)).map(c=>{
-      const size=intrinsic(c,s),m=attrs(c);
-      return {w:size.w+v(m,'ml')+v(m,'mr'),h:size.h+v(m,'mt')+v(m,'mb')};
-    }),gap=v(a,'gap');
-    return {w:Math.max(v(a,'min_w'),v(a,'w',v(a,'size',p.l+p.r+(row?kids.reduce((sum,k)=>sum+k.w,Math.max(0,kids.length-1)*gap):Math.max(0,...kids.map(k=>k.w)))))),
-      h:v(a,'h',v(a,'size',p.t+p.b+(row?Math.max(0,...kids.map(k=>k.h)):kids.reduce((sum,k)=>sum+k.h,Math.max(0,kids.length-1)*gap))))};
+    const s=style(n,parent),a=attrs(n),key=JSON.stringify([s.font,s.line]);
+    let cache=intrinsicSizes.get(n);if(!cache){cache=new Map();intrinsicSizes.set(n,cache);}
+    if(cache.has(key))return cache.get(key);
+    let size;
+    if(typeof n==='string')size={w:[...n].reduce((w,c)=>w+(/[il1 .]/.test(c)?0.3:/[MW🤖🚀]/u.test(c)?0.9:0.56)*s.font,0),h:n?lineHeightPixels(s.line,s.font):0};
+    else {
+      const p=pad(a),row=Boolean(a.flex&&!a.flex_col),kids=children(n).filter(c=>!absolute(c)).map(c=>{
+        const size=intrinsic(c,s),m=attrs(c);
+        return {w:size.w+v(m,'ml')+v(m,'mr'),h:size.h+v(m,'mt')+v(m,'mb')};
+      }),gap=v(a,'gap');
+      size={w:Math.max(v(a,'min_w'),v(a,'w',v(a,'size',p.l+p.r+(row?kids.reduce((sum,k)=>sum+k.w,Math.max(0,kids.length-1)*gap):Math.max(0,...kids.map(k=>k.w)))))),
+        h:v(a,'h',v(a,'size',p.t+p.b+(row?Math.max(0,...kids.map(k=>k.h)):kids.reduce((sum,k)=>sum+k.h,Math.max(0,kids.length-1)*gap))))};
+    }
+    cache.set(key,size);return size;
   };
   const limit=(x,min=0,max=Infinity)=>Math.max(min,Math.min(max,x));
   const place=(n,x,y,w,h,parent,ancestors=[])=>{
