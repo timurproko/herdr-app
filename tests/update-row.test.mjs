@@ -104,14 +104,14 @@ for (const cause of ['fixture refusal', 'fixture refusal.', 'fixture refusal...'
   for (const details of [null, { kind: 'log', path: '/fixture/with.dots/update.log' }, { kind: 'result', path: 'C:\\fixture path\\deploy-all-result.json' }]) {
     const suffix = details ? ` ${details.kind === 'log' ? 'Log' : 'Details'}: ${details.path}.` : '';
     assert.equal(api.customizationRowState({ job: { state: 'failed', error: cause }, details }).description,
-      `Update failed: fixture refusal. Recovery: documented rollback.${suffix}`);
+      'Update failed: fixture refusal.');
     assert.equal(api.customizationRowState({ job: { state: 'unknown', error: cause }, details }).description,
       `Update outcome unknown: fixture refusal. Inspect ${details?.kind === 'result' ? 'details' : 'log'}: ${details?.path || 'unavailable'}.`);
     assert.equal(api.customizationRowState({ partial: true, details }).description,
       `Desktop updated; some machines skipped or failed.${suffix}`);
   }
 }
-assert.equal(api.customizationRowState({ job: { state: 'failed' } }).description, 'Update failed: inspect log. Recovery: documented rollback.');
+assert.equal(api.customizationRowState({ job: { state: 'failed' } }).description, 'Update failed: check the update log.');
 assert.equal(api.customizationRowState({ job: { state: 'unknown' } }).description, 'Update outcome unknown. Inspect log: unavailable.');
 // Published targets, not the installed title or unrelated completed receipts,
 // supply running descriptions in every phase. Both Git object formats work.
@@ -421,7 +421,7 @@ assert.equal(render(api, waiting).description, 'Updating.');
 laterTarget.resolve(reply({ ...running, job: { ...running.job, token: 'target-arrives', target } })); await waiting.settle();
 assert.equal(render(api, waiting).description, 'Updating this machine to 4c4bff1.');
 retire(waiting);
-for (const [jobState, description] of [['failed', /Update failed.*documented rollback/], ['partial', /some machines skipped or failed/], ['unknown', /outcome unknown/]]) {
+for (const [jobState, description] of [['failed', /^Update failed: fixture result\.$/], ['partial', /some machines skipped or failed/], ['unknown', /outcome unknown/]]) {
   state.set(api.CUSTOMIZATION_UPDATE_KEY, running);
   respond = () => reply({ ...current, job: { ...current.job, state: jobState, error: 'fixture result' } });
   const code = await modules(), f = fixture(); code.initCustomizationUpdates(f.view, f.cx, 'custom-settings');

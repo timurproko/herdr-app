@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import cp from 'node:child_process';
 import {createRequire} from 'node:module';
+import {assertAcl} from '../../../tests/support/trello-windows-acl.mjs';
 import {fixture, Store, setup, configure, credentials, A, B} from './testing.test.mjs';
 const require = createRequire(import.meta.url);
 const {authority} = require('./policy.cjs');
@@ -50,8 +51,12 @@ try {
     fs.symlinkSync(path.join(real.root, 'missing'), real.store.file('credentials'));
     assert.throws(() => real.store.read('credentials'), {code: 'STORE_UNSAFE_PATH'});
   } else {
+    assertAcl(real.home);assertAcl(path.join(real.home,'.customizations'));
+    const appearing=new Store(path.join(real.root,'appearing'));
+    appearing.prepare=()=>{fs.mkdirSync(appearing.dir,{recursive:true});return null;};
+    assert.throws(()=>appearing.directory(true),{code:'STORE_PERMISSIONS'},'A directory that appeared after an absent preflight still needs its own strict ACL check');
     cp.execFileSync('icacls.exe', [real.store.file('credentials'), '/grant', '*S-1-1-0:R'], {stdio: 'ignore', windowsHide: true});
-    assert.throws(() => real.store.read('credentials'), {code: 'STORE_PERMISSIONS'});
+    assert.equal(real.store.read('credentials').token,'FAKE_ROTATED_TOKEN_123456');assertAcl(real.store.file('credentials'));
     const linkedHome = path.join(real.root, 'linked-home');fs.mkdirSync(path.join(linkedHome, '.customizations'), {recursive: true});
     fs.symlinkSync(real.store.dir, path.join(linkedHome, '.customizations/trello'), 'junction');
     assert.throws(() => new Store(linkedHome).read('credentials'), {code: 'STORE_UNSAFE_PATH'});

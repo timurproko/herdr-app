@@ -242,7 +242,7 @@ details path: **Log:** points to `update.log` for a detached Settings
 run; **Details:** points to `deploy-all-result.json` for an ordinary CLI run that
 captured no log. A missing or unrelated earlier Settings log is never advertised.
 Inspect the matching file for individual reasons and backup IDs.
-Desktop failure states the short cause and documented rollback recovery for both
+Desktop failure states only the short cause, without a rollback/log-path paragraph. Detailed diagnostics remain in `.customizations/update.log` or the matching CLI result. Optional Trello storage/launcher refusals do not fail the application update: it preserves that Trello portion and says to inspect its storage ownership and permissions locally. This applies to both
 Settings and ordinary CLI runs, even after a successful version check. A definite
 failure may offer an explicit retry after a fresh successful check, without hiding
 the failure line. A CLI installer timeout remains unknown and blocks Settings

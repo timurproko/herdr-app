@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import vm from 'node:vm';
 import {build} from '../tools/build.mjs';
 import {seedPaletteSdk,mockPaletteExecutable} from './support/palette-host.mjs';
@@ -10,7 +11,11 @@ import {restoreStartupFrames} from '../tools/runtime/startup-frames.mjs';
 import {guardPaletteHome,inspectPaletteState,installPalettePolicy,removePalettePolicy} from '../tools/runtime/palette-policy.mjs';
 import {planBinding,reconcileBinding,planInstalledBinding,boundedLog,PALETTE_ACTION,PALETTE_SCOPE} from '../src/features/palette/binding.js';
 import {checkPaletteFacts,missingPaletteUi} from '../src/integration/herdr/palette-capabilities.js';
-const {output}=build(),temp=fs.mkdtempSync(path.resolve('.artifacts/palette-persistence-'));
+// Rollback also exercises protected Trello public payload; like a real install,
+// the disposable app home must stay outside a Git checkout.
+const {output}=build(),scratch=path.resolve(process.env.HERDR_TEST_OUTPUT_ROOT||process.env.RUNNER_TEMP||os.tmpdir());
+fs.mkdirSync(scratch,{recursive:true});
+const temp=fs.mkdtempSync(path.join(scratch,'palette-persistence-'));
 const restoreHost=mockPaletteExecutable(temp);
 const put=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
 const raw=file=>fs.existsSync(file)?fs.readFileSync(file,'utf8'):null;

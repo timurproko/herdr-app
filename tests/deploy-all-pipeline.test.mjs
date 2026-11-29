@@ -106,10 +106,10 @@ try {
     const inspected=updater.checkMain(home,{force:true,now:()=>receipt.at+100,run:()=>({code:0,stdout:`${commit}\trefs/heads/main\n`})});
     const shown=customizationRowState(updateProjection(inspected),{now:receipt.at+100});
     assert.equal(inspected.check.available,true);
-    assert.ok(shown.description.includes(updatePaths.result));
-    if(mode==='failed') { assert.match(shown.description,/Update failed:.*documented rollback/); assert.equal(shown.action,'launch','definite failure allows explicit retry only after fresh Check, without hiding failure'); }
+    assert.equal(inspected.details.kind,'result');assert.equal(inspected.details.path,updatePaths.result);assert.ok(fs.existsSync(updatePaths.result),'Failure diagnostics remain available privately');
+    if(mode==='failed') { assert.equal(shown.description,'Update failed: deployment failed: fixture installer failure.');assert.doesNotMatch(shown.description,/Recovery:|Log:|Details:|deploy-all-result\.json/); assert.equal(shown.action,'launch','definite failure allows explicit retry only after fresh Check, without hiding failure'); }
     else {
-      assert.equal(receipt.results[0].outcome,'unknown'); assert.match(shown.description,/Update outcome unknown: deployment timed out/); assert.equal(shown.action,'check');
+      assert.ok(shown.description.includes(updatePaths.result));assert.equal(receipt.results[0].outcome,'unknown'); assert.match(shown.description,/Update outcome unknown: deployment timed out/); assert.equal(shown.action,'check');
       let dispatched=0; await updater.launch(home,{spawn(){dispatched++;throw Error('must not launch');}}); assert.equal(dispatched,0,'tokenless CLI timeout cannot dispatch another Settings deployment');
     }
   }
