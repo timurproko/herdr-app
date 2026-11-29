@@ -153,7 +153,7 @@ for(const selected of ['open','closed'])for(const view of ['ordinary','coordinat
   h.setZoom(zoom);p.view=selected;if(view==='ordinary')ordinary();else coordinator();
   tree=render();const geometry=rowGeometry(tree,width,zoom,600),strip=find(tree,'git-views'),control=button(tree),b=geometry.get(control),s=geometry.get(strip);
   assert.equal(nodes(strip).filter(node=>node.attrs.id?.[0]==='git-disclosure').length,1);
-  assert.equal(b.width,24*zoom);assert.equal(b.height,24*zoom);assert.ok(Math.abs(s.x+s.width-b.x-b.width-4*zoom)<1e-6);
+  assert.equal(b.width,24*zoom);assert.equal(b.height,24*zoom);assert.ok(Math.abs(s.x+s.width-b.x-b.width-8*zoom)<1e-6);
   assert.ok(Math.abs(b.y+b.height/2-s.y-s.height/2)<1e-6);assert.equal(s.height,40*zoom);
   assert.equal(control.attrs.tab_index[0],0);assert.ok(control.attrs.focus);assert.equal(control.attrs.tooltip,undefined);
   assert.ok(nodes(control).some(node=>node.attrs?.asset?.[0]===`mods/custom-changes/sections-${p.foldedRepositories.collapsed?'collapsed':'expanded'}.svg`));

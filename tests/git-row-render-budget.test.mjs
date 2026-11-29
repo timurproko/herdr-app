@@ -11,12 +11,12 @@ function budget(result,mode,count) {
   // addition. Account for exactly its spacer/button/SVG; no blanket allowance.
   const strip=find(result.tree,'git-views'),chrome=strip?strip.kids.slice(2).flatMap(nodes):[];
   assert.equal(chrome.length,mode==='coordinator'?3:0,'Disclosure chrome is exactly one spacer, button and glyph, independent of mounted rows');
-  if(strip){assert.equal(strip.kids.length,4);assert.equal(strip.kids[3].attrs.id[0],'git-disclosure');assert.equal(strip.kids[3].attrs.size[0],24);assert.equal(strip.builderOperations,13,'Disclosure strip has exactly 13 builder operations, including the two chrome attachments');}
+  if(strip){assert.equal(strip.kids.length,4);assert.equal(strip.kids[3].attrs.id[0],'git-disclosure');assert.equal(strip.kids[3].attrs.size[0],24);assert.equal(strip.builderOperations,14,'Disclosure strip has exactly 14 builder operations (separate left and shared right padding), including the two chrome attachments');}
   const chromeOperations=chrome.reduce((sum,node)=>sum+(node.builderOperations??0),0);
   assert.equal(chromeOperations,mode==='coordinator'?29:0,'Disclosure chrome has exactly 29 subtree builder operations, independent of mounted rows');
   // The two strip.child calls attach the spacer and button; the button's own
   // child call attaching its SVG is already included in the 29-operation subtree sum.
-  const attachments=strip?2:0;
+  const attachments=strip?3:0; // Two child attachments plus the intentional fixed strip padding operation.
   assert.ok(result.operations-chromeOperations-attachments<=before.operations+2*result.mounted,`${mode}/${count}: tooltip policy adds only bounded decoration, not measurement subtrees`);
   assert.equal(result.elements-chrome.length,before.elements-result.mounted-(mode==='coordinator'?6:0),'PR-row element budget is unchanged after removing obsolete placeholders/tab badges and separately accounting for the fixed disclosure chrome');
   assert.equal(result.probes,before.probes,'No intrinsic probe is added to main\'s fit computation');

@@ -4,7 +4,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { U, slot, itemHover, statusBulb, menuSurface, chevron, menuHeading, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, sidebarDisclosure, subtleActionFill } from "./ui.js";
+import { U, TRAILING, trailingInset, slot, itemHover, statusBulb, menuSurface, chevron, menuHeading, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, sidebarDisclosure, subtleActionFill } from "./ui.js";
 import { programIcon } from './program-icon.js';
 import { sidebarScroll } from './sidebar-scroll.js';
 import { paneDirectory } from './directory.js';
@@ -391,7 +391,7 @@ export default class Agents extends View {
       };
       return h_flex()
         .id(g.id)
-        .w_full().pl(8).pr(0)
+        .w_full().pl(8).pr(trailingInset(U.insetControl,8))
         .rounded(U.radius)
         .h(U.row)
         .flex_none()
@@ -402,11 +402,11 @@ export default class Agents extends View {
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click(toggle)
         .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(g.label))
-        .child(h_flex().id(`agent-group-meta-${g.id}`).flex_none().gap(6).items_center()
+        .child(h_flex().id(`agent-group-meta-${g.id}`).flex_none().gap(TRAILING.gap).items_center()
           // Status styles have different margins (Done versus Working). Centre
           // them in one fixed rail before the three-digit count slot.
           .when(!open && !byPriority && top && top !== "idle", el => el.child(this.statusSlot(t, { status: top }, true).id(`agent-group-status-${g.id}`)))
-          .child(sidebarNumericSlot(t, `agent-count-${g.id}`, String(g.members.length), {trailingSize:24}))
+          .child(sidebarNumericSlot(t, `agent-count-${g.id}`, String(g.members.length), {centered:true}))
           .child(sidebarDisclosure(t, {id:`agent-group-fold-${g.id}`,open,label:`${open?'Collapse':'Expand'} ${g.label}`,onClick:toggle})
             .tab_index(0).focus(s=>s.bg(subtleActionFill(t)))
             .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();toggle(event,cx);}})));
@@ -423,8 +423,8 @@ export default class Agents extends View {
       .border_color(t.border)
       .text_size(U.font)
       .pt(U.gap)
-      .child(h_flex().id("ag-header").pl(collapsed ? 8 : 16).pr(collapsed ? 8 : 6).h(U.section).flex_none().items_center()
-        .when(collapsed, el => el.justify_center())
+      .child(h_flex().id("ag-header").pl(collapsed ? 8 : 16).pr(trailingInset(U.control)).h(U.section).flex_none().items_center()
+        .when(collapsed, el => el.justify_end())
         .when(!collapsed, el => el.justify_between().child(div().text_size(U.font).font_semibold().text_color(t.foreground).child("Agents")))
         .child(this.sortButton(t, sort)))
       .when(list.length === 0 && !collapsed, (el) =>

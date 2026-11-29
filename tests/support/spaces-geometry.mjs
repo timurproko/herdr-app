@@ -1,13 +1,13 @@
 // Real Spaces chrome/list/rows and shared UI; inert host and drag transport only.
 import {loadMod} from '../../tools/plugin-harness.mjs';
 import {element,svg,t} from './git-row.mjs';
-export async function spacesGeometryHarness() {
+export async function spacesGeometryHarness({ui='src/ui/ui.js',width=300,compact=false}={}) {
   const spaces=[{id:'coordinator',name:'Coordinator',machine:null},{id:'fleet',name:'Fleet',machine:null},{id:'ordinary',name:'Ordinary',machine:null}];
   const drag={view:null,control:e=>e,item:e=>e,sourceLayer:e=>e,surface:e=>e,guard:fn=>fn};
   const fail=()=>{throw Error('Geometry must not perform host actions');};
   const {Main}=await loadMod({mod:'custom-spaces',host:{spaces:()=>spaces,panes:()=>[],machines:()=>[],theme:()=>t,
-    props:()=>null,layout:()=>({}),shared:()=>undefined,run:fail,setShared:fail,openOverlay:fail,watchFolder:fail,settings:()=>({zoom:1})},
-    modules:{'main.js':'src/features/spaces/main.js','ui.js':'src/ui/ui.js','space-title.js':'src/ui/space-title.js',
+    props:()=>null,layout:()=>({id:'sidebar',size:{px:compact?44:width}}),shared:()=>undefined,run:fail,setShared:fail,openOverlay:fail,watchFolder:fail,settings:()=>({zoom:1})},
+    modules:{'main.js':'src/features/spaces/main.js','ui.js':ui,'space-title.js':'src/ui/space-title.js',
       'sidebar-scroll.js':'src/ui/sidebar-scroll.js','scroll-fade.js':{topFade:element,bottomFade:element},
       'gpui-kit':{View:class{},div:element,svg},
       'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{new:()=>element()},ScrollHandle:{}},

@@ -73,7 +73,7 @@ for(const machine of [null,'pc2'])for(const zoom of [1,1.3])for(const id of ['pa
  near(cancel.x+cancel.width/2,axis.x+axis.width/2,'Cancel replaces the chevron axis');
  const grouped=element().flex().flex_col().children(view.grouped(t,false)),header=rowGeometry(grouped,268,zoom).get(find(grouped,`machine-add-${machine??'local'}`));
  near(apply.x+apply.width/2,header.x+header.width/2,'Rename approve shares plus/count axis');
- near(cancel.width,24*zoom,'Shared action width');near(cancel.x-apply.x-apply.width,2*zoom,'Native tab action gap');near(apply.x-field.x-field.width,4*zoom,'Native tab input gap');
+ near(cancel.width,24*zoom,'Shared action width');near(cancel.x-apply.x-apply.width,4*zoom,'Shared trailing action gap');near(apply.x-field.x-field.width,4*zoom,'Native tab input gap');
  assert.equal(find(editing,`space-fold-${id}`),undefined);assert.equal(find(editing,`space-tag-${id}-crew-0`),undefined);view.rename=null;
 }
 // Ordinary worktree metadata and same-machine reorder are still native-order based.
@@ -108,8 +108,8 @@ for(const count of [1,2,3])for(const zoom of [1,1.3]) {
  view.connectedFolds().add(view.parentKey(record('parent')));const collapsed=row('parent'),boxes=rowGeometry(collapsed,268,zoom);
  const right=n=>{const b=boxes.get(n);return b.x+b.width;};
  assert.equal(find(collapsed,'space-count-parent').kids[0].kids[0],String(count));
- near(right(find(collapsed,'space-count-parent'))-12*zoom,230*zoom,'Count is centred on plus/approve axis');
- near(right(find(collapsed,'space-tag-parent-crew-0')),197*zoom,'Collapsed Crew matches Agents machine-label rail');
+ near(right(find(collapsed,'space-count-parent'))-12*zoom,228*zoom,'Count is centred on shared plus/approve axis');
+ near(right(find(collapsed,'space-tag-parent-crew-0')),195*zoom,'Collapsed Crew stays before the shared count/disclosure rail');
  view.connectedFolds().clear();
  for(let i=0;i<count;i++) {
   const rec=record(`child${i}`),tree=row(rec.w.id),boxes=rowGeometry(tree,268,zoom),branch=find(tree,`space-branch-${rec.w.id}`);

@@ -1,7 +1,7 @@
 // Custom skin: presentation-only clone of Herdr App 0.1.13's workspace-chrome.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { U, slot, interactionFill, menuSurface } from "./ui.js";
+import { U, TRAILING, trailingInset, slot, interactionFill, menuSurface } from "./ui.js";
 import { openSettings } from './settings-dialog.js';
 import { FOOTER_ITEMS, footerItems, footerVisible, moveFooter } from './sidebar-footer.js';
 import { enterCustom } from "./look.js";
@@ -179,8 +179,8 @@ export default class WorkspaceChrome extends View {
         .child(div().flex_1())
         .child(this.footerGroup('right', t));
     }
-    return h_flex().size_full().bg(t.chrome).pl(collapsed ? 0 : 16).pr(collapsed ? 0 : 8).gap(4).items_center().text_size(U.font)
-      .when(collapsed, el => el.justify_center())
+    return h_flex().size_full().bg(t.chrome).pl(collapsed ? 0 : 16).pr(trailingInset(U.control)).gap(TRAILING.gap).items_center().text_size(U.font)
+      .when(collapsed, el => el.justify_end())
       .when(window()?.platform === "macos" && !window()?.fullscreen && !collapsed, el => el.pl(76))
       .when(!collapsed, el => el.child(h_flex().flex_1().gap(8).items_center().child(image("frame/welcome/herdr.png").size(20).rounded(5)).child(div().font_medium().text_color(t.foreground).child("Herdr"))))
       .when(!collapsed, el => el.child(this.button("search", svg("mods/custom-workspace-chrome/search.svg").size(U.icon), () => run("mod.open", { name: "custom-picker" }))))

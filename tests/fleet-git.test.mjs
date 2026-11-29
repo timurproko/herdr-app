@@ -38,7 +38,7 @@ const modules={
  'webhooks.js':{GitWebhooks:class{sync(_cx,options){websocket=options;}stop(){}retryNow(){}}},'notices.js':{GitNotices:class{sync(_cx,{enabled,repository}){this.active=enabled;return enabled?noticeModes[repository]??null:null;}presentation(repos){if(!this.active)return null;const choices=[...new Set(repos)].filter(repo=>noticeModes[repo]==='repository');return {choices,key:JSON.stringify([this.force,noticeModes,choices])};}stop(){this.active=false;}retryNow(){this.force=(this.force??0)+1;}}},
 };
 host.exec=legacyTargetResponses(host.exec);
-const {Main,f,A,r,GitWebhooks,gitReads}=await loadMod({host,modules,globals:{URL,localStorage,Date:class extends Date{static now(){return now;}}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export * as f from "./plugins/crew/fleet.js";export * as A from "./aggregate.js";export * as r from "./plugins.js";export {GitWebhooks} from "./relay-consumer.js";export {gitReads} from "./pulls.js";'});
+const {Main,f,A,r,GitWebhooks,gitReads,trailingInset}=await loadMod({host,modules,globals:{URL,localStorage,Date:class extends Date{static now(){return now;}}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export * as f from "./plugins/crew/fleet.js";export * as A from "./aggregate.js";export * as r from "./plugins.js";export {GitWebhooks} from "./relay-consumer.js";export {gitReads} from "./pulls.js";export {trailingInset} from "./ui.js";'});
 consumerRegistry=r;
 ({r:lifecycle}=await loadMod({host,modules,globals:{Date:class extends Date{static now(){return now;}}},mod:'custom-spaces',entry:'export * as r from "./plugins.js";'}));
 // Crew PR 28's safe core caption must not invalidate its application sibling
@@ -171,7 +171,7 @@ const nameOnly=(repo,root=tree)=>{const row=header(repo,root);assert.equal(row.k
 const toggle=repo=>{header(repo).attrs.on_click[0]({},cx);tree=panel.render(cx);};
 assert.ok(find(tree,'task-repo-body-example/a'));assert.equal(header('b'),undefined,'Closed-only repository has no Open header');
 nameOnly('a');assert.equal(text(find(tree,'git-view-open')),'Open');assert.equal(text(find(tree,'git-view-closed')),'Closed');
-const aHeader=header('a');assert.equal(aHeader.attrs.h[0],28);assert.equal(aHeader.attrs.pr[0],3);assert.equal(aHeader.kids.at(-1).attrs.size[0],24);
+const aHeader=header('a');assert.equal(aHeader.attrs.h[0],28);assert.equal(aHeader.attrs.pr[0],trailingInset(24,7),'Repository header compensates its list gutter against the shared trailing column');assert.equal(aHeader.kids.at(-1).attrs.size[0],24);
 assert.match(aHeader.kids.at(-1).kids[0].attrs.asset[0],/chevron-down.svg$/);assert.equal(aHeader.attrs.accessibility_label[0],'Collapse example/a');
 let foldCalls=calls.length;const foldWrites=writes.length;
 toggle('a');assert.equal(find(tree,'pr-example/a#12'),undefined);assert.equal(header('b'),undefined);nameOnly('a');
