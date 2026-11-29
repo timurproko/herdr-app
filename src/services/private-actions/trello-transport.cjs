@@ -110,6 +110,9 @@ async function dispatch(home,destination,payload,register=()=>{},options={}){
    const global=await controller.apply(home,payload,{...settings,isCurrent,onApply:()=>{globalAttempted=true;},listMachines:()=>machineList(options.spawnSync),dispatch:(h,d,p)=>dispatch(h,d,p,track,{...options,runtime,isCurrent})});
    result={version:1,ok:true,data:{global}};
   }else if(destination.machine!==null){
+   // Local staging errors are unbound: report them before Core capability/route
+   // discovery, without inventing evidence about the selected host's runtime.
+   installer.payload(runtime);
    const supported=(options.coreCapability??core.capability)(options.spawnSync);
    if(supported){
     result=await core.remote(home,destination,payload,track,{...options,...settings,isCurrent,machineAt,error,validBinding});

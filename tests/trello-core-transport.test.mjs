@@ -7,6 +7,15 @@ const key='FAKE_CORE_KEY_NOT_REAL',token='FAKE_CORE_TOKEN_NOT_REAL',binding={id:
 const machine={id:binding.id,session:'default',name:'pc2',target:'fixture-host',state:'connected'};
 try{
  const {output}=build(),runtime=path.join(root,'runtime');fs.cpSync(output,runtime,{recursive:true});fs.writeFileSync(path.join(runtime,'package.json'),'{"type":"module"}\n');
+ // A desktop staging failure is not evidence about the selected host. It must
+ // win over capability discovery, even when that discovery cannot supply proof.
+ const incomplete=path.join(root,'incomplete-runtime');fs.mkdirSync(path.join(incomplete,'lib/trello'),{recursive:true});fs.writeFileSync(path.join(incomplete,'lib/trello/cli.cjs'),'// incomplete local payload\n');
+ let stagingProbes=0,stagingSpawns=0;
+ const staging=await transport.dispatch(path.join(root,'staging-home'),{machine:'pc2'},{action:'runtime.probe'},()=>{},{runtime:incomplete,
+  spawnSync:()=>{stagingProbes++;return {status:0,stdout:JSON.stringify({machines:[machine]})};},
+  spawn:()=>{stagingSpawns++;throw Error('Incomplete local payload must not dispatch');}});
+ assert.equal(staging.ok,false);assert.equal(staging.error.code,'RUNTIME_MISSING');assert.equal(staging.data,undefined);
+ assert.equal(stagingProbes,0);assert.equal(stagingSpawns,0);
  let mode='normal',requests=[],children=0,lookups=0;
  const spawnSync=(_program,args)=>{
   if(args[0]==='schema')return {status:0,stdout:JSON.stringify({methods:[{name:'machine.exec',params:[{name:'input'}]}]})};
