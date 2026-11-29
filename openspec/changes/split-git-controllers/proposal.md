@@ -2,7 +2,7 @@
 
 ## Why
 
-PR #120 delivered navigation retention, discovery waves and explicit frame identity capture, but deliberately left repository/selection ownership and read demand inside Git's roughly 2,100-line view. Complete that boundary as a Git-only refactor: drawing a frame must not advance controllers, and moving reads must not expose an idle Refresh frame during context changes.
+PR #120 delivered navigation retention, discovery waves and explicit frame identity capture, but deliberately left repository/selection ownership and read demand inside Git's roughly 2,100-line view. Complete that boundary as a Git-only refactor: drawing a frame must not advance controllers, and moving reads must not expose an idle Refresh frame during context changes. The approved native entry exception may only request one coalesced controller turn on identity mismatch; pure catch-up projection covers the frame until that turn publishes.
 
 ## What Changes
 
