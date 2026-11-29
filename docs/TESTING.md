@@ -1,5 +1,16 @@
 # Testing the repository split
 
+## Compact sidebar parity and machine folds
+
+`node --experimental-vm-modules tests/sidebar-compact-items.test.mjs` compares
+actual complete Spaces/Agents render trees at 100%/130%: identical compact highlight
+bounds, radius and panel-relative inset, selected/hover treatment and 1/2-digit
+agent content/focus targets. Both consume `sidebarCompactItem` in the shared UI kit.
+`spaces-new-hover` now tests that folding/expanding empty and populated local/remote
+machines hides/restores both plus and rows, retains connection guards and performs
+no creation or selection. `agents-dot-column` and `header-trailing-column` retain
+expanded metadata and shared-geometry mutation coverage.
+
 ## Completed PR agent controls
 
 `node --experimental-vm-modules tests/git-completed-agent.test.mjs` covers live

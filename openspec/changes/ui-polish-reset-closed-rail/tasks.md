@@ -21,9 +21,9 @@
 
 ## 4. Compact sidebar alignment and machine folding are consistent
 
-- [ ] 4.1 Add one shared compact highlight geometry definition in src/ui/ui.js and consume it from Spaces and Agents; real render-tree geometry tests must prove identical selected/hover bounds, radius and panel-relative inset at 100%/130%, including one-/two-digit agent content.
-- [ ] 4.2 Fold a compact machine's plus together with its space rows; event tests must cover local/remote and empty/populated machines, retained icon toggle, expansion restoration, existing connection guards and no space creation from folding.
-- [ ] 4.3 Run the focused compact geometry/folding tests plus relevant header-trailing-column, agents-dot-column and spaces-new-hover fixtures; document results and preserve expanded sidebar navigation, drag and context menu behavior before committing and pushing this outcome.
+- [x] 4.1 Add one shared compact highlight geometry definition in src/ui/ui.js and consume it from Spaces and Agents; real render-tree geometry tests must prove identical selected/hover bounds, radius and panel-relative inset at 100%/130%, including one-/two-digit agent content.
+- [x] 4.2 Fold a compact machine's plus together with its space rows; event tests must cover local/remote and empty/populated machines, retained icon toggle, expansion restoration, existing connection guards and no space creation from folding.
+- [x] 4.3 Run the focused compact geometry/folding tests plus relevant header-trailing-column, agents-dot-column and spaces-new-hover fixtures; document results and preserve expanded sidebar navigation, drag and context menu behavior before committing and pushing this outcome.
 
 ## 5. Manual Git Refresh reuses Usage feedback without disabling background refresh
 

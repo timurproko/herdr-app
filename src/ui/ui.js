@@ -13,6 +13,12 @@ export const U = Object.freeze({
   icon: 16, smallIcon: 14, tinyIcon: 12, statusSize: 7,
   font: 13, meta: 12, radius: 6, dialogRadius: 8, gap: 8, gutter: 12, descriptionGap: 4,
 });
+// Compact Spaces and Agents share a panel-relative hit/highlight shell.
+// The enclosing sidebar list has an 8px gutter; contents remain caller-owned.
+export function sidebarCompactItem(element) {
+  return element.w(U.control).h(U.control).self_end().mr(trailingInset(U.control,8))
+    .flex_none().items_center().justify_center().gap(2).rounded(U.radius);
+}
 const INLINE_RENAME_ACTION_GAP=TRAILING.gap;
 export const INLINE_RENAME = Object.freeze({gap:4, actionGap:INLINE_RENAME_ACTION_GAP, minFieldWidth:120,
   actionsWidth:2*U.insetControl+INLINE_RENAME_ACTION_GAP, labelGap:21});

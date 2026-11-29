@@ -30,6 +30,7 @@ function fixture(main = source) {
     spaces: () => hostSpaces, panes: () => [], machines: () => nativeMachines,
     layout: () => ({ id: 'sidebar', size: { px: width } }), settings: () => ({ zoom: 1 }),
     theme: () => theme, shared: () => undefined, props: () => ({}),
+    localStorage:{setItem(){}}, detailEvent:()=>true,
     pluginWorkspaceLinks: () => [], pluginSpaceTags: () => [], projectLinkedRows: rows => rows,
     displaySpace: space => space, spaceDirectory: () => ({}), reconcileSpaceColors() {}, syncSpaceRename() {},
     sidebarScroll: (_owner, id, _theme, children) => element().id(id).children(children),
@@ -126,7 +127,7 @@ for(const populated of [false,true])for(const folded of [false,true])for(const l
  assert.equal(find(tree,'space-new'),undefined);assert.equal(find(tree,'spaces-header'),undefined);
  for(const machine of remote?[null,'pc2']:[null]) {
   const key=machine??'local',head=find(tree,`machine-${key}`),plus=find(tree,`machine-new-${key}`),connected=!machine||state!=='disconnected';
-  assert.ok(head,`${state} always has a machine icon`);assert.equal(Boolean(plus),connected,'Creation availability matches the expanded header');
+  assert.ok(head,`${state} always has a machine icon`);assert.equal(Boolean(plus),connected&&!folded,'Compact creation follows machine folding and connection eligibility');
   if(plus) {
    const at=list.kids.indexOf(head);assert.equal(list.kids[at+1],plus,'One plus sits immediately below its own machine icon');
    assert.equal(list.kids.filter(n=>n.attrs.id?.[0]===`machine-new-${key}`).length,1,'Empty machines never duplicate the plus');
@@ -142,4 +143,14 @@ for(const populated of [false,true])for(const folded of [false,true])for(const l
   } else assert.equal(span,undefined,'Plus/loading/folded groups never masquerade as draggable space rows');
  }
 }
-console.log('PASS: per-machine compact creation across local-only/remote populated, empty, folded, loading and disconnected states; retained dim icons, geometry, routing, drag guards and corrected scroll spans');
+for(const populated of [false,true])for(const machine of [null,'pc2']) {
+ const f=fixture(),key=machine??'local',cx={stop_propagation(){},notify(){}};
+ f.setState({spaces:populated?[{id:'test',name:'Test',machine}]:[],machines:[{name:'pc2',state:'connected'}],layouts:[{name:'pc2',layout:'ready'}]});
+ let tree=f.render(true);assert.ok(find(tree,`machine-new-${key}`));
+ find(tree,`machine-${key}`).attrs.on_click[0]({},cx);tree=f.render(true);
+ assert.ok(find(tree,`machine-${key}`));assert.equal(find(tree,`machine-new-${key}`),undefined);assert.equal(find(tree,'space-test'),undefined);
+ assert.equal(f.calls.length,0,'Folding never creates or selects a space');
+ find(tree,`machine-${key}`).attrs.on_click[0]({},cx);tree=f.render(true);
+ assert.ok(find(tree,`machine-new-${key}`));assert.equal(Boolean(find(tree,'space-test')),populated);
+}
+console.log('PASS: per-machine compact creation hides/restores with empty/populated local/remote folding; dim icons, geometry, connection guards, routing and scroll spans retained');

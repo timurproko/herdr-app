@@ -7,7 +7,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { U, trailingInset, slot, itemHover, interactionFill, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, menuSurface, menuHeading, menuRow, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME } from "./ui.js";
+import { U, trailingInset, sidebarCompactItem, slot, itemHover, interactionFill, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, menuSurface, menuHeading, menuRow, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME } from "./ui.js";
 import { spaceTitle } from './space-title.js';
 import { sidebarScroll } from './sidebar-scroll.js';
 import { requestSpaceStart } from './space-actions.js';
@@ -420,7 +420,7 @@ export default class Spaces extends View {
         .role('button').accessibility_label(`New space on ${m ?? 'this computer'}`)
         .on_click(this.drag.guard(() => requestSpaceStart({ machine: m ?? "" })))
         .child(svg("mods/custom-workspace-chrome/plus.svg").size(12)).when(!collapsed, el => el.child("New space"));
-      if (collapsed) return [head, ...(connected ? [empty] : []), ...(folded ? [] : mine.length ? mine.map(draw) : loading(m) ? [loadingRow(m)] : [])];
+      if (collapsed) return [head, ...(folded ? [] : [...(connected ? [empty] : []), ...(mine.length ? mine.map(draw) : loading(m) ? [loadingRow(m)] : [])])];
       if (rebuilt) return [head];
       return [head, ...(folded ? [] : mine.length ? mine.map(draw) : [loading(m) ? loadingRow(m) : empty])];
   }
@@ -576,14 +576,8 @@ export default class Spaces extends View {
   }
 
   compact({ w, i, linked = false, block }, t) {
-    return this.drag.control(h_flex().relative()
+    return this.drag.control(sidebarCompactItem(h_flex().relative())
       .id(`space-${w.id}`)
-      .w(U.control).h(U.control).self_end().mr(trailingInset(U.control,8))
-      .flex_none()
-      .items_center()
-      .justify_center()
-      .gap(2)
-      .rounded(U.radius)
       .when(w.active, (el) => el.bg(t.selected)), {hover: s => s.bg(itemHover(t, w.active)), tooltip: w.directory || w.name})
       .on_click(this.drag.guard(() => run("space.select", { id: w.id })))
       .on_mouse_down("right", this.drag.guard((_e, cx) => { cx.stop_propagation(); this.menu(w); }))
