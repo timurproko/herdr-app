@@ -51,7 +51,7 @@ export function rollback(home,id,{fixture=false,shellOnly=false}={}) {
   const trelloJobs=jobs.filter(job=>job.rel&&trelloPayload(job.rel));
   if(trelloJobs.length)checkTrelloOutputs(trelloJobs.map(job=>job.file),homeOutputScope(home));
   const applyJob=job=>{
-   if(job.rel&&trelloPayload(job.rel)){if(job.before===null)removeTrelloOutput(job.file,homeOutputScope(home));else writeTrelloOutput(job.file,job.before,digest(job.actual),()=>{},homeOutputScope(home));return;}
+   if(job.rel&&trelloPayload(job.rel)){if(job.before===null)removeTrelloOutput(job.file,homeOutputScope(home),digest(job.actual));else writeTrelloOutput(job.file,job.before,digest(job.actual),()=>{},homeOutputScope(home));return;}
    if(job.before===null){if(fs.existsSync(job.file))fs.unlinkSync(job.file);}else put(job.file,job.before,digest(job.actual));
   };
   const assertPaletteRefresh=result=>{const palette=result?.frames?.palette;if(palette?.ok!==true||palette.status==='skipped'||palette.deferred||palette.status?.startsWith('retir'))throw Error('Palette rollback restored the prior opt-in but guarded refresh could not restore it; inspect current native provenance.');};

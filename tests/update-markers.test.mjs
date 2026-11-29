@@ -410,14 +410,14 @@ for (const destination of [undefined, 'privacy']) {
   const reopened = await mount('settings', { ...restartProps, overlay: 'o1', section: destination }); await settle();
   assert.equal(reopened.view.section, destination || 'look', 'a recent result cannot retarget a new opening'); retire(reopened);
 }
-for (const [state, expected] of [['partial', /some machines skipped or failed/], ['failed', /Update failed.*documented rollback/], ['unknown', /outcome unknown/]]) {
+for (const [state, expected] of [['partial', /some machines skipped or failed/], ['failed', /Update failed: fixture result\./], ['unknown', /outcome unknown/]]) {
   store.set(KEY, { ...running, resume }); next = { ...final, job: { ...final.job, state, error: 'fixture result' } };
   const result = await mount('settings', settings.props);
   assert.equal(result.view.section, 'updates'); assert.ok(rowButton(result).kids.includes('Updating…'));
   await settle();
   const customRow = nodes(result.tree).find(node => node.attrs.id?.[0]?.startsWith('st-row-herdr-custom'));
   const customText = text({ tree: customRow });
-  assert.match(customText, expected); assert.ok(!customText.includes('Up to date'), 'a current plugin sibling cannot mask Custom failure feedback');
+  assert.match(customText, expected);if(state==='failed')assert.doesNotMatch(customText,/Recovery:|Log:|Details:|documented rollback/); assert.ok(!customText.includes('Up to date'), 'a current plugin sibling cannot mask Custom failure feedback');
   retire(result);
 }
 store.set(KEY, { ...running, resume }); next = running;

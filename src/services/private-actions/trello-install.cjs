@@ -65,13 +65,13 @@ async function install(home,p,{bin=process.env.HERDR_TRELLO_BIN||path.join(requi
    for(const j of jobs){beforeCommit();if(hash(bytes(j.file))!==hash(j.before))reject('RUNTIME_CONFLICT');written.push(j);launchers.writeTrelloOutput(j.file,j.after,hash(j.before),beforeCommit,scope);}
    return written;
   }catch(e){
-   for(const j of written.reverse())if(hash(bytes(j.file))===hash(j.after)){if(j.before===null)launchers.removeTrelloOutput(j.file,scope);else launchers.writeTrelloOutput(j.file,j.before,hash(j.after),()=>{},scope);}
+   for(const j of written.reverse())if(hash(bytes(j.file))===hash(j.after)){if(j.before===null)launchers.removeTrelloOutput(j.file,scope,hash(j.after));else launchers.writeTrelloOutput(j.file,j.before,hash(j.after),()=>{},scope);}
    launchers.removeTrelloOutput(journal,scope);
    throw e;
   }
  };
  let written;
- try{launchers.prepareTrello(home,bin,targets);launchers.withLauncherLock(home,plan,false,apply=>{written=commit();try{beforeCommit();apply();}catch(e){for(const j of written.reverse())if(hash(bytes(j.file))===hash(j.after)){if(j.before===null)launchers.removeTrelloOutput(j.file,scope);else launchers.writeTrelloOutput(j.file,j.before,hash(j.after),()=>{},scope);}throw e;}});}
+ try{launchers.prepareTrello(home,bin,targets);launchers.withLauncherLock(home,plan,false,apply=>{written=commit();try{beforeCommit();apply();}catch(e){for(const j of written.reverse())if(hash(bytes(j.file))===hash(j.after)){if(j.before===null)launchers.removeTrelloOutput(j.file,scope,hash(j.after));else launchers.writeTrelloOutput(j.file,j.before,hash(j.after),()=>{},scope);}throw e;}});}
  catch(e){if(e.code==='EEXIST')reject('RUNTIME_BUSY');if(e.code==='STALE'||e.code?.startsWith('RUNTIME_'))throw e;if(/PATH/.test(e.message??''))reject('RUNTIME_PATH');reject('RUNTIME_CONFLICT');}
  return {runtime:'ready',installed:true,revision:p.revision};
 }
@@ -86,7 +86,7 @@ async function rollback(home) {
  launchers.withLauncherLock(home,saved.launchers,true,apply=>{
   for(const j of saved.files)if(hash(bytes(j.file))!==j.after)reject('RUNTIME_CONFLICT');
   launchers.checkTrelloOutputs([...saved.files.map(j=>j.file),journal],scope);apply();
-  for(const j of [...saved.files].reverse()){if(j.before===null)launchers.removeTrelloOutput(j.file,scope);else launchers.writeTrelloOutput(j.file,Buffer.from(j.before,'base64'),j.after,()=>{},scope);}
+  for(const j of [...saved.files].reverse()){if(j.before===null)launchers.removeTrelloOutput(j.file,scope,j.after);else launchers.writeTrelloOutput(j.file,Buffer.from(j.before,'base64'),j.after,()=>{},scope);}
   launchers.removeTrelloOutput(journal,scope);
  });
  return {rolledBack:true};

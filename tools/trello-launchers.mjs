@@ -79,7 +79,14 @@ export function writeTrelloOutput(file,bytes,expected=digest(null),beforeCommit=
     if(process.platform==='win32')credentials.security(file);
   }finally{if(fd!==undefined)fs.closeSync(fd);if(fs.existsSync(temp))fs.unlinkSync(temp);}
 }
-export function removeTrelloOutput(file,scope){checkTrelloOutput(file,false,scope);if(fs.existsSync(file))fs.unlinkSync(file);}
+export function removeTrelloOutput(file,scope,expected){
+  checkTrelloOutput(file,false,scope);
+  // Permission checks can yield to another writer. Recheck the caller's owned
+  // content snapshot after those checks, immediately before removing the path.
+  if(expected!==undefined&&digest(bytesAt(file))!==expected)throw Error('Concurrent Trello output edit.');
+  if(!fs.existsSync(file))return false;
+  fs.unlinkSync(file);return true;
+}
 const legacyNames = ['herdr-trello', 'herdr-trello.cmd', 'herdr-trello.ps1'];
 export const launcherNames = [...legacyNames, 'herdr-trello.exe'];
 export const defaultTrelloBin = () => process.env.HERDR_TRELLO_BIN || path.join(os.homedir(), '.local/bin');
@@ -221,7 +228,7 @@ export function acquireLauncherLock(home,plan,restore=false) {
         const expected=direction?[j.after,j.before]:[j.before];
         if(!expected.includes(actual?.toString('base64')??null))throw Error('Concurrent Trello launcher edit.');
         const scope=j.name?binOutputScope(plan.bin):homeOutputScope(home);
-        if(value===null){if(actual!==null)removeTrelloOutput(j.file,scope);}else {writeTrelloOutput(j.file,Buffer.from(value,'base64'),digest(actual),()=>{},scope);if(j.name==='herdr-trello'&&process.platform!=='win32')fs.chmodSync(j.file,0o755);}
+        if(value===null){if(actual!==null)removeTrelloOutput(j.file,scope,digest(actual));}else {writeTrelloOutput(j.file,Buffer.from(value,'base64'),digest(actual),()=>{},scope);if(j.name==='herdr-trello'&&process.platform!=='win32')fs.chmodSync(j.file,0o755);}
       }
     };
     return {apply,rollback:()=>apply(true),release(){if(active){active=false;fs.closeSync(fd);fs.unlinkSync(lock);}}};

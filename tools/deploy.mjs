@@ -184,7 +184,7 @@ export function deploy(root,home=defaultHome(),{adopt={},repair=true,sources=nul
       const written=[],scope=homeOutputScope(home);let launcherAttempted=false;
       try{
         for(const j of changed.filter(j=>trelloPayload(j.rel))){written.push(j);writeTrelloOutput(j.file,j.bytes,j.before,()=>{},scope);}
-        for(const j of stale.filter(j=>trelloPayload(j.rel))){written.push({...j,before:j.hash,bytes:null});removeTrelloOutput(j.file,scope);}
+        for(const j of stale.filter(j=>trelloPayload(j.rel))){if(removeTrelloOutput(j.file,scope,j.hash))written.push({...j,before:j.hash,bytes:null});}
         if(launchers.changed){launcherAttempted=true;applyTrello();}
       }catch{
         // Restore only our own published bytes through the same safe guards.
@@ -195,7 +195,7 @@ export function deploy(root,home=defaultHome(),{adopt={},repair=true,sources=nul
           const current=fs.existsSync(j.file)?fs.readFileSync(j.file):null;
           if(digest(current)===j.before)continue;
           if(digest(current)!==digest(j.bytes)){uncertain=true;continue;}
-          if(j.current===null)removeTrelloOutput(j.file,scope);else writeTrelloOutput(j.file,j.current,digest(current),()=>{},scope);
+          if(j.current===null)removeTrelloOutput(j.file,scope,digest(current));else writeTrelloOutput(j.file,j.current,digest(current),()=>{},scope);
         }catch{uncertain=true;}
         for(let i=jobs.length-1;i>=0;i--)if(trelloPayload(jobs[i].rel))jobs.splice(i,1);
         for(const rel of Object.keys(files))if(trelloPayload(rel))delete files[rel];
