@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import {prefs,resetTypes,resetChoiceGroups,resetSelectionKey} from '../src/plugins/usage/model.js';
+import {prefs,resetTypes,resetChoiceGroups,resetChoiceLabel,resetSelectionKey,automaticCandidate} from '../src/plugins/usage/model.js';
 const bridge=createRequire(import.meta.url)('../src/plugins/usage/mod/bridge.cjs');
 assert.equal(prefs().automaticReset,false);assert.deepEqual(prefs().resetSelections,[]);
 assert.equal(prefs({automaticReset:'true'}).automaticReset,false);
@@ -25,4 +25,25 @@ assert.equal(resetTypes({sourceId:'codex',account:{id:'codex'},report:{codexRese
 assert.deepEqual(codex.groups[0].covers,['session','weekly']);assert.deepEqual(codex.groups[2].covers,[]);
 assert.equal(resetChoiceGroups([entry])[0].groups[0].options.length,3);
 assert.deepEqual(resetChoiceGroups([{...entry,report:{status:'error',lastSuccessful:report}}]),[]);
-console.log('PASS: reset metadata, exact-account consent, unchecked defaults and grouped choices');
+for(const [name,label] of [
+ ['Full reset','Full reset'],['Limit reset','Limit reset'],['Fable reset','Fable reset'],
+ ['Overage_included reset','Included overage reset'],['overage_included_reset','Included overage reset'],
+ ['FUTURE_MODEL_reset','Future model reset'],['  new__TYPE  reset  ','New type reset'],
+ ['', 'Reset'],[undefined,'Reset'],[null,'Reset'],['constructor','Constructor'],
+])assert.equal(resetChoiceLabel(name),label);
+const overageReport=bridge.claudeReport({cedar_ember:{eligible:true,grants:[
+ {id:'overage',resets_left:1,clears:['seven_day_overage_included'],usable_now:true},
+]}});
+const overage={...entry,report:{...overageReport,windows:[{id:'model:overage_included',usedPct:99}]}};
+const before=structuredClone(overage),rawType=resetTypes(overage)[0];
+const [option]=resetChoiceGroups([overage])[0].groups[0].options;
+assert.equal(option.label,'Included overage reset');assert.equal(rawType.label,'Overage_included reset');
+assert.equal(option.key,resetSelectionKey(overage,rawType.id));assert.deepEqual(overage,before,'Formatting never mutates reports');
+assert.equal(automaticCandidate(overage,prefs({automaticReset:true})),null,'Readable names confer no consent');
+assert.equal(automaticCandidate(overage,prefs({automaticReset:true,resetSelections:[option.key]})).type.id,rawType.id);
+const unknown={...entry,sourceId:'codex',report:{status:'available',resetCredits:{applicable:1},windows:[{id:'weekly',usedPct:99}],
+ codexResets:{groups:[{...codex.groups[2],name:'FUTURE_MODEL_reset'}]}}};
+const unknownOption=resetChoiceGroups([unknown])[0].groups[0].options[0];
+assert.equal(unknownOption.label,'Future model reset');assert.equal(unknownOption.key,resetTypes(unknown)[0].key);
+assert.equal(automaticCandidate(unknown,prefs({automaticReset:true,resetSelections:[unknownOption.key]})),null,'A humanized unknown type still has no applicability');
+console.log('PASS: reset metadata, exact-account consent, readable choice labels and unchanged reset authority');

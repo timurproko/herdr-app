@@ -422,8 +422,9 @@ export function chevronSlot(t, direction, id = null) {
   return div().when(Boolean(id), el => el.id(id)).size(U.control).flex_none().flex().items_center().justify_center().text_color(t.muted)
     .child(svg(`mods/custom-workspace-chrome/chevron-${direction}.svg`).size(U.smallIcon));
 }
+// `keyboard` opts a header into Tab/Enter/Space; interactive trailing controls must consume their own events.
 export function collapsible(t, { id, title, open, onToggle, chevron: side = "start", trailing = null, label = null,
-  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1 }, body) {
+  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1, keyboard = false }, body) {
   const panel = fill ?? collapsiblePanel(t, on, tint);
   // A body slides open and shut when its height is known: given (Usage's Resets), or
   // `measured`, an object the caller keeps: the body is then laid out even while closed (in
@@ -439,6 +440,11 @@ export function collapsible(t, { id, title, open, onToggle, chevron: side = "sta
     .role("button").accessibility_label(label ?? `${open ? "Collapse" : "Expand"} ${title}`)
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .on_click(onToggle)
+    .when(keyboard, el => el.tab_index(0).focus(e => e.bg(raisedHover(t, open ? panel : on)))
+      .on_key_down((e, cx) => {
+        if (!['enter', 'space', ' '].includes(e.key)) return;
+        cx.stop_propagation(); onToggle(e, cx);
+      }))
     .when(side !== "end", el => el.child(arrow))
     .child(div().flex_1().min_w(0).truncate().text_size(U.font).text_color(t.foreground).child(title))
     .when(Boolean(trailing), el => el.child(trailing))
