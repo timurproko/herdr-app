@@ -20,23 +20,31 @@ Agent navigation within an already shown qualified repository SHALL retain the l
 - **THEN** incompatible rows cannot populate that destination
 - **AND** existing cold loading and authority checks apply without guessing identity from names, branches or task labels
 
-### Requirement: Bounded deduplicated Git transport admission
-Git read transports across customization consumers SHALL admit at most four active requests in total and retain at most 256 distinct queued requests. Identical qualified reads SHALL coalesce without sharing consumer authority. Superseded or disabled work SHALL not dispatch. Native capacity refusal SHALL preserve shown data; it SHALL NOT be treated as GitHub rate refusal or authorize uncertain action replay.
+### Requirement: One Git discovery lookup per folder
+Git SHALL use the shared execution admission unchanged and SHALL NOT add another admission queue. Repository discovery SHALL perform at most one config and canonical lookup per machine, normalized folder, routing fingerprint and generation, for every agent target kind.
 
-#### Scenario: Many due agents and simultaneous refresh
-- **WHEN** twenty or forty agents are due for repository discovery while root, page, footer or auxiliary reads are also due
-- **THEN** no more than four read transports start concurrently, including across duplicate mounted Git consumers
-- **AND** canonical discovery for the same machine, folder, route and generation is shared rather than started once per labelled agent
+#### Scenario: Many due agents in one repository
+- **WHEN** twenty or forty agents in the same machine and folder, with or without Crew pull request labels, are due for repository discovery
+- **THEN** one config and one canonical lookup are dispatched for that folder
+- **AND** each agent's association still requires fresh current authority before it is published
+
+### Requirement: Selection-first Git reads under shared admission
+A due discovery sweep SHALL hold at most two discovery reads in the shared execution admission per Git consumer at once. The selected agent's association read SHALL be submitted before any discovery sweep started by the same navigation. Refused, failed, timed-out or obsolete reads SHALL NOT replace the last coherent same-repository list.
+
+#### Scenario: Navigation during a large sweep
+- **WHEN** the person clicks a stage control to select another agent of the shown repository while discovery is due for many distinct worktrees
+- **THEN** the selected agent's footer read waits behind at most two Git discovery reads in the shared admission, plus demand from other mods
+- **AND** the shown list stays visible until that read resolves or fails
 
 #### Scenario: Host execution saturation
-- **WHEN** the host refuses a queued read before process start because its execution slots are occupied
-- **THEN** bounded read retry retains the last coherent same-repository list and existing feedback
+- **WHEN** the host refuses a queued Git read before process start because its execution slots are occupied
+- **THEN** the shared admission retries it silently and the last coherent same-repository list, paging and scroll remain
 - **AND** a timeout, failed transport or unknown submitted action cannot become automatic write or focus replay
 
-#### Scenario: Revoked queued and completed requests
-- **WHEN** a queued consumer becomes obsolete or a held read completes after a selection, provider identity or enable generation changes
-- **THEN** dispatch and publication require fresh current authority for each remaining consumer
-- **AND** abandoned ownership is retired without allowing a still-running transport to be counted as a free slot
+#### Scenario: Revoked waiting work
+- **WHEN** a discovery target waiting in Git's wave list or a queued read becomes obsolete because selection, provider identity, folding or enable generation changed
+- **THEN** it is dropped without dispatch and without taking a shared admission ticket
+- **AND** a held read that completes afterwards cannot publish or start follow-ups
 
 ### Requirement: Preserved UI during architectural extraction
 Internal UI extraction SHALL preserve existing geometry, colours, text, icons, controls, hover, focus, keyboard and pointer interaction, animations, settings and saved values. Visible differences between surfaces SHALL remain explicit variants unless separately approved. Native watchdog and genuine failure diagnostics SHALL remain intact.

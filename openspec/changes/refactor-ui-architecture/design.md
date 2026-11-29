@@ -2,9 +2,9 @@
 
 ## Context
 
-See `proposal.md` for scope and `docs/UI-ARCHITECTURE-REVIEW.md` for findings, baseline source/line evidence, native measurements, cross-panel inventory and the five-PR roadmap. This change implements only stage one after approval and the named prerequisite merges. The review baseline is main `5219874`; implementation's visual oracle must be the later merged prerequisite head.
+See `proposal.md` for scope and `docs/UI-ARCHITECTURE-REVIEW.md` for findings, baseline source/line evidence, native measurements, cross-panel inventory and the five-PR roadmap. This change implements only stage one after approval and the named prerequisite merges. The review baseline is main `5219874`, re-checked against `36f2766` (PRs 111-124); implementation's visual oracle must be the merged head on implementation day. PR 124 added the shared execution admission this design builds on.
 
-The existing `Publication`, bounded presentation memory, PR row builder, geometry caches, native handles, header kit and action checks are useful pieces. The issue is their ownership and orchestration: ordinary render repeatedly resolves selection and schedules reads, selection admission can mask an intact list, folder changes can reset it, and direct discovery commands have no total read budget.
+The existing `Publication`, bounded presentation memory, PR row builder, geometry caches, native handles, header kit and action checks are useful pieces. The issue is their ownership and orchestration: ordinary render repeatedly resolves selection and schedules reads, selection admission can mask an intact list, folder changes can reset it, and Git offers one discovery read per agent worktree that, under PR 124's FIFO admission, queues ahead of the selected agent's footer read.
 
 ## Goals / Non-Goals
 
@@ -13,10 +13,11 @@ The existing `Publication`, bounded presentation memory, PR row builder, geometr
 - Make repository state independent of selected-agent state and geometry; publish atomic immutable presentation.
 - Preserve the previous coherent same-qualified-repository list during association/root/page uncertainty and read refusal, committing only the final destination layout.
 - Make full ordinary/coordinator render cost bounded independently of unrelated agent population, with fresh dispatch/publication/action checks outside presentation.
-- Admit all Git read paths through one bounded deduplicated service across mounted copies; retain existing cadence, exact routing, cooldowns and diagnostics.
+- Keep Git's demand on PR 124's shared admission small and ordered: one discovery lookup per qualified folder, bounded background waves, selection reads first; retain existing cadence, exact routing, cooldowns, collapsed-group gating and diagnostics.
 
 **Non-Goals:**
 
+- No second admission queue and no change to `exec-admission.js` or its eight-slot limit.
 - No new UI framework, redesigned kit, layout/style/text/interaction change, preference migration, host patch or watchdog change.
 - No virtualization, guessed widths, extra per-row probes, cached native trees, new background polling or transcript-wide discovery.
 - No Files/Usage/Settings/Spaces rewrite in this PR. No secret payloads, private action replay or generic cross-plugin authority service.
@@ -33,15 +34,15 @@ Keep the last committed same-scope source layout while an association resolves, 
 
 Alternative rejected: extend click-motion retention as the cache. Its bounded animation lifetime, pointer geometry and cancellation semantics are intentionally different from repository lifetime.
 
-### 2. One transport admission service
+### 2. Shape Git demand before the shared admission
 
-All Git root/branch, config/canonical, page/detail/target, footer and notice/enrollment reads acquire one service's admission. At most four active total, one ordered mutable GitHub request per qualified repository, at most 256 distinct queued requests. Deduplicate identical in-flight requests and canonical discovery by qualified folder/fingerprint/generation. Prioritize explicit/selection work without starving background work. Obsolete consumers retire before dispatch; result fan-out validates each consumer afresh.
+PR 124 already gives every mod one cross-mod ledger: eight soft reservations, 256 waiting tickets, coalescing of identical in-flight reads, per-consumer retirement, silent capped retry on proven pre-start refusal and no action replay. Stage one uses it unchanged.
 
-The owner must cover duplicate mounted Git copies, using an ephemeral session channel and ownership/lease tokens rather than a module-local semaphore in each sandbox. Do not put promises, callbacks or PR inventories in persisted shared state. An owner-loss protocol cannot free an uncertain still-running transport; native Task/process completion or a bounded host execution result is the completion witness. Same-key replacement coalesces demand; saturation retains source presentation and exposes no new queue UI.
+AgentLinks deduplicates config/canonical discovery by machine, normalized cwd, effective routing fingerprint and generation for every target kind, removing the `crewPr` branch that skips the shared `folders` map. A due sweep keeps its targets in a Git-local list and submits at most two discovery reads to the shared admission at a time per Git consumer; targets that become obsolete while waiting in that list are dropped without taking a ticket. When a render both changes selection and makes a sweep due, the footer read is submitted first and the sweep waits until the selection resolves or fails. Root/branch, page, target and explicit Refresh reads are submitted directly as today.
 
-Reuse the existing exact outer pre-start capacity-refusal classifier, not substring matching on child stderr. Read-only retries use capped backoff and rejoin the queue; timeouts/transport exceptions/unknown action outcomes are not replay permission. Preserve separate GitHub rate cooldown, one-shot manual credit, request order and final-cache policies. Stage one reserves no slots against unmigrated readers or external clients; later stages adopt this same service, not another four slots each.
+A refused read is retried by PR 124; a timeout, failed transport or obsolete reply keeps the last coherent same-repository presentation. GitHub rate cooldowns, `GitReads` per-repository ordering, one-shot manual credit and PR 119's fold-gated admission are unchanged.
 
-Alternatives rejected: per-feature queues (total remains unbounded), increasing native capacity, serializing every operation (unnecessary latency), and turning execution saturation into GitHub cooldown.
+Alternatives rejected: a second Git queue (duplicates PR 124), raising the shared limit (moves contention to Core), a priority lane inside the shared admission (changes `host-execution` for every mod; offered to the person as a separate decision), and turning execution saturation into GitHub cooldown.
 
 ### 3. Pure cheap render from a committed snapshot
 
@@ -66,7 +67,7 @@ Use unchanged geometry/interaction tests plus new full-controller read/admission
 ## Risks / Trade-offs
 
 - **Stale presentation becomes stale authority** → independently validate each dispatch, result consumer and action after yields; tests revoke identity during held reads.
-- **Broker ownership leaks or duplicate admission across sandboxes** → duplicate-mount, owner-retirement and native Task-completion tests; do not free uncertain running work on an arbitrary timer.
+- **Waves delay discovery** → background labels may resolve a little later than today under load; selection and explicit reads wait less. Counted tests through the real admission prove both bounds.
 - **Holding layout shows a prior pin briefly** → retain the coherent source, not a falsely resolved destination; publish the final layout atomically and preserve existing acknowledgement/motion guards.
 - **More abstraction increases code** → each extracted owner replaces old mutable branches/helpers; no permanent old/new controller switch.
 - **Geometry extraction changes tooltips or scroll anchors** → retain native IDs/lifetimes and frozen probes; run unchanged size-change-only/zoom/anchor suites and paired native captures.
@@ -77,6 +78,6 @@ Use unchanged geometry/interaction tests plus new full-controller read/admission
 
 1. After approval and prerequisite merges, record the new exact baseline and reproduce both symptoms with the retained external drivers and targeted current fixtures.
 2. Extract repository/selection/publication ownership behind existing controller interfaces, with retained-source and stale-result tests/docs in the same outcome.
-3. Introduce the shared admission owner and migrate every Git read caller; delete bypass/duplicate discovery paths after measured single-flight/capacity tests pass.
+3. Add per-folder discovery deduplication, bounded waves and selection-first ordering on top of PR 124's admission; delete the `crewPr` per-agent discovery branch after counted tests through the real admission pass.
 4. Switch ordinary/coordinator rendering to prepared snapshots; remove old render orchestration/repeated projections and preserve row/geometry/action interfaces. Complete unchanged parity tests and the native matrix.
 5. Ship only this stage. Later component-kit/other-panel work gets independent PRs/plans using the review roadmap. Roll back a stage via its source/package commit; no saved-value/schema migration or runtime inventory needs undoing.
