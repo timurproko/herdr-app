@@ -462,7 +462,7 @@ Completed tasks from the verified coordinator's Crew home SHALL contribute valid
 - **AND** a still-working task with incomplete native membership remains unverified, and a still-live reported terminal must retain exact native membership
 
 ### Requirement: Truthful repository-scoped pull request read notices
-The coordinator Git overview SHALL render at most one actionable PR-read failure notice per repository section in the selected tab. Notices SHALL distinguish GitHub responses from transport unreachability. Rate-limit refusals and confirmed missing recorded task PRs SHALL produce no error UI. Missing task PRs SHALL have no row, hint or tooltip. Failures SHALL preserve healthy last-good rows and existing history eligibility.
+The coordinator Git overview SHALL render at most one actionable PR-read failure notice per repository in the selected tab. Transient remote/network failures and rate refusals SHALL remain quiet, retaining last-good presentation or cold Loading. Only genuine sign-in, missing CLI and access/not-found conditions SHALL produce immediate plain read notices. Confirmed missing task PRs SHALL remain absent without UI. No read notice SHALL echo raw tool output.
 
 #### Scenario: One live open PR and three finished merged PRs
 - **WHEN** a verified coordinator records one live Open or Draft PR and three finished-task Merged PRs in the same repository, each merged within 24 hours
@@ -471,7 +471,7 @@ The coordinator Git overview SHALL render at most one actionable PR-read failure
 
 #### Scenario: Failed refresh of known closed history
 - **WHEN** precise change evidence invalidates previously loaded historical Merged or Closed facts and replacement reads fail without confirming absence
-- **THEN** actionable failures produce no notice in Open and at most one scoped read-failure notice in Closed, while rate refusals remain quiet
+- **THEN** actionable failures produce no notice in Open and at most one scoped plain read notice in Closed, while transient failures and rate refusals remain quiet
 - **AND** last-good eligible rows and counts remain, while expired historical rows and their row-specific failures do not reappear
 
 #### Scenario: Historical failure before state is known
@@ -480,14 +480,14 @@ The coordinator Git overview SHALL render at most one actionable PR-read failure
 - **AND** no state, completion date or count is invented for the unread PR
 
 #### Scenario: GitHub answered with a refusal
-- **WHEN** GitHub answers a PR read with a genuine access, authentication or other actionable non-absence response failure rather than a rate-limit refusal
-- **THEN** the notice describes the failed read or relevant refusal instead of declaring GitHub unreachable
+- **WHEN** GitHub answers a PR read with a genuine access or authentication refusal rather than a rate limit or transient failure
+- **THEN** the notice uses short plain wording for the actionable condition rather than raw stderr or a GitHub outage claim
 - **AND** several failures in that repository still produce at most one notice in the applicable tab
 
 #### Scenario: Local process failure or timeout
-- **WHEN** the GitHub CLI cannot start, exits abnormally with empty stderr or exceeds its local command timeout
-- **THEN** the applicable repository section shows one transient read-failure notice offering Refresh to retry rather than asserting that GitHub is unreachable
-- **AND** last-good eligible PR facts survive and the existing bounded refresh path remains without a new polling or automatic retry loop
+- **WHEN** a Git read exceeds its local command timeout
+- **THEN** its last-good eligible PR facts remain or its cold first read stays Loading, with silent bounded retry rather than an immediate notice
+- **AND** a genuinely missing gh executable remains actionable, while unrelated abnormal local execution failures are logged and never mislabeled as GitHub outages or echoed verbatim
 
 #### Scenario: Current account cannot resolve the repository
 - **WHEN** GitHub explicitly refuses access to the repository or PR with the current login rather than establishing that the recorded PR is missing
@@ -495,14 +495,14 @@ The coordinator Git overview SHALL render at most one actionable PR-read failure
 - **AND** the panel does not switch the login or discard healthy rows
 
 #### Scenario: Genuine connectivity failure
-- **WHEN** applicable PR reads fail because the GitHub connection cannot be established or times out at the transport boundary
-- **THEN** the repository section shows one clear connectivity notice rather than one line per PR
-- **AND** other repositories' valid rows remain visible and no account switch or automatic enrollment occurs
+- **WHEN** applicable PR reads fail because the GitHub connection cannot be established, resets, ends unexpectedly or times out at the transport boundary
+- **THEN** last-good rows, counts and layout remain without an immediate error notice and cold first reads retain normal Loading
+- **AND** retries remain bounded and other repositories' valid rows remain visible without account switching or automatic enrollment
 
 #### Scenario: Partial recovery and folded sections
 - **WHEN** some failed reads recover or a repository section is folded
-- **THEN** recovered failures are removed from the summary without hiding remaining applicable failures
-- **AND** folding hides the single notice with that section's body, without new reads or changes to its counts
+- **THEN** recovered actionable failures are removed from the summary without hiding remaining applicable actionable failures
+- **AND** existing folding and selected-tab notice eligibility remain unchanged, with no folded-group retries or count changes caused by transient failure
 
 #### Scenario: Confirmed missing finished-task PR
 - **WHEN** GitHub authoritatively reports that an exact recorded historical-only task PR does not exist
@@ -729,9 +729,9 @@ Same-context refresh SHALL retain rows, pins and pagination until replacement is
 - **AND** replacement facts apply directly, preserving expanded webhook depth and resetting manual pagination only when the replacement page is ready
 
 #### Scenario: Transient root or PR read failure
-- **WHEN** a same-context Git-root probe or PR refresh fails without authoritative evidence of a changed or absent repository
-- **THEN** last-good rows remain visible with the appropriate failure notice rather than being cleared
-- **AND** later success replaces facts without a blank intermediate frame
+- **WHEN** a same-context Git-root probe or PR refresh fails transiently without authoritative evidence of a changed or absent repository
+- **THEN** last-good rows, pin, counts, pagination and association remain exactly as shown without an immediate failure notice
+- **AND** existing guarded retries resume normally on success without a blank intermediate frame or treating uncertainty as authoritative absence
 
 #### Scenario: Loading and fleet verification
 - **WHEN** the panel has unresolved first reads or the same coordinator home temporarily loses fresh verification
@@ -1171,7 +1171,7 @@ Ordinary and coordinator views SHALL reuse session-cached Closed/Merged PR facts
 - **AND** cached final coordinator history is session-bound rather than polled for external reopen or metadata changes; precise hints remain a separately scoped optional follow-up
 
 ### Requirement: Selected-tab batched Git refresh
-Ordinary Git refresh SHALL read only the selected tab's pages, refreshing pending numeric checks even with unchanged head/summary and reusing unchanged settled details. Cooldown retries SHALL re-evaluate current demand. Events and enrollment SHALL retain main's immediate lifecycle without debounce, inactive-window pause or deferred enrollment retries. Shown-open safety SHALL use 45 seconds while pending, otherwise existing 45/120-second cadences.
+Ordinary Git refresh SHALL read only the selected tab's pages, refreshing pending numeric checks even with unchanged head/summary and reusing unchanged settled details. Cooldown retries SHALL re-evaluate current demand. Events SHALL retain main's immediate lifecycle without debounce or inactive-window pause. Enrollment SHALL retain its configuration/Refresh triggers and reuse shared quiet recovery for transient failures. Shown-open safety SHALL retain existing 45/120-second cadences.
 
 #### Scenario: Open shown after Closed was visited
 - **WHEN** Open is shown and refresh, webhook or reconnect occurs after Closed rows have loaded
@@ -1191,7 +1191,7 @@ Ordinary Git refresh SHALL read only the selected tab's pages, refreshing pendin
 #### Scenario: Main event and window lifecycle
 - **WHEN** three repository events are separately dispatched inside two seconds to a shown panel, including an inactive window
 - **THEN** main's immediate event path invokes three repository-batched refreshes rather than one debounced refresh
-- **AND** enrollment remains main's per-repository configuration or explicit Refresh check, without a deferred retry timer
+- **AND** enrollment remains per-repository configuration or explicit Refresh work, with failed transient reads recovering through the shared quiet retry policy rather than an independent enrollment scheduler
 
 #### Scenario: Effective repository default changes
 - **WHEN** remote gh-resolved routing changes while remote URLs remain unchanged
@@ -2525,3 +2525,49 @@ Internal UI extraction SHALL preserve existing geometry, colours, text, icons, c
 - **WHEN** ordinary and coordinator Git are exercised at 100 and 130 percent with rich rows and growing agent populations
 - **THEN** complete construction, mounted counts and interruptions are reported separately from paint latency and measured against the unchanged watchdog and explicit render budget
 - **AND** passing existing geometry and interaction suites cannot substitute for full-controller native evidence or justify suppressing a genuine failure
+
+### Requirement: Shared transient Git read recovery
+Every Git panel read SHALL use one shared failure policy for transient GitHub server, rate and transport failures, retaining presentation and retrying silently with capped exponential backoff and jitter. Retry-After and quota reset deadlines SHALL be lower bounds on automatic retries. Existing execution admission, coalescing, visibility, disclosure and context guards SHALL remain authoritative; actions SHALL NOT be replayed.
+
+#### Scenario: GraphQL server incident
+- **WHEN** any pull list, targeted PR, count, check, discovery or association read receives "gh: Something went wrong while executing your query on 2026-11-29T07:50:03Z. Please include `D878:2B671B:14B16B3C:1F474793:6B0BD92A` when reporting this issue."
+- **THEN** no panel text, tooltip or toast contains that message or request ID, previously shown content remains and the read retries silently
+- **AND** a group that has never loaded remains in normal Loading without invented data or a red notice
+
+#### Scenario: Transport and HTTP failures
+- **WHEN** an eligible read receives HTTP 500, 502, 503 or 504, timeout, connection reset, DNS/network-unreachable failure or gh unexpected EOF
+- **THEN** shared classification produces quiet retry semantics rather than immediate error text or a negative repository/PR fact
+- **AND** retry delays grow exponentially with jitter to a sixty-second client cap, without holding an execution reservation during the wait
+
+#### Scenario: Rate timing
+- **WHEN** a read receives primary, secondary or abuse rate limiting with Retry-After or an absolute quota reset time
+- **THEN** no automatic retry starts before the latest applicable server deadline or the existing fifteen-minute rate floor
+- **AND** repeated failures extend shared cooldown without request fan-out, and the existing single explicit manual bypass remains bounded
+
+#### Scenario: Recovery and lifecycle retirement
+- **WHEN** a retry succeeds or its panel demand is hidden, disabled, folded or superseded
+- **THEN** success clears the applicable failure episode and publishes a coherent replacement; retired demand cannot dispatch or overwrite another context
+- **AND** an unrelated successful read cannot prematurely clear another failing read's episode, while equivalent live subscribers still share work
+
+#### Scenario: Association uncertainty
+- **WHEN** a footer, discovery or selected-PR association read fails transiently during same-repository navigation
+- **THEN** the previous coherent list and pin remain while existing guarded retry resolves the destination
+- **AND** failure is not published as an absent PR, null association or permission to focus an unverified agent
+
+### Requirement: Sanitized Git read feedback and private debug evidence
+Git read feedback SHALL never render raw command stderr, request IDs or arbitrary exception text. Only genuine sign-in, missing CLI and access/not-found conditions SHALL show immediate short plain notices. Complete failure text SHALL remain available only in a private local debug log, excluding credentials and successful response data. Shared diagnostics and ordinary episode logs SHALL remain sanitized; logging failure SHALL NOT affect recovery.
+
+#### Scenario: Actionable authentication failure
+- **WHEN** gh returns a real HTTP 401, bad credentials or not-logged-in failure
+- **THEN** the panel shows a short sign-in instruction, retaining known content without disguising the condition as an outage or endlessly retrying it
+- **AND** repository/account context remains truthful without credentials or raw tool output
+
+#### Scenario: Unknown error text and successful user data
+- **WHEN** an unrecognized read failure includes gh stderr, an exception or a request ID
+- **THEN** no raw fallback text is rendered, and the full failure is retained in private debug evidence rather than misclassified as proof of absence
+- **AND** successful PR titles or bodies quoting error text remain unchanged and cannot trigger retry classification
+
+#### Scenario: Prolonged outage
+- **WHEN** server or network retries fail continuously for at least five minutes in the current read scope
+- **THEN** at most one neutral "GitHub is not responding. Retrying." line is permitted without replacing last-good content or cold Loading
+- **AND** rate cooldown alone does not assert an outage; recovery removes the line and context replacement cannot inherit another scope's outage age
