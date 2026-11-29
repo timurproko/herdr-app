@@ -68,8 +68,12 @@ export class RepositoryDisclosure {
 
   save() {
     const raw = JSON.stringify({version: 1, collapsed: this.collapsed, exceptions: [...this.exceptions].sort()});
-    try { this.storage.setItem(DISCLOSURE_KEY, raw); } catch {}
-    // sync() observes a successful write next time, or retains the unsaved
-    // choice while storage remains unchanged. Legacy memory stays for rollback.
+    try {
+      this.storage.setItem(DISCLOSURE_KEY, raw);
+      // Acknowledge our own successful write now. Another view may restore the
+      // previous bytes before the next lifecycle sync (an otherwise lost ABA).
+      if(this.storage.getItem(DISCLOSURE_KEY)===raw)this.source=JSON.stringify([raw,this.storage.getItem(LEGACY_FOLDS_KEY)]);
+    } catch {}
+    // Refused writes retain unsaved memory; legacy data stays for rollback.
   }
 }

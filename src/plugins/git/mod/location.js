@@ -17,9 +17,14 @@ export function location(snapshot) {
   return liveLocation(snapshot);
 }
 registerPanelSource('changes', liveLocation);
-function liveLocation(snapshot) {
-  if(snapshot?.place)return snapshot.place;
-  const space = (snapshot?.groups??spaces()).find(s => s.active), f = focused(), all = snapshot?.all??panes();
+// Coordinator entry needs selected native identity, not the directories of its
+// owner/unrelated panes. This projection never grants read or action authority.
+export function entryLocation(snapshot) {return panelSource()??liveLocation(snapshot,false,false);}
+function liveLocation(snapshot,directory=true,cache=true) {
+  if(cache&&snapshot?.place)return snapshot.place;
+  const f=snapshot&&Object.hasOwn(snapshot,'focus')?snapshot.focus:focused();
+  if(snapshot)snapshot.focus=f;
+  const space = (snapshot?.groups??spaces()).find(s => s.active), all = snapshot?.all??panes();
   const selectedTab = space?.tabs?.find(t => t.active), tab = selectedTab?.id;
   const mine = all.filter(p => p.tab === tab);
   const matchingFocus = f && (!f.space || f.space === space?.id) && (!f.tab || f.tab === tab);
@@ -33,7 +38,7 @@ function liveLocation(snapshot) {
   const terminal = pane?.mod ? null : pane?.terminal ?? null;
   const on = terminal ? (terminal.includes('/') ? terminal.split('/')[0] : null) : space?.machine ?? null;
   const list = snapshot?.list??terminals();
-  const {cwd} = paneDirectory(pane, list, matchingFocus ? f : null);
+  const cwd=directory?paneDirectory(pane,list,matchingFocus?f:null).cwd:null;
   const app = pane?.app ?? list.find(t => t.address === terminal)?.report?.app ?? null;
   // Agents can switch worktrees internally while their parent shell stays on develop.
   // An explicitly PR-named tab is a stronger link than that shell's branch.
@@ -41,6 +46,6 @@ function liveLocation(snapshot) {
   // inherit the underlying tab's link when showing a different/peek terminal.
   const pullNumber = terminal && pane?.tab === tab ? namedPullNumber(selectedTab) : null;
   const place={cwd, on, terminal, space:space?.id, tab, pullNumber, app};
-  if(snapshot)snapshot.place=place;
+  if(snapshot&&cache)snapshot.place=place;
   return place;
 }

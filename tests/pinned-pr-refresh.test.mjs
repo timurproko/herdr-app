@@ -6,8 +6,10 @@ import fs from 'node:fs';
 import {kitModule,withKitUi} from './support/panel-kit.mjs';
 import vm from 'node:vm';
 import * as labelColors from '../src/plugins/git/mod/label-colors.js';
-import {Publication} from '../src/plugins/git/mod/presentations.js';
+import {Publication,PresentationMemory} from '../src/plugins/git/mod/presentations.js';
 import {PinSwap,PIN_SWAP_MS} from '../src/plugins/git/mod/pin-swap.js';
+import {nativePaintReceipts} from './support/git-paint-receipts.mjs';
+import {rowGeometry} from './support/git-row.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
 const pulls=await loadMod({host:{},modules:{'pulls.js':'src/plugins/git/mod/pulls.js'},entry:"export * from './pulls.js';"});
 function element() {
@@ -22,12 +24,12 @@ async function harness() {
   let shown=true,enabled=true;
   const place={cwd:'/repo',on:'pc2',terminal:'pc2/t1',app:'a1'},pending=[],tasks=[],timers=[],phases=[],opened=[];
   const context=vm.createContext({window:{paint_path:element},localStorage:{getItem:()=>null,setItem(){}}});
-  const host={layout:()=>({id:'panel',hidden:!shown,children:[{id:'panel-body',active:'changes'}]}),
+  const host={terminals:()=>[],layout:()=>({id:'panel',hidden:!shown,children:[{id:'panel-body',active:'changes'}]}),
     exec:(cmd,args,options)=>{({command:cmd,args,options}=githubInvocation(cmd,args,options));return new Promise(resolve=>pending.push({cmd,args,options,resolve}));},
     machines:()=>[{name:'pc2',layout:'ready'}],settings:()=>({zoom:1}),theme:()=>({dim:'dim'}),run(){},openOverlay:spec=>opened.push(spec),closeOverlay(){},props(){},notify(){},nextCommand(){},window(){},hc:async()=>({code:1})};
   const modules={
     './enrollment-picker.js':{EnrollmentPicker:class{}},
-    './presentations.js':{Publication},
+    './presentations.js':{Publication,PresentationMemory},
     './label-colors.js':labelColors,
     './aggregate.js':{AggregatePulls:class {sync(){return false;}stop(){}}},
     'gpui-kit':{View:class{},div:element,svg:element,PathBuilder:{fill:element},Background},'gpui-base':{h_flex:element,v_flex:element},
@@ -48,6 +50,9 @@ async function harness() {
   view.resetRepository();view.view='open';view.root='/repo';view.on=place.on;view.context=JSON.stringify([place.cwd,place.on]);
   view.repo={name:'owner/repo',owner:'owner'};view.agentPull=1;view.selection=JSON.stringify(place);view.agentResolved=JSON.stringify(place);
   view.pulls.open=[pulls.pullRow(raw(1)),pulls.pullRow(raw(2,running))];view.pulls.closed=null;
+  view.agentLinks={presentationSnapshot:()=>({all:[],list:[],groups:[],hosts:host.machines()}),related:()=>null,refresh(){}};
+  view.commitRepository();view.selectionOwner().commit(view.selectionInput());view.publishedEntryIdentity=view.captureInput().entryIdentity;
+  const receipts=nativePaintReceipts(tree=>rowGeometry(tree,390,1,600));
   const tick=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
   const event=async(repository='owner/repo')=>{view.queueWebhook({repository,event:'check_run'},cx);await tick();};
   const reply=async(stdout,code=0)=>{const c=pending.shift();assert.ok(c,'Expected read');
@@ -63,7 +68,7 @@ async function harness() {
     return c;};
   // Rendering chrome should not start unrelated agent/repository reads in these tests.
   view.syncAgent=()=>{};view.loadRelatedPull=()=>{};view.syncChecksFallback=()=>{};
-  return {view,cx,place,pending,tasks,timers,phases,opened,tick,event,reply,render:()=>{rendering=true;try{return view.render(cx);}finally{rendering=false;}},hide:()=>{shown=false;},disable:()=>{enabled=false;}};
+  return {view,cx,place,pending,tasks,timers,phases,opened,tick,event,reply,render:()=>{view.commitRepository();view.selectionOwner().commit(view.selectionInput());view.panelNotice=view.notices?.sync(cx,{enabled:shown,repository:view.repo?.name});rendering=true;let tree;try{tree=view.render(cx);}finally{rendering=false;}receipts(tree,cx);return tree;},hide:()=>{shown=false;},disable:()=>{enabled=false;}};
 }
 {
   const h=await harness(),v=h.view;

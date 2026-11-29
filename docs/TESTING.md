@@ -758,13 +758,115 @@ phases) and completion. It stops its own desktop and isolated Core in finally;
 inspect both screenshots and cleanup/error receipts. Controller-driven actions
 are not real pointer/keyboard or live-SSH proof. No installed app or PATH changes.
 
+## Git repository controller
+
+The owner-approved scope of PR #126 is the repository and selection boundary only.
+The lifecycle/builder/native follow-up and five failed extraction cases are recorded
+in [GIT-CONTROLLER-FOLLOWUP.md](GIT-CONTROLLER-FOLLOWUP.md), not pending tasks in that PR.
+Historical native controls are not current-head performance or parity acceptance.
+
+`node --experimental-vm-modules tests/git-repository-controller.test.mjs` drives
+independent repository owners with real root/page/read normalization and fake
+transport. It covers admission before dispatch, stale-folder refusal, independent
+inventories, retained immutable root/page/time/error/work values, shared loaded
+state/list values, controller-owned retiming and restored-row ownership, structural
+sharing, bounded-memory restore and collapsed-group silence. Existing entry,
+pagination, association, routing and cancellation fixtures remain the interaction
+oracles; this test is not proof of complete panel render purity.
+
+## Git controller entry adapter
+
+`node tests/git-entry-adapter.test.mjs` exercises the approved isolated render-entry
+wake primitive with inline spawn and the production repository-entry selector
+(rather than a separate prototype projection). Its render-contract guard allows only unchanged
+frame-recovery instrumentation and the identity-mismatch request; no synchronous
+controller/read/notify work is allowed. It requires duplicate coalescing, current identity at execution, immutable busy
+catch-up projection, same-folder painted pin/no-pin retention, incompatible-row
+withholding, close retirement and completion after only one render.
+
+`node tests/git-entry-projection.test.mjs` checks immutable seed rows/counts,
+shared row/pin identity, exact painted pin/no-pin, no-folder/machine isolation,
+cold subsets versus known empty pages, quiet folded unread groups, fresh related
+state across tabs and scoped authoritative absence. It has no host dependency.
+
+`node --experimental-vm-modules tests/git-entry-turn.test.mjs` exercises actual
+ordinary entry with an inert provider contribution: twelve content frames make
+one entry request plus the unchanged diagnostic checks, mutate no repository
+owner, and start no transport inline. A subsequent native identity change before
+the queued turn is honored. Actual completion hooks finish branch/canonical/page
+publication without another render or a test-driven controller tick. This is not
+the full ordinary/coordinator pure-consumer guard; that is explicitly deferred.
+`sidebar-refresh` and `git-render-recovery` remain interaction/diagnostic oracles
+matching current main, including upstream #135's Refresh updates. This refactor
+adds no edits to their current-main assertions.
+The packaged `git-location` fixture now checks cleared destination display plus
+unchanged source ownership before the turn, and recognizes valid automatic new-root
+reconciliation rather than mistaking it for a stale count request. Its association-only
+section keeps real catalog objects while isolating target hydration, which is covered
+by the actual entry/navigation tests. Prepared-frame right-edge fixtures explicitly
+publish their injected inventory, accepted native identity and cached notice value;
+all geometry counts, coordinates and mutation assertions remain unchanged.
+
+`node --experimental-vm-modules tests/git-provider-presentation.test.mjs` uses two
+real registry/Crew module copies and memory-only transport/storage. A passive
+batch consumes frozen captured collections with zero native enumerations, work,
+writes or witness registration. A completed token observed only by that display
+cannot authorize the consumer; the existing Spaces lifecycle must verify it.
+Prepared-native overrides and display-only contributions cannot grant live
+context, and a replacement owner cannot inherit the old scope.
+
+## Git selection publications and painted layout
+
+`node --experimental-vm-modules tests/git-selection-evidence.test.mjs` covers
+fresh accepted footer disagreement with discovery/history, authoritative null
+and measured-branch decisions, and actual panel pins at 100%/130%. It also keeps
+a fresh shown page independent of an incompatible unselected task seed while
+excluding that seed from fallback evidence.
+
+`node --experimental-vm-modules tests/git-selection-publication.test.mjs` uses the
+real independent selection owner with held footer transport. Old publications
+remain immutable through completion, same-address session replacement, canonical
+repository/enable revision changes, label remapping, finite deadline/retry and
+late replies. Cached branch hints do not mutate root facts. Pure precedence
+covers explicit tabs and shown-tab-first branch matches; unresolved old pins do
+not become read permission. The real session cache evicts beyond 256 entries.
+
+`node --experimental-vm-modules tests/git-painted-layout.test.mjs` discards a tree
+after constructing a different pin and proves the actual prior pin/no-pin (also a
+targeted-only #88) remains the source through held PR 99. Same-height no-pin row
+reordering versions the existing content observer activation and produces a real
+post-layout receipt. Painting cold Loading retires warm layout. Old receipts stay
+immutable at 100% and 130%. Same-size title/check/task replacements reactivate
+the existing native observer through publication revisions, preserve scroll and
+measurement owners, and remain displayed through unresolved navigation; discarded
+fact frames never enter the retained receipt.
+
+`node --experimental-vm-modules tests/git-selection-entry.test.mjs` drives the
+actual ordinary panel and both real owners through footer -> PR 99 -> success,
+quiet refusal, failure and scoped absence with source pin, no pin and targeted-only
+pin at both zooms. Mismatch frames mutate neither publication; completions advance
+without a second render; a retained #88 never becomes fresh read demand. Native
+session replacement at the same terminal address also triggers the entry wake.
+
+The row and packaged-location VMs deliver real content/Loading post-layout
+callbacks only after an accepted tree, on mount or changed size, through
+`support/git-paint-receipts.mjs`. They do not call a layout setter, advance a domain
+controller, or add another render. Prepared geometry fixtures explicitly publish
+their injected selection and repository facts; original geometry/probe/operation
+thresholds and assertions are unchanged. These are deterministic native-event
+simulations, not new native acceptance or paint-latency figures.
+
 ## Instant Git repository entry
 
 `node --experimental-vm-modules tests/git-entry-cache.test.mjs` uses production
 controller/aggregate renderers and held transport to sample the first worker frame,
 coordinator return and cross-machine cold entry. It covers bounded pure publication,
 task-section seed provenance, shared section chrome/header activity and no entry-driven
-pin or reorder. It does not use live GitHub, credentials, Core or agents. The existing
+pin or reorder. First-frame count/seed assertions consume the immutable display
+projection and additionally require the repository controller/publication to stay
+unrestored until its real queued turn. Page completion automatically reconciles a
+selected PR missing from page one without another render; a subsequent selection
+change rejects that held reply before the next worker's root begins. It does not use live GitHub, credentials, Core or agents. The existing
 inventory-presentation and paging suites remain guards for coherent warm replacement,
 quiet retry and cursor retention. Chip/robot motion remains owned by the existing
 click controller; direct entry does not start it.
@@ -1027,6 +1129,11 @@ and provider responses, including board/access/preparation and offline retained
 rights. Its runtime installer uses the real output hardening and also refuses a
 broad non-immediate ancestor grant through Core without ACL repair or a new
 journal. Its owner-store unit seam is still not private-store Windows ACL proof.
+The simulated in-process Core uses an explicit monotonic/timer clock so real
+PowerShell fixture work cannot accidentally consume its 55-second protocol budget.
+It retains all real ACL checks and subprocess limits, asserts every request's
+unchanged 55,000ms budget, tests transport settlement exactly at that deadline
+(with no replay), and independently rejects expired worker admission before writes.
 
 Opt in to real local-Core proof (never part of the hosted suite):
 `node tests/features/trello-core-proof.mjs --run --lifecycle --output ABSOLUTE_OUTSIDE_CHECKOUT_DIRECTORY`.
@@ -1871,6 +1978,14 @@ retain scoped totals, folding and remaining-row pin counts. These are synthetic
 boxes, not native pixels; the opt-in Git loading fixture supplies native screenshots.
 
 ## Stable Git row geometry
+
+The layout model memoizes natural subtree sizes by node and effective font/line
+height within a single layout call only. It never reuses geometry across native
+callbacks, tree mutations, widths or zooms. `tests/git-row-geometry-cache.test.mjs`
+compares every box, natural width and text receipt against the same uncached
+algorithm, including aliased subtrees under different styles and real row modes.
+This removes redundant traversal without reducing the existing geometry matrix
+or raising its 180-second hosted timeout.
 
 `node --experimental-vm-modules tests/git-row-geometry.test.mjs` resolves the actual
 shared row trees using a deterministic flex/absolute layout model with real `U`

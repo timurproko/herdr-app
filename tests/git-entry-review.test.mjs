@@ -34,15 +34,20 @@ const cases=[
   ['repository-return',async()=>{
     const h=await cachedHarness(),p=h.panel;
     p.agentLinks.cachedRepository=target=>target.cwd==='/repo'?'owner/repo':'owner/other';
+    const lookup=p.repositoryOwner().adapters.cachedRepository;
+    p.repositoryOwner().adapters.cachedRepository=(target,frame)=>{
+      if(target.cwd==='/other')assert.ok(p.aggregate.presentations.repository(null,'owner/repo'),'departing A must be remembered before B mapping is compared');
+      return lookup(target,frame);
+    };
     // Both destinations are already mapped; B even has its own warm section.
     const other=h.facts.pullRow({number:2,title:'Cached B',state:'OPEN',url:'https://github.com/owner/other/pull/2'},'owner');
     p.aggregate.presentations.set(JSON.stringify(['repository',null,'owner/other']),{
-      ...p.repositorySnapshot(),root:'/other',repo:{name:'owner/other'},pulls:{open:[other],closed:[]},counts:{open:1,closed:0},
+      ...p.repositoryOwner().snapshot(),root:'/other',repo:{name:'owner/other'},pulls:{open:[other],closed:[]},counts:{open:1,closed:0},
     });
     Object.assign(h.place,{cwd:'/other',space:'worker-b',terminal:'b',app:'codex'});
     const b=h.render(()=>p.renderPanel(h.cx));
-    assert.ok(p.aggregate.presentations.repository(null,'owner/repo'),'departing A must be remembered before B mapping is compared');
     assert.ok(find(b,'pr-2'));assert.equal(find(b,'pr-1'),undefined);await tick();
+    assert.ok(p.aggregate.presentations.repository(null,'owner/repo'),'The deferred turn remembers departing A before admitting B');
     Object.assign(h.place,{cwd:'/repo',space:'worker-a',terminal:'a'});
     const a=h.render(()=>p.renderPanel(h.cx));
     assert.ok(find(a,'pr-1'),'return to A restores its loaded rows in the first frame');
@@ -126,7 +131,7 @@ const cases=[
   ['warm-root-failure-unknown-association',async()=>{
     for(const failure of [{code:0,timed_out:true,stdout:''},{code:1,stderr:'failed'}])for(const savedRoot of ['/repo',null]){
       const h=await cachedHarness(),p=h.panel;delete p.agentLinks.cachedAssociation;
-      const saved=p.repositorySnapshot();saved.root=savedRoot;p.root=savedRoot;
+      const saved=p.repositoryOwner().snapshot();saved.root=savedRoot;p.root=savedRoot;
       p.aggregate.presentations.set(JSON.stringify(['repository',null,'owner/repo']),saved);
       Object.assign(h.place,{cwd:'/new-worktree',space:'worker-b',terminal:'unknown',app:'claude-code'});
       let tree=h.render(()=>p.renderPanel(h.cx));assert.ok(find(tree,'git-association-pending'));await tick();
@@ -139,7 +144,7 @@ const cases=[
   }],
   ['canonical-identity-replacement',async()=>{
     const h=await cachedHarness(),p=h.panel,linkCalls=[];let forgot=0;
-    const {AgentLinks}=await loadMod({host:{agents:()=>[],panes:()=>[],spaces:()=>[],terminals:()=>[],
+    const {AgentLinks}=await loadMod({host:{machines:()=>[],agents:()=>[],panes:()=>[],spaces:()=>[],terminals:()=>[],
       exec:(cmd,args,options)=>new Promise(resolve=>linkCalls.push({cmd,args,options,resolve}))},
       modules:{'agent-links.js':'src/plugins/git/mod/agent-links.js','location.js':{namedPullNumber:()=>null},'directory.js':{paneDirectory:()=>({cwd:'/new-worktree'})},
         'pulls.js':{localRead:(_exec,_key,options,run)=>run(options.current),quietRead:()=>false,retryRead(){},agentPullNumber:()=>null,REPO_ARGS:['repo','view'],repositoryRead:(exec,args,_repo,options)=>exec('gh',args,options)}},

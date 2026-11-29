@@ -700,8 +700,109 @@ approval, first implementation and the first requested-changes transition.
 
 ## Git repository entry presentation
 
-`plugins/git/mod/presentations.js` owns pure committed publication and the shared
-bounded entry memory used by the ordinary and coordinator adapters. The existing
+### Controller-split entry adapter contract
+
+The delivered two-owner boundary permits two effect categories at ordinary
+repository entry: unchanged frame-recovery instrumentation and one native entry wake.
+It does not claim whole-panel effect freedom; coordinator, row and geometry
+preparation retain their existing active paths. Instrumentation writes
+and clears attempted-frame/component/retry markers and registers one deferred
+incomplete-frame check arming the existing single 64ms retry; it is not controller
+work. The entry wake compares live folder/agent/machine/tab identity with the
+published context and records one coalesced controller-turn request on mismatch. `entry-adapter.js` implements this
+wake primitive. The ordinary panel now integrates it with an immutable
+`entry-projection.js` display: compatible canonical repository snapshots or admitted
+task subsets are selected from a frame-local copy of the bounded memory, without
+restoring the controller or changing the real cache.
+The requested turn yields before any controller access, read admission, IO,
+notice/retiming/provider demand or notification. Matching frames request nothing.
+A mismatched frame projects Refresh busy/disabled and withholds incompatible rows.
+Cached destination facts require the existing canonical name and provider scope,
+machine and generation; they are not permission to read. Unresolved same-folder
+association instead retains the actually painted list and exact pin/no-pin.
+Existing verified click-motion handoff is separate, not general cross-worktree
+retention. The projection is pure; complete builder purity is explicitly deferred
+outside this change (see [the follow-up handoff](GIT-CONTROLLER-FOLLOWUP.md)). The controller must finish reads/publication after a single mismatch
+render, without relying on a second render to advance demand. Neither a new poller
+nor changes to `sidebar-refresh` orchestration are permitted. `git-entry-adapter`
+covers the isolated wake/projection contract. `git-entry-turn` also exercises the
+actual ordinary panel: duplicate frames coalesce, queued work follows current
+native identity, repository owners cannot mutate in render, and completion hooks
+finish root/branch/canonical/page publication without a second render. Native
+completed-Task status also versions entry input when a busy lease survived its
+JavaScript finally; only the post-yield turn performs bounded abandoned-read
+recovery. Coordinator
+lifecycle preparation and complete ordinary/coordinator builder purity are
+outside the owner's approved repository/selection delivery.
+
+`plugins/git/mod/repository-controller.js` now owns ordinary repository state,
+root/branch IO, fact ordering and qualified reset/restore. `repository-pages.js`
+executes page/canonical/count reads under that owner's existing single-flight
+lease. The always-present `published` state includes cold/root/work/error facts; the
+coherent-list publication is absent until inventory is known. Both share the same
+owned value when loaded. `snapshot-values.js` copies/freezes newly owned records
+outside rendering; pure selectors only recognize those records for structural
+sharing. Controller-owned retiming adopts immutable rows too, so retained
+references cannot change after page, time/error or busy updates. Restore consumes facts but never restores another
+request's busy/error state as authority. Main retains used forwarding APIs for
+its active action/read/render integration; they own no duplicate state. Unused
+aliases and the superseded prototype catch-up helper have been removed. Existing
+coordinator/render-geometry preparation is deliberately retained, not an optional
+half-migrated implementation.
+Ordinary root/page/association/notice/check reconciliation now runs in lifecycle
+turns. Its narrow native-context capability adapter queues a successor after real
+async completions, without another transport queue or a new poller. This completes
+the approved two-owner scope, not the broader renderer/lifecycle separation.
+
+`selection-controller.js` independently owns selected/held association identity,
+label/cache/footer resolution, selected-PR intent and immutable publications. Its
+only repository input is scoped root/branch/verification facts: it owns no pages,
+cursors, counts or native geometry. Cached branch association stays a selection
+hint and never overwrites the repository owner's branch fact. A pure selector
+preserves label/footer, explicit-tab and shown-tab-first branch precedence. Once
+the qualified selection owner accepts a footer (including null and its branch
+decision), projection consumes that publication before any discovery/history hint.
+A retained pin is not unresolved targeted-read permission. Footer deadlines,
+queued forced demand, quiet retry and the existing 256-entry session history
+remain bounded. Native runtime/session, Crew PR and liveness hints invalidate
+same-address replacement without treating heartbeat timestamps as navigation.
+Every deferred guard resolves live selection, canonical repository and enable
+revision; no ambient render snapshot is used. Targeted read leases also capture
+selection identity and reject replacement before the next render.
+
+Ordinary entry and matching frames now compose repository and selection values
+through the pure projection. Repository publications also own related-PR facts,
+scoped absence/failure and defer state. `painted-layout.js` separately owns one
+immutable native post-layout receipt, sharing publisher-owned facts. Builders
+cannot commit it. The existing content observer's activation ID includes logical
+layout (existing measurement scope, tab, generation, pin and row order) and
+publisher-owned row/pin fact revisions. Same-height reorder and same-size title,
+check or task replacements therefore receive native acknowledgement before they
+can become retained facts. Revisions are assigned during value ownership, not
+while drawing. Parent scroll/measurement owners remain stable; no extra warm
+row/probe or measurement subtree is added. Cold association uses its existing wrapper's post-layout callback to
+retire the warm receipt. Discarded or interrupted trees deliver no receipt and
+cannot replace the actual source pin/no-pin. Receipt values are display-only,
+qualified by repository/context/tab/generation, and close rejects late callbacks.
+Domain reset does not pretend a different layout was painted. A verified motion
+handoff can rebase the identical visible receipt with its existing native content
+identity and scroll measurements intact; it does not remount the content. Complete geometry
+and coordinator preparation extraction are deferred to a fresh planned task.
+
+Provider identity input remains provider-owned. The registry's passive
+`pluginPullPresentations` batch reuses captured native collections and returns
+explicitly display-only contexts; it cannot record a verification witness, start
+work or publish state. Crew's passive path does not mutate pending/verified-token
+registries. Missing/ambiguous input refuses a task seed rather than inferring
+provider policy in Git. Live `pluginPullContext` rejects display-only contributions
+and the public Crew live API accepts no prepared-native override. Coordinator
+identity capture skips its irrelevant selected directory and filters exact task
+membership before resolving candidate directories; the existing one-capture
+native collection budget is unchanged. Deferred reads
+and actions continue to resolve live authority, independently of these values.
+
+`plugins/git/mod/presentations.js` owns the shared bounded entry memory and the
+coordinator's existing publication adapter. The existing
 coordinator warm-entry policy is shared with worker entry: restore a compatible
 section before IO, keep the native header activity while refreshing, publish
 coherent replacement in place, and reserve body Loading for cold data/identity.

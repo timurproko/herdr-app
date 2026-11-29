@@ -66,13 +66,13 @@ for(const incompatible of ['repository','folder','tab','closed-fact']) {
  p.syncAgent(h.cx);await tick();assert.equal(p.agentPull,1);paint(h);
  for(const number of [2,null,1]){value=number;p.agentAssociations.clear();p.refresh(h.cx);await tick();assert.equal(p.loading,false);assert.equal(p.agentPull,number);const tree=paint(h).tree;assert.equal(Boolean(find(tree,'active-pull')),number!==null);}
  assert.equal(reads,4,'Periodic/manual root refresh cannot discard forced footer demand');
- p.loading=true;p.syncAgent(h.cx,true);assert.ok(p.agentRefresh);p.loading=false;value=2;p.syncAgent(h.cx);await tick();assert.equal(p.agentPull,2);assert.equal(reads,5,'Explicit forced demand queued during loading is consumed afterward');
+ p.loading=true;p.syncAgent(h.cx,true);assert.ok(p.selectionOwner().refresh);p.loading=false;value=2;p.syncAgent(h.cx);await tick();assert.equal(p.agentPull,2);assert.equal(reads,5,'Explicit forced demand queued during loading is consumed afterward');
 }
 // Forced demand arriving during an existing footer read is consumed after it,
 // rather than being cleared by that older read's resolve path.
 {
  const reads=[],h=await rowHarness({host:{hc:()=>new Promise(resolve=>reads.push(resolve))}}),p=setup(h);Object.assign(h.place,{app:'claude-code'});h.cx.timer={after:()=>({cancel(){}})};
- p.syncAgent(h.cx);await tick();p.syncAgent(h.cx,true);assert.ok(p.agentRefresh);reads[0](footer(1));await tick();assert.equal(reads.length,2);assert.equal(p.agentPull,1);reads[1](footer(2));await tick();assert.equal(p.agentPull,2);assert.equal(p.agentRefresh,null);
+ p.syncAgent(h.cx);await tick();p.syncAgent(h.cx,true);assert.ok(p.selectionOwner().refresh);reads[0](footer(1));await tick();assert.equal(reads.length,2);assert.equal(p.agentPull,1);reads[1](footer(2));await tick();assert.equal(p.agentPull,2);assert.equal(p.selectionOwner().refresh,null);
 }
 // Unknown local failures stay debug-only; timeout/hung reads retain
 // the painted association and recover silently after their bounded deadline.

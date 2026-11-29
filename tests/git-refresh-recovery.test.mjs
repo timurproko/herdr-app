@@ -16,7 +16,7 @@ for(const state of ['open','closed']) {
   p.setView(state,cx);f.calls.length=0;await f.advance(70000);
   for(let i=0;i<4;i++){f.render();await f.drain();}
   assert.notEqual(p.pulls[state],null,`${state}: the sibling's manual supersession cannot strand a cold actionable retry`);
-  assert.equal(p.pulls[state].length,1);assert.equal(p.pullErrors[state],null);assert.equal(p.pullRechecks[state],null);
+  assert.equal(p.pulls[state].length,1);assert.equal(p.pullErrors[state],null);assert.equal(p.repositoryOwner().pullRechecks[state],null);
   assert.equal(f.calls.filter(call=>call.query.includes(`states:${queryState}`)).length,1,'Recovery issues one real first page without another Refresh or event');
 }
 console.log('PASS failed cold Open/Closed retries survive successful manual Refresh in the sibling tab, in both directions');
@@ -25,7 +25,7 @@ for(const invalidation of ['generation','context']) {
   const f=await fixture({coordinator:false});
   f.setFailure(call=>call.query.includes('states:[OPEN]')?{code:1,stderr:'HTTP 401: Bad credentials'}:null);
   for(let i=0;i<4;i++){f.render();await f.drain();}
-  assert.ok(f.p.pullRechecks.open);f.calls.length=0;f.setFailure(null);
+  assert.ok(f.p.repositoryOwner().pullRechecks.open);f.calls.length=0;f.setFailure(null);
   if(invalidation==='generation')f.setGeneration(1);else f.p.context='different-context';
   await f.advance(70000);
   assert.equal(f.calls.length,0,`${invalidation}: durable retry still rejects obsolete plugin generations and contexts`);

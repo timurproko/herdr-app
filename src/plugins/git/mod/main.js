@@ -8,11 +8,19 @@ import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
 import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
-import { exec, hc, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
+import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
+import * as placeModel from './location.js';
 import { AgentLinks } from './agent-links.js';
+import * as agentModel from './agent-links.js';
 import { AggregatePulls } from './aggregate.js';
-import { Publication } from './presentations.js';
+import { RepositoryController } from './repository-controller.js';
+import { SelectionController, selectionKey as agentKey, selectionTarget as qualifySelection } from './selection-controller.js';
+import { PresentationMemory } from './presentations.js';
+import { EntryAdapter, entryIdentity } from './entry-adapter.js';
+import { projectRepositoryEntry } from './entry-projection.js';
+import { PaintedLayout, layoutKey } from './painted-layout.js';
+import { framePart, recoverFrame } from './frame-recovery.js';
 import { GitWebhooks } from './webhooks.js';
 import { GitNotices } from './notices.js';
 import * as host from './host.js';
@@ -24,8 +32,9 @@ import { openSettings } from './settings-dialog.js';
 import { headerTool, contextMenu } from './panel-kit.js';
 import { changePanel } from './panel-state.js';
 import { sidebarPanelEnabled } from './plugins.js';
+import * as pluginRuntime from './plugins.js';
 import { sidebarTitle } from './sidebar-title.js';
-import { MANAGED_STAGES, stageLabels, REPO_ARGS, countArgs, parseCounts, agentPullNumber, pullError, pullFailure, PR_PAGE_SIZE, gitReads, localRead, repositoryRead, repositoryFailure, quietRead, retryRead, actionableRead, READ_RECHECK_INTERVAL, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, retimePull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, PullFactsOrder, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
+import { MANAGED_STAGES, stageLabels, countArgs, parseCounts, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
 
 const VIEWS = ['open', 'closed'];
 const VIEW_KEY = 'custom.git.view';
@@ -51,10 +60,246 @@ const machinesOf = f => f?.hosts ?? host.machines();
 const settingsOf = f => f?.settings ?? settings();
 const folderKey = ({cwd,on}) => JSON.stringify([cwd,on]);
 const key = f => folderKey(location(f));
-const agentKey = target => JSON.stringify(target);
 const ROOT_INTERRUPTED='Repository read interrupted; refresh to retry';
+const CONTROLLER_CONTEXT=Symbol('git.controller-context');
+const BASE_CONTEXT=Symbol('git.base-context');
 
 export default class Changes extends View {
+  constructor(...args){super(...args);this.entryAdapter=new EntryAdapter(cx=>this.controllerTurn(cx));this.repositoryOwner();this.selectionOwner();this.paintedLayout=new PaintedLayout();}
+  // Active view integration: existing orchestration/actions forward to the
+  // independent owners. These accessors hold no duplicate domain state.
+  repositoryOwner() {
+    return this.repositoryController??=new RepositoryController({
+      shown:()=>this.shown(),view:()=>this.view,
+      readEpoch:includeManual=>this.readEpoch(includeManual),refreshPending:()=>Boolean(this.refreshDemand),resumeRefresh:cx=>this.resumeRefresh(cx),
+      groupReadToken:(repo,sync)=>this.groupReadToken(repo,sync),
+      refreshPin:(cx,force)=>this.loadRelatedPull(cx,force),
+      flushWebhook:cx=>this.flushWebhook(cx),
+      cancelMotion:()=>this.pinMotion?.cancel(),
+      beforeRefresh:cx=>{this.syncDisclosure();this.recoverReadTasks();return this.syncAggregate(cx);},
+      presentationSource:()=>({memory:this.aggregate?.presentations,generation:this.aggregate?.presentationGeneration}),
+      sourceCurrent:source=>this.sourceCurrent(source),
+      cachedRepository:(target,frame)=>this.agentLinks?.cachedRepository?.(target,frame),
+      forgetRepository:target=>this.agentLinks?.forgetRepository?.(target),
+      resetRepository:options=>this.resetRepository(options),
+      syncSelection:(cx,force)=>this.syncAgent(cx,force),
+      retainsDestination:(target,context,repo)=>{const swap=this.pinMotion?.current;return Boolean(swap&&swap.target===target.terminal&&swap.folder===context&&swap.repo===repo);},
+      retainsRoot:(context,repo)=>this.pinMotion?.current?.context===context&&this.pinMotion.current.repo===repo,
+      enterContext:(target,context,retained)=>{
+        this.sectionEntry=Boolean(target.space);
+        if(retained){const swap=this.pinMotion.current;this.paintedLayout.rebase(swap.context,context,swap.repo);if(this.ordinaryScrollScope===swap.context)this.ordinaryScrollScope=context;this.pinMotion.rebase(context);this.selectionOwner().reset();}
+      },
+    });
+  }
+  selectionOwner() {
+    return this.selectionController??=new SelectionController({
+      enabled:()=>sidebarPanelEnabled('changes'),shown:()=>this.shown(),
+      input:frame=>this.selectionInput(frame),current:()=>this.selectionInput(undefined,false),manualRead:()=>this.manualRead,
+      refreshPending:()=>Boolean(this.refreshDemand),resumeRefresh:cx=>this.resumeRefresh(cx),
+    });
+  }
+  selectedTarget(frame) {return qualifySelection(location(frame),frame?.list??host.terminals());}
+  selectionInput(frame,hints=true) {
+    const owner=this.repositoryOwner(),target=this.selectedTarget(frame),repository=owner.repo?.name;
+    return {target,context:owner.context,repository,generation:this.readEpoch(false),epoch:this.readEpoch(),root:owner.root,
+      loading:owner.loading,error:owner.error,rootPending:owner.rootPending(),branch:owner.branch,
+      labelled:hints&&repository?this.agentLinks?.pullNumber?.(target.terminal,repository,frame):null,
+      cached:hints&&repository?this.agentLinks?.cachedAssociation?.(target,repository,frame):null};
+  }
+  get pullPresentation(){return this.paintedLayout?.value??null;}
+  set pullPresentation(value){(this.paintedLayout??=new PaintedLayout()).accept(value);}
+  get agentPull(){return this.selectionOwner().number;} set agentPull(value){this.selectionOwner().number=value;}
+  get selection(){return this.selectionOwner().identity;} set selection(value){this.selectionOwner().identity=value;}
+  get agentRequest(){return this.selectionOwner().request;} set agentRequest(value){this.selectionOwner().request=value;}
+  get agentResolved(){return this.selectionOwner().resolved;} set agentResolved(value){this.selectionOwner().resolved=value;}
+  get agentPending(){return this.selectionOwner().pending;} set agentPending(value){this.selectionOwner().pending=value;}
+  get agentFailure(){return this.selectionOwner().failure;} set agentFailure(value){this.selectionOwner().failure=value;}
+  get agentRetry(){return this.selectionOwner().retry;} set agentRetry(value){this.selectionOwner().retry=value;}
+  get agentAssociations(){return this.selectionOwner().history;} set agentAssociations(value){this.selectionOwner().history=value;}
+  get context(){return this.repositoryOwner().context;} set context(value){this.repositoryOwner().context=value;}
+  get on(){return this.repositoryOwner().on;} set on(value){this.repositoryOwner().on=value;}
+  get loading(){return this.repositoryOwner().loading;} set loading(value){const owner=this.repositoryOwner();owner.loading=value;owner.publishState();}
+  get rootRequest(){return this.repositoryOwner().rootRequest;} set rootRequest(value){this.repositoryOwner().rootRequest=value;}
+  get error(){return this.repositoryOwner().error;} set error(value){const owner=this.repositoryOwner();owner.error=value;owner.publishState();}
+  get root(){return this.repositoryOwner().root;} set root(value){const owner=this.repositoryOwner();owner.root=value;owner.publishState();}
+  get repo(){return this.repositoryOwner().repo;} set repo(value){const owner=this.repositoryOwner();owner.repo=value;owner.publishState();}
+  get counts(){return this.repositoryOwner().counts;} set counts(value){this.repositoryOwner().counts=value;}
+  get branch(){return this.repositoryOwner().branch;} set branch(value){this.repositoryOwner().branch=value;}
+  get pulls(){return this.repositoryOwner().pulls;} set pulls(value){this.repositoryOwner().pulls=value;}
+  get pullsAt(){return this.repositoryOwner().pullsAt;} set pullsAt(value){this.repositoryOwner().pullsAt=value;}
+  get pullDepth(){return this.repositoryOwner().pullDepth;} set pullDepth(value){this.repositoryOwner().pullDepth=value;}
+  get pages(){return this.repositoryOwner().pages;} set pages(value){this.repositoryOwner().pages=value;}
+  get pageError(){return this.repositoryOwner().pageError;} set pageError(value){this.repositoryOwner().pageError=value;}
+  get loadingState(){return this.repositoryOwner().loadingState;} set loadingState(value){this.repositoryOwner().loadingState=value;}
+  get appending(){return this.repositoryOwner().appending;} set appending(value){this.repositoryOwner().appending=value;}
+  get pullErrors(){return this.repositoryOwner().pullErrors;} set pullErrors(value){this.repositoryOwner().pullErrors=value;}
+  get pullError(){return this.repositoryOwner().pullError;} set pullError(value){const owner=this.repositoryOwner();owner.setPullError(this.view??'open',value);owner.publishState();}
+  get pullLoading(){return this.repositoryOwner().pullLoading;} set pullLoading(value){const owner=this.repositoryOwner();owner.pullLoading=value;owner.publishState();}
+  get pullRequest(){return this.repositoryOwner().pullRequest;} set pullRequest(value){this.repositoryOwner().pullRequest=value;}
+  get relatedKey(){return this.repositoryOwner().relatedKey;} set relatedKey(value){this.repositoryOwner().relatedKey=value;}
+  get relatedPull(){return this.repositoryOwner().relatedPull;} set relatedPull(value){this.repositoryOwner().relatedPull=value;}
+  get relatedRequest(){return this.repositoryOwner().relatedRequest;} set relatedRequest(value){const owner=this.repositoryOwner();owner.relatedRequest=value;owner.publishState();}
+  get relatedRetry(){return this.repositoryOwner().relatedRetry;} set relatedRetry(value){this.repositoryOwner().relatedRetry=value;}
+  get relatedAbsent(){return this.repositoryOwner().relatedAbsent;} set relatedAbsent(value){this.repositoryOwner().relatedAbsent=value;}
+  get relatedFailure(){return this.repositoryOwner().relatedFailure;} set relatedFailure(value){this.repositoryOwner().relatedFailure=value;}
+  get relatedDeferred(){return this.repositoryOwner().relatedDeferred;} set relatedDeferred(value){this.repositoryOwner().relatedDeferred=value;}
+  get entrySeed(){return this.repositoryOwner().entrySeed;} set entrySeed(value){this.repositoryOwner().entrySeed=value;}
+  get seedTabs(){return this.repositoryOwner().seedTabs;} set seedTabs(value){this.repositoryOwner().seedTabs=value;}
+  get entrySource(){return this.repositoryOwner().entrySource;} set entrySource(value){this.repositoryOwner().entrySource=value;}
+  get entryRefreshing(){return this.repositoryOwner().entryRefreshing;} set entryRefreshing(value){this.repositoryOwner().entryRefreshing=value;}
+  get entryAttempted(){return this.repositoryOwner().entryAttempted;} set entryAttempted(value){this.repositoryOwner().entryAttempted=value;}
+  get entryRootReady(){return this.repositoryOwner().entryRootReady;} set entryRootReady(value){this.repositoryOwner().entryRootReady=value;}
+  get entryVerify(){return this.repositoryOwner().entryVerify;} set entryVerify(value){this.repositoryOwner().entryVerify=value;}
+  get repositoryGeneration(){return this.repositoryOwner().repositoryGeneration;} set repositoryGeneration(value){this.repositoryOwner().repositoryGeneration=value;}
+  get repositoryPublication(){return this.repositoryOwner().repositoryPublication;} set repositoryPublication(value){this.repositoryOwner().repositoryPublication=value;}
+  get orphanReadRetries(){return this.repositoryOwner().orphanReadRetries;} set orphanReadRetries(value){this.repositoryOwner().orphanReadRetries=value;}
+  get rootRetryAuthorized(){return this.repositoryOwner().rootRetryAuthorized;} set rootRetryAuthorized(value){this.repositoryOwner().rootRetryAuthorized=value;}
+  get readWake(){return this.repositoryOwner().readWake;} set readWake(value){this.repositoryOwner().readWake=value;}
+  get manualRead(){return this.repositoryOwner().manualRead;} set manualRead(value){this.repositoryOwner().manualRead=value;}
+  get fallbackRequest(){return this.repositoryOwner().fallbackRequest;} set fallbackRequest(value){const owner=this.repositoryOwner();owner.fallbackRequest=value;owner.publishState();}
+  get webhookDirty(){return this.repositoryOwner().webhookDirty;} set webhookDirty(value){this.repositoryOwner().webhookDirty=value;}
+  get disclosureDemand(){return this.repositoryOwner().disclosureDemand;} set disclosureDemand(value){this.repositoryOwner().disclosureDemand=value;}
+  get factOrder(){return this.repositoryOwner().factOrder;} set factOrder(value){this.repositoryOwner().factOrder=value;}
+  get rootReadWake(){return this.repositoryOwner().rootReadWake;} set rootReadWake(value){this.repositoryOwner().rootReadWake=value;}
+  get rootDeferred(){return this.repositoryOwner().rootDeferred;} set rootDeferred(value){this.repositoryOwner().rootDeferred=value;}
+  get pullDeferrals(){return this.repositoryOwner().pullDeferrals;} set pullDeferrals(value){this.repositoryOwner().pullDeferrals=value;}
+  get checksReadDeferral(){return this.repositoryOwner().checksReadDeferral;} set checksReadDeferral(value){this.repositoryOwner().checksReadDeferral=value;}
+  get relatedReadDeferral(){return this.repositoryOwner().relatedReadDeferral;} set relatedReadDeferral(value){this.repositoryOwner().relatedReadDeferral=value;}
+  get readScopeSince(){return this.repositoryOwner().readScopeSince;} set readScopeSince(value){this.repositoryOwner().readScopeSince=value;}
+  get ciRevision(){return this.repositoryOwner().ciRevision;} set ciRevision(value){this.repositoryOwner().ciRevision=value;}
+
+  controllerContext(cx,admission=false) {
+    if(!cx)return cx;
+    if(cx[CONTROLLER_CONTEXT]&&!admission)return cx;
+    const base=cx[BASE_CONTEXT]??cx;
+    const wrap=handler=>next=>handler(this.controllerContext(next));
+    const timerHandler=handler=>{
+      const epoch=this.readEpoch(false),context=this.context;
+      return next=>{
+        const view=this.controllerContext(next);
+        // Let timer owners retire their own wake/lease even after navigation.
+        // Only their obsolete notification must not admit a new panel turn.
+        return handler({...view,notify:()=>{if(this.readEpoch(false)===epoch&&this.context===context)view.notify();}});
+      };
+    };
+    return {[CONTROLLER_CONTEXT]:true,[BASE_CONTEXT]:base,
+      notify:()=>{if(!admission&&this.entryAdapter.started)this.entryAdapter.request(base);return base.notify?.();},
+      spawn:typeof base.spawn==='function'?(handler,...options)=>base.spawn(wrap(handler),...options):undefined,
+      sleep:typeof base.sleep==='function'?ms=>base.sleep(ms):undefined,
+      timer:base.timer?{
+        after:(ms,handler,...options)=>base.timer.after(ms,timerHandler(handler),...options),
+        every:typeof base.timer.every==='function'?(ms,handler,...options)=>base.timer.every(ms,timerHandler(handler),...options):undefined,
+      }:undefined,
+    };
+  }
+
+  controllerTurn(cx) {
+    if(this.renderClosed)return;
+    this.recoverReadTasks();
+    const frame=this.captureInput({live:true}),next=this.controllerContext(cx,true);
+    this.resumeRefresh(next,false);this.syncMotionPreference(next,frame);this.syncDisclosure(next);
+    if(!sidebarPanelEnabled('changes')) {
+      this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();this.enrollmentPicker?.stop();this.selectionOwner().stop();
+      this.rootRequest=null;this.pullRequest=null;this.loading=false;this.pullLoading=false;this.resetRepository();this.context=null;
+    } else if(!this.syncAggregate(next,frame))this.prepareOrdinary(next,frame);
+    this.repositoryOwner().commit();this.publishedEntryIdentity=frame.entryIdentity;
+    cx.notify?.();
+    return this.rootRequest?.task;
+  }
+
+  prepareOrdinary(cx,frame) {
+    this.enrollmentPicker?.stop();
+    const mappedRepository=this.agentLinks?.cachedRepository?.(location(frame),frame);
+    if(this.repositoryGeneration!==undefined&&this.repositoryGeneration!==this.aggregate?.presentationGeneration
+      ||(this.entrySeed||Object.values(this.seedTabs??{}).some(Boolean))&&!this.sourceCurrent(this.entrySource)
+      ||key(frame)===this.context&&this.repo&&mappedRepository&&this.repo.name.toLowerCase()!==mappedRepository.toLowerCase()) {
+      this.resetRepository();this.rootRequest=null;this.loading=false;this.context=null;
+    }
+    if(key(frame)!==this.context||this.entryRefreshing&&!this.entryAttempted&&!this.entryRootReady&&!this.error&&!this.loading&&this.shown())this.refresh(cx,false,frame);
+    this.repositoryOwner().retime();
+    this.syncAgent(cx,false,frame);this.resumeDisclosure(cx);
+    if(this.shown()&&this.pullsDue(this.view))this.loadPulls(this.view,cx,false,false,false,frame);
+    this.loadRelatedPull(cx,false,frame);this.settleManualRefresh();this.syncWebhooks(cx);this.scheduleDiscovery(cx);
+    if(!this.shown())this.pinMotion?.cancel();
+    this.notices??=new GitNotices();this.panelNotice=this.notices.sync(cx,{enabled:this.shown(),repository:this.repo?.name,pending:Boolean(this.loading||(this.root&&!this.repo&&!this.pullError))});
+    this.syncChecksFallback(cx,frame);
+  }
+
+  captureInput({live=false}={}) {
+    const frame={...(this.agentLinks?.presentationSnapshot?.()??{})};
+    frame.settings=settings();frame.epoch=this.readEpoch();frame.providerEpoch=this.readEpoch(false);frame.noticeScope=this.notices?.configuration?.().scope;
+    frame.providerRevisions=pluginRuntime.pluginPullRevisions?.()??null;
+    const hint=placeModel.entryLocation?.(frame)??location(frame);
+    const parents=new Set([hint.space,this.repositoryOwner().published?.source?.parent,this.aggregate?.context?.parent]);
+    for(const saved of this.aggregate?.presentations?.values?.()??[]){parents.add(saved.parent);parents.add(saved.snapshot?.source?.parent);}
+    frame.pullPresentations=pluginRuntime.pluginPullPresentations?.([...parents].filter(parent=>typeof parent==='string'),{snapshot:frame});
+    const context=frame.pullPresentations?.[hint.space]??this.aggregate?.context;
+    const coordinator=frame.pullPresentations?frame.pullPresentations[hint.space]?.kind==='tasks':this.context?.startsWith('tasks:')&&(context?.parent??null)===(hint.space??null);
+    const target=live||!coordinator?location(frame):hint;frame.place=target;
+    if(frame.all&&frame.list&&frame.groups) {
+      const members=coordinator?new Set((context?.tasks??context?.links??[]).filter(task=>!task.historical).map(task=>task.terminal)):null;
+      frame.targets??=agentModel.agentTargets?.(frame,members?address=>members.has(address):undefined);
+      if(frame.targets)frame.targetMap??=new Map(frame.targets.map(target=>[target.address,target]));
+    }
+    // Native Task completion can skip JS finally. Observe only its terminal
+    // lease state here; the coalesced post-yield turn performs bounded recovery.
+    const endedReads=[Boolean(this.loading&&this.rootRequest?.task?.is_done?.()),Boolean(this.pullLoading&&this.pullRequest?.task?.is_done?.())];
+    frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([this.shown(),sidebarPanelEnabled('changes'),frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,this.selectedTarget(frame).incarnation,
+      frame.hosts?.map(m=>[m.name,m.layout]),frame.targets?.map(t=>t.key),frame.groups?.map(s=>[s.id,s.machine,s.tabs?.map(t=>[t.id,t.active,t.name])]),
+      frame.list?.map(t=>[t.address,t.state,t.labels?.['crew.kind'],t.labels?.['crew.pr'],t.labels?.['crew.round'],t.labels?.['crew.finding'],t.labels?.['crew.approved']])])});
+    return frame;
+  }
+
+  entryPresentation(frame=this.captureInput(),catchingUp=true) {
+    if(frame.entryProjection?.catchingUp===catchingUp)return frame.entryProjection;
+    const owner=this.repositoryOwner(),aggregate=this.aggregate,target=location(frame),scope=folderKey(target);
+    const memory=new PresentationMemory();
+    for(const [id,saved]of aggregate?.presentations??[])memory.set(id,saved);
+    if(aggregate?.context&&aggregate.published)memory.set(aggregate.context.scope,{scope:aggregate.context.scope,parent:aggregate.context.parent,machine:aggregate.context.machine,
+      providerGeneration:aggregate.context.presentationGeneration??0,entries:[...aggregate.entries],published:[...aggregate.published]});
+    const validGeneration=aggregate?.presentationGeneration===undefined||aggregate.presentationGeneration===JSON.stringify([frame.providerEpoch,aggregate.providerGeneration??0]);
+    const validSource=source=>{
+      const context=frame.pullPresentations?.[source?.parent];
+      return Boolean(context?.kind==='tasks'&&context.scope===source?.scope&&(context.machine??null)===(source.machine??null)&&(context.presentationGeneration??0)===(source.providerGeneration??0));
+    };
+    const state=owner.published,sourceValid=validSource(state?.source);
+    const seeded=tab=>state?.seedTabs?.[tab]??state?.seed;
+    // A fresh page does not depend on an unselected tab's old task seed.
+    // Incompatible seed rows must still be excluded from branch/pin fallback.
+    const current=validGeneration&&(!seeded(this.view)||sourceValid)?{...state,
+      pulls:Object.fromEntries(VIEWS.map(tab=>[tab,!seeded(tab)||sourceValid?state.pulls[tab]:null])),
+      committed:Boolean(owner.repositoryPublication.value)}:null;
+    // Project the same remember-before-restore order without touching the
+    // bounded controller cache. The real turn performs the actual transfer.
+    const published=owner.repositoryPublication.value;
+    if(validGeneration&&published?.root&&published.repo?.name&&!published.context?.startsWith('tasks:')&&published.generation===aggregate?.presentationGeneration)
+      memory.set(JSON.stringify(['repository',published.on??null,published.repo.name.toLowerCase()]),published);
+    const name=this.agentLinks?.cachedRepository?.(target,frame)??aggregate?.presentations?.name?.(target.cwd,target.on);
+    const saved=validGeneration?memory.repository(target.on,name,validSource):null;
+    const swap=this.pinMotion?.current;
+    const carry=Boolean(validGeneration&&current&&swap&&swap.folder===scope&&swap.target===target.terminal&&swap.repo===current.repo?.name);
+    const motion=carry&&(swap.snapshot.arrival||current.pulls?.[this.view]===null||current.pulls?.[this.view]?.some(pr=>pr.number===swap.number));
+    const handoff=carry?{motion,rows:swap.snapshot.rows,pinned:swap.snapshot.pinned}:null;
+    const repo=(current?.context===scope||carry?current:saved)?.repo?.name;
+    const labelled=repo?this.agentLinks?.pullNumber?.(target.terminal,repo,frame):null;
+    const cached=repo?this.agentLinks?.cachedAssociation?.(target,repo,frame):null;
+    const selected=this.selectedTarget(frame),footer=this.agentAssociations?.get(JSON.stringify([agentKey(selected),repo?.toLowerCase()]));
+    const footerFresh=footer&&Date.now()-footer.at<LOCAL_CONTEXT_TTL;
+    const selection=this.selectionOwner().published;
+    const resolved=selection?.key===agentKey(selected)&&selection.resolved===selection.key&&selection.context===scope
+      &&(selection.repository??null)===(repo??null)&&selection.generation===frame.providerEpoch;
+    const known=labelled!=null||Boolean(cached)||Boolean(footerFresh)||resolved||!['a1','claude-code'].includes(target.app)&&current?.context===scope&&Boolean(current.root)&&!current.work?.root&&(!current.entryVerify||current.entryRootReady);
+    // The qualified owner has already reconciled live evidence. Its accepted
+    // null/branch decision is authoritative too; discovery/history are hints
+    // only until that selection has a resolved publication.
+    const association=resolved?{known:true,number:selection.number,branch:selection.branch,error:this.associationError(frame)}
+      :{known,number:labelled??cached?.number??(footerFresh?footer.number:null),branch:cached?.branch??(current?.context===scope?current.branch:null),
+        error:this.associationError(frame)};
+    return frame.entryProjection=projectRepositoryEntry({target,view:this.view,current,context:validGeneration&&current?current.context:null,saved,association,previous:this.pullPresentation,related:current?.target?.pull,handoff,absentScope:current?.target?.absent,catchingUp,online:!target.on||Boolean(frame.hosts?.some(machine=>machine.name===target.on&&machine.layout==='ready')),
+      folded:Boolean(repo&&this.foldedRepositories?.has(repo))});
+  }
+  get presentation(){return this.entryPresentation();}
+
   init(_props, cx) {
     const menu = props()?.pullMenu;
     if (menu) {
@@ -63,7 +308,7 @@ export default class Changes extends View {
       this.menuHandle.focus();
       return;
     }
-    this.enableReadDiagnostics();
+    this.entryAdapter.start();this.enableReadDiagnostics();
     // Focus outlives render; the host forbids allocating handles in renderAggregate.
     this.enrollmentFocus = cx.focus_handle();
     this.headerHovered = false;
@@ -75,7 +320,8 @@ export default class Changes extends View {
     // Old installations may have remembered the retired Changes tab.
     if (view !== this.view) try { localStorage.setItem(VIEW_KEY, this.view); } catch {}
     this.resetRepository();
-    this.refresh(cx);
+    this.refresh(cx);this.syncMotionPreference(this.controllerContext(cx));
+    this.notices??=new GitNotices();this.panelNotice=this.notices.sync(this.controllerContext(cx),{enabled:this.shown(),repository:null,pending:true});
     cx.timer.every(LOCAL_CONTEXT_TTL, cx => {
       if (this.shown()) this.refresh(cx);
     });
@@ -95,8 +341,8 @@ export default class Changes extends View {
   }
 
   close() {
-    this.loadingLineState=null;
-    this.renderClosed=true;this.renderAttempt=null;this.agentPresentation=null;this.agentAssociations?.clear();this.agentRequest?.timeout?.cancel?.();this.agentRequest=null;this.agentRefresh=null;
+    this.loadingLineState=null;this.paintedLayout.close();
+    this.renderClosed=true;this.entryAdapter.close();this.renderAttempt=null;this.agentPresentation=null;this.selectionOwner().stop();
     this.checksFallback?.stop();this.factOrder?.reset();
     this.enrollmentPicker?.stop();this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();
     this.rootRequest=null;this.pullRequest=null;this.relatedRequest=null;
@@ -133,30 +379,13 @@ export default class Changes extends View {
     if(this.entryVerify){this.entryRefreshing=true;this.entryAttempted=false;}
     this.refresh(cx,notify);this.loadPulls(this.view,cx,true,notify);
   }
-  repositoryOnline(f) {if(!this.on)return true;try{return machinesOf(f).some(m=>m.name===this.on && m.layout==='ready');}catch{return false;}}
+  repositoryOnline(f) {return this.repositoryOwner().online(f);}
 
   // A restored root belongs to the cached presentation, not this destination.
-  entryRootPending() {return this.entryVerify && (this.loading || !this.entryRootReady);}
+  entryRootPending() {return this.repositoryOwner().rootPending();}
 
-  rememberRepository() {
-    const memory=this.aggregate?.presentations;
-    if(!memory || !this.repo || !this.root || this.context?.startsWith('tasks:') || this.repositoryGeneration!==this.aggregate.presentationGeneration)return;
-    const value=this.repositoryPublication?.value;
-    if(!value)return;
-    const id=JSON.stringify(['repository',this.on??null,this.repo.name.toLowerCase()]);
-    memory.set(id,value);memory.rememberFolder(this.entryCwd??this.root,this.on,this.repo.name);
-  }
-
-  repositorySnapshot() {
-    return {repository:true,on:this.on??null,root:this.root,repo:{...this.repo},seed:Boolean(this.entrySeed),seedTabs:{...this.seedTabs},
-      pulls:Object.fromEntries(VIEWS.map(state=>[state,this.pulls[state]?[...this.pulls[state]]:null])),counts:this.counts?{...this.counts}:null,
-      source:this.entrySource??null,pages:Object.fromEntries(VIEWS.map(state=>[state,{...this.pages[state]}])),pullDepth:{...this.pullDepth},pullsAt:{...this.pullsAt}};
-  }
-
-  commitRepository() {
-    this.repositoryPublication??=new Publication();
-    if(this.repo && VIEWS.some(state=>this.pulls[state]!==null))this.repositoryPublication.commit(this.repositorySnapshot());
-  }
+  rememberRepository() {this.repositoryOwner().remember();}
+  commitRepository() {return this.repositoryOwner().commit();}
 
   sourceCurrent(source) {
     if(!source?.parent)return false;
@@ -165,39 +394,13 @@ export default class Changes extends View {
       && (context.presentationGeneration??0)===(source.providerGeneration??0);
   }
 
-  restoreRepository(target,name) {
-    const saved=this.aggregate?.presentations?.repository?.(target.on,name,source=>this.sourceCurrent(source));
-    if(!saved)return;
-    this.root??=saved.root??null;this.repo={...saved.repo};this.counts=saved.counts?{...saved.counts}:null;
-    this.pulls=Object.fromEntries(VIEWS.map(state=>[state,saved.pulls[state]?.map(pr=>retimePull(pr))??null]));
-    if(saved.pages)this.pages=Object.fromEntries(VIEWS.map(state=>[state,{...saved.pages[state]}]));
-    if(saved.pullDepth)this.pullDepth={...saved.pullDepth};
-    this.pullsAt={...saved.pullsAt??{open:0,closed:0}};
-    this.entrySeed=Boolean(saved.seed);this.seedTabs={...saved.seedTabs??{open:Boolean(saved.seed),closed:Boolean(saved.seed)}};this.entrySource=saved.source??null;this.entryRefreshing=true;this.entryVerify=true;
-    this.repositoryPublication=new Publication(this.repositorySnapshot());
-  }
-
-  resetRepository({preserveRootRetry=false}={}) {
-    const retryingRoot=preserveRootRetry&&this.orphanReadRetries?.has('root');
-    this.orphanReadRetries=new Set(retryingRoot?['root']:[]);this.rootRetryAuthorized=false;
-    this.checksFallback?.stop();this.fallbackRequest=null;this.readWake=null;this.manualRead=null;this.refreshDemand=null;
-    this.factOrder ??= new PullFactsOrder();this.factOrder.reset();
-    this.ciRevision=(this.ciRevision??0)+1;
-    // Native size callbacks fire on size changes, not data resets. Keep the
-    // controller's geometry for these same element IDs across repository loads.
-    this.pinMotion ??= new PinSwap(); this.pinMotion.cancel();
-    this.pullPresentation = null; this.agentPress = null;
-    this.repositoryPublication=new Publication();this.entrySeed=false;this.seedTabs={open:false,closed:false};this.entrySource=null;this.entryRefreshing=false;this.entryAttempted=false;this.entryRootReady=false;this.entryVerify=false;
-    this.root = null; this.repo = null; this.counts = null; this.branch = null; this.agentPull = null;
-    this.pulls = { open: null, closed: null }; this.pullsAt = { open: 0, closed: 0 };this.pullDepth={open:0,closed:0};
-    this.pages = {open:{cursor:null,hasMore:false,expanded:false},closed:{cursor:null,hasMore:false,expanded:false}};
-    this.pageError = null; this.loadingState = null; this.appending = false; this.scrollMotion = null;
-    this.selection = null;this.agentRequest?.timeout?.cancel?.();this.agentRequest=null;this.agentResolved=null;this.agentPending=null;this.agentRefresh=null;this.agentFailure=null;this.agentRetry=null;this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;
-    this.pinKey = null; this.pinRevealed = true;
-    this.relatedKey = null; this.relatedPull = null; this.relatedRequest = null;this.relatedRetry=null;
-    this.webhooks?.stop(); this.webhookDirty = false;this.disclosureDemand=false;
-    this.pullDeferrals={};this.pullRechecks={};this.checksReadDeferral=null;this.relatedReadDeferral=null;this.readScopeSince=Date.now();this.rootDeferred=false;
-    this.pullErrors={open:null,closed:null};this.pullError = null; this.pullLoading = false; this.pullRequest = null;
+  resetRepository(options={}) {
+    this.repositoryOwner().reset(options);this.checksFallback?.stop();this.refreshDemand=null;
+    // Geometry outlives data resets: native size callbacks are changed-only.
+    this.pinMotion??=new PinSwap();this.pinMotion.cancel();
+    this.agentPress=null;this.scrollMotion=null;
+    this.selectionOwner().reset();
+    this.pinKey=null;this.pinRevealed=true;this.webhooks?.stop();
   }
 
   recoverReadTasks() {
@@ -219,95 +422,11 @@ export default class Changes extends View {
 
   settleManualRefresh() {
     const manual=this.manualRead,reads=gitReads(exec);if(!manual?.recovery)return;
-    if(!reads.manualCurrent(manual)) {reads.finishManual(manual,false);this.manualRead=null;return;}
-    if(manual.pageDone && !this.loading && !this.pullLoading && !this.agentRequest && !this.relatedRequest) {
-      reads.finishManual(manual);this.manualRead=null;
-    }
+    if(!reads.manualCurrent(manual)){reads.finishManual(manual,false);this.manualRead=null;return;}
+    if(manual.pageDone&&!this.loading&&!this.pullLoading&&!this.agentRequest&&!this.relatedRequest){reads.finishManual(manual);this.manualRead=null;}
   }
 
-  refresh(cx, notify = true, f) {
-    if (!sidebarPanelEnabled('changes')) return;
-    this.syncDisclosure();
-    this.recoverReadTasks();
-    if (this.syncAggregate(cx)) return;
-    const target = location(f), { cwd, on } = target, context = folderKey(target);
-    if (context !== this.context) {
-      // Invalidate before the busy guard: an old machine's slow request must
-      // neither keep its repo visible nor block resolving the new location.
-      const swap = this.pinMotion?.current;
-      const retained = swap && swap.target === target.terminal && swap.folder === context && swap.repo === this.repo?.name;
-      this.rememberRepository();
-      this.context = context; this.on = on; this.error = null;this.rootReadWake=null;this.orphanReadRetries?.clear();this.rootRetryAuthorized=false;
-      this.entryCwd=cwd;this.repositoryGeneration=this.aggregate?.presentationGeneration;
-      this.sectionEntry=Boolean(target.space);
-      this.rootRequest = null; this.loading = false;
-      if (retained) {
-        // The clicked link already verified this destination's repository.
-        // Retain rows across its worktree/folder refresh, but invalidate every
-        // old-folder request before accepting any new terminal or Git result.
-        // This is the same retained native list, not a new scroll owner.
-        if(this.ordinaryScrollScope===swap.context)this.ordinaryScrollScope=context;
-        this.pinMotion.rebase(context); this.root = null;this.factOrder.reset();
-        this.selection = null; this.agentRequest = null; this.agentResolved = null;
-        this.pullRequest = null; this.pullLoading = false;
-        this.relatedRequest = null; this.relatedKey = null; this.webhookDirty = false;
-      } else {
-        this.resetRepository();
-        const name=this.agentLinks?.cachedRepository?.(target,f)??this.aggregate?.presentations?.name?.(cwd,on);
-        this.restoreRepository(target,name);
-      }
-    }
-    if(this.refreshDemand?.context===context)return;
-    if(this.error===ROOT_INTERRUPTED&&!this.rootRetryAuthorized)return;
-    if (!this.shown() || !cwd || this.loading || this.rootReadWake?.readWake?.due>Date.now() || !this.repositoryOnline(f)) return;
-    // A UI refresh permits one root attempt, independently of GitHub rate credit.
-    this.rootRetryAuthorized=false;
-    const request = this.rootRequest = {},epoch=this.readEpoch(),manual=this.manualRead;
-    const current = () => this.shown() && this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.rootRequest === request && this.context === context && key() === context;
-    this.loading = true;
-    if (notify) cx.notify();
-    request.task=cx.spawn(async cx => {
-      let completed=false;
-      try {
-        await Promise.resolve(); // spawn may begin inline during render
-        if (!current()) return;
-        const top = await localRead(exec,'root',{cwd,on,current,manual},active=>exec('git', ['rev-parse', '--show-toplevel'], { cwd, on, timeout: 15000, read:true, current:active, coalesce:!this.manualRead?.fresh, sleep:ms=>cx.sleep(ms) }));
-        if (!current()) return;
-        const abnormal = top.timed_out || top.timedOut || top.signal || top.code < 0 || top.code >= 0x80000000;
-        const root = !abnormal && top.code === 0 ? top.stdout.trim() : null;
-        const absent = !abnormal && top.code === 128 && /(?:^|\n)fatal: not a git repository(?:[ (:]|$)/i.test(top.stderr ?? '');
-        // A timeout, failed spawn or unreadable mount is not proof that a known
-        // repository disappeared. Retain its rows until we have a real result.
-        if (!root && !absent) throw Error('Could not read repository; refresh to retry');
-        const retained = root && this.pinMotion?.current?.context === context && this.pinMotion.current.repo === this.repo?.name;
-        if (!root || (root !== this.root && !retained && !this.entryRefreshing)) {
-          if(!root) {this.aggregate?.presentations?.folders?.delete(folderKey(target));this.agentLinks?.forgetRepository?.(target);}
-          this.resetRepository({preserveRootRetry:true});
-        }
-        this.root = root;this.entryRootReady=Boolean(root);
-        this.error = root ? null : 'Not a git repository';
-        if (root) {
-          // Resolve in the terminal's live folder/worktree, not the space's
-          // launch folder. Detached HEAD has no related branch to highlight.
-          const head = await localRead(exec,'branch',{cwd,on,current,manual},active=>exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000, read:true, current:active, coalesce:!this.manualRead?.fresh, sleep:ms=>cx.sleep(ms) })).catch(error => {if(quietRead(error))throw error;return null;});
-          if (!current()) return;
-          if (head && !head.timed_out && !head.timedOut && !head.signal && [0,1].includes(head.code)) {
-            this.branch = head.code === 0 ? head.stdout.trim() || null : null;
-          } else this.error = 'Could not read branch; refresh to retry';
-        }
-        completed=!root || !this.error;
-      } catch (error) {
-        gitReads(exec).finishManual(manual,false);
-        if(current() && !error?.obsolete) {
-          this.rootReadWake??={};if(quietRead(error))this.rootDeferred=true;
-          if(!retryRead(this.rootReadWake,cx,error,view=>{if(this.context===context&&this.readEpoch()===epoch)this.refresh(view);}))this.error='Could not read repository; refresh to retry';
-        }
-      } finally { if (this.rootRequest === request) {
-        this.loading=false;
-        if(completed){this.rootDeferred=false;this.orphanReadRetries?.delete('root');if(this.root)this.syncAgent(cx,true);}
-      } this.resumeRefresh(cx);cx.notify(); }
-    });
-  }
+  refresh(cx,notify=true,frame) {this.repositoryOwner().refresh(this.controllerContext(cx,true),notify,frame);}
 
   syncAggregate(cx,snapshot) {
     this.aggregate ??= new AggregatePulls({shown:()=>this.shown(),readToken:(repo,sync)=>this.groupReadToken(repo,sync),presentationEpoch:()=>host.shared('custom.git.presentation-generation')??0,
@@ -317,7 +436,7 @@ export default class Changes extends View {
     const scope=`tasks:${this.aggregate.context.scope}`;
     if(this.context!==scope || this.aggregateGeneration!==this.aggregate.presentationGeneration) {
       this.rememberRepository();
-      this.resetRepository();this.rootRequest=null;this.loading=false;this.context=scope;this.aggregateGeneration=this.aggregate.presentationGeneration;
+      this.resetRepository();this.rootRequest=null;this.loading=false;this.context=scope;this.aggregateGeneration=this.aggregate.presentationGeneration;this.commitRepository();
     }
     this.syncTaskWebhooks(cx);
     return true;
@@ -325,63 +444,7 @@ export default class Changes extends View {
 
   // Only the session PR is agent-specific. Never discard repository rows,
   // pagination or in-flight GitHub requests just because focus moved.
-  syncAgent(cx, force = false, f) {
-    if (!sidebarPanelEnabled('changes') || this.refreshDemand) return;
-    const target = location(f), selection = agentKey(target), context = this.context,epoch=this.readEpoch();
-    force ||= this.agentRefresh?.selection===selection&&this.agentRefresh.context===context;
-    if (key(f) !== context || (!force && selection === this.selection && this.agentResolved===selection)) return;
-    if(force)this.agentRefresh={selection,context};
-    // A periodic read of the same agent must not invalidate its resolved pin
-    // or discard the targeted refresh that the same timer just started.
-    if (selection !== this.selection) this.agentResolved = null;
-    this.selection = selection;
-    // Canonical restored identity is enough for a known terminal PR label;
-    // waiting for the worktree root used to paint its unpinned list first.
-    const labelled=this.repo?this.agentLinks?.pullNumber?.(target.terminal,this.repo.name,f):null;
-    const resolve=(number,preserveQueued=false)=>{this.agentRequest?.timeout?.cancel?.();this.agentRequest=null;this.agentPull=number;this.agentResolved=selection;this.agentPending=null;if(!preserveQueued)this.agentRefresh=null;this.agentFailure=null;};
-    if(!target.cwd){resolve(null);return;}
-    if(labelled!=null) {resolve(labelled);return;}
-    const cached=this.repo?this.agentLinks?.cachedAssociation?.(target,this.repo.name,f):null;
-    if(!force&&cached){this.branch=cached.branch;resolve(cached.number);return;}
-    const footer=['a1','claude-code'].includes(target.app)&&target.terminal;
-    const associationKey=JSON.stringify([selection,this.repo?.name?.toLowerCase()]);
-    const saved=this.agentAssociations?.get(associationKey);
-    if(!force && saved && Date.now()-saved.at<LOCAL_CONTEXT_TTL){resolve(saved.number);return;}
-    if(selection!==this.agentResolved)this.agentPending=selection;
-    // Branch fallback is not known until this destination's root/branch read
-    // finishes. Unknown must not mean an authoritative unpinned layout.
-    if(this.error&&!this.loading)return;
-    if(!this.root || this.entryRootPending() || this.loading)return;
-    if(!footer){resolve(null);return;}
-    if(this.agentRequest?.selection===selection || !force&&this.agentRetry?.selection===selection&&this.agentRetry.until>Date.now())return;
-    const request = this.agentRequest = {selection},manual=this.manualRead;this.agentRefresh=null;
-    const failed=(error)=>{
-      if(this.readEpoch()!==epoch || this.agentRequest!==request || this.context!==context || agentKey(location())!==selection)return;
-      request.timeout?.cancel?.();this.agentRequest=null;this.agentPending=null;
-      gitReads(exec).finishManual(manual,false);
-      const deferred=gitReads(exec).defer(error??{timed_out:true},['footer',target.terminal],null,{cwd:target.cwd,on:target.on,local:true});
-      this.agentRetry={selection,until:deferred?.retryAt??Date.now()+LOCAL_CONTEXT_TTL};
-      if(deferred){this.agentPending=selection;retryRead(request,cx,deferred,view=>{if(this.readEpoch()===epoch&&this.context===context&&agentKey(location())===selection&&this.shown())this.syncAgent(view,true);});}
-      else {this.agentPending=selection;const message=pullError(error);this.agentFailure=message?{selection,message}:null;}
-    };
-    request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});
-    cx.spawn(async cx => {
-      try {
-        const screen = await localRead(exec,['footer',target.terminal],{cwd:target.cwd,on:target.on,manual,current:()=>this.readEpoch()===epoch&&this.shown()&&this.agentRequest===request&&this.context===context&&agentKey(location())===selection},active=>hc(['read', target.terminal, '--json', '--lines', '0'],{read:true,current:active,coalesce:!manual?.fresh,sleep:ms=>cx.sleep(ms),onWait:()=>request.timeout?.cancel?.(),onDispatch:()=>{request.timeout?.cancel?.();request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});}}));
-        if (!sidebarPanelEnabled('changes') || this.readEpoch()!==epoch || this.agentRequest !== request || this.context !== context || key() !== context || agentKey(location()) !== selection) return;
-        if(screen?.code!==0 || screen.timed_out || screen.timedOut || screen.signal){failed(screen);return;}
-        this.agentRetry=null;
-        const number=agentPullNumber(screen.stdout, target.app);
-        resolve(number,true);
-        this.agentAssociations??=new Map();this.agentAssociations.delete(associationKey);this.agentAssociations.set(associationKey,{number,at:Date.now()});
-        while(this.agentAssociations.size>256)this.agentAssociations.delete(this.agentAssociations.keys().next().value);
-      } catch(error) {if(!error?.obsolete)failed(error);} finally {
-        request.timeout?.cancel?.();if(this.agentRequest===request)this.agentRequest=null;
-        if(this.agentRefresh?.selection===agentKey(location())&&this.agentRefresh.context===this.context&&!this.loading)this.syncAgent(cx,true);
-        this.resumeRefresh(cx);cx.notify();
-      }
-    });
-  }
+  syncAgent(cx,force=false,frame) {if(this.refreshDemand)return;this.selectionOwner().sync(this.controllerContext(cx,true),force,frame);}
 
   setView(view, cx) {
     if (!VIEWS.includes(view) || view === this.view) return;
@@ -394,7 +457,7 @@ export default class Changes extends View {
     if(this.seedTabs?.[view]) {this.entryRefreshing=true;this.entryAttempted=false;}
     if(this.repo && this.pulls[view]!==null && !this.seedTabs?.[view])this.webhookDirty=true;
     try { localStorage.setItem(VIEW_KEY, view); } catch {}
-    cx.notify();
+    if(this.entryAdapter.started)this.controllerTurn(cx);else cx.notify();
   }
 
   // Only a shown Git panel talks to GitHub; a hidden stack child stays quiet.
@@ -404,168 +467,34 @@ export default class Changes extends View {
     return Boolean(panel && !panel.hidden && (!body || body.active === 'changes'));
   }
 
-  setPullError(state,message) {
-    this.pullErrors??={open:null,closed:null};this.pullErrors[state]=message;
-    this.pullError=this.pullErrors[this.view]??null;
-  }
+  setPullError(state,message) {this.repositoryOwner().setPullError(state,message);}
+  clearPullRead(state) {return this.repositoryOwner().clearPullRead(state);}
+  recheckPullRead(state,failure,cx,options) {return this.repositoryOwner().recheckPullRead(state,failure,this.controllerContext(cx,true),options);}
+  pullsDue(state) {return this.repositoryOwner().pullsDue(state);}
 
-  clearPullRead(state) {
-    this.pullDeferrals[state]=null;this.pullRechecks[state]=null;
-    if(this.pageError?.state===state)this.pageError=null;
-    this.setPullError(state,null);
-  }
+  loadPulls(state,cx,force=false,notify=true,append=false,frame) {return this.repositoryOwner().loadPulls(state,this.controllerContext(cx,true),force,notify,append,frame);}
 
-  recheckPullRead(state,failure,cx,{append=false,event=false}={}) {
-    if(!actionableRead(failure))return;
-    // Keep the actionable notice visible. Durable per-tab retry eligibility
-    // ignores manual supersession, but retains plugin generation/context guards.
-    // This is read-only demand, not credential repair or action replay.
-    const recheck=this.pullRechecks[state]={retryAt:Date.now()+READ_RECHECK_INTERVAL,context:this.context,epoch:this.readEpoch(false),append,event};
-    retryRead(recheck,cx,{quiet:true,retryAt:recheck.retryAt},view=>{
-      if(this.pullRechecks[state]!==recheck || recheck.context!==this.context || recheck.epoch!==this.readEpoch(false) || !this.shown() || !this.repositoryOnline() || this.view!==state)return;
-      if(event){this.webhookDirty=true;this.flushWebhook(view);}
-      else if(this.pullsDue(state))this.loadPulls(state,view,false,true,append);
-    });
-  }
-
-  pullsDue(state) {
-    if(this.refreshDemand)return false;
-    if(this.repo && !this.entryVerify && this.groupReadToken(this.repo.name)===null)return false;
-    const recheck=this.pullRechecks?.[state],due=recheck && recheck.context===this.context && recheck.epoch===this.readEpoch(false) && recheck.retryAt<=Date.now();
-    return Boolean(!(this.readWake?.due>Date.now()) && this.root && !this.pullLoading && !this.entryRootPending() && (this.entryRefreshing && !this.entryAttempted || this.pulls[state] === null && this.pullErrors?.[state]==null || due));
-  }
-
-  loadPulls(state, cx, force = false, notify = true, append = false, f) {
-    if (this.refreshDemand || !this.shown() || !this.repositoryOnline(f) || this.entryRootPending() || !VIEWS.includes(state) || !this.root || this.pullLoading || key(f) !== this.context || (!force && !this.pullsDue(state))) return;
-    if(!force && this.pulls[state]!==null && this.pullRechecks?.[state]?.event){if(state===this.view){this.webhookDirty=true;this.flushWebhook(cx);}return;}
-    if(!force && !append && this.pullRechecks?.[state]?.append)append=true;
-    if(this.repo && !this.entryVerify && this.groupReadToken(this.repo.name,true)===null) {if(force&&!append){if(this.manualRead)this.manualRead.pageDone=true;this.loadRelatedPull(cx,true);}return;}
-    const after = append ? this.pages[state].cursor : null;
-    if (append && (!this.pages[state].hasMore || !after || state !== this.view || !this.shown())) return;
-    const root = this.root, on = this.on, context = this.context;
-    const request = this.pullRequest = {state},read=this.factOrder.begin(),epoch=this.readEpoch(),manual=this.manualRead;
-    let repo=this.repo,repository=repo?.name,admission,group=false;
-    const current = () => (!group || admission!==null && admission===this.groupReadToken(repository,true)) && this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.pullRequest === request && this.root === root && this.context === context && key() === context && this.repo===repo && this.repo?.name===repository;
-    this.pullLoading = true; this.loadingState = state; this.appending = append; this.pageError = null;this.entryAttempted=true;
-    if (notify) cx.notify();
-    request.task=cx.spawn(async cx => {
-      try {
-        const gh = args => repositoryRead(exec, args, repository, { cwd: root, on, timeout: 30000, current:()=>current() && this.shown(), manual, fresh:Boolean(manual?.fresh) });
-        if (!repo || this.entryVerify) {
-          const r = await gh(REPO_ARGS);
-          if (!current()) return;
-          if (r.code !== 0 || r.timed_out || r.timedOut || r.signal) throw Object.assign(new Error('GitHub discovery failed'),r);
-          const value = JSON.parse(r.stdout || '{}');
-          if (!value?.nameWithOwner) throw Object.assign(new Error('GitHub repository unavailable'),{kind:'repository'});
-          if (!current()) return;
-          const mapped=this.agentLinks?.cachedRepository?.(location());
-          if(mapped && mapped.toLowerCase()!==value.nameWithOwner.toLowerCase())this.agentLinks?.forgetRepository?.(location());
-          if(repo && repo.name.toLowerCase()!==value.nameWithOwner.toLowerCase()) {
-            this.pulls={open:null,closed:null};this.counts=null;this.relatedPull=null;this.pinMotion?.cancel();
-            this.pages={open:{cursor:null,hasMore:false},closed:{cursor:null,hasMore:false}};this.pullDepth={open:0,closed:0};
-            this.repositoryPublication=new Publication();this.entrySeed=false;
-          }
-          repo=this.repo={ name: value.nameWithOwner, owner: value.owner?.login ?? value.nameWithOwner.split('/')[0], url: value.url ?? `https://github.com/${value.nameWithOwner}` };
-          if(!this.repositoryPublication?.value)this.restoreRepository(location(),repo.name);
-          repo=this.repo;this.root=root;this.entryVerify=false;
-          this.aggregate?.presentations?.rememberFolder?.(location().cwd,on,repo.name);
-          cx.notify(); // Paint asynchronously adopted cache before awaiting the page.
-        }
-        repository=repo.name;admission=this.groupReadToken(repository);group=true;
-        if(!current())return;
-        const page = await readPullPage(exec,state,repository,after,{cwd:root,on,timeout:30000,current:()=>current()&&this.shown(),manual,fresh:Boolean(manual?.fresh)});
-        if (!current()) return;
-        const countReply=page.counts?null:await gh(countArgs(repository)).catch(error=>{if(quietRead(error))throw error;return null;});
-        if(!current())return;
-        const totals=page.counts??(countReply?.code===0?parseCounts(countReply.stdout):null);
-        const rows = page.rows.map(pr => this.publishPull(pr,read).value).filter(Boolean);
-        const incoming=new Map(rows.map(pr=>[pr.number,pr]));
-        const existing = (append ? this.pulls[state] ?? [] : []).map(pr=>incoming.get(pr.number)??pr);
-        const seen = new Set(existing.map(pr => pr.number));
-        this.pulls[state] = [...existing, ...rows.filter(pr => !seen.has(pr.number))];
-        this.pullDepth[state]=append?(this.pullDepth[state]||1)+1:1;
-        this.reconcilePulls(rows);
-        this.ciRevision=(this.ciRevision??0)+1;
-        this.pages[state] = {cursor:page.cursor,hasMore:page.hasMore && page.cursor !== after,expanded:append};
-        this.counts = totals ?? {...this.counts,[state]:page.total ?? this.counts?.[state] ?? null};
-        this.entrySeed=Boolean(this.entrySeed && !totals);this.seedTabs[state]=false;this.entryRefreshing=false;this.commitRepository();
-        this.pullsAt[state] = Date.now(); this.clearPullRead(state);this.orphanReadRetries?.delete('page');
-        if(manual)manual.pageDone=true;
-        // All list and webhook reads share pullRequest/pullLoading: one writer.
-        if (append) return;
-        this.relatedKey = null;this.relatedRetry=null;
-        // Rows and available totals publish together, including warm seeds.
-      } catch (e) {
-        gitReads(exec).finishManual(manual,false);
-        if (current() && this.shown()) {
-          if(quietRead(e))this.pullDeferrals[state]=e;
-          if(retryRead(this,cx,e,view=>{
-            if(!this.shown() || this.readEpoch()!==epoch || this.context!==context)return;
-            // Cooldown demand follows selection, not the refused tab. Retain
-            // an already-loaded destination's depth through its normal refresh.
-            if(this.view!==state && this.pulls[this.view]!==null) {this.webhookDirty=true;this.flushWebhook(view);}
-            else this.loadPulls(this.view,view,true,true,append && this.view===state);
-          }))return;
-          this.pullDeferrals[state]=null;
-          const failure=await repositoryFailure(exec,e,repository,{cwd:root,on,current:()=>current()&&this.shown()});
-          if(!current())return;
-          if (append) this.pageError = {state,message:failure.message};
-          else { this.setPullError(state,failure.message); this.pullsAt[state] = Date.now(); }
-          this.recheckPullRead(state,failure,cx,{append});
-        }
-      } finally {
-        await Promise.resolve(); // even a synchronous transport throw must yield
-        if (this.pullRequest === request) { this.pullLoading = false; this.loadingState = null; this.appending = false;this.entryRefreshing=false; }
-        this.flushWebhook(cx);this.resumeRefresh(cx);
-        cx.notify();
-      }
-    });
-  }
-
-  publishPull(pr,read,repo=this.repo?.name) {
-    return this.factOrder.publish(read,`${repo.toLowerCase()}#${pr.number}`,()=>pr);
-  }
+  publishPull(pr,read,repo=this.repo?.name) {return this.repositoryOwner().publishPull(pr,read,repo);}
 
   // A narrow read can change tabs without clearing the loaded pages or pin.
   // Preserve unaffected order; insert moved rows by the list's created-at order.
-  reconcilePulls(values,previous=[]) {
-    const updates=new Map(values.filter(Boolean).map(pr=>[pr.number,pr])),moved=new Map();
-    const group=pr=>['open','draft'].includes(pr.state)?'open':'closed';
-    for(const old of previous.filter(Boolean)) {const pr=updates.get(old.number);if(pr && group(pr)!==group(old))moved.set(pr.number,pr);}
-    for(const state of VIEWS)for(const old of this.pulls[state]??[]) {
-      const pr=updates.get(old.number)??old;
-      if(group(pr)!==state)moved.set(pr.number,pr);
-    }
-    for(const state of VIEWS) {
-      const old=this.pulls[state];if(!old)continue;
-      this.pullDepth[state]=Math.max(this.pullDepth[state]??0,Math.ceil(old.length/PR_PAGE_SIZE));
-      const rows=old.map(pr=>updates.get(pr.number)??pr).filter(pr=>group(pr)===state);
-      const seen=new Set(rows.map(pr=>pr.number));
-      for(const pr of moved.values())if(group(pr)===state && !seen.has(pr.number)) {
-        const index=rows.findIndex(row=>(Date.parse(row.createdAt)||row.number)<(Date.parse(pr.createdAt)||pr.number));
-        rows.splice(index<0?rows.length:index,0,pr);seen.add(pr.number);
-      }
-      this.pulls[state]=rows;
-    }
-    if(this.relatedPull && updates.has(this.relatedPull.number))this.relatedPull=updates.get(this.relatedPull.number);
-    // State changes can remove a cursor boundary. Renew expanded snapshots under
-    // the existing lease, retaining the exact loaded depth even after removals.
-    if(moved.size && VIEWS.some(state=>this.pages[state].hasMore))this.webhookDirty=true;
-    return moved.size>0;
-  }
+  reconcilePulls(values,previous=[]) {return this.repositoryOwner().reconcilePulls(values,previous);}
 
   // Keep an explicitly linked PR pinnable even when it is older than page 1.
   // This one targeted lookup does not load earlier list pages or alter cursors.
   // A branch-only match prefers the shown tab, like the per-tab row selection.
   pinNumber(f) {
     const [first,second]=this.view==='closed'?['closed','open']:['open','closed'];
+    const branch=this.selectionOwner().branchHint??this.branch;
     return this.agentPull ?? location(f).pullNumber ?? [...(this.pulls[first]??[]),...(this.pulls[second]??[])]
-      .find(pr=>this.branch && pr.headRefName===this.branch)?.number;
+      .find(pr=>branch && pr.headRefName===branch)?.number;
   }
 
   loadRelatedPull(cx, force=false, f) {
     if(this.refreshDemand)return;
-    this.syncDisclosure();
+    cx=this.controllerContext(cx,true);this.syncDisclosure();
+    const selected=agentKey(this.selectedTarget(f));
+    if(this.agentResolved!==selected&&(this.agentPending===selected||this.agentFailure?.selection===selected))return;
     const number = this.pinNumber(f);
     // Related reads use the same lease as list, event and fallback snapshots.
     // Do not cache a selection that has not actually acquired the queue.
@@ -579,10 +508,10 @@ export default class Changes extends View {
     const known = [...(this.pulls.open ?? []), ...(this.pulls.closed ?? [])].find(pr => pr.number === number);
     if (known && !force) {this.relatedPull=known;this.relatedFailure=null;this.relatedDeferred=null;return;}
     const context = this.context, repo = this.repo, root = this.root, on = this.on;
-    const request = this.pullRequest = this.relatedRequest = {scope},read=this.factOrder.begin(),epoch=this.readEpoch(),manual=this.manualRead;
+    const request = this.pullRequest = this.relatedRequest = {scope,selection:selected},read=this.factOrder.begin(),epoch=this.readEpoch(),manual=this.manualRead;
     this.pullLoading=true;
     const current = () => this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.pullRequest===request && this.relatedRequest === request && this.relatedKey === scope && this.context === context
-      && key() === context && this.shown() && this.pinNumber() === number;
+      && key() === context && agentKey(this.selectedTarget())===request.selection && this.shown() && this.pinNumber() === number;
     request.task=cx.spawn(async cx => {
       let accepted=false;
       try {
@@ -610,8 +539,7 @@ export default class Changes extends View {
         if(!current())return;
         if(quietRead(error)) {this.relatedReadDeferral={scope,error};this.relatedDeferred=scope;this.relatedRetry={scope,until:error.retryAt};retryRead(this,cx,error,view=>{if(this.shown()&&this.readEpoch()===epoch&&this.context===context)this.loadRelatedPull(view);});}
         else {
-          this.relatedDeferred=null;
-          this.relatedReadDeferral=null;
+          this.relatedDeferred=null;this.relatedReadDeferral=null;
           const failure=pullFailure(error),text=String(error.stderr??error.message??'');
           const exactResource404=/\bHTTP 404\b/i.test(text)&&[...text.matchAll(/https:\/\/api\.github\.com\/repos\/([\w.-]+\/[\w.-]+)\/pulls\/([1-9]\d*)\/?(?=[?#\s)]|$)/gi)]
             .some(match=>match[1].toLowerCase()===repo.name.toLowerCase()&&Number(match[2])===number);
@@ -674,10 +602,11 @@ export default class Changes extends View {
     }
     const selection=this.pullSelection(snapshot);
     const admission=this.repo?this.groupReadToken(this.repo.name):null;
-    return {enabled,scope:JSON.stringify([this.context,on,this.view,this.repo?.name,admission,this.disclosureReads?.get(this.repo?.name?.toLowerCase())?.epoch]),repositories:this.repo?[{name:this.repo.name,uncovered:uncovered(this.repo.name),rows:admission===null?(selection.active?[selection.active]:[]):[...selection.liveRows,...(selection.active?[selection.active]:[])]}]:[]};
+    return {enabled,scope:JSON.stringify([this.context,on,this.view,this.repo?.name,admission,this.disclosureReads?.get(this.repo?.name?.toLowerCase())?.epoch]),repositories:this.repo?[{name:this.repo.name,uncovered:uncovered(this.repo.name),rows:admission===null?(selection.active?[selection.active]:[]):[...(this.pulls[this.view]??[]),...(selection.active?[selection.active]:[])]}]:[]};
   }
 
   syncChecksFallback(cx,snapshot) {
+    cx=this.controllerContext(cx,true);
     this.checksFallback ??= new ChecksFallback({snapshot:()=>this.fallbackSnapshot(),read:(repo,view,current)=>this.readPendingChecks(repo,view,current)});
     // Only synchronous scheduling uses frame facts. The timer/read callbacks
     // retain their original fresh snapshot function, never this frame object.
@@ -772,7 +701,7 @@ export default class Changes extends View {
       if(this.checksReadDeferral?.repository===repo.name)this.checksReadDeferral=null;
       return {failed:false};
     } catch(error) {
-      if(current() && quietRead(error)) {
+      if(current()&&quietRead(error)) {
         if(aggregate){for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name)entry.checksDeferred=error;}
         else this.checksReadDeferral={repository:repo.name,pin,error};
       }
@@ -822,8 +751,7 @@ export default class Changes extends View {
     if (this.refreshDemand || !this.repositoryOnline() || this.entryVerify || this.loading || this.readWake?.due>Date.now() || !this.webhookDirty || !this.repo || !this.root || this.pullLoading || !this.shown() || key() !== this.context) return;
     this.webhookDirty = false;
     if(this.groupReadToken(this.repo.name)===null) {this.loadRelatedPull(cx,true);return;}
-    // A cold event must populate the first page. Counts-only success cannot
-    // release its recheck/error state. Warm lists keep their depth below.
+    // A cold event must populate the first page, not release errors on counts alone.
     if(this.pulls[this.view]===null){this.loadPulls(this.view,cx,true,false);return;}
     // Related/older reads cannot overlap this snapshot's queue lease.
     const root=this.root,on=this.on,repo=this.repo,context=this.context,requestedState=this.view;
@@ -1074,20 +1002,21 @@ export default class Changes extends View {
       // Only presentation is carried from the verified task PR. The destination
       // still reads its own repository inventory/counts and resolves selection.
       this.repo={name:repo,owner:repo.split('/')[0],url:`https://github.com/${repo}`};
-      this.relatedPull=clicked;
+      this.relatedPull=clicked;this.commitRepository();
     }
     cx.notify();return true;
   }
 
-  stageDescriptor(pr) {
+  stageDescriptor(pr,rowContext) {
     // Initial ship/fix work has no managed GitHub label yet. Resolve the same
     // build-owner action without writing an inferred stage into cached facts.
     if(!pr.stage && !['open','draft'].includes(pr.state))return null;
     const stage=pr.stage??'build';
-    const role=stage==='review'?'review':'build',repo=pr.repo??this.repo?.name,context=this.context;
+    const frame=rowContext?.frame??this.agentPresentation;
+    const role=stage==='review'?'review':'build',repo=pr.repo??rowContext?.repository?.repo?.name??this.repo?.name,context=rowContext?.context??this.context;
     const scope=this.aggregate?.context?.scope;
-    const target=role && pr.key?(pr.stage&&this.aggregate?.stagePresentation?this.aggregate.stagePresentation(pr,role,this.agentLinks,this.agentPresentation):this.aggregate?.stageTarget?.(pr,role,this.agentLinks,this.agentPresentation)):null;
-    const agent=role?(pr.key?target?.agent:this.agentLinks?.related?.(pr,repo,location(this.agentPresentation).terminal,role,undefined,this.agentPresentation)):null;
+    const target=role && pr.key?(pr.stage&&this.aggregate?.stagePresentation?this.aggregate.stagePresentation(pr,role,this.agentLinks,frame):this.aggregate?.stageTarget?.(pr,role,this.agentLinks,frame)):null;
+    const agent=role?(pr.key?target?.agent:this.agentLinks?.related?.(pr,repo,location(frame).terminal,role,undefined,frame)):null;
     const available=agent?.availability==='live';
     if(!pr.stage && (!available || !['ship','fix'].includes(agent?.crew?.kind)))return null;
     const round=role==='build'?agent?.crew?.round:null;
@@ -1197,8 +1126,8 @@ export default class Changes extends View {
     return this.stageInteraction(element.child(text),t,pr,interactive,probe,descriptor);
   }
 
-  verdictChip(t,pr,id,caption,interactive,probe) {
-    const descriptor=this.stageDescriptor({...pr,stage:'approved'});
+  verdictChip(t,pr,id,caption,interactive,probe,rowContext) {
+    const descriptor=this.stageDescriptor({...pr,stage:'approved'},rowContext);
     // Verdict policy stays isolated: natural-width in the left run, never a
     // stage-width input. Only the shortened Changes caption adds a full hint.
     const short=pr.review==='changes';
@@ -1208,7 +1137,7 @@ export default class Changes extends View {
     return this.stageInteraction(element,t,pr,interactive,probe,{...descriptor,verdict:pr.review,verdictCaption:short?caption:null});
   }
 
-  agentButton(t, pr, interactive = true) {
+  agentButton(t, pr, interactive = true,rowContext) {
     if(!['open','draft'].includes(pr.state))return null;
     if(pr.key) {
       const target=this.aggregate?.target(pr,this.agentPresentation),scope=this.aggregate?.context?.scope;
@@ -1226,11 +1155,11 @@ export default class Changes extends View {
         .when(Boolean(name),el=>el.tooltip(`Open agent: ${name}`))
         .child(svg('icons/agent.svg').size(U.icon)) : null;
     }
-    const agent = this.agentLinks?.related(pr, this.repo?.name, location(this.agentPresentation).terminal,null,undefined,this.agentPresentation);
+    const frame=rowContext?.frame??this.agentPresentation,repo=rowContext?.repository?.repo?.name??this.repo?.name,context=rowContext?.context??this.context;
+    const agent = this.agentLinks?.related(pr,repo,location(frame).terminal,null,undefined,frame);
     if (!agent) return null;
     // A separate foreground robot, like the Agents sidebar. Its usual 24px
     // target fits around the title line without changing the PR icon or height.
-    const repo = this.repo?.name, context = this.context;
     return div().w(U.insetControl).h(20).flex_none().relative()
       .child(div().id(`${interactive ? '' : 'swap-'}pr-agent-${pr.number}`).absolute().left(0).top((20 - U.insetControl) / 2)
         .size(U.insetControl).flex().items_center().justify_center().rounded(U.insetRadius)
@@ -1297,16 +1226,16 @@ export default class Changes extends View {
   // probes measure both sides together; only whole-line overflow shortens text.
   // Keep geometry by native element ID (not PR-data revision): unchanged sizes
   // need not be reported again by the host after a refresh or context switch.
-  pullLine(t, id, items, clipOrder = []) {
+  pullLine(t, id, items, clipOrder = [],rowContext) {
     this.pullLineSizes ??= new Map();
     const sizes = this.pullLineSizes.get(id) ?? {};
     this.pullTextWidths ??= new Map();
     this.pullTextPending ??= new Set();
     this.pullTextRequests ??= new Map();
     const zoom = this.renderZoom();
-    const context = this.context;
+    const context = rowContext?.context??this.context;
     const textKey = (item, short) => `${zoom}\0${item.kind}\0${short ? item.compactKey : item.measureKey}`;
-    const keyed = this.context?.startsWith('tasks:') && items.every(item => item.measureKey != null);
+    const keyed = context?.startsWith('tasks:') && items.every(item => item.measureKey != null);
     for (const item of items) for (const short of [false, ...(item.compact ? [true] : [])]) {
       const name = `${item.kind}-${short ? 'compact' : 'full'}`;
       if (keyed) sizes[name] = this.pullTextWidths.get(textKey(item, short));
@@ -1374,20 +1303,10 @@ export default class Changes extends View {
   }
 
   // Keep the innermost component if the native VM aborts before JS can catch.
-  renderPart(component, build) {
-    const previous=this.renderComponent;this.renderComponent=component;
-    try { return build(); }
-    catch(error) {
-      if(this.reportedRenderError!==error) {
-        this.reportedRenderError=error;
-        console.error('[custom-changes] render failed',JSON.stringify({component,view:this.view,error:String(error?.message??error),stack:error?.stack??null}));
-      }
-      throw error; // Preserve the host's last-good-frame fallback.
-    } finally { this.renderComponent=previous; }
-  }
+  renderPart(component, build) { return framePart(this,component,build); }
 
-  pullRow(t, pr, ghost = false) {
-    try {return this.renderPart(`pull-row:${pr.key??pr.number}`,()=>this.renderPullRow(t,pr,ghost));}
+  pullRow(t, pr, ghost = false,rowContext) {
+    try {return this.renderPart(`pull-row:${pr.key??pr.number}`,()=>this.renderPullRow(t,pr,ghost,rowContext));}
     catch {
       // Isolate ordinary JS row failures, retaining geometry and a safe PR link.
       // QuickJS deadline interrupts are uncatchable and use the frame retry below.
@@ -1399,15 +1318,15 @@ export default class Changes extends View {
     }
   }
 
-  renderPullRow(t, pr, ghost = false) {
+  renderPullRow(t, pr, ghost = false,rowContext) {
     const prefix = ghost ? 'swap-' : '', rowId = pr.key ?? pr.number;
-    const stage=this.stageDescriptor(pr);
-    const agentButton = stage?null:this.agentButton(t, pr, !ghost);
+    const stage=this.stageDescriptor(pr,rowContext);
+    const agentButton = stage?null:this.agentButton(t, pr, !ghost,rowContext);
     // Cache presentation by immutable fact identity; never retain native rows:
     // their event callbacks belong to the current native snapshot build.
     this.rowPresentations ??= new RowPresentations();
     const labelsFor=row=>stageLabels(stage?{...row,stage:stage.stage}:row).map(label=>label.stage&&stage?stage.label:label);
-    const {facts:presentation,id:groupId}=this.rowPresentations.get(pr,this.context?.startsWith('tasks:')?3:Infinity,ghost,labelsFor,stage?.label.name);
+    const {facts:presentation,id:groupId}=this.rowPresentations.get(pr,(rowContext?.context??this.context)?.startsWith('tasks:')?3:Infinity,ghost,labelsFor,stage?.label.name);
     const {labels,labelNames}=presentation;
     const text = (kind, value, probe) => div().id(groupId(kind, probe)).min_w(0).h(18)
       .overflow_hidden().whitespace_nowrap().child(value);
@@ -1415,7 +1334,7 @@ export default class Changes extends View {
       {kind:'number', measureKey:presentation.number, tooltip:presentation.number, render:(_short, probe) => text('number', presentation.number, probe)},
       ...(pr.login ? [{kind:'author', measureKey:pr.login, tooltip:pr.login, render:(_short, probe) => text('author', pr.login, probe)}] : []),
       ...(pr.when ? [{kind:'time', measureKey:pr.when, compactKey:pr.compactWhen, compact:true, tooltip:pr.when, info:presentation.timeInfo, render:(short, probe) => text('time', short ? pr.compactWhen : pr.when, probe)}] : []),
-    ], ['author']);
+    ], ['author'],rowContext);
     const meta = this.pullLine(t, `${prefix}pr-meta-${rowId}`, [
       ...(pr.tasks ? [{kind:'tasks', measureKey:pr.tasks.label, compactKey:presentation.taskFraction, compact:true, tooltip:pr.tasks.label, render:(short, probe) => h_flex().id(groupId('tasks', probe)).min_w(0).h(18).gap(4).items_center()
         .child((probe ? div().size(U.tinyIcon) : this.taskIcon(t, pr.tasks)).id(groupId('task-icon', probe)).flex_none().relative().top(1))
@@ -1429,11 +1348,11 @@ export default class Changes extends View {
           .child(div().id(groupId('check-icon', probe)).size(U.tinyIcon).flex_none().relative().top(1).flex().items_center().justify_center().child(icon.flex_none()))
           .child(div().flex_none().whitespace_nowrap().underline().child(pr.checks.label));
       }}] : []),
-      ...(pr.review ? [{kind:'review', measureKey:`${pr.review}\0${this.stageBoxWidth()}`,  scopedTooltip:true, render:(_short, probe) => this.verdictChip(t,pr,groupId('review',probe),presentation.review,!ghost&&!probe,probe)}] : []),
+      ...(pr.review ? [{kind:'review', measureKey:`${pr.review}\0${this.stageBoxWidth()}`,  scopedTooltip:true, render:(_short, probe) => this.verdictChip(t,pr,groupId('review',probe),presentation.review,!ghost&&!probe,probe,rowContext)}] : []),
       ...(labels.length ? [{kind:'labels', trailing:true, scopedTooltip:Boolean(stage), tooltip:labelNames, omitted:presentation.omittedLabels, measureKey:`${presentation.labelKey}\0${this.stageBoxWidth()}`,  render:(_short, probe, tooltip) => h_flex().id(groupId('labels', probe)).min_w(0).pr(stage?STAGE_TRAILING_PADDING:TRAILING.slot/2).gap(4).items_center().justify_end().overflow_hidden()
         .children(labels.map((label,index)=>label.stage?this.stageChip(t,pr,!ghost&&!probe,probe,stage):this.labelPill(t,label,`${groupId('label',probe)}-${index}`)
           .when(Boolean(stage&&!probe&&tooltip),el=>el.tooltip(stage.round>99?`${stage.label.name}\n${tooltip}`:tooltip))))}] : []),
-    ], ['review', 'labels']);
+    ], ['review', 'labels'],rowContext);
     // Targets end on the shared rail; half-slot label-group padding puts
     // unmanaged label edge on its icon centre. Stages use the local half-gap.
     return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(trailingInset(U.insetControl,LIST_INSET)).py(6).gap(U.gap).items_start().rounded(U.radius)
@@ -1478,12 +1397,12 @@ export default class Changes extends View {
     const rows=(list??[]).filter(pr=>pr.number!==this.relatedPull?.number || !this.relatedPull || (state==='open'?['open','draft']:['closed','merged']).includes(this.relatedPull.state))
       .map(pr=>pr.number===related?.number?related:pr);
     let liveRows = related && !rows.some(pr => pr.number === related.number) ? [...rows,related] : rows;
-    const scope=JSON.stringify([this.context,this.repo?.name,pullNumber]),selection=agentKey(location(f));
+    const scope=JSON.stringify([this.context,this.repo?.name,pullNumber]),selection=agentKey(this.selectedTarget(f));
     const uncertain=this.agentPending===selection || this.agentFailure?.selection===selection || this.relatedFailure?.scope===scope || this.relatedDeferred===scope;
     // An unresolved same-repository selection also holds the last painted pin.
     const hold=this.relatedAbsent!==scope&&(uncertain || pullNumber!=null&&!liveRows.some(pr=>pr.number===pullNumber))&&Boolean(this.error||this.pullError||this.associationError(f)||this.relatedDeferred===scope||this.rootDeferred)
       || this.retainsAssociation(f);
-    const previous=this.pullPresentation&&this.pullPresentation.context===this.context&&this.pullPresentation.state===state&&this.pullPresentation.repo===this.repo?.name?this.pullPresentation:null;
+    const previous=this.pullPresentation&&this.pullPresentation.context===this.context&&this.pullPresentation.state===state&&this.pullPresentation.repo===this.repo?.name&&this.pullPresentation.generation===this.repositoryGeneration?this.pullPresentation:null;
     // A targeted-only old pin is not in page one, and loadRelatedPull retires
     // that slot before looking up the new association. Keep its compatible
     // presentation on failure/defer, not after replacement or proven absence.
@@ -1497,10 +1416,10 @@ export default class Changes extends View {
     return {liveRows,active};
   }
 
-  ordinaryScrollState(state, f) {
-    if(!this.ordinaryScroll || this.ordinaryScrollScope!==this.context) {
+  ordinaryScrollState(state, f,context=this.context) {
+    if(!this.ordinaryScroll || this.ordinaryScrollScope!==context) {
       this.retiredOrdinaryHandles??=[];for(const old of this.ordinaryScroll?.values()??[])if(old.handle)this.retiredOrdinaryHandles.push(old.handle);
-      this.ordinaryScrollScope=this.context;this.ordinaryScroll=new Map();
+      this.ordinaryScrollScope=context;this.ordinaryScroll=new Map();
     }
     let metrics=this.ordinaryScroll.get(state);
     if(!metrics) {
@@ -1551,23 +1470,23 @@ export default class Changes extends View {
 
   associationError(f) {
     const place=location(f);
-    if(this.agentFailure?.selection===agentKey(place))return this.agentFailure.message;
+    if(this.agentFailure?.selection===agentKey(this.selectedTarget(f)))return this.agentFailure.message;
     const scope=JSON.stringify([this.context,this.repo?.name,this.agentPull??place.pullNumber]);
     if(this.relatedFailure?.scope===scope)return this.relatedFailure.message;
     const number=this.agentPull??place.pullNumber;
-    const unknown=this.agentPending===agentKey(place) || number!=null&&![...(this.pulls.open??[]),...(this.pulls.closed??[]),this.relatedPull].some(pr=>pr?.number===number);
+    const unknown=this.agentPending===agentKey(this.selectedTarget(f)) || number!=null&&![...(this.pulls.open??[]),...(this.pulls.closed??[]),this.relatedPull].some(pr=>pr?.number===number);
     return this.on&&unknown&&!this.repositoryOnline(f)?'Repository machine unavailable; reconnect or refresh to retry':null;
   }
 
   associationPending(f) {
     if(this.pinMotion?.current || this.error || this.pullError || this.associationError(f))return false;
-    if(this.rootDeferred && this.repositoryPresentation().pulls[this.view]!==null)return false;
+    if(this.rootDeferred&&this.repositoryPresentation().pulls[this.view]!==null)return false;
     const place=location(f);
     const scope=JSON.stringify([this.context,this.repo?.name,this.agentPull??place.pullNumber]);
     if(this.relatedDeferred===scope && this.repositoryPresentation().pulls[this.view]!==null)return false;
-    if(this.agentPending===agentKey(place))return true;
+    if(this.agentPending===agentKey(this.selectedTarget(f)))return true;
     const number=this.agentPull??place.pullNumber;
-    if(this.agentResolved!==agentKey(place) || number==null || !this.repo)return false;
+    if(this.agentResolved!==agentKey(this.selectedTarget(f)) || number==null || !this.repo)return false;
     const known=[...(this.pulls.open??[]),...(this.pulls.closed??[]),this.relatedPull].some(pr=>pr?.number===number);
     return !known && this.relatedAbsent!==JSON.stringify([this.context,this.repo.name,number]);
   }
@@ -1581,7 +1500,7 @@ export default class Changes extends View {
   retainsAssociation(f) {
     const previous=this.pullPresentation;
     return Boolean(previous && this.repositoryPublication?.value && previous.context===this.context && previous.repo===this.repo?.name
-      && previous.state===this.view && previous.rows.length && this.associationPending(f));
+      && previous.state===this.view && previous.generation===this.repositoryGeneration && previous.rows.length && this.associationPending(f));
   }
 
   associationMasked(f) {return this.associationPending(f) && !this.retainsAssociation(f);}
@@ -1596,13 +1515,17 @@ export default class Changes extends View {
     return {text,cold:!rows.length && text==='Loading…'};
   }
 
-  outageNotice(f) {
-    const scope=JSON.stringify([this.context,this.repo?.name,this.pinNumber(f)]);
-    const notice=error=>error?readOutage({...error,since:Math.max(error.since,this.readScopeSince??0)}):null;
-    const folded=this.foldedRepositories?.has(this.repo?.name?.toLowerCase()),checks=this.checksReadDeferral;
-    return (!folded?notice(this.pullDeferrals?.[this.view]):null)
-      || (this.relatedReadDeferral?.scope===scope?notice(this.relatedReadDeferral.error):null)
-      || (checks && checks.repository===this.repo?.name && (!folded || checks.pin!=null&&checks.pin===this.pinNumber(f))?notice(checks.error):null);
+  outageNotice(f,entry) {
+    if(entry?.catchingUp)return null;
+    const repo=entry?entry.repository?.repo:this.repo,deferrals=entry?.repository?.deferrals;
+    const pin=entry?entry.selectedNumber??entry.pinned?.number??null:this.pinNumber(f);
+    const scope=JSON.stringify([entry?.context??this.context,repo?.name,pin]);
+    const notice=error=>error?readOutage({...error,since:Math.max(error.since,(entry?deferrals?.since:this.readScopeSince)??0)}):null;
+    const folded=this.foldedRepositories?.has(repo?.name?.toLowerCase()),checks=entry?deferrals?.checks:this.checksReadDeferral;
+    const related=entry?deferrals?.related:this.relatedReadDeferral,pulls=entry?deferrals?.pulls:this.pullDeferrals;
+    return (!folded?notice(pulls?.[this.view]):null)
+      ||(related?.scope===scope?notice(related.error):null)
+      ||(checks&&checks.repository===repo?.name&&(!folded||checks.pin!=null&&checks.pin===pin)?notice(checks.error):null);
   }
 
   // Feedback replaces a repository header, not a PR title. Keep the same
@@ -1615,88 +1538,83 @@ export default class Changes extends View {
   }
 
   noticeFooterLimit() {
-    // Before the first native size callback, a two-row cap is already safe for
-    // ordinary panels. Afterwards preserve two thirds of the available body.
-    const available=this.noticePanelHeight==null?U.row*6
-      :Math.max(0,this.noticePanelHeight/this.renderZoom()-U.section-GIT_VIEWS_HEIGHT-2);
+    const available=this.noticePanelHeight==null?U.row*6:Math.max(0,this.noticePanelHeight/this.renderZoom()-U.section-GIT_VIEWS_HEIGHT-2);
     return Math.min(NOTICE_FOOTER_MAX,available/3);
   }
-
   measureNoticePanel(size,cx) {
-    if(!Number.isFinite(size.height) || size.height<=0)return;
+    if(!Number.isFinite(size.height)||size.height<=0)return;
     const before=this.noticeFooterLimit();this.noticePanelHeight=size.height;
     if(Math.abs(before-this.noticeFooterLimit())>.5)cx.notify();
   }
-
   readNoticeFooter(t,notices) {
-    const seen=new Set(),applicable=notices.filter(n=>{
-      const key=n.text===GITHUB_RETRYING?n.text:JSON.stringify([n.repository,n.text]);
-      return n.text && !seen.has(key) && seen.add(key);
-    });
+    const seen=new Set(),applicable=notices.filter(n=>{const key=n.text===GITHUB_RETRYING?n.text:JSON.stringify([n.repository,n.text]);return n.text&&!seen.has(key)&&seen.add(key);});
     if(!applicable.length)return null;
-    // Same non-shrinking sibling pattern as liveCIInfo/enrollment, never an
-    // absolute overlay or a child of either list's scrolling content.
     return v_flex().id('git-read-footer').flex_none().w_full().min_h(0).max_h(this.noticeFooterLimit())
       .overflow_y_scrollbar().py(4).px(LIST_INSET).border_t(1).border_color(t.border)
-      .children(applicable.map(n=>this.bodyMessage(t,n.id,
-        n.repository && n.text!==GITHUB_RETRYING && !n.text.includes(n.repository)?`${n.repository}: ${n.text}`:n.text,{error:n.error})));
+      .children(applicable.map(n=>this.bodyMessage(t,n.id,n.repository&&n.text!==GITHUB_RETRYING&&!n.text.includes(n.repository)?`${n.repository}: ${n.text}`:n.text,{error:n.error})));
   }
-
-  ordinaryReadNotices(f) {
-    const folded=this.foldedRepositories?.has(this.repo?.name?.toLowerCase());
-    return [
-      {id:'git-read-error',text:(this.error!=='Not a git repository'?this.error:null)||this.pullError||this.associationError(f),error:true},
-      {id:'git-outage',text:this.outageNotice(f)},
-      {id:'git-page-error',text:!folded && this.pageError?.state===this.view?this.pageError.message:null,error:true},
-    ];
+  ordinaryReadNotices(f,entry) {
+    if(entry?.catchingUp)return [];
+    const repo=entry?entry.repository?.repo:this.repo,folded=this.foldedRepositories?.has(repo?.name?.toLowerCase());
+    const error=entry?entry.error:this.error||this.pullError||this.associationError(f),page=entry?entry.repository?.errors?.page:this.pageError;
+    return [{id:'git-read-error',text:error==='Not a git repository'?null:error,error:true},
+      {id:'git-outage',text:this.outageNotice(f,entry)},
+      {id:'git-page-error',text:!folded&&page?.state===this.view?page.message:null,error:true}];
   }
-
-  renderPulls(t, f, setup) {
-    const footer=this.readNoticeFooter(t,this.ordinaryReadNotices(f));
-    return v_flex().id('git-pulls-region').flex_1().min_h(0).overflow_hidden()
-      .child(this.renderPullList(t,f))
-      .when(Boolean(setup),el=>el.child(this.liveCIInfo(t,setup)))
-      .when(Boolean(footer),el=>el.child(footer));
+  renderPulls(t,f,entry,setup) {
+    const footer=this.readNoticeFooter(t,this.ordinaryReadNotices(f,entry));
+    return v_flex().id('git-pulls-region').flex_1().min_h(0).overflow_hidden().child(this.renderPullList(t,f,entry))
+      .when(Boolean(setup),el=>el.child(this.liveCIInfo(t,setup))).when(Boolean(footer),el=>el.child(footer));
   }
-
-  renderPullList(t, f) {
-    if(this.associationMasked(f))return v_flex().id('git-association-pending').flex_1().min_h(0).pt(4).px(LIST_INSET)
+  renderPullList(t, f,entry) {
+    const coldLayout={context:entry?.context??this.context,repo:entry?.repository?.repo?.name??this.repo?.name,state:this.view,rows:[],pinned:null,generation:entry?.repository?.generation??this.repositoryGeneration};
+    if(entry?entry.mask:this.associationMasked(f))return v_flex().id('git-association-pending').flex_1().min_h(0).pt(4).px(LIST_INSET)
+      .on_size_change(()=>this.paintedLayout.accept(coldLayout))
       .child(this.loadingMessage(t,'git-agent-loading'));
-    const state = this.view, selection = this.pullSelection(f),liveRows=selection.liveRows;
+    const state = this.view,context=entry?.context??this.context,repository=entry?.repository??null,rowContext=entry?{...entry,frame:f}:undefined;
+    const selection=entry?{liveRows:entry.rows,active:entry.pinned}:this.pullSelection(f),liveRows=selection.liveRows;
     // Every selection path uses the resolved selected-agent PR, never click state.
     const active=selection.active;
-    const metrics=this.ordinaryScrollState(state,f), zoom=metrics.zoom, measurement=metrics.measurement;
+    const metrics=this.ordinaryScrollState(state,f,entry?.motion?(this.ordinaryScrollScope??context):context),zoom=metrics.zoom,measurement=metrics.measurement;
     this.sampleNativeScroll(metrics,metrics.handle,zoom);
-    this.pinMotion?.rebaseZoom?.(zoom);
-    this.pinMotion?.active(this.context,state);
-    this.pinMotion?.resolve(location(f).terminal,selection.active?.number,this.agentResolved === agentKey(location(f)));
-    const retained = this.pinMotion?.current;
+    if(!entry?.catchingUp) {
+      this.pinMotion?.rebaseZoom?.(zoom);this.pinMotion?.active(context,state);
+      this.pinMotion?.resolve(location(f).terminal,entry?entry.selectedNumber:selection.active?.number,entry?entry.associationResolved:this.agentResolved === agentKey(this.selectedTarget(f)));
+    }
+    const retained=entry?(entry.motion||!entry.catchingUp?this.pinMotion?.current:null):this.pinMotion?.current;
     if(retained?.arrived)this.pinMotion.rebasePinTop?.(4);
     const rows = retained?.snapshot.rows ?? liveRows, pinned = retained ? retained.snapshot.pinned : active;
-    this.pullPresentation = {context:this.context,repo:this.repo?.name,state,rows,pinned};
+    const painted={context,repo:entry?repository?.repo?.name:this.repo?.name,state,rows,pinned,generation:entry?repository?.generation:this.repositoryGeneration};
+    // Measurement already scopes the native content identity. Verified motion
+    // rebases that scope without remounting its unchanged scroll geometry.
+    const receipt=layoutKey({...painted,context:null});
     const swap = retained && retained.phase !== 'waiting' ? retained : null;
-    const settled = this.pinMotion?.settled(this.context,state,pinned?.number);
-    const pinKey = JSON.stringify([this.context,state,pinned?.number ?? null]);
+    const settled = !entry&&this.pinMotion?.settled(context,state,pinned?.number);
+    const pinKey = JSON.stringify([context,state,pinned?.number ?? null]);
     if (pinKey !== this.pinKey) {
       this.pinRevealed = this.pinKey == null || !pinned || Boolean(retained) || settled;
       this.pinKey = pinKey;this.pinRevealSequence=(this.pinRevealSequence??0)+1;
     }
-    const sectionRepo=this.sectionEntry?this.repo?.name:null,folded=sectionRepo && this.foldedRepositories?.has(sectionRepo);
+    const sectionRepo=entry?(entry.section?repository?.repo?.name:null):this.sectionEntry?this.repo?.name:null,folded=sectionRepo && this.foldedRepositories?.has(sectionRepo);
     const remaining = folded?[]:rows.filter(pr => pr !== pinned);
-    const {text:empty,cold}=this.pullFeedback(rows,f);
+    const {text:empty,cold}=entry?{text:entry.feedback,cold:entry.cold}:this.pullFeedback(rows,f);
+    const error=entry?entry.error:this.error||this.pullError||this.associationError(f);
+    const pageError=entry?repository?.errors?.page:this.pageError,pages=entry?repository?.pages??{}:this.pages;
+    const countLoading=entry?repository?.seed||repository?.seedTabs?.[state]:this.entrySeed||this.seedTabs?.[state];
     if(retained?.snapshot.arrival)return v_flex().id('pulls-body').relative().flex_1().min_h(0).overflow_hidden()
-      .on_size_change((size,cx)=>{const before=this.pinMotion.bodySize?.width;this.pinMotion.measureBody(size,settings().zoom);if(before!==this.pinMotion.bodySize?.width)cx.notify();})
+      .on_size_change((size,cx)=>{this.paintedLayout.accept(painted);const before=this.pinMotion.bodySize?.width;this.pinMotion.measureBody(size,settings().zoom);if(before!==this.pinMotion.bodySize?.width)cx.notify();})
       .on_mouse_move(event=>this.pinMotion.bodyPointer(event))
       .on_scroll_wheel((_event,cx)=>{this.pinMotion.cancel();cx.notify();cx.stop_propagation();})
       .on_mouse_down('left',(_event,cx)=>cx.stop_propagation()).on_click((_event,cx)=>cx.stop_propagation())
       .children(retained.snapshot.backdrop.map(item=>div().id(`pin-origin-${item.key}`).absolute().left(LIST_INSET).right(LIST_INSET).top(item.top).h(item.height)
         .when(Boolean(swap&&item.key===retained.snapshot.originKey),el=>el.invisible())
-        .child(item.row?this.pullRow(t,item.row,true):item.header?sidebarSectionHeader(t,{id:`pin-origin-header-${item.repo}`,label:item.repo,open:!item.folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
+        .child(item.row?this.pullRow(t,item.row,true,rowContext):item.header?sidebarSectionHeader(t,{id:`pin-origin-header-${item.repo}`,label:item.repo,open:!item.folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
           div().flex_1().min_w(0).truncate().child(item.repo),sidebarNumericSlot(t,`pin-origin-count-${item.repo}`,String(item.count??0),{centered:true}),
         ]}):div().px(8).py(4).text_size(U.meta).text_color(t.ansi1).child(item.error??''))))
       .when(Boolean(swap),el=>el.child(this.swapOverlay(t,swap)));
     return v_flex().id('pulls-body').relative().flex_1().min_h(0).overflow_hidden()
       .on_size_change((size, cx) => {
+        this.paintedLayout.accept(painted);
         const before = this.pinMotion?.bodySize?.width;
         this.pinMotion?.measureBody(size,settings().zoom);
         if (this.pinMotion?.bodySize?.width !== before) cx.notify();
@@ -1710,7 +1628,7 @@ export default class Changes extends View {
             .on_size_change((_size, cx) => {
               if (this.pinKey === pinKey && !this.pinRevealed) { this.pinRevealed = true; cx.notify(); }
             })
-            .child(this.pullRow(t, pinned).when(Boolean(swap), el => el.invisible()))))
+            .child(this.pullRow(t,pinned,false,rowContext).when(Boolean(swap), el => el.invisible()))))
         .child(div().id('active-pull-divider').h(1).flex_none().bg(t.border)))
       .child(v_flex().id('pulls-scroll-frame').relative().flex_1().min_h(0).overflow_hidden()
         .on_size_change((size,cx)=>this.measureOrdinaryViewport(size,cx))
@@ -1718,20 +1636,21 @@ export default class Changes extends View {
         .on_mouse_move((event, cx) => {this.scrollMotionAt(event, 'move', state, cx);metrics.viewportMotion(event,'move',cx);this.ordinaryMotion(metrics,cx);})
         .child(v_flex().id(`pulls-list-${state}`).flex_1().min_h(0).overflow_y_scrollbar()
           .when(Boolean(metrics.handle),el=>el.track_scroll(metrics.handle))
-          .child(v_flex().id(`pulls-content-${metrics.measurement}-${zoom}`).w_full().flex_none().gap(U.rowGap).py(4).px(LIST_INSET)
+          .child(v_flex().id(`pulls-content-${metrics.measurement}-${zoom}-${receipt}`).w_full().flex_none().gap(U.rowGap).py(4).px(LIST_INSET)
             .on_size_change((size,cx)=>{
+              this.paintedLayout.accept(painted);
               if(this.ordinaryScroll?.get(this.view)!==metrics || metrics.measurement!==measurement || (settings().zoom>0?settings().zoom:1)!==zoom)return;
               metrics.awaitZoom=false;this.ordinaryHandle(metrics,cx);metrics.measure('content',size,cx);
             })
             .on_scroll_wheel(event => {this.contentMotion(event, 'wheel', state);metrics.contentMotion(event,'wheel');})
             .on_mouse_move(event => {this.contentMotion(event, 'move', state);metrics.contentMotion(event,'move');})
-            .when(Boolean(!cold&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(this.repositoryHeader(t,sectionRepo,this.context,rows.length-(pinned?1:0),Boolean(this.entrySeed || this.seedTabs?.[this.view]))))
-            .children(remaining.map(pr => this.pullRow(t, pr)
+            .when(Boolean(!cold&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(this.repositoryHeader(t,sectionRepo,context,rows.length-(pinned?1:0),Boolean(countLoading))))
+            .children(remaining.map(pr => this.pullRow(t,pr,false,rowContext)
               .when(Boolean(swap?.cards.some(card => card.pr.number === pr.number)), el => el.invisible())))
-            .when(!rows.length && empty!=null && !this.ordinaryReadNotices(f).some(n=>n.error&&n.text), el => el.child(cold
+            .when(!rows.length && empty!=null && !this.ordinaryReadNotices(f,entry).some(n=>n.error&&n.text), el => el.child(cold
               ? this.loadingMessage(t,'git-empty')
-              : this.bodyMessage(t,'git-empty',empty,{error:Boolean(this.error||this.pullError||this.associationError(f))})))
-            .when(!folded && Boolean(this.pages[state]?.hasMore), el => el.child(div().id('pulls-more').p(8).text_size(11).text_color(t.dim)
+              : this.bodyMessage(t,'git-empty',empty,{error:Boolean(error)})))
+            .when(!folded && Boolean(pages[state]?.hasMore), el => el.child(div().id('pulls-more').p(8).text_size(11).text_color(t.dim)
               .role('button').accessibility_label('Load 10 more pull requests').disabled(this.pullLoading)
               .when(!this.pullLoading, el => el.cursor_pointer().hover(s => s.bg(t.hover)))
               .on_click((_event, cx) => { if (!this.pullLoading) this.morePulls(state, cx); })
@@ -2051,7 +1970,7 @@ export default class Changes extends View {
     });
   }
 
-  renderAggregate(cx,t) {
+  renderAggregate(cx,t,catchingUp=false) {
     // Dedupe only within this snapshot; unacknowledged probes retry next frame.
     this.pullTextPending = new Set();
     if (this.pullTextScope!==this.context) {this.pullTextRequests=new Map();this.pullTextScope=this.context;}
@@ -2088,7 +2007,7 @@ export default class Changes extends View {
         .on_hover((hovered,view)=>{this.headerHovered=hovered;view.notify();})
         .child(sidebarTitle(t,'changes','git-title'))
         .child(headerTools(h_flex()).id('git-actions').bg(t.surface)
-          .child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:false,keyboard:true,
+          .child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:catchingUp,spinning:false,keyboard:true,
             owner:this,scope:this.context,enabled:true,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,color:t.dim,hover:subtleActionFill(t),
             onClick:(_e,view)=>{if(aggregate.context?.scope===scope)this.requestRefresh(view);}}))
           .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
@@ -2150,40 +2069,18 @@ export default class Changes extends View {
 
   render(cx) {
     this.pullTextPending = new Set();
-    // QuickJS's deadline interrupt is deliberately uncatchable. A surviving
-    // marker on the next attempt is evidence of an aborted frame, not its cause.
-    if(this.renderAttempt) console.error('[custom-changes] previous render did not complete',JSON.stringify({component:this.renderComponent??'panel',view:this.view,error:'Native interruption or aborted render; consult the host error banner/log for the exact error'}));
-    const attempt={retry:Boolean(this.renderRetryPending)};
-    this.renderRetryPending=false;this.renderAttempt=attempt;this.reportedRenderError=null;
-    // Register before building: an uncatchable deadline skips catch/finally.
-    // A successful frame does nothing; an aborted frame gets one deferred retry,
-    // never a render-time notify, frame loop or retry of read/focus side effects.
-    if(!attempt.retry)cx.spawn?.(async view=>{
-      await Promise.resolve();
-      if(this.renderClosed || this.renderAttempt!==attempt || !this.shown())return;
-      view.timer?.after(64,next=>{
-        if(this.renderClosed || this.renderAttempt!==attempt || !this.shown())return;
-        this.renderRetryPending=true;next.notify();
-      });
+    return recoverFrame(this,cx,()=>{
+      try {
+        // Explicit presentation capture is never asynchronous read authority.
+        this.agentPresentation=this.pullMenu?null:this.captureInput();
+        const tree=this.renderPart('panel',()=>this.renderPanel(cx,this.agentPresentation));
+        if(this.shown()){const probe=this.stageBoxProbe();if(probe)tree.child(probe);}
+        return tree;
+      } finally {this.agentPresentation=null;}
     });
-    try {
-      // Read native identity collections once for presentation. Captured actions
-      // always re-query without this frame-local snapshot before granting focus.
-      this.agentPresentation=this.shown()?(this.agentLinks?.presentationSnapshot?.()??{}):null;
-      if(this.agentPresentation)this.agentPresentation.settings=settings();
-      const tree=this.renderPart('panel',()=>this.renderPanel(cx));
-      if(this.shown()){const probe=this.stageBoxProbe();if(probe)tree.child(probe);}
-      this.renderAttempt=null;this.agentPresentation=null;
-      return tree;
-    } catch(error) { this.renderAttempt=null;this.agentPresentation=null;throw error; }
   }
 
-  // Background agent discovery changes nothing in the frame being built, so it
-  // is not dispatched during render: each ordinary render schedules one turn
-  // after it; only the latest runs, against live state. Page, targeted,
-  // webhook and disclosure reads stay in render because starting them sets the
-  // busy state this same frame shows (Refresh, activity line). An aborted frame
-  // cannot strand discovery: the next render schedules a fresh turn.
+  // Coalesce background discovery behind current-context lifecycle turns.
   scheduleDiscovery(cx) {
     const turn=this.discoveryTurn={};
     cx.spawn?.(async view=>{
@@ -2191,29 +2088,18 @@ export default class Changes extends View {
       if(this.discoveryTurn!==turn || this.renderClosed)return;
       this.discoveryTurn=null;
       if(!sidebarPanelEnabled('changes') || this.context?.startsWith('tasks:'))return;
-      // The selected agent's footer read goes first; its completion notifies
-      // and the deferred background sweep starts on a later turn.
       if (this.repo && this.shown() && !this.agentRequest) this.agentLinks?.refresh(view);
     });
   }
 
-  renderPanel(cx) {
-    const f=this.agentPresentation??undefined;
-    this.recoverReadTasks();
-    this.resumeRefresh(cx,false);
-    this.syncMotionPreference(cx,f);
-    if (!sidebarPanelEnabled('changes')) {
-      this.enrollmentPicker?.stop();this.webhooks?.stop();this.notices?.stop();this.aggregate?.stop();
-      this.agentAssociations?.clear();this.resetRepository(); this.rootRequest = null; this.loading = false; this.context = null;
-      return div();
-    }
-    if (this.pullMenu) return this.renderPullMenu(theme());
-    this.syncDisclosure();
-    if (this.renderPart('coordinator-context',()=>this.syncAggregate(cx,this.agentPresentation))) {
+  renderPanel(cx,frame) {
+    if(this.pullMenu)return this.renderPullMenu(theme());
+    const f=frame??this.captureInput();
+    const mismatch=this.entryAdapter.observe(f.entryIdentity,this.publishedEntryIdentity,cx);
+    if(!sidebarPanelEnabled('changes'))return div();
+    if (this.renderPart('coordinator-context',()=>this.syncAggregate(cx,f))) {
       const scope=this.aggregate?.context?.scope;
       if(this.shown()) {
-        // Candidate enumeration is presentation work, not read authority. Do
-        // not rebuild the full Crew/native binding once per unrelated agent.
         const context=this.aggregate?.frameContext?this.aggregate.frameContext(this.agentPresentation):this.aggregate?.currentContext?.();
         const members=new Set(context?.scope===scope?(context.tasks??context.links??[]).filter(task=>!task.historical).map(task=>task.terminal):[]);
         this.agentLinks?.refresh?.(cx,address=>{
@@ -2222,41 +2108,21 @@ export default class Changes extends View {
         },{snapshot:this.agentPresentation,select:address=>members.has(address)});
       }
       this.resumeDisclosure(cx);
-      return this.renderPart('coordinator',()=>this.renderAggregate(cx,theme()));
+      return this.renderPart('coordinator',()=>this.renderAggregate(cx,theme(),mismatch));
     }
-    this.enrollmentPicker?.stop();
-    const mappedRepository=this.agentLinks?.cachedRepository?.(location(f),f);
-    if(this.repositoryGeneration!==undefined && this.repositoryGeneration!==this.aggregate?.presentationGeneration || (this.entrySeed || Object.values(this.seedTabs??{}).some(Boolean)) && !this.sourceCurrent(this.entrySource)
-      || key(f)===this.context && this.repo && mappedRepository && this.repo.name.toLowerCase()!==mappedRepository.toLowerCase()) {
-      this.resetRepository();this.rootRequest=null;this.loading=false;this.context=null;
-    }
-    if (key(f) !== this.context || this.entryRefreshing && !this.entryAttempted && !this.entryRootReady && !this.error && !this.loading && this.shown()) this.refresh(cx, false, f);
-    for(const state of VIEWS)if(this.pulls[state]) {
-      const old=this.pulls[state],rows=old.map(pr=>retimePull(pr));
-      if(rows.some((pr,index)=>pr!==old[index]))this.pulls[state]=rows;
-    }
-    if(this.relatedPull)this.relatedPull=retimePull(this.relatedPull);
-    this.syncAgent(cx,false,f);this.resumeDisclosure(cx);
-    if (this.shown() && this.pullsDue(this.view)) this.loadPulls(this.view, cx, false, false, false, f);
-    this.loadRelatedPull(cx,false,f);
-    this.settleManualRefresh();
-    this.syncWebhooks(cx);
-    this.scheduleDiscovery(cx);
-    if (!this.shown()) this.pinMotion?.cancel();
-    this.notices??=new GitNotices();
-    const notice=this.notices.sync(cx,{enabled:this.shown(),repository:this.repo?.name,
-      pending:Boolean(this.loading||(this.root&&!this.repo&&!this.pullError))});
-    this.syncChecksFallback(cx,f);
-    const t = theme(), busy = Boolean(this.loading || this.pullLoading);
-    const cold=this.pullFeedback(undefined,f).cold,loading=this.panelLoading()&&!cold;
-    const rootRetryable=Boolean(this.rootDeferred || this.error&&this.error!=='Not a git repository');
+    const entry=this.entryPresentation(f,mismatch);
+    const notice=this.panelNotice==='setup'?'setup':(!entry||entry.context===this.context&&entry.repository?.repo?.name===this.repo?.name)&&f.noticeScope===this.notices?.scope?this.panelNotice:null;
+    const t=theme(),busy=entry.busy;
+    const cold=entry?entry.cold:this.pullFeedback(undefined,f).cold,loading=(entry?entry.lineActive:this.panelLoading())&&!cold;
+    const rootError=entry.rootError;
+    const rootRetryable=Boolean(this.rootDeferred||rootError&&rootError!=='Not a git repository');
     return v_flex().id('changes').size_full().min_h(0).on_size_change((size,view)=>this.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
       .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered, cx) => { this.headerHovered = hovered; cx.notify(); })
         .child(sidebarTitle(t, 'changes', 'git-title'))
         .child(div().flex_1())
         .child(headerTools(h_flex()).id('git-actions').bg(t.surface)
-          .when(Boolean(this.root || this.repo?.name || rootRetryable), el => el.child(refreshButton(t, { id: 'git-refresh', icon: 'mods/custom-changes/refresh.svg', label: 'Refresh', busy: false, keyboard: true, owner: this, scope: this.context,
+          .when(entry?entry.refresh.visible:Boolean(this.root||this.repo?.name||rootRetryable),el=>el.child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:entry.catchingUp,spinning:false,keyboard:true,owner:this,scope:entry?.context??this.context,
             enabled: Boolean(this.root || rootRetryable), size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius, color: t.dim, hover: subtleActionFill(t),
             onClick: (_e, cx) => {
               if (!this.root && !rootRetryable) return;
@@ -2269,7 +2135,7 @@ export default class Changes extends View {
         .child(this.segment(t, 'git-view-open', 'Open', this.view === 'open', cx => this.setView('open', cx)))
         .child(this.segment(t, 'git-view-closed', 'Closed', this.view === 'closed', cx => this.setView('closed', cx)))
         .child(div().flex_1()).child(this.disclosureButton(t,f)))
-      .child(this.renderPulls(t,f,notice))
+      .child(this.renderPulls(t,f,entry,notice))
       .when(this.syncLoadingLine(loading,cx,cold), el => el.child(this.loadingLine(t,cx))));
   }
 }

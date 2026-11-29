@@ -19,20 +19,20 @@ for(const state of ['open','closed'])for(const route of ['queued-event','infligh
  if(route==='inflight-event'){
   assert.equal(p.pullLoading,true);p.queueWebhook({repository:'owner/repo'},h.cx);assert.equal(queries.length,1,'An event coalesces behind the in-flight first page');releaseFirst(failed);await tick();
  }else{
-  assert.equal(p.pullRechecks[state].event,false);assert.match(p.pullError,/sign in/);p.queueWebhook({repository:'owner/repo'},h.cx);await tick();
+  assert.equal(p.repositoryOwner().pullRechecks[state].event,false);assert.match(p.pullError,/sign in/);p.queueWebhook({repository:'owner/repo'},h.cx);await tick();
  }
  assert.equal(p.pulls[state],null);assert.match(p.pullError,/sign in/);assert.equal(queries.length,2,'One failing first page and one coalesced event catch-up');
  if(route==='event-wake'||route==='render-recheck'){
   // Defend against an already-queued event recheck while its page is still null.
-  p.recheckPullRead(state,h.facts.pullFailure(failed),h.cx,{event:true});assert.equal(p.pullRechecks[state].event,true);
+  p.recheckPullRead(state,h.facts.pullFailure(failed),h.cx,{event:true});assert.equal(p.repositoryOwner().pullRechecks[state].event,true);
  }
- const deadline=p.pullRechecks[state].retryAt;broken=false;clock=deadline;
+ const deadline=p.repositoryOwner().pullRechecks[state].retryAt;broken=false;clock=deadline;
  if(route==='render-recheck'){
   assert.equal(p.pullsDue(state),true);p.loadPulls(state,h.cx);
  }else for(const timer of [...timers].filter(timer=>timer.at===deadline))timer.fn(h.cx);
  await tick();
  assert.ok(p.pulls[state],'Recovery must publish a first page, not counts alone');assert.equal(p.pulls[state].length,empty?0:1);if(!empty)assert.equal(p.pulls[state][0].title,'Recovered first page');
- assert.equal(p.pullRechecks[state],null);assert.equal(p.pullError,null);assert.equal(p.pullsDue(state),false);
+ assert.equal(p.repositoryOwner().pullRechecks[state],null);assert.equal(p.pullError,null);assert.equal(p.pullsDue(state),false);
  assert.ok(queries.every(query=>query.includes('pullRequests(first:')||query.includes(':pullRequest(')),'Cold events use first-page reads and normal hydration, never count-only probes');
  assert.equal(queries.filter(query=>query.includes('pullRequests(first:')).length,3,'Sign-in recovery needs one first-page request');
  assert.equal(queries.length,state==='closed'&&!empty?4:3,'Closed hydration remains bounded; no duplicate recovery reads');
