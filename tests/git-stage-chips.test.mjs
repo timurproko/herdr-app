@@ -28,9 +28,9 @@ for(const width of [280,320,360,390,480])for(const zoom of [.75,1,1.25,1.3,1.5,2
    assert.equal(chip.attrs.text_color[0],pr.stage==='approved'?t.ansi2:pr.stage==='review'?t.ansi5:t.ansi3);
    assert.equal(chip.attrs.border_1,undefined);assert.equal(chip.attrs.border_color,undefined);assert.equal(chip.attrs.rounded_full,undefined);assert.equal(chip.attrs.w[0],p.stageBoxWidth());
    assert.equal(words(chip).join('').includes('🤖'),false);
-   const box=geometry.get(chip);assert.ok(Math.abs(box.x+box.width-(block.x+block.width-3*zoom))<1e-6,'Bottom stage ends on the existing label anchor');
+   const box=geometry.get(chip);assert.ok(Math.abs(box.x+box.width-(block.x+block.width-13*zoom))<1e-6,'Bottom stage ends on the shared icon centre');
    assert.ok(box.y>=title.y+40*zoom,'Stage is on metadata, not title');
-   assert.ok(Math.abs(title.x+title.width-(block.x+block.width-3*zoom))<1e-6,'Default and narrow titles use the full right content edge');
+   assert.ok(Math.abs(title.x+title.width-(block.x+block.width-zoom))<1e-6,'Default and narrow titles use the full right content edge');
    assert.equal(chip.attrs.opacity,undefined);
    if(mode==='ghost'){assert.equal(chip.attrs.on_click,undefined);assert.equal(chip.attrs.tab_index,undefined);}
    else {assert.ok(chip.attrs.on_click);assert.equal(chip.attrs.tab_index[0],0);assert.ok(chip.attrs.hover);assert.ok(chip.attrs.focus);}

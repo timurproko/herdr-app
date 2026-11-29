@@ -558,24 +558,23 @@ same three fixed lines: a 20px title, an
 18px number/author/time line and an 18px metadata line, for a 74px block including
 spacing. Managed stages use one tight plain-text chip on the bottom-right checks line, not title space.
 Only a live unlabelled agent reserves a 24px title-line robot target; absent agents
-reserve nothing. Label pills, live robot targets and repository headers'
-24px chevron slots retain their 3 logical pixel inset inside each row's highlight.
-This Git inset is independent of Spaces' plain Crew metadata label.
-Git and Spaces highlights both sit 8 logical pixels inside their panel/sidebar
-on the left and right, with the same 6px corner radius. Git's state icon starts
-8px inside its highlight, matching Spaces' highlight-to-badge inset; trailing
-controls end 3px inside the highlight, or 11px from the panel edge in both views.
-Git repository headers, notices, Loading/empty states and enrollment cards share
-that outer content column, including pinned, scrolling and ghost presentations.
-The outer gutter is 8px at 100% zoom and 10.4px at 130%; the inner trailing gap
-stays 3px / 3.9px respectively. Robot and chevron glyphs
-share a centre line without changing their sizes or hit targets. The state icon also stays fixed. The byline flows
+reserve nothing. Git header Close, bulk disclosure, repository chevrons and
+fallback robot glyphs share one centre line, 20 logical pixels from the panel's
+inner right edge. Stage/label groups end on that same axis. One shared definition
+owns the 24px trailing slot, 8px slot-right inset and 4px adjacent-tool gap; the
+panel border and nested list gutters are compensated, not copied per row.
+Git and Spaces highlights still sit 8 logical pixels inside their panel/sidebar
+on both sides, with the same 6px corner radius. Git's state icon stays 8px inside
+its highlight. Repository headers, notices, Loading/empty states and enrollment
+cards share that outer content column, including pinned, scrolling and ghost rows.
+The outer gutter is 8px at 100% and 10.4px at 130%; the shared icon-centre inset is
+20px / 26px, without changing glyph sizes or existing hit targets. The state icon also stays fixed. The byline flows
 naturally from the left: **number · author · opened 4 hours ago**, with constant
 gaps and unused space at the end. The metadata line keeps **tasks · checks · review
 decision** naturally on the left, while assigned GitHub label pills form one
 right-aligned group in their existing order, with no dot before it. The trailing
-pill ends at the content area's right edge—the outer edge of the title's reserved
-robot control, not its inset glyph. Free space is between the left run and pills,
+pill ends on the shared trailing icon-centre axis, independently of the title's
+fallback-robot reservation. Free space is between the left run and pills,
 so changing or missing task/check values never move that right edge. Without labels,
 there is no right-hand placeholder or reservation. Full task and time wording
 stays visible while its whole line fits, including around 390px panel width. Only

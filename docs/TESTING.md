@@ -105,6 +105,16 @@ and common sizing must fit the existing mounted-row builder budget. The correcti
 adds the missing mock and centres verdict text without extra elements or excess
 builders. Original render-budget and agent-link assertions remain unchanged.
 
+## Shared header trailing-column geometry
+
+`node --experimental-vm-modules tests/header-trailing-column.test.mjs` mounts the
+actual UI helpers and complete ordinary/coordinator Git panel at 100%/130%. It
+compares Close/bulk/repository icon centres with stage right edges and mutates
+only TRAILING's inset/gap. `git-right-edge` and `git-row-geometry` retain independent
+outer-gutter, title, three-line, checks/task overflow and mounted-row guards. The
+fixed tab-strip operation increase is one separate right-padding call, not a
+per-row budget allowance; builder mutation guards remain active.
+
 ## Project-kind polish and Git stage sizing
 
 Targeted fake checks: `tests/plugin-row-dismissal.test.mjs`,

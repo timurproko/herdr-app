@@ -11,10 +11,10 @@ All three outcomes and shared values are approved. Final verdict choice: natural
 
 ## 2. Shared trailing definition and right-sidebar adoption
 
-- [ ] 2.1 Add one trailing slot/inset/centre/gap definition and derived target-position/group-reservation helpers in `src/ui/ui.js`; add geometry tests for 24px/28px targets and changed shared inset/gap, without changing target or glyph sizes.
-- [ ] 2.2 Route Git/Files main-header tools and both Git Open/Closed strips, ordinary/coordinator repository disclosures, retained-origin headers, PR stage edges and fallback robots through that definition; extend complete-panel `git-right-edge.test.mjs` assertions at both zooms, including pinned/ghost/folded and narrow views.
-- [ ] 2.3 Preserve 8px highlight/content gutters, 74px rows, title reservation and tasks/checks/review overflow priority; extend `git-row-geometry.test.mjs` and relevant native fixture callbacks to compare the glyph-centre/stage-edge axis and freed left-run space without touching Git controller logic.
-- [ ] 2.4 Document the shared source and right-sidebar consumer inventory in `docs/HEADER-TITLES.md` and testing guidance; record native paired right-column measurements with even Refresh/Pin/Close spacing at 100%/130%, confirming fixture shutdown.
+- [x] 2.1 Add one trailing slot/inset/centre/gap definition and derived target-position/group-reservation helpers in `src/ui/ui.js`; add geometry tests for 24px/28px targets and changed shared inset/gap, without changing target or glyph sizes.
+- [x] 2.2 Route Git/Files main-header tools and both Git Open/Closed strips, ordinary/coordinator repository disclosures, retained-origin headers, PR stage edges and fallback robots through that definition; extend complete-panel `git-right-edge.test.mjs` assertions at both zooms, including pinned/ghost/folded and narrow views.
+- [x] 2.3 Preserve 8px highlight/content gutters, 74px rows, title reservation and tasks/checks/review overflow priority; extend `git-row-geometry.test.mjs` and relevant native fixture callbacks to compare the glyph-centre/stage-edge axis and freed left-run space without touching Git controller logic.
+- [x] 2.4 Document the shared source and right-sidebar consumer inventory in `docs/HEADER-TITLES.md` and testing guidance; record native paired right-column measurements with even Refresh/Pin/Close spacing at 100%/130%, confirming fixture shutdown.
 
 ## 3. Universal header adoption and propagation proof
 

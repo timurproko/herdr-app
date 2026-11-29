@@ -2,8 +2,14 @@
 // Logical pixels at zoom=1; the person's app zoom remains untouched.
 import { div, svg } from "gpui-kit";
 import { Popover, Input } from "gpui-base";
+// The only trailing-header geometry definition. Insets are measured from the
+// panel's inner edge; nested rows subtract their enclosing content gutter.
+export const TRAILING = Object.freeze({slot:24, inset:8, gap:4});
+export const trailingCentre = () => TRAILING.inset + TRAILING.slot / 2;
+export const trailingInset = (target=TRAILING.slot, gutter=0) => trailingCentre() - target / 2 - gutter;
+export const trailingWidth = count => count * TRAILING.slot + Math.max(0,count-1) * TRAILING.gap;
 export const U = Object.freeze({
-  row: 28, rowGap: 2, subrow: 26, section: 32, control: 28, insetControl: 24, insetRadius: 4, field: 32,
+  row: 28, rowGap: 2, subrow: 26, section: 32, control: 28, insetControl: TRAILING.slot, insetRadius: 4, field: 32,
   icon: 16, smallIcon: 14, tinyIcon: 12, statusSize: 7,
   font: 13, meta: 12, radius: 6, dialogRadius: 8, gap: 8, gutter: 12, descriptionGap: 4,
 });
@@ -91,7 +97,7 @@ export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, sp
 }
 // Pane and panel tools share exact anchors, glyph geometry and hover motion.
 export function headerTools(element = div()) {
-  return element.absolute().right(8).top(4).h(U.insetControl).flex().items_center().gap(4);
+  return element.absolute().right(trailingInset()).top(4).h(U.insetControl).flex().items_center().gap(TRAILING.gap);
 }
 // A header title that opens a menu: the right panel's (Files / Git switcher) and a
 // terminal pane's (its shell menu). `icon` is an asset path or a ready element (a
@@ -358,8 +364,8 @@ export function sidebarDisclosure(t, { id, open, label, onClick, enabled = true 
 }
 // Machine and repository sections share the same shell and trailing chevron.
 // Callers own click/hover guards and persistence; compact machines retain their icon.
-export function sidebarSectionHeader(t, { id, label, open, compact = false, children = [], trailingSize = U.icon, trailingInset = 4, disclosure = null, gap = U.gap }) {
-  return div().id(id).h(U.control).flex_none().flex().pl(compact ? 0 : 8).pr(compact ? 0 : trailingInset)
+export function sidebarSectionHeader(t, { id, label, open, compact = false, children = [], trailingSize = TRAILING.slot, gutter = 8, disclosure = null, gap = U.gap }) {
+  return div().id(id).h(U.control).flex_none().flex().pl(compact ? 0 : 8).pr(compact ? 0 : trailingInset(trailingSize,gutter))
     .gap(gap).items_center().rounded(U.radius).text_size(U.meta).text_color(t.muted)
     .role('button').accessibility_label(`${open ? 'Collapse' : 'Expand'} ${label}`)
     .when(compact, el => el.w(U.control).self_center().justify_center())

@@ -28,6 +28,10 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
   const render=fn=>{panel.pullTextPending=new Set();rendering=true;try{return fn();}finally{rendering=false;}};
   const nativeSizes=new Map();
   const settle=(build,width,zoom=1,height,changedOnly=false)=>{
+    // A mounted panel measures its one stage probe before settled row frames.
+    // Isolated row tests must use that same native callback, not a guessed width.
+    const stageProbe=panel.stageBoxProbe?.();
+    if(stageProbe){const measure=nodes(stageProbe).find(n=>String(n.attrs.id?.[0]).startsWith('pr-stage-box-measure-'));measure.attrs.on_size_change[0](rowGeometry(stageProbe,width,zoom).get(measure),cx);}
     // Native post-layout callbacks, not render-time heuristics. Include hidden
     // intrinsic probes; visible text assertions below exclude their paint.
     for(let pass=0;pass<8;pass++) {
@@ -108,8 +112,11 @@ export function rowGeometry(root,width,zoom=1,height) {
       offset+=size+r.trailing+gap;
     }
     for(const child of children(n).filter(absolute)){
-      const ca=attrs(child),cn=intrinsic(child,s),cw=v(ca,'w',v(ca,'size',ca.size_full||ca.inset_0?innerW:ca.right?innerW-v(ca,'left')-v(ca,'right'):cn.w)),ch=v(ca,'h',v(ca,'size',ca.size_full||ca.inset_0?innerH:ca.bottom?innerH-v(ca,'top')-v(ca,'bottom'):cn.h));
-      place(child,x+v(ca,'left'),y+v(ca,'top'),cw,ch,s,[...ancestors,n]);
+      const ca=attrs(child),cn=intrinsic(child,s),cw=v(ca,'w',v(ca,'size',ca.size_full||ca.inset_0?innerW:ca.right&&ca.left?innerW-v(ca,'left')-v(ca,'right'):cn.w)),ch=v(ca,'h',v(ca,'size',ca.size_full||ca.inset_0?innerH:ca.bottom?innerH-v(ca,'top')-v(ca,'bottom'):cn.h));
+      // Absolute trailing rails are anchored to the parent's inner border box,
+      // not its content padding. Include real right positioning in column tests.
+      const left=ca.left?v(ca,'left'):ca.right?w-(a.border_1?2:0)-v(ca,'right')-cw:0;
+      place(child,x+left,y+v(ca,'top'),cw,ch,s,[...ancestors,n]);
     }
   };
   place(root,0,0,width,height);
