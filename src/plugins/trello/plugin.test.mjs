@@ -22,6 +22,7 @@ reply={version:1,ok:true,data:{runtime:'missing',destination:{id:'fixture-core',
 assert.equal(runtime.updates,true);
 let runtimeResult=await runtime.check({machine:'ssh-fixture'});
 assert.equal(runtimeResult.fix.label,'Install');assert.equal(runtimeResult.update,false,'Missing runtimes are not updates');
+assert.equal(runtimeResult.problem,'RUNTIME_MISSING','Only successful destination-bound absence gets the missing-runtime classification');
 reply.data.runtime='outdated';let admitted=0;
 runtimeResult=await runtime.check({machine:'ssh-fixture',updateCheck:true,request:async work=>{admitted++;return work();}});
 assert.equal(admitted,1,'Update-only probes use existing bounded admission');
@@ -30,8 +31,13 @@ assert.equal(runtimeResult.fix.requiresEnabled,true,'Batch preserves the existin
 assert.equal(calls.at(-1)[1][1],'--probe','No account/board reads during update discovery');
 reply.data.runtime='ready';runtimeResult=await runtime.check({machine:'ssh-fixture'});
 assert.equal(runtimeResult.update,false);assert.equal(runtimeResult.fix,null);
-reply={version:1,ok:false,error:{code:'MACHINE_UNAVAILABLE'}};
-assert.notEqual((await runtime.check({machine:'ssh-fixture'})).update,false,'Failed probes do not claim current');
+for(const code of ['MACHINE_UNAVAILABLE','RUNTIME_MISSING'])for(const machine of [null,'ssh-fixture']){
+  reply={version:1,ok:false,error:{code}};
+  const refused=await runtime.check({machine});
+  assert.equal(refused.status,'error');
+  assert.notEqual(refused.update,false,'Unbound failed probes do not claim current or absent');
+  assert.notEqual(refused.problem,'RUNTIME_MISSING','Unbound failures cannot label the target as not set up');
+}
 assert.equal(setup.fix, undefined);
 assert.ok(setup.form.fields.every(f=>f.type==='secret'));
 assert.equal(ns.plugin.settings[0].live.state({machine:'ssh-fixture',result:()=>({configured:true,localWrites:true}),setting:()=> 'read-write'}).shown,true);

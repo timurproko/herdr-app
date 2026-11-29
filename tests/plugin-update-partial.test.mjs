@@ -70,14 +70,15 @@ inventoryFailed = true; await refresh();
 assert.match(row().description, /^Check failed\. Try again\./);
 assert.equal(row().current, false);
 inventoryFailed = false;
-for (const missing of ['missing', 'RUNTIME_MISSING']) {
+for (const missing of ['missing']) {
   trelloMode = missing; await refresh();
   assert.match(row().description, /Trello is not set up on pc2\./);
   assert.doesNotMatch(row().description, /Could not check Trello on pc2|raw host|Install Trello|MODULE_NOT_FOUND/);
   assert.equal(row().action, 'check');
   assert.equal(api.pluginUpdateSnapshot().rows.find(r => r.plugin === 'trello' && r.machine === 'pc2').problem, 'RUNTIME_MISSING');
 }
-for (const failure of ['MACHINE_ELEVATED', 'MACHINE_IDENTITY', 'SSH_UNAVAILABLE', 'INTERNAL']) {
+// An unbound runtime error may be about the desktop payload, not pc2.
+for (const failure of ['RUNTIME_MISSING', 'MACHINE_ELEVATED', 'MACHINE_IDENTITY', 'SSH_UNAVAILABLE', 'INTERNAL']) {
   trelloMode = failure; await refresh();
   assert.match(row().description, /Could not check Trello on pc2\./);
   assert.doesNotMatch(row().description, /not set up on pc2|raw host/);

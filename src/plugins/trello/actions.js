@@ -132,10 +132,14 @@ export async function runtimeStatus(cx = {}) {
         }}};
   } catch (e) {
     if(e?.obsolete)throw e;
-    // This structured refusal is positive absence, not an unknown transport
-    // failure. It may retire old pending evidence, but never install from Updates.
-    if (e.code === 'RUNTIME_MISSING') return {status: 'missing', update: false, statusLabel: 'Not installed', problem: e.code, detail: safeErrors.RUNTIME_MISSING, fix: null};
-    return {status: 'error', statusLabel: 'Unavailable', problem: e.code ?? 'INTERNAL', ...unavailable(cx,e.code), detail: Object.values(safeErrors).includes(e.message) ? e.message : 'Check Node 20+ and the Trello runtime.', fix: null};
+    // RUNTIME_MISSING can describe the desktop payload before SSH even starts.
+    // Only the successful destination-bound probe above proves target absence;
+    // an unbound refusal must preserve that target's pending/uncertain evidence
+    // and must not label the target as not set up in the aggregate row.
+    const unboundMissing = e.code === 'RUNTIME_MISSING';
+    return {status: 'error', statusLabel: 'Unavailable', problem: unboundMissing ? 'INTERNAL' : e.code ?? 'INTERNAL',
+      ...unavailable(cx,e.code), detail: unboundMissing ? 'The Trello runtime could not be checked.'
+        : Object.values(safeErrors).includes(e.message) ? e.message : 'Check Node 20+ and the Trello runtime.', fix: null};
   }
 }
 export async function localStatus(cx = {}) {

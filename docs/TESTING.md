@@ -910,10 +910,16 @@ failed completion and uncertain-write guards. The real Crew/Trello callback fixt
 also uses these strict contexts. Both fixtures failed before the notification fix
 with `cx is no longer valid: call.notify was captured during an earlier call`;
 they pass after replacing the three outer-context notifications with task-context
-notifications. The partial-provider fixture distinguishes a structured
-`RUNTIME_MISSING` refusal and a successful missing-runtime probe from unknown,
-SSH, elevated-user and identity refusals: only positive missing-runtime evidence
-says **Trello is not set up on pc2.** The row fixture includes legacy persisted
+notifications. The partial-provider fixture distinguishes a successful target-bound
+missing-runtime probe from unbound `RUNTIME_MISSING`, unknown, SSH, elevated-user
+and identity refusals: only positive target absence says **Trello is not set up on
+pc2.** `tests/plugin-update-runtime-origin.test.mjs` exercises the real transport
+with an incomplete desktop payload and fake machine inventory: `RUNTIME_MISSING`
+occurs before any SSH call. The real provider and aggregate preserve the remote
+verified pending fact and uncertain-write guard across repeated failures and a
+malformed unbound success; only a successful destination-bound missing-runtime
+probe clears them. `HERDR_TEST_ARTIFACTS` can select its disposable fixture root.
+The row fixture includes legacy persisted
 host exceptions and duplicate unchecked/batch facts; fixed check/update/unknown
 sentences never interpolate error or detail text. These are synthetic
 host-boundary regressions, not observation of

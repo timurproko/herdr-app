@@ -357,8 +357,11 @@ does not prevent other machines from being attempted. No missing tools are insta
 by this shortcut. An expired 90-second discovery lease cannot strand its actions.
 Failed checks name only the provider and machine, such as **Could not check Crew
 on This computer.**, never a host exception or command diagnostic. A positively
-identified missing Trello runtime says **Trello is not set up on pc2.**; an unknown,
-SSH, permission or identity failure remains **Could not check Trello on pc2.**
+identified missing Trello runtime from a successful target-bound probe says
+**Trello is not set up on pc2.** An unknown, SSH, permission or identity failure
+remains **Could not check Trello on pc2.** A missing desktop payload can fail before
+SSH starts; its unbound runtime error does not prove pc2 lacks Trello and preserves
+pc2's earlier verified update and uncertain-write evidence.
 Failed update actions and unknown outcomes use the same quiet named wording.
 
 Pending connected-machine plugin updates contribute to the existing Settings and
