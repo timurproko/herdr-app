@@ -107,8 +107,9 @@ owned installation through normal removal before deploying to a different bin.
 install Trello. Consequently deploy:all's shell-only peers do not get this CLI or
 credentials. Every execution host needs its own explicit Trello runtime installation, activation,
 private credential setup and board/write policy. Settings can install only the
-Trello runtime/launchers on a safely configured direct-SSH peer; no full App
-installation is needed there. Merely mounting a
+Trello runtime/launchers through a verified normal-user Core connection; no full App
+installation or separate SSH login is needed there. Strict normal-user direct SSH
+remains a compatibility route only for definitively unsupported Core stdin. Merely mounting a
 remote agent on this desktop does not authorize its host.
 
 ## Offline installed help
@@ -221,10 +222,28 @@ with preferences.
 Credential-bearing snapshot fields, including `apiKey` and `token`, are refused
 rather than imported into shared plugin state.
 
-For an SSH-selected machine, status and explicit account/board actions use only
-that machine's private store. The local one-shot bridge resolves the configured
-machine, pins its Core identity/session and execution user/home, then sends secrets
-only over strict noninteractive SSH stdin after a readiness handshake. There is no
+For a remote-selected machine, status, Install/Update, account/board actions,
+Access application and agent preparation use only that machine's own runtime and
+private store. The preferred path is the existing authenticated Core machine
+connection, not a second SSH login. The local one-shot bridge runs a public probe
+to verify the captured Core identity/session, normal execution user/profile/home
+and runtime revision before sending credential input through `hc exec -i`. The
+worker rechecks its binding and runtime before use/commit. An elevated independent
+SSH login does not block a verified normal-user Core.
+
+**Core is a trusted secret recipient.** It receives the complete stdin request in
+memory before the worker can recheck it; this is not SSH's same-connection
+READY-before-secret guarantee. The existing machine connection encrypts transport;
+base64 is serialization, not encryption. A compromised trusted Core or same-user
+process can steal the token, forge evidence/results or bypass client board/write
+policy. Public preflight prevents accidental misrouting; it is not independent
+attestation and cannot undo disclosure after receipt. Prefer a separate short-lived
+token for this machine, read-only where sufficient.
+
+Only a positively unsupported Core stdin capability permits the legacy strict
+noninteractive SSH route, which still requires a readiness handshake before secrets.
+Core offline/identity/permission failures or a possibly dispatched action never
+trigger a retry over SSH. There is no
 local fallback, remote listener, secret-bearing command/environment or temporary
 credential input file. Child SSH forwarding, agent forwarding, local commands,
 trust-store updates and persistent multiplexing are disabled for this request.
@@ -236,7 +255,9 @@ all actions and credentials still travel only through stdin after READY.
 Temporary/custom-via connections, unprovable or elevated execution identities,
 changed Core sessions and unsupported shell arrangements are refused.
 
-An administrator/elevated SSH login is refused **before credentials are sent**.
+When compatibility SSH is needed, an administrator/elevated SSH login is still
+refused **before credentials are sent**. An elevated Core is also refused; use a
+Core running as the normal user, not an elevated writer.
 The card says this once for the whole setup, with Requirements **Unavailable**
 instead of counting runtime/account/board failures as items to fix. It directs
 you to connect as the normal user running Herdr Core, or set up the plugin on
@@ -258,12 +279,21 @@ owned installation keeps uniquely named public rollback records and preserves
 private setup and unrelated journals. Monotonic request budgets are checked
 again before secret dispatch and private-file commits, including after slow ACL work.
 
-A timeout after possible commit means **setup outcome unknown**. A safe storage
+A Core or SSH timeout, cancellation or lost reply after possible commit means
+**setup outcome unknown**. Cancelling the desktop cannot prove remote work stopped. A safe storage
 error can also retain its specific code with `outcome: unknown` after a partial
 private transition; it does not claim nothing changed. Check destination
 status before an explicit retry; cancelling cannot recall an already committed
 change and there is no replay. Shell-only deployment remains shell-only, and no
 credential is copied between machines or provisioned by deployment.
+
+After setup, the execution-host CLI reads its protected local credentials, grants
+and last acknowledged control and contacts Trello directly. The desktop/bridge is
+not a data-access dependency: an already running or locally started agent can use
+Trello while the desktop is off. Runtime updates preserve private setup; explicit
+rotation/removal clears old board/write authority and requires new grants. Offline
+hosts retain their last acknowledged rights until an explicit successful control
+application; reconnect alone never replays a grant.
 
 ## Headless local setup
 

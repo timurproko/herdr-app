@@ -744,6 +744,28 @@ Node workers. The older seven-state SSH-refusal proof describes the prior versio
 not the current supported SSH flow. Every instance/server/worker started for proof
 is stopped before handoff. Hosted tests never launch this opt-in fixture.
 
+`tests/trello-core-transport.test.mjs` and `trello-core-identity.test.mjs` cover the
+Core public-preflight/input protocol, captured identity/runtime proof, secret-free
+argv/environment/results, positive-only compatibility fallback, cancellation and
+unknown outcomes without action replay. `trello-core-lifecycle.test.mjs` composes
+the installed Core worker, installer, owner and controller with injected Core IO
+and provider responses, including board/access/preparation and offline retained
+rights. Its unit storage seam is not Windows ACL proof.
+
+Opt in to real local-Core proof (never part of the hosted suite):
+`node tests/features/trello-core-proof.mjs --run --lifecycle --output ABSOLUTE_OUTSIDE_CHECKOUT_DIRECTORY`.
+It uses the existing normal-user Core and production bridge/adapter/stdin worker,
+real SID/profile/process proof and protected fake Store writes in disposable
+homes/bins. Fixture machine inventory maps to LOCAL Core exec by removing `--on`;
+this is not real remote routing evidence. Fixture-only home/bin/skill paths and
+provider injection cannot be supplied to shipped setup. Only fake credentials and
+provider responses are used; no real Trello login/network or production store is
+read. Installed CLI reads run after every disposable bridge is closed, without a
+source checkout dependency. The JSON receipt records seams, steps, current remote
+inventory and owned-child cleanup; no existing Core is stopped. Omit `--lifecycle`
+for a public stdin/identity probe only. Genuine remote acceptance requires an
+available configured remote machine and must be recorded separately.
+
 `tests/trello-remote.test.mjs` exercises the public bootstrap, injected strict SSH,
 pre-secret READY/identity refusal, distinct homes, lost replies, deadlines and owned
 runtime conflict/update/rollback behavior. `tests/trello-global-access.test.mjs`

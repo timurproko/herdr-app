@@ -10,11 +10,11 @@
 
 ## 2. Complete Trello management uses Core while preserving protected host-local authority
 
-- [ ] 2.1 Connect public runtime probe/Install/Update to the Core adapter and existing installer; verify owned output conflict/update/rollback checks and unchanged private bytes using disposable installed-runtime regressions, consuming PR #130 APIs without copying its storage writers.
-- [ ] 2.2 Route status/save/verify/explicit rotation/removal and board discovery/add/remove through the same captured Core binding; verify owner CAS, fake-provider lifecycle, grants cleared on replacement/removal, local-store isolation and new-host read-only defaults.
-- [ ] 2.3 Route controller access application/receipts and enable/disable reconciliation through Core; verify named Pending/Retry, offline retained authority, changed-identity rejection and no implicit grant replay in global-access regressions.
-- [ ] 2.4 Cover the installed lifecycle through real Core into disposable normal-user homes/bins with fake credentials and fixture-only provider responses; verify ACL/ownership readback, successful removal/rotation and changed/lost acknowledgements while documenting real-versus-injected seams.
-- [ ] 2.5 Document remote-local storage, direct Trello data access, rotation/update and offline authority in Trello/offline-help guidance; demonstrate installed CLI enforcement and fake-provider reads after the disposable desktop/bridge stops, without a source checkout or desktop RPC dependency.
+- [x] 2.1 Connect public runtime probe/Install/Update to the Core adapter and existing installer; verify owned output conflict/update/rollback checks and unchanged private bytes using disposable installed-runtime regressions, consuming PR #130 APIs without copying its storage writers.
+- [x] 2.2 Route status/save/verify/explicit rotation/removal and board discovery/add/remove through the same captured Core binding; verify owner CAS, fake-provider lifecycle, grants cleared on replacement/removal, local-store isolation and new-host read-only defaults.
+- [x] 2.3 Route controller access application/receipts and enable/disable reconciliation through Core; verify named Pending/Retry, offline retained authority, changed-identity rejection and no implicit grant replay in global-access regressions.
+- [x] 2.4 Cover the installed lifecycle through real Core into disposable normal-user homes/bins with fake credentials and fixture-only provider responses; verify ACL/ownership readback, successful removal/rotation and changed/lost acknowledgements while documenting real-versus-injected seams.
+- [x] 2.5 Document remote-local storage, direct Trello data access, rotation/update and offline authority in Trello/offline-help guidance; demonstrate installed CLI enforcement and fake-provider reads after the disposable desktop/bridge stops, without a source checkout or desktop RPC dependency.
 
 ## 3. Settings and optional launch preparation expose the Core lifecycle with safe recovery guidance
 

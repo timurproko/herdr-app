@@ -6,7 +6,7 @@ const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||os.tmpdir(),'t
 const key='FAKE_CORE_KEY_NOT_REAL',token='FAKE_CORE_TOKEN_NOT_REAL',binding={id:'fixture-core',session:'default',principal:'a'.repeat(64),home:'b'.repeat(64)},proof='c'.repeat(64);
 const machine={id:binding.id,session:'default',name:'pc2',target:'fixture-host',state:'connected'};
 try{
- const {output}=build(),runtime=path.join(root,'runtime');fs.cpSync(output,runtime,{recursive:true});
+ const {output}=build(),runtime=path.join(root,'runtime');fs.cpSync(output,runtime,{recursive:true});fs.writeFileSync(path.join(runtime,'package.json'),'{"type":"module"}\n');
  let mode='normal',requests=[],children=0,lookups=0;
  const spawnSync=(_program,args)=>{
   if(args[0]==='schema')return {status:0,stdout:JSON.stringify({methods:[{name:'machine.exec',params:[{name:'input'}]}]})};

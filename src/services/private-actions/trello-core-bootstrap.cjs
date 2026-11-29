@@ -38,21 +38,23 @@ async function run(config,request,sources,options={}){
  const {execution,binding,proof}=await (options.attest??attest)(config,helpers);
  if(!current())fail('STALE');
  const runtime=path.join(execution.home,'.customizations/runtime'),state=installer.probe(runtime,config.expected);
- const check=()=>{if(!current())fail('STALE');const now=helpers.privateHome();if(now.home!==execution.home||now.userHome!==execution.userHome||now.user!==execution.user||now.uid!==execution.uid)fail('MACHINE_CHANGED');};
+ const check=()=>{if(!current())fail('STALE');const now=helpers.privateHome();if(now.home!==execution.home||now.userHome!==execution.userHome||now.user!==execution.user||now.uid!==execution.uid)fail('MACHINE_CHANGED');if(request.kind==='owner'&&state.runtime==='ready'&&installer.probe(runtime,config.expected).runtime!=='ready')fail('RUNTIME_OUTDATED');};
  let result;
  if(request.kind==='probe')result={version:1,ok:true,data:state};
  else if(request.kind==='install'){
   installer.validate(request.payload);if(request.payload.revision!==config.expected)fail('RUNTIME_INVALID');check();
-  result={version:1,ok:true,data:await installer.install(execution.home,request.payload,{beforeCommit:check})};
+  try{result={version:1,ok:true,data:await installer.install(execution.home,request.payload,{...options.installOptions,beforeCommit:check})};}
+  catch(e){return {version:1,ok:false,error:{code:['RUNTIME_CONFLICT','RUNTIME_BUSY','RUNTIME_INVALID','STORE_PERMISSIONS','STORE_PERMISSION_CHECK'].includes(e.code)?e.code:'CONFIG_UNKNOWN',outcome:'unknown'}};}
  }else{
   if(state.runtime!=='ready'&&request.payload?.action==='discovery.prepare'&&request.payload.enabled===false&&!fs.existsSync(path.join(execution.home,'.customizations/trello-announcement.json'))&&!fs.existsSync(path.join(execution.home,'.customizations/trello-announcement.pending.json')))result={version:1,ok:true,data:{announced:false}};
   else{
    if(state.runtime!=='ready')fail(state.runtime==='missing'?'RUNTIME_MISSING':state.runtime==='outdated'?'RUNTIME_OUTDATED':'RUNTIME_CONFLICT');
    check();const owner=require(path.join(runtime,'lib/trello/owner.cjs'));
-   result=await owner.execute(request.payload,{home:execution.home,userHome:execution.userHome,binding,initialControl:request.initialControl,isCurrent:()=>{check();return true;}});
+   result=await owner.execute(request.payload,{...options.ownerOptions,home:execution.home,userHome:options.ownerOptions?.userHome??execution.userHome,binding,initialControl:request.initialControl,isCurrent:()=>{check();return true;}});
   }
  }
- check();if(result.ok)result.data={...result.data,destination:binding,proof};return result;
+ try{check();}catch(e){if(request.kind==='probe'||request.payload?.action==='status')throw e;return {version:1,ok:false,error:{code:'CONFIG_UNKNOWN',outcome:'unknown'}};}
+ if(result.ok)result.data={...result.data,destination:binding,proof};return result;
 }
 async function main(config,sources){
  let result,request;
