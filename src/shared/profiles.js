@@ -165,7 +165,7 @@ export function loadTerminalShells(machine){
  const job=(async()=>{
   try{
    const source=await readTextFile(`${appHome()}/mods/custom-new-menu/shells.cjs`);if(!source)throw Error('Missing shell discovery');
-   const result=await exec('node',['--input-type=commonjs','-e',source],{on:machine??null});if(result.code!==0)throw Error('Shell discovery failed');
+   const result=await exec('node',['--input-type=commonjs','-e',source],{on:machine??null,read:true});if(result.code!==0)throw Error('Shell discovery failed');
    const list=JSON.parse(result.stdout).shells;if(!Array.isArray(list))throw Error('Invalid shell catalog');
    const items=list.filter(p=>p.source==='Installed shell'&&typeof p.key==='string'&&typeof p.name==='string'&&Array.isArray(p.run)&&p.run.length&&p.run.every(v=>typeof v==='string'&&!v.includes('\0')));
    const current=shellCatalog(machine);
@@ -212,7 +212,7 @@ export function loadProfiles(machine){
  const job={config,promise:null};
  job.promise=(async()=>{
   try{
-   const native=await knownAgents({on:machine??null});
+   const native=await knownAgents({on:machine??null,current:()=>JSON.stringify(profileConfig(machine))===config});
    // A settings edit while detection was running invalidates that whole result.
    if(JSON.stringify(profileConfig(machine))!==config)return cachedProfiles(machine);
    // Our own one-time migration is not such an edit: carry on with what it saved.
@@ -220,7 +220,7 @@ export function loadProfiles(machine){
    const items=composeProfiles(machine,native),commands=commandList(items);
    const source=await readTextFile(`${appHome()}/mods/custom-new-menu/discovery.cjs`);
    if(!source)throw Error('Profile discovery unavailable');
-   const result=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({commands})],{on:machine??null});
+   const result=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({commands})],{on:machine??null,read:true,current:()=>JSON.stringify(profileConfig(machine))===config});
    const found=result.code===0?JSON.parse(result.stdout).entries:null;
    if(!found||typeof found!=='object'||Array.isArray(found))throw Error('Profile discovery unavailable');
    if(JSON.stringify(profileConfig(machine))!==config)return cachedProfiles(machine);
@@ -228,7 +228,7 @@ export function loadProfiles(machine){
    const next={policy:4,native,probes,commands:JSON.stringify(commands),checkedAt:Date.now()};
    setShared(key,next);retryAfter.delete(key);
    return fromCatalog(machine,next);
-  }catch(e){retryAfter.set(key,Date.now()+15000);throw e;}
+  }catch(e){if(e?.obsolete)return cachedProfiles(machine);retryAfter.set(key,Date.now()+15000);throw e;}
   finally{if(pending.get(key)===job)pending.delete(key);}
  })();
  pending.set(key,job);return job.promise;

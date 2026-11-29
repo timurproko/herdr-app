@@ -17,6 +17,7 @@ import { bottomFade } from './scroll-fade.js';
 import { displaySpace, tabDirectory } from './directory.js';
 import { reconcileSpaceColors } from './space-color-state.js';
 import { closeWithConfirmation } from './close-space.js';
+import { requestSpaceStart } from './space-actions.js';
 import { isStartTab, workTabs } from './space-lifecycle.js';
 // Absorb the old bottom inset into the viewport: rows and the fade now reach
 // the dialog edge without changing the overlay's reserved height.
@@ -169,7 +170,7 @@ export default class Picker extends View {
     this.close();
     if (r.kind === "ctx" && spaces().some(w => w.tabs.some(tab => tab.id === r.ctx.id))) run("tab.select", { id: r.ctx.id });
     else if (r.kind === "new") run("tab.new");
-    else if (r.kind === "space") run("space.new", { machine: r.machine ?? "" });
+    else if (r.kind === "space") requestSpaceStart({ machine: r.machine ?? "" });
   }
 
   activate(r, cx) {

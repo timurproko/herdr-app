@@ -71,6 +71,7 @@ The build deliberately injects these integration files into every mod:
 - `compatibility.js` — reviewed version/API/command profiles.
 - `identity.js` — stable Custom identity.
 - `terminal-labels.js` — current namespaced working-directory/home reports.
+- `exec-admission.js` / `exec-clock.js` — shared soft execution admission and public task-clock waiting.
 
 Do not manually duplicate those files in feature folders.
 
@@ -122,6 +123,57 @@ npm run check:host-api
 
 Temporary diagnostic mods also receive the same facade through
 `tools/temporary-mod.mjs`.
+
+The facade shares eight soft exec reservations through the public App model, not
+policy-local sessionStorage. Every dispatch has a finite native timeout (30 seconds by
+default, capped at ten minutes); accounting expires fifteen seconds later if an owner
+cannot settle. FIFO tickets also expire if their task stops renewing them. The
+[native exec lifecycle audit](EXECUTION-CAPACITY-AUDIT.md) explains why native work may
+rarely outlive these leases: eight-slot headroom is mitigation, not completion proof.
+Only opaque token/expiry metadata lives in `custom.exec.admission`; commands, paths,
+credentials, outputs and replay payloads never do. Existing preference allowlists do
+not export this scheduler state. Build and temporary-mod packaging include the helper.
+
+`exec(command,args,{read:true,current,done,signal,sleep,coalesce,key,...native})`
+opts a verified read into queuing/coalescing and quiet capacity retries. The metadata is
+consumed by the facade; native receives only cwd, on and its finite timeout. `current`
+is rechecked before dispatch and publication. Matching current reads share a flight
+within their mod graph; route, cwd, payload, timeout and optional key must match.
+`coalesce:false` preserves a deliberately fresh read. Independent mod graphs still
+share the App reservation budget. hc's safe read/get/ls and machine-ls verbs use read
+semantics; hc exec requires explicit classification from its read-only caller. hc uses
+native exec's bundled binary lookup with the declared Core timeout plus five seconds
+for delivery (still capped at ten minutes), avoiding its old fixed-30-second wrapper
+cutting short normal 60-second reads. Remote readTextFile and knownAgents also enter
+the shared budget because those native APIs can internally start Core execs.
+
+Git page/targeted/aggregate reads forward their effective surviving-subscriber guard;
+root, branch, footer, notice and action-time identity reads carry captured generations.
+Files batched listings/marks, Settings folder browsers, Crew checks/fleet/project lists,
+Usage collection, profile catalogs, status branches, palette metadata and update status
+use the same read contract. Existing domain controllers keep their single-flight and
+one-catch-up rules; no scheduler wake may admit a collapsed Git group. Profile catalogs
+remain machine-scoped services, not disposable popup reads. Confirmed recycle, launch,
+setup, reset, access-policy and native-management operations remain non-coalesced
+actions: identical commands never imply permission to replay them. Retiring an owner
+stops queued reads and follow-ups, not its already-dispatched native process.
+Cancellation keeps its `obsolete` marker through batch/domain adapters; owners discard
+it before formatting errors, trying fallbacks or publishing a failed check. A Files
+child fold can cancel demand while the parent machine/folder context is still current,
+so that context check alone is insufficient. Batched sibling successes still publish;
+failures for collapsed children do not. Git root and branch admission both require the
+panel to remain shown, and even pre-dispatch cancellation retires the root busy latch.
+
+The same helper classifies native pre-start capacity refusals and outer unavailable
+RPC envelopes. Reads stay pending with 100ms exponential delays capped at two seconds;
+no panel sees that exception or loses last-good content. One shared cooldown prevents
+independent copies from retrying in lockstep. Superseded demand stops retrying. Git's
+footer deadline runs only during dispatched work, not while waiting for admission.
+Actions never replay, including proven pre-start refusals: they get **App is busy.
+Try again shortly.** and a shared five-second-throttled notification. Quoted/encoded
+child failures are sanitized but never prove retry permission; real non-capacity
+failures remain actionable. Successful user data is not rewritten just because a PR
+title happens to quote the diagnostic. No raw diagnostic is saved in the scheduler.
 
 Herdr 0.1.16's public SDK, commands and stock provenance are reviewed in
 [the compatibility record](HERDR-0.1.16-REVIEW.md). The separate tab-move document review below also permits App 0.1.16; neither
@@ -387,7 +439,9 @@ than mounted rows or GitHub repository totals. The flexible name
 uses all remaining width; a clipped invisible natural-width probe and the label's
 available width enable its full-name tooltip only on actual overflow. Geometry is
 local, scope-keyed and updated after layout with changed-only notifications, not
-render-time effects. Internal task totals still include folded repositories; Open/Closed controls show labels only, without badge subtrees or reservations.
+render-time effects. Internal task totals still include last-known folded repositories, retaining
+unknown/incomplete metadata for unread identities; Open/Closed controls show labels
+only, without badge subtrees or reservations.
 Git's `repository-disclosure.js` owns a version-1 localStorage record
 (`custom.git.repositories.disclosure`) with a global collapsed default and
 canonical repository exceptions. Initially expanded, it imports the previous
@@ -401,11 +455,23 @@ this client, separately from PR snapshots and without portable preference export
 An unchanged or refused store preserves unsaved in-memory choices; restart
 persistence requires working localStorage. Unsupported data is not rewritten by
 restoration. Retained views reconcile saved disclosure before section publication.
-Explicit toggles are UI-only: no preference export or Crew/host-document writes,
-and no new fetch or cancellation. Fold state survives tab/context changes and
-panel recreation. Scoped rows/errors and repository-specific diagnostics fold with
-the body; global setup stays visible. Counts and webhook-driven facts continue
-updating while folded. One shared projection derives selected-tab sections from known eligible rows
+Toggles now also gate panel PR-read admission: no preference export or
+Crew/host-document writes. Collapsing starts no group list, targeted PR, count-only
+or detail work; already-dispatched requests cannot start follow-ups or publish
+into the folded snapshot. Expanding (chevron, bulk toggle or another view's save)
+schedules the normal eligible bounded refresh at once in the shown context only.
+Startup and panel recreation restore saved disclosure before first read admission;
+PR snapshots are not persisted, so cold collapsed repositories render no invented
+header/count, perpetual Loading or authoritative empty result.
+Repository-scoped epochs reject collapse-expand races without retiring unrelated
+repositories. Fold state survives tab/context changes and panel recreation.
+Scoped rows/errors and repository-specific diagnostics fold with the body; global
+setup stays visible. Folded per-tab headers/counts retain the last-known section,
+including across local task membership/history aging, until expansion; action
+membership and context/enable invalidation still take precedence over display.
+Deliberately deferred unknown entries do not keep cold publication or warm activity
+waiting. The ordinary selected-agent PR alone keeps targeted/event/safety reads
+when folded, without refreshing siblings or group counts. One shared projection derives selected-tab sections from known eligible rows
 or an applicable `readNotice` before applying folds. Header eligibility separately
 requires selected-tab PRs: notice-only sections have neither count nor chevron,
 ignore saved folds and never acquire synthetic continuation headers. Unknown-state queued,
@@ -455,7 +521,14 @@ probe widths use a bounded zoom/style-keyed cache; PR label presentation caches
 immutable facts, never native callback-bearing elements. Coordinator rows build
 at most three pills but retain all names in metadata/strip tooltips. See
 [GIT-RENDER-BUDGET.md](GIT-RENDER-BUDGET.md) for measurements and native-check limits. The cross-tab repository inventory remains separate from this render
-projection so membership reads, enrollment and webhook updates do not lose hidden sections.
+projection so membership, enrollment and invalidation do not lose filter-hidden
+sections. Canonical disclosure, never a mounted header or selected-tab eligibility,
+admits PR refresh. Independent Custom update attention uses the chrome relay and
+its own subscription; Core CI/conflict/merge monitors use their own evidence.
+Native/Crew badges, worker availability and rounds, setup/enrollment checks and
+local identity/footer work remain live. GitHub-derived hidden stages/checklists/
+checks and panel totals go quiet with the group; no outside-panel consumer of
+those panel PR facts is paused or used to justify extra group reads.
 
 Coordinator enrollment uses one non-shrinking footer after `task-pulls-scroll`.
 `GitNotices.presentation` is a pure cached snapshot of confirmed unenrolled
@@ -522,8 +595,10 @@ or immediate retry loop. Invalid payloads and actionable transport/access failur
 are not hidden by text matching. The audit found adjacent superseded-request and
 facts-retirement paths already quiet; they now share the explicit constructor.
 
-Git's loading line is a stationary full-width 1px accent surface with a native
-0–0.65 opacity pulse over 2400ms ease-in-out. The cold dot retains 0.25–0.65;
+Git's loading line is a stationary full-width 1px accent glow with a native
+0–0.65 opacity pulse over 2400ms ease-in-out. Two mirrored native two-stop horizontal
+path gradients fade from transparent ends to the full accent at the centre; their
+paint values follow the live accent and require no width measurement. The cold dot retains 0.25–0.65;
 reduced motion is static 0.35 without entrance/exit animation. A separate 140ms
 native opacity envelope first hides without a transition, then arms at zero,
 then reveals, following StatusReveal's native-default guard. The reveal callback
@@ -645,7 +720,12 @@ change that source. View and visibility edits update only the hold; Unpin return
 to the shared default and current selection. Availability remains a projection:
 disabled held views fall back to an enabled panel, both disabled hides it, and
 re-enabling restores the remembered choice unless deliberately changed. Width is
-native/global. No Core or layout-document writes or new polling are involved.
+native/global. No shown space is another temporary availability constraint: hide
+without saving that forced state, disable the visible toggle and shortcut, then
+restore intent on entry. `workspace-keys.js` inherits only native panel-toggle
+bindings into Custom scope using expected-value file writes after init/checking;
+personal scoped bindings win, and other layouts/global keys are untouched.
+No Core or layout-document writes or new polling are involved.
 
 Files/Git `location.js` adapters expose that held source without changing Git's
 render or animation path. Files retains an explorer behind its file-viewer tab;
@@ -1229,6 +1309,71 @@ from this machine as well as peers, so one expiring account does not re-query he
 siblings. Manual refresh still bypasses reuse; Retry-After and generation/single-flight
 guards remain unchanged.
 
+Automatic reset adds a Usage-owned collection coordinator on the same mounted
+header lifecycle. It yields before work and uses the existing minute cadence,
+ten-minute TTL and shared machine collection lease; a hidden/absent summary is
+not its owner. Only the active-space machine is eligible, while the desktop is
+active, Usage/Check usage are enabled and that machine's Automatic reset is on.
+No closed-app worker or hidden-machine scan exists. Settings Refresh for another
+machine remains a display read, not automatic spend permission.
+
+The canonical controller is `plugins/usage/store.js`; each panel's `store.js` is
+a packaging adapter. New successful real readings carry request, machine, enable
+epoch and local receipt provenance; reused and retained reports are display-only.
+Consent keys bind provider/account/organization and semantic reset scope. The
+collector preserves explicit cleared-window scope and per-grant eligibility;
+unknown coverage has no automatic authority. The target worker rechecks that
+exact account, scope and grant immediately before an automatic consume action.
+
+`plugins/usage/reset-journal.cjs` is a Node-builtins-only local admission worker.
+It uses exclusive process-owned locks, atomic synced writes and bounded hashed
+account records under the desktop home's `.customizations/usage/`. Acquisition
+prepares and syncs a uniquely named owner record in a private temporary directory,
+then atomically renames the complete nonempty directory to `admission.lock`.
+A writer killed before publication owns no lock. Legacy missing, empty or malformed
+owner records are reclaimable after the journal's ten-second exec budget; a known
+live PID is never reclaimed on age alone. Cleanup uses the captured unique owner
+name so racing recovery cannot remove a newly published owner. No spend receipt
+is deleted or expired by lock recovery. It reserves before submission and shares
+healthy-journal arbitration with manual claims. An account's episode
+spans selected machines and reset types, preventing cascading grants. Unknown
+outcomes, restarts and toggle changes cannot clear an episode. Later authoritative
+recovery of all recorded low quotas, or a proven new natural period after the
+old period actually ends, rearms it; a changed reset timestamp alone does not.
+No unresolved record is evicted to make space. A dead process lock can be
+reclaimed, never its spend receipt. Workers refuse to start a POST after their
+90-second action deadline. A crashed uncompleted claim stays excluded; after a
+conservative five-minute transport bound it can settle only from a later fresh
+recovery or proven natural-period read, never from timeout alone. This journal
+and account consent are excluded
+from portable preferences and contain no credentials or raw provider responses.
+
+An unhealthy/unavailable journal is distinct from a healthy pending owner: the
+former denies automatic claims but cannot remove the person's already-confirmed
+manual Reset action. That manual fallback uses the existing target-machine action
+and request ID, without requiring local Node/journal success. It first writes a
+bounded account/machine recovery fence to runtime-only
+`custom.usage.manual-reset-fences`; current active claims still exclude a racing
+manual fallback. The fence survives module replacement and journal repair and
+cannot rearm from another low reading, cached data, restart or timeout alone.
+A later real target-machine recovery/new-natural-period read clears it; an
+unfinished fallback also requires the existing five-minute transport bound.
+Unknown/full fence state keeps automation fail-closed without deleting records.
+These fences are not settings or portable preferences and add no UI controls.
+
+Both reset origins use `refreshAfterReset()` in the canonical controller, retaining
+PR #107's full collector-lease wait, captured enable epoch and account-only scope.
+An automatic confirmed spend owns one standard host success notification with
+captured machine/provider/account/type; manual success remains silent. A result
+already submitted can still report that confirmed spend after disablement, but
+cannot revive disabled refresh work. A failed validation read publishes only its
+existing unavailable/error report and Retry-After rather than immediately retrying
+it, only while its captured account-read identity and latest collection ownership
+still match. Collection ownership is retained through completion, failure and lease
+expiry, so an older validation cannot erase a newer reading or install an obsolete
+Retry-After even within the same enable generation. Follow-up read failure never
+invents a refill or triggers a second spend.
+
 The collector discovers the default A1 Codex OAuth store (`~/.a1/agent/auth.json`)
 even when the desktop/SSH environment lacks `PI_CODING_AGENT_DIR`. Login candidates
 remain grouped by account identity, so a fresh A1 copy can replace expired CLI copies
@@ -1339,7 +1484,39 @@ counts only work tabs, and ensures retention before closing the final work tab.
 `features/confirm` captures the space and (for retention) tab ID; stale targets
 never fall back to focus. Explicit Close space retains its confirmation when
 work remains, but bypasses it for a Start-only empty space across all preference
-combinations. Other mod panes and mixed Start/terminal splits remain protected.
+combinations, including pane-header X. This path dispatches confirmed close of the
+captured space without toast or retention work. Start headers carry captured
+space/tab identity so stale controls cannot close replacement work; a split or
+contradictory mod/terminal snapshot is not terminal-free. A freshly rendered Start
+header in a split uses ordinary pane.close for only its captured Start pane; an
+old sole-Start header cannot escalate after a split appears, and an old split
+header cannot become space-close after its sibling disappears. A Start tab alongside
+work never grants whole-space close: retention keeps it, or only that Start tab
+closes. Other mod panes and mixed Start/terminal splits remain protected.
+`shared/space-actions.js` captures ordinary new-space machine/folder requests into
+sessionStorage, never durable shared values. Mounted Tabs services them through
+one isolated `features/tabs/space-creation.js` bridge: fixed CMD `/d /q` or POSIX
+`/bin/sh -c 'unset ENV BASH_ENV; exec /bin/sh -i'`, focus false, unique initial-tab
+marker, acknowledged Start creation, then confirmed close of only the captured
+sole-shell tab. It rechecks exact machine, pane, terminal and shell identity and
+refuses destructive cleanup after extra work appears. The lifecycle skips that
+space during the bounded session lease. These are fixed inner arguments, not the
+native terminal argv: native agent_argv wraps them in local PowerShell without
+-NoProfile, POSIX $SHELL -ic (macOS -lic), or the remote login/interactive shell
+through remote_shell::launch, with a PowerShell fallback on Windows. The user's
+outer startup profiles run first and may start agents, block or take over; inner
+CMD /d or unset ENV/BASH_ENV cannot undo those effects. This native behavior is an
+accepted interim limitation. Failed/uncertain preparation leaves the terminal and
+any profile-started work untouched, clears its internal tab marker and never
+replays creation or swap. Ready remote platform probes use fixed commands, not
+Node or a companion. Successful background swaps reveal only after acknowledgement
+and do not override subsequent user navigation. With no existing space, native
+creation reveals the terminal immediately; this bridge cannot promise zero
+transient terminal frames. Explicit-agent worktree creation stays native. The
+future native `space.new {mod,props}` capability must avoid both terminal creation
+and user-profile execution, eliminating these limitations. No Core document or
+native source is changed.
+
 `shared/profile-actions.js` is the shared +/Start-page launch path, using existing
 machine-scoped discovery and the tab bar's profile worker. Merely showing a Start
 page never starts a terminal or agent. Compact icon rows mirror menu visibility,

@@ -192,7 +192,7 @@ const cachedDescription = row.description;
 owner.buttonCalls[0].callback(null, cx);
 assert.equal(draw().button.label, 'Checking…');
 assert.equal(draw().button.options.enabled, false);
-clock += 6000; feedbackTick(); // Long check refreshes the original request age.
+clock += 6000; // Completion owns the full feedback window, even without a timer tick during the long check.
 await flush();
 row = draw();
 assert.equal(row.button.label, '✓ Up to date'); assert.equal(row.button.options.enabled, false);
@@ -209,8 +209,8 @@ clock += 2999; assert.equal(draw().button.label, '✓ Up to date');
 clock++; assert.equal(draw().button.label, 'Check now', 'render expires at exactly 3000 ms, before the next timer tick');
 feedbackTick(); assert.equal(owner.customUpdateAsked, null); assert.equal(owner.asked, null);
 assert.equal(draw().description, cachedDescription, 'expiry does not erase the check time');
-owner.asked = clock; nativeChecking = true; clock += 6000; feedbackTick();
-assert.equal(owner.asked, clock); assert.equal(owner.customUpdateAsked, null, 'native checks never arm Custom feedback');
+api.beginUpdateCheck(owner, 'asked'); nativeChecking = true; clock += 6000; feedbackTick();
+assert.equal(owner.asked.started, clock - 6000); assert.equal(owner.customUpdateAsked, null, 'native checks never arm Custom feedback');
 nativeChecking = false; clock += 3000; feedbackTick();
 // A failed requested check must not reuse a previous current answer.
 reject = true; draw().button.callback(null, cx); await flush();
@@ -239,7 +239,7 @@ for (const value of [
   { revision: 'a'.repeat(40), check: { checked: clock, available: false }, job: { state: 'unknown' } },
   { revision: 'a'.repeat(40), check: { checked: clock, available: false }, checking: true },
 ]) {
-  owner.customUpdateAsked = clock;
+  api.beginUpdateCheck(owner, 'customUpdateAsked');
   next = value; api.refreshCustomizationUpdates(owner, cx, 'check', true); await flush();
   assert.equal(draw().button.label, value.checking ? 'Checking…' : 'Check now');
   assert.equal(owner.customUpdateAsked, null, 'non-current or unfinished check cancels the feedback timestamp');
@@ -276,7 +276,7 @@ assert.equal(calls.length, beforeFocus, 'focus yields to one debounce timer');
 assert.equal(timers.at(-1).ms, 300);
 clock += 300; timers.at(-1).callback(cx); await flush();
 assert.equal(calls.at(-1).invalidate, true); assert.equal(calls.at(-1).force, false);
-assert.equal(chrome.customUpdateAsked, null, 'automatic catch-up never arms requested feedback');
+assert.equal(chrome.customUpdateAsked ?? null, null, 'automatic catch-up never arms requested feedback');
 const afterFocus = calls.length; scheduled.callback(cx); await flush(); assert.equal(calls.length, afterFocus, 'superseded timer cannot check');
 clock += 400000; timers.at(-1).callback(cx); await flush(); assert.equal(calls.at(-1).invalidate, true, 'delayed sleep timer catches up');
 // An invalidation arriving in-flight retains just one follow-up, rate-limited.

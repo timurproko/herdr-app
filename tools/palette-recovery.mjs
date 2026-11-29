@@ -12,7 +12,7 @@ function location(home,rel){
 const read=(home,rel)=>{const file=location(home,rel);return fs.existsSync(file)?fs.readFileSync(file,'utf8'):null;};
 const hash=(home,rel)=>{const file=location(home,rel);return digest(fs.existsSync(file)?fs.readFileSync(file):null);};
 const validHash=v=>v===null||typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
-const FRAME_NAMES=new Set(['main.js','custom-ui.js','custom-look.js','custom-routing.js','custom-scroll-fade.js','identity.js','compatibility.js','host.js']);
+const FRAME_NAMES=new Set(['main.js','custom-ui.js','custom-look.js','custom-routing.js','custom-scroll-fade.js','identity.js','compatibility.js','host.js','exec-admission.js','exec-clock.js']);
 function framePath(rel){if(!rel.startsWith('frame/palette/')||!FRAME_NAMES.has(rel.slice('frame/palette/'.length)))throw Error('Invalid palette recovery frame path');return rel;}
 function frameMap(value){if(!object(value)||!Object.hasOwn(value,'frame/palette/main.js')||Object.entries(value).some(([rel,v])=>{framePath(rel);return !validHash(v);}))throw Error('Invalid palette recovery frame hashes');return value;}
 function recoveryRecord(raw){

@@ -60,7 +60,8 @@ export default class Pane extends View {
     const all = panes();
     const p = all.find(p => p.pane === props()?.pane);
     if (!p) return div();
-    const canZoom = p.zoomed || all.filter(other => other.tab === p.tab).length > 1;
+    const tabPanes = all.filter(other => other.tab === p.tab);
+    const canZoom = p.zoomed || tabPanes.length > 1;
     const file = p.mod === 'custom-files', start = p.mod === 'custom-space-start';
     const space = file || start ? spaces().find(s => s.tabs.some(tab => tab.id === p.tab)) : null;
     const fileName = file ? fileHeader(p.tab, space?.tabs.find(tab => tab.id === p.tab)?.name ?? 'File') : null;
@@ -117,6 +118,6 @@ export default class Pane extends View {
         .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))
         .child(this.button(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }, canZoom))
         .child(this.button(t, `ph-x-${pane}`, "close", "pane.close", { pane }, true,
-          () => closeWithConfirmation('pane.close', { pane }))));
+          () => closeWithConfirmation('pane.close', { pane }, start ? {space:space?.id,tab:p.tab,split:tabPanes.length>1} : null))));
   }
 }

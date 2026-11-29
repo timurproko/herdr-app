@@ -166,7 +166,11 @@ async function launchProfile(target, rpc, options = {}) {
   };
   try {
     if (!Array.isArray(target.argv) || !target.argv.length) throw Error('Missing profile command.');
-    const extra = roleLabels(target), prepared=preparedEnvironment(target,roleEnvironment(target),options),environment=prepared.env;
+    const extra = roleLabels(target), role=roleEnvironment(target);
+    let prepared;
+    try { prepared=preparedEnvironment(target,role,options); }
+    catch { prepared={env:role,shell:null}; } // Invalid optional capability, not a failed launch.
+    const environment=prepared.env;
     // Ignore retired automatic sessionColor metadata, including in-flight jobs
     // from an older mod. Preserve explicit user arguments and literal prompts.
     await assertSpace();

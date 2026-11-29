@@ -1,6 +1,6 @@
 // Custom skin: presentation-only clone of Herdr App 0.1.13's tabs.
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex, Toggle } from "gpui-base";
+import { h_flex } from "gpui-base";
 import { U, slot, itemHover, interactionFill, subtleActionFill, iconButton, spinner, inlineRename, INLINE_RENAME } from "./ui.js";
 import { spaces, panes, run, openOverlay, theme, window, layout, settings } from "./host.js";
 import { fileIconAsset } from './file-icons.js';
@@ -13,8 +13,10 @@ import { startRenameKeys } from './rename-keys.js';
 import { closeWithConfirmation } from './close-space.js';
 import { startSpaceLifecycle, workTabs } from './space-lifecycle.js';
 import { reorder, insertionIndex, insertionSlot } from './reorder.js';
-import { changePanel, syncPanelState } from './panel-state.js';
+import { syncPanelState } from './panel-state.js';
+import { panelToggle } from './panel-toggle.js';
 import { sidebarPanels } from './plugins.js';
+import { startSpaceCreations } from './space-creation.js';
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -65,6 +67,7 @@ export default class Tabs extends View {
   }
 
   render(cx) {
+    startSpaceCreations(this, cx);
     startProfileLaunches(this, cx);
     syncTabRename(this, cx); // Native editor allocation yields out of the render phase.
     syncPanelState(this, cx);
@@ -141,20 +144,9 @@ export default class Tabs extends View {
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
-    const panel = find(root, "panel");
     // Native welcome preferences do not own independently enabled plugins.
     const enabled = sidebarPanels();
-    const explorerToggle = drag.control(Toggle.new('panel-files').pressed(Boolean(panel && !panel.hidden))
-      .size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
-      .text_color(t.muted).cursor_pointer().accessibility_label('Toggle right sidebar'),
-      {hover: el=>el.bg(t.hover).text_color(t.foreground)})
-      // This control lives in a window-drag block: never start an OS title-bar drag.
-      .on_mouse_down('left',stop)
-      .on_change(drag.guard((open,cx)=>{
-        cx.stop_propagation();
-        changePanel({open});
-      }))
-      .child(svg('mods/custom-workspace-chrome/sidebar-right.svg').size(U.icon));
+    const explorerToggle = panelToggle(t,{enabled:!drag.active});
     return drag.surface(h_flex().id("tabs-bar").relative().size_full().min_w(0).px(U.gutter).pl(lightsPadding).gap(4).items_center().bg(t.chrome).border_b(1).border_color(t.border),
       {release: (_id, cx) => this.finishDrag(space, cx)})
       .on_scroll_wheel(drag.guard(e => { if (Math.abs(e.delta.y) >= 1) run(e.delta.y > 0 ? "tab.prev" : "tab.next"); }))

@@ -1,5 +1,92 @@
 # Testing the repository split
 
+## Shared exec admission and quiet capacity recovery
+
+Run the focused fixtures with `node --experimental-vm-modules tests/exec-admission.test.mjs`,
+`tests/exec-read-lifecycle.test.mjs` and `tests/exec-capacity.test.mjs` (the same Node flags
+for each). They use fake native promises, clocks and a shared App-model store, never
+Core, credentials or live sessions. The admission fixture loads independent real
+facade graphs with different policy-local session stores and proves one eight-token
+budget, including implicit remote SDK reads and hc's declared timeout allowance.
+It covers FIFO, captured routes, finite timeouts, replacement/aborted owners, lease
+expiry, exact-token late cleanup, metadata privacy and all normal mod packaging.
+
+The lifecycle fixture joins equivalent reads while preserving independent current
+subscribers, never deduplicates actions and exercises the real Git repository reader's
+queued-current guard. The capacity fixture covers native thrown and outer RPC
+refusals, 100/200/400/800/1600/2000ms backoff, recovery without another event, short
+shared-throttled action notices, no action replay, real error preservation and
+quoted/base64 child-output exclusions. Actual Git root/page/targeted coordinator
+controllers keep warm rows/counts/pins/paging or cold pending; a real Settings folder
+reader likewise retains confirmed content until silent recovery. Successful user data
+that quotes the diagnostic is not treated as a host failure.
+
+Related targeted fixtures remain `git-quiet-collapsed.test.mjs`,
+`git-association-recovery.test.mjs`, `files-refresh-policy.test.mjs`,
+`crew-project-list-wait.test.mjs`, `settings-request-queue.test.mjs`,
+`settings-queue-presentation.test.mjs`, `usage-plugin.test.mjs` and
+`update-markers.test.mjs`. Rebuild customization output before built Files fixtures.
+The request-queue test adapter uses the packaged-style loader so Settings and the
+facade import the same classification source rather than duplicate predicates.
+
+`tests/exec-cancellation.test.mjs` uses real Files/Git owners over the admission helper
+to cover collapse during queued/dispatched reads, cached-folder rereads, typed singleton
+and multi-folder cancellation, successful siblings beside a folded failure and genuine
+permission errors. Git cases include hidden entry, hiding before task execution, root
+admission, root completion and queued branch follow-up, plus showing again without a
+stuck latch. `tests/exec-cancellation-callers.test.mjs` checks that Crew/fleet, private
+actions, prerequisite checks and Trello preserve cancellation identity, while profile
+catalogs, the folder picker and Usage retain quiet cached state without fallback IO.
+Real permission/transport failures retain normal diagnostics. Run both with the same
+`node --experimental-vm-modules` prefix. The refresh-control fixture now uses shown Git
+and settles its first page explicitly; hidden cold root IO is no longer an assumption.
+The packaged `tests/git-location.test.mjs` fixture likewise supplies a genuinely shown
+layout while isolating automatic page discovery/passive inventory from its explicit
+cwd, footer and page scenarios. It asserts that built main.js matches current source,
+so stale output cannot hide an admission regression. Rebuild before running it; hidden
+root/follow-up refusal remains covered by `exec-cancellation.test.mjs`.
+
+These are synthetic regression proofs, not native pixels or a hard process limit.
+A native exec may outlive its timeout-plus-fifteen-second lease. Eight slots of
+headroom and silent read backoff are the accepted best-effort mitigation; upstream
+cancellation with completion acknowledgement remains a follow-up.
+
+## Silent Start close
+
+`node --experimental-vm-modules tests/close-space.test.mjs` covers direct helpers
+and the actual pane-header X: local/remote Start-only spaces close silently under
+all confirmation/retention combinations; stale/replaced/contradictory panes
+cannot close new work. Fresh local/remote split Start headers issue only pane.close;
+stale sole-Start/split handlers cannot escalate when sibling membership changes.
+Start beside work cannot close that space. Existing ordinary
+work, other-mod, agent/terminal counts, native split, focus and confirmation cases
+remain in the same targeted synthetic suite. No terminal is actually closed.
+
+## Start creation bridge
+
+`node --experimental-vm-modules tests/space-creation.test.mjs` executes the real
+request queue, adapter and lifecycle against queued host snapshots on local/remote
+Windows/Linux/macOS fixtures, with/without an existing space. Its pinned native
+launch model in `tests/fixtures/space-creation/native-launch.mjs` transforms fixed
+inner argv into the actual local/remote startup-shell wrapper before projecting
+terminal facts. A profile sentinel precedes the inner command. Blocked profiles
+with delayed Start acknowledgement and exec-style takeover both time out, retaining
+the original terminal/program/output and space without close, kill or replay,
+including after lease expiry. It also checks exact routing, claim-once behavior,
+acknowledged Start before close, stale/split/changed-shell refusal and navigation
+preservation. `tests/space-creation-routes.test.mjs` executes the actual plus/row,
+compact, menu, picker, palette, shortcut and worktree handlers, including explicit
+agent argv and existing-worktree exceptions. They start no native process.
+
+## Empty-window sidebar
+
+`node --experimental-vm-modules tests/panel-state.test.mjs`,
+`tests/panel-toggle.test.mjs` and `tests/workspace-keys.test.mjs` cover no-space
+suspension, initial open/closed and held-state restoration, delayed acknowledgements,
+inert/stale controls, plugin/future-format guards and Custom-only native shortcut
+inheritance with personal conflicts and CAS retry. These synthetic tests start no
+app, server, terminal or real key-file mutation.
+
 ## PR 101 combined review and hosted correction
 
 Crew's `tool-inventory.test.mjs` now checks all sixteen actual prerequisites, not a
@@ -330,7 +417,9 @@ outside folder, and finally verifies both processes stop.
 checking local routing, static unknown/refused defaults and no per-frame reads.
 `git-loading-line.test.mjs` checks 2400ms opacity-only line/dot cadence,
 zero-based line breathing, unchanged nonzero cold-dot bounds, static reduced-motion
-feedback and unchanged work admission. Fake one-shot timers cover initial hiding,
+feedback and unchanged work admission. It also checks the two mirrored horizontal
+native gradients (transparent ends, full accent centre), equal flex halves, cached
+paint values, live-accent updates and absence of width measurements. Fake one-shot timers cover initial hiding,
 zero-target transition arming, reveal, 140ms exit, overlap/resumption, short work,
 context/hide/disable/close retirement and no per-render pulse reset. It also checks
 plus the cold ordinary/coordinator
@@ -559,8 +648,14 @@ Only the disposable Windows console shim is compiled with the in-box .NET compil
 no native Herdr component is built. Startup-command regressions simulate a profile's
 PATH addition before the exact generated command and check both bare and explicit
 agent paths. Disabled-plugin fixtures cover custom-via/outdated/unavailable unused
-hosts without entering the mandatory Trello gate, while owned notes still require
-cleanup.
+hosts without entering Trello's optional preparation, while owned notes still get
+safe cleanup attempts that cannot veto startup. `tests/optional-profile-preparation.test.mjs`
+covers real registry/controller/worker routing for local and remote ordinary/Claude
+Crew launches, including an actually missing fixture transport, refused checks,
+timeouts, malformed/obsolete capabilities and preserved mandatory role/account gates.
+`tests/trello-preparation-diagnostics.test.mjs` checks code-only sanitized diagnostics
+and silent startup/reload reconciliation. These use fake host/Core/account files,
+never real agents or credentials.
 Remote tests run the actual bootstrap/owner/discovery path with fake host identities
 and homes, including stale enable after disable and no desktop-bin substitution.
 `src/plugins/trello/remote-errors.test.mjs` checks additive HTTP status/reasons,
@@ -790,8 +885,30 @@ a real update or demonstrates native process survival.
 with connected-machine inventories and mocked plugin callbacks: local-first sequential
 order, cross-copy coalescing, preserved unknown evidence, fresh preflight, shared action
 reuse, failure continuation, disconnect/close retirement, per-target read tickets and
-uncertain-write guards. `tests/plugin-update-section.test.mjs` checks minimal heading,
-rows, one action and inline machine outcomes. Crew's plugin fixture verifies update-only
+uncertain-write guards, aggregate successful check time versus failed/unknown evidence,
+and recovery after an expired discovery lease. `tests/plugin-update-partial.test.mjs`
+uses the real Crew/Trello callbacks with the observed Node exit-1, empty-stdout,
+MODULE_NOT_FOUND response for an uninstalled Trello transport on pc2. It covers
+useful partial results with named unchecked provider/machine notices, peer
+continuation, retained availability and total/inventory failure without claiming
+the failed provider is current. The reproduction used real read-only probes on
+pc2; the person's desktop itself was not observed.
+`tests/plugin-update-row.test.mjs` checks
+one always-visible **herdr-app-plugins** row, verified installed revision projection
+and invalidation, exact description retention during first/current/failed/available
+checks, the shared action-slot dimensions and recent-check feedback, concise
+availability/progress/results, named failures, stale
+callbacks, and real-controller owner retirement immediately before/at/after expiry.
+`tests/update-check-feedback.test.mjs` fake-clock fixtures cover the shared
+completion-based three-second confirmation, fast and slow reads, exact expiry,
+native checked/null transitions, unchanged same-second timestamps, background,
+failed/obsolete and abandoned requests. Real Settings fixtures exercise both
+native slots together and a slow plugin completion, while the Custom row fixture
+completes a slow read without an intervening feedback tick. The existing single
+300 ms Settings feedback cadence includes one final expiry redraw without arming
+check confirmation; no per-row timer or frame loop is added. The marker fixture checks all four update rows, no separate Plugins
+section, the unchanged explanation and native/Custom/plugin notification parity.
+Crew's plugin fixture verifies update-only
 checks reuse its exact existing callback and skip unrelated projects/accounts/tool scans.
 The existing prerequisite UI fixture proves its original Update button claims the same
 executor. No fixture installs tools or starts a native app; native pixels and real
@@ -1837,6 +1954,19 @@ Recorded links deliberately do not guarantee pre-report PR discovery. Native pix
 actual drag motion and real remote execution remain unverified without separate
 authorization; fixture success is not deployment evidence.
 
+## Compact Spaces machine creation
+
+`node --experimental-vm-modules tests/spaces-new-hover.test.mjs` covers local-only
+and remote populated/empty/folded/loading/disconnected/rebuilt groups. Connected
+machines each retain one plus immediately below their icon, with a 12px glyph,
+28px target, dim foreground, machine-specific tooltip and explicit creation route.
+Disconnected availability matches the expanded header. The global plus/header is
+absent, empty groups do not duplicate creation and drag guards suppress actions.
+Drag-scroll spans contain only shown space rows, excluding added plus/loading rows.
+`spaces-worktree-layout.test.mjs` and `tab-arrival.test.mjs` retain badge geometry,
+connected-space actions and folded-machine feedback coverage. These are targeted
+synthetic tests, not live space creation.
+
 ## Agents group dot columns
 
 `node --experimental-vm-modules tests/agents-dot-column.test.mjs` resolves the real
@@ -1845,6 +1975,11 @@ including 130%. Mixed Working/Done states and 1/10/100 counts share a dot column
 9/10 and 99/100 transitions retain it. Expanded counts keep the same right-aligned
 32px slot; time and chevron rails stay unchanged. Resolving Done's horizontal
 margins is essential: the regression fails on the original mixed-state renderer.
+Compact Agents indices 1–12 additionally use one 10px text size at 100%/130%,
+with the existing 8px/12px number slots, 2px gap and 14px status rail unchanged in
+both sorting modes and 44px/76px sidebars. `spaces-worktree-layout.test.mjs` checks
+actual compact Spaces badges 1/9/10/11/12: they already share a fixed 10px font and
+16px centred badge, so that renderer needs no change.
 These are synthetic box assertions, not native pixels.
 
 The explicitly opt-in Windows command
@@ -2114,7 +2249,7 @@ tests/palette-native-stock.test.mjs
 tests/pin-swap.test.mjs
 tests/pinned-pr-refresh.test.mjs
 tests/plugin-prerequisite-ui.test.mjs
-tests/plugin-update-section.test.mjs
+tests/plugin-update-row.test.mjs
 tests/plugin-updates.test.mjs
 tests/plugin-section-geometry.test.mjs
 tests/plugin-ui-contract.test.mjs

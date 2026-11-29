@@ -81,17 +81,19 @@ const captured=find(tree,'pr-agent-example/repo#1');captured.attrs.on_click[0]({
 assert.deepEqual(JSON.parse(JSON.stringify(focused)),[['agent.focus',{terminal:'t-ship'}]]);
 const loaded=pullCalls.length;
 now+=10001;await refresh();tree=await paint();assert.equal(pullCalls.length,loaded,'Local discovery refresh does not re-poll unchanged GitHub facts');
-// UI folds and counts survive a discovery-only update; only the newly linked PR reads.
+// UI folds survive a discovery-only update; a folded repository defers its newly
+// linked PR and keeps its last-known count until expansion reads only that PR.
 find(tree,'task-repo-header-example/repo').attrs.on_click[0]({},cx);tree=await paint();assert.equal(find(tree,'task-repo-body-example/repo'),undefined);
 status.tasks[2].prDiscovery=known(4);now+=10001;await refresh();tree=await paint();
-assert.equal(status.tasks[2].pr,null);assert.equal(pullCalls.length,loaded+1);assert.equal(pullCalls.at(-1),'example/repo#4');
-assert.equal(panel.aggregate.counts().open,2);assert.equal(find(tree,'task-repo-body-example/repo'),undefined);
+assert.equal(status.tasks[2].pr,null);assert.equal(pullCalls.length,loaded,'Folded repository starts no read for a new task link');
+assert.equal(text(find(tree,'task-repo-count-example/repo')),'1','Folded header keeps its last-known count');assert.equal(find(tree,'task-repo-body-example/repo'),undefined);
 assert.equal(r.pluginPullContext('coordinator').binding,binding);assert.equal(r.pluginPullContext('coordinator').scope,scope);
-find(tree,'task-repo-header-example/repo').attrs.on_click[0]({},cx);tree=await paint();assert.ok(find(tree,'pr-example/repo#4'));
+find(tree,'task-repo-header-example/repo').attrs.on_click[0]({},cx);tree=await paint();
+assert.deepEqual(pullCalls.slice(loaded).sort(),['example/repo#1','example/repo#4'],'Expansion refreshes the live row and reads the deferred link, not final history');assert.equal(panel.aggregate.counts().open,2);assert.ok(find(tree,'pr-example/repo#4'));const expanded=pullCalls.length;
 status.tasks[0].prDiscovery=unavailable();status.tasks[1].prDiscovery=unavailable();await refresh();tree=await paint();
 assert.ok(find(tree,'pr-example/repo#1'),'Recorded historical duplicate still contributes');assert.equal(find(tree,'pr-agent-example/repo#1'),undefined);
 captured.attrs.on_click[0]({},cx);assert.equal(focused.length,1,'A stale link cannot borrow the unrelated worker identity');
-assert.equal(pullCalls.length,loaded+1);assert.doesNotMatch(text(tree),/possibly incomplete/);
+assert.equal(pullCalls.length,expanded);assert.doesNotMatch(text(tree),/possibly incomplete/);
 // Finish the final workers: same home scope retains task links, never robots.
 status.tasks[0].prDiscovery=known(1);status.tasks[1].prDiscovery=known(1);
 for(const task of status.tasks)task.state='closed';for(const terminal of terminals.slice(1))terminal.state='finished';panes=panes.slice(0,1);groups.splice(1,1);
@@ -99,7 +101,7 @@ await refresh();tree=await paint();
 assert.equal(r.pluginPullContext('coordinator').scope,scope);assert.equal(r.pluginPullContext('coordinator').child,null);
 assert.equal(panel.aggregate.counts().open,2);assert.equal(find(tree,'pr-agent-example/repo#1'),undefined);assert.equal(find(tree,'pr-agent-example/repo#4'),undefined);
 now+=DAY+1;await refresh();tree=await paint();assert.equal(panel.aggregate.counts().closed,0);assert.equal(panel.aggregate.counts().open,2);
-assert.equal(pullCalls.length,loaded+1,'Historical aging is local and does not add GitHub polling');
+assert.equal(pullCalls.length,expanded,'Historical aging is local and does not add GitHub polling');
 // Successful older/unknown versions reuse recorded links from that same read.
 for(const compatibility of ['legacy','unknown','unsupported']) {
   mode=compatibility;const before=statusCalls.length;await refresh();tree=await paint();

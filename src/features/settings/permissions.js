@@ -28,7 +28,7 @@ const baseMode = info => presignin(info) ? info.autostartMode : info?.running ==
   : ['standard', 'administrator'].includes(info?.savedMode) ? info.savedMode : 'standard';
 const active = owner => { const job = pending(owner);return Boolean(owner.permissionApplying || (job && !['complete', 'failed'].includes(job.state))); };
 async function bridge(machine, request, timeout = 45000, reconnectOnComplete = false) {
-  const reply = await exec('node', [`${appHome()}/mods/custom-settings/core-control.cjs`, JSON.stringify({ machine: machine ?? null, request, reconnectOnComplete })], { on: null, timeout });
+  const reply = await exec('node', [`${appHome()}/mods/custom-settings/core-control.cjs`, JSON.stringify({ machine: machine ?? null, request, reconnectOnComplete })], { on: null, timeout, read:request.action==='inspect'||request.action==='status'&&!reconnectOnComplete });
   let value;
   try { value = JSON.parse(reply.stdout); } catch { throw Error('Core management did not reply. Refresh before retrying.'); }
   if (value.error || reply.code !== 0) { const error = Error(value.error || 'Core management failed.');error.rejected = value.rejected === true;throw error; }

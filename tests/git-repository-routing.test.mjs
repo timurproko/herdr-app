@@ -19,7 +19,9 @@ for(const ambient of [{},{GH_REPO:''},{GH_REPO:'unrelated/work',GH_HOST:'github.
  };
  for(const repo of ['owner/crew','work/other'])for(const args of [pullListArgs('closed',repo),countArgs(repo),['api',`repos/${repo}/actions/runs`]]){
   const options={cwd:'/unrelated-worktree',on:'pc2',timeout:30000};await repositoryRead(exec,args,repo,options);
-  assert.equal(calls.at(-1).args[2],repo);assert.deepEqual({...calls.at(-1).options},options,'Machine/cwd/outer timeout unchanged');
+  assert.equal(calls.at(-1).args[2],repo);const {read,current,coalesce,...native}=calls.at(-1).options;
+  assert.equal(read,true);assert.equal(current(),true);assert.equal(coalesce,true);
+  assert.deepEqual(native,options,'Machine/cwd/outer timeout unchanged');
  }
  const refused=await repositoryFailure(exec,{code:1,stderr:'HTTP 403: Resource not accessible by integration'},'owner/crew',{on:'pc2'});
  assert.equal(refused.account,'fixture-account');assert.match(refused.message,/owner\/crew not accessible with the GitHub account fixture-account/);

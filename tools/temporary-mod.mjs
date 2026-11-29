@@ -43,7 +43,7 @@ export function temporaryMod(home, name, canRemove = () => true) {
 }
 
 export function installTemporaryHostFacade(dir, root = project) {
-  for (const name of ['compatibility.js', 'host.js']) {
+  for (const name of ['compatibility.js', 'host.js', 'exec-admission.js', 'exec-clock.js']) {
     const source = fs.readFileSync(path.join(root, 'src/integration/herdr', name), 'utf8');
     const target = path.join(dir, name), current = read(target);
     if (current !== null && current !== source) throw Error(`Temporary mod facade conflict: ${target}`);

@@ -7,7 +7,8 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { U, slot, menuSurface, menuRow, hotkey, badge, spaceBadgeColor, menuHeading } from "./ui.js";
-import { displaySpace } from './directory.js';
+import { displaySpace, spaceDirectory } from './directory.js';
+import { requestSpaceStart } from './space-actions.js';
 import { openSettings } from './settings-dialog.js';
 import { inspectTabMove, tabMoveDestinations, requestTabMove } from './tab-moves.js';
 import { footerItems } from './sidebar-footer.js';
@@ -108,6 +109,8 @@ function shortcut(name, args) {
 
 export default class Menu extends View {
   init(_props, cx) {
+    const current=spaces().find(s=>s.active);
+    this.newSpaceTarget={machine:current?.machine??null,folder:current?spaceDirectory(current).cwd:null};
     this.at = -1;
     this.keyboard = false;
     this.colorAt = -1;
@@ -230,6 +233,7 @@ export default class Menu extends View {
     else if (it[1] === "worktree") openOverlay({ mod: "custom-worktree", kind: "dialog", frame: "none", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 300 }), props: it[2] });
     else if (it[1] === 'tab.rename' && requestInlineTabRename({ command: { name: it[1], args: it[2] } })) return;
     else if (it[1] === 'space.rename' && requestInlineSpaceRename({ command: { name: it[1], args: it[2] } })) return;
+    else if (it[1] === 'space.new') requestSpaceStart(this.newSpaceTarget);
     else closeWithConfirmation(it[1], it[2]);
   }
 

@@ -50,7 +50,7 @@ export default {
   ],
   prerequisites:[
     {id:'node',label:'Node.js on this computer',about:'Node.js 22.12+ runs setup and CI automation.',
-      async check(){try{const r=await exec('node',['--version'],{timeout:10000}),v=/^v(\d+)\.(\d+)/.exec(r.stdout);const ready=r.code===0&&v&&(Number(v[1])>22||(Number(v[1])===22&&Number(v[2])>=12));return {status:ready?'ready':'missing',detail:ready?'Node.js is available.':'Install Node.js 22.12 or newer on this computer.'};}catch{return {status:'missing',detail:'Install Node.js 22.12 or newer on this computer.'};}}},
+      async check(){try{const r=await exec('node',['--version'],{timeout:10000,read:true}),v=/^v(\d+)\.(\d+)/.exec(r.stdout);const ready=r.code===0&&v&&(Number(v[1])>22||(Number(v[1])===22&&Number(v[2])>=12));return {status:ready?'ready':'missing',detail:ready?'Node.js is available.':'Install Node.js 22.12 or newer on this computer.'};}catch{return {status:'missing',detail:'Install Node.js 22.12 or newer on this computer.'};}}},
     {id:'gh',label:'GitHub CLI login on this computer',about:'Uses this computer’s GitHub CLI login to connect repository webhooks.',
       async check(cx){const state=await githubAccounts(cx);return {status:state.status,detail:state.status==='ready'?`${state.accounts.length} GitHub account${state.accounts.length===1?'':'s'} signed in. Choose the account in Repositories.`:state.detail};}},
     {id:'cloudflare-tools',label:'Cloudflare tools',about:'Install a pinned Wrangler CLI privately for this plugin. No global installation or terminal commands are needed.',

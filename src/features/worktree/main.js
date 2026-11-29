@@ -5,6 +5,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, spaces, panes, exec, home } from "./host.js";
 import { liveTheme as theme } from "./look.js";
+import { requestSpaceStart } from './space-actions.js';
 import { U, dialogSurface, dialogHeader, dialogBody, field, button, searchField, dialogScrollFrame, dialogScrollbar, dialogScrollRow, emptyState } from "./ui.js";
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s, all = panes()) {
@@ -55,7 +56,9 @@ function spaceOf(path, all, on, spaceList, paneList) {
 }
 
 async function git(cwd, args, on) {
-  const r = await exec("git", args, { cwd, on });
+  const command=args[0]==='--git-dir'?args[2]:args[0];
+  const read=['rev-parse','for-each-ref','cat-file','rev-list','status','show-ref'].includes(command) || command==='config'&&args.includes('--get-regexp') || command==='worktree'&&args[1]==='list';
+  const r = await exec("git", args, { cwd, on, read });
   return { ok: r.code === 0, out: (r.stdout ?? "").trim(), err: (r.stderr ?? r.stdout ?? "").trim() };
 }
 
@@ -134,8 +137,8 @@ export default class Worktree extends View {
       try {
         if (this.on) {
           let result;
-          try { result = await exec("sh", ["-c", 'printf %s "$HOME"'], { on: this.on }); } catch {}
-          if (!result || result.code !== 0 || !result.stdout.trim()) result = await exec("powershell.exe", ["-NoProfile", "-Command", "[Console]::Write($HOME)"], { on: this.on });
+          try { result = await exec("sh", ["-c", 'printf %s "$HOME"'], { on: this.on, read:true }); } catch {}
+          if (!result || result.code !== 0 || !result.stdout.trim()) result = await exec("powershell.exe", ["-NoProfile", "-Command", "[Console]::Write($HOME)"], { on: this.on, read:true });
           if (result.code !== 0 || !result.stdout.trim()) throw new Error("Could not find the remote home folder.");
           this.userHome = result.stdout.trim().replace(/\\/g, "/");
         }
@@ -190,7 +193,8 @@ export default class Worktree extends View {
     if (!r.ok) return r.err || "git worktree add failed.";
     const p = props();
     // Leave spaces unnamed so they follow the checkout folder and nest under the repo.
-    run("space.new", { folder: path, machine: this.on, tab: p.tab, argv: p.argv });
+    if (Array.isArray(p.argv) && p.argv.length) run("space.new", { folder: path, machine: this.on, tab: p.tab, argv: p.argv });
+    else requestSpaceStart({folder:path,machine:this.on});
     return "";
   }
 
@@ -204,7 +208,7 @@ export default class Worktree extends View {
     this.close();
     const s = spaceOf(c.path, this.list, this.on, spaces(), panes());
     if (s) run("space.select", { id: s.id });
-    else run("space.new", { folder: c.path, machine: this.on });
+    else requestSpaceStart({ folder: c.path, machine: this.on });
   }
 
   async remove() {

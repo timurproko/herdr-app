@@ -85,11 +85,11 @@ const json = text => { try { return JSON.parse(String(text ?? '').trim()); } cat
 
 // Runs one program on the chosen machine (null: this computer) without a terminal.
 // { code, stdout, stderr, missing } — missing: the program is not on that machine's PATH.
-export async function on(machine, argv, { timeout = 60, received = () => {}, decode = decodeBase64, request } = {}) {
+export async function on(machine, argv, { timeout = 60, received = () => {}, decode = decodeBase64, request, read=false, current=()=>true } = {}) {
   const args = ['exec', ...(machine ? ['--on', machine] : []), '--timeout', String(timeout), '--json', '--', ...argv];
   let r;
-  try { r = await (request ? request(()=>hc(args), {timeout:(timeout+2)*1000}) : hc(args)); }
-  catch (error) { throw Object.assign(new Error(String(error?.message ?? error)), { uncertain: true }); }
+  try { r = await (request ? request(()=>hc(args,{read,current}), {timeout:(timeout+2)*1000}) : hc(args,{read,current})); }
+  catch (error) { if(error?.obsolete)throw error;throw Object.assign(new Error(String(error?.message ?? error)), { uncertain: true }); }
   // A native watchdog interrupt is uncatchable. Publish receipt before ANY
   // synchronous JSON/Base64 work, so lifecycle recovery does not need finally.
   received();
@@ -157,7 +157,7 @@ const connected = cx => once(cx, 'machine', () => machineState(cx).catch(() => (
 // { windows, arch } of the chosen machine; non-Windows when PowerShell is absent.
 const platform = cx => once(cx, 'platform', async () => {
   if (cx.request && !cx.updateCheck) return (await toolInventory(cx)).platform;
-  const r = await on(machineOf(cx), ['powershell', '-NoProfile', '-NonInteractive', '-Command', '$env:PROCESSOR_ARCHITECTURE'], { timeout: CHECK_TIMEOUT, request: cx.request });
+  const r = await on(machineOf(cx), ['powershell', '-NoProfile', '-NonInteractive', '-Command', '$env:PROCESSOR_ARCHITECTURE'], { timeout: CHECK_TIMEOUT, request: cx.request, read:true, current:()=>cx.isCurrent?.()!==false });
   return r.missing ? { windows: false, arch: null } : { windows: true, arch: firstLine(r.stdout).toUpperCase() };
 });
 
@@ -179,7 +179,8 @@ async function mustSucceed(r, what) {
   if (r.code !== 0) throw Object.assign(new Error(tail(r.stderr || r.stdout) || `${what} failed (exit ${r.code}).`), { uncertain: Boolean(r.timedOut) });
 }
 
-const ps = (cx, script, timeout = CHECK_TIMEOUT) => on(machineOf(cx), ['powershell', '-NoProfile', '-NonInteractive', '-Command', script], { timeout, request:cx.request });
+const readOptions = cx => ({read:true,current:()=>cx.isCurrent?.()!==false});
+const ps = (cx, script, timeout = CHECK_TIMEOUT, read=false) => on(machineOf(cx), ['powershell', '-NoProfile', '-NonInteractive', '-Command', script], { timeout, request:cx.request, current:()=>cx.isCurrent?.()!==false, read });
 const DISCONNECTED = { status: 'missing', detail: 'Machine not connected.', fix: null };
 // Every requirement is checked on the chosen machine, so it waits until that is reachable.
 const reachable = check => async cx => (await connected(cx)).ready ? check(cx) : DISCONNECTED;
@@ -277,7 +278,7 @@ const RESTART_CORE = 'Restart herdr-core (Settings › Core) so programs find it
 // missing. If its folder is on the saved PATH, only a core restart is left to do; if not,
 // Fix PATH puts it there (no new download).
 async function pinnedOffPath(cx, id, min) {
-  const r = await on(machineOf(cx), ['powershell', '-NoProfile', '-NonInteractive', '-Command', pinnedLocateScript(id)], { timeout: CHECK_TIMEOUT, request:cx.request });
+  const r = await on(machineOf(cx), ['powershell', '-NoProfile', '-NonInteractive', '-Command', pinnedLocateScript(id)], { timeout: CHECK_TIMEOUT, request:cx.request, ...readOptions(cx) });
   const field = name => (String(r.stdout ?? '').split(/\r?\n/).find(l => l.startsWith(`${name}=`)) ?? '').slice(name.length + 1).trim();
   if (r.code !== 0 || field('present') !== '1') return null;
   const version = field('version'), old = min && compareVersions(version, min) !== null && compareVersions(version, min) < 0;
@@ -337,7 +338,7 @@ export function toolInventoryScript() {
   ].join('\n');
 }
 const toolInventory = cx => once(cx,'tool-inventory',async()=>{
-  const r=await ps(cx,toolInventoryScript(),60);
+  const r=await ps(cx,toolInventoryScript(),60,true);
   if(r.missing)return {platform:{windows:false,arch:null},tools:null};
   if(r.code!==0)throw new Error('Could not check installed tools. Refresh to try again.');
   const result=json(r.stdout);
@@ -352,15 +353,15 @@ const checkedTool = (cx,id)=>once(cx,`checked-tool:${id}`,async()=>{
   if(cx.request){
     const facts=await toolInventory(cx),r=facts.tools?.[id];
     if(r&&Number.isInteger(r.code)&&typeof r.stdout==='string'&&typeof r.stderr==='string'&&typeof r.missing==='boolean')return r;
-    if(facts.platform.windows)return psTool(machineOf(cx),id,['--version'],{timeout:CHECK_TIMEOUT,request:cx.request});
+    if(facts.platform.windows)return psTool(machineOf(cx),id,['--version'],{timeout:CHECK_TIMEOUT,request:cx.request,...readOptions(cx)});
   }
-  return on(machineOf(cx),[id,'--version'],{timeout:CHECK_TIMEOUT,request:cx.request});
+  return on(machineOf(cx),[id,'--version'],{timeout:CHECK_TIMEOUT,request:cx.request,...readOptions(cx)});
 });
 
 // The npm tools whose `<tool> setup hooks` adds a SessionStart hook for each agent.
 export const HOOK_TOOLS = Object.freeze(['gh-axi', 'chrome-devtools-axi', 'lavish-axi']);
 // `<tool> --version` on the chosen machine, asked once per round (its row and Agent hooks share it).
-const toolVersion = (cx, id) => once(cx, `tool:${id}`, () => cx.request ? checkedTool(cx,id) : psTool(machineOf(cx), id, ['--version'], { timeout: CHECK_TIMEOUT }));
+const toolVersion = (cx, id) => once(cx, `tool:${id}`, () => cx.request ? checkedTool(cx,id) : psTool(machineOf(cx), id, ['--version'], { timeout: CHECK_TIMEOUT, ...readOptions(cx) }));
 
 function npmTool(id, use, { min = null } = {}) {
   return {
@@ -400,7 +401,7 @@ async function hookState(cx) {
   let hooked,issue=null;
   if(cx.request && (await toolInventory(cx)).platform.windows) {const facts=await toolInventory(cx);hooked=new Set(facts.hooks);issue=facts.hooksIssue;}
   else {
-    const r = await ps(cx, claudeSettingsScript());
+    const r = await ps(cx, claudeSettingsScript(), CHECK_TIMEOUT, true);
     if (r.code !== 0) throw new Error(tail(r.stderr) || `Exited with ${r.code}.`);
     const [state, ...rest] = r.stdout.split(/\r?\n/);
     hooked = state.trim() === 'present' ? hookedTools(rest.join('\n')) : new Set();
@@ -430,7 +431,7 @@ const agentHooks = {
 const githubCli = {
   id: 'gh', label: 'GitHub CLI, signed in', about: '`crew land` opens pull requests with `gh`, signed in to GitHub on that machine.',
   check: reachable(async cx => {
-    const r = await on(machineOf(cx), ['gh', 'auth', 'status'], { timeout: CHECK_TIMEOUT, request:cx.request });
+    const r = await on(machineOf(cx), ['gh', 'auth', 'status'], { timeout: CHECK_TIMEOUT, request:cx.request, ...readOptions(cx) });
     if (r.missing) return { status: 'recommended', detail: 'Install the GitHub CLI.' };
     if (r.code !== 0) return { status: 'recommended', detail: 'Run `gh auth login` on that machine.' };
     const signed = `${r.stdout}\n${r.stderr}`.split(/\r?\n/).map(l => l.replace(/^[\s✓✔-]+/, '').trim()).find(l => /logged in/i.test(l));
@@ -565,7 +566,7 @@ const projectToolFacts = new Map();
 const crewProbe = (cx, remote) => once(cx, `crew:${remote ? 'remote' : 'local'}`, async () => {
   if (!(await platform(cx)).windows) return { unsupported: true };
   if (cx.isCurrent && !cx.isCurrent()) return { error: 'This check is no longer current.' };
-  const r = await ps(cx, crewProbeScript({ remote }), remote ? 30 : CHECK_TIMEOUT);
+  const r = await ps(cx, crewProbeScript({ remote }), remote ? 30 : CHECK_TIMEOUT, true);
   if (r.code !== 0) return { error: tail(r.stderr) || `Exited with ${r.code}.` };
   const probe = parseCrewProbe(r.stdout), key = machineOf(cx);
   // An inspected existing root is queued for scoped mode/capability validation,
@@ -637,7 +638,7 @@ export const readFleetStatus = async (machine, {current = () => true, progress =
     // Another mounted copy may already have probed an updated installation.
     // Shared evidence takes precedence over this copy's older in-memory fact.
     const capability=saved??fleetCapabilities.get(key);
-    const result=await powershell(machine,crewFleetStatusScript({discover,legacy,capability,reportCapability:true}),{timeout,received,decode});
+    const result=await powershell(machine,crewFleetStatusScript({discover,legacy,capability,reportCapability:true}),{timeout,received,decode,read:true,current});
     const prefix='__HERDR_FLEET_CAPABILITY__',newline=result.stdout.indexOf('\n');
     if(result.stdout.startsWith(prefix) && newline>=0) {
       const fact=json(result.stdout.slice(prefix.length,newline));
@@ -659,7 +660,7 @@ export const readFleetStatus = async (machine, {current = () => true, progress =
     // No auth/transport failure or arbitrary stderr permits another command.
     if(unsupportedFleetView(result) && current()) {legacy=true;result=await ask(discover,discover?DISCOVERY_TIMEOUT:RECORDED_TIMEOUT);}
     if(discover && unsupportedDiscovery(result) && current()) result=await ask(false,RECORDED_TIMEOUT);
-  } catch(error) { throw error?.reason?error:fleetError('transport-error'); }
+  } catch(error) { if(error?.obsolete)throw error;throw error?.reason?error:fleetError('transport-error'); }
   if(result.timedOut) throw fleetError('status-timeout',{timeout});
   if(result.code!==0) throw fleetError('status-exit',{code:result.code});
   return result.stdout;
@@ -778,10 +779,10 @@ async function crewProject(cx, args) {
   const [operation, name, folder = name] = args, machine = machineOf(cx);
   let output;
   try {
-    const r = await ps(cx, crewProjectScript(args), 30);
+    const r = await ps(cx, crewProjectScript(args), 30, operation === 'list');
     if (!r.missing && r.code === 0) return r;
     output = r.missing ? 'PowerShell is not available on that machine.' : r.stderr.trim() || r.stdout;
-  } catch (error) { output = error?.message ?? error; }
+  } catch (error) { if(error?.obsolete)throw error;output = error?.message ?? error; }
   throw projectFailure(output, { operation, name, folder, machine, outdated: projectToolFacts.get(machine)?.outdated });
 }
 const PROJECTS = Object.freeze({
@@ -839,7 +840,7 @@ const PROJECTS = Object.freeze({
       if (!p.home) return { status: 'missing', statusLabel: null, detail: 'Create the crew home first (Requirements).', ...retained() };
       const facts = await readProjectKinds(args => {
         if (!current()) throw new Error('This check is no longer current.');
-        return ps(cx, crewProjectScript(args), args[0] === 'list' ? PROJECT_LIST_TIMEOUT : CHECK_TIMEOUT);
+        return ps(cx, crewProjectScript(args), args[0] === 'list' ? PROJECT_LIST_TIMEOUT : CHECK_TIMEOUT, args[0] === 'list');
       }, parseProjects);
       if (cx.isCurrent && !cx.isCurrent()) return { status: 'error', rows: [], usable: false };
       listedProjects.set(machineOf(cx), facts.rows);
@@ -893,7 +894,7 @@ export const knownClaudeAccounts = machine => {
 };
 const claudeAccounts = cx => once(cx, 'claude-accounts', async () => {
   if (!(await platform(cx)).windows) return { helper: false, accounts: [] };
-  const r = await ps(cx, claudeAccountsScript());
+  const r = await ps(cx, claudeAccountsScript(), CHECK_TIMEOUT, true);
   if (r.code !== 0) return { helper: false, accounts: [], error: tail(r.stderr) || `Exited with ${r.code}.` };
   const list = parseClaudeAccounts(r.stdout);
   setShared(ACCOUNTS_KEY, { ...(shared(ACCOUNTS_KEY) ?? {}), [machineKey(machineOf(cx))]: list.accounts.map(a => [a.email, a.label]) });
@@ -931,7 +932,7 @@ export const knownPooledCopies = machine => {
   return seen && typeof seen === 'object' ? { shown: seen.workflow === true && seen.installed === true, value: seen.enabled === true } : null;
 };
 const pooledCopies = cx => once(cx, 'pooled-copies', async () => {
-  const seen = (await platform(cx)).windows ? parsePooledCopies((await ps(cx, pooledCopiesScript(), 30)).stdout) : parsePooledCopies('');
+  const seen = (await platform(cx)).windows ? parsePooledCopies((await ps(cx, pooledCopiesScript(), 30, true)).stdout) : parsePooledCopies('');
   setShared(POOLED_KEY, { ...(shared(POOLED_KEY) ?? {}), [machineKey(machineOf(cx))]: seen });
   return seen;
 });
@@ -996,7 +997,7 @@ export async function prepareCoordinatorLaunch(launch) {
   // guessing it by stripping a cwd suffix. Observation failure cannot authorize
   // anything or change the existing coordinator launch decision.
   try {
-    const seen = await powershell(machine, workerSpaceScript(crewCommandPrelude(), {kind:'discover',cwd:homeFolder}), {timeout:CHECK_TIMEOUT});
+    const seen = await powershell(machine, workerSpaceScript(crewCommandPrelude(), {kind:'discover',cwd:homeFolder}), {timeout:CHECK_TIMEOUT,read:true});
     if(seen.code===0)observeWorkerHome(machine,json(seen.stdout)?.home);
   } catch { /* A later successful inspection/status can supply the root. */ }
   return { cwd: homeFolder, labels, env: { PATH: `${winPath(probe.tool)};${probe.path}`, ...(account ? { CREW_CLAUDE_ACCOUNT: account } : {}) } };

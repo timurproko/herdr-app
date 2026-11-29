@@ -19,6 +19,8 @@
         "identity.js": "lib/identity.js",
         "compatibility.js": "lib/compatibility.js",
         "host.js": "lib/host.js",
+        "exec-admission.js": "lib/exec-admission.js",
+        "exec-clock.js": "lib/exec-clock.js",
         "main.js": "frame-patches/palette/main.js"
       }
     },
@@ -33,6 +35,8 @@
         "identity.js": "lib/identity.js",
         "compatibility.js": "lib/compatibility.js",
         "host.js": "lib/host.js",
+        "exec-admission.js": "lib/exec-admission.js",
+        "exec-clock.js": "lib/exec-clock.js",
         "main.js": "frame-patches/feedback/main.js"
       }
     }

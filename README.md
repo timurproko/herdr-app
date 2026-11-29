@@ -57,9 +57,14 @@ stable independently of the layout's display name.
 ### Herdr facade
 
 Private mods and retained frame compatibility code import `./host.js`;
-only `src/integration/herdr/host.js` imports the native `herdr` module. It preserves
-native call arity, normalizes collection/object boundaries, produces actionable
-missing-API errors, and resolves commands/API aliases through
+only `src/integration/herdr/host.js` imports the native `herdr` module. It queues
+execution through eight shared soft reservations, gives calls finite timeout-plus-margin
+leases, and silently backs off read capacity refusals while retaining confirmed content.
+Actions never auto-replay and receive a short busy message rather than raw host text.
+Native work may rarely outlive its lease; reserved headroom is mitigation, not native
+cancellation proof. hc uses the same guarded exec transport with a declared Core timeout
+plus delivery allowance. Other wrappers preserve native arity; the facade normalizes
+collection/object boundaries, produces actionable missing-API errors, and resolves aliases through
 `src/integration/herdr/compatibility.js`.
 
 After a Herdr update, run `npm run check:host-api`. It compares the reviewed
@@ -233,6 +238,11 @@ not closed or cancelled. Pins, expanded folders, plugin settings and native layo
 preferences are not deleted. A disabled pinned view projects onto an enabled panel;
 re-enabling restores the remembered view unless you deliberately choose another.
 Native `workspace.panels` preferences remain untouched.
+
+With **No space open**, the right sidebar is temporarily hidden. Its title-bar
+icon stays visible but dimmed and inactive (its shortcut also does nothing).
+Opening a space restores the previous open/closed choice, view and session pin,
+subject to enabled plugins; the empty window never saves a new closed preference.
 
 The implementations and assets live in `src/plugins/files/mod/` and
 `src/plugins/git/mod/`. Their `plugin.js` declarations contribute sidebar metadata;
@@ -459,8 +469,18 @@ change the global icon. The next bulk toggle flips that default and clears all
 exceptions, even for hidden repositories. Both the default and exceptions survive
 app restart on this client, without portable preference export. Existing saved
 folds are preserved on upgrade until a bulk toggle replaces them. Collapsing keeps
-the current agent's pinned PR visible above its header; expanding respects existing
-pagination and reveal limits rather than fetching or mounting every PR.
+the current agent's pinned PR visible and live above its header. Collapsed ordinary
+and coordinator repositories do no list, sibling/task-PR or count-only refresh
+work, including on manual Refresh and webhook updates; their header keeps its
+last-known per-tab count. New task links in collapsed or filter-hidden repositories
+wait too; expanded siblings keep updating without waiting for those quiet groups. Only the
+resolved selected-agent PR is refreshed through targeted reads and existing safety
+cadence. Explicit PR/footer links and cached branch matches can select it without
+listing the collapsed repository; a cold branch-only match waits for expansion.
+Expanding refreshes that repository at once and respects existing pagination and
+reveal limits rather than fetching or mounting every PR. After a restart, saved folds
+apply before the first read: a collapsed repository with no PR data from this session
+shows no header, count, Loading or empty message until it is expanded.
 
 Entering a worker space immediately reuses its exact machine/repository's cached
 section, including data already loaded by the coordinator. Returning to the
@@ -701,6 +721,7 @@ separate from CI checking.
 Cold ordinary and coordinator Git show only their pulsing **Loading** message.
 Warm returns and background updates retain their list and use one stationary,
 full-width 1px accent line **immediately below the header**, above Open/Closed.
+Its horizontal glow fades to transparent at both ends and is strongest in the middle.
 The line eases in from transparent, breathes between 0% and 65% opacity on a
 native 2.4-second ease-in-out cycle, and eases back to transparent on completion.
 It never travels or shifts the list. Git's cold dot keeps its 25%–65% pulse.
@@ -1213,13 +1234,35 @@ are unchanged. Off retains today's
 independent spaces and folder-based Git. Only the boolean is portable; pair bindings,
 homes, task/terminal identities and in-flight ordering are not exported.
 
+Ordinary **New space** actions (local/remote machine plus and rows, **+** menu,
+workspace menu, Jump, palette and shortcut) finish on **Start**, where you choose
+Terminal or a Profile. Ordinary worktree creation/opening does too; an explicitly
+requested agent in worktree creation keeps its launch behavior.
+The current host cannot create a mod-only space directly. One isolated interim
+adapter requests fixed inner shell arguments (CMD `/d` on Windows or `/bin/sh`
+on POSIX), adds Start and closes only the captured initial tab after Start is
+acknowledged and its shell identity still matches. **Native creation wraps those
+arguments in the user's interactive/login shell, whose startup profiles still run.**
+The inner flags cannot suppress those outer profiles: they can start agents, block
+or take over the terminal before the inner command runs. This is an accepted limit
+of the interim route, not a guarantee of an idle terminal. If Start preparation
+times out, the terminal and any profile-started work stay as-is, with no automatic
+second attempt. Background preparation is used when a space is already shown;
+native first-space creation may briefly reveal the terminal. The adapter itself
+selects no configured agent/Profile launch and makes no Core-document edits or
+native patches. A future native mod-only creation API must eliminate both the
+startup-profile execution and the transient first-space terminal.
+
 **Settings → Spaces** also exposes two independent, persistent switches:
 
 - **Confirm before closing the last tab** (off by default): Custom's tab/pane
   buttons, Agents context-menu Close, Jump, palette and close shortcuts ask before
   closing the final work tab. Split panes and non-last tabs close normally. Process
   exits never prompt. Explicit Close space asks when work remains, but closes a
-  Start-only empty space immediately, regardless of these switches.
+  Start-only empty space immediately, regardless of these switches. The Start
+  pane header's **X** also closes that space silently: no confirmation or toast.
+  When Start shares a split with work, X closes only that Start pane through the
+  ordinary pane-close path; the other pane and space remain.
 - **Close space when the last tab closes** (on by default): turn off to retain the
   space in the sidebar after its terminals exit or you close its last work tab.
   Its pane header shows a checkered racing flag before **Start**, matching the robot
@@ -1312,7 +1355,17 @@ three-digit slot, even when expanded. Collapsed group status dots share one colu
 across Working and Done states; agent-row dots keep their separate rightmost rail
 (shared with the group chevrons), without moving the time text. Group chevrons
 use Spaces' 24px square inset hover/focus treatment; either the header or its
-chevron folds that group, without selecting an agent.
+chevron folds that group, without selecting an agent. In the compact sidebar,
+every agent index uses the same 10px text size, including 1–9; number-slot widths
+and status-dot placement are unchanged. Spaces badges already use 10px for all
+numbers and retain their existing size and position.
+
+Compact Spaces has no global plus. Each connected machine has one **New space**
+plus directly below its device icon, even when populated, empty, loading or folded;
+local-only mode keeps that same machine grouping. The 12px glyph uses the existing
+28px compact row and a machine-specific tooltip. Creation explicitly targets that
+machine, as in the expanded header; disconnected machines have no create control.
+The old empty-machine plus is reused rather than duplicated.
 
 ## A1 session names
 
@@ -1416,6 +1469,49 @@ After a restart, Status stays Restarting until fresh runtime inspection finishes
 other refreshes show Checking there rather than presenting cached Running as ready.
 Once fresh Running facts arrive, eligible runtime controls re-enable immediately,
 without waiting for the refresh icon's separate visual minimum.
+
+## Automatic Usage resets
+
+**Settings → Usage → Automatic reset** is off by default for each machine.
+Turning it on reveals a Resets-style expandable area with simple checkboxes
+under each provider and account. Only types that Claude or Codex reports appear;
+nothing is selected automatically, including newly discovered reset types.
+Several credits of one type share one checkbox. Turning the switch off preserves
+choices. Account-bound reset authorization is not a portable preference.
+
+With Check usage enabled, the open, active Herdr desktop checks its selected
+space's machine at the normal Usage cadence, even with the summary hidden and
+Usage closed. The trigger runs on the desktop; quota reads and reset actions run
+on the captured machine through the existing local/remote transport. It does not
+scan unselected machines or run a daemon when Herdr is closed, inactive or asleep.
+A submitted provider action may still finish after closure. Checks are normally
+up to ten minutes apart, not real-time depletion monitoring.
+
+A checked, usable reset can be spent only for a proven applicable quota reading
+1% remaining or less, before rounding. Failed, cached, cross-machine reused and
+obsolete readings never authorize spending; the execution machine revalidates
+the account and grant before the existing reset action. Unknown coverage stays
+ineligible rather than guessing from a model name. In particular, a provider
+label alone cannot prove what a future model-specific reset clears.
+
+A private desktop receipt under `.customizations/usage/` serializes the same
+account across windows and selected machines. The receipt survives reloads,
+restarts and toggle cycling. A refusal, timeout or uncertain spend is not retried
+automatically, and a still-low follow-up cannot consume another reset. Only a
+later authoritative recovery or a proven new natural quota period permits a new
+depletion. Storage failures fail closed for automation, but do not disable the
+confirmed manual Reset action on the target machine. A manual reset made while
+the journal is unavailable still inhibits automatic spending for that account
+until a fresh reading proves recovery. These receipts and recovery fences are
+neither synced nor exported, and do not coordinate independent clients outside
+this installation.
+
+A confirmed automatic spend shows one existing-style **Automatic reset used**
+success toast naming the machine, provider, account and reset type. It then uses
+the same account-only refresh as the dialog's Reset button: dialog quotas, reset
+inventory and pinned sidebar values update together without Refresh all. The
+toast confirms the spend, not a successful read; failed follow-up reads retain
+normal last-known/unavailable handling. Manual reset success remains silent.
 
 ## Usage request limits
 
@@ -1701,16 +1797,32 @@ assumed: timer retry and supported activation signals are the fallback.
 The native Herdr and herdr-core rows retain their hourly update checks; that
 schedule does not apply to Custom.
 
-Below Herdr, **Settings → Updates → Plugins** lists confirmed plugin-tool updates
-on this computer and connected peers, such as an outdated Crew tool. These share
-the existing Settings/Updates dots. One **Update** applies the existing plugin actions
-sequentially: this computer first, then peers in the all-machine inventory order.
-Progress and machine-specific failures stay in that section; a failure does not
-stop other machines. Separate read-only plugin checks run on mounted update-check
-opportunities and on entering Updates; they do not install missing tools or change
-the Plugins machine selection. A timed-out submitted update is never automatically
+In **Settings → Updates**, **herdr-app-plugins** is one more row in the Herdr list,
+directly below **herdr-app-custom**, with the same status and action-slot styling.
+Its name includes the seven-character verified installed customization-bundle
+commit, not an individual Crew/Trello tool version. Missing or invalidated ownership
+provenance omits the commit. During checking the description keeps its previous
+text; progress belongs only to the disabled **Checking…** button. All four rows
+use the same explicit-check feedback: a successful no-update completion shows
+**✓ Up to date** for three seconds, then **Check now**. That interval starts at
+completion, not at the click; background, failed and obsolete checks never arm it.
+Native Herdr/Core checks still share their native command and hourly schedule.
+A successful check with nothing pending shows **Up to date. Checked at
+HH:MM.** and **Check now**. If an optional provider cannot be probed, the row
+keeps the checked providers' results and quietly names **Could not check** plus
+the provider and machine; that provider is not claimed current. Only an inventory
+failure or no usable provider results shows **Check failed. Try again.** Unknown
+providers never acquire a successful check result. Confirmed updates name the plugins and machines in a concise status
+and offer **Update**. That action applies the existing plugin actions sequentially:
+this computer first, then connected peers in the all-machine inventory order.
+Progress, named machine failures and results stay in that row, not a separate
+Plugins section; a failure does not stop other machines. The existing Settings/Updates
+dots are unchanged. Checks are read-only, including **Check now**, mounted update-check
+opportunities and entering Updates; they neither install missing tools nor change
+the Plugins machine selection. An abandoned discovery scan stops disabling the row
+when its 90-second lease expires. A timed-out submitted update is never automatically
 replayed: check that machine's actual tool state before retrying. Existing Plugins
-Update buttons remain available and use the same action path.
+requirement Update buttons remain available and use the same action path.
 
 For near-immediate discovery, the updater independently subscribes to the shared
 Git relay while Git is enabled: only `timurproko/herdr-app` main pushes or closed,
@@ -1916,7 +2028,8 @@ Custom palette tab/pane close entries follow Settings → Spaces for the last wo
 tab. Defaults close immediately and remove the space; retention and confirmation
 are independent opt-ins. Explicit Close space actions use the private
 `custom-confirm` dialog only when work remains. A space containing only terminal-free
-Start pages closes immediately, including from its context menu; other mod panes
+Start pages closes immediately, including from its context menu and Start's
+pane-header X, with no confirmation or toast; other mod panes
 or a Start page split with a terminal still require confirmation. Closing an ordinary split or non-last tab retains its
 native behavior without an extra dialog. The explicit space dialog follows
 the shared dialog surface, header, buttons and current theme. The body explains

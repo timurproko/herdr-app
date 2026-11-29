@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {requestQueue,executionCapacityRefusal} from '../src/shared/settings-requests.js';
+import {requestQueue,executionCapacityRefusal} from './support/request-queue.mjs';
 const refusal={code:1,stdout:JSON.stringify({error:{kind:'unavailable',message:'16 execs are running already'}})};
 const tick=()=>new Promise(r=>setImmediate(r));
 assert.equal(executionCapacityRefusal(refusal),true);

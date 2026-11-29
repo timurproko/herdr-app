@@ -53,7 +53,7 @@ export default class WorkspaceStatus extends View {
     cx.spawn(async cx => {
       let branch = null;
       try {
-        const result = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "symbolic-ref", "--quiet", "--short", "HEAD"], {cwd:target.cwd, on:target.on, timeout:3000});
+        const result = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "symbolic-ref", "--quiet", "--short", "HEAD"], {cwd:target.cwd, on:target.on, timeout:3000,read:true,current:()=>statusLocation().key===target.key,sleep:ms=>cx.sleep(ms)});
         const text = result.stdout.trim();
         if (result.code === 0 && text && text.length <= 1024 && !/[\x00-\x1f\x7f]/.test(text)) branch = text;
       } catch { /* Not a repo, detached HEAD, offline host or missing Git: hide. */ }
@@ -70,7 +70,7 @@ export default class WorkspaceStatus extends View {
 
   previewCommand(command, args = []) {
     const timeout = command === "reconnect" ? 30000 : command === "open" ? 25000 : command === "scan" ? 7000 : 6000;
-    return exec("node", [`${appHome()}/mods/custom-workspace-status/previews.cjs`, command, appHome(), this.previewOwner, ...args], {timeout});
+    return exec("node", [`${appHome()}/mods/custom-workspace-status/previews.cjs`, command, appHome(), this.previewOwner, ...args], {timeout,read:command==='scan'});
   }
   keepPreviewAlive(cx) {
     if (!this.previewHasTunnel || this.previewLeaseLoading) return;

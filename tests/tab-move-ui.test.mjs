@@ -132,7 +132,7 @@ const modules = {
   './ui.js': {U: {row:28,gap:8,radius:6,smallIcon:14}, menuSurface: (_t,x) => x, hotkey: x => x,
     menuHeading: (_t,text,el=element()) => el.child(text),
     badge: (label,fill) => {colors.push([label,fill]);return element();}, spaceBadgeColor: (_t,s,c) => c[s.id]},
-  './directory.js': {displaySpace: x => x}, './sidebar-footer.js': {footerItems: () => []}, './modal-layout.js': {divider: element, dividerHeight: () => 17},
+  './space-actions.js': {requestSpaceStart(){}}, './directory.js': {displaySpace: x => x,spaceDirectory:()=>({cwd:null})}, './sidebar-footer.js': {footerItems: () => []}, './modal-layout.js': {divider: element, dividerHeight: () => 17},
   './space-colors.js': {spaceColorPicker: element,setSpaceColor(){},selectedColorIndex:()=>0,colorAt:()=>0,COLOR_COUNT:6},
   './plugins.js': {pluginAllows:()=>false,pluginEvent(){},pluginMenuItems:()=>menuActions,pluginWorkspaceLinks:()=>[]},
   './customization-updates.js': {customizationUpdateAvailable:()=>false},

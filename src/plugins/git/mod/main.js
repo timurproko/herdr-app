@@ -1,5 +1,5 @@
 // Custom: GitHub pull requests for the repository under the focused folder.
-import { View, div, svg, PathBuilder } from 'gpui-kit';
+import { View, div, svg, PathBuilder, Background } from 'gpui-kit';
 import { v_flex, h_flex } from 'gpui-base';
 import * as base from 'gpui-base';
 import { TaskReveal } from './task-reveal.js';
@@ -158,7 +158,7 @@ export default class Changes extends View {
     this.selection = null;this.agentRequest?.timeout?.cancel?.();this.agentRequest=null;this.agentResolved=null;this.agentPending=null;this.agentRefresh=null;this.agentFailure=null;this.agentRetry=null;this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;
     this.pinKey = null; this.pinRevealed = true;
     this.relatedKey = null; this.relatedPull = null; this.relatedRequest = null;this.relatedRetry=null;
-    this.webhooks?.stop(); this.webhookDirty = false;
+    this.webhooks?.stop(); this.webhookDirty = false;this.disclosureDemand=false;
     this.pullErrors={open:null,closed:null};this.pullError = null; this.pullLoading = false; this.pullRequest = null;
   }
 
@@ -212,19 +212,19 @@ export default class Changes extends View {
       }
     }
     if(this.error===ROOT_INTERRUPTED&&!this.rootRetryAuthorized)return;
-    if (!cwd || this.loading || !this.repositoryOnline() || this.repositoryPublication?.value && !this.shown()) return;
+    if (!this.shown() || !cwd || this.loading || !this.repositoryOnline()) return;
     // A UI refresh permits one root attempt, independently of GitHub rate credit.
     this.rootRetryAuthorized=false;
     const request = this.rootRequest = {},epoch=this.readEpoch();
-    const current = () => this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.rootRequest === request && this.context === context && key() === context;
+    const current = () => this.shown() && this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.rootRequest === request && this.context === context && key() === context;
     this.loading = true;
     if (notify) cx.notify();
     request.task=cx.spawn(async cx => {
-      await Promise.resolve(); // spawn may begin inline during render
-      if (!current()) return;
       let completed=false;
       try {
-        const top = await exec('git', ['rev-parse', '--show-toplevel'], { cwd, on, timeout: 15000 });
+        await Promise.resolve(); // spawn may begin inline during render
+        if (!current()) return;
+        const top = await exec('git', ['rev-parse', '--show-toplevel'], { cwd, on, timeout: 15000, read:true, current, sleep:ms=>cx.sleep(ms) });
         if (!current()) return;
         const abnormal = top.timed_out || top.timedOut || top.signal || top.code < 0 || top.code >= 0x80000000;
         const root = !abnormal && top.code === 0 ? top.stdout.trim() : null;
@@ -242,15 +242,15 @@ export default class Changes extends View {
         if (root) {
           // Resolve in the terminal's live folder/worktree, not the space's
           // launch folder. Detached HEAD has no related branch to highlight.
-          const head = await exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000 }).catch(() => null);
+          const head = await exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000, read:true, current, sleep:ms=>cx.sleep(ms) }).catch(error => {if(error?.obsolete)throw error;return null;});
           if (!current()) return;
           if (head && !head.timed_out && !head.timedOut && !head.signal && [0,1].includes(head.code)) {
             this.branch = head.code === 0 ? head.stdout.trim() || null : null;
           } else this.error = 'Could not read branch; refresh to retry';
         }
         completed=!root || !this.error;
-      } catch {
-        if (current()) this.error = 'Could not read repository; refresh to retry';
+      } catch (error) {
+        if (!error?.obsolete && current()) this.error = 'Could not read repository; refresh to retry';
       } finally { if (this.rootRequest === request) {
         this.loading=false;
         if(completed){this.orphanReadRetries?.delete('root');if(this.root)this.syncAgent(cx,true);}
@@ -259,7 +259,7 @@ export default class Changes extends View {
   }
 
   syncAggregate(cx,snapshot) {
-    this.aggregate ??= new AggregatePulls({shown:()=>this.shown(),presentationEpoch:()=>host.shared('custom.git.presentation-generation')??0,
+    this.aggregate ??= new AggregatePulls({shown:()=>this.shown(),readToken:(repo,sync)=>this.groupReadToken(repo,sync),presentationEpoch:()=>host.shared('custom.git.presentation-generation')??0,
       presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
         || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
     if(!this.aggregate.sync(cx,snapshot)) return false;
@@ -313,7 +313,7 @@ export default class Changes extends View {
     request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});
     cx.spawn(async cx => {
       try {
-        const screen = await Promise.resolve().then(()=>hc(['read', target.terminal, '--json', '--lines', '0'])).catch(() => null);
+        const screen = await Promise.resolve().then(()=>hc(['read', target.terminal, '--json', '--lines', '0'],{read:true,current:()=>sidebarPanelEnabled('changes')&&this.agentRequest===request&&this.context===context&&agentKey(location())===selection,sleep:ms=>cx.sleep(ms),onWait:()=>request.timeout?.cancel?.(),onDispatch:()=>{request.timeout?.cancel?.();request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});}})).catch(() => null);
         if (!sidebarPanelEnabled('changes') || this.agentRequest !== request || this.context !== context || key() !== context || agentKey(location()) !== selection) return;
         if(screen?.code!==0 || screen.timed_out || screen.timedOut || screen.signal){failed();return;}
         this.agentRetry=null;
@@ -356,17 +356,19 @@ export default class Changes extends View {
   }
 
   pullsDue(state) {
+    if(this.repo && !this.entryVerify && this.groupReadToken(this.repo.name)===null)return false;
     return Boolean(!(this.readWake?.due>Date.now()) && this.root && !this.pullLoading && !this.entryRootPending() && (this.entryRefreshing && !this.entryAttempted || this.pulls[state] === null && !this.pullErrors?.[state]));
   }
 
   loadPulls(state, cx, force = false, notify = true, append = false) {
     if (!this.shown() || !this.repositoryOnline() || this.entryRootPending() || !VIEWS.includes(state) || !this.root || this.pullLoading || key() !== this.context || (!force && !this.pullsDue(state))) return;
+    if(this.repo && !this.entryVerify && this.groupReadToken(this.repo.name,true)===null) {if(force&&!append)this.loadRelatedPull(cx,true);return;}
     const after = append ? this.pages[state].cursor : null;
     if (append && (!this.pages[state].hasMore || !after || state !== this.view || !this.shown())) return;
     const root = this.root, on = this.on, context = this.context;
     const request = this.pullRequest = {state},read=this.factOrder.begin(),epoch=this.readEpoch();
-    let repo=this.repo,repository=repo?.name;
-    const current = () => this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.pullRequest === request && this.root === root && this.context === context && key() === context && this.repo===repo && this.repo?.name===repository;
+    let repo=this.repo,repository=repo?.name,admission,group=false;
+    const current = () => (!group || admission!==null && admission===this.groupReadToken(repository,true)) && this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.pullRequest === request && this.root === root && this.context === context && key() === context && this.repo===repo && this.repo?.name===repository;
     this.pullLoading = true; this.loadingState = state; this.appending = append; this.pageError = null;this.entryAttempted=true;
     if (notify) cx.notify();
     request.task=cx.spawn(async cx => {
@@ -392,7 +394,8 @@ export default class Changes extends View {
           this.aggregate?.presentations?.rememberFolder?.(location().cwd,on,repo.name);
           cx.notify(); // Paint asynchronously adopted cache before awaiting the page.
         }
-        repository=repo.name;
+        repository=repo.name;admission=this.groupReadToken(repository);group=true;
+        if(!current())return;
         const page = await readPullPage(exec,state,repository,after,{cwd:root,on,timeout:30000,current:()=>current()&&this.shown(),manual:this.manualRead});
         if (!current()) return;
         const countReply=page.counts?null:await gh(countArgs(repository)).catch(error=>{if(quietRead(error))throw error;return null;});
@@ -471,30 +474,38 @@ export default class Changes extends View {
 
   // Keep an explicitly linked PR pinnable even when it is older than page 1.
   // This one targeted lookup does not load earlier list pages or alter cursors.
-  loadRelatedPull(cx) {
-    const number = this.agentPull ?? location().pullNumber;
+  // A branch-only match prefers the shown tab, like the per-tab row selection.
+  pinNumber() {
+    const [first,second]=this.view==='closed'?['closed','open']:['open','closed'];
+    return this.agentPull ?? location().pullNumber ?? [...(this.pulls[first]??[]),...(this.pulls[second]??[])]
+      .find(pr=>this.branch && pr.headRefName===this.branch)?.number;
+  }
+
+  loadRelatedPull(cx, force=false) {
+    this.syncDisclosure();
+    const number = this.pinNumber();
     // Related reads use the same lease as list, event and fallback snapshots.
     // Do not cache a selection that has not actually acquired the queue.
     if (!this.repo || !number || !this.shown() || this.entryRootPending() || this.pullLoading) return;
     const scope = JSON.stringify([this.context,this.repo.name,number]);
-    if (this.relatedKey === scope || (this.relatedRetry?.scope===scope && this.relatedRetry.until>Date.now())) return;
+    if (!force && (this.relatedKey === scope || (this.relatedRetry?.scope===scope && this.relatedRetry.until>Date.now()))) return;
     this.relatedKey = scope; this.relatedRequest = null;
     // Manual page-one refresh may need to re-read the older active PR. Keep its
     // pin mounted while that same-number replacement is pending or fails.
     if (this.relatedPull?.number !== number) this.relatedPull = null;
     const known = [...(this.pulls.open ?? []), ...(this.pulls.closed ?? [])].find(pr => pr.number === number);
-    if (known) {this.relatedPull=known;this.relatedFailure=null;this.relatedDeferred=null;return;}
+    if (known && !force) {this.relatedPull=known;this.relatedFailure=null;this.relatedDeferred=null;return;}
     const context = this.context, repo = this.repo, root = this.root, on = this.on;
     const request = this.pullRequest = this.relatedRequest = {scope},read=this.factOrder.begin(),epoch=this.readEpoch();
     this.pullLoading=true;
     const current = () => this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.pullRequest===request && this.relatedRequest === request && this.relatedKey === scope && this.context === context
-      && key() === context && this.shown() && (this.agentPull ?? location().pullNumber) === number;
+      && key() === context && this.shown() && this.pinNumber() === number;
     request.task=cx.spawn(async cx => {
       let accepted=false;
       try {
         await Promise.resolve();if(!current())return;
         cx.notify();
-        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead})).get(number);
+        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual:this.manualRead})).get(number);
         if (!current())return;
         if(result.error)throw Object.assign(new Error(result.error.stderr??result.error.message),result.error);
         this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;
@@ -504,8 +515,10 @@ export default class Changes extends View {
           if(published.value) {
             const previous=this.relatedPull;
             this.relatedPull=published.value;
-            const moved=this.reconcilePulls([published.value],[previous]);
-            if(moved || (previous && ['open','draft'].includes(previous.state)!==['open','draft'].includes(published.value.state)))this.webhookDirty=true;
+            if(this.groupReadToken(repo.name)!==null) {
+              const moved=this.reconcilePulls([published.value],[previous]);
+              if(moved || (previous && ['open','draft'].includes(previous.state)!==['open','draft'].includes(published.value.state)))this.webhookDirty=true;
+            }
           }
           if(accepted)this.ciRevision=(this.ciRevision??0)+1;
         }
@@ -575,7 +588,8 @@ export default class Changes extends View {
       return {enabled,scope:JSON.stringify([this.context,on,this.view,aggregate.presentationGeneration,this.taskSelectionEpoch,paging.window.selectionGeneration]),repositories:repositories.map(name=>({name,uncovered:uncovered(name),rows:shownRows.filter(pr=>pr.repo===name)}))};
     }
     const selection=this.pullSelection();
-    return {enabled,scope:JSON.stringify([this.context,on,this.view,this.repo?.name]),repositories:this.repo?[{name:this.repo.name,uncovered:uncovered(this.repo.name),rows:[...selection.liveRows,...(selection.active?[selection.active]:[])]}]:[]};
+    const admission=this.repo?this.groupReadToken(this.repo.name):null;
+    return {enabled,scope:JSON.stringify([this.context,on,this.view,this.repo?.name,admission,this.disclosureReads?.get(this.repo?.name?.toLowerCase())?.epoch]),repositories:this.repo?[{name:this.repo.name,uncovered:uncovered(this.repo.name),rows:admission===null?(selection.active?[selection.active]:[]):[...selection.liveRows,...(selection.active?[selection.active]:[])]}]:[]};
   }
 
   syncChecksFallback(cx,snapshot) {
@@ -586,8 +600,11 @@ export default class Changes extends View {
   }
 
   async readPendingChecks(repo,cx,current) {
-    const admitted=current,epoch=this.readEpoch();current=()=>this.readEpoch()===epoch && admitted();
     const aggregate=this.context?.startsWith('tasks:')?this.aggregate:null;
+    const token=this.groupReadToken(repo.name),pin=!aggregate && token===null?this.pinNumber():null;
+    const admitted=current,epoch=this.readEpoch();current=()=>this.readEpoch()===epoch && admitted()
+      && (pin!=null?this.pinNumber()===pin:token!==null && this.groupReadToken(repo.name,true)===token);
+    if(!current())return;
     if(this.pullLoading || this.relatedRequest || aggregate?.busy)return {busy:true};
     const root=this.root,on=aggregate?aggregate.context.machine:this.on;
     const request=this.fallbackRequest={},order=aggregate?aggregate.factOrder:this.factOrder,read=order.begin();
@@ -597,6 +614,14 @@ export default class Changes extends View {
     let retryAfter=0,rateLimited=false;
     try {
       if(!current())return;
+      if(pin!=null) {
+        const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,timeout:30000,current,skipList:true,fresh:repo.fresh})).get(pin);
+        if(!current())return;
+        if(value.error)throw Object.assign(new Error(),value.error);
+        this.relatedPull=this.publishPull(value.row,read,repo.name).value;
+        this.ciRevision=(this.ciRevision??0)+1;
+        return {failed:false};
+      }
       const updates=new Map(),previous=new Map(repo.rows.map(pr=>[pr.number,pr]));let counts=null;
       const gh=async args=>{
         if(!current())throw Error('Obsolete safety read');
@@ -702,12 +727,14 @@ export default class Changes extends View {
   // selected PR, preserving expanded lists/cursors and handling newly opened PRs.
   // Reconnection/opening performs the same catch-up; no periodic GitHub requests.
   flushWebhook(cx) {
+    this.resumeDisclosure(cx);
     if (!this.repositoryOnline() || this.entryVerify || this.loading || this.readWake?.due>Date.now() || !this.webhookDirty || !this.repo || !this.root || this.pullLoading || !this.shown() || key() !== this.context) return;
     this.webhookDirty = false;
+    if(this.groupReadToken(this.repo.name)===null) {this.loadRelatedPull(cx,true);return;}
     // Related/older reads cannot overlap this snapshot's queue lease.
     const root=this.root,on=this.on,repo=this.repo,context=this.context,requestedState=this.view;
-    const request=this.pullRequest={state:requestedState},read=this.factOrder.begin(),epoch=this.readEpoch();this.pullLoading=true;
-    const current=()=>this.readEpoch()===epoch && this.repositoryOnline() && this.pullRequest===request && this.context===context && key()===context && this.repo===repo && this.shown();
+    const request=this.pullRequest={state:requestedState},read=this.factOrder.begin(),epoch=this.readEpoch(),admission=this.groupReadToken(repo.name);this.pullLoading=true;
+    const current=()=>admission!==null && this.groupReadToken(repo.name,true)===admission && this.readEpoch()===epoch && this.repositoryOnline() && this.pullRequest===request && this.context===context && key()===context && this.repo===repo && this.shown();
     cx.spawn(async cx=>{
       await Promise.resolve(); // request feedback must not notify synchronously from render
       try {
@@ -857,9 +884,45 @@ export default class Changes extends View {
       .child(div().id(`${id}-label`).flex_none().child(label));
   }
 
-  invalidateDisclosure() {
+  // Repository-scoped epochs retire only changed groups, including an
+  // expanded -> collapsed -> expanded transition while a read is held.
+  groupReadToken(repo,sync=false) {
+    if(sync)this.syncDisclosure();
+    return this.disclosureToken(repo);
+  }
+
+  disclosureToken(repo) {
+    const name=repo.toLowerCase(),folded=Boolean(this.foldedRepositories?.has(name));
+    this.disclosureReads??=new Map();
+    let state=this.disclosureReads.get(name);
+    if(!state || state.folded!==folded) {
+      state={folded,epoch:this.disclosureReadSequence=(this.disclosureReadSequence??0)+1};this.disclosureReads.set(name,state);
+      while(this.disclosureReads.size>256)this.disclosureReads.delete(this.disclosureReads.keys().next().value);
+    }
+    return folded?null:state.epoch;
+  }
+
+  invalidateDisclosure(cx) {
+    for(const [name,prior]of this.disclosureReads??[]) {
+      this.disclosureToken(name);
+      if(prior.folded && !this.disclosureReads.get(name)?.folded)this.disclosureDemand=true;
+    }
+    this.aggregate?.reconcileDisclosure?.();
     this.taskSelectionEpoch=(this.taskSelectionEpoch??0)+1;
     this.pinMotion?.cancel();
+    if(cx)this.resumeDisclosure(cx);
+  }
+
+  resumeDisclosure(cx) {
+    if(!this.disclosureDemand || !this.shown())return;
+    if(this.context?.startsWith('tasks:')) {
+      this.disclosureDemand=false;this.aggregate?.pump?.(cx);return;
+    }
+    if(!this.repo || !this.root || this.loading || this.pullLoading || this.entryRootPending() || key()!==this.context)return;
+    this.disclosureDemand=false;
+    if(this.groupReadToken(this.repo.name)===null)return;
+    if(this.pulls[this.view]===null || this.seedTabs?.[this.view] || this.entryVerify)this.loadPulls(this.view,cx,true,false);
+    else {this.webhookDirty=true;this.flushWebhook(cx);}
   }
 
   syncDisclosure() {
@@ -871,7 +934,7 @@ export default class Changes extends View {
     const activate=cx=>{
       if(!this.shown())return;
       this.foldedRepositories.toggleAll();
-      this.invalidateDisclosure();cx.notify();
+      this.invalidateDisclosure(cx);cx.notify();
     };
     return iconButton(t,{id:'git-disclosure',icon:`mods/custom-changes/${collapsed?'sections-collapsed':'sections-expanded'}.svg`,
       label:`${collapsed?'Expand':'Collapse'} all repository sections`,onClick:(_event,cx)=>activate(cx)})
@@ -1280,10 +1343,14 @@ export default class Changes extends View {
 
   pullSelection() {
     // Missing footer evidence does not veto the explicit-tab or branch fallback.
-    const state = this.view, list = this.repositoryPresentation().pulls[state], pullNumber = this.agentPull ?? location().pullNumber;
+    const state = this.view, list = this.repositoryPresentation().pulls[state], pullNumber = this.pinNumber();
     const related = this.relatedPull && this.relatedPull.number === pullNumber && (state === 'open'
       ? ['open','draft'].includes(this.relatedPull.state) : ['closed','merged'].includes(this.relatedPull.state)) ? this.relatedPull : null;
-    let liveRows = related && !list?.some(pr => pr.number === related.number) ? [...(list??[]),related] : list ?? [];
+    // The independent live pin may have moved tabs while its folded sibling
+    // snapshot stays frozen. Never leave its old duplicate in the other tab.
+    const rows=(list??[]).filter(pr=>pr.number!==this.relatedPull?.number || !this.relatedPull || (state==='open'?['open','draft']:['closed','merged']).includes(this.relatedPull.state))
+      .map(pr=>pr.number===related?.number?related:pr);
+    let liveRows = related && !rows.some(pr => pr.number === related.number) ? [...rows,related] : rows;
     const scope=JSON.stringify([this.context,this.repo?.name,pullNumber]),selection=agentKey(location());
     const uncertain=this.agentPending===selection || this.agentFailure?.selection===selection || this.relatedFailure?.scope===scope || this.relatedDeferred===scope;
     const hold=this.relatedAbsent!==scope&&(uncertain || pullNumber!=null&&!liveRows.some(pr=>pr.number===pullNumber))&&Boolean(this.error||this.pullError||this.associationError()||this.relatedDeferred===scope);
@@ -1376,6 +1443,7 @@ export default class Changes extends View {
   pullFeedback(rows = this.pinMotion?.current?.snapshot.rows ?? this.pullSelection().liveRows) {
     if(this.associationPending())return {text:'Loading…',cold:true};
     const list=this.repositoryPresentation().pulls[this.view];
+    if(this.root && this.repo && this.groupReadToken(this.repo.name)===null && list===null && !this.error && !this.pullError && !this.associationError())return {text:null,cold:false};
     const text=this.error || this.pullError || this.associationError() || (!this.root ? (this.loading || location().cwd ? 'Loading…' : 'No folder')
       : list === null ? 'Loading…' : `No ${this.view} pull requests`);
     return {text,cold:!rows.length && text==='Loading…'};
@@ -1459,7 +1527,7 @@ export default class Changes extends View {
             .when(Boolean(!cold&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(this.repositoryHeader(t,sectionRepo,this.context,rows.length-(pinned?1:0),Boolean(this.entrySeed || this.seedTabs?.[this.view]))))
             .children(remaining.map(pr => this.pullRow(t, pr)
               .when(Boolean(swap?.cards.some(card => card.pr.number === pr.number)), el => el.invisible())))
-            .when(!rows.length, el => el.child(cold
+            .when(!rows.length && empty!=null, el => el.child(cold
               ? this.loadingMessage(t,'git-empty')
               : this.bodyMessage(t,'git-empty',empty,{error:Boolean(this.error||this.pullError||this.associationError())})))
             .when(Boolean(rows.length) && Boolean(this.error || this.pullError || this.associationError()), el => el.child(div().id('git-read-error').px(8).py(4).text_size(11).text_color(t.ansi1).child(this.error || this.pullError || this.associationError())))
@@ -1492,7 +1560,7 @@ export default class Changes extends View {
         `Add-Type '[System.Runtime.InteropServices.DllImport("user32.dll")]public static extern bool SystemParametersInfo(uint a,uint b,out int c,uint d);' -Name GitMotion -Namespace Native;$enabled=0;if(![Native.GitMotion]::SystemParametersInfo(0x1042,0,[ref]$enabled,0)){exit 1};if($enabled -eq 0){'true'}else{'false'}`]
         :platform==='macos'?['read','com.apple.universalaccess','reduceMotion']:['get','org.gnome.desktop.interface','enable-animations'];
       try {
-        const result=await exec(command,args,{timeout:5000});
+        const result=await exec(command,args,{timeout:5000,read:true,current:()=>!this.renderClosed});
         if(this.renderClosed||!this.shown()||!this.motionObserved)return;
         const value=result?.stdout?.trim();
         if(result?.code===0&&['true','false','0','1'].includes(value))this.motionReduced=platform==='linux'?value==='false':['true','1'].includes(value);
@@ -1545,13 +1613,23 @@ export default class Changes extends View {
 
   loadingLine(t,cx) {
     const line=this.loadingLineState,reduced=this.motionReduced;
+    this.loadingLineShape??=PathBuilder.fill().move_to(0,0).line_to('100%',0)
+      .line_to('100%','100%').line_to(0,'100%').close().build();
+    if(!this.loadingLineBackgrounds || this.loadingLineColor!==t.accent) {
+      const transparent=/^#[0-9a-f]{6}$/i.test(t.accent??'')?`${t.accent}00`:'#00000000';
+      // Native gradients have two stops: mirrored halves meet at full accent.
+      this.loadingLineBackgrounds=[Background.linear_gradient(90,transparent,t.accent).color_space('srgb'),
+        Background.linear_gradient(90,t.accent,transparent).color_space('srgb')];
+      this.loadingLineColor=t.accent;
+    }
     const element=div().id('git-loading-track').absolute().left(0).right(0).top(0).h(1).overflow_hidden()
       .opacity(reduced?0.35:line?.phase==='visible'&&!line.exit?1:0)
       .when(!reduced && line?.phase!=='hidden',el=>el.transition('opacity',{duration:LINE_FADE_MS,easing:'ease-in-out'}))
       .when(!line?.exit,el=>el.role('status').accessibility_label('Loading Git'))
-      .child(div().id('git-ci-line').size_full().bg(t.accent).opacity(reduced?1:0)
+      .child(h_flex().id('git-ci-line').size_full().opacity(reduced?1:0)
         // Native loops begin at the `to` endpoint, not the static opacity.
-        .when(!reduced,el=>el.loop('opacity',{from:0.65,to:0,period:BREATHE_MS,easing:'ease-in-out'})));
+        .when(!reduced,el=>el.loop('opacity',{from:0.65,to:0,period:BREATHE_MS,easing:'ease-in-out'}))
+        .children(this.loadingLineBackgrounds.map(background=>globalThis.window.paint_path(this.loadingLineShape,background).w(0).flex_1().min_w(0).h_full())));
     // An elapsed timer cannot prove an armed tree was built. Queue reveal only
     // after constructing that zero-opacity tree, even when redraws coalesce.
     if(!reduced && line?.phase==='armed' && !line.revealQueued && cx?.timer) {
@@ -1588,10 +1666,10 @@ export default class Changes extends View {
         .when(loading,el=>el.tooltip(`Count loading; showing ${count}`)),
     ]}).cursor_pointer().hover(s=>s.bg(t.selected)).on_click((_e,cx)=>{
       cx.stop_propagation();if(!this.repositoryScopeCurrent(repo,scope))return;
-      this.syncDisclosure();this.invalidateDisclosure();
+      this.syncDisclosure();this.disclosureToken(repo);
       this.foldedRepositories.has(repo)?this.foldedRepositories.delete(repo):this.foldedRepositories.add(repo);
       this.foldedRepositories.save?.();
-      cx.notify();
+      this.invalidateDisclosure(cx);cx.notify();
     });
   }
 
@@ -1680,7 +1758,7 @@ export default class Changes extends View {
     }
     window.zoom=zoom;
     if(this.sampleNativeScroll(window.metrics,window.handle,zoom))window.observe(window.metrics.offset/zoom,window.metrics.viewport/zoom,true);
-    window.repositoryCounts=new Map(sections.map(section=>[section.repo,{value:section.rows.length,loading:Boolean(this.aggregate.loading?.(section.repo) || [...(this.aggregate.entries?.values()??[])].some(e=>e.link?.repo===section.repo && !e.pr && !e.missing))}]));
+    window.repositoryCounts=new Map(sections.map(section=>[section.repo,{value:section.rows.length,loading:Boolean(this.aggregate.loading?.(section.repo) || !this.foldedRepositories?.has(section.repo) && [...(this.aggregate.entries?.values()??[])].some(e=>e.link?.repo===section.repo && !e.pr && !e.missing))}]));
     window.project(sections,this.foldedRepositories,U.control,U.rowGap,`${zoom}:${window.width??0}`,this.aggregateCold());
     const range=window.range(),visible=[];
     for(const item of range.items) {
@@ -1835,7 +1913,7 @@ export default class Changes extends View {
                 .accessibility_label(taskWindow.more?'Show more task pull requests':'Show first task pull requests again')
                 .tooltip(taskWindow.more?'Show the next mounted batch':'Return to the first mounted batch')
                 .on_click((_event,cx)=>this.nextTaskChunk(taskWindow,scope,cx)).child('Show more')))
-              .when(!sections.length && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
+              .when(!sections.length && !aggregate.deferredUnknown && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
             .when(Boolean(anchor),el=>el.child(div().id('task-pulls-anchor').absolute().left(0).w(1).h(1)
               .top(anchor.to+(anchor.to>anchor.from?taskWindow.viewport-1:0)))))
           .when(taskWindow.metrics.moreAbove,el=>el.child(topFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))
@@ -1918,6 +1996,7 @@ export default class Changes extends View {
           return Boolean(current && current.scope===scope && (current.tasks??current.links).some(task=>!task.historical && task.terminal===address));
         },{snapshot:this.agentPresentation,select:address=>members.has(address)});
       }
+      this.resumeDisclosure(cx);
       return this.renderPart('coordinator',()=>this.renderAggregate(cx,theme()));
     }
     this.enrollmentPicker?.stop();
@@ -1932,7 +2011,7 @@ export default class Changes extends View {
       if(rows.some((pr,index)=>pr!==old[index]))this.pulls[state]=rows;
     }
     if(this.relatedPull)this.relatedPull=retimePull(this.relatedPull);
-    this.syncAgent(cx);
+    this.syncAgent(cx);this.resumeDisclosure(cx);
     if (this.shown() && this.pullsDue(this.view)) this.loadPulls(this.view, cx, false, false);
     this.loadRelatedPull(cx);
     this.syncWebhooks(cx);

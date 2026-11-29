@@ -87,7 +87,7 @@ async function menuClass(profiles, getMachine) {
     './ui.js':{menuRow:uiReal(element).menuRow,U:{row:28,gap:8,radius:6,icon:16,smallIcon:14},emptyState:element,slot:x=>x,menuSurface:(_,x)=>x,hotkey:()=>'',menuHeading:element,rolePill:element,rolePillButton:element,ROLE_LABELS:{firstmate:'Firstmate'},ROLE_ACTIONS:{firstmate:'Start Crew'}},
     './modal-layout.js':{divider:element}, './profiles.js':{PROFILE_ROLES:['firstmate'],launchList:(l,roles=[])=>l.filter(p=>p.show||(p.key!=='terminal'&&roles.includes(p.role))),plainProfile:p=>p,...profiles},
     './plugins.js':{pluginGateReady:()=>false},
-    './profile-actions.js':{launchSpaceProfile(){}},
+    './profile-actions.js':{launchSpaceProfile(){}},'./space-actions.js':{requestSpaceStart(){}},
     './directory.js':{spaceDirectory:()=>({cwd:'/work'}),warmSpaceStartFolder:async()=>{}},'./shell-switch.js':{ShellSwitch:class{}},'./panel-switch.js':{PanelSwitch:class{}},
   };
   const module=new vm.SourceTextModule(read('custom-new-menu/main.js'),{context});

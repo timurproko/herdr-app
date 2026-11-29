@@ -9,7 +9,7 @@ const modules={
  'space-color-state.js':'src/shared/space-color-state.js','ui.js':'src/ui/ui.js',
  'gpui-kit':{View:class{},div:element,svg:asset=>element().asset(asset)},
  'gpui-base':{v_flex:element,h_flex:element,Popover:{new:element},Input:{new:element}},
- 'directory.js':{displaySpace:s=>s},'settings-dialog.js':{openSettings(){assert.fail('Unexpected Settings action');}},
+ 'space-actions.js':{requestSpaceStart(){}},'directory.js':{displaySpace:s=>s,spaceDirectory:()=>({cwd:null})},'settings-dialog.js':{openSettings(){assert.fail('Unexpected Settings action');}},
  'tab-moves.js':{inspectTabMove(){assert.fail('Unexpected tab move');},tabMoveDestinations:()=>[],requestTabMove:()=>false},
  'sidebar-footer.js':{footerItems:()=>[]},'customization-updates.js':{customizationUpdateAvailable:()=>false},
  'modal-layout.js':{divider:element,dividerHeight:()=>0},'tab-rename.js':{requestInlineTabRename:()=>false},
