@@ -153,6 +153,7 @@ export async function runPluginHook(name, context) {
     try {
       if (await hook({ ...context, setting: key => pluginSetting(plugin, key) }) === true) return true;
     } catch (e) {
+      if(e?.obsolete)throw e;
       notify({ title: `${plugin.name} could not do that`, body: String(e?.message ?? e).slice(0, 1400), level: 'error' });
     }
   }
@@ -202,6 +203,7 @@ export function pluginOptions(plugin, def) {
 // plugin is reported once per event, and the feature carries on.
 const reported = new Set();
 function failed(plugin, name, e) {
+  if(e?.obsolete)return;
   const key = `${plugin.id}:${name}`;
   if (reported.has(key)) return;
   reported.add(key);
@@ -230,7 +232,7 @@ export async function pluginTransform(name, value, context = {}) {
     try {
       const next = await transform(current, { ...context, setting: key => pluginSetting(plugin, key) });
       if (next !== undefined) current = next;
-    } catch (e) { failed(plugin, name, e); }
+    } catch (e) { if(e?.obsolete)throw e;failed(plugin, name, e); }
   }
   return current;
 }
@@ -272,6 +274,7 @@ export async function pluginGate(name, context = {}) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return { ok: false, plugin: plugin.id, reason: `${plugin.name} did not prepare ${name}.` };
     return { ok: true, plugin: plugin.id, value };
   } catch (e) {
+    if(e?.obsolete)throw e;
     return { ok: false, plugin: plugin.id, reason: String(e?.message ?? e).slice(0, 1400) };
   }
 }
@@ -285,6 +288,7 @@ export async function checkPlugin(plugin, context = pluginContext(plugin)) {
       const result = await pre.check(context);
       return { ...pre, ...result };
     } catch (e) {
+      if(e?.obsolete)throw e;
       return { ...pre, status: 'error', detail: String(e?.message ?? e).slice(0, 300) };
     }
   }));

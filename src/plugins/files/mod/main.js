@@ -81,7 +81,7 @@ export async function directory(path, on, options={}) {
 // { entries } or { error }; a single folder goes through directory() unchanged.
 export async function directories(paths, on, options={}) {
   if (paths.length < 2) {
-    return Promise.all(paths.map(path => directory(path, on, options).then(entries => ({ entries }), e => ({ error: String(e?.message ?? e) }))));
+    return Promise.all(paths.map(path => directory(path, on, options).then(entries => ({ entries }), error => ({ error }))));
   }
   const windowsDirectories = async () => {
     // Same listing as directory()'s, per folder, with failures kept per folder.
@@ -214,12 +214,17 @@ export default class Files extends View {
   async loadFolders(paths, context) {
     const { on, cwd: root } = context;
     const results = await directories(paths.map(path => path ? `${root}/${path}` : root), on, {current:()=>this.current(context)&&paths.some(path=>!path||this.folders.has(path))});
+    // Keep cancellation typed through the singleton/batched directory boundary.
+    // Owners must stop follow-ups, not turn an obsolete read into a folder error.
+    const cancelled=results.find(result=>result?.error?.obsolete===true)?.error;
+    if(cancelled)throw cancelled;
     let failure = null;
     paths.forEach((path, i) => {
+      if(!this.current(context) || path && !this.folders.has(path))return;
       if (results[i]?.error != null) failure ??= results[i].error;
       else this.applyEntries(path, results[i].entries, context);
     });
-    if (failure != null) throw new Error(failure);
+    if (failure != null) throw typeof failure==='object'?failure:new Error(failure);
   }
 
   applyEntries(path, entries, context) {
@@ -233,12 +238,12 @@ export default class Files extends View {
   async loadMarks(context) {
     const { cwd, on } = context;
     this.marksAt = Date.now();
-    const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on, read:true, current:()=>this.current(context) }).catch(() => null);
+    const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on, read:true, current:()=>this.current(context) }).catch(error=>{if(error?.obsolete)throw error;return null;});
     if (!this.current(context)) return;
     const marks = {};
     if (top?.code === 0) {
       // Keep status read-only: no optional index locks or fsmonitor process.
-      const status = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { cwd, on, read:true, current:()=>this.current(context) }).catch(() => null);
+      const status = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"], { cwd, on, read:true, current:()=>this.current(context) }).catch(error=>{if(error?.obsolete)throw error;return null;});
       if (status?.code === 0) for (const entry of status.stdout.split("\0").filter(Boolean).slice(0, TOTAL)) {
         const xy = entry.slice(0, 2);
         marks[`${top.stdout.trim()}/${entry.slice(3)}`] = xy === "??" || xy.includes("A") ? "A" : xy.includes("U") ? "U" : xy.includes("D") ? "D" : "M";
@@ -265,7 +270,7 @@ export default class Files extends View {
     if (!context?.cwd || this.loading) return;
     cx.spawn(async cx => {
       try { await this.reread(paths, context, options); }
-      catch (e) { if (this.current(context)) this.error = String(e); }
+      catch (e) { if (!e?.obsolete && this.current(context)) this.error = String(e); }
       finally { cx.notify(); }
     });
   }
@@ -304,7 +309,7 @@ export default class Files extends View {
         await this.loadMarks(context);
         if (!this.current(context)) return;
         this.error = null;
-      } catch (e) { if (this.current(context)) this.error = String(e); }
+      } catch (e) { if (!e?.obsolete && this.current(context)) this.error = String(e); }
       finally { if (this.context === context) { this.loading = false; this.refreshing = false; } cx.notify(); }
     });
   }
@@ -328,7 +333,7 @@ export default class Files extends View {
             await this.loadFolder(path, context);
             if (this.current(context) && Date.now() - (this.marksAt ?? 0) >= FRESH_MS) await this.loadMarks(context);
           }
-          catch (e) { if (this.current(context)) this.error = String(e); }
+          catch (e) { if (!e?.obsolete && this.current(context)) this.error = String(e); }
           finally { if (this.context === context) this.pending.delete(path); cx.notify(); }
         });
       }
@@ -355,7 +360,7 @@ export default class Files extends View {
         this.code = EditorState.new({ ...options,
           value: text.length > 400000 ? text.slice(0, 400000) + "\n… (file truncated)" : text,
           font_family: font.family, font_size: font.size });
-      } catch { if (this.file === path && this.current(context)) this.fileError = "Cannot preview this file (binary, too large, or unreadable)"; }
+      } catch (error) { if (!error?.obsolete && this.file === path && this.current(context)) this.fileError = "Cannot preview this file (binary, too large, or unreadable)"; }
       finally {
         if (this.viewer) finishFileReload(reloadSpace, fullFilePath(root, path), reloadStamp);
         cx.notify();
@@ -379,7 +384,7 @@ export default class Files extends View {
       if (dir && on) throw new Error(`Folders on ${on} open in VS Code: turn on VS Code Remote in Settings > Plugins.`);
       await openLocally(on ? await localCopy(root, path, on) : fullFilePath(root, path));
     }
-    catch (e) { notify({ title: dir ? "Could not open folder" : "Could not open file", body: String(e?.message ?? e).slice(0, 1400), level: "error" }); }
+    catch (e) { if(e?.obsolete)return;notify({ title: dir ? "Could not open folder" : "Could not open file", body: String(e?.message ?? e).slice(0, 1400), level: "error" }); }
   }
 
   // A file or folder row's right-click menu: Herdr's pointer popup (another copy of this

@@ -129,7 +129,7 @@ export async function runtimeStatus(cx = {}) {
           catch { throw Object.assign(Error('Installation outcome unknown. Check this machine.'), {uncertain: true}); }
           if (!result?.ok) throw Object.assign(Error(safeErrors[result?.error?.code] ?? 'Installation failed. Check again.'), {uncertain: result?.error?.outcome === 'unknown'});
         }}};
-  } catch (e) { return {status: 'error', statusLabel: 'Unavailable', problem: e.code ?? 'INTERNAL', ...unavailable(cx,e.code), detail: Object.values(safeErrors).includes(e.message) ? e.message : 'Check Node 20+ and the Trello runtime.', fix: null}; }
+  } catch (e) { if(e?.obsolete)throw e;return {status: 'error', statusLabel: 'Unavailable', problem: e.code ?? 'INTERNAL', ...unavailable(cx,e.code), detail: Object.values(safeErrors).includes(e.message) ? e.message : 'Check Node 20+ and the Trello runtime.', fix: null}; }
 }
 export async function localStatus(cx = {}) {
   if (checking()) return {status: 'recommended', detail: 'Private setup is checked only in the running app.', configured: null, usable: false};
@@ -144,14 +144,14 @@ export async function localStatus(cx = {}) {
     return {...d, refreshSections: verified, status: d.configured && d.account && !activationBlocked ? 'ready' : 'missing', usable: d.configured,
       statusLabel:!d.configured ? 'Add' : !d.account ? 'Check names' : activationBlocked ? d.activation==='disabled'?'Enable on host':'Check activation' : 'Ready',
       detail:activationBlocked ? `${cx.machine ?? 'This computer'} · ${d.activation==='disabled'?'Trello is disabled':'Activation check failed'}` : null};
-  } catch (e) { return {...cached, status: 'error', statusLabel:'Check failed', detail:Object.values(safeErrors).includes(e?.message) ? e.message : 'Setup check failed.', configured:cached?.configured ?? null, problem:e.code ?? 'INTERNAL', ...unavailable(cx,e.code), usable:cached?.configured === true}; }
+  } catch (e) { if(e?.obsolete)throw e;return {...cached, status: 'error', statusLabel:'Check failed', detail:Object.values(safeErrors).includes(e?.message) ? e.message : 'Setup check failed.', configured:cached?.configured ?? null, problem:e.code ?? 'INTERNAL', ...unavailable(cx,e.code), usable:cached?.configured === true}; }
 }
 export async function credentialAction(cx, values, item, action) {
   try {
     const d = await invoke(cx, action, item.revision, values);
     if (action !== 'remove' && !d.account) throw Error('Account check failed. Check again.');
     return {detail:null};
-  } catch (e) { return {detail: e.message}; } // Only our own sanitized errors, never provider/worker text.
+  } catch (e) { if(e?.obsolete)throw e;return {detail: e.message}; } // Only our own sanitized errors, never provider/worker text.
 }
 export async function removeAccount(cx, item) { await invoke(cx, 'remove', item.revision); }
 function boardResult(cx, d) {

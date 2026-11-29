@@ -74,6 +74,7 @@ export function refreshCustomizationUpdates(owner, cx, action = 'status', force 
       const completed = customizationRowState(customizationUpdateSnapshot());
       checkedCurrent = completed.current && completed.enabled;
     } catch (error) {
+      if(error?.obsolete)return;
       if (owner.customUpdateChrome) {
         owner.customAutoFailures = Math.min(4, (owner.customAutoFailures || 0) + 1);
         owner.customAutoRetry = Date.now() + Math.min(1800000, Math.min(1800000, 300000 * 2 ** (owner.customAutoFailures - 1)) * (0.9 + Math.random() * 0.2));

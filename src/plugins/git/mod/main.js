@@ -212,18 +212,18 @@ export default class Changes extends View {
       }
     }
     if(this.error===ROOT_INTERRUPTED&&!this.rootRetryAuthorized)return;
-    if (!cwd || this.loading || !this.repositoryOnline() || this.repositoryPublication?.value && !this.shown()) return;
+    if (!this.shown() || !cwd || this.loading || !this.repositoryOnline()) return;
     // A UI refresh permits one root attempt, independently of GitHub rate credit.
     this.rootRetryAuthorized=false;
     const request = this.rootRequest = {},epoch=this.readEpoch();
-    const current = () => this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.rootRequest === request && this.context === context && key() === context;
+    const current = () => this.shown() && this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.rootRequest === request && this.context === context && key() === context;
     this.loading = true;
     if (notify) cx.notify();
     request.task=cx.spawn(async cx => {
-      await Promise.resolve(); // spawn may begin inline during render
-      if (!current()) return;
       let completed=false;
       try {
+        await Promise.resolve(); // spawn may begin inline during render
+        if (!current()) return;
         const top = await exec('git', ['rev-parse', '--show-toplevel'], { cwd, on, timeout: 15000, read:true, current, sleep:ms=>cx.sleep(ms) });
         if (!current()) return;
         const abnormal = top.timed_out || top.timedOut || top.signal || top.code < 0 || top.code >= 0x80000000;
@@ -242,15 +242,15 @@ export default class Changes extends View {
         if (root) {
           // Resolve in the terminal's live folder/worktree, not the space's
           // launch folder. Detached HEAD has no related branch to highlight.
-          const head = await exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000, read:true, current, sleep:ms=>cx.sleep(ms) }).catch(() => null);
+          const head = await exec('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd, on, timeout: 15000, read:true, current, sleep:ms=>cx.sleep(ms) }).catch(error => {if(error?.obsolete)throw error;return null;});
           if (!current()) return;
           if (head && !head.timed_out && !head.timedOut && !head.signal && [0,1].includes(head.code)) {
             this.branch = head.code === 0 ? head.stdout.trim() || null : null;
           } else this.error = 'Could not read branch; refresh to retry';
         }
         completed=!root || !this.error;
-      } catch {
-        if (current()) this.error = 'Could not read repository; refresh to retry';
+      } catch (error) {
+        if (!error?.obsolete && current()) this.error = 'Could not read repository; refresh to retry';
       } finally { if (this.rootRequest === request) {
         this.loading=false;
         if(completed){this.orphanReadRetries?.delete('root');if(this.root)this.syncAgent(cx,true);}

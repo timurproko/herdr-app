@@ -44,7 +44,7 @@ function state(node, busy, spinning = busy) {
 async function harness(feature, pluginOn = true) {
   const context = vm.createContext({window:{paint_path:()=>element()},localStorage: {getItem: () => 'changes', setItem() {}}});
   const tasks = [], calls = [], timers = [];
-  let notify = 0, gate, rendering = false,gitShown=false;
+  let notify = 0, gate, rendering = false,gitShown=feature==='changes';
   const place = {cwd: '/repo', on: null, space: 'space'};
   const host = {
     shared: () => null,
@@ -113,6 +113,9 @@ async function harness(feature, pluginOn = true) {
     assert.equal(find(view.render(cx), 'commit'), undefined);
     assert.equal(calls.filter(([cmd]) => cmd === 'git').length, 2, 'Git resolves only the repository and active branch; no status/diff reads');
   }
+  // Visible Git can start its page during the initial render; settle that
+  // finite setup before exercising each independently held Refresh request.
+  while(tasks.length)await Promise.all(tasks.splice(0));
   const id = feature === 'files' ? 'files-refresh' : 'git-refresh';
   const render = () => { rendering = true; try { return view.render(cx); } finally { rendering = false; } };
   return {view, cx, tasks, calls, timers, render,
@@ -142,7 +145,7 @@ for (const feature of ['files', 'changes']) {
     h.button().attrs.on_click[0]({}, h.cx);
     assert.ok(h.notify > before, 'Refresh requests an immediate busy redraw');
     state(h.button(), true);
-    assert.equal(h.progress(), undefined, 'Files uses its icon; hidden Git has no active line');
+    assert.equal(Boolean(h.progress()), feature==='changes', 'Files uses its icon; shown warm Git uses its loading line');
     assert.equal(h.close().attrs.disabled[0], false, 'Close stays available during refresh');
     const count = h.calls.length;
     h.button().attrs.on_click[0]({}, h.cx);
@@ -223,7 +226,9 @@ assert.equal(git.close().attrs.disabled[0],false,'The Close tool remains availab
 oldClick({},git.cx);
 assert.equal(git.calls.length,before,'Non-repository refresh never runs git or gh');
 const valid=git.hold('git');git.changeFolder('/valid-repo');git.button();
-valid.resolve({code:0,stdout:'/valid-repo\\n'});await Promise.all(git.tasks.splice(0));state(git.button(),false);
+valid.resolve({code:0,stdout:'/valid-repo\\n'});await Promise.all(git.tasks.splice(0));
+state(git.button(),true); // A shown new context still owes its first PR page.
+while(git.tasks.length)await Promise.all(git.tasks.splice(0));state(git.button(),false);
 // Refresh, Pin and Close share a right-aligned, hover-revealed tool group and sizes.
 const tools = await harness('changes');
 tools.view.repo = {name:'owner/repo',url:'https://github.com/owner/repo'};

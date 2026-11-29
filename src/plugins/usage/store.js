@@ -234,7 +234,14 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
       result=JSON.parse(reply.stdout);
       if(result.error) throw Error(result.error);
       if(!Array.isArray(result.reports)) throw Error('Unsupported usage response.');
-    } catch(e) { result={error:String(e.message??e)}; }
+    } catch(e) {
+      if(e?.obsolete){
+        const current=cache(machine);
+        if(generation()===epoch&&current.request===request){setShared(key(machine,'cache'),{...current,loading:false,request:null});cx.notify();}
+        return;
+      }
+      result={error:String(e.message??e)};
+    }
     const current=cache(machine);
     if(!usageEnabled() || generation()!==epoch || current.request!==request || !preferences(machine).enabled) return;
     // checkedAt is this app's clock at the real fetch; a failed account keeps

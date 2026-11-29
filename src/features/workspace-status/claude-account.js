@@ -48,7 +48,7 @@ export class ClaudeAccount {
           this.index=Math.max(0,keep>=0?keep:this.rows.findIndex(row=>same(row,opening.current)));
         }
       }
-      catch(error) {if(this.request===request){this.error=String(error.message);if(this.awaitingRows){this.awaitingRows=false;this.opened=true;}}}
+      catch(error) {if(!error?.obsolete&&this.request===request){this.error=String(error.message);if(this.awaitingRows){this.awaitingRows=false;this.opened=true;}}}
       finally {cx.notify();}
     });
   }
@@ -70,7 +70,7 @@ export class ClaudeAccount {
           pending.waiting=false;pending.since=Date.now();pending.sharedApplied=result.applied==='shared';
         }
       }
-      catch(error) {if(this.pending===pending){this.pending=null;notify({title:'Could not switch Claude account',body:String(error.message),level:'error'});}}
+      catch(error) {if(this.pending===pending){this.pending=null;if(!error?.obsolete)notify({title:'Could not switch Claude account',body:String(error.message),level:'error'});}}
       finally {cx.notify();}
     });
   }

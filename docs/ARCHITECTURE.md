@@ -157,6 +157,12 @@ remain machine-scoped services, not disposable popup reads. Confirmed recycle, l
 setup, reset, access-policy and native-management operations remain non-coalesced
 actions: identical commands never imply permission to replay them. Retiring an owner
 stops queued reads and follow-ups, not its already-dispatched native process.
+Cancellation keeps its `obsolete` marker through batch/domain adapters; owners discard
+it before formatting errors, trying fallbacks or publishing a failed check. A Files
+child fold can cancel demand while the parent machine/folder context is still current,
+so that context check alone is insufficient. Batched sibling successes still publish;
+failures for collapsed children do not. Git root and branch admission both require the
+panel to remain shown, and even pre-dispatch cancellation retires the root busy latch.
 
 The same helper classifies native pre-start capacity refusals and outer unavailable
 RPC envelopes. Reads stay pending with 100ms exponential delays capped at two seconds;

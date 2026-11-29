@@ -36,7 +36,7 @@ export async function privateAction(target, payload, context = {}) {
     const text = await socket.read();
     if (!current() || typeof text !== 'string' || text.length > 2097152) throw Error('Private action unavailable');
     return JSON.parse(text);
-  } catch { throw Error('Private setup did not finish. Check the selected machine before trying again.'); }
+  } catch (error) { if(error?.obsolete)throw error;throw Error('Private setup did not finish. Check the selected machine before trying again.'); }
   finally { if (socket) await Promise.resolve(socket.close()).catch(() => {}); }
 }
 

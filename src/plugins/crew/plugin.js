@@ -89,7 +89,7 @@ export async function on(machine, argv, { timeout = 60, received = () => {}, dec
   const args = ['exec', ...(machine ? ['--on', machine] : []), '--timeout', String(timeout), '--json', '--', ...argv];
   let r;
   try { r = await (request ? request(()=>hc(args,{read,current}), {timeout:(timeout+2)*1000}) : hc(args,{read,current})); }
-  catch (error) { throw Object.assign(new Error(String(error?.message ?? error)), { uncertain: true }); }
+  catch (error) { if(error?.obsolete)throw error;throw Object.assign(new Error(String(error?.message ?? error)), { uncertain: true }); }
   // A native watchdog interrupt is uncatchable. Publish receipt before ANY
   // synchronous JSON/Base64 work, so lifecycle recovery does not need finally.
   received();
@@ -660,7 +660,7 @@ export const readFleetStatus = async (machine, {current = () => true, progress =
     // No auth/transport failure or arbitrary stderr permits another command.
     if(unsupportedFleetView(result) && current()) {legacy=true;result=await ask(discover,discover?DISCOVERY_TIMEOUT:RECORDED_TIMEOUT);}
     if(discover && unsupportedDiscovery(result) && current()) result=await ask(false,RECORDED_TIMEOUT);
-  } catch(error) { throw error?.reason?error:fleetError('transport-error'); }
+  } catch(error) { if(error?.obsolete)throw error;throw error?.reason?error:fleetError('transport-error'); }
   if(result.timedOut) throw fleetError('status-timeout',{timeout});
   if(result.code!==0) throw fleetError('status-exit',{code:result.code});
   return result.stdout;
@@ -782,7 +782,7 @@ async function crewProject(cx, args) {
     const r = await ps(cx, crewProjectScript(args), 30, operation === 'list');
     if (!r.missing && r.code === 0) return r;
     output = r.missing ? 'PowerShell is not available on that machine.' : r.stderr.trim() || r.stdout;
-  } catch (error) { output = error?.message ?? error; }
+  } catch (error) { if(error?.obsolete)throw error;output = error?.message ?? error; }
   throw projectFailure(output, { operation, name, folder, machine, outdated: projectToolFacts.get(machine)?.outdated });
 }
 const PROJECTS = Object.freeze({

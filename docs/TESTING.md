@@ -29,6 +29,18 @@ Related targeted fixtures remain `git-quiet-collapsed.test.mjs`,
 The request-queue test adapter uses the packaged-style loader so Settings and the
 facade import the same classification source rather than duplicate predicates.
 
+`tests/exec-cancellation.test.mjs` uses real Files/Git owners over the admission helper
+to cover collapse during queued/dispatched reads, cached-folder rereads, typed singleton
+and multi-folder cancellation, successful siblings beside a folded failure and genuine
+permission errors. Git cases include hidden entry, hiding before task execution, root
+admission, root completion and queued branch follow-up, plus showing again without a
+stuck latch. `tests/exec-cancellation-callers.test.mjs` checks that Crew/fleet, private
+actions, prerequisite checks and Trello preserve cancellation identity, while profile
+catalogs, the folder picker and Usage retain quiet cached state without fallback IO.
+Real permission/transport failures retain normal diagnostics. Run both with the same
+`node --experimental-vm-modules` prefix. The refresh-control fixture now uses shown Git
+and settles its first page explicitly; hidden cold root IO is no longer an assumption.
+
 These are synthetic regression proofs, not native pixels or a hard process limit.
 A native exec may outlive its timeout-plus-fifteen-second lease. Eight slots of
 headroom and silent read backoff are the accepted best-effort mitigation; upstream

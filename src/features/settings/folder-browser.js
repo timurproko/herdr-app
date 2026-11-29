@@ -71,6 +71,7 @@ function browse(view, cx, path, fallback = null) {
       Object.assign(b, listed, { loading: false });
     } catch (e) {
       if (view.folderBrowser !== b || b.serial !== serial) return;
+      if(e?.obsolete){b.loading=false;cx.notify();return;}
       // A saved folder that no longer exists starts from home instead.
       if (fallback !== null) { b.loading = false; browse(view, cx, fallback); return; }
       b.loading = false; b.error = String(e?.message ?? e);

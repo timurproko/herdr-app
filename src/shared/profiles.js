@@ -228,7 +228,7 @@ export function loadProfiles(machine){
    const next={policy:4,native,probes,commands:JSON.stringify(commands),checkedAt:Date.now()};
    setShared(key,next);retryAfter.delete(key);
    return fromCatalog(machine,next);
-  }catch(e){retryAfter.set(key,Date.now()+15000);throw e;}
+  }catch(e){if(e?.obsolete)return cachedProfiles(machine);retryAfter.set(key,Date.now()+15000);throw e;}
   finally{if(pending.get(key)===job)pending.delete(key);}
  })();
  pending.set(key,job);return job.promise;
