@@ -20,7 +20,7 @@ async function fixture({collapsed=false,coordinator=true}={}) {
       const repo=options.env?.GH_REPO??'owner/repo',query=args.find(a=>a.startsWith('query='))??'';
       calls.push({repo,query,args});
       if(hold?.when({repo,query,args})){const gate=hold;hold=null;await new Promise(resolve=>gate.release=resolve);}
-      if(failure)return failure;
+      if(failure){const failed=typeof failure==='function'?failure({repo,query,args}):failure;if(failed)return failed;}
       if(args[0]==='repo')return {code:0,stdout:JSON.stringify({nameWithOwner:repo})};
       const values=[...data.values()].filter(pr=>pr.url.includes(`/${repo}/`));
       const repository={open:{totalCount:values.filter(pr=>pr.state==='OPEN').length},closed:{totalCount:values.filter(pr=>pr.state!=='OPEN').length}};

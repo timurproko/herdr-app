@@ -44,6 +44,17 @@ for(const coordinator of [true,false])for(const quiet of [true,false]) {
 console.log('PASS cold transient/actionable failures have scheduled recovery or actionable feedback, never idle Loading');
 
 {
+ const f=await fixture({collapsed:true});
+ f.setFailure(call=>call.repo==='other/repo'?{code:1,stderr:'HTTP 401: Bad credentials'}:null);
+ f.render();await f.drain();f.render();f.calls.length=0;
+ f.p.aggregate.refresh(f.cx);await f.drain();
+ assert.ok(f.calls.length>0);assert.ok(f.calls.every(call=>call.repo==='other/repo'),'A failed first repository keeps recovery admission without waking known folded siblings');
+ f.setFailure(null);await f.advance(70000);f.render();await f.drain();
+ assert.equal(f.p.aggregate.bootstrap,false);assert.ok(find(f.render(),'task-repo-header-other/repo'));
+}
+console.log('PASS partial initial failure retries only unresolved groups while successful folded siblings stay quiet');
+
+{
   const f=await fixture({collapsed:true}),gate=f.hold(call=>call.repo==='owner/repo');f.render();
   for(let i=0;i<100&&!gate.release;i++)await Promise.resolve();assert.ok(gate.release);
   await Promise.all(f.tasks.filter(task=>task.done).map(()=>Promise.resolve()));

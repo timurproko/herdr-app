@@ -49,7 +49,7 @@ function rememberMissing(entry) {
 export class AggregatePulls {
   // Cold scopes admit bounded first reads before saved folds. Failures keep
   // bootstrap admission for their normal retry; successful facts end it once.
-  constructor({shown,onUpdate,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.bootstrap=true;this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.stagePresentations=new Map();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
+  constructor({shown,onUpdate,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.bootstrap=true;this.bootstrapRepositories=new Set();this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap && (this.published===null || this.bootstrapRepositories.has(repo))?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.stagePresentations=new Map();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
   currentContext({presentation = false,space} = {}) {
     const source=location(), held=source.git;
     if(space===undefined)space=source.space;
@@ -89,10 +89,10 @@ export class AggregatePulls {
     if(context?.scope!==previous?.scope || !compatible) {
       if(previous && compatible && sidebarPanelEnabled('changes') && (context || location(snapshot).space!==previous.parent))this.rememberPresentation();
       else if(previous && !context)this.presentations.delete(previous.scope);
-      this.contextSince=Date.now();this.readWake=null;this.manualRead=null;this.serial++;this.factOrder.reset();this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();this.lastCounts=null;this.returning=false;this.published=null;this.bootstrap=true;this.fallbackBusy=false;
+      this.contextSince=Date.now();this.readWake=null;this.manualRead=null;this.serial++;this.factOrder.reset();this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();this.lastCounts=null;this.returning=false;this.published=null;this.bootstrap=true;this.bootstrapRepositories.clear();this.fallbackBusy=false;
       if(context && !context.stale && context.parent)for(const [scope,saved]of this.presentations)if(scope!==context.scope && saved.parent===context.parent && saved.machine===context.machine)this.presentations.delete(scope);
       const saved=context && this.presentations.get(context.scope);
-      if(saved){this.bootstrap=saved.bootstrap??!saved.published;this.returning=true;this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link},dirty:true}]));this.lastCounts=saved.lastCounts;this.frozen=new Map(saved.frozen??[]);this.published=saved.published?new Map(saved.published):null;this.presentations.delete(context.scope);}
+      if(saved){this.bootstrap=saved.bootstrap??!saved.published;this.returning=true;this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link},dirty:true}]));this.bootstrapRepositories=new Set([...this.entries.values()].filter(e=>this.unresolved(e)).map(e=>e.link.repo));this.lastCounts=saved.lastCounts;this.frozen=new Map(saved.frozen??[]);this.published=saved.published?new Map(saved.published):null;this.presentations.delete(context.scope);}
     }
     if(!sidebarPanelEnabled('changes'))this.presentations.clear();
     this.context=context;
@@ -222,7 +222,9 @@ export class AggregatePulls {
   rememberCounts() {
     if(!this.publicationPending && !this.waiting) {
       this.publication.commit(new Map([...this.sectionEntries()].map(([key,e])=>[key,{...e,link:{...e.link}}])));
-      if(!this.countsLoading){this.lastCounts=new Map(this.published);this.bootstrap=false;this.reconcileDisclosure();}
+      if(this.bootstrap)this.bootstrapRepositories=new Set([...this.entries.values()].filter(e=>this.unresolved(e)).map(e=>e.link.repo));
+      if(!this.countsLoading){this.lastCounts=new Map(this.published);this.bootstrap=false;}
+      this.reconcileDisclosure();
     }
   }
   counts() {
