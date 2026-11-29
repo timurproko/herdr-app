@@ -743,10 +743,13 @@ Managed review labels supply one tight bottom-right plain chip: **Build**,
 **Review** or **Approved**, independently of CI and GitHub's separate review decision.
 It uses stage-coloured text on the existing subtle raised background, 6px side
 padding, no emoji, outline or hover tooltip, and leaves the entire title content width free.
-Stages and verdicts share 18px-high boxes sized to the longest supported caption
-with 6px side padding, with shorter captions centred. The common width covers
-all supported round lengths even when absent, so changing statuses or rounds
-never resizes the buttons; the right rail and title truncation remain unchanged. The
+Stages share one 18px-high fixed box: the widest native-measured Build, Review,
+Approved or Build 2–99 caption plus 6px side padding, with shorter captions centred.
+Its bounded cache follows the current interface font/style and zoom, never available
+space or a historical caption. Larger rounds clip inside that box and expose their
+full wording only on overflow. Separate GitHub verdicts stay natural-width in the
+left metadata run: Changes requested reads **Changes**, with the full verdict in its
+tooltip and accessible name; Approved stays unchanged. Verdicts never widen stages. The
 compatibility snapshot follows MyWorkflows `labels/base.json`: stable role
 `review-changes-needed` accepts Build and previous names Rework / Changes needed;
 `under-review` accepts Review / Under review; `review-approved` accepts Approved.

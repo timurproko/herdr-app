@@ -25,7 +25,7 @@ import { headerTool, contextMenu } from './panel-kit.js';
 import { changePanel } from './panel-state.js';
 import { sidebarPanelEnabled } from './plugins.js';
 import { sidebarTitle } from './sidebar-title.js';
-import { stageLabels, REPO_ARGS, countArgs, parseCounts, agentPullNumber, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readPullPage, readTargetPulls, rememberPull, retimePull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, PullFactsOrder, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
+import { MANAGED_STAGES, stageLabels, REPO_ARGS, countArgs, parseCounts, agentPullNumber, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readPullPage, readTargetPulls, rememberPull, retimePull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, PullFactsOrder, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
 
 const VIEWS = ['open', 'closed'];
 const VIEW_KEY = 'custom.git.view';
@@ -1030,13 +1030,13 @@ export default class Changes extends View {
     };
     // Do not send inert conditional builders across the native bridge for
     // every visible/probe verdict. Keep the same elements and interactions.
-    if(!probe&&role&&!available)element.opacity(0.45).cursor_default().accessibility_label(reason);
+    if(!probe&&role&&!available)element.opacity(0.45).cursor_default().accessibility_label(`${descriptor.verdictCaption?`${descriptor.verdictCaption}. `:''}${reason}`);
     if(interactive)element.on_mouse_down('left',(event,cx)=>{
       cx.stop_propagation();
       if(available)this.agentPress={number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()};
     }).on_click(activate);
     if(interactive&&(!role||available))element.role('button').tab_index(0)
-      .accessibility_label(role?`Open ${role==='review'?'reviewer':'build agent'} for ${repo} #${pr.number}`:`Open pull request #${pr.number}`)
+      .accessibility_label(`${descriptor.verdictCaption?`${descriptor.verdictCaption}. `:''}${role?`Open ${role==='review'?'reviewer':'build agent'} for ${repo} #${pr.number}`:`Open pull request #${pr.number}`}`)
       .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){this.agentPress=null;activate(event,cx);}})
       .cursor_pointer().hover(s=>s.bg(subtleActionFill(t))).focus(s=>s.bg(subtleActionFill(t)));
     return element;
@@ -1047,26 +1047,29 @@ export default class Changes extends View {
     return zoom>0?zoom:1;
   }
 
+  stageBoxStyle() {
+    const look=this.agentPresentation?.settings??settings();
+    return JSON.stringify([look.zoom>0?look.zoom:1,look.ui_font_family??'',look.ui_font_size??'',U.meta]);
+  }
+
   stageBoxWidth() {
-    return this.stageBoxWidths?.get(this.renderZoom())??0;
+    return this.stageBoxWidths?.get(this.stageBoxStyle())??0;
   }
 
   stageBoxProbe() {
-    const zoom=this.renderZoom();
+    const zoom=this.renderZoom(),style=this.stageBoxStyle();
     this.stageBoxWidths??=new Map();
-    if(this.stageBoxWidths.has(zoom))return null;
-    // crew.round accepts safe integers below MAX_SAFE_INTEGER: at most 16
-    // digits. Use a valid widest-digit round, not the currently visible round.
-    // Measure intrinsic text only: an allocated/stretch width made the old
-    // common boxes too wide. No extra minimum beyond the existing 6px padding.
-    const captions=['Build 8888888888888888','Review','Approved','Changes requested'];
-    return h_flex().id(`pr-stage-box-probes-${zoom}`).absolute().left(0).top(0).w(0).h(0).overflow_hidden().invisible()
-      .child(v_flex().id(`pr-stage-box-measure-${zoom}`).flex_none().items_start().text_size(U.meta).line_height('18px')
+    if(this.stageBoxWidths.has(style))return null;
+    // Only actual stages and normal rounds set the common width. Verdicts
+    // and rare huge rounds must never reserve space in every other PR row.
+    const captions=[...MANAGED_STAGES.map(stage=>stage.name),...Array.from({length:98},(_,i)=>`Build ${i+2}`)];
+    return h_flex().id(`pr-stage-box-probes-${style}`).absolute().left(0).top(0).w(0).h(0).overflow_hidden().invisible()
+      .child(v_flex().id(`pr-stage-box-measure-${style}`).flex_none().items_start().text_size(U.meta).line_height('18px')
         .children(captions.map(caption=>div().h(18).px(6).flex_none().whitespace_nowrap().child(caption)))
         .on_size_change((size,cx)=>{
-          if(!(size.width>0)||this.renderZoom()!==zoom||!this.shown())return;
-          if(this.stageBoxWidths.get(zoom)===size.width/zoom)return;
-          this.stageBoxWidths.set(zoom,size.width/zoom);
+          if(!(size.width>0)||this.stageBoxStyle()!==style||!this.shown())return;
+          if(this.stageBoxWidths.get(style)===size.width/zoom)return;
+          this.stageBoxWidths.set(style,size.width/zoom);
           if(this.stageBoxWidths.size>8)this.stageBoxWidths.delete(this.stageBoxWidths.keys().next().value);
           cx.notify();
         }));
@@ -1075,18 +1078,37 @@ export default class Changes extends View {
   stageChip(t,pr,interactive=true,probe=false,descriptor=this.stageDescriptor(pr)) {
     if(!descriptor)return null;
     const color=pr.stage==='approved'?t.ansi2:descriptor.role==='review'?t.ansi5:t.ansi3;
+    const width=this.stageBoxWidth(),caption=descriptor.label.name;
+    const text=div().h(18).min_w(0).overflow_hidden().whitespace_nowrap().child(caption);
     const element=div().id(`${probe?'probe-':interactive?'':'swap-'}pr-stage-${pr.key??pr.number}`)
-      .h(18).min_w(this.stageBoxWidth()).px(6).flex_none().flex().items_center().justify_center().rounded(U.insetRadius)
-      .bg(t.raised).text_color(color).text_size(U.meta).overflow_hidden()
-      .child(div().h(18).min_w(0).overflow_hidden().whitespace_nowrap().child(descriptor.label.name));
-    return this.stageInteraction(element,t,pr,interactive,probe,descriptor);
+      .h(18).w(width||12).px(6).flex_none().flex().items_center().justify_center().rounded(U.insetRadius)
+      .bg(t.raised).text_color(color).text_size(U.meta).overflow_hidden();
+    // Rare long rounds use the existing caption element, not a hidden probe.
+    // Measure its intrinsic width while the fixed parent clips the overflow.
+    if(descriptor.round>99&&!probe){
+      const style=this.stageBoxStyle(),zoom=this.renderZoom(),key=`${style}\0${caption}`;
+      text.flex_none().on_size_change((size,cx)=>{
+        if(this.stageBoxStyle()!==style||!this.shown()||!(size.width>0))return;
+        this.stageCaptionWidths??=new Map();
+        if(this.stageCaptionWidths.get(key)===size.width/zoom)return;
+        this.stageCaptionWidths.set(key,size.width/zoom);
+        if(this.stageCaptionWidths.size>64)this.stageCaptionWidths.delete(this.stageCaptionWidths.keys().next().value);
+        cx.notify();
+      });
+      if(this.stageCaptionWidths?.get(key)>width-12)element.justify_start().tooltip(caption);
+    }
+    return this.stageInteraction(element.child(text),t,pr,interactive,probe,descriptor);
   }
 
   verdictChip(t,pr,id,caption,interactive,probe) {
     const descriptor=this.stageDescriptor({...pr,stage:'approved'});
-    const element=div().id(id).h(18).min_w(this.stageBoxWidth()).px(6).rounded(U.insetRadius).bg(t.raised)
-      .whitespace_nowrap().text_size(U.meta).text_center().text_color(pr.review==='approved'?t.ansi2:t.ansi1).child(caption);
-    return this.stageInteraction(element,t,pr,interactive,probe,{...descriptor,verdict:pr.review});
+    // Verdict policy stays isolated: natural-width in the left run, never a
+    // stage-width input. Only the shortened Changes caption adds a full hint.
+    const short=pr.review==='changes';
+    const element=div().id(id).h(18).min_w(0).px(6).rounded(U.insetRadius).bg(t.raised)
+      .whitespace_nowrap().text_size(U.meta).text_center().text_color(pr.review==='approved'?t.ansi2:t.ansi1).child(short?'Changes':caption);
+    if(short&&!probe)element.tooltip(caption);
+    return this.stageInteraction(element,t,pr,interactive,probe,{...descriptor,verdict:pr.review,verdictCaption:short?caption:null});
   }
 
   agentButton(t, pr, interactive = true) {

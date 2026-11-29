@@ -1,52 +1,38 @@
 import assert from 'node:assert/strict';
-import {rowHarness,find,words,t,rowGeometry}  from './support/git-row.mjs';
+import {rowHarness,find,nodes,t,rowGeometry} from './support/git-row.mjs';
 const near=(a,b,m)=>assert.ok(Math.abs(a-b)<1e-5,`${m}: ${a} != ${b}`);
 const h=await rowHarness(),{panel,facts}=h;let round=1;
 const agent=()=>({key:'a',address:'t2',availability:'live',crew:{kind:'fix',round}});
-panel.agentLinks.related=(pr,_repo,_terminal,role)=>pr.state==='closed'&&!role?null:agent();panel.aggregate.stagePresentation=()=>({agent:agent()});
-const source={number:17,title:'A very long pull request title '.repeat(12),url:'https://github.com/owner/repo/pull/17',state:'OPEN',author:{login:'fixture'},createdAt:'2026-11-20T10:00:00Z'};
-for(const zoom of [1,1.3])for(const coordinator of [false,true])for(const ghost of [false,true]) {
- h.setZoom(zoom);panel.context=coordinator?'tasks:home':JSON.stringify(['/repo',null]);
- const probe=panel.stageBoxProbe();if(probe){const boxes=rowGeometry(probe,700,zoom),measure=find(probe,`pr-stage-box-measure-${zoom}`);measure.attrs.on_size_change[0](boxes.get(measure),h.cx);}
- const common=panel.stageBoxWidth();assert.ok(common>0);assert.equal(panel.stageBoxProbe(),null,'One bounded measurement per zoom, never per status');
- const prefix=ghost?'swap-':'';let edge,titleBox;const widths=new Map();
- const cases=[['Build',1],...Array.from({length:98},(_,i)=>['Build',i+2]),['Review',1],['Approved',1],['verdict',1]];
- for(const [name,n]of cases){
-  round=n;
-  const pr=facts.pullRow({...source,labels:name==='verdict'?[]:[{name,color:'840479'}],reviewDecision:name==='verdict'?'CHANGES_REQUESTED':null});
-  if(name==='verdict')pr.state='closed';
-  if(coordinator)Object.assign(pr,{key:'owner/repo#17',repo:'owner/repo'});
-  const id=pr.key??pr.number;
-  const {tree,geometry}=h.settle(()=>panel.pullRow(t,pr,ghost),700,zoom);
-  const chip=find(tree,`${prefix}pr-${name==='verdict'?'review':'stage'}-${id}`),box=geometry.get(chip);
-  assert.ok(chip);near(box.height,18*zoom,'Shared height');near(chip.attrs.min_w[0],common,'Every caption shares the measured minimum');
-  assert.equal(chip.attrs.px[0],6);assert.ok(chip.attrs.text_center||chip.attrs.justify_center&&chip.attrs.items_center);assert.equal(chip.attrs.tooltip,undefined);
-  const line=geometry.visibleTextLines.find(l=>l.ancestors.includes(chip));near(box.width,common*zoom,'Common width independent of status/round');assert.ok(box.width+0.01>=line.naturalWidth+12*zoom,'Full caption and normal padding fit');near(line.x+line.naturalWidth/2,box.x+box.width/2,'Caption is centred in the actual interaction box');widths.set(line.text,box.width);
-  if(name!=='verdict'){edge??=box.x+box.width;near(box.x+box.width,edge,'Right rail unchanged across stages');}
-  const title=geometry.get(find(tree,`${prefix}pr-title-${id}`));titleBox??=title;near(title.x,titleBox.x,'Title anchor');near(title.width,titleBox.width,'Long-title truncation reservation stays unchanged');
-  near(geometry.get(tree).height,74*zoom,'No row-height change');
+panel.agentLinks.related=()=>agent();panel.aggregate.stagePresentation=()=>({agent:agent()});
+const source={number:17,title:'Long title '.repeat(30),url:'https://github.com/owner/repo/pull/17',state:'OPEN',author:{login:'fixture'},createdAt:'2026-11-20T10:00:00Z'};
+function measure(p,cx,zoom,width){const probe=p.stageBoxProbe();if(!probe)return;const node=nodes(probe).find(n=>String(n.attrs.id?.[0]).startsWith('pr-stage-box-measure-'));node.attrs.on_size_change[0]({width:width??rowGeometry(probe,700,zoom).get(node).width},cx);}
+for(const zoom of [1,1.3])for(const coordinator of [false,true])for(const ghost of [false,true]){
+ h.setZoom(zoom);panel.context=coordinator?'tasks:home':JSON.stringify(['/repo',null]);measure(panel,h.cx,zoom);
+ const common=panel.stageBoxWidth();assert.ok(common>0&&common<100);assert.equal(panel.stageBoxProbe(),null);
+ const prefix=ghost?'swap-':'';let widest=0;
+ for(const [name,n]of [['Build',1],...Array.from({length:98},(_,i)=>['Build',i+2]),['Review',1],['Approved',1]]){
+  round=n;const pr=facts.pullRow({...source,labels:[{name,color:'840479'}]});if(coordinator)Object.assign(pr,{key:'owner/repo#17',repo:'owner/repo'});
+  for(const width of [280,390,700]){
+   const {tree,geometry}=h.settle(()=>panel.pullRow(t,pr,ghost),width,zoom),chip=find(tree,`${prefix}pr-stage-${pr.key??17}`),box=geometry.get(chip);
+   near(box.width,common*zoom,'Fixed stage width never fills space');near(box.height,18*zoom,'Height');assert.equal(chip.attrs.px[0],6);
+   const line=geometry.visibleTextLines.find(l=>l.ancestors.includes(chip));widest=Math.max(widest,line.naturalWidth/zoom);assert.ok(box.width+0.01>=line.naturalWidth+12*zoom);
+   near(line.x+line.naturalWidth/2,box.x+box.width/2,'Centred');assert.equal(chip.attrs.tooltip,undefined);near(geometry.get(tree).height,74*zoom,'Row');
+  }
  }
- round=88888888888888;
- const pr=facts.pullRow({...source,labels:[{name:'Build',color:'840479'}]});if(coordinator)Object.assign(pr,{key:'owner/repo#17',repo:'owner/repo'});
- const long=h.settle(()=>panel.pullRow(t,pr,ghost),700,zoom),box=long.geometry.get(find(long.tree,`${prefix}pr-stage-${pr.key??17}`));
- near(box.width,widths.get('Build 99'),'Long rounds cannot change any button width');near(box.x+box.width,edge,'Long round stays right anchored');
- const line=long.geometry.visibleTextLines.find(l=>l.ancestors.includes(find(long.tree,`${prefix}pr-stage-${pr.key??17}`)));assert.ok(box.width>=line.naturalWidth+12*zoom,'Long rounds retain normal padding');
- for(const width of widths.values())near(width,common*zoom,'All stage and verdict boxes are equally wide');
- round=8888888888888888;const longest=facts.pullRow({...source,labels:[{name:'Build'}]});if(coordinator)Object.assign(longest,{key:'owner/repo#17',repo:'owner/repo'});
- const maximum=h.settle(()=>panel.pullRow(t,longest,ghost),700,zoom),maxBox=maximum.geometry.get(find(maximum.tree,`${prefix}pr-stage-${longest.key??17}`));
- const maxLine=maximum.geometry.visibleTextLines.find(l=>l.ancestors.includes(find(maximum.tree,`${prefix}pr-stage-${longest.key??17}`)));
- near(maxBox.width,maxLine.naturalWidth+12*zoom,'Longest supported caption has exactly normal padding, no extra allowance');
+ near(common,widest+12,'Exactly widest finite caption plus padding');
+ round=8888888888888888;const pr=facts.pullRow({...source,labels:[{name:'Build'}]});if(coordinator)Object.assign(pr,{key:'owner/repo#17',repo:'owner/repo'});
+ let row=h.settle(()=>panel.pullRow(t,pr,ghost),700,zoom),chip=find(row.tree,`${prefix}pr-stage-${pr.key??17}`),text=chip.kids[0];
+ near(row.geometry.get(chip).width,common*zoom,'Large round cannot widen stage');
+ text.attrs.on_size_change[0](row.geometry.get(text),h.cx);
+ row=h.settle(()=>panel.pullRow(t,pr,ghost),700,zoom);chip=find(row.tree,`${prefix}pr-stage-${pr.key??17}`);assert.equal(chip.attrs.tooltip[0],'Build 8888888888888888');
+ const verdict=facts.pullRow({...source,state:'CLOSED',reviewDecision:'CHANGES_REQUESTED',labels:[]});if(coordinator)Object.assign(verdict,{key:'owner/repo#17',repo:'owner/repo'});
+ row=h.settle(()=>panel.pullRow(t,verdict,ghost),700,zoom);const v=find(row.tree,`${prefix}pr-review-${verdict.key??17}`),line=row.geometry.visibleTextLines.find(l=>l.ancestors.includes(v));near(row.geometry.get(v).width,line.naturalWidth+12*zoom,'Verdict owns only its natural width');assert.equal(line.text,'Changes');assert.equal(v.attrs.tooltip[0],'Changes requested');if(!ghost)assert.match(v.attrs.accessibility_label[0],/^Changes requested\./);near(panel.stageBoxWidth(),common,'Verdict cannot change stage width');
 }
-// Main's routine-refresh fix supplies settings once per frame. Stage sizing must
-// share that snapshot rather than walking the native bridge for each row/probe.
-let settingsReads=0;
-const framed=await rowHarness({host:{settings:()=>{settingsReads++;return {zoom:1};}}}),p=framed.panel;
-p.stageBoxWidths=new Map([[1.3,80]]);p.agentPresentation={settings:{zoom:1.3}};
-const before=settingsReads;
-for(let i=0;i<60;i++){assert.equal(p.stageBoxWidth(),80);assert.equal(p.stageBoxProbe(),null);}
-p.agentPresentation={settings:{zoom:2}};
-const pending=p.stageBoxProbe(),measure=find(pending,'pr-stage-box-measure-2');
-assert.ok(measure);assert.equal(settingsReads,before,'Stage sizing reuses the frame zoom without native settings reads');
-p.agentPresentation=null;measure.attrs.on_size_change[0]({width:200},framed.cx);
-assert.equal(p.stageBoxWidths.has(2),false,'A post-layout callback rechecks live zoom and rejects a retired frame');
-console.log('PASS stable tight common stage/verdict widths, frame-local zoom without per-row native reads, stale-probe rejection and unchanged title/row/right rail at 100/130%');
+let reads=0,look={zoom:1,ui_font_family:'Narrow'};
+const framed=await rowHarness({host:{settings:()=>{reads++;return look;}}}),p=framed.panel;
+p.agentPresentation={settings:look};measure(p,framed.cx,1,60);const before=reads;
+for(let i=0;i<60;i++){assert.equal(p.stageBoxWidth(),60);assert.equal(p.stageBoxProbe(),null);}assert.equal(reads,before,'No per-row native settings reads');
+look={zoom:1,ui_font_family:'Wide'};p.agentPresentation={settings:look};assert.equal(p.stageBoxWidth(),0);const pending=p.stageBoxProbe(),node=nodes(pending).find(n=>String(n.attrs.id?.[0]).startsWith('pr-stage-box-measure-'));
+measure(p,framed.cx,1,85);assert.equal(p.stageBoxWidth(),85,'Same zoom wider font gets a fresh native width');
+look={zoom:1,ui_font_family:'Narrow'};p.agentPresentation=null;node.attrs.on_size_change[0]({width:200},framed.cx);assert.equal(p.stageBoxWidth(),60,'Retired font callback rejected; narrower font restores only exact-signature data');
+console.log('PASS finite fixed stages, independent verdict, long-round tooltip, font/zoom identity and retained row geometry');

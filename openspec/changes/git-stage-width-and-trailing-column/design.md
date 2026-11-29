@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for motivation and the two spec deltas for behavior. This is a plan only, grounded in main head 8d17794. No implementation source has been changed. The parallel git-controller-split task owns controller restructuring; this change owns narrow row/header presentation edits and shared visual helpers.
+See proposal.md for motivation and the two spec deltas for behavior. The plan is grounded in main head 8d17794 and is now approved for implementation. The parallel git-controller-split task owns controller restructuring; this change owns narrow row/header presentation edits and shared visual helpers.
 
 ### Verified stage-width cause
 
@@ -23,7 +23,7 @@ Build, Build 2, Build 10, Build 99, Review, Approved and the absent-in-normal-us
 
 `pulls.js:600` maps only GitHub APPROVED and CHANGES_REQUESTED to `pr.review`. `row-presentation.js:14` turns these into Approved or Changes requested. `renderPullRow` inserts **one optional review item per PR**, after tasks/checks and before the right-aligned GitHub labels/stage group, in the **left** metadata run. The same renderer serves ordinary/coordinator Open/Closed, pinned and ghost rows. A verdict can coexist with one stage; Changes requested is never returned by `stageDescriptor` or MANAGED_STAGES. `pullLine` already yields the whole review item before clipping the label group. The native fixture has one Changes requested verdict per synthetic view, not a count of actual user PRs.
 
-**Proposed choice for explicit approval:** retain full natural-width verdict text only on its own row, excluded from the shared stage size; keep the existing single-element verdict, action and overflow priority. The alternative is shortening the verdict caption and exposing its full text in a tooltip. The proposed delta describes the natural-width option; do not implement until the person selects it or approves that option explicitly. No live repository inventory is needed to settle this choice.
+**Final approved clarification:** keep the verdict in today's left metadata run at its own natural width, excluded from stage sizing. Render Changes requested as **Changes** with the full wording in tooltip and accessible name; Approved stays unchanged. Do not replace the stage or add another right-hand chip. Isolate this policy in verdictChip, retaining its single element, click target and overflow priority. This supersedes the initially proposed full-verdict wording.
 
 ### Header-type row inventory and current differences
 
@@ -55,7 +55,7 @@ Generic sidebar plugin titles use sidebar chrome and inherit its rail; shell tit
 
 ## Decisions
 
-1. **Finite stage probe, fixed outer size.** Measure the actual supported names from MANAGED_STAGES and every Build 2–99 caption with the interface font/style used by visible chips. Use exactly maximum text width plus 12 logical pixels, not a character estimate, fill width or previous-caption maximum. Retain one bounded panel-level probe; no per-row intrinsic probes or frame scheduler. Replace stage min-width-only sizing with a constrained fixed size so long rounds cannot grow it. Long captions retain their original data and gain an overflow-only full-caption tooltip. Independent verdict controls use their own natural width if that proposed choice is approved.
+1. **Finite stage probe, fixed outer size.** Measure the actual supported names from MANAGED_STAGES and every Build 2–99 caption with the interface font/style used by visible chips. Use exactly maximum text width plus 12 logical pixels, not a character estimate, fill width or previous-caption maximum. Retain one bounded panel-level probe; no per-row intrinsic probes or frame scheduler. Replace stage min-width-only sizing with a constrained fixed size so long rounds cannot grow it. Long captions retain their original data and gain an overflow-only full-caption tooltip. Independent verdict controls use their own natural width and the final approved shortened-caption policy.
 2. **Font/style participates in identity.** Use the frame's existing settings snapshot to key measurements by effective interface font family, relevant size/weight/style and zoom. Reprobe at unchanged zoom when that signature changes; bounded caching remains allowed only for exact signatures. Callback publication checks the same signature and current presentation lifecycle. This preserves the current no-native-settings-read-per-row guard. Inspect exact effective settings keys in the existing host declarations/runtime fixture during implementation rather than assuming terminal font settings are UI settings.
 3. **One trailing-column definition in `src/ui/ui.js`.** Proposed defaults preserve the already-common main-header axis: slot 24, slot-right inset 8, adjacent gap 4; derive centre inset as 8+24/2=20. Position a differently sized target of width w at centreInset-w/2 (thus a preserved 28px options button has right inset 6). Derive tool-group reservation from count/slot/gap; do not repeat `24*n+4*(n-1)` in pane code. Derive nested row padding from panel-inner-edge coordinates minus enclosing list gutters. Keep the existing 8px outer highlight gutters and radii.
 4. **Stage edge deliberately equals icon centre.** The requested stage right edge is on the same vertical axis as Close/disclosure **centres**, not merely on their square targets' right boundary. This supersedes Git's old 3px inner trailing control inset. Apply that anchor to the right-aligned stage/label group while keeping stage-specific clipping inside its fixed box; fallback robot glyphs instead centre on the icon axis. Test these as separate edge-versus-centre assertions so a slot-edge equality cannot falsely pass.
@@ -65,7 +65,7 @@ Generic sidebar plugin titles use sidebar chrome and inherit its rail; shell tit
 ## Risks / Trade-offs
 
 - [Existing specs/tests encode 16-digit stages and 3px Git control inset] → Supersede those assertions explicitly while retaining independent 74px/title/overflow/target tests; never weaken render-budget guards.
-- [Natural-width verdict choice changes the current equal-stage-and-verdict policy] → Obtain the requested explicit decision before applying; leave stage-width independence unchanged in either alternative.
+- [Shortened verdict needs full original meaning] → Keep Changes requested in its tooltip/accessibility and isolate the mapping; do not alter its position or action.
 - [Font change at the same zoom reuses native probe element identities] → Key the probe and cached facts by style signature and reject retired callbacks; test wide-to-narrow and narrow-to-wide transitions.
 - [24px/28px targets and modal/body gutters differ] → Centre targets using derived offsets, preserve hit bounds and heights, include full parent geometry rather than source-string-only assertions.
 - [Compact rail currently centres singleton controls] → Present header controls follow the same inner-edge axis; intentionally absent controls remain absent, and no rail/header height changes. Check narrow widths for fit at both zooms.

@@ -617,14 +617,17 @@ win. No selected-machine request or JavaScript animation scheduler is used.
 
 Build, Approved and separate GitHub verdict text share the same guarded ship/fix
 owner action; Review targets the reviewer. Common interaction decoration provides
-hover, focus, Enter/Space and pointer handling without verdict tooltips or PR-link
-fallback. Missing/ended/disconnected targets are dim and inert. The original
+hover, focus, Enter/Space and pointer handling without PR-link fallback.
+Only the shortened Changes verdict adds its full Changes requested tooltip/accessibility. Missing/ended/disconnected targets are dim and inert. The original
 single-element verdict projection keeps its row element count and fixed height.
-Stage and verdict boxes share a tight caption-derived width with 6px side padding
-and 18px height. One intrinsic panel-level probe per zoom measures the supported
-fixed captions and the widest 16-digit safe-integer Build round; it never derives
-width from displayed statuses or a stretched container. The bounded zoom cache
-adds no per-row probe elements, verdict wrappers or animation scheduler.
+Stage boxes share one fixed native width from Build, Review, Approved and Build
+2–99 plus 6px side padding, at 18px height. One panel-level intrinsic probe is keyed
+by interface font/style and zoom; no displayed verdict, giant round or allocated
+container can enlarge the common width. Rare longer rounds measure the existing
+caption element inside its clipped fixed parent for an overflow-only tooltip,
+without extra probe elements. Left-run verdicts retain their own natural width;
+verdictChip isolates the shortened Changes caption policy. Caches are bounded and
+retired-font callbacks are rejected, with no per-row settings reads or new scheduler.
 
 Git's optional `crew.round` is Crew's current work/review round, initialized to
 1 and incremented on actual requested-changes reviews. The stage caption uses

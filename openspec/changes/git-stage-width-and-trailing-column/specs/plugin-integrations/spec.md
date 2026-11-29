@@ -20,6 +20,8 @@ Git stage controls SHALL share one fixed width equal to the widest natural capti
 #### Scenario: Independent verdict presentation
 - **WHEN** a PR has an Approved or Changes requested GitHub review decision
 - **THEN** at most one corresponding verdict control occupies its existing position in the left metadata run using only its own natural caption width and normal padding
+- **AND** Changes requested is displayed as Changes, with Changes requested in its tooltip and accessible name; Approved remains unchanged
+- **AND** it neither replaces the stage nor adds a second chip at the right
 - **AND** it never contributes to the shared stage width or creates a second metadata line
 - **AND** existing overflow priority yields the whole verdict before clipping checks or compact task fractions, preserving its action and unavailable-state handling
 

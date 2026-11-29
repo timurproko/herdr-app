@@ -1,13 +1,13 @@
 # Tasks
 
-Implementation is blocked on plan approval and the explicitly requested verdict presentation choice. The proposed delta uses independent natural-width verdicts; if the person chooses a short caption instead, reconcile that scenario/design before implementation. Groups match PR Implementation outcomes in order.
+All three outcomes and shared values are approved. Final verdict choice: natural-width **Changes** in the existing left metadata run, with **Changes requested** tooltip/accessibility; stage stays alone on the right. Groups match PR Implementation outcomes in order.
 
 ## 1. Compact font-aware stage controls
 
-- [ ] 1.1 Replace the sixteen-digit/verdict stage probe with the native-measured finite managed-stage captions and Build 2–99, fixed outer width and 6px padding; extend `git-stage-box-geometry.test.mjs` for every caption, narrow/wide rows and visible/probe/ghost variants at 100%/130%.
-- [ ] 1.2 Key the bounded stage measurement by effective interface font/style and zoom using the existing frame snapshot; add same-zoom wide/narrow-font replacement, stale-callback and no-per-row-settings-read regressions to the stage geometry and native contract fixtures.
-- [ ] 1.3 Keep larger round data/captions unchanged but clip overflowing text inside the common stage width with a full-caption overflow tooltip, and implement the approved independent verdict option; protect stage/verdict pointer/keyboard/unavailable behavior with `git-stage-chips.test.mjs` and unchanged full-row geometry/render-budget guards.
-- [ ] 1.4 Update README and architecture/testing stage-sizing descriptions; record native before/after stage widths at 100%/130% with default and wider interface fonts in the crew task folder, rejecting native errors and confirming disposable App/Core shutdown.
+- [x] 1.1 Replace the sixteen-digit/verdict stage probe with the native-measured finite managed-stage captions and Build 2–99, fixed outer width and 6px padding; extend `git-stage-box-geometry.test.mjs` for every caption, narrow/wide rows and visible/probe/ghost variants at 100%/130%.
+- [x] 1.2 Key the bounded stage measurement by effective interface font/style and zoom using the existing frame snapshot; add same-zoom wide/narrow-font replacement, stale-callback and no-per-row-settings-read regressions to the stage geometry and native contract fixtures.
+- [x] 1.3 Keep larger round data/captions unchanged but clip overflowing text inside the common stage width with a full-caption overflow tooltip, and implement the approved independent verdict option; protect stage/verdict pointer/keyboard/unavailable behavior with `git-stage-chips.test.mjs` and unchanged full-row geometry/render-budget guards.
+- [x] 1.4 Update README and architecture/testing stage-sizing descriptions; record native before/after stage widths at 100%/130% with default and wider interface fonts in the crew task folder, rejecting native errors and confirming disposable App/Core shutdown.
 
 ## 2. Shared trailing definition and right-sidebar adoption
 
