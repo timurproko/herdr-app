@@ -1,5 +1,21 @@
 # Testing the repository split
 
+## Bottom-pinned Git read notices
+
+`node --experimental-vm-modules tests/git-notice-footer.test.mjs` exercises real
+ordinary/coordinator panel shells with short and overflowing lists at 100%/130%.
+It proves bottom-edge footer placement, a smaller independent list viewport,
+no inline duplicate or overlap, stationary footer geometry after list scroll-state
+changes, native wrapping enabled without truncation, and full space reclamation
+when the final notice clears. This reuses the existing Git setup/enrollment footer
+pattern: a non-shrinking flex sibling after the list, not an absolute overlay.
+The synthetic box model does not prove native pixels or native text shaping.
+`fleet-read-notices`, `git-read-notice-policy`, `git-empty-state`, `git-right-edge`
+and `git-panel-errors` cover scope/fold/history applicability, cold notices without
+fake headers, recovery, gutter geometry and mounted-row budgets. Notice-only
+repositories no longer consume scrolling reveal slots. Empty/non-repository body
+messages, Loading and existing setup/enrollment cards retain their own presentation.
+
 ## Compact sidebar parity and machine folds
 
 `node --experimental-vm-modules tests/sidebar-compact-items.test.mjs` compares

@@ -21,7 +21,7 @@ for(const zoom of [1,1.3]) {
   near(line.x,15*zoom,'7px list plus 8px header inset before panel border');near(line.y,(4+(28-19.5)/2)*zoom,'4px list top plus header text inset');
   p.pullError='Synthetic read failed; refresh to retry';p.foldedRepositories.add('owner/repo');
   const failure=h.render(()=>p.renderPulls(t)),fg=rowGeometry(failure,390,zoom,600);
-  near(fg.get(p.pullError).y,(4+(28-19.5)/2)*zoom,'Headerless failure ignores saved fold');assert.equal(find(failure,'task-repo-header-owner/repo'),undefined);
+  near(fg.get(find(failure,'git-read-footer')).y+fg.get(find(failure,'git-read-footer')).height,600*zoom,'Headerless failure is bottom-pinned even with a saved fold');assert.equal(find(find(failure,'pulls-body'),'git-read-error'),undefined);assert.equal(find(failure,'task-repo-header-owner/repo'),undefined);
   p.pullError=null;p.foldedRepositories.clear();
  }
  p.view='open';p.foldedRepositories.add('owner/repo');p.pulls.open=[h.facts.pullRow({number:1,title:'Last row',state:'OPEN'})];
@@ -30,4 +30,4 @@ for(const zoom of [1,1.3]) {
  assert.ok(words(departed).includes('No open pull requests'),'Last row leaving a folded tab cannot leave a blank body');
  assert.equal(find(departed,'task-repo-header-owner/repo'),undefined);assert.ok(p.foldedRepositories.has('owner/repo'),'Fold is retained for future rows');p.foldedRepositories.clear();
 }
-console.log('PASS Git header-position feedback at 100/130%, empty Open/Closed and folded initial failures');
+console.log('PASS header-position empty/informational body feedback and bottom-pinned folded initial read failures at 100/130%');

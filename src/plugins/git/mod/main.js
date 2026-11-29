@@ -1592,13 +1592,42 @@ export default class Changes extends View {
     const lineHeight=U.font*1.5;
     return div().id(id).flex_none().w_full().px(8).py((U.control-lineHeight)/2).min_h(U.control)
       .text_size(U.meta).line_height(`${lineHeight}px`).text_color(error&&text!==GITHUB_RETRYING?t.ansi1:t.dim)
-      .child(div().min_w(0).child(text));
+      .child(div().min_w(0).whitespace_normal().child(text));
   }
 
-  renderPulls(t, f) {
+  readNoticeFooter(t,notices) {
+    const seen=new Set(),applicable=notices.filter(n=>{
+      const key=n.text===GITHUB_RETRYING?n.text:JSON.stringify([n.repository,n.text]);
+      return n.text && !seen.has(key) && seen.add(key);
+    });
+    if(!applicable.length)return null;
+    // Same non-shrinking sibling pattern as liveCIInfo/enrollment, never an
+    // absolute overlay or a child of either list's scrolling content.
+    return v_flex().id('git-read-footer').flex_none().w_full().py(4).px(LIST_INSET).border_t(1).border_color(t.border)
+      .children(applicable.map(n=>this.bodyMessage(t,n.id,
+        n.repository && n.text!==GITHUB_RETRYING && !n.text.includes(n.repository)?`${n.repository}: ${n.text}`:n.text,{error:n.error})));
+  }
+
+  ordinaryReadNotices(f) {
+    const folded=this.foldedRepositories?.has(this.repo?.name?.toLowerCase());
+    return [
+      {id:'git-read-error',text:(this.error!=='Not a git repository'?this.error:null)||this.pullError||this.associationError(f),error:true},
+      {id:'git-outage',text:this.outageNotice(f)},
+      {id:'git-page-error',text:!folded && this.pageError?.state===this.view?this.pageError.message:null,error:true},
+    ];
+  }
+
+  renderPulls(t, f, setup) {
+    const footer=this.readNoticeFooter(t,this.ordinaryReadNotices(f));
+    return v_flex().id('git-pulls-region').flex_1().min_h(0).overflow_hidden()
+      .child(this.renderPullList(t,f))
+      .when(Boolean(setup),el=>el.child(this.liveCIInfo(t,setup)))
+      .when(Boolean(footer),el=>el.child(footer));
+  }
+
+  renderPullList(t, f) {
     if(this.associationMasked(f))return v_flex().id('git-association-pending').flex_1().min_h(0).pt(4).px(LIST_INSET)
-      .child(this.loadingMessage(t,'git-agent-loading'))
-      .when(Boolean(this.outageNotice(f)),el=>el.child(this.bodyMessage(t,'git-outage',this.outageNotice(f))));
+      .child(this.loadingMessage(t,'git-agent-loading'));
     const state = this.view, selection = this.pullSelection(f),liveRows=selection.liveRows;
     // Every selection path uses the resolved selected-agent PR, never click state.
     const active=selection.active;
@@ -1665,12 +1694,9 @@ export default class Changes extends View {
             .when(Boolean(!cold&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(this.repositoryHeader(t,sectionRepo,this.context,rows.length-(pinned?1:0),Boolean(this.entrySeed || this.seedTabs?.[this.view]))))
             .children(remaining.map(pr => this.pullRow(t, pr)
               .when(Boolean(swap?.cards.some(card => card.pr.number === pr.number)), el => el.invisible())))
-            .when(!rows.length && empty!=null, el => el.child(cold
+            .when(!rows.length && empty!=null && !this.ordinaryReadNotices(f).some(n=>n.error&&n.text), el => el.child(cold
               ? this.loadingMessage(t,'git-empty')
               : this.bodyMessage(t,'git-empty',empty,{error:Boolean(this.error||this.pullError||this.associationError(f))})))
-            .when(Boolean(rows.length) && Boolean(this.error || this.pullError || this.associationError(f)), el => el.child(div().id('git-read-error').px(8).py(4).text_size(11).text_color(t.ansi1).child(this.error || this.pullError || this.associationError(f))))
-            .when(Boolean(this.outageNotice(f)),el=>el.child(this.bodyMessage(t,'git-outage',this.outageNotice(f))))
-            .when(!folded && this.pageError?.state === state && Boolean(this.pageError.message), el => el.child(div().px(8).py(4).text_size(11).text_color(t.ansi1).child(this.pageError.message)))
             .when(!folded && Boolean(this.pages[state]?.hasMore), el => el.child(div().id('pulls-more').p(8).text_size(11).text_color(t.dim)
               .role('button').accessibility_label('Load 10 more pull requests').disabled(this.pullLoading)
               .when(!this.pullLoading, el => el.cursor_pointer().hover(s => s.bg(t.hover)))
@@ -1857,6 +1883,8 @@ export default class Changes extends View {
   }
 
   taskSections(sections, scope) {
+    // Read notices live in the pinned footer, not mounted/revealed row slots.
+    sections=sections.filter(section=>section.rows.length).map(section=>({...section,error:null}));
     const key=`${scope}\0${this.view}`;
     this.taskPresentations ??= new Map();
     const compatibleEpoch=this.taskPresentationEpoch===this.aggregate.presentationGeneration;
@@ -2006,6 +2034,8 @@ export default class Changes extends View {
       for(const id of this.repositoryNameSizes.keys())if(!ids.has(id))this.repositoryNameSizes.delete(id);
     }
     const cold=this.aggregateCold();
+    const footer=this.readNoticeFooter(t,sections.filter(section=>!section.rows.length || !this.foldedRepositories.has(section.repo))
+      .map(section=>({id:`task-error-${section.repo}`,text:section.error,repository:section.repo,error:true})));
     const paging=this.taskSections(sections,scope), taskWindow=paging.window, taskZoom=taskWindow.zoom, taskZoomSequence=taskWindow.zoomSequence??0;
     taskWindow.renderSerial=(taskWindow.renderSerial??0)+1;
     this.applyTaskAnchor(taskWindow,scope,cx);
@@ -2059,6 +2089,7 @@ export default class Changes extends View {
           .when(taskWindow.metrics.moreBelow,el=>el.child(bottomFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))))
       .when(setup,el=>el.child(this.liveCIInfo(t)))
       .when(Boolean(enrollment),el=>el.child(enrollment))
+      .when(Boolean(footer),el=>el.child(footer))
       .when(this.syncLoadingLine(loading && !cold,cx,cold),el=>el.child(this.loadingLine(t,cx).top(U.section)));
   }
 
@@ -2203,8 +2234,7 @@ export default class Changes extends View {
         .child(this.segment(t, 'git-view-open', 'Open', this.view === 'open', cx => this.setView('open', cx)))
         .child(this.segment(t, 'git-view-closed', 'Closed', this.view === 'closed', cx => this.setView('closed', cx)))
         .child(div().flex_1()).child(this.disclosureButton(t,f)))
-      .child(this.renderPulls(t,f))
-      .when(Boolean(notice), el => el.child(this.liveCIInfo(t,notice)))
+      .child(this.renderPulls(t,f,notice))
       .when(this.syncLoadingLine(loading,cx,cold), el => el.child(this.loadingLine(t,cx))));
   }
 }

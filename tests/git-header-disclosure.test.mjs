@@ -145,7 +145,7 @@ p.foldedRepositories.toggleAll();p.invalidateDisclosure();tree=render();
 assert.ok(find(tree,'git-empty'));assert.equal(find(tree,'task-repo-header-owner/repo'),undefined);
 p.foldedRepositories.toggleAll();p.invalidateDisclosure();
 p.pullLoading=false;p.pullError='Fixture read failed; refresh to retry';p.pulls.open=[];tree=render();
-assert.match(words(find(tree,'git-empty')).join(' '),/Fixture read failed/);p.pullError=null;
+assert.match(words(find(tree,'git-read-footer')).join(' '),/Fixture read failed/);assert.equal(find(tree,'git-empty'),undefined);p.pullError=null;
 assert.equal(reads,0);assert.equal(h.focus.length,0,'Disclosure performs no navigation');
 console.log('PASS coordinator reveal/cap, counts, hidden overrides, headerless errors, warm entry, disable/re-enable, recreation, cold feedback and zero transport/navigation');
 

@@ -33,9 +33,9 @@
 
 ## 6. Plain Git read notices stay in a bottom-pinned footer
 
-- [ ] 6.1 Reuse Git's existing setup/enrollment non-shrinking footer layout after the flexible list scroller for current outage, sign-in, missing-CLI, access and interrupted-read notices in ordinary and coordinator views; rendering tests must prove no duplicate inline notice, fake header or change to empty/non-repository/Loading body text.
-- [ ] 6.2 Preserve scoped failure applicability and recovery while removing notice-only entries from scrolling reveal geometry; notice/recovery tests must prove sibling isolation, cold actionable visibility, no stale-context footer and zero footer reservation when the final notice clears.
-- [ ] 6.3 Add short-list and overflowing long-list geometry tests for both views at 100%/130% zoom, proving the footer meets the bottom content edge, consumes non-overlapping height, stays fixed while rows scroll, wraps long text and releases all space when absent; run relevant notice, row-geometry and coordinator reveal fixtures and document the reused footer pattern before committing/pushing this outcome.
+- [x] 6.1 Reuse Git's existing setup/enrollment non-shrinking footer layout after the flexible list scroller for current outage, sign-in, missing-CLI, access and interrupted-read notices in ordinary and coordinator views; rendering tests must prove no duplicate inline notice, fake header or change to empty/non-repository/Loading body text.
+- [x] 6.2 Preserve scoped failure applicability and recovery while removing notice-only entries from scrolling reveal geometry; notice/recovery tests must prove sibling isolation, cold actionable visibility, no stale-context footer and zero footer reservation when the final notice clears.
+- [x] 6.3 Add short-list and overflowing long-list geometry tests for both views at 100%/130% zoom, proving the footer meets the bottom content edge, consumes non-overlapping height, stays fixed while rows scroll, wraps long text and releases all space when absent; run relevant notice, row-geometry and coordinator reveal fixtures and document the reused footer pattern before committing/pushing this outcome.
 
 ## Workflow follow-up
 

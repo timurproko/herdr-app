@@ -364,7 +364,8 @@ for (const url of ['https://github.com/example/xrbuild','https://github.com/exam
   for(const hovered of [false,true]) {
     view.headerHovered=hovered;
     const tree=render(),header=findId(tree,'changes-header');
-    assert.equal(findId(tree,'git-actions').attrs.opacity[0],hovered?1:0,'Header controls still reveal together');
+    assert.equal(findId(tree,'git-actions').attrs.opacity,undefined,'Header Refresh remains visible without hover');
+    assert.equal(findId(tree,'git-pin').attrs.opacity[0],hovered?1:0,'Pin retains its hover reveal');
     assert.equal(findId(tree,'git-repo'),undefined,'The old PR-link icon has been removed');
     assert.equal(findId(tree,'git-repo-name'),undefined,'No duplicate repository label or full-URL hover in main header');
     assert.equal(findId(tree,'git-repo-slot'),undefined,'No repository-labelled main-header slot');
@@ -447,7 +448,7 @@ for(const result of [
     const deadline=view.rootReadWake.readWake.due,wake=timers.find(timer=>!timer.cancelled&&Math.abs(timer.at-deadline)<10);assert.ok(wake);
     clockOffset=deadline-Date.now();wake.fn(cx);await reply(take('git'),worktree);
     assert.equal(view.rootDeferred,false);assert.equal(view.error,null);assert.deepEqual(ids(view.renderPulls(native.theme())),rowsBefore,'Silent root recovery retains row slots');
-  } else assert.equal(findId(view.renderPulls(native.theme()),'git-read-error').kids[0],'Could not read repository; refresh to retry');
+  } else assert.equal(findId(view.renderPulls(native.theme()),'git-read-error').kids[0].kids[0],'Could not read repository; refresh to retry');
 }
 view.refresh(cx);await reply(take('git'),worktree);
 assert.equal(view.error,null);assert.deepEqual(ids(view.renderPulls(native.theme())),rowsBefore);assert.equal(view.pages,kept.pages);

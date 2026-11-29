@@ -339,7 +339,7 @@ for (const state of ['open','closed']) for (const count of [0,1,2,50]) {
   selection.pulls[state] = prs;
   for (const match of [true,false]) {
     selection.agentPull = match ? 908 : 9999;
-    const body = selection.renderPulls(selectionColors);
+    const body = find(selection.renderPulls(selectionColors),'pulls-body');
     const pinned = find(body,'active-pull'), divider = find(body,'active-pull-divider');
     const scroll = find(body,`pulls-list-${state}`);
     const shouldPin = match && count > 0;
