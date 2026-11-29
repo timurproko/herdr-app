@@ -6,7 +6,7 @@ const raw=(number,repo='owner/repo',state='OPEN')=>({number,title:`PR ${number}`
   author:{login:'author'},createdAt:'2026-01-01T00:00:00Z',closedAt:state==='OPEN'?null:new Date().toISOString(),
   headRefName:`branch-${number}`,headRefOid:`sha-${number}`,body:'- [ ] task',labels:{nodes:[{name:'🤖 Build',color:'123456'}]},
   commits:{nodes:[{commit:{statusCheckRollup:{state:'PENDING',contexts:{nodes:[{name:'CI',status:'IN_PROGRESS'}],pageInfo:{hasNextPage:false}}}}}]}});
-async function fixture({collapsed=false,coordinator=true,queryFaithful=false,pageCounts=true,host={},admit=read=>read()}={}) {
+async function fixture({collapsed=false,coordinator=true,queryFaithful=false,pageCounts=true,branchResult={code:0,stdout:'main'},host={},admit=read=>read()}={}) {
   let now=Date.now(),shown=true,enabled=true,generation=0,hold,failure;
   const store=new Map(),storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)};
   const folds=new RepositoryDisclosure(storage);if(collapsed)folds.toggleAll();
@@ -16,7 +16,7 @@ async function fixture({collapsed=false,coordinator=true,queryFaithful=false,pag
   let webhook;
   const h=await rowHarness({globals:{localStorage:storage,Date:class extends Date{static now(){return now;}}},
     host:{shared:()=>generation,setShared(){},spaces:()=>[],machines:()=>[],exec:async(command,args,options)=>admit(async()=>{
-      if(command==='git')return {code:0,stdout:args[0]==='rev-parse'?'/repo':'main'};
+      if(command==='git')return args[0]==='rev-parse'?{code:0,stdout:'/repo'}:branchResult;
       const repo=options.env?.GH_REPO??'owner/repo',query=args.find(a=>a.startsWith('query='))??'';
       calls.push({repo,query,args});
       if(hold?.when({repo,query,args})){const gate=hold;hold=null;await new Promise(resolve=>gate.release=resolve);}

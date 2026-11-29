@@ -75,9 +75,19 @@ cooldown-origin cases across list, target, checks detail, association and counts
 with all five requests in each refresh. It also checks local footer scopes,
 covered-only retirement, duplicate-wake rejection, route/credential identity,
 newer-failure/rate ordering, lifetime/current guards and invalid GraphQL envelopes.
-`git-manual-refresh-matrix.test.mjs` drives 17 real-controller cases: five origin
-kinds across ordinary Open/Closed and coordinator, plus actual selected-footer and
-fallback-count failures. Query-faithful responses require real dependent reads and
+`git-manual-refresh-matrix.test.mjs` drives 21 controller cases: five origin
+kinds across ordinary Open/Closed and coordinator, actual selected-footer and
+fallback-count failures, plus detached-HEAD ordering for both owners with list/
+checks-detail cooldown origins. The ordinary root/branch lookup completes with
+branch exit 1 before the held GitHub list is released; coordinator's actual target
+is held while the same scoped local contract settles (it intentionally owns no
+production directory probe). Both require later checks dispatch, fresh checklist
+publication and notice/backoff retirement without advancing cooldown time.
+`git-manual-cooldown` also checks local unexpected exits/throws, caller-accepted
+nonzero results, control refusals and genuine GitHub failure flags after a healthy
+prefix. `git-target-reads` requires scoped GraphQL exit 1 to remain accepted while
+strict dependent-check errors still fail, and rejects leaking contracts to native
+exec or a later operation. Query-faithful responses require real dependent reads and
 fresh publication before backoff expires. Coordinator totals remain derived from
 targeted facts; the fixture does not invent production list/count requests there. Automatic deadlines, folds
 and context authority remain unchanged. Existing transient,

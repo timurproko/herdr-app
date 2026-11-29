@@ -31,6 +31,26 @@ for(const view of ['ordinary','coordinator'])for(const on of [null,'peer'])for(c
  await r.read(['association'],null,{...local,manual},()=>ok);r.finishManual(manual);
  assert.equal(r.cooldowns.size,0,'Both covered remote and local association scopes retire together');
 }
+// Scope health belongs to GitHub, not every process sharing its lifetime.
+// Exercise accepted nonzero contracts, local errors and control refusals after
+// a healthy prefix, so an erroneous flag would block a later dependency.
+for(const variant of ['local-detached','local-other-exit','local-throw','accepted-exit','accepted-envelope','obsolete-control','capacity-control','github-exit','github-throw']) {
+ const {r}=fixture();await fail(r,'checks-detail');const manual=r.beginManual();
+ await r.read(['list'],'owner/repo',{manual},()=>ok);
+ const local=variant.startsWith('local-'),accepted=variant.startsWith('accepted-'),options={manual,...(local?{local:true,cwd:'/repo'}:{}),
+  ...(accepted?{acceptResult:reply=>reply.code===7}:{})};
+ const read=r.read(['contract'],local?null:'owner/repo',options,()=>{
+  if(variant.endsWith('-throw'))throw Error('Read failed');
+  if(variant==='obsolete-control')throw Object.assign(Error('Superseded'),{quiet:true,quietCause:'obsolete'});
+  if(variant==='capacity-control')throw Object.assign(Error('Capacity'),{quiet:true,quietCause:'refusal',kind:'capacity'});
+  return {code:accepted?7:variant==='local-detached'?1:2,stdout:variant==='accepted-envelope'?JSON.stringify({errors:[{message:'Expected scoped absence'}]}):''};
+ });
+ if(variant.endsWith('-throw')||variant.endsWith('-control'))await assert.rejects(read);else await read;
+ const failed=variant.startsWith('github-');
+ assert.equal(Boolean(manual.recovery.failed),failed,`${variant}: only genuine unaccepted GitHub failures poison recovery`);
+ if(!failed)await r.read(['checks-detail'],'owner/repo',{manual},()=>ok);
+ r.finishManual(manual);assert.equal(r.cooldowns.has(r.failureScope('owner/repo',{})),failed,`${variant}: covered backoff retires only on valid completion`);
+}
 for(const variant of ['machine','credential','obsolete','superseded','expired','newer-same-key','newer-other-key','newer-rate','server-deadline','graphql-error','failed-refresh']) {
  const {r}=fixture(),route={};await fail(r,'checks-detail','owner/repo',route,variant==='server-deadline'?{...failure,headers:{'Retry-After':'120'}}:failure);
  const scope=r.failureScope('owner/repo',route),old=r.cooldowns.get(scope);let live=true,calls=0;

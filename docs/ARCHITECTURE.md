@@ -650,8 +650,16 @@ context/plugin/visibility loss and expiry revoke recovery; a newer failure is ne
 in the snapshot and duplicate wakes get no repeated bypass. Explicit server deadlines
 still gate every dependency. GitHub rate-refusal credit remains separately single-use,
 and shared exec admission and per-repository serialization remain unchanged.
-Invalid GraphQL envelopes grant no success evidence. Automatic reads never inherit
-an expired or completed manual scope; no new polling or persisted permission exists.
+Invalid GraphQL envelopes grant no success evidence. Only an unaccepted GitHub
+read failure poisons the scope's health flag: local root/branch/footer commands,
+capacity refusals and obsolete/control outcomes are not GitHub failure evidence.
+Operation contracts declare accepted outcomes, including branch exit 1 (detached
+HEAD), verified non-repository exit 128, and validated scoped GraphQL exit 1.
+The same predicate governs success evidence and failure classification; a target
+metadata partial-result contract never leaks into strict checks-detail reads or
+native exec options. Per-alias qualification and owners' incomplete/retired-work
+guards remain independent. Automatic reads never inherit an expired or completed
+manual scope; no new polling or persisted permission exists.
 
 Git's loading line is a stationary full-width 1px accent glow with a native
 0–0.65 opacity pulse over 2400ms ease-in-out. Two mirrored native two-stop horizontal

@@ -49,4 +49,36 @@ for(const origin of ['association','counts']) {
  assert.equal(p.manualRead,null,'All association/page/target/count work settles the one manual scope');
  cases++;
 }
-console.log(`PASS ${cases} query-faithful controller recovery cases: ordinary Open/Closed and coordinator across five origin kinds, plus actual footer/count failures; dependent reads, fresh publication and scoped retirement before expiry`);
+// Local detached-HEAD resolution must finish before the held network prefix.
+// Coordinator intentionally has no production directory probe: exercise the
+// same scoped local contract there without introducing one into its owner.
+for(const coordinator of [false,true])for(const origin of ['list','checks-detail']) {
+ const f=await fixture({coordinator,queryFaithful:true,branchResult:{code:1,stdout:''}}),{p,cx,data,calls,facts}=f;
+ for(let i=0;i<4;i++){f.render();await f.drain();}
+ await f.advance(300001);f.render();await f.drain();
+ const reader=facts.gitReads(f.transport),repository='owner/repo';
+ const args=origin==='list'?facts.pullListArgs('open',repository):facts.pendingChecksArgs([1],repository);
+ const error=reader.defer({code:1,stderr:'HTTP 502 Bad Gateway'},args,repository,{cwd:'/repo',on:null});error.since=reader.now()-300001;
+ if(coordinator)p.aggregate.entries.get('owner/repo#1').deferred=error;else p.pullDeferrals.open=error;
+ data.set(1,{...raw(1),body:'- [x] detached recovery'});calls.length=0;
+ const gate=f.hold(call=>call.repo===repository&&(coordinator?call.query.includes('pr1:'):call.query.includes('pullRequests(first:')));
+ const before=reader.now();find(f.render(),'git-refresh').attrs.on_click[0]({},cx);
+ for(let i=0;i<400&&!gate.release;i++)await Promise.resolve();assert.ok(gate.release,'Hold the actual list/target prefix');
+ const manual=coordinator?p.aggregate.manualRead:p.manualRead;assert.ok(manual);
+ if(coordinator)await facts.localRead(f.transport,'branch',{cwd:'/repo',on:null,manual,current:()=>p.aggregate.manualRead===manual},active=>
+  f.transport('git',['symbolic-ref','--quiet','--short','HEAD'],{cwd:'/repo',on:null,read:true,current:active}));
+ else {
+  for(let i=0;i<400&&p.loading;i++)await Promise.resolve();
+  assert.equal(p.loading,false,'Real local root/branch lookup settles before list release');
+  assert.equal(p.branch,null,'Exit 1 means detached HEAD, not a repository error');assert.equal(p.error,null);
+ }
+ assert.notEqual(manual.recovery.failed,true,'A local result cannot poison GitHub recovery');
+ gate.release();for(let i=0;i<5;i++){await f.drain();f.render();}
+ const row=(coordinator?p.aggregate.presentationRows('open'):p.repositoryPresentation().pulls.open).find(pr=>pr.number===1);
+ assert.equal(row.tasks.done,1,`${coordinator}/${origin}: detached ordering publishes fresh facts`);
+ assert.ok(calls.some(call=>call.repo===repository&&call.query.includes('contexts(')),'Later checks dependency actually dispatches');
+ assert.equal(reader.now(),before);assert.ok(before<error.retryAt,'No cooldown expiry needed');
+ assert.equal(reader.cooldowns.has(reader.failureScope(repository,{cwd:'/repo',on:null})),false);
+ assert.equal(coordinator?p.aggregate.readNotice(repository,'open'):p.outageNotice(),null);cases++;
+}
+console.log(`PASS ${cases} query-faithful controller recovery cases: ordinary Open/Closed and coordinator across five origin kinds, actual footer/count failures and detached-HEAD-before-network ordering; dependent reads, fresh publication and scoped retirement before expiry`);

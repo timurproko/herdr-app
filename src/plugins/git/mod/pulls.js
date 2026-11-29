@@ -22,6 +22,13 @@ function responsePayload(result) {
   let payload;try{payload=JSON.parse(pullPayload(result.stdout));}catch{}
   responsePayloads.set(result,{stdout:result.stdout,payload});return payload;
 }
+// Exit status is an operation contract, not a GitHub health verdict. Callers
+// may accept additional normal outcomes (detached HEAD, scoped GraphQL aliases).
+// No contract can turn a transport/HTTP refusal into successful read evidence.
+function acceptedRead(result,options={}) {
+  if(!result || result.signal || result.timed_out || result.timedOut || /^HTTP[^\n]*\b[45]\d\d\b/im.test(result.stdout??''))return false;
+  return result.code===0&&!responsePayload(result)?.errors?.length || options.acceptResult?.(result)===true;
+}
 export const quietRead = error => error?.quiet === true;
 export const READ_RECHECK_INTERVAL=10000;
 export const actionableRead = failure => Boolean(failure?.message && ['cli','auth','access','notfound','repository'].includes(failure.kind));
@@ -205,8 +212,7 @@ export class GitReads {
       const failure=this.failures.get(failureId),cooldown=this.cooldowns.get(failureScope);let result;
       try{result=await run(current);}catch(error){throw this.defer(error,key,repository,options)??error;}
       const error=this.defer(result,key,repository,options);if(error)throw error;
-      const success=result?.code===0 && !result.signal && !result.timed_out && !result.timedOut
-        && !responsePayload(result)?.errors?.length && !/^HTTP[^\n]*\b[45]\d\d\b/im.test(result.stdout??'');
+      const success=acceptedRead(result,options);
       if(success && current()) {
         // Every operation in this one refresh may cross its captured client
         // backoff once. Only the owner completing the whole refresh retires
@@ -220,9 +226,15 @@ export class GitReads {
     })();
     job.consumers=consumers;job.scope=scope;this.pending.set(id,job);if(scope)this.tails.set(scope,job);
     try{const result=await job;
-      if(manualCurrent() && (result?.code!==0 || responsePayload(result)?.errors?.length))recovery.failed=true;
-      this.recordDiagnostic(diagnostic,result?.code===0?'success':'failure');return result;}
-    catch(error){if(manualCurrent())recovery.failed=true;this.recordDiagnostic(diagnostic,error?.quietCause==='refusal'?'quiet-refusal':error?.quietCause==='cooldown'?'cooldown-skip':error?.quietCause==='transient'?'quiet-refusal':quietRead(error)?'obsolete':'failure',error);throw error;}
+      const accepted=acceptedRead(result,options);
+      if(!options.local && manualCurrent() && !accepted)recovery.failed=true;
+      this.recordDiagnostic(diagnostic,accepted?'success':'failure');return result;}
+    catch(error){
+      const failed=!options.local && !error?.obsolete && !['obsolete','cooldown'].includes(error?.quietCause)
+        && (!quietRead(error)||['remote','transport','rate'].includes(error.kind));
+      if(failed && manualCurrent())recovery.failed=true;
+      this.recordDiagnostic(diagnostic,error?.quietCause==='refusal'?'quiet-refusal':error?.quietCause==='cooldown'?'cooldown-skip':error?.quietCause==='transient'?'quiet-refusal':quietRead(error)?'obsolete':'failure',error);throw error;
+    }
     finally{if(this.pending.get(id)===job)this.pending.delete(id);if(scope && this.tails.get(scope)===job)this.tails.delete(scope);}
   }
 }
@@ -251,7 +263,7 @@ export function rateRefusal(result) {
 }
 export function repositoryRead(exec, args, repository, options = {}) {
   if(args[0]==='api' && (typeof repository!=='string' || repository.trim()!==repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split('/').some(p=>p==='.'||p==='..')))throw Error('Invalid GitHub repository');
-  const {current,manual,credentialScope,skipList,generation,fresh,...transport}=options;
+  const {current,manual,credentialScope,skipList,generation,fresh,acceptResult,...transport}=options;
   return gitReads(exec).read(args,repository,options,active=>{
     const native={...transport,read:true,current:active,coalesce:!fresh};
     if(args[0]!=='api')return exec('gh',args,native);
@@ -528,6 +540,19 @@ export function targetPullArgs(numbers,repository) {
 }
 // The target lease lives beyond either view's entries. Raw facts carry no worker
 // identity; every consumer must independently validate its current membership.
+// gh may exit 1 while returning useful aliases. The same strict contract is
+// used by admission evidence and decoding; per-alias failures remain the owner's
+// responsibility. Never accept global, transport, rate or unrelated failures.
+function partialTargetReply(result,batch) {
+  const response=responsePayload(result),aliases=new Set(batch.map(number=>`pr${number}`)),failure=pullFailure(result);
+  return [0,1].includes(result.code) && !result.signal && !result.timed_out && !result.timedOut
+    && !['cli','auth','unreachable'].includes(failure.kind) && !rateRefusal(result)
+    && !/timeout|timed out|cannot start|failed to (?:start|spawn|execute)|process init|\bEAGAIN\b|\bENOMEM\b/i.test(result.stderr??'')
+    && !/^HTTP[^\n]*\b[345]\d\d\b/im.test(result.stdout??'') && !/\bHTTP(?:\/[\d.]+)?\s+[345]\d\d\b/i.test(result.stderr??'')
+    && response?.data?.repository && typeof response.data.repository==='object' && !Array.isArray(response.data.repository)
+    && Array.isArray(response.errors) && response.errors.length>0
+    && response.errors.every(error=>typeof error.message==='string' && error.path?.[0]==='repository' && aliases.has(error.path?.[1]));
+}
 export async function readTargetPulls(exec,numbers,repository,options={}) {
   const session=gitReads(exec),result=new Map(),waiting=[],fresh=[];
   // Do not revive a retired group batch by subscribing a newly expanded
@@ -546,21 +571,8 @@ export async function readTargetPulls(exec,numbers,repository,options={}) {
   for(let at=0;at<fresh.length;at+=20) {
     const batch=fresh.slice(at,at+20),consumers=[options.current??(()=>true)],shared={...options,generation:++session.generation,current:()=>consumers.some(current=>current())};
     const job=(async()=>{
-      const result=await repositoryRead(exec,targetPullArgs(batch,repository),repository,shared);
-      let response;try{response=JSON.parse(pullPayload(result.stdout));}catch {}
-      // gh exits 1 for GraphQL errors even with HTTP 200 and useful sibling
-      // aliases. Admit only scoped GraphQL failures here, never a transport,
-      // process or HTTP refusal disguised by a partial-looking body. Rate
-      // refusals have already been handled for the whole read at admission.
-      const aliases=new Set(batch.map(number=>`pr${number}`)),failure=pullFailure(result);
-      const partial=result.code===1 && !result.signal && !result.timed_out && !result.timedOut
-        && !['cli','auth','unreachable'].includes(failure.kind)
-        && !/timeout|timed out|cannot start|failed to (?:start|spawn|execute)|process init|\bEAGAIN\b|\bENOMEM\b/i.test(result.stderr??'')
-        && !/^HTTP[^\n]*\b[345]\d\d\b/im.test(result.stdout??'') && !/\bHTTP(?:\/[\d.]+)?\s+[345]\d\d\b/i.test(result.stderr??'')
-        && response?.data?.repository && typeof response.data.repository==='object' && !Array.isArray(response.data.repository)
-        && Array.isArray(response.errors) && response.errors.length>0
-        && response.errors.every(error=>typeof error.message==='string' && error.path?.[0]==='repository' && aliases.has(error.path?.[1]));
-      if(!partial)response=JSON.parse(pullPayload(successful(result)));
+      const result=await repositoryRead(exec,targetPullArgs(batch,repository),repository,{...shared,acceptResult:reply=>Boolean(partialTargetReply(reply,batch))});
+      const response=partialTargetReply(result,batch)?responsePayload(result):JSON.parse(pullPayload(successful(result)));
       const repo=response.data?.repository,values=[],errors=new Map();
       for(const number of batch) {
         const alias=`pr${number}`,failures=(response.errors??[]).filter(e=>!e.path || e.path.length<2 || e.path[1]===alias);
