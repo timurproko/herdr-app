@@ -772,9 +772,16 @@ Node workers. The older seven-state SSH-refusal proof describes the prior versio
 not the current supported SSH flow. Every instance/server/worker started for proof
 is stopped before handoff. Hosted tests never launch this opt-in fixture.
 
-`tests/trello-remote.test.mjs` exercises the public bootstrap, injected strict SSH,
-pre-secret READY/identity refusal, distinct homes, lost replies, deadlines and owned
-runtime conflict/update/rollback behavior. `tests/trello-global-access.test.mjs`
+`tests/trello-remote.test.mjs` exercises injected strict SSH, pre-secret
+READY/identity refusal, distinct homes, lost replies and deadlines with the built
+owner module. Its former real installer/bootstrap cases run as separate entries:
+`trello-runtime-install.test.mjs` covers install/update/rollback, sentinel/journal
+preservation and conflict/failure handling; `trello-runtime-manifest.test.mjs`
+covers full-manifest coexistence, busy locks and off-PATH installation;
+`trello-bootstrap.test.mjs` covers real bootstrap/owner/discovery, stale enablement,
+disabled-outdated cleanup and identity/elevation refusal. This keeps all assertions
+and real ACL work within the unchanged 180-second per-entry CI limit rather than
+batching every protected installation into one process. `tests/trello-global-access.test.mjs`
 composes the real controller and card setter with installed CLI gates on fake hosts,
 including preference refusal, offline retained rights, explicit same-value Retry,
 new-host read-only defaults, missing control and local disable precedence.
