@@ -1,5 +1,19 @@
 # Testing the repository split
 
+## Usage automatic-reset Settings presentation
+
+`node tests/usage-reset-model.test.mjs` covers readable known reset labels and
+underscore-free sentence-case fallback without changing report facts, consent keys
+or applicability. `node --experimental-vm-modules tests/usage-settings-layout.test.mjs`
+loads the real generic renderer and shared collapsible/chevron helpers with inert
+native elements. It covers provider/account/checkbox nesting, one checkbox per type,
+off/collapsed/expanded states, absence of the second heading and interior divider,
+shared trailing geometry, fold memory, native checkbox callbacks, stale-context
+refusals and independent pointer/Enter/Space switch and disclosure actions.
+These are synthetic structural/event checks, not native pixels or a screen-reader
+session. Existing `usage-plugin.test.mjs` and `usage-auto-reset.test.mjs` remain the
+focused lifecycle and spending-safety fixtures (use the same VM flag).
+
 ## Shared exec admission and quiet capacity recovery
 
 Run the focused fixtures with `node --experimental-vm-modules tests/exec-admission.test.mjs`,

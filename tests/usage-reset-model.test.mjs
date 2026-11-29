@@ -29,7 +29,7 @@ for(const [name,label] of [
  ['Full reset','Full reset'],['Limit reset','Limit reset'],['Fable reset','Fable reset'],
  ['Overage_included reset','Included overage reset'],['overage_included_reset','Included overage reset'],
  ['FUTURE_MODEL_reset','Future model reset'],['  new__TYPE  reset  ','New type reset'],
- ['', 'Reset'],[undefined,'Reset'],[null,'Reset'],
+ ['', 'Reset'],[undefined,'Reset'],[null,'Reset'],['constructor','Constructor'],
 ])assert.equal(resetChoiceLabel(name),label);
 const overageReport=bridge.claudeReport({cedar_ember:{eligible:true,grants:[
  {id:'overage',resets_left:1,clears:['seven_day_overage_included'],usable_now:true},

@@ -32,7 +32,7 @@ export function resetChoiceLabel(name) {
   const words=typeof name==='string'?name.replace(/_/g,' ').replace(/\s+/g,' ').trim().toLowerCase():'';
   const known={'full reset':'Full reset','limit reset':'Limit reset','fable reset':'Fable reset',
     'overage included reset':'Included overage reset','included overage reset':'Included overage reset'};
-  return known[words]??(words?words[0].toUpperCase()+words.slice(1):'Reset');
+  return Object.hasOwn(known,words)?known[words]:(words?words[0].toUpperCase()+words.slice(1):'Reset');
 }
 export function resetChoiceGroups(reports) {
   return ['claude','codex'].flatMap(provider=>{
