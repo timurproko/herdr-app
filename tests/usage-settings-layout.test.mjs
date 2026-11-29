@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {realUi} from './support/panel-kit.mjs';
+import {rowGeometry} from './support/git-row.mjs';
 import {prefs,resetChoiceGroups} from '../src/plugins/usage/model.js';
 function element(asset){const n={attrs:asset?{asset:[asset]}:{},kids:[]};let p;return p=new Proxy(n,{get:(n,k)=>k in n?n[k]:k==='when'?(yes,fn)=>yes?fn(p):p:k==='child'?c=>{n.kids.push(c);return p;}:k==='children'?c=>{n.kids.push(...c);return p;}:(...a)=>{n.attrs[k]=a;return p;}});}
-const shared=new Map(),ui=realUi(element);
-const {renderer,geometry,kit}=await loadMod({host:{shared:k=>shared.get(k),setShared:(k,v)=>shared.set(k,v),spaces:()=>[],panes:()=>[],terminals:()=>[],focused:()=>null,settings:()=>({zoom:1})},modules:{
+const shared=new Map(),ui=realUi(element);let appZoom=1;
+const {renderer,geometry,kit}=await loadMod({host:{shared:k=>shared.get(k),setShared:(k,v)=>shared.set(k,v),spaces:()=>[],panes:()=>[],terminals:()=>[],focused:()=>null,settings:()=>({zoom:appZoom})},modules:{
  'plugins-ui.js':'src/features/settings/plugins-ui.js','reorder.js':'src/ui/reorder.js','settings-kit.js':'src/ui/settings-kit.js','modal-layout.js':'src/ui/modal-layout.js',
  'space-color-state.js':{currentSpaceColor(){}},'directory.js':{spaceDirectory:()=>({cwd:null})},
  'machine-picker.js':{machinePicker:element},'folder-browser.js':{folderBrowser:element,openBrowser(){},closeBrowser(){}},
@@ -120,5 +121,70 @@ const withNeighbours=renderer.pluginPage(owner,{},surrounding);
 assert.equal(find(withNeighbours,'row-Automatic reset').attrs.border_b[0],1);
 assert.equal(find(withNeighbours,'row-Before').attrs.border_b[0],1);
 assert.equal(find(withNeighbours,'row-After').attrs.border_b,undefined);
+// Approved account layout: the actual fieldRow helper, never nested labels or offset clones.
+toggleGroup('claude');tree=render();
+for(const provider of ['claude','codex']){
+ const group=find(tree,blockId(provider));
+ const summary=find(tree,`${blockId(provider)}-status-rail`);
+ assert.ok(words(summary).includes(`${provider==='claude'?1:0} selected`));
+ for(const suffix of ['one','two']){
+  const accountId=`${provider}-${suffix}`,row=find(group,`${id}-account-${accountId}`),options=find(row,`${id}-options-${accountId}`);
+  const expected=kit.fieldRow({}, {id:`${id}-account-${accountId}`,label:`${accountId}@example.test`,widget:element()});
+  assert.deepEqual(row.attrs,expected.attrs,'Exact normal account field row');
+  assert.equal(row.attrs.pl,undefined);assert.equal(options.attrs.pl,undefined,'No account/option nesting');
+  assert.equal(words(row.kids[0]),`${accountId}@example.test`);
+  assert.equal(row.kids[1].kids[0],options,'Checkboxes belong to this row’s normal trailing widget');
+  assert.equal(checks(options).length,2,'Several credits share one type checkbox');
+  assert.deepEqual(checks(options).map(n=>n.attrs.accessibility_label[0]),[
+   `${accountId}@example.test, Full reset`,`${accountId}@example.test, Included overage reset`,
+  ]);
+ }
+}
+// Count distinct visible semantic choices, never grants or stale saved consent.
+const choices=resetChoiceGroups(reports)[0].groups.flatMap(a=>a.options);
+settings.get(null).resetSelections=[choices[0].key,choices[0].key,choices[3].key,'obsolete-key'];tree=render();
+assert.ok(words(find(tree,`${blockId('claude')}-status-rail`)).includes('2 selected'));
+assert.ok(words(find(tree,`${blockId('codex')}-status-rail`)).includes('0 selected'));
+reports[0].report.claudeResets.groups.push({typeId:'new-model',name:'FUTURE_MODEL_reset',grantId:'new'});
+tree=render();const newType=checks(tree).find(c=>c.attrs.accessibility_label[0].endsWith('Future model reset'));
+assert.ok(newType);assert.equal(newType.attrs.checked[0],false,'New types remain unchecked');
+reports[0].report.claudeResets.groups.pop();
+// Existing synthetic flex layout at both zooms: email titles and header share a left edge,
+// account controls stay at the normal body's right edge, summary and chevron are unchanged.
+const longEmail='a.long.account.address.for.layout.regression@example.test';
+reports[0].account.email=longEmail;
+for(const zoom of [1,1.3]){
+ appZoom=zoom;tree=render();const body=find(tree,`${blockId('claude')}-body`);
+ body.attrs.on_size_change[0]({height:160*zoom},cx);tree=render();
+ assert.equal(clip(tree,'claude').attrs.h[0],160,'Shared measurement converts window pixels to logical height');
+ const actual=find(tree,blockId('claude')),boxes=rowGeometry(actual,740,zoom);
+ const head=header(tree,'claude'),account=find(actual,`${id}-account-claude-one`),title=account.kids[0];
+ assert.equal(boxes.get(title).x,boxes.get(head.kids[0]).x,'Email uses normal header/body title anchor');
+ const optionBox=boxes.get(find(account,`${id}-options-claude-one`));
+ const arrowBox=boxes.get(find(actual,`${blockId('claude')}-chevron`));
+ assert.ok(Math.abs(optionBox.x+optionBox.width-(arrowBox.x+arrowBox.width))<0.001,'Normal trailing controls share the content edge');
+ assert.equal(title.attrs.min_w[0],0);assert.ok(title.attrs.flex_1,'Long email retains normal flex/wrapping behavior');
+ assert.equal(words(title),longEmail);
+ const reference=kit.disclosure({pluginOpen:{[groupKey('claude')]:true},pluginHeights:{}},{},groupKey('claude'),'Claude',
+  {summary:element().child('2 selected')},element);
+ const refBoxes=rowGeometry(reference,740,zoom);
+ assert.deepEqual(boxes.get(find(actual,`${blockId('claude')}-chevron`)),refBoxes.get(find(reference,`${blockId('claude')}-chevron`)));
+ const rail=find(actual,`${blockId('claude')}-status-rail`),refRail=find(reference,`${blockId('claude')}-status-rail`);
+ assert.equal(boxes.get(rail).x,refBoxes.get(refRail).x,'Existing summary slot, no new column');
+}
+// Empty/unavailable providers keep normal operable headers but never invent account rows.
+const saved=reports;reports=reports.filter(r=>r.sourceId==='claude');tree=render();
+assert.ok(header(tree,'codex'));assert.equal(checks(find(tree,blockId('codex'))).length,0);
+assert.ok(words(find(tree,`${blockId('codex')}-status-rail`)).includes('0 selected'));
+for(const inventory of [[],saved.map(r=>({...r,report:{status:'error',lastSuccessful:r.report}}))]){
+ reports=inventory;tree=render();
+ for(const provider of ['claude','codex']){
+  assert.ok(header(tree,provider));assert.equal(checks(find(tree,blockId(provider))).length,0);
+  assert.ok(words(find(tree,`${blockId(provider)}-status-rail`)).includes('0 selected'));
+  const was=open(provider);toggleGroup(provider);assert.equal(open(provider),!was);
+  assert.equal(words(find(render(),`${blockId(provider)}-body`)),'','No new empty-state explanation');
+ }
+}
+reports=saved;
 assert.equal(prefs().automaticReset,false);assert.deepEqual(prefs().resetSelections,[]);
-console.log('PASS: plain switch row, exact Plugins disclosures, independent provider/machine folds, off/on memory, hidden controls, keyboard and stale consent guards');
+console.log('PASS: ordinary switch, exact Plugins groups/rows, 100%/130% anchors, stacked account checkboxes, summaries, empty providers, machine folds, keyboard and consent guards');

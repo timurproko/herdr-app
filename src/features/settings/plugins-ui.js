@@ -1065,7 +1065,7 @@ export function pluginPage(owner, t, page) {
         const liveGroup=()=>current()&&body.groups(scope).find(g=>g.id===group.id);
         const check=(account,option)=>Checkbox.new(`${id}-check-${option.key}`).checked(selected.includes(option.key))
           .disabled(!open).tab_index(open?0:-1)
-          .flex().gap(U.gap).items_center().cursor_pointer().accessibility_label(option.label)
+          .flex().gap(U.gap).items_center().cursor_pointer().accessibility_label(`${account.label}, ${option.label}`)
           .on_change((checked,cx)=>{
             const latest=liveGroup();
             if(typeof checked!=='boolean'||!open||!latest||state.pluginOpen[groupId]!==true||
@@ -1075,12 +1075,17 @@ export function pluginPage(owner, t, page) {
             .bg(selected.includes(option.key)?t.solid:'#00000000').flex().items_center().justify_center()
             .when(selected.includes(option.key),e=>e.child(svg(I('check')).size(10).text_color(t.solid_foreground))))
           .child(div().child(option.label));
-        return disclosure(state,t,groupId,group.label,{keyboard:true,
+        const count=new Set(group.groups.flatMap(account=>account.options)
+          .filter(option=>selected.includes(option.key)).map(option=>option.key)).size;
+        const summary=div().text_size(U.meta).text_color(t.muted).child(`${count} selected`);
+        return disclosure(state,t,groupId,group.label,{keyboard:true,summary,
           label:`${group.label}, ${open?'expanded. Collapse':'collapsed. Expand'}`,
           canToggle:()=>Boolean(liveGroup())&&(state.pluginOpen[groupId]===true)===open},
-          ()=>v_flex().gap(U.gap).children(group.groups.map(account=>v_flex().id(`${id}-account-${account.id}`).pl(U.gutter).gap(U.gap)
-            .child(div().text_size(U.meta).text_color(t.muted).child(account.label))
-            .child(v_flex().id(`${id}-options-${account.id}`).pl(U.gutter).gap(U.gap).children(account.options.map(option=>check(account,option)))))));
+          ()=>v_flex().gap(U.gap).children(group.groups.map(account=>fieldRow(t,{
+            id:`${id}-account-${account.id}`,label:account.label,
+            widget:v_flex().id(`${id}-options-${account.id}`).gap(U.gap)
+              .children(account.options.map(option=>check(account,option))),
+          }))));
       };
       return v_flex().id(`${id}-row`).w_full()
         .child(owner.row(t,field.label,field.about,switchControl,last))

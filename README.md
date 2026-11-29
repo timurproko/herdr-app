@@ -1482,7 +1482,12 @@ or tinted panel. Turning it on shows separate **Claude** and **Codex** groups
 below, using the exact collapsible component from Plugins. Each starts collapsed
 and remembers its own fold for the selected machine within this Settings view;
 switching off hides the groups without clearing their folds or selections.
-Enter/Space operates the focused switch or provider disclosure independently. Type names are readable, including
+Enter/Space operates the focused switch or provider disclosure independently.
+Each provider header shows **N selected**, counting displayed checked reset types,
+not credits. Account emails use normal left-aligned row titles; each account's
+checkboxes stack in its right-hand control column. An empty provider keeps its
+header with **0 selected**, without invented accounts or reset types.
+Type names are readable, including
 **Included overage reset**; unfamiliar names use spaces and sentence case rather
 than raw identifiers. Only types that Claude or Codex reports appear;
 nothing is selected automatically, including newly discovered reset types.

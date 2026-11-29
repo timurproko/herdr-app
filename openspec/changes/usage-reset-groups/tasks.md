@@ -9,8 +9,8 @@
 
 ## 2. Standard account rows and selected-type summaries
 
-- [ ] 2.1 Render each account through shared `fieldRow()` with an unindented email title and a right-side vertical native-checkbox stack using only existing spacing tokens; assert title/control geometry, multiple accounts and long emails at 100% and 130% zoom.
-- [ ] 2.2 Supply muted distinct displayed selected-type counts through the component's existing summary slot; cover zero, multiple selections, duplicate grants and obsolete selections in the layout fixture, reusing the available shared trailing definitions without new widths.
-- [ ] 2.3 Keep Claude and Codex presentation shells for empty inventories without invented rows or explanatory copy; cover one empty provider, both empty and unavailable reports in reset-model and layout fixtures without changing reset keys or eligibility.
-- [ ] 2.4 Retain readable labels, humanizing fallback, machine-local consent and all current membership/feature guards; add account-qualified accessible checkbox names and targeted assertions for native checkbox events, stale contexts and unchecked new types.
-- [ ] 2.5 Document account-row placement, summary meaning and empty-provider presentation in README, PLUGIN-UI and TESTING; run the focused model, layout, shared prerequisite/geometry and automatic-reset safety commands listed in design.md, recording actual results and any native-proof limitation.
+- [x] 2.1 Render each account through shared `fieldRow()` with an unindented email title and a right-side vertical native-checkbox stack using only existing spacing tokens; assert title/control geometry, multiple accounts and long emails at 100% and 130% zoom.
+- [x] 2.2 Supply muted distinct displayed selected-type counts through the component's existing summary slot; cover zero, multiple selections, duplicate grants and obsolete selections in the layout fixture, reusing the available shared trailing definitions without new widths.
+- [x] 2.3 Keep Claude and Codex presentation shells for empty inventories without invented rows or explanatory copy; cover one empty provider, both empty and unavailable reports in reset-model and layout fixtures without changing reset keys or eligibility.
+- [x] 2.4 Retain readable labels, humanizing fallback, machine-local consent and all current membership/feature guards; add account-qualified accessible checkbox names and targeted assertions for native checkbox events, stale contexts and unchecked new types.
+- [x] 2.5 Document account-row placement, summary meaning and empty-provider presentation in README, PLUGIN-UI and TESTING; run the focused model, layout, shared prerequisite/geometry and automatic-reset safety commands listed in design.md, recording actual results and any native-proof limitation.

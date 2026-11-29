@@ -40,7 +40,7 @@ export function resetChoiceGroups(reports) {
       const options=resetTypes(entry).map(type=>({key:type.key,label:resetChoiceLabel(type.label)}));
       return options.length?[{id:entry.id,label:entry.account?.email??entry.account?.label??entry.account.id,options}]:[];
     });
-    return accounts.length?[{id:provider,label:provider==='claude'?'Claude':'Codex',groups:accounts}]:[];
+    return [{id:provider,label:provider==='claude'?'Claude':'Codex',groups:accounts}];
   });
 }
 export function resetWindows(entry) {
