@@ -58,7 +58,7 @@ export class SelectionController {
     return this.adapters.enabled() && this.adapters.shown?.()!==false && this.request===request
       && live.context===request.context && folderKey(live.target)===request.context
       && selectionKey(live.target)===request.selection
-      && (live.repository??null)===request.repository && (live.generation??null)===request.generation;
+      && (live.repository??null)===request.repository && (live.generation??null)===request.generation && live.epoch===request.epoch;
   }
 
   fail(request,error,cx) {
@@ -69,7 +69,7 @@ export class SelectionController {
     this.retry={selection:request.selection,until:deferred?.retryAt??Date.now()+ASSOCIATION_TTL};this.pending=request.selection;
     if(deferred) {
       this.failure=null;
-      retryRead(request,cx,deferred,next=>{const live=this.adapters.current();if(this.adapters.enabled()&&live.context===request.context&&selectionKey(live.target)===request.selection&&(live.generation??null)===request.generation)this.sync(next,true);});
+      retryRead(request,cx,deferred,next=>{const live=this.adapters.current();if(this.adapters.enabled()&&live.context===request.context&&selectionKey(live.target)===request.selection&&(live.generation??null)===request.generation&&live.epoch===request.epoch)this.sync(next,true);});
     } else {const message=pullError(error);this.failure=message?{selection:request.selection,message}:null;}
     this.commit(this.admitted);return true;
   }
@@ -77,7 +77,7 @@ export class SelectionController {
   // Lifecycle/event callers provide fresh captured facts. Completion guards
   // always use current(), never the input that admitted the original read.
   sync(cx,force=false,frame) {
-    if(!this.adapters.enabled())return;
+    if(!this.adapters.enabled()||this.adapters.refreshPending?.())return;
     const raw=this.adapters.input(frame),target=snapshotValue(raw.target),input={...raw,target},selection=selectionKey(target),context=input.context;
     if(folderKey(target)!==context)return;
     const scope=JSON.stringify([context,input.repository??null,input.generation??null]);
@@ -109,7 +109,7 @@ export class SelectionController {
       if(input.error&&!input.loading || !input.root || input.rootPending || input.loading)return;
       if(!['a1','claude-code'].includes(target.app) || !target.terminal){resolve(null);return;}
       if(this.request?.selection===selection || !force&&this.retry?.selection===selection&&this.retry.until>Date.now())return;
-      const request=this.request={selection,context,repository:input.repository??null,generation:input.generation??null,target};
+      const request=this.request={selection,context,repository:input.repository??null,generation:input.generation??null,epoch:input.epoch,target};
       this.refresh=null;
       const deadline=view=>{if(this.fail(request,undefined,view))view.notify();};
       request.timeout=cx.timer?.after(DEADLINE,deadline);
@@ -129,7 +129,7 @@ export class SelectionController {
           request.timeout?.cancel?.();if(this.request===request)this.request=null;
           const live=this.adapters.current();this.commit(this.admitted);
           if(this.refresh?.selection===selectionKey(live.target) && this.refresh.context===live.context && !live.loading)this.sync(view,true);
-          view.notify();
+          this.adapters.resumeRefresh?.(view);view.notify();
         }
       });
     } finally {this.commit(this.admitted);}

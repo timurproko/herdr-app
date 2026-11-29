@@ -49,7 +49,8 @@ function assertNaturalRun(geometry,line,zoom) {
     assert.ok(right.attrs.justify_end && labelGroup.attrs.justify_end,'Both the label group and its clipped pills align right');
     const labels=geometry.get(labelGroup),last=geometry.get(labelGroup.kids.at(-1));
     near(labels.x+labels.width,box.x+box.width,'Label group shares the content right edge');
-    near(last.x+last.width,box.x+box.width-12*zoom,'Trailing pill ends on the icon centre, even when clipped');
+    const stage=labelGroup.kids.some(node=>/pr-stage-/.test(node.attrs.id?.[0]??''));
+    near(last.x+last.width,box.x+box.width-(stage?5.5:12)*zoom,'Stage strip uses its half-gap; unmanaged-only pills retain the icon-centre anchor');
     assert.ok(labels.x>=end+(left.length?6*zoom:0)-1e-6,'Labels cannot overlap the left run');
     assert.ok(left.every((n,i)=>n.attrs.id || (i>0 && i<left.length-1)),'No separator before labels or at a left-run boundary');
     assert.equal(right.kids.length,1,'No separator or placeholder inside the right slot');
@@ -123,7 +124,7 @@ for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(co
     const labelStrip=find(row,`${prefix}pr-labels-${id}`);
     if(labelStrip) {
       const pill=geometry.get(labelStrip.kids.at(-1));
-      near(pill.x+pill.width,box.x+box.width-13*zoom,'Pills end on the shared icon-centre axis without a title placeholder');
+      near(pill.x+pill.width,box.x+box.width-(pr.stage?6.5:13)*zoom,'Stage gap is halved without changing unmanaged-only pill alignment or title reservation');
     }
     const button=find(row,`${prefix}pr-agent-${id}`),slot=find(row,`${prefix}pr-agent-slot-${id}`);
     const chip=find(row,`${prefix}pr-stage-${id}`);
@@ -203,7 +204,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
     assertNaturalRun(geometry,meta,zoom);assertChecksFit(geometry,tree);
     const box=geometry.get(strip.kids[0]),rowBox=geometry.get(find(tree,'pr-17'));
     edge??=box.x+box.width;near(box.x+box.width,edge,'Pill edges are equal across changing facts and label names');
-    near(edge,rowBox.x+rowBox.width-13*zoom,'Stage edge shares the icon-centre axis without a title placeholder');
+    near(edge,rowBox.x+rowBox.width-6.5*zoom,'Stage edge keeps the halved trailing gap without a title placeholder');
     const probe=find(tree,'pr-meta-17-probe-labels-full');
     near(geometry.get(strip).width,geometry.get(probe).width,'Review/Rework/Approved retain whole words throughout the supported matrix');
     assert.equal(strip.attrs.tooltip,undefined,'A complete visible label has no repeat-only tooltip');

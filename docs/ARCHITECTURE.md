@@ -460,11 +460,21 @@ Crew/host-document writes. Collapsing starts no group list, targeted PR, count-o
 or detail work; already-dispatched requests cannot start follow-ups or publish
 into the folded snapshot. Expanding (chevron, bulk toggle or another view's save)
 schedules the normal eligible bounded refresh at once in the shown context only.
-Startup and panel recreation restore saved disclosure before first read admission;
-PR snapshots are not persisted, so cold collapsed repositories render no invented
-header/count, perpetual Loading or authoritative empty result.
+Startup and panel recreation remember disclosure but bypass its read gate for the
+normal bounded cold bootstrap. Bulk disclosure stays disabled during first Loading;
+real sections/counts replace Loading with saved folds already applied. No PR facts
+are persisted or invented. An ordinary first page or complete coordinator first
+facts end bootstrap admission; failed initial facts retain existing guarded retry
+admission. Compatible warm snapshots retain readiness rather than bootstrapping
+again. Completed native aggregate Tasks that skipped finally retire their pending
+leases and captured subscriber authority, then prune only obsolete GitReads queue,
+target and list leases. A replacement can dispatch and publish even if the old
+native promise never settles; its facade execution reservation is not released
+early. Actionable Refresh feedback never becomes a permanent cold busy latch.
 Repository-scoped epochs reject collapse-expand races without retiring unrelated
-repositories. Fold state survives tab/context changes and panel recreation.
+repositories. Folding also removes that group's pending logical leases immediately:
+an already-dispatched native request retains its shared capacity reservation until
+settlement, but cannot hold expanded-group publication or safety globally busy. Fold state survives tab/context changes and panel recreation.
 Scoped rows/errors and repository-specific diagnostics fold with the body; global
 setup stays visible. Folded per-tab headers/counts retain the last-known section,
 including across local task membership/history aging, until expansion; action
@@ -598,6 +608,19 @@ or immediate retry loop. Invalid payloads and actionable transport/access failur
 are not hidden by text matching. The audit found adjacent superseded-request and
 facts-retirement paths already quiet; they now share the explicit constructor.
 
+Git opts into the shared Refresh control's interruptible mode: busy/minimum-feedback
+styling does not dim or disable it, and Enter/Space uses the same guarded action.
+Ordinary manual generations retire old subscriber authority without clearing native
+busy latches; one latest context-scoped replacement runs after settlement. Durable
+per-tab actionable retries use the plugin generation rather than that manual
+generation, so refreshing Closed cannot strand a failed cold Open read or vice
+versa. Context and plugin-generation changes still invalidate old retry demand. Coordinator
+manual revisions likewise retire old batches and refresh each eligible repository
+without duplicate same-repository flights. Fresh replacements bypass equivalent
+in-flight read coalescing, while retaining the same shared execution admission,
+quiet capacity backoff, route and disclosure guards. Other Refresh consumers retain
+their existing disabled treatment. Last-good content and the pulse stay mounted.
+
 Git's loading line is a stationary full-width 1px accent glow with a native
 0–0.65 opacity pulse over 2400ms ease-in-out. Two mirrored native two-stop horizontal
 path gradients fade from transparent ends to the full accent at the centre; their
@@ -624,7 +647,12 @@ hover, focus, Enter/Space and pointer handling without PR-link fallback.
 Only the shortened Changes verdict adds its full Changes requested tooltip/accessibility. Missing/ended/disconnected targets are dim and inert. The original
 single-element verdict projection keeps its row element count and fixed height.
 Stage boxes share one fixed native width from Build, Review, Approved and Build
-2–99 plus 6px side padding, at 18px height. One panel-level intrinsic probe is keyed
+2–99 plus 6px side padding, at 18px height. `STAGE_TRAILING_PADDING` in Git's
+`main.js` derives half the old complete row-edge gap without changing shared
+`TRAILING`: at current values, 5.5px strip padding plus the unchanged 1px row inset
+is 6.5px instead of 13px. Unmanaged labels preceding a stage share that reduced
+strip; unmanaged-only strips keep their former icon-axis edge. Ordinary, pinned,
+coordinator and ghost rows share this derivation; header/robot axes never move. One panel-level intrinsic probe is keyed
 by interface font/style and zoom; no displayed verdict, giant round or allocated
 container can enlarge the common width. Rare longer rounds measure the existing
 caption element inside its clipped fixed parent for an overflow-only tooltip,

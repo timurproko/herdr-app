@@ -27,8 +27,9 @@ export class RepositoryController {
   rootPending(){return this.entryVerify&&(this.loading||!this.entryRootReady);}
   setPullError(state,message){this.pullErrors[state]=message;this.pullError=this.pullErrors[this.adapters.view()]??null;}
   pullsDue(state){
+    if(this.adapters.refreshPending?.())return false;
     if(this.repo&&!this.entryVerify&&this.adapters.groupReadToken(this.repo.name)===null)return false;
-    const recheck=this.pullRechecks?.[state],due=recheck&&recheck.context===this.context&&recheck.epoch===this.readEpoch()&&recheck.retryAt<=Date.now();
+    const recheck=this.pullRechecks?.[state],due=recheck&&recheck.context===this.context&&recheck.epoch===this.readEpoch(false)&&recheck.retryAt<=Date.now();
     return Boolean(!(this.readWake?.due>Date.now())&&this.root&&!this.pullLoading&&!this.rootPending()&&(this.entryRefreshing&&!this.entryAttempted||this.pulls[state]===null&&this.pullErrors[state]==null||due));
   }
   clearPullRead(state) {
@@ -37,9 +38,9 @@ export class RepositoryController {
   }
   recheckPullRead(state,failure,cx,{append=false,event=false}={}) {
     if(!actionableRead(failure))return;
-    const recheck=this.pullRechecks[state]={retryAt:Date.now()+READ_RECHECK_INTERVAL,context:this.context,epoch:this.readEpoch(),append,event};
+    const recheck=this.pullRechecks[state]={retryAt:Date.now()+READ_RECHECK_INTERVAL,context:this.context,epoch:this.readEpoch(false),append,event};
     retryRead(recheck,cx,{quiet:true,retryAt:recheck.retryAt},view=>{
-      if(this.pullRechecks[state]!==recheck||recheck.context!==this.context||recheck.epoch!==this.readEpoch()||!this.adapters.shown()||!this.online()||this.adapters.view()!==state)return;
+      if(this.pullRechecks[state]!==recheck||recheck.context!==this.context||recheck.epoch!==this.readEpoch(false)||!this.adapters.shown()||!this.online()||this.adapters.view()!==state)return;
       if(event){this.webhookDirty=true;this.adapters.flushWebhook(view);}
       else if(this.pullsDue(state))this.loadPulls(state,view,false,true,append);
     });
@@ -66,7 +67,7 @@ export class RepositoryController {
     if(moved.size&&VIEWS.some(state=>this.pages[state].hasMore))this.webhookDirty=true;
     return moved.size>0;
   }
-  readEpoch(){try{return host.shared('custom.git.presentation-generation')??0;}catch{return 0;}}
+  readEpoch(includeManual=true){if(this.adapters.readEpoch)return this.adapters.readEpoch(includeManual);try{return host.shared('custom.git.presentation-generation')??0;}catch{return 0;}}
   online(frame){if(!this.on)return true;try{return (frame?.hosts??host.machines()).some(m=>m.name===this.on&&m.layout==='ready');}catch{return false;}}
   reset({preserveRootRetry=false}={}) {
     const retryingRoot=preserveRootRetry&&this.orphanReadRetries?.has('root');
@@ -150,6 +151,7 @@ export class RepositoryController {
         this.restore(target,name);
       }
     }
+    if(this.adapters.refreshPending?.())return;
     if(this.error===ROOT_INTERRUPTED&&!this.rootRetryAuthorized)return;
     if(!this.adapters.shown()||!cwd||this.loading||this.rootReadWake?.readWake?.due>Date.now()||!this.online(frame))return;
     this.rootRetryAuthorized=false;
@@ -161,7 +163,7 @@ export class RepositoryController {
       try {
         await Promise.resolve();
         if(!current())return;
-        const top=await localRead(exec,'root',{cwd,on,current},active=>exec('git',['rev-parse','--show-toplevel'],{cwd,on,timeout:15000,read:true,current:active,sleep:ms=>view.sleep(ms)}));
+        const top=await localRead(exec,'root',{cwd,on,current},active=>exec('git',['rev-parse','--show-toplevel'],{cwd,on,timeout:15000,read:true,current:active,coalesce:!this.manualRead?.fresh,sleep:ms=>view.sleep(ms)}));
         if(!current())return;
         const abnormal=top.timed_out||top.timedOut||top.signal||top.code<0||top.code>=0x80000000;
         const root=!abnormal&&top.code===0?top.stdout.trim():null;
@@ -174,7 +176,7 @@ export class RepositoryController {
         }
         this.root=root;this.entryRootReady=Boolean(root);this.error=root?null:'Not a git repository';this.commit();
         if(root) {
-          const head=await localRead(exec,'branch',{cwd,on,current},active=>exec('git',['symbolic-ref','--quiet','--short','HEAD'],{cwd,on,timeout:15000,read:true,current:active,sleep:ms=>view.sleep(ms)})).catch(error=>{if(quietRead(error)||error?.obsolete)throw error;return null;});
+          const head=await localRead(exec,'branch',{cwd,on,current},active=>exec('git',['symbolic-ref','--quiet','--short','HEAD'],{cwd,on,timeout:15000,read:true,current:active,coalesce:!this.manualRead?.fresh,sleep:ms=>view.sleep(ms)})).catch(error=>{if(quietRead(error)||error?.obsolete)throw error;return null;});
           if(!current())return;
           if(head&&!head.timed_out&&!head.timedOut&&!head.signal&&[0,1].includes(head.code))this.branch=head.code===0?head.stdout.trim()||null:null;
           else this.error='Could not read branch; refresh to retry';
@@ -190,7 +192,7 @@ export class RepositoryController {
           this.loading=false;
           if(completed){this.rootDeferred=false;this.orphanReadRetries.delete('root');if(this.root)this.adapters.syncSelection(view,true);}
         }
-        this.commit();view.notify();
+        this.adapters.resumeRefresh?.(view);this.commit();view.notify();
       }
     });
   }

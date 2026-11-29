@@ -43,6 +43,9 @@ const BREATHE_MS = 2400;
 const LINE_FADE_MS = 140;
 // The panel's 1px border plus this padding matches Spaces' 8px outer gutter.
 const LIST_INSET = 7;
+// Halve the complete stage-to-row gap (row inset + old half-slot padding),
+// without moving the row's robot target or any shared header consumer.
+const STAGE_TRAILING_PADDING = (TRAILING.slot/2 - trailingInset(U.insetControl,LIST_INSET))/2;
 const TEXT_CACHE_LIMIT = 512;
 const STAGE_CONTROL_OFFSET = 50; // 6px inset + title/byline and their gaps.
 function find(node, id) { return node?.id === id ? node : (node?.children ?? []).map(c => find(c, id)).find(Boolean); }
@@ -67,6 +70,7 @@ export default class Changes extends View {
   repositoryOwner() {
     return this.repositoryController??=new RepositoryController({
       shown:()=>this.shown(),view:()=>this.view,
+      readEpoch:includeManual=>this.readEpoch(includeManual),refreshPending:()=>Boolean(this.refreshDemand),resumeRefresh:cx=>this.resumeRefresh(cx),
       groupReadToken:(repo,sync)=>this.groupReadToken(repo,sync),
       refreshPin:(cx,force)=>this.loadRelatedPull(cx,force),
       flushWebhook:cx=>this.flushWebhook(cx),
@@ -90,12 +94,13 @@ export default class Changes extends View {
     return this.selectionController??=new SelectionController({
       enabled:()=>sidebarPanelEnabled('changes'),shown:()=>this.shown(),
       input:frame=>this.selectionInput(frame),current:()=>this.selectionInput(undefined,false),
+      refreshPending:()=>Boolean(this.refreshDemand),resumeRefresh:cx=>this.resumeRefresh(cx),
     });
   }
   selectedTarget(frame) {return qualifySelection(location(frame),frame?.list??host.terminals());}
   selectionInput(frame,hints=true) {
     const owner=this.repositoryOwner(),target=this.selectedTarget(frame),repository=owner.repo?.name;
-    return {target,context:owner.context,repository,generation:this.readEpoch(),root:owner.root,
+    return {target,context:owner.context,repository,generation:this.readEpoch(false),epoch:this.readEpoch(),root:owner.root,
       loading:owner.loading,error:owner.error,rootPending:owner.rootPending(),branch:owner.branch,
       labelled:hints&&repository?this.agentLinks?.pullNumber?.(target.terminal,repository,frame):null,
       cached:hints&&repository?this.agentLinks?.cachedAssociation?.(target,repository,frame):null};
@@ -170,13 +175,17 @@ export default class Changes extends View {
     if(cx[CONTROLLER_CONTEXT]&&!admission)return cx;
     const base=cx[BASE_CONTEXT]??cx;
     const wrap=handler=>next=>handler(this.controllerContext(next));
+    const timerHandler=handler=>{
+      const epoch=this.readEpoch(false),context=this.context;
+      return next=>{if(this.readEpoch(false)===epoch&&this.context===context)return handler(this.controllerContext(next));};
+    };
     return {[CONTROLLER_CONTEXT]:true,[BASE_CONTEXT]:base,
       notify:()=>{if(!admission&&this.entryAdapter.started)this.entryAdapter.request(base);return base.notify?.();},
       spawn:typeof base.spawn==='function'?(handler,...options)=>base.spawn(wrap(handler),...options):undefined,
       sleep:typeof base.sleep==='function'?ms=>base.sleep(ms):undefined,
       timer:base.timer?{
-        after:(ms,handler,...options)=>base.timer.after(ms,wrap(handler),...options),
-        every:typeof base.timer.every==='function'?(ms,handler,...options)=>base.timer.every(ms,wrap(handler),...options):undefined,
+        after:(ms,handler,...options)=>base.timer.after(ms,timerHandler(handler),...options),
+        every:typeof base.timer.every==='function'?(ms,handler,...options)=>base.timer.every(ms,timerHandler(handler),...options):undefined,
       }:undefined,
     };
   }
@@ -184,7 +193,7 @@ export default class Changes extends View {
   controllerTurn(cx) {
     if(this.renderClosed)return;
     const frame=this.captureInput({live:true}),next=this.controllerContext(cx,true);
-    this.recoverReadTasks();this.syncMotionPreference(next,frame);this.syncDisclosure(next);
+    this.recoverReadTasks();this.resumeRefresh(next,false);this.syncMotionPreference(next,frame);this.syncDisclosure(next);
     if(!sidebarPanelEnabled('changes')) {
       this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();this.enrollmentPicker?.stop();this.selectionOwner().stop();
       this.rootRequest=null;this.pullRequest=null;this.loading=false;this.pullLoading=false;this.resetRepository();this.context=null;
@@ -214,7 +223,7 @@ export default class Changes extends View {
 
   captureInput({live=false}={}) {
     const frame={...(this.agentLinks?.presentationSnapshot?.()??{})};
-    frame.settings=settings();frame.epoch=this.readEpoch();frame.noticeScope=this.notices?.configuration?.().scope;
+    frame.settings=settings();frame.epoch=this.readEpoch();frame.providerEpoch=this.readEpoch(false);frame.noticeScope=this.notices?.configuration?.().scope;
     frame.providerRevisions=pluginRuntime.pluginPullRevisions?.()??null;
     const hint=placeModel.entryLocation?.(frame)??location(frame);
     const parents=new Set([hint.space,this.repositoryOwner().published?.source?.parent,this.aggregate?.context?.parent]);
@@ -228,7 +237,7 @@ export default class Changes extends View {
       frame.targets??=agentModel.agentTargets?.(frame,members?address=>members.has(address):undefined);
       if(frame.targets)frame.targetMap??=new Map(frame.targets.map(target=>[target.address,target]));
     }
-    frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([this.shown(),sidebarPanelEnabled('changes'),frame.epoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,target.app,target.pullNumber,target.git,this.selectedTarget(frame).incarnation,
+    frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([this.shown(),sidebarPanelEnabled('changes'),frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,target.app,target.pullNumber,target.git,this.selectedTarget(frame).incarnation,
       frame.hosts?.map(m=>[m.name,m.layout]),frame.targets?.map(t=>t.key),frame.groups?.map(s=>[s.id,s.machine,s.tabs?.map(t=>[t.id,t.active,t.name])]),
       frame.list?.map(t=>[t.address,t.state,t.labels?.['crew.kind'],t.labels?.['crew.pr'],t.labels?.['crew.round'],t.labels?.['crew.finding'],t.labels?.['crew.approved']])])});
     return frame;
@@ -241,7 +250,7 @@ export default class Changes extends View {
     for(const [id,saved]of aggregate?.presentations??[])memory.set(id,saved);
     if(aggregate?.context&&aggregate.published)memory.set(aggregate.context.scope,{scope:aggregate.context.scope,parent:aggregate.context.parent,machine:aggregate.context.machine,
       providerGeneration:aggregate.context.presentationGeneration??0,entries:[...aggregate.entries],published:[...aggregate.published]});
-    const validGeneration=aggregate?.presentationGeneration===undefined||aggregate.presentationGeneration===JSON.stringify([frame.epoch,aggregate.providerGeneration??0]);
+    const validGeneration=aggregate?.presentationGeneration===undefined||aggregate.presentationGeneration===JSON.stringify([frame.providerEpoch,aggregate.providerGeneration??0]);
     const validSource=source=>{
       const context=frame.pullPresentations?.[source?.parent];
       return Boolean(context?.kind==='tasks'&&context.scope===source?.scope&&(context.machine??null)===(source.machine??null)&&(context.presentationGeneration??0)===(source.providerGeneration??0));
@@ -266,7 +275,7 @@ export default class Changes extends View {
     const footerFresh=footer&&Date.now()-footer.at<LOCAL_CONTEXT_TTL;
     const selection=this.selectionOwner().published;
     const resolved=selection?.key===agentKey(selected)&&selection.resolved===selection.key&&selection.context===scope
-      &&(selection.repository??null)===(repo??null)&&selection.generation===frame.epoch;
+      &&(selection.repository??null)===(repo??null)&&selection.generation===frame.providerEpoch;
     const known=labelled!=null||Boolean(cached)||Boolean(footerFresh)||resolved||!['a1','claude-code'].includes(target.app)&&current?.context===scope&&Boolean(current.root)&&!current.work?.root&&(!current.entryVerify||current.entryRootReady);
     const association={known,number:labelled??cached?.number??(footerFresh?footer.number:resolved?selection.number:null),branch:cached?.branch??(resolved?selection.branch:current?.context===scope?current.branch:null),
       error:this.associationError(frame)};
@@ -327,7 +336,29 @@ export default class Changes extends View {
     for(const handle of this.retiredTaskHandles??[])handle.release();
   }
 
-  readEpoch() {try{return host.shared('custom.git.presentation-generation')??0;}catch{return 0;}}
+  readEpoch(includeManual=true) {let epoch=0;try{epoch=host.shared('custom.git.presentation-generation')??0;}catch{}return includeManual&&this.manualEpoch?`${epoch}:${this.manualEpoch}`:epoch;}
+
+  requestRefresh(cx) {
+    if(!this.shown())return;
+    this.manualEpoch=(this.manualEpoch??0)+1;
+    this.webhooks?.retryNow();this.notices?.retryNow();
+    if(this.context?.startsWith('tasks:')){this.aggregate?.refresh(cx);return;}
+    // Keep the native flight accounted for until it settles; repeated clicks
+    // replace one demand instead of clearing latches or spawning duplicate IO.
+    this.refreshDemand={context:this.context,epoch:this.readEpoch()};
+    this.resumeRefresh(cx);cx.notify();
+  }
+
+  resumeRefresh(cx,notify=true) {
+    const demand=this.refreshDemand;if(!demand)return;
+    if(demand.context!==this.context || demand.epoch!==this.readEpoch() || !this.shown()){this.refreshDemand=null;return;}
+    if(this.loading || this.pullLoading || this.relatedRequest || this.fallbackRequest || this.agentRequest)return;
+    this.refreshDemand=null;
+    this.rootRetryAuthorized=true;this.manualRead={remaining:1,expires:Date.now()+30000,fresh:true};this.readWake=null;this.rootReadWake=null;this.agentLinks?.invalidate?.();
+    this.relatedKey=null;this.relatedRetry=null;this.relatedAbsent=null;this.agentRetry=null;
+    if(this.entryVerify){this.entryRefreshing=true;this.entryAttempted=false;}
+    this.refresh(cx,notify);this.loadPulls(this.view,cx,true,notify);
+  }
   repositoryOnline(f) {if(!this.on)return true;try{return machinesOf(f).some(m=>m.name===this.on && m.layout==='ready');}catch{return false;}}
 
   // A restored root belongs to the cached presentation, not this destination.
@@ -347,7 +378,7 @@ export default class Changes extends View {
   restoreRepository(target,name) {this.repositoryOwner().restore(target,name);}
 
   resetRepository(options={}) {
-    this.repositoryOwner().reset(options);this.checksFallback?.stop();
+    this.repositoryOwner().reset(options);this.checksFallback?.stop();this.refreshDemand=null;
     // Geometry outlives data resets: native size callbacks are changed-only.
     this.pinMotion??=new PinSwap();this.pinMotion.cancel();
     this.agentPress=null;this.scrollMotion=null;
@@ -390,7 +421,7 @@ export default class Changes extends View {
 
   // Only the session PR is agent-specific. Never discard repository rows,
   // pagination or in-flight GitHub requests just because focus moved.
-  syncAgent(cx,force=false,frame) {this.selectionOwner().sync(this.controllerContext(cx,true),force,frame);}
+  syncAgent(cx,force=false,frame) {if(this.refreshDemand)return;this.selectionOwner().sync(this.controllerContext(cx,true),force,frame);}
 
   setView(view, cx) {
     if (!VIEWS.includes(view) || view === this.view) return;
@@ -437,6 +468,7 @@ export default class Changes extends View {
   }
 
   loadRelatedPull(cx, force=false, f) {
+    if(this.refreshDemand)return;
     cx=this.controllerContext(cx,true);this.syncDisclosure();
     const selected=agentKey(this.selectedTarget(f));
     if(this.agentResolved!==selected&&(this.agentPending===selected||this.agentFailure?.selection===selected))return;
@@ -462,7 +494,7 @@ export default class Changes extends View {
       try {
         await Promise.resolve();if(!current())return;
         cx.notify();
-        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual:this.manualRead})).get(number);
+        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)})).get(number);
         if (!current())return;
         if(result.error)throw Object.assign(new Error(result.error.stderr??result.error.message),result.error);
         this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;this.relatedReadDeferral=null;
@@ -509,7 +541,7 @@ export default class Changes extends View {
           }
         }
         if(this.pullRequest===request)this.pullLoading=false;
-        await Promise.resolve();this.flushWebhook(cx);cx.notify();
+        await Promise.resolve();this.flushWebhook(cx);this.resumeRefresh(cx);cx.notify();
       }
     });
   }
@@ -560,13 +592,13 @@ export default class Changes extends View {
   async readPendingChecks(repo,cx,current) {
     const aggregate=this.context?.startsWith('tasks:')?this.aggregate:null;
     const token=this.groupReadToken(repo.name),pin=!aggregate && token===null?this.pinNumber():null;
-    const admitted=current,epoch=this.readEpoch();current=()=>this.readEpoch()===epoch && admitted()
+    const admitted=current,epoch=this.readEpoch(),revision=aggregate?.readRevision;current=()=>this.readEpoch()===epoch && aggregate?.readRevision===revision && admitted()
       && (pin!=null?this.pinNumber()===pin:token!==null && this.groupReadToken(repo.name,true)===token);
     if(!current())return;
-    if(this.pullLoading || this.relatedRequest || aggregate?.busy)return {busy:true};
+    if(this.refreshDemand || this.pullLoading || this.relatedRequest || aggregate?.busy)return {busy:true};
     const root=this.root,on=aggregate?aggregate.context.machine:this.on;
     const request=this.fallbackRequest={},order=aggregate?aggregate.factOrder:this.factOrder,read=order.begin();
-    if(aggregate) {aggregate.rememberCounts();aggregate.fallbackBusy=true;}
+    if(aggregate) {aggregate.rememberCounts();request.repository=repo.name;aggregate.fallbackBusy=request;}
     else {this.pullLoading=true;this.pullRequest=request;}
     cx.notify();
     let retryAfter=0,rateLimited=false;
@@ -652,8 +684,8 @@ export default class Changes extends View {
       return {failed:true,rateLimited:rateLimited || error.kind==='rate',retryAt:error.retryAt,retryAfter:Math.max(retryAfter,(error.retryAt??0)-Date.now())};
     } finally {
       if(this.fallbackRequest===request)this.fallbackRequest=null;
-      if(aggregate) {aggregate.fallbackBusy=false;aggregate.pump(cx);cx.notify();}
-      else if(this.pullRequest===request) {this.pullLoading=false;this.commitRepository();this.flushWebhook(cx);cx.notify();}
+      if(aggregate) {if(aggregate.fallbackBusy===request)aggregate.fallbackBusy=false;aggregate.pump(cx);cx.notify();}
+      else if(this.pullRequest===request) {this.pullLoading=false;this.commitRepository();this.flushWebhook(cx);this.resumeRefresh(cx);cx.notify();}
     }
   }
 
@@ -692,7 +724,7 @@ export default class Changes extends View {
   // Reconnection/opening performs the same catch-up; no periodic GitHub requests.
   flushWebhook(cx) {
     this.resumeDisclosure(cx);
-    if (!this.repositoryOnline() || this.entryVerify || this.loading || this.readWake?.due>Date.now() || !this.webhookDirty || !this.repo || !this.root || this.pullLoading || !this.shown() || key() !== this.context) return;
+    if (this.refreshDemand || !this.repositoryOnline() || this.entryVerify || this.loading || this.readWake?.due>Date.now() || !this.webhookDirty || !this.repo || !this.root || this.pullLoading || !this.shown() || key() !== this.context) return;
     this.webhookDirty = false;
     if(this.groupReadToken(this.repo.name)===null) {this.loadRelatedPull(cx,true);return;}
     // A cold event must populate the first page, not release errors on counts alone.
@@ -708,7 +740,7 @@ export default class Changes extends View {
         cx.notify();
         const gh=async args=>{
           if(!current())throw Error('Obsolete request');
-          const r=await repositoryRead(exec,args,repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead});
+          const r=await repositoryRead(exec,args,repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
           if(!current())throw Error('Obsolete request');
           if(r.code!==0 || r.timed_out || r.timedOut || r.signal)throw Object.assign(new Error(),await repositoryFailure(exec,r,repo.name,{cwd:root,on}));
           return r.stdout;
@@ -719,7 +751,7 @@ export default class Changes extends View {
           const depth=Math.max(1,this.pullDepth[state]??0,Math.ceil(this.pulls[state].length/PR_PAGE_SIZE));
           let after=null,page,rows=[];
           for(let i=0;i<depth;i++) {
-            page=await readPullPage(exec,state,repo.name,after,{cwd:root,on,timeout:30000,current,manual:this.manualRead});
+            page=await readPullPage(exec,state,repo.name,after,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
             rows.push(...page.rows);
             if(!page.hasMore || page.cursor===after)break;
             after=page.cursor;
@@ -728,13 +760,13 @@ export default class Changes extends View {
           updates[state]={rows,page};
         }
         const missing=previousRows.filter(pr=>['open','draft'].includes(pr.state) && updates.open && !updates.open.rows.some(row=>row.number===pr.number));
-        const transitions=missing.length?await readTargetPulls(exec,missing.map(pr=>pr.number),repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead}):new Map();
+        const transitions=missing.length?await readTargetPulls(exec,missing.map(pr=>pr.number),repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)}):new Map();
         for(const value of transitions.values())if(value.error)throw Object.assign(new Error(),value.error);
         const number=this.agentPull ?? location().pullNumber;
         let related=number?transitions.get(number)?.row:null;
         related??=number ? Object.values(updates).flatMap(u=>u.rows).find(pr=>pr.number===number) : null;
         if(number && !related) {
-          const value=(await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead})).get(number);
+          const value=(await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)})).get(number);
           if(value.error)throw Object.assign(new Error(),value.error);
           related=value.row;
         }
@@ -760,7 +792,7 @@ export default class Changes extends View {
       } }
       finally {
         if(this.pullRequest===request)this.pullLoading=false;
-        this.flushWebhook(cx);cx.notify();
+        this.flushWebhook(cx);this.resumeRefresh(cx);cx.notify();
       }
     });
   }
@@ -860,7 +892,11 @@ export default class Changes extends View {
   }
 
   disclosureToken(repo) {
-    const name=repo.toLowerCase(),folded=Boolean(this.foldedRepositories?.has(name));
+    const name=repo.toLowerCase();
+    // First discover real sections/counts, then enforce remembered folding.
+    // Task bootstrap is owned by AggregatePulls, independently of folder state.
+    const bootstrap=!this.context?.startsWith('tasks:') && this.repo?.name?.toLowerCase()===name && VIEWS.every(state=>this.pulls?.[state]===null);
+    const folded=Boolean(this.foldedRepositories?.has(name)) && !bootstrap;
     this.disclosureReads??=new Map();
     let state=this.disclosureReads.get(name);
     if(!state || state.folded!==folded) {
@@ -897,16 +933,18 @@ export default class Changes extends View {
     if(this.foldedRepositories?.sync?.())this.invalidateDisclosure();
   }
 
-  disclosureButton(t) {
+  disclosureButton(t,f) {
     const collapsed=Boolean(this.foldedRepositories?.collapsed);
+    const cold=frame=>this.context?.startsWith('tasks:')?this.aggregateCold():this.pullFeedback([],frame).cold;
+    const available=!cold(f);
     const activate=cx=>{
-      if(!this.shown())return;
+      if(!this.shown() || cold())return;
       this.foldedRepositories.toggleAll();
       this.invalidateDisclosure(cx);cx.notify();
     };
     return iconButton(t,{id:'git-disclosure',icon:`mods/custom-changes/${collapsed?'sections-collapsed':'sections-expanded'}.svg`,
-      label:`${collapsed?'Expand':'Collapse'} all repository sections`,onClick:(_event,cx)=>activate(cx)})
-      .tab_index(0).focus(s=>s.bg(subtleActionFill(t)))
+      label:`${collapsed?'Expand':'Collapse'} all repository sections`,available,onClick:(_event,cx)=>activate(cx)})
+      .tab_index(available?0:-1).focus(s=>s.bg(subtleActionFill(t)))
       .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();activate(cx);}});
   }
 
@@ -1286,12 +1324,12 @@ export default class Changes extends View {
           .child(div().flex_none().whitespace_nowrap().underline().child(pr.checks.label));
       }}] : []),
       ...(pr.review ? [{kind:'review', measureKey:`${pr.review}\0${this.stageBoxWidth()}`,  scopedTooltip:true, render:(_short, probe) => this.verdictChip(t,pr,groupId('review',probe),presentation.review,!ghost&&!probe,probe,rowContext)}] : []),
-      ...(labels.length ? [{kind:'labels', trailing:true, scopedTooltip:Boolean(stage), tooltip:labelNames, omitted:presentation.omittedLabels, measureKey:`${presentation.labelKey}\0${this.stageBoxWidth()}`,  render:(_short, probe, tooltip) => h_flex().id(groupId('labels', probe)).min_w(0).pr(TRAILING.slot/2).gap(4).items_center().justify_end().overflow_hidden()
+      ...(labels.length ? [{kind:'labels', trailing:true, scopedTooltip:Boolean(stage), tooltip:labelNames, omitted:presentation.omittedLabels, measureKey:`${presentation.labelKey}\0${this.stageBoxWidth()}`,  render:(_short, probe, tooltip) => h_flex().id(groupId('labels', probe)).min_w(0).pr(stage?STAGE_TRAILING_PADDING:TRAILING.slot/2).gap(4).items_center().justify_end().overflow_hidden()
         .children(labels.map((label,index)=>label.stage?this.stageChip(t,pr,!ghost&&!probe,probe,stage):this.labelPill(t,label,`${groupId('label',probe)}-${index}`)
           .when(Boolean(stage&&!probe&&tooltip),el=>el.tooltip(stage.round>99?`${stage.label.name}\n${tooltip}`:tooltip))))}] : []),
     ], ['review', 'labels'],rowContext);
     // Targets end on the shared rail; half-slot label-group padding puts
-    // the stage's right edge on that rail's icon centre instead.
+    // unmanaged label edge on its icon centre. Stages use the local half-gap.
     return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(trailingInset(U.insetControl,LIST_INSET)).py(6).gap(U.gap).items_start().rounded(U.radius)
       .when(!ghost, el => el.cursor_pointer().role('button').accessibility_label(presentation.accessibility)
         .hover(s => s.bg(t.hover)).on_click(() => this.openPull(pr))
@@ -1911,15 +1949,15 @@ export default class Changes extends View {
         .on_hover((hovered,view)=>{this.headerHovered=hovered;view.notify();})
         .child(sidebarTitle(t,'changes','git-title'))
         .child(reveal(headerTools(h_flex()).id('git-actions').bg(t.surface),this.headerHovered)
-          .child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:catchingUp||aggregate.busy,animate:false,
+          .child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:catchingUp||aggregate.busy,animate:false,interruptible:!catchingUp,
             owner:this,scope:this.context,enabled:this.headerHovered,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,color:t.dim,hover:subtleActionFill(t),
-            onClick:(_e,view)=>{if(aggregate.context?.scope===scope && !aggregate.busy) {this.webhooks?.retryNow();this.notices?.retryNow();aggregate.refresh(view);}}}))
+            onClick:(_e,view)=>{if(aggregate.context?.scope===scope)this.requestRefresh(view);}}))
           .child(panelPin(t,{id:'git-pin',enabled:this.headerHovered}))
           .child(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}))))
       .child(h_flex().id('git-views').h(40).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
         .child(this.segment(t,'git-view-open','Open',this.view==='open',view=>this.setView('open',view)))
         .child(this.segment(t,'git-view-closed','Closed',this.view==='closed',view=>this.setView('closed',view)))
-        .child(div().flex_1()).child(this.disclosureButton(t)))
+        .child(div().flex_1()).child(this.disclosureButton(t,this.agentPresentation)))
       .when(cold,el=>el.child(div().id('git-task-waiting').flex_none().pt(4).px(LIST_INSET)
         .child(this.loadingMessage(t,sections.length?'git-task-loading':'git-task-empty')
           .when(aggregate.context.stale,message=>message.tooltip(verificationHint)))))
@@ -2025,16 +2063,11 @@ export default class Changes extends View {
         .child(sidebarTitle(t, 'changes', 'git-title'))
         .child(div().flex_1())
         .child(reveal(headerTools(h_flex()).id('git-actions').bg(t.surface), this.headerHovered)
-          .when(entry?entry.refresh.visible:Boolean(this.root||this.repo?.name||rootRetryable),el=>el.child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy,animate:false,owner:this,scope:entry?.context??this.context,
+          .when(entry?entry.refresh.visible:Boolean(this.root||this.repo?.name||rootRetryable),el=>el.child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy,animate:false,interruptible:!entry.catchingUp,owner:this,scope:entry?.context??this.context,
             enabled: this.headerHovered && Boolean(this.root || rootRetryable), size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius, color: t.dim, hover: subtleActionFill(t),
             onClick: (_e, cx) => {
-              if ((!this.root && !rootRetryable) || this.loading || this.pullLoading) return;
-              this.webhooks?.retryNow();this.notices?.retryNow();
-              this.rootRetryAuthorized=true;this.manualRead={remaining:1,expires:Date.now()+30000};this.readWake=null;this.rootReadWake=null;this.agentLinks?.invalidate?.();
-              this.relatedKey=null;this.relatedRetry=null;this.relatedAbsent=null;this.agentRetry=null;
-              // Keep demand queued while root verification blocks the read.
-              if(this.entryVerify){this.entryRefreshing=true;this.entryAttempted=false;}
-              this.refresh(cx); this.loadPulls(this.view, cx, true);
+              if (!this.root && !rootRetryable) return;
+              this.requestRefresh(cx);
             } })))
           .child(panelPin(t,{id:'git-pin',enabled:this.headerHovered}))
           .child(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: this.headerHovered, onClick: () => changePanel({open:false}) }))))
@@ -2042,7 +2075,7 @@ export default class Changes extends View {
       .child(h_flex().id('git-views').h(40).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
         .child(this.segment(t, 'git-view-open', 'Open', this.view === 'open', cx => this.setView('open', cx)))
         .child(this.segment(t, 'git-view-closed', 'Closed', this.view === 'closed', cx => this.setView('closed', cx)))
-        .child(div().flex_1()).child(this.disclosureButton(t)))
+        .child(div().flex_1()).child(this.disclosureButton(t,f)))
       .child(this.renderPulls(t,f,entry))
       .when(Boolean(notice), el => el.child(this.liveCIInfo(t,notice)))
       .when(this.syncLoadingLine(loading,cx,cold), el => el.child(this.loadingLine(t,cx))));
