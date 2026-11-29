@@ -2,8 +2,8 @@
 
 ## 1. Reset choices show readable known and unknown type labels without changing consent identity
 
-- [ ] 1.1 Add the choice-label formatter in the Usage model projection: Included overage reset for the observed raw name, established known labels, and underscore-free sentence-case unknown fallback; model tests assert outputs, missing-name handling and unchanged selection keys.
-- [ ] 1.2 Keep provider reports, resetTypes facts and applicability unchanged; focused model/automatic-reset fixtures prove no new type, selection or eligible spend is inferred by formatting.
+- [x] 1.1 Add the choice-label formatter in the Usage model projection: Included overage reset for the observed raw name, established known labels, and underscore-free sentence-case unknown fallback; model tests assert outputs, missing-name handling and unchanged selection keys.
+- [x] 1.2 Keep provider reports, resetTypes facts and applicability unchanged; focused model/automatic-reset fixtures prove no new type, selection or eligible spend is inferred by formatting.
 
 ## 2. Provider accounts and native reset checkboxes use the standard nested Settings hierarchy
 

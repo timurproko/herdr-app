@@ -27,10 +27,17 @@ export function resetTypes(entry) {
   }
   return [...types.values()];
 }
+// Display only: never rewrite provider facts or the semantic consent key.
+export function resetChoiceLabel(name) {
+  const words=typeof name==='string'?name.replace(/_/g,' ').replace(/\s+/g,' ').trim().toLowerCase():'';
+  const known={'full reset':'Full reset','limit reset':'Limit reset','fable reset':'Fable reset',
+    'overage included reset':'Included overage reset','included overage reset':'Included overage reset'};
+  return known[words]??(words?words[0].toUpperCase()+words.slice(1):'Reset');
+}
 export function resetChoiceGroups(reports) {
   return ['claude','codex'].flatMap(provider=>{
     const accounts=(reports??[]).filter(e=>e.sourceId===provider&&e.report?.status==='available').flatMap(entry=>{
-      const options=resetTypes(entry).map(type=>({key:type.key,label:type.label}));
+      const options=resetTypes(entry).map(type=>({key:type.key,label:resetChoiceLabel(type.label)}));
       return options.length?[{id:entry.id,label:entry.account?.email??entry.account?.label??entry.account.id,options}]:[];
     });
     return accounts.length?[{id:provider,label:provider==='claude'?'Claude':'Codex',groups:accounts}]:[];
