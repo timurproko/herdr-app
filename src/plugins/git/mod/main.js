@@ -645,7 +645,7 @@ export default class Changes extends View {
     if(this.pullLoading || this.relatedRequest || aggregate?.busy)return {busy:true};
     const root=this.root,on=aggregate?aggregate.context.machine:this.on;
     const request=this.fallbackRequest={},order=aggregate?aggregate.factOrder:this.factOrder,read=order.begin();
-    if(aggregate) {aggregate.rememberCounts();aggregate.fallbackBusy=true;}
+    if(aggregate) {aggregate.rememberCounts();request.repository=repo.name;aggregate.fallbackBusy=request;}
     else {this.pullLoading=true;this.pullRequest=request;}
     cx.notify();
     let retryAfter=0,rateLimited=false;
@@ -731,7 +731,7 @@ export default class Changes extends View {
       return {failed:true,rateLimited:rateLimited || error.kind==='rate',retryAt:error.retryAt,retryAfter:Math.max(retryAfter,(error.retryAt??0)-Date.now())};
     } finally {
       if(this.fallbackRequest===request)this.fallbackRequest=null;
-      if(aggregate) {aggregate.fallbackBusy=false;aggregate.pump(cx);cx.notify();}
+      if(aggregate) {if(aggregate.fallbackBusy===request)aggregate.fallbackBusy=false;aggregate.pump(cx);cx.notify();}
       else if(this.pullRequest===request) {this.pullLoading=false;this.commitRepository();this.flushWebhook(cx);cx.notify();}
     }
   }
@@ -940,7 +940,11 @@ export default class Changes extends View {
   }
 
   disclosureToken(repo) {
-    const name=repo.toLowerCase(),folded=Boolean(this.foldedRepositories?.has(name));
+    const name=repo.toLowerCase();
+    // First discover real sections/counts, then enforce remembered folding.
+    // Task bootstrap is owned by AggregatePulls, independently of folder state.
+    const bootstrap=!this.context?.startsWith('tasks:') && this.repo?.name?.toLowerCase()===name && VIEWS.every(state=>this.pulls?.[state]===null);
+    const folded=Boolean(this.foldedRepositories?.has(name)) && !bootstrap;
     this.disclosureReads??=new Map();
     let state=this.disclosureReads.get(name);
     if(!state || state.folded!==folded) {
@@ -979,14 +983,15 @@ export default class Changes extends View {
 
   disclosureButton(t) {
     const collapsed=Boolean(this.foldedRepositories?.collapsed);
+    const cold=()=>this.context?.startsWith('tasks:')?this.aggregateCold():this.pullFeedback([]).cold;
     const activate=cx=>{
-      if(!this.shown())return;
+      if(!this.shown() || cold())return;
       this.foldedRepositories.toggleAll();
       this.invalidateDisclosure(cx);cx.notify();
     };
     return iconButton(t,{id:'git-disclosure',icon:`mods/custom-changes/${collapsed?'sections-collapsed':'sections-expanded'}.svg`,
-      label:`${collapsed?'Expand':'Collapse'} all repository sections`,onClick:(_event,cx)=>activate(cx)})
-      .tab_index(0).focus(s=>s.bg(subtleActionFill(t)))
+      label:`${collapsed?'Expand':'Collapse'} all repository sections`,available:!cold(),onClick:(_event,cx)=>activate(cx)})
+      .tab_index(cold()?-1:0).focus(s=>s.bg(subtleActionFill(t)))
       .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();activate(cx);}});
   }
 

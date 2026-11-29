@@ -9,6 +9,13 @@ and asserts the expanded publication and busy latch settle without that reply.
 It also covers mutable facts, new/merged membership and prompt unfolding. This is
 synthetic controller/render proof, not native pixels or a live GitHub session.
 
+`node --experimental-vm-modules tests/git-panel-bootstrap.test.mjs` covers saved
+all-collapsed/mixed ordinary and coordinator startup, disabled pointer/keyboard
+bulk disclosure, real header/count publication, transient/actionable retry recovery,
+abandoned native Tasks and hidden/disabled retirement. Old cold no-read assertions
+in `git-quiet-collapsed` and `git-loading-line` now assert bounded bootstrap instead;
+initialized collapsed-group and selected-pin quieting assertions remain.
+
 ## Transient Git reads and sanitized notices
 
 Run `node --experimental-vm-modules tests/git-transient-reads.test.mjs`,

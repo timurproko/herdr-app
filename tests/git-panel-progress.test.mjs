@@ -7,7 +7,7 @@ const raw=(number,repo='owner/repo',state='OPEN')=>({number,title:`PR ${number}`
   headRefName:`branch-${number}`,headRefOid:`sha-${number}`,body:'- [ ] task',labels:{nodes:[{name:'🤖 Build',color:'123456'}]},
   commits:{nodes:[{commit:{statusCheckRollup:{state:'PENDING',contexts:{nodes:[{name:'CI',status:'IN_PROGRESS'}],pageInfo:{hasNextPage:false}}}}}]}});
 async function fixture({collapsed=false,coordinator=true}={}) {
-  let now=Date.now(),shown=true,enabled=true,hold;
+  let now=Date.now(),shown=true,enabled=true,hold,failure;
   const store=new Map(),storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)};
   const folds=new RepositoryDisclosure(storage);if(collapsed)folds.toggleAll();
   const data=new Map([[1,raw(1)],[101,raw(101,'other/repo')]]),calls=[],jobs=[],timers=[],tasks=[];
@@ -16,10 +16,11 @@ async function fixture({collapsed=false,coordinator=true}={}) {
   let webhook;
   const h=await rowHarness({globals:{localStorage:storage,Date:class extends Date{static now(){return now;}}},
     host:{shared:()=>0,setShared(){},spaces:()=>[],machines:()=>[],exec:async(command,args,options)=>{
-      if(command==='git')return {code:0,stdout:args[0]==='rev-parse'?'/repo':'branch-1'};
+      if(command==='git')return {code:0,stdout:args[0]==='rev-parse'?'/repo':'main'};
       const repo=options.env?.GH_REPO??'owner/repo',query=args.find(a=>a.startsWith('query='))??'';
       calls.push({repo,query,args});
       if(hold?.when({repo,query,args})){const gate=hold;hold=null;await new Promise(resolve=>gate.release=resolve);}
+      if(failure)return failure;
       if(args[0]==='repo')return {code:0,stdout:JSON.stringify({nameWithOwner:repo})};
       const values=[...data.values()].filter(pr=>pr.url.includes(`/${repo}/`));
       const repository={open:{totalCount:values.filter(pr=>pr.state==='OPEN').length},closed:{totalCount:values.filter(pr=>pr.state!=='OPEN').length}};
@@ -41,7 +42,7 @@ async function fixture({collapsed=false,coordinator=true}={}) {
   const render=()=>h.render(()=>p.renderPanel(cx));
   const advance=async ms=>{now+=ms;const due=timers.filter(timer=>!timer.cancelled&&timer.at<=now);for(const timer of due){timer.cancelled=true;timer.fn(cx);}await drain();};
   const fold=repo=>{folds.toggle(repo);p.invalidateDisclosure(cx);};
-  return {...h,p,cx,data,calls,folds,tasks,timers,context,links,render,drain,advance,fold,hold:when=>hold={when},event:repo=>webhook.onChange({repository:repo},cx),setShown:value=>shown=value,setEnabled:value=>enabled=value};
+  return {...h,p,cx,data,calls,folds,tasks,timers,context,links,render,drain,advance,fold,hold:when=>hold={when},event:repo=>webhook.onChange({repository:repo},cx),setFailure:value=>failure=value,setShown:value=>shown=value,setEnabled:value=>enabled=value};
 }
 
 // Exercise the actual shown coordinator lifecycle, not only aggregate.pump.
@@ -81,5 +82,17 @@ console.log('PASS shown mixed-fold coordinator timer/event/manual progress and n
   assert.equal(p.aggregate.presentationRows('open').find(pr=>pr.number===101).tasks.done,0,'Folded late response cannot replace its snapshot');
 }
 console.log('PASS collapsing an in-flight repository retires its publication/safety gate without cancelling expanded work');
+
+{
+  const f=await fixture(),{p,cx,data}=f;f.render();await f.drain();f.render();await f.drain();
+  const gate=f.hold(call=>call.repo==='other/repo');
+  const pending=p.readPendingChecks({name:'other/repo',rows:p.aggregate.presentationRows('open').filter(pr=>pr.repo==='other/repo')},cx,()=>true);
+  for(let i=0;i<100&&!gate.release;i++)await Promise.resolve();assert.ok(gate.release);
+  f.fold('other/repo');data.set(1,{...raw(1),body:'- [x] task'});f.event('owner/repo');
+  for(let i=0;i<200;i++)await Promise.resolve();
+  assert.equal(p.aggregate.presentationRows('open').find(pr=>pr.number===1).tasks.done,1,'Folded safety lease also cannot hold expanded progress');
+  assert.equal(p.aggregate.busy,false);gate.release();await pending;await f.drain();
+}
+console.log('PASS folding a dispatched safety read releases only its logical busy lease');
 
 export {fixture,raw};

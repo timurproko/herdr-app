@@ -47,7 +47,9 @@ function rememberMissing(entry) {
   }
 }
 export class AggregatePulls {
-  constructor({shown,onUpdate,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.readToken=readToken;this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.stagePresentations=new Map();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
+  // Cold scopes admit bounded first reads before saved folds. Failures keep
+  // bootstrap admission for their normal retry; successful facts end it once.
+  constructor({shown,onUpdate,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.bootstrap=true;this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.stagePresentations=new Map();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
   currentContext({presentation = false,space} = {}) {
     const source=location(), held=source.git;
     if(space===undefined)space=source.space;
@@ -87,16 +89,16 @@ export class AggregatePulls {
     if(context?.scope!==previous?.scope || !compatible) {
       if(previous && compatible && sidebarPanelEnabled('changes') && (context || location(snapshot).space!==previous.parent))this.rememberPresentation();
       else if(previous && !context)this.presentations.delete(previous.scope);
-      this.contextSince=Date.now();this.readWake=null;this.manualRead=null;this.serial++;this.factOrder.reset();this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();this.lastCounts=null;this.returning=false;this.published=null;
+      this.contextSince=Date.now();this.readWake=null;this.manualRead=null;this.serial++;this.factOrder.reset();this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();this.lastCounts=null;this.returning=false;this.published=null;this.bootstrap=true;this.fallbackBusy=false;
       if(context && !context.stale && context.parent)for(const [scope,saved]of this.presentations)if(scope!==context.scope && saved.parent===context.parent && saved.machine===context.machine)this.presentations.delete(scope);
       const saved=context && this.presentations.get(context.scope);
-      if(saved){this.returning=true;this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link},dirty:true}]));this.lastCounts=saved.lastCounts;this.frozen=new Map(saved.frozen??[]);this.published=saved.published?new Map(saved.published):null;this.presentations.delete(context.scope);}
+      if(saved){this.bootstrap=saved.bootstrap??!saved.published;this.returning=true;this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link},dirty:true}]));this.lastCounts=saved.lastCounts;this.frozen=new Map(saved.frozen??[]);this.published=saved.published?new Map(saved.published):null;this.presentations.delete(context.scope);}
     }
     if(!sidebarPanelEnabled('changes'))this.presentations.clear();
     this.context=context;
     if(!context) return false;
     if(context.stale) {
-      if(!previous?.stale) {this.serial++;this.factOrder.reset();this.pending.clear();this.diagnostics.clear();for(const entry of this.entries.values())entry.dirty=true;}
+      if(!previous?.stale) {this.serial++;this.factOrder.reset();this.fallbackBusy=false;this.pending.clear();this.diagnostics.clear();for(const entry of this.entries.values())entry.dirty=true;}
       // Retain only already-loaded same-home rows. Empty stale links are not
       // an authoritative deletion, nor permission to read or navigate.
       return true;
@@ -118,7 +120,7 @@ export class AggregatePulls {
       }
     }
     this.reconcileDisclosure();this.rememberCounts();
-    if(!this.shown()) {this.serial++;this.factOrder.reset();this.pending.clear();this.diagnostics.clear();for(const e of this.entries.values())e.dirty=true;}
+    if(!this.shown()) {this.serial++;this.factOrder.reset();this.fallbackBusy=false;this.pending.clear();this.diagnostics.clear();for(const e of this.entries.values())e.dirty=true;}
     else this.pump(cx,snapshot);
     return true;
   }
@@ -127,9 +129,9 @@ export class AggregatePulls {
     this.rememberCounts();
     const entries=[...this.entries].map(([key,e])=>[key,{...e,link:{...e.link},dirty:true}]);
     this.presentations.delete(this.context.scope);
-    this.presentations.set(this.context.scope,{scope:this.context.scope,providerGeneration:this.context.presentationGeneration??0,entries,frozen:[...this.frozen],published:this.published?[...this.published]:null,lastCounts:this.lastCounts?new Map(this.lastCounts):null,parent:this.context.parent,machine:this.context.machine});
+    this.presentations.set(this.context.scope,{scope:this.context.scope,bootstrap:this.bootstrap,providerGeneration:this.context.presentationGeneration??0,entries,frozen:[...this.frozen],published:this.published?[...this.published]:null,lastCounts:this.lastCounts?new Map(this.lastCounts):null,parent:this.context.parent,machine:this.context.machine});
   }
-  stop() {this.presentations.clear();this.stagePresentations.clear();this.published=null;this.returning=false;this.lastCounts=null;this.serial++;this.factOrder.reset();this.context=null;this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();}
+  stop() {this.presentations.clear();this.stagePresentations.clear();this.published=null;this.returning=false;this.lastCounts=null;this.fallbackBusy=false;this.serial++;this.factOrder.reset();this.context=null;this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();}
   readable(entry) {return this.readToken(entry.link.repo)!==null;}
   get deferredUnknown() {return [...this.entries.values()].some(e=>this.unresolved(e) && !this.readable(e));}
   reconcileDisclosure() {
@@ -148,6 +150,7 @@ export class AggregatePulls {
       const entry=this.entries.get(key);
       if(!entry || !this.readable(entry))this.pending.delete(key);
     }
+    if(this.fallbackBusy?.repository && this.readToken(this.fallbackBusy.repository)===null)this.fallbackBusy=false;
     if(opening.size)for(const entry of this.entries.values())if(opening.has(entry.link.repo))entry.dirty=true;
     // Same bounds as retained repository identities and PR presentation memory.
     for(const [repo,rows]of this.frozen)if(!rows.size && !repositories.has(repo))this.frozen.delete(repo);
@@ -219,7 +222,7 @@ export class AggregatePulls {
   rememberCounts() {
     if(!this.publicationPending && !this.waiting) {
       this.publication.commit(new Map([...this.sectionEntries()].map(([key,e])=>[key,{...e,link:{...e.link}}])));
-      if(!this.countsLoading)this.lastCounts=new Map(this.published);
+      if(!this.countsLoading){this.lastCounts=new Map(this.published);this.bootstrap=false;this.reconcileDisclosure();}
     }
   }
   counts() {
@@ -235,6 +238,12 @@ export class AggregatePulls {
   invalidate(repository=null) {this.rememberCounts();this.diagnostics.clear();for(const e of this.entries.values())if((!repository || e.link.repo===repository.toLowerCase()) && !finalPull(e.pr))e.dirty=true;}
   refresh(cx) {pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true});this.manualRead={remaining:1,expires:Date.now()+30000};this.readWake=null;this.invalidate();this.pump(cx);}
   pump(cx,snapshot) {
+    // A native deadline can abandon JS finally. Retire completed task leases
+    // with actionable feedback, never a cold Loading state without live work.
+    for(const [key,token]of this.pending)if(token.task?.is_done?.()) {
+      this.pending.delete(key);const entry=this.entries.get(key);
+      if(entry){entry.dirty=false;entry.error={kind:'read',message:'Pull request read interrupted; refresh to retry'};}
+    }
     this.reconcileDisclosure();
     if(this.fallbackBusy)return;
     // A frame may project demand once; the spawned read always revalidates
@@ -277,7 +286,7 @@ export class AggregatePulls {
       const admitted=(entry,latest)=>latest && live() && this.pending.get(entry.link.key)===token && this.entries.get(entry.link.key)===entry
         && latest.links.some(l=>taskPullLink(l.url)?.key===entry.link.key);
       const member=entry=>admitted(entry,liveContext());
-      cx.spawn(async view=>{
+      token.task=cx.spawn(async view=>{
         let updated=false;
         const failed=async(entry,error)=>{
           if(!member(entry))return;

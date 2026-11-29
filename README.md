@@ -500,9 +500,11 @@ resolved selected-agent PR is refreshed through targeted reads and existing safe
 cadence. Explicit PR/footer links and cached branch matches can select it without
 listing the collapsed repository; a cold branch-only match waits for expansion.
 Expanding refreshes that repository at once and respects existing pagination and
-reveal limits rather than fetching or mounting every PR. After a restart, saved folds
-apply before the first read: a collapsed repository with no PR data from this session
-shows no header, count, Loading or empty message until it is expanded.
+reveal limits rather than fetching or mounting every PR. After a restart, Git completes its bounded first discovery/read before saved folds
+gate refreshes. Bulk disclosure is disabled during that first Loading; real headers
+and counts then appear with the remembered folds applied. Quiet failures retain a
+scheduled retry, and actionable failures expose recovery instead of idle Loading.
+Folded sections return to quiet admission after bootstrap; expanding loads promptly.
 
 Entering a worker space immediately reuses its exact machine/repository's cached
 section, including data already loaded by the coordinator. Returning to the

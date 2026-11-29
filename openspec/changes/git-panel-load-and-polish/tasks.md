@@ -8,10 +8,10 @@
 
 ## 2. Cold startup establishes sections before applying saved folds
 
-- [ ] 2.1 Add failing ordinary/coordinator cold-start cases with saved-all-collapsed and mixed exceptions; assert initial reads start, pointer/keyboard bulk disclosure is disabled during Loading and real section headers/counts appear before normal quiet folding takes effect.
-- [ ] 2.2 Implement scope-qualified bounded bootstrap readiness and coherent saved-fold publication without rewriting stored disclosure or weakening shown/online/verified/enable/admission guards; assert warm restored content does not incur a new cold bootstrap.
-- [ ] 2.3 Add the lifecycle invariant that body Loading always has active read/verification work or an eligible scheduled retry, including quiet refusal, failure, supersession, interrupted tasks and context retirement; assert terminal failures offer existing actionable recovery.
-- [ ] 2.4 Update prior saved-fold startup expectations and README/architecture/testing guidance, run targeted cold-loading/disclosure and quiet-collapse fixtures, then commit and push the first two fixes before starting refresh or spacing work.
+- [x] 2.1 Add failing ordinary/coordinator cold-start cases with saved-all-collapsed and mixed exceptions; assert initial reads start, pointer/keyboard bulk disclosure is disabled during Loading and real section headers/counts appear before normal quiet folding takes effect.
+- [x] 2.2 Implement scope-qualified bounded bootstrap readiness and coherent saved-fold publication without rewriting stored disclosure or weakening shown/online/verified/enable/admission guards; assert warm restored content does not incur a new cold bootstrap.
+- [x] 2.3 Add the lifecycle invariant that body Loading always has active read/verification work or an eligible scheduled retry, including quiet refusal, failure, supersession, interrupted tasks and context retirement; assert terminal failures offer existing actionable recovery.
+- [x] 2.4 Update prior saved-fold startup expectations and README/architecture/testing guidance, run targeted cold-loading/disclosure and quiet-collapse fixtures, then commit and push the first two fixes before starting refresh or spacing work.
 
 ## 3. Busy Git Refresh requests one fresh replacement
 

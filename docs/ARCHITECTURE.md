@@ -460,9 +460,14 @@ Crew/host-document writes. Collapsing starts no group list, targeted PR, count-o
 or detail work; already-dispatched requests cannot start follow-ups or publish
 into the folded snapshot. Expanding (chevron, bulk toggle or another view's save)
 schedules the normal eligible bounded refresh at once in the shown context only.
-Startup and panel recreation restore saved disclosure before first read admission;
-PR snapshots are not persisted, so cold collapsed repositories render no invented
-header/count, perpetual Loading or authoritative empty result.
+Startup and panel recreation remember disclosure but bypass its read gate for the
+normal bounded cold bootstrap. Bulk disclosure stays disabled during first Loading;
+real sections/counts replace Loading with saved folds already applied. No PR facts
+are persisted or invented. An ordinary first page or complete coordinator first
+facts end bootstrap admission; failed initial facts retain existing guarded retry
+admission. Compatible warm snapshots retain readiness rather than bootstrapping
+again. Completed native aggregate Tasks that skipped finally retire their pending
+leases with actionable Refresh feedback, never a permanent cold busy latch.
 Repository-scoped epochs reject collapse-expand races without retiring unrelated
 repositories. Folding also removes that group's pending logical leases immediately:
 an already-dispatched native request retains its shared capacity reservation until
