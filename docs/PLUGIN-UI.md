@@ -432,7 +432,9 @@ A page toggle can declare `checkboxGroups: {title, groups(machine), selected(mac
 set(machine, key, on, cx)}`. While on, the shared renderer shows an initially open
 collapsible panel beneath the row, using the existing panel and native checkboxes.
 `groups` returns `[{id,label,groups:[{id,label,options:[{key,label}]}]}]`;
-`selected` returns checked keys. The renderer rechecks machine, toggle, page
+`selected` returns checked keys. Each account nests one shared Settings gutter beneath
+its provider; its native checkbox rows nest one further gutter beneath the account.
+The renderer rechecks machine, toggle, page
 availability and current option membership before calling `set`. No plugin draws
 its own checkbox markup. Folding is view-local and machine-qualified.
 

@@ -7,8 +7,8 @@
 
 ## 2. Provider accounts and native reset checkboxes use the standard nested Settings hierarchy
 
-- [ ] 2.1 Update the generic checkbox-group renderer to nest accounts one shared Settings inset beneath providers and checkboxes one further inset; tree/style assertions cover multiple Claude and Codex accounts and duplicate credits of one type.
-- [ ] 2.2 Retain native checkbox on_change and captured-machine, plugin-enabled and inventory guards; focused Usage renderer fixtures cover unchanged selections and rejected stale callbacks, and docs/PLUGIN-UI.md describes the generic nesting.
+- [x] 2.1 Update the generic checkbox-group renderer to nest accounts one shared Settings inset beneath providers and checkboxes one further inset; tree/style assertions cover multiple Claude and Codex accounts and duplicate credits of one type.
+- [x] 2.2 Retain native checkbox on_change and captured-machine, plugin-enabled and inventory guards; focused Usage renderer fixtures cover unchanged selections and rejected stale callbacks, and docs/PLUGIN-UI.md describes the generic nesting.
 
 ## 3. Automatic reset owns one accessible expandable row with preserved machine-local behavior
 

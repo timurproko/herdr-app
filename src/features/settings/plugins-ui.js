@@ -1061,11 +1061,11 @@ export function pluginPage(owner, t, page) {
           .bg(selected.includes(option.key)?t.solid:'#00000000').flex().items_center().justify_center()
           .when(selected.includes(option.key),e=>e.child(svg(I('check')).size(10).text_color(t.solid_foreground))))
         .child(div().child(option.label));
-      const contents=()=>v_flex().gap(10).children(groups.map(group=>v_flex().gap(6)
+      const contents=()=>v_flex().gap(10).children(groups.map(group=>v_flex().id(`${id}-group-${group.id}`).gap(6)
         .child(div().text_size(U.font).child(group.label))
-        .children(group.groups.map(account=>v_flex().gap(4)
+        .children(group.groups.map(account=>v_flex().id(`${id}-account-${account.id}`).pl(U.gutter).gap(4)
           .child(div().text_size(U.meta).text_color(t.muted).child(account.label))
-          .children(account.options.map(check))))));
+          .child(v_flex().id(`${id}-options-${account.id}`).pl(U.gutter).gap(4).children(account.options.map(check)))))));
       return v_flex().child(row).child(collapsible(t,{id:`${id}-resets`,title:body.title,open,chevron:'end',on:t.background,
         onToggle:(_e,cx)=>{if(!current())return;open?owner.pageCheckboxFolds.add(foldKey):owner.pageCheckboxFolds.delete(foldKey);cx.notify();}},contents));
     }));
