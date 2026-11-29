@@ -1497,16 +1497,19 @@ without waiting for the refresh icon's separate visual minimum.
 ## Automatic Usage resets
 
 **Settings → Usage → Automatic reset** is off by default for each machine.
-Turning it on makes that same row expandable: its switch is followed by the
-standard trailing chevron, and the choices appear directly inside the block
-without a separate Resets heading or divider. Account emails nest beneath each
-provider, with their checkboxes one step further in. The disclosure remembers
-its fold for that machine in this Settings view; enabling the switch opens it.
-When off, neither the chevron nor the choices is shown. Enter/Space operates
-the focused switch or disclosure independently. Type names are readable, including
-**Fable reset** for Claude's Fable weekly limit, in both the dialog and Settings;
-unfamiliar names use spaces and sentence case rather than raw identifiers.
-Only types that Claude or Codex reports appear;
+It always stays an ordinary Settings switch row, without a disclosure chevron
+or tinted panel. Turning it on shows separate **Claude** and **Codex** groups
+below, using the exact collapsible component from Plugins. Each starts collapsed
+and remembers its own fold for the selected machine within this Settings view;
+switching off hides the groups without clearing their folds or selections.
+Enter/Space operates the focused switch or provider disclosure independently.
+Each provider header shows **N selected**, counting displayed checked reset types,
+not credits. Account emails use normal left-aligned row titles; each account's
+checkboxes stack in its right-hand control column. An empty provider keeps its
+header with **0 selected**, without invented accounts or reset types.
+Type names are readable, including **Fable reset** for Claude's Fable weekly limit,
+in both the dialog and Settings; unfamiliar names use spaces and sentence case
+rather than raw identifiers. Only types that Claude or Codex reports appear;
 nothing is selected automatically, including newly discovered reset types.
 Several credits of one type share one checkbox. Turning the switch off preserves
 choices. Account-bound reset authorization is not a portable preference.
