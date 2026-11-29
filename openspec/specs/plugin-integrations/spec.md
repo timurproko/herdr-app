@@ -2655,58 +2655,6 @@ Git Refresh SHALL remain enabled at normal contrast during background reads. Man
 - **AND** read completion and failures are processed immediately rather than delayed for visual feedback
 - **AND** the timer independently releases the manual feedback lock if the read is still pending or abandoned, and retired context callbacks cannot affect a newer feedback scope
 
-### Requirement: Warm Git recovery remains live
-A shown eligible Git panel SHALL retain last-good rows through transient failure and recover without another user event when healthy reads resume. An outage notice claiming Retrying SHALL correspond to an eligible scheduled retry or an in-flight read. A timed-out or abandoned read SHALL NOT indefinitely prevent replacement dispatch or publication.
-
-#### Scenario: Warm timeout followed by healthy GitHub
-- **WHEN** a shown ordinary or coordinator panel has loaded rows, a subsequent read times out, and GitHub then returns a successful fresh response
-- **THEN** automatic retry dispatches and publishes the updated PR facts without clearing known rows during the wait
-- **AND** the successful replacement clears its applicable outage notice without clearing an unrelated failing scope
-
-#### Scenario: Abandoned warm task
-- **WHEN** a shown panel's reading task ends without settling its JavaScript promise or cleanup
-- **THEN** its obsolete logical ownership cannot indefinitely block a scheduled or explicitly requested replacement
-- **AND** a late obsolete reply cannot overwrite the fresh replacement or prematurely release a native execution reservation
-
-#### Scenario: Prolonged retry notice
-- **WHEN** the panel shows GitHub is not responding. Retrying.
-- **THEN** the applicable eligible demand has a scheduled retry or a read in flight rather than an idle latched notice
-- **AND** hidden, disabled, superseded and folded demand still follows existing authority and admission guards
-
-### Requirement: Git outage retains visible manual recovery
-For a shown eligible repository context, Git's header Refresh SHALL remain visible through transient failures, retry waits and active reads, and usable except during its short manual feedback window. Activation SHALL demand a real fresh read through existing shared admission, with at most one latest replacement for busy demand, rather than merely repainting stale cached content.
-
-#### Scenario: Refresh during outage
-- **WHEN** the shown ordinary or coordinator list retains rows and a retry notice, including without header hover
-- **THEN** header Refresh is visibly present and pointer or keyboard activation outside its manual feedback window forces an eligible fresh read
-- **AND** repeated busy activations do not create a per-click queue or permit obsolete publication
-
-### Requirement: Completed pull requests have no fallback agent robot
-Closed and merged PR rows SHALL NOT show a title-line fallback agent robot, its interaction target or reserved title slot, even if a linked agent remains live. Open and draft PRs SHALL retain existing robot eligibility and guarded navigation. This rule SHALL apply to ordinary, pinned, coordinator and transition-row rendering without changing stage controls.
-
-#### Scenario: Linked agent remains open after completion
-- **WHEN** a closed or merged PR still has an otherwise valid related live agent
-- **THEN** its row has no fallback robot, robot tooltip, focus target or title reservation
-- **AND** the corresponding open or draft fixture retains its existing eligible fallback robot
-
-### Requirement: Git read notices remain pinned below the list
-Ordinary and coordinator Git SHALL place applicable plain read-status and actionable notices in a non-overlapping footer pinned below the independently scrolling list. With no applicable notice, the footer SHALL reserve no space. Existing notice scope, wording and recovery semantics SHALL remain; empty text and cold Loading SHALL retain their body positions.
-
-#### Scenario: Short list with an outage notice
-- **WHEN** a Git panel has a few PR rows and an applicable retry, sign-in, missing-CLI, access or interrupted-read notice
-- **THEN** the notice sits at the panel's bottom content edge rather than immediately after its last row
-- **AND** no duplicate notice remains in the list body and no empty repository header is introduced
-
-#### Scenario: Long independently scrolling list
-- **WHEN** a Git panel has more rows than fit and an applicable read notice
-- **THEN** the rows scroll in the viewport above the notice while the footer remains visible and stationary
-- **AND** footer text can wrap without overlapping rows or header tools at 100% and 130% zoom
-
-#### Scenario: Notice recovery and scope
-- **WHEN** a successful read clears its last applicable notice, or the notice no longer applies to the current context
-- **THEN** its footer content disappears and, if no notices remain, all reserved footer height is reclaimed by the list
-- **AND** unrelated still-applicable failures remain truthful and recovery removes no sibling failure
-
 ### Requirement: Ordinary Git entry publishes coherent repository feedback
 An ordinary Git entry SHALL project qualified repository facts and existing cold/warm feedback coherently before deferred context admission. Its first unadmitted destination frame SHALL show busy, disabled Refresh rather than an idle control or incompatible content. Once admitted, existing interruptible Refresh and read recovery behavior SHALL remain intact.
 
@@ -2760,3 +2708,55 @@ Published repository and selection values SHALL remain unchanged through later r
 - **WHEN** construction is interrupted without JavaScript cleanup and folder, machine, terminal or plugin generation subsequently changes
 - **THEN** deferred read guards and actions resolve current identity rather than borrowing the interrupted frame
 - **AND** existing native failure diagnostics and bounded recovery remain intact
+
+### Requirement: Warm Git recovery remains live
+A shown eligible Git panel SHALL retain last-good rows through transient failure and recover without another user event when healthy reads resume. An outage notice claiming Retrying SHALL correspond to an eligible scheduled retry or an in-flight read. A timed-out or abandoned read SHALL NOT indefinitely prevent replacement dispatch or publication.
+
+#### Scenario: Warm timeout followed by healthy GitHub
+- **WHEN** a shown ordinary or coordinator panel has loaded rows, a subsequent read times out, and GitHub then returns a successful fresh response
+- **THEN** automatic retry dispatches and publishes the updated PR facts without clearing known rows during the wait
+- **AND** the successful replacement clears its applicable outage notice without clearing an unrelated failing scope
+
+#### Scenario: Abandoned warm task
+- **WHEN** a shown panel's reading task ends without settling its JavaScript promise or cleanup
+- **THEN** its obsolete logical ownership cannot indefinitely block a scheduled or explicitly requested replacement
+- **AND** a late obsolete reply cannot overwrite the fresh replacement or prematurely release a native execution reservation
+
+#### Scenario: Prolonged retry notice
+- **WHEN** the panel shows GitHub is not responding. Retrying.
+- **THEN** the applicable eligible demand has a scheduled retry or a read in flight rather than an idle latched notice
+- **AND** hidden, disabled, superseded and folded demand still follows existing authority and admission guards
+
+### Requirement: Git outage retains visible manual recovery
+For a shown eligible repository context, Git's header Refresh SHALL remain visible through transient failures, retry waits and active reads, and usable except during its short manual feedback window. Activation SHALL demand a real fresh read through existing shared admission, with at most one latest replacement for busy demand, rather than merely repainting stale cached content.
+
+#### Scenario: Refresh during outage
+- **WHEN** the shown ordinary or coordinator list retains rows and a retry notice, including without header hover
+- **THEN** header Refresh is visibly present and pointer or keyboard activation outside its manual feedback window forces an eligible fresh read
+- **AND** repeated busy activations do not create a per-click queue or permit obsolete publication
+
+### Requirement: Completed pull requests have no fallback agent robot
+Closed and merged PR rows SHALL NOT show a title-line fallback agent robot, its interaction target or reserved title slot, even if a linked agent remains live. Open and draft PRs SHALL retain existing robot eligibility and guarded navigation. This rule SHALL apply to ordinary, pinned, coordinator and transition-row rendering without changing stage controls.
+
+#### Scenario: Linked agent remains open after completion
+- **WHEN** a closed or merged PR still has an otherwise valid related live agent
+- **THEN** its row has no fallback robot, robot tooltip, focus target or title reservation
+- **AND** the corresponding open or draft fixture retains its existing eligible fallback robot
+
+### Requirement: Git read notices remain pinned below the list
+Ordinary and coordinator Git SHALL place applicable plain read-status and actionable notices in a non-overlapping footer pinned below the independently scrolling list. With no applicable notice, the footer SHALL reserve no space. Existing notice scope, wording and recovery semantics SHALL remain; empty text and cold Loading SHALL retain their body positions.
+
+#### Scenario: Short list with an outage notice
+- **WHEN** a Git panel has a few PR rows and an applicable retry, sign-in, missing-CLI, access or interrupted-read notice
+- **THEN** the notice sits at the panel's bottom content edge rather than immediately after its last row
+- **AND** no duplicate notice remains in the list body and no empty repository header is introduced
+
+#### Scenario: Long independently scrolling list
+- **WHEN** a Git panel has more rows than fit and an applicable read notice
+- **THEN** the rows scroll in the viewport above the notice while the footer remains visible and stationary
+- **AND** footer text can wrap without overlapping rows or header tools at 100% and 130% zoom
+
+#### Scenario: Notice recovery and scope
+- **WHEN** a successful read clears its last applicable notice, or the notice no longer applies to the current context
+- **THEN** its footer content disappears and, if no notices remain, all reserved footer height is reclaimed by the list
+- **AND** unrelated still-applicable failures remain truthful and recovery removes no sibling failure

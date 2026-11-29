@@ -20,7 +20,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-11-29-ui-polish-reset-closed-rail/",
   "acceptanceManifest": "openspec/changes/archive/2026-11-29-ui-polish-reset-closed-rail/acceptance.md",
   "finalizedDate": "2026-11-29",
-  "specBaseSha": "0a58db898e5cf1a089dfd98ec143fea28c4ed30d",
+  "specBaseSha": "c429e15370a92a0b41d0ffc3d3a3d970623cbf42",
   "acceptanceScenarios": [
     "Timed-out and abandoned warm Git reads recover automatically without releasing native capacity early or accepting retired replies.",
     "A visible Git header Refresh forces fresh demand, briefly rotates and disables after a manual click, and recovers through the shared Usage timer.",
@@ -31,7 +31,7 @@ The maintainer integration decision accepts these scenarios:
     "Plain Git read notices stay below the independently scrolling list in a bottom-pinned footer that disappears without reserving space."
   ],
   "archiveDigest": "fa19f7857ba915d683e0dfd8519421c4cfe71dadd0e737342f1219abc6394210",
-  "specDigest": "412543099dee262c54fecf46f1833249eacdc5902e91d083c992d91cef2cc027",
+  "specDigest": "fa6dc344548a032997cfebaf3a7622db448798e9cd4b7ba5793ae08270832420",
   "tasksDigest": "dd9961d49339431f47f3669581075b1efcd76d68df3b0f7fe38672468a53041a",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
