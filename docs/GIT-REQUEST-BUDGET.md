@@ -21,9 +21,21 @@ After five continuous minutes of server/network failures in the current scope,
 one neutral `GitHub is not responding. Retrying.` line may appear, retaining rows
 or cold Loading. Rate waits and local-only root/footer failures never assert an
 outage. Applicable success or context replacement clears that presentation.
-Immediate read notices are limited to plain sign-in, missing CLI and repository
-access/not-found wording; exact missing task PRs retain their silent absence policy.
-Unknown failures remain debug-only and cannot trigger an automatic render loop.
+Immediate read notices use plain sign-in, missing CLI, repository access/not-found
+or non-GitHub-remotes wording; exact missing task PRs retain their silent absence
+policy. Discovery preserves the original execution/classification facts rather
+than throwing formatted text and parsing that text again. Actionable notices stay
+visible during ten-second read-only rechecks on the existing retry helper, so a
+fixed tool/login/access/remote configuration recovers automatically. Only selected
+ordinary tabs and eligible coordinator entries recheck; hidden, folded, superseded,
+offline or expired historical demand cannot start work. No auth/configuration fix
+or action is replayed. Unknown failures remain debug-only and cannot trigger an
+automatic render loop.
+
+Every successful page/event/tab replacement clears that tab's old read deferral
+and actionable-recheck state, not another tab's unresolved failure. A successfully
+resolved event-time PR association also retires its old association deferral.
+Healthy content therefore cannot acquire a delayed false outage notice.
 
 Failed stderr/exception text is sent best-effort to the host's private customization
 console/debug log under `[custom-changes:debug]`, with common token, Authorization,

@@ -4,7 +4,7 @@ import { exec, run, spaces } from './host.js';
 import { pluginPullContext, pluginEvent, sidebarPanelEnabled } from './plugins.js';
 import { location } from './location.js';
 import { Publication, PresentationMemory } from './presentations.js';
-import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, readOutage, PullFactsOrder } from './pulls.js';
+import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, actionableRead, READ_RECHECK_INTERVAL, readOutage, PullFactsOrder } from './pulls.js';
 export function taskPullLink(url) {
   const match=/^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)\/?$/.exec(url??'');
   const number=Number(match?.[2]);
@@ -40,7 +40,7 @@ function missingTaskPull(result, number) {
 function liveLink(link) {return link.targets.some(t=>!t.historical && typeof t.terminal==='string' && t.terminal);}
 function rememberMissing(entry) {
   missingPulls.set(entry.link.key,Date.now());
-  entry.pr=null;entry.error=null;entry.deferred=null;entry.missing=true;entry.completedAt=NaN;entry.dirty=false;
+  entry.pr=null;entry.error=null;entry.deferred=null;entry.failureRetryAt=null;entry.missing=true;entry.completedAt=NaN;entry.dirty=false;
   if(!loggedMissingPulls.has(entry.link.key)) {
     loggedMissingPulls.add(entry.link.key);
     try {console.log(`[custom-changes] task PR not found: ${entry.link.repo} #${entry.link.number}`);}catch {}
@@ -234,8 +234,14 @@ export class AggregatePulls {
     // live provider identity after yielding before dispatch or publication.
     if(!this.context || this.context.stale || !this.shown() || this.frameContext(snapshot)?.scope!==this.context.scope) {this.manualRead=null;return;}
     let deferred;
-    for(const entry of this.entries.values())if(entry.dirty && entry.deferred?.retryAt>Date.now() && this.readable(entry)
-      && (!deferred || entry.deferred.retryAt<deferred.retryAt))deferred=entry.deferred;
+    for(const entry of this.entries.values()) {
+      if(entry.failureRetryAt!=null && entry.pr && !this.eligible(entry)){entry.failureRetryAt=null;continue;}
+      if(entry.failureRetryAt==null && !(entry.dirty && entry.deferred?.retryAt>Date.now()))continue;
+      if(!this.readable(entry))continue;
+      if(entry.failureRetryAt!=null && entry.failureRetryAt<=Date.now()){entry.failureRetryAt=null;entry.dirty=true;}
+      const retryAt=entry.dirty?entry.deferred?.retryAt:entry.failureRetryAt;
+      if(retryAt>Date.now() && (!deferred || retryAt<deferred.retryAt))deferred={quiet:true,retryAt};
+    }
     if(deferred)retryRead(this,cx,deferred,next=>this.pump(next));
     const context=this.context,scope=context.scope,serial=this.serial,epoch=this.presentationEpoch(),providerGeneration=context.presentationGeneration??0,groups=new Map();
     for(const [key,entry]of this.entries) {
@@ -274,7 +280,11 @@ export class AggregatePulls {
             if(published.accepted)rememberMissing(entry);else entry.dirty=true;
           } else {
             const failure=await repositoryFailure(exec,error,repository,{on:context.machine,current:()=>member(entry)},this.diagnostics);
-            if(member(entry)) {missingPulls.delete(entry.link.key);entry.missing=false;entry.deferred=null;entry.error=failure;}
+            if(member(entry)) {
+              missingPulls.delete(entry.link.key);entry.missing=false;entry.deferred=null;entry.error=failure;
+              entry.failureRetryAt=actionableRead(failure)?Date.now()+READ_RECHECK_INTERVAL:null;
+              if(entry.failureRetryAt!=null)retryRead(this,view,{quiet:true,retryAt:entry.failureRetryAt},next=>this.pump(next));
+            }
           }
         };
         try {
@@ -293,7 +303,7 @@ export class AggregatePulls {
             if(!published.accepted) {entry.dirty=true;continue;}
             missingPulls.delete(key);entry.missing=false;entry.pr=published.value;
             const completedAt=Date.parse(value.mergedAt??value.closedAt??'');
-            entry.completedAt=completedAt<=Date.now()?completedAt:NaN;entry.error=null;entry.deferred=null;updated=true;
+            entry.completedAt=completedAt<=Date.now()?completedAt:NaN;entry.error=null;entry.deferred=null;entry.failureRetryAt=null;updated=true;
           }
         }catch(error){for(const entry of batch)await failed(entry,error);}
         finally {

@@ -325,7 +325,11 @@ Refresh controls and the Usage settings gear have no hover tooltips;
 accessibility labels remain available. Git silently discards a PR snapshot that changes during its detail read, and
 obsolete/superseded refreshes, retaining last-good rows without a transient
 notice or layout change. One existing bounded retry is scheduled after 10 seconds;
-genuine sign-in, missing-CLI and repository access/not-found failures retain plain feedback.
+genuine sign-in, missing-CLI, repository access/not-found and non-GitHub-remote
+conditions retain plain feedback. While their source remains shown and eligible,
+read-only rechecks run at ten-second intervals so installing gh, signing in or
+fixing access/remotes recovers without Refresh; no credentials or settings are
+changed automatically.
 Transient GitHub server/network failures retry silently with jittered exponential
 backoff (2 seconds up to 60 seconds), honoring Retry-After and quota reset deadlines.
 The same policy covers pages, targeted PRs, counts, checks, discovery and footer

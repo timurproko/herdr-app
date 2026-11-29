@@ -25,7 +25,7 @@ import { headerTool, contextMenu } from './panel-kit.js';
 import { changePanel } from './panel-state.js';
 import { sidebarPanelEnabled } from './plugins.js';
 import { sidebarTitle } from './sidebar-title.js';
-import { MANAGED_STAGES, stageLabels, REPO_ARGS, countArgs, parseCounts, agentPullNumber, pullError, pullFailure, PR_PAGE_SIZE, gitReads, localRead, repositoryRead, repositoryFailure, quietRead, retryRead, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, retimePull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, PullFactsOrder, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
+import { MANAGED_STAGES, stageLabels, REPO_ARGS, countArgs, parseCounts, agentPullNumber, pullError, pullFailure, PR_PAGE_SIZE, gitReads, localRead, repositoryRead, repositoryFailure, quietRead, retryRead, actionableRead, READ_RECHECK_INTERVAL, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, retimePull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, PullFactsOrder, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
 
 const VIEWS = ['open', 'closed'];
 const VIEW_KEY = 'custom.git.view';
@@ -165,7 +165,7 @@ export default class Changes extends View {
     this.pinKey = null; this.pinRevealed = true;
     this.relatedKey = null; this.relatedPull = null; this.relatedRequest = null;this.relatedRetry=null;
     this.webhooks?.stop(); this.webhookDirty = false;this.disclosureDemand=false;
-    this.pullDeferrals={};this.checksReadDeferral=null;this.relatedReadDeferral=null;this.readScopeSince=Date.now();this.rootDeferred=false;
+    this.pullDeferrals={};this.pullRechecks={};this.checksReadDeferral=null;this.relatedReadDeferral=null;this.readScopeSince=Date.now();this.rootDeferred=false;
     this.pullErrors={open:null,closed:null};this.pullError = null; this.pullLoading = false; this.pullRequest = null;
   }
 
@@ -367,13 +367,34 @@ export default class Changes extends View {
     this.pullError=this.pullErrors[this.view]??null;
   }
 
+  clearPullRead(state) {
+    this.pullDeferrals[state]=null;this.pullRechecks[state]=null;
+    if(this.pageError?.state===state)this.pageError=null;
+    this.setPullError(state,null);
+  }
+
+  recheckPullRead(state,failure,cx,{append=false,event=false}={}) {
+    if(!actionableRead(failure))return;
+    // Keep the actionable notice visible. This is a bounded read-only recheck,
+    // not a quiet classification, credential repair or action replay.
+    const recheck=this.pullRechecks[state]={retryAt:Date.now()+READ_RECHECK_INTERVAL,context:this.context,epoch:this.readEpoch(),append,event};
+    retryRead(recheck,cx,{quiet:true,retryAt:recheck.retryAt},view=>{
+      if(this.pullRechecks[state]!==recheck || recheck.context!==this.context || recheck.epoch!==this.readEpoch() || !this.shown() || !this.repositoryOnline() || this.view!==state)return;
+      if(event){this.webhookDirty=true;this.flushWebhook(view);}
+      else if(this.pullsDue(state))this.loadPulls(state,view,false,true,append);
+    });
+  }
+
   pullsDue(state) {
     if(this.repo && !this.entryVerify && this.groupReadToken(this.repo.name)===null)return false;
-    return Boolean(!(this.readWake?.due>Date.now()) && this.root && !this.pullLoading && !this.entryRootPending() && (this.entryRefreshing && !this.entryAttempted || this.pulls[state] === null && this.pullErrors?.[state]==null));
+    const recheck=this.pullRechecks?.[state],due=recheck && recheck.context===this.context && recheck.epoch===this.readEpoch() && recheck.retryAt<=Date.now();
+    return Boolean(!(this.readWake?.due>Date.now()) && this.root && !this.pullLoading && !this.entryRootPending() && (this.entryRefreshing && !this.entryAttempted || this.pulls[state] === null && this.pullErrors?.[state]==null || due));
   }
 
   loadPulls(state, cx, force = false, notify = true, append = false, f) {
     if (!this.shown() || !this.repositoryOnline(f) || this.entryRootPending() || !VIEWS.includes(state) || !this.root || this.pullLoading || key(f) !== this.context || (!force && !this.pullsDue(state))) return;
+    if(!force && this.pullRechecks?.[state]?.event){if(state===this.view){this.webhookDirty=true;this.flushWebhook(cx);}return;}
+    if(!force && !append && this.pullRechecks?.[state]?.append)append=true;
     if(this.repo && !this.entryVerify && this.groupReadToken(this.repo.name,true)===null) {if(force&&!append)this.loadRelatedPull(cx,true);return;}
     const after = append ? this.pages[state].cursor : null;
     if (append && (!this.pages[state].hasMore || !after || state !== this.view || !this.shown())) return;
@@ -389,9 +410,9 @@ export default class Changes extends View {
         if (!repo || this.entryVerify) {
           const r = await gh(REPO_ARGS);
           if (!current()) return;
-          if (r.code !== 0 || r.timed_out || r.timedOut || r.signal) throw new Error(pullError(r));
+          if (r.code !== 0 || r.timed_out || r.timedOut || r.signal) throw Object.assign(new Error('GitHub discovery failed'),r);
           const value = JSON.parse(r.stdout || '{}');
-          if (!value?.nameWithOwner) throw new Error('No GitHub repository');
+          if (!value?.nameWithOwner) throw Object.assign(new Error('GitHub repository unavailable'),{kind:'repository'});
           if (!current()) return;
           const mapped=this.agentLinks?.cachedRepository?.(location());
           if(mapped && mapped.toLowerCase()!==value.nameWithOwner.toLowerCase())this.agentLinks?.forgetRepository?.(location());
@@ -424,7 +445,7 @@ export default class Changes extends View {
         this.pages[state] = {cursor:page.cursor,hasMore:page.hasMore && page.cursor !== after,expanded:append};
         this.counts = totals ?? {...this.counts,[state]:page.total ?? this.counts?.[state] ?? null};
         this.entrySeed=Boolean(this.entrySeed && !totals);this.seedTabs[state]=false;this.entryRefreshing=false;this.commitRepository();
-        this.pullsAt[state] = Date.now(); this.pullDeferrals[state]=null;this.setPullError(state,null);this.orphanReadRetries?.delete('page');
+        this.pullsAt[state] = Date.now(); this.clearPullRead(state);this.orphanReadRetries?.delete('page');
         // All list and webhook reads share pullRequest/pullLoading: one writer.
         if (append) return;
         this.relatedKey = null;this.relatedRetry=null;
@@ -444,6 +465,7 @@ export default class Changes extends View {
           if(!current())return;
           if (append) this.pageError = {state,message:failure.message};
           else { this.setPullError(state,failure.message); this.pullsAt[state] = Date.now(); }
+          this.recheckPullRead(state,failure,cx,{append});
         }
       } finally {
         await Promise.resolve(); // even a synchronous transport throw must yield
@@ -797,19 +819,21 @@ export default class Changes extends View {
         if(!current())return;
         for(const [state,{rows,page}] of Object.entries(updates)) {
           this.pulls[state]=rows.map(pr=>this.publishPull(pr,read,repo.name).value).filter(Boolean);this.pullsAt[state]=Date.now();
-          this.pages[state]={...this.pages[state],cursor:page.cursor,hasMore:page.hasMore};
+          this.pages[state]={...this.pages[state],cursor:page.cursor,hasMore:page.hasMore};this.clearPullRead(state);
         }
         if((this.agentPull ?? location().pullNumber)===number) {
           const published=related?this.publishPull(related,read,repo.name):null;
           this.relatedPull=published?.value??null;
           this.relatedKey=published?.accepted?JSON.stringify([context,repo.name,number]):null;
+          if(published?.accepted){this.relatedReadDeferral=null;this.relatedDeferred=null;this.relatedFailure=null;}
         }
         this.reconcilePulls([...Object.keys(updates).flatMap(state=>this.pulls[state]??[]),...[...transitions.values()].map(value=>value.row),...(this.relatedPull?[this.relatedPull]:[])],previousRows);
         this.counts=counts ?? this.counts;this.setPullError(requestedState,null);this.ciRevision=(this.ciRevision??0)+1;
         this.entrySeed=false;this.entryRefreshing=false;this.commitRepository();
       } catch(e) { if(current()) {
+        this.pullDeferrals[requestedState]=quietRead(e)?e:null;
         if(retryRead(this,cx,e,view=>this.flushWebhook(view)))this.webhookDirty=true;
-        else {this.setPullError(requestedState,pullError(e));this.relatedKey=null;this.relatedRetry=null;}
+        else {const failure=pullFailure(e);this.setPullError(requestedState,failure.message);this.relatedKey=null;this.relatedRetry=null;this.recheckPullRead(requestedState,failure,cx,{event:true});}
       } }
       finally {
         if(this.pullRequest===request)this.pullLoading=false;

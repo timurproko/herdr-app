@@ -18,7 +18,7 @@ for(const initial of ['files','changes']) {
   'directory.js':{paneDirectory:(p,_list,f)=>({cwd:p?.cwd??f?.cwd??null})},
   'plugins.js':{sidebarPanels:({enabled=true}={})=>['files','changes'].filter(id=>!enabled||!disabled.has(id)).map(id=>({id})),sidebarPanelEnabled:id=>!disabled.has(id),
    pluginPullContext:(space,{presentation}={})=>space===provider?.parent && (presentation||!provider?.stale)?provider:null,pluginEvent(){}},
-  'pulls.js':{PullFactsOrder:class{reset(){}}, pullFailure(){},repositoryFailure(){},readTargetPulls(){assert.fail('No inventory reads from retained identity');},finalPull(){},retimePull:v=>v,quietRead(){},retryRead(){},readOutage:()=>null},
+  'pulls.js':{PullFactsOrder:class{reset(){}}, pullFailure(){},repositoryFailure(){},readTargetPulls(){assert.fail('No inventory reads from retained identity');},finalPull(){},retimePull:v=>v,quietRead(){},retryRead(){},actionableRead:()=>false,READ_RECHECK_INTERVAL:10000,readOutage:()=>null},
  };
  const globals=storage=>({sessionStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},window:{refresh(){}}});
  const load=storage=>loadMod({mod:'custom-changes',host,modules,globals:globals(storage),entry:'export {location as git} from "./location.js"; export {location as files} from "./files-location.js"; export * from "./panel-state.js"; export {AggregatePulls} from "./aggregate.js";'});

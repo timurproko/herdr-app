@@ -33,6 +33,16 @@ first asserts cold partial successes stay hidden, then settles that demand befor
 measuring the unchanged mounted-row and element limits; warm deferred history
 keeps those rows without an immediate notice.
 
+`git-actionable-recovery.test.mjs` starts with a valid Git root but no canonical
+repository and exercises actual discovery through CLI missing/not-recognized,
+authentication, access and non-GitHub-remotes failures. It asserts plain wording,
+no Loading trap, ten-second guarded rechecks, automatic recovery, coordinator
+recovery and stale/hidden-context cancellation. `git-recovered-outage.test.mjs`
+reproduces Open failure → Closed recovery → Open event success and proves successful
+replacement removes only the applicable old outage, including targeted association
+recovery. Use `node --experimental-vm-modules` for both. Pagination additionally
+proves a hidden actionable recheck resumes with its twenty revealed rows intact.
+
 ## Usage automatic-reset Settings presentation
 
 `node tests/usage-reset-model.test.mjs` covers readable known reset labels and

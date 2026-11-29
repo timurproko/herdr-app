@@ -23,6 +23,8 @@ function responsePayload(result) {
   responsePayloads.set(result,{stdout:result.stdout,payload});return payload;
 }
 export const quietRead = error => error?.quiet === true;
+export const READ_RECHECK_INTERVAL=10000;
+export const actionableRead = failure => Boolean(failure?.message && ['cli','auth','access','notfound','repository'].includes(failure.kind));
 export const GITHUB_RETRYING='GitHub is not responding. Retrying.';
 export const readOutage=(error,now=Date.now())=>quietRead(error) && error.remote && ['remote','transport'].includes(error.kind)
   && Number.isFinite(error.since) && now-error.since>=300000 ? GITHUB_RETRYING : null;
@@ -722,11 +724,14 @@ export function pullFailure(e, stderr = '') {
     const account=/^[a-z\d][a-z\d-]{0,38}(?:\[bot\])?$/i.test(e.account??'')?e.account:'(unknown)';
     return {...e,message:e.kind==='notfound'?`${e.repository} not found`:`${e.repository} not accessible with the GitHub account ${account}${e.kind==='auth'?'; sign in with gh auth login':''}`};
   }
+  // Classified failures are facts, not display strings to parse a second time.
+  const notices={cli:'GitHub CLI (gh) is not installed',auth:'Sign in first: gh auth login',access:'Repository or pull request is not accessible with the GitHub account',notfound:'Repository or pull request not found',repository:'No GitHub repository'};
+  if(Object.prototype.hasOwnProperty.call(notices,e?.kind))return {kind:e.kind,message:notices[e.kind]};
   const detail = String(stderr || e?.stderr || e?.message || (typeof e === 'string' ? e : '')).trim();
   const text = `${e?.code ?? ''} ${detail}`;
   const failure = (kind, message) => ({kind, message:['cli','auth','access','notfound','repository'].includes(kind)?message:''});
   const transient = () => failure('transient', 'Could not read pull requests; refresh to retry');
-  if (/program not found|not recognized|No such file|\bENOENT\b/i.test(text)) return failure('cli', 'GitHub CLI (gh) is not installed');
+  if (/program not found|not recognized|No such file|\bENOENT\b|\bgh:\s*(?:command )?not found\b/i.test(text)) return failure('cli', 'GitHub CLI (gh) is not installed');
   // Windows NTSTATUS (signed or unsigned), signals and start/exec failures are
   // local execution failures even if stderr happens to mention the network.
   const code = Number(e?.code);
