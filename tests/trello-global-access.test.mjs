@@ -16,7 +16,7 @@ try{
   child.stdin.on('data',async bytes=>{sent++;const request=JSON.parse(bytes);if(request.payload.action==='control')controlOrder.push(name);const result=await owner.execute(request.payload,{store:stores.get(name),transport:provider,binding:binding(name),initialControl:request.initialControl});if(result.ok)result.data.destination=binding(name);if(lostSetup&&request.payload.action==='save'){child.emit('close',1);return;}child.stdout.write(JSON.stringify({version:1,phase:'result',result})+'\n');});
   queueMicrotask(()=>child.stdout.write(JSON.stringify({version:1,phase:'ready',binding:binding(name),runtime:'ready'})+'\n'));return child;
  };
- const options={runtime,spawn,spawnSync:()=>({status:0,stdout:JSON.stringify({machines:[...stores.keys()].filter(Boolean).map(machine)})}),storeOptions:{security:()=>{}},ownerOptions:{store:stores.get(null),transport:provider}};
+ const options={runtime,spawn,coreCapability:()=>false,spawnSync:()=>({status:0,stdout:JSON.stringify({machines:[...stores.keys()].filter(Boolean).map(machine)})}),storeOptions:{security:()=>{}},ownerOptions:{store:stores.get(null),transport:provider}};
  const call=(name,payload)=>service.dispatch(home,{machine:name},payload,()=>{},options);
  const status=name=>call(name,{action:'status'});
  const save=async name=>{const state=await status(name);const result=await call(name,{action:'save',expected:state.data.revision,...credentials});assert.equal(result.ok,true,JSON.stringify(result));const state2=await status(name);assert.equal((await call(name,{action:'policy',expected:state2.data.revision,add:[A]})).ok,true);};

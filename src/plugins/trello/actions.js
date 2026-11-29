@@ -7,8 +7,9 @@ function hints(cx) {
   if (!sessions.has(cx.session)) sessions.set(cx.session, {names: new Map()});
   return sessions.get(cx.session);
 }
+function invalidate(cx) { const h=hints(cx);h.uncertain=true;h.epoch=(h.epoch??0)+1;delete h.destination; }
 function current(cx) {
-  if (cx.machine != null && !hints(cx).destination) throw Error('Check this machine first.');
+  if (hints(cx).uncertain || cx.machine != null && !hints(cx).destination) throw Error('Check this machine first.');
   if (checking() || cx.isCurrent?.() === false || cx.enabled?.() === false) throw Error('Enable Trello and check setup first.');
 }
 const safeErrors = {
@@ -30,7 +31,9 @@ const safeErrors = {
   PUBLIC_STATE_INVALID: 'Activation or Access could not be checked.',
   INTERNAL: 'Setup could not finish. No retry was started.',
   SSH_UNAVAILABLE: 'SSH unavailable. Check Node, keys and host trust.',
-  MACHINE_UNAVAILABLE: 'Configured Core session unavailable.',
+  MACHINE_UNAVAILABLE: 'Configured Core session unavailable. Reconnect and Check this machine.',
+  CORE_ELEVATED: 'This Core runs as administrator. Use the normal user running Herdr Core, or set up the plugin directly on that machine.',
+  CORE_STDIN_UNSUPPORTED: 'This Core does not support protected stdin setup. Use a supported Core or safe normal-user SSH.',
   MACHINE_CHANGED: 'Machine changed. Check again.',
   MACHINE_IDENTITY: 'Execution user or home could not be verified.',
   MACHINE_ELEVATED: 'This machine is connected with an administrator (elevated) SSH login, which Trello refuses for safety. Connect to this machine as a normal user running Herdr Core, or set up the plugin on that machine directly.',
@@ -47,9 +50,10 @@ const safeErrors = {
   SCOPE: 'A selected board is no longer visible to this token. Refresh the board picker.',
 };
 const unsupported = {
+  CORE_ELEVATED: safeErrors.CORE_ELEVATED,
   MACHINE_ELEVATED: safeErrors.MACHINE_ELEVATED,
   MACHINE_UNSUPPORTED: 'This machine uses a temporary or custom-routed connection, so Trello cannot verify where credentials would be saved. Use a direct SSH connection as a normal user, or set up the plugin on that machine directly.',
-  MACHINE_IDENTITY: 'Trello cannot verify the user and home for this SSH connection, so no credentials were sent. Connect as the normal user running Herdr Core, or set up the plugin on that machine directly.',
+  MACHINE_IDENTITY: 'Trello cannot verify this machine’s Core user and home. Check its normal-user Core connection, or set up the plugin directly on that machine.',
 };
 function unavailable(cx, code) {
   return cx.machine != null && unsupported[code] ? {unavailable: {detail: unsupported[code]}} : {};
@@ -98,7 +102,11 @@ function remember(cx, d, reset = false) {
 }
 async function invoke(cx, action, expected, extra = {}) {
   current(cx);
-  const d = data(await privateAction('trello', {action, expected, ...extra}, {...cx, privateDestination: hints(cx).destination}));
+  let result;
+  try { result = await privateAction('trello', {action, expected, ...extra}, {...cx, privateDestination: hints(cx).destination}); }
+  catch (e) { if(e?.obsolete)throw e; invalidate(cx); throw Error(safeErrors.CONFIG_UNKNOWN); }
+  if (result?.error?.outcome === 'unknown' || result?.error?.code === 'CONFIG_UNKNOWN') { invalidate(cx); }
+  const d = data(result);
   current(cx);
   // Own acknowledged policy edits preserve known board names/account hints.
   const h = hints(cx); if (h.revision === expected && !['save', 'replace', 'remove'].includes(action)) h.revision = d.revision;
@@ -144,9 +152,11 @@ export async function runtimeStatus(cx = {}) {
 }
 export async function localStatus(cx = {}) {
   if (checking()) return {status: 'recommended', detail: 'Private setup is checked only in the running app.', configured: null, usable: false};
-  let cached;
+  let cached;const epoch=hints(cx).epoch??0;
   try {
-    let d = data(await readStatus(cx)); cached = d; remember(cx, d);
+    let d = data(await readStatus(cx));
+    if(cx.isCurrent?.()===false||(hints(cx).epoch??0)!==epoch)throw Object.assign(Error(safeErrors.STALE),{code:'STALE'});
+    cached = d; remember(cx, d); hints(cx).uncertain=false;
     const verified = d.configured && cx.checkReason === 'manual' && cx.enabled?.() !== false;
     if (verified) d = await invoke(cx, 'verify', d.revision);
     if (cx.isCurrent?.() === false) return {status: 'missing', detail: 'Settings changed. Check again.', usable: false};

@@ -754,15 +754,19 @@ The opt-in Windows `tests/features/trello-settings-native.mjs --run --output
 <outside-checkout-directory>` uses an explicitly supplied `HERDR_APP_BIN`, a
 random outside-checkout home and isolated Core session. It mounts packaged Settings
 as a terminal-free root and runs native masked inputs, the card, fixed confirmation
-footer, WebSocket bridge, controller, owner and protected file writer. Only provider,
-SSH and machine inventory are injected. The fake remote uses a second disposable
-home and the real Trello-only installer; no real remote/Core routing is attempted.
+footer, WebSocket bridge, controller, owner and protected file writer. Provider, Core IO/identity and machine inventory are injected. This native-pixel
+fixture also memoizes already-verified private ACL reads within each disposable
+worker to avoid cold PowerShell checks exhausting the provider budget; this is not
+uncached ACL acceptance, which the separate real-Core fixture exercises. The fake remote uses a second disposable
+home, the production Core worker and Trello-only installer; no real remote/Core
+routing is attempted in this native-card fixture.
 Test-only exports invoke the same handlers as the controls; this is native pixels
 and handler composition, not a mouse-hit-test or live Trello/SSH acceptance claim.
 
 The driver captures empty/masked inputs, Saving, the single saved account at rest
 and with hover Remove, zero-board readiness, Active/Inactive/search picker states,
-added-board hover Remove, an injected elevated-SSH whole-card refusal,
+added-board hover Remove, injected Core offline/elevated and legacy elevated-SSH
+refusals, unknown setup outcome and fresh-status recovery,
 global Access, a remote runtime Install prerequisite, remote account/board lifecycle,
 read-only new-host and explicitly applied global write states, captured-machine
 removal confirmation and an injected permission-check error without Save. Its receipt
@@ -770,6 +774,28 @@ records each state, native errors, stopped desktop/Core and zero remaining owned
 Node workers. The older seven-state SSH-refusal proof describes the prior version,
 not the current supported SSH flow. Every instance/server/worker started for proof
 is stopped before handoff. Hosted tests never launch this opt-in fixture.
+
+`tests/trello-core-transport.test.mjs` and `trello-core-identity.test.mjs` cover the
+Core public-preflight/input protocol, captured identity/runtime proof, secret-free
+argv/environment/results, positive-only compatibility fallback, cancellation and
+unknown outcomes without action replay. `trello-core-lifecycle.test.mjs` composes
+the installed Core worker, installer, owner and controller with injected Core IO
+and provider responses, including board/access/preparation and offline retained
+rights. Its unit storage seam is not Windows ACL proof.
+
+Opt in to real local-Core proof (never part of the hosted suite):
+`node tests/features/trello-core-proof.mjs --run --lifecycle --output ABSOLUTE_OUTSIDE_CHECKOUT_DIRECTORY`.
+It uses the existing normal-user Core and production bridge/adapter/stdin worker,
+real SID/profile/process proof and protected fake Store writes in disposable
+homes/bins. Fixture machine inventory maps to LOCAL Core exec by removing `--on`;
+this is not real remote routing evidence. Fixture-only home/bin/skill paths and
+provider injection cannot be supplied to shipped setup. Only fake credentials and
+provider responses are used; no real Trello login/network or production store is
+read. Installed CLI reads run after every disposable bridge is closed, without a
+source checkout dependency. The JSON receipt records seams, steps, current remote
+inventory and owned-child cleanup; no existing Core is stopped. Omit `--lifecycle`
+for a public stdin/identity probe only. Genuine remote acceptance requires an
+available configured remote machine and must be recorded separately.
 
 `tests/trello-remote.test.mjs` exercises the public bootstrap, injected strict SSH,
 pre-secret READY/identity refusal, distinct homes, lost replies, deadlines and owned
