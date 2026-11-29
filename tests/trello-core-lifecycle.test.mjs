@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {EventEmitter} from 'node:events';import {PassThrough} from 'node:stream';
 import {createHash} from 'node:crypto';import {build} from '../tools/build.mjs';
 const require=createRequire(import.meta.url),service=require('../src/services/private-actions/trello-transport.cjs'),worker=require('../src/services/private-actions/trello-core-bootstrap.cjs'),installer=require('../src/services/private-actions/trello-install.cjs');
-const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||os.tmpdir(),'trello-core-lifecycle-')),home=path.join(root,'desktop'),remote=path.join(root,'remote'),userHome=path.join(root,'remote-user'),bin=path.join(root,'bin');
+const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-core-lifecycle-')),home=path.join(root,'desktop'),remote=path.join(root,'remote'),userHome=path.join(root,'remote-user'),bin=path.join(root,'bin');
 const {Store}=require('../src/plugins/trello/credentials.cjs'),storeOptions={security:()=>{}},store=new Store(remote,storeOptions);
 const key='FAKE_CORE_LIFECYCLE_KEY',token='FAKE_CORE_LIFECYCLE_TOKEN',A='a'.repeat(24),machine={name:'pc2',id:'fake-core',session:'default',target:'fixture-host',state:'connected'};
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex'),user=os.userInfo();
@@ -21,7 +21,7 @@ try{
   });return child;
  };
  const options={runtime,spawn,spawnSync,storeOptions},call=payload=>service.dispatch(home,{machine:'pc2'},payload,()=>{},options);
- let r=await call({action:'runtime.probe'});assert.equal(r.data.runtime,'missing');
+ let r=await call({action:'runtime.probe'});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.data.runtime,'missing');
  r=await call({action:'runtime.install'});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.data.runtime,'ready');
  const state=()=>call({action:'status'});let s=await state();
  const action=async(action,extra={})=>{const r=await call({action,expected:s.data.revision,...extra});if(r.ok)s=r;return r;};

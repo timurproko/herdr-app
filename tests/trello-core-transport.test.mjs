@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {EventEmitter} from 'node:events';import {PassThrough} from 'node:stream';
 import {build} from '../tools/build.mjs';
 const require=createRequire(import.meta.url),core=require('../src/services/private-actions/trello-core.cjs'),transport=require('../src/services/private-actions/trello-transport.cjs');
-const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||os.tmpdir(),'trello-core-transport-'));
+const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-core-transport-'));
 const key='FAKE_CORE_KEY_NOT_REAL',token='FAKE_CORE_TOKEN_NOT_REAL',binding={id:'fixture-core',session:'default',principal:'a'.repeat(64),home:'b'.repeat(64)},proof='c'.repeat(64);
 const machine={id:binding.id,session:'default',name:'pc2',target:'fixture-host',state:'connected'};
 try{

@@ -106,10 +106,17 @@ try {
  // Guard the hand-written entrypoints without importing their live top levels.
  const callers=[...fs.readdirSync(path.join(project,'tests/features')).filter(f=>f.endsWith('.mjs')).map(f=>`tests/features/${f}`),
   ...['enroll-core-ci','inspect-live','inspect-pr-links','preview-ci-fix','preview-tab-move','retry-ci-fix'].map(f=>`tools/${f}.mjs`)];
+ // Copying public runtime lib/scripts is not temporary UI mod installation.
+ // Keep every existing mod-copy/facade caller covered, including variable sources.
+ const installsTemporaryMod=source=>/installTemporaryHostFacade\(dir/.test(source)||/fs\.cpSync/.test(source)&&(/\bmods\b/.test(source)||/fs\.cpSync\([^;\n]*,\s*dir\b/.test(source));
+ assert.equal(installsTemporaryMod("fs.cpSync(path.join(output,'lib'),path.join(runtime,'lib'),{recursive:true});"),false);
+ assert.equal(installsTemporaryMod("fs.cpSync(path.join(output,'mods/custom-settings'),target,{recursive:true});"),true);
+ assert.equal(installsTemporaryMod('fs.cpSync(original,dir,{recursive:true});'),true);
+ assert.equal(installsTemporaryMod('installTemporaryHostFacade(dir);'),true);
  let adopted=0;
  for(const file of callers){
   const source=fs.readFileSync(path.join(project,file),'utf8');
-  if(!/fs\.cpSync|installTemporaryHostFacade\(dir/.test(source))continue;
+  if(!installsTemporaryMod(source))continue;
   assert.match(source,/import \{[^}]*temporaryMod[^}]*\} from .*temporary-mod\.mjs/,file);
   assert.match(source,/temporaryMod\(home,/,file);assert.match(source,/finally\s*\{\s*dispose\(\)/,file);
   assert.doesNotMatch(source,/fs\.rmSync\(dir\s*[,)]/,file);adopted++;
