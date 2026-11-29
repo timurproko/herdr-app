@@ -291,9 +291,17 @@ second one. For direct `node <installed-runtime>/lib/trello/cli.cjs` invocation,
 the home is explicit `--home`, otherwise nonempty `HERDR_APP_HOME`, otherwise
 `~/.config/herdr-app`. Private files live at
 `.customizations/trello/{credentials,policy}.json` within that home. Unix stores
-use 0700/0600; Windows uses a verified current-user ACL (OS administrators remain
-administrators). Linked paths, checkout-local stores and unsafe/unverifiable
-permissions are refused. Build/deploy never provision credentials.
+use 0700/0600. Windows private directories and all six record types require the
+current user SID as owner, protected ACL inheritance, an explicit effective
+FullControl grant for that user, no deny entries and no grants to other ordinary
+users. SYSTEM and Administrators remain trusted OS principals. New private locks
+and atomic replacement files receive this protection while empty, before any
+credential contents are written; final files are checked again after publication.
+Existing inherited, insufficient, overbroad or wrong-owner ACLs are refused,
+not automatically repaired. Linked paths, checkout-local stores and unverifiable
+permissions are also refused. Build/deploy never provision credentials.
+Storage and authorization remain private to each execution machine; a configured
+remote machine does not need the main PC online to use its local setup.
 
 Add canonical 24-character lowercase board IDs explicitly:
 
@@ -514,7 +522,7 @@ race or prevent another same-user process from using the token directly.
 | INPUT | Unknown command/field, invalid ID/date/position or invalid/oversized JSON; use help and correct input |
 | STORE_MISSING | A private setup file is missing; status distinguishes absent credentials from incomplete policy without pretending the account vanished |
 | STORE_MALFORMED | Invalid private JSON/schema; inspect locally, never paste secrets into errors or chat; no automatic replacement |
-| STORE_PERMISSIONS | Wrong owner or another user has access; restrict storage before continuing |
+| STORE_PERMISSIONS | Wrong owner, inherited/insufficient ACL or another user's access; restore the documented private permissions before continuing |
 | STORE_PERMISSION_CHECK | Permission tooling could not verify storage; check ACL tooling, not credential setup |
 | STORE_IN_CHECKOUT / STORE_UNSAFE_PATH | Checkout-local, linked, non-regular or multiply linked storage is refused |
 | STORE_BUSY / STORE_IO | Active setup lock or filesystem failure; inspect the operation/access before an explicit retry |

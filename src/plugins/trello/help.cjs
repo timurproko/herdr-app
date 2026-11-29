@@ -12,7 +12,11 @@ in an owner-only file outside any Git checkout. Then:
   herdr-trello setup --input PRIVATE_FILE
   herdr-trello setup --rotate --input PRIVATE_FILE
 Protected stdin is also supported; do not use an echo command containing secrets.
-Unix files require 0600 and directories 0700; Windows requires a verified user ACL.
+Unix files require 0600 and directories 0700. Windows requires the current user SID
+as owner, protected inheritance and explicit effective user FullControl, with no
+deny ACEs or Allow grants outside that user, SYSTEM and Administrators.
+Unsafe existing ACLs refuse without automatic repair. New private locks and
+replacements are protected while empty, before contents are written.
 Rotation clears board grants, write opt-in and saved names. Remove input copies when done.
 Add canonical 24-character lowercase board IDs explicitly (example IDs are fake):
   herdr-trello policy allow aaaaaaaaaaaaaaaaaaaaaaaa

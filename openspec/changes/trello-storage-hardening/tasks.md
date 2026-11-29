@@ -2,9 +2,9 @@
 
 ## 1. Windows private records require verified user-owned protected ACLs without repairing unsafe existing storage
 
-- [ ] 1.1 Port only the credentials verifier and permissions-message hunks from `3ed0329`; check the SID/protected/FullControl/trusted-Allow/no-Deny predicate and retained budget behavior with credentials and deadline tests.
-- [ ] 1.2 Add the real Windows ACL helper and normal-token private-storage regression for all six records, directory, empty locks/replacements, rotation, unsafe ACLs, links and tooling; require a normal-token pass and unchanged ACLs on refusal, with focused deny/inherit-only coverage.
-- [ ] 1.3 Update private-storage and error guidance in `docs/TRELLO.md`, embedded `help.cjs` and the private-regression paragraph in `docs/TESTING.md`; check offline help with `tests/trello-contract.test.mjs` and retain SSH guidance exactly as main.
+- [x] 1.1 Port only the credentials verifier and permissions-message hunks from `3ed0329`; check the SID/protected/FullControl/trusted-Allow/no-Deny predicate and retained budget behavior with credentials and deadline tests.
+- [x] 1.2 Add the real Windows ACL helper and normal-token private-storage regression for all six records, directory, empty locks/replacements, rotation, unsafe ACLs, links and tooling; require a normal-token pass and unchanged ACLs on refusal, with focused deny/inherit-only coverage.
+- [x] 1.3 Update private-storage and error guidance in `docs/TRELLO.md`, embedded `help.cjs` and the private-regression paragraph in `docs/TESTING.md`; check offline help with `tests/trello-contract.test.mjs` and retain SSH guidance exactly as main.
 
 ## 2. Trello-only runtime and owned launcher transactions protect output, locks, records and backups through update and rollback
 

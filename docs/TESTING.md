@@ -696,6 +696,18 @@ directory: production setup intentionally refuses any store inside a checkout,
 including an ignored `.artifacts/` under one. Fixtures never discover/read real
 Trello credentials. These tests are not live API or native Settings UI proof.
 
+`tests/trello-private-acl.test.mjs` checks actual Windows user-SID ownership,
+protected inheritance and effective FullControl on all six private record types,
+new directories, empty locks/replacements and rotated final files. It tampers
+with inherited, insufficient, overbroad, deny and inherit-only DACLs and checks
+refusal without repair, plus hard links, junctions and failed ACL tooling. Its
+instrumentation calls the real security function; no security-success stub is
+used. Run with `TRELLO_TEST_ROOT` pointing outside the checkout. It needs neither
+elevation nor Core/SSH/provider access; its ACL-tamper fixture changes only DACLs,
+not audit rules or process privileges. It reports the actual token SID/elevation;
+a normal-token pass is not elevated-writer/normal-reader proof and does not
+change the existing elevated-SSH refusal.
+
 ### Trello Settings setup
 
 `tests/plugin-transient-forms.test.mjs` exercises the actual shared renderer with a
