@@ -1484,8 +1484,9 @@ provider, with their checkboxes one step further in. The disclosure remembers
 its fold for that machine in this Settings view; enabling the switch opens it.
 When off, neither the chevron nor the choices is shown. Enter/Space operates
 the focused switch or disclosure independently. Type names are readable, including
-**Included overage reset**; unfamiliar names use spaces and sentence case rather
-than raw identifiers. Only types that Claude or Codex reports appear;
+**Fable reset** for Claude's Fable weekly limit, in both the dialog and Settings;
+unfamiliar names use spaces and sentence case rather than raw identifiers.
+Only types that Claude or Codex reports appear;
 nothing is selected automatically, including newly discovered reset types.
 Several credits of one type share one checkbox. Turning the switch off preserves
 choices. Account-bound reset authorization is not a portable preference.
