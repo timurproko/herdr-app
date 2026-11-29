@@ -130,7 +130,13 @@ export async function runtimeStatus(cx = {}) {
           catch { throw Object.assign(Error('Installation outcome unknown. Check this machine.'), {uncertain: true}); }
           if (!result?.ok) throw Object.assign(Error(safeErrors[result?.error?.code] ?? 'Installation failed. Check again.'), {uncertain: result?.error?.outcome === 'unknown'});
         }}};
-  } catch (e) { if(e?.obsolete)throw e;return {status: 'error', statusLabel: 'Unavailable', problem: e.code ?? 'INTERNAL', ...unavailable(cx,e.code), detail: Object.values(safeErrors).includes(e.message) ? e.message : 'Check Node 20+ and the Trello runtime.', fix: null}; }
+  } catch (e) {
+    if(e?.obsolete)throw e;
+    // This structured refusal is positive absence, not an unknown transport
+    // failure. It may retire old pending evidence, but never install from Updates.
+    if (e.code === 'RUNTIME_MISSING') return {status: 'missing', update: false, statusLabel: 'Not installed', problem: e.code, detail: safeErrors.RUNTIME_MISSING, fix: null};
+    return {status: 'error', statusLabel: 'Unavailable', problem: e.code ?? 'INTERNAL', ...unavailable(cx,e.code), detail: Object.values(safeErrors).includes(e.message) ? e.message : 'Check Node 20+ and the Trello runtime.', fix: null};
+  }
 }
 export async function localStatus(cx = {}) {
   if (checking()) return {status: 'recommended', detail: 'Private setup is checked only in the running app.', configured: null, usable: false};

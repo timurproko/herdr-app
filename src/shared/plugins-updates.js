@@ -1,6 +1,6 @@
 import { hc, machines, shared, setShared, checking } from './host.js';
 import { PLUGINS, pluginSetting } from './plugins.js';
-import { pluginMachineContext, checkPluginUpdate, runPluginFixes, reconcilePluginFix, pluginOperationId, latestPluginUpdateCheck } from './plugins-operations.js';
+import { pluginMachineContext, checkPluginUpdate, runPluginFixes, reconcilePluginFix, pluginOperationId, latestPluginUpdateCheck, knownPluginUpdate as knownUpdate, pendingPluginUpdate } from './plugins-operations.js';
 import { settingsCommands } from './settings-requests.js';
 import { completeUpdateCheck } from './update-check-state.js';
 import { pluginUpdateRowState } from './plugins-update-model.js';
@@ -22,7 +22,6 @@ const providers = () => PLUGINS.flatMap(plugin => (plugin.prerequisites ?? [])
 const id = pluginOperationId;
 const connected = machine => machine === null || machines().some(m => m.name === machine && m.layout === 'ready');
 export const pluginUpdateAvailable = () => (pluginUpdateSnapshot().rows ?? []).some(row => row.pending && connected(row.machine));
-const knownUpdate = result => result.status !== 'error' && (result.update === false || (result.update === true && typeof result.fix?.run === 'function'));
 const problem = result => result.problem === 'RUNTIME_MISSING' ? 'RUNTIME_MISSING' : null;
 const publish = value => setShared(PLUGIN_UPDATES_KEY, value);
 const generation = plugin => JSON.stringify((plugin.settings ?? []).filter(def => def.type !== 'machine').map(def => [def.key, pluginSetting(plugin, def.key)]));
@@ -34,13 +33,14 @@ export function recordPluginUpdate(machine, plugin, result) {
   reconcilePluginFix(machine, plugin, result, result);
   const snapshot = pluginUpdateSnapshot(), key = id(machine, plugin, result);
   const old = snapshot.rows?.find(row => row.id === key);
-  const pending = result.update === true && typeof result.fix?.run === 'function' ? true
-    : result.update === false ? false : Boolean(old?.pending);
+  const known = knownUpdate(result), pending = known ? pendingPluginUpdate(result) : Boolean(old?.pending);
+  const resolved = known && !pending;
   const row = { id: key, machine, plugin: plugin.id, prerequisite: result.id, name: plugin.name,
-    pending, known: knownUpdate(result), absent: result.update === false && result.status === 'missing',
+    pending, known, absent: resolved && result.status === 'missing',
     problem: problem(result),
-    ...(old?.outcome && !(old.outcome === 'updated' && pending) && !(result.update === false && result.status !== 'ready')
-      ? { outcome: result.update === false ? 'updated' : old.outcome, error: result.update === false ? null : old.error } : {}) };
+    ...(old?.outcome && !(old.outcome === 'updated' && pending) && !(resolved && result.status !== 'ready')
+      ? { outcome: resolved ? 'updated' : old.outcome, failure: resolved ? null : old.failure,
+        error: resolved ? null : old.error } : {}) };
   publish({ ...snapshot, machines: [...new Set([null, ...(snapshot.machines ?? []), machine])],
     rows: [...(snapshot.rows ?? []).filter(row => row.id !== key), row] });
 }
@@ -108,20 +108,20 @@ export function updatePlugins(owner, cx) {
             result = await checkPluginUpdate(plugin, pre, { ...context, session: {} }, taskContext, done);
             if (!current()) return;
             reconcilePluginFix(machine, plugin, pre, result);
-            change(row.id, { pending: result.update === false ? false : true, known: knownUpdate(result),
-              problem: problem(result), absent: result.update === false && result.status === 'missing' });
+            change(row.id, { ...(knownUpdate(result) ? { pending: pendingPluginUpdate(result) } : {}), known: knownUpdate(result),
+              problem: problem(result), absent: knownUpdate(result) && result.update === false && result.status === 'missing' });
           };
           try {
             change(row.id, { outcome: 'checking', failure: null });
             await recheck();
             if (!current()) return;
-            if (result.update === false) { change(row.id, { outcome: result.status === 'ready' ? 'updated' : null, error: null }); continue; }
-            if (result.update !== true || typeof result.fix?.run !== 'function') throw Error('Could not verify the pending update.');
+            if (knownUpdate(result) && result.update === false) { change(row.id, { outcome: result.status === 'ready' ? 'updated' : null, error: null }); continue; }
+            if (!pendingPluginUpdate(result)) throw Error('Could not verify the pending update.');
             await runPluginFixes(plugin, [result], context, {
               onItem: () => { attempted = true; change(row.id, { outcome: 'running' }); }, recheck,
             });
             if (!current()) return;
-            const verified = result.update === false && result.status === 'ready';
+            const verified = knownUpdate(result) && result.update === false && result.status === 'ready';
             failed = !verified;
             change(row.id, verified ? { outcome: 'updated', error: null }
               : { outcome: 'failed', failure: 'update', error: 'Could not verify the update.' });

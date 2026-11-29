@@ -177,10 +177,10 @@ await assert.rejects(api.operations.runPluginFixes(plugin, [item], { ...context,
 const pre = plugin.prerequisites[0];
 const oldRead = api.operations.beginPluginUpdateCheck(null, plugin, pre);
 const newRead = other.operations.beginPluginUpdateCheck(null, plugin, pre);
-api.recordPluginUpdate(null, plugin, { ...pre, update: false, updateRead: newRead });
-api.recordPluginUpdate(null, plugin, { ...pre, update: true, fix: update, updateRead: oldRead });
+api.recordPluginUpdate(null, plugin, { ...pre, status: 'ready', update: false, updateRead: newRead });
+api.recordPluginUpdate(null, plugin, { ...pre, status: 'missing', update: true, fix: update, updateRead: oldRead });
 assert.equal(snapshot().rows.find(row => row.machine === null).pending, false, 'late older check cannot overwrite another entrypoint');
-api.recordPluginUpdate(null, plugin, { ...pre, update: true, fix: update, updateRead: newRead });
+api.recordPluginUpdate(null, plugin, { ...pre, status: 'missing', update: true, fix: update, updateRead: newRead });
 assert.equal(snapshot().rows.find(row => row.machine === null).outcome, undefined, 'new availability never retains an old Up to date result');
 
 // A changed plugin configuration retires an in-flight result without selecting machines.

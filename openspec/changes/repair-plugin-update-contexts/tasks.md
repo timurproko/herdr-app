@@ -15,9 +15,9 @@
 
 ## 3. Verified-only Update action and preserved row feedback
 
-- [ ] 3.1 Apply consistent verified availability rules to discovery publication, preflight/recheck transitions, action targets and dots; verify failed-first-check, malformed error-plus-update result, missing-runtime-only, genuine pending, retained prior pending, offline and authoritative-current cases in focused tests.
-- [ ] 3.2 Extend targeted row/feedback regressions to preserve verified revision titles, exact description retention during checking and three-second explicit Up to date confirmation; verify passive, failed and obsolete checks never arm successful confirmation.
-- [ ] 3.3 Document verified pending evidence and legitimate retained Update behavior in docs/COMMANDS.md; verify targeted plugin/controller/model/feedback tests only and repeat read-only native provider checks when the real desktop/pc2 environment is available, recording remaining gaps without deployment or provider updates.
+- [x] 3.1 Apply consistent verified availability rules to discovery publication, preflight/recheck transitions, action targets and dots; verify failed-first-check, malformed error-plus-update result, missing-runtime-only, genuine pending, retained prior pending, offline and authoritative-current cases in focused tests.
+- [x] 3.2 Extend targeted row/feedback regressions to preserve verified revision titles, exact description retention during checking and three-second explicit Up to date confirmation; verify passive, failed and obsolete checks never arm successful confirmation.
+- [x] 3.3 Document verified pending evidence and legitimate retained Update behavior in docs/COMMANDS.md; verify targeted plugin/controller/model/feedback tests only and record the coordinator-approved native-observation limitation, without deployment or provider updates.
 
 ## 4. Consistent display-only update labels
 

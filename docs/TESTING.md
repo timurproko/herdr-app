@@ -910,6 +910,14 @@ host exceptions and duplicate unchecked/batch facts; fixed check/update/unknown
 sentences never interpolate error or detail text. These are synthetic
 host-boundary regressions, not observation of
 the person's desktop; no desktop, provider installation or real update is started.
+`node --experimental-vm-modules tests/plugin-update-evidence.test.mjs` covers
+failed first reads, malformed error-plus-update and error-plus-no-update results,
+install-only/missing-runtime evidence, real pending targets beside failed providers,
+retained earlier availability, rejected preflight, offline targets and uncertain-write
+reconciliation. The same verified-result predicate controls publication and preflight:
+an error cannot create availability, clear it, or authorize replay. The existing row,
+feedback and mounted-marker fixtures preserve title provenance, exact in-flight
+descriptions and completion-based current confirmation.
 `tests/plugin-update-row.test.mjs` checks
 one always-visible **herdr-app-plugins** row, verified installed revision projection
 and invalidation, exact description retention during first/current/failed/available

@@ -365,6 +365,13 @@ Pending connected-machine plugin updates contribute to the existing Settings and
 Updates dots. Checks are read-only and share bounded Settings execution admission;
 entering Updates refreshes them without changing saved plugin machine preferences.
 Unknown checks retain confirmed pending evidence; offline peers do not light the dots.
+**Update** means at least one connected target has a verified available update,
+possibly retained from an earlier successful check. A failed or unknown first check,
+an error carrying an update callback, or a missing runtime alone never offers Update;
+without verified pending evidence the action is **Check now**. Update rechecks each
+target before dispatch and refuses a failed preflight. An error claiming no update
+cannot erase earlier evidence or clear an uncertain-write guard; only an authoritative
+current or absent result can retire those facts.
 Timed-out or interrupted submitted writes are not automatically replayed. A fresh
 confirmed current/absent result can retire an unresolved update; otherwise inspect
 that machine directly rather than deleting runtime guards or repeatedly clicking.
