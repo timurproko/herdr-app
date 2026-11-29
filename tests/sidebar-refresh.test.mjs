@@ -1,6 +1,7 @@
 import {githubInvocation} from './support/github-read.mjs';
 import assert from 'node:assert/strict';
 import {ordinaryContent} from './support/git-scroll.mjs';
+import {realUi} from './support/panel-kit.mjs';
 import {scrollModule,Background} from './support/git-scroll-modules.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -362,7 +363,7 @@ for (const state of ['open','closed']) for (const count of [0,1,2,50]) {
       assert.equal(rail.attrs.on_click,undefined,'The decoration has no interaction handlers');
       const pinnedRow = find(pinned,'pr-908');
       assert.equal(pinnedRow.attrs.pl[0],8,'Pinning preserves the standard left row content inset');
-      assert.equal(pinnedRow.attrs.pr[0],3,'Pinning preserves the Spaces-aligned highlight-relative content inset');
+      assert.equal(pinnedRow.attrs.pr[0],realUi(element).trailingInset(24,7),'Pinning compensates the retained list gutter against the shared trailing column');
       assert.ok(pinnedRow.attrs.w_full,'The normal full-width hover target is preserved');
       assert.equal(divider.attrs.bg[0],'border','The horizontal separator uses the theme border');
       assert.equal(pinned.attrs.overflow_y_scrollbar,undefined);

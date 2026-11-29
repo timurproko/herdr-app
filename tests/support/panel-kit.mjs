@@ -12,9 +12,9 @@ export function kitModule(context) {
 }
 const chain = () => { const node = { kids: [], attrs: {} }; let p; return p = new Proxy(node, { get: (n, k) => k in n ? n[k] : k === 'when' ? (yes, fn) => yes ? fn(p) : p : k === 'child' ? c => { n.kids.push(c); return p; } : k === 'children' ? c => { n.kids.push(...c); return p; } : (...a) => { n.attrs[k] = a; return p; } }); };
 // The real ui.js, evaluated with the test's element for every native element.
-export function realUi(element = chain) {
+export function realUi(element = chain, source = uiSource) {
   const exports = {};
-  const body = uiSource.replace(/^import [^\n]*\n/gm, '').replace(/^export (function|const|let|class) (\w+)/gm, (_m, kind, name) => { exports[name] = true; return `${kind} ${name}`; });
+  const body = source.replace(/^import [^\n]*\n/gm, '').replace(/^export (function|const|let|class) (\w+)/gm, (_m, kind, name) => { exports[name] = true; return `${kind} ${name}`; });
   const names = Object.keys(exports);
   const context = { div: element, svg: element, Popover: { new: element }, Input: { new: element } };
   return vm.runInNewContext(`${body}\n({${names.join(',')}})`, context);

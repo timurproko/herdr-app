@@ -9,7 +9,7 @@ import {deploy} from '../../tools/deploy.mjs';
 import {temporaryMod} from '../../tools/temporary-mod.mjs';
 assert.ok(process.platform==='win32'&&process.argv.includes('--run'),'Explicit Windows --run required');
 const arg=(key,fallback)=>process.argv.includes(key)?process.argv[process.argv.indexOf(key)+1]:fallback;
-const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),baseline=arg('--baseline',null);
+const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),baseline=arg('--baseline',null),font=arg('--font',null);
 assert.ok(path.relative(project,output).startsWith('..'));assert.ok([1,1.3].includes(zoom));
 const appBin=path.resolve(process.env.HERDR_APP_BIN),coreBin=path.join(process.env.LOCALAPPDATA,'Programs/herdr-core/herdr-core.exe');
 const archive=path.resolve(appBin,'../../app.tar.gz'),digest=x=>createHash('sha256').update(x).digest('hex');
@@ -24,7 +24,7 @@ fs.mkdirSync(home,{recursive:true});fs.mkdirSync(env.LOCALAPPDATA,{recursive:tru
 const put=(rel,value)=>{const file=path.join(home,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==='string'?value:JSON.stringify(value,null,2));};
 deploy(build().output,home,{repair:false});
 const version=execFileSync(appBin,['--version'],{encoding:'utf8'}).trim();assert.match(version,/0\.1\.18/);
-put('settings.json',{core:coreBin,telemetry:false,zoom});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
+put('settings.json',{core:coreBin,telemetry:false,zoom,...(font?{ui_font:font}:{})});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
 put('shared.json',{layout:'StageProof','frame.welcomed':'skipped','custom.plugins':{git:{enabled:true},files:{enabled:false},usage:{enabled:false},crew:{enabled:false}}});
 put('layouts/StageProof.json',{id:'root',type:'row',theme:'Custom',titlebar:'system',children:[{id:'ordinary',type:'block',content:{mod:'custom-stage-ordinary'}},{id:'coordinator',type:'block',content:{mod:'custom-stage-coordinator'}}]});
 const disposers=[];
@@ -72,23 +72,23 @@ export const forbidden=()=>{throw Error('No transport permitted in native row pr
  put(`${base}/host.js`,`export * from './native-host.js';export {run,agents,terminals,panes,spaces} from './fixture.js';export {forbidden as exec,forbidden as hc} from './fixture.js';export const machines=()=>[];`);
  put(`${base}/plugins.js`,`export * from './native-plugins.js';import {context} from './fixture.js';export const pluginPullContext=()=>context;export const pluginEvent=()=>{};`);
  put(`${base}/location.js`,`import {place} from './fixture.js';export const location=()=>place;export const namedPullNumber=()=>null;`);
- put(`${base}/main.js`,`import {div} from 'gpui-kit';import Changes from './changes-view.js';import {AgentLinks} from './agent-links.js';import {AggregatePulls} from './aggregate.js';import {pullRow} from './pulls.js';import {theme,readTextFile,setShared} from './host.js';import {context,mode,specs,place} from './fixture.js';
+ put(`${base}/main.js`,`import {div} from 'gpui-kit';import Changes from './changes-view.js';import {AgentLinks} from './agent-links.js';import {AggregatePulls} from './aggregate.js';import {pullRow} from './pulls.js';import {theme,settings,readTextFile,setShared} from './host.js';import {context,mode,specs,place} from './fixture.js';
 export default class Fixture extends Changes {
  init(p,cx){this.resetRepository();this.repo={name:'fixture/repo'};this.root='/fixture';this.context=mode==='coordinator'?'tasks:synthetic-home':JSON.stringify([place.cwd,place.on]);this.view='open';this.foldedRepositories=new Set();this.agentLinks=new AgentLinks();this.aggregate=new AggregatePulls({shown:()=>true});this.aggregate.context=context;this.rows=specs.map(s=>{const pr=pullRow({number:s.n,title:s.title,url:'https://github.com/fixture/repo/pull/'+s.n,state:s.state??'OPEN',reviewDecision:s.verdict,isDraft:s.draft,labels:s.labels.map(name=>({name,color:'840479'})),createdAt:'2026-11-26T10:00:00Z',author:{login:'fixture'},body:'- [x] Synthetic proof',statusCheckRollup:[]});pr.checks={state:'pending',label:'2/3'};return mode==='coordinator'?{...pr,key:'fixture/repo#'+s.n,repo:'fixture/repo'}:pr;});
  this.mixedRows=this.rows.filter(pr=>pr.number===5).map(pr=>({...pr,labels:[...pr.labels,...Array.from({length:5},(_,i)=>({name:'Other '+i+' with a long label name',color:'#123456'}))]}));
  for(const pr of this.rows)this.aggregate.entries.set(pr.key,{pr,link:{targets:[{terminal:'worker-'+pr.number}]}});
- this.pulls.open=this.rows;this.pulls.closed=[];cx.timer.every(100,cx=>cx.spawn(async view=>{const phase=await readTextFile(${JSON.stringify(control)});if(this.phase!==phase){this.phase=phase;this.agentPull=phase==='pinned'?1:null;this.visibleRows=phase==='mixed'?this.mixedRows:phase==='unavailable'?this.rows.slice(-2):this.rows;this.pulls.open=this.visibleRows;view.notify();}setShared('fixture.stage.'+mode,{phase:this.phase,rows:this.rows.length,zoom:${zoom}});}));}
+ this.pulls.open=this.rows;this.pulls.closed=[];cx.timer.every(100,cx=>cx.spawn(async view=>{const phase=await readTextFile(${JSON.stringify(control)});if(this.phase!==phase){this.phase=phase;this.agentPull=phase==='pinned'?1:null;this.visibleRows=phase==='mixed'?this.mixedRows:phase==='unavailable'?this.rows.slice(-2):this.rows;this.pulls.open=this.visibleRows;view.notify();}setShared('fixture.stage.'+mode,{phase:this.phase,rows:this.rows.length,zoom:${zoom},font:settings().ui_font_family});}));}
  shown(){return true;}
  labelPill(t,label,id){return super.labelPill(t,label,id).on_mouse_move(()=>setShared('fixture.labels.hover.'+mode,label.name));}
  stageChip(t,pr,...args){const node=super.stageChip(t,pr,...args);return node?.on_size_change(size=>setShared('fixture.box.'+mode+'.'+pr.number,{...size,caption:this.stageDescriptor(pr)?.label.name})).on_mouse_move(event=>setShared('fixture.stage.hover.'+mode,{number:pr.number,bounds:event.bounds}));}
- verdictChip(t,pr,...args){return super.verdictChip(t,pr,...args).on_size_change(size=>setShared('fixture.box.'+mode+'.verdict',{...size,caption:'Changes requested'}));}
+ verdictChip(t,pr,...args){return super.verdictChip(t,pr,...args).on_size_change(size=>setShared('fixture.box.'+mode+'.verdict',{...size,caption:pr.review==='changes'?'Changes':'Approved'}));}
  openPull(pr){setShared('fixture.stage.open.'+mode,pr.number);}
  render(cx){const t=theme();const tree=div().size_full().bg(t.background).flex().flex_col().child(div().h(38).px(8).text_size(13).child((mode==='coordinator'?'Coordinator':'Ordinary / '+(this.phase??'ordinary'))+' · synthetic PR stage proof · ${zoom*100}%')).child(div().flex_1().min_h(0).flex().flex_col().overflow_y_scrollbar().when(this.phase==='mixed',el=>el.w(390)).child(mode==='ordinary'?this.renderPulls(t):this.repositorySection(t,this.taskSections([{repo:'fixture/repo',rows:this.visibleRows??this.rows}],'synthetic-home').sections[0],'synthetic-home',this.selectedTaskWindow)));const probe=this.stageBoxProbe?.();if(probe)tree.child(probe);return tree;}
 }`);
 }
 const app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000}),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const log=fs.openSync(path.join(root,'app.log'),'w'),child=spawn(appBin,[],{env,stdio:['ignore',log,log]});
-const receipt={home,version,zoom,baseline,pid:child.pid,archiveSha256,executableSha256:digest(archived),synthetic:true,frames:[]};
+const receipt={home,version,zoom,font,baseline,pid:child.pid,archiveSha256,executableSha256:digest(archived),synthetic:true,frames:[]};
 const snapshot=()=>{try{return JSON.parse(fs.readFileSync(path.join(home,'shared.json')));}catch{return {};}};
 try {
  for(let n=0;n<100;n++){await sleep(200);assert.equal(child.exitCode,null);if(snapshot()['fixture.stage.coordinator'])break;}
@@ -122,13 +122,16 @@ try {
   }
  }
  receipt.geometry=Object.fromEntries(Object.entries(snapshot()).filter(([key])=>key.startsWith('fixture.box.')||key.startsWith('fixture.stage.')));
+ if(font)assert.equal(receipt.geometry['fixture.stage.ordinary'].font,font,'Requested interface font is effective, not merely a fixture label');
  receipt.status=JSON.parse(app(['status']));assert.deepEqual(receipt.status.errors,[]);
  assert.doesNotMatch(fs.readFileSync(path.join(root,'app.log'),'utf8'),/render failed|previous render did not complete|FIXTURE_RENDER_ERROR|child\(value\) expects/);
  if(process.argv.includes('--sizing')&&!baseline){
   for(const mode of ['ordinary','coordinator']){
    const box=n=>receipt.geometry['fixture.box.'+mode+'.'+n];
    for(const n of [1,2,3,4,5,6,'verdict',8])assert.ok(Math.abs(box(n).height-18*zoom)<=1);
-   for(const n of [1,2,3,4,5,6,'verdict'])assert.ok(Math.abs(box(n).width-box(8).width)<=1,'Every caption shares the longest supported round/verdict width');
+   for(const n of [1,2,3,4,5,6])assert.ok(Math.abs(box(n).width-box(8).width)<=1,'Every stage shares the finite caption-set width, even a rare long round');
+   assert.ok(box(1).width<120*zoom,'Stage is compact rather than the old 160px reservation');
+   assert.notEqual(box('verdict').width,box(1).width,'Independent shortened verdict owns only its natural row width');
   }
  }
 }finally {

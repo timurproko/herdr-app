@@ -7,7 +7,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { U, slot, itemHover, interactionFill, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, menuSurface, menuHeading, menuRow, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME } from "./ui.js";
+import { U, trailingInset, slot, itemHover, interactionFill, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, menuSurface, menuHeading, menuRow, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME } from "./ui.js";
 import { spaceTitle } from './space-title.js';
 import { sidebarScroll } from './sidebar-scroll.js';
 import { requestSpaceStart } from './space-actions.js';
@@ -103,7 +103,7 @@ export default class Spaces extends View {
     return inlineRename(t,{id:'space-rename',target:w.id,input:edit.input,inputLabel:`Rename space ${w.name}`,
       applyId:`space-rename-apply-${w.id}`,cancelId:`space-rename-cancel-${w.id}`,
       onApply:(_e,cx)=>{cx.stop_propagation();saveSpaceRename(this,cx,edit);},
-      onCancel:(_e,cx)=>{cx.stop_propagation();cancelSpaceRename(this,cx,edit,true);}}).flex_1().mr(-8)
+      onCancel:(_e,cx)=>{cx.stop_propagation();cancelSpaceRename(this,cx,edit,true);}}).flex_1().mr(trailingInset(U.insetControl,16))
       .track_focus(edit.handle).key_context('CustomSpaceRename')
       .on_action('custom-space-rename.ignore', stop)
       .on_mouse_down('left', stop).on_mouse_down('right', stop).on_mouse_up('left', stop)
@@ -354,7 +354,7 @@ export default class Spaces extends View {
         || spaces().some(s => (s.machine ?? null) === m && !this.shown.has(s.id));
     };
     const loadingRow = m => div().id(`machine-loading-${m ?? "local"}`).h(U.control).flex_none().px(collapsed ? 0 : 8).text_size(12).text_color(t.dim)
-      .when(collapsed, el => el.w(U.control).self_center().flex().items_center().justify_center()).child(collapsed ? "…" : "Loading…");
+      .when(collapsed, el => el.w(U.control).self_end().mr(trailingInset(U.control,8)).flex().items_center().justify_center()).child(collapsed ? "…" : "Loading…");
     // Each machine's space rows, as [first, last] indexes into the result:
     // how far drag auto-scroll may go (spaces don't change machine).
     this.spans = {};
@@ -404,7 +404,7 @@ export default class Spaces extends View {
             .on_hover(this.drag.guard((hovered, cx) => { this.addHovered = hovered ? (m ?? "local") : null; cx.notify(); })))),
       ];
       const head = this.drag.control(sidebarSectionHeader(t, {id:`machine-${m ?? "local"}`, label:m ?? 'This computer', open:!folded, compact:collapsed, children,
-        trailingInset:0, trailingSize:U.insetControl, gap:INLINE_RENAME.actionGap,
+        trailingSize:U.insetControl, gap:INLINE_RENAME.actionGap,
         disclosure:sidebarDisclosure(t,{id:`machine-fold-${m ?? 'local'}`,open:!folded,label:`${folded?'Expand':'Collapse'} ${m ?? 'This computer'}`,enabled:!this.drag.active,
           onClick:this.drag.guard((_e,cx)=>{folded?this.folded.delete(m):this.folded.add(m);localStorage.setItem('machines.folded',JSON.stringify([...this.folded]));cx.notify();})})}),
         {hover: s => s.bg(t.selected), cursor: true, tooltip: collapsed ? m ?? 'This computer' : null})
@@ -415,7 +415,7 @@ export default class Spaces extends View {
           cx.notify();
         }));
       const empty = this.drag.control(h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(U.radius)
-        .when(collapsed, el => el.w(U.control).self_center().justify_center())
+        .when(collapsed, el => el.w(U.control).self_end().mr(trailingInset(U.control,8)).justify_center())
         .text_size(12).text_color(t.dim), {hover: s => s.bg(t.hover), tooltip: collapsed ? `New space on ${m ?? 'this computer'}` : null})
         .role('button').accessibility_label(`New space on ${m ?? 'this computer'}`)
         .on_click(this.drag.guard(() => requestSpaceStart({ machine: m ?? "" })))
@@ -558,14 +558,14 @@ export default class Spaces extends View {
           // Untagged markers retain the machine chevron's axis (4px right inset).
           // With tags, metadata precedes the shared trailing tag edge instead.
           .when(worktree, el => el.child(slot(svg("mods/custom-workspace-chrome/branch.svg").size(U.smallIcon).text_color(t.muted))
-            .id(`space-worktree-${w.id}`).when(!tags.length, e => e.mr(-4)).tooltip('Git worktree')))
+            .id(`space-worktree-${w.id}`).when(!tags.length, e => e.mr(trailingInset(U.icon,16))).tooltip('Git worktree')))
           .when(!edit, el => el.children(trailing.filter(tag=>tag.plugin!=='crew').map((tag, k, all) =>
             rolePill(t, tag.label, { status: true }).id(`space-tag-${w.id}-${tag.plugin}-${tag.index}`)
               .when(k === all.length - 1 && !tags.some(tag=>tag.plugin==='crew') && !(attached && !linked), e => e.mr(-5))
               .when(Boolean(tag.tooltip), e => e.tooltip(tag.tooltip)))))
           .when(!edit && (tags.some(tag=>tag.plugin==='crew') || attached && !linked),el=>{
             const parent=attached&&!linked;
-            return el.child(h_flex().id(`space-meta-${w.id}`).flex_none().items_center().gap(INLINE_RENAME.actionGap).mr(-8)
+            return el.child(h_flex().id(`space-meta-${w.id}`).flex_none().items_center().gap(INLINE_RENAME.actionGap).mr(trailingInset(U.insetControl,16))
               .children(tags.filter(tag=>tag.plugin==='crew').map(tag=>sidebarMachineLabel(t,tag.label==='Crew'?'crew':tag.label)
                 .id(`space-tag-${w.id}-${tag.plugin}-${tag.index}`).mr(parent?INLINE_RENAME.labelGap-INLINE_RENAME.actionGap:(U.insetControl-U.smallIcon)/2)
                 .when(Boolean(tag.tooltip),e=>e.tooltip(tag.tooltip))))
@@ -578,7 +578,7 @@ export default class Spaces extends View {
   compact({ w, i, linked = false, block }, t) {
     return this.drag.control(h_flex().relative()
       .id(`space-${w.id}`)
-      .w(U.control).h(U.control).self_center()
+      .w(U.control).h(U.control).self_end().mr(trailingInset(U.control,8))
       .flex_none()
       .items_center()
       .justify_center()
@@ -624,7 +624,7 @@ export default class Spaces extends View {
     const preview = this.dragPreview(t);
     return this.drag.surface(v_flex().id("spaces-panel").relative().size_full().min_h(0).bg(t.chrome).text_size(U.font),
       {release: (id, cx) => this.drop(id, cx), enabled: () => !this.rename, scrollOffset: () => this.sidebarScroll?.offset ?? 0})
-      .when(!collapsed, el => el.child(h_flex().id("spaces-header").h(U.section).flex_none().pl(16).pr(6).items_center().justify_between()
+      .when(!collapsed, el => el.child(h_flex().id("spaces-header").h(U.section).flex_none().pl(16).pr(trailingInset(U.control)).items_center().justify_between()
         .text_size(U.font).font_semibold().text_color(t.foreground).child("Spaces").child(this.optionsButton(t))))
       .child(sidebarScroll(this, 'spaces-list', t, this.grouped(t, collapsed), {
         bottomPadding: 12,

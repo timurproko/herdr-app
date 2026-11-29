@@ -28,7 +28,7 @@ for(const width of [180,260,400])for(const zoom of [1,1.3]) {
  }
  for(const [tree,geometry,prefix,target,apply,cancel]of [[tabTree,tabGeometry,'tab-rename',id,`rename-apply-${id}`,`rename-cancel-${id}`],[sideTree,sideGeometry,'space-rename','coordinator','space-rename-apply-coordinator','space-rename-cancel-coordinator']]) {
   const field=geometry.get(find(tree,`${prefix}-field-${target}`)),a=geometry.get(find(tree,apply)),b=geometry.get(find(tree,cancel));
-  assert.equal(field.height,24*zoom);assert.ok(field.width>0);assert.ok(Math.abs(a.x-field.x-field.width-4*zoom)<1e-6);assert.ok(Math.abs(b.x-a.x-a.width-2*zoom)<1e-6);
+  assert.equal(field.height,24*zoom);assert.ok(field.width>0);assert.ok(Math.abs(a.x-field.x-field.width-4*zoom)<1e-6);assert.ok(Math.abs(b.x-a.x-a.width-4*zoom)<1e-6);
   assert.equal(field.y+field.height/2,a.y+a.height/2);assert.equal(a.y+a.height/2,b.y+b.height/2);
  }
 }

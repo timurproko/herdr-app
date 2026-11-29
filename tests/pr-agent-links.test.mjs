@@ -349,7 +349,8 @@ for(const state of ['pending','success','failure']) {
 chipOpened=null;
 for(const review of ['approved','changes'])for(const ghost of [false,true]) {
  const row=chipRow('build',{review}),id=`${ghost?'swap-':''}pr-review-1200`,chip=find(ghost?view.pullRow(colors,{...ordinaryStage,stage:'build',review},true):row,id);
- assert.equal(chip.kids[0],review==='approved'?'Approved':'Changes requested');assert.equal(chip.attrs.tooltip,undefined);
+ assert.equal(chip.kids[0],review==='approved'?'Approved':'Changes');
+ if(review==='changes'){assert.equal(chip.attrs.tooltip[0],'Changes requested');if(!ghost)assert.match(chip.attrs.accessibility_label[0],/^Changes requested\./);}else assert.equal(chip.attrs.tooltip,undefined);
  if(ghost){assert.equal(chip.attrs.on_click,undefined);continue;}
  assert.ok(chip.attrs.hover);assert.ok(chip.attrs.focus);assert.ok(chip.attrs.cursor_pointer);assert.equal(chip.attrs.tab_index[0],0);
  for(const key of ['enter','space']){const before=actions.length;chip.attrs.on_key_down[0]({key},cx);assert.equal(actions.length,before+1);assert.equal(actions.at(-1)[1].terminal,'builder');assert.equal(chipOpened,null);}
@@ -372,7 +373,8 @@ aggregateChip.attrs.on_click[0]({},cx);assert.equal(actions.at(-1)[1].terminal,'
 for(const review of ['approved','changes']) {
  const pr={...stagePr,stage:'approved',review};aggregate.entries.get(pr.key).pr=pr;
  for(const id of ['pr-stage-owner/repo#1200','pr-review-owner/repo#1200']) {
-  const chip=find(view.pullRow(colors,pr),id),before=actions.length;assert.equal(chip.attrs.tooltip,undefined);
+  const chip=find(view.pullRow(colors,pr),id),before=actions.length;
+  if(review==='changes'&&id.includes('pr-review-'))assert.equal(chip.attrs.tooltip[0],'Changes requested');else assert.equal(chip.attrs.tooltip,undefined);
   chip.attrs.on_key_down[0]({key:'enter'},cx);assert.equal(actions.length,before+1);assert.equal(actions.at(-1)[1].terminal,'builder');
   taskContext={...taskContext,stale:true};chip.attrs.on_click[0]({},cx);assert.equal(actions.length,before+1,'Stale verdict cannot focus');taskContext={...taskContext,stale:false};
  }

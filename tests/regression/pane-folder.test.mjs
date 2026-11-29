@@ -29,7 +29,7 @@ const context = {
   terminals: () => [], rolePill: () => element('pill'),
   reveal: el => el, headerTools: el => el, U: { gutter: 12, gap: 8, insetControl: 24, control: 28, radius: 6, meta: 12 },
 };
-{const real=uiReal(()=>element(),()=>element('svg'));for(const name of ['iconButton','panelTitle','tag','statusBulb'])if(!(name in context))context[name]=real[name];}
+{const real=uiReal(()=>element(),()=>element('svg'));for(const name of ['iconButton','panelTitle','tag','statusBulb','trailingWidth','trailingInset'])if(!(name in context))context[name]=real[name];}
 vm.runInNewContext(source, context);
 const view = new context.Pane();
 for (const terminal of ['t1', 'pc2/t1']) {

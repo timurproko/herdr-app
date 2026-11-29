@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {realUi} from './support/panel-kit.mjs';
+import {loadMod} from '../tools/plugin-harness.mjs';
+import {spacesGeometryHarness} from './support/spaces-geometry.mjs';
+import {rowHarness,element,svg,find,nodes,rowGeometry,t} from './support/git-row.mjs';
+const source=fs.readFileSync(new URL('../src/ui/ui.js',import.meta.url),'utf8');
+const near=(a,b,m)=>assert.ok(Math.abs(a-b)<1e-5,`${m}: ${a} != ${b}`),centre=b=>b.x+b.width/2,right=b=>b.x+b.width;
+const uiFor=(inset,gap)=>realUi(element,source.replace('slot:24, inset:8, gap:4',`slot:24, inset:${inset}, gap:${gap}`));
+const no=()=>{};
+async function git(ui,zoom,coordinator){
+ const h=await rowHarness({modules:{'ui.js':ui,'panel-kit.js':'src/ui/panel-kit.js','panel-pin.js':'src/ui/panel-pin.js',
+  'panel-state.js':{changePanel:no,panelTab:()=>({tab:'tab'}),panelPinned:()=>false,togglePanelPin:no},
+  'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{},Toggle:{new:id=>element().id(id)}}}}),p=h.panel;
+ h.setZoom(zoom);p.context=coordinator?'tasks:home':JSON.stringify(['/repo',null]);p.headerHovered=true;p.sectionEntry=true;p.motionPreference={reduced:true};
+ for(const method of ['syncAgent','loadRelatedPull','syncWebhooks','syncChecksFallback','syncMotionPreference','scheduleDiscovery'])p[method]=no;
+ p.pullsDue=()=>false;p.agentLinks.refresh=no;p.notices={sync:no,presentation:no};p.enrollmentPresentation=no;p.enrollmentPicker={render:no,stop:no};
+ const pr=h.facts.pullRow({number:17,title:'A PR',state:'OPEN',labels:[{name:'Build'}],author:{login:'fixture'}});
+ if(coordinator)Object.assign(pr,{key:'owner/repo#17',repo:'owner/repo'});
+ const rows=[pr,{...pr,number:18,...(coordinator?{key:'owner/repo#18'}:{})}];p.pulls.open=rows;p.pulls.closed=[];p.agentResolved=JSON.stringify(h.place);
+ p.aggregate={context:{scope:'home',tasks:[]},currentContext:()=>({scope:'home',tasks:[]}),repositories:()=>['owner/repo'],rows:()=>rows,readNotice:no,
+  counts:()=>({open:2,closed:0}),entries:new Map(rows.map(pr=>[pr.key,{pr,link:{repo:'owner/repo'}}])),target:no};
+ p.syncAggregate=()=>coordinator;
+ const {tree,geometry}=h.settle(()=>p.render(h.cx),320,zoom,600),edge=right(geometry.get(tree))-zoom,axis=edge-ui.trailingCentre()*zoom;
+ const close=find(tree,'git-close'),bulk=find(tree,'git-disclosure'),pin=find(tree,'git-pin'),refresh=find(tree,'git-refresh');
+ for(const control of [close,bulk]){assert.ok(control);near(centre(geometry.get(control)),axis,'Git header/strip centre');near(geometry.get(control).width,24*zoom,'Target retained');}
+ near(centre(geometry.get(close))-centre(geometry.get(pin)),(24+ui.TRAILING.gap)*zoom,'Pin/Close spacing');
+ near(centre(geometry.get(pin))-centre(geometry.get(refresh)),(24+ui.TRAILING.gap)*zoom,'Refresh/Pin spacing');
+ const header=find(tree,coordinator?'task-repo-header-owner/repo':'repo-header-owner/repo')??nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('task-repo-header-'));
+ assert.ok(header,'Actual repository header mounted');near(centre(geometry.get(header.kids.at(-1))),axis,'Repository chevron centre');
+ for(const pr of rows)near(right(geometry.get(find(tree,`pr-stage-${pr.key??pr.number}`))),axis,'Stage right edge equals icon centre');
+ return axis;
+}
+async function otherSurfaces(ui,zoom,compact,folded){
+ const width=compact?44:320,expected=(width-ui.trailingCentre())*zoom,positions={};
+ const check=(tree,id,w=width,height=600,border=0)=>{const control=find(tree,id);assert.ok(control,`Mounted ${id}`);const g=rowGeometry(tree,w,zoom,height),axis=centre(g.get(control));near(axis,(w-border-ui.trailingCentre())*zoom,`${id} shared centre`);positions[id]=axis;return g;};
+ const spaces=await spacesGeometryHarness({ui,width,compact});spaces.panel.machines=[{name:'pc2',state:'connected'}];spaces.panel.folded=new Set();spaces.panel.rebuilt=()=>false;
+ if(folded)spaces.panel.connectedFolds().add(spaces.panel.parentKey(spaces.panel.ordered()[0]));
+ let tree=spaces.render();
+ if(!compact){check(tree,'spaces-options');const g=check(tree,'space-fold-coordinator');near(centre(g.get(find(tree,'space-count-coordinator'))),expected-(24+ui.TRAILING.gap)*zoom,'Space count shares adjacent plus column');check(tree,'machine-fold-local');const m=rowGeometry(tree,width,zoom,600);near(centre(m.get(find(tree,'machine-add-local'))),expected-(24+ui.TRAILING.gap)*zoom,'Machine plus shares adjacent count column');}
+ else {const g=rowGeometry(tree,width,zoom,600),machine=find(tree,'machine-local');near(centre(g.get(machine)),expected,'Compact machine header follows shared axis');positions.compactMachine=centre(g.get(machine));near(centre(g.get(find(tree,'machine-new-local'))),expected,'Compact New space plus shares the machine/header axis');assert.equal(find(tree,'space-fold-coordinator'),undefined,'Compact does not fabricate disclosure');}
+ const baseModules={'ui.js':ui,'gpui-kit':{View:class{},div:element,svg,image:element},'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{}},'program-icon.js':{programIcon:()=>element().size(16)},'directory.js':{paneDirectory:()=>({cwd:'/fixture',name:'fixture'}),spaceDirectory:()=>({name:'fixture'})}};
+ const host={props:()=>({}),theme:()=>t,layout:()=>({id:'sidebar',size:{px:width}}),window:()=>({platform:'windows'}),home:()=>'/fixture',run:no,openOverlay:no,closeOverlay:no,spaces:()=>[{id:'s',name:'Fixture',named:true}],terminals:()=>[],panes:()=>[],focused:()=>null,shared:()=> 'grouped',setShared:no,setAgentOrder:no};
+ const {Main:Agents}=await loadMod({mod:'custom-agents',host:{...host,agents:()=>[{address:'t',space:'s',space_name:'Fixture',pane:'p',title:'Agent',program:{key:'a1',name:'A1'},seq:0,status:'idle'}]},globals:{localStorage:{getItem:()=>null,setItem:no,removeItem:no}},modules:{...baseModules,'main.js':'src/features/agents/main.js','sidebar-scroll.js':'src/ui/sidebar-scroll.js','plugins.js':{pluginWorkspaceLinks:()=>[],pluginMenuItems:()=>[]}},entry:'export {default as Main} from "./main.js";'});
+ const agents=new Agents();agents.init({}, {timer:{every:no}});tree=agents.render({});if(folded&&!compact){const fold=nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('agent-group-fold-'));agents.folded.add(fold.attrs.id[0].slice('agent-group-fold-'.length));tree=agents.render({});}check(tree,'ag-sort');
+ if(!compact){const disclosure=nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('agent-group-fold-'));assert.ok(disclosure);const g=check(tree,disclosure.attrs.id[0]),count=nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('agent-count-'));near(centre(g.get(count)),expected-(24+ui.TRAILING.gap)*zoom,'Agent count shares adjacent control column');}
+ for(const kind of ['shell','agent','start','file'])for(const split of [false,true]){
+  const pane={pane:'p',tab:'tab',terminal:'t',title:'Title',...(kind==='start'?{mod:'custom-space-start'}:kind==='file'?{mod:'custom-files'}:{program:{name:'Agent',shell:kind==='shell',agent:kind==='agent'}})};
+  const {Main:Pane}=await loadMod({mod:'custom-pane',host:{...host,props:()=>({pane:'p'}),panes:()=>[pane,...(split?[{...pane,pane:'other'}]:[])],spaces:()=>[{id:'s',tabs:[{id:'tab'}]}],hc:no},modules:{...baseModules,'main.js':'src/features/pane/main.js','file-icons.js':{fileIconAsset:()=> 'file'},'file-header.js':{fileHeader:()=> 'File',fileReloadPending:()=>false,requestFileReload:no},'close-space.js':{closeWithConfirmation:no}},entry:'export {default as Main} from "./main.js";'});
+  const p=new Pane();p.hovered=true;tree=p.render({});const g=check(tree,'ph-x-p',width,32);for(const [i,id]of ['ph-z-p','ph-d-p','ph-r-p'].entries())near(centre(g.get(find(tree,id))),expected-(i+1)*(24+ui.TRAILING.gap)*zoom,'Pane adjacent tools');positions[`pane-${kind}-${split}`]=centre(g.get(find(tree,'ph-x-p')));
+ }
+ const {Main:Workspace}=await loadMod({mod:'custom-workspace-chrome',host:{...host,props:()=>({}),updates:()=>({app:{ready:false}})},modules:{...baseModules,'main.js':'src/features/workspace-chrome/main.js','settings-dialog.js':{openSettings:no},'sidebar-footer.js':{FOOTER_ITEMS:[],footerItems:()=>[],footerVisible:()=>false,moveFooter:no},'look.js':{enterCustom:no},'startup.js':{restoreFrames:no},'palette-startup.js':{initPalettePolicy:no},'plugins.js':{pluginEvent:no},'reorder.js':{reorder:()=>({}),groupedInsertion:no},'customization-updates.js':{initCustomizationUpdates:no,customizationUpdateAvailable:()=>false,observeCustomizationUpdates:no,invalidateCustomizationUpdates:no},'plugins-updates.js':{refreshPluginUpdates:no,pluginUpdateAvailable:()=>false}},entry:'export {default as Main} from "./main.js";'});
+ tree=new Workspace().render({});check(tree,'sidebar-toggle',width,32);
+ const {Main:Files}=await loadMod({mod:'custom-files',host:{...host,nextCommand:no},modules:{...baseModules,'main.js':'src/plugins/files/mod/main.js','panel-kit.js':'src/ui/panel-kit.js','sidebar-title.js':{sidebarTitle:element},'panel-pin.js':'src/ui/panel-pin.js','panel-state.js':{changePanel:no,panelTab:()=>null,panelPinned:()=>false,togglePanelPin:no},'location.js':{location:()=>({})},'preview-font.js':{previewFont:()=>({})},'plugins.js':{runPluginHook:no,sidebarPanelEnabled:()=>true},'delete-entry.js':{deleteEntry:no},'file-icons.js':{fileIconAsset:()=> 'file'},'file-header.js':Object.fromEntries(['fullFilePath','fileHeader','publishFileHeader','fileViewerRoute','beginFileViewerOpen','cancelFileViewerOpen','acknowledgeFileViewers','fileReloadStamp','finishFileReload'].map(k=>[k,no])),'gpui-base':{...baseModules['gpui-base'],Editor:{},EditorState:{},Toggle:{new:id=>element().id(id)}}},entry:'export {default as Main} from "./main.js";'});
+ const files=new Files();files.sync=no;files.headerHovered=true;files.entries=new Map();files.root='/fixture';files.folders=new Set();files.marks={};tree=files.render({});const fg=check(tree,'files-close',320,600,1);near(centre(fg.get(find(tree,'files-close')))-centre(fg.get(find(tree,'files-pin'))),(24+ui.TRAILING.gap)*zoom,'Files Pin/Close spacing');near(centre(fg.get(find(tree,'files-pin')))-centre(fg.get(find(tree,'files-refresh'))),(24+ui.TRAILING.gap)*zoom,'Files Refresh/Pin spacing');
+ const modal=ui.dialogHeader(t,'Modal',no);check(modal,'dialog-close',320,48);
+ return positions;
+}
+for(const zoom of [1,1.3]){
+ const baseline=uiFor(8,4),changed=uiFor(11,7);
+ for(const ui of [baseline,changed]){
+  const root=element().w_full().relative().h(40).child(ui.headerTools().child(ui.iconButton(t,{id:'x',icon:'x',label:'Close',onClick:no}))),g=rowGeometry(root,320,zoom);
+  near(centre(g.get(find(root,'x'))),320*zoom-ui.trailingCentre()*zoom,'Shared header helper');
+  for(const target of [24,28])near(ui.trailingInset(target)+target/2,ui.trailingCentre(),'Different hit targets share axis');
+ }
+ for(const coordinator of [false,true])near(await git(baseline,zoom,coordinator)-await git(changed,zoom,coordinator),3*zoom,'Only shared inset moves every Git consumer');
+ for(const compact of [false,true])for(const folded of [false,true]){const a=await otherSurfaces(baseline,zoom,compact,folded),b=await otherSurfaces(changed,zoom,compact,folded);assert.deepEqual(Object.keys(a),Object.keys(b));for(const id of Object.keys(a))near(a[id]-b[id],3*zoom,`${id} follows only shared inset`);}
+}
+console.log('PASS complete Git/Files, Spaces/Agents, pane/workspace/modal header rails, preserved targets, even adjacent columns and shared-only inset/gap mutation at 100/130%, compact/expanded and folded/open');
