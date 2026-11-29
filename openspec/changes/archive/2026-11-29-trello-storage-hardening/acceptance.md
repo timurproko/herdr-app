@@ -19,7 +19,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-11-29-trello-storage-hardening/",
   "acceptanceManifest": "openspec/changes/archive/2026-11-29-trello-storage-hardening/acceptance.md",
   "finalizedDate": "2026-11-29",
-  "specBaseSha": "c838883c305c8f3da8711a8c9f7a13f3b743f0f6",
+  "specBaseSha": "80bfc3aa71f234ffbca2830c1cd5019c49126d07",
   "acceptanceScenarios": [
     "Windows private records require current-user SID ownership, protected inheritance and effective user FullControl, with no deny ACEs or untrusted grants.",
     "Trello-only runtime and launcher transactions protect empty replacements and locks, runtime/help, created directories, ownership records and journals/backups.",
@@ -29,7 +29,7 @@ The maintainer integration decision accepts these scenarios:
     "Generic full-deployment runtime and backup writers remain outside this change, and older output is not assumed to satisfy the stricter Trello-only checks."
   ],
   "archiveDigest": "32e188d08a78b3396a81b6127e138829dc941632665f89ff4d6ce48b1fa1ea1d",
-  "specDigest": "81f2f672ff695d1b34ca99922962978bfd71c27b7e7440f3f2578ce73a29e9dc",
+  "specDigest": "8149554de8026ad66234c678a88594e982ef8cb62ba06c7d60c9e0613a1004fc",
   "tasksDigest": "c8ddf59384cf0295489628b8d6660a421b22acafbdb16381bb3832f6e06bd38a",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []

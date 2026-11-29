@@ -563,24 +563,6 @@ Optional plugin preparation SHALL NOT veto an otherwise valid ordinary agent or 
 - **WHEN** the coordinator's required role preparation refuses, its target disappears or required Claude account isolation is unavailable
 - **THEN** launch still refuses with the applicable reason and never falls back to an ordinary or shared-account session
 
-### Requirement: Protected Trello installation output
-On Windows, Trello-only installation and owned launcher transactions SHALL apply the private-store owner and ACL rules to new output directories, runtime/help, launchers, ownership records, locks, replacements and journals/backups. Content and later-edit safeguards SHALL remain enforced. Unsafe existing target ACLs SHALL be refused, not repaired, even for matching owned bytes.
-
-#### Scenario: Install, update and rollback
-- **WHEN** a normal user installs, updates or rolls back a disposable Trello-only runtime and its owned launchers
-- **THEN** its created output directories and files retain current-user ownership and protected access, and locks/replacements are protected before content is written
-- **AND** private account/policy bytes are not deployment payloads and remain unchanged
-
-#### Scenario: Unsafe target or shared ancestor
-- **WHEN** an existing target fails the protected ACL, ownership, link or content checks
-- **THEN** installation refuses before publishing its runtime transaction or backup and does not repair the target
-- **AND** shared existing ancestor directories retain their ACLs and inheritance but require verified current-user ownership and trusted effective access
-
-#### Scenario: No implied legacy migration or elevated support
-- **WHEN** a full customization installation predates these Trello-only output checks
-- **THEN** its earlier runtime files are not assumed to satisfy the stricter checks and unsafe targets require explicit local inspection
-- **AND** normal-token regression success neither changes elevated-SSH refusal nor claims an elevated-writer/non-elevated-reader lifecycle result
-
 ### Requirement: Explicit authenticated Core setup trust
 Before sending credentials, setup SHALL validate the captured configured machine/Core identity, session, normal execution principal, profile and resolved home using a public probe over its existing authenticated connection. The fixed destination worker SHALL recheck that binding and runtime revision before use or commit. Core SHALL be documented as a trusted secret recipient, not proof against a compromised destination.
 
@@ -612,3 +594,21 @@ After explicit setup, the installed remote CLI SHALL use that host's protected c
 - **WHEN** a global Access change cannot contact a configured Core host
 - **THEN** Settings retains a named Pending/Retry state and the host keeps its last acknowledged rights, including any earlier write access
 - **AND** a fresh explicit application is required; reconnect alone does not replay a write grant
+
+### Requirement: Protected Trello installation output
+On Windows, Trello-only installation and owned launcher transactions SHALL apply the private-store owner and ACL rules to new output directories, runtime/help, launchers, ownership records, locks, replacements and journals/backups. Content and later-edit safeguards SHALL remain enforced. Unsafe existing target ACLs SHALL be refused, not repaired, even for matching owned bytes.
+
+#### Scenario: Install, update and rollback
+- **WHEN** a normal user installs, updates or rolls back a disposable Trello-only runtime and its owned launchers
+- **THEN** its created output directories and files retain current-user ownership and protected access, and locks/replacements are protected before content is written
+- **AND** private account/policy bytes are not deployment payloads and remain unchanged
+
+#### Scenario: Unsafe target or shared ancestor
+- **WHEN** an existing target fails the protected ACL, ownership, link or content checks
+- **THEN** installation refuses before publishing its runtime transaction or backup and does not repair the target
+- **AND** shared existing ancestor directories retain their ACLs and inheritance but require verified current-user ownership and trusted effective access
+
+#### Scenario: No implied legacy migration or elevated support
+- **WHEN** a full customization installation predates these Trello-only output checks
+- **THEN** its earlier runtime files are not assumed to satisfy the stricter checks and unsafe targets require explicit local inspection
+- **AND** normal-token regression success neither changes elevated-SSH refusal nor claims an elevated-writer/non-elevated-reader lifecycle result
