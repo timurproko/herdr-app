@@ -145,6 +145,27 @@ independent Custom update attention and Core-side CI/conflict/merge monitoring
 are not disabled. No external consumer of panel-derived PR stages/checklists or
 checks is silently frozen.
 
+## Agent discovery on the shared exec admission
+
+Every Git read goes through the shared exec admission (`src/integration/herdr/exec-admission.js`,
+eight soft slots across all mods, FIFO, coalescing of identical in-flight reads, silent retry of
+proven pre-start refusals). Git adds no second queue and does not change that limit. It shapes
+its own agent discovery before it:
+
+- One config and one canonical repository lookup per due machine/folder per sweep, for every
+  target kind, Crew-labelled agents included. A sweep over N agents in F folders makes F config
+  and at most F canonical reads, plus one footer `hc read` per due unlabelled Claude Code/A1 agent
+  in a GitHub folder.
+- `AgentLinks` keeps at most `DISCOVERY_WAVE` (two) of those reads in the shared admission at
+  once per consumer. The rest wait inside Git; a target that becomes obsolete or a panel that is
+  disabled while waiting leaves without taking an admission ticket.
+- The ordinary panel does not start a sweep while the selected agent's footer read is pending.
+  The footer read therefore waits behind at most two Git discovery reads plus other mods' demand;
+  its completion notifies, and the sweep starts on the next frame.
+
+`tests/git-discovery-waves.test.mjs` counts this through the real admission for 20/40 agents in
+one folder (with and without Crew labels) and in distinct worktrees.
+
 ## Complete request inventory
 
 | Reader / trigger | Before | Current policy |
