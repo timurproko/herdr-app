@@ -1,11 +1,109 @@
 # Testing the repository split
 
+## Bottom-pinned Git read notices
+
+`node --experimental-vm-modules tests/git-notice-footer.test.mjs` exercises real
+ordinary/coordinator panel shells with short and overflowing lists at 100%/130%.
+It proves bottom-edge footer placement, a smaller independent list viewport,
+no inline duplicate or overlap, stationary footer geometry after list scroll-state
+changes, native wrapping enabled without truncation, and full space reclamation
+when the final notice clears. This reuses the existing Git setup/enrollment footer
+pattern: a non-shrinking flex sibling after the list, not an absolute overlay.
+A mixed-success regression adds 23 failing sibling repositories beside healthy
+rows at 250px/500px panel heights and 280px/390px widths. The footer is capped at
+120 logical pixels and at one third of the measured panel body, with its own
+scrollbar and every repository message retained. A changed-only panel-size callback
+adjusts the cap after resize/zoom; there is no poller or per-notice measurement.
+The geometry model now honors intrinsic max-height, including in parent flex
+allocation, so a capped footer cannot falsely starve the simulated list.
+The synthetic box model does not prove native pixels or native text shaping.
+`fleet-read-notices`, `git-read-notice-policy`, `git-empty-state`, `git-right-edge`
+and `git-panel-errors` cover scope/fold/history applicability, cold notices without
+fake headers, recovery, gutter geometry and mounted-row budgets. Hosted CI's
+legacy assertions now require no completed robots, repository-qualified footer
+text, no notice-only reveal slots and the real inner motion-region callbacks.
+`git-measurement-lifecycle` proves notice text cannot alter list spacers or leave
+obsolete notice-height measurements. `git-row-render-budget` accounts separately
+for exactly one ordinary footer shell (nine fixed operations), with a mutation
+check rejecting growth; its per-row element, probe and operation limits remain
+unchanged. Legacy import-stripping harnesses receive the real shared compact-item
+helper rather than introducing another implementation. Notice-only
+repositories no longer consume scrolling reveal slots. Empty/non-repository body
+messages, Loading and existing setup/enrollment cards retain their own presentation.
+
+## Compact sidebar parity and machine folds
+
+`node --experimental-vm-modules tests/sidebar-compact-items.test.mjs` compares
+actual complete Spaces/Agents render trees at 100%/130%: identical compact highlight
+bounds, radius and panel-relative inset, selected/hover treatment and 1/2-digit
+agent content/focus targets. Both consume `sidebarCompactItem` in the shared UI kit.
+`spaces-new-hover` now tests that folding/expanding empty and populated local/remote
+machines hides/restores both plus and rows, retains connection guards and performs
+no creation or selection. `agents-dot-column` and `header-trailing-column` retain
+expanded metadata and shared-geometry mutation coverage.
+
+## Completed PR agent controls
+
+`node --experimental-vm-modules tests/git-completed-agent.test.mjs` covers live
+related targets in ordinary/coordinator and ghost rows: Closed/Merged omit the
+robot and title slot, Open/Draft retain eligibility and captured actions. The
+existing `git-row-geometry` matrix also exercises pinned and scrolling Closed/Merged
+rows at multiple widths/zooms with unchanged stages, title hover and 74px height.
+
+## Warm Git retry abandonment recovery
+
+`node --experimental-vm-modules tests/git-warm-retry-recovery.test.mjs` reproduces
+warm rows → timed-out reads → prolonged Retrying → abandoned native retry task
+whose promise never settles → healthy changed checklist facts. Before the fix,
+coordinator lease retirement set `dirty=false` with no retry deadline and retained
+the old outage deferral: healthy GitHub never received a replacement PR read.
+Retirement now clears that obsolete deferral and uses the existing guarded
+10-second recheck. Real exec-admission accounting stays held until native settlement;
+automatic replacement publishes fresh facts and rejects late retired replies.
+The same test covers ordinary recovery, no-hover visible/usable header Refresh and
+manual transient-cooldown bypass (previously bypassed only rate cooldown, and so a
+manual click could perform no actual read). Its fixture now omits check contexts
+from list/target responses unless the query actually requests them. This reproduces
+the review finding where a successful prefix left the old cooldown blocking a
+later checks/target dependency, including when only checks detail fails. Recovery
+is now a captured manual-refresh scope, not a first-request or exact-key probe.
+Every distinct operation in that scope may cross its captured client backoff once;
+only successful completion retires its covered, unchanged cooldowns. Newer failures
+and explicit server deadlines remain authoritative; rate-limit credit stays separate.
+`git-manual-cooldown.test.mjs` runs 20 ordinary/coordinator and local/remote
+cooldown-origin cases across list, target, checks detail, association and counts,
+with all five requests in each refresh. It also checks local footer scopes,
+covered-only retirement, duplicate-wake rejection, route/credential identity,
+newer-failure/rate ordering, lifetime/current guards and invalid GraphQL envelopes.
+`git-manual-refresh-matrix.test.mjs` drives 21 controller cases: five origin
+kinds across ordinary Open/Closed and coordinator, actual selected-footer and
+fallback-count failures, plus detached-HEAD ordering for both owners with list/
+checks-detail cooldown origins. The ordinary root/branch lookup completes with
+branch exit 1 before the held GitHub list is released; coordinator's actual target
+is held while the same scoped local contract settles (it intentionally owns no
+production directory probe). Both require later checks dispatch, fresh checklist
+publication and notice/backoff retirement without advancing cooldown time.
+`git-manual-cooldown` also checks local unexpected exits/throws, caller-accepted
+nonzero results, control refusals and genuine GitHub failure flags after a healthy
+prefix. `git-target-reads` requires scoped GraphQL exit 1 to remain accepted while
+strict dependent-check errors still fail, and rejects leaking contracts to native
+exec or a later operation. Query-faithful responses require real dependent reads and
+fresh publication before backoff expires. Coordinator totals remain derived from
+targeted facts; the fixture does not invent production list/count requests there. Automatic deadlines, folds
+and context authority remain unchanged. Existing transient,
+bootstrap, busy-refresh and recovered-outage fixtures retain sibling and retirement
+coverage. This is a deterministic synthetic reproduction, not observation of the
+owner's desktop or proof that this was their exact runtime chain.
+
 ## Busy Git Refresh
 
 `node --experimental-vm-modules tests/git-busy-refresh.test.mjs` holds actual ordinary
 and coordinator reads, activates Refresh repeatedly by pointer and Enter, and proves
 one fresh replacement, rejected old publication, retained warm rows and hidden-demand
-retirement. `git-refresh-recovery.test.mjs` covers failed cold Open followed by
+retirement. Manual activation now uses Usage's shared 600 ms rotating/disabled
+feedback (including keyboard and stale callback duplicate guards), independently
+of background activity. Pending/failed manual reads cannot keep the icon disabled
+past that shared timer; automatic work remains enabled at normal contrast. `git-refresh-recovery.test.mjs` covers failed cold Open followed by
 successful Closed manual Refresh and automatic Open recovery, plus the reverse;
 plugin-generation and context retirement still reject obsolete rechecks.
 `exec-capacity.test.mjs` also supersedes a real read waiting on the shared
@@ -95,8 +193,9 @@ native elements. It covers ordinary switch-row parity, off/on-collapsed/on-expan
 states, shared header/panel/measurement geometry, independent provider/machine folds,
 off/on memory, hidden disabled checkbox Tab targets, native checkbox callbacks,
 stale-context refusals and independent pointer/Enter/Space switch and group actions.
-It also checks the real `fieldRow()` account layout, stacked right-side checkboxes,
-100%/130% title/trailing anchors including long email, selected-type summaries,
+It also checks the composite setting divider after Codex/before Percentages,
+email-first account stacks with left-indented child checkboxes, wider inter-account
+spacing and 100%/130% title/header anchors including long email, selected-type summaries,
 duplicate grants, unchecked new types, the Fable reset alias and one/both empty or
 unavailable providers.
 These are synthetic structural/event checks, not native pixels or a screen-reader
@@ -577,7 +676,8 @@ plus the cold ordinary/coordinator
 Loading, equal message placement at 100%/130%, no simultaneous repository headers
 or moving line, warm/background/verification/safety line activity, overlap,
 completion, cooldown and retired callbacks. Folded cold failures stay visible.
-Refresh remains static and usable at normal contrast during busy/minimum feedback;
+Refresh remains static and usable at normal contrast during background work;
+manual activation reuses Usage's rotation and bounded 600 ms disabled feedback;
 other panels retain their existing disabled treatment.
 `pinned-pr-refresh.test.mjs` additionally exercises that lifecycle through an actual
 webhook refresh: exactly two 16ms entrance callbacks, no callbacks during sustained

@@ -97,12 +97,12 @@ const cases=[
       p.pulls={open:[facts(1),facts(2)],closed:[]};p.agentPull=1;p.agentResolved=JSON.stringify(h.place);p.commitRepository();
       const agent={address:'b',key:'target-b',cwd:h.place.cwd,on:null,availability:'live',crew:{},displayName:'Worker B'};
       p.agentLinks={related:pr=>pr.number===2?agent:null,confirm:async()=>true,pullNumber:()=>null};
-      let tree=h.render(()=>p.renderPulls(t));const geometry=rowGeometry(tree,320,1,500),body=geometry.get(tree);
-      tree.attrs.on_size_change[0]({width:body.width,height:body.height},h.cx);
+      let tree=h.render(()=>p.renderPulls(t));const geometry=rowGeometry(tree,320,1,500),bodyNode=find(tree,'pulls-body'),body=geometry.get(bodyNode);
+      bodyNode.attrs.on_size_change[0]({width:body.width,height:body.height},h.cx);
       for(const n of [1,2]){const node=find(tree,`pr-${n}`),box=geometry.get(node);node.attrs.on_size_change[0]({width:box.width,height:box.height},h.cx);}
       const row=find(tree,'pr-2'),box=geometry.get(row),button=find(tree,control==='chip'?'pr-stage-2':'pr-agent-2'),bounds=geometry.get(button);
       const event={bounds,position:{x:bounds.x+2,y:bounds.y+2}};
-      tree.attrs.on_mouse_move[0]({bounds:body,position:event.position});row.attrs.on_mouse_move[0]({bounds:box,position:event.position});
+      bodyNode.attrs.on_mouse_move[0]({bounds:body,position:event.position});row.attrs.on_mouse_move[0]({bounds:box,position:event.position});
       button.mouse.left(event,h.cx);button.attrs.on_click[0]({},h.cx);await tick();
       assert.equal(p.pinMotion.current.phase,'waiting');assert.equal(h.focus.length,1);
       Object.assign(h.place,{space:'worker-b',terminal:'b'});p.syncAgent(h.cx);await tick();

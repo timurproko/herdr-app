@@ -204,8 +204,11 @@ const expandCalls=calls.length;toggle('b');panel.setView('open',cx);tree=panel.r
 assert.deepEqual(calls.slice(expandCalls).map(args=>args[args.indexOf('--repo')+1]).sort(),['example/a','example/b'],'Each expansion refreshes its repository once');
 assert.equal(state['custom.spaces.preferences'].connectFleetToCoordinator,true);
 panel.setView('closed',cx);tree=panel.render(cx);assert.ok(find(tree,'pr-example/b#12'));assert.ok(find(tree,'pr-labels-example/b#12'));assert.equal(find(tree,'pr-example/a#12'),undefined);
-find(tree,'pr-agent-example/b#12').attrs.on_click[0]({},cx);assert.deepEqual(JSON.parse(JSON.stringify(focus.at(-1))),['agent.focus',{terminal:'t3'}]);
-const captured=find(tree,'pr-agent-example/b#12');list[2].state='finished';captured.attrs.on_click[0]({},cx);assert.equal(focus.length,1,'Removed worker cannot be focused by stale callback');list[2].state='live';
+assert.equal(find(tree,'pr-agent-example/b#12'),undefined,'Completed PR has no robot despite its live worker');
+panel.setView('open',cx);tree=panel.render(cx);const captured=find(tree,'pr-agent-example/a#12');
+captured.attrs.on_click[0]({},cx);assert.deepEqual(JSON.parse(JSON.stringify(focus.at(-1))),['agent.focus',{terminal:'t2'}]);
+list[1].state='finished';captured.attrs.on_click[0]({},cx);assert.equal(focus.length,1,'Removed worker cannot be focused by stale open-PR callback');list[1].state='live';
+panel.setView('closed',cx);tree=panel.render(cx);
 const stableCalls=calls.length;for(let i=0;i<4;i++)panel.render(cx);await drain();assert.equal(calls.length,stableCalls,'Local context refresh does not poll GitHub facts');
 tree=panel.render(cx);toggle('b');const vanishedHeader=header('b');
 // While folded, membership changes and manual refresh start no read and keep the
@@ -306,8 +309,9 @@ shown=true;defer=false;panel.render(cx);await drain();assert.equal(calls.length,
 before=calls.length;websocket.onChange(null,cx);await drain();assert.equal(calls.length,before+2,'Socket ready/reconnect catches up all task repositories');
 noticeModes['example/a']='setup';noticeModes['example/b']='setup';tree=panel.render(cx);assert.ok(find(tree,'git-live-ci-footer'));assert.equal(find(tree,'git-live-ci-example/b-footer'),undefined,'Missing global setup has one shared prompt, not per-repository enrollment');
 // Long status outages retain rows/folds with an explicit stale state, never IO or robots.
+const lastRobot=panel.agentButton(host.theme(),panel.aggregate.rows('open').find(pr=>pr.repo==='example/a'));assert.ok(lastRobot,'Capture a currently valid open-PR action before verification fails');
 failStatus=true;now+=2*86400000;defer=false;const staleCalls=calls.length,foldBefore=panel.foldedRepositories.has('example/a'),countsBefore=JSON.stringify(panel.aggregate.counts());
-const lastRobot=find(tree,'pr-agent-example/b#12'),lateRelay=websocket.onChange;
+const lateRelay=websocket.onChange;
 rendering=true;try{tree=panel.render(renderCx);}finally{rendering=false;}
 assert.equal(find(tree,'git-task-stale'),undefined,'Header bulb removed');assert.doesNotMatch(text(find(tree,'changes-header')),/Stale/);assert.ok(find(tree,'pr-example/b#12'));assert.equal(find(tree,'pr-agent-example/b#12'),undefined);assert.equal(JSON.stringify(panel.aggregate.counts()),countsBefore);sample();
 assert.equal(websocket.enabled,false,'Stale presentation cannot subscribe for task reads');
@@ -338,7 +342,7 @@ assert.equal(text(loading),' Loading');assert.equal(loading.kids.length,2);asser
 await drain();const initialLocation=selected;selected={...selected,space:'other'};assert.equal(initialPanel.aggregate.sync(cx),false,'Leaving cold waiting without a cached inventory is safe');assert.equal(initialPanel.aggregate.entries.size,0);selected=initialLocation;initialPanel.close();
 // Fresh same-home verification restores reads/robots, not a new folder/pin context.
 failStatus=false;f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();tree=panel.render(cx);await drain();tree=panel.render(cx);
-assert.equal(find(tree,'git-task-stale'),undefined);assert.ok(find(tree,'pr-agent-example/b#12'));assert.equal(panel.foldedRepositories.has('example/a'),!foldBefore);assert.equal(JSON.stringify(panel.aggregate.counts()),countsBefore);panel.setView('open',cx);tree=panel.render(cx);toggle('a');defer=true;
+assert.equal(find(tree,'git-task-stale'),undefined);assert.ok(find(tree,'pr-example/b#12'));assert.equal(find(tree,'pr-agent-example/b#12'),undefined,'Fresh verification cannot restore a completed PR robot');assert.equal(panel.foldedRepositories.has('example/a'),!foldBefore);assert.equal(JSON.stringify(panel.aggregate.counts()),countsBefore);panel.setView('open',cx);tree=panel.render(cx);toggle('a');defer=true;
 // Finished workers leave an extant fleet, but successful owner membership moves
 // must refresh the retained display before a later status outage uses its scope.
 defer=false;bClosed=false;panel.aggregate.invalidate('example/b');for(const task of status.tasks)task.state='closed';for(const worker of list.slice(1))worker.state='finished';all.splice(1);groups[1].tabs=[];

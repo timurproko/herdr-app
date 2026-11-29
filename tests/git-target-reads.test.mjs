@@ -37,7 +37,25 @@ const date=Date.UTC(2026,0,1),final=f.pullRow({number:9,state:'MERGED',mergedAt:
 const aged=f.retimePull(final,date+3600000);assert.equal(aged.when,'merged 1 hour ago');assert.equal(aged.checks,final.checks);assert.equal(aged.labels,final.labels);assert.equal(f.retimePull(aged,date+3600000),aged,'Local aging does not reread facts or churn an unchanged row');
 const partial={data:{repository:{pr1:null,pr2:metadata(2)}},errors:[{type:'NOT_FOUND',path:['repository','pr1'],message:'Could not resolve to a PullRequest with the number of 1.'}]};
 const cliResult={code:1,stdout:`HTTP/2.0 200 OK\r\n\r\n${JSON.stringify(partial)}`,stderr:'gh: Could not resolve to a PullRequest with the number of 1.'};
-const realStatus=await f.readTargetPulls(async()=>cliResult,[1,2],'owner/repo');
+const partialExec=async(_command,_args,options)=>{assert.equal(options.acceptResult,undefined,'Read contracts never reach native exec');return cliResult;};
+const partialReads=f.gitReads(partialExec),cooldown=partialReads.defer({code:1,stderr:'HTTP 502 Bad Gateway'},'checks-detail','owner/repo',{}),manual=partialReads.beginManual();
+const realStatus=await f.readTargetPulls(partialExec,[1,2],'owner/repo',{manual,fresh:true});
+assert.notEqual(manual.recovery.failed,true,'Accepted scoped GraphQL exit 1 is not a whole-command failure');
+assert.equal(partialReads.manualCurrent(manual),true,'Per-alias qualification remains the caller responsibility');
+partialReads.finishManual(manual);
+assert.equal(partialReads.cooldowns.has(partialReads.failureScope('owner/repo',{})),false,'Accepted command evidence can retire the captured cooldown');
+assert.ok(cooldown.retryAt>Date.now());
+const detailExec=async(command,args,options)=>{
+ const query=githubInvocation(command,args,options).args.find(arg=>arg.startsWith('query='));
+ const reply=query.includes('contexts(')?{data:{repository:{pr2:null}},errors:[{type:'FORBIDDEN',path:['repository','pr2'],message:'Resource not accessible by integration'}]}:
+  {...partial,data:{repository:{...partial.data.repository,pr2:{...metadata(2),commits:{nodes:[{commit:{statusCheckRollup:{state:'PENDING'}}}]}}}}};
+ return {code:1,stdout:JSON.stringify(reply)};
+};
+const detailReads=f.gitReads(detailExec);detailReads.defer({code:1,stderr:'HTTP 502 Bad Gateway'},'checks-detail','owner/repo',{});
+const detailManual=detailReads.beginManual();
+await assert.rejects(f.readTargetPulls(detailExec,[1,2],'owner/repo',{manual:detailManual,fresh:true}));
+assert.equal(detailManual.recovery.failed,true,'The metadata partial contract must not leak into strict checks-detail reads');
+detailReads.finishManual(detailManual);assert.equal(detailReads.cooldowns.size,1,'Genuine dependent failure preserves backoff');
 assert.equal(realStatus.get(1).error.code,1);assert.equal(f.pullFailure(realStatus.get(1).error).kind,'notfound');
 assert.equal(realStatus.get(2).row.number,2,'A missing alias with real CLI exit 1 cannot erase a healthy sibling');
 for(const result of [

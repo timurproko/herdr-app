@@ -41,6 +41,8 @@ const VIEW_KEY = 'custom.git.view';
 const LOCAL_CONTEXT_TTL = 10000; // shell branch/footer only, never a GitHub poll
 const BREATHE_MS = 2400;
 const LINE_FADE_MS = 140;
+const GIT_VIEWS_HEIGHT = 40;
+const NOTICE_FOOTER_MAX = 120;
 // The panel's 1px border plus this padding matches Spaces' 8px outer gutter.
 const LIST_INSET = 7;
 // Halve the complete stage-to-row gap (row inset + old half-slot padding),
@@ -92,7 +94,7 @@ export default class Changes extends View {
   selectionOwner() {
     return this.selectionController??=new SelectionController({
       enabled:()=>sidebarPanelEnabled('changes'),shown:()=>this.shown(),
-      input:frame=>this.selectionInput(frame),current:()=>this.selectionInput(undefined,false),
+      input:frame=>this.selectionInput(frame),current:()=>this.selectionInput(undefined,false),manualRead:()=>this.manualRead,
       refreshPending:()=>Boolean(this.refreshDemand),resumeRefresh:cx=>this.resumeRefresh(cx),
     });
   }
@@ -217,7 +219,7 @@ export default class Changes extends View {
     this.repositoryOwner().retime();
     this.syncAgent(cx,false,frame);this.resumeDisclosure(cx);
     if(this.shown()&&this.pullsDue(this.view))this.loadPulls(this.view,cx,false,false,false,frame);
-    this.loadRelatedPull(cx,false,frame);this.syncWebhooks(cx);this.scheduleDiscovery(cx);
+    this.loadRelatedPull(cx,false,frame);this.settleManualRefresh();this.syncWebhooks(cx);this.scheduleDiscovery(cx);
     if(!this.shown())this.pinMotion?.cancel();
     this.notices??=new GitNotices();this.panelNotice=this.notices.sync(cx,{enabled:this.shown(),repository:this.repo?.name,pending:Boolean(this.loading||(this.root&&!this.repo&&!this.pullError))});
     this.syncChecksFallback(cx,frame);
@@ -368,7 +370,11 @@ export default class Changes extends View {
     if(demand.context!==this.context || demand.epoch!==this.readEpoch() || !this.shown()){this.refreshDemand=null;return;}
     if(this.loading || this.pullLoading || this.relatedRequest || this.fallbackRequest || this.agentRequest)return;
     this.refreshDemand=null;
-    this.rootRetryAuthorized=true;this.manualRead={remaining:1,expires:Date.now()+30000,fresh:true};this.readWake=null;this.rootReadWake=null;this.agentLinks?.invalidate?.();
+    const context=this.context,epoch=this.readEpoch();
+    gitReads(exec).finishManual(this.manualRead,false);
+    const manual=gitReads(exec).beginManual({on:location().on},()=>this.manualRead===manual && this.context===context
+      && this.readEpoch()===epoch && this.shown() && sidebarPanelEnabled('changes'));
+    this.rootRetryAuthorized=true;this.manualRead=manual;this.readWake=null;this.rootReadWake=null;this.agentLinks?.invalidate?.();
     this.relatedKey=null;this.relatedRetry=null;this.relatedAbsent=null;this.agentRetry=null;
     if(this.entryVerify){this.entryRefreshing=true;this.entryAttempted=false;}
     this.refresh(cx,notify);this.loadPulls(this.view,cx,true,notify);
@@ -411,7 +417,13 @@ export default class Changes extends View {
         else this.setPullError(state,repeated?'Pull request read interrupted; refresh to retry':null);}
       this.entryRefreshing=!repeated;this.entryAttempted=false;
     }
-    if(retired)gitReads(exec).retireObsolete();
+    if(retired){gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;gitReads(exec).retireObsolete();}
+  }
+
+  settleManualRefresh() {
+    const manual=this.manualRead,reads=gitReads(exec);if(!manual?.recovery)return;
+    if(!reads.manualCurrent(manual)){reads.finishManual(manual,false);this.manualRead=null;return;}
+    if(manual.pageDone&&!this.loading&&!this.pullLoading&&!this.agentRequest&&!this.relatedRequest){reads.finishManual(manual);this.manualRead=null;}
   }
 
   refresh(cx,notify=true,frame) {this.repositoryOwner().refresh(this.controllerContext(cx,true),notify,frame);}
@@ -496,7 +508,7 @@ export default class Changes extends View {
     const known = [...(this.pulls.open ?? []), ...(this.pulls.closed ?? [])].find(pr => pr.number === number);
     if (known && !force) {this.relatedPull=known;this.relatedFailure=null;this.relatedDeferred=null;return;}
     const context = this.context, repo = this.repo, root = this.root, on = this.on;
-    const request = this.pullRequest = this.relatedRequest = {scope,selection:selected},read=this.factOrder.begin(),epoch=this.readEpoch();
+    const request = this.pullRequest = this.relatedRequest = {scope,selection:selected},read=this.factOrder.begin(),epoch=this.readEpoch(),manual=this.manualRead;
     this.pullLoading=true;
     const current = () => this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.pullRequest===request && this.relatedRequest === request && this.relatedKey === scope && this.context === context
       && key() === context && agentKey(this.selectedTarget())===request.selection && this.shown() && this.pinNumber() === number;
@@ -505,7 +517,7 @@ export default class Changes extends View {
       try {
         await Promise.resolve();if(!current())return;
         cx.notify();
-        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)})).get(number);
+        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh)})).get(number);
         if (!current())return;
         if(result.error)throw Object.assign(new Error(result.error.stderr??result.error.message),result.error);
         this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;this.relatedReadDeferral=null;
@@ -523,6 +535,7 @@ export default class Changes extends View {
           if(accepted)this.ciRevision=(this.ciRevision??0)+1;
         }
       } catch(error) {
+        gitReads(exec).finishManual(manual,false);
         if(!current())return;
         if(quietRead(error)) {this.relatedReadDeferral={scope,error};this.relatedDeferred=scope;this.relatedRetry={scope,until:error.retryAt};retryRead(this,cx,error,view=>{if(this.shown()&&this.readEpoch()===epoch&&this.context===context)this.loadRelatedPull(view);});}
         else {
@@ -1125,6 +1138,7 @@ export default class Changes extends View {
   }
 
   agentButton(t, pr, interactive = true,rowContext) {
+    if(!['open','draft'].includes(pr.state))return null;
     if(pr.key) {
       const target=this.aggregate?.target(pr,this.agentPresentation),scope=this.aggregate?.context?.scope;
       const name=target?this.agentLinks?.displayName?.(target.terminal,this.agentPresentation):null;
@@ -1501,13 +1515,17 @@ export default class Changes extends View {
     return {text,cold:!rows.length && text==='Loading…'};
   }
 
-  outageNotice(f) {
-    const scope=JSON.stringify([this.context,this.repo?.name,this.pinNumber(f)]);
-    const notice=error=>error?readOutage({...error,since:Math.max(error.since,this.readScopeSince??0)}):null;
-    const folded=this.foldedRepositories?.has(this.repo?.name?.toLowerCase()),checks=this.checksReadDeferral;
-    return (!folded?notice(this.pullDeferrals?.[this.view]):null)
-      ||(this.relatedReadDeferral?.scope===scope?notice(this.relatedReadDeferral.error):null)
-      ||(checks&&checks.repository===this.repo?.name&&(!folded||checks.pin!=null&&checks.pin===this.pinNumber(f))?notice(checks.error):null);
+  outageNotice(f,entry) {
+    if(entry?.catchingUp)return null;
+    const repo=entry?entry.repository?.repo:this.repo,deferrals=entry?.repository?.deferrals;
+    const pin=entry?entry.selectedNumber??entry.pinned?.number??null:this.pinNumber(f);
+    const scope=JSON.stringify([entry?.context??this.context,repo?.name,pin]);
+    const notice=error=>error?readOutage({...error,since:Math.max(error.since,(entry?deferrals?.since:this.readScopeSince)??0)}):null;
+    const folded=this.foldedRepositories?.has(repo?.name?.toLowerCase()),checks=entry?deferrals?.checks:this.checksReadDeferral;
+    const related=entry?deferrals?.related:this.relatedReadDeferral,pulls=entry?deferrals?.pulls:this.pullDeferrals;
+    return (!folded?notice(pulls?.[this.view]):null)
+      ||(related?.scope===scope?notice(related.error):null)
+      ||(checks&&checks.repository===repo?.name&&(!folded||checks.pin!=null&&checks.pin===pin)?notice(checks.error):null);
   }
 
   // Feedback replaces a repository header, not a PR title. Keep the same
@@ -1516,15 +1534,43 @@ export default class Changes extends View {
     const lineHeight=U.font*1.5;
     return div().id(id).flex_none().w_full().px(8).py((U.control-lineHeight)/2).min_h(U.control)
       .text_size(U.meta).line_height(`${lineHeight}px`).text_color(error&&text!==GITHUB_RETRYING?t.ansi1:t.dim)
-      .child(div().min_w(0).child(text));
+      .child(div().min_w(0).whitespace_normal().child(text));
   }
 
-  renderPulls(t, f,entry) {
+  noticeFooterLimit() {
+    const available=this.noticePanelHeight==null?U.row*6:Math.max(0,this.noticePanelHeight/this.renderZoom()-U.section-GIT_VIEWS_HEIGHT-2);
+    return Math.min(NOTICE_FOOTER_MAX,available/3);
+  }
+  measureNoticePanel(size,cx) {
+    if(!Number.isFinite(size.height)||size.height<=0)return;
+    const before=this.noticeFooterLimit();this.noticePanelHeight=size.height;
+    if(Math.abs(before-this.noticeFooterLimit())>.5)cx.notify();
+  }
+  readNoticeFooter(t,notices) {
+    const seen=new Set(),applicable=notices.filter(n=>{const key=n.text===GITHUB_RETRYING?n.text:JSON.stringify([n.repository,n.text]);return n.text&&!seen.has(key)&&seen.add(key);});
+    if(!applicable.length)return null;
+    return v_flex().id('git-read-footer').flex_none().w_full().min_h(0).max_h(this.noticeFooterLimit())
+      .overflow_y_scrollbar().py(4).px(LIST_INSET).border_t(1).border_color(t.border)
+      .children(applicable.map(n=>this.bodyMessage(t,n.id,n.repository&&n.text!==GITHUB_RETRYING&&!n.text.includes(n.repository)?`${n.repository}: ${n.text}`:n.text,{error:n.error})));
+  }
+  ordinaryReadNotices(f,entry) {
+    if(entry?.catchingUp)return [];
+    const repo=entry?entry.repository?.repo:this.repo,folded=this.foldedRepositories?.has(repo?.name?.toLowerCase());
+    const error=entry?entry.error:this.error||this.pullError||this.associationError(f),page=entry?entry.repository?.errors?.page:this.pageError;
+    return [{id:'git-read-error',text:error==='Not a git repository'?null:error,error:true},
+      {id:'git-outage',text:this.outageNotice(f,entry)},
+      {id:'git-page-error',text:!folded&&page?.state===this.view?page.message:null,error:true}];
+  }
+  renderPulls(t,f,entry,setup) {
+    const footer=this.readNoticeFooter(t,this.ordinaryReadNotices(f,entry));
+    return v_flex().id('git-pulls-region').flex_1().min_h(0).overflow_hidden().child(this.renderPullList(t,f,entry))
+      .when(Boolean(setup),el=>el.child(this.liveCIInfo(t,setup))).when(Boolean(footer),el=>el.child(footer));
+  }
+  renderPullList(t, f,entry) {
     const coldLayout={context:entry?.context??this.context,repo:entry?.repository?.repo?.name??this.repo?.name,state:this.view,rows:[],pinned:null,generation:entry?.repository?.generation??this.repositoryGeneration};
     if(entry?entry.mask:this.associationMasked(f))return v_flex().id('git-association-pending').flex_1().min_h(0).pt(4).px(LIST_INSET)
       .on_size_change(()=>this.paintedLayout.accept(coldLayout))
-      .child(this.loadingMessage(t,'git-agent-loading'))
-      .when(Boolean(this.outageNotice(f)),el=>el.child(this.bodyMessage(t,'git-outage',this.outageNotice(f))));
+      .child(this.loadingMessage(t,'git-agent-loading'));
     const state = this.view,context=entry?.context??this.context,repository=entry?.repository??null,rowContext=entry?{...entry,frame:f}:undefined;
     const selection=entry?{liveRows:entry.rows,active:entry.pinned}:this.pullSelection(f),liveRows=selection.liveRows;
     // Every selection path uses the resolved selected-agent PR, never click state.
@@ -1601,12 +1647,9 @@ export default class Changes extends View {
             .when(Boolean(!cold&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(this.repositoryHeader(t,sectionRepo,context,rows.length-(pinned?1:0),Boolean(countLoading))))
             .children(remaining.map(pr => this.pullRow(t,pr,false,rowContext)
               .when(Boolean(swap?.cards.some(card => card.pr.number === pr.number)), el => el.invisible())))
-            .when(!rows.length && empty!=null, el => el.child(cold
+            .when(!rows.length && empty!=null && !this.ordinaryReadNotices(f,entry).some(n=>n.error&&n.text), el => el.child(cold
               ? this.loadingMessage(t,'git-empty')
               : this.bodyMessage(t,'git-empty',empty,{error:Boolean(error)})))
-            .when(Boolean(rows.length)&&Boolean(error),el=>el.child(div().id('git-read-error').px(8).py(4).text_size(11).text_color(t.ansi1).child(error)))
-            .when(Boolean(this.outageNotice(f)),el=>el.child(this.bodyMessage(t,'git-outage',this.outageNotice(f))))
-            .when(!folded&&pageError?.state===state&&Boolean(pageError.message),el=>el.child(div().px(8).py(4).text_size(11).text_color(t.ansi1).child(pageError.message)))
             .when(!folded && Boolean(pages[state]?.hasMore), el => el.child(div().id('pulls-more').p(8).text_size(11).text_color(t.dim)
               .role('button').accessibility_label('Load 10 more pull requests').disabled(this.pullLoading)
               .when(!this.pullLoading, el => el.cursor_pointer().hover(s => s.bg(t.hover)))
@@ -1793,6 +1836,8 @@ export default class Changes extends View {
   }
 
   taskSections(sections, scope) {
+    // Read notices live in the pinned footer, not mounted/revealed row slots.
+    sections=sections.filter(section=>section.rows.length).map(section=>({...section,error:null}));
     const key=`${scope}\0${this.view}`;
     this.taskPresentations ??= new Map();
     const compatibleEpoch=this.taskPresentationEpoch===this.aggregate.presentationGeneration;
@@ -1942,6 +1987,8 @@ export default class Changes extends View {
       for(const id of this.repositoryNameSizes.keys())if(!ids.has(id))this.repositoryNameSizes.delete(id);
     }
     const cold=this.aggregateCold();
+    const footer=this.readNoticeFooter(t,sections.filter(section=>!section.rows.length || !this.foldedRepositories.has(section.repo))
+      .map(section=>({id:`task-error-${section.repo}`,text:section.error,repository:section.repo,error:true})));
     const paging=this.taskSections(sections,scope), taskWindow=paging.window, taskZoom=taskWindow.zoom, taskZoomSequence=taskWindow.zoomSequence??0;
     taskWindow.renderSerial=(taskWindow.renderSerial??0)+1;
     this.applyTaskAnchor(taskWindow,scope,cx);
@@ -1955,17 +2002,17 @@ export default class Changes extends View {
     const enrollment=this.enrollmentPicker.render(t,setup?null:this.enrollmentPresentation(this.agentPresentation));
     this.syncChecksFallback(cx,this.agentPresentation);
     const loading=this.panelLoading();
-    return v_flex().id('changes').relative().size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
+    return v_flex().id('changes').relative().size_full().min_h(0).on_size_change((size,view)=>this.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
       .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered,view)=>{this.headerHovered=hovered;view.notify();})
         .child(sidebarTitle(t,'changes','git-title'))
-        .child(reveal(headerTools(h_flex()).id('git-actions').bg(t.surface),this.headerHovered)
-          .child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:catchingUp||aggregate.busy,animate:false,interruptible:!catchingUp,
-            owner:this,scope:this.context,enabled:this.headerHovered,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,color:t.dim,hover:subtleActionFill(t),
+        .child(headerTools(h_flex()).id('git-actions').bg(t.surface)
+          .child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:catchingUp,spinning:false,keyboard:true,
+            owner:this,scope:this.context,enabled:true,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,color:t.dim,hover:subtleActionFill(t),
             onClick:(_e,view)=>{if(aggregate.context?.scope===scope)this.requestRefresh(view);}}))
-          .child(panelPin(t,{id:'git-pin',enabled:this.headerHovered}))
-          .child(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}))))
-      .child(h_flex().id('git-views').h(40).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
+          .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
+          .child(reveal(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}),this.headerHovered))))
+      .child(h_flex().id('git-views').h(GIT_VIEWS_HEIGHT).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
         .child(this.segment(t,'git-view-open','Open',this.view==='open',view=>this.setView('open',view)))
         .child(this.segment(t,'git-view-closed','Closed',this.view==='closed',view=>this.setView('closed',view)))
         .child(div().flex_1()).child(this.disclosureButton(t,this.agentPresentation)))
@@ -1995,6 +2042,7 @@ export default class Changes extends View {
           .when(taskWindow.metrics.moreBelow,el=>el.child(bottomFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))))
       .when(setup,el=>el.child(this.liveCIInfo(t)))
       .when(Boolean(enrollment),el=>el.child(enrollment))
+      .when(Boolean(footer),el=>el.child(footer))
       .when(this.syncLoadingLine(loading && !cold,cx,cold),el=>el.child(this.loadingLine(t,cx).top(U.section)));
   }
 
@@ -2068,27 +2116,26 @@ export default class Changes extends View {
     const cold=entry?entry.cold:this.pullFeedback(undefined,f).cold,loading=(entry?entry.lineActive:this.panelLoading())&&!cold;
     const rootError=entry.rootError;
     const rootRetryable=Boolean(this.rootDeferred||rootError&&rootError!=='Not a git repository');
-    return v_flex().id('changes').size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
+    return v_flex().id('changes').size_full().min_h(0).on_size_change((size,view)=>this.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
       .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered, cx) => { this.headerHovered = hovered; cx.notify(); })
         .child(sidebarTitle(t, 'changes', 'git-title'))
         .child(div().flex_1())
-        .child(reveal(headerTools(h_flex()).id('git-actions').bg(t.surface), this.headerHovered)
-          .when(entry?entry.refresh.visible:Boolean(this.root||this.repo?.name||rootRetryable),el=>el.child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy,animate:false,interruptible:!entry.catchingUp,owner:this,scope:entry?.context??this.context,
-            enabled: this.headerHovered && Boolean(this.root || rootRetryable), size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius, color: t.dim, hover: subtleActionFill(t),
+        .child(headerTools(h_flex()).id('git-actions').bg(t.surface)
+          .when(entry?entry.refresh.visible:Boolean(this.root||this.repo?.name||rootRetryable),el=>el.child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:entry.catchingUp,spinning:false,keyboard:true,owner:this,scope:entry?.context??this.context,
+            enabled: Boolean(this.root || rootRetryable), size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius, color: t.dim, hover: subtleActionFill(t),
             onClick: (_e, cx) => {
               if (!this.root && !rootRetryable) return;
               this.requestRefresh(cx);
             } })))
-          .child(panelPin(t,{id:'git-pin',enabled:this.headerHovered}))
-          .child(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: this.headerHovered, onClick: () => changePanel({open:false}) }))))
+          .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
+          .child(reveal(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: this.headerHovered, onClick: () => changePanel({open:false}) }),this.headerHovered))))
       .child(v_flex().id('git-panel-body').relative().flex_1().min_h(0)
-      .child(h_flex().id('git-views').h(40).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
+      .child(h_flex().id('git-views').h(GIT_VIEWS_HEIGHT).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
         .child(this.segment(t, 'git-view-open', 'Open', this.view === 'open', cx => this.setView('open', cx)))
         .child(this.segment(t, 'git-view-closed', 'Closed', this.view === 'closed', cx => this.setView('closed', cx)))
         .child(div().flex_1()).child(this.disclosureButton(t,f)))
-      .child(this.renderPulls(t,f,entry))
-      .when(Boolean(notice), el => el.child(this.liveCIInfo(t,notice)))
+      .child(this.renderPulls(t,f,entry,notice))
       .when(this.syncLoadingLine(loading,cx,cold), el => el.child(this.loadingLine(t,cx))));
   }
 }

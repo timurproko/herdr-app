@@ -321,10 +321,17 @@ session account switching remains independent of optional Usage statistics.
 ## Refresh feedback and Git
 
 Refresh icons dim/disable and rotate while their request runs, except Git:
-Git keeps Refresh static, enabled and at normal contrast while working, with its
-stationary under-header breathing line for warm loading. A busy click supersedes
+Git keeps Refresh visible, static, enabled and at normal contrast during background
+work, with its stationary under-header breathing line for warm loading. A manual
+click uses Usage's shared rotating icon and brief 600 ms disabled feedback to
+prevent duplicate clicks; the same timer restores clickability even if the read
+is abandoned, without waiting on a stuck busy latch. A busy click supersedes
 old demand with one latest fresh replacement after dispatched work settles, using
-the same shared exec admission rather than accumulating duplicate reads. Manual clicks
+the same shared exec admission rather than accumulating duplicate reads. That one
+manual refresh can retry all of its dependent reads through existing client
+transient backoff, including when checks or another later dependency caused it;
+only a completed successful refresh retires the covered cooldowns. Server deadlines,
+new failures and obsolete contexts remain guarded. Manual clicks
 and Settings loads in Core, Profiles and Terminals stay visibly busy for at
 least **600 ms** to avoid a flash, including returning to an already-cached
 section. Each new section entry restarts that minimum. Refreshed data and
@@ -362,7 +369,8 @@ Loading: only the moving line below Git's header animates during the update,
 stops when work finishes or fails, and replacement sections update in place.
 Git has no header activity bulb or tooltip. Cold Loading retains the existing
 blue text and shared pulsing dot at the same vertical position in both views, without the moving line; Git Refresh stays static and usable
-while busy, including its minimum-feedback interval. Other panels are unchanged. No Stale
+during background work; only an accepted manual click rotates and briefly disables
+it through the shared 600 ms feedback timer. Other panels are unchanged. No Stale
 label appears. Unknown-only repositories never flash empty headers. Cooldown expiry
 still retries without a new event; warm refusals keep their rows and counts. Cold loading
 and coordinator verification remain panel feedback, never
@@ -465,10 +473,15 @@ verification finishes, an explicit press can hold its established scope. Stage/r
 navigation may select an agent without moving the held sidebar into its context.
 The following agent-entry and selected-PR behavior applies when the header is unpinned.
 
-Git's list-replacing empty, informational and error feedback uses the repository
-header's 28px row and text anchor, not PR-title padding. Open/Closed empty text
-and initial failures therefore replace header text without a vertical jump;
-long errors may grow below that first-line anchor. Repositories with no PRs in
+Git's empty and non-read informational body feedback uses the repository header's
+28px row and text anchor, not PR-title padding. Plain read notices (Retrying,
+sign-in, missing gh, access and interrupted reads) instead sit in a footer pinned
+to the panel's bottom, below its independently scrolling list. Short lists leave
+the notice at the bottom too; it never overlaps rows or scrolls away. Long notice
+text wraps. The footer has its own scrollbar and is bounded to 120 logical pixels
+and one third of the panel body, so many repository failures cannot displace the
+whole PR viewport. Every repository-specific message remains reachable. No
+applicable notice means no footer space. Repositories with no PRs in
 the selected tab have no header, zero count or chevron. Applicable failures stay
 visible without a header and cannot be hidden by a saved fold; a settled tab
 without rows or failures shows one empty message, not one per repository, even
@@ -1196,9 +1209,9 @@ state locally, including panel reopen/reload. Expanded and folded headers show
 the canonical repository name, selected-tab task PR count and chevron. The number
 uses Agents' muted right-aligned group count and the same number-to-chevron gap;
 it includes eligible unrevealed rows, not all PRs in that GitHub repository.
-Long coordinator lists reveal **10 presentation items** (headers, notices and PRs)
-initially and append ten more automatically near the scroll bottom. An unfolded
-repository header is revealed only with its first row or visible notice; a header
+Long coordinator lists reveal **10 presentation items** (headers and PRs, not
+footer notices) initially and append ten more automatically near the scroll bottom. An unfolded
+repository header is revealed only with its first row; a header
 at the batch boundary waits for the next reveal. Empty sections disappear when
 rows leave the tab, expire or are confirmed absent. Revealed rows
 stay mounted, so native scrollbar/keyboard movement never exposes spacers. A measured
@@ -1226,8 +1239,8 @@ without new error UI. Collected cold partial facts are not a published return li
 snapshots and 4096 admitted identities; eviction, restart, code reload and
 Git/Crew/attachment off-on start cold, never restoring persisted PR inventory.
 Stale presentation grants no reads or worker actions. A repository header appears
-only when the selected tab has a known eligible PR row or an applicable actionable
-read notice; failures remain visible even before a PR's state is known. Switching tabs re-evaluates visibility without losing
+only when the selected tab has a known eligible PR row; applicable read failures
+stay visible in the pinned footer even before a PR's state is known. Switching tabs re-evaluates visibility without losing
 saved folds; folded eligible sections still keep their header. With no qualifying
 sections, settled tabs show **No open pull requests** or **No closed pull requests**,
 matching ordinary Git. Loading and unverified waiting feedback remain unchanged.

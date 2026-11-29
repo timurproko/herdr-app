@@ -57,7 +57,7 @@ tasks[0].state='closed';await refreshStatus();tree=panel.render(cx);assert.ok(fi
 tasks[0].state='working';tasks[0].pr=url(1);tasks.pop();terminals.pop();terminals[1].state='live';panes=savedPanes;groups[1].tabs=savedTabs;
 await refreshStatus();panel.setView('closed',cx);tree=panel.render(cx);await drain();
 // Live-task closed PRs are not subjected to the historical cutoff.
-fact(1,'CLOSED',iso(now-10*DAY));socket.onChange({repository:'example/repo'},cx);await drain();tree=panel.render(cx);assert.ok(find(tree,'pr-example/repo#1'));assert.equal(panel.aggregate.counts().closed,3);assert.ok(find(tree,'pr-agent-example/repo#1'));
+fact(1,'CLOSED',iso(now-10*DAY));socket.onChange({repository:'example/repo'},cx);await drain();tree=panel.render(cx);assert.ok(find(tree,'pr-example/repo#1'));assert.equal(panel.aggregate.counts().closed,3);assert.equal(find(tree,'pr-agent-example/repo#1'),undefined,'Completed PR has no robot even with a live task');
 fact(1,'OPEN');socket.onChange({repository:'example/repo'},cx);await drain();panel.setView('open',cx);tree=panel.render(cx);
 const oldRobot=find(tree,'pr-agent-example/repo#1'),scope=panel.aggregate.context.scope,beforeFinish=calls.length;
 // Herdr removes the empty fleet before the final-worker status read completes.

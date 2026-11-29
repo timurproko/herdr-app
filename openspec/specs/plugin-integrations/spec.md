@@ -2061,7 +2061,7 @@ Git verdict labels, including Approved and Changes requested, SHALL use Build's 
 - **THEN** its native caption and color remain, interaction styling matches Build and no tooltip appears, including from parent groups
 
 ### Requirement: Header-position Git body feedback
-Ordinary and coordinator Git SHALL place list-replacing empty, informational and error text at the first repository header text's left edge and vertical position, with the same single-line row height at the current zoom. Multiline errors SHALL retain that first-line anchor and remain readable. Shared feedback in other panels SHALL remain unchanged.
+Ordinary and coordinator Git SHALL place list-replacing empty and non-read informational text at the first repository header text's left edge and vertical position, with the same single-line row height at the current zoom. Applicable read failures and status notices SHALL use the pinned notice footer instead. Shared feedback in other panels SHALL remain unchanged.
 
 #### Scenario: Empty tab replaces a repository list
 - **WHEN** Open or Closed has no qualifying PRs and its empty text replaces the first repository header
@@ -2069,9 +2069,10 @@ Ordinary and coordinator Git SHALL place list-replacing empty, informational and
 - **AND** switching tabs or receiving content does not add a feedback-specific offset
 
 #### Scenario: Error or information replaces the list
-- **WHEN** a Git panel has a list-replacing actionable loading failure, non-repository explanation or other informational message
-- **THEN** its first text line uses the same header-position anchor and single-line row height
-- **AND** long errors remain readable without overlapping subsequent content or hiding actions
+- **WHEN** a Git panel has an actionable read failure or plain read-status notice, with or without loaded rows
+- **THEN** that notice appears in the pinned footer rather than replacing a body header or following the final row
+- **AND** long errors remain readable without overlapping rows or hiding actions
+- **AND** non-repository explanations and other non-read informational body messages retain the first header-position anchor
 
 #### Scenario: Existing loading presentation
 - **WHEN** unresolved cold data shows pulsing Loading or a warm list refreshes
@@ -2337,7 +2338,8 @@ Settings Usage SHALL offer an ordinary Automatic reset toggle row, off by defaul
 #### Scenario: Provider and account inventory
 - **WHEN** Automatic reset is on and Claude or Codex reports several accounts or several credits of one type
 - **THEN** Claude and Codex each have a standard collapsible group with a title, right-side selected-type summary and trailing chevron
-- **AND** each account uses a normal row with its email at the same left edge as the group's other row titles and its native reset checkboxes stacked in that row's right-hand control area
+- **AND** each account's email appears on its own top-aligned line at the group's left content edge, with its native reset checkboxes directly beneath, indented one step and left-aligned checkbox then label
+- **AND** spacing between accounts is greater than spacing within an account; no account label or checkbox stack is right-aligned or vertically centred against the other
 - **AND** each reported reset type has one checkbox per account, not one per credit
 - **AND** a newly reported model reset is unchecked even if Full reset is selected
 - **AND** unknown or unavailable inventory creates no guessed reset types or authority
@@ -2370,8 +2372,13 @@ Settings Usage SHALL offer an ordinary Automatic reset toggle row, off by defaul
 #### Scenario: Enabled expanded disclosure state
 - **WHEN** Automatic reset is enabled and a provider group is expanded
 - **THEN** that provider's account rows appear inside the same standard panel as its header, below the ordinary Automatic reset row
-- **AND** the layout reuses shared Settings rows, spacing, summary and trailing-column geometry without new alignment values
+- **AND** the layout reuses shared Settings spacing and provider summary and trailing-column geometry while keeping each account's children beneath its email
 - **AND** operating the switch does not accidentally operate a provider disclosure, nor does folding change authorization
+
+#### Scenario: Complete setting separators
+- **WHEN** Automatic reset is enabled with collapsed or expanded provider groups
+- **THEN** the switch and both provider groups read as one setting between the normal Settings dividers, with the lower divider after Codex and before Percentages
+- **AND** there is no setting divider separating the switch from Claude and the off state retains an ordinary switch-row divider
 
 #### Scenario: Selected-type summary
 - **WHEN** a provider header is displayed
@@ -2629,13 +2636,24 @@ Shown enabled Git SHALL complete bounded initial repository discovery and first 
 - **AND** hidden, disabled, offline or unverified contexts do not gain read authority from bootstrap
 
 ### Requirement: Git refresh remains usable during work
-Git Refresh SHALL retain its normal contrast and pointer/keyboard action while same-context reads are busy, with existing loading pulse feedback. Busy activation SHALL request real fresh reads, superseding obsolete demand and retaining at most one latest replacement rather than accumulating duplicate flights. Existing shared execution admission, route/authority guards and quiet capacity recovery SHALL remain authoritative; other panels SHALL remain unchanged.
+Git Refresh SHALL remain enabled at normal contrast during background reads. Manual activation SHALL demand real fresh reads with at most one latest replacement and reuse the shared Usage Refresh rotation, disabled treatment and short feedback timer. The timer SHALL restore clickability even if the read is abandoned. Shared execution admission and authority guards SHALL remain; other panels SHALL remain unchanged.
 
 #### Scenario: Repeated activation during a held read
-- **WHEN** the person activates Refresh repeatedly while an ordinary or coordinator read is in progress
-- **THEN** at least one genuinely fresh replacement read runs for the latest demand, and obsolete results cannot overwrite that demand
-- **AND** already-dispatched work may settle before the single replacement, without a per-click request queue, duplicate concurrent reads or raw execution-capacity errors
-- **AND** the last-good list remains visible during warm replacement and loading feedback represents actual work
+- **WHEN** the person activates Refresh during a background ordinary or coordinator read, then repeats activation
+- **THEN** the first accepted activation requests genuinely fresh replacement demand, and the shared manual feedback interval rejects repeated pointer and keyboard activation
+- **AND** after that short interval a new activation is possible even if the old read has not settled, with no per-click request queue or duplicate concurrent reads
+- **AND** obsolete results cannot overwrite the latest demand and last-good content remains visible
+
+#### Scenario: Automatic refresh is interruptible
+- **WHEN** background or automatic work is active without current manual feedback
+- **THEN** header Refresh remains enabled at normal contrast without icon rotation
+- **AND** activating it starts the shared manual feedback and fresh-read demand rather than merely repainting cached content
+
+#### Scenario: Manual feedback and bounded re-enabling
+- **WHEN** a manual header Refresh is accepted
+- **THEN** its icon rotates and is briefly disabled using the same shared component and 600 ms feedback timing as Usage, including for quick success or failure
+- **AND** read completion and failures are processed immediately rather than delayed for visual feedback
+- **AND** the timer independently releases the manual feedback lock if the read is still pending or abandoned, and retired context callbacks cannot affect a newer feedback scope
 
 ### Requirement: Ordinary Git entry publishes coherent repository feedback
 An ordinary Git entry SHALL project qualified repository facts and existing cold/warm feedback coherently before deferred context admission. Its first unadmitted destination frame SHALL show busy, disabled Refresh rather than an idle control or incompatible content. Once admitted, existing interruptible Refresh and read recovery behavior SHALL remain intact.
@@ -2690,3 +2708,55 @@ Published repository and selection values SHALL remain unchanged through later r
 - **WHEN** construction is interrupted without JavaScript cleanup and folder, machine, terminal or plugin generation subsequently changes
 - **THEN** deferred read guards and actions resolve current identity rather than borrowing the interrupted frame
 - **AND** existing native failure diagnostics and bounded recovery remain intact
+
+### Requirement: Warm Git recovery remains live
+A shown eligible Git panel SHALL retain last-good rows through transient failure and recover without another user event when healthy reads resume. An outage notice claiming Retrying SHALL correspond to an eligible scheduled retry or an in-flight read. A timed-out or abandoned read SHALL NOT indefinitely prevent replacement dispatch or publication.
+
+#### Scenario: Warm timeout followed by healthy GitHub
+- **WHEN** a shown ordinary or coordinator panel has loaded rows, a subsequent read times out, and GitHub then returns a successful fresh response
+- **THEN** automatic retry dispatches and publishes the updated PR facts without clearing known rows during the wait
+- **AND** the successful replacement clears its applicable outage notice without clearing an unrelated failing scope
+
+#### Scenario: Abandoned warm task
+- **WHEN** a shown panel's reading task ends without settling its JavaScript promise or cleanup
+- **THEN** its obsolete logical ownership cannot indefinitely block a scheduled or explicitly requested replacement
+- **AND** a late obsolete reply cannot overwrite the fresh replacement or prematurely release a native execution reservation
+
+#### Scenario: Prolonged retry notice
+- **WHEN** the panel shows GitHub is not responding. Retrying.
+- **THEN** the applicable eligible demand has a scheduled retry or a read in flight rather than an idle latched notice
+- **AND** hidden, disabled, superseded and folded demand still follows existing authority and admission guards
+
+### Requirement: Git outage retains visible manual recovery
+For a shown eligible repository context, Git's header Refresh SHALL remain visible through transient failures, retry waits and active reads, and usable except during its short manual feedback window. Activation SHALL demand a real fresh read through existing shared admission, with at most one latest replacement for busy demand, rather than merely repainting stale cached content.
+
+#### Scenario: Refresh during outage
+- **WHEN** the shown ordinary or coordinator list retains rows and a retry notice, including without header hover
+- **THEN** header Refresh is visibly present and pointer or keyboard activation outside its manual feedback window forces an eligible fresh read
+- **AND** repeated busy activations do not create a per-click queue or permit obsolete publication
+
+### Requirement: Completed pull requests have no fallback agent robot
+Closed and merged PR rows SHALL NOT show a title-line fallback agent robot, its interaction target or reserved title slot, even if a linked agent remains live. Open and draft PRs SHALL retain existing robot eligibility and guarded navigation. This rule SHALL apply to ordinary, pinned, coordinator and transition-row rendering without changing stage controls.
+
+#### Scenario: Linked agent remains open after completion
+- **WHEN** a closed or merged PR still has an otherwise valid related live agent
+- **THEN** its row has no fallback robot, robot tooltip, focus target or title reservation
+- **AND** the corresponding open or draft fixture retains its existing eligible fallback robot
+
+### Requirement: Git read notices remain pinned below the list
+Ordinary and coordinator Git SHALL place applicable plain read-status and actionable notices in a non-overlapping footer pinned below the independently scrolling list. With no applicable notice, the footer SHALL reserve no space. Existing notice scope, wording and recovery semantics SHALL remain; empty text and cold Loading SHALL retain their body positions.
+
+#### Scenario: Short list with an outage notice
+- **WHEN** a Git panel has a few PR rows and an applicable retry, sign-in, missing-CLI, access or interrupted-read notice
+- **THEN** the notice sits at the panel's bottom content edge rather than immediately after its last row
+- **AND** no duplicate notice remains in the list body and no empty repository header is introduced
+
+#### Scenario: Long independently scrolling list
+- **WHEN** a Git panel has more rows than fit and an applicable read notice
+- **THEN** the rows scroll in the viewport above the notice while the footer remains visible and stationary
+- **AND** footer text can wrap without overlapping rows or header tools at 100% and 130% zoom
+
+#### Scenario: Notice recovery and scope
+- **WHEN** a successful read clears its last applicable notice, or the notice no longer applies to the current context
+- **THEN** its footer content disappears and, if no notices remain, all reserved footer height is reclaimed by the list
+- **AND** unrelated still-applicable failures remain truthful and recovery removes no sibling failure

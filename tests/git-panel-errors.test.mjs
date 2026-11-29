@@ -121,7 +121,7 @@ assert.ok(panel.aggregate.entries.get('timurproko/crew#37').deferred?.quiet);
 assert.doesNotMatch(words(tree).join(' '),/#36|not found/,'Confirmed missing history has no notice, hint or tooltip');
 assert.equal(find(tree,'pr-timurproko/crew#36'),undefined);assert.equal(panel.aggregate.entries.get('timurproko/crew#36').error,null);
 assert.doesNotMatch(words(tree).join(' '),/GitHub account/);
-assert.ok(find(tree,'pr-agent-timurproko/crew#3'));assert.equal(find(tree,'pr-agent-timurproko/crew#1'),undefined);
+assert.equal(find(tree,'pr-agent-timurproko/crew#3'),undefined,'Completed PR omits a robot even for a live task');assert.equal(find(tree,'pr-agent-timurproko/crew#1'),undefined);
 assert.equal(errors.length,0,'The screenshot-shaped fixture does not reproduce the native interruption');
 // A synchronous transport exception during a new notice generation used to run
 // the catch/callback/notify before render returned. Never claim this is the

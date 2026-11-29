@@ -558,6 +558,17 @@ moving entries under the pointer. Escape/backdrop dismiss; local hover and arrow
 navigation share menu-row highlighting. Global missing setup takes precedence;
 ordinary Git's card is unchanged. No picker action enrolls or changes account.
 
+Plain read-status/actionable feedback is projected into `git-read-footer` in both
+Git views using the existing setup/enrollment pattern: a non-shrinking flex sibling
+after the independently scrolling list (and setup/enrollment cards), not an absolute
+overlay. With no applicable notice the element is absent. Long text uses native
+wrapping. The footer scrolls independently within a 120-logical-pixel maximum and
+one-third-panel-body cap. A changed-only native panel-size callback updates this
+budget at resize/zoom, with no per-notice probes or timer. All scoped messages
+remain reachable while healthy PRs keep their viewport. Repository/tab/history/fold applicability remains in the existing notice
+projection; notice-only repositories create neither headers nor mounted reveal
+items. Empty/non-repository body messages and cold Loading remain where they were.
+
 The existing single authenticated WebSocket routes repository invalidations into
 the aggregate index. Bursts coalesce behind each in-flight PR read; reconnect/show
 catches up. Local status refreshes fetch newly linked PRs only, not unchanged
@@ -608,8 +619,12 @@ or immediate retry loop. Invalid payloads and actionable transport/access failur
 are not hidden by text matching. The audit found adjacent superseded-request and
 facts-retirement paths already quiet; they now share the explicit constructor.
 
-Git opts into the shared Refresh control's interruptible mode: busy/minimum-feedback
-styling does not dim or disable it, and Enter/Space uses the same guarded action.
+Git header Refresh remains visible and enabled at normal contrast during background
+work. Manual pointer/Enter/Space activation uses the same `refreshButton()` and
+600 ms feedback timer as Usage, briefly rotating and disabling the icon. Git passes
+background busy separately from manual feedback, so that timer independently
+restores clickability even when a native read is abandoned; no second animator or
+Git-specific timing implementation is introduced.
 Ordinary manual generations retire old subscriber authority without clearing native
 busy latches; one latest context-scoped replacement runs after settlement. Durable
 per-tab actionable retries use the plugin generation rather than that manual
@@ -620,6 +635,31 @@ without duplicate same-repository flights. Fresh replacements bypass equivalent
 in-flight read coalescing, while retaining the same shared execution admission,
 quiet capacity backoff, route and disclosure guards. Other Refresh consumers retain
 their existing disabled treatment. Last-good content and the pulse stay mounted.
+Aggregate abandoned-task retirement schedules the existing guarded ten-second
+recheck and clears its obsolete transient deferral, rather than leaving warm rows
+clean with neither a flight nor a retry. Shared native reservations are not released
+early. Explicit manual recovery owns one runtime-only refresh scope for the
+captured route/credential and current owner, bounded to two minutes. It snapshots
+existing client transient cooldown identities and admits each distinct operation
+once through that captured backoff, independent of which dependency originally
+failed. List, target, checks, selected-footer association and count reads share the
+same scope. Ordinary ownership lasts through root/page and pending association/
+related work; coordinator ownership lasts through its bounded batches. Successful
+completion retires only covered unchanged cooldowns. Failure, retirement, superseding,
+context/plugin/visibility loss and expiry revoke recovery; a newer failure is never
+in the snapshot and duplicate wakes get no repeated bypass. Explicit server deadlines
+still gate every dependency. GitHub rate-refusal credit remains separately single-use,
+and shared exec admission and per-repository serialization remain unchanged.
+Invalid GraphQL envelopes grant no success evidence. Only an unaccepted GitHub
+read failure poisons the scope's health flag: local root/branch/footer commands,
+capacity refusals and obsolete/control outcomes are not GitHub failure evidence.
+Operation contracts declare accepted outcomes, including branch exit 1 (detached
+HEAD), verified non-repository exit 128, and validated scoped GraphQL exit 1.
+The same predicate governs success evidence and failure classification; a target
+metadata partial-result contract never leaks into strict checks-detail reads or
+native exec options. Per-alias qualification and owners' incomplete/retired-work
+guards remain independent. Automatic reads never inherit an expired or completed
+manual scope; no new polling or persisted permission exists.
 
 Git's loading line is a stationary full-width 1px accent glow with a native
 0–0.65 opacity pulse over 2400ms ease-in-out. Two mirrored native two-stop horizontal

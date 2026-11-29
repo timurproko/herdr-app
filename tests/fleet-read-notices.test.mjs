@@ -56,7 +56,7 @@ for(const tab of ['open','closed']) {
  assert.equal(find(tree,`git-view-${tab}-count`),undefined);
  assert.equal(find(tree,`git-view-${tab}`).attrs.accessibility_label[0],tab==='open'?'Open':'Closed');
 }
-assert.ok(find(tree,`task-repo-${repo}`),'A genuine notice alone keeps its section');assert.equal(find(tree,'git-task-empty'),undefined,'Notice-only is not empty');
+assert.equal(find(tree,`task-repo-${repo}`),undefined,'Notice-only repositories take no scrolling section slot');assert.ok(find(tree,'git-read-footer'),'Genuine notice stays visible in the pinned footer');assert.equal(find(tree,'git-task-empty'),undefined,'Notice-only is not empty');
 // Cold historical failures belong only to Closed, without phantom Open headers.
 const live=context.links.shift();gitReads(host.exec).facts.clear();panel.aggregate.stop();tree=render('open');await drain();tree=render('open');
 assert.equal(find(tree,`task-repo-${repo}`),undefined);assert.equal(text(find(tree,'git-task-empty')),'No open pull requests');

@@ -238,23 +238,32 @@ export class AggregatePulls {
     return counts;
   }
   invalidate(repository=null) {this.rememberCounts();this.diagnostics.clear();for(const e of this.entries.values())if((!repository || e.link.repo===repository.toLowerCase()) && !finalPull(e.pr))e.dirty=true;}
-  refresh(cx) {pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true});this.readRevision=(this.readRevision??0)+1;this.manualRead={remaining:1,expires:Date.now()+30000,fresh:true};this.readWake=null;this.invalidate();this.pump(cx);}
+  refresh(cx) {
+    pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true});
+    gitReads(exec).finishManual(this.manualRead,false);
+    const revision=this.readRevision=(this.readRevision??0)+1,scope=this.context?.scope;
+    const manual=gitReads(exec).beginManual({on:this.context?.machine},()=>this.manualRead===manual && this.readRevision===revision
+      && this.context?.scope===scope && !this.context?.stale && this.shown());
+    this.manualRead=manual;this.readWake=null;this.invalidate();this.pump(cx);
+  }
   pump(cx,snapshot) {
     // A native deadline can abandon JS finally. Retire completed task leases
-    // with actionable feedback, never a cold Loading state without live work.
+    // and schedule the existing guarded recheck. Leaving dirty=false without
+    // a deadline stranded warm rows (and their old Retrying deferral) forever.
     let retired=false;
     for(const [key,token]of this.pending)if(token.task?.is_done?.()) {
       token.retired=true;retired=true;this.pending.delete(key);const entry=this.entries.get(key);
-      if(entry){entry.dirty=false;entry.error={kind:'read',message:'Pull request read interrupted; refresh to retry'};}
+      if(entry){entry.dirty=false;entry.deferred=null;entry.error={kind:'read',message:'Pull request read interrupted; refresh to retry'};entry.failureRetryAt=Date.now()+READ_RECHECK_INTERVAL;}
     }
     // Only domain/subscriber leases retire. Native execution reservations stay
     // owned by the facade until dispatched work settles or its lease expires.
-    if(retired)gitReads(exec).retireObsolete();
+    if(retired){gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;gitReads(exec).retireObsolete();}
     this.reconcileDisclosure();
+    if(this.manualRead && !gitReads(exec).manualCurrent(this.manualRead)){gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;}
     if(this.fallbackBusy)return;
     // A frame may project demand once; the spawned read always revalidates
     // live provider identity after yielding before dispatch or publication.
-    if(!this.context || this.context.stale || !this.shown() || this.frameContext(snapshot)?.scope!==this.context.scope) {this.manualRead=null;return;}
+    if(!this.context || this.context.stale || !this.shown() || this.frameContext(snapshot)?.scope!==this.context.scope) {gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;return;}
     let deferred;
     for(const entry of this.entries.values()) {
       if(entry.failureRetryAt!=null && entry.pr && !this.eligible(entry)){entry.failureRetryAt=null;continue;}
@@ -265,11 +274,11 @@ export class AggregatePulls {
       if(retryAt>Date.now() && (!deferred || retryAt<deferred.retryAt))deferred={quiet:true,retryAt};
     }
     if(deferred)retryRead(this,cx,deferred,next=>this.pump(next));
-    const context=this.context,scope=context.scope,serial=this.serial,revision=this.readRevision,epoch=this.presentationEpoch(),providerGeneration=context.presentationGeneration??0,groups=new Map();
+    const context=this.context,scope=context.scope,serial=this.serial,revision=this.readRevision,epoch=this.presentationEpoch(),providerGeneration=context.presentationGeneration??0,manual=this.manualRead,groups=new Map();
     for(const [key,entry]of this.entries) {
       if(!entry.dirty || !this.readable(entry) || this.pending.has(key))continue;
-      const manual=this.manualRead?.remaining>0 && (this.manualRead.expires==null || this.manualRead.expires>=Date.now());
-      if(entry.deferred?.retryAt>Date.now() && !(manual&&entry.deferred.kind==='rate'))continue;
+      const manualActive=gitReads(exec).manualCurrent(manual);
+      if(entry.deferred?.retryAt>Date.now() && !manualActive)continue;
       const missingAt=missingPulls.get(key);
       if(missingAt!==undefined && (!liveLink(entry.link) || Date.now()-missingAt<MISSING_LIVE_MS)) {
         entry.pr=null;entry.error=null;entry.missing=true;entry.dirty=false;continue;
@@ -296,6 +305,7 @@ export class AggregatePulls {
         let updated=false;
         const failed=async(entry,error)=>{
           if(!member(entry))return;
+          gitReads(exec).finishManual(manual,false);
           if(quietRead(error)) {entry.deferred=error;entry.dirty=true;retryRead(this,view,error,next=>this.pump(next));return;}
           if(missingTaskPull(error,entry.link.number)) {
             const published=this.factOrder.publish(read,entry.link.key,()=>null);
@@ -312,7 +322,7 @@ export class AggregatePulls {
         try {
           await Promise.resolve();if(!current())return;
           view.notify(); // Show pending-work feedback for timer-driven retries too.
-          const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
+          const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh)});
           // One fresh verification admits this synchronous commit, not one
           // complete native/Crew rebind per alias. No success below yields;
           // any error path that awaits must acquire fresh membership again.
@@ -334,13 +344,13 @@ export class AggregatePulls {
             this.pending.delete(entry.link.key);
           }
           if(this.serial===serial && this.shown())this.pump(view);
-          if(!this.pending.size && !this.dirty) {this.diagnostics.clear();this.manualRead=null;this.returning=false;}
+          if(!this.pending.size && !this.dirty) {this.diagnostics.clear();gitReads(exec).finishManual(this.manualRead);this.manualRead=null;this.returning=false;}
           this.rememberCounts();view.notify();
         }
         if(updated && current())this.onUpdate?.(view);
       });
     }
-    if(!this.pending.size && !this.dirty){this.manualRead=null;this.returning=false;}
+    if(!this.pending.size && !this.dirty){gitReads(exec).finishManual(this.manualRead);this.manualRead=null;this.returning=false;}
     this.rememberCounts();
   }
   // A render may reuse read-only context, never action authority. Click/focus

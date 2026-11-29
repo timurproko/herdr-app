@@ -96,7 +96,7 @@ for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(co
     h.setAgent(agent);
     const pr=facts.pullRow({...source,state,...overrides},'owner',now);if(mode==='coordinator')Object.assign(pr,{key:'owner/repo#17',repo:'owner/repo'});
     const next={...pr,number:18,key:pr.key?'owner/repo#18':undefined};
-    const prefix=mode==='ghost'?'swap-':'',id=pr.key??pr.number;
+    const prefix=mode==='ghost'?'swap-':'',id=pr.key??pr.number,robot=agent&&!pr.stage&&state==='OPEN';
     const {tree,geometry}=h.settle(()=>{
       if(mode==='pinned'||mode==='scrolling'){
         panel.pulls[panel.view]=[pr,next];panel.agentPull=mode==='pinned'?17:null;return panel.renderPulls(t);
@@ -119,8 +119,8 @@ for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(co
     }));
     snapshot.row=plain(box);snapshot.next=plain(geometry.get(find(tree,`${prefix}pr-${pr.key?'owner/repo#18':18}`)));
     near(box.height,74*zoom,'Block height');near(snapshot['title-line'].height,20*zoom,'Title height');near(snapshot.byline.height,18*zoom,'Byline height');near(snapshot.meta.height,18*zoom,'Metadata height');
-    near(snapshot.title.x,(box.x/zoom+32)*zoom,'Title left reservation');near(snapshot.title.width,(box.width/zoom-33-(agent&&!pr.stage?28:0))*zoom,'Only a live fallback robot reserves title width');
-    near(snapshot.title.x+snapshot.title.width,box.x+box.width-zoom-(agent&&!pr.stage?28*zoom:0),'Default/narrow title ends only at the row content edge or live fallback robot');
+    near(snapshot.title.x,(box.x/zoom+32)*zoom,'Title left reservation');near(snapshot.title.width,(box.width/zoom-33-(robot?28:0))*zoom,'Only a live fallback robot reserves title width');
+    near(snapshot.title.x+snapshot.title.width,box.x+box.width-zoom-(robot?28*zoom:0),'Default/narrow title ends only at the row content edge or live fallback robot');
     const labelStrip=find(row,`${prefix}pr-labels-${id}`);
     if(labelStrip) {
       const pill=geometry.get(labelStrip.kids.at(-1));
@@ -128,8 +128,8 @@ for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(co
     }
     const button=find(row,`${prefix}pr-agent-${id}`),slot=find(row,`${prefix}pr-agent-slot-${id}`);
     const chip=find(row,`${prefix}pr-stage-${id}`);
-    assert.equal(Boolean(button),agent&&!pr.stage);assert.equal(Boolean(chip),Boolean(pr.stage));
-    if(!agent||pr.stage)assert.equal(slot,undefined,'Absent title controls have no placeholder');
+    assert.equal(Boolean(button),robot);assert.equal(Boolean(chip),Boolean(pr.stage));
+    if(!robot)assert.equal(slot,undefined,'Absent title controls have no placeholder');
     if(chip){near(geometry.get(chip).height,18*zoom,'Stage shares the metadata label line');assert.equal(chip.attrs.role,undefined,'Unknown stage targets do not become buttons');}
     if(button){assert.equal(geometry.get(button).height,24*zoom);assert.equal(Boolean(button.attrs.on_click),mode!=='ghost');}
     if(pr.checks){const icon=geometry.get(find(row,`${prefix}pr-check-icon-${id}`));assert.equal(icon.width,12*zoom);assert.equal(icon.height,12*zoom);}

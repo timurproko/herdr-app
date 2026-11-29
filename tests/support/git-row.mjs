@@ -91,7 +91,7 @@ export function rowGeometry(root,width,zoom=1,height) {
         return {w:size.w+v(m,'ml')+v(m,'mr'),h:size.h+v(m,'mt')+v(m,'mb')};
       }),gap=v(a,'gap');
       size={w:Math.max(v(a,'min_w'),v(a,'w',v(a,'size',p.l+p.r+(row?kids.reduce((sum,k)=>sum+k.w,Math.max(0,kids.length-1)*gap):Math.max(0,...kids.map(k=>k.w)))))),
-        h:v(a,'h',v(a,'size',p.t+p.b+(row?Math.max(0,...kids.map(k=>k.h)):kids.reduce((sum,k)=>sum+k.h,Math.max(0,kids.length-1)*gap))))};
+        h:limit(v(a,'h',v(a,'size',p.t+p.b+(row?Math.max(0,...kids.map(k=>k.h)):kids.reduce((sum,k)=>sum+k.h,Math.max(0,kids.length-1)*gap)))),v(a,'min_h'),v(a,'max_h',Infinity))};
     }
     cache.set(key,size);return size;
   };

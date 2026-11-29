@@ -6,7 +6,7 @@ const raw=(number,repo='owner/repo',state='OPEN')=>({number,title:`PR ${number}`
   author:{login:'author'},createdAt:'2026-01-01T00:00:00Z',closedAt:state==='OPEN'?null:new Date().toISOString(),
   headRefName:`branch-${number}`,headRefOid:`sha-${number}`,body:'- [ ] task',labels:{nodes:[{name:'🤖 Build',color:'123456'}]},
   commits:{nodes:[{commit:{statusCheckRollup:{state:'PENDING',contexts:{nodes:[{name:'CI',status:'IN_PROGRESS'}],pageInfo:{hasNextPage:false}}}}}]}});
-async function fixture({collapsed=false,coordinator=true,admit=read=>read()}={}) {
+async function fixture({collapsed=false,coordinator=true,queryFaithful=false,pageCounts=true,branchResult={code:0,stdout:'main'},host={},admit=read=>read()}={}) {
   let now=Date.now(),shown=true,enabled=true,generation=0,hold,failure;
   const store=new Map(),storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)};
   const folds=new RepositoryDisclosure(storage);if(collapsed)folds.toggleAll();
@@ -16,7 +16,7 @@ async function fixture({collapsed=false,coordinator=true,admit=read=>read()}={})
   let webhook;
   const h=await rowHarness({globals:{localStorage:storage,Date:class extends Date{static now(){return now;}}},
     host:{shared:()=>generation,setShared(){},spaces:()=>[],machines:()=>[],exec:async(command,args,options)=>admit(async()=>{
-      if(command==='git')return {code:0,stdout:args[0]==='rev-parse'?'/repo':'main'};
+      if(command==='git')return args[0]==='rev-parse'?{code:0,stdout:'/repo'}:branchResult;
       const repo=options.env?.GH_REPO??'owner/repo',query=args.find(a=>a.startsWith('query='))??'';
       calls.push({repo,query,args});
       if(hold?.when({repo,query,args})){const gate=hold;hold=null;await new Promise(resolve=>gate.release=resolve);}
@@ -26,8 +26,14 @@ async function fixture({collapsed=false,coordinator=true,admit=read=>read()}={})
       const repository={open:{totalCount:values.filter(pr=>pr.state==='OPEN').length},closed:{totalCount:values.filter(pr=>pr.state!=='OPEN').length}};
       if(query.includes('pullRequests(first:'))repository.pullRequests={nodes:values.filter(pr=>(pr.state==='OPEN')===query.includes('states:[OPEN]')),totalCount:values.length,pageInfo:{hasNextPage:false,endCursor:null}};
       else for(const [,n]of query.matchAll(/pr(\d+):pullRequest/g))repository[`pr${n}`]=data.get(Number(n));
-      return {code:0,stdout:JSON.stringify({data:{repository}})};
-    },[command,args],options)},modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js',
+      const response=JSON.parse(JSON.stringify(repository));
+      if(!pageCounts && response.pullRequests){delete response.open;delete response.closed;}
+      if(queryFaithful && !query.includes('contexts(')) {
+        const rows=response.pullRequests?.nodes??Object.entries(response).filter(([key])=>/^pr\d+$/.test(key)).map(([,value])=>value);
+        for(const row of rows)for(const node of row?.commits?.nodes??[])if(node.commit?.statusCheckRollup)delete node.commit.statusCheckRollup.contexts;
+      }
+      return {code:0,stdout:JSON.stringify({data:{repository:response}})};
+    },[command,args],options),...host},modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js',
       'plugins.js':{sidebarPanelEnabled:()=>enabled,pluginPullContext:()=>coordinator?context:null,pluginEvent(){}},
       'webhooks.js':{GitWebhooks:class {sync(_cx,options){webhook=options;}stop(){}retryNow(){}}}}});
   const {panel:p}=h;p.aggregate=null;p.context=null;p.foldedRepositories=folds;p.shown=()=>shown&&enabled;
@@ -40,7 +46,7 @@ async function fixture({collapsed=false,coordinator=true,admit=read=>read()}={})
   },timer:{after(ms,fn){const timer={at:now+ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;},every(){}}};
   const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
   const render=()=>h.render(()=>p.renderPanel(cx));
-  const advance=async ms=>{now+=ms;const due=timers.filter(timer=>!timer.cancelled&&timer.at<=now);for(const timer of due){timer.cancelled=true;timer.fn(cx);}await drain();};
+  const advance=async (ms,{settle=true}={})=>{now+=ms;const due=timers.filter(timer=>!timer.cancelled&&timer.at<=now);for(const timer of due){timer.cancelled=true;timer.fn(cx);}if(settle)await drain();};
   const fold=repo=>{folds.toggle(repo);p.invalidateDisclosure(cx);};
   return {...h,p,cx,data,calls,folds,tasks,timers,context,links,render,drain,advance,fold,hold:when=>hold={when},event:repo=>webhook.onChange({repository:repo},cx),setFailure:value=>failure=value,setGeneration:value=>generation=value,setShown:value=>shown=value,setEnabled:value=>enabled=value};
 }

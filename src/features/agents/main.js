@@ -4,7 +4,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { U, TRAILING, trailingInset, slot, itemHover, statusBulb, menuSurface, chevron, menuHeading, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, sidebarDisclosure, subtleActionFill } from "./ui.js";
+import { U, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, menuSurface, chevron, menuHeading, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, sidebarDisclosure, subtleActionFill } from "./ui.js";
 import { programIcon } from './program-icon.js';
 import { sidebarScroll } from './sidebar-scroll.js';
 import { paneDirectory } from './directory.js';
@@ -334,15 +334,9 @@ export default class Agents extends View {
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
       if (collapsed) {
-        return h_flex()
+        return sidebarCompactItem(h_flex())
           .id(`ag-${a.address}`)
-          .w(U.control).h(U.control).self_center()
           .px(0)
-          .flex_none()
-          .items_center()
-          .justify_center()
-          .gap(2)
-          .rounded(U.radius)
           .when(a.focused, el => el.bg(t.selected))
           .hover((s) => s.bg(itemHover(t, a.focused)))
           .on_click(() => run("pane.focus", { pane: a.pane }))

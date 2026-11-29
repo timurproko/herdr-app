@@ -4,13 +4,15 @@ import {exec} from './host.js';
 import * as host from './host.js';
 import {location} from './location.js';
 import {sidebarPanelEnabled} from './plugins.js';
-import {PullFactsOrder,retimePull,PR_PAGE_SIZE,localRead,quietRead,retryRead,actionableRead,READ_RECHECK_INTERVAL} from './pulls.js';
+import {PullFactsOrder,retimePull,PR_PAGE_SIZE,gitReads,localRead,quietRead,retryRead,actionableRead,READ_RECHECK_INTERVAL} from './pulls.js';
 import {loadRepositoryPage} from './repository-pages.js';
 import {snapshotValue as own} from './snapshot-values.js';
 
 const VIEWS=['open','closed'];
 const folderKey=({cwd,on})=>JSON.stringify([cwd,on]);
 const ROOT_INTERRUPTED='Repository read interrupted; refresh to retry';
+const absentRoot=result=>Boolean(result&&!result.signal&&!result.timed_out&&!result.timedOut&&result.code===128&&/(?:^|\n)fatal: not a git repository(?:[ (:]|$)/i.test(result.stderr??''));
+const normalBranch=result=>Boolean(result&&!result.signal&&!result.timed_out&&!result.timedOut&&[0,1].includes(result.code));
 const deferral=value=>value?{kind:value.kind,quiet:value.quiet,quietCause:value.quietCause,remote:value.remote,since:value.since,retryAt:value.retryAt}:null;
 export class RepositoryPublication {
   constructor(value=null){this.value=value===null?null:own(value);}
@@ -155,7 +157,7 @@ export class RepositoryController {
     if(this.error===ROOT_INTERRUPTED&&!this.rootRetryAuthorized)return;
     if(!this.adapters.shown()||!cwd||this.loading||this.rootReadWake?.readWake?.due>Date.now()||!this.online(frame))return;
     this.rootRetryAuthorized=false;
-    const request=this.rootRequest={},epoch=this.readEpoch();
+    const request=this.rootRequest={},epoch=this.readEpoch(),manual=this.manualRead;
     const current=()=>this.adapters.shown()&&this.readEpoch()===epoch&&this.online()&&sidebarPanelEnabled('changes')&&this.rootRequest===request&&this.context===context&&folderKey(location())===context;
     this.loading=true;this.commit();if(notify)cx.notify();
     request.task=cx.spawn(async view=>{
@@ -163,11 +165,11 @@ export class RepositoryController {
       try {
         await Promise.resolve();
         if(!current())return;
-        const top=await localRead(exec,'root',{cwd,on,current},active=>exec('git',['rev-parse','--show-toplevel'],{cwd,on,timeout:15000,read:true,current:active,coalesce:!this.manualRead?.fresh,sleep:ms=>view.sleep(ms)}));
+        const top=await localRead(exec,'root',{cwd,on,current,manual,acceptResult:absentRoot},active=>exec('git',['rev-parse','--show-toplevel'],{cwd,on,timeout:15000,read:true,current:active,coalesce:!this.manualRead?.fresh,sleep:ms=>view.sleep(ms)}));
         if(!current())return;
         const abnormal=top.timed_out||top.timedOut||top.signal||top.code<0||top.code>=0x80000000;
         const root=!abnormal&&top.code===0?top.stdout.trim():null;
-        const absent=!abnormal&&top.code===128&&/(?:^|\n)fatal: not a git repository(?:[ (:]|$)/i.test(top.stderr??'');
+        const absent=absentRoot(top);
         if(!root&&!absent)throw Error('Could not read repository; refresh to retry');
         const retained=root&&this.adapters.retainsRoot(context,this.repo?.name);
         if(!root||(root!==this.root&&!retained&&!this.entryRefreshing)) {
@@ -176,13 +178,14 @@ export class RepositoryController {
         }
         this.root=root;this.entryRootReady=Boolean(root);this.error=root?null:'Not a git repository';this.commit();
         if(root) {
-          const head=await localRead(exec,'branch',{cwd,on,current},active=>exec('git',['symbolic-ref','--quiet','--short','HEAD'],{cwd,on,timeout:15000,read:true,current:active,coalesce:!this.manualRead?.fresh,sleep:ms=>view.sleep(ms)})).catch(error=>{if(quietRead(error)||error?.obsolete)throw error;return null;});
+          const head=await localRead(exec,'branch',{cwd,on,current,manual,acceptResult:normalBranch},active=>exec('git',['symbolic-ref','--quiet','--short','HEAD'],{cwd,on,timeout:15000,read:true,current:active,coalesce:!this.manualRead?.fresh,sleep:ms=>view.sleep(ms)})).catch(error=>{if(quietRead(error)||error?.obsolete)throw error;return null;});
           if(!current())return;
-          if(head&&!head.timed_out&&!head.timedOut&&!head.signal&&[0,1].includes(head.code))this.branch=head.code===0?head.stdout.trim()||null:null;
+          if(normalBranch(head))this.branch=head.code===0?head.stdout.trim()||null:null;
           else this.error='Could not read branch; refresh to retry';
         }
         completed=!root||!this.error;
       } catch(error) {
+        gitReads(exec).finishManual(manual,false);
         if(!error?.obsolete&&current()) {
           this.rootReadWake??={};if(quietRead(error))this.rootDeferred=true;
           if(!retryRead(this.rootReadWake,view,error,next=>{if(this.context===context&&this.readEpoch()===epoch)this.refresh(next);}))this.error='Could not read repository; refresh to retry';

@@ -64,6 +64,7 @@ export class SelectionController {
   fail(request,error,cx) {
     if(!this.current(request))return false;
     request.timeout?.cancel?.();this.request=null;this.pending=null;
+    gitReads(exec).finishManual(request.manual,false);
     const target=request.target;
     const deferred=gitReads(exec).defer(error??{timed_out:true},['footer',target.terminal],null,{cwd:target.cwd,on:target.on,local:true});
     this.retry={selection:request.selection,until:deferred?.retryAt??Date.now()+ASSOCIATION_TTL};this.pending=request.selection;
@@ -109,14 +110,14 @@ export class SelectionController {
       if(input.error&&!input.loading || !input.root || input.rootPending || input.loading)return;
       if(!['a1','claude-code'].includes(target.app) || !target.terminal){resolve(null);return;}
       if(this.request?.selection===selection || !force&&this.retry?.selection===selection&&this.retry.until>Date.now())return;
-      const request=this.request={selection,context,repository:input.repository??null,generation:input.generation??null,epoch:input.epoch,target};
+      const request=this.request={selection,context,repository:input.repository??null,generation:input.generation??null,epoch:input.epoch,target,manual:this.adapters.manualRead?.()};
       this.refresh=null;
       const deadline=view=>{if(this.fail(request,undefined,view))view.notify();};
       request.timeout=cx.timer?.after(DEADLINE,deadline);
       request.task=cx.spawn(async view=>{
         try {
-          const screen=await localRead(exec,['footer',target.terminal],{cwd:target.cwd,on:target.on,current:()=>this.current(request)},active=>hc(['read',target.terminal,'--json','--lines','0'],{
-            read:true,current:active,sleep:ms=>view.sleep(ms),
+          const screen=await localRead(exec,['footer',target.terminal],{cwd:target.cwd,on:target.on,manual:request.manual,current:()=>this.current(request)},active=>hc(['read',target.terminal,'--json','--lines','0'],{
+            read:true,current:active,coalesce:!request.manual?.fresh,sleep:ms=>view.sleep(ms),
             onWait:()=>request.timeout?.cancel?.(),
             onDispatch:()=>{request.timeout?.cancel?.();request.timeout=view.timer?.after(DEADLINE,deadline);},
           }));
