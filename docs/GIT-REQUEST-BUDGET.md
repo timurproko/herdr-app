@@ -1,5 +1,21 @@
 # Git panel request budget
 
+## Transient read recovery
+
+Git's existing shared read boundary also defers GraphQL server incidents (including
+“Something went wrong while executing your query”), HTTP 5xx, timeouts, DNS/network
+failures, resets and unexpected EOF. Returned failures, thrown errors and scoped
+GraphQL alias errors share classification; successful PR text is never scanned.
+Existing execution admission remains unchanged. No action is replayed.
+
+Transient retries use 2-second exponential growth capped at 60 seconds, with equal
+jitter between half and the full delay. Retry-After (seconds or HTTP date) and
+X-RateLimit-Reset / GraphQL resetAt are lower bounds. Rate refusals retain their
+15-minute floor and bounded explicit manual bypass. Equivalent reads coalesce;
+a repository cooldown blocks fan-out without reserving an exec slot. Episodes
+are read-scoped, so unrelated successful siblings cannot erase repeated failures.
+Only current shown/enabled demand may retry; collapsed groups remain quiet.
+
 ## Repository read evidence
 
 The shown Git panel retains bounded local evidence in shared runtime key

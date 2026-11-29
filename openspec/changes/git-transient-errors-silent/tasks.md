@@ -2,9 +2,9 @@
 
 ## 1. Git reads share transient classification and bounded silent recovery
 
-- [ ] 1.1 Extend the existing Git read boundary with one classifier for returned/thrown failures, HTTP/GraphQL envelopes and per-alias errors; cover the exact screenshot message, 502, all 5xx statuses, timeout/reset/DNS/unreachable/EOF and genuine auth/access/missing-CLI exceptions in deterministic fixtures.
-- [ ] 1.2 Extend existing quiet-read state and owner wake with 2-second exponential growth capped at 60 seconds and equal jitter, preserving the 15-minute rate floor and parsing Retry-After plus quota reset deadlines; use fake clocks/random to prove bounds, shared cooldown, concurrent siblings, manual bypass and success reset without a second admission queue.
-- [ ] 1.3 Land read-policy tests and update docs/GIT-REQUEST-BUDGET.md with the timing and scope rules; run the new targeted fixture plus git-rate-quiet, git-target-reads and exec-read-lifecycle fixtures with node --experimental-vm-modules as applicable.
+- [x] 1.1 Extend the existing Git read boundary with one classifier for returned/thrown failures, HTTP/GraphQL envelopes and per-alias errors; cover the exact screenshot message, 502, all 5xx statuses, timeout/reset/DNS/unreachable/EOF and genuine auth/access/missing-CLI exceptions in deterministic fixtures.
+- [x] 1.2 Extend existing quiet-read state and owner wake with 2-second exponential growth capped at 60 seconds and equal jitter, preserving the 15-minute rate floor and parsing Retry-After plus quota reset deadlines; use fake clocks/random to prove bounds, shared cooldown, concurrent siblings, manual bypass and success reset without a second admission queue.
+- [x] 1.3 Land read-policy tests and update docs/GIT-REQUEST-BUDGET.md with the timing and scope rules; run the new targeted fixture plus git-rate-quiet, git-target-reads and exec-read-lifecycle fixtures with node --experimental-vm-modules as applicable.
 
 ## 2. Ordinary and coordinator Git retain coherent content through transient reads
 

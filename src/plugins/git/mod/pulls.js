@@ -15,6 +15,34 @@ process.exitCode=r.status??1;`;
 // persisted shared state. Both ordinary and coordinator readers use this boundary.
 const readers = new WeakMap();
 export const quietRead = error => error?.quiet === true;
+// Failure evidence only: never scan successful PR titles/bodies for diagnostics.
+export function readFailureKind(result) {
+  if(result?.quiet || result?.obsolete || result?.name==='SyntaxError')return null;
+  let payload;try{payload=JSON.parse(pullPayload(result?.stdout));}catch{}
+  const failed=Object.prototype.toString.call(result)==='[object Error]' || typeof result==='string'
+    || result?.code!=null && result.code!==0 || result?.signal || result?.timed_out || result?.timedOut
+    || result?.rateLimited || payload?.rateLimited || /^HTTP[^\n]*\b[45]\d\d\b/im.test(result?.stdout??'') || payload?.errors?.length;
+  if(!failed)return null;
+  const text=[result?.code,result?.stderr,result?.message,typeof result==='string'?result:'',payload?.message,
+    ...(Array.isArray(payload?.errors)?payload.errors.map(e=>e.message):[])].filter(Boolean).join('\n');
+  if(/program not found|not recognized|\bENOENT\b|auth login|not logged in|bad credentials|HTTP(?:\/[\d.]+)?\s+401|authentication required/i.test(text)
+    || /^HTTP[^\n]*\b401\b/im.test(result?.stdout??''))return null;
+  if(rateRefusal(result))return 'rate';
+  if(result?.timed_out || result?.timedOut || /\b(?:ETIMEDOUT|ESOCKETTIMEDOUT)\b|timeout|timed out/i.test(text))return 'transport';
+  const code=Number(result?.code);
+  if(result?.signal || code<0 || code>=0x80000000 || /failed to (?:start|spawn|execute)|process init|\bEAGAIN\b|\bENOMEM\b/i.test(text))return null;
+  if(/something went wrong while executing your query|\bINTERNAL(?:_SERVER)?_ERROR\b|\bHTTP(?:\/[\d.]+)?\s+5\d\d\b/i.test(text)
+    || /^HTTP[^\n]*\b5\d\d\b/im.test(result?.stdout??''))return 'remote';
+  if(/unexpected EOF|\bEOF\b|\b(?:ENOTFOUND|EAI_AGAIN|ECONN\w*|EHOSTUNREACH|ENETUNREACH|EPIPE)\b|could not resolve host|no such host|network is (?:unreachable|down)|connection (?:reset|refused|closed)|failed to connect|TLS handshake|dial tcp/i.test(text))return 'transport';
+  return null;
+}
+export function readRetryDelay(result,now=Date.now()) {
+  const text=`${result?.stdout??''}\n${result?.stderr??''}`;
+  const header=result?.headers?.['x-ratelimit-reset']??result?.headers?.['X-RateLimit-Reset']??/^x-ratelimit-reset:\s*([^\r\n]+)/im.exec(text)?.[1];
+  let reset=Number(header)*1000;
+  try{const value=JSON.parse(pullPayload(result?.stdout));reset=Math.max(reset||0,Date.parse(value?.data?.rateLimit?.resetAt??value?.resetAt??'')||0);}catch{}
+  return Math.max(pullRetryAfter(result,now),Number.isFinite(reset)?reset-now:0,0);
+}
 // Obsolete snapshots are concurrency control, not actionable failures.
 // Reuse bounded scheduling and never publish their partial facts.
 export const obsoleteRead = (cause,now=Date.now()) => Object.assign(new Error('GitHub snapshot superseded'),{quiet:true,quietCause:'obsolete',cause,retryAt:now+10000});
@@ -30,7 +58,7 @@ export function retryRead(owner, cx, error, run) {
   return true;
 }
 export class GitReads {
-  constructor({now=()=>Date.now(),log=line=>console.log(line),onDiagnostic=()=>{}}={}) {this.now=now;this.log=log;this.onDiagnostic=onDiagnostic;this.diagnostics=new Map();this.diagnosticSequence=0;this.routes=new Map();this.pending=new Map();this.tails=new Map();this.facts=new Map();this.targets=new Map();this.lists=new Map();this.generation=0;this.versions=new Map();}
+  constructor({now=()=>Date.now(),random=()=>Math.random(),log=line=>console.log(line),onDiagnostic=()=>{}}={}) {this.now=now;this.random=random;this.failures=new Map();this.cooldowns=new Map();this.log=log;this.onDiagnostic=onDiagnostic;this.diagnostics=new Map();this.diagnosticSequence=0;this.routes=new Map();this.pending=new Map();this.tails=new Map();this.facts=new Map();this.targets=new Map();this.lists=new Map();this.generation=0;this.versions=new Map();}
   beginDiagnostic(args,repository,options) {
     if(typeof repository!=='string' || repository.length>256 || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split('/').some(p=>p==='.'||p==='..'))return null;
     const machine=options.on??null;if(machine!==null && (typeof machine!=='string'||!/^[A-Za-z0-9_.-]{1,128}$/.test(machine)))return null;
@@ -69,9 +97,23 @@ export class GitReads {
   route(options={}) {return JSON.stringify([options.on??null,options.credentialScope??null]);}
   state(options) {const key=options?.on??'';if(!this.routes.has(key))this.routes.set(key,{until:0,episode:false});return this.routes.get(key);}
   refusal(result,repository,options={}) {
-    const state=this.state(options);state.version=(state.version??0)+1;state.until=Math.max(state.until??0,this.now()+Math.max(900000,pullRetryAfter(result,this.now())));
+    const state=this.state(options);state.version=(state.version??0)+1;state.until=Math.max(state.until??0,this.now()+Math.max(900000,readRetryDelay(result,this.now())));
     if(!state.episode) {state.episode=true;try{this.log(`[custom-changes] GitHub rate refusal; reads paused (${repository??'repository lookup'})`);}catch {}}
     return Object.assign(new Error('GitHub read deferred'),{kind:'rate',quiet:true,quietCause:'refusal',retryAt:state.until});
+  }
+  failureScope(repository,options) {return JSON.stringify([this.route(options),repository?.toLowerCase()??options.cwd??'',options.local??false]);}
+  defer(result,key,repository,options={}) {
+    if(quietRead(result))return result;
+    const kind=readFailureKind(result);if(!kind)return null;
+    if(kind==='rate')return this.refusal(result,repository,options);
+    const scope=this.failureScope(repository,options),id=JSON.stringify([scope,key]),old=this.failures.get(id);
+    const attempt=(old?.attempt??0)+1,delay=Math.min(60000,2000*2**Math.min(attempt-1,6));
+    const error=Object.assign(new Error('Git read deferred'),{kind,quiet:true,quietCause:'transient',since:old?.since??this.now(),remote:!options.local,
+      retryAt:this.now()+Math.max(readRetryDelay(result,this.now()),delay*(0.5+0.5*this.random()))});
+    this.failures.delete(id);this.failures.set(id,{attempt,since:error.since});this.cooldowns.delete(scope);this.cooldowns.set(scope,error);
+    while(this.failures.size>256)this.failures.delete(this.failures.keys().next().value);
+    while(this.cooldowns.size>256)this.cooldowns.delete(this.cooldowns.keys().next().value);
+    return error;
   }
   async read(key,repository,options,run) {
     if(options.current && !options.current())throw obsoleteRead('request-retired',this.now());
@@ -87,15 +129,19 @@ export class GitReads {
       const error=Object.assign(new Error('GitHub read deferred'),{kind:'rate',quiet:true,quietCause:'cooldown',retryAt:state.until});
       this.recordDiagnostic(diagnostic,'cooldown-skip',error);throw error;
     }
+    const failureScope=this.failureScope(repository,options),deferred=()=>{const error=this.cooldowns.get(failureScope);return error?.retryAt>this.now()?error:null;};
+    if(deferred())throw deferred();
     const scope=repository?JSON.stringify([this.route(options),repository.toLowerCase()]):null,previous=scope?this.tails.get(scope):null;
     const job=(async()=>{
       if(previous)await previous.catch(()=>{});
       if(state.until>this.now() && !bypass)throw Object.assign(new Error('GitHub read deferred'),{kind:'rate',quiet:true,quietCause:'cooldown',retryAt:state.until});
       if(!current())throw obsoleteRead('request-retired',this.now());
+      if(deferred())throw deferred();
       this.recordDiagnostic(diagnostic,'reading');
       const admitted=state.version??0;let result;
-      try{result=await run(current);}catch(error){if(rateRefusal(error))throw this.refusal(error,repository,options);throw error;}
-      if(rateRefusal(result))throw this.refusal(result,repository,options);
+      try{result=await run(current);}catch(error){throw this.defer(error,key,repository,options)??error;}
+      const error=this.defer(result,key,repository,options);if(error)throw error;
+      if(result?.code===0 && !result.signal && !result.timed_out && !result.timedOut)this.failures.delete(JSON.stringify([failureScope,key]));
       if((state.version??0)===admitted && result?.code===0 && !result.signal && !result.timed_out && !result.timedOut) {state.until=0;state.episode=false;}
       return result;
     })();
@@ -117,6 +163,9 @@ export function rateRefusal(result) {
   const responseMessage=(Number(result?.code)!==0 || /^HTTP[^\n]*\b[45]\d\d\b/im.test(result?.stdout??''))?payload?.message:null;
   const text=[result?.stderr,result?.message,responseMessage,...(payload?.errors??[]).map(e=>`${e.type??''} ${e.message??''}`)].filter(Boolean).join('\n');
   if(/^HTTP[^\n]*\b401\b/im.test(result?.stdout??'') || /auth login|not logged in|bad credentials|HTTP 401|permission denied|resource not accessible|timed? out|timeout|could not resolve host|network is unreachable|cannot start|failed to (?:start|spawn|execute)|\bEAGAIN\b|\bENOMEM\b|process init/i.test(text))return false;
+  const headers=`${result?.stdout??''}\n${result?.stderr??''}`;
+  if((/^HTTP[^\n]*\b(?:403|429)\b/im.test(headers) || /HTTP (?:403|429)/i.test(text))
+    && /^(?:x-ratelimit-remaining):\s*0\s*$/im.test(headers))return true;
   return /\b(?:API|GitHub|secondary|primary) rate[ -]limit\b|\brate[ -]limit (?:already |has been |is )?(?:exceeded|reached|exhausted)\b|\bRATE_LIMITED\b|\bHTTP 429\b|abuse detection mechanism/i.test(text)
     || /^HTTP[^\n]*\b429\b/im.test(result?.stdout??'');
 }
@@ -437,7 +486,7 @@ export async function readTargetPulls(exec,numbers,repository,options={}) {
         const value=repo?.[alias];
         if(failures.length || !value) {
           const stderr=failures.map(e=>e.message).join('; ')||'Incomplete targeted PR response';
-          errors.set(number,{code:1,stderr});continue;
+          const failure={code:1,stderr};errors.set(number,session.defer(failure,`target:${number}`,repository,options)??failure);continue;
         }
         if(value.number!==number || typeof value.url!=='string' || value.url.toLowerCase()!==`https://github.com/${repository.toLowerCase()}/pull/${number}`) {
           errors.set(number,{code:1,stderr:'Pull request identity mismatch'});continue;
