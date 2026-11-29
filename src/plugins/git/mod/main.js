@@ -2027,7 +2027,9 @@ export default class Changes extends View {
     if (this.shown() && this.pullsDue(this.view)) this.loadPulls(this.view, cx, false, false);
     this.loadRelatedPull(cx);
     this.syncWebhooks(cx);
-    if (this.repo && this.shown()) this.agentLinks?.refresh(cx,undefined,{snapshot:this.agentPresentation});
+    // The selected agent's footer read goes first; its completion notifies and
+    // the deferred background sweep starts on the next frame.
+    if (this.repo && this.shown() && !this.agentRequest) this.agentLinks?.refresh(cx,undefined,{snapshot:this.agentPresentation});
     if (!this.shown()) this.pinMotion?.cancel();
     this.notices??=new GitNotices();
     const notice=this.notices.sync(cx,{enabled:this.shown(),repository:this.repo?.name,

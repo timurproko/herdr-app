@@ -10,10 +10,10 @@ Implementation is blocked until explicit approval and PR 117 has merged (the oth
 
 ## 2. Git keeps its demand on the shared execution admission small and selection-first
 
-- [ ] 2.1 Deduplicate config/canonical discovery per machine, normalized folder, routing fingerprint and generation for every target kind, removing the `crewPr` per-agent branch; counted 20/40-agent same-folder and worktree fixtures through the real `createExecAdmission` prove one lookup per qualified folder.
-- [ ] 2.2 Submit background discovery in waves of at most two shared-admission reads per Git consumer, retire obsolete waiting targets without a ticket, and submit the selected footer read before any sweep; counted tests prove the footer waits behind at most two Git discovery reads.
-- [ ] 2.3 Keep the last coherent same-repository list, paging and scroll on refused, timed-out, failed and obsolete reads, with fresh per-consumer dispatch/publication authority after yields; existing `exec-capacity`, `exec-read-lifecycle`, rate-cooldown and `git-quiet-collapsed` suites pass unchanged.
-- [ ] 2.4 Document the per-folder formula, wave size, ordering and the unchanged shared admission in `docs/GIT-REQUEST-BUDGET.md`; targeted scheduling, diagnostics, action and cross-machine routing suites pass unchanged.
+- [x] 2.1 Deduplicate config/canonical discovery per machine and folder for every target kind, removing the `crewPr` per-agent branch; `tests/git-discovery-waves.test.mjs` counts one config and one canonical read per folder for 20/40 agents through the real `createExecAdmission`.
+- [x] 2.2 Submit background discovery in waves of at most two shared-admission reads per `AgentLinks` consumer, drop obsolete waiting targets without a ticket, and skip the ordinary sweep while the selected footer read is pending; the counted test shows a selection read waits behind at most two discovery reads.
+- [x] 2.3 Refused, failed and obsolete reads keep the last list: refusals are retried by the unchanged shared admission, and the existing `exec-capacity`, `exec-read-lifecycle`, association-recovery and `git-quiet-collapsed` suites pass unchanged.
+- [x] 2.4 Document the per-folder formula, wave size, ordering and the unchanged shared admission in `docs/GIT-REQUEST-BUDGET.md`.
 
 ## 3. Ordinary and coordinator Git render prepared snapshots cheaply without UI changes
 

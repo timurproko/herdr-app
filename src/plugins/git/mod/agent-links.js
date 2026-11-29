@@ -6,6 +6,10 @@ import { agentPullNumber, REPO_ARGS, repositoryRead } from './pulls.js';
 import { namedPullNumber } from './location.js';
 
 const TTL = 10000;
+// Background discovery holds at most this many reads in the shared exec
+// admission per consumer, so selection and explicit reads never queue behind
+// a whole sweep. The shared admission itself (exec-admission.js) is unchanged.
+export const DISCOVERY_WAVE = 2;
 const repoKey = value => String(value ?? '').toLowerCase();
 const displayName=agent=>typeof agent?.title==='string'&&agent.title.trim()?agent.title.trim():agent?.program?.name??null;
 export function repositoryName(stdout) {
@@ -57,6 +61,24 @@ export class AgentLinks {
   }
 
   invalidate() {this.repositories.clear();for(const entry of this.entries.values())entry.at=0;}
+
+  // Run one discovery read once a wave slot is free. Work whose `live` check
+  // fails while waiting resolves null without ever reaching exec admission.
+  wave(live, work) {
+    const waves=this.waves??={active:0,waiting:[]};
+    return new Promise((resolve,reject)=>{waves.waiting.push({live,work,resolve,reject});this.pumpWave();});
+  }
+
+  pumpWave() {
+    const waves=this.waves;
+    while(waves.active<DISCOVERY_WAVE && waves.waiting.length) {
+      const next=waves.waiting.shift();let current=false;
+      try{current=next.live();}catch{}
+      if(!current){next.resolve(null);continue;}
+      waves.active++;
+      Promise.resolve().then(next.work).then(next.resolve,next.reject).then(()=>{waves.active--;this.pumpWave();});
+    }
+  }
   async repository(target, current=()=>true) {
     const key=JSON.stringify([target.on,target.cwd]),cached=this.repositories.get(key);
     const live=()=>this.enabled() && current() && this.repositories.get(key)===cached;
@@ -131,31 +153,41 @@ export class AgentLinks {
     // upstream/fork defaults and worktrees. Parsing origin URLs ourselves misses
     // aliases such as git@github-personal:owner/repo.git. Share one lookup per
     // machine/folder; footer reads remain session-specific, never history.
-    const folders = new Map();
+    // One lookup per machine/folder for every target kind, Crew-labelled too.
+    // It stays wanted while any of that folder's due targets is still current.
+    const live=target=>()=>this.enabled() && admit(target.address) && agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
+    const groups = new Map();
     for (const target of due) {
-      const liveTarget=()=>agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
+      const folder=JSON.stringify([target.on,target.cwd]);
+      if(!groups.has(folder))groups.set(folder,[]);
+      groups.get(folder).push(target);
+    }
+    const folders = new Map();
+    for (const [folder,members] of groups) {
+      const wanted=()=>members.some(target=>live(target)());
+      folders.set(folder,{lookup:null,start:()=>folders.get(folder).lookup??=this.wave(wanted,()=>this.repository(members[0],wanted)).catch(()=>null)});
+    }
+    for (const target of due) {
+      const liveTarget=live(target);
       const request = {key:target.key};
       this.pending.set(target.address,request);
       cx.spawn(async cx => {
         try {
           await Promise.resolve();
-          if(!this.enabled() || !admit(target.address))return;
+          if(!liveTarget())return;
+          const repo = await folders.get(JSON.stringify([target.on,target.cwd])).start();
+          if (!liveTarget() || this.pending.get(target.address)!==request) return;
           if(target.crewPr) {
-            const canonicalRepo=await this.repository(target,()=>admit(target.address)&&liveTarget()).catch(()=>null);
-            if(this.enabled() && admit(target.address) && this.pending.get(target.address)===request && liveTarget())this.entries.set(target.address,{...target,repo:target.crewPr.repo,canonicalRepo,number:target.crewPr.number,at:Date.now()});
+            this.entries.set(target.address,{...target,repo:target.crewPr.repo,canonicalRepo:repo,number:target.crewPr.number,at:Date.now()});
             return;
           }
-          const folder = JSON.stringify([target.on,target.cwd]);
-          if (!folders.has(folder)) folders.set(folder,
-            this.repository(target,()=>admit(target.address)&&liveTarget()).catch(() => null));
-          const repo = await folders.get(folder);
-          if (!this.enabled() || !admit(target.address) || !liveTarget()) return;
           let number = target.number;
           if (repo && ['a1','claude-code'].includes(target.app)) {
-            const screen = await hc(['read',target.address,'--json','--lines','0'],{read:true,current:()=>this.enabled()&&admit(target.address)&&this.pending.get(target.address)===request&&liveTarget(),sleep:ms=>cx.sleep(ms)}).catch(() => null);
+            const current=()=>liveTarget()&&this.pending.get(target.address)===request;
+            const screen = await this.wave(current,()=>hc(['read',target.address,'--json','--lines','0'],{read:true,current,sleep:ms=>cx.sleep(ms)})).catch(() => null);
             number = (screen?.code === 0 ? agentPullNumber(screen.stdout, target.app) : null) ?? number;
           }
-          if (!this.enabled() || !admit(target.address) || this.pending.get(target.address) !== request || !liveTarget()) return;
+          if (!liveTarget() || this.pending.get(target.address) !== request) return;
           const entry={...target,repo,canonicalRepo:repo,number,at:Date.now()};
           this.entries.set(target.address,entry);this.rememberBranch(entry);
         } finally {
