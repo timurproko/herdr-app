@@ -2,6 +2,13 @@
 
 **Plan only. No application implementation is included.** Original review baseline: `main` at `5219874e30c22999468181dbdabf693327304857` (includes #104 and #112); native timings and the 34/33/33/32 lookup counts were measured there. **Re-checked against `main` at `36f27664b85610d28500b4ad06b6d650b5097b46`** (adds #111, #115, #118, #119, #121, #122, #123, #124); see "Re-check against current main" below. Git controller line references (`git/mod/main.js`, `agent-links.js`) name the current head; other line references name the original baseline unless stated. Timing is Windows release App 0.1.18, not a promise about every installation.
 
+## Stage one as delivered
+
+Stage one shipped narrower than the roadmap row below describes; the three approved outcomes hold, and these parts are deliberately left for later work:
+
+- **Delivered:** same-folder navigation keeps the committed, painted list and previous pin while the destination footer is pending (`retainsAssociation()`); one discovery lookup per folder for every agent kind, background discovery in waves of two on the unchanged shared admission, and no ordinary sweep while the selected footer read is pending; one native identity snapshot per ordinary render (`spaces()` 31 → 1 reads in a 9-row/20-agent frame). Native complete-frame construction for 15 rows/40 agents dropped from p95 26 / max 31ms to p95 16 / max 19ms at 100% (table in `docs/GIT-RENDER-BUDGET.md`). Tests: `git-navigation-retention`, `git-discovery-waves`, `git-frame-lookups`.
+- **Not done in stage one:** extracting separate repository/selection controller classes; moving controller scheduling (`refresh`, `syncAgent`, `loadPulls`, notices) out of `render()` (it still runs there and still yields before IO); retaining the list across a *different* worktree beyond the existing memory restore; native before/after pixel captures (timing was measured; screenshots were not compared pixel by pixel).
+
 ## Re-check against current main (36f2766)
 
 What changed since the original review, and what it means for this plan:

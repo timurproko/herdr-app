@@ -271,6 +271,20 @@ read `spaces()` 31 times. No exec or hc is dispatched synchronously during rende
 Controller scheduling (`refresh`, `syncAgent`, `loadPulls`, notices) is still invoked
 from render and still yields before any IO.
 
+Native before/after, Windows App 0.1.18, disposable homes, synthetic topology and rich
+rows (tasks, 13 checks, Build/Review), agents growing while open, three serial runs per
+cell, no method instrumentation. Complete synchronous construction in ms, not paint:
+
+| Rows / agents | Zoom | Before p50 / p95 / max | After p50 / p95 / max | Interrupted frames |
+| --- | --- | --- | --- | --- |
+| 9 / 20 | 100% | 12 / 16 / 18 | 8 / 10 / 11 | 0 / 0 |
+| 9 / 20 | 130% | 12 / 17 / 22 | 7 / 11 / 12 | 0 / 0 |
+| 15 / 40 | 100% | 19 / 26 / 31 | 12 / 16 / 19 | 0 / 0 |
+| 15 / 40 | 130% | 19 / 24 / 32 | 11 / 15 / 17 | 0 / 0 |
+
+Every after cell meets the 20ms p95 and 35ms maximum targets with at least 31ms nominal
+margin to the unchanged 50ms watchdog. Workstation measurements, not a latency guarantee.
+
 ## Measurement lifetime audit
 
 - Notice measurement IDs include text/width/zoom and owner identity; equal-height
