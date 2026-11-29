@@ -12,7 +12,7 @@ const track=tree=>find(tree,'git-loading-track');
 const noBulbs=tree=>{assert.equal(find(tree,'git-task-activity'),undefined);assert.equal(find(tree,'git-task-stale'),undefined);};
 const pulse=tree=>{const animation=animations(tree);assert.equal(animation.length,1);assert.equal(animation[0].attrs.loop[0],'opacity');assert.equal(track(tree),undefined);noBulbs(tree);};
 // Warm authoritative empty results keep their empty presentation and only the line.
-p.pulls.open=[];p.commitRepository();p.publishedEntryIdentity=p.captureInput().entryIdentity;
+p.pulls.open=[];p.commitRepository();p.agentResolved=JSON.stringify(h.place);p.selectionOwner().commit(p.selectionInput());p.publishedEntryIdentity=p.captureInput().entryIdentity;
 for(const flag of ['loading','pullLoading','relatedRequest','fallbackRequest']) {
  p[flag]=true;let tree=h.render(()=>p.render(h.cx));assert.ok(track(tree),flag);noBulbs(tree);
  assert.equal(animations(tree).length,1,`${flag}: line is the only warm animation`);

@@ -1,4 +1,5 @@
 import {loadMod} from '../../tools/plugin-harness.mjs';
+import {nativePaintReceipts} from './git-paint-receipts.mjs';
 import {githubInvocation} from './github-read.mjs';
 import {element,svg,nodes,find,words} from './choice-menu.mjs';
 export {element,svg,nodes,find,words};
@@ -9,7 +10,7 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
   const chain=new Proxy({},{get:(_n,key)=>key==='build'?()=>({}):()=>chain});
   const transport=host.exec?((command,args,options)=>{const call=githubInvocation(command,args,options);return host.exec(call.command,call.args,call.options);}):undefined;
   const {Main,facts,U,AggregatePulls,AgentLinks}=await loadMod({mod:'custom-changes',globals:{window:{paint_path:(shape,background)=>element().native_path(shape).background(background)},...globals},
-    host:{props:()=>null,settings:()=>({zoom}),theme:()=>t,closeOverlay(){},openOverlay(){},nextCommand(){},run:(...args)=>focus.push(args),
+    host:{props:()=>null,settings:()=>({zoom}),theme:()=>t,terminals:()=>[],closeOverlay(){},openOverlay(){},nextCommand(){},run:(...args)=>focus.push(args),
       layout:()=>({id:'panel',children:[{id:'panel-body',active:'changes'}]}),...host,
       ...(transport?{exec:transport}:{})},
     modules:{'main.js':'src/plugins/git/mod/main.js','pulls.js':'src/plugins/git/mod/pulls.js','label-colors.js':'src/plugins/git/mod/label-colors.js',
@@ -25,7 +26,12 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
   panel.agentLinks={related:()=>agent?{key:'agent',address:'t2'}:null};
   panel.aggregate={sync:()=>false,recoverTasks(){},stop(){},context:{scope:'home'},target:()=>agent?{terminal:'t2'}:null,focus:(...args)=>focus.push(args)};
   const cx={focus_handle(){if(rendering)throw Error('focus handle during render');return {};},notify(){if(rendering)throw Error('notify during render');},stop_propagation(){},spawn:fn=>fn(cx)};
-  const render=fn=>{panel.pullTextPending=new Set();rendering=true;try{return fn();}finally{rendering=false;}};
+  const receipts=nativePaintReceipts(tree=>rowGeometry(tree,390,zoom,600));
+  const render=fn=>{
+    panel.pullTextPending=new Set();rendering=true;let tree;
+    try{tree=fn();}finally{rendering=false;}
+    receipts(tree,cx);return tree;
+  };
   const nativeSizes=new Map();
   const settle=(build,width,zoom=1,height,changedOnly=false)=>{
     // A mounted panel measures its one stage probe before settled row frames.

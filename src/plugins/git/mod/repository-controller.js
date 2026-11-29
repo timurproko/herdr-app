@@ -76,6 +76,7 @@ export class RepositoryController {
       generation:this.repositoryGeneration,entryVerify:Boolean(this.entryVerify),entryRootReady:Boolean(this.entryRootReady),seed:Boolean(this.entrySeed),seedTabs:{...this.seedTabs},
       pulls:Object.fromEntries(VIEWS.map(state=>[state,this.pulls[state]?[...this.pulls[state]]:null])),counts:this.counts?{...this.counts}:null,
       source:this.entrySource??null,pages:Object.fromEntries(VIEWS.map(state=>[state,{...this.pages[state]}])),pullDepth:{...this.pullDepth},pullsAt:{...this.pullsAt},
+      target:{pull:this.relatedPull,absent:this.relatedAbsent,failure:this.relatedFailure,deferred:this.relatedDeferred},
       errors:{root:this.error,pulls:{...this.pullErrors},page:this.pageError?{...this.pageError}:null},
       work:{root:Boolean(this.loading),page:Boolean(this.pullLoading),related:Boolean(this.relatedRequest),fallback:Boolean(this.fallbackRequest)}};
   }
@@ -86,8 +87,9 @@ export class RepositoryController {
     }
     if(this.relatedPull){const next=retimePull(this.relatedPull,now);if(next!==this.relatedPull)this.relatedPull=own(next);}
   }
+  publishState() {return this.statePublication.commit(this.snapshot());}
   commit() {
-    const state=this.snapshot();this.statePublication.commit(state);
+    this.publishState();
     if(this.repo&&VIEWS.some(tab=>this.pulls[tab]!==null))this.repositoryPublication.commit(this.statePublication.value);
     return this.repositoryPublication.value;
   }

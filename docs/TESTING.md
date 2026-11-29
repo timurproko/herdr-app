@@ -606,6 +606,38 @@ cannot authorize the consumer; the existing Spaces lifecycle must verify it.
 Prepared-native overrides and display-only contributions cannot grant live
 context, and a replacement owner cannot inherit the old scope.
 
+## Git selection publications and painted layout
+
+`node --experimental-vm-modules tests/git-selection-publication.test.mjs` uses the
+real independent selection owner with held footer transport. Old publications
+remain immutable through completion, same-address session replacement, canonical
+repository/enable revision changes, label remapping, finite deadline/retry and
+late replies. Cached branch hints do not mutate root facts. Pure precedence
+covers explicit tabs and shown-tab-first branch matches; unresolved old pins do
+not become read permission. The real session cache evicts beyond 256 entries.
+
+`node --experimental-vm-modules tests/git-painted-layout.test.mjs` discards a tree
+after constructing a different pin and proves the actual prior pin/no-pin (also a
+targeted-only #88) remains the source through held PR 99. Same-height no-pin row
+reordering versions the existing content observer activation and produces a real
+post-layout receipt. Painting cold Loading retires warm layout. Old receipts stay
+immutable at 100% and 130%.
+
+`node --experimental-vm-modules tests/git-selection-entry.test.mjs` drives the
+actual ordinary panel and both real owners through footer -> PR 99 -> success,
+quiet refusal, failure and scoped absence with source pin, no pin and targeted-only
+pin at both zooms. Mismatch frames mutate neither publication; completions advance
+without a second render; a retained #88 never becomes fresh read demand. Native
+session replacement at the same terminal address also triggers the entry wake.
+
+The row and packaged-location VMs deliver real content/Loading post-layout
+callbacks only after an accepted tree, on mount or changed size, through
+`support/git-paint-receipts.mjs`. They do not call a layout setter, advance a domain
+controller, or add another render. Prepared geometry fixtures explicitly publish
+their injected selection and repository facts; original geometry/probe/operation
+thresholds and assertions are unchanged. These are deterministic native-event
+simulations, not new native acceptance or paint-latency figures.
+
 ## Instant Git repository entry
 
 `node --experimental-vm-modules tests/git-entry-cache.test.mjs` uses production

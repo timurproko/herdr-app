@@ -16,7 +16,7 @@ function value(input,seen=new WeakMap()) {
   for(const key of Object.keys(copy))copy[key]=value(copy[key],seen);
   return Object.freeze(copy);
 }
-export function projectRepositoryEntry({target,view,current,context,saved,association,previous,related,handoff=null,absentScope=null,online=true,folded=false}) {
+export function projectRepositoryEntry({target,view,current,context,saved,association,previous,related,handoff=null,absentScope=null,online=true,folded=false,catchingUp=true}) {
   const scope=folder(target),sameFolder=context===scope;
   const source=target.cwd?(sameFolder||handoff?current:saved):null;
   const repo=source?.repo?.name?source.repo:null;
@@ -35,7 +35,7 @@ export function projectRepositoryEntry({target,view,current,context,saved,associ
   const error=!target.cwd?null:(sameFolder?(source?.errors?.root??source?.errors?.pulls?.[view]??association?.error):null)
     ??(target.cwd&&target.on&&!online&&pending?'Repository machine unavailable; reconnect or refresh to retry':null);
   const retain=Boolean(target.cwd&&(handoff?.motion||repo&&sameFolder&&pending&&previous?.context===scope&&previous?.repo===repo.name
-    &&previous.state===view&&previous.rows?.length&&current?.committed));
+    &&previous.state===view&&previous.generation===current?.generation&&previous.rows?.length&&current?.committed));
   const retained=handoff?.motion?handoff:previous;
   let shownRows=retain?retained.rows:rows;
   if(!retain&&associated&&!shownRows.some(pr=>pr.number===associated.number)&&inView(associated,view))shownRows=[...shownRows,associated];
@@ -44,17 +44,19 @@ export function projectRepositoryEntry({target,view,current,context,saved,associ
   const quiet=Boolean(!error&&repo&&folded&&source?.pulls?.[view]===null&&selectedKnown&&knownNumber&&!inView(associated,view));
   const visible=quiet?EMPTY:cold?EMPTY:shownRows;
   const repository=repo?{
-    ...source,displayOnly:true,on:target.on??null,context:scope,
+    ...source,displayOnly:catchingUp,on:target.on??null,context:scope,
     root:source.root??null,repo,branch:sameFolder?source.branch??null:association?.branch??null,
     seed:Boolean(source.seed),seedTabs:source.seedTabs??{open:Boolean(source.seed),closed:Boolean(source.seed)},
     errors:sameFolder?source.errors??{root:null,pulls:{open:null,closed:null},page:null}:{root:null,pulls:{open:null,closed:null},page:null},
   }:null;
   return value({context:scope,identity:{...target},repository,rows:visible,pinned:visible.length?pinned:null,
-    retained:retain,motion:Boolean(handoff?.motion),cold:cold&&!quiet,quiet,busy:true,error,
+    retained:retain,motion:Boolean(handoff?.motion),catchingUp,cold:cold&&!quiet,mask:Boolean(target.cwd&&pending&&!retain&&!error),quiet,
+    selectedNumber:selectedKnown&&associated&&inView(associated,view)?associated.number:null,associationResolved:selectedKnown,
+    busy:Boolean(catchingUp||current?.work?.root||current?.work?.page),error,rootError:sameFolder?source?.errors?.root??null:null,
     // A mere same-folder association wake does not invent server activity.
-    lineActive:Boolean(target.cwd&&online&&(!sameFolder||current?.work?.root||current?.work?.page||current?.work?.related||current?.work?.fallback||selectedKnown&&!knownNumber&&!absent)),
+    lineActive:Boolean(target.cwd&&online&&(!sameFolder||current?.work?.root||current?.work?.page||current?.work?.related||current?.work?.fallback||catchingUp&&selectedKnown&&!knownNumber&&!absent)),
     feedback:quiet||visible.length?null:error??(!target.cwd?'No folder':cold?'Loading…':`No ${view} pull requests`),
     section: Boolean(target.space&&repo),
-    refresh:{visible:Boolean(target.cwd)&&error!=='Not a git repository',busy:true,disabled:true},
+    refresh:{visible:catchingUp?Boolean(target.cwd)&&error!=='Not a git repository':Boolean(source?.root||repo||sameFolder&&source?.errors?.root&&source.errors.root!=='Not a git repository'),busy:Boolean(catchingUp||current?.work?.root||current?.work?.page),disabled:Boolean(catchingUp||current?.work?.root||current?.work?.page)},
   });
 }

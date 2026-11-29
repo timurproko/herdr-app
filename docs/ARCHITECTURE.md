@@ -682,6 +682,36 @@ Ordinary root/page/association/notice/check reconciliation now runs in lifecycle
 turns. Its narrow native-context capability adapter queues a successor after real
 async completions, without another transport queue or a new poller. It is not the completed controller split.
 
+`selection-controller.js` independently owns selected/held association identity,
+label/cache/footer resolution, selected-PR intent and immutable publications. Its
+only repository input is scoped root/branch/verification facts: it owns no pages,
+cursors, counts or native geometry. Cached branch association stays a selection
+hint and never overwrites the repository owner's branch fact. A pure selector
+preserves label/footer, explicit-tab and shown-tab-first branch precedence.
+A retained pin is not unresolved targeted-read permission. Footer deadlines,
+queued forced demand, quiet retry and the existing 256-entry session history
+remain bounded. Native runtime/session, Crew PR and liveness hints invalidate
+same-address replacement without treating heartbeat timestamps as navigation.
+Every deferred guard resolves live selection, canonical repository and enable
+revision; no ambient render snapshot is used. Targeted read leases also capture
+selection identity and reject replacement before the next render.
+
+Ordinary entry and matching frames now compose repository and selection values
+through the pure projection. Repository publications also own related-PR facts,
+scoped absence/failure and defer state. `painted-layout.js` separately owns one
+immutable native post-layout receipt, sharing publisher-owned facts. Builders
+cannot commit it. The existing content observer's activation ID includes logical
+layout (existing measurement scope, tab, generation, pin and row order), so a same-height no-pin reorder
+also produces a real receipt; no extra warm row/probe or measurement subtree is
+added. Cold association uses its existing wrapper's post-layout callback to
+retire the warm receipt. Discarded or interrupted trees deliver no receipt and
+cannot replace the actual source pin/no-pin. Receipt values are display-only,
+qualified by repository/context/tab/generation, and close rejects late callbacks.
+Domain reset does not pretend a different layout was painted. A verified motion
+handoff can rebase the identical visible receipt with its existing native content
+identity and scroll measurements intact; it does not remount the content. Complete geometry
+and coordinator preparation extraction are still later gates.
+
 Provider identity input remains provider-owned. The registry's passive
 `pluginPullPresentations` batch reuses captured native collections and returns
 explicitly display-only contexts; it cannot record a verification witness, start

@@ -10,10 +10,10 @@
 
 ## 2. Selection state publishes coherent retained and resolved pin layouts
 
-- [ ] 2.1 Extract held/selected identity, label/footer/tab/branch precedence, footer IO/cache/deadline/retry and resolution into a selection controller independent of pages; selection-publication and git-association-recovery tests prove stale/failed/hung reads and same-terminal replacement cannot mutate another selection.
-- [ ] 2.2 Compose selection and repository publications using the actual last-shown layout; git-navigation-retention covers footer then held PR 99, success/quiet refusal/failure/absence, source named-tab/branch/no-pin and disagreeing destination fallback at both zooms.
-- [ ] 2.3 Preserve entry/motion and fresh action authority without adding cross-worktree retention; git-agent-entry-layout, git-entry-cache, git-entry-motion, git-location, pr-agent-links and applicable panel-context cases pass with their existing assertions.
-- [ ] 2.4 Record selection/publication ownership and failure/retention policy in architecture/testing docs; completion includes removal of selection fields and footer orchestration from the repository owner and no ambient frame authority.
+- [x] 2.1 Extract held/selected identity, label/footer/tab/branch precedence, footer IO/cache/deadline/retry and resolution into a selection controller independent of pages; selection-publication and git-association-recovery tests prove stale/failed/hung reads and same-terminal replacement cannot mutate another selection.
+- [x] 2.2 Compose selection and repository publications using the actual last-shown layout; git-navigation-retention covers footer then held PR 99, success/quiet refusal/failure/absence, source named-tab/branch/no-pin and disagreeing destination fallback at both zooms.
+- [x] 2.3 Preserve entry/motion and fresh action authority without adding cross-worktree retention; git-agent-entry-layout, git-entry-cache, git-entry-motion, git-location, pr-agent-links and applicable panel-context cases pass with their existing assertions.
+- [x] 2.4 Record selection/publication ownership and failure/retention policy in architecture/testing docs; completion includes removal of selection fields and footer orchestration from the repository owner and no ambient frame authority.
 
 ## 3. Lifecycle owners drive all Git read and notice demand outside rendering
 

@@ -1,4 +1,6 @@
 import {githubInvocation} from './support/github-read.mjs';
+import {rowGeometry} from './support/git-row.mjs';
+import {nativePaintReceipts} from './support/git-paint-receipts.mjs';
 import assert from 'node:assert/strict';
 import {Background} from './support/git-scroll-modules.mjs';
 import {withKitUi} from './support/panel-kit.mjs';
@@ -76,7 +78,7 @@ await main.link((specifier,referencing) => {
   if (specifier === './plugins.js') return synthetic({pluginPullContext:()=>null,pluginEvent(){},sidebarPanelEnabled:()=>true,sidebarPanels:()=>[{id:'files',name:'Files',icon:'files.svg'},{id:'changes',name:'Git',icon:'git.svg'}]});
   if (specifier === 'gpui-kit') return synthetic({View:class{},div:element,svg:element,PathBuilder:{fill:()=>element('path')},Background});
   if (specifier === 'gpui-base') return synthetic({h_flex:element,v_flex:element,Toggle:{new:id=>element('toggle').id(id)}});
-  if (specifier === './ui.js') return synthetic(withKitUi({U:{control:28,radius:6,icon:16,insetControl:24,insetRadius:4,smallIcon:14},panelTitle:element,headerTools:x=>x,reveal:(x,visible)=>x.opacity(visible?1:0),subtleActionFill:()=>'',itemHover:()=>'',refreshButton:element,emptyState:element,menuSurface:(_t,el)=>el,menuHeading:(_t,text)=>element().child(text),slot:el=>el},element));
+  if (specifier === './ui.js') return synthetic(withKitUi({U:{control:28,radius:6,icon:16,insetControl:24,insetRadius:4,smallIcon:14,tinyIcon:12,font:13,meta:12,row:28,rowGap:2,section:32,gutter:12,gap:8,statusSize:7},panelTitle:element,headerTools:x=>x,reveal:(x,visible)=>x.opacity(visible?1:0),subtleActionFill:()=>'',itemHover:()=>'',refreshButton:element,emptyState:element,menuSurface:(_t,el)=>el,menuHeading:(_t,text)=>element().child(text),slot:el=>el},element));
   return moduleFor(path.resolve(path.dirname(referencing.identifier),specifier));
 });
 await main.evaluate();
@@ -154,7 +156,8 @@ terminal.labels['custom.cwd']=home;
 
 const view = new main.namespace.default();
 const cx = {focus_handle(){assert.equal(rendering,false,'No focus allocation from render');return {};},spawn:fn=>tasks.push(fn(cx)),notify:()=>assert.equal(rendering,false,'No synchronous notify from render'),timer:{every(){},after(){return {cancel(){}};}}};
-const render = () => {rendering=true;try{return view.render(cx);}finally{rendering=false;}};
+const receipts=nativePaintReceipts(tree=>rowGeometry(tree,300,1,400));
+const render = () => {rendering=true;let tree;try{tree=view.render(cx);}finally{rendering=false;}receipts(tree,cx);return tree;};
 const tick = async () => {for(let i=0;i<16;i++) await Promise.resolve();};
 async function take(cmd,subcommand) {
   await tick();
@@ -404,7 +407,7 @@ assert.equal(headerMenus.length,menusBefore,'No main-header state exposes reposi
 // retained rows. Unrelated location changes above must still clear normally.
 select(repo);await reply(take('git'),repo);seedRepo();
 const originalShown=view.shown;view.shown=()=>true;
-const one={number:1,state:'open'},two={number:2,state:'open'};
+const one=view.publishPull({number:1,state:'open'},view.factOrder.begin()).value,two=view.publishPull({number:2,state:'open'},view.factOrder.begin()).value;
 view.pulls.open=[one,two];view.pullsAt={open:Date.now(),closed:Date.now()};view.agentPull=1;view.view='open';view.commitRepository();
 const previousRows=view.pulls.open,previousPages=view.pages,worktree='D:/worktrees/related-pr';
 view.pinMotion.measureBody({width:300,height:400});

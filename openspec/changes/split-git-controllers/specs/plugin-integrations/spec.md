@@ -51,6 +51,16 @@ A published Git repository or selection value SHALL remain unchanged when later 
 - **THEN** the capture starts no work, records no runtime verification witness and cannot turn a completed stored token into read or action authority
 - **AND** source qualification remains provider-owned, while later live APIs reject display-only contributions and do not accept a prepared-native override
 
+#### Scenario: A terminal is replaced at the same address
+- **WHEN** the selected terminal keeps its address and folder but its reported runtime/session or owning PR identity changes
+- **THEN** earlier footer replies, deadlines and targeted-read leases cannot resolve the replacement selection
+- **AND** the independent selection publication and existing inventory lifetime remain separate
+
+#### Scenario: An attempted pin layout never paints
+- **WHEN** a different pin is built but its containing frame is discarded before native layout, and another association then becomes unresolved
+- **THEN** retention uses the actual last native post-layout receipt, including a no-pin source, rather than the discarded pin
+- **AND** same-height row reordering and cold retirement are acknowledged outside builders without another inventory or measurement subtree
+
 #### Scenario: Frame construction aborts
 - **WHEN** frame construction is interrupted without JavaScript cleanup and the selected folder, machine, terminal or enable generation changes
 - **THEN** subsequent callbacks and asynchronous guards use current identity, not the interrupted frame
