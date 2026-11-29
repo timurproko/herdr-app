@@ -5,6 +5,7 @@ import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, spaces, panes, exec, home } from "./host.js";
 import { liveTheme as theme } from "./look.js";
+import { requestSpaceStart } from './space-actions.js';
 import { U, dialogSurface, dialogHeader, dialogBody, field, button, searchField, dialogScrollFrame, dialogScrollbar, dialogScrollRow, emptyState } from "./ui.js";
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s, all = panes()) {
@@ -192,7 +193,8 @@ export default class Worktree extends View {
     if (!r.ok) return r.err || "git worktree add failed.";
     const p = props();
     // Leave spaces unnamed so they follow the checkout folder and nest under the repo.
-    run("space.new", { folder: path, machine: this.on, tab: p.tab, argv: p.argv });
+    if (Array.isArray(p.argv) && p.argv.length) run("space.new", { folder: path, machine: this.on, tab: p.tab, argv: p.argv });
+    else requestSpaceStart({folder:path,machine:this.on});
     return "";
   }
 
@@ -206,7 +208,7 @@ export default class Worktree extends View {
     this.close();
     const s = spaceOf(c.path, this.list, this.on, spaces(), panes());
     if (s) run("space.select", { id: s.id });
-    else run("space.new", { folder: c.path, machine: this.on });
+    else requestSpaceStart({ folder: c.path, machine: this.on });
   }
 
   async remove() {

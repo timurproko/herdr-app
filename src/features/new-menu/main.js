@@ -4,6 +4,7 @@ import { h_flex, v_flex } from 'gpui-base';
 import { U, slot, menuSurface, menuRow, hotkey, menuHeading, ROLE_LABELS, ROLE_ACTIONS, rolePillButton } from './ui.js';
 import { theme, spaces, run, openOverlay, closeOverlay, props, keys, readTextFile } from './host.js';
 import { launchSpaceProfile } from './profile-actions.js';
+import { requestSpaceStart } from './space-actions.js';
 import { openSettings } from './settings-dialog.js';
 import { divider } from './modal-layout.js';
 import { cachedProfiles, composeProfiles, loadProfiles, PROFILE_ROLES, plainProfile, launchList } from './profiles.js';
@@ -64,7 +65,7 @@ export default class NewMenu extends View {
    .child(divider(t,{compact:true,inset:4}))
    .child(this.row('edit-profiles',svg('mods/custom-settings/pencil.svg').size(U.smallIcon),'Edit profiles',()=>openSettings({section:'profiles',profilesMachine:this.machine},{height:620})))
    .child(divider(t,{compact:true,inset:4}))
-   .child(this.row('space',svg('mods/custom-workspace-chrome/plus.svg').size(U.smallIcon),'New space',()=>{if(this.scopeValid())run('space.new',{machine:this.machine??''});},shortcut('space.new')))
+   .child(this.row('space',svg('mods/custom-workspace-chrome/plus.svg').size(U.smallIcon),'New space',()=>{if(this.scopeValid())requestSpaceStart({machine:this.machine??''});},shortcut('space.new')))
    .child(this.row('worktree',svg('mods/custom-workspace-chrome/branch.svg').size(U.smallIcon),'New worktree…',()=>{if(this.activeSpace())openOverlay({mod:'custom-worktree',kind:'dialog',frame:'none',width:460,height:300,props:{space:this.space,folder:spaceDirectory(this.activeSpace()).cwd,action:'new'}});},'',Boolean(space)))
    .child(this.row('worktree-open',svg('mods/custom-workspace-chrome/branch.svg').size(U.smallIcon),'Open worktree…',()=>{if(this.activeSpace())openOverlay({mod:'custom-worktree',kind:'dialog',frame:'none',width:560,height:480,props:{space:this.space,folder:spaceDirectory(this.activeSpace()).cwd,action:'open'}});},'',Boolean(space)));
  }

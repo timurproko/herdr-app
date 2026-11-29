@@ -10,6 +10,7 @@ import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { U, slot, itemHover, interactionFill, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, menuSurface, menuHeading, menuRow, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME } from "./ui.js";
 import { spaceTitle } from './space-title.js';
 import { sidebarScroll } from './sidebar-scroll.js';
+import { requestSpaceStart } from './space-actions.js';
 import { startTabArrivals, tabArrivalMotion } from './tab-arrival.js';
 import { reorder } from './reorder.js';
 import { beginSpaceRename, cancelSpaceRename, saveSpaceRename, syncSpaceRename } from './space-rename.js';
@@ -399,7 +400,7 @@ export default class Spaces extends View {
         h_flex().id(`machine-actions-${m ?? "local"}`).flex_none().gap(3).items_center()
           .when(shows("spaces.show.machineStatus"), el => el.child(status()))
           .when(connected, el => el.child(iconButton(t, { id: `machine-add-${m ?? "local"}`, icon: "mods/custom-workspace-chrome/plus.svg", label: "New space", color: t.muted,
-            enabled: !this.drag.active, onClick: this.drag.guard(() => run("space.new", { machine: m ?? "" })) })
+            enabled: !this.drag.active, onClick: this.drag.guard(() => requestSpaceStart({ machine: m ?? "" })) })
             .on_hover(this.drag.guard((hovered, cx) => { this.addHovered = hovered ? (m ?? "local") : null; cx.notify(); })))),
       ];
       const head = this.drag.control(sidebarSectionHeader(t, {id:`machine-${m ?? "local"}`, label:m ?? 'This computer', open:!folded, compact:collapsed, children,
@@ -417,7 +418,7 @@ export default class Spaces extends View {
         .when(collapsed, el => el.w(U.control).self_center().justify_center())
         .text_size(12).text_color(t.dim), {hover: s => s.bg(t.hover), tooltip: collapsed ? `New space on ${m ?? 'this computer'}` : null})
         .role('button').accessibility_label(`New space on ${m ?? 'this computer'}`)
-        .on_click(this.drag.guard(() => run("space.new", { machine: m ?? "" })))
+        .on_click(this.drag.guard(() => requestSpaceStart({ machine: m ?? "" })))
         .child(svg("mods/custom-workspace-chrome/plus.svg").size(12)).when(!collapsed, el => el.child("New space"));
       if (collapsed) return [head, ...(connected ? [empty] : []), ...(folded ? [] : mine.length ? mine.map(draw) : loading(m) ? [loadingRow(m)] : [])];
       if (rebuilt) return [head];

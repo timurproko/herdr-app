@@ -3,13 +3,15 @@
 import { spaces, panes, machines, focused, run, notify, shared, setShared } from './host.js';
 import { spacePreferences } from './space-preferences.js';
 import { rememberSpaceDirectory } from './directory.js';
+import { creatingSpace } from './space-creation-state.js';
 export const START_MOD = 'custom-space-start';
 const PENDING = 'custom.spaces.start-pending';
 const RETRY_MS = 5000, PREPARE_TIMEOUT_MS = 10000;
 const waiting = new Map();
 export function isStartTab(tab, allPanes = panes()) {
+  if (!tab) return false;
   const members = allPanes.filter(p => p.tab === tab.id);
-  return members.length === 1 && members[0].mod === START_MOD;
+  return members.length === 1 && members[0].mod === START_MOD && !members[0].terminal;
 }
 // Firstmate's hc backend puts each worker terminal in a space it names itself
 // (`herdr.space=fm-<home>`), and Herdr adopts that id. Nobody opened such a space, so
@@ -70,6 +72,8 @@ export function reconcileSpaceStarts() {
   const prefs = spacePreferences(), snapshot = spaces(), issues = [], now = Date.now();
   for (const id of waiting.keys()) if (prefs.closeOnLastTab || !snapshot.some(s => s.id === id)) waiting.delete(id);
   for (const initial of snapshot) {
+    // The new-space adapter owns its initial shell/Start until swap or fallback.
+    if (creatingSpace(initial)) continue;
     if (!machineReady(initial)) { waiting.delete(initial.id); continue; }
     const state = waiting.get(initial.id) ?? { since: now, reported: false, retryAt: 0 };
     if (state.retryAt > now) continue;

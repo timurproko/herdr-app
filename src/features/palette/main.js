@@ -8,6 +8,7 @@ import {topFade,bottomFade} from './scroll-fade.js';
 import {openSettings} from './settings-dialog.js';
 import {pluginIsEnabled} from './plugins.js';
 import {entries,rows as catalogRows,keyOf,activation,HISTORY_KEY,recentIds,remember} from './model.js';
+import { requestSpaceStart } from './space-actions.js';
 const SHOWN=10,ROW_H=32,HEAD_H=26;
 export function paletteItems(rows,searching){
   const items=[];if(searching&&rows.length)items.push({id:'head:results',head:`${rows.length} item${rows.length===1?'':'s'}`,gap:0});
@@ -57,6 +58,7 @@ export default class Palette extends View{
     const target=activation(e,shared('layout'));
     if(target.settings)openSettings(target.settings);
     else if(target.prompt)openOverlay({mod:'prompt',kind:'dialog',width:380,props:{title:'Duplicate mod',hint:'Mod to copy; creates <name>-copy',command:{name:'mod.clone',args:{}}}});
+    else if(target.name==='space.new' && !target.args?.argv && !target.args?.task) requestSpaceStart(target.args);
     else run(target.name,target.args);
   }
   rows(){return catalogRows(entries({commands:commands(),layouts:layouts(),themes:themes(),dark:Boolean(settings().dark),layout:shared('layout'),platform:win()?.platform,usage:pluginIsEnabled('usage')},this.mods),this.query,this.recent);}

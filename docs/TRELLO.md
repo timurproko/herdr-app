@@ -19,13 +19,16 @@ user/home-bound ownership refuses personal, modified, linked or other-home targe
 Intentionally disabled/custom skill loaders are not bypassed.
 
 Enable/disable and startup/reload reconcile owned notes on this computer and known
-configured execution hosts. Enabled agent profiles await target-host preparation
-before loading resources. With Trello off, a public, read-only ownership probe keeps
-never-announced hosts out of the Trello SSH/runtime gate; unsupported connections,
-an unused old runtime or unavailable optional tooling cannot block those launches.
-Hosts with owned announcements still require safe cleanup. An unavailable/offline
-cleanup host is reported as pending rather
-than replaced with this computer's files; a later reachable launch reconciles again.
+configured execution hosts. Agent profiles attempt target-host preparation before
+loading resources, but this optional step never vetoes an otherwise valid agent or
+Crew coordinator launch. A missing runtime, failed verification or obsolete/malformed
+preparation adds no Trello launch environment; startup continues quietly without
+claiming Trello is ready. Required coordinator gates, machine/space checks and Claude
+account isolation remain mandatory. With Trello off, a public read-only ownership
+probe keeps never-announced hosts out of the Trello SSH/runtime gate. Previously
+owned announcements still get a safe cleanup attempt; failed cleanup cannot block
+startup or overwrite unknown/modified skills. An unavailable cleanup host remains
+pending, never replaced with this computer's files; a later preparation reconciles again.
 The note uses invariant conditional write wording, not a saved claim of write rights,
 so Access changes require no prompt rewrite and never replay a grant. CLI activation,
 board scope and private write gates remain authoritative on every call.
@@ -35,6 +38,23 @@ erased atomically; running agents are never restarted, sent terminal input or fo
 to reload. Offline hosts also cannot be updated atomically. No credentials, account
 identity or board inventory are included in the note, and publishing it contacts no
 Trello service and grants no permission.
+
+Startup and reload preparation failures stay silent. The last current failure keeps
+only an allowlisted code and timestamp in runtime diagnostic
+`custom.trello.discovery.failure`, not raw process output, paths or credentials.
+`PREPARATION_UNAVAILABLE` covers a missing/unstartable transport, unreadable output
+or an incomplete response; it does not assert a skill ownership problem. A verified
+worker can report more specific runtime, SSH/identity, discovery-conflict/busy,
+private-store or activation categories, including `RUNTIME_MISSING`,
+`RUNTIME_OUTDATED`, `MACHINE_IDENTITY`, `MACHINE_ELEVATED`, `SSH_UNAVAILABLE`,
+`DISCOVERY_CONFLICT` and `STORE_PERMISSION_CHECK`. A successful current preparation
+clears the diagnostic. Settings Requirements remains the place to inspect setup
+and explicitly Install/Update or repair the selected execution machine; launch never
+automatically provisions it or retries refused work. In particular, a missing
+execution-machine Trello runtime is not fixed by granting broader SSH privileges.
+Omitting preparation adds no Trello access, but does not revoke an independently
+configured PATH, already-loaded note or the OS user's existing permissions. CLI
+activation and private authorization still apply: this is not a same-user sandbox.
 
 ## Installation and shell discovery
 

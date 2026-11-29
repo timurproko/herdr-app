@@ -12,11 +12,11 @@ try{
  // whether that optional setup would be custom-via, outdated or unavailable.
  for(const machine of ['custom-via','outdated','node-unavailable']){probeFailure=machine==='node-unavailable';reject=true;await r.pluginPrepareProfile({machine,profile:'a1',argv:['a1']});assert.equal(calls.at(-1)[1][0],'-e');assert.equal(calls.at(-1)[2].on,machine);}
  probeFailure=false;reject=false;owned=true;await r.pluginPrepareProfile({machine:'owned-peer',profile:'a1',argv:['a1']});assert.ok(calls.at(-1)[1].includes('--prepare'));assert.equal(calls.at(-1)[1].at(-2),'false');
- reject=true;await assert.rejects(r.pluginPrepareProfile({machine:'owned-peer'}),/Trello agent preparation failed/);reject=false;owned=false;
+ reject=true;assert.equal((await r.pluginPrepareProfile({machine:'owned-peer'})).length,0);reject=false;owned=false;
  store.set('custom.plugins',{trello:{enabled:true}});
  for(const [profile,argv,role] of [['a1',['a1'],null],['claude',['claude','--','literal --prompt'],null],['custom',['C:/agent/codex.exe'],null],['a1',['a1'],'firstmate']]){await r.pluginPrepareProfile({machine:null,profile,argv,role});assert.equal(calls.at(-1)[1].at(-2),'true');}
- reject=true;await assert.rejects(r.pluginPrepareProfile({machine:null}),/Trello agent preparation failed/);reject=false;
- await assert.rejects(r.pluginPrepareProfile({machine:null,isCurrent:()=>false}),/Plugin settings changed/);
+ reject=true;assert.equal((await r.pluginPrepareProfile({machine:null})).length,0);reject=false;
+ assert.equal((await r.pluginPrepareProfile({machine:null,isCurrent:()=>false})).length,0);
  const owner={},jobs=[],cx={spawn:fn=>jobs.push(fn)};p.lifecycle['sidebar.sync']({owner,cx,enabled:true});p.lifecycle['sidebar.sync']({owner,cx,enabled:true});assert.equal(jobs.length,1);await jobs.shift()({sleep:async()=>{}});assert.ok(calls.at(-1)[1].includes('--discovery-all'));assert.equal(notices.length,0);
  store.set('custom.plugins',{trello:{enabled:false}});p.lifecycle['sidebar.sync']({owner,cx,enabled:false});await jobs.shift()({sleep:async()=>{}});assert.equal(calls.at(-1)[1].at(-2),'false');
  // Execute the real installed service with fake homes, not the person's skills.
@@ -59,11 +59,22 @@ try{
  assert.equal(publicOwnership(),true);
  const removed=await transport.dispatch(home,{machine:null},{action:'discovery.prepare',enabled:false},()=>{},options);assert.equal(removed.ok,true);assert.ok(!fs.existsSync(path.join(userHome,'.claude/skills/herdr-trello/SKILL.md')));assert.equal(publicOwnership(),false);
  assert.equal((await transport.dispatch(home,{machine:null},{action:'discovery.prepare',enabled:true,token:'forbidden'},()=>{},options)).error.code,'INPUT');
+ // A refused capability must not grant a launch environment or overwrite skills.
+ const foreign=path.join(userHome,'.claude/skills/herdr-trello/SKILL.md');fs.mkdirSync(path.dirname(foreign),{recursive:true});fs.writeFileSync(foreign,'personal skill');
+ const conflict=await transport.dispatch(home,{machine:null},{action:'discovery.prepare',enabled:true},()=>{},options);
+ assert.equal(conflict.ok,false);assert.equal(conflict.error.code,'DISCOVERY_CONFLICT');assert.equal(conflict.data,undefined);assert.equal(fs.readFileSync(foreign,'utf8'),'personal skill');fs.unlinkSync(foreign);
+ const launcher=path.join(bin,'herdr-trello'),originalLauncher=fs.readFileSync(launcher);fs.appendFileSync(launcher,'\n# personal change');
+ const blocked=await transport.dispatch(home,{machine:null},{action:'discovery.prepare',enabled:true},()=>{},options);
+ assert.equal(blocked.ok,false);assert.equal(blocked.error.code,'DISCOVERY_CONFLICT');assert.equal(blocked.data,undefined);assert.ok(!fs.existsSync(foreign));assert.ok(fs.readFileSync(launcher,'utf8').includes('# personal change'));fs.writeFileSync(launcher,originalLauncher);
+ const uninstalled=path.join(root,'uninstalled');fs.mkdirSync(uninstalled);fs.writeFileSync(path.join(uninstalled,'shared.json'),JSON.stringify({'custom.plugins':{trello:{enabled:true}}}));
+ const unavailable=await transport.dispatch(uninstalled,{machine:null},{action:'discovery.prepare',enabled:true},()=>{},{...options,discoveryOptions:{userHome:path.join(root,'uninstalled-user')}});
+ assert.equal(unavailable.ok,false);assert.equal(unavailable.data,undefined);assert.ok(!fs.existsSync(path.join(uninstalled,'.customizations/runtime')));assert.ok(!fs.existsSync(path.join(root,'uninstalled-user/.agents/skills/herdr-trello/SKILL.md')));
+ assert.ok(!fs.existsSync(path.join(home,'.customizations/trello/credentials.json')),'Discovery never creates credentials or private grants');
  const {Store}=require('../src/plugins/trello/credentials.cjs'),controller=require('../src/services/private-actions/trello-controller.cjs');
  const privateStore=new Store(home,{security:()=>{}}),record=controller.fresh();record.hosts.push({machine:'offline',binding:{id:'remote',session:'default',principal:'a'.repeat(64),home:'b'.repeat(64)},access:'read-only',intent:record.intent});privateStore.write('controller',record);
  const all=await transport.dispatch(home,{machine:null},{action:'discovery.all',enabled:false},()=>{},{...options,storeOptions:{security:()=>{}},spawnSync:()=>({status:0,stdout:JSON.stringify({machines:[]})})});
  assert.deepEqual(all.data.pending,['offline']);assert.ok(!fs.existsSync(path.join(userHome,'.agents/skills/herdr-trello/SKILL.md')),'Offline peer cannot substitute local skills');
  // The existing shared +/Start queue has one agent startup boundary.
  const source=fs.readFileSync(new URL('../src/features/tabs/profile-launches.js',import.meta.url),'utf8');assert.ok(source.indexOf('await pluginPrepareProfile')<source.indexOf('const source = await readTextFile'));
- console.log('PASS: disabled/enabled preparation, ordinary/role/explicit profiles, awaited refusal, lifecycle coalescing and real fake-home note publication; no agents or model calls');
+ console.log('PASS: disabled/enabled preparation, ordinary/role/explicit profiles, nonblocking refusal, lifecycle coalescing and real fake-home note publication; no agents or model calls');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

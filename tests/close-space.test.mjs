@@ -26,7 +26,7 @@ const t = { background: 'background', surface: 'surface', border: 'border', soli
 let execStub = async () => ({ code: 0, stdout: '{}' }), notifyStub = spec => { throw Error(JSON.stringify(spec)); };
 const host = { exec: (...a) => execStub(...a), appHome: () => '/app', spaces: () => world, panes: () => paneList, agents: () => agentList, focused: () => focusState,
   run: (...args) => calls.push(args), openOverlay: spec => overlays.push(spec),
-  props: () => p, closeOverlay: id => closed.push(id), theme: () => t,
+  props: () => p, closeOverlay: id => closed.push(id), theme: () => t, terminals:()=>[], hc:async()=>({code:0}),
   shared: () => spacePrefs, setShared: (_key, value) => { spacePrefs = value; },
   machines: () => [{ name: 'pc2', layout: 'ready' }], notify: spec => notifyStub(spec) };
 const context = vm.createContext({});
@@ -34,14 +34,16 @@ const cache = new Map();
 async function load(name) {
   if (cache.has(name)) return cache.get(name);
   let mod;
-  const values = name === './directory.js' ? { rememberSpaceDirectory() {} } : name === './host.js' ? host : name === 'gpui-kit' ? { View: class {}, div: element, svg: element }
+  const values = name === './directory.js' ? { rememberSpaceDirectory() {},paneDirectory:()=>({cwd:'/fixture',name:'fixture'}),spaceDirectory:()=>({cwd:'/fixture',name:'fixture'}) }
+    : name === './program-icon.js' ? {programIcon:element} : name === './file-icons.js' ? {fileIconAsset:()=>''}
+    : name === './file-header.js' ? {fileHeader:()=>'',requestFileReload(){},fileReloadPending:()=>false} : name === './host.js' ? host : name === 'gpui-kit' ? { View: class {}, div: element, svg: element, image: element }
     : name === 'gpui-base' ? { h_flex: element, v_flex: element, Popover: {}, Input: {} } : null;
   if (values) mod = new vm.SyntheticModule(Object.keys(values), function() {
     for (const [key, value] of Object.entries(values)) this.setExport(key, value);
   }, { context });
   else {
-    const file = name === 'confirm' ? 'src/features/confirm/main.js' : name === './ui.js' ? 'src/ui/ui.js' : name === './panel-kit.js' ? 'src/ui/panel-kit.js'
-      : ['./space-preferences.js', './space-lifecycle.js', './fleet-display.js'].includes(name) ? 'src/shared/' + name.slice(2) : 'src/ui/close-space.js';
+    const file = name === 'pane-view' ? 'src/features/pane/main.js' : name === 'confirm' ? 'src/features/confirm/main.js' : name === './ui.js' ? 'src/ui/ui.js' : name === './panel-kit.js' ? 'src/ui/panel-kit.js'
+      : ['./space-preferences.js', './space-lifecycle.js', './fleet-display.js', './space-creation-state.js'].includes(name) ? 'src/shared/' + name.slice(2) : 'src/ui/close-space.js';
     mod = new vm.SourceTextModule(fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8'), { context });
   }
   cache.set(name, mod);
@@ -243,7 +245,51 @@ for (const confirmLastTab of [false, true]) for (const closeOnLastTab of [false,
   closesSpace('space.close', { id: 'local-empty' }, 'local-empty');
   closesSpace('space.close', {}, 'local-empty');
   closesSpace('space.close', { id: 'pc2/empty' }, 'pc2/empty');
+  closesSpace('pane.close', {pane:'local-start-pane'}, 'local-empty');
+  closesSpace('pane.close', {pane:'pc2/empty-pane'}, 'pc2/empty');
+  closesSpace('tab.close', {id:'pc2/empty-start'}, 'pc2/empty');
 }
+// Execute the actual Start pane-header X, not only the helper.
+const paneView=await load('pane-view');await paneView.link(load);await paneView.evaluate();
+p={pane:'pc2/empty-pane'};const header=new paneView.namespace.default();header.hovered=true;
+const headerTree=header.render(cx),x=find(headerTree,'ph-x-pc2/empty-pane');assert.ok(x);
+let paneBefore=calls.length,paneOverlays=overlays.length;
+for(const confirmLastTab of [false,true])for(const closeOnLastTab of [false,true]){
+ spacePrefs={version:1,confirmLastTab,closeOnLastTab};paneBefore=calls.length;
+ x.attrs.on_click[0]({},cx);
+ assert.equal(calls.length,paneBefore+1);assert.equal(calls.at(-1)[0],'space.close');assert.equal(calls.at(-1)[1].id,'pc2/empty');assert.equal(overlays.length,paneOverlays);
+}
+// Old handlers cannot target a replacement pane or newly started terminal/split.
+paneBefore=calls.length;const oldPane=paneList[1];
+paneList[1]={...oldPane,mod:null,terminal:'pc2/new-agent'};x.attrs.on_click[0]({},cx);assert.equal(calls.length,paneBefore);
+paneList[1]={...oldPane,terminal:'pc2/new-agent'};x.attrs.on_click[0]({},cx);assert.equal(calls.length,paneBefore,'Contradictory mod/terminal identity is not empty');
+paneList[1]=oldPane;paneList.push({pane:'new-work',tab:oldPane.tab,terminal:'pc2/new-agent'});x.attrs.on_click[0]({},cx);assert.equal(calls.length,paneBefore);paneList.pop();
+paneList[1]={...oldPane,pane:'replacement-pane'};x.attrs.on_click[0]({},cx);assert.equal(calls.length,paneBefore);paneList[1]=oldPane;
+// A fresh split header, unlike the stale sole-Start handler above, closes only
+// the captured Start pane via native pane.close, independently of preferences.
+for(const [paneId,tabId] of [['local-start-pane','local-start'],['pc2/empty-pane','pc2/empty-start']]){
+ const work={pane:paneId+'-work',tab:tabId,terminal:paneId+'-running-agent'};
+ paneList.push(work);p={pane:paneId};
+ for(const confirmLastTab of [false,true])for(const closeOnLastTab of [false,true]){
+  spacePrefs={version:1,confirmLastTab,closeOnLastTab};
+  const freshX=find(header.render(cx),`ph-x-${paneId}`);assert.ok(freshX);
+  const before=calls.length,dialogs=overlays.length,topology=JSON.stringify([world,paneList]);
+  freshX.attrs.on_click[0]({},cx);
+  assert.equal(calls.length,before+1);assert.equal(JSON.stringify(calls.at(-1)),JSON.stringify(['pane.close',{pane:paneId}]));
+  assert.equal(overlays.length,dialogs);assert.equal(JSON.stringify([world,paneList]),topology,'Other split work is never targeted');
+ }
+ const freshX=find(header.render(cx),`ph-x-${paneId}`);paneList.pop();const before=calls.length;
+ freshX.attrs.on_click[0]({},cx);assert.equal(calls.length,before,'An old split handler cannot escalate to whole-space close after its sibling leaves');
+}
+p={pane:'pc2/empty-pane'};
+// New work in a separate tab can never be closed by a Start-only bypass.
+world[1].tabs.push({id:'pc2/new-work'});paneList.push({pane:'new-work',tab:'pc2/new-work',terminal:'pc2/new-agent'});
+for(const confirmLastTab of [false,true])for(const closeOnLastTab of [false,true]){
+ spacePrefs={version:1,confirmLastTab,closeOnLastTab};const before=calls.length,opened=overlays.length;
+ x.attrs.on_click[0]({},cx);assert.equal(overlays.length,opened);
+ assert.equal(calls.length,before+(closeOnLastTab?1:0));if(closeOnLastTab){assert.equal(calls.at(-1)[0],'tab.close');assert.equal(calls.at(-1)[1].id,'pc2/empty-start');}
+}
+world[1].tabs.pop();paneList.pop();spacePrefs={version:1,confirmLastTab:true,closeOnLastTab:true};
 // A Start tab split with a real terminal is work, not an empty state.
 paneList.push({ pane: 'pc2/live-pane', tab: 'pc2/empty-start', terminal: 'pc2/live' });
 let unchanged = calls.length, opened = overlays.length;

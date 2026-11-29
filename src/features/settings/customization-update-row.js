@@ -1,10 +1,13 @@
 import { h_flex } from 'gpui-base';
-import { recentlyAsked, updateCheckSlot } from './update-check-feedback.js';
+import { beginUpdateCheck, recentlyAsked, updateCheckSlot } from './update-check-feedback.js';
 import { customizationRowState } from './customization-update-model.js';
 import { customizationUpdateSnapshot, refreshCustomizationUpdates } from './customization-updates.js';
 
 export function customizationUpdateRow(owner, theme) {
   const row = customizationRowState(customizationUpdateSnapshot(), { busy: owner.customUpdatePending, error: owner.customUpdateError });
+  const checking = row.label === 'Checking…';
+  if (!checking) owner.customUpdateDescription = row.description;
+  const description = checking ? owner.customUpdateDescription ?? row.description : row.description;
   const confirmation = owner.customUpdateRetry;
   const recoveryIdentity = snapshot => row.action === 'recover' ? snapshot?.clearRecovery?.identity : snapshot?.recovery?.identity;
   if (confirmation && ['retry', 'recover'].includes(row.action) && (confirmation.action || 'retry') === row.action && row.enabled && recoveryIdentity(customizationUpdateSnapshot()) === confirmation.identity) {
@@ -35,9 +38,9 @@ export function customizationUpdateRow(owner, theme) {
         cx.notify(); return;
       }
       owner.customUpdateRetry = null;
-      if (current.action === 'check') owner.customUpdateAsked = Date.now();
+      if (current.action === 'check') beginUpdateCheck(owner, 'customUpdateAsked');
       refreshCustomizationUpdates(owner, cx, current.action, true);
     },
   });
-  return owner.row(theme, row.title, row.description, slot);
+  return owner.row(theme, row.title, description, slot);
 }

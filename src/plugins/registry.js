@@ -237,17 +237,21 @@ export async function pluginTransform(name, value, context = {}) {
   return current;
 }
 
-// Awaited startup preparation is not a best-effort transform. Disabled providers
-// participate too so they can remove previously advertised owned instructions.
+// Optional capabilities must never become launch gates. Disabled providers still
+// participate to clean up owned instructions; a refusal grants no capability.
+// Required role preparation belongs exclusively in pluginGate below.
 export async function pluginPrepareProfile(context = {}) {
   const prepared=[];
   const signature=()=>JSON.stringify(PLUGINS.map(p=>[p.id,pluginEnabled(p),object(stored(p.id).settings)]));
   const captured=signature(),isCurrent=()=>signature()===captured&&context.isCurrent?.()!==false;
   for(const plugin of PLUGINS) {
     if(!plugin.prepareProfile)continue;
-    const value=await plugin.prepareProfile({...context,...pluginContext(plugin),enabled:pluginEnabled(plugin),isCurrent});
-    if(!isCurrent())throw Error('Plugin settings changed. Reopen the profile menu.');
-    if(value)prepared.push(value);
+    try {
+      const value=await plugin.prepareProfile({...context,...pluginContext(plugin),enabled:pluginEnabled(plugin),isCurrent});
+      if(value && typeof value==='object' && !Array.isArray(value))prepared.push(value);
+    } catch { /* Optional refusal: no error toast, fallback authority or retry. */ }
+    // A settings change retires all contributions captured by this preparation.
+    if(!isCurrent())return [];
   }
   return prepared;
 }

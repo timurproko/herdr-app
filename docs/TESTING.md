@@ -46,6 +46,42 @@ A native exec may outlive its timeout-plus-fifteen-second lease. Eight slots of
 headroom and silent read backoff are the accepted best-effort mitigation; upstream
 cancellation with completion acknowledgement remains a follow-up.
 
+## Silent Start close
+
+`node --experimental-vm-modules tests/close-space.test.mjs` covers direct helpers
+and the actual pane-header X: local/remote Start-only spaces close silently under
+all confirmation/retention combinations; stale/replaced/contradictory panes
+cannot close new work. Fresh local/remote split Start headers issue only pane.close;
+stale sole-Start/split handlers cannot escalate when sibling membership changes.
+Start beside work cannot close that space. Existing ordinary
+work, other-mod, agent/terminal counts, native split, focus and confirmation cases
+remain in the same targeted synthetic suite. No terminal is actually closed.
+
+## Start creation bridge
+
+`node --experimental-vm-modules tests/space-creation.test.mjs` executes the real
+request queue, adapter and lifecycle against queued host snapshots on local/remote
+Windows/Linux/macOS fixtures, with/without an existing space. Its pinned native
+launch model in `tests/fixtures/space-creation/native-launch.mjs` transforms fixed
+inner argv into the actual local/remote startup-shell wrapper before projecting
+terminal facts. A profile sentinel precedes the inner command. Blocked profiles
+with delayed Start acknowledgement and exec-style takeover both time out, retaining
+the original terminal/program/output and space without close, kill or replay,
+including after lease expiry. It also checks exact routing, claim-once behavior,
+acknowledged Start before close, stale/split/changed-shell refusal and navigation
+preservation. `tests/space-creation-routes.test.mjs` executes the actual plus/row,
+compact, menu, picker, palette, shortcut and worktree handlers, including explicit
+agent argv and existing-worktree exceptions. They start no native process.
+
+## Empty-window sidebar
+
+`node --experimental-vm-modules tests/panel-state.test.mjs`,
+`tests/panel-toggle.test.mjs` and `tests/workspace-keys.test.mjs` cover no-space
+suspension, initial open/closed and held-state restoration, delayed acknowledgements,
+inert/stale controls, plugin/future-format guards and Custom-only native shortcut
+inheritance with personal conflicts and CAS retry. These synthetic tests start no
+app, server, terminal or real key-file mutation.
+
 ## PR 101 combined review and hosted correction
 
 Crew's `tool-inventory.test.mjs` now checks all sixteen actual prerequisites, not a
@@ -607,8 +643,14 @@ Only the disposable Windows console shim is compiled with the in-box .NET compil
 no native Herdr component is built. Startup-command regressions simulate a profile's
 PATH addition before the exact generated command and check both bare and explicit
 agent paths. Disabled-plugin fixtures cover custom-via/outdated/unavailable unused
-hosts without entering the mandatory Trello gate, while owned notes still require
-cleanup.
+hosts without entering Trello's optional preparation, while owned notes still get
+safe cleanup attempts that cannot veto startup. `tests/optional-profile-preparation.test.mjs`
+covers real registry/controller/worker routing for local and remote ordinary/Claude
+Crew launches, including an actually missing fixture transport, refused checks,
+timeouts, malformed/obsolete capabilities and preserved mandatory role/account gates.
+`tests/trello-preparation-diagnostics.test.mjs` checks code-only sanitized diagnostics
+and silent startup/reload reconciliation. These use fake host/Core/account files,
+never real agents or credentials.
 Remote tests run the actual bootstrap/owner/discovery path with fake host identities
 and homes, including stale enable after disable and no desktop-bin substitution.
 `src/plugins/trello/remote-errors.test.mjs` checks additive HTTP status/reasons,
@@ -839,12 +881,27 @@ with connected-machine inventories and mocked plugin callbacks: local-first sequ
 order, cross-copy coalescing, preserved unknown evidence, fresh preflight, shared action
 reuse, failure continuation, disconnect/close retirement, per-target read tickets and
 uncertain-write guards, aggregate successful check time versus failed/unknown evidence,
-and recovery after an expired discovery lease. `tests/plugin-update-row.test.mjs` checks
-one always-visible **herdr-app-plugins** row, the shared action-slot dimensions and
-recent-check feedback, concise availability/progress/results, named failures, stale
+and recovery after an expired discovery lease. `tests/plugin-update-partial.test.mjs`
+uses the real Crew/Trello callbacks with the observed Node exit-1, empty-stdout,
+MODULE_NOT_FOUND response for an uninstalled Trello transport on pc2. It covers
+useful partial results with named unchecked provider/machine notices, peer
+continuation, retained availability and total/inventory failure without claiming
+the failed provider is current. The reproduction used real read-only probes on
+pc2; the person's desktop itself was not observed.
+`tests/plugin-update-row.test.mjs` checks
+one always-visible **herdr-app-plugins** row, verified installed revision projection
+and invalidation, exact description retention during first/current/failed/available
+checks, the shared action-slot dimensions and recent-check feedback, concise
+availability/progress/results, named failures, stale
 callbacks, and real-controller owner retirement immediately before/at/after expiry.
-The existing Settings feedback cadence includes one final expiry redraw without arming
-check confirmation. The marker fixture checks all four update rows, no separate Plugins
+`tests/update-check-feedback.test.mjs` fake-clock fixtures cover the shared
+completion-based three-second confirmation, fast and slow reads, exact expiry,
+native checked/null transitions, unchanged same-second timestamps, background,
+failed/obsolete and abandoned requests. Real Settings fixtures exercise both
+native slots together and a slow plugin completion, while the Custom row fixture
+completes a slow read without an intervening feedback tick. The existing single
+300 ms Settings feedback cadence includes one final expiry redraw without arming
+check confirmation; no per-row timer or frame loop is added. The marker fixture checks all four update rows, no separate Plugins
 section, the unchanged explanation and native/Custom/plugin notification parity.
 Crew's plugin fixture verifies update-only
 checks reuse its exact existing callback and skip unrelated projects/accounts/tool scans.

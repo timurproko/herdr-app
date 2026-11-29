@@ -13,9 +13,10 @@ function sessionPin() {
 }
 export function panelSource() { return custom() ? cleanPanelSource(store()?.pin?.source) : null; }
 // Availability is a projection only: disabling a plugin never erases the hold.
+export const panelAvailable = () => spaces().some(s => s.active) && available().length > 0;
 export function projectPanelChoice(choice) {
   const enabled = available();
-  return {open:enabled.length > 0 && choice.open,view:enabled.includes(choice.view) ? choice.view : enabled[0] ?? choice.view};
+  return {open:panelAvailable() && choice.open,view:enabled.includes(choice.view) ? choice.view : enabled[0] ?? choice.view};
 }
 const equal = (a,b) => a?.open === b?.open && a?.view === b?.view;
 const signature = value => JSON.stringify([value.open,value.view]);
@@ -82,9 +83,14 @@ export function togglePanelPin(tab = panelTab(), on = !panelPinned()) {
   }
   return true;
 }
+export function togglePanel() {
+  if (!panelAvailable()) return false;
+  const current = panelSnapshot();
+  return current ? changePanel({open:!current.open}) : false;
+}
 export function changePanel(choice, tab = panelTab()) {
   const current = panelSnapshot();
-  if (!custom() || !current || !sameTab(tab,panelTab())) return false;
+  if (!custom() || !current || !panelAvailable() || !sameTab(tab,panelTab())) return false;
   const enabled = available();
   if (!enabled.length || (choice.view != null && !enabled.includes(choice.view))) return false;
   const state = store(), remembered = shared('custom.panel.view');
@@ -105,15 +111,22 @@ export function syncPanelState(owner,cx) {
   if (!cx?.spawn || owner.panelJob) return;
   const tab = panelTab(), current = panelSnapshot(), state = store();
   const binding = tab ? JSON.stringify([tab.space,tab.id]) : null;
-  if (!custom() || !current || shared(KEY) != null && !state) {
+  const unsupported = shared(KEY) != null && !state, shown = spaces().some(s=>s.active);
+  if (shown && owner.panelWasEmpty) owner.panelResumeUntil = Date.now()+2000;
+  owner.panelWasEmpty = !shown;
+  const resuming = shown && owner.panelResumeUntil > Date.now();
+  if (custom() && current && unsupported && !shown) owner.panelSuspendedChoice ??= current;
+  if (!custom() || !current || unsupported && shown && !owner.panelSuspendedChoice) {
     owner.panelBinding = binding;owner.panelTarget = null;owner.panelApplying = null;return;
   }
-  const availability = JSON.stringify(available());
-  const preferred = state?.pin ?? state?.default ?? current, desired = projectPanelChoice(preferred);
+  const availabilityNow = () => JSON.stringify([available(),spaces().some(s => s.active)]);
+  const availability = availabilityNow();
+  const preferred = state?.pin ?? state?.default ?? owner.panelSuspendedChoice ?? current, desired = projectPanelChoice(preferred);
   const constrained = !equal(preferred,desired), target = signature(desired) + availability;
   const changed = binding !== owner.panelBinding || target !== owner.panelTarget;
-  const migration = shared(KEY)?.version === 1;
-  if (equal(current,desired) && !migration) {
+  const migration = shared(KEY)?.version === 1, initializing = !state && !unsupported && !shown;
+  if (equal(current,desired) && !migration && !initializing) {
+    if (shown) owner.panelSuspendedChoice = null;
     owner.panelBinding = binding;owner.panelTarget = target;owner.panelApplying = null;return;
   }
   const token = JSON.stringify([binding,target]);
@@ -123,11 +136,11 @@ export function syncPanelState(owner,cx) {
   cx.spawn(async cx => {
     await cx.sleep(0);
     try {
-      if (!custom() || !sameTab(tab,panelTab()) || sessionValue() !== session || JSON.stringify(shared(KEY)) !== before || JSON.stringify(available()) !== availability) return;
-      if (migration || !state && constrained) {
+      if (!custom() || !sameTab(tab,panelTab()) || sessionValue() !== session || JSON.stringify(shared(KEY)) !== before || availabilityNow() !== availability) return;
+      if (!unsupported && (migration || initializing || !state && constrained)) {
         if (!save(state ?? {version:2,default:current,pin:null})) return;
       }
-      if (changed || constrained || migration) {
+      if (changed || constrained || migration || resuming) {
         owner.panelApplying = {token,until:Date.now()+2000};apply(desired);
       } else {
         const actual = panelSnapshot();

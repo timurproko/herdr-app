@@ -720,7 +720,12 @@ change that source. View and visibility edits update only the hold; Unpin return
 to the shared default and current selection. Availability remains a projection:
 disabled held views fall back to an enabled panel, both disabled hides it, and
 re-enabling restores the remembered choice unless deliberately changed. Width is
-native/global. No Core or layout-document writes or new polling are involved.
+native/global. No shown space is another temporary availability constraint: hide
+without saving that forced state, disable the visible toggle and shortcut, then
+restore intent on entry. `workspace-keys.js` inherits only native panel-toggle
+bindings into Custom scope using expected-value file writes after init/checking;
+personal scoped bindings win, and other layouts/global keys are untouched.
+No Core or layout-document writes or new polling are involved.
 
 Files/Git `location.js` adapters expose that held source without changing Git's
 render or animation path. Files retains an explorer behind its file-viewer tab;
@@ -1479,7 +1484,39 @@ counts only work tabs, and ensures retention before closing the final work tab.
 `features/confirm` captures the space and (for retention) tab ID; stale targets
 never fall back to focus. Explicit Close space retains its confirmation when
 work remains, but bypasses it for a Start-only empty space across all preference
-combinations. Other mod panes and mixed Start/terminal splits remain protected.
+combinations, including pane-header X. This path dispatches confirmed close of the
+captured space without toast or retention work. Start headers carry captured
+space/tab identity so stale controls cannot close replacement work; a split or
+contradictory mod/terminal snapshot is not terminal-free. A freshly rendered Start
+header in a split uses ordinary pane.close for only its captured Start pane; an
+old sole-Start header cannot escalate after a split appears, and an old split
+header cannot become space-close after its sibling disappears. A Start tab alongside
+work never grants whole-space close: retention keeps it, or only that Start tab
+closes. Other mod panes and mixed Start/terminal splits remain protected.
+`shared/space-actions.js` captures ordinary new-space machine/folder requests into
+sessionStorage, never durable shared values. Mounted Tabs services them through
+one isolated `features/tabs/space-creation.js` bridge: fixed CMD `/d /q` or POSIX
+`/bin/sh -c 'unset ENV BASH_ENV; exec /bin/sh -i'`, focus false, unique initial-tab
+marker, acknowledged Start creation, then confirmed close of only the captured
+sole-shell tab. It rechecks exact machine, pane, terminal and shell identity and
+refuses destructive cleanup after extra work appears. The lifecycle skips that
+space during the bounded session lease. These are fixed inner arguments, not the
+native terminal argv: native agent_argv wraps them in local PowerShell without
+-NoProfile, POSIX $SHELL -ic (macOS -lic), or the remote login/interactive shell
+through remote_shell::launch, with a PowerShell fallback on Windows. The user's
+outer startup profiles run first and may start agents, block or take over; inner
+CMD /d or unset ENV/BASH_ENV cannot undo those effects. This native behavior is an
+accepted interim limitation. Failed/uncertain preparation leaves the terminal and
+any profile-started work untouched, clears its internal tab marker and never
+replays creation or swap. Ready remote platform probes use fixed commands, not
+Node or a companion. Successful background swaps reveal only after acknowledgement
+and do not override subsequent user navigation. With no existing space, native
+creation reveals the terminal immediately; this bridge cannot promise zero
+transient terminal frames. Explicit-agent worktree creation stays native. The
+future native `space.new {mod,props}` capability must avoid both terminal creation
+and user-profile execution, eliminating these limitations. No Core document or
+native source is changed.
+
 `shared/profile-actions.js` is the shared +/Start-page launch path, using existing
 machine-scoped discovery and the tab bar's profile worker. Merely showing a Start
 page never starts a terminal or agent. Compact icon rows mirror menu visibility,
