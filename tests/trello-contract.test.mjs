@@ -18,4 +18,7 @@ const config=JSON.parse(fs.readFileSync(new URL('../customization.json',import.m
 assert.equal(config.files['lib/trello/cli.cjs'],'src/plugins/trello/cli.cjs');
 assert.ok(!Object.keys(config.files).some(k=>/trello\/(?:credentials|policy|cooldown)\.json$/.test(k)));
 assert.ok(guide.includes('No real-board or real-token'));
+const {helpTopic}=require('../src/plugins/trello/help.cjs');
+for(const term of ['current user SID','protected inheritance','effective user FullControl','no\ndeny ACEs','without automatic repair'])assert.ok(helpTopic('setup').includes(term),term);
+assert.ok(helpTopic('setup').includes('An administrator/elevated SSH login is refused before credentials are sent.'));
 console.log('PASS: Trello owner guidance, official token/revocation references, finite operation catalog and non-payload private stores');

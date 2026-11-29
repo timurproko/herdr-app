@@ -25,6 +25,15 @@ const executeAcl = (exe, args, options) => {
 windowsSecurity('C:\\private\\credentials.json', false, false, {env, execute: executeAcl});
 assert.equal(calls, 1); assert.deepEqual(env, before);
 assert.equal(aclEnvironment(env, 'file').TRELLO_PRIVATE_PATH, 'file');
+const checks=[{file:'C:\\private',allowInherited:true},{file:'C:\\private\\runtime',allowInherited:false}];
+windowsSecurity(checks[0].file,false,true,{env:{...env,trello_private_checks:'hostile inherited value'},checks,execute(exe,args,options){
+  assert.deepEqual(JSON.parse(options.env.TRELLO_PRIVATE_CHECKS),checks);
+  assert.ok(!Object.hasOwn(options.env,'trello_private_checks'));
+  const script=Buffer.from(args.at(-1),'base64').toString('utf16le');
+  assert.match(script,/foreach\(\$check in \$checks\)/);assert.match(script,/-not \$check.allowInherited -and -not \$a.AreAccessRulesProtected/);
+  assert.match(script,/AccessControlType -eq 'Deny'/);assert.match(script,/FullControl/);
+}});
+for(const statusCode of [21,22])assert.throws(()=>windowsSecurity(checks[0].file,false,true,{env,checks,execute(){throw Object.assign(Error(credentials.token),{status:statusCode});}}),{code:statusCode===21?'STORE_PERMISSIONS':'STORE_PERMISSION_CHECK'});
 for (const [statusCode, expected] of [[21, 'STORE_PERMISSIONS'], [22, 'STORE_PERMISSION_CHECK'], [1, 'STORE_PERMISSION_CHECK'], [undefined, 'STORE_PERMISSION_CHECK']]) {
   assert.throws(() => windowsSecurity('file', false, false, {env, execute() { throw Object.assign(Error(credentials.token), {status: statusCode}); }}), {code: expected});
 }

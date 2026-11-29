@@ -51,18 +51,21 @@ function safePath(file) {
 }
 // Only the child loses PS7's module search path. No secret contents enter argv/env.
 function aclEnvironment(env, file) {
-  return {...Object.fromEntries(Object.entries(env).filter(([k]) => k.toLowerCase() !== 'psmodulepath' && k.toLowerCase() !== 'trello_private_path')), TRELLO_PRIVATE_PATH: file};
+  return {...Object.fromEntries(Object.entries(env).filter(([k]) => !['psmodulepath','trello_private_path','trello_private_checks'].includes(k.toLowerCase()))), TRELLO_PRIVATE_PATH: file};
 }
-function windowsSecurity(file, create, directory, {execute = cp.execFileSync, env = process.env, budget} = {}) {
+function windowsSecurity(file, create, directory, {execute = cp.execFileSync, env = process.env, budget, allowInherited = false, checks} = {}) {
   budget?.check();
+  // A read-only batch uses the same predicate for each path, never cached authority.
+  if (checks && (create || !Array.isArray(checks) || !checks.length || checks.length > 256 || checks.some(c => typeof c.file !== 'string' || typeof c.allowInherited !== 'boolean'))) fail('STORE_PERMISSION_CHECK');
+  const verify = `$a=Get-Acl -LiteralPath $p; $owner=$a.GetOwner([System.Security.Principal.SecurityIdentifier]).Value; if($owner -ne $sid.Value${checks ? ' -or (-not $check.allowInherited -and -not $a.AreAccessRulesProtected)' : allowInherited ? '' : ' -or -not $a.AreAccessRulesProtected'}){exit 21}; $ok=@($sid.Value,'S-1-5-18','S-1-5-32-544'); $userAccess=$false; foreach($r in $a.Access){$who=$r.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value; if($r.AccessControlType -eq 'Deny'){exit 21}; if($r.AccessControlType -eq 'Allow' -and $who -notin $ok){exit 21}; if($r.AccessControlType -eq 'Allow' -and $who -eq $sid.Value -and ($r.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -eq 0 -and ($r.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -eq [System.Security.AccessControl.FileSystemRights]::FullControl){$userAccess=$true}}; if(-not $userAccess){exit 21}; `;
   const script = `try { $ErrorActionPreference='Stop'; $p=$env:TRELLO_PRIVATE_PATH; $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; ` +
     (create ? `$a=New-Object System.Security.AccessControl.${directory ? 'DirectorySecurity' : 'FileSecurity'}; $a.SetOwner($sid); $a.SetAccessRuleProtection($true,$false); $r=New-Object System.Security.AccessControl.FileSystemAccessRule($sid,'FullControl',${directory ? "'ContainerInherit,ObjectInherit','None'," : ''}'Allow'); $a.AddAccessRule($r); Set-Acl -LiteralPath $p -AclObject $a; ` : '') +
-    `$a=Get-Acl -LiteralPath $p; $owner=$a.GetOwner([System.Security.Principal.SecurityIdentifier]).Value; if($owner -ne $sid.Value){exit 21}; $ok=@($sid.Value,'S-1-5-18','S-1-5-32-544'); foreach($r in $a.Access){if($r.AccessControlType -eq 'Allow' -and $r.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value -notin $ok){exit 21}}; exit 0 } catch { exit 22 }`;
+    (checks ? `$checks=ConvertFrom-Json $env:TRELLO_PRIVATE_CHECKS; foreach($check in $checks){$p=$check.file; ${verify}}; ` : verify) + `exit 0 } catch { exit 22 }`;
   const systemRoot = Object.entries(env).find(([k]) => k.toLowerCase() === 'systemroot')?.[1];
   if (!systemRoot || !path.win32.isAbsolute(systemRoot)) fail('STORE_PERMISSION_CHECK');
   try {
     execute(path.win32.join(systemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
-      {env: aclEnvironment(env, file), stdio: 'ignore', timeout: budget ? budget.timeout(10000) : 10000, killSignal: 'SIGKILL', windowsHide: true});
+      {env: {...aclEnvironment(env, file), ...(checks ? {TRELLO_PRIVATE_CHECKS: JSON.stringify(checks)} : {})}, stdio: 'ignore', timeout: budget ? budget.timeout(10000) : 10000, killSignal: 'SIGKILL', windowsHide: true});
     budget?.check();
   } catch (e) { budget?.check(); if (e instanceof TrelloError) throw e; fail(e?.status === 21 ? 'STORE_PERMISSIONS' : 'STORE_PERMISSION_CHECK'); }
 }

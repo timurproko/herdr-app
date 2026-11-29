@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {EventEmitter} from 'node:events';import {PassThrough} from 'node:stream';
 import {createHash} from 'node:crypto';import {build} from '../tools/build.mjs';
+import {protectFixtureDirectories,inspect,powershell,restoreDacl} from './support/trello-windows-acl.mjs';
 const require=createRequire(import.meta.url),service=require('../src/services/private-actions/trello-transport.cjs'),worker=require('../src/services/private-actions/trello-core-bootstrap.cjs'),installer=require('../src/services/private-actions/trello-install.cjs');
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-core-lifecycle-')),home=path.join(root,'desktop'),remote=path.join(root,'remote'),userHome=path.join(root,'remote-user'),bin=path.join(root,'bin');
 const {Store}=require('../src/plugins/trello/credentials.cjs'),storeOptions={security:()=>{}},store=new Store(remote,storeOptions);
@@ -7,6 +8,7 @@ const key='FAKE_CORE_LIFECYCLE_KEY',token='FAKE_CORE_LIFECYCLE_TOKEN',A='a'.repe
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex'),user=os.userInfo();
 const binding={id:machine.id,session:machine.session,principal:hash([user.username,user.uid,os.homedir()]),home:hash(path.resolve(remote))},proof='d'.repeat(64),execution={home:remote,user:user.username,uid:user.uid,userHome:os.homedir()};
 try{
+ protectFixtureDirectories(root);
  const {output}=build(),runtime=path.join(root,'runtime');fs.mkdirSync(runtime);for(const name of ['lib','scripts'])fs.cpSync(path.join(output,name),path.join(runtime,name),{recursive:true});fs.writeFileSync(path.join(runtime,'package.json'),'{"type":"module"}\n');const p=installer.payload(runtime),sources={bootstrap:fs.readFileSync(path.join(runtime,'lib/private-actions/trello-bootstrap.cjs'),'utf8')+'\nmodule.exports.privateHome=()=>('+JSON.stringify(execution)+');',installer:fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs'),'utf8')};
  const provider=async url=>{const route=new URL(url).pathname;assert.ok(route==='/1/members/me'||route==='/1/members/me/boards');return Response.json(route.endsWith('/boards')?[{id:A,name:'Fixture board',closed:false}]:{id:A,username:'fixture',fullName:'Fixture owner'});};
  let offline=false,lost=false,calls=0;
@@ -23,6 +25,17 @@ try{
  const options={runtime,spawn,spawnSync,storeOptions},call=payload=>service.dispatch(home,{machine:'pc2'},payload,()=>{},options);
  let r=await call({action:'runtime.probe'});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.data.runtime,'missing');
  r=await call({action:'runtime.install'});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.data.runtime,'ready');
+ // Core must consume the hardened installer, not bypass its ancestor refusals.
+ if(process.platform==='win32'){
+  const dir=path.join(remote,'.customizations/runtime/lib'),original=inspect(dir).sddl;
+  const journals=path.join(remote,'.customizations/trello-runtime-backups'),before=fs.readdirSync(journals);
+  try{
+   powershell("$a=[Security.AccessControl.DirectorySecurity]::new();$a.SetSecurityDescriptorSddlForm((Get-Acl -LiteralPath $env:TRELLO_PRIVATE_PATH).Sddl,[Security.AccessControl.AccessControlSections]::Access);$a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new('S-1-1-0'),'FullControl','Allow'));[IO.Directory]::SetAccessControl($env:TRELLO_PRIVATE_PATH,$a)",dir);
+   const unsafe=inspect(dir).sddl,refused=await call({action:'runtime.install'});
+   assert.equal(refused.ok,false);assert.equal(refused.error.code,'RUNTIME_CONFLICT');
+   assert.equal(inspect(dir).sddl,unsafe);assert.deepEqual(fs.readdirSync(journals),before);
+  }finally{restoreDacl(dir,original);}
+ }
  const state=()=>call({action:'status'});let s=await state();
  const action=async(action,extra={})=>{const r=await call({action,expected:s.data.revision,...extra});if(r.ok)s=r;return r;};
  assert.equal((await action('save',{apiKey:key,token})).ok,true);assert.equal(s.data.localWrites,false);assert.equal(s.data.account.name,'Fixture owner');

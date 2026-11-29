@@ -787,6 +787,48 @@ directory: production setup intentionally refuses any store inside a checkout,
 including an ignored `.artifacts/` under one. Fixtures never discover/read real
 Trello credentials. These tests are not live API or native Settings UI proof.
 
+`tests/trello-private-acl.test.mjs` checks actual Windows user-SID ownership,
+protected inheritance and effective FullControl on all six private record types,
+new directories, empty locks/replacements and rotated final files. It tampers
+with inherited, insufficient, overbroad, deny and inherit-only DACLs and checks
+refusal without repair, plus hard links, junctions and failed ACL tooling. Its
+instrumentation calls the real security function; no security-success stub is
+used. Run with `TRELLO_TEST_ROOT` pointing outside the checkout. It needs neither
+elevation nor Core/SSH/provider access; its ACL-tamper fixture changes only DACLs,
+not audit rules or process privileges. It reports the actual token SID/elevation;
+a normal-token pass is not elevated-writer/normal-reader proof and does not
+change the existing elevated-SSH refusal.
+
+`tests/trello-output-acl.test.mjs` exercises the real Trello-only installer,
+canonical ACL implementation and owned launcher writer on disposable Windows
+storage: install/update, user ownership/protected output directories,
+runtime/help, records/backups, untouched private bytes/shared ancestor ACLs, and
+unsafe/hard-linked output refusal before publication. It observes real empty
+replacement files before their first content write. This is current-token proof,
+not an elevated-write/normal-read result, and does not establish that generic
+full-deployment output already satisfies the stricter Trello-only checks.
+`tests/trello-output-rollback-acl.test.mjs` separately audits real rollback ACLs
+and every empty rollback replacement before its first content write. Its real
+install/update setup retains production checks, while their per-write observer
+already runs in the install/update entry. Rollback also restores exact prior
+runtime/help, launcher, ownership and journal bytes. This avoids duplicating
+expensive live write instrumentation in one oversized process, preserving all
+operation coverage and the unchanged 180-second per-entry timeout.
+`tests/trello-output-chain.test.mjs` adds real installer and rollback refusals for
+a broad grant on a non-immediate runtime ancestor, inheritance enabled on owned
+runtime/backup directories, and an unsafe shared bookkeeping parent. It checks
+unchanged ACLs, file bytes and journal inventory on refusal, plus successful
+untouched safe inheritance on an explicitly shared parent. Direct scoped output
+writes also refuse unsafe chains. The canonical diagnostic test checks batched
+ACL predicates and removal of inherited batch-environment overrides.
+Fixture-created output parents are explicitly prepared with user-owned ACLs,
+including on elevated hosted Windows runners whose default owner can otherwise
+be Administrators. Only listed disposable directories are prepared; production
+checks are never stubbed or relaxed, and unsafe-target refusal assertions remain.
+Deployment-pipeline and copied-checkout preference fixtures use outside-checkout
+scratch (`RUNNER_TEMP`, otherwise OS temp). Copied source import graphs include
+the launcher's canonical credential/error modules even for export-only commands.
+
 ### Trello Settings setup
 
 `tests/plugin-transient-forms.test.mjs` exercises the actual shared renderer with a
@@ -845,7 +887,9 @@ argv/environment/results, positive-only compatibility fallback, cancellation and
 unknown outcomes without action replay. `trello-core-lifecycle.test.mjs` composes
 the installed Core worker, installer, owner and controller with injected Core IO
 and provider responses, including board/access/preparation and offline retained
-rights. Its unit storage seam is not Windows ACL proof.
+rights. Its runtime installer uses the real output hardening and also refuses a
+broad non-immediate ancestor grant through Core without ACL repair or a new
+journal. Its owner-store unit seam is still not private-store Windows ACL proof.
 
 Opt in to real local-Core proof (never part of the hosted suite):
 `node tests/features/trello-core-proof.mjs --run --lifecycle --output ABSOLUTE_OUTSIDE_CHECKOUT_DIRECTORY`.
@@ -861,9 +905,17 @@ inventory and owned-child cleanup; no existing Core is stopped. Omit `--lifecycl
 for a public stdin/identity probe only. Genuine remote acceptance requires an
 available configured remote machine and must be recorded separately.
 
-`tests/trello-remote.test.mjs` exercises the public bootstrap, injected strict SSH,
-pre-secret READY/identity refusal, distinct homes, lost replies, deadlines and owned
-runtime conflict/update/rollback behavior. `tests/trello-global-access.test.mjs`
+`tests/trello-remote.test.mjs` explicitly selects legacy compatibility SSH and
+exercises pre-secret READY/identity refusal, distinct homes, lost replies and
+deadlines with the built owner module. Its former real installer/bootstrap cases
+run as separate entries: `trello-runtime-install.test.mjs` covers
+install/update/rollback, sentinel/journal preservation and conflict/failure
+handling; `trello-runtime-manifest.test.mjs` covers full-manifest coexistence,
+busy locks and off-PATH installation; `trello-bootstrap.test.mjs` covers real
+bootstrap/owner/discovery, stale enablement, disabled-outdated cleanup and
+identity/elevation refusal. This keeps all assertions and real ACL work within
+the unchanged 180-second per-entry CI limit rather than batching every protected
+installation into one process. `tests/trello-global-access.test.mjs`
 composes the real controller and card setter with installed CLI gates on fake hosts,
 including preference refusal, offline retained rights, explicit same-value Retry,
 new-host read-only defaults, missing control and local disable precedence.

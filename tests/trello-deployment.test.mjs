@@ -5,6 +5,8 @@ import os from 'node:os';
 import cp from 'node:child_process';
 import {build,project} from '../tools/build.mjs';
 import {digest} from '../tools/files.mjs';
+import credentials from '../src/plugins/trello/credentials.cjs';
+import {protectFixtureDirectories} from './support/trello-windows-acl.mjs';
 import {deploy,shellPaths} from '../tools/deploy.mjs';
 import {rollback} from '../tools/rollback.mjs';
 import {planLaunchers,applyLaunchers,withLauncherLock,removalLaunchers,installedBin} from '../tools/trello-launchers.mjs';
@@ -14,6 +16,7 @@ const saved={PATH:process.env.PATH,HERDR_APP_BIN:process.env.HERDR_APP_BIN};
 const snapshot=dir=>Object.fromEntries(fs.readdirSync(dir,{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>{const file=path.join(e.parentPath,e.name);return [path.relative(dir,file),digest(fs.readFileSync(file))];}));
 try {
  fs.mkdirSync(bin);fs.mkdirSync(path.join(home,'.customizations/trello'),{recursive:true});
+ protectFixtureDirectories(root,root,bin,home,path.join(home,'.customizations'));
  process.env.PATH=bin+path.delimiter+saved.PATH;process.env.HERDR_APP_BIN=path.join(root,'unavailable-native-app');
  const privateFiles=['credentials','policy'].map(n=>path.join(home,`.customizations/trello/${n}.json`));
  privateFiles.forEach(f=>fs.writeFileSync(f,'fake-private-bytes-do-not-read'));fs.writeFileSync(path.join(home,'.migration-fixture'),'fixture');
@@ -108,6 +111,7 @@ try {
  // Exercise the launcher's argv boundary independently of operation parsing.
  const probeHome=path.join(root,"probe's home-é"),probeBin=path.join(root,'probe bin');fs.mkdirSync(probeBin);
  const probeEntry=path.join(probeHome,'.customizations/runtime/lib/trello/cli.cjs');fs.mkdirSync(path.dirname(probeEntry),{recursive:true});
+ protectFixtureDirectories(root,probeBin,probeHome,path.join(probeHome,'.customizations'));
  fs.writeFileSync(probeEntry,"exports.execute=async args=>{let stdin;if(args.includes('stdin-check')){stdin='';process.stdin.setEncoding('utf8');for await(const chunk of process.stdin)stdin+=chunk;}return {result:{args,...(stdin===undefined?{}:{stdin})},exit:args.includes('exit-seven')?7:0};};if(require.main===module)exports.execute(process.argv.slice(2)).then(o=>process.stdout.write(JSON.stringify(o.result)));\n");
  const probePath=probeBin+path.delimiter+process.env.PATH;applyLaunchers(probeHome,planLaunchers(probeHome,probeBin,probePath));env.PATH=probePath;
  const input=path.join(root,"body & quote's-é.json"),expected=['--home',probeHome,'status','--input',input];
@@ -135,7 +139,7 @@ try {
  // Migrate a real legacy ownership record and roll back only still-owned bytes.
  const legacyScript=path.join(probeBin,'herdr-trello.ps1'),recordFile=path.join(probeHome,'.customizations/trello-launchers.json');
  fs.writeFileSync(legacyScript,'# owned legacy script\n');const legacy=JSON.parse(fs.readFileSync(recordFile));legacy.version=1;delete legacy.recipe;delete legacy.files['herdr-trello.exe'];if(fs.existsSync(path.join(probeBin,'herdr-trello.exe')))fs.unlinkSync(path.join(probeBin,'herdr-trello.exe'));legacy.files['herdr-trello.ps1']=digest(fs.readFileSync(legacyScript));fs.writeFileSync(recordFile,JSON.stringify(legacy)+'\n');
- const upgrade=planLaunchers(probeHome,probeBin,'');applyLaunchers(probeHome,upgrade);assert.ok(!fs.existsSync(legacyScript));assert.equal(JSON.parse(fs.readFileSync(recordFile)).version,3);
+ const upgrade=planLaunchers(probeHome,probeBin,'');if(process.platform==='win32'){assert.throws(()=>applyLaunchers(probeHome,upgrade),{code:'STORE_PERMISSIONS'},'An inherited legacy ACL must not be silently repaired');credentials.security(legacyScript,true);}applyLaunchers(probeHome,upgrade);assert.ok(!fs.existsSync(legacyScript));assert.equal(JSON.parse(fs.readFileSync(recordFile)).version,3);
  applyLaunchers(probeHome,upgrade,true);assert.equal(fs.readFileSync(legacyScript,'utf8'),'# owned legacy script\n');
  fs.appendFileSync(legacyScript,'personal');assert.throws(()=>planLaunchers(probeHome,probeBin,''),/conflict/);fs.writeFileSync(legacyScript,'# owned legacy script\n');applyLaunchers(probeHome,planLaunchers(probeHome,probeBin,''));
  const v2=JSON.parse(fs.readFileSync(recordFile));v2.version=2;delete v2.recipe;delete v2.files['herdr-trello.exe'];if(fs.existsSync(path.join(probeBin,'herdr-trello.exe')))fs.unlinkSync(path.join(probeBin,'herdr-trello.exe'));fs.writeFileSync(recordFile,JSON.stringify(v2)+'\n');

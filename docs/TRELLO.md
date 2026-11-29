@@ -323,9 +323,38 @@ second one. For direct `node <installed-runtime>/lib/trello/cli.cjs` invocation,
 the home is explicit `--home`, otherwise nonempty `HERDR_APP_HOME`, otherwise
 `~/.config/herdr-app`. Private files live at
 `.customizations/trello/{credentials,policy}.json` within that home. Unix stores
-use 0700/0600; Windows uses a verified current-user ACL (OS administrators remain
-administrators). Linked paths, checkout-local stores and unsafe/unverifiable
-permissions are refused. Build/deploy never provision credentials.
+use 0700/0600. Windows private directories and all six record types require the
+current user SID as owner, protected ACL inheritance, an explicit effective
+FullControl grant for that user, no deny entries and no grants to other ordinary
+users. SYSTEM and Administrators remain trusted OS principals. New private locks
+and atomic replacement files receive this protection while empty, before any
+credential contents are written; final files are checked again after publication.
+Existing inherited, insufficient, overbroad or wrong-owner ACLs are refused,
+not automatically repaired. Linked paths, checkout-local stores and unverifiable
+permissions are also refused. Build/deploy never provision credentials.
+Storage and authorization remain private to each execution machine; a configured
+remote machine does not need the main PC online to use its local setup.
+
+The Trello-only installer and owned launcher writer reuse the same Windows ACL
+implementation for runtime/help, records/backups, locks and atomic replacements.
+New and existing owned output directories require user ownership and protected
+inheritance, including runtime intermediates and backup directories. Before a
+journal or runtime transaction is published, the complete relevant directory
+chains are checked, not just the targets' immediate parents. Only explicit shared
+parents (the execution home/bookkeeping parent, user bin and their shared ancestors
+to the user profile, or an external output parent's boundary) may retain safe
+inheritance; ownership and trusted effective grants are still required. Existing
+ancestor ACLs are never repaired, and unrelated trees/system ancestors are not
+recursively secured. Rechecks use the same read-only ACL predicate in bounded
+batches, without persisting or caching authority. Existing unsafe target files,
+including legacy inherited ACLs, are refused even when their
+content hashes match ownership records. Update/rollback replaces only still-owned
+bytes through protected temporary files; it does not repair unsafe legacy output.
+A normal-user full deployment is not proof that all older output already satisfies
+these stricter Trello-only update checks: generic full-deployment runtime, manifest
+and backup writers are not converted to this ACL writer. A refusal needs explicit
+local inspection, not a blind install retry or an automatic ACL migration.
+Normal-token regression success does not change the elevated-SSH refusal.
 
 Add canonical 24-character lowercase board IDs explicitly:
 
@@ -546,7 +575,7 @@ race or prevent another same-user process from using the token directly.
 | INPUT | Unknown command/field, invalid ID/date/position or invalid/oversized JSON; use help and correct input |
 | STORE_MISSING | A private setup file is missing; status distinguishes absent credentials from incomplete policy without pretending the account vanished |
 | STORE_MALFORMED | Invalid private JSON/schema; inspect locally, never paste secrets into errors or chat; no automatic replacement |
-| STORE_PERMISSIONS | Wrong owner or another user has access; restrict storage before continuing |
+| STORE_PERMISSIONS | Wrong owner, inherited/insufficient ACL or another user's access; restore the documented private permissions before continuing |
 | STORE_PERMISSION_CHECK | Permission tooling could not verify storage; check ACL tooling, not credential setup |
 | STORE_IN_CHECKOUT / STORE_UNSAFE_PATH | Checkout-local, linked, non-regular or multiply linked storage is refused |
 | STORE_BUSY / STORE_IO | Active setup lock or filesystem failure; inspect the operation/access before an explicit retry |

@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import cp from 'node:child_process';import {createRequire} from 'node:module';
 import {build} from '../tools/build.mjs';
+import {protectFixtureDirectories} from './support/trello-windows-acl.mjs';
 const require=createRequire(import.meta.url),transport=require('../src/services/private-actions/trello-transport.cjs');
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-launch-'));
 try{
+ protectFixtureDirectories(root);
  const store=new Map(),calls=[],notices=[];let reject=false,owned=false,probeFailure=false;
  const host={checking:()=>false,shared:k=>store.get(k),setShared:(k,v)=>store.set(k,v),appHome:()=>'/fixture',notify:n=>notices.push(n),exec:async(...args)=>{calls.push(args);if(args[1][0]==='-e')return {code:probeFailure?3:0,stdout:JSON.stringify({owned})};return reject?{code:3,stdout:JSON.stringify({ok:false,error:{message:'Owned skill conflict'}})}:{code:0,stdout:JSON.stringify({ok:true,data:args[1].includes('--discovery-all')?{pending:[]}:{announced:args[1].at(-2)==='true'}})};}};
  const {r,p,ownershipProbe}=await loadMod({host,entry:'import * as r from "./plugins.js"; import p from "./plugins/trello/plugin.js"; import {ownershipProbe} from "./plugins/trello/discovery.js"; export {r,p,ownershipProbe};'});
