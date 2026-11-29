@@ -1,5 +1,6 @@
 // Actual installed owner/bridge subprocesses and private store, injected fetch only.
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
+import {protectFixtureDirectories} from './support/trello-windows-acl.mjs';
 import {createRequire} from 'node:module';import {execFileSync} from 'node:child_process';import {once} from 'node:events';
 import {build} from '../tools/build.mjs';import {deploy} from '../tools/deploy.mjs';import {syncPreferences} from '../tools/runtime/preferences.mjs';
 const require=createRequire(import.meta.url),{WebSocket}=require('../src/services/private-actions/vendor/ws/index.js');
@@ -22,6 +23,8 @@ async function action(payload){
  }finally{clearTimeout(timer);socket.terminate();}
 }
 try{
+ fs.mkdirSync(path.join(home,'.customizations'),{recursive:true});
+ protectFixtureDirectories(root,root,home,path.join(home,'.customizations'));
  const previous=process.env.PATH;process.env.PATH=bin+path.delimiter+previous;try{deploy(build().output,home,{repair:false,trelloBin:bin});}finally{process.env.PATH=previous;}
  let state=status().data;assert.equal(state.configured,false);
  state=await action({action:'save',expected:state.revision,apiKey,token});assert.equal(state.account.name,'Fixture Owner');assert.equal(state.configured,true);

@@ -1,6 +1,6 @@
 // Current-token storage proof only; no elevated lifecycle or SSH/Core access.
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {createRequire} from 'node:module';
-import {build} from '../tools/build.mjs';import {assertAcl,assertAcls,inspect,inspectMany,powershell,restoreDacl,tokenFacts,observeProtectedWrites} from './support/trello-windows-acl.mjs';
+import {build} from '../tools/build.mjs';import {assertAcl,assertAcls,inspect,inspectMany,powershell,restoreDacl,tokenFacts,observeProtectedWrites,protectFixtureDirectories} from './support/trello-windows-acl.mjs';
 const require=createRequire(import.meta.url),installer=require('../src/services/private-actions/trello-install.cjs'),{Store}=require('../src/plugins/trello/credentials.cjs');
 if(process.platform!=='win32')console.log('SKIP: real Windows Trello output ACL regression');
 else{
@@ -8,7 +8,8 @@ else{
  try{
   const {output}=build();fs.mkdirSync(runtime);for(const dir of ['lib','scripts'])fs.cpSync(path.join(output,dir),path.join(runtime,dir),{recursive:true});fs.writeFileSync(path.join(runtime,'package.json'),'{"type":"module"}\n');
   const p=installer.payload(runtime),store=new Store(home);store.write('credentials',{version:1,apiKey:'FAKE_OUTPUT_ACL_KEY',token:'FAKE_OUTPUT_ACL_TOKEN'});const privateBytes=fs.readFileSync(store.file('credentials'));
-  const shared=[root,home,path.join(home,'.customizations')],sharedSddl=inspectMany(shared).map(facts=>facts.sddl);
+  const shared=[root,home,path.join(home,'.customizations')];protectFixtureDirectories(root,...shared);
+  const sharedSddl=inspectMany(shared).map(facts=>facts.sddl);
   let lockChecked=false;await installer.install(home,p,{bin,beforeCommit(){if(!lockChecked){assertAcl(path.join(bin,'.herdr-trello.lock'));lockChecked=true;}}});assert.equal(lockChecked,true);
   const ownedRoot=path.join(home,'.customizations/runtime'),backup=path.join(home,'.customizations/trello-runtime-backups');
   function audit(){const files=[ownedRoot,backup,bin].flatMap(base=>[base,...fs.readdirSync(base,{recursive:true}).map(rel=>path.join(base,rel))]);files.push(...['trello-runtime.json','trello-launchers.json'].map(name=>path.join(home,'.customizations',name)));assertAcls(files);assert.deepEqual(fs.readFileSync(store.file('credentials')),privateBytes);assert.deepEqual(inspectMany(shared).map(facts=>facts.sddl),sharedSddl,'Shared ancestors must not be chmod/ACL repaired');}

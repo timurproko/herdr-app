@@ -7,6 +7,7 @@ import cp from 'node:child_process';
 import {PassThrough} from 'node:stream';
 import {createRequire} from 'node:module';
 import {build} from '../tools/build.mjs';
+import {protectFixtureDirectories} from './support/trello-windows-acl.mjs';
 
 const require=createRequire(import.meta.url);
 const transport=require('../src/services/private-actions/trello-transport.cjs');
@@ -14,6 +15,7 @@ const installer=require('../src/services/private-actions/trello-install.cjs');
 const bootstrap=require('../src/services/private-actions/trello-bootstrap.cjs');
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-shell-'));
 try {
+  protectFixtureDirectories(root);
   const {output}=build(),runtime=path.join(root,'runtime');
   fs.mkdirSync(runtime);
   for(const folder of ['lib','scripts'])fs.cpSync(path.join(output,folder),path.join(runtime,folder),{recursive:true});

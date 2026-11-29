@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import zlib from 'node:zlib';import {createRequire} from 'node:module';import {EventEmitter} from 'node:events';import {PassThrough} from 'node:stream';
 import {build} from '../tools/build.mjs';
+import {protectFixtureDirectories} from './support/trello-windows-acl.mjs';
 const require=createRequire(import.meta.url),installer=require('../src/services/private-actions/trello-install.cjs'),transport=require('../src/services/private-actions/trello-transport.cjs'),bootstrap=require('../src/services/private-actions/trello-bootstrap.cjs');
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-remote-'));
 const local=path.join(root,'local'),remote=path.join(root,'remote'),runtime=path.join(root,'runtime'),bin=path.join(root,'bin');
@@ -11,6 +12,7 @@ try{
  const {output}=build();fs.mkdirSync(runtime,{recursive:true});fs.cpSync(path.join(output,'lib'),path.join(runtime,'lib'),{recursive:true});fs.cpSync(path.join(output,'scripts'),path.join(runtime,'scripts'),{recursive:true});fs.writeFileSync(path.join(runtime,'package.json'),'{"type":"module"}\n');
  const p=installer.payload(runtime);assert.ok(JSON.stringify(p).length<262144);assert.ok(!JSON.stringify(p).includes(token));
  fs.mkdirSync(path.join(remote,'.customizations/trello'),{recursive:true});const privateFile=path.join(remote,'.customizations/trello/credentials.json');fs.writeFileSync(privateFile,'private sentinel never read by installer');fs.mkdirSync(bin);
+ protectFixtureDirectories(root,root,remote,path.join(remote,'.customizations'),bin);
  const unknownJournal=path.join(remote,'.customizations/trello-runtime-backup.json');fs.writeFileSync(unknownJournal,'personal journal, do not replace');
  const read=fs.readFileSync;try{fs.readFileSync=(file,...args)=>{assert.notEqual(String(file),privateFile);return read(file,...args);};await installer.install(remote,p,{bin,envPath:bin});}finally{fs.readFileSync=read;}
  assert.equal(fs.readFileSync(privateFile,'utf8'),'private sentinel never read by installer');assert.equal(fs.readFileSync(unknownJournal,'utf8'),'personal journal, do not replace');

@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import cp from 'node:child_process';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const project=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-fs.mkdirSync(path.join(project,'.artifacts'),{recursive:true});
-const temp=fs.mkdtempSync(path.join(project,'.artifacts','preferences-home-'));
+const scratch=process.env.RUNNER_TEMP||os.tmpdir();fs.mkdirSync(scratch,{recursive:true});
+const temp=fs.mkdtempSync(path.join(scratch,'preferences-home-'));
 const checkout=path.join(temp,'checkout'),user=path.join(temp,'user');
 const write=(file,text)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,text);};
 const put=(file,value)=>write(file,JSON.stringify(value,null,2)+'\n');
@@ -29,7 +30,7 @@ const seed=home=>{
 try {
   // Copy only the import graph, not the maintainer's snapshots or generated output.
   for(const file of ['package.json','tools/preferences.mjs','tools/runtime/preferences.mjs','tools/runtime/settings-sections.js',
-    'tools/build.mjs','tools/deploy.mjs','tools/trello-launchers.mjs','tools/files.mjs','tools/plugins.mjs','tools/layout-preferences.mjs','tools/preferences-export.mjs','src/ui/settings-sections.js',
+    'tools/build.mjs','tools/deploy.mjs','tools/trello-launchers.mjs','src/plugins/trello/credentials.cjs','src/plugins/trello/errors.cjs','tools/files.mjs','tools/plugins.mjs','tools/layout-preferences.mjs','tools/preferences-export.mjs','src/ui/settings-sections.js',
     'src/integration/herdr/compatibility.js','src/appearance/layouts/Custom.json']) {
     write(path.join(checkout,file),fs.readFileSync(path.join(project,file)));
   }

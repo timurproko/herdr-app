@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import cp from 'node:child_process';import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url),{aclEnvironment}=require('../../src/plugins/trello/credentials.cjs');
 export const powershell=(script,file,extra={})=>cp.execFileSync(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from("$ErrorActionPreference='Stop';"+script,'utf16le').toString('base64')],{env:{...aclEnvironment(process.env,file),...extra},encoding:'utf8',timeout:10000,windowsHide:true,stdio:['ignore','pipe','pipe']});
+// Explicit test setup only: never repair production output or shared ancestors.
+export function protectFixtureDirectories(root,...directories){
+ if(process.platform!=='win32')return;
+ for(const dir of directories.length?directories:[root]){
+  const relative=path.relative(root,dir);
+  assert.ok(!relative.startsWith('..')&&!path.isAbsolute(relative),'Only disposable fixture descendants may be prepared');
+  assert.ok(fs.lstatSync(dir).isDirectory());
+  require('../../src/plugins/trello/credentials.cjs').security(dir,true,true);
+ }
+}
 export const tokenFacts=()=>JSON.parse(powershell("$i=[Security.Principal.WindowsIdentity]::GetCurrent();@{sid=$i.User.Value;elevated=([Security.Principal.WindowsPrincipal]$i).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator);profile=[Environment]::GetFolderPath('UserProfile')}|ConvertTo-Json -Compress",''));
 const aclFacts="$i=[Security.Principal.WindowsIdentity]::GetCurrent();$a=Get-Acl -LiteralPath $p;@{sid=$i.User.Value;elevated=([Security.Principal.WindowsPrincipal]$i).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator);owner=$a.GetOwner([Security.Principal.SecurityIdentifier]).Value;protected=$a.AreAccessRulesProtected;sddl=$a.Sddl;rules=@($a.Access|ForEach-Object{@{sid=$_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value;type=$_.AccessControlType.ToString();rights=[int]$_.FileSystemRights;inheritOnly=([int]$_.PropagationFlags -band 2) -ne 0}})}";
 export const inspect=file=>JSON.parse(powershell('$p=$env:TRELLO_PRIVATE_PATH;'+aclFacts+'|ConvertTo-Json -Depth 4 -Compress',file));

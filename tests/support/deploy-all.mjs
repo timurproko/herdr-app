@@ -2,11 +2,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import cp from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import worker from '../../tools/deploy-all-worker.cjs';
 export const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const artifacts = path.join(project, '.artifacts');
+// The real installer rejects output beneath any Git checkout.
+const artifacts = process.env.RUNNER_TEMP || os.tmpdir();
 fs.mkdirSync(artifacts, { recursive: true });
 export const scratch = fs.mkdtempSync(path.join(fs.realpathSync(artifacts), 'deploy-all-'));
 const empty = path.join(scratch, 'gitconfig'); fs.writeFileSync(empty, '');

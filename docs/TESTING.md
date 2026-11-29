@@ -716,6 +716,13 @@ unsafe/hard-linked output refusal before publication. It observes real empty
 replacement files before their first content write. This is current-token proof,
 not an elevated-write/normal-read result, and does not establish that generic
 full-deployment output already satisfies the stricter Trello-only checks.
+Fixture-created output parents are explicitly prepared with user-owned ACLs,
+including on elevated hosted Windows runners whose default owner can otherwise
+be Administrators. Only listed disposable directories are prepared; production
+checks are never stubbed or relaxed, and unsafe-target refusal assertions remain.
+Deployment-pipeline and copied-checkout preference fixtures use outside-checkout
+scratch (`RUNNER_TEMP`, otherwise OS temp). Copied source import graphs include
+the launcher's canonical credential/error modules even for export-only commands.
 
 ### Trello Settings setup
 
