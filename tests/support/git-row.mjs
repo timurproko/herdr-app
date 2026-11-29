@@ -75,15 +75,25 @@ export function rowGeometry(root,width,zoom=1,height) {
   const absolute=n=>Boolean(attrs(n).absolute);
   const style=(n,parent={font:13,line:1.5})=>({font:v(attrs(n),'text_size',parent.font),line:v(attrs(n),'line_height',parent.line),align:attrs(n).text_center?'center':attrs(n).text_right?'right':parent.align});
   const pad=a=>{const b=a.border_1?1:0;return {l:v(a,'pl',v(a,'px',v(a,'p')))+b,r:v(a,'pr',v(a,'px',v(a,'p')))+b,t:v(a,'pt',v(a,'py',v(a,'p')))+b,b:v(a,'pb',v(a,'py',v(a,'p')))+b};};
+  // Natural sizes depend on the subtree and inherited font/line-height, not
+  // allocated boxes. Reuse them only within this one immutable layout pass.
+  // Every later measurement, zoom or mutated-tree call starts with an empty map.
+  const intrinsicSizes=new Map();
   const intrinsic=(n,parent)=>{
-    const s=style(n,parent),a=attrs(n);
-    if(typeof n==='string')return {w:[...n].reduce((w,c)=>w+(/[il1 .]/.test(c)?0.3:/[MW🤖🚀]/u.test(c)?0.9:0.56)*s.font,0),h:n?lineHeightPixels(s.line,s.font):0};
-    const p=pad(a),row=Boolean(a.flex&&!a.flex_col),kids=children(n).filter(c=>!absolute(c)).map(c=>{
-      const size=intrinsic(c,s),m=attrs(c);
-      return {w:size.w+v(m,'ml')+v(m,'mr'),h:size.h+v(m,'mt')+v(m,'mb')};
-    }),gap=v(a,'gap');
-    return {w:Math.max(v(a,'min_w'),v(a,'w',v(a,'size',p.l+p.r+(row?kids.reduce((sum,k)=>sum+k.w,Math.max(0,kids.length-1)*gap):Math.max(0,...kids.map(k=>k.w)))))),
-      h:v(a,'h',v(a,'size',p.t+p.b+(row?Math.max(0,...kids.map(k=>k.h)):kids.reduce((sum,k)=>sum+k.h,Math.max(0,kids.length-1)*gap))))};
+    const s=style(n,parent),a=attrs(n),key=JSON.stringify([s.font,s.line]);
+    let cache=intrinsicSizes.get(n);if(!cache){cache=new Map();intrinsicSizes.set(n,cache);}
+    if(cache.has(key))return cache.get(key);
+    let size;
+    if(typeof n==='string')size={w:[...n].reduce((w,c)=>w+(/[il1 .]/.test(c)?0.3:/[MW🤖🚀]/u.test(c)?0.9:0.56)*s.font,0),h:n?lineHeightPixels(s.line,s.font):0};
+    else {
+      const p=pad(a),row=Boolean(a.flex&&!a.flex_col),kids=children(n).filter(c=>!absolute(c)).map(c=>{
+        const size=intrinsic(c,s),m=attrs(c);
+        return {w:size.w+v(m,'ml')+v(m,'mr'),h:size.h+v(m,'mt')+v(m,'mb')};
+      }),gap=v(a,'gap');
+      size={w:Math.max(v(a,'min_w'),v(a,'w',v(a,'size',p.l+p.r+(row?kids.reduce((sum,k)=>sum+k.w,Math.max(0,kids.length-1)*gap):Math.max(0,...kids.map(k=>k.w)))))),
+        h:v(a,'h',v(a,'size',p.t+p.b+(row?Math.max(0,...kids.map(k=>k.h)):kids.reduce((sum,k)=>sum+k.h,Math.max(0,kids.length-1)*gap))))};
+    }
+    cache.set(key,size);return size;
   };
   const limit=(x,min=0,max=Infinity)=>Math.max(min,Math.min(max,x));
   const place=(n,x,y,w,h,parent,ancestors=[])=>{

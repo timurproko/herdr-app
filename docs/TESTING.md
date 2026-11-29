@@ -1039,6 +1039,11 @@ and provider responses, including board/access/preparation and offline retained
 rights. Its runtime installer uses the real output hardening and also refuses a
 broad non-immediate ancestor grant through Core without ACL repair or a new
 journal. Its owner-store unit seam is still not private-store Windows ACL proof.
+The simulated in-process Core uses an explicit monotonic/timer clock so real
+PowerShell fixture work cannot accidentally consume its 55-second protocol budget.
+It retains all real ACL checks and subprocess limits, asserts every request's
+unchanged 55,000ms budget, tests transport settlement exactly at that deadline
+(with no replay), and independently rejects expired worker admission before writes.
 
 Opt in to real local-Core proof (never part of the hosted suite):
 `node tests/features/trello-core-proof.mjs --run --lifecycle --output ABSOLUTE_OUTSIDE_CHECKOUT_DIRECTORY`.
@@ -1883,6 +1888,14 @@ retain scoped totals, folding and remaining-row pin counts. These are synthetic
 boxes, not native pixels; the opt-in Git loading fixture supplies native screenshots.
 
 ## Stable Git row geometry
+
+The layout model memoizes natural subtree sizes by node and effective font/line
+height within a single layout call only. It never reuses geometry across native
+callbacks, tree mutations, widths or zooms. `tests/git-row-geometry-cache.test.mjs`
+compares every box, natural width and text receipt against the same uncached
+algorithm, including aliased subtrees under different styles and real row modes.
+This removes redundant traversal without reducing the existing geometry matrix
+or raising its 180-second hosted timeout.
 
 `node --experimental-vm-modules tests/git-row-geometry.test.mjs` resolves the actual
 shared row trees using a deterministic flex/absolute layout model with real `U`
