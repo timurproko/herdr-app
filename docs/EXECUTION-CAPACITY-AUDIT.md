@@ -73,9 +73,10 @@ Conversely, never reclaiming abandoned reservations can permanently block every 
 request. A fake clock test assuming native completion at its configured timeout would
 assume away, rather than cover, this failure mode.
 
-The current public API therefore does not justify the approved design's automatic
-native-completion-bound reclamation for every existing exec call. Do not implement a
-shorter lease and describe it as cancellation or exact native concurrency accounting.
+The current public API does not justify the original hard-bound design's automatic
+native-completion-bound reclamation for every existing exec call. The revised guard
+uses bounded soft leases openly; it does not describe them as cancellation or exact
+native concurrency accounting.
 
 ## Accepted mitigation and upstream follow-up
 

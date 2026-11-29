@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import os from 'node:os';
+import {installTemporaryHostFacade} from '../tools/temporary-mod.mjs';
 import {build,project} from '../tools/build.mjs';
 import {createExecAdmission,EXEC_LEDGER} from '../src/integration/herdr/exec-admission.js';
 
@@ -11,7 +13,9 @@ const nativeExec=async(command,args,options)=>{calls.push({command,args,options}
 // Different policy-local stores and module caches, same public App model.
 async function facade(exec=nativeExec) {
   const context=vm.createContext({console,sessionStorage:new Map()});
-  const api={updates:()=>null,shared:k=>shared.get(k),setShared:(k,v)=>shared.set(k,structuredClone(v)),exec,hc:args=>exec('hc',args,{timeout:30000})};
+  const api={updates:()=>null,shared:k=>shared.get(k),setShared:(k,v)=>shared.set(k,structuredClone(v)),exec,
+    knownAgents:async options=>{await exec('agent-probe',[],{timeout:30000,...options});return [];},
+    readTextFile:async(file,options)=>{await exec('remote-file',[file],{timeout:30000,...options});return 'content';}};
   const native=new vm.SyntheticModule(Object.keys(api),function(){for(const[k,v]of Object.entries(api))this.setExport(k,v);},{context});
   const kit=new vm.SyntheticModule(['View'],function(){this.setExport('View',class{constructor(){this.init?.(null,{sleep:tick});}});},{context});
   const modules=new Map(),load=file=>{if(!modules.has(file))modules.set(file,new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file}));return modules.get(file);};
@@ -25,6 +29,11 @@ assert.deepEqual(calls.map(c=>Number(c.args[0])),Array.from({length:40},(_,i)=>i
 for(const c of calls){assert.equal(c.options.on,Number(c.args[0])%2?'pc2':null);assert.equal(c.options.timeout,500);}
 assert.equal(shared.get(EXEC_LEDGER).active.length,0);
 assert.ok(!JSON.stringify(shared.get(EXEC_LEDGER)).includes('probe'),'Ledger contains no command/argument payload');
+await a.hc(['exec','--timeout','60','--','probe'],{read:true});
+assert.equal(calls.at(-1).command,'hc');assert.equal(calls.at(-1).options.timeout,65000,'Core timeout plus delivery margin, not a fixed 30s wrapper');
+peak=0;
+await Promise.all(Array.from({length:24},(_,i)=>i%3===0?a.knownAgents({on:'pc2'}):i%3===1?b.readTextFile(`/file-${i}`,{on:'pc2'}):a.exec('probe',[String(i)])));
+assert.equal(peak,8,'Implicit Core execs from SDK reads share the budget too');
 
 let time=0;const model=new Map(),sleepers=[];
 const make=()=>createExecAdmission({read:k=>model.get(k),write:(k,v)=>model.set(k,structuredClone(v)),now:()=>time,sleep:()=>new Promise(r=>sleepers.push(r))});
@@ -56,4 +65,7 @@ await make()((_args,options)=>{nativeTimeout=options.timeout;},['cap'],{timeout:
 
 const outputs=build();for(const feature of JSON.parse(fs.readFileSync(path.join(project,'customization.json'))).features)for(const helper of ['exec-admission.js','exec-clock.js'])assert.ok(fs.existsSync(path.join(project,'dist/mods',feature.mod,helper)),`${feature.mod}/${helper}`);
 assert.ok(outputs);
+const temporary=fs.mkdtempSync(path.join(process.env.HERDR_TEST_OUTPUT_ROOT??os.tmpdir(),'exec-facade-'));
+try{installTemporaryHostFacade(temporary);for(const helper of ['host.js','exec-admission.js','exec-clock.js'])assert.equal(fs.readFileSync(path.join(temporary,helper),'utf8'),fs.readFileSync(path.join(project,'src/integration/herdr',helper),'utf8'));}
+finally{fs.rmSync(temporary,{recursive:true,force:true});}
 console.log('PASS exec cross-facade FIFO eight-slot soft budget, finite timeouts, lease recovery, late cleanup, cancellation, privacy and packaging');

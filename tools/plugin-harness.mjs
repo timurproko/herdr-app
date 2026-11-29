@@ -18,6 +18,8 @@ export async function loadMod({ host, modules = {}, entry, mod = 'custom-setting
   const sources = new Map([...Object.entries(config.files ?? {}).filter(([dest])=>dest.startsWith(prefix)).map(([dest,source])=>[dest.slice(prefix.length),source]), ...files.map(f => [f.rel, f.source]),
     ...modFiles.filter(f=>f.dest.startsWith(prefix)).map(f=>[f.dest.slice(prefix.length),f.source])]
     .map(([rel,source])=>[rel,fs.readFileSync(path.join(root,source),'utf8')]));
+  // Match the build-injected pure helper even when host.js itself is mocked.
+  sources.set('exec-admission.js',fs.readFileSync(path.join(root,'src/integration/herdr/exec-admission.js'),'utf8'));
   sources.set('plugins/index.js', indexSource(ids));
   sources.set('plugins/where.js', whereSource(mod));
   const synthetic = values => new vm.SyntheticModule(Object.keys(values), function () {

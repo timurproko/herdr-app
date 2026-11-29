@@ -57,9 +57,14 @@ stable independently of the layout's display name.
 ### Herdr facade
 
 Private mods and retained frame compatibility code import `./host.js`;
-only `src/integration/herdr/host.js` imports the native `herdr` module. It preserves
-native call arity, normalizes collection/object boundaries, produces actionable
-missing-API errors, and resolves commands/API aliases through
+only `src/integration/herdr/host.js` imports the native `herdr` module. It queues
+execution through eight shared soft reservations, gives calls finite timeout-plus-margin
+leases, and silently backs off read capacity refusals while retaining confirmed content.
+Actions never auto-replay and receive a short busy message rather than raw host text.
+Native work may rarely outlive its lease; reserved headroom is mitigation, not native
+cancellation proof. hc uses the same guarded exec transport with a declared Core timeout
+plus delivery allowance. Other wrappers preserve native arity; the facade normalizes
+collection/object boundaries, produces actionable missing-API errors, and resolves aliases through
 `src/integration/herdr/compatibility.js`.
 
 After a Herdr update, run `npm run check:host-api`. It compares the reviewed

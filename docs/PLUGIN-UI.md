@@ -154,7 +154,8 @@ stale controls cannot dispatch. Do not use raw provider exceptions as detail.
 
 ## Settings execution capacity
 
-Settings admits at most two check groups and four Crew command transports at once.
+Settings admits at most two check groups and four Crew command transports at once,
+inside the facade's shared eight-reservation exec budget across all mods.
 Compatible Requirements/section checks share only benign same-round probe facts,
 not publication authority; manual Requirements Check remains independent. Crew's
 Windows tool/platform/hook inventory answers twelve requirement rows in one command
@@ -171,15 +172,22 @@ The reported **16 execs are running already** limit is native Core, not an app-s
 preference: [herdr-core v0.1.22 exec.rs](https://github.com/herdrdev/herdr-core/blob/v0.1.22/crates/herdr-core/src/exec.rs)
 lines 22 and 40–47 hardcode `MAX_RUNNING = 16`; `run` acquires its slot before process
 creation. There is no public setting to raise that constant in this customization.
-No native file or cap is changed. Other native callers can occupy slots, so Settings
-retries only the exact outer RPC `unavailable` refusal with 100ms exponential delays
-capped at 2 seconds, rejoining the admission tail. Child stderr, thrown transport
-errors, timeouts and uncertain submitted writes never authorize replay.
+No native file or cap is changed. Other native callers can occupy slots, so the common
+facade retries positively identified pre-start read refusals with 100ms exponential
+delays capped at two seconds, rejoining the admission tail after shared cooldown.
+Action/mutation calls never automatically replay, even for a proven pre-start refusal;
+they receive **App is busy. Try again shortly.** with a throttled short notification.
+Capacity-like child output is sanitized for presentation but cannot authorize replay.
+Real non-capacity errors keep normal actionable handling.
 
 The view-task clock and captured generation guard every wait/dispatch; completed
 native Tasks release abandoned ownership, and command leases cannot outlive their
 bounded execution allowance. Closing/changing context retires queued work. This is
-Settings-scoped admission, not a global semaphore or a change to fleet/Git lifecycles.
+Settings group admission layered over shared facade admission. Every native exec has
+a finite timeout; shared reservations expire fifteen seconds later if an owner cannot
+settle. Native work may rarely outlive a lease; eight spare slots are headroom, not
+cancellation/completion proof. The native lifecycle audit and upstream follow-up are
+in [the execution audit](EXECUTION-CAPACITY-AUDIT.md).
 
 ## Transient action forms
 

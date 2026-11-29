@@ -212,7 +212,7 @@ export function loadProfiles(machine){
  const job={config,promise:null};
  job.promise=(async()=>{
   try{
-   const native=await knownAgents({on:machine??null});
+   const native=await knownAgents({on:machine??null,current:()=>JSON.stringify(profileConfig(machine))===config});
    // A settings edit while detection was running invalidates that whole result.
    if(JSON.stringify(profileConfig(machine))!==config)return cachedProfiles(machine);
    // Our own one-time migration is not such an edit: carry on with what it saved.

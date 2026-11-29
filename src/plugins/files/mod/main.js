@@ -213,7 +213,7 @@ export default class Files extends View {
   // reports the first failure (as one folder's read always did).
   async loadFolders(paths, context) {
     const { on, cwd: root } = context;
-    const results = await directories(paths.map(path => path ? `${root}/${path}` : root), on, {current:()=>this.current(context)});
+    const results = await directories(paths.map(path => path ? `${root}/${path}` : root), on, {current:()=>this.current(context)&&paths.some(path=>!path||this.folders.has(path))});
     let failure = null;
     paths.forEach((path, i) => {
       if (results[i]?.error != null) failure ??= results[i].error;

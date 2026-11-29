@@ -14,6 +14,6 @@
 
 ## 3. Capacity pressure stays quiet for reads and never automatically replays actions
 
-- [ ] 3.1 Centralize strict pre-start capacity classification, broad presentation sanitization and shared capped read backoff; verify thrown/enveloped refusals, recovery without another event and quoted child-output exclusions.
-- [ ] 3.2 Preserve warm content and cold pending while read retries wait, and return short plain action capacity messages without replay; verify Git and representative non-Git consumers, uncertain writes and real non-capacity errors.
-- [ ] 3.3 Update architecture, Settings capacity and testing documentation and run only focused scheduler/facade/packaging/read-lifecycle/presentation regressions; record exact results, native-overrun limits and the upstream follow-up.
+- [x] 3.1 Centralize strict pre-start capacity classification, broad presentation sanitization and shared capped read backoff; verify thrown/enveloped refusals, recovery without another event and quoted child-output exclusions.
+- [x] 3.2 Preserve warm content and cold pending while read retries wait, and return short plain action capacity messages without replay; verify Git and representative non-Git consumers, uncertain writes and real non-capacity errors.
+- [x] 3.3 Update architecture, Settings capacity and testing documentation and run only focused scheduler/facade/packaging/read-lifecycle/presentation regressions; record exact results, native-overrun limits and the upstream follow-up.

@@ -313,7 +313,7 @@ export default class Changes extends View {
     request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});
     cx.spawn(async cx => {
       try {
-        const screen = await Promise.resolve().then(()=>hc(['read', target.terminal, '--json', '--lines', '0'],{read:true,current:()=>sidebarPanelEnabled('changes')&&this.agentRequest===request&&this.context===context&&agentKey(location())===selection,sleep:ms=>cx.sleep(ms)})).catch(() => null);
+        const screen = await Promise.resolve().then(()=>hc(['read', target.terminal, '--json', '--lines', '0'],{read:true,current:()=>sidebarPanelEnabled('changes')&&this.agentRequest===request&&this.context===context&&agentKey(location())===selection,sleep:ms=>cx.sleep(ms),onWait:()=>request.timeout?.cancel?.(),onDispatch:()=>{request.timeout?.cancel?.();request.timeout=cx.timer?.after(15000,view=>{failed();view.notify();});}})).catch(() => null);
         if (!sidebarPanelEnabled('changes') || this.agentRequest !== request || this.context !== context || key() !== context || agentKey(location()) !== selection) return;
         if(screen?.code!==0 || screen.timed_out || screen.timedOut || screen.signal){failed();return;}
         this.agentRetry=null;

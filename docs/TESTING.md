@@ -1,5 +1,39 @@
 # Testing the repository split
 
+## Shared exec admission and quiet capacity recovery
+
+Run the focused fixtures with `node --experimental-vm-modules tests/exec-admission.test.mjs`,
+`tests/exec-read-lifecycle.test.mjs` and `tests/exec-capacity.test.mjs` (the same Node flags
+for each). They use fake native promises, clocks and a shared App-model store, never
+Core, credentials or live sessions. The admission fixture loads independent real
+facade graphs with different policy-local session stores and proves one eight-token
+budget, including implicit remote SDK reads and hc's declared timeout allowance.
+It covers FIFO, captured routes, finite timeouts, replacement/aborted owners, lease
+expiry, exact-token late cleanup, metadata privacy and all normal mod packaging.
+
+The lifecycle fixture joins equivalent reads while preserving independent current
+subscribers, never deduplicates actions and exercises the real Git repository reader's
+queued-current guard. The capacity fixture covers native thrown and outer RPC
+refusals, 100/200/400/800/1600/2000ms backoff, recovery without another event, short
+shared-throttled action notices, no action replay, real error preservation and
+quoted/base64 child-output exclusions. Actual Git root/page/targeted coordinator
+controllers keep warm rows/counts/pins/paging or cold pending; a real Settings folder
+reader likewise retains confirmed content until silent recovery. Successful user data
+that quotes the diagnostic is not treated as a host failure.
+
+Related targeted fixtures remain `git-quiet-collapsed.test.mjs`,
+`git-association-recovery.test.mjs`, `files-refresh-policy.test.mjs`,
+`crew-project-list-wait.test.mjs`, `settings-request-queue.test.mjs`,
+`settings-queue-presentation.test.mjs`, `usage-plugin.test.mjs` and
+`update-markers.test.mjs`. Rebuild customization output before built Files fixtures.
+The request-queue test adapter uses the packaged-style loader so Settings and the
+facade import the same classification source rather than duplicate predicates.
+
+These are synthetic regression proofs, not native pixels or a hard process limit.
+A native exec may outlive its timeout-plus-fifteen-second lease. Eight slots of
+headroom and silent read backoff are the accepted best-effort mitigation; upstream
+cancellation with completion acknowledgement remains a follow-up.
+
 ## PR 101 combined review and hosted correction
 
 Crew's `tool-inventory.test.mjs` now checks all sixteen actual prerequisites, not a
