@@ -53,14 +53,18 @@ function safePath(file) {
 function aclEnvironment(env, file) {
   return {...Object.fromEntries(Object.entries(env).filter(([k]) => !['psmodulepath','trello_private_path','trello_private_checks'].includes(k.toLowerCase()))), TRELLO_PRIVATE_PATH: file};
 }
-function windowsSecurity(file, create, directory, {execute = cp.execFileSync, env = process.env, budget, allowInherited = false, checks} = {}) {
+function windowsSecurity(file, create, directory, {execute = cp.execFileSync, env = process.env, budget, allowInherited = false, checks, migrate = false, allowLegacy = false} = {}) {
   budget?.check();
   // A read-only batch uses the same predicate for each path, never cached authority.
   if (checks && (create || !Array.isArray(checks) || !checks.length || checks.length > 256 || checks.some(c => typeof c.file !== 'string' || typeof c.allowInherited !== 'boolean'))) fail('STORE_PERMISSION_CHECK');
   const verify = `$a=Get-Acl -LiteralPath $p; $owner=$a.GetOwner([System.Security.Principal.SecurityIdentifier]).Value; if($owner -ne $sid.Value${checks ? ' -or (-not $check.allowInherited -and -not $a.AreAccessRulesProtected)' : allowInherited ? '' : ' -or -not $a.AreAccessRulesProtected'}){exit 21}; $ok=@($sid.Value,'S-1-5-18','S-1-5-32-544'); $userAccess=$false; foreach($r in $a.Access){$who=$r.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value; if($r.AccessControlType -eq 'Deny'){exit 21}; if($r.AccessControlType -eq 'Allow' -and $who -notin $ok){exit 21}; if($r.AccessControlType -eq 'Allow' -and $who -eq $sid.Value -and ($r.PropagationFlags -band [System.Security.AccessControl.PropagationFlags]::InheritOnly) -eq 0 -and ($r.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -eq [System.Security.AccessControl.FileSystemRights]::FullControl){$userAccess=$true}}; if(-not $userAccess){exit 21}; `;
+  // Inspect every candidate before changing any DACL. Creation mode is never
+  // used to repair an existing path: it sets ownership and would erase denies.
+  const migration = `$pending=@(); foreach($check in $checks){$p=$check.file; $item=Get-Item -Force -LiteralPath $p; if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){exit 21}; $a=Get-Acl -LiteralPath $p; if($a.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value){exit 21}; $trusted=@($sid.Value,'S-1-5-18','S-1-5-32-544'); $userAccess=$false; $broad=$false; foreach($r in $a.Access){$who=$r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value; if($r.AccessControlType -ne 'Allow'){exit 21}; if($who -notin $trusted){$broad=$true}; if($who -eq $sid.Value -and ($r.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) -eq 0 -and ($r.FileSystemRights -band [Security.AccessControl.FileSystemRights]::FullControl) -eq [Security.AccessControl.FileSystemRights]::FullControl){$userAccess=$true}}; if(-not $userAccess){exit 21}; if($check.allowInherited){if($broad){exit 21}} elseif($broad -or -not $a.AreAccessRulesProtected){$pending+=@{path=$p;sddl=$a.Sddl;directory=$item.PSIsContainer}} }; ${allowLegacy ? 'exit 0;' : ''} foreach($entry in @($pending | Sort-Object { $_.path.Length } -Descending)){$p=$entry.path; $item=Get-Item -Force -LiteralPath $p; $old=Get-Acl -LiteralPath $p; if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or $old.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value -or $old.Sddl -ne $entry.sddl){exit 21}; $kind=if($entry.directory){'Directory'}else{'File'}; $a=New-Object ('System.Security.AccessControl.'+$kind+'Security'); $a.SetAccessRuleProtection($true,$false); $r=if($entry.directory){New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')}else{New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl','Allow')}; $a.AddAccessRule($r); foreach($r in $old.Access){$who=$r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value; if($who -in @('S-1-5-18','S-1-5-32-544')){$a.AddAccessRule($r)}}; if($entry.directory){[IO.Directory]::SetAccessControl($p,$a)}else{[IO.File]::SetAccessControl($p,$a)} }; `;
+  if(migrate && !checks)fail('STORE_PERMISSION_CHECK');
   const script = `try { $ErrorActionPreference='Stop'; $p=$env:TRELLO_PRIVATE_PATH; $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; ` +
     (create ? `$a=New-Object System.Security.AccessControl.${directory ? 'DirectorySecurity' : 'FileSecurity'}; $a.SetOwner($sid); $a.SetAccessRuleProtection($true,$false); $r=New-Object System.Security.AccessControl.FileSystemAccessRule($sid,'FullControl',${directory ? "'ContainerInherit,ObjectInherit','None'," : ''}'Allow'); $a.AddAccessRule($r); Set-Acl -LiteralPath $p -AclObject $a; ` : '') +
-    (checks ? `$checks=ConvertFrom-Json $env:TRELLO_PRIVATE_CHECKS; foreach($check in $checks){$p=$check.file; ${verify}}; ` : verify) + `exit 0 } catch { exit 22 }`;
+    (checks ? `$checks=ConvertFrom-Json $env:TRELLO_PRIVATE_CHECKS; ${migrate ? migration : ''} foreach($check in $checks){$p=$check.file; ${verify}}; ` : verify) + `exit 0 } catch { exit 22 }`;
   const systemRoot = Object.entries(env).find(([k]) => k.toLowerCase() === 'systemroot')?.[1];
   if (!systemRoot || !path.win32.isAbsolute(systemRoot)) fail('STORE_PERMISSION_CHECK');
   try {
@@ -79,8 +83,38 @@ function security(file, create = false, directory = false, {budget} = {}) {
     budget?.check();
   } catch (e) { if (e instanceof TrelloError) throw e; fail('STORE_PERMISSION_CHECK'); }
 }
+// Metadata only. Shared ancestors are verified, never migrated. All private
+// records are checked together so a denied/linked sibling prevents any repair.
+function privateChecks(home) {
+  const dir=path.join(homePath(home),'.customizations','trello'),checks=[];
+  safePath(dir);
+  if(stat(dir)) {
+    if(!stat(dir).isDirectory())fail('STORE_UNSAFE_PATH');
+    checks.push({file:dir,allowInherited:false});
+    for(const name of fs.readdirSync(dir)) {
+      const file=path.join(dir,name),s=stat(file);safePath(file);
+      if(!s?.isFile()||s.nlink!==1)fail('STORE_UNSAFE_PATH');
+      checks.push({file,allowInherited:false});
+    }
+  }
+  const user=path.resolve(os.homedir()),within=!path.relative(user,dir).startsWith('..')&&!path.isAbsolute(path.relative(user,dir));
+  const boundary=within?user:path.dirname(homePath(home));
+  for(let p=path.dirname(dir);p!==boundary;p=path.dirname(p)) {
+    if(stat(p)) {if(!stat(p).isDirectory())fail('STORE_UNSAFE_PATH');checks.push({file:p,allowInherited:true});}
+    if(path.dirname(p)===p)break;
+  }
+  return checks;
+}
+function preparePrivateStore(home,{budget}={}) {
+  budget?.check();
+  const checks=privateChecks(home),dir=path.join(homePath(home),'.customizations','trello');
+  const checked=checks.some(check=>check.file===dir)?stat(dir):null;
+  budget?.check();
+  if(process.platform==='win32'&&checks.length)windowsSecurity(checks[0].file,false,false,{checks,migrate:true,budget});
+  return checked;
+}
 class Store {
-  constructor(home, options = {}) { this.home = homePath(home); this.dir = path.join(this.home, '.customizations', 'trello'); this.security = options.security || security; this.beforeCommit = options.beforeCommit || (() => {}); }
+  constructor(home, options = {}) { this.home = homePath(home); this.dir = path.join(this.home, '.customizations', 'trello'); this.security = options.security || security; this.prepare = options.security ? null : preparePrivateStore; this.beforeCommit = options.beforeCommit || (() => {}); }
   // A per-invocation view avoids changing a caller's store or caching authority.
   withBudget(budget) { return Object.assign(Object.create(this), {budget}); }
   secure(file, create = false, directory = false) {
@@ -92,12 +126,21 @@ class Store {
   directory(create = false) {
     try {
       this.budget?.check(); safePath(this.dir);
+      const checked=this.prepare?.(this.home,{budget:this.budget});let created=false;
       if (!stat(this.dir)) {
         if (!create) fail('STORE_MISSING');
-        fs.mkdirSync(this.dir, {recursive: true, mode: 0o700}); this.secure(this.dir, true, true);
+        // Protect only directories we just created, while still empty. An
+        // elevated token may otherwise make their owner Administrators rather
+        // than the current user SID. Existing ancestors are never repaired.
+        const createMissing = dir => {if(stat(dir))return;createMissing(path.dirname(dir));fs.mkdirSync(dir,{mode:0o700});this.secure(dir,true,true);};
+        createMissing(this.dir);created=true;
       }
-      if (!stat(this.dir)?.isDirectory()) fail('STORE_UNSAFE_PATH');
-      this.secure(this.dir, false, true);
+      const current=stat(this.dir);
+      if (!current?.isDirectory()) fail('STORE_UNSAFE_PATH');
+      // The same directory invocation's Windows batch already verified this
+      // directory (or creation did). Do not spawn a duplicate ACL subprocess.
+      const verified=process.platform==='win32'&&this.prepare&&(created||checked&&checked.dev===current.dev&&checked.ino===current.ino);
+      if(!verified)this.secure(this.dir, false, true);
     } catch (e) { storageError(e); }
   }
   read(name, optional = false) {
@@ -164,4 +207,4 @@ function protectedInput(file) {
   security(file);
   try { return fs.readFileSync(file, 'utf8'); } catch (e) { storageError(e); }
 }
-module.exports = {Store, homePath, validate, id, object, exact, safePath, security, protectedInput, windowsSecurity, aclEnvironment};
+module.exports = {Store, homePath, validate, id, object, exact, safePath, security, protectedInput, windowsSecurity, aclEnvironment, privateChecks, preparePrivateStore};

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';import {build} from '../tools/build.mjs';
 import {protectFixtureDirectories,inspect,powershell,restoreDacl} from './support/trello-windows-acl.mjs';
 const require=createRequire(import.meta.url),service=require('../src/services/private-actions/trello-transport.cjs'),worker=require('../src/services/private-actions/trello-core-bootstrap.cjs'),installer=require('../src/services/private-actions/trello-install.cjs');
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-core-lifecycle-')),home=path.join(root,'desktop'),remote=path.join(root,'remote'),userHome=path.join(root,'remote-user'),bin=path.join(root,'bin');
-const {Store}=require('../src/plugins/trello/credentials.cjs'),storeOptions={security:()=>{}},store=new Store(remote,storeOptions);
+const {Store,security}=require('../src/plugins/trello/credentials.cjs'),storeOptions={security(file,create,directory,options){if(create)security(file,true,directory,options);}}, store=new Store(remote,storeOptions);
 const key='FAKE_CORE_LIFECYCLE_KEY',token='FAKE_CORE_LIFECYCLE_TOKEN',A='a'.repeat(24),machine={name:'pc2',id:'fake-core',session:'default',target:'fixture-host',state:'connected'};
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex'),user=os.userInfo();
 const binding={id:machine.id,session:machine.session,principal:hash([user.username,user.uid,os.homedir()]),home:hash(path.resolve(remote))},proof='d'.repeat(64),execution={home:remote,user:user.username,uid:user.uid,userHome:os.homedir()};
@@ -30,7 +30,7 @@ try{
   const dir=path.join(remote,'.customizations/runtime/lib'),original=inspect(dir).sddl;
   const journals=path.join(remote,'.customizations/trello-runtime-backups'),before=fs.readdirSync(journals);
   try{
-   powershell("$a=[Security.AccessControl.DirectorySecurity]::new();$a.SetSecurityDescriptorSddlForm((Get-Acl -LiteralPath $env:TRELLO_PRIVATE_PATH).Sddl,[Security.AccessControl.AccessControlSections]::Access);$a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new('S-1-1-0'),'FullControl','Allow'));[IO.Directory]::SetAccessControl($env:TRELLO_PRIVATE_PATH,$a)",dir);
+   powershell("$a=[Security.AccessControl.DirectorySecurity]::new();$a.SetSecurityDescriptorSddlForm((Get-Acl -LiteralPath $env:TRELLO_PRIVATE_PATH).Sddl,[Security.AccessControl.AccessControlSections]::Access);$a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new('S-1-1-0'),'WriteData','Deny'));[IO.Directory]::SetAccessControl($env:TRELLO_PRIVATE_PATH,$a)",dir);
    const unsafe=inspect(dir).sddl,refused=await call({action:'runtime.install'});
    assert.equal(refused.ok,false);assert.equal(refused.error.code,'RUNTIME_CONFLICT');
    assert.equal(inspect(dir).sddl,unsafe);assert.deepEqual(fs.readdirSync(journals),before);

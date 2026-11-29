@@ -81,7 +81,7 @@ try {
 const {Store,security}=require(${JSON.stringify(require.resolve('./credentials.cjs'))});
 const {execute}=require(${JSON.stringify(require.resolve('./cli.cjs'))});
 const owner=require(${JSON.stringify(require.resolve('./owner.cjs'))});
-(async()=>{const home=process.argv[2],store=new Store(home);fs.mkdirSync(home,{recursive:true});
+(async()=>{const home=process.argv[2],store=new Store(home);fs.mkdirSync(home,{recursive:true});security(home,true,true);
 const input=path.join(home,'private-input.json');fs.writeFileSync(input,JSON.stringify(${JSON.stringify(credentials)}));security(input,true);
 assert.equal((await execute(['--home',home,'setup','--input',input])).result.ok,true);
 assert.equal((await execute(['--home',home,'policy','allow',${JSON.stringify(A)}])).result.ok,true);
@@ -89,10 +89,12 @@ assert.equal((await execute(['--home',home,'status'])).result.data.configured,tr
 assert.equal((await owner.execute({action:'status'},{store})).data.configured,true);
 assert.equal(store.read('credentials').token,${JSON.stringify(credentials.token)});
 require('node:child_process').execFileSync('icacls.exe',[store.file('credentials'),'/grant','*S-1-1-0:R'],{stdio:'ignore',windowsHide:true});
-assert.equal((await execute(['--home',home,'status'])).result.error.code,'STORE_PERMISSIONS');console.log('PS7_OK');})().catch(()=>process.exitCode=1);`);
+assert.equal((await execute(['--home',home,'status'])).result.data.configured,true);
+require('node:child_process').execFileSync('icacls.exe',[store.file('credentials'),'/deny','*S-1-1-0:(WD)'],{stdio:'ignore',windowsHide:true});
+try{assert.equal((await execute(['--home',home,'status'])).result.error.code,'STORE_PERMISSIONS');}finally{require('node:child_process').execFileSync('icacls.exe',[store.file('credentials'),'/remove:d','*S-1-1-0'],{stdio:'ignore',windowsHide:true});}console.log('PS7_OK');})().catch(()=>process.exitCode=1);`);
       const quote = s => "'"+s.replaceAll("'", "''")+"'";
       const result = cp.spawnSync('pwsh', ['-NoProfile','-NonInteractive','-Command', `& ${quote(process.execPath)} ${quote(script)} ${quote(home)}; exit $LASTEXITCODE`], {encoding:'utf8',timeout:180000,windowsHide:true});
-      assert.equal(result.status, 0, 'Fake PS7 setup/read/status/owner/unsafe-ACL regression'); assert.match(result.stdout, /PS7_OK/);
+      assert.equal(result.status, 0, 'Fake PS7 setup/read/status/owner/legacy-migration/deny regression'); assert.match(result.stdout, /PS7_OK/);
     } else console.log('SKIP: actual PS7 unavailable; injected polluted-environment regression remains mandatory');
   }
 } finally { f.cleanup(); }

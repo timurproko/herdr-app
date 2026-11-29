@@ -19,6 +19,7 @@ assert.equal(config.files['lib/trello/cli.cjs'],'src/plugins/trello/cli.cjs');
 assert.ok(!Object.keys(config.files).some(k=>/trello\/(?:credentials|policy|cooldown)\.json$/.test(k)));
 assert.ok(guide.includes('No real-board or real-token'));
 const {helpTopic}=require('../src/plugins/trello/help.cjs');
-for(const term of ['current user SID','protected inheritance','effective user FullControl','no\ndeny ACEs','without automatic repair'])assert.ok(helpTopic('setup').includes(term),term);
+for(const term of ['current user SID','protected inheritance','effective user FullControl','no\ndeny ACEs','Eligible user-owned inherited/broad Trello ACLs are tightened automatically before','Foreign owners, deny ACEs, links and unsafe shared ancestors refuse without repair.'])assert.ok(helpTopic('setup').includes(term),term);
+assert.doesNotMatch(helpTopic('setup'),/Unsafe existing ACLs refuse without automatic repair/);
 assert.ok(helpTopic('setup').includes('An administrator/elevated SSH login is refused before credentials are sent.'));
 console.log('PASS: Trello owner guidance, official token/revocation references, finite operation catalog and non-payload private stores');

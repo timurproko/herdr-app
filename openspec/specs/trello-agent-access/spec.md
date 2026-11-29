@@ -27,8 +27,9 @@ Setup SHALL accept an API key and user token through protected headless input or
 - **AND** replacement requires explicit headless rotation or confirmed Settings removal followed by a new save, never silently overwriting malformed or unrelated files
 
 #### Scenario: Unsafe store
-- **WHEN** credential storage is linked, inside a source checkout, permissive to other ordinary users or otherwise unverifiable
-- **THEN** setup and data commands refuse without weakening protections or seeking another credential store
+- **WHEN** credential storage is linked, inside a source checkout, foreign-owned, contains deny ACEs or cannot be safely verified and protected
+- **THEN** setup and data commands refuse without reading or writing secrets, weakening protections or seeking another credential store
+- **AND** eligible current-user-owned Windows legacy ACLs are tightened before secret access rather than treated as an unrecoverable setup failure
 
 #### Scenario: Authentication choice
 - **WHEN** an authorized data command sends a request
@@ -271,12 +272,12 @@ Trello Settings SHALL bind status, runtime installation and every account/board 
 - **AND** it neither claims rollback nor replays the operation or changes transport to retry
 
 ### Requirement: Verifiable Windows storage checks
-Windows private-store checks SHALL fail closed and use ACL tooling independent of the caller's PowerShell module path. Private directories and records SHALL be owned by the current user SID, have protected inheritance and an explicit effective user FullControl grant, contain no deny ACEs and grant access only to that user, SYSTEM or Administrators. Unsafe existing ACLs SHALL be refused without repair; caller state SHALL remain unchanged.
+Windows private storage SHALL require current-user SID ownership, protected inheritance, effective explicit user FullControl, no deny ACEs and no ordinary-user grants. Verified user-owned legacy grants SHALL be tightened automatically before secret access. Foreign ownership, deny ACEs, unsafe chains, reparse points and hard links SHALL refuse without repair or secret access. SYSTEM and Administrators remain trusted. ACL tooling SHALL be independent of the caller's PowerShell module path.
 
 #### Scenario: PowerShell 7 inherited environment
 - **WHEN** the CLI or owner worker reads valid protected fake setup from a PowerShell 7 process
 - **THEN** the legacy PowerShell ACL child uses its own module discovery rather than inherited case-insensitive PSModulePath entries, without mutating the caller's environment
-- **AND** valid setup reads succeed while wrong-owner and overbroad ACL stores remain refused
+- **AND** valid setup reads succeed while wrong-owner storage remains refused and eligible user-owned legacy ACLs are tightened first
 
 #### Scenario: Permission tooling fails
 - **WHEN** the ACL executable, security module or permission query cannot run or exceeds its deadline
@@ -288,9 +289,15 @@ Windows private-store checks SHALL fail closed and use ACL tooling independent o
 - **AND** permissions and authority remain execution-host-local, without dependence on another computer being online
 
 #### Scenario: Unsafe existing private ACL
-- **WHEN** existing storage has a wrong owner, unprotected inheritance, insufficient or inherit-only user rights, a deny ACE or a grant outside the trusted principals
-- **THEN** private access refuses without rewriting bytes, repairing that ACL or selecting another store
-- **AND** existing link, checkout and deadline refusals remain enforced
+- **WHEN** existing storage has a wrong owner, deny ACE, reparse point, hard link or unsafe path chain
+- **THEN** private access refuses without reading or rewriting secrets, repairing that ACL or selecting another store
+- **AND** existing checkout and deadline refusals remain enforced
+
+#### Scenario: User-owned legacy storage
+- **WHEN** the complete relevant path chain is safe and existing current-user-owned private storage has only inherited or broader-than-needed grants
+- **THEN** permissions are tightened in place to protected inheritance with explicit effective current-user FullControl and no untrusted grants before secret contents are accessed
+- **AND** content, owner, credentials, board grants and write authority remain unchanged
+- **AND** the same migration applies on the selected execution machine without copying desktop setup
 
 ### Requirement: Secret-free actionable diagnostics
 CLI and Settings SHALL distinguish missing setup, malformed schema/JSON, unsafe paths, checkout-local storage, wrong owner/permissions, failed permission tooling, busy storage, filesystem IO, disabled integration, invalid public authority and internal failures. Public messages SHALL use fixed safe categories, never raw subprocess/provider exceptions or private paths.
@@ -596,7 +603,7 @@ After explicit setup, the installed remote CLI SHALL use that host's protected c
 - **AND** a fresh explicit application is required; reconnect alone does not replay a write grant
 
 ### Requirement: Protected Trello installation output
-On Windows, Trello-only installation and owned launcher transactions SHALL apply the private-store owner and ACL rules to new output directories, runtime/help, launchers, ownership records, locks, replacements and journals/backups. Content and later-edit safeguards SHALL remain enforced. Unsafe existing target ACLs SHALL be refused, not repaired, even for matching owned bytes.
+On Windows, Trello-only installation and owned launcher transactions SHALL protect output directories, runtime/help, launchers, records, locks, replacements and backups. Eligible user-owned legacy ACLs SHALL migrate automatically. Foreign ownership, deny ACEs, links, unsafe chains, content conflicts and later edits SHALL remain refused without repair. Shared ancestors SHALL remain unchanged and require verified safe access.
 
 #### Scenario: Install, update and rollback
 - **WHEN** a normal user installs, updates or rolls back a disposable Trello-only runtime and its owned launchers
@@ -604,11 +611,35 @@ On Windows, Trello-only installation and owned launcher transactions SHALL apply
 - **AND** private account/policy bytes are not deployment payloads and remain unchanged
 
 #### Scenario: Unsafe target or shared ancestor
-- **WHEN** an existing target fails the protected ACL, ownership, link or content checks
-- **THEN** installation refuses before publishing its runtime transaction or backup and does not repair the target
+- **WHEN** an existing target or shared ancestor fails ownership, deny, link, path-chain or content checks
+- **THEN** the Trello operation refuses before publishing its runtime transaction or backup and does not repair the refused portion
 - **AND** shared existing ancestor directories retain their ACLs and inheritance but require verified current-user ownership and trusted effective access
 
 #### Scenario: No implied legacy migration or elevated support
-- **WHEN** a full customization installation predates these Trello-only output checks
-- **THEN** its earlier runtime files are not assumed to satisfy the stricter checks and unsafe targets require explicit local inspection
+- **WHEN** a full customization installation predates these Trello-only output checks and its owned outputs have only eligible user-owned legacy ACLs
+- **THEN** the normal execution user can update those outputs after automatic tightening and complete strict verification
 - **AND** normal-token regression success neither changes elevated-SSH refusal nor claims an elevated-writer/non-elevated-reader lifecycle result
+
+### Requirement: Optional Trello storage cannot block customization updates
+A full customization update SHALL complete when only Trello storage is unsafe or unverifiable. The refused Trello portion SHALL remain untouched with no secret access, and the result SHALL report a Trello skip rather than failure of the whole installation. Unrelated ownership and deployment conflicts SHALL remain failures.
+
+#### Scenario: Legacy user-owned Windows installation
+- **WHEN** a full update encounters only eligible user-owned inherited or broad Trello ACLs
+- **THEN** automatic migration makes the relevant Trello storage strict and the full update succeeds without manual permission commands
+
+#### Scenario: Refused optional Trello portion
+- **WHEN** Trello storage has foreign ownership, deny ACEs, reparse points, hard links, an unsafe path chain or unverifiable permissions while unrelated deployment is valid
+- **THEN** the full update succeeds and reports that Trello was skipped
+- **AND** the refused Trello portion's contents, ownership, ACLs and links remain unchanged and secrets are neither read nor written
+
+### Requirement: Plain update and Trello skip feedback
+Settings update failure and optional Trello skip feedback SHALL be short, plain and actionable. It SHALL NOT append a rollback paragraph or log path. Detailed log locations SHALL remain available in private logs without exposing secrets.
+
+#### Scenario: Trello skipped during update
+- **WHEN** the application update succeeds but optional Trello storage cannot safely be used
+- **THEN** one short line identifies the skipped Trello setup and directs the owner to inspect its ownership or permissions locally
+- **AND** Settings does not label the whole update failed or claim Trello is ready
+
+#### Scenario: Unrelated installation failure
+- **WHEN** another installation error legitimately fails the update
+- **THEN** Settings shows a concise failure without the Recovery or Log paragraph and detailed diagnostics remain logged

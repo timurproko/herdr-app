@@ -8,8 +8,9 @@ import { syncPreferences } from '../tools/runtime/preferences.mjs';
 import { deployAll } from '../tools/deploy-all.mjs';
 import { fixture, clean as cleanRunFixtures } from './support/deploy-all.mjs';
 const require = createRequire(import.meta.url), worker = require('../src/services/updates/update-worker.cjs');
-fs.mkdirSync(path.resolve('.artifacts'), { recursive: true });
-const base = fs.mkdtempSync(path.resolve('.artifacts/update-check-'));
+const scratch = process.env.RUNNER_TEMP || path.resolve('.artifacts');
+fs.mkdirSync(scratch, { recursive: true });
+const base = fs.mkdtempSync(path.join(scratch,'update-check-'));
 try {
   const home = path.join(base, 'home'), p = worker.files(home);
   assert.equal(fs.existsSync(home), false); worker.inspect(home); assert.equal(fs.existsSync(home), false);
@@ -141,7 +142,7 @@ try {
   row = customizationRowState({ ...current, job: { state: 'unknown' }, locked: true });
   assert.match(row.description, /outcome unknown.*fixture/); assert.equal(row.action, 'check');
   row = customizationRowState({ ...current, job: { state: 'failed', error: 'fixture conflict', finished: clock } });
-  assert.match(row.description, /fixture conflict.*documented rollback.*fixture/); assert.equal(row.action, 'check');
+  assert.match(row.description, /^Update failed: fixture conflict\.$/); assert.equal(row.action, 'check');
   row = customizationRowState({ ...current, partial: true }); assert.match(row.description, /some machines skipped or failed.*fixture/);
   row = customizationRowState({ ...current, job: { state: 'complete', finished: clock + 1 } }); assert.equal(row.description, 'Updated. Check now.');
   assert.equal(CUSTOMIZATION_LABEL, 'herdr-custom');
@@ -188,7 +189,7 @@ try {
     if (['failed', 'unknown'].includes(state)) {
       const initial = customizationRowState(projected);
       assert.equal(initial.action, 'check', `${title}: no retry before a fresh check`);
-      assert.match(initial.description, state === 'failed' ? /Update failed:.*documented rollback/ : /Update outcome unknown: deployment timed out/, title);
+      assert.match(initial.description, state === 'failed' ? /^Update failed: deployment failed: fixture refused install\.$/ : /Update outcome unknown: deployment timed out/, title);
     }
     // A successful main check must not erase a failed/unknown deployment. For a
     // definite failure only, a fresh check can permit an explicit retry while
@@ -199,7 +200,7 @@ try {
     const row = customizationRowState(projected, { now: result.at + 100 });
     if (['success', 'offline', 'desktop'].includes(state)) { assert.match(row.description, /^Up to date\. Checked at \d\d:\d\d\.$/, title); assert.equal(row.action, state === 'offline' ? 'launch' : 'check', title); }
     if (state === 'partial') { assert.match(row.description, /Desktop updated; some machines skipped or failed/, title); assert.equal(row.action, 'check', title); }
-    if (state === 'failed') { assert.match(row.description, /Update failed: deployment failed: fixture refused install\. Recovery: documented rollback\./, title); assert.equal(row.action, 'launch', title); }
+    if (state === 'failed') { assert.match(row.description, /^Update failed: deployment failed: fixture refused install\.$/, title); assert.equal(row.action, 'launch', title); }
     if (state === 'unknown') {
       assert.match(row.description, /Update outcome unknown: deployment timed out/, title); assert.equal(row.action, 'check', title);
       assert.equal(snapshot.check.available, true, title);
@@ -213,7 +214,8 @@ try {
         worker.atomic(p.result, result);
       }
     }
-    if (!['success', 'offline', 'desktop'].includes(state)) assert.ok(row.description.includes(snapshot.details.path), title);
+    if (state==='failed') assert.ok(!row.description.includes(snapshot.details.path),title);
+    else if (!['success', 'offline', 'desktop'].includes(state)) assert.ok(row.description.includes(snapshot.details.path), title);
     else { assert.equal(updateAvailable(projected), false, title); assert.ok(!row.description.includes(snapshot.details.path), title); }
     if (source === 'cli') {
       worker.atomic(p.status, { token: 'old-settings', state: 'complete', started: 0, finished: 1 });

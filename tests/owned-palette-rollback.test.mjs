@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import cp from 'node:child_process';
 import {build} from '../tools/build.mjs';
 import {deploy} from '../tools/deploy.mjs';
@@ -11,7 +12,9 @@ import {framePatch,inspectFramePatch} from '../tools/runtime/frame-patch.mjs';
 import {inspectPaletteState,installPalettePolicy} from '../tools/runtime/palette-policy.mjs';
 import {reconcileBinding} from '../src/features/palette/binding.js';
 import {seedPaletteSdk,mockPaletteExecutable} from './support/palette-host.mjs';
-const {output}=build(),scratch=path.resolve(process.env.HERDR_TEST_OUTPUT_ROOT??'.artifacts');
+// Protected public Trello rollback follows the real install boundary: no Git
+// checkout homes, even when CI redirects its generic temp into .artifacts.
+const {output}=build(),scratch=path.resolve(process.env.HERDR_TEST_OUTPUT_ROOT||process.env.RUNNER_TEMP||os.tmpdir());
 fs.mkdirSync(scratch,{recursive:true});
 const temp=fs.mkdtempSync(path.join(scratch,'palette-rollback-')),restoreHost=mockPaletteExecutable(temp);
 const put=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,value);};
