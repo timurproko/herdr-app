@@ -34,6 +34,9 @@ const BREATHE_MS = 2400;
 const LINE_FADE_MS = 140;
 // The panel's 1px border plus this padding matches Spaces' 8px outer gutter.
 const LIST_INSET = 7;
+// Halve the complete stage-to-row gap (row inset + old half-slot padding),
+// without moving the row's robot target or any shared header consumer.
+const STAGE_TRAILING_PADDING = (TRAILING.slot/2 - trailingInset(U.insetControl,LIST_INSET))/2;
 const TEXT_CACHE_LIMIT = 512;
 const STAGE_CONTROL_OFFSET = 50; // 6px inset + title/byline and their gaps.
 function find(node, id) { return node?.id === id ? node : (node?.children ?? []).map(c => find(c, id)).find(Boolean); }
@@ -1405,12 +1408,12 @@ export default class Changes extends View {
           .child(div().flex_none().whitespace_nowrap().underline().child(pr.checks.label));
       }}] : []),
       ...(pr.review ? [{kind:'review', measureKey:`${pr.review}\0${this.stageBoxWidth()}`,  scopedTooltip:true, render:(_short, probe) => this.verdictChip(t,pr,groupId('review',probe),presentation.review,!ghost&&!probe,probe)}] : []),
-      ...(labels.length ? [{kind:'labels', trailing:true, scopedTooltip:Boolean(stage), tooltip:labelNames, omitted:presentation.omittedLabels, measureKey:`${presentation.labelKey}\0${this.stageBoxWidth()}`,  render:(_short, probe, tooltip) => h_flex().id(groupId('labels', probe)).min_w(0).pr(TRAILING.slot/2).gap(4).items_center().justify_end().overflow_hidden()
+      ...(labels.length ? [{kind:'labels', trailing:true, scopedTooltip:Boolean(stage), tooltip:labelNames, omitted:presentation.omittedLabels, measureKey:`${presentation.labelKey}\0${this.stageBoxWidth()}`,  render:(_short, probe, tooltip) => h_flex().id(groupId('labels', probe)).min_w(0).pr(stage?STAGE_TRAILING_PADDING:TRAILING.slot/2).gap(4).items_center().justify_end().overflow_hidden()
         .children(labels.map((label,index)=>label.stage?this.stageChip(t,pr,!ghost&&!probe,probe,stage):this.labelPill(t,label,`${groupId('label',probe)}-${index}`)
           .when(Boolean(stage&&!probe&&tooltip),el=>el.tooltip(stage.round>99?`${stage.label.name}\n${tooltip}`:tooltip))))}] : []),
     ], ['review', 'labels']);
     // Targets end on the shared rail; half-slot label-group padding puts
-    // the stage's right edge on that rail's icon centre instead.
+    // unmanaged label edge on its icon centre. Stages use the local half-gap.
     return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(trailingInset(U.insetControl,LIST_INSET)).py(6).gap(U.gap).items_start().rounded(U.radius)
       .when(!ghost, el => el.cursor_pointer().role('button').accessibility_label(presentation.accessibility)
         .hover(s => s.bg(t.hover)).on_click(() => this.openPull(pr))

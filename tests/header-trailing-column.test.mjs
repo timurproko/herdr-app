@@ -28,7 +28,7 @@ async function git(ui,zoom,coordinator){
  near(centre(geometry.get(pin))-centre(geometry.get(refresh)),(24+ui.TRAILING.gap)*zoom,'Refresh/Pin spacing');
  const header=find(tree,coordinator?'task-repo-header-owner/repo':'repo-header-owner/repo')??nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('task-repo-header-'));
  assert.ok(header,'Actual repository header mounted');near(centre(geometry.get(header.kids.at(-1))),axis,'Repository chevron centre');
- for(const pr of rows)near(right(geometry.get(find(tree,`pr-stage-${pr.key??pr.number}`))),axis,'Stage right edge equals icon centre');
+ for(const pr of rows){const id=pr.key??pr.number,row=geometry.get(find(tree,`pr-${id}`)),stage=geometry.get(find(tree,`pr-stage-${id}`));near(right(row)-right(stage),(ui.trailingInset(ui.U.insetControl,7)+ui.TRAILING.slot/2)/2*zoom,'Stage alone derives half the former complete trailing gap');}
  return axis;
 }
 async function otherSurfaces(ui,zoom,compact,folded){

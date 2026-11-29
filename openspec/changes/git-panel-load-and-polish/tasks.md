@@ -21,6 +21,6 @@
 
 ## 4. Stage chips use half the trailing row gap without moving headers
 
-- [ ] 4.1 Establish the full-renderer baseline stage-to-row-edge gap and halve it using one local Git-row derivation; retain common measured chip width, title reservation policy and 18px/74px geometry with stage-box/right-edge regressions.
-- [ ] 4.2 Cover ordinary, coordinator, pinned and ghost rows at 100% and 130% zoom and verify header icons and fallback robot targets stay fixed; record exactly which unmanaged-label strip consumers also use the changed padding.
-- [ ] 4.3 Update the affected README/architecture/testing alignment descriptions, run only targeted stage/right-edge/shared-header geometry tests, and record remaining native visual-proof limitations without claiming synthetic tests prove pixels; commit and push the final outcome in the same draft PR.
+- [x] 4.1 Establish the full-renderer baseline stage-to-row-edge gap and halve it using one local Git-row derivation; retain common measured chip width, title reservation policy and 18px/74px geometry with stage-box/right-edge regressions.
+- [x] 4.2 Cover ordinary, coordinator, pinned and ghost rows at 100% and 130% zoom and verify header icons and fallback robot targets stay fixed; record exactly which unmanaged-label strip consumers also use the changed padding.
+- [x] 4.3 Update the affected README/architecture/testing alignment descriptions, run only targeted stage/right-edge/shared-header geometry tests, and record remaining native visual-proof limitations without claiming synthetic tests prove pixels; commit and push the final outcome in the same draft PR.

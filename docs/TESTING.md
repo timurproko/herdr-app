@@ -211,9 +211,17 @@ builders. Original render-budget and agent-link assertions remain unchanged.
 
 ## Shared header trailing-column geometry
 
+`node --experimental-vm-modules tests/git-stage-trailing-gap.test.mjs` proves the
+full-panel 13px-to-6.5px stage gap in 72 ordinary/coordinator/pinned/ghost cases at
+100%/130% and 280/390/480px widths. It also asserts unchanged common chip widths,
+74px rows and header axes. Stage-bearing strips move their preceding unmanaged
+pills with them; unmanaged-only strip alignment retains its existing guards in
+`git-right-edge`. This is deterministic render-tree geometry, not native pixel proof.
+
 `node --experimental-vm-modules tests/header-trailing-column.test.mjs` mounts the
 actual UI helpers and complete ordinary/coordinator Git panel at 100%/130%. It
-compares Close/bulk/repository icon centres with stage right edges, and mounts
+compares unchanged Close/bulk/repository icon centres and the stage's derived
+half-gap exception, and mounts
 actual Files, Spaces/Agents (compact/expanded, folded/open), terminal/agent/Start/file
 pane variants, workspace brand and shared modal headers. It mutates only TRAILING's
 inset/gap and proves each named consumer follows without changing its hit size. `git-right-edge` and `git-row-geometry` retain independent

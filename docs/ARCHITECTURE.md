@@ -641,7 +641,12 @@ hover, focus, Enter/Space and pointer handling without PR-link fallback.
 Only the shortened Changes verdict adds its full Changes requested tooltip/accessibility. Missing/ended/disconnected targets are dim and inert. The original
 single-element verdict projection keeps its row element count and fixed height.
 Stage boxes share one fixed native width from Build, Review, Approved and Build
-2–99 plus 6px side padding, at 18px height. One panel-level intrinsic probe is keyed
+2–99 plus 6px side padding, at 18px height. `STAGE_TRAILING_PADDING` in Git's
+`main.js` derives half the old complete row-edge gap without changing shared
+`TRAILING`: at current values, 5.5px strip padding plus the unchanged 1px row inset
+is 6.5px instead of 13px. Unmanaged labels preceding a stage share that reduced
+strip; unmanaged-only strips keep their former icon-axis edge. Ordinary, pinned,
+coordinator and ghost rows share this derivation; header/robot axes never move. One panel-level intrinsic probe is keyed
 by interface font/style and zoom; no displayed verdict, giant round or allocated
 container can enlarge the common width. Rare longer rounds measure the existing
 caption element inside its clipped fixed parent for an overflow-only tooltip,

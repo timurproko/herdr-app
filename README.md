@@ -587,7 +587,10 @@ spacing. Managed stages use one tight plain-text chip on the bottom-right checks
 Only a live unlabelled agent reserves a 24px title-line robot target; absent agents
 reserve nothing. Git header Close, bulk disclosure, repository chevrons and
 fallback robot glyphs share one centre line, 20 logical pixels from the panel's
-inner right edge. Stage/label groups end on that same axis. One shared definition
+inner right edge. Unmanaged-only label groups end on that same axis. Stage-bearing
+strips instead use half their previous row-edge gap: 6.5 logical pixels instead of
+13, including the unchanged 1px row inset. Chip width is unchanged. This Git-row-only
+exception does not move header icons or fallback robots. One shared definition
 owns the 24px trailing slot, 8px slot-right inset and 4px adjacent-tool gap; the
 panel border and nested list gutters are compensated, not copied per row.
 Git and Spaces highlights still sit 8 logical pixels inside their panel/sidebar
@@ -600,8 +603,9 @@ naturally from the left: **number · author · opened 4 hours ago**, with consta
 gaps and unused space at the end. The metadata line keeps **tasks · checks · review
 decision** naturally on the left, while assigned GitHub label pills form one
 right-aligned group in their existing order, with no dot before it. The trailing
-pill ends on the shared trailing icon-centre axis, independently of the title's
-fallback-robot reservation. Free space is between the left run and pills,
+pill ends on the shared trailing icon-centre axis for unmanaged-only strips;
+a stage-bearing strip uses the reduced row-edge gap instead, independently of the
+title's fallback-robot reservation. Free space is between the left run and pills,
 so changing or missing task/check values never move that right edge. Without labels,
 there is no right-hand placeholder or reservation. Full task and time wording
 stays visible while its whole line fits, including around 390px panel width. Only
