@@ -31,7 +31,8 @@ export function resetTypes(entry) {
 export function resetChoiceLabel(name) {
   const words=typeof name==='string'?name.replace(/_/g,' ').replace(/\s+/g,' ').trim().toLowerCase():'';
   const known={'full reset':'Full reset','limit reset':'Limit reset','fable reset':'Fable reset',
-    'overage included reset':'Included overage reset','included overage reset':'Included overage reset'};
+    // The provider's overage-included grants name the Fable weekly limit.
+    'overage included reset':'Fable reset','included overage reset':'Fable reset'};
   return Object.hasOwn(known,words)?known[words]:(words?words[0].toUpperCase()+words.slice(1):'Reset');
 }
 export function resetChoiceGroups(reports) {

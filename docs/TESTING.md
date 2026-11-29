@@ -50,9 +50,13 @@ Warm event pagination continues using the depth-preserving path.
 
 ## Usage automatic-reset Settings presentation
 
-`node tests/usage-reset-model.test.mjs` covers readable known reset labels and
-underscore-free sentence-case fallback without changing report facts, consent keys
-or applicability. `node --experimental-vm-modules tests/usage-settings-layout.test.mjs`
+`node tests/usage-reset-model.test.mjs` covers the verified Fable reset alias and
+underscore-free sentence-case fallback without changing report facts, literal consent
+keys, saved selections or applicability. After `npm run build`,
+`node dist/scripts/usage-summary.test.mjs` compares dialog names and accessible reset
+actions with Settings choices for known/unknown names and single/multiple credits
+on local/remote machines, retaining the existing row geometry.
+`node --experimental-vm-modules tests/usage-settings-layout.test.mjs`
 loads the real generic renderer and exact Plugins `disclosure()` wrapper with inert
 native elements. It covers ordinary switch-row parity, off/on-collapsed/on-expanded
 states, shared header/panel/measurement geometry, independent provider/machine folds,
@@ -60,7 +64,8 @@ off/on memory, hidden disabled checkbox Tab targets, native checkbox callbacks,
 stale-context refusals and independent pointer/Enter/Space switch and group actions.
 It also checks the real `fieldRow()` account layout, stacked right-side checkboxes,
 100%/130% title/trailing anchors including long email, selected-type summaries,
-duplicate grants, unchecked new types and one/both empty or unavailable providers.
+duplicate grants, unchecked new types, the Fable reset alias and one/both empty or
+unavailable providers.
 These are synthetic structural/event checks, not native pixels or a screen-reader
 session. Existing `usage-plugin.test.mjs` and `usage-auto-reset.test.mjs` remain the
 focused lifecycle and spending-safety fixtures (use the same VM flag).

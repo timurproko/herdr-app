@@ -123,6 +123,7 @@ assert.equal(find(withNeighbours,'row-Before').attrs.border_b[0],1);
 assert.equal(find(withNeighbours,'row-After').attrs.border_b,undefined);
 // Approved account layout: the actual fieldRow helper, never nested labels or offset clones.
 toggleGroup('claude');tree=render();
+assert.match(words(tree),/Fable reset/);assert.doesNotMatch(words(tree),/Overage_included|Included overage/);
 for(const provider of ['claude','codex']){
  const group=find(tree,blockId(provider));
  const summary=find(tree,`${blockId(provider)}-status-rail`);
@@ -136,7 +137,7 @@ for(const provider of ['claude','codex']){
   assert.equal(row.kids[1].kids[0],options,'Checkboxes belong to this row’s normal trailing widget');
   assert.equal(checks(options).length,2,'Several credits share one type checkbox');
   assert.deepEqual(checks(options).map(n=>n.attrs.accessibility_label[0]),[
-   `${accountId}@example.test, Full reset`,`${accountId}@example.test, Included overage reset`,
+   `${accountId}@example.test, Full reset`,`${accountId}@example.test, Fable reset`,
   ]);
  }
 }

@@ -2343,9 +2343,15 @@ Settings Usage SHALL offer an ordinary Automatic reset toggle row, off by defaul
 
 #### Scenario: Readable reset names
 - **WHEN** reset inventory includes known or unfamiliar reset types
-- **THEN** known types have readable labels, including Included overage reset instead of Overage_included reset
+- **THEN** the Usage dialog and Usage settings display identical readable type names from a shared presentation policy
+- **AND** the Claude reset whose provider field is seven_day_overage_included is displayed as Fable reset, matching the verified Fable weekly limit, while Full reset remains Full reset
 - **AND** unfamiliar type names replace underscores with spaces and use sentence case rather than exposing raw identifiers
 - **AND** presentation changes do not change consent identity, applicability or eligibility
+
+#### Scenario: Existing selections survive naming corrections
+- **WHEN** a saved selected reset type receives a corrected readable display name
+- **THEN** its existing machine-local selection remains selected under the same account and semantic reset identity
+- **AND** reset coverage, spending eligibility, timing and unknown-type authority remain unchanged
 
 #### Scenario: Off disclosure state
 - **WHEN** Automatic reset is off
