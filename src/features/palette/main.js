@@ -42,7 +42,7 @@ export default class Palette extends View{
         if(raw){const seed=JSON.parse(raw);if(seed.version===1&&shared(HISTORY_KEY)==null){this.recent=recentIds(seed.recent);setShared(HISTORY_KEY,this.recent);}}
       }catch{this.catalogError='Legacy history could not be read';}
       try{
-        const result=await exec('node',[`${home}/.customizations/runtime/scripts/palette-manifests.mjs`,home],{on:null,timeout:15000});
+        const result=await exec('node',[`${home}/.customizations/runtime/scripts/palette-manifests.mjs`,home],{on:null,timeout:15000,read:true,current:()=>!this.closed,sleep:ms=>cx.sleep(ms)});
         if(this.closed)return;
         if(result.code!==0)throw Error('Mod palette metadata is unavailable');
         const value=JSON.parse(result.stdout);if(value.ok!==true||!Array.isArray(value.entries))throw Error('Invalid mod palette metadata');

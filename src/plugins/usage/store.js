@@ -229,12 +229,19 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
       const source=await readTextFile(`${appHome()}/mods/custom-usage/bridge.cjs`);
       if(!source) throw Error('The usage bridge is missing. Reinstall the skin.');
       if(!usageEnabled() || generation()!==epoch || !preferences(machine).enabled)return;
-      const reply=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({refresh:force,reportId:sourceId?undefined:reportId,sourceId:sourceId??undefined,hold,reuse:[...reuse.keys()]})],{on:machine??null,timeout:120000});
+      const reply=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({refresh:force,reportId:sourceId?undefined:reportId,sourceId:sourceId??undefined,hold,reuse:[...reuse.keys()]})],{on:machine??null,timeout:120000,read:true,current:()=>usageEnabled()&&generation()===epoch&&cache(machine).request===request&&preferences(machine).enabled,sleep:ms=>cx.sleep(ms)});
       if(reply.code!==0) throw Error('Usage requires Node on the selected machine. Its agents and daemons were not restarted.');
       result=JSON.parse(reply.stdout);
       if(result.error) throw Error(result.error);
       if(!Array.isArray(result.reports)) throw Error('Unsupported usage response.');
-    } catch(e) { result={error:String(e.message??e)}; }
+    } catch(e) {
+      if(e?.obsolete){
+        const current=cache(machine);
+        if(generation()===epoch&&current.request===request){setShared(key(machine,'cache'),{...current,loading:false,request:null});cx.notify();}
+        return;
+      }
+      result={error:String(e.message??e)};
+    }
     const current=cache(machine);
     if(!usageEnabled() || generation()!==epoch || current.request!==request || !preferences(machine).enabled) return;
     // checkedAt is this app's clock at the real fetch; a failed account keeps

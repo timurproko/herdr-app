@@ -11,7 +11,7 @@ async function request(owner, action, force = false, invalidate = false, authori
   const expiredLaunch = pending && Number.isFinite(pending.deadline) && pending.deadline < Date.now()
     ? { started: pending.started, deadline: pending.deadline, ticket: pending.ticket, previousToken: pending.previousToken } : null;
   const reply = await exec('node', [`${appHome()}/mods/${owner.customUpdateMod}/update-worker.cjs`, JSON.stringify({ action, home: appHome(), force, invalidate,
-    ...(expiredLaunch ? { expiredLaunch } : {}), ...(['retry', 'recover'].includes(action) ? authorization : {}) })], { on: null, timeout: 22000 });
+    ...(expiredLaunch ? { expiredLaunch } : {}), ...(['retry', 'recover'].includes(action) ? authorization : {}) })], { on: null, timeout: 22000, read:['status','check'].includes(action), current:()=>!owner.customUpdateClosed });
   let value;
   try { value = JSON.parse(reply.stdout); } catch { throw Error('Update status unavailable. Check now.'); }
   if (reply.code !== 0 || value.error) throw Error(value.error || 'Update status unavailable. Check now.');
@@ -77,6 +77,7 @@ export function refreshCustomizationUpdates(owner, cx, action = 'status', force 
       const completed = customizationRowState(customizationUpdateSnapshot());
       checkedCurrent = completed.current && completed.enabled;
     } catch (error) {
+      if(error?.obsolete)return;
       if (owner.customUpdateChrome) {
         owner.customAutoFailures = Math.min(4, (owner.customAutoFailures || 0) + 1);
         owner.customAutoRetry = Date.now() + Math.min(1800000, Math.min(1800000, 300000 * 2 ** (owner.customAutoFailures - 1)) * (0.9 + Math.random() * 0.2));

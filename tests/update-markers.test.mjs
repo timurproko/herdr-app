@@ -49,6 +49,7 @@ const realFiles = {
   './plugins-update-model.js': 'src/shared/plugins-update-model.js',
   './plugins-operations.js': 'src/shared/plugins-operations.js',
   './settings-requests.js': 'src/shared/settings-requests.js',
+  './exec-admission.js': 'src/integration/herdr/exec-admission.js',
   './customization-update-model.js': 'src/shared/customization-update-model.js',
   './customization-update-row.js': 'src/features/settings/customization-update-row.js',
   './update-check-feedback.js': 'src/features/settings/update-check-feedback.js',

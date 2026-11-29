@@ -1,15 +1,8 @@
-// Settings-only admission. Other panels keep their own lifecycle/read budgets.
-// Herdr Core v0.1.22 exec.rs: MAX_RUNNING=16; Slot::take refuses before spawn.
-const capacityMessage = text => /^16 execs are running already$/.test(String(text ?? '').trim());
-export function executionCapacityRefusal(result) {
-  // Only an outer RPC error is evidence that the command never started. A
-  // child's stderr (including quoted lookalikes) is never replay permission.
-  for (const text of [result?.stdout, result?.stderr]) {
-    let reply; try { reply = JSON.parse(text); } catch { continue; }
-    if (reply?.error?.kind === 'unavailable' && capacityMessage(reply.error.message)) return true;
-  }
-  return false;
-}
+// Group-level Settings admission remains separate from shared native admission.
+// Native exec/hc results have already passed the common guard; this predicate
+// also serves legacy outer-transport queues, never child output replay.
+import {executionCapacityRefusal} from './exec-admission.js';
+export {executionCapacityRefusal};
 const obsolete = () => Object.assign(new Error('Obsolete Settings request.'), {obsolete:true});
 export function requestQueue(limit) {
   const waiting = [], active = new Set();

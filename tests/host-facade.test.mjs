@@ -11,7 +11,8 @@ const api={
 };
 const native=new vm.SyntheticModule(Object.keys(api),function(){for(const[k,v]of Object.entries(api))this.setExport(k,v);},{context,identifier:'herdr'});
 const cache=new Map();function moduleFor(file){if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file});cache.set(file,m);return m;}
-const host=moduleFor(path.join(dir,'host.js'));await host.link((name,ref)=>name==='herdr'?native:moduleFor(path.resolve(path.dirname(ref.identifier),name)));await host.evaluate();const h=host.namespace;
+const kit=new vm.SyntheticModule(['View'],function(){this.setExport('View',class {constructor(){this.init?.(null,{sleep:()=>{throw Error('Unexpected clock use');}});}});},{context});
+const host=moduleFor(path.join(dir,'host.js'));await host.link((name,ref)=>name==='herdr'?native:name==='gpui-kit'?kit:moduleFor(path.resolve(path.dirname(ref.identifier),name)));await host.evaluate();const h=host.namespace;
 assert.equal(h.checking(),true,'Native eager-check guard is exposed without changing its shape');
 assert.ok(HOST_CONTRACT.reviewedVersions.includes('0.1.16'));assert.ok(hostProfile('0.1.16'));assert.equal(hostProfile('0.1.17'),null,'Review is explicit, not a future-version wildcard');
 assert.equal(h.hostVersion(),null,'Transient startup metadata is not treated as a version');reportedVersion='0.1.14';assert.equal(h.hostVersion(),'0.1.14','A later ready version is detected and cached');

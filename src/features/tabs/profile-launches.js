@@ -75,6 +75,7 @@ export function startProfileLaunches(owner, cx) {
         state('done');
       } catch (e) {
         state('failed');
+        if(e?.obsolete)return;
         notify({ title: job.role ? `Could not start ${job.name || 'profile'} as crew coordinator` : `Could not open ${job.name || 'profile'}`, body: e?.message || 'Profile startup failed.', level: 'error' });
       } finally { owner.profileLaunches.delete(job.token); }
     });

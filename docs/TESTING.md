@@ -1,5 +1,56 @@
 # Testing the repository split
 
+## Shared exec admission and quiet capacity recovery
+
+Run the focused fixtures with `node --experimental-vm-modules tests/exec-admission.test.mjs`,
+`tests/exec-read-lifecycle.test.mjs` and `tests/exec-capacity.test.mjs` (the same Node flags
+for each). They use fake native promises, clocks and a shared App-model store, never
+Core, credentials or live sessions. The admission fixture loads independent real
+facade graphs with different policy-local session stores and proves one eight-token
+budget, including implicit remote SDK reads and hc's declared timeout allowance.
+It covers FIFO, captured routes, finite timeouts, replacement/aborted owners, lease
+expiry, exact-token late cleanup, metadata privacy and all normal mod packaging.
+
+The lifecycle fixture joins equivalent reads while preserving independent current
+subscribers, never deduplicates actions and exercises the real Git repository reader's
+queued-current guard. The capacity fixture covers native thrown and outer RPC
+refusals, 100/200/400/800/1600/2000ms backoff, recovery without another event, short
+shared-throttled action notices, no action replay, real error preservation and
+quoted/base64 child-output exclusions. Actual Git root/page/targeted coordinator
+controllers keep warm rows/counts/pins/paging or cold pending; a real Settings folder
+reader likewise retains confirmed content until silent recovery. Successful user data
+that quotes the diagnostic is not treated as a host failure.
+
+Related targeted fixtures remain `git-quiet-collapsed.test.mjs`,
+`git-association-recovery.test.mjs`, `files-refresh-policy.test.mjs`,
+`crew-project-list-wait.test.mjs`, `settings-request-queue.test.mjs`,
+`settings-queue-presentation.test.mjs`, `usage-plugin.test.mjs` and
+`update-markers.test.mjs`. Rebuild customization output before built Files fixtures.
+The request-queue test adapter uses the packaged-style loader so Settings and the
+facade import the same classification source rather than duplicate predicates.
+
+`tests/exec-cancellation.test.mjs` uses real Files/Git owners over the admission helper
+to cover collapse during queued/dispatched reads, cached-folder rereads, typed singleton
+and multi-folder cancellation, successful siblings beside a folded failure and genuine
+permission errors. Git cases include hidden entry, hiding before task execution, root
+admission, root completion and queued branch follow-up, plus showing again without a
+stuck latch. `tests/exec-cancellation-callers.test.mjs` checks that Crew/fleet, private
+actions, prerequisite checks and Trello preserve cancellation identity, while profile
+catalogs, the folder picker and Usage retain quiet cached state without fallback IO.
+Real permission/transport failures retain normal diagnostics. Run both with the same
+`node --experimental-vm-modules` prefix. The refresh-control fixture now uses shown Git
+and settles its first page explicitly; hidden cold root IO is no longer an assumption.
+The packaged `tests/git-location.test.mjs` fixture likewise supplies a genuinely shown
+layout while isolating automatic page discovery/passive inventory from its explicit
+cwd, footer and page scenarios. It asserts that built main.js matches current source,
+so stale output cannot hide an admission regression. Rebuild before running it; hidden
+root/follow-up refusal remains covered by `exec-cancellation.test.mjs`.
+
+These are synthetic regression proofs, not native pixels or a hard process limit.
+A native exec may outlive its timeout-plus-fifteen-second lease. Eight slots of
+headroom and silent read backoff are the accepted best-effort mitigation; upstream
+cancellation with completion acknowledgement remains a follow-up.
+
 ## Silent Start close
 
 `node --experimental-vm-modules tests/close-space.test.mjs` covers direct helpers

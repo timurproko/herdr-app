@@ -19,7 +19,7 @@ export class ClaudeAccount {
     const source=await readTextFile(`${appHome()}/mods/custom-workspace-status/session-account.cjs`);
     if (!source) throw Error('The Claude account worker is missing. Reinstall Custom.');
     const request={action,terminal:opening.address.split('/').at(-1),session:opening.session,scope:opening.control?'isolated':'shared',current:opening.current,...extra};
-    const result=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify(request)],{on:opening.machine??null,timeout:action==='switch'&&!opening.control?120000:15000});
+    const result=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify(request)],{on:opening.machine??null,timeout:action==='switch'&&!opening.control?120000:15000,read:action==='list',current:()=>this.opening===opening});
     let value;try {value=JSON.parse(result.stdout);}catch {throw Error('Cannot reach the Claude account helper. Node and hc are required on that machine.');}
     if(result.code!==0 || value.error) throw Error(value.error??'Cannot access the Claude session.');
     return value;
@@ -48,7 +48,7 @@ export class ClaudeAccount {
           this.index=Math.max(0,keep>=0?keep:this.rows.findIndex(row=>same(row,opening.current)));
         }
       }
-      catch(error) {if(this.request===request){this.error=String(error.message);if(this.awaitingRows){this.awaitingRows=false;this.opened=true;}}}
+      catch(error) {if(!error?.obsolete&&this.request===request){this.error=String(error.message);if(this.awaitingRows){this.awaitingRows=false;this.opened=true;}}}
       finally {cx.notify();}
     });
   }
@@ -70,7 +70,7 @@ export class ClaudeAccount {
           pending.waiting=false;pending.since=Date.now();pending.sharedApplied=result.applied==='shared';
         }
       }
-      catch(error) {if(this.pending===pending){this.pending=null;notify({title:'Could not switch Claude account',body:String(error.message),level:'error'});}}
+      catch(error) {if(this.pending===pending){this.pending=null;if(!error?.obsolete)notify({title:'Could not switch Claude account',body:String(error.message),level:'error'});}}
       finally {cx.notify();}
     });
   }

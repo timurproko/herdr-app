@@ -32,7 +32,7 @@ export function build(root = project) {
   for(const dest of compressed)if(!entries.has(dest.toLowerCase()))throw Error(`Missing compressed Node worker: ${dest}`);
   // Each GPUI mod is self-contained. These integration files are deliberate
   // build-injected dependencies; feature code still imports only local ./ files.
-  for (const name of ['identity.js', 'terminal-labels.js', 'compatibility.js', 'host.js']) {
+  for (const name of ['identity.js', 'terminal-labels.js', 'compatibility.js', 'host.js', 'exec-admission.js', 'exec-clock.js']) {
     const source=`src/integration/herdr/${name}`, bytes=fs.readFileSync(path.join(root,source));
     for (const dest of [`lib/${name}`, ...(name==='compatibility.js'?['scripts/compatibility.js']:[]), ...config.features.map(f=>`mods/${f.mod}/${name}`)]) entries.set(dest.toLowerCase(),{dest,source,bytes});
   }

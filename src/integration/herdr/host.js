@@ -2,6 +2,8 @@
 // Features import this file, never `herdr` directly. Keep wrappers deliberately thin.
 import * as native from 'herdr';
 import { apiCandidates, nativeCommand, normalizeList, normalizeObject } from './compatibility.js';
+import { createExecAdmission } from './exec-admission.js';
+import { execSleep } from './exec-clock.js';
 
 let version;
 export function hostVersion() {
@@ -24,14 +26,30 @@ const call = (name, args) => method(name)(...args);
 // Resolve capability aliases without invoking commands or side effects.
 export function requireHostCapabilities(names) { for (const name of names) method(name); }
 
-export const exec = (...args) => call('exec', args);
-export const hc = (...args) => call('hc', args);
+const admitExec=createExecAdmission({read:key=>call('shared',[key]),write:(key,value)=>call('setShared',[key,value]),sleep:execSleep,
+  onBusy:()=>{try{call('notify',[{title:'App is busy',body:'Try again shortly.',level:'warning'}]);}catch{}}});
+export const exec = (command,args=[],options={}) => admitExec(([name,argv],nativeOptions)=>call('exec',[name,argv,nativeOptions]),[command,[...args]],options);
+// Use the same native exec path for hc, including its bundled-binary lookup.
+// Unlike native hc's fixed 30s wrapper, allow a declared Core exec timeout plus
+// delivery margin so a normal 60s project read is not routinely abandoned at 30s.
+export const hc = (args,options={}) => {
+  const index=args.indexOf('--timeout'),seconds=index>=0?Number(args[index+1]):0;
+  const timeout=seconds>0&&Number.isFinite(seconds)?Math.min(600000,seconds*1000+5000):30000;
+  return admitExec(([argv],nativeOptions)=>call('exec',['hc',argv,nativeOptions]),[[...args]],{read:['read','get','ls'].includes(args[0]) || args[0]==='machine'&&args[1]==='ls',...options,timeout});
+};
 export const home = (...args) => call('home', args);
 export const appHome = (...args) => call('appHome', args);
 export const checking = (...args) => call('checking', args);
-export const readTextFile = (...args) => call('readTextFile', args);
+export const readTextFile = (path,options={}) => options.on
+  ? admitExec(([file],nativeOptions)=>call('readTextFile',[file,{on:nativeOptions.on}]),[path],{...options,read:true,key:'api:readTextFile',timeout:30000})
+  : call('readTextFile',[path,...(Object.keys(options).length?[options]:[])]);
 export const writeTextFile = (...args) => call('writeTextFile', args);
-export const knownAgents = (...args) => call('knownAgents', args);
+// These SDK reads can internally use Core exec too. Their remote transport has
+// the native 30s default; include it so implicit reads cannot evade the budget.
+export const knownAgents = (...args) => {
+  const options=args[0]??{},nativeArgs=args.length?[{...(options.on!==undefined?{on:options.on}:{})}]:[];
+  return admitExec(([captured])=>call('knownAgents',captured),[nativeArgs],{...options,read:true,key:'api:knownAgents',timeout:30000});
+};
 export const playSound = (...args) => call('playSound', args);
 export const run = (...args) => {
   if (args.length) args[0] = nativeCommand(args[0], hostVersion());

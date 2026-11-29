@@ -94,7 +94,7 @@ export class GitReads {
       if(!current())throw obsoleteRead('request-retired',this.now());
       this.recordDiagnostic(diagnostic,'reading');
       const admitted=state.version??0;let result;
-      try{result=await run();}catch(error){if(rateRefusal(error))throw this.refusal(error,repository,options);throw error;}
+      try{result=await run(current);}catch(error){if(rateRefusal(error))throw this.refusal(error,repository,options);throw error;}
       if(rateRefusal(result))throw this.refusal(result,repository,options);
       if((state.version??0)===admitted && result?.code===0 && !result.signal && !result.timed_out && !result.timedOut) {state.until=0;state.episode=false;}
       return result;
@@ -122,8 +122,9 @@ export function rateRefusal(result) {
 }
 export function repositoryRead(exec, args, repository, options = {}) {
   if(args[0]==='api' && (typeof repository!=='string' || repository.trim()!==repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split('/').some(p=>p==='.'||p==='..')))throw Error('Invalid GitHub repository');
-  const {current,manual,credentialScope,skipList,generation,fresh,...native}=options;
-  return gitReads(exec).read(args,repository,options,()=>{
+  const {current,manual,credentialScope,skipList,generation,fresh,...transport}=options;
+  return gitReads(exec).read(args,repository,options,active=>{
+    const native={...transport,read:true,current:active,coalesce:!fresh};
     if(args[0]!=='api')return exec('gh',args,native);
     return exec('node',['-e',GH_REPOSITORY_ENV,repository,JSON.stringify(args),String(Math.max(1,Math.min(native.timeout??30000,30000)-1000))],native);
   });

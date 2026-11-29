@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {formsHarness,words} from './support/plugin-forms.mjs';
-import {requestQueue} from '../src/shared/settings-requests.js';
+import {requestQueue} from './support/request-queue.mjs';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const cap={capability:'project-kinds',version:1,listJson:true,setKind:true,explicitHome:true,expectedPath:true,kinds:['workflow','plain','gate']};
 const ran=(stdout,code=0,timedOut=false)=>({code:0,stdout:JSON.stringify({code,timed_out:timedOut,stdout:Buffer.from(typeof stdout==='string'?stdout:JSON.stringify(stdout)).toString('base64'),stderr:''})});

@@ -62,7 +62,7 @@ export class AgentLinks {
     const live=()=>this.enabled() && current() && this.repositories.get(key)===cached;
     // Effective Git routing is local IO, not a GitHub read. Include gh's
     // default-remote marker (also from inherited config), not just remote URLs.
-    const config=await exec('git',['config','--get-regexp','^(remote\\..*\\.(url|pushurl|gh-resolved)|branch\\..*\\.(remote|merge))$'],{cwd:target.cwd,on:target.on,timeout:15000}).catch(()=>null);
+    const config=await exec('git',['config','--get-regexp','^(remote\\..*\\.(url|pushurl|gh-resolved)|branch\\..*\\.(remote|merge))$'],{cwd:target.cwd,on:target.on,timeout:15000,read:true,current:live}).catch(()=>null);
     if(!live())return null;
     const fingerprint=config && [0,1].includes(config.code) && !config.signal && !config.timed_out ? config.stdout : null;
     if(fingerprint!=null && cached?.fingerprint===fingerprint)return cached.repo;
@@ -152,7 +152,7 @@ export class AgentLinks {
           if (!this.enabled() || !admit(target.address) || !liveTarget()) return;
           let number = target.number;
           if (repo && ['a1','claude-code'].includes(target.app)) {
-            const screen = await hc(['read',target.address,'--json','--lines','0']).catch(() => null);
+            const screen = await hc(['read',target.address,'--json','--lines','0'],{read:true,current:()=>this.enabled()&&admit(target.address)&&this.pending.get(target.address)===request&&liveTarget(),sleep:ms=>cx.sleep(ms)}).catch(() => null);
             number = (screen?.code === 0 ? agentPullNumber(screen.stdout, target.app) : null) ?? number;
           }
           if (!this.enabled() || !admit(target.address) || this.pending.get(target.address) !== request || !liveTarget()) return;
@@ -176,7 +176,7 @@ export class AgentLinks {
     if(target.crewPr)return live() && target.crewPr.repo===repoKey(repo) && target.crewPr.number===pr.number;
     let number=target.number;
     if(['a1','claude-code'].includes(target.app)) {
-      const screen=await hc(['read',target.address,'--json','--lines','0']);
+      const screen=await hc(['read',target.address,'--json','--lines','0'],{read:true,current:live});
       if(!live()||screen.code!==0)return false;
       number=agentPullNumber(screen.stdout,target.app)??number;
     }

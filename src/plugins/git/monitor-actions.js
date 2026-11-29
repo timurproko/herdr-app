@@ -16,7 +16,7 @@ export function monitorConfig(cx,enabled=active(cx)){
     mergedEnabled:cx.setting('mergedEnabled')===true,mergedTemplate:cx.setting('mergedMessage')};
 }
 export async function controlMonitor(action,on,config,history){
-  const result=await exec('node',[pluginFile('git','monitor-control.cjs'),JSON.stringify({action,on,config,history})],{timeout:150000});
+  const result=await exec('node',[pluginFile('git','monitor-control.cjs'),JSON.stringify({action,on,config,history})],{timeout:150000,read:action==='status'});
   let reply;try{reply=JSON.parse(result.stdout);}catch{throw Error('Background CI setup did not acknowledge. Check the machine before retrying.');}
   if(!reply.ok||result.code!==0)throw Error(reply.error||'Background CI setup could not reach a machine.');return reply;
 }

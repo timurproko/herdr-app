@@ -71,6 +71,7 @@ The build deliberately injects these integration files into every mod:
 - `compatibility.js` — reviewed version/API/command profiles.
 - `identity.js` — stable Custom identity.
 - `terminal-labels.js` — current namespaced working-directory/home reports.
+- `exec-admission.js` / `exec-clock.js` — shared soft execution admission and public task-clock waiting.
 
 Do not manually duplicate those files in feature folders.
 
@@ -122,6 +123,57 @@ npm run check:host-api
 
 Temporary diagnostic mods also receive the same facade through
 `tools/temporary-mod.mjs`.
+
+The facade shares eight soft exec reservations through the public App model, not
+policy-local sessionStorage. Every dispatch has a finite native timeout (30 seconds by
+default, capped at ten minutes); accounting expires fifteen seconds later if an owner
+cannot settle. FIFO tickets also expire if their task stops renewing them. The
+[native exec lifecycle audit](EXECUTION-CAPACITY-AUDIT.md) explains why native work may
+rarely outlive these leases: eight-slot headroom is mitigation, not completion proof.
+Only opaque token/expiry metadata lives in `custom.exec.admission`; commands, paths,
+credentials, outputs and replay payloads never do. Existing preference allowlists do
+not export this scheduler state. Build and temporary-mod packaging include the helper.
+
+`exec(command,args,{read:true,current,done,signal,sleep,coalesce,key,...native})`
+opts a verified read into queuing/coalescing and quiet capacity retries. The metadata is
+consumed by the facade; native receives only cwd, on and its finite timeout. `current`
+is rechecked before dispatch and publication. Matching current reads share a flight
+within their mod graph; route, cwd, payload, timeout and optional key must match.
+`coalesce:false` preserves a deliberately fresh read. Independent mod graphs still
+share the App reservation budget. hc's safe read/get/ls and machine-ls verbs use read
+semantics; hc exec requires explicit classification from its read-only caller. hc uses
+native exec's bundled binary lookup with the declared Core timeout plus five seconds
+for delivery (still capped at ten minutes), avoiding its old fixed-30-second wrapper
+cutting short normal 60-second reads. Remote readTextFile and knownAgents also enter
+the shared budget because those native APIs can internally start Core execs.
+
+Git page/targeted/aggregate reads forward their effective surviving-subscriber guard;
+root, branch, footer, notice and action-time identity reads carry captured generations.
+Files batched listings/marks, Settings folder browsers, Crew checks/fleet/project lists,
+Usage collection, profile catalogs, status branches, palette metadata and update status
+use the same read contract. Existing domain controllers keep their single-flight and
+one-catch-up rules; no scheduler wake may admit a collapsed Git group. Profile catalogs
+remain machine-scoped services, not disposable popup reads. Confirmed recycle, launch,
+setup, reset, access-policy and native-management operations remain non-coalesced
+actions: identical commands never imply permission to replay them. Retiring an owner
+stops queued reads and follow-ups, not its already-dispatched native process.
+Cancellation keeps its `obsolete` marker through batch/domain adapters; owners discard
+it before formatting errors, trying fallbacks or publishing a failed check. A Files
+child fold can cancel demand while the parent machine/folder context is still current,
+so that context check alone is insufficient. Batched sibling successes still publish;
+failures for collapsed children do not. Git root and branch admission both require the
+panel to remain shown, and even pre-dispatch cancellation retires the root busy latch.
+
+The same helper classifies native pre-start capacity refusals and outer unavailable
+RPC envelopes. Reads stay pending with 100ms exponential delays capped at two seconds;
+no panel sees that exception or loses last-good content. One shared cooldown prevents
+independent copies from retrying in lockstep. Superseded demand stops retrying. Git's
+footer deadline runs only during dispatched work, not while waiting for admission.
+Actions never replay, including proven pre-start refusals: they get **App is busy.
+Try again shortly.** and a shared five-second-throttled notification. Quoted/encoded
+child failures are sanitized but never prove retry permission; real non-capacity
+failures remain actionable. Successful user data is not rewritten just because a PR
+title happens to quote the diagnostic. No raw diagnostic is saved in the scheduler.
 
 Herdr 0.1.16's public SDK, commands and stock provenance are reviewed in
 [the compatibility record](HERDR-0.1.16-REVIEW.md). The separate tab-move document review below also permits App 0.1.16; neither
