@@ -78,6 +78,13 @@ remain in the same targeted synthetic suite. No terminal is actually closed.
 
 ## Start creation bridge
 
+`node --experimental-vm-modules tests/space-creation-dispatch.test.mjs` joins actual
+Spaces header/empty-row/compact handlers, the shared request adapter, Tabs' existing
+native command pump and guarded Start creation with **independent per-mod storage**.
+It covers local/pc2 empty and populated targets, one-time delivery, cross-mod swap
+protection, unavailable machine/receiver, queue saturation, dispatch/storage failure
+and restart no-replay. These synthetic fixtures start no native processes.
+
 `node --experimental-vm-modules tests/space-creation.test.mjs` executes the real
 request queue, adapter and lifecycle against queued host snapshots on local/remote
 Windows/Linux/macOS fixtures, with/without an existing space. Its pinned native

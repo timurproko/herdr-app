@@ -1505,9 +1505,14 @@ old sole-Start header cannot escalate after a split appears, and an old split
 header cannot become space-close after its sibling disappears. A Start tab alongside
 work never grants whole-space close: retention keeps it, or only that Start tab
 closes. Other mod panes and mixed Start/terminal splits remain protected.
-`shared/space-actions.js` captures ordinary new-space machine/folder requests into
-sessionStorage, never durable shared values. Mounted Tabs services them through
-one isolated `features/tabs/space-creation.js` bridge: fixed CMD `/d /q` or POSIX
+`shared/space-actions.js` captures ordinary new-space machine/folder requests in
+transient native mod commands to Tabs' existing command receiver. Session storage
+is policy-local and cannot deliver between mods. Only opaque expiring admission,
+receiver-generation and swap-protection tokens enter public shared state; payloads
+stay in native messages and the receiver's local session queue, never durable jobs.
+Unavailable controls, duplicate requests and admission failures show short reasons.
+Mounted Tabs services them through one isolated `features/tabs/space-creation.js`
+bridge, maintained by its existing lifecycle rather than render: fixed CMD `/d /q` or POSIX
 `/bin/sh -c 'unset ENV BASH_ENV; exec /bin/sh -i'`, focus false, unique initial-tab
 marker, acknowledged Start creation, then confirmed close of only the captured
 sole-shell tab. It rechecks exact machine, pane, terminal and shell identity and

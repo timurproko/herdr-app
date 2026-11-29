@@ -132,8 +132,9 @@ export function reconcileSpaceStarts() {
   }
   return issues;
 }
-export function startSpaceLifecycle(owner, cx) {
+export function startSpaceLifecycle(owner, cx, onTick = () => {}) {
   const tick = () => {
+    onTick();
     if (Date.now() < (owner.spaceRetryAt ?? 0)) return;
     try {
       for (const issue of reconcileSpaceStarts()) notify({ title: 'Empty space could not be prepared', body: issue.message, level: 'error' });
