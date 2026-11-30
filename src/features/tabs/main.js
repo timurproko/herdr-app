@@ -1,7 +1,7 @@
 // Custom skin: presentation-only clone of Herdr App 0.1.13's tabs.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { U, slot, itemHover, interactionFill, subtleActionFill, iconButton, spinner, inlineRename, INLINE_RENAME } from "./ui.js";
+import { U, trailingInset, slot, itemHover, interactionFill, subtleActionFill, iconButton, spinner, inlineRename, INLINE_RENAME } from "./ui.js";
 import { spaces, panes, run, openOverlay, theme, window, layout, settings } from "./host.js";
 import { fileIconAsset } from './file-icons.js';
 import { programIcon } from './program-icon.js';
@@ -146,7 +146,7 @@ export default class Tabs extends View {
     // Native welcome preferences do not own independently enabled plugins.
     const enabled = sidebarPanels();
     const explorerToggle = panelToggle(t,{enabled:!drag.active});
-    return drag.surface(h_flex().id("tabs-bar").relative().size_full().min_w(0).px(U.gutter).pl(lightsPadding).gap(4).items_center().bg(t.chrome).border_b(1).border_color(t.border),
+    return drag.surface(h_flex().id("tabs-bar").relative().size_full().min_w(0).px(U.gutter).pl(lightsPadding).pr(trailingInset(U.control)).gap(4).items_center().bg(t.chrome).border_b(1).border_color(t.border),
       {release: (_id, cx) => this.finishDrag(space, cx)})
       .on_scroll_wheel(drag.guard(e => { if (Math.abs(e.delta.y) >= 1) run(e.delta.y > 0 ? "tab.prev" : "tab.next"); }))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(4).overflow_x_scrollbar().children(shown.map(item))
