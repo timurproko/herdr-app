@@ -442,16 +442,17 @@ machine and provider. Off/on preserves those folds, not just consent selections.
 The switch and provider headers are independent Tab targets with Enter/Space
 activation and on/off or expanded/collapsed accessible labels. `disclosure()` accepts
 optional `keyboard`, `label` and `canToggle` inputs; existing callers keep their defaults.
-`groups` returns `[{id,label,groups:[{id,label,options:[{key,label}]}]}]`;
-`selected` returns checked keys. Account rows reuse `fieldRow()`: their email is
-an unindented title at the body's existing left edge; native reset checkboxes stack
-in the row's trailing widget. Each provider uses `disclosure()`'s existing summary
-slot for muted `N selected`, counting distinct displayed checked option keys rather
-than credits or stale consent. Usage returns both Claude/Codex headers even with no
+`groups` returns `[{id,label,groups:[{id,label,options:[{key,label,trailing?}]}]}]`;
+`selected` returns checked keys. Account emails use the body's existing left edge;
+native reset checkboxes stack directly below, indented one shared gutter. Each
+provider uses `disclosure()`'s existing summary slot for muted `N selected`, counting
+distinct known checked options even at zero or unknown availability, not credits. Usage returns both Claude/Codex headers even with no
 accounts: `0 selected` and an empty body, without guessed options or new copy.
 Checkbox accessible names include the account and type. The renderer rechecks machine, toggle, page
 availability, open provider and current account/option membership before calling
-`set`; obsolete headers cannot change another context's fold. Closed measured bodies
+`set`; obsolete headers cannot change another context's fold. Options may supply plain
+`trailing` text: it is muted metadata, right-aligned in the header's status column,
+with the existing shared chevron slot reserved after it, not another action. Closed measured bodies
 keep their checkboxes disabled and out of Tab order. No plugin draws checkbox markup.
 Folding is view-local, not a portable or app-restart preference.
 

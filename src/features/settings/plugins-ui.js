@@ -1075,9 +1075,14 @@ export function pluginPage(owner, t, page) {
             .bg(selected.includes(option.key)?t.solid:'#00000000').flex().items_center().justify_center()
             .when(selected.includes(option.key),e=>e.child(svg(I('check')).size(10).text_color(t.solid_foreground))))
           .child(div().child(option.label));
+        const optionRow=(account,option)=>h_flex().w_full().min_w(0).gap(U.gap).items_center()
+          .child(check(account,option).flex_1().min_w(0))
+          .when(typeof option.trailing==='string',e=>e.child(h_flex().flex_none().gap(U.gap).items_center()
+            .child(div().w(KIT.badge).flex_none().text_right().text_size(U.meta).text_color(t.muted).child(option.trailing))
+            .child(chevronSlot(t,'down').invisible())));
         const count=new Set(group.groups.flatMap(account=>account.options)
           .filter(option=>selected.includes(option.key)).map(option=>option.key)).size;
-        const summary=div().text_size(U.meta).text_color(t.muted).child(`${count} selected`);
+        const summary=div().w_full().text_right().text_size(U.meta).text_color(t.muted).child(`${count} selected`);
         return disclosure(state,t,groupId,group.label,{keyboard:true,summary,
           label:`${group.label}, ${open?'expanded. Collapse':'collapsed. Expand'}`,
           canToggle:()=>Boolean(liveGroup())&&(state.pluginOpen[groupId]===true)===open},
@@ -1085,7 +1090,7 @@ export function pluginPage(owner, t, page) {
             .id(`${id}-account-${account.id}`).w_full().min_w(0).gap(U.descriptionGap)
             .child(div().w_full().min_w(0).whitespace_normal().child(account.label))
             .child(v_flex().id(`${id}-options-${account.id}`).pl(U.gutter).gap(U.gap).items_start()
-              .children(account.options.map(option=>check(account,option)))))));
+              .children(account.options.map(option=>optionRow(account,option)))))));
       };
       return sectionRow(t,v_flex(),{last}).id(`${id}-row`).py(0).pb(M.sectionInset)
         .child(owner.row(t,field.label,field.about,switchControl,true))

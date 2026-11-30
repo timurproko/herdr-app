@@ -442,7 +442,7 @@ export function collapsible(t, { id, title, open, onToggle, chevron: side = "sta
   const arrow = side === "end"
     ? chevronSlot(t, open ? "up" : "down", `${id}-chevron`)
     : svg(`mods/custom-workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(U.smallIcon).flex_none().text_color(t.muted);
-  const header = div().id(`${id}-toggle`).flex().items_center().w_full().h(height).gap(side === "end" ? 8 : 6)
+  const header = div().id(`${id}-toggle`).flex().items_center().w_full().h(height).gap(side === "end" ? U.gap : 6)
     .px(inset).rounded(U.radius).cursor_pointer()
     .hover(e => e.bg(raisedHover(t, open ? panel : on)))
     .role("button").accessibility_label(label ?? `${open ? "Collapse" : "Expand"} ${title}`)

@@ -197,5 +197,27 @@ for(const inventory of [[],saved.map(r=>({...r,report:{status:'error',lastSucces
  }
 }
 reports=saved;
+// Optional trailing counts use the same right edge as the provider summary.
+for(const provider of ['claude','codex'])for(const zoom of [1,1.3]) {
+ appZoom=zoom;
+ const live=report(provider,provider+'-counts');live.checkedAt=Date.now();live.report.resetCredits={available:2,applicable:2};
+ const list=live.report[provider==='claude'?'claudeResets':'codexResets'];
+ list.available=2;list.groups=[{typeId:'full',name:'Full reset',grantId:'one',left:2,usable:true,covers:['weekly']}];
+ reports=[live];let options=resetChoiceGroups(reports)[provider==='claude'?0:1].groups[0].options;
+ settings.get(null).resetSelections=[options[0].key];
+ if(!open(provider))toggleGroup(provider);
+ tree=render();assert.match(words(tree),/2 available/);assert.match(words(find(tree,`${blockId(provider)}-status-rail`)),/1 selected/);
+ const block=find(tree,blockId(provider)),boxes=rowGeometry(block,740,zoom);
+ const count=flatten(block).find(n=>n.kids.includes('2 available'));
+ const selected=flatten(block).find(n=>n.kids.includes('1 selected'));
+ assert.equal(count.attrs.text_size[0],ui.U.meta);assert.equal(count.attrs.text_right.length,0);
+ const a=boxes.get(count),b=boxes.get(selected);assert.equal(a.x+a.width,b.x+b.width,'Count shares summary right edge at both zooms');
+ list.available=0;list.groups=[];list.inventory=[{id:'full',label:'Full reset'}];
+ tree=render();assert.match(words(tree),/0 available/);assert.match(words(find(tree,`${blockId(provider)}-status-rail`)),/1 selected/);
+ assert.equal(checks(tree)[0].attrs.checked[0],true);assert.equal(checks(tree)[0].attrs.disabled[0],false);
+ list.complete=false;tree=render();assert.doesNotMatch(words(tree),/available/,'Unknown count is omitted, row remains');
+ assert.equal(checks(tree).length,1);
+}
+reports=saved;
 assert.equal(prefs().automaticReset,false);assert.deepEqual(prefs().resetSelections,[]);
 console.log('PASS: ordinary switch, composite divider, Plugins disclosure, 100%/130% email-first indented account geometry, summaries, empty providers, machine folds, keyboard and consent guards');

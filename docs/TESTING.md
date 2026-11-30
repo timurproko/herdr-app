@@ -278,6 +278,52 @@ Warm event pagination continues using the depth-preserving path.
 
 ## Usage automatic-reset Settings presentation
 
+`node --experimental-vm-modules tests/usage-reset-inventory.test.mjs` exercises
+exhausted/paused provider metadata, failed versus complete empty lists, stable checked
+and unchecked choices, legacy consent restoration, private inventory through store
+recreation/failure, zero submissions at zero credits and later positive recovery.
+All transport is synthetic; it uses the real collector/model/store, not credentials.
+`node tests/usage-reset-availability.test.mjs` covers distinct 0/1/2 credit totals,
+unknown/stale/partial reads, expiry/cooldown and empty coverage. The Settings layout
+fixture also asserts literal available text, blank unknown counts and unchanged
+selected summaries, matching the native summary/chevron column at 100% and 130%.
+`node --experimental-vm-modules tests/usage-reset-consumers.test.mjs` mounts independent
+production module graphs for the footer, dialog and declared Settings renderer. Fake
+shared-key subscriptions redraw each real tree; local/remote Claude/Codex manual and
+automatic cases cover closed-then-open and already-open dialogs without manual Refresh,
+peer display-only publication, late replies, failure, organization isolation and
+unchanged pins. `USAGE_STORE_FIXTURE` can select an earlier store source for the same
+same-machine cases. The pre-publication store also passes those same-machine cases:
+this rules out a separate dialog cache in the simulated lifecycle, not a native
+Herdr redraw/lifecycle defect. The reported exact native same-machine symptom has
+not been reproduced by this synthetic test; do not describe it as a proven native fix.
+`node --experimental-vm-modules tests/usage-reset-publication-race.test.mjs` covers
+an earlier peer account error completing before the captured successful follow-up,
+and transport-level throw/nonzero/malformed failures both during that follow-up and
+before reset with late completion. It asserts shared failure/last-known treatment,
+no live pending quota, preservation of newer healthy facts and scoped unrelated
+errors, including a peer's already-cached aggregate failure. The rendered-consumer
+fixture also covers all three transport failures with same-machine open/closed
+dialogs, footer placeholders and blank Settings counts. These reproduce failure
+classes that can leave stale values or Refresh-required states until a manual read;
+they do not establish the person's exact native widget-fresh/dialog-stale incident.
+`node --experimental-vm-modules tests/usage-reset-orderings.test.mjs` generates every
+legal ordering of reset start/confirmation, captured account-only read start/result,
+and one source-machine or peer full read start/result, respecting single-flight
+leases. Across local/remote Claude/Codex and success/account-error/throw/nonzero/
+malformed outcomes for both reads, an independent per-account evidence model checks
+all intermediate cache projections and Settings counts. Its 2,200 cases perform
+52,800 live/availability/newer-fact invariant checks: pending/failed accounts are
+never live, older failures cannot hide newer facts, and a scoped success or failure
+cannot revive untouched accounts invalidated by an earlier aggregate failure.
+
+`node tests/architecture.test.mjs` also guards the complete-source compressed Usage
+worker's 20,000-character transport budget.
+`node --experimental-vm-modules tests/exec-cancellation-callers.test.mjs` requires
+cancelled Usage reads to retain
+the original reports array, release only their own lease and preserve replacement
+collectors. Keep these shared-contract tests alongside the feature regressions.
+
 `node tests/usage-reset-model.test.mjs` covers the verified Fable reset alias and
 underscore-free sentence-case fallback without changing report facts, literal consent
 keys, saved selections or applicability. After `npm run build`,

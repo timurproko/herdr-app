@@ -1526,10 +1526,27 @@ The selected report ID still owns feedback; per-account Retry-After and last-suc
 history remain intact. Account selection and pins are not rewritten by refreshing.
 A reset's follow-up is narrower than an ordinary Claude card refresh: it forces
 one authoritative read for the captured machine/report, then publishes through
-the same shared cache consumed by the dialog and mounted sidebar. It waits through
-an existing collector's full 135-second lease rather than dropping the forced
-read after 60 seconds. Other accounts and machine caches are preserved; no quota
-is optimistically set to full. Reset worker reads, results and waiting refresh
+the same shared account publication observed by the dialog, sidebar and Settings,
+including a dialog opened later. It waits through an existing collector's full
+135-second lease rather than dropping the forced read after 60 seconds. Other
+accounts and machine collection leases are preserved; no quota is optimistically
+set to full. A confirmed reset creates a bounded private account revision under
+`custom.usage.reset-publications`. Each cache projects that account's authoritative
+follow-up facts (including known peer copies) without changing account selection;
+peer projections have no `actionRead` spend authority. A private shared read-admission
+sequence orders publications within the reset revision: an earlier peer failure
+cannot defeat a later captured follow-up, and an older completion cannot replace a
+newer admitted reading. Pre-reset replies still fail the revision barrier; unrelated
+successful reports still land. Whole-collector exceptions, nonzero exits and malformed
+responses reconcile as account-scoped failures when a reset is involved. Obsolete
+aggregate failures cannot mask newer confirmed account facts; unrelated failures stay
+scoped and honest. Before a scoped completion clears a prior machine-wide error,
+its invalidation is retained as account-level failures on all untouched reports;
+neither a scoped success nor another failure can revive those accounts without a
+successful read of their own. Pending reset facts are never presented as live quotas. Unknown
+counts remain blank during reconciliation and failure keeps last-known treatment. The shared
+publication is not portable preferences and no consumer-specific/open-only refetch
+or extra timer is introduced. Reset worker reads, results and waiting refresh
 continuations retain their enable generation, so disabling/re-enabling cannot
 revive an old reset's collection. No additional timer or success UI is added.
 The Usage view coordinates one active refresh icon: only the initiating provider or
@@ -1559,6 +1576,28 @@ Consent keys bind provider/account/organization and semantic reset scope. The
 collector preserves explicit cleared-window scope and per-grant eligibility;
 unknown coverage has no automatic authority. The target worker rechecks that
 exact account, scope and grant immediately before an automatic consume action.
+
+Private bounded `resetInventory` in each machine's Usage cache remembers known
+account/type descriptors independently of live grants. The collector retains typed
+exhausted/paused metadata; a confirmed Codex total zero retains its supported Full
+reset choice without another endpoint request. Complete zero and missing/failed
+inventory remain distinct. Settings merges this display memory and valid saved
+consent without retaining old grants or creating action authority. Zero/unmapped
+rows stay selectable and silently dormant; later current grants resume evaluation.
+This supersedes the hide alternative in `usage-reset-dead-checkboxes` (PR #111):
+unknown coverage stays visible, never inferred from a label. Cache/inventory and
+account-scoped consent remain excluded from portable preference export.
+
+Per-type availability sums distinct usable, mapped, unexpired/noncooling grants:
+Claude's `cedar_ember.grants[].resets_left`, or Codex's reset-credit list. A Codex
+total zero establishes zero, not a positive allocation to guessed types. Failed,
+partial/truncated, stale or reset-invalidated readings leave counts blank; complete
+zero is numeric zero. The same strict ten-minute quota TTL, existing minute cadence
+and explicit/post-reset reads supply counts, with no count-specific polling.
+Declarative option `trailing` text uses the existing `KIT.badge` status width and
+shared chevron slot/gap at the right; the selected summary is right-aligned in that
+same column. Native checkboxes, email-first stacks and provider disclosures stay
+unchanged.
 
 `plugins/usage/reset-journal.cjs` is a Node-builtins-only local admission worker.
 It uses exclusive process-owned locks, atomic synced writes and bounded hashed
