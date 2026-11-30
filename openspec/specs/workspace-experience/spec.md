@@ -772,7 +772,7 @@ Customization-owned sidebar and pane header-type rows SHALL derive trailing slot
 #### Scenario: Sidebar and pane headers
 - **WHEN** Spaces and Agents headings show options controls, machine rows show plus/disclosure, connected-space rows show count/disclosure, agent-group rows show count/disclosure, or Custom terminal/agent/Start/file pane headers show their tools
 - **THEN** their rightmost glyph centres have the same inset from their respective panel inner edges
-- **AND** Files and Git header Close, Git bulk disclosure and repository disclosures use that same inset
+- **AND** Files and Git header Close, Git's Open/Closed three-dots options control and repository disclosures use that same inset
 - **AND** the customization-owned workspace brand header and shared modal title rows derive their trailing icon placement from that definition too, while modal body margins and heights remain unchanged
 - **AND** Git stages use a local derived exception that halves the stage-to-row-right-edge gap rather than ending on the icon axis, without moving any header control
 - **AND** adjacent tools and numeric controls derive their placement from the same shared spacing, without changing counts, ordering, actions, hover/focus/busy treatments or hit-target sizes
