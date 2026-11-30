@@ -2328,7 +2328,7 @@ The enabled Crew plugin SHALL contribute its own Crew label toggle to Spaces thr
 - **AND** the current menu projection omits its entry and re-enabling restores the last saved choice without replaying an action
 
 ### Requirement: Machine-scoped automatic reset selection
-Settings Usage SHALL offer an ordinary Automatic reset toggle row, off by default, with no chevron or tinted rounded panel. Its switch alone SHALL show or hide separate standard Plugins-style provider groups below it. Selection SHALL remain machine-local and bound to exact account and reset scope; newly discovered types SHALL remain unchecked. The UI SHALL reuse existing components without extra explanatory messages, buttons or options.
+Settings Usage SHALL offer an off-by-default Automatic reset switch revealing standard provider groups. Selection SHALL remain machine-local and bound to exact account/reset scope, with new types unchecked. Known choices SHALL remain listed regardless of availability. Each type SHALL show known availability as muted N available text in the provider summary column, omitting unknown counts. The UI SHALL reuse existing components without extra messages, buttons or options.
 
 #### Scenario: Initial and per-machine settings
 - **WHEN** the person opens Usage settings on a machine without saved automatic-reset choices
@@ -2340,9 +2340,9 @@ Settings Usage SHALL offer an ordinary Automatic reset toggle row, off by defaul
 - **THEN** Claude and Codex each have a standard collapsible group with a title, right-side selected-type summary and trailing chevron
 - **AND** each account's email appears on its own top-aligned line at the group's left content edge, with its native reset checkboxes directly beneath, indented one step and left-aligned checkbox then label
 - **AND** spacing between accounts is greater than spacing within an account; no account label or checkbox stack is right-aligned or vertically centred against the other
-- **AND** each reported reset type has one checkbox per account, not one per credit
+- **AND** each known reset type has one checkbox per account, not one per credit
 - **AND** a newly reported model reset is unchecked even if Full reset is selected
-- **AND** unknown or unavailable inventory creates no guessed reset types or authority
+- **AND** unknown or unavailable inventory creates no guessed reset types or authority, but cannot erase already-known choices
 
 #### Scenario: Readable reset names
 - **WHEN** reset inventory includes known or unfamiliar reset types
@@ -2382,12 +2382,12 @@ Settings Usage SHALL offer an ordinary Automatic reset toggle row, off by defaul
 
 #### Scenario: Selected-type summary
 - **WHEN** a provider header is displayed
-- **THEN** its existing right-side summary slot shows N selected, counting distinct currently displayed checked reset types across its accounts
-- **AND** duplicate grants and saved selections absent from current inventory do not inflate that count
-- **AND** the summary adds no spending, balance, eligibility or timing information
+- **THEN** its existing right-side summary slot shows N selected, counting distinct checked reset types across its stable known accounts regardless of zero or unknown availability
+- **AND** duplicate grants and malformed or unrecognized saved identities do not inflate that count
+- **AND** the header summary adds no spending, balance, eligibility or timing information
 
 #### Scenario: Provider without accounts
-- **WHEN** Automatic reset is on but a provider has no accounts with reported reset choices
+- **WHEN** Automatic reset is on but a provider has no known accounts or supported reset choices
 - **THEN** its standard group header remains with 0 selected and an independently operable chevron
 - **AND** expansion shows no fabricated account or checkbox rows and no additional explanatory copy
 - **AND** another provider's valid accounts remain usable
@@ -2402,7 +2402,24 @@ Settings Usage SHALL offer an ordinary Automatic reset toggle row, off by defaul
 #### Scenario: Disabled setting and portable preferences
 - **WHEN** the toggle is off, Usage is disabled, or Check usage is off for the machine
 - **THEN** no automatic reset is submitted and saved selections are preserved
-- **AND** account-scoped automatic authorization and spend receipts are not exported as portable preferences
+- **AND** account-scoped automatic authorization, private inventory and spend receipts are not exported as portable preferences
+
+#### Scenario: Exhausted types remain selectable
+- **WHEN** a known account's last reset of a type is consumed or a successful provider read establishes no available resets
+- **THEN** the account and all its known reset-type rows remain listed with their previous checked or unchecked values
+- **AND** the exhausted type displays 0 available without an error, message or disabled checkbox
+- **AND** saved selections survive group folding, toggle cycling, view recreation and app restart
+
+#### Scenario: Known and unknown count text
+- **WHEN** current provider facts establish one or several automatically usable credits of a known type
+- **THEN** its row shows 1 available or the corresponding N available total once per type rather than per grant
+- **AND** the text uses the same muted style and right-hand column as N selected without moving the header chevron
+- **AND** unknown, failed or stale availability shows no count rather than a guessed zero or retained positive number
+
+#### Scenario: Empty coverage is not hidden or spendable
+- **WHEN** a known reset type has no proven automatic-reset coverage
+- **THEN** its row remains visible and selectable with 0 available for automation
+- **AND** neither its name nor saved selection creates coverage or permission to submit a reset
 
 ### Requirement: Current applicable automatic reset authority
 An automatic reset SHALL require an explicitly selected type, an available usable reset and a successful current reading from the exact machine and account. At least one quota explicitly covered by that reset SHALL have a finite unrounded remaining percentage of 1 or less. Cached, reused, stale, failed, obsolete or ambiguously scoped readings SHALL NOT authorize a spend. Permissions and target identity SHALL be rechecked before dispatch.
@@ -2453,17 +2470,32 @@ The trigger SHALL run in the open active Herdr desktop for its selected machine,
 - **AND** a request already submitted before closure can still finish but is not automatically replayed
 
 ### Requirement: Visible authoritative automatic reset completion
-A confirmed automatic reset SHALL use the existing success-notification pattern to identify the machine, provider, account and reset type once. Its authoritative follow-up read SHALL update the Usage dialog and pinned sidebar through their existing shared quota state without Refresh all or invented refilled values. Manual reset success SHALL remain silent. Obsolete completions SHALL NOT publish another target's values or start disabled follow-ups.
+A confirmed automatic reset SHALL use one existing-style success notification identifying its target. After any manual or automatic reset, one successful authoritative follow-up SHALL update every Usage consumer for that account, without manual Refresh or invented refilled values. Manual success SHALL remain silent. Obsolete completions SHALL NOT publish another target's values or start disabled follow-ups.
 
 #### Scenario: Successful automatic reset
 - **WHEN** an automatic Claude or Codex reset is confirmed for a captured machine and account
 - **THEN** one success toast identifies that automatic spend without adding a Settings or dialog message, button or option
-- **AND** a successful follow-up read updates that account's dialog quotas, reset inventory and existing pinned sidebar immediately, preserving pins, inspected account and unrelated reports
+- **AND** a successful follow-up read updates that account's dialog quotas, reset inventory, Settings availability and existing pinned sidebar immediately, preserving pins, inspected account and unrelated reports
 
 #### Scenario: Follow-up failure
 - **WHEN** a confirmed reset's follow-up read fails or becomes obsolete
 - **THEN** the app does not invent refilled quotas or retry spending
-- **AND** existing failure and last-known-value treatment remains, and any notification asserts only the confirmed spend rather than successful quota refresh
+- **AND** existing failure and last-known-value treatment remains, current availability is unknown and any notification asserts only the confirmed spend rather than successful quota refresh
+
+#### Scenario: Reset while dialog is closed
+- **WHEN** either a manual or automatic reset completes its authoritative follow-up while a Usage dialog is absent or closed
+- **THEN** opening the dialog afterwards shows the same fresh account quotas as the footer and matching fresh Settings availability without pressing Refresh
+- **AND** no pre-reset cached account snapshot is restored by opening the dialog
+
+#### Scenario: Reset while dialog is open
+- **WHEN** either a manual or automatic reset completes its authoritative follow-up with the same account shown in an open dialog
+- **THEN** that dialog, footer and Settings availability update from the same successful reading without reopening or pressing Refresh
+- **AND** there are no separate consumer reads or optimistic full-quota values
+
+#### Scenario: Known account copies and delayed pre-reset reads
+- **WHEN** a reset account also has an older cached display on another machine or a pre-reset reading arrives after the successful follow-up
+- **THEN** no Usage consumer regresses to that account's older pre-reset facts
+- **AND** display reconciliation preserves unrelated reports and never grants another machine authority to spend from borrowed facts
 
 ### Requirement: Collapsed Git repositories admit no group refresh
 After cold bootstrap, ordinary and coordinator Git SHALL use canonical saved disclosure to gate panel repository PR reads, independently of section visibility or tab filter. Collapsed groups SHALL start no list, pagination, count-only, targeted sibling, check, checklist or stage/label refresh. Last-known per-tab group counts SHALL remain until expansion. Only the resolved selected-agent pin SHALL retain its independent PR refresh.
@@ -2760,3 +2792,16 @@ Ordinary and coordinator Git SHALL place applicable plain read-status and action
 - **WHEN** a successful read clears its last applicable notice, or the notice no longer applies to the current context
 - **THEN** its footer content disappears and, if no notices remain, all reserved footer height is reclaimed by the list
 - **AND** unrelated still-applicable failures remain truthful and recovery removes no sibling failure
+
+### Requirement: Zero-availability automatic resets remain dormant
+A selected reset type with zero known availability SHALL remain selected and SHALL NOT cause a reset submission or new informational message. A later successful current target-machine reading that establishes eligible available resets SHALL resume normal automatic evaluation without requiring the person to reselect that type. All existing scope, depletion, freshness and at-most-once admission requirements SHALL still apply.
+
+#### Scenario: Zero credits and later replenishment
+- **WHEN** a selected type has zero available resets while a covered quota is depleted
+- **THEN** no reset attempt is made and consent remains unchanged
+- **AND** a later authoritative positive availability read can trigger that same selection when all existing automatic-reset guards permit it
+
+#### Scenario: Inventory memory is not action evidence
+- **WHEN** a known type is retained from earlier inventory or saved consent while current availability is unknown
+- **THEN** the row remains listed without count text
+- **AND** retained inventory and selection alone cannot authorize an automatic reset
