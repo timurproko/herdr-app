@@ -26,7 +26,7 @@ The maintainer integration decision accepts these scenarios:
     "All reads only verified-home linked repositories, with ten-row cursors, full repository counts, bounded concurrency and unchanged worker authority.",
     "Targeted regressions cover the pre-fix fold reversal, stale reads, quiet folded groups, scope changes, request bounds and mounted-row limits."
   ],
-  "archiveDigest": "fd6b51cc61af575bb1024dbde94c86207819cccb1c812e148153314394699c98",
+  "archiveDigest": "d4233f2860b4fe3fa743acd31abb93293fdec2f5893881d708dfc0082a307199",
   "specDigest": "3609888bfdcf6a98fad8be6f65211b11e63fe880d6e9f1646221d61c558c30e6",
   "tasksDigest": "f80bc2694084005821d1643f6e3e0973887ce3a50381ff2e81107ebd3bdac3aa",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
