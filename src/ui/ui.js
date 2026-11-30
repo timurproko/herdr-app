@@ -225,9 +225,9 @@ export function dropdownPlacement(bounds, height, viewportHeight, zoom = 1) {
 export function dropdown(id, trigger, content, { open, focus, onOpen, above = false, align = 'left' }) {
   // Native anchoring already selects the appropriate trigger edge.
   // Use the same 4px visual gap above and below; do not add its height again.
-  const surface = div().flex().flex_col()
+  const surface = open ? div().flex().flex_col()
     .when(!above, e => e.pt(4)).child(content)
-    .when(above, e => e.child(div().h(4).flex_none()));
+    .when(above, e => e.child(div().h(4).flex_none())) : null;
   return Popover.new(id).open(open).overlay_closable(true).anchor(`${above ? "bottom" : "top"}_${align === 'right' ? 'right' : 'left'}`)
     .track_focus(focus).on_open_change(onOpen).trigger(trigger)
     .when(open, e => e.content(surface));

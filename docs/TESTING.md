@@ -1,5 +1,20 @@
 # Testing the repository split
 
+## Git options and disclosure snapshots
+
+`node tests/git-disclosure-snapshots.test.mjs` reproduces a storage-order reversal:
+an event saves Collapse all, then reconciliation observes pre-action frame bytes.
+The byte-only implementation fails immediately; revision ordering retains the choice
+and still admits genuinely newer cross-view ABA saves and individual exceptions.
+This is a deterministic production-model reproduction, not a trace of the person's
+desktop. `git-header-disclosure` drives the actual shared three-dots menu, pointer
+and keyboard choices, persisted exceptions, stale callback rejection and geometry.
+`git-panel-bootstrap` keeps cold bulk actions disabled inside the open menu; opening
+it changes no preference or transport. `git-quiet-collapsed` retains quiet-read guards.
+The options button keeps the shared trailing axis with the Agents/Spaces 28px target.
+The mounted-row budget separately counts its fixed five nodes/32 operations, plus
+four Refresh reveal operations; per-row element, probe and decoration limits remain.
+
 ## Bottom-pinned Git read notices
 
 `node --experimental-vm-modules tests/git-notice-footer.test.mjs` exercises real

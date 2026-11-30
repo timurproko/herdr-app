@@ -498,11 +498,12 @@ menu are removed. **Code... / Pull requests... / Actions...** shortcuts are gone
 from this panel, not relocated; individual PR **Open... / Copy path** menus remain.
 Verification diagnostics stay on the existing activity indicator, never a Stale label.
 
-The icon at the far right of **Open / Closed** toggles all repository sections
-between collapsed and expanded. Its chosen default follows you across agents,
+The **…** menu at the far right of **Open / Closed** uses the same menu as
+Spaces/Agents. **Collapse all / Expand all** changes all repository sections.
+Its chosen default follows you across agents,
 spaces and both Git views, including repositories first visited later. Individual
 chevrons still open or close one repository as a remembered exception; they do not
-change the global icon. The next bulk toggle flips that default and clears all
+change the next bulk menu action. That action flips the default and clears all
 exceptions, even for hidden repositories. Both the default and exceptions survive
 app restart on this client, without portable preference export. Existing saved
 folds are preserved on upgrade until a bulk toggle replaces them. Collapsing keeps

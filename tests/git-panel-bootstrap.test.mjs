@@ -9,8 +9,11 @@ for(const coordinator of [true,false])for(const mixed of [false,true]) {
   const saved=f.folds.signature(),gate=f.hold(call=>call.query.includes('title')||call.args[0]==='repo');
   let tree=f.render();
   const disclosure=find(tree,'git-disclosure');
-  assert.equal(disclosure.attrs.disabled[0],true,'Cold bulk disclosure is disabled');
-  disclosure.attrs.on_click[0]({},cx);disclosure.attrs.on_key_down[0]({key:'enter'},cx);
+  find(tree,'git-options-popup').attrs.on_open_change[0](true,cx);
+  let action=find(f.render(),'git-options-disclosure');
+  assert.equal(action.attrs.disabled[0],true,'Cold bulk action is disabled inside the menu');
+  action.attrs.on_click[0]({},cx);
+  find(f.render(),'git-options-menu').attrs.on_key_down[0]({key:'enter'},cx);
   assert.equal(f.folds.signature(),saved,'Cold pointer/keyboard activation cannot change saved folds');
   for(let i=0;i<200&&!gate.release;i++){await Promise.resolve();if(i%20===19)f.render();}
   assert.ok(gate.release,`Saved folds must not prevent first reads (${coordinator}/${mixed}): ${JSON.stringify(calls)}`);
@@ -18,7 +21,9 @@ for(const coordinator of [true,false])for(const mixed of [false,true]) {
   assert.equal(find(tree,'task-repo-header-owner/repo'),undefined,'No fabricated/partial header beside cold Loading');
   assert.ok(p.loading||p.pullLoading||p.aggregate?.busy||f.timers.some(timer=>!timer.cancelled),'Loading has live work or a scheduled wake');
   gate.release();await f.drain();tree=f.render();await f.drain();tree=f.render();
-  assert.equal(find(tree,'git-disclosure').attrs.disabled[0],false,'Disclosure enables after first publication');
+  find(tree,'git-options-popup').attrs.on_open_change[0](true,cx);tree=f.render();
+  assert.equal(Boolean(find(tree,'git-options-disclosure').attrs.disabled?.[0]),false,'Disclosure enables after first publication');
+  find(tree,'git-options-popup').attrs.on_open_change[0](false,cx);
   assert.equal(f.folds.signature(),saved,'Bootstrap never rewrites saved disclosure');
   assert.ok(find(tree,'task-repo-header-owner/repo'),'First load establishes a real nonempty header');
   assert.equal(Boolean(find(tree,'pr-owner/repo#1')||find(tree,'pr-1')),mixed,'Saved folds apply only after real facts exist');

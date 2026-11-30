@@ -447,14 +447,20 @@ Git's `repository-disclosure.js` owns a version-1 localStorage record
 canonical repository exceptions. Initially expanded, it imports the previous
 `custom.git.task-repositories.folded` set as collapsed exceptions until an explicit
 new-format save; the old key remains rollback data. Individual chevrons toggle
-only that repository's exception; the strip's bulk toggle inverts the default and
-clears all exceptions, including hidden repositories. Its icon reflects the
-chosen default, even when individual exceptions differ. The policy survives
+only that repository's exception; the strip's shared three-dots menu offers the
+opposite bulk action, applying its captured default once and clearing all exceptions,
+including hidden repositories. Menu rows/surface and the heading-style more glyph
+reuse the existing UI primitives; the popup has one native Popover owner. The policy survives
 agent/space/tab changes, panel recreation, disable/re-enable and app restart on
 this client, separately from PR snapshots and without portable preference export.
 An unchanged or refused store preserves unsaved in-memory choices; restart
 persistence requires working localStorage. Unsupported data is not rewritten by
-restoration. Retained views reconcile saved disclosure before section publication.
+restoration. Saves carry an optional monotonic revision in the same version-1
+record. Byte-only reconciliation could accept an older frame snapshot after an
+acknowledged save and immediately reverse a fold; lower revisions cannot replace
+newer in-memory choices. Real later cross-view writes, including ABA choices,
+still reconcile. Menu callbacks are single-use and apply explicit desired state
+rather than blindly inverting current state again. Retained views reconcile saved disclosure before section publication.
 Toggles now also gate panel PR-read admission: no preference export or
 Crew/host-document writes. Collapsing starts no group list, targeted PR, count-only
 or detail work; already-dispatched requests cannot start follow-ups or publish

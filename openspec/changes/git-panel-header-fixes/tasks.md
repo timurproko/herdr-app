@@ -8,11 +8,11 @@
 
 ## 2. One shared options menu provides stable bulk disclosure
 
-- [ ] 2.1 Capture the reported fold reversal at the event/persistence/publication boundary described in design.md, document the observed root cause, and add a deterministic regression whose recorded sequence fails against pre-fix code before changing the responsible boundary.
-- [ ] 2.2 Replace the standalone disclosure icon with the existing Agents/Spaces three-dots menu pattern and shared menu primitives; verify disclosure-only ordinary menus, pointer/keyboard activation, Escape/outside dismissal, zero-work opening and stale-menu rejection.
-- [ ] 2.3 Apply each captured Collapse all or Expand all choice once at the proven faulty boundary; verify stable state after repaint, held-read completion, manual refresh, individual exceptions, next opposite action and panel recreation in disclosure regressions.
-- [ ] 2.4 Retain cold-bootstrap action disablement, legacy disclosure migration, refused-write memory and quiet folded-group admission; verify the targeted bootstrap/disclosure/quiet-collapse tests and shared options-button trailing axis.
-- [ ] 2.5 Update README and architecture/testing guidance for the new menu and actual reversal cause; verify documentation describes no extra toolbar robot/toggle, no new message and unchanged individual chevrons.
+- [x] 2.1 Capture the reported fold reversal at the event/persistence/publication boundary described in design.md, document the observed root cause, and add a deterministic regression whose recorded sequence fails against pre-fix code before changing the responsible boundary.
+- [x] 2.2 Replace the standalone disclosure icon with the existing Agents/Spaces three-dots menu pattern and shared menu primitives; verify disclosure-only ordinary menus, pointer/keyboard activation, Escape/outside dismissal, zero-work opening and stale-menu rejection.
+- [x] 2.3 Apply each captured Collapse all or Expand all choice once at the proven faulty boundary; verify stable state after repaint, held-read completion, manual refresh, individual exceptions, next opposite action and panel recreation in disclosure regressions.
+- [x] 2.4 Retain cold-bootstrap action disablement, legacy disclosure migration, refused-write memory and quiet folded-group admission; verify the targeted bootstrap/disclosure/quiet-collapse tests and shared options-button trailing axis.
+- [x] 2.5 Update README and architecture/testing guidance for the new menu and actual reversal cause; verify documentation describes no extra toolbar robot/toggle, no new message and unchanged individual chevrons.
 
 ## 3. Coordinator scope choice remembers bounded repository-wide pages
 

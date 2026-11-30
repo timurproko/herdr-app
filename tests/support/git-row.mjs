@@ -1,7 +1,7 @@
 import {loadMod} from '../../tools/plugin-harness.mjs';
 import {nativePaintReceipts} from './git-paint-receipts.mjs';
 import {githubInvocation} from './github-read.mjs';
-import {element,svg,nodes,find,words} from './choice-menu.mjs';
+import {element,svg,nodes,find,words,Popover} from './choice-menu.mjs';
 export {element,svg,nodes,find,words};
 export const t={accent:'#55aaff',background:'#191d28',foreground:'#eeeeee',muted:'#999999',dim:'#666666',raised:'#222222',hover:'#333333',border:'#444444',ansi1:'red',ansi2:'green',ansi3:'yellow',ansi5:'purple'};
 export async function rowHarness({host={},modules={},globals={}}={}) {
@@ -15,7 +15,7 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
       ...(transport?{exec:transport}:{})},
     modules:{'main.js':'src/plugins/git/mod/main.js','pulls.js':'src/plugins/git/mod/pulls.js','label-colors.js':'src/plugins/git/mod/label-colors.js',
       'ui.js':'src/ui/ui.js','gpui-kit':{View:class{},div:element,svg,PathBuilder:{stroke:()=>chain}},
-      'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{}},
+      'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{}},
       'pin-swap.js':'src/plugins/git/mod/pin-swap.js',
       'location.js':{location:()=>place},'plugins.js':{sidebarPanelEnabled:()=>true},'agent-links.js':{AgentLinks:class{}},
       'aggregate.js':{AggregatePulls:class{sync(){return false;}recoverTasks(){}stop(){}}},'webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'notices.js':{GitNotices:class{sync(){return null;}presentation(){return null;}stop(){}}},
@@ -71,7 +71,7 @@ export function rowGeometry(root,width,zoom=1,height) {
   const boxes=new Map(),v=(a,k,f=0)=>a[k]?.[0]??f;
   boxes.textLines=[];boxes.naturalWidths=new Map();
   const attrs=n=>typeof n==='object'&&n?n.attrs:{};
-  const children=n=>typeof n==='object'&&n?(n.kids??[]).filter(c=>c!=null):[];
+  const children=n=>typeof n==='object'&&n?(n.attrs?.trigger??n.kids??[]).filter(c=>c!=null):[];
   const absolute=n=>Boolean(attrs(n).absolute);
   const style=(n,parent={font:13,line:1.5})=>({font:v(attrs(n),'text_size',parent.font),line:v(attrs(n),'line_height',parent.line),align:attrs(n).text_center?'center':attrs(n).text_right?'right':parent.align});
   const pad=a=>{const b=a.border_1?1:0;return {l:v(a,'pl',v(a,'px',v(a,'p')))+b,r:v(a,'pr',v(a,'px',v(a,'p')))+b,t:v(a,'pt',v(a,'py',v(a,'p')))+b,b:v(a,'pb',v(a,'py',v(a,'p')))+b};};

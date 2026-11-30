@@ -69,7 +69,7 @@ async function harness(feature, pluginOn = true) {
     'gpui-kit': {View: class {}, div: () => element(), svg: asset => element(asset), image: asset => element(asset), PathBuilder: {fill:()=>element()}, Background},
     'gpui-base': {v_flex: () => element(), h_flex: () => element(), Editor: {}, EditorState: {},
       InputState: {new: () => ({on() {}, set_value() {}})}, Input: {new: () => element()},
-      Scrollbar: {vertical: () => element()}, v_virtual_list: () => element(), Popover: {}},
+      Scrollbar: {vertical: () => element()}, v_virtual_list: () => element(), Popover: {new:id=>element().id(id)}},
     './host.js': host, './location.js': {location: () => place},
     './agent-links.js': {AgentLinks:class { related(){return null;} refresh(){} }},
     './pin-swap.js': {PinSwap,PIN_SWAP_MS},

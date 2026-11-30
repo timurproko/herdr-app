@@ -8,6 +8,7 @@ export class RepositoryDisclosure {
   constructor(storage = globalThis.localStorage) {
     this.storage = storage;
     this.collapsed = false;
+    this.revision = 0;
     this.exceptions = new Set();
     this.sync();
   }
@@ -22,10 +23,15 @@ export class RepositoryDisclosure {
     } catch { return false; }
     const source = JSON.stringify([raw, legacy]);
     if (source === this.source) return false;
-    this.source = source;
     const before = this.signature();
     let saved;
     try { saved = JSON.parse(raw); } catch {}
+    // Native frame snapshots can lag an acknowledged event-time save. Bytes
+    // alone cannot distinguish that rollback from a genuinely newer ABA save.
+    const revision=Number.isSafeInteger(saved?.revision)?saved.revision:0;
+    if(revision<this.revision)return false;
+    this.source = source;
+    this.revision=revision;
     if (saved?.version === 1 && typeof saved.collapsed === 'boolean' && Array.isArray(saved.exceptions)) {
       this.collapsed = saved.collapsed;
       this.exceptions = repositories(saved.exceptions);
@@ -61,13 +67,19 @@ export class RepositoryDisclosure {
 
   toggleAll() {
     this.sync();
-    this.collapsed = !this.collapsed;
+    this.setAll(!this.collapsed);
+  }
+
+  setAll(collapsed) {
+    this.sync();
+    this.collapsed=collapsed;
     this.exceptions.clear();
     this.save();
   }
 
   save() {
-    const raw = JSON.stringify({version: 1, collapsed: this.collapsed, exceptions: [...this.exceptions].sort()});
+    this.revision=Math.max(this.revision+1,Date.now());
+    const raw = JSON.stringify({version: 1, revision:this.revision, collapsed: this.collapsed, exceptions: [...this.exceptions].sort()});
     try {
       this.storage.setItem(DISCLOSURE_KEY, raw);
       // Acknowledge our own successful write now. Another view may restore the

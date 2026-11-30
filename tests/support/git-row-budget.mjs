@@ -25,7 +25,7 @@ export async function rowBudgetHarness({main='src/plugins/git/mod/main.js',prese
   const h=await rowHarness({host:{settings:()=>({zoom})},modules:{
     'main.js':main,'row-presentation.js':presentation,
     'gpui-kit':{View:class{},div:element,svg:asset=>element().asset(asset),PathBuilder:{}},
-    'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{}},
+    'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{new:id=>element().id(id)},Input:{}},
   }});
   const render=(count,mode='ordinary',state='open')=>{
     const coordinator=mode==='coordinator',rows=mountedRows(count,coordinator,state),p=h.panel;
