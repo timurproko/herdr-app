@@ -220,6 +220,13 @@ all intermediate cache projections and Settings counts. Its 2,200 cases perform
 never live, older failures cannot hide newer facts, and a scoped success or failure
 cannot revive untouched accounts invalidated by an earlier aggregate failure.
 
+`node tests/architecture.test.mjs` also guards the complete-source compressed Usage
+worker's 20,000-character transport budget.
+`node --experimental-vm-modules tests/exec-cancellation-callers.test.mjs` requires
+cancelled Usage reads to retain
+the original reports array, release only their own lease and preserve replacement
+collectors. Keep these shared-contract tests alongside the feature regressions.
+
 `node tests/usage-reset-model.test.mjs` covers the verified Fable reset alias and
 underscore-free sentence-case fallback without changing report facts, literal consent
 keys, saved selections or applicability. After `npm run build`,

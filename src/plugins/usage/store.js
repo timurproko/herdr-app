@@ -13,6 +13,7 @@ export const cache = machine => {
     value={...value,loading:false,request:null,error:value.error??'Usage refresh timed out.'};
   const publications=resetPublications();
   let reports=value.reports?.map(entry=>publishedReport(entry,publications));
+  if(reports?.every((entry,index)=>entry===value.reports[index]))reports=value.reports;
   const replacesError=entry=>(publications[publicationIdentity(entry)]?.snapshot?.order??0)>(value.collectionOrder??0);
   if(value.error&&reports?.some(replacesError)) {
     reports=reports.map(entry=>replacesError(entry)?entry:failedReport(entry,value.error));

@@ -1,8 +1,6 @@
-// Standalone account-quota collector. Node built-ins only; no Custom dependency.
-// Reads CLI OAuth stores locally and sends access tokens only to fixed official
-// HTTPS endpoints. Claude OAuth may be renewed in its existing file-backed store;
-// no agent/daemon launch, logout or credential output. A browser login runs
-// only on the explicit `login` action, through the account-switcher helper.
+// Built-ins-only quota worker: local OAuth stores, fixed official HTTPS endpoints.
+// Refresh stays file-backed; no daemon, logout or credential output.
+// Only explicit login opens the browser through the account-switcher helper.
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
@@ -127,9 +125,7 @@ async function discover(options={}) {
     const raw=await keychain(),oauth=raw?.claudeAiOauth;
     if(oauth)add('claude','macOS-keychain','claude',{token:oauth.accessToken,expires:oauth.expiresAt,plan:oauth.subscriptionType,accountId:profile?.oauthAccount?.accountUuid,email:profile?.oauthAccount?.emailAddress});
   }
-  // Desktop/SSH collectors do not inherit a running A1 agent's
-  // PI_CODING_AGENT_DIR. Its default store may hold the current Codex login
-  // while ~/.codex and ~/.pi still contain expired copies of that account.
+  // Desktop/SSH lacks agent PI_CODING_AGENT_DIR; A1 may hold the newest Codex login.
   const a1File=path.join(home,'.a1/agent/auth.json'),a1=(await read(a1File))?.['openai-codex'];
   if(a1?.type==='oauth')add('codex',a1File,'a1',{token:a1.access,expires:a1.expires,accountId:a1.accountId});
   const stores=[
@@ -197,9 +193,7 @@ async function refreshLock(file) {
 }
 async function renewSwitcher(candidate,options={}) {
   const run=options.refreshSwitcher??((email,force)=>new Promise((resolve,reject)=>execFile(process.execPath,[candidate.helper,'refresh',email,...(force?['--force']:[])],
-    // The helper can wait 45s for its lock and 30s for OAuth. Do not kill
-    // a valid shared rotation merely to meet the old collector's 25s budget.
-    // A refused rotation exits non-zero but still prints its JSON answer.
+    // Allow 45s lock + 30s OAuth; parse JSON even on a refused rotation's nonzero exit.
     {timeout:90000,maxBuffer:8192,windowsHide:true},(error,stdout)=>{
       let answer;try{answer=JSON.parse(String(stdout).trim().split(/\r?\n/).at(-1));}catch{}
       if(answer&&typeof answer==='object')return resolve(answer);
@@ -417,8 +411,7 @@ async function collect(request={},options={}) {
         if(c.provider==='claude'&&c.expires!==undefined&&c.expires<=now){c=await renewClaude(c,refreshOptions);renewed=true;}
         const fetchUsage=()=>get(ENDPOINTS[c.provider],{Authorization:`${c.provider==='copilot'?'token':'Bearer'} ${c.token}`,Accept:'application/json',...(c.provider==='claude'?{'anthropic-beta':'oauth-2025-04-20','User-Agent':CLAUDE_USER_AGENT}:c.provider==='copilot'?{'User-Agent':'GitHubCopilotChat/0.26.7','Editor-Version':'vscode/1.96.2','Editor-Plugin-Version':'copilot-chat/0.26.7','X-Github-Api-Version':'2025-04-01'}:{'User-Agent':'Mozilla/5.0',...(c.accountId?{'ChatGPT-Account-Id':c.accountId}:{})})});
         let result=await fetchUsage();
-        // A refusal the provider marks permanent (e.g. OAuth disabled for the organization)
-        // is not a stale login: renewing would spend a single-use refresh token for nothing.
+        // Permanent refusals must not spend a single-use refresh token.
         const blocked=()=>{const code=text(result.body?.error?.details?.error_code,80);return code&&PROVIDER_BLOCKS.has(code)?code:null;};
         if(c.provider==='claude'&&[401,403].includes(result.status)&&c.refreshToken&&!renewed&&!blocked()){c=await renewClaude(c,{...refreshOptions,force:true});renewed=true;result=await fetchUsage();}
         if(result.status===401||result.status===403)report=unavailable(c,'rejected',{status:result.status,refreshAttempted:renewed,...(blocked()?{code:blocked()}:{})});
@@ -443,9 +436,8 @@ async function collect(request={},options={}) {
   }));
   return {reports:reports.filter(Boolean)};
 }
-// A Claude login whose refresh token the server refused: sign in again in the
-// browser. The account-switcher helper runs `claude auth login` in a throwaway
-// config and saves the new tokens; no token passes through this process.
+// Refused refresh: helper runs browser login in a throwaway config and saves
+// tokens itself; no token passes through this process.
 const LOGIN_TIMEOUT=310000;
 async function login(request={},options={}) {
   const home=options.home??os.homedir(),helper=path.join(home,'.claude/plugins-local/account-switcher/bin/session-dir.js');
