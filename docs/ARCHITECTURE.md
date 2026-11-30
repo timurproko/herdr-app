@@ -1509,6 +1509,17 @@ collector preserves explicit cleared-window scope and per-grant eligibility;
 unknown coverage has no automatic authority. The target worker rechecks that
 exact account, scope and grant immediately before an automatic consume action.
 
+Private bounded `resetInventory` in each machine's Usage cache remembers known
+account/type descriptors independently of live grants. The collector retains typed
+exhausted/paused metadata; a confirmed Codex total zero retains its supported Full
+reset choice without another endpoint request. Complete zero and missing/failed
+inventory remain distinct. Settings merges this display memory and valid saved
+consent without retaining old grants or creating action authority. Zero/unmapped
+rows stay selectable and silently dormant; later current grants resume evaluation.
+This supersedes the hide alternative in `usage-reset-dead-checkboxes` (PR #111):
+unknown coverage stays visible, never inferred from a label. Cache/inventory and
+account-scoped consent remain excluded from portable preference export.
+
 `plugins/usage/reset-journal.cjs` is a Node-builtins-only local admission worker.
 It uses exclusive process-owned locks, atomic synced writes and bounded hashed
 account records under the desktop home's `.customizations/usage/`. Acquisition

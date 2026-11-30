@@ -66,7 +66,7 @@ try {
   result=await api.collect({}, {...options,refreshSwitcher:async()=>({state:'failed',transient:true}),requestJson:transport});
   assert.equal(result.reports.find(e=>e.account.id==='one').report.problem.reason,'network','An unreachable token endpoint is not a dead login');
   // Sign-in goes through the helper only; its answer carries identities, never tokens.
-  // Limit resets: grouped like claude.ai, paused/spent grants left out, ineligible accounts show none.
+  // Spendable grants stay grouped like claude.ai; display inventory also retains paused/spent types.
   let grantNo=0;
   const grant=(label,clears,ends,extra={})=>({id:`grant-${++grantNo}`,label,clears,resets_left:1,ends_at:ends,paused:false,gives_back_weekly:false,usable_now:true,...extra});
   const resets=api.claudeReport({five_hour:{utilization:1},cedar_ember:{eligible:true,grants:[
@@ -76,7 +76,9 @@ try {
     grant('Paused',['five_hour'],'2027-01-01T00:00:00Z',{paused:true}),grant('Spent',['five_hour'],'2027-01-01T00:00:00Z',{resets_left:0})]}},'max').claudeResets;
   assert.equal(resets.groups[0].grants.length,1);assert.deepEqual(resets.groups[0].covers,['session','weekly']);
   assert.deepEqual(resets.groups[1].covers,[],'Model labels alone grant no automatic authority');
-  assert.deepEqual({...resets,groups:resets.groups.map(({typeId,covers,grants,...group})=>group)},{available:3,groups:[
+  assert.equal(resets.inventory.length,3,'Paused/spent type descriptors remain without spend authority');
+  const {inventory,...balances}=resets;
+  assert.deepEqual({...balances,groups:resets.groups.map(({typeId,covers,grants,...group})=>group)},{available:3,groups:[
     {name:'Full reset',left:1,endsAt:'2026-12-10T22:00:00.000Z',grantId:'grant-1',usable:false,needsLimit:true,cooldownUntil:null,reason:null},
     {name:'Fable reset',left:2,endsAt:'2027-03-01T07:59:00.000Z',grantId:'grant-3',usable:true,needsLimit:false,cooldownUntil:null,reason:null}]},'The soonest-expiring usable grant is the one claimed');
   // Claiming: exactly the shown account, one fixed POST shape, answers mapped; no other writes.

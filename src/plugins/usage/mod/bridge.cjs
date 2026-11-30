@@ -307,9 +307,9 @@ const CLAUDE_USER_AGENT='claude-cli/2.1.328 (external, cli)';
 // Read-only inventory. Claims are separate actions.
 function claudeResets(value) {
   if(!value||typeof value!=='object'||value.eligible!==true||!Array.isArray(value.grants))return null;
-  const groups=new Map(),stamp=value=>{const at=Date.parse(value);return Number.isFinite(at)?new Date(at).toISOString():null;};
+  const groups=new Map(),inventory=new Map(),stamp=value=>{const at=Date.parse(value);return Number.isFinite(at)?new Date(at).toISOString():null;};
   for(const g of value.grants.slice(0,32)) {
-    const left=number(g?.resets_left);if(!left||left<1||g.paused===true||!RESET_ID.test(g.id??''))continue;
+    const left=number(g?.resets_left);if(left===undefined||left<0||!RESET_ID.test(g.id??''))continue;
     const clears=Array.isArray(g.clears)?g.clears:[],label=text(g.label,200)??'';
     const field=clears.find(f=>/^seven_day_[a-z0-9_-]+$/.test(f));
     const model=field?field.slice(10).replace(/^./,c=>c.toUpperCase()):/\bfable\b/i.test(label)?'Fable':null;
@@ -317,6 +317,8 @@ function claudeResets(value) {
     const mapped=clears.map(field=>field==='five_hour'?'session':field==='seven_day'?'weekly':/^seven_day_[a-z0-9_-]+$/.test(field)?`model:${field.slice(10)}`:null);
     const covers=mapped.length&&mapped.every(Boolean)&&g.gives_back_weekly!==true?[...new Set(mapped)].sort():[];
     const typeId=covers.length?JSON.stringify(covers):`unknown:${name.toLowerCase()}`;
+    inventory.set(typeId,{id:typeId,label:name});
+    if(left<1||g.paused===true)continue;
     const groupKey=JSON.stringify([name,typeId]);
     const ends=stamp(g.ends_at),group=groups.get(groupKey)??{name,typeId,covers,left:0,endsAt:null,grantId:null,usable:false,needsLimit:false,cooldownUntil:null,reason:null,grants:[]};
     group.grants.push({name,typeId,covers,grantId:g.id,left,endsAt:ends,usable:g.usable_now===true&&!(Array.isArray(g.blocking)&&g.blocking.length),needsLimit:g.use_requires_limit===true,cooldownUntil:stamp(g.cooldown_until??value.cooldown_until)});
@@ -329,7 +331,7 @@ function claudeResets(value) {
     groups.set(groupKey,group);
   }
   const list=[...groups.values()].map(({grantEnds,...g})=>g);
-  return {available:list.reduce((n,g)=>n+g.left,0),groups:list};
+  return {available:list.reduce((n,g)=>n+g.left,0),groups:list,inventory:[...inventory.values()]};
 }
 function copilotReport(body) {
   if(!body||typeof body!=='object'||Array.isArray(body))return {status:'error',error:'Copilot returned an unsupported usage response.'};
@@ -425,7 +427,10 @@ async function collect(request={},options={}) {
           if(report.status==='available') {
             const account=c.provider==='copilot'?await copilotAccount(c,result.body,get):{...entry.account,label:text(result.body?.email)??c.email};
             if(c.provider==='copilot'){const premium=await copilotPremium(c,account,get,now);if(premium?.byModel.length)report.premiumUsage=premium;}
-            if(c.provider==='codex'&&report.resetCredits?.available>0){const list=await codexResetList(c,get);if(list)report.codexResets=list;}
+            if(c.provider==='codex') {
+              if(report.resetCredits?.available===0)report.codexResets={available:0,groups:[],inventory:[{id:'full',label:'Full reset'}]};
+              else if(report.resetCredits?.available>0){const list=await codexResetList(c,get);if(list)report.codexResets=list;}
+            }
             return {...entry,account,report};
           }
         }
@@ -480,17 +485,19 @@ const codexHeaders=c=>({Authorization:`Bearer ${c.token}`,Accept:'application/js
 async function codexResetList(c,get) {
   let response;try{response=await get(ENDPOINTS.codexResets,codexHeaders(c));}catch{return null;}
   if(response.status!==200||!Array.isArray(response.body?.credits))return null;
-  const groups=[];
+  const groups=[],inventory=new Map();
   for(const credit of response.body.credits.slice(0,32)) {
-    if(!CREDIT_ID.test(credit?.id??'')||credit.status!=='available')continue;
+    if(!CREDIT_ID.test(credit?.id??''))continue;
     const ends=Date.parse(credit.expires_at);
     const name=text(credit.title,40)??'Reset';
     const covers=name==='Full reset'?['session','weekly']:[];
+    inventory.set(covers.length?'full':`unknown:${name.toLowerCase()}`,{id:covers.length?'full':`unknown:${name.toLowerCase()}`,label:name});
+    if(credit.status!=='available')continue;
     groups.push({name,typeId:covers.length?'full':`unknown:${name.toLowerCase()}`,covers,left:1,endsAt:Number.isFinite(ends)?new Date(ends).toISOString():null,grantId:credit.id,
       usable:credit.is_supported_by_plan!==false,needsLimit:false,cooldownUntil:null,reason:credit.is_supported_by_plan===false?'plan':null});
   }
   groups.sort((a,b)=>(a.endsAt??'9')<(b.endsAt??'9')?-1:1);
-  return groups.length?{available:groups.length,groups}:null;
+  return {available:groups.length,groups,inventory:[...inventory.values()]};
 }
 async function codexReset(request={},options={}) {
   const deadline=Date.now()+90000;

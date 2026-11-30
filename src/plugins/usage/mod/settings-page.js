@@ -28,7 +28,7 @@ export const usagePage = Object.freeze({
       get: machine => preferences(machine).automaticReset,
       set: (machine, automaticReset, cx) => { updatePreferences(machine, { automaticReset }); if(automaticReset)refresh(machine,cx); },
       checkboxGroups: {
-        groups: machine => resetChoiceGroups(cache(machine).reports),
+        groups: machine => { const data=cache(machine);return resetChoiceGroups(data.reports,data.resetInventory,preferences(machine).resetSelections); },
         selected: machine => preferences(machine).resetSelections,
         set: (machine,key,on) => { const selected=preferences(machine).resetSelections;
           updatePreferences(machine,{resetSelections:on?[...new Set([...selected,key])]:selected.filter(value=>value!==key)}); },

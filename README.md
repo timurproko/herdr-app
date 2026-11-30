@@ -312,6 +312,12 @@ generation cannot overwrite newer reports. An already-running collector may
 finish; no process or terminal is killed. Existing per-machine **Check usage**
 switches remain separate from the global plugin switch.
 
+Automatic reset keeps known account/type checkboxes listed even after their credits
+run out, preserving the machine's selections. Zero-credit and unmapped types stay
+silent and dormant; a later authoritative available reset resumes normal evaluation
+without reselecting it. Known unchecked choices survive too; inventory is private,
+not portable preferences.
+
 The complete implementation is owned by `src/plugins/usage/`: `mod/` contains the
 dialog, settings renderer, store and collector; `model.js` owns quota models;
 `sidebar.js` owns summary layout reconciliation. Settings delegates via a generated

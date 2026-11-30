@@ -1,5 +1,5 @@
 import { shared, setShared, exec, readTextFile, appHome, machines, spaces, window as appWindow, pluginFile, checking, notify } from '../api.js';
-import { machineKey, prefs, TTL, REFRESH_INTERVAL, REFRESH_TIMEOUT, reportFresh, resetTypes, resetWindows, automaticCandidate } from './model.js';
+import { machineKey, prefs, TTL, REFRESH_INTERVAL, REFRESH_TIMEOUT, reportFresh, resetTypes, resetWindows, automaticCandidate, resetInventory } from './model.js';
 const usageEnabled=()=>shared('custom.plugins')?.usage?.enabled!==false;
 const generation=()=>Number(shared('custom.usage.generation'))||0;
 const key = (machine,part) => `custom.usage.${machineKey(machine)}.${part}`;
@@ -269,7 +269,8 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
       });
       if(JSON.stringify(pins)!==JSON.stringify(p.pins))updatePreferences(machine,{pins});
     }
-    setShared(key(machine,'cache'),{version:VERSION,reports,collectionRequest:request,at:Date.now(),loading:false,error:result.error??null});
+    setShared(key(machine,'cache'),{version:VERSION,reports,resetInventory:resetInventory(reports,current.resetInventory,preferences(machine).resetSelections),
+      collectionRequest:request,at:Date.now(),loading:false,error:result.error??null});
     cx.notify();
     await evaluateAutomatic(machine,cx,fetched,epoch);
   });

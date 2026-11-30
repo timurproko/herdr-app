@@ -2,10 +2,10 @@
 
 ## 1. Known account and reset-type choices survive zero availability without losing consent or attempting a reset
 
-- [ ] 1.1 Preserve typed exhausted/paused metadata and distinguish complete zero inventory from unknown/partial provider reads in the Usage collector; extend targeted collector fixtures for Claude Full/Fable and Codex zero-credit accounts without weakening action validation.
-- [ ] 1.2 Separate bounded private machine/account/type inventory from live grants, restore valid saved identities, and retain known unchecked and checked rows through depletion, failed reads, view recreation and restart; model/store tests assert stable semantic keys, unchanged selections and no portable inventory export.
-- [ ] 1.3 Keep zero or unmapped types dormant and recover automatically on a later authoritative positive reading; automatic-reset tests assert zero action submissions at zero/unknown availability, no extra messages and unchanged freshness, threshold, scope and admission guards.
-- [ ] 1.4 Document stable inventory and supersession of the hide alternative from usage-reset-dead-checkboxes in the README and Usage architecture/testing guidance; focused fixtures cover the documented zero-to-positive lifecycle.
+- [x] 1.1 Preserve typed exhausted/paused metadata and distinguish complete zero inventory from unknown/partial provider reads in the Usage collector; extend targeted collector fixtures for Claude Full/Fable and Codex zero-credit accounts without weakening action validation.
+- [x] 1.2 Separate bounded private machine/account/type inventory from live grants, restore valid saved identities, and retain known unchecked and checked rows through depletion, failed reads, view recreation and restart; model/store tests assert stable semantic keys, unchanged selections and no portable inventory export.
+- [x] 1.3 Keep zero or unmapped types dormant and recover automatically on a later authoritative positive reading; automatic-reset tests assert zero action submissions at zero/unknown availability, no extra messages and unchanged freshness, threshold, scope and admission guards.
+- [x] 1.4 Document stable inventory and supersession of the hide alternative from usage-reset-dead-checkboxes in the README and Usage architecture/testing guidance; focused fixtures cover the documented zero-to-positive lifecycle.
 
 ## 2. Reset-type rows show muted current availability in the existing provider-summary column
 

@@ -181,6 +181,12 @@ Warm event pagination continues using the depth-preserving path.
 
 ## Usage automatic-reset Settings presentation
 
+`node --experimental-vm-modules tests/usage-reset-inventory.test.mjs` exercises
+exhausted/paused provider metadata, failed versus complete empty lists, stable checked
+and unchecked choices, legacy consent restoration, private inventory through store
+recreation/failure, zero submissions at zero credits and later positive recovery.
+All transport is synthetic; it uses the real collector/model/store, not credentials.
+
 `node tests/usage-reset-model.test.mjs` covers the verified Fable reset alias and
 underscore-free sentence-case fallback without changing report facts, literal consent
 keys, saved selections or applicability. After `npm run build`,
