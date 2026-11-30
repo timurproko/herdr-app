@@ -15,13 +15,15 @@ export class CoordinatorPages extends AggregatePulls {
     const readToken=options.readToken??(()=>0);
     // Borrowed initialized sections stay quiet when folded. A genuinely cold
     // repository gets only its bounded first page before saved folds apply.
-    // A folded repository whose selected-tab total is unknown reads its first
-    // page once, so it can show a real header instead of vanishing.
-    // The probe keeps its admission until it settles, so it is not read twice.
+    // Page states and transitions: design.md "All-scope repository page states".
+    // A folded repository whose selected-tab total is unknown is admitted for its
+    // first page (the bootstrap probe), also after a failure, so the retry
+    // deadline and Refresh can recover it. The probe keeps its admission until it
+    // settles, so it is not read twice. A known total keeps a folded group quiet.
     this.readToken=(repo,sync)=>{const record=this.pages.get(repo),token=readToken(repo,sync);
       if(!record)return token;if(!record.initialized||this.pending.get(repo)?.probe)return 0;
-      const page=record[this.view()];return token===null&&page.count===null&&!page.error?0:token;};
-    this.foldedProbe=repo=>{const record=this.pages.get(repo),page=record?.[this.view()];return Boolean(record?.initialized&&readToken(repo)===null&&page.count===null&&!page.error);};
+      return token===null&&record[this.view()].count===null?0:token;};
+    this.foldedProbe=repo=>{const record=this.pages.get(repo);return Boolean(record?.initialized&&readToken(repo)===null&&record[this.view()].count===null);};
   }
   sync(cx,snapshot) {
     const context=this.frameContext(snapshot)??this.frameContext(snapshot,true),previous=this.context;
@@ -77,17 +79,21 @@ export class CoordinatorPages extends AggregatePulls {
   get hasPresentation(){const ready=this.presentedViews.get(this.view());return ready==='rows'||ready==='header'&&!this.waiting||!this.publicationPending&&!this.waiting;}
   foldedHeader(repo,state){const page=this.pages.get(repo)?.[state];return page?.keys===null&&page.count>0&&this.readToken(repo)===null;}
   get waiting(){return [...this.pages].some(([repo,p])=>this.readToken(repo)!==null&&p[this.view()].keys===null&&!p[this.view()].error);}
-  get deferredUnknown(){return [...this.pages].some(([repo,p])=>this.readToken(repo)===null&&p[this.view()].keys===null&&p[this.view()].count!==0);}
+  // The selected tab is known empty only when every repository's total is 0.
+  get deferredUnknown(){return [...this.pages.values()].some(p=>p[this.view()].keys===null&&p[this.view()].count!==0);}
   get countsLoading(){return [...this.pages.values()].some(p=>p[this.view()].count===null);}
   loading(repo){const page=this.pages.get(repo)?.[this.view()];return Boolean(page&&page.count===null&&this.readToken(repo)!==null);}
-  sectionCount(repo,state){const page=this.pages.get(repo)?.[state];return page?.count??page?.keys?.filter(key=>{const pr=this.entries.get(key)?.pr;return pr&&stateOf(pr)===state;}).length??0;}
+  sectionCount(repo,state){const page=this.pages.get(repo)?.[state];return page?.count??this.pageKeys(repo,state).filter(key=>{const pr=this.entries.get(key)?.pr;return pr&&stateOf(pr)===state;}).length;}
+  // A read page owns its keys. An unread page shows R's retained facts in that
+  // tab (seeded task rows or last-good rows) until R's own read replaces them.
+  pageKeys(repo,state){const keys=this.pages.get(repo)?.[state]?.keys;return keys??[...this.entries].filter(([,e])=>e.pr&&e.link.repo===repo&&stateOf(e.pr)===state).map(([key])=>key);}
   counts(){return Object.fromEntries(states.map(state=>[state,[...this.pages.values()].every(p=>p[state].count!==null)?[...this.pages.values()].reduce((sum,p)=>sum+p[state].count,0):null]));}
   readNotice(repo,state){const page=this.pages.get(repo)?.[state];return page?.error?.message??(page?.deferred?readOutage({...page.deferred,since:Math.max(page.deferred.since,this.contextSince??0)}):null);}
   sectionEntries(){
     const entries=new Map();
     // Updating a Map's existing value does not update its insertion order.
     // Page keys own GitHub ordering; the fact map owns only identity/content.
-    for(const record of this.pages.values())for(const state of states)for(const key of record[state].keys??[]){
+    for(const repo of this.pages.keys())for(const state of states)for(const key of this.pageKeys(repo,state)){
       const entry=this.entries.get(key);if(entry?.pr&&stateOf(entry.pr)===state)entries.set(key,entry);
     }
     return entries;
@@ -155,9 +161,9 @@ export class CoordinatorPages extends AggregatePulls {
           page.keys=[...new Set([...(append?page.keys??[]:[]),...keys])];page.cursor=last.cursor;page.hasMore=last.hasMore;page.append=false;if(append)page.depth++;
           if(last.counts)for(const s of states)record[s].count=last.counts[s];else page.count=last.total;
           page.error=null;page.deferred=null;page.retryAt=null;token.succeeded=true;
-          // Bound facts to current pages; no unbounded all-history accumulation.
-          const admitted=new Set([...this.pages.values()].flatMap(p=>states.flatMap(s=>p[s].keys??[])));
-          for(const key of this.entries.keys())if(!admitted.has(key))this.entries.delete(key);
+          // Bound R's facts to R's read lists; a sibling's read never prunes R,
+          // and facts of R's unread tab stay retained until that tab is read.
+          for(const [key,e]of this.entries)if(e.link.repo===repo){const list=e.pr?record[stateOf(e.pr)].keys:null;if(!e.pr||list&&!list.includes(key))this.entries.delete(key);}
         } catch(error){
           if(current()){
             gitReads(exec).finishManual(manual,false);

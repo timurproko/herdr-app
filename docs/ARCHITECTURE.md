@@ -457,12 +457,17 @@ its real count/header/chevron without fetching its body. Zero or unknown totals
 cannot fabricate a header. Tab readiness separately remembers header-only and
 loaded-list presentation: expanding an unread page shows cold Loading until facts
 arrive, while an already-shown folded header survives same-scope verification loss.
-Switching to All seeds only warm agent rows and carried All totals, never page
-lists: unread pages keep `keys: null`. A folded repository whose selected-tab total
-is unknown reads its first page once (a probe that keeps its admission until it
-settles) so it shows a real header; known totals keep folded groups quiet, including
-across an All → task → All round trip. A tab is called empty only when every
-repository's total for it is known to be zero.
+Each repository's All page follows the state table in the change's design notes
+(`openspec/changes/archive/2026-11-30-git-panel-header-fixes/design.md`, "All-scope
+repository page states"). Switching to All seeds warm agent rows and carried All
+totals, never page lists: unread pages keep `keys: null` and show that repository's
+retained facts until its own read replaces them. A read prunes only its own
+repository's facts, so a sibling finishing never removes rows or headers, and a
+failed read keeps its last-good rows. A folded repository whose selected-tab total
+is unknown is admitted for its first page (a probe that keeps its admission until it
+settles), also after a failure, so its retry deadline and Refresh recover it; known
+totals keep folded groups quiet, including across an All → task → All round trip.
+A tab is called empty only when every repository's total for it is known to be zero.
 
 `ui/ui.js` owns `sidebarSectionHeader`, the common machine/repository header shell
 and right-edge chevron; Spaces retains its own actions and guarded folding.

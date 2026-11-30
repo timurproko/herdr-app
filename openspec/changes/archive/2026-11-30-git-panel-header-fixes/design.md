@@ -79,6 +79,38 @@ Let R be admitted canonical repositories and N_r eligible linked identities for 
 
 Example: the screenshot's two represented repositories require 2–4 operations for cold All/Open, or 2–6 for cold All/Closed, to load at most twenty rows total initially. The selected tab only is read. The existing safety cadence applies to revealed mutable rows; generic events refresh loaded selected-tab depth with existing coalescing. Reuse compatible cache facts without treating task-subset totals as repository totals. Add transport-counting fixtures to check these bounds; do not present them as measurements before implementation.
 
+## All-scope repository page states
+
+One repository R, selected tab S, in All scope. Its S page has a list (unread `keys: null`, or read keys), a read
+(idle or in flight), an outcome (ok, or failed with an error or quiet deferral), a total (known `count`, or unknown
+`null`), a disclosure (expanded or folded) and retained facts (seeded task rows or last-good rows of R in S).
+`CoordinatorPages` follows this table; `tests/git-coordinator-tab-regressions.test.mjs` checks it generically.
+
+| S page of R | Expanded | Folded |
+| --- | --- | --- |
+| Unread, total unknown | Read the first page now; retained rows show meanwhile, otherwise Loading | Read the first page once (bootstrap probe); retained rows give a folded header meanwhile |
+| Unread, total known > 0 | Read the first page | No read; folded header with the known total |
+| Unread, total known 0 | Read the first page | No read; no header; counts as known empty |
+| Reading | Last-good rows stay; admission is fixed until the read settles | Same; a probe keeps its admission until it settles |
+| Read | Rows in GitHub page order; read again only when dirty | No read; header with the total, none when 0 |
+| Failed, total unknown | Last-good rows stay with the footer notice; read again at the retry deadline or on Refresh | Same admission as the probe: retry deadline or Refresh |
+| Failed, total known | Last-good rows stay with the footer notice; read again at the retry deadline or on Refresh | No read; header with the known total stays |
+
+| Event | Effect on R |
+| --- | --- |
+| A sibling repository's read settles | None: R's lists, totals, retained facts and visibility are unchanged |
+| R's read succeeds | Replaces R's S list and both totals; prunes only R's facts that a read list of R no longer holds; facts of R's unread tab stay |
+| R's read fails | Sets the error or deferral; keeps the list, totals and facts |
+| Refresh | Dirties selected-tab pages and bypasses retry deadlines; admission follows the table |
+| Retry deadline | Dirties the page; admission follows the table |
+| Fold / unfold | Fold never reads; unfold dirties the selected tab |
+| Tab switch | Only the selected tab is admitted; the other tab's pages keep their state and dirtiness |
+| All → task → All | Totals carry over, lists never do; seeded facts are retained facts of unread pages |
+
+Visibility: R appears in S as rows (expanded, with read or retained facts), as a folded header (folded, with a positive
+total or retained facts) or not at all (total known 0, or unknown with nothing retained). `No … pull requests` appears
+only when every repository's S total is known to be 0.
+
 ## Risks / Trade-offs
 
 - [Reported reversal not reproduced by current synthetic tests] → First implementation work captures a failing production-boundary sequence; record the cause and pre-fix failure, rather than claiming that moving the button fixed it.

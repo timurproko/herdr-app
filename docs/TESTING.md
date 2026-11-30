@@ -34,6 +34,17 @@ made after bootstrap. After each step it asserts that a repository with PRs in t
 selected tab is visible as a header or rows, and that `No … pull requests` appears
 only when that tab is known to be empty.
 
+`node --experimental-vm-modules tests/git-coordinator-page-states.test.mjs` checks the
+All-scope page state table generically: 96 paths of menu toggle or restart, no fold,
+Collapse all or either repository folded, Open or Closed, either repository finishing
+last while the other settles, and its read succeeding, failing then recovering on
+Refresh, or failing then recovering at the retry deadline. Each path also runs
+Refresh, both tab switches and Collapse all / Expand all. It asserts that nothing
+visible disappears because a sibling settles, failed reads keep last-good rows and
+recover, folded groups with known totals stay quiet, and the empty message appears
+only when the selected tab is known to be empty. Before the fix, 32 of the 96 paths
+failed.
+
 ## Git options and disclosure snapshots
 
 `node tests/git-disclosure-snapshots.test.mjs` reproduces a storage-order reversal:
