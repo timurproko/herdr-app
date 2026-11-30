@@ -1520,6 +1520,17 @@ This supersedes the hide alternative in `usage-reset-dead-checkboxes` (PR #111):
 unknown coverage stays visible, never inferred from a label. Cache/inventory and
 account-scoped consent remain excluded from portable preference export.
 
+Per-type availability sums distinct usable, mapped, unexpired/noncooling grants:
+Claude's `cedar_ember.grants[].resets_left`, or Codex's reset-credit list. A Codex
+total zero establishes zero, not a positive allocation to guessed types. Failed,
+partial/truncated, stale or reset-invalidated readings leave counts blank; complete
+zero is numeric zero. The same strict ten-minute quota TTL, existing minute cadence
+and explicit/post-reset reads supply counts, with no count-specific polling.
+Declarative option `trailing` text uses the existing `KIT.badge` status width and
+shared chevron slot/gap at the right; the selected summary is right-aligned in that
+same column. Native checkboxes, email-first stacks and provider disclosures stay
+unchanged.
+
 `plugins/usage/reset-journal.cjs` is a Node-builtins-only local admission worker.
 It uses exclusive process-owned locks, atomic synced writes and bounded hashed
 account records under the desktop home's `.customizations/usage/`. Acquisition

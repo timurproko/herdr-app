@@ -451,7 +451,9 @@ than credits or stale consent. Usage returns both Claude/Codex headers even with
 accounts: `0 selected` and an empty body, without guessed options or new copy.
 Checkbox accessible names include the account and type. The renderer rechecks machine, toggle, page
 availability, open provider and current account/option membership before calling
-`set`; obsolete headers cannot change another context's fold. Closed measured bodies
+`set`; obsolete headers cannot change another context's fold. Options may supply plain
+`trailing` text: it is muted metadata, right-aligned in the header's status column,
+with the existing shared chevron slot reserved after it, not another action. Closed measured bodies
 keep their checkboxes disabled and out of Tab order. No plugin draws checkbox markup.
 Folding is view-local, not a portable or app-restart preference.
 

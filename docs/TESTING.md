@@ -186,6 +186,10 @@ exhausted/paused provider metadata, failed versus complete empty lists, stable c
 and unchecked choices, legacy consent restoration, private inventory through store
 recreation/failure, zero submissions at zero credits and later positive recovery.
 All transport is synthetic; it uses the real collector/model/store, not credentials.
+`node tests/usage-reset-availability.test.mjs` covers distinct 0/1/2 credit totals,
+unknown/stale/partial reads, expiry/cooldown and empty coverage. The Settings layout
+fixture also asserts literal available text, blank unknown counts and unchanged
+selected summaries, matching the native summary/chevron column at 100% and 130%.
 
 `node tests/usage-reset-model.test.mjs` covers the verified Fable reset alias and
 underscore-free sentence-case fallback without changing report facts, literal consent

@@ -331,7 +331,8 @@ function claudeResets(value) {
     groups.set(groupKey,group);
   }
   const list=[...groups.values()].map(({grantEnds,...g})=>g);
-  return {available:list.reduce((n,g)=>n+g.left,0),groups:list,inventory:[...inventory.values()]};
+  return {available:list.reduce((n,g)=>n+g.left,0),groups:list,inventory:[...inventory.values()],
+    ...(value.grants.length>32||value.grants.some(g=>!g||!RESET_ID.test(g.id??'')||number(g.resets_left)===undefined)?{complete:false}:{})};
 }
 function copilotReport(body) {
   if(!body||typeof body!=='object'||Array.isArray(body))return {status:'error',error:'Copilot returned an unsupported usage response.'};
@@ -497,7 +498,8 @@ async function codexResetList(c,get) {
       usable:credit.is_supported_by_plan!==false,needsLimit:false,cooldownUntil:null,reason:credit.is_supported_by_plan===false?'plan':null});
   }
   groups.sort((a,b)=>(a.endsAt??'9')<(b.endsAt??'9')?-1:1);
-  return {available:groups.length,groups,inventory:[...inventory.values()]};
+  return {available:groups.length,groups,inventory:[...inventory.values()],
+    ...(response.body.credits.length>32||response.body.credits.some(c=>!c||!CREDIT_ID.test(c.id??'')||typeof c.status!=='string')?{complete:false}:{})};
 }
 async function codexReset(request={},options={}) {
   const deadline=Date.now()+90000;

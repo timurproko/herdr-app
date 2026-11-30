@@ -67,17 +67,36 @@ export function resetInventory(reports=[],previous=[],selections=[]) {
   }catch{}
   return [...accounts.values()].filter(e=>e.types.length).slice(0,256);
 }
-export function resetChoiceGroups(reports,inventory=[],selections=[]) {
+export function resetAvailability(entry,typeId,now=Date.now()) {
+  if(!reportFresh(entry,now)||entry.resetPending)return undefined;
+  const list=resetList(entry);
+  if(!list||list.complete===false||!Array.isArray(list.groups))return undefined;
+  if(list.available===0)return 0;
+  const type=resetTypes(entry).find(t=>t.id===typeId);
+  if(!type)return Number.isFinite(list.available)?0:undefined;
+  const distinct=new Map();
+  for(const grant of type.grants) {
+    if(!grant.grantId||!Number.isFinite(grant.left)||grant.left<0)return undefined;
+    if(grant.usable!==true||!grant.covers?.length||!(grant.left>0)||
+      (grant.endsAt&&!(Date.parse(grant.endsAt)>now))||(grant.cooldownUntil&&!(Date.parse(grant.cooldownUntil)<=now)))continue;
+    if(entry.sourceId==='codex'&&!(entry.report.resetCredits?.applicable>0))continue;
+    distinct.set(grant.grantId,grant.left);
+  }
+  return [...distinct.values()].reduce((sum,left)=>sum+left,0);
+}
+export function resetChoiceGroups(reports,inventory=[],selections=[],now=Date.now()) {
   const known=resetInventory(reports,inventory,selections);
   return ['claude','codex'].map(provider=>({id:provider,label:provider==='claude'?'Claude':'Codex',groups:known.filter(e=>e.sourceId===provider).map(entry=>({
-    id:entry.id,label:entry.account.label,options:entry.types.map(type=>({key:resetSelectionKey(entry,type.id),label:resetChoiceLabel(type.label)})),
+    id:entry.id,label:entry.account.label,options:entry.types.map(type=>{
+      const available=resetAvailability((reports??[]).find(e=>resetIdentity(e)===resetIdentity(entry)),type.id,now);
+      return {key:resetSelectionKey(entry,type.id),label:resetChoiceLabel(type.label),...(available===undefined?{}:{trailing:`${available} available`})};}),
   }))}));
 }
 export function resetWindows(entry) {
   return (entry?.report?.windows??[]).map(w=>({id:w.id,remaining:percentage(w,true),end:Number.isFinite(Date.parse(w.resetsAt))?Date.parse(w.resetsAt):null}));
 }
 export function automaticCandidate(entry,preferences,now=Date.now()) {
-  if(!preferences?.automaticReset||!preferences.enabled||entry?.report?.status!=='available')return null;
+  if(!preferences?.automaticReset||!preferences.enabled||entry?.report?.status!=='available'||entry.resetPending||resetList(entry)?.complete===false)return null;
   if(entry.sourceId==='codex'&&!(entry.report.resetCredits?.applicable>0))return null;
   const windows=resetWindows(entry),candidates=[];
   for(const type of resetTypes(entry)) {

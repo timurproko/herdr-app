@@ -9,9 +9,9 @@
 
 ## 2. Reset-type rows show muted current availability in the existing provider-summary column
 
-- [ ] 2.1 Derive per-type distinct usable credit totals from the same authoritative report as quotas, respecting zero versus unknown, expiration and strict ten-minute freshness; model tests cover 0, 1, 2, duplicate grants, missing/partial reads and unmapped coverage.
-- [ ] 2.2 Pass optional count presentation through the Usage field declaration and generic checkbox-group renderer using the existing summary style and trailing geometry; targeted renderer tests assert exact available text, blank unknown counts and unchanged N selected for zero-credit checked rows.
-- [ ] 2.3 Preserve full-width row alignment, native checkbox operation and provider disclosure behavior at 100% and 130% zoom without new controls or messages; targeted layout fixtures cover both providers, long account names, machine switching and stale callbacks, with the count/freshness contract documented alongside them.
+- [x] 2.1 Derive per-type distinct usable credit totals from the same authoritative report as quotas, respecting zero versus unknown, expiration and strict ten-minute freshness; model tests cover 0, 1, 2, duplicate grants, missing/partial reads and unmapped coverage.
+- [x] 2.2 Pass optional count presentation through the Usage field declaration and generic checkbox-group renderer using the existing summary style and trailing geometry; targeted renderer tests assert exact available text, blank unknown counts and unchanged N selected for zero-credit checked rows.
+- [x] 2.3 Preserve full-width row alignment, native checkbox operation and provider disclosure behavior at 100% and 130% zoom without new controls or messages; targeted layout fixtures cover both providers, long account names, machine switching and stale callbacks, with the count/freshness contract documented alongside them.
 
 ## 3. Manual and automatic resets publish one fresh account reading to the footer, dialog and Settings
 

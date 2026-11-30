@@ -316,7 +316,10 @@ Automatic reset keeps known account/type checkboxes listed even after their cred
 run out, preserving the machine's selections. Zero-credit and unmapped types stay
 silent and dormant; a later authoritative available reset resumes normal evaluation
 without reselecting it. Known unchecked choices survive too; inventory is private,
-not portable preferences.
+not portable preferences. Each type shows plain muted **N available** in the provider
+summary column; unknown counts are blank. Counts share quota reads (ten-minute
+freshness, existing minute checks and explicit/post-reset refreshes), not live polling.
+The header's **N selected** counts enabled rows even at zero availability.
 
 The complete implementation is owned by `src/plugins/usage/`: `mod/` contains the
 dialog, settings renderer, store and collector; `model.js` owns quota models;
