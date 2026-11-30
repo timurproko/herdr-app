@@ -27,6 +27,12 @@ and mounted-row budgets remain unchanged.
 CI regressions retain exact revision/handle assertions and real Popover shape.
 `plugin-ui-contract` enforces menu composition in the shared panel kit, while
 `git-frame-lookups` retains its one-native-identity-read-per-frame bound.
+The same file walks every entry into All scope (restart with All saved, menu toggle
+from Open or Closed, tab switches, Refresh, individual fold/unfold, Collapse all and
+Expand all in both orders, All → task → All) with Collapse all saved before and folds
+made after bootstrap. After each step it asserts that a repository with PRs in the
+selected tab is visible as a header or rows, and that `No … pull requests` appears
+only when that tab is known to be empty.
 
 ## Git options and disclosure snapshots
 

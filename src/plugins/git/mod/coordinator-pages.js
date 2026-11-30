@@ -15,7 +15,13 @@ export class CoordinatorPages extends AggregatePulls {
     const readToken=options.readToken??(()=>0);
     // Borrowed initialized sections stay quiet when folded. A genuinely cold
     // repository gets only its bounded first page before saved folds apply.
-    this.readToken=(repo,sync)=>this.pages.has(repo)&&!this.pages.get(repo).initialized?0:readToken(repo,sync);
+    // A folded repository whose selected-tab total is unknown reads its first
+    // page once, so it can show a real header instead of vanishing.
+    // The probe keeps its admission until it settles, so it is not read twice.
+    this.readToken=(repo,sync)=>{const record=this.pages.get(repo),token=readToken(repo,sync);
+      if(!record)return token;if(!record.initialized||this.pending.get(repo)?.probe)return 0;
+      const page=record[this.view()];return token===null&&page.count===null&&!page.error?0:token;};
+    this.foldedProbe=repo=>{const record=this.pages.get(repo),page=record?.[this.view()];return Boolean(record?.initialized&&readToken(repo)===null&&page.count===null&&!page.error);};
   }
   sync(cx,snapshot) {
     const context=this.frameContext(snapshot)??this.frameContext(snapshot,true),previous=this.context;
@@ -36,7 +42,11 @@ export class CoordinatorPages extends AggregatePulls {
     if(this.seed?.context?.scope===context.scope && (this.seed.context.machine??null)===(context.machine??null)
       && (this.seed.context.presentationGeneration??0)===(context.presentationGeneration??0)) {
       this.entries=new Map(this.seed.entries.map(([key,e])=>[key,{...e,link:{...e.link,targets:[...e.link.targets]}}]));this.published=new Map(this.entries);
-      for(const repo of repositories)if(this.seed.initialized.includes(repo)){const record={open:empty(),closed:empty(),initialized:true};for(const state of states)record[state].keys=[...this.entries].filter(([,e])=>e.pr&&e.link.repo===repo&&stateOf(e.pr)===state).map(([key])=>key);this.pages.set(repo,record);}
+      // Agent-only facts are not a read of a repository-wide list: pages stay
+      // unread (keys null) while the seeded publication keeps rows warm.
+      // Totals last read in All scope may carry over; lists never do.
+      const totals=new Map(this.seed.totals??[]);
+      for(const repo of repositories)if(this.seed.initialized.includes(repo)){const record={open:empty(),closed:empty(),initialized:true};for(const state of states)record[state].count=totals.get(repo)?.[state]??null;this.pages.set(repo,record);}
     }
     if(this.seed)for(const state of states)if([...this.entries.values()].some(entry=>entry.pr&&stateOf(entry.pr)===state))this.presentedViews.set(state,'rows');
     this.seed=null;
@@ -67,7 +77,7 @@ export class CoordinatorPages extends AggregatePulls {
   get hasPresentation(){const ready=this.presentedViews.get(this.view());return ready==='rows'||ready==='header'&&!this.waiting||!this.publicationPending&&!this.waiting;}
   foldedHeader(repo,state){const page=this.pages.get(repo)?.[state];return page?.keys===null&&page.count>0&&this.readToken(repo)===null;}
   get waiting(){return [...this.pages].some(([repo,p])=>this.readToken(repo)!==null&&p[this.view()].keys===null&&!p[this.view()].error);}
-  get deferredUnknown(){return [...this.pages].some(([repo,p])=>this.readToken(repo)===null&&p[this.view()].keys===null);}
+  get deferredUnknown(){return [...this.pages].some(([repo,p])=>this.readToken(repo)===null&&p[this.view()].keys===null&&p[this.view()].count!==0);}
   get countsLoading(){return [...this.pages.values()].some(p=>p[this.view()].count===null);}
   loading(repo){const page=this.pages.get(repo)?.[this.view()];return Boolean(page&&page.count===null&&this.readToken(repo)!==null);}
   sectionCount(repo,state){const page=this.pages.get(repo)?.[state];return page?.count??page?.keys?.filter(key=>{const pr=this.entries.get(key)?.pr;return pr&&stateOf(pr)===state;}).length??0;}
@@ -126,7 +136,7 @@ export class CoordinatorPages extends AggregatePulls {
       const due=page.retryAt??page.deferred?.retryAt;
       if(due>Date.now()&&!gitReads(exec).manualCurrent(manual)){if(this.readToken(repo)!==null)retryRead(this,cx,{quiet:true,retryAt:due},next=>this.pump(next));continue;}
       if(!page.dirty||this.pending.has(repo)||this.readToken(repo)===null||this.pending.size>=3||this.fallbackBusy)continue;
-      const token={state},admission=this.readToken(repo,true),append=page.append===true,depth=append?1:page.depth;
+      const token={state,probe:this.foldedProbe(repo)},admission=this.readToken(repo,true),append=page.append===true,depth=append?1:page.depth;
       page.dirty=false;this.pending.set(repo,token);
       const current=()=>!token.retired&&this.serial===serial&&this.readRevision===revision&&this.pending.get(repo)===token&&this.pages.get(repo)===record&&this.shown()&&this.online()&&this.view()===state
         &&this.readToken(repo,true)===admission&&admission!==null&&this.presentationGeneration===JSON.stringify([this.presentationEpoch(),generation])

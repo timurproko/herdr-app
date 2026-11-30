@@ -4,6 +4,20 @@ import {find,words} from './support/git-row.mjs';
 import {PULL_SCOPE_KEY} from '../src/plugins/git/mod/pull-scope.js';
 const settle=async f=>{for(let i=0;i<4;i++){f.render();await f.drain();}};
 const chooseAll=async f=>{find(f.render(),'git-options-popup').attrs.on_open_change[0](true,f.cx);find(f.render(),'git-options-all').attrs.on_click[0]({},f.cx);await settle(f);};
+const menu=async(f,id)=>{find(f.render(),'git-options-popup').attrs.on_open_change[0](true,f.cx);find(f.render(),`git-options-${id}`).attrs.on_click[0]({},f.cx);await settle(f);};
+const REPOS=['owner/repo','other/repo'];
+const stateOf=pr=>pr.state==='OPEN'?'open':'closed';
+// The rule every All path must keep: a repository with PRs in the selected tab is
+// visible as a header or rows; an empty message only when that tab is known empty.
+const visible=(f,where)=>{
+  const tree=f.render(),view=f.p.view,text=words(tree).join(' ');
+  const truth=new Map(REPOS.map(repo=>[repo,[...f.data.values()].filter(pr=>pr.url.includes(`/${repo}/`)&&stateOf(pr)===view).length]));
+  for(const [repo,count]of truth)if(count>0)assert.ok(find(tree,`task-repo-header-${repo}`)||[...f.data.values()].some(pr=>pr.url.includes(`/${repo}/`)&&find(tree,`pr-${repo}#${pr.number}`)),`${where}: ${repo} with ${count} ${view} PR(s) is visible`);
+  const empty=text.includes(`No ${view} pull requests`);
+  assert.equal(empty,[...truth.values()].every(count=>count===0),`${where}: empty message only when ${view} is known empty`);
+};
+const step=async(f,where,action)=>{await action();await settle(f);visible(f,where);};
+const walk=async(f,label,steps)=>{for(const [name,action]of steps)await step(f,`${label} / ${name}`,action);};
 const tests=[
   ['hidden-tab webhook demand survives until tab entry',async()=>{
     const f=await fixture({queryFaithful:true,paginate:true});await settle(f);await chooseAll(f);
@@ -56,6 +70,59 @@ const tests=[
     const closedPrevious=[...f.data];f.data.clear();f.data.set(4,raw(4,'owner/repo','MERGED'));for(const [key,value]of closedPrevious)f.data.set(key,value);
     f.event('owner/repo');await settle(f);
     assert.deepEqual(Array.from(f.p.aggregate.presentationRows('closed').filter(pr=>pr.repo==='owner/repo'),pr=>pr.number),[4,3],'Closed refresh also follows page-key order');
+  }],
+  ['menu toggle to All keeps folded repositories visible in Closed (Collapse all saved before)',async()=>{
+    const f=await fixture({collapsed:true,queryFaithful:true,paginate:true});f.data.set(2,raw(2,'owner/repo','MERGED'));await settle(f);
+    await walk(f,'collapsed-before',[
+      ['choose All',()=>chooseAll(f)],
+      ['Closed',()=>f.p.setView('closed',f.cx)],
+      ['Refresh on Closed',()=>f.p.requestRefresh(f.cx)],
+      ['Open',()=>f.p.setView('open',f.cx)],
+      ['Expand all',()=>menu(f,'disclosure')],
+      ['Closed expanded',()=>f.p.setView('closed',f.cx)],
+      ['Collapse all on Closed',()=>menu(f,'disclosure')],
+      ['Refresh folded',()=>f.p.requestRefresh(f.cx)],
+      ['Open folded',()=>f.p.setView('open',f.cx)],
+      ['back to tasks',()=>menu(f,'tasks')],
+      ['All again',()=>menu(f,'all')],
+      ['Closed after return',()=>f.p.setView('closed',f.cx)],
+    ]);
+    assert.ok(find(f.render(),'task-repo-header-owner/repo'));
+    f.calls.length=0;f.p.requestRefresh(f.cx);await settle(f);assert.equal(f.calls.length,0,'Folded repositories with known totals stay quiet on Refresh');
+  }],
+  ['menu toggle to All keeps folded repositories visible in Closed (folded after bootstrap)',async()=>{
+    const f=await fixture({queryFaithful:true,paginate:true});f.data.set(2,raw(2,'owner/repo','MERGED'));await settle(f);
+    await walk(f,'fold-after',[
+      ['choose All',()=>chooseAll(f)],
+      ['fold owner',()=>f.fold('owner/repo')],
+      ['Closed',()=>f.p.setView('closed',f.cx)],
+      ['Refresh on Closed',()=>f.p.requestRefresh(f.cx)],
+      ['unfold owner',()=>f.fold('owner/repo')],
+      ['fold owner on Closed',()=>f.fold('owner/repo')],
+      ['Open',()=>f.p.setView('open',f.cx)],
+      ['Collapse all',()=>menu(f,'disclosure')],
+      ['Closed collapsed',()=>f.p.setView('closed',f.cx)],
+      ['Expand all on Closed',()=>menu(f,'disclosure')],
+    ]);
+    assert.ok(find(f.render(),'pr-owner/repo#2'),'Expanded Closed lists the merged PR');
+  }],
+  ['toggling to All while on Closed with saved folds, and restart with All saved',async()=>{
+    for(const collapsed of [true,false]){
+      const f=await fixture({collapsed,queryFaithful:true,paginate:true});f.data.set(2,raw(2,'owner/repo','MERGED'));
+      f.p.setView('closed',f.cx);await settle(f);
+      await walk(f,`closed-first collapsed=${collapsed}`,[['choose All on Closed',()=>chooseAll(f)],['Refresh',()=>f.p.requestRefresh(f.cx)],['Open',()=>f.p.setView('open',f.cx)],['Closed',()=>f.p.setView('closed',f.cx)]]);
+      const g=await fixture({collapsed,queryFaithful:true,paginate:true});g.data.set(2,raw(2,'owner/repo','MERGED'));
+      g.folds.storage.setItem(PULL_SCOPE_KEY,JSON.stringify({version:1,scope:'all'}));
+      await walk(g,`restart collapsed=${collapsed}`,[['bootstrap Open',async()=>{}],['Closed',()=>g.p.setView('closed',g.cx)],['Refresh',()=>g.p.requestRefresh(g.cx)],['Open',()=>g.p.setView('open',g.cx)]]);
+    }
+  }],
+  ['a folded All tab known to be empty says so, and seeded first Closed entry is not a false empty',async()=>{
+    const f=await fixture({collapsed:true,queryFaithful:true,paginate:true});await settle(f);
+    await walk(f,'known-empty',[['choose All',()=>chooseAll(f)],['Closed',()=>f.p.setView('closed',f.cx)],['Refresh',()=>f.p.requestRefresh(f.cx)]]);
+    const g=await fixture({queryFaithful:true,paginate:true});g.data.set(2,raw(2,'owner/repo','MERGED'));await settle(g);await chooseAll(g);
+    g.p.setView('closed',g.cx);const tree=g.render();
+    assert.ok(!words(tree).join(' ').includes('No closed pull requests'),'Seeded first Closed entry is never a false empty state');
+    await settle(g);assert.ok(find(g.render(),'pr-owner/repo#2'));
   }],
 ];
 let failures=0;

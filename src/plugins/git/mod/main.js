@@ -439,7 +439,12 @@ export default class Changes extends View {
     const mode=this.scopeChoice();let seed;
     if(this.aggregate && (this.aggregate.mode??'tasks')!==mode) {
       const previous=this.aggregate;
-      if(mode==='all' && previous.context && !previous.context.stale && previous.hasPresentation)seed={context:previous.context,
+      // Repository-wide totals outlive a round trip through task scope, so a
+      // folded repository keeps its header without being bootstrapped again.
+      if(previous.mode==='all'&&previous.context)this.allTotals={context:previous.context,totals:[...previous.pages].map(([repo,p])=>[repo,{open:p.open.count,closed:p.closed.count}])};
+      const totals=this.allTotals?.context.scope===previous.context?.scope&&(this.allTotals.context.machine??null)===(previous.context?.machine??null)
+        &&(this.allTotals.context.presentationGeneration??0)===(previous.context?.presentationGeneration??0)?this.allTotals.totals:[];
+      if(mode==='all' && previous.context && !previous.context.stale && previous.hasPresentation)seed={context:previous.context,totals,
         initialized:[...new Set([...previous.entries.values()].filter(entry=>entry.pr||entry.missing).map(entry=>entry.link.repo))],
         entries:[...(previous.presentationEntries?.()??[])].filter(([,entry])=>entry.pr&&previous.eligible(entry))};
       previous.stop();this.aggregate=null;this.gitOptions=null;
