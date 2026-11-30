@@ -477,8 +477,10 @@ Git's empty and non-read informational body feedback uses the repository header'
 28px row and text anchor, not PR-title padding. Plain read notices (Retrying,
 sign-in, missing gh, access and interrupted reads) instead sit in a footer pinned
 to the panel's bottom, below its independently scrolling list. Short lists leave
-the notice at the bottom too; it never overlaps rows or scrolls away. Long notice
-text wraps. The footer has its own scrollbar and is bounded to 120 logical pixels
+the notice at the bottom too; it never overlaps rows or scrolls away. Setup,
+add-repository and read notices share the same content-height info card and padding;
+a short message never reserves the footer's maximum height. Long notice text wraps.
+The footer has its own scrollbar and is bounded to 120 logical pixels
 and one third of the panel body, so many repository failures cannot displace the
 whole PR viewport. Every repository-specific message remains reachable. No
 applicable notice means no footer space. Repositories with no PRs in

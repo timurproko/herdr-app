@@ -25,6 +25,7 @@ import { GitWebhooks } from './webhooks.js';
 import { GitNotices } from './notices.js';
 import * as host from './host.js';
 import { EnrollmentPicker } from './enrollment-picker.js';
+import { noticeCard, noticeFooter } from './notice-footer.js';
 import { labelColors } from './label-colors.js';
 import { PinSwap, PIN_SWAP_MS } from './pin-swap.js';
 import { panelPin } from './panel-pin.js';
@@ -1549,9 +1550,10 @@ export default class Changes extends View {
   readNoticeFooter(t,notices) {
     const seen=new Set(),applicable=notices.filter(n=>{const key=n.text===GITHUB_RETRYING?n.text:JSON.stringify([n.repository,n.text]);return n.text&&!seen.has(key)&&seen.add(key);});
     if(!applicable.length)return null;
-    return v_flex().id('git-read-footer').flex_none().w_full().min_h(0).max_h(this.noticeFooterLimit())
-      .overflow_y_scrollbar().py(4).px(LIST_INSET).border_t(1).border_color(t.border)
-      .children(applicable.map(n=>this.bodyMessage(t,n.id,n.repository&&n.text!==GITHUB_RETRYING&&!n.text.includes(n.repository)?`${n.repository}: ${n.text}`:n.text,{error:n.error})));
+    return noticeFooter(t,'git-read-footer',applicable.map(n=>noticeCard(t,`git-notice-${n.id}`,
+      div().id(`git-notice-text-${n.id}`).flex_1().min_w(0).min_h(20).whitespace_normal().text_size(U.meta).font_normal()
+        .child(n.repository&&n.text!==GITHUB_RETRYING&&!n.text.includes(n.repository)?`${n.repository}: ${n.text}`:n.text))
+      .id(n.id).text_color(n.error&&n.text!==GITHUB_RETRYING?t.ansi1:t.dim)),this.noticeFooterLimit());
   }
   ordinaryReadNotices(f,entry) {
     if(entry?.catchingUp)return [];
@@ -2050,13 +2052,9 @@ export default class Changes extends View {
     const text=kind==='repository'?'Add this repo in':'Set up Git in';
     const repository=kind==='repository' ? capturedRepository ?? this.repo?.name ?? null : null;
     const id=capturedRepository ? `git-live-ci-${capturedRepository}` : 'git-live-ci';
-    return div().id(`${id}-footer`).flex_none().py(4).px(LIST_INSET).border_t(1).border_color(t.border)
-      .child(h_flex().id(`${id}-info`).w_full().px(8).py(6).gap(U.gap).items_start().rounded(U.radius).bg(t.raised)
-        .accessibility_label(`${text} Settings`)
-        .child(div().h(20).flex_none().flex().items_center()
-          .child(svg('mods/custom-changes/info.svg').id(`${id}-icon`).size(U.icon).flex_none().text_color(t.accent)))
-        .child(h_flex().id(`${id}-title`).flex_1().min_w(0).flex_wrap().items_center().gap_x(3).text_size(U.meta).font_normal().text_color(t.dim)
-            .child(div().child(text))
+    return noticeFooter(t,`${id}-footer`,[noticeCard(t,id,
+      h_flex().id(`${id}-title`).flex_1().min_w(0).flex_wrap().items_center().gap_x(3).text_size(U.meta).font_normal().text_color(t.dim)
+            .child(div().min_w(0).max_w_full().whitespace_normal().child(text))
             .child(div().id(`${id}-settings`).text_color(t.accent).underline().cursor_pointer().role('button')
               .accessibility_label('Open Git plugin settings').hover(s => s.text_color(t.foreground))
               .on_click((_event, cx) => {
@@ -2064,7 +2062,7 @@ export default class Changes extends View {
                 if (!sidebarPanelEnabled('changes')) return;
                 openSettings({section:'plugins',plugin:'git',
                   ...(repository?{pluginSection:'repository',pluginSearch:repository}:{})});
-              }).child('Settings'))));
+              }).child('Settings'))).accessibility_label(`${text} Settings`)]);
   }
 
   render(cx) {
