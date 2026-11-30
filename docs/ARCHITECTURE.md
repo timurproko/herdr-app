@@ -1489,7 +1489,10 @@ newer admitted reading. Pre-reset replies still fail the revision barrier; unrel
 successful reports still land. Whole-collector exceptions, nonzero exits and malformed
 responses reconcile as account-scoped failures when a reset is involved. Obsolete
 aggregate failures cannot mask newer confirmed account facts; unrelated failures stay
-scoped and honest. Pending reset facts are never presented as live quotas. Unknown
+scoped and honest. Before a scoped completion clears a prior machine-wide error,
+its invalidation is retained as account-level failures on all untouched reports;
+neither a scoped success nor another failure can revive those accounts without a
+successful read of their own. Pending reset facts are never presented as live quotas. Unknown
 counts remain blank during reconciliation and failure keeps last-known treatment. The shared
 publication is not portable preferences and no consumer-specific/open-only refetch
 or extra timer is introduced. Reset worker reads, results and waiting refresh

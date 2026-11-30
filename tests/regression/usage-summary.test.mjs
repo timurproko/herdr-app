@@ -584,7 +584,13 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
     assert.match(text(byId(dialogTree,'usage-report-other-account')),/82% left/,'Unrelated peer account stays unchanged');
   }
   assert.equal(storage.get(key(otherHost,'cache')),otherCache);
-  assert.deepEqual(storage.get(key(host,'cache')).reports.find(e=>e.id===sibling.id),sibling);
+  const retainedSibling=storage.get(key(host,'cache')).reports.find(e=>e.id===sibling.id);
+  if(slow==='timeout') {
+    assert.equal(retainedSibling.report.status,'error','A scoped follow-up cannot revive a sibling invalidated by the full-machine timeout');
+    assert.deepEqual(retainedSibling.lastSuccessful.report,sibling.report,'Last-good sibling facts stay available as history only');
+    assert.equal(retainedSibling.actionRead,null);
+    assert.equal(text(byId(sidebarTree,`usage-summary-value-${siblingPin}`)),'---','Unrefreshed sibling is not live in the footer');
+  }else assert.deepEqual(retainedSibling,sibling);
   context.setShared=set;context.exec=originalExec;context.Date=Date;
 }
 console.log('PASS: stale widget/dialog navigation, provider recovery, reset success silence/stable height/refill/refresh, mounted sidebar publication, failure feedback, account context and single-flight refresh');

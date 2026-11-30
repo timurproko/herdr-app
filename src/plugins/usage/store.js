@@ -296,7 +296,10 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
     if(!usageEnabled() || generation()!==epoch || current.request!==request || !preferences(machine).enabled) return;
     // checkedAt is this app's clock at the real fetch; a failed account keeps
     // its last good numbers for the "Last known usage" card.
-    const before=new Map((current.reports??[]).map(e=>[e.id,e]));
+    // A scoped completion may clear the aggregate error only after retaining
+    // its invalidation on every untouched account, regardless of this read's result.
+    const retained=current.error?(current.reports??[]).map(e=>failedReport(e,current.error)):current.reports??[];
+    const before=new Map(retained.map(e=>[e.id,e]));
     const inScope=entry=>sourceId?entry.sourceId===sourceId:reportId?entry.id===reportId:true;
     // Transport failures have account scope too. Once a reset publication is
     // involved, a machine-wide error would hide newer confirmed account facts.
@@ -310,11 +313,11 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
       return reconcileResetRead(last?{...r,lastSuccessful:last}:r,old,admitted,request,order);
     }).filter(Boolean);
     const reports=result.error&&!scopedFailure ? current.reports??[] : sourceId
-      ? [...(current.reports??[]).flatMap(e=>e.sourceId===sourceId?fetched.filter(r=>r.id===e.id):[e]),...fetched.filter(r=>!before.has(r.id))]
+      ? [...retained.flatMap(e=>e.sourceId===sourceId?fetched.filter(r=>r.id===e.id):[e]),...fetched.filter(r=>!before.has(r.id))]
       : reportId
-      ? (current.reports??[]).some(e=>e.id===reportId)
-        ? current.reports.map(e=>e.id===reportId?(fetched.find(r=>r.id===reportId)??e):e)
-        : [...(current.reports??[]),...fetched]
+      ? retained.some(e=>e.id===reportId)
+        ? retained.map(e=>e.id===reportId?(fetched.find(r=>r.id===reportId)??e):e)
+        : [...retained,...fetched]
       : fetched;
     // Old Claude IDs predate organization-aware saved accounts. Migrate a pin
     // only when its former identity has exactly one unambiguous successor.

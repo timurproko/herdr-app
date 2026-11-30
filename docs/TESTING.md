@@ -210,6 +210,15 @@ fixture also covers all three transport failures with same-machine open/closed
 dialogs, footer placeholders and blank Settings counts. These reproduce failure
 classes that can leave stale values or Refresh-required states until a manual read;
 they do not establish the person's exact native widget-fresh/dialog-stale incident.
+`node --experimental-vm-modules tests/usage-reset-orderings.test.mjs` generates every
+legal ordering of reset start/confirmation, captured account-only read start/result,
+and one source-machine or peer full read start/result, respecting single-flight
+leases. Across local/remote Claude/Codex and success/account-error/throw/nonzero/
+malformed outcomes for both reads, an independent per-account evidence model checks
+all intermediate cache projections and Settings counts. Its 2,200 cases perform
+52,800 live/availability/newer-fact invariant checks: pending/failed accounts are
+never live, older failures cannot hide newer facts, and a scoped success or failure
+cannot revive untouched accounts invalidated by an earlier aggregate failure.
 
 `node tests/usage-reset-model.test.mjs` covers the verified Fable reset alias and
 underscore-free sentence-case fallback without changing report facts, literal consent
