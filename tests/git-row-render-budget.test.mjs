@@ -8,14 +8,14 @@ function budget(result,mode,count) {
   assert.equal(result.repositoryCountElements,mode==='coordinator'?4:0,'Only two nodes per intentional repository count; PR-row baseline remains unchanged');
   assert.equal(result.mounted,mode==='coordinator'?Math.min(count,MAX_MOUNTED_ROWS):count,'All revealed rows mount; coordinator retains main\'s safe row cap');
   // The new global disclosure action is fixed panel chrome, not a per-row
-  // addition. Account for exactly its spacer/button/SVG; no blanket allowance.
+  // addition. Account for exactly its spacer/slot/Popover/button/SVG; no blanket allowance.
   const strip=find(result.tree,'git-views'),chrome=strip?strip.kids.slice(2).flatMap(nodes):[];
-  assert.equal(chrome.length,mode==='coordinator'?3:0,'Disclosure chrome is exactly one spacer, button and glyph, independent of mounted rows');
-  if(strip){assert.equal(strip.kids.length,4);assert.equal(strip.kids[3].attrs.id[0],'git-disclosure');assert.equal(strip.kids[3].attrs.size[0],24);assert.equal(strip.builderOperations,14,'Disclosure strip has exactly 14 builder operations (separate left and shared right padding), including the two chrome attachments');}
+  assert.equal(chrome.length,mode==='coordinator'?5:0,'Disclosure chrome is exactly one spacer, slot, Popover, button and glyph, independent of mounted rows');
+  if(strip){assert.equal(strip.kids.length,4);assert.equal(strip.kids[3].attrs.id[0],'git-options-slot');assert.equal(strip.kids[3].attrs.size[0],28);assert.equal(strip.builderOperations,14,'Disclosure strip has exactly 14 builder operations (separate left and shared right padding), including the two chrome attachments');}
   const chromeOperations=chrome.reduce((sum,node)=>sum+(node.builderOperations??0),0);
-  assert.equal(chromeOperations,mode==='coordinator'?29:0,'Disclosure chrome has exactly 29 subtree builder operations, independent of mounted rows');
+  assert.equal(chromeOperations,mode==='coordinator'?32:0,'Disclosure chrome has exactly 32 subtree builder operations, independent of mounted rows');
   // The two strip.child calls attach the spacer and button; the button's own
-  // child call attaching its SVG is already included in the 29-operation subtree sum.
+  // child call attaching its SVG is already included in the 32-operation subtree sum.
   const attachments=strip?3:0; // Two child attachments plus the intentional fixed strip padding operation.
   // One stable ordinary-panel shell keeps scrolling/motion separate from the
   // pinned footer. Account for this exact fixed chrome, never any row subtree.
@@ -23,7 +23,9 @@ function budget(result,mode,count) {
   assert.equal(shellElements,mode==='ordinary'?1:0);
   const shellOperations=footerShell?.builderOperations??0;
   if(footerShell){assert.equal(shellOperations,9,'Footer shell is exactly nine fixed builder operations');assert.equal(footerShell.kids.length,1);assert.equal(footerShell.kids[0].attrs.id[0],'pulls-body');}
-  assert.ok(result.operations-chromeOperations-attachments-shellOperations<=before.operations+2*result.mounted,`${mode}/${count}: tooltip policy adds only bounded decoration, not measurement subtrees`);
+  const refresh=find(result.tree,'git-refresh'),refreshRevealOperations=refresh?4:0;
+  if(refresh)assert.equal(refresh.builderOperations,22,'Refresh adds exactly opacity, transition, dim gate and focus reveal operations');
+  assert.ok(result.operations-chromeOperations-attachments-shellOperations-refreshRevealOperations<=before.operations+2*result.mounted,`${mode}/${count}: tooltip policy adds only bounded decoration, not measurement subtrees`);
   assert.equal(result.elements-chrome.length-shellElements,before.elements-result.mounted-(mode==='coordinator'?6:0),'PR-row element budget is unchanged after removing obsolete placeholders/tab badges and separately accounting for fixed disclosure/footer chrome');
   assert.equal(result.probes,before.probes,'No intrinsic probe is added to main\'s fit computation');
 }
@@ -46,4 +48,4 @@ const extraAttachment=h.renderMounted(60,'coordinator');find(extraAttachment.tre
 assert.throws(()=>budget({...extraAttachment,operations:extraAttachment.operations+1},'coordinator',60),/Disclosure strip.*operations/,'Extra parent-strip operations cannot be charged as fixed attachments');
 find(result.tree,'git-disclosure').child(element());
 assert.throws(()=>budget({...result,elements:result.elements+1},'coordinator',60),/Disclosure chrome/,'Extra chrome subtrees cannot hide in the fixed-cost accounting');
-console.log(`PASS ${comparisons} cold mounted ordinary/coordinator Open/Closed tree budgets against main ${baseline.revision}, real #56 reveal/caps, no new PR elements or probes (four intentional header-count nodes and fixed disclosure chrome: three elements, 29 subtree operations plus two attachments), unchanged <=2 decorator operations/row and row/chrome/footer-shell/probe/operation mutations; native 30/60 timing gate: tools/measure-git-row-budget.mjs --run`);
+console.log(`PASS ${comparisons} cold mounted ordinary/coordinator Open/Closed tree budgets against main ${baseline.revision}, real #56 reveal/caps, no new PR elements or probes (four intentional header-count nodes and fixed options chrome: five elements, 32 subtree operations plus two attachments), unchanged <=2 decorator operations/row and row/chrome/footer-shell/probe/operation mutations; native 30/60 timing gate: tools/measure-git-row-budget.mjs --run`);

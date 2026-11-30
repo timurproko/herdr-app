@@ -178,7 +178,9 @@ toggle('a');assert.equal(find(tree,'pr-example/a#12'),undefined);assert.equal(he
 assert.match(header('a').kids.at(-1).kids[0].attrs.asset[0],/chevron-right.svg$/);assert.equal(header('a').attrs.accessibility_label[0],'Expand example/a');
 assert.equal(find(tree,'git-task-empty'),undefined,'All open PRs hidden by folding is not an empty data set');
 assert.equal(calls.length,foldCalls,'Folding does no GitHub read');assert.deepEqual(writes.slice(foldWrites),['custom.git.repositories.disclosure']);
-assert.deepEqual(JSON.parse(storage.get('custom.git.repositories.disclosure')),{version:1,collapsed:false,exceptions:['example/a']});
+const firstFold=JSON.parse(storage.get('custom.git.repositories.disclosure'));
+assert.ok(Number.isSafeInteger(firstFold.revision)&&firstFold.revision>0,'Disclosure save has a monotonic revision');
+assert.deepEqual(firstFold,{version:1,revision:firstFold.revision,collapsed:false,exceptions:['example/a']});
 panel.setView('closed',cx);tree=panel.render(cx);assert.equal(header('a'),undefined);assert.ok(find(tree,'task-repo-body-example/b'),'Eligible section starts expanded in its own tab');
 toggle('b');assert.equal(find(tree,'task-repo-body-example/b'),undefined);assert.equal(header('a'),undefined);nameOnly('b');assert.equal(find(tree,'git-task-empty'),undefined);
 panel.setView('open',cx);tree=panel.render(cx);assert.ok(header('a'));assert.equal(find(tree,'task-repo-body-example/a'),undefined,'Tab switches retain folded state when a section returns');assert.equal(header('b'),undefined);
@@ -186,7 +188,8 @@ panel.setView('closed',cx);tree=panel.render(cx);assert.equal(find(tree,'task-re
 // A recreated panel bootstraps authoritative sections before applying saved
 // folds. It retains real headers/counts, hides folded bodies, and returns to
 // quiet read admission without changing the source or saved preferences.
-const restoreCalls=calls.length;
+const restoreCalls=calls.length,savedDisclosure=storage.get('custom.git.repositories.disclosure');
+assert.ok(JSON.parse(savedDisclosure).revision>firstFold.revision,'The next explicit fold advances revision');
 const restored=new Main();restored.init({},cx);await drain();restored.render(cx);await drain();const restoredTree=restored.render(cx);
 assert.equal(find(restoredTree,'task-repo-body-example/a'),undefined);assert.equal(find(restoredTree,'task-repo-body-example/b'),undefined);
 assert.ok(header('b',restoredTree),'Cold bootstrap restores a real Closed header with its saved fold');nameOnly('b',restoredTree);
@@ -195,7 +198,8 @@ assert.equal(restored.aggregate.rows('open').length,1);assert.equal(restored.agg
 assert.ok(calls.slice(restoreCalls).some(call=>/example\/a/.test(JSON.stringify(call))),'Cold bootstrap reads mutable first facts; final facts may use the qualified session cache');
 const initializedCalls=calls.length;restored.aggregate.refresh(cx);await drain();
 assert.equal(calls.length,initializedCalls,'After bootstrap, folded repositories stay quiet even on manual Refresh');
-assert.deepEqual(JSON.parse(storage.get('custom.git.repositories.disclosure')),{version:1,collapsed:false,exceptions:['example/a','example/b']},'Bootstrap preserves saved folds');restored.close();
+assert.equal(storage.get('custom.git.repositories.disclosure'),savedDisclosure,'Bootstrap preserves the entire saved fold record and revision');
+assert.deepEqual(JSON.parse(savedDisclosure),{version:1,revision:JSON.parse(savedDisclosure).revision,collapsed:false,exceptions:['example/a','example/b']});restored.close();
 // Restore original panel presentation; both toggles are independent and only affect UI.
 // As with this fixture's invalidate adapter, inject fresh facts for the expansion
 // case after separately proving bootstrap's qualified final-cache reuse above.

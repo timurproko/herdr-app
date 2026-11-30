@@ -333,7 +333,8 @@ session account switching remains independent of optional Usage statistics.
 ## Refresh feedback and Git
 
 Refresh icons dim/disable and rotate while their request runs, except Git:
-Git keeps Refresh visible, static, enabled and at normal contrast during background
+Git reveals Refresh on header hover like Pin and Close, or on keyboard focus.
+Once revealed it stays static, enabled and at normal contrast during background
 work, with its stationary under-header breathing line for warm loading. A manual
 click uses Usage's shared rotating icon and brief 600 ms disabled feedback to
 prevent duplicate clicks; the same timer restores clickability even if the read
@@ -511,11 +512,22 @@ menu are removed. **Code... / Pull requests... / Actions...** shortcuts are gone
 from this panel, not relocated; individual PR **Open... / Copy path** menus remain.
 Verification diagnostics stay on the existing activity indicator, never a Stale label.
 
-The icon at the far right of **Open / Closed** toggles all repository sections
-between collapsed and expanded. Its chosen default follows you across agents,
-spaces and both Git views, including repositories first visited later. Individual
+The **…** menu at the far right of **Open / Closed** uses the same menu as
+Spaces/Agents. **Collapse all / Expand all** changes all repository sections.
+Its chosen default follows you across agents,
+spaces and both Git views, including repositories first visited later.
+In a coordinator's space the same menu adds checked **This agent's pull requests**
+and **All pull requests** choices. The default keeps that verified Crew home's
+linked task/worker PRs. All lists repository-wide PRs, regardless of author, in
+the canonical repositories those links identify, including groups hidden by the
+current tab. It does not scan idle registered projects without a task PR link.
+The scope choice survives restart on this client, without portable export; ordinary
+agent views ignore it. All reads ten PRs per repository for the selected Open/Closed
+tab, then cursor-loads the next ten near the bottom or through **Load 10 more**.
+Closed includes older merged PRs too. Counts are repository totals in All and task
+counts in the default view; only verified live same-home targets gain agent actions. Individual
 chevrons still open or close one repository as a remembered exception; they do not
-change the global icon. The next bulk toggle flips that default and clears all
+change the next bulk menu action. That action flips the default and clears all
 exceptions, even for hidden repositories. Both the default and exceptions survive
 app restart on this client, without portable preference export. Existing saved
 folds are preserved on upgrade until a bulk toggle replaces them. Collapsing keeps

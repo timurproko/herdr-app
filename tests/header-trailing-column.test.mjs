@@ -24,7 +24,7 @@ async function git(ui,zoom,coordinator){
  p.commitRepository();p.selectionOwner().commit(p.selectionInput());p.publishedEntryIdentity=p.captureInput().entryIdentity;
  const {tree,geometry}=h.settle(()=>p.render(h.cx),320,zoom,600),edge=right(geometry.get(tree))-zoom,axis=edge-ui.trailingCentre()*zoom;
  const close=find(tree,'git-close'),bulk=find(tree,'git-disclosure'),pin=find(tree,'git-pin'),refresh=find(tree,'git-refresh');
- for(const control of [close,bulk]){assert.ok(control);near(centre(geometry.get(control)),axis,'Git header/strip centre');near(geometry.get(control).width,24*zoom,'Target retained');}
+ for(const control of [close,bulk]){assert.ok(control);near(centre(geometry.get(control)),axis,'Git header/strip centre');near(geometry.get(control).width,(control===bulk?28:24)*zoom,'Existing heading-menu / inset-tool target retained');}
  near(centre(geometry.get(close))-centre(geometry.get(pin)),(24+ui.TRAILING.gap)*zoom,'Pin/Close spacing');
  near(centre(geometry.get(pin))-centre(geometry.get(refresh)),(24+ui.TRAILING.gap)*zoom,'Refresh/Pin spacing');
  const header=find(tree,coordinator?'task-repo-header-owner/repo':'repo-header-owner/repo')??nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('task-repo-header-'));

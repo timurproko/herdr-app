@@ -190,7 +190,8 @@ for(const linked of [false,true])for(const view of ['open','closed']) {
   if(view==='closed')assert.equal(words(find(tree,'git-empty')).join(''),'No closed pull requests');
   if(view==='open')assert.ok(find(tree,'task-repo-header-owner/repo'),'Bootstrap establishes a real last-known header');
   assert.ok(find(tree,'git-disclosure'));
-  const before=calls.length;find(tree,'git-disclosure').attrs.on_click[0]({},cx);await f.drain();
+  const before=calls.length;find(tree,'git-options-popup').attrs.on_open_change[0](true,cx);
+  find(f.render(()=>p.renderPanel(cx)),'git-options-disclosure').attrs.on_click[0]({},cx);await f.drain();
   assert.ok(calls.length>before);assert.ok(calls.slice(before).some(c=>c.query.includes('pullRequests(first:')),'Bulk expansion starts its page without another event');
 }
 console.log('PASS real ordinary init bootstraps saved folds, linked older pin, both tabs and immediate bulk expansion');
@@ -200,8 +201,9 @@ for(const view of ['open','closed']) {
   const tree=f.render(()=>p.renderAggregate(cx,t));await f.drain();
   assert.equal(find(tree,'git-task-waiting'),undefined);assert.ok(calls.length>0,'Cold saved folds bootstrap real PR facts');
   if(view==='open')assert.ok(find(tree,'task-repo-header-owner/repo'));
-  assert.equal(find(tree,'git-disclosure').attrs.disabled[0],false);
-  find(tree,'git-disclosure').attrs.on_click[0]({},cx);await f.drain();
+  find(tree,'git-options-popup').attrs.on_open_change[0](true,cx);
+  assert.equal(Boolean(find(f.render(()=>p.renderAggregate(cx,t)),'git-options-disclosure').attrs.disabled?.[0]),false);
+  find(f.render(()=>p.renderAggregate(cx,t)),'git-options-disclosure').attrs.on_click[0]({},cx);await f.drain();
   assert.ok(calls.some(c=>c.repo==='owner/repo'));assert.ok(calls.some(c=>c.repo==='other/repo'));
   assert.equal(a.waiting,false);assert.equal(a.deferredUnknown,false);
   assert.ok(a.presentationRows('open').length);

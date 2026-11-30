@@ -70,7 +70,7 @@ const modules={
   'label-colors.js':'src/plugins/git/mod/label-colors.js',
   'gpui-kit':{View:class{},div:element,svg:element,PathBuilder:{}},'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col()},
   'ui.js':withKitUi({U,headerTools:e=>e,reveal:e=>e,subtleActionFill:()=>'',refreshButton:element},element),
-  'aggregate.js':{AggregatePulls:class{}},'agent-links.js':{AgentLinks:class{}},'pin-swap.js':{PinSwap:class{},PIN_SWAP_MS:320},
+  'aggregate.js':{AggregatePulls:class{}},'coordinator-pages.js':{CoordinatorPages:class {constructor(){throw Error('All scope is covered by the coordinator-scope fixture');}}},'agent-links.js':{AgentLinks:class{}},'pin-swap.js':{PinSwap:class{},PIN_SWAP_MS:320},
   'webhooks.js':{GitWebhooks:class{}},'notices.js':{GitNotices:class{}},'location.js':{location:()=>({})},
   'panel-pin.js':{panelPin:element},'panel-state.js':{changePanel(){}},'sidebar-title.js':{sidebarTitle:element},
   'settings-dialog.js':{openSettings(){}},'plugins.js':{sidebarPanelEnabled:()=>true},

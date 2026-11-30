@@ -12,6 +12,8 @@ const files={
  './selection-controller.js':'../../src/plugins/git/mod/selection-controller.js',
  './painted-layout.js':'../../src/plugins/git/mod/painted-layout.js',
  './repository-pages.js':'../../src/plugins/git/mod/repository-pages.js',
+ './coordinator-pages.js':'../../src/plugins/git/mod/coordinator-pages.js',
+ './pull-scope.js':'../../src/plugins/git/mod/pull-scope.js',
  './task-reveal.js':'../../src/plugins/git/mod/task-reveal.js',
  './repository-disclosure.js':'../../src/plugins/git/mod/repository-disclosure.js',
  './row-presentation.js':'../../src/plugins/git/mod/row-presentation.js',
@@ -19,7 +21,10 @@ const files={
  './scroll-fade.js':'../../src/ui/scroll-fade.js',
 };
 const contexts=new WeakMap();
-export function scrollModule(context,name) {
+export function scrollModule(context,name,{ordinaryOnly=false}={}) {
+ // Hand-linked row/PR-popup tests deliberately replace the task controller.
+ // Fail if they accidentally enter All instead of silently faking its behavior.
+ if(ordinaryOnly&&name==='./coordinator-pages.js')return new vm.SyntheticModule(['CoordinatorPages'],function(){this.setExport('CoordinatorPages',class {constructor(){throw Error('All scope requires the coordinator-scope fixture');}});},{context});
  if(!files[name])return null;
  const file=new URL(files[name],import.meta.url),identifier=fileURLToPath(file);
  let cache=contexts.get(context);if(!cache){cache=new Map();contexts.set(context,cache);}

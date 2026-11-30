@@ -86,12 +86,12 @@ export function startRefreshFeedback(owner, id, scope, cx, restart = false) {
 }
 // Refresh actions share one busy treatment, including compact panel headers.
 export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, spinning = busy, enabled = true, onClick, owner, scope,
-  size = U.control, iconSize = U.smallIcon, radius = U.radius, color = t.muted, hover = t.hover, animate = true, interruptible = false, keyboard = interruptible }) {
+  size = U.control, iconSize = U.smallIcon, radius = U.radius, color = t.muted, hover = t.hover, animate = true, interruptible = false, keyboard = interruptible, pointerEnabled = true }) {
   const feedback = Boolean(owner && refreshFeedbackActive(owner, id, scope));
   const active = enabled && (interruptible || !busy && !feedback);
   const activate=(e,cx)=>{
     cx.stop_propagation();
-    if (!active || (owner && !startRefreshFeedback(owner, id, scope, cx) && !interruptible)) return;
+    if (!active || (!pointerEnabled && !e?.key) || (owner && !startRefreshFeedback(owner, id, scope, cx) && !interruptible)) return;
     onClick(e,cx);
   };
   const button=div().id(id).size(size).flex_none().flex().items_center().justify_center().rounded(radius).text_color(color)
@@ -225,9 +225,9 @@ export function dropdownPlacement(bounds, height, viewportHeight, zoom = 1) {
 export function dropdown(id, trigger, content, { open, focus, onOpen, above = false, align = 'left' }) {
   // Native anchoring already selects the appropriate trigger edge.
   // Use the same 4px visual gap above and below; do not add its height again.
-  const surface = div().flex().flex_col()
+  const surface = open ? div().flex().flex_col()
     .when(!above, e => e.pt(4)).child(content)
-    .when(above, e => e.child(div().h(4).flex_none()));
+    .when(above, e => e.child(div().h(4).flex_none())) : null;
   return Popover.new(id).open(open).overlay_closable(true).anchor(`${above ? "bottom" : "top"}_${align === 'right' ? 'right' : 'left'}`)
     .track_focus(focus).on_open_change(onOpen).trigger(trigger)
     .when(open, e => e.content(surface));

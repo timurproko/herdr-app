@@ -6,7 +6,7 @@ const raw=(number,repo='owner/repo',state='OPEN')=>({number,title:`PR ${number}`
   author:{login:'author'},createdAt:'2026-01-01T00:00:00Z',closedAt:state==='OPEN'?null:new Date().toISOString(),
   headRefName:`branch-${number}`,headRefOid:`sha-${number}`,body:'- [ ] task',labels:{nodes:[{name:'🤖 Build',color:'123456'}]},
   commits:{nodes:[{commit:{statusCheckRollup:{state:'PENDING',contexts:{nodes:[{name:'CI',status:'IN_PROGRESS'}],pageInfo:{hasNextPage:false}}}}}]}});
-async function fixture({collapsed=false,coordinator=true,queryFaithful=false,pageCounts=true,branchResult={code:0,stdout:'main'},host={},admit=read=>read()}={}) {
+async function fixture({collapsed=false,coordinator=true,queryFaithful=false,pageCounts=true,paginate=false,branchResult={code:0,stdout:'main'},host={},admit=read=>read()}={}) {
   let now=Date.now(),shown=true,enabled=true,generation=0,hold,failure;
   const store=new Map(),storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)};
   const folds=new RepositoryDisclosure(storage);if(collapsed)folds.toggleAll();
@@ -24,7 +24,9 @@ async function fixture({collapsed=false,coordinator=true,queryFaithful=false,pag
       if(args[0]==='repo')return {code:0,stdout:JSON.stringify({nameWithOwner:repo})};
       const values=[...data.values()].filter(pr=>pr.url.includes(`/${repo}/`));
       const repository={open:{totalCount:values.filter(pr=>pr.state==='OPEN').length},closed:{totalCount:values.filter(pr=>pr.state!=='OPEN').length}};
-      if(query.includes('pullRequests(first:'))repository.pullRequests={nodes:values.filter(pr=>(pr.state==='OPEN')===query.includes('states:[OPEN]')),totalCount:values.length,pageInfo:{hasNextPage:false,endCursor:null}};
+      if(query.includes('pullRequests(first:')){const rows=values.filter(pr=>(pr.state==='OPEN')===query.includes('states:[OPEN]')),after=paginate?Number(args.find(a=>a.startsWith('after='))?.slice(6)??0):0;
+        repository.pullRequests={nodes:paginate?rows.slice(after,after+10):rows,totalCount:rows.length,pageInfo:{hasNextPage:paginate&&after+10<rows.length,endCursor:paginate?String(Math.min(after+10,rows.length)):null}};
+      }
       else for(const [,n]of query.matchAll(/pr(\d+):pullRequest/g))repository[`pr${n}`]=data.get(Number(n));
       const response=JSON.parse(JSON.stringify(repository));
       if(!pageCounts && response.pullRequests){delete response.open;delete response.closed;}
@@ -33,10 +35,10 @@ async function fixture({collapsed=false,coordinator=true,queryFaithful=false,pag
         for(const row of rows)for(const node of row?.commits?.nodes??[])if(node.commit?.statusCheckRollup)delete node.commit.statusCheckRollup.contexts;
       }
       return {code:0,stdout:JSON.stringify({data:{repository:response}})};
-    },[command,args],options),...host},modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js',
+    },[command,args],options),...host},modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js','coordinator-pages.js':'src/plugins/git/mod/coordinator-pages.js',
       'plugins.js':{sidebarPanelEnabled:()=>enabled,pluginPullContext:()=>coordinator?context:null,pluginEvent(){}},
       'webhooks.js':{GitWebhooks:class {sync(_cx,options){webhook=options;}stop(){}retryNow(){}}}}});
-  const {panel:p}=h;p.aggregate=null;p.context=null;p.foldedRepositories=folds;p.shown=()=>shown&&enabled;
+  const {panel:p}=h;p.headerHovered=true;p.aggregate=null;p.context=null;p.foldedRepositories=folds;p.shown=()=>shown&&enabled;
   h.place.space='coordinator';h.place.app='codex';
   p.agentLinks={refresh(){},related(){return null;},cachedRepository(){return null;},pullNumber(){return null;}};
   p.notices={sync(){return null;},stop(){},retryNow(){},presentation(){return null;}};p.enrollmentPicker={render(){},stop(){}};p.syncMotionPreference=()=>{};

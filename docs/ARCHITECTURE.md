@@ -397,7 +397,7 @@ reads, worker navigation or exports. Opening an attached menu emits the generic
 refresh lifecycle; it yields before reads and joins the shared lease when possible.
 
 `plugins/git/mod/aggregate.js` consumes the registry's explicit task context only
-for the selected coordinator. Live generic PR links carry their verified native
+for the selected coordinator in the default task scope. Live generic PR links carry their verified native
 child-space ID. The pure repository inventory projection ranks a repository by
 its earliest same-machine connected child representing exactly one repository;
 combined multi-repository children and finished-only unmatched sections retain
@@ -425,8 +425,49 @@ Candidate facts remain bounded for webhook reopen/merge events; aging does not p
 GitHub. The existing 1 MiB/4096-task source limits and three concurrent targeted GitHub
 reads remain; status uses the 25-second discovery / 15-second capability fallback
 bounds described above. No private task timestamps are read. There is no extra task heading or generic incomplete-list notice, single
-active pin or repository-wide PR inventory in this mode. Missing task links
+active pin or repository-wide PR inventory in this default scope. Missing task links
 still cannot be inferred by the app from transcripts or branches.
+
+The coordinator-only checked scope rows in Git's shared options menu use
+`pull-scope.js`: `custom.git.coordinator.scope` version 1 persists only `tasks`/`all`
+and a save revision, not inventory, routing or authority. Ordinary Git ignores the
+choice. `coordinator-pages.js` is the separate All page owner, reusing aggregate
+context/action verification and section publication but not its targeted task queue.
+It derives canonical repositories from all fresh same-home task PR links before tab
+filtering, then composes existing routed `readPullPage()` and shared fact/admission/
+backoff helpers. It never scans registered idle projects or guesses worker targets.
+Each selected-tab repository starts at ten and cursor-loads ten near the bottom or
+from one existing-style Load 10 more row; that row participates in TaskReveal's
+geometry and item cap. All counts come from repository totals, and Closed has no
+task-history cutoff. Cold bootstrap remains bounded; initialized folded sections
+(including task-seeded sections on scope switch) stay quiet. Scope and generation
+changes retire subscribers before replacement; warm returns retain bounded pure
+page snapshots, while unknown source identities authorize nothing. Repository-wide
+rows gain actions only through independently verified current task membership.
+Menu scope rows have icons, labels and the standard check mark, with no tooltip or
+explanatory body text. The options Popover owns a focus handle separate from enrollment.
+The shared panel kit owns options-menu surface, headings and checked rows; Git
+supplies only its captured choices and action/keyboard state. Render-time options
+identity uses the current frame; event handlers recheck live identity.
+Repository invalidations dirty both tab pages but pump only the selected tab, so
+hidden demand survives until entry without hidden-tab requests. Publication projects
+facts in page-key order rather than historical fact-map insertion order. After Open
+bootstrap, an unread folded Closed page with a positive authoritative total keeps
+its real count/header/chevron without fetching its body. Zero or unknown totals
+cannot fabricate a header. Tab readiness separately remembers header-only and
+loaded-list presentation: expanding an unread page shows cold Loading until facts
+arrive, while an already-shown folded header survives same-scope verification loss.
+Each repository's All page follows the state table in the change's design notes
+(`openspec/changes/archive/2026-11-30-git-panel-header-fixes/design.md`, "All-scope
+repository page states"). Switching to All seeds warm agent rows and carried All
+totals, never page lists: unread pages keep `keys: null` and show that repository's
+retained facts until its own read replaces them. A read prunes only its own
+repository's facts, so a sibling finishing never removes rows or headers, and a
+failed read keeps its last-good rows. A folded repository whose selected-tab total
+is unknown is admitted for its first page (a probe that keeps its admission until it
+settles), also after a failure, so its retry deadline and Refresh recover it; known
+totals keep folded groups quiet, including across an All → task → All round trip.
+A tab is called empty only when every repository's total for it is known to be zero.
 
 `ui/ui.js` owns `sidebarSectionHeader`, the common machine/repository header shell
 and right-edge chevron; Spaces retains its own actions and guarded folding.
@@ -447,14 +488,20 @@ Git's `repository-disclosure.js` owns a version-1 localStorage record
 canonical repository exceptions. Initially expanded, it imports the previous
 `custom.git.task-repositories.folded` set as collapsed exceptions until an explicit
 new-format save; the old key remains rollback data. Individual chevrons toggle
-only that repository's exception; the strip's bulk toggle inverts the default and
-clears all exceptions, including hidden repositories. Its icon reflects the
-chosen default, even when individual exceptions differ. The policy survives
+only that repository's exception; the strip's shared three-dots menu offers the
+opposite bulk action, applying its captured default once and clearing all exceptions,
+including hidden repositories. Menu rows/surface and the heading-style more glyph
+reuse the existing UI primitives; the popup has one native Popover owner. The policy survives
 agent/space/tab changes, panel recreation, disable/re-enable and app restart on
 this client, separately from PR snapshots and without portable preference export.
 An unchanged or refused store preserves unsaved in-memory choices; restart
 persistence requires working localStorage. Unsupported data is not rewritten by
-restoration. Retained views reconcile saved disclosure before section publication.
+restoration. Saves carry an optional monotonic revision in the same version-1
+record. Byte-only reconciliation could accept an older frame snapshot after an
+acknowledged save and immediately reverse a fold; lower revisions cannot replace
+newer in-memory choices. Real later cross-view writes, including ABA choices,
+still reconcile. Menu callbacks are single-use and apply explicit desired state
+rather than blindly inverting current state again. Retained views reconcile saved disclosure before section publication.
 Toggles now also gate panel PR-read admission: no preference export or
 Crew/host-document writes. Collapsing starts no group list, targeted PR, count-only
 or detail work; already-dispatched requests cannot start follow-ups or publish
@@ -622,8 +669,9 @@ or immediate retry loop. Invalid payloads and actionable transport/access failur
 are not hidden by text matching. The audit found adjacent superseded-request and
 facts-retirement paths already quiet; they now share the explicit constructor.
 
-Git header Refresh remains visible and enabled at normal contrast during background
-work. Manual pointer/Enter/Space activation uses the same `refreshButton()` and
+Git header Refresh uses the same keyed 140ms hover reveal as adjacent tools;
+keyboard focus reveals its own target and hidden pointer activation is inert.
+Revealed Refresh remains enabled at normal contrast during background work. Manual pointer/Enter/Space activation uses the same `refreshButton()` and
 600 ms feedback timer as Usage, briefly rotating and disabling the icon. Git passes
 background busy separately from manual feedback, so that timer independently
 restores clickability even when a native read is abandoned; no second animator or

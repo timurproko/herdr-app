@@ -92,8 +92,13 @@ const render=()=>{
   return h.render(()=>p.renderPanel(cx));
 };
 const button=tree=>find(tree,'git-disclosure');
-const click=tree=>button(tree).attrs.on_click[0]({},cx);
-const key=(tree,key)=>button(tree).attrs.on_key_down[0]({key},cx);
+const open=tree=>{find(tree,'git-options-popup').attrs.on_open_change[0](true,cx);return render();};
+const click=tree=>find(open(tree),'git-options-disclosure').attrs.on_click[0]({},cx);
+const key=(tree,key)=>{
+  if(key==='escape')return;
+  button(tree).attrs.on_key_down[0]({key},cx);
+  find(render(),'git-options-menu').attrs.on_key_down[0]({key:'enter'},cx);
+};
 ordinary();let tree=render();
 assert.ok(find(tree,'pr-2'));assert.ok(find(tree,'active-pull'));
 const facts=p.pulls,counts=p.counts,pages=p.pages,epoch=p.taskSelectionEpoch??0;
@@ -102,11 +107,13 @@ assert.ok(find(find(tree,'active-pull'),'pr-1'));assert.equal(find(tree,'pr-2'),
 assert.equal(words(find(tree,'task-repo-count-owner/repo')).join(''),'2');
 assert.equal(find(tree,'pulls-more'),undefined);assert.equal(p.pages,pages);assert.equal(p.pulls,facts);assert.equal(p.counts,counts);
 assert.equal(p.pinMotion.current,null);assert.ok(p.taskSelectionEpoch>epoch);
-assert.equal(p.foldedRepositories.collapsed,true);assert.equal(button(tree).attrs.accessibility_label[0],'Expand all repository sections');
+assert.equal(p.foldedRepositories.collapsed,true);assert.equal(button(tree).attrs.accessibility_label[0],'Git options');
+assert.equal(words(find(open(tree),'git-options-disclosure')).join(''),'Expand all');
+find(render(),'git-options-popup').attrs.on_open_change[0](false,cx);
 find(tree,'task-repo-header-owner/repo').attrs.on_click[0]({},cx);tree=render();
 assert.ok(find(tree,'pr-2'));assert.ok(find(tree,'pulls-more'));
 assert.equal(p.foldedRepositories.collapsed,true,'A one-off expansion leaves the global icon collapsed');
-assert.ok(nodes(button(tree)).some(node=>node.attrs?.asset?.[0]?.endsWith('sections-collapsed.svg')));
+assert.ok(nodes(button(tree)).some(node=>node.attrs?.asset?.[0]?.endsWith('more.svg')));
 Object.assign(place,{terminal:'agent-b',space:'another-space',cwd:'/another'});ordinary('unseen/repository');tree=render();
 assert.equal(find(tree,'pr-2'),undefined);assert.ok(find(tree,'active-pull'),'An unseen repository inherits the default but retains its agent pin');
 p.view='closed';tree=render();assert.equal(find(tree,'pr-4'),undefined);
@@ -143,7 +150,7 @@ aggregate.entries.delete('failed/repository#99');
 // Another mounted/recreated view's save wins before the first target paint.
 const otherView=new RepositoryDisclosure(uiStore);otherView.toggleAll();
 ordinary();tree=render();assert.ok(find(tree,'pr-2'));assert.equal(p.foldedRepositories.collapsed,false);
-const retired=button(tree),writesBefore=uiStore.writes;enabled=false;retired.attrs.on_click[0]({},cx);render();assert.equal(uiStore.writes,writesBefore);
+const retired=find(open(tree),'git-options-disclosure'),writesBefore=uiStore.writes;enabled=false;retired.attrs.on_click[0]({},cx);render();assert.equal(uiStore.writes,writesBefore);
 otherView.toggleAll();enabled=true;ordinary();tree=render();assert.equal(find(tree,'pr-2'),undefined,'Re-enable adopts current saved disclosure before content');
 p.foldedRepositories=new RepositoryDisclosure(uiStore);ordinary();tree=render();assert.equal(find(tree,'pr-2'),undefined,'Panel recreation restores global state');
 // Intentionally deferred folded data has no Loading/empty assertion; expanded
@@ -162,10 +169,10 @@ for(const selected of ['open','closed'])for(const view of ['ordinary','coordinat
   h.setZoom(zoom);p.view=selected;if(view==='ordinary')ordinary();else coordinator();
   tree=render();const geometry=rowGeometry(tree,width,zoom,600),strip=find(tree,'git-views'),control=button(tree),b=geometry.get(control),s=geometry.get(strip);
   assert.equal(nodes(strip).filter(node=>node.attrs.id?.[0]==='git-disclosure').length,1);
-  assert.equal(b.width,24*zoom);assert.equal(b.height,24*zoom);assert.ok(Math.abs(s.x+s.width-b.x-b.width-8*zoom)<1e-6);
+  assert.equal(b.width,28*zoom);assert.equal(b.height,28*zoom);assert.ok(Math.abs(s.x+s.width-b.x-b.width-6*zoom)<1e-6);
   assert.ok(Math.abs(b.y+b.height/2-s.y-s.height/2)<1e-6);assert.equal(s.height,40*zoom);
   assert.equal(control.attrs.tab_index[0],0);assert.ok(control.attrs.focus);assert.equal(control.attrs.tooltip,undefined);
-  assert.ok(nodes(control).some(node=>node.attrs?.asset?.[0]===`mods/custom-changes/sections-${p.foldedRepositories.collapsed?'collapsed':'expanded'}.svg`));
+  assert.ok(nodes(control).some(node=>node.attrs?.asset?.[0]==='mods/custom-workspace-chrome/more.svg'));
   for(const tab of ['open','closed']) {
     const el=find(tree,`git-view-${tab}`),label=find(el,`git-view-${tab}-label`),tb=geometry.get(el),lb=geometry.get(label);
     assert.equal(words(el).join(''),tab==='open'?'Open':'Closed');assert.equal(find(tree,`git-view-${tab}-count`),undefined);

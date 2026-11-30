@@ -43,14 +43,15 @@ export class PresentationMemory extends Map {
         const state = ['open','draft'].includes(entry.pr.state) ? 'open' : 'closed';
         const live = current.link.targets.some(t => !t.historical && t.terminal);
         const age = Date.now() - entry.completedAt;
-        if (state === 'closed' && !live && !(age >= 0 && age < 86400000)) continue;
+        if (state === 'closed' && !saved.allScope && !live && !(age >= 0 && age < 86400000)) continue;
         const {key, repo, ...facts} = entry.pr;
         pulls[state].push(facts);
       }
       // An empty full task publication is not proof this repository is empty.
       if (!pulls.open.length && !pulls.closed.length) continue;
+      const totals=saved.allScope?new Map(saved.totals??[]).get(name):null;
       return {repository:true, seed:true, on:on ?? null, repo:{name, url:`https://github.com/${name}`}, pulls,
-        counts:{open:pulls.open.length, closed:pulls.closed.length}, source:{scope:saved.scope,parent:saved.parent,machine:saved.machine,providerGeneration:saved.providerGeneration}};
+        counts:{open:totals?.open??pulls.open.length, closed:totals?.closed??pulls.closed.length}, source:{scope:saved.scope,parent:saved.parent,machine:saved.machine,providerGeneration:saved.providerGeneration}};
     }
     return null;
   }

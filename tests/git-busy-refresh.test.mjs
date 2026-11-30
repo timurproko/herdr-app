@@ -9,7 +9,7 @@ for(const coordinator of [true,false]) {
   if(coordinator)f.event('owner/repo');else p.loadPulls('open',cx,true);
   for(let i=0;i<100&&!gate.release;i++)await Promise.resolve();assert.ok(gate.release);
   const refresh=find(f.render(),'git-refresh');
-  assert.equal(refresh.attrs.disabled[0],false,'Busy Git Refresh stays enabled');assert.equal(refresh.attrs.opacity,undefined,'Busy Git Refresh keeps normal contrast');
+  assert.equal(refresh.attrs.disabled[0],false,'Busy Git Refresh stays enabled');assert.equal(refresh.attrs.opacity[0],1,'Revealed busy Git Refresh keeps normal contrast');
   for(let i=0;i<3;i++)refresh.attrs.on_click[0]({},cx);
   refresh.attrs.on_key_down[0]({key:'enter'},cx);
   assert.equal(calls.length,1,'Repeated busy clicks do not dispatch duplicate native reads');
@@ -43,13 +43,17 @@ for(const coordinator of [true,false])for(const fails of [false,true]) {
  const f=await fixture({coordinator}),{p,cx}=f;for(let i=0;i<4;i++){f.render();await f.drain();}
  const gate=!fails?f.hold(c=>c.repo==='owner/repo'&&c.query.includes('title')):null;
  if(fails)f.setFailure({code:1,timed_out:true,stderr:'GitHub command timed out'});
- const initial=find(f.render(),'git-refresh');assert.equal(initial.attrs.disabled[0],false);assert.equal(initial.attrs.opacity,undefined);
+ p.headerHovered=false;
+ const initial=find(f.render(),'git-refresh');assert.equal(initial.attrs.disabled[0],false);assert.equal(initial.attrs.opacity[0],0);
+ const before=f.calls.length;initial.attrs.on_click[0]({},cx);assert.equal(f.calls.length,before,'Hidden pointer control is inert');assert.equal(p.refreshFeedback?.size??0,0);
+ assert.ok(initial.attrs.focus,'Keyboard focus reveals Refresh without hovering');
  initial.attrs.on_key_down[0]({key:'space'},cx);
  for(let i=0;i<300;i++)await Promise.resolve();
  assert.equal(find(f.render(),'git-refresh').attrs.disabled[0],true);
  await f.advance(599,{settle:false});assert.equal(find(f.render(),'git-refresh').attrs.disabled[0],true);
  await f.advance(1,{settle:false});
- const ready=find(f.render(),'git-refresh');assert.equal(ready.attrs.disabled[0],false);assert.equal(ready.attrs.opacity,undefined);assert.equal(ready.kids[0].attrs.spin,undefined);
+ p.headerHovered=true;
+ const ready=find(f.render(),'git-refresh');assert.equal(ready.attrs.disabled[0],false);assert.equal(ready.attrs.opacity[0],1);assert.equal(ready.kids[0].attrs.spin,undefined);
  if(gate){assert.ok(gate.release);gate.release();}await f.drain();
 }
 console.log('PASS shared 600ms manual rotation/debounce ends even with an unresolved or failed read; background busy stays enabled');

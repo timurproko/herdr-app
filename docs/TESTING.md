@@ -1,5 +1,65 @@
 # Testing the repository split
 
+## Coordinator pull request scope
+
+`node --experimental-vm-modules tests/git-coordinator-scope.test.mjs` drives the
+real menu and both coordinator owners with query-faithful synthetic GitHub pages.
+It covers default task membership versus unrelated-author All rows, full repository
+counts, ten-row cursors, old merged Closed PRs, hidden-tab isolation, append failure
+retention/retry, initialized-fold quieting across scope changes, held stale responses,
+source removal, local choice restoration, invalid storage, ordinary omission,
+provider/disable generations and three-repository concurrency. Cold page operation
+ceilings are two for Open and three for Closed, excluding existing diagnosis.
+The menu's two scope rows have standard checks and no tooltip or explanatory text.
+This proves model/render-tree behavior and request shapes, not native popup pixels
+or live GitHub delivery. No running app, credentials or native sessions are touched.
+
+`node --experimental-vm-modules tests/git-coordinator-tab-regressions.test.mjs`
+reproduces all three review findings before their fix: hidden-tab webhook demand
+was lost, saved All folds stranded an unread positive Closed section, and refreshed
+rows ignored GitHub page order. It now asserts deferred invalidation until tab entry,
+zero hidden-tab reads, restart → Open bootstrap → usable folded Closed header,
+zero group reads on manual Refresh, independent expansion with first-page Loading,
+same-scope verification retention, and newest-first Open/Closed publication.
+Headers use actual positive per-tab totals, never synthetic PRs. Per-tab presentation
+readiness separates quiet headers from loaded lists; ordinary shared reveal geometry
+and mounted-row budgets remain unchanged.
+CI regressions retain exact revision/handle assertions and real Popover shape.
+`plugin-ui-contract` enforces menu composition in the shared panel kit, while
+`git-frame-lookups` retains its one-native-identity-read-per-frame bound.
+The same file walks every entry into All scope (restart with All saved, menu toggle
+from Open or Closed, tab switches, Refresh, individual fold/unfold, Collapse all and
+Expand all in both orders, All → task → All) with Collapse all saved before and folds
+made after bootstrap. After each step it asserts that a repository with PRs in the
+selected tab is visible as a header or rows, and that `No … pull requests` appears
+only when that tab is known to be empty.
+
+`node --experimental-vm-modules tests/git-coordinator-page-states.test.mjs` checks the
+All-scope page state table generically: 96 paths of menu toggle or restart, no fold,
+Collapse all or either repository folded, Open or Closed, either repository finishing
+last while the other settles, and its read succeeding, failing then recovering on
+Refresh, or failing then recovering at the retry deadline. Each path also runs
+Refresh, both tab switches and Collapse all / Expand all. It asserts that nothing
+visible disappears because a sibling settles, failed reads keep last-good rows and
+recover, folded groups with known totals stay quiet, and the empty message appears
+only when the selected tab is known to be empty. Before the fix, 32 of the 96 paths
+failed.
+
+## Git options and disclosure snapshots
+
+`node tests/git-disclosure-snapshots.test.mjs` reproduces a storage-order reversal:
+an event saves Collapse all, then reconciliation observes pre-action frame bytes.
+The byte-only implementation fails immediately; revision ordering retains the choice
+and still admits genuinely newer cross-view ABA saves and individual exceptions.
+This is a deterministic production-model reproduction, not a trace of the person's
+desktop. `git-header-disclosure` drives the actual shared three-dots menu, pointer
+and keyboard choices, persisted exceptions, stale callback rejection and geometry.
+`git-panel-bootstrap` keeps cold bulk actions disabled inside the open menu; opening
+it changes no preference or transport. `git-quiet-collapsed` retains quiet-read guards.
+The options button keeps the shared trailing axis with the Agents/Spaces 28px target.
+The mounted-row budget separately counts its fixed five nodes/32 operations, plus
+four Refresh reveal operations; per-row element, probe and decoration limits remain.
+
 ## Title-bar window-control right inset
 
 `node --experimental-vm-modules tests/window-controls-geometry.test.mjs` renders
@@ -97,7 +157,7 @@ the old outage deferral: healthy GitHub never received a replacement PR read.
 Retirement now clears that obsolete deferral and uses the existing guarded
 10-second recheck. Real exec-admission accounting stays held until native settlement;
 automatic replacement publishes fresh facts and rejects late retired replies.
-The same test covers ordinary recovery, no-hover visible/usable header Refresh and
+The same test covers ordinary recovery, hover-revealed and keyboard-usable header Refresh and
 manual transient-cooldown bypass (previously bypassed only rate cooldown, and so a
 manual click could perform no actual read). Its fixture now omits check contexts
 from list/target responses unless the query actually requests them. This reproduces
