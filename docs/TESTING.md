@@ -60,7 +60,7 @@ the old outage deferral: healthy GitHub never received a replacement PR read.
 Retirement now clears that obsolete deferral and uses the existing guarded
 10-second recheck. Real exec-admission accounting stays held until native settlement;
 automatic replacement publishes fresh facts and rejects late retired replies.
-The same test covers ordinary recovery, no-hover visible/usable header Refresh and
+The same test covers ordinary recovery, hover-revealed and keyboard-usable header Refresh and
 manual transient-cooldown bypass (previously bypassed only rate cooldown, and so a
 manual click could perform no actual read). Its fixture now omits check contexts
 from list/target responses unless the query actually requests them. This reproduces

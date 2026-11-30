@@ -619,8 +619,9 @@ or immediate retry loop. Invalid payloads and actionable transport/access failur
 are not hidden by text matching. The audit found adjacent superseded-request and
 facts-retirement paths already quiet; they now share the explicit constructor.
 
-Git header Refresh remains visible and enabled at normal contrast during background
-work. Manual pointer/Enter/Space activation uses the same `refreshButton()` and
+Git header Refresh uses the same keyed 140ms hover reveal as adjacent tools;
+keyboard focus reveals its own target and hidden pointer activation is inert.
+Revealed Refresh remains enabled at normal contrast during background work. Manual pointer/Enter/Space activation uses the same `refreshButton()` and
 600 ms feedback timer as Usage, briefly rotating and disabling the icon. Git passes
 background busy separately from manual feedback, so that timer independently
 restores clickability even when a native read is abandoned; no second animator or

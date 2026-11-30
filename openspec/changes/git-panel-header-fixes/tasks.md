@@ -2,9 +2,9 @@
 
 ## 1. Git Refresh matches adjacent header-tool reveal
 
-- [ ] 1.1 Apply the existing keyed reveal and input gating to Refresh in ordinary and coordinator headers without changing shared manual feedback, verified by targeted hover/focus and busy-refresh render-tree assertions.
-- [ ] 1.2 Preserve Refresh, Pin, Close ordering, target/glyph sizes, colours and shared trailing geometry at 100% and 130%, verified by the relevant header/trailing tests with idle, background, manual and non-repository cases.
-- [ ] 1.3 Update README and applicable architecture/testing descriptions that promise no-hover Refresh, and adjust only the superseded visibility assertions while retaining real fresh-read and cooldown recovery checks in targeted Refresh tests.
+- [x] 1.1 Apply the existing keyed reveal and input gating to Refresh in ordinary and coordinator headers without changing shared manual feedback, verified by targeted hover/focus and busy-refresh render-tree assertions.
+- [x] 1.2 Preserve Refresh, Pin, Close ordering, target/glyph sizes, colours and shared trailing geometry at 100% and 130%, verified by the relevant header/trailing tests with idle, background, manual and non-repository cases.
+- [x] 1.3 Update README and applicable architecture/testing descriptions that promise no-hover Refresh, and adjust only the superseded visibility assertions while retaining real fresh-read and cooldown recovery checks in targeted Refresh tests.
 
 ## 2. One shared options menu provides stable bulk disclosure
 

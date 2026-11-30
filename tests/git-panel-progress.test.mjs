@@ -36,7 +36,7 @@ async function fixture({collapsed=false,coordinator=true,queryFaithful=false,pag
     },[command,args],options),...host},modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js',
       'plugins.js':{sidebarPanelEnabled:()=>enabled,pluginPullContext:()=>coordinator?context:null,pluginEvent(){}},
       'webhooks.js':{GitWebhooks:class {sync(_cx,options){webhook=options;}stop(){}retryNow(){}}}}});
-  const {panel:p}=h;p.aggregate=null;p.context=null;p.foldedRepositories=folds;p.shown=()=>shown&&enabled;
+  const {panel:p}=h;p.headerHovered=true;p.aggregate=null;p.context=null;p.foldedRepositories=folds;p.shown=()=>shown&&enabled;
   h.place.space='coordinator';h.place.app='codex';
   p.agentLinks={refresh(){},related(){return null;},cachedRepository(){return null;},pullNumber(){return null;}};
   p.notices={sync(){return null;},stop(){},retryNow(){},presentation(){return null;}};p.enrollmentPicker={render(){},stop(){}};p.syncMotionPreference=()=>{};

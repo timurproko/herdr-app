@@ -7,7 +7,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
+import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
 import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
@@ -955,6 +955,13 @@ export default class Changes extends View {
 
   syncDisclosure() {
     if(this.foldedRepositories?.sync?.())this.invalidateDisclosure();
+  }
+
+  refreshTool(t,options) {
+    const dim=!options.enabled || options.busy || refreshFeedbackActive(this,options.id,options.scope);
+    return reveal(refreshButton(t,{...options,pointerEnabled:Boolean(this.headerHovered)}),this.headerHovered)
+      .when(Boolean(this.headerHovered&&dim),el=>el.opacity(0.4))
+      .focus(s=>s.opacity(dim?0.4:1));
   }
 
   disclosureButton(t,f) {
@@ -2007,7 +2014,7 @@ export default class Changes extends View {
         .on_hover((hovered,view)=>{this.headerHovered=hovered;view.notify();})
         .child(sidebarTitle(t,'changes','git-title'))
         .child(headerTools(h_flex()).id('git-actions').bg(t.surface)
-          .child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:catchingUp,spinning:false,keyboard:true,
+          .child(this.refreshTool(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:catchingUp,spinning:false,keyboard:true,pointerEnabled:this.headerHovered,
             owner:this,scope:this.context,enabled:true,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,color:t.dim,hover:subtleActionFill(t),
             onClick:(_e,view)=>{if(aggregate.context?.scope===scope)this.requestRefresh(view);}}))
           .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
@@ -2122,7 +2129,7 @@ export default class Changes extends View {
         .child(sidebarTitle(t, 'changes', 'git-title'))
         .child(div().flex_1())
         .child(headerTools(h_flex()).id('git-actions').bg(t.surface)
-          .when(entry?entry.refresh.visible:Boolean(this.root||this.repo?.name||rootRetryable),el=>el.child(refreshButton(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:entry.catchingUp,spinning:false,keyboard:true,owner:this,scope:entry?.context??this.context,
+          .when(entry?entry.refresh.visible:Boolean(this.root||this.repo?.name||rootRetryable),el=>el.child(this.refreshTool(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:entry.catchingUp,spinning:false,keyboard:true,pointerEnabled:this.headerHovered,owner:this,scope:entry?.context??this.context,
             enabled: Boolean(this.root || rootRetryable), size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius, color: t.dim, hover: subtleActionFill(t),
             onClick: (_e, cx) => {
               if (!this.root && !rootRetryable) return;

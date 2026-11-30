@@ -38,7 +38,7 @@ function state(node, busy, spinning = busy) {
   assert.ok(node.attrs.accessibility_label[0], 'Refresh retains its accessibility label');
   const disabled=busy;
   assert.equal(node.attrs.disabled[0], disabled);
-  assert.equal(node.attrs.opacity?.[0], disabled ? 0.4 : undefined);
+  assert.equal(node.attrs.opacity?.[0], disabled ? 0.4 : node.attrs.id[0]==='git-refresh'?1:undefined);
   assert.equal(node.kids[0].attrs.spin?.[0], spinning ? 900 : undefined,'Manual feedback shares native rotation; background Git stays static');
   assert.equal(Boolean(node.attrs.cursor_pointer), !disabled);
   assert.equal(Boolean(node.attrs.hover), !disabled);
@@ -170,7 +170,7 @@ for (const feature of ['files', 'changes']) {
   const hidden = h.button(), count = h.calls.length;
   if (hidden) {
     assert.equal(hidden.attrs.disabled[0], feature==='files');
-    if(feature==='files')hidden.attrs.on_click[0]({}, h.cx);
+    hidden.attrs.on_click[0]({}, h.cx);
   } else assert.equal(feature,'changes','Only non-repository Git controls disappear');
   assert.equal(h.calls.length, count, 'Hidden header controls remain inert');
 }
@@ -245,13 +245,14 @@ for (const hovered of [true,false]) {
   tools.view.headerHovered = hovered;
   const tree = tools.render(), group = find(tree,'git-actions');
   assert.deepEqual(group.kids.map(node=>node.attrs.id[0]),['git-refresh','git-pin','git-close']);
-  assert.equal(group.attrs.opacity,undefined,'Refresh is always visible; other tools reveal independently');
+  assert.equal(group.attrs.opacity,undefined,'Keyed tools reveal independently to retain keyboard focus reveal');
   assert.equal(group.attrs.right[0],8);
   for (const id of ['git-pin','git-refresh','git-close']) {
     const tool = find(group,id);
     assert.equal(tool.attrs.size[0],24,'All header tools have identical targets');
     assert.equal(tool.kids[0].attrs.size[0],id === 'git-refresh' ? 12 : 14,'Refresh matches Files; Pin and Close retain their glyph sizes');
-    assert.equal(tool.attrs.disabled[0],id==='git-refresh'?false:!hovered,'Only Pin/Close retain hover-only actions');
+    assert.equal(tool.attrs.opacity[0],hovered?1:0,'All header glyphs share hover reveal');
+    assert.equal(tool.attrs.disabled[0],id==='git-refresh'?false:!hovered,'Refresh retains an independent keyboard target');
   }
 }
 tools.view.headerHovered = true; tools.view.repo = null;

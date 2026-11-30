@@ -30,8 +30,8 @@ for(const coordinator of [true,false]) {
  assert.equal(rows().find(pr=>pr.number===1).tasks.total,2,'Fresh changed checklist is published');
  assert.equal(notice(),null,'First successful replacement clears the applicable outage');
  const tree=f.render(),button=find(tree,'git-refresh');
- assert.equal(button.attrs.disabled[0],false,'Refresh is usable without header hover');
- assert.equal(find(tree,'git-actions').attrs.opacity?.[0]??1,1,'Refresh is visible without header hover');
+ assert.equal(button.attrs.disabled[0],false,'Refresh remains usable after recovery');
+ assert.equal(button.attrs.opacity[0],1,'Header hover reveals recovery Refresh');
  const before=calls.length;button.attrs.on_key_down[0]({key:'enter'},cx);await tick();f.render();await tick();
  assert.ok(calls.length>before,'Header Refresh forces a real read after recovery');
  gate.release();await f.drain();assert.equal(rows().find(pr=>pr.number===1).tasks.total,2,'Late abandoned reply cannot replace fresh facts');
