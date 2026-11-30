@@ -53,7 +53,7 @@ find(enrollmentMenu,'git-enrollment-choice-1').attrs.on_hover[0](true,cx);assert
 const {Main}=await loadMod({mod:'custom-changes',host:{...host,props(){},settings:()=>({zoom:1}),theme:()=>t,closeOverlay(){},openOverlay(){},nextCommand(){}},modules:{...choiceModules,
  'gpui-kit':{View:class{},div:element,svg,PathBuilder:{}},'gpui-base':{Popover,Input:{},h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col()},
  'main.js':'src/plugins/git/mod/main.js','enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js','pulls.js':'src/plugins/git/mod/pulls.js','label-colors.js':'src/plugins/git/mod/label-colors.js',
- 'location.js':{location:()=>({})},'plugins.js':{sidebarPanelEnabled:()=>true},'agent-links.js':{AgentLinks:class{}},'aggregate.js':{AggregatePulls:class{}},'webhooks.js':{GitWebhooks:class{}},'notices.js':{GitNotices:class{}},
+ 'location.js':{location:()=>({})},'plugins.js':{sidebarPanelEnabled:()=>true},'agent-links.js':{AgentLinks:class{}},'aggregate.js':{AggregatePulls:class{}},'coordinator-pages.js':{CoordinatorPages:class {constructor(){throw Error('All scope is covered by the coordinator-scope fixture');}}},'webhooks.js':{GitWebhooks:class{}},'notices.js':{GitNotices:class{}},
  'pin-swap.js':{PinSwap:class{},PIN_SWAP_MS:320},'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},'panel-state.js':{changePanel(){}},'settings-dialog.js':{openSettings(){}},'space-color-state.js':{currentSpaceColor:()=>null},
  'panel-kit.js':{headerTool:element,contextMenu:element,panelMessage:element}},entry:'export {default as Main} from "./main.js";'});
 const ordinary=render(()=>new Main().liveCIInfo(t,'repository','owner/repo'));

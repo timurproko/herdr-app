@@ -11,7 +11,7 @@ const stateOf=pr=>['open','draft'].includes(pr.state)?'open':'closed';
 
 export class CoordinatorPages extends AggregatePulls {
   constructor(options) {
-    super(options);this.mode='all';this.view=options.view;this.pages=new Map();this.seed=options.seed;
+    super(options);this.mode='all';this.view=options.view;this.pages=new Map();this.seed=options.seed;this.presentedViews=new Map();
     const readToken=options.readToken??(()=>0);
     // Borrowed initialized sections stay quiet when folded. A genuinely cold
     // repository gets only its bounded first page before saved folds apply.
@@ -23,10 +23,10 @@ export class CoordinatorPages extends AggregatePulls {
     if(this.presentationGeneration!==generation){this.presentations.clear();this.stagePresentations.clear();}
     if(context?.scope!==previous?.scope || this.presentationGeneration!==generation) {
       if(previous && this.presentationGeneration===generation)this.rememberPresentation();
-      this.serial++;this.pending.clear();this.pages.clear();this.entries.clear();this.frozen.clear();this.published=null;this.factOrder.reset();this.fallbackBusy=false;
+      this.serial++;this.pending.clear();this.pages.clear();this.entries.clear();this.frozen.clear();this.presentedViews.clear();this.published=null;this.factOrder.reset();this.fallbackBusy=false;
       this.contextSince=Date.now();this.readWake=null;this.readRevision=(this.readRevision??0)+1;
       const saved=context&&this.presentations.get(context.scope);
-      if(saved){this.pages=new Map(saved.pages.map(([repo,pages])=>[repo,{...pages,open:{...pages.open,dirty:true},closed:{...pages.closed,dirty:true}}]));this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link,targets:[...e.link.targets]}}]));this.published=saved.published?new Map(saved.published):null;}
+      if(saved){this.presentedViews=new Map(saved.presentedViews??[]);this.pages=new Map(saved.pages.map(([repo,pages])=>[repo,{...pages,open:{...pages.open,dirty:true},closed:{...pages.closed,dirty:true}}]));this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link,targets:[...e.link.targets]}}]));this.published=saved.published?new Map(saved.published):null;}
     }
     this.presentationGeneration=generation;this.providerGeneration=context?.presentationGeneration??this.providerGeneration;this.context=context?{...context}:null;
     if(!context){if(!sidebarPanelEnabled('changes'))this.stop();return false;}
@@ -38,6 +38,7 @@ export class CoordinatorPages extends AggregatePulls {
       this.entries=new Map(this.seed.entries.map(([key,e])=>[key,{...e,link:{...e.link,targets:[...e.link.targets]}}]));this.published=new Map(this.entries);
       for(const repo of repositories)if(this.seed.initialized.includes(repo)){const record={open:empty(),closed:empty(),initialized:true};for(const state of states)record[state].keys=[...this.entries].filter(([,e])=>e.pr&&e.link.repo===repo&&stateOf(e.pr)===state).map(([key])=>key);this.pages.set(repo,record);}
     }
+    if(this.seed)for(const state of states)if([...this.entries.values()].some(entry=>entry.pr&&stateOf(entry.pr)===state))this.presentedViews.set(state,'rows');
     this.seed=null;
     for(const repo of this.pages.keys())if(!repositories.has(repo)){this.pages.delete(repo);this.pending.delete(repo);}
     for(const repo of repositories)if(!this.pages.has(repo))this.pages.set(repo,{open:empty(),closed:empty(),initialized:false});
@@ -52,16 +53,19 @@ export class CoordinatorPages extends AggregatePulls {
   rememberPresentation() {
     if(!this.context)return;
     this.presentations.set(this.context.scope,{scope:this.context.scope,parent:this.context.parent,machine:this.context.machine,providerGeneration:this.context.presentationGeneration??0,
-      allScope:true,totals:[...this.pages].map(([repo,p])=>[repo,{open:p.open.count,closed:p.closed.count}]),
+      allScope:true,presentedViews:[...this.presentedViews],totals:[...this.pages].map(([repo,p])=>[repo,{open:p.open.count,closed:p.closed.count}]),
       pages:[...this.pages].map(([repo,p])=>[repo,{...p,open:{...p.open},closed:{...p.closed}}]),entries:[...this.entries].map(([key,e])=>[key,{...e,link:{...e.link,targets:[...e.link.targets]}}]),published:this.published?[...this.published]:null});
   }
-  stop(){super.stop();this.pages?.clear();this.seed=null;}
+  stop(){super.stop();this.pages?.clear();this.presentedViews?.clear();this.seed=null;}
   eligible(entry){return Boolean(entry.pr);}
   online(){return !this.context?.machine||(host.machines?.()??[]).some(machine=>machine.name===this.context.machine&&machine.layout==='ready');}
   repositories(snapshot){return repositorySpaceOrder([...this.pages.keys()].sort(),this.context,this.entries.values(),snapshot?.groups??spaces());}
   get dirty(){return [...this.pages].some(([repo,p])=>this.readToken(repo)!==null&&p[this.view()].dirty);}
   get busy(){return this.pending.size>0||Boolean(this.fallbackBusy);}
   get returningLive(){return false;}
+  // An Open publication does not establish an unread Closed presentation.
+  get hasPresentation(){const ready=this.presentedViews.get(this.view());return ready==='rows'||ready==='header'&&!this.waiting||!this.publicationPending&&!this.waiting;}
+  foldedHeader(repo,state){const page=this.pages.get(repo)?.[state];return page?.keys===null&&page.count>0&&this.readToken(repo)===null;}
   get waiting(){return [...this.pages].some(([repo,p])=>this.readToken(repo)!==null&&p[this.view()].keys===null&&!p[this.view()].error);}
   get deferredUnknown(){return [...this.pages].some(([repo,p])=>this.readToken(repo)===null&&p[this.view()].keys===null);}
   get countsLoading(){return [...this.pages.values()].some(p=>p[this.view()].count===null);}
@@ -69,7 +73,15 @@ export class CoordinatorPages extends AggregatePulls {
   sectionCount(repo,state){const page=this.pages.get(repo)?.[state];return page?.count??page?.keys?.filter(key=>{const pr=this.entries.get(key)?.pr;return pr&&stateOf(pr)===state;}).length??0;}
   counts(){return Object.fromEntries(states.map(state=>[state,[...this.pages.values()].every(p=>p[state].count!==null)?[...this.pages.values()].reduce((sum,p)=>sum+p[state].count,0):null]));}
   readNotice(repo,state){const page=this.pages.get(repo)?.[state];return page?.error?.message??(page?.deferred?readOutage({...page.deferred,since:Math.max(page.deferred.since,this.contextSince??0)}):null);}
-  sectionEntries(){return new Map([...this.entries].filter(([key,e])=>states.some(state=>this.pages.get(e.link.repo)?.[state].keys?.includes(key))));}
+  sectionEntries(){
+    const entries=new Map();
+    // Updating a Map's existing value does not update its insertion order.
+    // Page keys own GitHub ordering; the fact map owns only identity/content.
+    for(const record of this.pages.values())for(const state of states)for(const key of record[state].keys??[]){
+      const entry=this.entries.get(key);if(entry?.pr&&stateOf(entry.pr)===state)entries.set(key,entry);
+    }
+    return entries;
+  }
   rememberCounts(){
     if(!this.context)return;
     // Safety reads can move a known row between tabs without another list read.
@@ -80,14 +92,18 @@ export class CoordinatorPages extends AggregatePulls {
         if(old.count!==null)old.count=Math.max(0,old.count-1);if(next.count!==null)next.count++;
       }e.knownState=state;
     }
-    if(!this.publicationPending&&!this.waiting)this.publication.commit(new Map([...this.sectionEntries()].map(([key,e])=>[key,{...e,link:{...e.link,targets:[...e.link.targets]}}])));
+    if(!this.publicationPending&&!this.waiting){
+      this.publication.commit(new Map([...this.sectionEntries()].map(([key,e])=>[key,{...e,link:{...e.link,targets:[...e.link.targets]}}])));
+      const rowsReady=[...this.pages.values()].every(record=>record[this.view()].keys!==null||record[this.view()].count===0||record[this.view()].error);
+      if(rowsReady||!this.presentedViews.has(this.view()))this.presentedViews.set(this.view(),rowsReady?'rows':'header');
+    }
   }
   reconcileDisclosure(){
     for(const [repo,token]of this.pending)if(!this.pages.has(repo)||this.readToken(repo)===null){token.retired=true;this.pending.delete(repo);}
     for(const [repo,record]of this.pages){const folded=this.readToken(repo)===null;if(record.folded&&!folded)record[this.view()].dirty=true;record.folded=folded;}
     if(this.fallbackBusy?.repository&&this.readToken(this.fallbackBusy.repository)===null)this.fallbackBusy=false;
   }
-  invalidate(repo=null){for(const [name,p]of this.pages)if(!repo||name===repo.toLowerCase())p[this.view()].dirty=true;}
+  invalidate(repo=null){for(const [name,p]of this.pages)if(!repo||name===repo.toLowerCase())for(const state of states)p[state].dirty=true;}
   refresh(cx){for(const p of this.pages.values()){p[this.view()].depth=1;p[this.view()].append=false;}super.refresh(cx);}
   pageTail(repo,state){const page=this.pages.get(repo)?.[state];return page?.hasMore?page.keys?.at(-1):null;}
   autoAppend(repo,cx){const page=this.pages.get(repo)?.[this.view()];if(page&&!page.error&&!page.deferred)this.append(repo,cx);}

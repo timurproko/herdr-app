@@ -14,6 +14,20 @@ The menu's two scope rows have standard checks and no tooltip or explanatory tex
 This proves model/render-tree behavior and request shapes, not native popup pixels
 or live GitHub delivery. No running app, credentials or native sessions are touched.
 
+`node --experimental-vm-modules tests/git-coordinator-tab-regressions.test.mjs`
+reproduces all three review findings before their fix: hidden-tab webhook demand
+was lost, saved All folds stranded an unread positive Closed section, and refreshed
+rows ignored GitHub page order. It now asserts deferred invalidation until tab entry,
+zero hidden-tab reads, restart → Open bootstrap → usable folded Closed header,
+zero group reads on manual Refresh, independent expansion with first-page Loading,
+same-scope verification retention, and newest-first Open/Closed publication.
+Headers use actual positive per-tab totals, never synthetic PRs. Per-tab presentation
+readiness separates quiet headers from loaded lists; ordinary shared reveal geometry
+and mounted-row budgets remain unchanged.
+CI regressions retain exact revision/handle assertions and real Popover shape.
+`plugin-ui-contract` enforces menu composition in the shared panel kit, while
+`git-frame-lookups` retains its one-native-identity-read-per-frame bound.
+
 ## Git options and disclosure snapshots
 
 `node tests/git-disclosure-snapshots.test.mjs` reproduces a storage-order reversal:

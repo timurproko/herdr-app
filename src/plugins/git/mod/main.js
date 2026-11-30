@@ -7,7 +7,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton, dropdown, menuSurface, menuRow, menuHeading } from './ui.js';
+import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton, dropdown } from './ui.js';
 import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
@@ -32,6 +32,7 @@ import { PinSwap, PIN_SWAP_MS } from './pin-swap.js';
 import { panelPin } from './panel-pin.js';
 import { openSettings } from './settings-dialog.js';
 import { headerTool, contextMenu } from './panel-kit.js';
+import * as panelKit from './panel-kit.js';
 import { changePanel } from './panel-state.js';
 import { sidebarPanelEnabled } from './plugins.js';
 import * as pluginRuntime from './plugins.js';
@@ -453,7 +454,7 @@ export default class Changes extends View {
       this.rememberRepository();
       this.resetRepository();this.rootRequest=null;this.loading=false;this.context=scope;this.aggregateGeneration=this.aggregate.presentationGeneration;this.commitRepository();
     }
-    this.syncTaskWebhooks(cx);
+    this.syncTaskWebhooks(cx,snapshot);
     return true;
   }
 
@@ -592,9 +593,9 @@ export default class Changes extends View {
   }
 
   repositorySections(snapshot) {
-    const aggregate=this.aggregate,groups=new Map(aggregate.repositories(snapshot).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,this.view),more:Boolean(aggregate.pageTail?.(repo,this.view))}]));
+    const aggregate=this.aggregate,groups=new Map(aggregate.repositories(snapshot).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,this.view),more:Boolean(aggregate.pageTail?.(repo,this.view)),foldedOnly:Boolean(aggregate.foldedHeader?.(repo,this.view))}]));
     for(const row of (aggregate.presentationRows?.(this.view)??aggregate.rows(this.view)))groups.get(row.repo)?.rows.push(row);
-    return [...groups.values()].filter(section=>section.rows.length || section.error);
+    return [...groups.values()].filter(section=>section.rows.length || section.error || section.foldedOnly);
   }
 
   fallbackSnapshot(snapshot) {
@@ -728,10 +729,10 @@ export default class Changes extends View {
     }
   }
 
-  syncTaskWebhooks(cx) {
+  syncTaskWebhooks(cx,snapshot) {
     this.webhooks ??= new GitWebhooks();
     const aggregate=this.aggregate,scope=aggregate.context.scope;
-    const repositories=aggregate.repositories().slice().sort();
+    const repositories=aggregate.repositories(snapshot).slice().sort();
     this.webhooks.sync(cx,{enabled:this.shown() && !aggregate.context.stale && repositories.length>0,scope:JSON.stringify(['tasks',scope,repositories]),repositories,
       isCurrent:()=>this.shown() && !aggregate.context.stale && aggregate.currentContext()?.scope===scope && this.context===`tasks:${scope}`,
       onChange:(event,view)=> {
@@ -979,11 +980,11 @@ export default class Changes extends View {
       .focus(s=>s.opacity(dim?0.4:1));
   }
 
-  optionsKey() {return JSON.stringify([this.context,this.view,location(),this.readEpoch(false),this.shown(),this.pullScope?.value]);}
+  optionsKey(frame) {return JSON.stringify([this.context,this.view,location(frame),this.readEpoch(false),this.shown(),this.pullScope?.value]);}
   disclosureCold(frame) {return this.context?.startsWith('tasks:')?this.aggregateCold():this.pullFeedback([],frame).cold;}
 
   disclosureButton(t,f) {
-    const key=this.optionsKey();
+    const key=this.optionsKey(f);
     if(this.gitOptions?.key!==key)this.gitOptions=null;
     const opening=this.gitOptions,collapsed=Boolean(this.foldedRepositories?.collapsed);
     const available=!this.disclosureCold(f);
@@ -1003,7 +1004,7 @@ export default class Changes extends View {
     const coordinator=this.context?.startsWith('tasks:'),scope=this.pullScope?.value??'tasks';
     const rows=[{id:'disclosure',label:`${collapsed?'Expand':'Collapse'} all`,
       icon:`mods/custom-changes/sections-${collapsed?'expanded':'collapsed'}.svg`,available},...(coordinator?[
-        {id:'tasks',label:"This agent's pull requests",icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:true},
+        {id:'tasks',label:"This agent's pull requests",icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:'Pull requests'},
         {id:'all',label:'All pull requests',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
       ]:[])];
     const trigger=div().id('git-disclosure').size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
@@ -1011,18 +1012,13 @@ export default class Changes extends View {
       .hover(s=>s.bg(t.hover).text_color(t.foreground)).focus(s=>s.bg(t.hover))
       .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(!this.gitOptions)this.gitOptions={key,collapsed:!collapsed};cx.notify();}})
       .child(svg('mods/custom-workspace-chrome/more.svg').size(U.smallIcon));
-    const menu=opening?menuSurface(t,v_flex()).id('git-options-menu').w(240).track_focus(this.optionsFocus)
-      .on_key_down((event,cx)=>{
+    const menu=opening?panelKit.optionsMenu(t,{id:'git-options-menu',focus:this.optionsFocus,rows,index:opening.at,
+      onKeyDown:(event,cx)=>{
         if(event.key==='escape'){this.gitOptions=null;cx.notify();}
         else if(event.key==='enter'){const item=rows[opening?.at??0];if(item.available)choose(item,cx);}
         else if(event.key==='up'||event.key==='down'){if(opening)opening.at=((opening.at??0)+(event.key==='up'?rows.length-1:1))%rows.length;cx.notify();}
         else return;cx.stop_propagation();
-      })
-      .children(rows.flatMap((item,index)=>[
-        ...(item.heading?[menuHeading(t,'Pull requests').px(8).pt(4).pb(6)]:[]),
-        menuRow(t,{id:`git-options-${item.id}`,icon:item.icon,label:item.label,enabled:item.available,
-          trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
-          highlighted:opening?.at===index,onHover:(over,cx)=>{if(over&&opening){opening.at=index;cx.notify();}},onClick:(_event,cx)=>choose(item,cx)})])):null;
+      },onHover:(index,cx)=>{if(opening){opening.at=index;cx.notify();}},onChoose:choose}):null;
     return div().id('git-options-slot').size(U.control).flex_none().mr(trailingInset(U.control)-trailingInset())
       .child(dropdown('git-options-popup',trigger,menu,{open:Boolean(opening),focus:this.optionsFocus,align:'right',onOpen:(open,cx)=>{
         if(!open)this.gitOptions=null;
@@ -1906,7 +1902,7 @@ export default class Changes extends View {
 
   taskSections(sections, scope) {
     // Read notices live in the pinned footer, not mounted/revealed row slots.
-    sections=sections.filter(section=>section.rows.length).map(section=>({...section,error:null}));
+    sections=sections.filter(section=>section.rows.length||section.foldedOnly).map(section=>({...section,error:null}));
     const key=`${scope}\0${this.view}`;
     this.taskPresentations ??= new Map();
     const compatibleEpoch=this.taskPresentationEpoch===this.aggregate.presentationGeneration;

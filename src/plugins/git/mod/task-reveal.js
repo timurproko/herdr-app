@@ -24,10 +24,13 @@ export class TaskReveal {
   project(sections,folded,headerHeight,gap,geometryKey,noticesOnly=false){
     let items=[];this.headerHeight=headerHeight;this.gap=gap;this.noticesOnly=noticesOnly;
     for(const section of sections){
-      if(!section.rows.length&&!section.error)continue;
+      // All may know a positive tab total before its folded first page is read.
+      // That is a real folded header, not a synthetic row or list read demand.
+      const foldedOnly=section.foldedOnly&&folded.has(section.repo);
+      if(!section.rows.length&&!section.error&&!foldedOnly)continue;
       // A notice is not evidence of PRs. Zero-row failures never acquire a
       // header or fold suppression, including in a continued mounted batch.
-      const headerless=noticesOnly||!section.rows.length;
+      const headerless=noticesOnly||!section.rows.length&&!foldedOnly;
       const group=headerless?[]:[{key:`header:${section.repo}`,repo:section.repo,header:true,folded:folded.has(section.repo),height:headerHeight}];
       if(headerless||!folded.has(section.repo)){
         for(const row of (noticesOnly?[]:section.rows))group.push({key:row.key,repo:section.repo,row,height:74});

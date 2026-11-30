@@ -62,6 +62,17 @@ export function contextMenu(t, { id, prefix, items, heading = null, headingId = 
         onClick: (_e, cx) => onChoose(item, cx) })]));
 }
 
+// Sidebar-heading options share one surface and icon/label/check row pattern.
+// Callers own captured scope and keyboard selection, never menu styling.
+export function optionsMenu(t,{id,width=240,focus,rows,index,onKeyDown,onHover,onChoose}) {
+  return menuSurface(t,v_flex()).id(id).w(width).track_focus(focus).on_key_down(onKeyDown)
+    .children(rows.flatMap((item,at)=>[
+      ...(item.heading?[menuHeading(t,item.heading).px(8).pt(4).pb(6)]:[]),
+      menuRow(t,{id:`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,enabled:item.available,
+        trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
+        highlighted:index===at,onHover:(over,cx)=>{if(over)onHover(at,cx);},onClick:(_event,cx)=>onChoose(item,cx)})]));
+}
+
 // A question before something that cannot be undone here: title, what happens, what it
 // applies to, then Cancel and the action (80px each). Escape cancels, Enter confirms.
 export function confirmDialog(t, { id, title, body, subject = null, confirm, confirmEnabled = true, confirmDanger = false, focus = null, onCancel, onConfirm }) {

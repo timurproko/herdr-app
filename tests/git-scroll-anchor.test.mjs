@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {rowHarness,element,find,t} from './support/git-row.mjs';
 import {measureTask,scrollTask,taskWindow} from './support/git-scroll.mjs';
 let rendering=false;const handles=[],jobs=[];
-const h=await rowHarness({modules:{'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{},ScrollHandle:{new(){assert.equal(rendering,false);const handle={requests:[],scroll_to_item(index){assert.equal(rendering,false);this.requests.push(index);},release(){assert.equal(rendering,false);this.released=true;}};handles.push(handle);return handle;}}}}});
+const h=await rowHarness({modules:{'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{new:id=>element().id(id)},Input:{},ScrollHandle:{new(){assert.equal(rendering,false);const handle={requests:[],scroll_to_item(index){assert.equal(rendering,false);this.requests.push(index);},release(){assert.equal(rendering,false);this.released=true;}};handles.push(handle);return handle;}}}}});
 const {panel}=h;panel.context='tasks:home';panel.shown=()=>true;
 let scope='home';const rows=Array.from({length:30},(_,i)=>({key:`owner/repo#${i+1}`,repo:'owner/repo',number:i+1,title:'Fixture',state:'open'}));
 panel.aggregate={context:{scope},entries:new Map(rows.map(pr=>[pr.key,{pr,link:{repo:pr.repo}}])),currentContext:()=>({scope}),frameContext(){return this.currentContext();},repositories:()=>['owner/repo'],rows:()=>rows,readNotice:()=>null,counts:()=>({open:rows.length,closed:0}),target:()=>null};

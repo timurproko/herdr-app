@@ -446,6 +446,17 @@ page snapshots, while unknown source identities authorize nothing. Repository-wi
 rows gain actions only through independently verified current task membership.
 Menu scope rows have icons, labels and the standard check mark, with no tooltip or
 explanatory body text. The options Popover owns a focus handle separate from enrollment.
+The shared panel kit owns options-menu surface, headings and checked rows; Git
+supplies only its captured choices and action/keyboard state. Render-time options
+identity uses the current frame; event handlers recheck live identity.
+Repository invalidations dirty both tab pages but pump only the selected tab, so
+hidden demand survives until entry without hidden-tab requests. Publication projects
+facts in page-key order rather than historical fact-map insertion order. After Open
+bootstrap, an unread folded Closed page with a positive authoritative total keeps
+its real count/header/chevron without fetching its body. Zero or unknown totals
+cannot fabricate a header. Tab readiness separately remembers header-only and
+loaded-list presentation: expanding an unread page shows cold Loading until facts
+arrive, while an already-shown folded header survives same-scope verification loss.
 
 `ui/ui.js` owns `sidebarSectionHeader`, the common machine/repository header shell
 and right-edge chevron; Spaces retains its own actions and guarded folding.

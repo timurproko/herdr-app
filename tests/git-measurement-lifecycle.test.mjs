@@ -91,7 +91,7 @@ if(selected('notice')) {
 // through anchor correction alone; both edges must derive from the new offset.
 if(selected('anchor')) for(const target of [1000,1840]) {
  const requests=[];
- const c=await coordinator(30,{'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{},
+ const c=await coordinator(30,{'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{new:id=>element().id(id)},Input:{},
   ScrollHandle:{new:()=>({scroll_to_item:index=>requests.push(index),release(){}})}}});
  const {panel,cx,render,size,rows:list}=c;c.notice(null);
  let notifications=0;const notify=cx.notify;cx.notify=()=>{notifications++;notify();};
