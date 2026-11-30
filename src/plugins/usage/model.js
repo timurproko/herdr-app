@@ -156,7 +156,7 @@ export function togglePin(preferences,key,on) {
 }
 export function reportFresh(entry, now=Date.now()) {
   const at=Number.isFinite(entry?.checkedAt)?entry.checkedAt:Date.parse(entry?.fetchedAt);
-  return entry?.report?.status==='available'&&Number.isFinite(at)&&at<=now&&now-at<TTL;
+  return entry?.report?.status==='available'&&!entry.resetPending&&Number.isFinite(at)&&at<=now&&now-at<TTL;
 }
 // Collection freshness is stricter than presentation: keep good numbers through
 // the next timer tick and an active refresh, but never hide a failure or hang.

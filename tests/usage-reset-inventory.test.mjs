@@ -13,6 +13,10 @@ const spent=await bridge.codexResetList({},async()=>({status:200,body:{credits:[
 assert.equal(spent.available,0);assert.deepEqual(spent.inventory,[{id:'full',label:'Full reset'}]);
 assert.equal(await bridge.codexResetList({},async()=>({status:503})),null,'Failed inventory is unknown, not zero');
 assert.equal((await bridge.codexResetList({},async()=>({status:200,body:{credits:[]}}))).available,0);
+const cold=await bridge.collect({}, {home:'/synthetic-home',env:{},readJson:async file=>(file.endsWith('auth.json')&&file.includes('.codex'))?{tokens:{access_token:'synthetic',account_id:'cold-account'}}:null,readJsonc:async()=>null,
+ requestJson:async url=>{assert.equal(url,bridge.ENDPOINTS.codex,'Known zero needs no extra list request');return {status:200,body:{rate_limit_reset_credits:{available_count:0,applicable_available_count:0}}};}});
+assert.equal(resetChoiceGroups(cold.reports)[1].groups[0].options[0].label,'Full reset','Cold zero-credit Codex account has its supported choice');
+assert.equal(bridge.claudeReport({cedar_ember:{eligible:false,grants:[]}},'team').claudeResets.available,0);
 const entry={id:'codex:fixture',sourceId:'codex',account:{id:'fixture',email:'fixture@example.test'},report:{status:'available',resetCredits:{available:0,applicable:0},windows:[{id:'weekly',usedPct:100}],codexResets:spent}};
 const consent=prefs({enabled:true,automaticReset:true,resetSelections:[resetSelectionKey(entry,'full')]});
 const catalog=resetInventory([entry]);

@@ -98,7 +98,7 @@ try {
     await assert.rejects(api.requestJson(`https://api.anthropic.com/api/organizations/${org}/reset_rate_limits`,{},{method:'POST',body:{program:'other',grant_id:'g',request_id:'r'}}),/Unapproved/);
     one.oauthAccount.organizationUuid='org-one';await put(oneFile,one);
   }
-  assert.equal(api.claudeReport({five_hour:{utilization:1},cedar_ember:{eligible:false,grants:[]}},'team').claudeResets,undefined);
+  assert.deepEqual(api.claudeReport({five_hour:{utilization:1},cedar_ember:{eligible:false,grants:[]}},'team').claudeResets,{available:0,groups:[],inventory:[]},'Explicit ineligibility is known zero, not missing inventory');
   assert.match(api.ENDPOINTS.claude,/\?cedar_ember=1$/);
   const helper=path.join(root,'.claude/plugins-local/account-switcher/bin/session-dir.js'),loginCalls=[];
   const runLogin=async args=>{loginCalls.push(args);return {state:'logged-in',email:'one@example.test',accessToken:'secret-access-x'};};

@@ -6,13 +6,52 @@ const key = (machine,part) => `custom.usage.${machineKey(machine)}.${part}`;
 export const preferences = machine => prefs(shared(key(machine,'preferences')));
 const VERSION = 5; // account-aware reports and compact worker transport
 export const cache = machine => {
-  const value=shared(key(machine,'cache'));
+  let value=shared(key(machine,'cache'));
   if(value?.version!==VERSION)return {};
-  if(value.loading && (value.generation??0)!==generation())return {...value,loading:false,request:null};
+  if(value.loading && (value.generation??0)!==generation())value={...value,loading:false,request:null};
   if(value.loading && (!Number.isFinite(value.started)||Date.now()-value.started>=REFRESH_TIMEOUT))
-    return {...value,loading:false,request:null,error:value.error??'Usage refresh timed out.'};
-  return value;
+    value={...value,loading:false,request:null,error:value.error??'Usage refresh timed out.'};
+  const publications=resetPublications();
+  return {...value,resetInventory:resetInventory(value.reports,value.resetInventory,preferences(machine).resetSelections),
+    reports:value.reports?.map(entry=>publishedReport(entry,publications))};
 };
+// All mod graphs observe the same account publication, even while their machine's
+// collector is idle. This is display coherence, never cross-machine spend authority.
+const PUBLICATIONS='custom.usage.reset-publications';
+function resetPublications() {
+  const value=shared(PUBLICATIONS);
+  return value?.version===1&&value.accounts&&typeof value.accounts==='object'?value.accounts:{};
+}
+const publicationIdentity=entry=>resetAccount(entry?.sourceId,entry?.account?.id,entry?.account?.organizationId);
+function publishedReport(entry,publications=resetPublications()) {
+  const record=publications[publicationIdentity(entry)];
+  if(!record)return entry;
+  if(record.phase!=='ready')return {...entry,resetPending:true,actionRead:null};
+  if(entry.resetPublication===record.snapshot?.request)return entry;
+  const snapshot=record.snapshot;
+  return snapshot?{...entry,report:snapshot.report,fetchedAt:snapshot.fetchedAt,checkedAt:snapshot.checkedAt,lastSuccessful:snapshot.lastSuccessful,
+    resetRevision:record.token,resetPublication:snapshot.request,resetPending:false,actionRead:null}:entry;
+}
+function writePublication(identity,record) {
+  const accounts={[identity]:record,...Object.fromEntries(Object.entries(resetPublications()).filter(([id])=>id!==identity))};
+  // Private display facts are bounded; reset admission/receipts live elsewhere.
+  const entries=Object.entries(accounts).sort((a,b)=>(b[1].at??0)-(a[1].at??0)).slice(0,256);
+  setShared(PUBLICATIONS,{version:1,accounts:Object.fromEntries(entries)});
+}
+function resetPublication(entry,token,epoch,phase) {
+  if(!entry?.account?.id||!['claude','codex'].includes(entry.sourceId))return;
+  writePublication(publicationIdentity(entry),{token,epoch,phase,at:Date.now()});
+}
+function reconcileResetRead(entry,old,admitted,request) {
+  const identity=publicationIdentity(entry),record=resetPublications()[identity];
+  if(!record)return entry;
+  const start=admitted[identity];
+  // Reads dispatched before the claim completed cannot undo its authoritative read.
+  if(!start||start.token!==record.token||start.snapshot?.request!==record.snapshot?.request)return old?publishedReport(old):null;
+  writePublication(identity,{...record,epoch:generation(),phase:'ready',at:Date.now(),snapshot:{request,report:entry.report,
+    fetchedAt:entry.fetchedAt,checkedAt:entry.checkedAt,lastSuccessful:entry.lastSuccessful}});
+  return {...entry,resetRevision:record.token,resetPublication:request,resetPending:false};
+}
 export function updatePreferences(machine,change) {
   if(!usageEnabled())return;
   setShared(key(machine,'preferences'),{...preferences(machine),...change});
@@ -164,6 +203,7 @@ export async function claimReset(machine,{provider,accountId,organizationId,gran
       if(journalled)await resetJournal({...admission,action:'finish',requestId,outcome:result?.result==='reset'?'reset':'unknown'});
       else finishManualFence(admission,requestId);
       if(shared(activeKey)?.id===requestId)setShared(activeKey,null);
+      if(alive()&&result?.result==='reset')resetPublication(target,requestId,epoch,'read');
     }
     // Report the confirmed irreversible fact even if consent changed after dispatch.
     // The one admitted request owns this notification; obsolete results still cannot refresh.
@@ -171,7 +211,7 @@ export async function claimReset(machine,{provider,accountId,organizationId,gran
       body:`${machine??'This computer'} · ${provider==='claude'?'Claude':'Codex'} · ${entry?.account?.email??entry?.account?.label??accountId} · ${automatic.label}`,level:'success'});}catch{}
     if(!alive())return {obsolete:true};
     if(['error','unavailable'].includes(result?.validationReport?.status)&&entry) {
-      const cached=cache(machine),live=(cached.reports??[]).find(e=>e.id===entry.id),read=entry.actionRead;
+      const cached=shared(key(machine,'cache'))??{},live=(cached.reports??[]).find(e=>e.id===entry.id),read=entry.actionRead;
       // Same enable epoch is insufficient: a later collector may have replaced
       // this account or taken ownership, even if it failed or its lease expired.
       if(!read?.request||live?.sourceId!==provider||live?.account?.id!==accountId||
@@ -207,7 +247,7 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
   // original fetch time. A recent collector completion must not postpone them.
   const expired=(previous.reports??[]).some(e=>usable(e)&&!reportFresh(e,now));
   if(!force && !missing && previous.at && now-previous.at<TTL && (previous.error||!expired)) return;
-  const request=`${now}-${Math.random()}`;
+  const request=`${now}-${Math.random()}`,admitted=resetPublications();
   // Claude's card represents the provider, including accounts hidden by its picker.
   // Keep reportId as the feedback owner, but collect/merge all Claude identities.
   const sourceId=!accountOnly&&reportId&&(previous.reports??[]).find(e=>e.id===reportId)?.sourceId==='claude'?'claude':null;
@@ -250,10 +290,10 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
     const fetched=result.error?[]:result.reports.filter(r=>sourceId?r.sourceId===sourceId:reportId?r.id===reportId:true).map(r=>{
       const old=before.get(r.id),other=reuse.get(r.id);
       if(r.report?.status==='reused'&&other)return {...r,account:other.account,fetchedAt:other.fetchedAt,checkedAt:other.checkedAt,report:other.report};
-      if(usable(r))return {...r,checkedAt:Date.now(),actionRead:{machine,epoch,request,startedAt:now,receivedAt:Date.now()}};
+      if(usable(r))return reconcileResetRead({...r,checkedAt:Date.now(),actionRead:{machine,epoch,request,startedAt:now,receivedAt:Date.now()}},old,admitted,request);
       const last=usable(old)?{fetchedAt:old.fetchedAt,report:old.report}:old?.lastSuccessful;
-      return last?{...r,lastSuccessful:last}:r;
-    });
+      return reconcileResetRead(last?{...r,lastSuccessful:last}:r,old,admitted,request);
+    }).filter(Boolean);
     const reports=result.error ? current.reports??[] : sourceId
       ? [...(current.reports??[]).flatMap(e=>e.sourceId===sourceId?fetched.filter(r=>r.id===e.id):[e]),...fetched.filter(r=>!before.has(r.id))]
       : reportId

@@ -1475,10 +1475,19 @@ The selected report ID still owns feedback; per-account Retry-After and last-suc
 history remain intact. Account selection and pins are not rewritten by refreshing.
 A reset's follow-up is narrower than an ordinary Claude card refresh: it forces
 one authoritative read for the captured machine/report, then publishes through
-the same shared cache consumed by the dialog and mounted sidebar. It waits through
-an existing collector's full 135-second lease rather than dropping the forced
-read after 60 seconds. Other accounts and machine caches are preserved; no quota
-is optimistically set to full. Reset worker reads, results and waiting refresh
+the same shared account publication observed by the dialog, sidebar and Settings,
+including a dialog opened later. It waits through an existing collector's full
+135-second lease rather than dropping the forced read after 60 seconds. Other
+accounts and machine collection leases are preserved; no quota is optimistically
+set to full. A confirmed reset creates a bounded private account revision under
+`custom.usage.reset-publications`. Each cache projects that account's authoritative
+follow-up facts (including known peer copies) without changing account selection;
+peer projections have no `actionRead` spend authority. Reads admitted before the
+reset or an intervening publication cannot restore older account facts, while their
+unrelated successful reports still land. Unknown counts remain blank during reset
+reconciliation and failure keeps existing last-known/failure treatment. The shared
+publication is not portable preferences and no consumer-specific/open-only refetch
+or extra timer is introduced. Reset worker reads, results and waiting refresh
 continuations retain their enable generation, so disabling/re-enabling cannot
 revive an old reset's collection. No additional timer or success UI is added.
 The Usage view coordinates one active refresh icon: only the initiating provider or

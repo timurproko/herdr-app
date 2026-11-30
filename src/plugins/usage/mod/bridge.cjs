@@ -306,7 +306,8 @@ function claudeReport(body,plan) {
 const CLAUDE_USER_AGENT='claude-cli/2.1.328 (external, cli)';
 // Read-only inventory. Claims are separate actions.
 function claudeResets(value) {
-  if(!value||typeof value!=='object'||value.eligible!==true||!Array.isArray(value.grants))return null;
+  if(value?.eligible===false&&!Array.isArray(value.grants))return {available:0,groups:[],inventory:[]};
+  if(!value||typeof value!=='object'||typeof value.eligible!=='boolean'||!Array.isArray(value.grants))return null;
   const groups=new Map(),inventory=new Map(),stamp=value=>{const at=Date.parse(value);return Number.isFinite(at)?new Date(at).toISOString():null;};
   for(const g of value.grants.slice(0,32)) {
     const left=number(g?.resets_left);if(left===undefined||left<0||!RESET_ID.test(g.id??''))continue;
@@ -318,7 +319,7 @@ function claudeResets(value) {
     const covers=mapped.length&&mapped.every(Boolean)&&g.gives_back_weekly!==true?[...new Set(mapped)].sort():[];
     const typeId=covers.length?JSON.stringify(covers):`unknown:${name.toLowerCase()}`;
     inventory.set(typeId,{id:typeId,label:name});
-    if(left<1||g.paused===true)continue;
+    if(!value.eligible||left<1||g.paused===true)continue;
     const groupKey=JSON.stringify([name,typeId]);
     const ends=stamp(g.ends_at),group=groups.get(groupKey)??{name,typeId,covers,left:0,endsAt:null,grantId:null,usable:false,needsLimit:false,cooldownUntil:null,reason:null,grants:[]};
     group.grants.push({name,typeId,covers,grantId:g.id,left,endsAt:ends,usable:g.usable_now===true&&!(Array.isArray(g.blocking)&&g.blocking.length),needsLimit:g.use_requires_limit===true,cooldownUntil:stamp(g.cooldown_until??value.cooldown_until)});

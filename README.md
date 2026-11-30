@@ -319,7 +319,10 @@ without reselecting it. Known unchecked choices survive too; inventory is privat
 not portable preferences. Each type shows plain muted **N available** in the provider
 summary column; unknown counts are blank. Counts share quota reads (ten-minute
 freshness, existing minute checks and explicit/post-reset refreshes), not live polling.
-The header's **N selected** counts enabled rows even at zero availability.
+The header's **N selected** counts enabled rows even at zero availability. After a
+manual or automatic reset, one authoritative follow-up supplies the footer, Usage
+dialog (open or opened later), and Settings counts. Known copies of the same account
+share those display facts; unrelated accounts and selections stay unchanged.
 
 The complete implementation is owned by `src/plugins/usage/`: `mod/` contains the
 dialog, settings renderer, store and collector; `model.js` owns quota models;

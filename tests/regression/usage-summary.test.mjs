@@ -578,7 +578,11 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   }
   assert.equal(JSON.stringify(storage.get(key(host,'preferences')).pins),beforePins);
   assert.equal(dialog.machine,slow?otherHost:host);assert.equal(dialog.accountOverride,slow?sibling.id:entry.id);
-  if(slow)assert.doesNotMatch(text(dialogTree),/93% left/,'Completion cannot retarget the newly inspected machine/account');
+  if(slow&&sourceLabel==='Claude')assert.doesNotMatch(text(dialogTree),/93% left/,'Completion cannot retarget the newly inspected Claude account');
+  if(slow&&sourceLabel==='Codex'&&!failure) {
+    assert.match(text(byId(dialogTree,'usage-report-reset-target')),/93% left/,'The same Codex account on a peer shows the shared fresh facts without retargeting');
+    assert.match(text(byId(dialogTree,'usage-report-other-account')),/82% left/,'Unrelated peer account stays unchanged');
+  }
   assert.equal(storage.get(key(otherHost,'cache')),otherCache);
   assert.deepEqual(storage.get(key(host,'cache')).reports.find(e=>e.id===sibling.id),sibling);
   context.setShared=set;context.exec=originalExec;context.Date=Date;

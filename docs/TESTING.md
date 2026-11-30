@@ -190,6 +190,16 @@ All transport is synthetic; it uses the real collector/model/store, not credenti
 unknown/stale/partial reads, expiry/cooldown and empty coverage. The Settings layout
 fixture also asserts literal available text, blank unknown counts and unchanged
 selected summaries, matching the native summary/chevron column at 100% and 130%.
+`node --experimental-vm-modules tests/usage-reset-consumers.test.mjs` mounts independent
+production module graphs for the footer, dialog and declared Settings renderer. Fake
+shared-key subscriptions redraw each real tree; local/remote Claude/Codex manual and
+automatic cases cover closed-then-open and already-open dialogs without manual Refresh,
+peer display-only publication, late replies, failure, organization isolation and
+unchanged pins. `USAGE_STORE_FIXTURE` can select an earlier store source for the same
+same-machine cases. The pre-publication store also passes those same-machine cases:
+this rules out a separate dialog cache in the simulated lifecycle, not a native
+Herdr redraw/lifecycle defect. The reported exact native same-machine symptom has
+not been reproduced by this synthetic test; do not describe it as a proven native fix.
 
 `node tests/usage-reset-model.test.mjs` covers the verified Fable reset alias and
 underscore-free sentence-case fallback without changing report facts, literal consent
