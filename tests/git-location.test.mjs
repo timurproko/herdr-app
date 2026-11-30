@@ -462,7 +462,10 @@ for(const result of [
     const deadline=view.rootReadWake.readWake.due,wake=timers.find(timer=>!timer.cancelled&&Math.abs(timer.at-deadline)<10);assert.ok(wake);
     clockOffset=deadline-Date.now();wake.fn(cx);await reply(take('git'),worktree);
     assert.equal(view.rootDeferred,false);assert.equal(view.error,null);assert.deepEqual(ids(view.renderPulls(native.theme())),rowsBefore,'Silent root recovery retains row slots');
-  } else assert.equal(findId(view.renderPulls(native.theme()),'git-read-error').kids[0].kids[0],'Could not read repository; refresh to retry');
+  } else {
+    const card=findId(view.renderPulls(native.theme()),'git-read-error');assert.ok(card,'Root-read recovery remains visible in its shared notice card');
+    assert.equal(findId(card,'git-notice-text-git-read-error').kids[0],'Could not read repository; refresh to retry');
+  }
 }
 view.refresh(cx);await reply(take('git'),worktree);
 assert.equal(view.error,null);assert.deepEqual(ids(view.renderPulls(native.theme())),rowsBefore);assert.equal(view.pages,kept.pages);

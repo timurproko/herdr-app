@@ -28,9 +28,32 @@ rows at 250px/500px panel heights and 280px/390px widths. The footer is capped a
 120 logical pixels and at one third of the measured panel body, with its own
 scrollbar and every repository message retained. A changed-only panel-size callback
 adjusts the cap after resize/zoom; there is no poller or per-notice measurement.
-The geometry model now honors intrinsic max-height, including in parent flex
-allocation, so a capped footer cannot falsely starve the simulated list.
-The synthetic box model does not prove native pixels or native text shaping.
+The geometry model honors intrinsic max-height, including in parent flex
+allocation. The test additionally compares a one-line read card with the Settings
+card's content height and feeds two/three-line content heights into the
+same shell; restoring the old read footer fails the height assertion. Synthetic
+geometry alone missed the native size-full scrollbar wrapper: use
+`overflow_y_scroll()` with a separately painted paired scrollbar, not
+`overflow_y_scrollbar()`, for this intrinsic-height footer.
+
+`tests/features/git-notice-native.mjs --run --zoom 1 --output <outside>` (repeat
+with `--zoom 1.3`, set `HERDR_APP_BIN` to the verified release executable) measures
+actual shaped text beside the Settings card in a disposable, offline app home.
+`--baseline <commit>` records the old renderer. Native 0.1.18 callbacks measured
+read/Settings heights of 41/41, 60/60 and 79.5/79.5 pixels for one/two/three lines
+at 100%; at 130% they measured 53.5/53.5, 77.5/77.5 and 102.5/102.5. Long text
+caps at 120/156 pixels. The old read footer stayed at 120/156 for every case.
+These are zoom-scaled native layout units, before the Windows screenshot's device
+scale. The fixture captures proof pictures, asserts equal native heights and
+stops its own app and isolated Core server in finally; it never uses live accounts.
+Setup, enrollment and read feedback share `notice-footer.js`'s existing raised
+info card, outer gutter and padding. Settings text is bounded for wrapping too.
+The legacy hand-linked VMs load this real helper through `git-scroll-modules`;
+choice-menu's Settings-mod fixture maps it explicitly. The row harness supplies a
+paired native scrollbar stand-in, so inventory/reveal tests assert both the real
+scroll area and its correctly keyed absolute scrollbar, all 140 scoped cards,
+the height cap and zero notice reveal slots. Packaged location recovery asserts
+the exact message inside its shared card rather than indexing past the old shell.
 `fleet-read-notices`, `git-read-notice-policy`, `git-empty-state`, `git-right-edge`
 and `git-panel-errors` cover scope/fold/history applicability, cold notices without
 fake headers, recovery, gutter geometry and mounted-row budgets. Hosted CI's

@@ -4,7 +4,7 @@ import {choiceModules,element,svg,Popover,nodes,find,inlineGeometry,theme as t} 
 const current={email:'one@example.test',account:'one',organization:'org'};
 const terminal={address:'t1',program:{key:'claude'},labels:{'custom.claude.at':String(Date.now()),'custom.claude.email':current.email,'custom.claude.account':current.account,'custom.claude.organization':current.organization,'custom.claude.session':'fixture-session','custom.claude.control':'1'}};
 const host={terminals:()=>[terminal]};
-const {ClaudeAccount,sessionAccount,choiceDropdown,EnrollmentPicker}=await loadMod({host,modules:{...choiceModules,'enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js'},
+const {ClaudeAccount,sessionAccount,choiceDropdown,EnrollmentPicker}=await loadMod({host,modules:{...choiceModules,'enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js','notice-footer.js':'src/plugins/git/mod/notice-footer.js'},
   entry:'export * from "./claude-account.js"; export * from "./choice-menu.js"; export * from "./enrollment-picker.js";'});
 let rendering=false;
 const render=fn=>{rendering=true;try{return fn();}finally{rendering=false;}};

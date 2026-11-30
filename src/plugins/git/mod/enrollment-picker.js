@@ -1,5 +1,6 @@
 // Coordinator-only navigation. Notice checks and enrollment remain elsewhere.
-import { div, svg } from 'gpui-kit';
+import { div } from 'gpui-kit';
+import { noticeCard, noticeFooter } from './notice-footer.js';
 import { U } from './ui.js';
 import { choiceDropdown } from './choice-menu.js';
 
@@ -17,13 +18,8 @@ export class EnrollmentPicker {
     if(this.opening && !this.valid(this.opening))this.stop();
     if(!presentation?.choices.length)return null;
     const opening=this.opening,rows=opening?.choices??presentation.choices;
-    // Match the list: 7px padding inside the panel's 1px border gives an 8px gutter.
-    return div().id('git-enrollment-footer').flex_none().py(4).px(7).border_t(1).border_color(t.border)
-      .child(div().id('git-enrollment-info').flex().w_full().px(8).py(6).gap(U.gap).items_center().rounded(U.radius).bg(t.raised)
-        .accessibility_label('Add this repo in Settings')
-        .child(div().h(20).flex_none().flex().items_center()
-          .child(svg('mods/custom-changes/info.svg').id('git-enrollment-icon').size(U.icon).flex_none().text_color(t.accent)))
-        .child(div().flex_1().min_w(0).text_size(U.meta).font_normal()
+    return noticeFooter(t,'git-enrollment-footer',[noticeCard(t,'git-enrollment',
+      div().flex_1().min_w(0).text_size(U.meta).font_normal()
           .child(choiceDropdown(t,{id:'git-enrollment',label:'Add this repo in Settings',open:Boolean(opening),focus:this.focus,compact:true,
             content:[div().min_w(0).flex().whitespace_nowrap().items_center().gap_x(3).text_color(t.dim)
               .child(div().child('Add this repo in')).child(div().text_color(t.accent).underline().child('Settings'))],
@@ -46,6 +42,6 @@ export class EnrollmentPicker {
             rows:rows.map((repository,index)=>({id:`git-enrollment-choice-${index}`,label:repository,accessibility:`Open Git settings for ${repository}`,
               onHover:(over,cx)=>{if(over&&this.opening===opening&&this.valid(opening)){this.index=index;cx.notify();}},
               onClick:(_e,cx)=>this.choose(opening,repository,cx)})),
-          }))));
+          }))).accessibility_label('Add this repo in Settings')]);
   }
 }

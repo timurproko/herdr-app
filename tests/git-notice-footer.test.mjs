@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {fixture,raw} from './git-panel-progress.test.mjs';
-import {find,nodes,rowGeometry,words} from './support/git-row.mjs';
+import {find,nodes,rowGeometry,words,t} from './support/git-row.mjs';
 const near=(a,b,m)=>assert.ok(Math.abs(a-b)<.001,`${m}: ${a} != ${b}`);
 for(const coordinator of [false,true])for(const long of [false,true])for(const zoom of [1,1.3]) {
- const f=await fixture({coordinator}),{p}=f;f.setZoom(zoom);
+ const f=await fixture({coordinator}),{p}=f;f.setZoom(zoom);p.measureNoticePanel({height:500*zoom},f.cx);
  if(long){for(let n=2;n<=22;n++)f.data.set(n,raw(n));f.links();}
  for(let i=0;i<4;i++){f.render();await f.drain();}
  const baseline=f.render();assert.equal(find(baseline,'git-read-footer'),undefined);
@@ -16,7 +16,22 @@ for(const coordinator of [false,true])for(const long of [false,true])for(const z
   text=message;const tree=f.render(),footer=find(tree,'git-read-footer'),scroller=find(tree,scrollerId),g=rowGeometry(tree,390,zoom,height),fb=g.get(footer),sb=g.get(scroller),panel=g.get(tree);
   assert.ok(footer);assert.ok(!nodes(scroller).includes(footer),'Footer is outside scrolling/pinned row region');
   assert.ok(footer.attrs.flex_none);assert.equal(footer.attrs.absolute,undefined,'Footer consumes real flex height, not an overlay');
-  assert.ok(footer.kids[0].kids[0].attrs.whitespace_normal,'Native text can wrap');assert.equal(footer.kids[0].kids[0].attrs.truncate,undefined);
+  if(message==='GitHub is not responding. Retrying.')near(fb.height,40*zoom,'One-line retry must use the Settings card content height, not an arbitrary scroll region');
+  const messageNode=find(footer,coordinator?'git-notice-text-task-error-owner/repo':'git-notice-text-git-outage');
+  assert.ok(messageNode.attrs.whitespace_normal,'Native text can wrap');assert.equal(messageNode.attrs.truncate,undefined);
+  assert.equal(footer.attrs.overflow_y_scrollbar,undefined,'The size-full scrollbar decorator must not expand an intrinsic footer to its cap');
+  if(message==='GitHub is not responding. Retrying.') {
+   const settings=p.liveCIInfo(t,'repository'),sg=rowGeometry(settings,388,zoom);
+   near(fb.height,sg.get(settings).height,'One-line retry uses the Settings footer content height, not its cap');
+   assert.equal(footer.kids[0].attrs.bg[0],settings.kids[0].attrs.bg[0],'Same existing raised card style');
+   // Feed two/three-line content sizes into the shell using this model's 18px
+   // line box. The opt-in native fixture separately measures actual shaped text.
+   for(const lines of [2,3]) {
+    messageNode.h(lines*18);
+    near(rowGeometry(tree,390,zoom,height).get(footer).height,(lines*18+20)*zoom,'Wrapped content grows only by its actual lines and padding');
+   }
+   delete messageNode.attrs.h;
+  }
   near(fb.y+fb.height,panel.y+panel.height-zoom,'Footer sits on bottom inner panel edge with short or long list');
   assert.ok(sb.y+sb.height<=fb.y+.001,'List viewport ends above footer without overlap');
   near(initial.height-sb.height,fb.height,'Footer consumes only its own height');
@@ -45,7 +60,7 @@ for(const zoom of [1,1.3])for(const height of [250,500])for(const width of [280,
  assert.ok(fb.height<=120*zoom+.001,'Notice region has a finite logical cap');
  assert.ok(fb.height<=(height-72)*zoom/3+.001,'Small panels reserve at least two thirds of body height for the list');
  near(fb.y+fb.height,height*zoom-zoom,'All notices remain within the panel bottom');
- assert.ok(footer.attrs.overflow_y_scrollbar,'Capped notices scroll independently');
+ assert.ok(footer.attrs.overflow_y_scroll,'Capped notices scroll independently without a size-full wrapper');
  assert.ok(footer.kids.length>=22,'All repository-specific recovery details remain mounted and reachable');
  assert.ok(find(tree,'pr-owner/repo#1'),'Healthy repository row remains mounted');
  assert.equal(find(list,'git-read-footer'),undefined);
