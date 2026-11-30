@@ -14,6 +14,8 @@ import * as placeModel from './location.js';
 import { AgentLinks } from './agent-links.js';
 import * as agentModel from './agent-links.js';
 import { AggregatePulls } from './aggregate.js';
+import { CoordinatorPages } from './coordinator-pages.js';
+import { PullScope } from './pull-scope.js';
 import { RepositoryController } from './repository-controller.js';
 import { SelectionController, selectionKey as agentKey, selectionTarget as qualifySelection } from './selection-controller.js';
 import { PresentationMemory } from './presentations.js';
@@ -256,8 +258,9 @@ export default class Changes extends View {
     const memory=new PresentationMemory();
     for(const [id,saved]of aggregate?.presentations??[])memory.set(id,saved);
     if(aggregate?.context&&aggregate.published)memory.set(aggregate.context.scope,{scope:aggregate.context.scope,parent:aggregate.context.parent,machine:aggregate.context.machine,
-      providerGeneration:aggregate.context.presentationGeneration??0,entries:[...aggregate.entries],published:[...aggregate.published]});
-    const validGeneration=aggregate?.presentationGeneration===undefined||aggregate.presentationGeneration===JSON.stringify([frame.providerEpoch,aggregate.providerGeneration??0]);
+      providerGeneration:aggregate.context.presentationGeneration??0,entries:[...aggregate.entries],published:[...aggregate.published],
+      ...(aggregate.mode==='all'?{allScope:true,totals:[...aggregate.pages].map(([repo,p])=>[repo,{open:p.open.count,closed:p.closed.count}])}:{})});
+    const validGeneration=aggregate?.presentationGeneration===undefined||aggregate.presentationGeneration===JSON.stringify([aggregate?.mode==='all'?`${frame.providerEpoch}:all`:frame.providerEpoch,aggregate.providerGeneration??0]);
     const validSource=source=>{
       const context=frame.pullPresentations?.[source?.parent];
       return Boolean(context?.kind==='tasks'&&context.scope===source?.scope&&(context.machine??null)===(source.machine??null)&&(context.presentationGeneration??0)===(source.providerGeneration??0));
@@ -311,6 +314,7 @@ export default class Changes extends View {
     this.entryAdapter.start();this.enableReadDiagnostics();
     // Focus outlives render; the host forbids allocating handles in renderAggregate.
     this.enrollmentFocus = cx.focus_handle();
+    this.optionsFocus = cx.focus_handle();
     this.headerHovered = false;
     this.agentLinks = new AgentLinks(() => this.shown(),()=>this.readEpoch());
     let view = null;
@@ -428,8 +432,19 @@ export default class Changes extends View {
 
   refresh(cx,notify=true,frame) {this.repositoryOwner().refresh(this.controllerContext(cx,true),notify,frame);}
 
+  scopeChoice() {this.pullScope??=new PullScope();this.pullScope.sync();return this.pullScope.value;}
+
   syncAggregate(cx,snapshot) {
-    this.aggregate ??= new AggregatePulls({shown:()=>this.shown(),readToken:(repo,sync)=>this.groupReadToken(repo,sync),presentationEpoch:()=>host.shared('custom.git.presentation-generation')??0,
+    const mode=this.scopeChoice();let seed;
+    if(this.aggregate && (this.aggregate.mode??'tasks')!==mode) {
+      const previous=this.aggregate;
+      if(mode==='all' && previous.context && !previous.context.stale && previous.hasPresentation)seed={context:previous.context,
+        initialized:[...new Set([...previous.entries.values()].filter(entry=>entry.pr||entry.missing).map(entry=>entry.link.repo))],
+        entries:[...(previous.presentationEntries?.()??[])].filter(([,entry])=>entry.pr&&previous.eligible(entry))};
+      previous.stop();this.aggregate=null;this.gitOptions=null;
+    }
+    const Controller=mode==='all'?CoordinatorPages:AggregatePulls;
+    this.aggregate ??= new Controller({shown:()=>this.shown(),view:()=>this.view,seed,readToken:(repo,sync)=>this.groupReadToken(repo,sync),presentationEpoch:()=>mode==='all'?`${host.shared('custom.git.presentation-generation')??0}:all`:host.shared('custom.git.presentation-generation')??0,
       presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
         || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
     if(!this.aggregate.sync(cx,snapshot)) return false;
@@ -577,7 +592,7 @@ export default class Changes extends View {
   }
 
   repositorySections(snapshot) {
-    const aggregate=this.aggregate,groups=new Map(aggregate.repositories(snapshot).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,this.view)}]));
+    const aggregate=this.aggregate,groups=new Map(aggregate.repositories(snapshot).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,this.view),more:Boolean(aggregate.pageTail?.(repo,this.view))}]));
     for(const row of (aggregate.presentationRows?.(this.view)??aggregate.rows(this.view)))groups.get(row.repo)?.rows.push(row);
     return [...groups.values()].filter(section=>section.rows.length || section.error);
   }
@@ -716,7 +731,7 @@ export default class Changes extends View {
   syncTaskWebhooks(cx) {
     this.webhooks ??= new GitWebhooks();
     const aggregate=this.aggregate,scope=aggregate.context.scope;
-    const repositories=[...new Set([...aggregate.entries.values()].map(e=>e.link.repo))].sort();
+    const repositories=aggregate.repositories().slice().sort();
     this.webhooks.sync(cx,{enabled:this.shown() && !aggregate.context.stale && repositories.length>0,scope:JSON.stringify(['tasks',scope,repositories]),repositories,
       isCurrent:()=>this.shown() && !aggregate.context.stale && aggregate.currentContext()?.scope===scope && this.context===`tasks:${scope}`,
       onChange:(event,view)=> {
@@ -964,7 +979,7 @@ export default class Changes extends View {
       .focus(s=>s.opacity(dim?0.4:1));
   }
 
-  optionsKey() {return JSON.stringify([this.context,this.view,location(),this.readEpoch(false),this.shown()]);}
+  optionsKey() {return JSON.stringify([this.context,this.view,location(),this.readEpoch(false),this.shown(),this.pullScope?.value]);}
   disclosureCold(frame) {return this.context?.startsWith('tasks:')?this.aggregateCold():this.pullFeedback([],frame).cold;}
 
   disclosureButton(t,f) {
@@ -981,26 +996,35 @@ export default class Changes extends View {
         // inversion of whichever default a later render happens to expose.
         this.foldedRepositories.setAll(opening.collapsed);
         this.invalidateDisclosure(cx);
+      } else if(['tasks','all'].includes(item.id) && this.context?.startsWith('tasks:')) {
+        this.pullScope??=new PullScope();this.pullScope.set(item.id);this.syncAggregate(cx);
       }
     };
+    const coordinator=this.context?.startsWith('tasks:'),scope=this.pullScope?.value??'tasks';
     const rows=[{id:'disclosure',label:`${collapsed?'Expand':'Collapse'} all`,
-      icon:`mods/custom-changes/sections-${collapsed?'expanded':'collapsed'}.svg`,available}];
+      icon:`mods/custom-changes/sections-${collapsed?'expanded':'collapsed'}.svg`,available},...(coordinator?[
+        {id:'tasks',label:"This agent's pull requests",icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:true},
+        {id:'all',label:'All pull requests',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
+      ]:[])];
     const trigger=div().id('git-disclosure').size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
       .text_color(t.dim).cursor_pointer().role('button').accessibility_label('Git options').tab_index(0)
       .hover(s=>s.bg(t.hover).text_color(t.foreground)).focus(s=>s.bg(t.hover))
       .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(!this.gitOptions)this.gitOptions={key,collapsed:!collapsed};cx.notify();}})
       .child(svg('mods/custom-workspace-chrome/more.svg').size(U.smallIcon));
-    const menu=opening?menuSurface(t,v_flex()).id('git-options-menu').w(240).track_focus(this.enrollmentFocus)
+    const menu=opening?menuSurface(t,v_flex()).id('git-options-menu').w(240).track_focus(this.optionsFocus)
       .on_key_down((event,cx)=>{
         if(event.key==='escape'){this.gitOptions=null;cx.notify();}
         else if(event.key==='enter'){const item=rows[opening?.at??0];if(item.available)choose(item,cx);}
         else if(event.key==='up'||event.key==='down'){if(opening)opening.at=((opening.at??0)+(event.key==='up'?rows.length-1:1))%rows.length;cx.notify();}
         else return;cx.stop_propagation();
       })
-      .children(rows.map((item,index)=>menuRow(t,{id:`git-options-${item.id}`,icon:item.icon,label:item.label,enabled:item.available,
-        highlighted:opening?.at===index,onHover:(over,cx)=>{if(over&&opening){opening.at=index;cx.notify();}},onClick:(_event,cx)=>choose(item,cx)}))):null;
+      .children(rows.flatMap((item,index)=>[
+        ...(item.heading?[menuHeading(t,'Pull requests').px(8).pt(4).pb(6)]:[]),
+        menuRow(t,{id:`git-options-${item.id}`,icon:item.icon,label:item.label,enabled:item.available,
+          trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
+          highlighted:opening?.at===index,onHover:(over,cx)=>{if(over&&opening){opening.at=index;cx.notify();}},onClick:(_event,cx)=>choose(item,cx)})])):null;
     return div().id('git-options-slot').size(U.control).flex_none().mr(trailingInset(U.control)-trailingInset())
-      .child(dropdown('git-options-popup',trigger,menu,{open:Boolean(opening),focus:this.enrollmentFocus,align:'right',onOpen:(open,cx)=>{
+      .child(dropdown('git-options-popup',trigger,menu,{open:Boolean(opening),focus:this.optionsFocus,align:'right',onOpen:(open,cx)=>{
         if(!open)this.gitOptions=null;
         else if(this.shown() && this.optionsKey()===key)this.gitOptions={key,collapsed:!collapsed};
         cx.notify();
@@ -1852,6 +1876,16 @@ export default class Changes extends View {
           .on_size_change((size,cx)=>measure('intrinsic',size,cx))));
   }
 
+  repositoryPageMore(t,repo,scope) {
+    const aggregate=this.aggregate;
+    return div().id(`git-page-more-${repo}`).h(28).px(8).flex().items_center().text_size(U.meta).text_color(t.dim)
+      .role('button').accessibility_label('Load 10 more pull requests').tab_index(0).cursor_pointer().hover(s=>s.bg(t.hover))
+      .on_mouse_down('left',(_event,cx)=>cx.stop_propagation())
+      .on_click((_event,cx)=>{cx.stop_propagation();if(this.aggregate===aggregate&&this.repositoryScopeCurrent(repo,scope))aggregate.append(repo,cx);})
+      .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(this.aggregate===aggregate&&this.repositoryScopeCurrent(repo,scope))aggregate.append(repo,cx);}})
+      .child('Load 10 more');
+  }
+
   repositorySection(t, {repo, items}, scope, window) {
     const folded = !this.aggregateCold() && window.repositoryCounts.get(repo).value>0 && this.foldedRepositories.has(repo);
     const header=items.find(item=>item.header), body=items.filter(item=>!item.header);
@@ -1860,7 +1894,7 @@ export default class Changes extends View {
         .child(this.repositoryHeader(t,repo,scope,window.repositoryCounts.get(repo).value,window.repositoryCounts.get(repo).loading))))
       .when(!folded && body.length>0, el => el.child(v_flex().id(`task-repo-body-${repo}`).flex_none()
         .children(body.map(item=>div().id(`task-item-${item.key}`).flex_none().h(item.height+item.gap)
-          .child(item.row ? this.pullRow(t,item.row) : item.loading ? this.loadingMessage(t,`task-loading-${repo}`,false) : this.renderPart(`repository-notice:${repo}`,()=>div().id(`task-error-${repo}`).flex_none().w_full()
+          .child(item.row ? this.pullRow(t,item.row) : item.more ? this.repositoryPageMore(t,repo,scope) : item.loading ? this.loadingMessage(t,`task-loading-${repo}`,false) : this.renderPart(`repository-notice:${repo}`,()=>div().id(`task-error-${repo}`).flex_none().w_full()
             .child(this.bodyMessage(t,`task-notice-measure-${window.measurement}-${encodeURIComponent(item.measureKey)}`,item.error,{error:true})
             .on_size_change((size,cx)=>{
               if(!this.taskWindowCurrent(window,scope) || !window.items.some(current=>current.measureKey===item.measureKey) || !Number.isFinite(size.height))return;
@@ -1913,7 +1947,7 @@ export default class Changes extends View {
     }
     window.zoom=zoom;
     if(this.sampleNativeScroll(window.metrics,window.handle,zoom))window.observe(window.metrics.offset/zoom,window.metrics.viewport/zoom,true);
-    window.repositoryCounts=new Map(sections.map(section=>[section.repo,{value:section.rows.length,loading:Boolean(this.aggregate.loading?.(section.repo) || !this.foldedRepositories?.has(section.repo) && [...(this.aggregate.entries?.values()??[])].some(e=>e.link?.repo===section.repo && !e.pr && !e.missing))}]));
+    window.repositoryCounts=new Map(sections.map(section=>[section.repo,{value:this.aggregate.sectionCount?.(section.repo,this.view)??section.rows.length,loading:Boolean(this.aggregate.loading?.(section.repo) || this.aggregate.mode!=='all' && !this.foldedRepositories?.has(section.repo) && [...(this.aggregate.entries?.values()??[])].some(e=>e.link?.repo===section.repo && !e.pr && !e.missing))}]));
     window.project(sections,this.foldedRepositories,U.control,U.rowGap,`${zoom}:${window.width??0}`,this.aggregateCold());
     const range=window.range(),visible=[];
     for(const item of range.items) {
@@ -1977,6 +2011,7 @@ export default class Changes extends View {
     window.observe(window.metrics.offset/window.zoom,window.metrics.viewport/window.zoom);
     const ahead=native&&kind==='wheel'?Math.max(0,-(event.delta?.y??0)):0;
     this.tryTaskReveal(window,cx,ahead);
+    if(window.metrics.max-window.metrics.offset<=120+ahead)for(const item of window.range().items)if(item.more)this.aggregate.autoAppend?.(item.repo,cx);
   }
 
   nextTaskChunk(window,scope,cx) {

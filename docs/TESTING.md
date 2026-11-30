@@ -1,5 +1,19 @@
 # Testing the repository split
 
+## Coordinator pull request scope
+
+`node --experimental-vm-modules tests/git-coordinator-scope.test.mjs` drives the
+real menu and both coordinator owners with query-faithful synthetic GitHub pages.
+It covers default task membership versus unrelated-author All rows, full repository
+counts, ten-row cursors, old merged Closed PRs, hidden-tab isolation, append failure
+retention/retry, initialized-fold quieting across scope changes, held stale responses,
+source removal, local choice restoration, invalid storage, ordinary omission,
+provider/disable generations and three-repository concurrency. Cold page operation
+ceilings are two for Open and three for Closed, excluding existing diagnosis.
+The menu's two scope rows have standard checks and no tooltip or explanatory text.
+This proves model/render-tree behavior and request shapes, not native popup pixels
+or live GitHub delivery. No running app, credentials or native sessions are touched.
+
 ## Git options and disclosure snapshots
 
 `node tests/git-disclosure-snapshots.test.mjs` reproduces a storage-order reversal:

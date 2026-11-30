@@ -397,7 +397,7 @@ reads, worker navigation or exports. Opening an attached menu emits the generic
 refresh lifecycle; it yields before reads and joins the shared lease when possible.
 
 `plugins/git/mod/aggregate.js` consumes the registry's explicit task context only
-for the selected coordinator. Live generic PR links carry their verified native
+for the selected coordinator in the default task scope. Live generic PR links carry their verified native
 child-space ID. The pure repository inventory projection ranks a repository by
 its earliest same-machine connected child representing exactly one repository;
 combined multi-repository children and finished-only unmatched sections retain
@@ -425,8 +425,27 @@ Candidate facts remain bounded for webhook reopen/merge events; aging does not p
 GitHub. The existing 1 MiB/4096-task source limits and three concurrent targeted GitHub
 reads remain; status uses the 25-second discovery / 15-second capability fallback
 bounds described above. No private task timestamps are read. There is no extra task heading or generic incomplete-list notice, single
-active pin or repository-wide PR inventory in this mode. Missing task links
+active pin or repository-wide PR inventory in this default scope. Missing task links
 still cannot be inferred by the app from transcripts or branches.
+
+The coordinator-only checked scope rows in Git's shared options menu use
+`pull-scope.js`: `custom.git.coordinator.scope` version 1 persists only `tasks`/`all`
+and a save revision, not inventory, routing or authority. Ordinary Git ignores the
+choice. `coordinator-pages.js` is the separate All page owner, reusing aggregate
+context/action verification and section publication but not its targeted task queue.
+It derives canonical repositories from all fresh same-home task PR links before tab
+filtering, then composes existing routed `readPullPage()` and shared fact/admission/
+backoff helpers. It never scans registered idle projects or guesses worker targets.
+Each selected-tab repository starts at ten and cursor-loads ten near the bottom or
+from one existing-style Load 10 more row; that row participates in TaskReveal's
+geometry and item cap. All counts come from repository totals, and Closed has no
+task-history cutoff. Cold bootstrap remains bounded; initialized folded sections
+(including task-seeded sections on scope switch) stay quiet. Scope and generation
+changes retire subscribers before replacement; warm returns retain bounded pure
+page snapshots, while unknown source identities authorize nothing. Repository-wide
+rows gain actions only through independently verified current task membership.
+Menu scope rows have icons, labels and the standard check mark, with no tooltip or
+explanatory body text. The options Popover owns a focus handle separate from enrollment.
 
 `ui/ui.js` owns `sidebarSectionHeader`, the common machine/repository header shell
 and right-edge chevron; Spaces retains its own actions and guarded folding.

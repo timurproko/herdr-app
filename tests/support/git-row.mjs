@@ -18,7 +18,7 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
       'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{}},
       'pin-swap.js':'src/plugins/git/mod/pin-swap.js',
       'location.js':{location:()=>place},'plugins.js':{sidebarPanelEnabled:()=>true},'agent-links.js':{AgentLinks:class{}},
-      'aggregate.js':{AggregatePulls:class{sync(){return false;}recoverTasks(){}stop(){}}},'webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'notices.js':{GitNotices:class{sync(){return null;}presentation(){return null;}stop(){}}},
+      'aggregate.js':{AggregatePulls:class{sync(){return false;}recoverTasks(){}stop(){}}},'coordinator-pages.js':{CoordinatorPages:class{}},'webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'notices.js':{GitNotices:class{sync(){return null;}presentation(){return null;}stop(){}}},
       'enrollment-picker.js':{EnrollmentPicker:class{}},'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},
       'panel-state.js':{changePanel(){}},'settings-dialog.js':{openSettings(){}},'panel-kit.js':{headerTool:element,contextMenu:element,panelMessage:element},...modules},
     entry:'export {default as Main} from "./main.js"; export * as facts from "./pulls.js"; export {U} from "./ui.js"; export {AggregatePulls} from "./aggregate.js"; export {AgentLinks} from "./agent-links.js";'});

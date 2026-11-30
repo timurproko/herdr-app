@@ -31,6 +31,7 @@ export class TaskReveal {
       const group=headerless?[]:[{key:`header:${section.repo}`,repo:section.repo,header:true,folded:folded.has(section.repo),height:headerHeight}];
       if(headerless||!folded.has(section.repo)){
         for(const row of (noticesOnly?[]:section.rows))group.push({key:row.key,repo:section.repo,row,height:74});
+        if(section.more&&!noticesOnly)group.push({key:`more:${section.repo}`,repo:section.repo,more:true,height:28});
         if(section.error){const measureKey=`${geometryKey}\0${section.repo}\0${section.error}`;group.push({key:`notice:${section.repo}`,repo:section.repo,error:section.error,measureKey,height:this.noticeHeights.get(measureKey)??28});}
       }
       group.forEach((item,i)=>{item.headerless=headerless;item.gap=i<group.length-1?gap:0;items.push(item);});

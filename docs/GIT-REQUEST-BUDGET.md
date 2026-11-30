@@ -1,5 +1,32 @@
 # Git panel request budget
 
+## Optional coordinator All scope
+
+The default remains verified-home task PRs. All lists repository-wide PRs only in
+canonical repositories established by that home's task/worker PR links, before tab
+filtering; it does not enumerate unrelated registered projects. Menu opening and
+scope persistence cost zero GitHub operations. Counts and labels ride existing reads.
+
+`node --experimental-vm-modules tests/git-coordinator-scope.test.mjs` exercises the
+real panel/page owner with query-faithful synthetic transport. A selected cold Open
+page uses one metadata/totals operation plus at most one check-detail operation per
+repository. A selected cold Closed page uses one numbers/totals operation, up to one
+targeted metadata batch and one check-detail batch. The fixtures enforce these 2/3
+operation ceilings, three concurrent repository reads and ten-row cursor appends.
+For two repositories that is at most four Open or six Closed operations for the
+first ten per repository. Empty/cached final rows may cost less. These are synthetic
+query-operation bounds, not live latency, billed-point or wire-request measurements.
+
+Only the selected tab fetches. Ordinary same-context caching, shared admission,
+quiet backoff and server deadlines remain; task-subset counts are never promoted
+to whole-repository totals. Warm selected-page refreshes reuse settled details;
+webhook refresh preserves loaded depth and manual Refresh restarts at ten. Initialized
+folded groups start no list, count or detail work, including across scope switches.
+No healthy poller is added; existing revealed-row state/check safety remains.
+These budgets exclude existing Crew discovery/verification, enrollment, actionable
+access diagnosis and retries, which keep their own policies below. The older measured
+tables below describe the default task scope unless explicitly labelled ordinary.
+
 ## Transient read recovery
 
 Git's existing shared read boundary also defers GraphQL server incidents (including

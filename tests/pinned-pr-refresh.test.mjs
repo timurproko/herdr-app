@@ -43,7 +43,7 @@ async function harness() {
   };
   const main=new vm.SourceTextModule(fs.readFileSync(new URL('../src/plugins/git/mod/main.js',import.meta.url),'utf8'),{context});
   const panelKit=kitModule(context);withKitUi(modules['./ui.js'],element);
-  await main.link(name=>scrollModule(context,name)??(name==='./settings-dialog.js'?new vm.SourceTextModule(fs.readFileSync(new URL('../src/ui/settings-dialog.js',import.meta.url),'utf8'),{context}):name==='./panel-kit.js'?panelKit:new vm.SyntheticModule(Object.keys(modules[name]),function(){for(const [k,v]of Object.entries(modules[name]))this.setExport(k,v);},{context})));
+  await main.link(name=>scrollModule(context,name,{ordinaryOnly:true})??(name==='./settings-dialog.js'?new vm.SourceTextModule(fs.readFileSync(new URL('../src/ui/settings-dialog.js',import.meta.url),'utf8'),{context}):name==='./panel-kit.js'?panelKit:new vm.SyntheticModule(Object.keys(modules[name]),function(){for(const [k,v]of Object.entries(modules[name]))this.setExport(k,v);},{context})));
   await main.evaluate();
   let rendering=false;
   const view=new main.namespace.default(),cx={focus_handle(){assert.equal(rendering,false,'No focus allocation from render');return {};},notify(){assert.equal(rendering,false,'No notify from render');},stop_propagation(){},spawn:fn=>tasks.push(fn(cx)),timer:{every:(ms,fn)=>timers.push({ms,fn}),after:(ms,fn)=>phases.push({ms,fn})}};

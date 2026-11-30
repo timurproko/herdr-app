@@ -501,7 +501,17 @@ Verification diagnostics stay on the existing activity indicator, never a Stale 
 The **…** menu at the far right of **Open / Closed** uses the same menu as
 Spaces/Agents. **Collapse all / Expand all** changes all repository sections.
 Its chosen default follows you across agents,
-spaces and both Git views, including repositories first visited later. Individual
+spaces and both Git views, including repositories first visited later.
+In a coordinator's space the same menu adds checked **This agent's pull requests**
+and **All pull requests** choices. The default keeps that verified Crew home's
+linked task/worker PRs. All lists repository-wide PRs, regardless of author, in
+the canonical repositories those links identify, including groups hidden by the
+current tab. It does not scan idle registered projects without a task PR link.
+The scope choice survives restart on this client, without portable export; ordinary
+agent views ignore it. All reads ten PRs per repository for the selected Open/Closed
+tab, then cursor-loads the next ten near the bottom or through **Load 10 more**.
+Closed includes older merged PRs too. Counts are repository totals in All and task
+counts in the default view; only verified live same-home targets gain agent actions. Individual
 chevrons still open or close one repository as a remembered exception; they do not
 change the next bulk menu action. That action flips the default and clears all
 exceptions, even for hidden repositories. Both the default and exceptions survive
