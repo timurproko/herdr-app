@@ -34,6 +34,12 @@ scale. The fixture captures proof pictures, asserts equal native heights and
 stops its own app and isolated Core server in finally; it never uses live accounts.
 Setup, enrollment and read feedback share `notice-footer.js`'s existing raised
 info card, outer gutter and padding. Settings text is bounded for wrapping too.
+The legacy hand-linked VMs load this real helper through `git-scroll-modules`;
+choice-menu's Settings-mod fixture maps it explicitly. The row harness supplies a
+paired native scrollbar stand-in, so inventory/reveal tests assert both the real
+scroll area and its correctly keyed absolute scrollbar, all 140 scoped cards,
+the height cap and zero notice reveal slots. Packaged location recovery asserts
+the exact message inside its shared card rather than indexing past the old shell.
 `fleet-read-notices`, `git-read-notice-policy`, `git-empty-state`, `git-right-edge`
 and `git-panel-errors` cover scope/fold/history applicability, cold notices without
 fake headers, recovery, gutter geometry and mounted-row budgets. Hosted CI's
