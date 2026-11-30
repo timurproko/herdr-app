@@ -49,6 +49,19 @@ Disposable `tests/features/sidebar-alignment-native.mjs --run --rail --zoom 1|1.
 sidebar beside the actual Git and pane renderers. Only that isolated App layout is
 resized, no terminal is created, and its App/Core are stopped in finally.
 
+## Custom title-bar window controls
+
+`src/features/tabs/main.js` draws Custom's sidebar toggle and window controls;
+Herdr owns the window commands, drag handling and resize frame, not this row's
+padding. Its right padding uses `trailingInset(U.control)`: 6px for the existing
+28px targets, placing Close's centre 20px from the title-bar surface edge. Targets,
+16px Windows glyphs, 4px gaps, leading padding and layout `window_drag` stay intact.
+The Git panel retains its separate 8px body gutter and 1px border: its trailing
+centre is 20px from its own inner edge, or 29px from the window edge. These are
+surface-relative columns, not an absolute alignment between window and panel.
+`tests/window-controls-geometry.test.mjs` covers both zooms and window states,
+three widths, actions/press propagation and shared-inset/original-gap mutations.
+
 ## Inventory
 
 | Header | Ownership and renderer | Treatment |
@@ -65,6 +78,7 @@ resized, no terminal is created, and its App/Core are stopped in finally.
 | Usage sidebar summary/provider cards/settings | Same plugin | Summary opens the dialog; provider headings are static and account pickers remain separate content controls |
 | Spaces and Agents top headers | Custom: `src/features/spaces/main.js`, `src/features/agents/main.js` | Static titles with separate options icon buttons |
 | Local/remote machine sections; Git repository sections; Agents groups | Custom Spaces/Git/Agents renderers | Fold disclosures, not title dropdowns; existing full-row hover remains |
+| Custom title-bar sidebar toggle and window buttons | Custom: `src/features/tabs/main.js` | Shared surface-relative trailing inset; native commands, drag and resize remain Herdr-owned |
 | Tabs, workspace brand/status, Settings, Jump, worktree/machine/confirmation dialogs | Custom feature renderers | Static headings or separate navigation/picker/icon controls, not title dropdowns |
 | Stock layout terminal/panel headers, native peek/terminal-list panes, floating/native chrome not mapped to `custom-pane` | Herdr-owned `mods/pane`, `mods/files`, `mods/changes`, `mods/peek`, `mods/terminals-pane`, `mods/terminals-bar` and host layout chrome | Not changed; Custom's ownership does not extend to these surfaces |
 | Native window/overlay frames, welcome, release notes and native Settings | Herdr-owned `frame/` and app chrome | Not changed; existing palette/feedback exceptions do not own these headers |

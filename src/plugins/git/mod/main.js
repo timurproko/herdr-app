@@ -924,7 +924,7 @@ export default class Changes extends View {
   segment(t, id, label, on, onClick) {
     return h_flex().id(id).h(U.control).px(8).flex_none().items_center().rounded(U.radius).cursor_pointer()
       .role('button').accessibility_label(label)
-      .text_size(U.meta).text_color(on ? t.foreground : t.muted).when(on, el => el.font_semibold())
+      .text_size(U.font).text_color(on ? t.foreground : t.muted).when(on, el => el.font_semibold())
       .hover(s => s.bg(t.hover)).on_click((_e, cx) => onClick(cx))
       .child(div().id(`${id}-label`).flex_none().child(label));
   }

@@ -60,6 +60,20 @@ The options button keeps the shared trailing axis with the Agents/Spaces 28px ta
 The mounted-row budget separately counts its fixed five nodes/32 operations, plus
 four Refresh reveal operations; per-row element, probe and decoration limits remain.
 
+## Title-bar window-control right inset
+
+`node --experimental-vm-modules tests/window-controls-geometry.test.mjs` renders
+actual Custom Tabs with the real shared UI, sidebar toggle and drag controller.
+At 100%/130%, windowed/maximized and three widths, it asserts a shared 6px Close
+hit inset, 20px surface-relative glyph-centre inset, unchanged 28px targets,
+16px glyphs and 4px gaps, unchanged leading padding and positive flexible strip
+width. It executes the existing window actions and press-propagation guards,
+checks restore/maximize glyph selection, native traffic-light exclusion and
+layout drag ownership. A shared-inset mutation rejects hardcoded placement;
+restoring the former 12px padding fails the independent geometry oracle.
+`tests/header-trailing-column.test.mjs` retains actual panel-relative comparison
+coverage. These deterministic boxes do not prove native pixels or OS dragging.
+
 ## Bottom-pinned Git read notices
 
 `node --experimental-vm-modules tests/git-notice-footer.test.mjs` exercises real
