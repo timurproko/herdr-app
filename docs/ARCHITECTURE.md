@@ -1482,10 +1482,15 @@ accounts and machine collection leases are preserved; no quota is optimistically
 set to full. A confirmed reset creates a bounded private account revision under
 `custom.usage.reset-publications`. Each cache projects that account's authoritative
 follow-up facts (including known peer copies) without changing account selection;
-peer projections have no `actionRead` spend authority. Reads admitted before the
-reset or an intervening publication cannot restore older account facts, while their
-unrelated successful reports still land. Unknown counts remain blank during reset
-reconciliation and failure keeps existing last-known/failure treatment. The shared
+peer projections have no `actionRead` spend authority. A private shared read-admission
+sequence orders publications within the reset revision: an earlier peer failure
+cannot defeat a later captured follow-up, and an older completion cannot replace a
+newer admitted reading. Pre-reset replies still fail the revision barrier; unrelated
+successful reports still land. Whole-collector exceptions, nonzero exits and malformed
+responses reconcile as account-scoped failures when a reset is involved. Obsolete
+aggregate failures cannot mask newer confirmed account facts; unrelated failures stay
+scoped and honest. Pending reset facts are never presented as live quotas. Unknown
+counts remain blank during reconciliation and failure keeps last-known treatment. The shared
 publication is not portable preferences and no consumer-specific/open-only refetch
 or extra timer is introduced. Reset worker reads, results and waiting refresh
 continuations retain their enable generation, so disabling/re-enabling cannot

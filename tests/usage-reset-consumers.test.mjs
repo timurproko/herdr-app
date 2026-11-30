@@ -13,7 +13,7 @@ const find=(tree,id)=>flatten(tree).find(n=>n.attrs.id?.[0]===id);
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
 const ui=realUi(element);
 async function fixture(machine,provider){
- const state=new Map(),jobs=[],consumers=[],dirty=new Set();let reading=null,claims=0,collects=0,wire=[],held=null;
+ const state=new Map(),jobs=[],consumers=[],dirty=new Set();let reading=null,claims=0,collects=0,wire=[],held=null,transportFailure=null;
  const field=provider==='claude'?'claudeResets':'codexResets';
  const grant={typeId:'full',name:'Full reset',grantId:'grant',left:2,usable:true,covers:['weekly']};
  const account={id:'fixture',email:'fixture@example.test',...(provider==='claude'?{organizationId:'org'}:{})};
@@ -37,6 +37,8 @@ async function fixture(machine,provider){
     if(args[0].endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify({requestId:'fixture-request',observed:true,finished:true})};
     if(request.action){claims++;wire=[fresh,sibling];return {code:0,stdout:'{"result":"reset"}'};}
     collects++;const snapshot=structuredClone(wire),wait=held;held=null;if(wait){wait.entered.resolve();await wait.release.promise;}
+    if(transportFailure instanceof Error)throw transportFailure;
+    if(transportFailure)return transportFailure;
     return {code:0,stdout:JSON.stringify({reports:snapshot})};
    }};
   const modules={
@@ -58,7 +60,7 @@ async function fixture(machine,provider){
   consumers.push(owner);owner.render();return owner;
  }
  const settle=async()=>{let limit=100;while((jobs.length||dirty.size)&&limit--){while(jobs.length)await jobs.shift()();for(const c of [...dirty]){dirty.delete(c);c.render();}}assert.ok(limit>0,'Reactive rendering settles');};
- return {state,scope,entry,fresh,sibling,consumer,settle,jobs,dirty,get claims(){return claims;},get collects(){return collects;},setWire:value=>{wire=value;},hold:()=>{held={entered:deferred(),release:deferred()};return held;}};
+ return {state,scope,entry,fresh,sibling,consumer,settle,jobs,dirty,get claims(){return claims;},get collects(){return collects;},setWire:value=>{wire=value;},failTransport:value=>{transportFailure=value;},hold:()=>{held={entered:deferred(),release:deferred()};return held;}};
 }
 for(const machine of [null,'pc2'])for(const provider of ['claude','codex'])for(const origin of ['manual','automatic'])for(const initiallyOpen of [false,true]) {
  const f=await fixture(machine,provider),summary=await f.consumer('summary'),settings=await f.consumer('settings');
@@ -119,4 +121,15 @@ if(!process.env.USAGE_STORE_FIXTURE)for(const machine of [null,'pc2']) {
  assert.equal(summary.api.store.cache(machine).reports.find(e=>e.id===unrelated.id).report.windows[0].usedPct,100,'Different organization is untouched');
  assert.equal(JSON.stringify(summary.api.store.preferences(machine).pins),savedPins);assert.equal(f.claims,1,'Failed follow-up does not replay a reset');
 }
-console.log(`PASS: independent reactive rendered consumers, local/remote Claude/Codex manual/automatic reset, dialog closed/open${process.env.USAGE_STORE_FIXTURE?' (baseline same-machine path)':' and peer/late-read/failure/isolation coherence'}`);
+if(!process.env.USAGE_STORE_FIXTURE)for(const machine of [null,'pc2'])for(const open of [false,true])for(const failure of [new Error('Synthetic transport exception'),{code:1,stdout:''},{code:0,stdout:'not-json'}]) {
+ const f=await fixture(machine,'codex'),summary=await f.consumer('summary'),settings=await f.consumer('settings');
+ let dialog=open?await f.consumer('dialog'):null;await f.settle();
+ const result=await summary.api.store.claimReset(machine,{provider:'codex',accountId:'fixture',grantId:'grant'});
+ f.failTransport(failure);await summary.api.store.refreshAfterReset(machine,summary.cx,f.entry.id,result.epoch);await f.settle();
+ if(!dialog){const reads=f.collects;dialog=await f.consumer('dialog');await f.settle();assert.equal(f.collects,reads);}
+ assert.match(find(summary.tree,'usage-summary-open').attrs.accessibility_label[0],/---/);
+ assert.match(words(dialog.tree),/Last known usage/);assert.match(words(dialog.tree),/Refresh required/);
+ const choice=settings.api.usagePage.fields.find(field=>field.key==='automatic-reset').checkboxGroups.groups(machine)[1].groups[0].options[0];
+ assert.equal(choice.trailing,undefined);assert.equal(f.claims,1);
+}
+console.log(`PASS: independent reactive rendered consumers, local/remote Claude/Codex manual/automatic reset, dialog closed/open${process.env.USAGE_STORE_FIXTURE?' (baseline same-machine path)':' and peer/late-read/transport-failure/isolation coherence'}`);

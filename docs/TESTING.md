@@ -200,6 +200,16 @@ same-machine cases. The pre-publication store also passes those same-machine cas
 this rules out a separate dialog cache in the simulated lifecycle, not a native
 Herdr redraw/lifecycle defect. The reported exact native same-machine symptom has
 not been reproduced by this synthetic test; do not describe it as a proven native fix.
+`node --experimental-vm-modules tests/usage-reset-publication-race.test.mjs` covers
+an earlier peer account error completing before the captured successful follow-up,
+and transport-level throw/nonzero/malformed failures both during that follow-up and
+before reset with late completion. It asserts shared failure/last-known treatment,
+no live pending quota, preservation of newer healthy facts and scoped unrelated
+errors, including a peer's already-cached aggregate failure. The rendered-consumer
+fixture also covers all three transport failures with same-machine open/closed
+dialogs, footer placeholders and blank Settings counts. These reproduce failure
+classes that can leave stale values or Refresh-required states until a manual read;
+they do not establish the person's exact native widget-fresh/dialog-stale incident.
 
 `node tests/usage-reset-model.test.mjs` covers the verified Fable reset alias and
 underscore-free sentence-case fallback without changing report facts, literal consent

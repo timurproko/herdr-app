@@ -162,7 +162,7 @@ export function reportFresh(entry, now=Date.now()) {
 // the next timer tick and an active refresh, but never hide a failure or hang.
 export function reportDisplayable(entry, data={}, now=Date.now()) {
   const at=Number.isFinite(entry?.checkedAt)?entry.checkedAt:Date.parse(entry?.fetchedAt);
-  if(data.error||entry?.report?.status!=='available'||!Number.isFinite(at)||at>now)return false;
+  if(data.error||entry?.resetPending||entry?.report?.status!=='available'||!Number.isFinite(at)||at>now)return false;
   if(data.loading)return Number.isFinite(data.started)&&data.started<=now&&now-data.started<REFRESH_TIMEOUT;
   return now-at<=TTL+REFRESH_INTERVAL;
 }
