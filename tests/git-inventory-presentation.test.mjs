@@ -48,7 +48,11 @@ for(let n=0;n<140;n++){const repo=`fixture/failed-${n}`,e=entry(repo,n,false);e.
 a.entries.set('unread',entry('fixture/unread',999,false));tree=render();while(p.selectedTaskWindow.revealMore())tree=render();
 assert.ok(bodyLoading(tree));assert.equal(p.selectedTaskWindow.range().items.length,0);assert.equal(p.selectedTaskWindow.leading,0);
 assert.equal(p.selectedTaskWindow.canTurn,false);assert.equal(nodes(tree).filter(n=>n.attrs.id?.[0]?.startsWith('task-repo-header-')).length,0);
-const footer=find(tree,'git-read-footer');assert.equal(footer.kids.length,140,'Every scoped failure remains reachable outside the list');
-assert.ok(footer.attrs.overflow_y_scrollbar);assert.ok(footer.attrs.max_h[0]<=120,'Footer cannot grow without bound');
+const footer=find(tree,'git-read-footer'),cards=footer.kids.filter(n=>!n.attrs.absolute),scrollbars=footer.kids.filter(n=>n.attrs.scrollbar_for);
+assert.equal(cards.length,140,'Every scoped failure remains reachable outside the list');
+assert.ok(footer.attrs.overflow_y_scroll);assert.equal(footer.attrs.overflow_y_scrollbar,undefined,'No size-full wrapper expands the footer');
+assert.equal(scrollbars.length,1,'The independent footer still paints its scrollbar');assert.equal(scrollbars[0].attrs.scrollbar_for[0],'git-read-footer');
+assert.ok(scrollbars[0].attrs.absolute&&scrollbars[0].attrs.inset_0,'Scrollbar decorates this viewport without reserving layout height');
+assert.ok(footer.attrs.max_h[0]<=120,'Footer cannot grow without bound');
 assert.equal(nodes(find(tree,'task-pulls-scroll')).filter(n=>n.attrs.id?.[0]?.startsWith('task-error-')).length,0);
 console.log('PASS cold coherent inventory, immediate failures, no partial return leak, warm atomic replacement/header-only native activity, quiet cooldown, retained verification and action refusal');

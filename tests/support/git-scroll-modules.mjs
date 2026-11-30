@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
 const files={
+ './notice-footer.js':'../../src/plugins/git/mod/notice-footer.js',
  './snapshot-values.js':'../../src/plugins/git/mod/snapshot-values.js',
  './entry-adapter.js':'../../src/plugins/git/mod/entry-adapter.js',
  './entry-projection.js':'../../src/plugins/git/mod/entry-projection.js',

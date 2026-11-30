@@ -65,7 +65,11 @@ for(let n=0;n<140;n++) {const repo=`notice/repo-${String(n).padStart(3,'0')}`,e=
 tree=render();revealAll();let window=taskWindow(panel);
 assert.equal(window.range().items.length,0);assert.equal(window.leading,0);assert.equal(window.canTurn,false);
 assert.ok(find(tree,'task-error-notice/repo-000'));assert.ok(find(tree,'task-error-notice/repo-139'),'Final repository notice stays reachable too');
-const footer=find(tree,'git-read-footer');assert.equal(footer.kids.length,140);assert.ok(footer.attrs.overflow_y_scrollbar);assert.ok(footer.attrs.max_h[0]<=120);
+const footer=find(tree,'git-read-footer'),cards=footer.kids.filter(n=>!n.attrs.absolute),scrollbars=footer.kids.filter(n=>n.attrs.scrollbar_for);
+assert.equal(cards.length,140);assert.ok(footer.attrs.overflow_y_scroll);assert.equal(footer.attrs.overflow_y_scrollbar,undefined);
+assert.equal(scrollbars.length,1);assert.equal(scrollbars[0].attrs.scrollbar_for[0],'git-read-footer');
+assert.ok(scrollbars[0].attrs.absolute&&scrollbars[0].attrs.inset_0,'The paired scrollbar contributes no reveal item or layout height');
+assert.ok(footer.attrs.max_h[0]<=120);
 assert.equal(nodes(find(tree,'task-pulls-scroll')).some(node=>String(node.attrs.id?.[0]).startsWith('task-error-')),false);
 const recovered=add('notice/repo-139',139,'CLOSED');tree=render();revealAll();
 assert.ok(find(tree,'task-repo-header-notice/repo-139'),'Nonempty recovered repository restores its saved fold');

@@ -606,9 +606,12 @@ navigation share menu-row highlighting. Global missing setup takes precedence;
 ordinary Git's card is unchanged. No picker action enrolls or changes account.
 
 Plain read-status/actionable feedback is projected into `git-read-footer` in both
-Git views using the existing setup/enrollment pattern: a non-shrinking flex sibling
-after the independently scrolling list (and setup/enrollment cards), not an absolute
-overlay. With no applicable notice the element is absent. Long text uses native
+Git views using `notice-footer.js`, the same content-sized raised info card and
+footer shell as setup/enrollment: a non-shrinking flex sibling after the
+independently scrolling list (and setup/enrollment cards), not an absolute overlay.
+Native `overflow_y_scrollbar()` inserts a size-full wrapper that fills the cap even
+for one line; this shell instead uses intrinsic `overflow_y_scroll()` and a paired
+absolute scrollbar decoration, which contributes no layout height. With no applicable notice the element is absent. Long text uses native
 wrapping. The footer scrolls independently within a 120-logical-pixel maximum and
 one-third-panel-body cap. A changed-only native panel-size callback updates this
 budget at resize/zoom, with no per-notice probes or timer. All scoped messages
