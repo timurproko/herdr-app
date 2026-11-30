@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Machine-scoped automatic reset selection
-Settings Usage SHALL offer an ordinary Automatic reset toggle row, off by default, with no chevron or tinted rounded panel. Its switch alone SHALL show or hide separate standard Plugins-style provider groups below it. Selection SHALL remain machine-local and bound to exact account and reset scope; newly discovered types SHALL remain unchecked. Known account/reset-type rows SHALL remain listed regardless of current reset availability, preserving saved consent. Each type SHALL show its known current automatic-reset availability as plain muted N available text aligned with the provider header's selected summary column; unknown counts SHALL be omitted. The UI SHALL reuse existing components without extra explanatory messages, buttons or options.
+Settings Usage SHALL offer an off-by-default Automatic reset switch revealing standard provider groups. Selection SHALL remain machine-local and bound to exact account/reset scope, with new types unchecked. Known choices SHALL remain listed regardless of availability. Each type SHALL show known availability as muted N available text in the provider summary column, omitting unknown counts. The UI SHALL reuse existing components without extra messages, buttons or options.
 
 #### Scenario: Initial and per-machine settings
 - **WHEN** the person opens Usage settings on a machine without saved automatic-reset choices
@@ -97,7 +97,7 @@ Settings Usage SHALL offer an ordinary Automatic reset toggle row, off by defaul
 - **AND** neither its name nor saved selection creates coverage or permission to submit a reset
 
 ### Requirement: Visible authoritative automatic reset completion
-A confirmed automatic reset SHALL use the existing success-notification pattern to identify the machine, provider, account and reset type once. A successful authoritative follow-up read after either an automatic or manual reset SHALL update every Usage consumer for that exact account from the same fresh facts, including the pinned sidebar, an open or subsequently opened Usage dialog and Settings automatic-reset availability. It SHALL require neither manual Refresh nor invented refilled values. Manual reset success SHALL remain silent. Obsolete completions SHALL NOT publish another target's values or start disabled follow-ups.
+A confirmed automatic reset SHALL use one existing-style success notification identifying its target. After any manual or automatic reset, one successful authoritative follow-up SHALL update every Usage consumer for that account, without manual Refresh or invented refilled values. Manual success SHALL remain silent. Obsolete completions SHALL NOT publish another target's values or start disabled follow-ups.
 
 #### Scenario: Successful automatic reset
 - **WHEN** an automatic Claude or Codex reset is confirmed for a captured machine and account
