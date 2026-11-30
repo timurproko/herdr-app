@@ -35,20 +35,68 @@ export function resetChoiceLabel(name) {
     'overage included reset':'Fable reset','included overage reset':'Fable reset'};
   return Object.hasOwn(known,words)?known[words]:(words?words[0].toUpperCase()+words.slice(1):'Reset');
 }
-export function resetChoiceGroups(reports) {
-  return ['claude','codex'].flatMap(provider=>{
-    const accounts=(reports??[]).filter(e=>e.sourceId===provider&&e.report?.status==='available').flatMap(entry=>{
-      const options=resetTypes(entry).map(type=>({key:type.key,label:resetChoiceLabel(type.label)}));
-      return options.length?[{id:entry.id,label:entry.account?.email??entry.account?.label??entry.account.id,options}]:[];
-    });
-    return [{id:provider,label:provider==='claude'?'Claude':'Codex',groups:accounts}];
-  });
+const resetIdentity = entry => JSON.stringify([entry.sourceId,entry.account?.id,entry.account?.organizationId??null]);
+const resetList = entry => entry?.report?.[entry.sourceId==='claude'?'claudeResets':'codexResets'];
+const knownType = type => typeof type?.id==='string'&&type.id.length>0&&type.id.length<=512&&typeof type.label==='string'&&type.label.length<=200;
+function savedResetType(id) {
+  if(id==='full')return {id,label:'Full reset'};
+  if(id.startsWith('unknown:'))return {id,label:resetChoiceLabel(id.slice(8))};
+  try {const covers=JSON.parse(id);if(!Array.isArray(covers)||!covers.length||!covers.every(w=>typeof w==='string'))return null;
+    const model=covers.find(w=>w.startsWith('model:'));
+    return {id,label:model?resetChoiceLabel(`${model.slice(6)} reset`):covers.includes('weekly')?'Full reset':'Limit reset'};
+  }catch{return null;}
+}
+// Private display memory contains no grants, balances or actionRead authority.
+export function resetInventory(reports=[],previous=[],selections=[]) {
+  const accounts=new Map();
+  for(const entry of [...(Array.isArray(previous)?previous:[]),...(reports??[])]) {
+    if(!['claude','codex'].includes(entry?.sourceId)||typeof entry.account?.id!=='string'||!entry.account.id||typeof entry.id!=='string')continue;
+    const identity=resetIdentity(entry),old=accounts.get(identity),types=new Map((old?.types??[]).map(t=>[t.id,t]));
+    for(const type of [...(Array.isArray(entry.types)?entry.types:[]),...(resetList(entry)?.inventory??[]),...resetTypes(entry)])
+      if(knownType(type))types.set(type.id,{id:type.id,label:type.label});
+    accounts.set(identity,{id:entry.id,sourceId:entry.sourceId,account:{id:entry.account.id,organizationId:entry.account.organizationId??null,
+      label:entry.account.email??entry.account.label??old?.account.label??entry.account.id},types:[...types.values()].slice(0,64)});
+  }
+  for(const key of selections)try {
+    const [sourceId,id,organizationId,typeId]=JSON.parse(key);
+    if(!['claude','codex'].includes(sourceId)||typeof id!=='string'||!id||!(organizationId===null||typeof organizationId==='string')||typeof typeId!=='string')continue;
+    const type=savedResetType(typeId);if(!knownType(type))continue;
+    const identity=JSON.stringify([sourceId,id,organizationId]),entry=accounts.get(identity)??{id:identity,sourceId,account:{id,organizationId,label:id},types:[]};
+    if(!entry.types.some(t=>t.id===type.id))entry.types=[...entry.types,type].slice(0,64);
+    accounts.set(identity,entry);
+  }catch{}
+  return [...accounts.values()].filter(e=>e.types.length).slice(0,256);
+}
+export function resetAvailability(entry,typeId,now=Date.now()) {
+  if(!reportFresh(entry,now)||entry.resetPending)return undefined;
+  const list=resetList(entry);
+  if(!list||list.complete===false||!Array.isArray(list.groups))return undefined;
+  if(list.available===0)return 0;
+  const type=resetTypes(entry).find(t=>t.id===typeId);
+  if(!type)return Number.isFinite(list.available)?0:undefined;
+  const distinct=new Map();
+  for(const grant of type.grants) {
+    if(!grant.grantId||!Number.isFinite(grant.left)||grant.left<0)return undefined;
+    if(grant.usable!==true||!grant.covers?.length||!(grant.left>0)||
+      (grant.endsAt&&!(Date.parse(grant.endsAt)>now))||(grant.cooldownUntil&&!(Date.parse(grant.cooldownUntil)<=now)))continue;
+    if(entry.sourceId==='codex'&&!(entry.report.resetCredits?.applicable>0))continue;
+    distinct.set(grant.grantId,grant.left);
+  }
+  return [...distinct.values()].reduce((sum,left)=>sum+left,0);
+}
+export function resetChoiceGroups(reports,inventory=[],selections=[],now=Date.now()) {
+  const known=resetInventory(reports,inventory,selections);
+  return ['claude','codex'].map(provider=>({id:provider,label:provider==='claude'?'Claude':'Codex',groups:known.filter(e=>e.sourceId===provider).map(entry=>({
+    id:entry.id,label:entry.account.label,options:entry.types.map(type=>{
+      const available=resetAvailability((reports??[]).find(e=>resetIdentity(e)===resetIdentity(entry)),type.id,now);
+      return {key:resetSelectionKey(entry,type.id),label:resetChoiceLabel(type.label),...(available===undefined?{}:{trailing:`${available} available`})};}),
+  }))}));
 }
 export function resetWindows(entry) {
   return (entry?.report?.windows??[]).map(w=>({id:w.id,remaining:percentage(w,true),end:Number.isFinite(Date.parse(w.resetsAt))?Date.parse(w.resetsAt):null}));
 }
 export function automaticCandidate(entry,preferences,now=Date.now()) {
-  if(!preferences?.automaticReset||!preferences.enabled||entry?.report?.status!=='available')return null;
+  if(!preferences?.automaticReset||!preferences.enabled||entry?.report?.status!=='available'||entry.resetPending||resetList(entry)?.complete===false)return null;
   if(entry.sourceId==='codex'&&!(entry.report.resetCredits?.applicable>0))return null;
   const windows=resetWindows(entry),candidates=[];
   for(const type of resetTypes(entry)) {
@@ -108,13 +156,13 @@ export function togglePin(preferences,key,on) {
 }
 export function reportFresh(entry, now=Date.now()) {
   const at=Number.isFinite(entry?.checkedAt)?entry.checkedAt:Date.parse(entry?.fetchedAt);
-  return entry?.report?.status==='available'&&Number.isFinite(at)&&at<=now&&now-at<TTL;
+  return entry?.report?.status==='available'&&!entry.resetPending&&Number.isFinite(at)&&at<=now&&now-at<TTL;
 }
 // Collection freshness is stricter than presentation: keep good numbers through
 // the next timer tick and an active refresh, but never hide a failure or hang.
 export function reportDisplayable(entry, data={}, now=Date.now()) {
   const at=Number.isFinite(entry?.checkedAt)?entry.checkedAt:Date.parse(entry?.fetchedAt);
-  if(data.error||entry?.report?.status!=='available'||!Number.isFinite(at)||at>now)return false;
+  if(data.error||entry?.resetPending||entry?.report?.status!=='available'||!Number.isFinite(at)||at>now)return false;
   if(data.loading)return Number.isFinite(data.started)&&data.started<=now&&now-data.started<REFRESH_TIMEOUT;
   return now-at<=TTL+REFRESH_INTERVAL;
 }
