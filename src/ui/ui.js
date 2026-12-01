@@ -521,13 +521,16 @@ export function rolePill(t, label, { status = false } = {}) {
 // The role as an action on a menu row (start that profile in the role), drawn like Settings ›
 // Plugins' row buttons (Check): bordered surface, 24px, 12px medium text. Its click is its
 // own: the row's click (the plain launch) never fires with it.
-export function rolePillButton(t, { id, label, tooltip = null, enabled = true, onClick }) {
+export function rolePillButton(t, { id, label, tooltip = null, enabled = true, revealed = true, onClick }) {
   return control(t).id(id).h(24).min_h(24).max_h(24).px(10).flex().items_center().justify_center()
     .whitespace_nowrap().text_size(12).font_medium().child(label)
-    .role('button').accessibility_label(tooltip ?? label)
+    .role('button').accessibility_label(tooltip ?? label).disabled(!enabled).tab_index(enabled?0:-1)
+    // Retain the target in Tab order; native focus reveals it even after pointer exit.
+    .opacity(revealed ? (enabled?1:0.4) : 0)
     .when(Boolean(tooltip), el => el.tooltip(tooltip))
-    .when(enabled, el => el.cursor_pointer().hover(s => s.bg(t.hover)))
-    .when(!enabled, el => el.opacity(0.4))
+    .when(enabled, el => el.cursor_pointer()
+      .hover(s => s.opacity(1).bg(itemHover(t,true)).border_color(t.input))
+      .focus(s => s.opacity(1).bg(itemHover(t,true)).border_color(t.input)))
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
     .on_click((e, cx) => { cx?.stop_propagation(); if (enabled) onClick(e, cx); });
 }

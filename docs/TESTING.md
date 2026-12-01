@@ -7,6 +7,11 @@ has only its checkmark. `choice-menu` now distinguishes pointer-origin indexes f
 keyboard navigation. Focused `tests/choice-menu.test.mjs`,
 `tests/claude-session-account.test.mjs` and built `custom-new-menu` shell/panel suites
 cover unfilled saved/default rows, keyboard targets and ambiguous shell identities.
+`tests/menu-inline-action.test.mjs` checks the role action's retained native Tab
+target, matching hover/focus reveal and selected-surface contrast in light/dark
+palettes, including disabled state and propagation isolation. + and Start keep the
+same shared action mounted with zero resting opacity when not pointer-revealed;
+native focus reveals it without unmounting on pointer exit.
 Handmade font, shell-detail, plugin checklist, folder and preview rows use shared
 `menuItemChrome` rather than a separate faint hover colour. These fixtures assert
 production render trees, not native input or pixels; the change's inventory tracks

@@ -61,7 +61,7 @@ export default class SpaceStart extends View {
   }
   row(t, id, icon, name, action, { enabled = true, hint = '', pill = null } = {}) {
     // The shared popup-menu row (ui.js), like the + menu's.
-    return menuRow(t, { id, icon, label: name, hint: hint || null, trailing: this.hoverRow === id ? pill : null, enabled, dim: false,
+    return menuRow(t, { id, icon, label: name, hint: hint || null, trailing: pill, enabled, dim: false,
       onClick: () => action(), onHover: (over, cx) => this.hover(id, over, cx) })
       .text_size(U.font).text_color(t.foreground);
   }
@@ -82,7 +82,7 @@ export default class SpaceStart extends View {
         enabled, hint: p.key === 'terminal' ? (p.run ? '' : shortcut('tab.new'))
           : p.available === false ? 'not found' : p.available !== true ? 'not checked'
           : available.indexOf(p) < 9 ? String(available.indexOf(p) + 1) : '',
-        pill: roles.includes(p.role) ? rolePillButton(t, { id: `space-start-${p.role}-${p.key}`, label: ROLE_ACTIONS[p.role] ?? ROLE_LABELS[p.role], enabled, onClick: () => launch(p) }) : null,
+        pill: roles.includes(p.role) ? rolePillButton(t, { id: `space-start-${p.role}-${p.key}`, label: ROLE_ACTIONS[p.role] ?? ROLE_LABELS[p.role], revealed:this.hoverRow===id, enabled, onClick: () => launch(p) }) : null,
       });
     };
     const heading = (label, id) => menuHeading(t, label).id(id).h(30).flex_none().px(8).pt(8).pb(4);

@@ -16,10 +16,10 @@
 
 ## 3. Shared inline role actions have distinct hover and keyboard-focus feedback
 
-- [ ] 3.1 Update the shared role button's enabled focus/hover treatment and retain a reachable, focus-safe reveal in both + and Start callers; targeted profile/role tests must retain single role activation, ordinary row launch and disabled/event-isolation guards.
-- [ ] 3.2 Add contrast/state regressions for the button against normal and highlighted row substrates using existing tokens; shared presentation tests must show no new colours, controls or labels.
+- [x] 3.1 Update the shared role button's enabled focus/hover treatment and retain a reachable, focus-safe reveal in both + and Start callers; targeted profile/role tests must retain single role activation, ordinary row launch and disabled/event-isolation guards.
+- [x] 3.2 Add contrast/state regressions for the button against normal and highlighted row substrates using existing tokens; shared presentation tests must show no new colours, controls or labels.
 - [ ] 3.3 Capture + row hovered with pointer off Start Crew, button hovered and real keyboard focus on the button at 100% and 130%; native images must show distinct matching button feedback and retained reveal, with all fixture processes stopped.
-- [ ] 3.4 Document the shared inline-action accessibility/visual contract; the + and Start call sites must import one canonical implementation rather than duplicate styles.
+- [x] 3.4 Document the shared inline-action accessibility/visual contract; the + and Start call sites must import one canonical implementation rather than duplicate styles.
 
 ## 4. Menu surfaces have balanced content-sized bounded geometry
 

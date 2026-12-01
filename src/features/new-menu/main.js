@@ -46,14 +46,14 @@ export default class NewMenu extends View {
  // The shared popup-menu row (ui.js), like every menu in the app.
  // The row under the mouse: only it shows its role pill (Start Crew).
  hover(id,over,cx){if(over)this.hoverRow=id;else if(this.hoverRow===id)this.hoverRow=null;cx?.notify();}
- row(id,icon,name,action,hint='',enabled=true,pill=null){const t=theme();return menuRow(t,{id,icon,label:name,hint:hint||null,trailing:this.hoverRow===id?pill:null,enabled,onHover:(over,cx)=>this.hover(id,over,cx),onClick:(_e,cx)=>{this.dismiss(cx);action();}}).text_color(t.foreground);}
+ row(id,icon,name,action,hint='',enabled=true,pill=null){const t=theme();return menuRow(t,{id,icon,label:name,hint:hint||null,trailing:pill,enabled,onHover:(over,cx)=>this.hover(id,over,cx),onClick:(_e,cx)=>{this.dismiss(cx);action();}}).text_color(t.foreground);}
  render(){if(this.switcher)return this.switcher.render();const t=theme(),space=this.activeSpace(),roles=this.roles(),visible=launchList(this.items,roles),terminal=visible[0]?.key==='terminal'?visible[0]:null,profiles=visible.filter(p=>p!==terminal);
   // Number keys start the rows as themselves, in the order shown.
   const available=profiles.filter(p=>p.available===true);
   const glyph=p=>p.icon?(p.tint?svg(p.icon).size(U.icon).text_color(t.foreground):image(p.icon).size(U.icon)):svg('icons/shell.svg').size(U.icon);
   const hint=p=>p.key==='terminal'?(p.run?'':shortcut('tab.new')):p.available===true?(available.indexOf(p)<9?String(available.indexOf(p)+1):''):p.available===false?'not found':'not checked';
   // The row starts the profile as itself; its role pill (Crew) starts it in that role.
-  const pill=p=>roles.includes(p.role)?rolePillButton(t,{id:`new-menu-${p.role}-${p.key}`,label:ROLE_ACTIONS[p.role]??ROLE_LABELS[p.role],
+  const pill=p=>roles.includes(p.role)?rolePillButton(t,{id:`new-menu-${p.role}-${p.key}`,label:ROLE_ACTIONS[p.role]??ROLE_LABELS[p.role],revealed:this.hoverRow===p.key,
     enabled:this.scopeValid()&&p.available===true,onClick:(_e,cx)=>{this.dismiss(cx);this.launch(p);}}):null;
   const profileRow=(id,p)=>this.row(id,glyph(p),p.name,()=>this.launch(plainProfile(p)),hint(p),this.scopeValid()&&p.available===true,pill(p));
   return menuSurface(t,v_flex()).id('new-menu').p(4).gap(U.rowGap).min_h(0).w_full().h(this.menuHeight).track_focus(this.handle)
