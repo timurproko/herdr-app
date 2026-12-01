@@ -40,6 +40,21 @@ for (const error of errors) {
   await update(); assert.deepEqual(writes, []);
 }
 
+// Every provider can be ordinarily absent: no warning, installation action or dot.
+for (const missing of [
+  { status: 'missing', update: false, fix },
+  { status: 'missing', update: false, problem: 'RUNTIME_MISSING', fix },
+]) {
+  state[api.PLUGIN_UPDATES_KEY] = {};
+  results = new Map([[null, missing], ['pc2', missing]]); await refresh();
+  assert.equal(snapshot().check.known, true); assert.equal(snapshot().check.usable, true);
+  const date = new Date(snapshot().check.checked), time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  assert.equal(row().description, `Up to date. Checked at ${time}.`);
+  assert.equal(row().current, true); assert.equal(row().label, 'Check now'); assert.equal(row().enabled, true);
+  assert.equal(api.pluginUpdateAvailable(), false);
+  await update(); assert.deepEqual(writes, [], 'ordinary absence cannot install anything');
+}
+
 // Genuine remote availability is independent of a failed local check.
 results = new Map([[null, errors[0]], ['pc2', pending]]); await refresh();
 assert.equal(row().action, 'update'); assert.equal(api.pluginUpdateAvailable(), true);
@@ -65,6 +80,7 @@ results = new Map([[null, pending], ['pc2', current]]); await refresh();
 failWrite = true; await update();
 assert.deepEqual(writes, [null]);
 assert.equal(api.pluginFixUncertain(null, plugin, pre), true);
+assert.equal(row().description, 'Update outcome unknown.');
 results.set(null, errors[1]); await refresh();
 assert.equal(api.pluginFixUncertain(null, plugin, pre), true, 'error+false cannot clear uncertain ownership');
 results.set(null, pending); await refresh(); await update();

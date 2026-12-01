@@ -42,8 +42,7 @@ try {
     assert.equal(api.pluginUpdateAvailable(), true, 'remote verified pending availability survives an unbound failure');
     assert.equal(api.pluginFixUncertain('pc2', api.plugin, pre), true, 'remote uncertain-write ownership survives an unbound failure');
     assert.equal(row().action, 'update', 'only the earlier verified evidence retains Update');
-    assert.match(row().description, /Could not check Trello on pc2\./);
-    assert.doesNotMatch(row().description, /not set up on pc2/);
+    assert.equal(row().description, 'Check failed. Try again.');
   };
   for (let i = 0; i < 2; i++) {
     const result = await api.runtimeStatus({ machine: 'pc2' });
@@ -70,7 +69,7 @@ try {
   assert.equal(api.pluginUpdateAvailable(), false);
   assert.equal(api.pluginFixUncertain('pc2', api.plugin, pre), false);
   assert.equal(row().action, 'check');
-  assert.match(row().description, /Trello is not set up on pc2\./);
+  assert.equal(row().description, 'Not checked.', 'absence adds no note or invented completed check');
   assert.equal(sshCalls, 0, 'no real SSH or provider write was started');
   console.log('PASS: real transport local payload failure stays unknown; remote pending and uncertain ownership survive until target-bound absence');
 } finally {

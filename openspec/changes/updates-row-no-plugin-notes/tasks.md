@@ -2,10 +2,10 @@
 
 ## 1. Plain plugin update results without optional-setup attention
 
-- [ ] 1.1 Replace plugin/machine-specific description composition in the shared update model with plain sibling-style result wording; extend `tests/plugin-update-row.test.mjs` with exact checked-at text for local and pc2 not-installed/not-set-up states, real check/update failure, unknown outcome and legacy-error cases.
-- [ ] 1.2 Reconcile structured target-bound ordinary absence with discovery completion and pending evidence without treating unbound runtime failures as absence; extend the partial/evidence/controller fixtures with all-absent success, remote identity refusals, retained verified availability and uncertain-write safeguards.
-- [ ] 1.3 Audit existing corner-notification and footer/menu/Updates marker consumers for equivalent plugin notes; remove any shared note source and extend `tests/update-markers.test.mjs` to assert ordinary absence alone changes neither buttons nor markers while real pending native/Custom/plugin evidence still works.
-- [ ] 1.4 Update the row-result sections in `README.md`, `docs/COMMANDS.md`, `docs/PLUGIN-UI.md` and `docs/TESTING.md`; run only the affected row/discovery/evidence/marker fixtures and record their commands/results, leaving the separate Custom Trello-skip backlog item open.
+- [x] 1.1 Replace plugin/machine-specific description composition in the shared update model with plain sibling-style result wording; extend `tests/plugin-update-row.test.mjs` with exact checked-at text for local and pc2 not-installed/not-set-up states, real check/update failure, unknown outcome and legacy-error cases.
+- [x] 1.2 Reconcile structured target-bound ordinary absence with discovery completion and pending evidence without treating unbound runtime failures as absence; extend the partial/evidence/controller fixtures with all-absent success, remote identity refusals, retained verified availability and uncertain-write safeguards.
+- [x] 1.3 Audit existing corner-notification and footer/menu/Updates marker consumers for equivalent plugin notes; remove any shared note source and extend `tests/update-markers.test.mjs` to assert ordinary absence alone changes neither buttons nor markers while real pending native/Custom/plugin evidence still works.
+- [x] 1.4 Update the row-result sections in `README.md`, `docs/COMMANDS.md`, `docs/PLUGIN-UI.md` and `docs/TESTING.md`; run only the affected row/discovery/evidence/marker fixtures and record their commands/results, leaving the separate Custom Trello-skip backlog item open.
 
 ## 2. Cached Updates entry with background and explicit discovery only
 

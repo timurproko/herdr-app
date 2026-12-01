@@ -1497,9 +1497,10 @@ uncertain-write guards, aggregate successful check time versus failed/unknown ev
 and recovery after an expired discovery lease. `tests/plugin-update-partial.test.mjs`
 uses the real Crew/Trello callbacks with the observed Node exit-1, empty-stdout,
 MODULE_NOT_FOUND response for an uninstalled Trello transport on pc2. It covers
-useful partial results with named unchecked provider/machine notices, peer
-continuation, retained availability and total/inventory failure without claiming
-the failed provider is current. The earlier reproduction used real read-only probes on
+plain failure status for genuine unknown probes, peer continuation, retained
+availability and total/inventory failure without claiming the failed provider is
+current. Target-bound ordinary absence on local and pc2 instead renders exactly
+the plain checked-at line with Check now and no warning or dot. The earlier reproduction used real read-only probes on
 pc2; the person's desktop itself was not observed.
 `node --experimental-vm-modules tests/plugin-update-context.test.mjs` models the
 host's callback lifetime: a synchronous event/init/timer context expires when its
@@ -1512,8 +1513,8 @@ with `cx is no longer valid: call.notify was captured during an earlier call`;
 they pass after replacing the three outer-context notifications with task-context
 notifications. The partial-provider fixture distinguishes a successful target-bound
 missing-runtime probe from unbound `RUNTIME_MISSING`, unknown, SSH, elevated-user
-and identity refusals: only positive target absence says **Trello is not set up on
-pc2.** `tests/plugin-update-runtime-origin.test.mjs` exercises the real transport
+and identity refusals: positive target absence is silent, whereas a real failure
+retains **Check failed. Try again.** without plugin/machine remarks. `tests/plugin-update-runtime-origin.test.mjs` exercises the real transport
 with an incomplete desktop payload and fake machine inventory: `RUNTIME_MISSING`
 occurs before any SSH call. The real provider and aggregate preserve the remote
 verified pending fact and uncertain-write guard across repeated failures and a
@@ -1521,7 +1522,8 @@ malformed unbound success; only a successful destination-bound missing-runtime
 probe clears them. `HERDR_TEST_ARTIFACTS` can select its disposable fixture root.
 The row fixture includes legacy persisted
 host exceptions and duplicate unchecked/batch facts; fixed check/update/unknown
-sentences never interpolate error or detail text. These are synthetic
+sentences never interpolate provider/machine/error/detail text. The evidence fixture
+also covers all-absent local/pc2 discovery without an installation or availability dot. These are synthetic
 host-boundary regressions, not observation of
 the person's desktop; no desktop, provider installation or real update is started.
 `node --experimental-vm-modules tests/plugin-update-evidence.test.mjs` covers
@@ -1536,7 +1538,8 @@ descriptions and completion-based current confirmation.
 one always-visible **herdr-plugins** row, verified installed revision projection
 and invalidation, exact description retention during first/current/failed/available
 checks, the shared action-slot dimensions and recent-check feedback, concise
-availability/progress/results, named failures, stale
+availability/progress/results, plain failures, ordinary absence for arbitrary
+provider names on local/pc2, stale
 callbacks, and real-controller owner retirement immediately before/at/after expiry.
 `tests/update-check-feedback.test.mjs` fake-clock fixtures cover the shared
 completion-based three-second confirmation, fast and slow reads, exact expiry,
@@ -1556,8 +1559,9 @@ remote-process survival are not proven by these tests.
 `tests/update-markers.test.mjs` uses separate Settings/header/footer/menu VM
 contexts, the real controller/helper and a changed-shared-value refresh queue:
 manual checks reach already-mounted roots, and all native/Custom/plugin combinations
-produce the same marker markup. Plugin-only availability and clearing are covered through
-real discovery publications; the actual Updates body retains its native rows/explanation
+produce the same marker markup. Plugin-only availability and clearing, plus
+all-absent local/pc2 results with enabled Check now and no plugin-only markers,
+are covered through real discovery publications; the actual Updates body retains its native rows/explanation
 and appends Plugins beneath them. The Settings harness also runs real initialization
 and navigation, replacing the complete module graph with original overlay props
 and retained shared state to check update-only restoration and lifecycle teardown.

@@ -28,11 +28,11 @@ const subscription = await loadMod({host:{shared:key=>store.get(key),checking:()
 let rendering = false;
 const duringRender = fn => { const before=rendering; rendering=true; try{return fn();}finally{rendering=before;} };
 let width = 248, nativeReady = false, coreReady = false, managed = false, failExec = false, transport = null;
-let nativeStatus = {}, pluginPending = false;
+let nativeStatus = {}, pluginPending = false, pluginMissing = null, pluginPeers = [];
 const pluginReads = [], pluginWrites = [], nativeCommands = [];
 let pluginHold = null;
 const updatePlugin = { id: 'probe', name: 'Probe', prerequisites: [{ id: 'tool', updates: true,
-  check: async cx => { pluginReads.push(cx.machine); if (pluginHold) await pluginHold; return { update: pluginPending, status: 'ready', fix: { run: async () => pluginWrites.push('update') } }; },
+  check: async cx => { pluginReads.push(cx.machine); if (pluginHold) await pluginHold; return { update: pluginMissing ? false : pluginPending, status: pluginMissing ? 'missing' : 'ready', ...(pluginMissing === 'runtime' ? { problem: 'RUNTIME_MISSING' } : {}), fix: { run: async () => pluginWrites.push('update') } }; },
 }] };
 let clock = Date.now();
 class Clock extends Date { static now() { return clock; } }
@@ -72,8 +72,8 @@ async function mount(kind, props) {
       for (const root of copies) refreshes.add(root);
     },
     exec: async (_command, args) => { assert.equal(rendering,false,'No worker request during render'); const request = JSON.parse(args[1]); calls.push({ kind, ...request }); if (failExec) throw Error('fixture transport unavailable'); return transport ? transport(request) : { code: 0, stdout: JSON.stringify(next) }; },
-    keys: () => [], spaces: () => [], terminals: () => [], panes: () => [], agents: () => [], machines: () => [],
-    hc: async () => ({ code: 0, stdout: '{"machines":[]}' }),
+    keys: () => [], spaces: () => [], terminals: () => [], panes: () => [], agents: () => [], machines: () => clone(pluginPeers),
+    hc: async () => ({ code: 0, stdout: JSON.stringify({ machines: pluginPeers.map(m => ({ name: m.name, state: 'connected' })) }) }),
     readTextFile: async () => null,
     run: command => nativeCommands.push(command), openOverlay: spec => { copy.openings.push(clone(spec)); return 'o1'; },
     closeOverlay: id => calls.push({ kind, action: 'closeOverlay', id }),
@@ -286,10 +286,26 @@ for (const native of [false, true]) for (const custom of [false, true]) for (con
   assert.equal(find(body, 'st-plugin-updates'), undefined, 'Plugins never adds a separate block');
   assert.equal(body.kids.at(-2).attrs.id[0], `st-row-herdr-plugins ${next.revision.slice(0, 7)}`);
   assert.ok(find(body, 'st-update-plugins').kids.includes(pending ? 'Update' : 'Check now'));
-  if (pending) assert.ok(captureUpdateRows()[3].description.includes('Update available: Probe on This computer.'));
+  if (pending) assert.equal(captureUpdateRows()[3].description, 'Update available.');
   if (pending && !native && !custom) assert.deepEqual(markers().map(signature), customSignatures, 'plugin-only markers reuse exact native styling');
 }
-pluginPending = false; settings.pluginApi.refreshPluginUpdates(settings.view, settings.cx, { force: true }); await settle();
+// Ordinary missing setup on any connected machine contributes no attention by itself.
+pluginPending = false; pluginPeers = [{ name: 'pc2', layout: 'ready' }];
+for (const missing of ['tool', 'runtime']) for (const native of [false, true]) for (const custom of [false, true]) {
+  pluginMissing = missing; nativeReady = native;
+  next = { ...next, check: { checked: 3500, available: custom } };
+  settings.api.refreshCustomizationUpdates(settings.view, settings.cx);
+  settings.pluginApi.refreshPluginUpdates(settings.view, settings.cx, { force: true }); await settle();
+  assert.deepEqual(markers().map(Boolean), Array(4).fill(native || custom), 'absence never lights a marker or erases independent readiness');
+  const date = new Date(clock), time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  assert.equal(captureUpdateRows()[3].description, `Up to date. Checked at ${time}.`);
+  const button = find(settings.tree, 'st-update-plugins');
+  assert.ok(button.kids.includes('Check now')); assert.equal(button.attrs.disabled[0], false, 'ordinary absence keeps the action enabled');
+  assert.equal(settings.pluginApi.pluginUpdateAvailable(), false);
+}
+assert.ok(pluginReads.includes('pc2'), 'remote ordinary absence is checked on its captured machine');
+pluginMissing = null; pluginPeers = [];
+settings.pluginApi.refreshPluginUpdates(settings.view, settings.cx, { force: true }); await settle();
 assert.ok(pluginReads.length > 0); assert.equal(pluginWrites.length, 0, 'availability never updates a plugin');
 nativeReady = false; coreReady = true;
 next = { ...next, check: { checked: 4000, available: false } };
