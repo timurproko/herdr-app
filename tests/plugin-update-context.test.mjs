@@ -28,8 +28,9 @@ const api = await loadMod({ globals: { Date: Clock }, modules: { 'plugins/index.
     await Promise.resolve();
     return { code: 0, stdout: JSON.stringify({ revision: 'a'.repeat(40), check: { checked: now, available: false, nextAttempt: now + 120000 } }) };
   },
-}, entry: "export * from './plugins-updates.js'; export {initCustomizationUpdates} from './customization-updates.js';" });
-const owner = { get pluginUpdatesClosed() { return closed; } };
+}, entry: "export * from './plugins-updates.js'; export {pluginUpdateRowState} from './plugins-update-model.js'; export {initCustomizationUpdates} from './customization-updates.js';" });
+const owner = { settingsMachine: 'pc2', get pluginUpdatesClosed() { return closed; } };
+const row = () => api.pluginUpdateRowState(api.pluginUpdateSnapshot(), { machines: [{ name: 'pc2', layout: 'ready' }] });
 const refresh = async () => { contexts.call(cx => api.refreshPluginUpdates(owner, cx, { force: true })); await contexts.drain(); };
 await refresh();
 assert.deepEqual(reads, [null, 'pc2']);
@@ -43,12 +44,19 @@ contexts.call(cx => api.initCustomizationUpdates(owner, cx, 'custom-workspace-ch
   chrome: true, onCheck: cx => api.refreshPluginUpdates(owner, cx),
 }));
 await contexts.drain();
-const beforePassive = reads.length;
-now += 3600000;
-contexts.timers.shift().fire();
-await contexts.drain();
-assert.deepEqual(reads.slice(beforePassive), [null, 'pc2'], 'hour-later timer callback checks both machines');
-assert.equal(owner.pluginUpdateAsked, undefined, 'passive check cannot arm explicit current feedback');
+for (const delay of [120000, 3600000]) {
+  const beforePassive = reads.length;
+  now += delay;
+  contexts.timers.shift().fire();
+  const token = api.pluginUpdateSnapshot().scan.token;
+  assert.equal(row().label, 'Checking…'); assert.equal(row().enabled, false);
+  contexts.call(cx => api.refreshPluginUpdates({}, cx, { force: true }));
+  assert.equal(api.pluginUpdateSnapshot().scan.token, token, 'scheduled and manual demand share one active scan');
+  await contexts.drain();
+  assert.deepEqual(reads.slice(beforePassive), [null, 'pc2'], 'normal and delayed background callbacks check captured local/remote routes once');
+  assert.equal(row().label, 'Check now'); assert.equal(row().enabled, true);
+  assert.equal(owner.pluginUpdateAsked, undefined, 'passive check cannot arm explicit current feedback');
+}
 
 available = true; await refresh();
 contexts.call(cx => api.updatePlugins(owner, cx)); await contexts.drain();

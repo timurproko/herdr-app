@@ -1506,7 +1506,8 @@ pc2; the person's desktop itself was not observed.
 host's callback lifetime: a synchronous event/init/timer context expires when its
 call returns, while spawn supplies a distinct async context for that task. It
 checks local/remote discovery, a repeated check, admission retry sleeps, the actual
-mounted-chrome scheduler callback after an hour, update preflight/actions/rechecks,
+mounted-chrome scheduler callbacks at the ordinary deadline and after an hour,
+active-only Checking feedback, coalesced concurrent demand, update preflight/actions/rechecks,
 failed completion and uncertain-write guards. The real Crew/Trello callback fixture
 also uses these strict contexts. Both fixtures failed before the notification fix
 with `cx is no longer valid: call.notify was captured during an earlier call`;
@@ -1562,8 +1563,14 @@ manual checks reach already-mounted roots, and all native/Custom/plugin combinat
 produce the same marker markup. Plugin-only availability and clearing, plus
 all-absent local/pc2 results with enabled Check now and no plugin-only markers,
 are covered through real discovery publications; the actual Updates body retains its native rows/explanation
-and appends Plugins beneath them. The Settings harness also runs real initialization
-and navigation, replacing the complete module graph with original overlay props
+and appends Plugins beneath them. The real Settings initialization/navigation and
+machine-selector handler also cover direct open, reopen, page re-entry and local/pc2
+selection with an expired cached result: no discovery starts, the exact prior
+checked-at line remains and Check now is enabled. Empty-cache and cached-failure
+entry, another owner's active scan and exact scan expiry are covered without
+invented success, duplicate work or cancellation. The explicit real button still
+starts one fresh check; normal and delayed background callbacks remain covered by
+the strict-context fixture. The Settings harness replaces the complete module graph with original overlay props
 and retained shared state to check update-only restoration and lifecycle teardown.
 The actual Settings opener supplies fresh per-opening identities: native/backdrop
 retirement without dismiss, a new VM with the same native `o1` ID, default/explicit

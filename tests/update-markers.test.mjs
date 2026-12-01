@@ -82,10 +82,12 @@ async function mount(kind, props) {
     Input: {}, InputState: { new: () => ({ on() {}, value: () => '' }) }, Popover: {}, Scrollbar: { vertical: element }, ScrollHandle: { new: () => ({ scroll_to_item() {} }) },
     Popup: { new: (id, trigger) => element().id(id).child(trigger) } };
   const values = { liveTheme: host.theme, pluginIsEnabled: () => true, pluginTextOpen: () => false,
+    cachedProfiles: () => [], composeProfiles: () => [],
+    machinePicker: (_theme, options) => element().id(options.id).pickerOptions(options),
     PLUGINS: [updatePlugin], pluginEnabled: () => true, pluginSetting: () => null, pluginContext: () => ({ setting: () => null }),
     checkPlugin: async (plugin, context) => Promise.all(plugin.prerequisites.map(async pre => ({ ...pre, ...await pre.check(context) }))),
     pluginEvent(name,context){if(name==='updates.watch')subscription.watchUpdates({...context,enabled:true,setting:()=> 'https://relay.test'});},
-    M: { bodyInset: 16 }, sectionRow: (_t, el) => el, sectionStack: (_t, el) => el, divider: () => element(), dividerHeight: () => 1 };
+    M: { bodyInset: 16 }, sectionRow: (_t, el) => el, sectionStack: (_t, el) => el, modalFooter: (_t, el) => el, divider: () => element(), dividerHeight: () => 1 };
   function source(name, file) {
     const text = read(file);
     for (const match of text.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
@@ -131,6 +133,61 @@ async function settle() {
     for (const copy of dirty) copy.render();
   }
 }
+// Opening/reopening/navigation/selection must only read cached plugin facts,
+// including a cache older than the discovery deadline. Chrome is not mounted yet.
+pluginPeers = [{ name: 'pc2', layout: 'ready' }];
+const pluginsKey = 'custom.plugin-updates';
+const cachedPlugins = { nextCheck: clock - 1, check: { known: true, checked: clock - 3600000, machines: [null, 'pc2'] },
+  rows: [null, 'pc2'].map(machine => ({ name: 'Probe', machine, known: true, pending: false, absent: true })) };
+store.set(pluginsKey, cachedPlugins);
+const cachedDate = new Date(cachedPlugins.check.checked), cachedTime = `${String(cachedDate.getHours()).padStart(2, '0')}:${String(cachedDate.getMinutes()).padStart(2, '0')}`;
+const pluginRowText = copy => {
+  const row = nodes(copy.tree).find(node => node.attrs.id?.[0]?.startsWith('st-row-herdr-plugins'));
+  return nodes(row?.kids[0]?.kids[1]).flatMap(node => node.kids).filter(value => typeof value === 'string').join(' ');
+};
+for (const machine of [null, 'pc2', null]) {
+  const opened = await mount('settings', { overlay: 'o1', section: 'updates', usageMachine: machine }); await settle();
+  assert.equal(opened.view.settingsMachine, machine);
+  assert.equal(pluginRowText(opened), `Up to date. Checked at ${cachedTime}.`);
+  assert.ok(find(opened.tree, 'st-update-plugins').kids.includes('Check now'));
+  assert.equal(find(opened.tree, 'st-update-plugins').attrs.disabled[0], false);
+  find(opened.tree, 'st-s-privacy').attrs.on_click[0]({}, opened.cx); await settle();
+  // Exercise the real Settings selector handler (only its visual shell is stubbed).
+  opened.view.selectSection('core');
+  opened.view.machinePicker(theme).attrs.pickerOptions[0].onSelect(machine === null ? 'pc2' : null, opened.cx);
+  await settle();
+  find(opened.tree, 'st-s-updates').attrs.on_click[0]({}, opened.cx); await settle();
+  assert.equal(find(opened.tree, 'st-update-plugins').attrs.disabled[0], false);
+  assert.equal(pluginRowText(opened), `Up to date. Checked at ${cachedTime}.`);
+  assert.equal(pluginReads.length, 0, 'open/reopen/page entry and selector changes cannot start discovery');
+  assert.equal(JSON.stringify(store.get(pluginsKey)), JSON.stringify(cachedPlugins), 'entry preserves exact local/remote cached facts');
+  retire(opened);
+}
+const entryClock = clock;
+for (const [snapshot, description, label] of [
+  [{}, 'Not checked.', 'Check now'],
+  [{ check: { error: 'old diagnostic' } }, 'Check failed. Try again.', 'Check now'],
+  [{ ...cachedPlugins, scan: { token: 'background-owner', expires: clock + 90000 } }, `Up to date. Checked at ${cachedTime}.`, 'Checking…'],
+]) {
+  store.set(pluginsKey, snapshot);
+  const opened = await mount('settings', { overlay: 'o1', section: 'updates' }); await settle();
+  assert.equal(pluginRowText(opened), description);
+  assert.ok(find(opened.tree, 'st-update-plugins').kids.includes(label));
+  assert.equal(find(opened.tree, 'st-update-plugins').attrs.disabled[0], label === 'Checking…');
+  find(opened.tree, 'st-s-privacy').attrs.on_click[0]({}, opened.cx); await settle();
+  find(opened.tree, 'st-s-updates').attrs.on_click[0]({}, opened.cx); await settle();
+  assert.equal(JSON.stringify(store.get(pluginsKey)), JSON.stringify(snapshot), 'navigation does not replace or cancel another owner scan');
+  if (snapshot.scan) {
+    clock = snapshot.scan.expires; opened.render();
+    assert.ok(find(opened.tree, 'st-update-plugins').kids.includes('Check now'));
+    assert.equal(find(opened.tree, 'st-update-plugins').attrs.disabled[0], false);
+    assert.equal(pluginRowText(opened), 'Check failed. Try again.');
+  }
+  assert.equal(pluginReads.length, 0, 'empty/failed/active/expired entry never starts discovery');
+  retire(opened);
+}
+clock = entryClock; store.set(pluginsKey, cachedPlugins);
+pluginPeers = [];
 const openingA = 'settings-first-opening-123456789';
 const settings = await mount('settings', { overlay: 'o1', section: 'look', settingsOpening: openingA });
 assert.equal(settings.view.section, 'look');
@@ -223,10 +280,12 @@ assert.deepEqual(captureUpdateRows().slice(0, 2).map(row => row.description), co
 const pluginDescription = captureUpdateRows()[3].description;
 let releasePlugin; pluginHold = new Promise(resolve => { releasePlugin = resolve; });
 const pluginsButton = find(settings.tree, 'st-update-plugins');
+const beforeManualPlugin = pluginReads.length;
 pluginsButton.attrs.on_click[0]({}, settings.cx); pluginsButton.attrs.on_click[0]({}, settings.cx);
 settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('Checking…'));
 assert.equal(captureUpdateRows()[3].description, pluginDescription);
 clock += 6000; releasePlugin(); pluginHold = null; await settle();
+assert.equal(pluginReads.length, beforeManualPlugin + 1, 'the real explicit button starts exactly one fresh local discovery despite duplicate clicks');
 assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('✓ Up to date'));
 const pluginCompletedDescription = captureUpdateRows()[3].description;
 clock += 2999; settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('✓ Up to date'));

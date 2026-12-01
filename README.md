@@ -1905,9 +1905,13 @@ existing plugin actions sequentially: this computer first, then connected peers 
 the all-machine inventory order. Progress says **Updating.**; real update failures
 and unknown outcomes retain plain failure wording. A failure does not stop other
 machines, and no separate Plugins section or diagnostic control is added. The existing Settings/Updates
-dots are unchanged. Checks are read-only, including **Check now**, mounted update-check
-opportunities and entering Updates; they neither install missing tools nor change
-the Plugins machine selection. An abandoned discovery scan stops disabling the row
+dots are unchanged. Read-only discovery runs from the existing mounted-chrome
+background schedule or explicit **Check now**, never from opening Settings,
+entering Updates or changing the machine selector. Entry immediately shows the
+last cached result and enabled **Check now**, unless a real operation or brief
+explicit-check confirmation is active. Before any result, it shows **Not checked.**
+and **Check now**. Discovery neither installs missing tools nor changes the
+Plugins machine selection. An abandoned discovery scan stops disabling the row
 when its 90-second lease expires. A timed-out submitted update is never automatically
 replayed: check that machine's actual tool state before retrying. Existing Plugins
 requirement Update buttons remain available and use the same action path.

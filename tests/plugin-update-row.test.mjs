@@ -132,6 +132,9 @@ for (const name of ['Trello', 'Crew', 'Future plugin']) for (const machine of [n
 }
 assert.equal(pluginUpdateRowState({ check, rows: [{ name: 'Probe', machine: null, known: false, problem: 'RUNTIME_MISSING' }] }).description,
   'Check failed. Try again.', 'unknown runtime evidence is not ordinary absence');
+const disconnectedFailure = pluginUpdateRowState({ check, rows: [{ ...pending, machine: 'offline', outcome: 'failed', failure: 'update', error: hostError }] });
+assert.equal(disconnectedFailure.description, 'Update failed. Try again.', 'disconnecting after an attempted update cannot hide its real failure');
+assert.equal(disconnectedFailure.action, 'check', 'an offline target still cannot authorize Update');
 
 // Real controller: retirement can leave shared scan metadata behind. A replacement
 // row must recover without another read, and expired/obsolete replies cannot win.

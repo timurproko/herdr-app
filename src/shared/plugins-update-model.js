@@ -10,17 +10,17 @@ const failure = rows => rows.some(row => row.outcome === 'unknown' || row.failur
 // the existing shared controller, independently of this row's current feedback.
 export function pluginUpdateRowState(snapshot = {}, { machines = [], revision = null, fixing = false, closed = false, now = Date.now() } = {}) {
   const connected = machine => machine === null || machines.some(m => m.name === machine && m.layout === 'ready');
-  const rows = (snapshot.rows ?? []).filter(row => connected(row.machine));
-  const pending = rows.filter(row => row.pending);
+  const rows = snapshot.rows ?? [];
+  const pending = rows.filter(row => row.pending && connected(row.machine));
   const failed = rows.filter(row => !absent(row) && (row.error || ['failed', 'unknown'].includes(row.outcome)));
-  const unchecked = rows.filter(row => row.known === false && !absent(row) && !failed.includes(row));
+  const unchecked = rows.filter(row => row.known === false && connected(row.machine) && !absent(row) && !failed.includes(row));
   const updated = rows.some(row => row.outcome === 'updated');
   const busy = snapshot.batch?.running === true;
   const checking = snapshot.scan?.expires > now;
   const check = snapshot.check;
   const covered = [null, ...machines.filter(m => m.layout === 'ready').map(m => m.name)]
     .every(machine => check?.machines?.includes(machine));
-  const usable = (check?.known && !unchecked.length) || (check?.usable && rows.some(row => row.known));
+  const usable = (check?.known && !unchecked.length) || (check?.usable && rows.some(row => row.known && connected(row.machine)));
   let description, current = false;
   if (busy) description = 'Updating.';
   else if (failed.length) description = failure(failed);

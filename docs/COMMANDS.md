@@ -365,8 +365,13 @@ its unbound runtime error does not prove pc2 lacks Trello and preserves pc2's
 earlier verified update and uncertain-write evidence.
 
 Pending connected-machine plugin updates contribute to the existing Settings and
-Updates dots. Checks are read-only and share bounded Settings execution admission;
-entering Updates refreshes them without changing saved plugin machine preferences.
+Updates dots. Checks are read-only and share bounded Settings execution admission.
+The existing mounted-chrome background schedule and explicit **Check now** start
+discovery; opening Settings, entering Updates and changing machines do not. Entry
+immediately shows cached results with **Check now** enabled unless an actual check,
+update or brief explicit-check confirmation is active. Without a result it shows
+**Not checked.** with **Check now**. Discovery retains captured per-machine routes
+without changing saved plugin machine preferences.
 Unknown checks retain confirmed pending evidence; offline peers do not light the dots.
 **Update** means at least one connected target has a verified available update,
 possibly retained from an earlier successful check. A failed or unknown first check,

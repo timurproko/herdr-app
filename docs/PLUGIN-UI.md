@@ -130,7 +130,11 @@ says **Updating.** and genuine check/update failures or unknown outcomes use pla
 short sentences. No per-plugin or machine remarks appear in that row. Positively
 identified not-installed/not-set-up providers are ordinary non-pending states,
 including an all-absent discovery; they add no warning, action change or dot.
-Unknown failures cannot confirm currency or be inferred to mean missing setup. Check tickets
+Unknown failures cannot confirm currency or be inferred to mean missing setup.
+Settings entry, page navigation and machine selection only display cached update
+facts, with an enabled Check now when idle (Not checked without a result).
+Discovery remains owned by the existing mounted-chrome background schedule and
+explicit Check now, with captured local/connected-machine routes. Check tickets
 reject older result publications across entrypoints; expired 90-second discovery
 leases release row actions and reject late replies. The existing Settings feedback
 cadence redraws expiry even when the initiating owner is gone, without another timer. Runtime availability, read tickets,
