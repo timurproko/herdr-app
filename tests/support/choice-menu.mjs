@@ -45,4 +45,4 @@ export function inlineGeometry(root, zoom = 1) {
   };
   place(measure(root),0,0);return boxes;
 }
-export const theme={muted:'muted',dim:'dim',hover:'hover',popover:'popover',border:'border',foreground:'foreground',raised:'raised',accent:'accent'};
+export const theme={muted:'muted',dim:'dim',hover:'hover',selected:'selected',popover:'popover',border:'border',foreground:'foreground',raised:'raised',accent:'accent'};

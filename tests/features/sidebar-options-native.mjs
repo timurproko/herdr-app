@@ -25,7 +25,11 @@ deploy(build().output,home,{repair:false});
 put('settings.json',{core,telemetry:false,zoom});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
 put('shared.json',{layout:'SidebarOptionsProof','frame.welcomed':'skipped','agents.sort':'grouped','custom.plugins':{git:{enabled:true},files:{enabled:false},usage:{enabled:false},crew:{enabled:false}}});
 put('layouts/SidebarOptionsProof.json',{id:'root',type:'row',theme:'Custom',titlebar:'system',children:[{id:'sidebar',type:'column',size:{px:268},children:[{id:'spaces',type:'block',size:{px:220},content:{mod:'custom-spaces'}},{id:'agents',type:'block',content:{mod:'custom-agents'}}]},{id:'note',type:'block',content:{mod:'custom-proof-note'}},{id:'git',type:'block',size:{px:460},content:{mod:'custom-changes'}}]});
-put('mods/custom-proof-note/mod.json',{place:'none'});put('mods/custom-proof-note/main.js',`import {View,div} from 'gpui-kit';export default class Note extends View{render(){return div().p(24).child('Disposable sidebar options proof · synthetic topology · ${zoom*100}%');}}`);
+for(const file of ['host.js','compatibility.js','exec-admission.js','exec-clock.js'])put('mods/custom-proof-note/'+file,fs.readFileSync(path.join(home,'mods/custom-new-menu',file),'utf8'));
+put('mods/custom-proof-note/mod.json',{place:'none'});put('mods/custom-proof-note/main.js',`import {View,div} from 'gpui-kit';import {openOverlay,setShared} from './host.js';export default class Note extends View{render(){return div().p(24).child('Disposable sidebar options proof · synthetic topology · ${zoom*100}%').child(div().id('proof-plus').size(28).child('+').on_mouse_move(e=>setShared('fixture.plus-trigger',e.bounds)).on_click(()=>openOverlay({mod:'custom-new-menu',kind:'popup',frame:'none',width:248,height:390})));}}`);
+// The real + renderer, with a fixed catalog and no discovery/launch work.
+fs.renameSync(path.join(home,'mods/custom-new-menu/main.js'),path.join(home,'mods/custom-new-menu/production-view.js'));
+put('mods/custom-new-menu/main.js',`import NewMenu from './production-view.js';import {setShared} from './host.js';export default class Fixture extends NewMenu{render(){return super.render().on_mouse_move(e=>setShared('fixture.plus-menu',e.bounds));}init(_p,cx){this.items=[{key:'terminal',name:'Terminal',available:true,show:true},{key:'a1',name:'a1',available:true,show:true},{key:'claude',name:'Claude Code',available:true,show:true}];this.menuHeight=390;this.handle=cx.focus_handle();this.handle.focus();}roles(){return [];}activeSpace(){return {id:'ordinary'};}launch(){throw Error('No fixture launches');}}`);
 const fixture=`import {setShared as write,shared as read} from './native-host.js';
 export const state={mode:'ordinary',bottom:false,reads:0};
 export const context={kind:'tasks',scope:'fixture-home',parent:'coordinator',machine:null,presentationGeneration:0,links:[{url:'https://github.com/fixture/one/pull/1',task:'one',historical:true},{url:'https://github.com/fixture/two/pull/2',task:'two',historical:true}]};
@@ -53,7 +57,7 @@ for(const mod of ['custom-spaces','custom-agents','custom-changes']) {
  put(`mods/${mod}/plugins.js`,`export * from './native-plugins.js';import {context,state,iconItems} from './fixture.js';export const pluginPullContext=space=>space==='coordinator'?context:null;export const pluginPullPresentations=spaces=>Object.fromEntries(spaces.map(s=>[s,s==='coordinator'?context:null]));export const pluginPullRevisions=()=>0;export const pluginEvent=()=>{};export const pluginWorkspaceLinks=()=>[];export const pluginSpaceTags=()=>[];export const pluginMenuItems=slot=>slot==='spaces.icons'?iconItems():[];`);
  // Observations only: retain production Popover, handlers, menu rows and layout.
  let kit=fs.readFileSync(path.join(dir,'panel-kit.js'),'utf8');
- kit=`import {setShared as observe} from './native-host.js';\n`+kit.replace(".id(id).w(width)",".id(id).w(width).on_mouse_move(e=>observe('fixture.menu.'+id,e.bounds))")
+ kit=`import {setShared as observe} from './native-host.js';\n`+kit.replace("menuSurface(t,v_flex()).id(id)","menuSurface(t,v_flex()).id(id).on_mouse_move(e=>observe('fixture.menu.'+id,e.bounds))")
   .replace("state[\x60${property}Bounds\x60]=event.bounds;", "state[\x60${property}Bounds\x60]=event.bounds;observe('fixture.trigger.'+id,event.bounds);");
  put(`mods/${mod}/panel-kit.js`,kit);
  fs.renameSync(path.join(dir,'main.js'),path.join(dir,'production-view.js'));
@@ -82,18 +86,27 @@ const point=async(x,y,action='hover',key=0)=>{const result=execFileSync('powersh
 const trigger=id=>snapshot()['fixture.trigger.'+id];
 const click=async id=>{const b=trigger(id);assert.ok(b,'Observed trigger '+id);await point(b.x+b.width/2,b.y+b.height/2,'click');};
 const menuBounds=id=>snapshot()['fixture.menu.'+id+'-menu'];
-const hoverMenu=async(id,index=0,heading=true)=>{const b=trigger(id);await point(b.x+b.width-70*zoom,b.y+b.height+(heading?40:23)*zoom);await wait(()=>menuBounds(id),'menu geometry '+id);const m=menuBounds(id);await point(m.x+60*zoom,m.y+(8+(heading?28:0)+14+28*index)*zoom);return m;};
+const hoverMenu=async(id,index=0,heading=true)=>{const b=trigger(id);await point(b.x+b.width-70*zoom,b.y+b.height+(heading?40:23)*zoom);await wait(()=>menuBounds(id),'menu geometry '+id);const m=menuBounds(id);await point(m.x+60*zoom,m.y+(8+(heading?32:0)+14+30*index)*zoom);return m;};
 try {
  await wait(()=>info('agents')&&info('spaces')&&info('changes')&&!info('changes').cold,'all production panels loaded');
- const size=await point(20,40);capture('initial');
+ const size=await point(20,40);receipt.viewport=size;capture('initial');
+ // Open the existing + menu and hover its first row for a same-palette reference.
+ for(let y=65*zoom;y<190*zoom;y+=10*zoom){await point(300*zoom,y);if(snapshot()['fixture.plus-trigger'])break;}
+ const plus=snapshot()['fixture.plus-trigger'];assert.ok(plus,'Standard + trigger observed');
+ const plusPress={x:plus.x+plus.width/2,y:plus.y+plus.height/2};
+ await point(plusPress.x,plusPress.y,'click');await sleep(700);capture('standard-plus-open');
+ await point(plusPress.x+40*zoom,plusPress.y+19*zoom);await wait(()=>snapshot()['fixture.plus-menu'],'Standard + menu observed');
+ receipt.plusMenu=snapshot()['fixture.plus-menu'];capture('standard-plus-row-hover');await point(700*zoom,180*zoom,'key',27);
  // Discover actual native trigger boxes by hovering their known shared right axes.
  for(let y=40;y<Math.min(size.height,420*zoom);y+=18*zoom){await point(248*zoom,y);if(trigger('spaces-options')&&trigger('agents-options'))break;}
  for(let y=40;y<160*zoom;y+=14*zoom){await point(-20*zoom,y);if(trigger('git-options'))break;}
  capture('triggers');
  for(const [id,mod,heading]of [['spaces-options','spaces',true],['agents-options','agents',false],['git-options','changes',false]]) {
   await click(id);await wait(()=>info(mod).open,id+' opens');const b=trigger(id),m=await hoverMenu(id,0,heading);
-  assert.ok(m.y>=b.y+b.height,'Menu below trigger '+id);assert.ok(Math.abs((m.x+m.width)-(b.x+b.width))<=2.5,'Right aligned '+id);capture(id+'-open');
-  await click(id);await wait(()=>!info(mod).open,id+' same-trigger closes');await sleep(300);assert.equal(info(mod).open,false);assert.equal(info(mod).focused,true);capture(id+'-toggle-closed');
+  assert.ok(m.y>=b.y+b.height,'Menu below trigger '+id);assert.ok(Math.abs((m.x+m.width)-(b.x+b.width))<=2.5,'Right aligned '+id);
+  assert.ok(m.width/zoom>=178&&m.width/zoom<230,'Content-sized menu, not sidebar width '+id);capture(id+'-row-hover');
+  await point(400*zoom,180*zoom);capture(id+'-open');
+  await click(id);await wait(()=>!info(mod).open,id+' same-trigger closes');await point(400*zoom,180*zoom);await sleep(300);assert.equal(info(mod).open,false);assert.equal(info(mod).focused,true);capture(id+'-toggle-closed-pointer-away');
   await click(id);await wait(()=>info(mod).open,'reopen');await point(400*zoom,180*zoom,'click');await wait(()=>!info(mod).open,'outside close');assert.equal(info(mod).focused,true);
   await click(id);await wait(()=>info(mod).open,'reopen');await point(400*zoom,180*zoom,'key',27);await wait(()=>!info(mod).open,'Escape close');assert.equal(info(mod).focused,true);capture(id+'-escape-closed');
   await point(400*zoom,180*zoom,'key',13);await wait(()=>info(mod).open,'keyboard Enter opens '+id);
@@ -102,12 +115,12 @@ try {
  // Every Spaces icon row toggles and closes; next open reflects stored state.
  for(const [index,key]of ['spaces.show.machineStatus','spaces.show.worktree','fixture.crew'].entries()) {
   await click('spaces-options');await wait(()=>info('spaces').open,'Spaces row menu');const m=await hoverMenu('spaces-options',index,true),before=snapshot()[key]!==false;
-  await point(m.x+60*zoom,m.y+(8+28+14+28*index)*zoom,'click');await wait(()=>!info('spaces').open&&snapshot()[key]===!before,'Spaces row '+key);assert.equal(info('spaces').focused,true);capture('spaces-row-'+index);
+  await point(m.x+60*zoom,m.y+(8+32+14+30*index)*zoom,'click');await wait(()=>!info('spaces').open&&snapshot()[key]===!before,'Spaces row '+key);assert.equal(info('spaces').focused,true);capture('spaces-row-'+index);
  }
  // Agents bulk in each grouping, plus both checked grouping rows.
  for(const [mode,index]of [['priority',1],['grouped',2]]) {
   await click('agents-options');await wait(()=>info('agents').open,'Agents sort menu');let m=await hoverMenu('agents-options',0,false);
-  await point(m.x+60*zoom,m.y+(8+28+28+14+28*(index-1))*zoom,'click');await wait(()=>!info('agents').open&&info('agents').sort===mode,'sort '+mode);
+  await point(m.x+60*zoom,m.y+(8+30+32+14+30*(index-1))*zoom,'click');await wait(()=>!info('agents').open&&info('agents').sort===mode,'sort '+mode);
   for(const collapsed of [true,false]){await click('agents-options');await wait(()=>info('agents').open,'Agents bulk menu');m=await hoverMenu('agents-options',0,false);await point(m.x+60*zoom,m.y+22*zoom,'click');await wait(()=>!info('agents').open&&info('agents').collapsed===collapsed,'Agents bulk choice');const rev=info('agents').revision;await sleep(700);assert.equal(info('agents').revision,rev);capture('agents-'+mode+(collapsed?'-collapsed':'-expanded'));}
  }
  for(const mode of ['ordinary','coordinator']) {
@@ -116,7 +129,7 @@ try {
    if(reason==='trigger')await click('git-options');else await point(400*zoom,180*zoom,reason==='outside'?'click':'key',reason==='escape'?27:0);
    await wait(()=>!info('changes').open,'coordinator '+reason+' closes');assert.equal(info('changes').focused,true);capture('coordinator-'+reason+'-closed');}
   for(const collapsed of [true,false]){await click('git-options');await wait(()=>info('changes').open,'Git bulk');const m=await hoverMenu('git-options',0,false);await point(m.x+60*zoom,m.y+22*zoom,'click');await wait(()=>!info('changes').open&&info('changes').collapsed===collapsed,'Git bulk choice');capture('git-'+mode+(collapsed?'-collapsed':'-expanded'));}
-  if(mode==='coordinator')for(const [scope,index]of [['all',2],['tasks',1]]){await click('git-options');await wait(()=>info('changes').open,'Git scope');const m=await hoverMenu('git-options',0,false);capture(scope==='all'?'git-current-selected-menu':'git-all-selected-menu');await point(m.x+60*zoom,m.y+(8+28+28+14+28*(index-1))*zoom,'click');await wait(()=>!info('changes').open&&info('changes').scope===scope&&!info('changes').cold&&info('changes').rows===(scope==='all'?4:2),'Git scope inventory');capture('git-'+scope);}
+  if(mode==='coordinator')for(const [scope,index]of [['all',2],['tasks',1]]){await click('git-options');await wait(()=>info('changes').open,'Git scope');const m=await hoverMenu('git-options',0,false);capture(scope==='all'?'git-current-selected-menu':'git-all-selected-menu');await point(m.x+60*zoom,m.y+(8+30+32+14+30*(index-1))*zoom,'click');await wait(()=>!info('changes').open&&info('changes').scope===scope&&!info('changes').cold&&info('changes').rows===(scope==='all'?4:2),'Git scope inventory');capture('git-'+scope);}
  }
  fs.writeFileSync(control,JSON.stringify({mode:'coordinator',bottom:true}));await wait(()=>info('agents').bottom,'bottom layout');
  // Scan the bottom strip for the relocated Agents trigger, then assert real flip.
@@ -124,6 +137,22 @@ try {
  await click('agents-options');await wait(()=>info('agents').open,'bottom menu opens');const b=trigger('agents-options');await point(b.x-80*zoom,b.y-50*zoom);await sleep(300);const m=menuBounds('agents-options');assert.ok(m.y<b.y&&m.y+m.height<=b.y+2,'Bottom-edge menu flips above');capture('agents-bottom-flip');await click('agents-options');await wait(()=>!info('agents').open,'bottom close');
  receipt.status=JSON.parse(app(['status']));assert.deepEqual(receipt.status.errors,[]);
  assert.doesNotMatch(fs.readFileSync(logfile,'utf8'),/render failed|previous render did not complete|child\(value\) expects/);
+  // Read screenshot pixels, not renderer state, for the two reported visual regressions.
+ const samples=[];
+ for(const [id,,heading]of [['spaces-options','spaces',true],['agents-options','agents',false],['git-options','changes',false]]) {
+  const frame=receipt.frames.find(f=>f.name===id+'-row-hover'),m=frame.geometry['fixture.menu.'+id+'-menu'];
+  samples.push({name:id+'-row-hover',x:m.x+7*zoom,y:m.y+(8+(heading?32:0)+14)*zoom});
+  const b=frame.geometry['fixture.trigger.'+id];
+  for(const name of [id+'-toggle-closed-pointer-away',id+'-escape-closed'])for(const [part,x]of [['button',b.x+4*zoom],['header',b.x-4*zoom]])samples.push({name,part,x,y:b.y+b.height/2});
+ }
+ // Popup opens at the fixture + press; its first production menu row starts at 5px.
+ samples.push({name:'standard-plus-row-hover',x:receipt.plusMenu.x+7*zoom,y:receipt.plusMenu.y+18*zoom});
+ const pixels=path.join(root,'pixels.ps1');fs.writeFileSync(pixels,`Add-Type -AssemblyName System.Drawing; $samples=Get-Content -Raw '${path.join(root,'pixel-samples.json').replaceAll("'","''")}'|ConvertFrom-Json; $out=@(); foreach($s in $samples){$image=[System.Drawing.Bitmap]::FromFile((Join-Path '${root.replaceAll("'","''")}' ($s.name+'.png')));$scale=$image.Width/${size.width};$c=$image.GetPixel([int]($s.x*$scale),[int]($s.y*$scale));$out+=@{name=$s.name;part=$s.part;r=[int]$c.R;g=[int]$c.G;b=[int]$c.B};$image.Dispose()};ConvertTo-Json -Compress -InputObject $out`);
+ fs.writeFileSync(path.join(root,'pixel-samples.json'),JSON.stringify(samples));
+ receipt.pixels=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',pixels],{encoding:'utf8'}));
+ const rgb=p=>[p.r,p.g,p.b],closeColor=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<=4),selected=JSON.parse(fs.readFileSync(path.join(home,'themes/Custom.json'))).colors.selected.match(/[0-9a-f]{2}/gi).map(v=>parseInt(v,16));
+ for(const p of receipt.pixels.filter(p=>p.name.endsWith('row-hover')))assert.ok(closeColor(rgb(p),selected),'Standard selected hover pixels '+JSON.stringify(p));
+ for(const p of receipt.pixels.filter(p=>p.part==='button'))assert.ok(closeColor(rgb(p),rgb(receipt.pixels.find(q=>q.name===p.name&&q.part==='header'))),'Closed focused trigger blends into header '+JSON.stringify(p));
  receipt.passed=true;
 } finally {
  try{capture('final');}catch{}try{app(['do','app.quit']);}catch{}await sleep(700);if(child.exitCode===null){child.kill();await sleep(400);}receipt.stopped=child.exitCode!==null||child.signalCode!==null;

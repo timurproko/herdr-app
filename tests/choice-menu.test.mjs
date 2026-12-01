@@ -23,10 +23,10 @@ assert.ok(menu.attrs.overflow_y_scroll);assert.ok(menu.attrs.shadow_md);
 for(let i=0;i<2;i++){
  const row=find(menu,`status-claude-choice-${i}`);assert.equal(row.attrs.h[0],28);assert.equal(row.attrs.px[0],8);assert.equal(row.attrs.gap[0],8);assert.equal(row.attrs.rounded[0],6);
  assert.equal(row.kids.at(-1).attrs.size[0],14);assert.equal(row.kids.at(-1).kids.length,i?0:1);
- assert.equal(row.attrs.hover[0](element()).attrs.bg[0],t.hover);
+ assert.equal(row.attrs.hover[0](element()).attrs.bg[0],t.selected);
 }
-assert.equal(find(menu,'status-claude-choice-0').attrs.bg[0],t.hover);
-find(menu,'status-claude-choice-1').attrs.on_hover[0](true,cx);assert.equal(account.index,1);assert.equal(find(render(()=>account.render(target,t,cx)).attrs.content[0],'status-claude-choice-1').attrs.bg[0],t.hover);
+assert.equal(find(menu,'status-claude-choice-0').attrs.bg[0],t.selected);
+find(menu,'status-claude-choice-1').attrs.on_hover[0](true,cx);assert.equal(account.index,1);assert.equal(find(render(()=>account.render(target,t,cx)).attrs.content[0],'status-claude-choice-1').attrs.bg[0],t.selected);
 // Helper output is the account output, not an independently recreated row or popup.
 const focus=cx.focus_handle();
 const other=render(()=>choiceDropdown(t,{id:'other',label:'Choose',content:['Choose'],open:true,focus,onOpen(){},onKeyDown(){},rows:[{id:'other-row',label:'Owner/repo',onClick(){}}]}));
@@ -45,10 +45,10 @@ for(let i=0;i<2;i++){
  const a=find(menu,`status-claude-choice-${i}`),b=find(enrollmentMenu,`git-enrollment-choice-${i}`);
  for(const key of ['h','px','gap','rounded'])assert.deepEqual(b.attrs[key],a.attrs[key]);
  assert.deepEqual(b.kids.at(-1).attrs,a.kids.at(-1).attrs,'Enrollment preserves the empty selected slot');
- assert.equal(b.attrs.hover[0](element()).attrs.bg[0],t.hover);
+ assert.equal(b.attrs.hover[0](element()).attrs.bg[0],t.selected);
 }
-assert.equal(find(enrollmentMenu,'git-enrollment-choice-0').attrs.bg[0],t.hover);
-find(enrollmentMenu,'git-enrollment-choice-1').attrs.on_hover[0](true,cx);assert.equal(find(render(()=>picker.render(t,snapshot)),'git-enrollment-choice-1').attrs.bg[0],t.hover);
+assert.equal(find(enrollmentMenu,'git-enrollment-choice-0').attrs.bg[0],t.selected);
+find(enrollmentMenu,'git-enrollment-choice-1').attrs.on_hover[0](true,cx);assert.equal(find(render(()=>picker.render(t,snapshot)),'git-enrollment-choice-1').attrs.bg[0],t.selected);
 // Compare against the actual ordinary-panel card, not a reconstructed reference.
 const {Main}=await loadMod({mod:'custom-changes',host:{...host,props(){},settings:()=>({zoom:1}),theme:()=>t,closeOverlay(){},openOverlay(){},nextCommand(){}},modules:{...choiceModules,
  'gpui-kit':{View:class{},div:element,svg,PathBuilder:{}},'gpui-base':{Popover,Input:{},h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col()},

@@ -144,8 +144,9 @@ export function menuRow(t, { id, icon = null, label, hint = null, trailing = nul
   return div().id(id).flex().h(U.row).flex_none().px(8).gap(U.gap).items_center().rounded(U.radius)
     .role('button').accessibility_label(accessibility)
     .when(!enabled && dim, el => el.disabled(true).opacity(0.4))
-    .when(enabled, el => el.cursor_pointer().hover(s => pointer ? s.bg(t.hover) : s))
-    .when(highlighted, el => el.bg(t.hover))
+    // Native menus use selected on the popover surface; hover is the subtler chrome tint.
+    .when(enabled, el => el.cursor_pointer().hover(s => pointer ? s.bg(t.selected) : s))
+    .when(highlighted, el => el.bg(t.selected))
     .when(Boolean(onHover), el => el.on_hover((over, cx) => onHover(over, cx)))
     .on_click((e, cx) => { cx?.stop_propagation(); if (enabled) onClick(e, cx); })
     .when(icon !== null, el => el.child(slot(typeof icon === 'string' ? svg(icon).size(U.smallIcon).text_color(t.muted) : icon)))

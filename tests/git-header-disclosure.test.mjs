@@ -171,7 +171,7 @@ for(const selected of ['open','closed'])for(const view of ['ordinary','coordinat
   assert.equal(nodes(strip).filter(node=>node.attrs.id?.[0]==='git-disclosure').length,1);
   assert.equal(b.width,28*zoom);assert.equal(b.height,28*zoom);assert.ok(Math.abs(s.x+s.width-b.x-b.width-6*zoom)<1e-6);
   assert.ok(Math.abs(b.y+b.height/2-s.y-s.height/2)<1e-6);assert.equal(s.height,40*zoom);
-  assert.equal(control.attrs.tab_index[0],0);assert.ok(control.attrs.focus);assert.equal(control.attrs.tooltip,undefined);
+  assert.equal(control.attrs.tab_index[0],0);assert.equal(control.attrs.focus,undefined,'Focus return must not paint a persistent pressed background');assert.equal(control.attrs.tooltip,undefined);
   assert.ok(nodes(control).some(node=>node.attrs?.asset?.[0]==='mods/custom-workspace-chrome/more.svg'));
   for(const tab of ['open','closed']) {
     const el=find(tree,`git-view-${tab}`),label=find(el,`git-view-${tab}-label`),tb=geometry.get(el),lb=geometry.get(label);

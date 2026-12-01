@@ -17,7 +17,7 @@ const kit = kitModule(context);
 await kit.link(name => name === './ui.js' ? synthetic(ui) : name === 'gpui-kit' ? synthetic({ div: element, svg: element }) : synthetic({ h_flex: element, v_flex: element }));
 await kit.evaluate();
 const { headerTool, contextMenu, confirmDialog, panelMessage, tag, inlineDropdown } = kit.namespace;
-const t = { dim: 'dim', foreground: 'fg', muted: 'muted', working: 'blue', hover: 'hover', border: 'border' };
+const t = { dim: 'dim', foreground: 'fg', muted: 'muted', working: 'blue', hover: 'hover', selected: 'selected', border: 'border' };
 const cx = { notify() { this.notified = (this.notified ?? 0) + 1; }, stop_propagation() {} };
 
 // Header tool: inert until its header is hovered.
@@ -34,7 +34,7 @@ const menu = () => contextMenu(t, { id: 'm', prefix: 'm-item', items, state, onC
 assert.ok(find(menu(), 'm-item-separator'), 'A separator sits above the item that asks for it');
 const key = k => menu().attrs.on_key_down[0]({ key: k }, cx);
 key('enter'); assert.deepEqual(chosen, ['open'], 'Enter with nothing highlighted chooses the first item');
-key('down'); key('down'); assert.equal(state.menuAt, 1); assert.equal(find(menu(), 'm-item-copy-path').attrs.bg[0], 'hover', 'The keyboard highlight shows');
+key('down'); key('down'); assert.equal(state.menuAt, 1); assert.equal(find(menu(), 'm-item-copy-path').attrs.bg[0], t.selected, 'The keyboard highlight shows');
 key('up'); key('up'); assert.equal(state.menuAt, 2, 'Arrows wrap around');
 key('enter'); assert.deepEqual(chosen, ['open', 'delete']);
 find(menu(), 'm-item-open').attrs.on_hover[0](true, cx); assert.equal(state.menuAt, 0); assert.equal(state.menuKeyboard, false, 'The pointer takes over the highlight');
@@ -77,7 +77,7 @@ assert.equal(find(dd, 'acct-choice-1').kids[1].kids.length, 1, 'The chosen optio
   const waiting = menuRow(t, { id: 'w', label: 'Codex', enabled: false, dim: false, onClick: () => pressed++ });
   waiting.attrs.on_click[0]({}, cx); assert.equal(pressed, 0); assert.equal(waiting.attrs.opacity, undefined, 'dim: false keeps an inert row looking normal');
   assert.equal(menuRow(t, { id: 'o', label: 'Off', enabled: false, onClick() {} }).attrs.opacity[0], 0.4);
-  assert.equal(menuRow(t, { id: 'k', label: 'Kbd', highlighted: true, onClick() {} }).attrs.bg[0], 'hover', 'The keyboard highlight shows');
+  assert.equal(menuRow(t, { id: 'k', label: 'Kbd', highlighted: true, onClick() {} }).attrs.bg[0], t.selected, 'The keyboard highlight uses the standard menu selection token');
   const needs = uiTag(t, 'n', 'needs you', { tone: 'red' }); assert.equal(needs.attrs.bg[0], 'red26'); assert.ok(words(needs).includes('Needs you'));
   const icon = element().id('prog'), title = panelTitle(t, { id: 'pt', icon, label: 'bash', labelId: 'pt-name', shrink: true, menuLabel: 'Open tab' }, () => pressed++);
   assert.ok(find(title, 'prog') && find(title, 'pt-name'), 'A header title takes a ready icon element and names its label'); title.attrs.on_click[0]({}, cx); assert.equal(pressed, 1);

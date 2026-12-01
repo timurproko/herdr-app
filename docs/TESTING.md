@@ -27,6 +27,15 @@ deployment are used. The shared helper adds three fixed trigger builder calls
 (bounds observers and optional focus attachment); the mounted-row budget remains
 unchanged and still rejects extra per-row work.
 
+The menu-polish regressions additionally reject a fixed/sidebar-width options
+surface and any focus-only trigger fill. Pointer hover no longer leaves a keyboard
+highlight behind. Options use the same row, section padding and spacing as the +
+menu, and shared `menuRow` uses native menus' `selected` token rather than the faint
+chrome `hover` token. The native runner captures each menu open, a row hovered and
+the focused trigger after same-icon close with the pointer moved away at both zooms.
+Screenshot pixel samples compare all three row fills with the real + renderer and
+the theme's selection token, and closed trigger backgrounds with their headers.
+
 CI run `46650037633`, Ubuntu job `142651664962`, exposed six older fixture
 contracts after finalization at `b6facbf`: packaged `space-rename`,
 `fleet-discovery`, `fleet-enrollment`, `fleet-history`, `fleet-read-notices` and
