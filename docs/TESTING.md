@@ -94,6 +94,18 @@ restoring the former 12px padding fails the independent geometry oracle.
 `tests/header-trailing-column.test.mjs` retains actual panel-relative comparison
 coverage. These deterministic boxes do not prove native pixels or OS dragging.
 
+## Neutral Git repository absence
+
+`node --experimental-vm-modules tests/git-empty-state.test.mjs` compares actual
+ordinary and immutable-entry Open/Closed renders of **Not a git repository** and
+**No GitHub repository** against the standard empty-state element at 100%/130%.
+It checks identical element styles (including font weight, size and padding),
+text anchors and row height, with no error card, repository header or footer.
+The original helper-only check did not reproduce the error flag in the real path.
+`tests/git-panel-errors.test.mjs` additionally preserves red ordinary/coordinator
+failure cards and neutral delayed Retrying; read admission and quiet recovery are
+unchanged. These are production render-tree/logical-layout checks, not native pixel proof.
+
 ## Bottom-pinned Git read notices
 
 `node --experimental-vm-modules tests/git-notice-footer.test.mjs` exercises real

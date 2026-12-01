@@ -27,7 +27,7 @@ import { GitWebhooks } from './webhooks.js';
 import { GitNotices } from './notices.js';
 import * as host from './host.js';
 import { EnrollmentPicker } from './enrollment-picker.js';
-import { noticeCard, noticeFooter } from './notice-footer.js';
+import { noticeCard, noticeFooter, isRepositoryEmptyState } from './notice-footer.js';
 import { labelColors } from './label-colors.js';
 import { PinSwap, PIN_SWAP_MS } from './pin-swap.js';
 import { panelPin } from './panel-pin.js';
@@ -1626,7 +1626,7 @@ export default class Changes extends View {
     if(entry?.catchingUp)return [];
     const repo=entry?entry.repository?.repo:this.repo,folded=this.foldedRepositories?.has(repo?.name?.toLowerCase());
     const error=entry?entry.error:this.error||this.pullError||this.associationError(f),page=entry?entry.repository?.errors?.page:this.pageError;
-    return [{id:'git-read-error',text:error==='Not a git repository'?null:error,error:true},
+    return [{id:'git-read-error',text:isRepositoryEmptyState(error)?null:error,error:true},
       {id:'git-outage',text:this.outageNotice(f,entry)},
       {id:'git-page-error',text:!folded&&page?.state===this.view?page.message:null,error:true}];
   }
@@ -1718,7 +1718,7 @@ export default class Changes extends View {
               .when(Boolean(swap?.cards.some(card => card.pr.number === pr.number)), el => el.invisible())))
             .when(!rows.length && empty!=null && !this.ordinaryReadNotices(f,entry).some(n=>n.error&&n.text), el => el.child(cold
               ? this.loadingMessage(t,'git-empty')
-              : this.bodyMessage(t,'git-empty',empty,{error:Boolean(error)})))
+              : this.bodyMessage(t,'git-empty',empty,{error:Boolean(error)&&!isRepositoryEmptyState(error)})))
             .when(!folded && Boolean(pages[state]?.hasMore), el => el.child(div().id('pulls-more').p(8).text_size(11).text_color(t.dim)
               .role('button').accessibility_label('Load 10 more pull requests').disabled(this.pullLoading)
               .when(!this.pullLoading, el => el.cursor_pointer().hover(s => s.bg(t.hover)))
