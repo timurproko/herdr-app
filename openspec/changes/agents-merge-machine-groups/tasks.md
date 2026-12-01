@@ -2,8 +2,8 @@
 
 ## 1. One Agents Space group per displayed name across machines
 
-- [ ] 1.1 Key Space groups by displayed name only in `src/features/agents/main.js`, keeping same-machine folder resolution, member order, counts, aggregated folded status and row machine labels.
-- [ ] 1.2 Replace the separate-machine assertions in `tests/agents-grouping.test.mjs` with merged-group assertions: two machines' same-named spaces merge, total count, aggregated folded dot, `pc2` row label retained, differently cased names separate, Priority mode unchanged.
+- [x] 1.1 Key Space groups by displayed name only in `src/features/agents/main.js`, keeping same-machine folder resolution, member order, counts, aggregated folded status and row machine labels.
+- [x] 1.2 Replace the separate-machine assertions in `tests/agents-grouping.test.mjs` with merged-group assertions: two machines' same-named spaces merge, total count, aggregated folded dot, `pc2` row label retained, differently cased names separate, Priority mode unchanged.
 
 ## 2. Merged groups follow the existing order with one fold state
 

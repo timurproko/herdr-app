@@ -84,12 +84,17 @@ function render() {
     rows: all.map(node => node.attrs.id?.[0]).filter(id => id?.startsWith('ag-') && !['ag-sort', 'ag-header'].includes(id)),
   };
 }
-const expected = ['t0', 't1', 't4', 't2', 't5', 't6', 'pc2/t3'];
+const expected = ['t0', 't1', 'pc2/t3', 't4', 't2', 't5', 't6'];
 let view = render();
-assert.deepEqual(view.all.filter(node => node.attrs.id?.[0]?.startsWith('sp-')).map(node => node.kids[0].kids[0]), ['a1', 'Other', 'A1', 'Pinned', 'a1']);
+assert.deepEqual(view.all.filter(node => node.attrs.id?.[0]?.startsWith('sp-')).map(node => node.kids[0].kids[0]), ['a1', 'Other', 'A1', 'Pinned'], 'Same displayed name merges across machines; case still separates');
 assert.deepEqual(order, expected);
 assert.deepEqual(view.rows, expected.map(address => `ag-${address}`));
-assert.equal(view.byId('agent-count-sp-a1').kids[0].kids[0], '2');
+assert.equal(view.byId('agent-count-sp-a1').kids[0].kids[0], '3', 'Merged count totals every machine');
+assert.ok(!nodes(view.byId('ag-t1')).some(node => node.kids.includes('pc2')), 'Local rows keep no machine label');
+agents.folded = new Set(['sp-a1', 'sp-A1']);
+assert.ok(render().byId('agent-group-status-sp-a1'), 'A folded merged group shows its remote blocked member\'s status');
+assert.equal(render().byId('agent-group-status-sp-A1'), undefined, 'An idle-only folded group still shows no dot');
+agents.folded.clear();
 assert.ok(nodes(view.byId('ag-pc2/t3')).some(node => node.kids.includes('pc2')));
 view.byId('ag-pc2/t3').attrs.on_click[0]();
 assert.deepEqual(structuredClone(calls.at(-1)), ['pane.focus', { pane: 'p-pc2/t3' }]);
@@ -120,7 +125,7 @@ assert.equal(overlays.length, overlayCount, 'Agent clicks never open a rename mo
 view = render();
 view.byId('sp-a1').attrs.on_click[0]({}, cx);
 view = render();
-assert.deepEqual(view.rows, ['ag-t0', 'ag-t2', 'ag-t5', 'ag-t6', 'ag-pc2/t3']);
+assert.deepEqual(view.rows, ['ag-t0', 'ag-t2', 'ag-t5', 'ag-t6'], 'One fold hides every machine\'s members');
 assert.deepEqual(order, expected, 'Folding does not change agent navigation membership');
 view.byId('sp-a1').attrs.on_click[0]({}, cx);
 assert.deepEqual(render().rows, expected.map(address => `ag-${address}`));
@@ -214,20 +219,21 @@ const headings = view => view.all.filter(node => node.attrs.id?.[0]?.startsWith(
 const headingText = view => headings(view).map(node => node.kids[0].kids[0]);
 selection = { space: 's', tab: 'tab1', pane: 'p1', terminal: 't1', cwd: 'D:/Git/firstmate' };
 view = render();
-assert.deepEqual(headingText(view), ['firstmate', 'Git', 'firstmate']);
-assert.deepEqual(order, ['t1', 't3', 't4', 't2', 'pc2/t5'], 'Equal names combine across same-machine spaces/folders, never across machines');
+assert.deepEqual(headingText(view), ['firstmate', 'Git']);
+assert.deepEqual(order, ['t1', 't3', 't4', 'pc2/t5', 't2'], 'Equal displayed names combine across spaces, folders and machines');
+assert.ok(nodes(view.byId('ag-pc2/t5')).some(node => node.kids.includes('pc2')), 'Merged remote rows keep their machine label');
 const groupIds = headings(view).map(node => node.attrs.id[0]);
 selection = { space: 's', tab: 'tab2', pane: 'p2', terminal: 't2', cwd: 'D:/Git' };
 spaceList[0].name = 'Git';
 view = render();
-assert.deepEqual(headingText(view), ['firstmate', 'Git', 'firstmate']);
+assert.deepEqual(headingText(view), ['firstmate', 'Git']);
 assert.deepEqual(headings(view).map(node => node.attrs.id[0]), groupIds, 'Selection and native space naming never change folder group identities');
 headings(view)[0].attrs.on_click[0]({}, cx);
-assert.deepEqual(render().rows, ['ag-t2','ag-pc2/t5'], 'Folding one machine group does not fold the same name on another machine');
+assert.deepEqual(render().rows, ['ag-t2'], 'Folding a merged group hides the same name on every machine');
 headings(render())[0].attrs.on_click[0]({}, cx);
 terminalList[1].labels['custom.cwd'] = 'D:/Git/firstmate';
 view = render();
-assert.deepEqual(headingText(view), ['firstmate','firstmate'], 'Cwd changes merge only the same-machine folder groups');
+assert.deepEqual(headingText(view), ['firstmate'], 'Cwd changes join the merged group');
 assert.deepEqual(order, ['t1', 't2', 't3', 't4', 'pc2/t5']);
 list[1].pinned = true;
 view = render();
