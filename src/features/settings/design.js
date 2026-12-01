@@ -1,7 +1,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, readTextFile, writeTextFile, run, themes, shared, setShared, settings } from "./host.js";
-import { U, control, slot, dropdown, menuSurface, dropdownPlacement, menuItemChrome } from "./ui.js";
+import { U, control, slot, dropdown, menuSurface, menuWidth, dropdownPlacement, menuItemChrome } from "./ui.js";
 import { DEFAULT_PALETTE, THEME_NAME, buildTheme, hex } from "./palette.js";
 import { initColorPicker, customColorControl } from "./color-picker.js";
 import { isCustom, refreshLook } from "./look.js";
@@ -117,7 +117,7 @@ export function accentControl(owner, t, cx) {
     .when(!d.custom, e => e.child(div().size(14).rounded(4).bg(d.palette.accent)))
     .child(div().flex_1().child(current?.[0] ?? "Custom"))
     .child(slot(svg("mods/custom-workspace-chrome/chevron-down.svg").size(U.smallIcon).text_color(t.muted)));
-  const list = menuSurface(t, v_flex()).id("ds-accent-list").w(200).gap(U.rowGap).max_h(d.placement?.height ?? 308).overflow_y_scrollbar()
+  const list = menuWidth(menuSurface(t, v_flex())).id("ds-accent-list").gap(U.rowGap).max_h(d.placement?.height ?? 308).overflow_y_scrollbar()
     .track_focus(d.listFocus).on_key_down((e, cx) => {
       if (e.key === "down") d.index = (d.index + 1) % ACCENTS.length;
       else if (e.key === "up") d.index = (d.index + ACCENTS.length - 1) % ACCENTS.length;

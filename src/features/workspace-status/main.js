@@ -1,7 +1,7 @@
 // Custom status bar: selected-terminal metadata, explicit previews and isolated Claude switching.
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { U, slot, hotkey, menuSurface, menuItemChrome } from "./ui.js";
+import { U, MENU, slot, hotkey, menuSurface, menuItemChrome } from "./ui.js";
 import { terminals, theme, run, exec, keys, nextCommand, shared, setShared, appHome, notify, props, openOverlay, closeOverlay } from "./host.js";
 import { statusLocation } from "./location.js";
 import { previewLink, previewEndpoint, previewName, previewOpenRequests } from "./preview-link.js";
@@ -178,7 +178,7 @@ export default class WorkspaceStatus extends View {
          {action: "reconnect", label: "Reconnect", icon: "mods/custom-files/refresh.svg", enabled: Boolean(link) && !busy}];
     const items = rows.map(row => ({...row, command: `preview-menu-${request}-${row.action}`}));
     this.previewMenuRequest = {target: {...target}, link, items};
-    openOverlay({mod: "custom-workspace-status", kind: "popup", frame: "none", width: 200, props: {preview_context: true, items}});
+    openOverlay({mod: "custom-workspace-status", kind: "popup", frame: "none", width: MENU.minWidth, props: {preview_context: true, items}});
   }
   handlePreviewMenu(command, cx) {
     const request = this.previewMenuRequest;

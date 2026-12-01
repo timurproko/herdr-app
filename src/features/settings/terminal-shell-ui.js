@@ -1,6 +1,6 @@
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, control, dropdown, menuSurface, menuItemChrome } from './ui.js';
+import { U, control, dropdown, menuSurface, menuWidth, menuItemChrome } from './ui.js';
 import { profileConfig, cachedTerminalShells, warmTerminalShells, selectTerminalShell, composeTerminals, selectedTerminal, loadTerminalShells } from './profiles.js';
 
 export function initTerminalShells(owner,cx) {
@@ -26,7 +26,7 @@ export function terminalShellRow(owner,t,reload) {
   const trigger=control(t,h_flex()).id('st-terminal-shell').w(200).px(U.gutter).gap(8).items_center().cursor_pointer()
     .child(div().flex_1().min_w(0).truncate().child(label))
     .child(svg('mods/custom-workspace-chrome/chevron-down.svg').size(U.smallIcon));
-  const menu=menuSurface(t,v_flex()).id('st-terminal-shell-options').w(300).max_h(320).overflow_y_scrollbar()
+  const menu=menuWidth(menuSurface(t,v_flex())).id('st-terminal-shell-options').max_h(320).overflow_y_scrollbar()
     .children(options.map((p,i)=>menuItemChrome(t,h_flex()).id(`st-terminal-shell-${i}`).h(44).flex_none().px(8).gap(8).items_center()
       .on_click((_e,cx)=>{
         if(machine!==owner.profileMachine)return;

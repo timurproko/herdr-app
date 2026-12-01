@@ -4,7 +4,7 @@
 // particular plugin: wording comes from the declarations, geometry from the kit.
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
-import { U, slot, description, button, control, chevron, emptyState, dropdown, menuSurface, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
+import { U, slot, description, button, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
 import { KIT, descriptionHint, badge, statusText, workingStatus, statusRail, actionButton, actionTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
   disclosure, fieldRow, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
@@ -898,7 +898,7 @@ function multiselectField(view, t, plugin, def, id, value) {
     .child(div().flex_1().min_w(0).truncate().child(summary))
     .child(chevron(t,true));
   if (!alive()) return trigger;
-  const list = menuSurface(t, v_flex()).w(220).track_focus(view.pluginFocus[key])
+  const list = menuWidth(menuSurface(t, v_flex())).track_focus(view.pluginFocus[key])
     .children(def.options.map(([v,label]) => menuItemChrome(t,Checkbox.new(`${id}-${v}`)).checked(value.includes(v)).w_full()
       .px(8).py(6).rounded(U.radius).flex().gap(8).items_center()
       .accessibility_label(label).text_color(t.foreground)
@@ -938,7 +938,7 @@ function selectField(view, t, plugin, def, id, value) {
     .child(div().flex_1().min_w(0).truncate().text_color(current ? t.foreground : t.muted).child(current ? current[1] : loading ? skeleton(t, `${id}-loading`, 120).accessibility_label(`Loading ${def.label}`) : (def.empty ?? 'Nothing to choose')))
     .child(chevron(t,true));
   if (!usable()) return trigger;
-  const list = menuSurface(t, v_flex()).w(Math.max(width, 180)).track_focus(view.pluginFocus[key])
+  const list = menuWidth(menuSurface(t, v_flex())).track_focus(view.pluginFocus[key])
     .children(options.map(([v,label],index) => menuRow(t,{id:`${id}-option-${index}`,label,
       trailing:current?.[0]===v?svg(I('check')).size(U.smallIcon).flex_none().text_color(t.foreground):null,
       onClick:(_e,cx) => {
@@ -1082,7 +1082,8 @@ export function pluginPage(owner, t, page) {
         const count=new Set(group.groups.flatMap(account=>account.options)
           .filter(option=>selected.includes(option.key)).map(option=>option.key)).size;
         const summary=div().w_full().text_size(U.meta).text_color(t.muted).child(`${count} selected`);
-        return disclosure(state,t,groupId,group.label,{keyboard:true,summary,
+        // Page-level rows: the fill is the toggle-content column (no bleed into the scrollbar).
+        return disclosure(state,t,groupId,group.label,{keyboard:true,summary,bleed:false,
           label:`${group.label}, ${open?'expanded. Collapse':'collapsed. Expand'}`,
           canToggle:()=>Boolean(liveGroup())&&(state.pluginOpen[groupId]===true)===open},
           ()=>v_flex().gap(U.gutter).children(group.groups.map(account=>v_flex()

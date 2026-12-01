@@ -6,7 +6,7 @@ import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex, HoverCard, Popup } from 'gpui-base';
 import { hintTable } from './panel-kit.js';
 import { settings } from './host.js';
-import { U, button, control, spinner, itemHover, description, dropdown, menuSurface, menuRow, collapsible } from './ui.js';
+import { U, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible } from './ui.js';
 
 // One geometry for every plugin: row buttons, status badges and the Add popups.
 export const KIT = Object.freeze({
@@ -122,7 +122,7 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
     });
   // Same trigger and focus target at rest; only its chrome changes.
   if (off) return trigger;
-  const list = menuSurface(t, v_flex()).w(200).track_focus(focus)
+  const list = menuWidth(menuSurface(t, v_flex())).track_focus(focus)
     .when(Boolean(row), el => el.id(`${id}-options`).on_key_down((e, cx) => {
       if (e.key === 'down' || e.key === 'up') row.move(e.key === 'down' ? 1 : -1, cx);
       else if (e.key === 'enter' || e.key === 'space' || e.key === ' ') onSelect(options[row.index]?.[0], cx, true);
@@ -142,13 +142,13 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
 // shows. The header carries a summary (a badge or the working bulb) and its
 // tools on the right, in the same column as the body's own actions.
 export function disclosure(state, t, id, title, { summary = null, tools = null, open: fallback = false, onOpen = null,
-  keyboard = false, label = null, canToggle = null } = {}, body) {
+  keyboard = false, label = null, canToggle = null, bleed = true } = {}, body) {
   const open = state.pluginOpen[id] ?? fallback;
   // The chevron at the right edge, after the summary, like Usage's Resets: one look for every
   // collapsible block.
   // `measured`: the bodies slide open and shut like Usage's Resets (heights kept on the view).
   return collapsible(t, { id: `st-plugin-${id}`, title, open, on: t.background, tint: 1, bodyPadY: 8, bodyGap: 12, chevron: 'end',
-    measured: state.pluginHeights ??= {}, zoom: settings().zoom ?? 1, keyboard, label,
+    measured: state.pluginHeights ??= {}, zoom: settings().zoom ?? 1, keyboard, label, bleed,
     onToggle: (_e, cx) => {
       if (canToggle?.() === false) return;
       state.pluginOpen[id] = !open; if (!open) onOpen?.(cx); cx.notify();

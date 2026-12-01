@@ -13,11 +13,11 @@ export const U = Object.freeze({
   icon: 16, smallIcon: 14, tinyIcon: 12, statusSize: 7,
   font: 13, meta: 12, radius: 6, dialogRadius: 8, gap: 8, gutter: 12, descriptionGap: 4,
 });
-// Compact Spaces and Agents share a panel-relative hit/highlight shell.
-// The enclosing sidebar list has an 8px gutter; contents remain caller-owned.
+// Compact Spaces and Agents share one rail axis: every collapsed item, its hover and
+// selected fill centre on the rail like the footer's usage icon and three dots.
+export function railCentre(element) { return element.w(U.control).self_center(); }
 export function sidebarCompactItem(element) {
-  return element.w(U.control).h(U.control).self_end().mr(trailingInset(U.control,8))
-    .flex_none().items_center().justify_center().gap(2).rounded(U.radius);
+  return railCentre(element).h(U.control).flex_none().items_center().justify_center().gap(2).rounded(U.radius);
 }
 const INLINE_RENAME_ACTION_GAP=TRAILING.gap;
 export const INLINE_RENAME = Object.freeze({gap:4, actionGap:INLINE_RENAME_ACTION_GAP, minFieldWidth:120,
@@ -173,7 +173,10 @@ export function tag(t, id, label, { compact = false, tone = null } = {}) {
     .when(!compact && !tone, el => el.py(2).text_size(U.meta))
     .child(text.charAt(0).toUpperCase() + text.slice(1));
 }
-export const MENU = Object.freeze({ inset:4, border:1, heading:30, separator:9 });
+// One menu contract: equal insets, explicit footprint parts, a shared minimum width that
+// grows with content up to the maximum, and one trigger-to-menu gap for every trigger.
+export const MENU = Object.freeze({ inset:4, border:1, heading:30, separator:9, minWidth:180, maxWidth:360, gap:2 });
+export function menuWidth(element) { return element.min_w(MENU.minWidth).max_w(MENU.maxWidth); }
 export function menuFootprint(rows, { headings=0, separators=0, gaps=0 } = {}) {
   return 2*(MENU.inset+MENU.border)+rows*U.row+headings*MENU.heading+separators*MENU.separator+gaps*U.rowGap;
 }
@@ -231,12 +234,16 @@ export function dropdownPlacement(bounds, height, viewportHeight, zoom = 1) {
 // from a button at the end of a row), like the folder browser.
 // `openFill` keeps the trigger filled while open; a trigger that already declares its own
 // hover passes `ownHover` so GPUI's single hover style is not replaced (it would drop e.g. text colour).
-export function dropdown(id, trigger, content, { open, focus, onOpen, above = false, align = 'left', openFill = null, ownHover = false }) {
+// `beside` ({width,height} of the trigger) opens next to the trigger instead of below it,
+// top-aligned or, with `above`, bottom-aligned: a collapsed rail's trigger stays visible.
+export function dropdown(id, trigger, content, { open, focus, onOpen, above = false, align = 'left', openFill = null, ownHover = false, beside = null }) {
   // Native anchoring already selects the appropriate trigger edge.
-  // Use the same 4px visual gap above and below; do not add its height again.
-  const surface = open ? div().flex().flex_col()
-    .when(!above, e => e.pt(4)).child(content)
-    .when(above, e => e.child(div().h(4).flex_none())) : null;
+  // Every trigger uses the same MENU.gap above, below or beside; do not add its height again.
+  const surface = !open ? null : beside
+    ? div().flex().flex_col().relative().left(beside.width + MENU.gap).top(above ? beside.height : -beside.height).child(content)
+    : div().flex().flex_col()
+      .when(!above, e => e.pt(MENU.gap)).child(content)
+      .when(above, e => e.child(div().h(MENU.gap).flex_none()));
   trigger.when(Boolean(openFill), el => el.when(!ownHover, el => el.hover(s => s.bg(openFill))).when(open, el => el.bg(openFill)));
   return Popover.new(id).open(open).overlay_closable(true).anchor(`${above ? "bottom" : "top"}_${align === 'right' ? 'right' : 'left'}`)
     .when(Boolean(focus), el => el.track_focus(focus)).on_open_change(onOpen).trigger(trigger)
@@ -262,8 +269,9 @@ export function pillMenu(menu) {
   return menu.ml(-PILL.menuShift);
 }
 // Retained controller content, one native toggle owner. Handles are allocated on
-// opening, never render; the trigger stays outside the popup's 4px anchor gap.
-export function menuPopover(t, { id, owner, key = id, trigger, create, props = {}, height = 360, width = 200, zoom = 1, enabled = true, onMove = null, openFill = t.hover }) {
+// opening, never render; the trigger stays outside the popup's MENU.gap. Width is the
+// shared content-sized range; `beside` opens next to a collapsed-rail trigger.
+export function menuPopover(t, { id, owner, key = id, trigger, create, props = {}, height = 360, zoom = 1, enabled = true, onMove = null, openFill = t.hover, beside = null }) {
   const property = `${id}Menu`, boundsKey = `${id}Bounds`;
   if (owner[property]?.key !== key) owner[property] = null;
   const opening = owner[property];
@@ -283,8 +291,8 @@ export function menuPopover(t, { id, owner, key = id, trigger, create, props = {
     .on_mouse_down('left', e => { owner[boundsKey] = e.bounds; })
     .tab_index(enabled ? 0 : -1)
     .on_key_down((e, cx) => { if (enabled && ['enter', 'space', ' '].includes(e.key)) { cx.stop_propagation(); open(!owner[property], cx); } });
-  const content = opening ? div().min_w(width).max_w(360).child(opening.controller.render()) : null;
-  return dropdown(`${id}-popup`, trigger, content, { open:Boolean(opening), focus:opening?.controller.handle, onOpen:open, above:opening?.above, openFill, ownHover:true });
+  const content = opening ? menuWidth(div()).child(opening.controller.render()) : null;
+  return dropdown(`${id}-popup`, trigger, content, { open:Boolean(opening), focus:opening?.controller.handle, onOpen:open, above:opening?.above, openFill, ownHover:true, beside });
 }
 export function hotkey(value) {
   return String(value ?? "").trim().split(/\s+/).map(stroke => {
@@ -411,7 +419,7 @@ export function sidebarSectionHeader(t, { id, label, open, compact = false, chil
   return div().id(id).h(U.control).flex_none().flex().pl(compact ? 0 : 8).pr(compact ? 0 : trailingInset(trailingSize,gutter))
     .gap(gap).items_center().rounded(U.radius).text_size(U.meta).text_color(t.muted)
     .role('button').accessibility_label(`${open ? 'Collapse' : 'Expand'} ${label}`)
-    .when(compact, el => el.w(U.control).self_end().mr(trailingInset(U.control,gutter)).justify_center())
+    .when(compact, el => railCentre(el).justify_center())
     .children(children)
     .when(!compact, el => el.child(disclosure ?? slot(chevron(t, open), trailingSize)));
 }
@@ -467,7 +475,7 @@ export function chevronSlot(t, direction, id = null) {
 }
 // `keyboard` opts a header into Tab/Enter/Space; interactive trailing controls must consume their own events.
 export function collapsible(t, { id, title, open, onToggle, chevron: side = "start", trailing = null, label = null,
-  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1, keyboard = false }, body) {
+  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1, keyboard = false, bleed = true }, body) {
   const panel = fill ?? collapsiblePanel(t, on, tint);
   // A body slides open and shut when its height is known: given (Usage's Resets), or
   // `measured`, an object the caller keeps: the body is then laid out even while closed (in
@@ -501,7 +509,10 @@ export function collapsible(t, { id, title, open, onToggle, chevron: side = "sta
     }))
     .child(body());
   // The panel stays declared while closed: a transition only runs from a value it has seen.
-  return div().id(id).relative().flex().flex_col().mx(-inset)
+  // Inside a padded card the fill hangs `inset` into the card padding so labels keep the
+  // card's text column; directly on a page (`bleed: false`) the fill is the content column
+  // itself, so it never reaches past the toggle column or under the scrollbar.
+  return div().id(id).relative().flex().flex_col().when(bleed, el => el.mx(-inset))
     .child(div().id(`${id}-panel`).absolute().inset_0().rounded(U.radius).bg(panel)
       .opacity(open ? 1 : 0).transition("opacity", { duration: COLLAPSE_MOTION, easing: "ease-out" }))
     .child(header)

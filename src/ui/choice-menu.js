@@ -1,6 +1,6 @@
 // Pure account-style choice presentation. Callers own loading, scope and selection.
 import { div, svg } from 'gpui-kit';
-import { U, PILL, menuSurface, menuRow, dropdown, pillTrigger, pillMenu } from './ui.js';
+import { U, PILL, menuSurface, menuWidth, menuRow, dropdown, pillTrigger, pillMenu } from './ui.js';
 
 export function choiceDropdown(t, { id, popupId = `${id}-popup`, label, content, open, focus, onOpen,
   rows = [], index = 0, keyboard = false, onKeyDown, messages = [], edge = false, compact = false }) {
@@ -10,7 +10,7 @@ export function choiceDropdown(t, { id, popupId = `${id}-popup`, label, content,
     .when(edge, el => el.mr(-PILL.inset))
     // Native Popover opens on its wrapper's left mouse-down; let that press bubble.
     .on_mouse_down('right', (_e, cx) => cx.stop_propagation());
-  const menu = menuSurface(t).min_w(180).max_w(360).max_h(280).flex().flex_col().overflow_y_scroll().track_focus(focus)
+  const menu = menuWidth(menuSurface(t)).max_h(280).flex().flex_col().overflow_y_scroll().track_focus(focus)
     .on_key_down(onKeyDown)
     .children(messages.map(message => div().px(8).py(6).text_color(t.muted).child(message)))
     .children(rows.map((row, at) => menuRow(t, { ...row, highlighted: keyboard && at === index,

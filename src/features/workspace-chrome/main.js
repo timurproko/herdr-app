@@ -1,7 +1,7 @@
 // Custom skin: presentation-only clone of Herdr App 0.1.13's workspace-chrome.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { U, TRAILING, trailingInset, slot, interactionFill, menuSurface, menuItemChrome, menuFootprint } from "./ui.js";
+import { U, TRAILING, trailingInset, slot, interactionFill, menuSurface, menuItemChrome, menuFootprint, menuRow, menuPopover, MENU } from "./ui.js";
 import { openSettings } from './settings-dialog.js';
 import { FOOTER_ITEMS, footerItems, footerVisible, moveFooter } from './sidebar-footer.js';
 import { enterCustom } from "./look.js";
@@ -11,7 +11,7 @@ import { pluginEvent } from './plugins.js';
 import { reorder, groupedInsertion } from './reorder.js';
 import { initCustomizationUpdates, customizationUpdateAvailable, observeCustomizationUpdates, invalidateCustomizationUpdates } from './customization-updates.js';
 import { refreshPluginUpdates, pluginUpdateAvailable } from './plugins-updates.js';
-import { theme, run, props, window, shared, setShared, updates, layout, openOverlay, closeOverlay } from "./host.js";
+import { theme, run, props, window, shared, setShared, updates, layout, openOverlay, closeOverlay, settings } from "./host.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -20,6 +20,32 @@ function find(node, id) {
     if (found) return found;
   }
   return null;
+}
+
+// The collapsed rail's footer shortcuts: the shared anchored menu, opened beside the rail.
+// Rows run the same footer actions as the expanded footer; pointer hover and keyboard
+// targets use the shared row chrome, and the Settings update dot stays a marker.
+class RailFooterMenu {
+  init({ choose, updateDot }, cx) { this.choose = choose; this.updateDot = updateDot; this.at = -1; this.keyboard = false; this.handle = cx.focus_handle(); this.handle.focus(); }
+  render() {
+    const t = theme(), items = footerItems();
+    const pick = (item, cx) => { this.onDismiss?.(cx); this.choose(item.id); };
+    return menuSurface(t, v_flex()).id('sidebar-rail-footer-menu').track_focus(this.handle).text_color(t.foreground)
+      .on_key_down((e, cx) => {
+        if (e.key === 'escape') this.onDismiss?.(cx);
+        else if (e.key === 'down' || e.key === 'up') {
+          this.at = this.at < 0 ? (e.key === 'down' ? 0 : items.length - 1) : (this.at + (e.key === 'down' ? 1 : -1) + items.length) % items.length;
+          this.keyboard = true; cx.notify();
+        } else if ((e.key === 'enter' || e.key === 'space') && items[this.at]) pick(items[this.at], cx);
+        else return;
+        cx.stop_propagation();
+      })
+      .children(items.map((item, index) => menuRow(t, { id: `rail-footer-${item.id}`, icon: item.icon, label: item.label,
+        highlighted: this.keyboard && this.at === index, pointer: !this.keyboard,
+        trailing: item.id === 'settings' && this.updateDot() ? div().size(6).flex_none().rounded_full().bg(t.accent) : null,
+        onHover: (over, cx) => { if (over && this.keyboard) { this.keyboard = false; this.at = -1; cx.notify(); } },
+        onClick: (_e, cx) => pick(item, cx) })));
+  }
 }
 
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
@@ -94,7 +120,7 @@ export default class WorkspaceChrome extends View {
   get drag() { return reorder(this, 'icons'); }
   openFooterMenu() {
     this.drag.reset();
-    openOverlay({ mod: 'custom-workspace-chrome', kind: 'popup', frame: 'none', width: 200,
+    openOverlay({ mod: 'custom-workspace-chrome', kind: 'popup', frame: 'none', width: MENU.minWidth,
       height: menuFootprint(1), props: { footerMenu: true } });
   }
   openFooter(id) {
@@ -169,17 +195,22 @@ export default class WorkspaceChrome extends View {
     const t = theme();
     const collapsed = narrow();
     if (props()?.footer) {
+      const updateDot = () => footerVisible('settings') && Boolean(updates().app.ready || customizationUpdateAvailable() || pluginUpdateAvailable());
       if (collapsed) return this.footerSurface(t).justify_center()
-        .when(FOOTER_ITEMS.some(item => footerVisible(item.id)), el => el.child(this.button("footer-menu", svg("mods/custom-workspace-chrome/more.svg").size(U.smallIcon),
-          () => openOverlay({ mod: "custom-menu", kind: "popup", frame: "none", width: 200, height: menuFootprint(footerItems().length), props: { tab: "footer" } }))
-          .relative().when(footerVisible('settings') && Boolean(updates().app.ready || customizationUpdateAvailable() || pluginUpdateAvailable()), el => el.child(div().absolute().top(2).right(2).size(6).rounded_full().bg(t.accent)))));
+        .when(FOOTER_ITEMS.some(item => footerVisible(item.id)), el => el.child(menuPopover(t, { id:'footer-menu', owner:this, key:footerItems().map(item => item.id).join(','),
+          trigger: div().id('footer-menu').size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).text_color(t.muted)
+            .role('button').accessibility_label('Sidebar shortcuts').cursor_pointer().hover(s => s.bg(interactionFill(t)).text_color(t.foreground))
+            .child(svg("mods/custom-workspace-chrome/more.svg").size(U.smallIcon)).relative()
+            .when(updateDot(), el => el.child(div().absolute().top(2).right(2).size(6).rounded_full().bg(t.accent))),
+          create: () => new RailFooterMenu(), props: { choose: id => this.openFooter(id), updateDot },
+          height: menuFootprint(footerItems().length), zoom: settings().zoom, openFill: interactionFill(t), beside: { width: U.control, height: U.control } })));
       return this.footerSurface(t)
         .child(this.footerGroup('left', t))
         .child(div().flex_1())
         .child(this.footerGroup('right', t));
     }
-    return h_flex().size_full().bg(t.chrome).pl(collapsed ? 0 : 16).pr(trailingInset(U.control)).gap(TRAILING.gap).items_center().text_size(U.font)
-      .when(collapsed, el => el.justify_end())
+    return h_flex().size_full().bg(t.chrome).pl(collapsed ? 0 : 16).pr(collapsed ? 0 : trailingInset(U.control)).gap(TRAILING.gap).items_center().text_size(U.font)
+      .when(collapsed, el => el.justify_center())
       .when(window()?.platform === "macos" && !window()?.fullscreen && !collapsed, el => el.pl(76))
       .when(!collapsed, el => el.child(h_flex().flex_1().gap(8).items_center().child(image("frame/welcome/herdr.png").size(20).rounded(5)).child(div().font_medium().text_color(t.foreground).child("Herdr"))))
       .when(!collapsed, el => el.child(this.button("search", svg("mods/custom-workspace-chrome/search.svg").size(U.icon), () => run("mod.open", { name: "custom-picker" }))))

@@ -1,7 +1,7 @@
 // Custom skin: presentation-only clone of Herdr App 0.1.13's tabs.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { U, trailingInset, slot, itemHover, interactionFill, subtleActionFill, iconButton, spinner, inlineRename, INLINE_RENAME, menuPopover } from "./ui.js";
+import { U, MENU, trailingInset, slot, itemHover, interactionFill, subtleActionFill, iconButton, spinner, inlineRename, INLINE_RENAME, menuPopover } from "./ui.js";
 import { spaces, panes, run, openOverlay, theme, window, layout, settings } from "./host.js";
 import NewMenu from './new-tab-menu.js';
 import { fileIconAsset } from './file-icons.js';
@@ -102,7 +102,7 @@ export default class Tabs extends View {
         })
         .on_mouse_move((e, cx) => drag.over(e, insertionSlot(e, i), cx))
         .on_mouse_up("left", (_e, cx) => { cx.stop_propagation(); this.finishDrag(space, cx, c.id); })
-        .on_mouse_down("right", drag.guard((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "custom-menu", kind: "popup", frame: "none", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); }))
+        .on_mouse_down("right", drag.guard((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "custom-menu", kind: "popup", frame: "none", width: MENU.minWidth, props: { tab: "tab", target: { id: c.id, space: space.id } } }); }))
         .when(drag.active && insertionIndex(shown.findIndex(t => t.id === drag.current?.id), drag.target, shown.length) !== null
           && (drag.target === i || (i === shown.length - 1 && drag.target === shown.length)), el => el.child(
             drag.marker('tab-drop-indicator', t.accent, {edge: drag.target === i ? 'before' : 'after'})))
@@ -151,9 +151,9 @@ export default class Tabs extends View {
       {release: (_id, cx) => this.finishDrag(space, cx)})
       .on_scroll_wheel(drag.guard(e => { if (Math.abs(e.delta.y) >= 1) run(e.delta.y > 0 ? "tab.prev" : "tab.next"); }))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(4).overflow_x_scrollbar().children(shown.map(item))
-        .child(menuPopover(t,{id:'tab-new',owner:this,key:space?.id??'empty',enabled:!drag.active,create:()=>new NewMenu(),width:250,height:512,zoom:settings().zoom,onMove:(e,cx)=>drag.over(e,shown.length,cx),
-          trigger:div().id('tab-new').size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
-            .role('button').accessibility_label('New tab').text_color(t.muted).cursor_pointer().hover(s=>s.bg(t.hover))
+        .child(menuPopover(t,{id:'tab-new',owner:this,key:space?.id??'empty',enabled:!drag.active,create:()=>new NewMenu(),height:512,zoom:settings().zoom,onMove:(e,cx)=>drag.over(e,shown.length,cx),
+          trigger:drag.control(div().id('tab-new').size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+            .role('button').accessibility_label('New tab').text_color(t.muted),{hover:s=>s.bg(t.hover),cursor:true})
             .child(svg('mods/custom-workspace-chrome/plus.svg').size(U.smallIcon))})))
       .when(Boolean(drag.view && dragged), el => el.child(drag.preview('tab-drag', t, {
         icon: dragFile ? slot(image(fileIconAsset(dragged.name)).size(U.icon)).text_size(U.font) : programIcon(dragProgram,t.foreground), label: dragLabel})))
