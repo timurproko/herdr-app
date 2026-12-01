@@ -125,9 +125,16 @@ check, captured context, fix callback, settling recheck and update-action owners
 Settings Updates renders one **herdr-plugins** row directly after **herdr-custom**,
 using the same row and check-action slot, without a Plugins heading or machine block.
 A complete successful discovery supplies the local checked-at time and **Check now**;
-confirmed availability names plugins/machines and offers **Update**. Checks, progress,
-results and named failures share that row's bounded two-line status. Unknown or failed
-checks cannot renew successful check time or confirm currency. Check tickets
+confirmed availability says **Update available.** and offers **Update**. Progress
+says **Updating.** and genuine check/update failures or unknown outcomes use plain
+short sentences. No per-plugin or machine remarks appear in that row. Positively
+identified not-installed/not-set-up providers are ordinary non-pending states,
+including an all-absent discovery; they add no warning, action change or dot.
+Unknown failures cannot confirm currency or be inferred to mean missing setup.
+Settings entry, page navigation and machine selection only display cached update
+facts, with an enabled Check now when idle (Not checked without a result).
+Discovery remains owned by the existing mounted-chrome background schedule and
+explicit Check now, with captured local/connected-machine routes. Check tickets
 reject older result publications across entrypoints; expired 90-second discovery
 leases release row actions and reject late replies. The existing Settings feedback
 cadence redraws expiry even when the initiating owner is gone, without another timer. Runtime availability, read tickets,

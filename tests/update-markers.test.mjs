@@ -28,11 +28,11 @@ const subscription = await loadMod({host:{shared:key=>store.get(key),checking:()
 let rendering = false;
 const duringRender = fn => { const before=rendering; rendering=true; try{return fn();}finally{rendering=before;} };
 let width = 248, nativeReady = false, coreReady = false, managed = false, failExec = false, transport = null;
-let nativeStatus = {}, pluginPending = false;
+let nativeStatus = {}, pluginPending = false, pluginMissing = null, pluginPeers = [];
 const pluginReads = [], pluginWrites = [], nativeCommands = [];
 let pluginHold = null;
 const updatePlugin = { id: 'probe', name: 'Probe', prerequisites: [{ id: 'tool', updates: true,
-  check: async cx => { pluginReads.push(cx.machine); if (pluginHold) await pluginHold; return { update: pluginPending, status: 'ready', fix: { run: async () => pluginWrites.push('update') } }; },
+  check: async cx => { pluginReads.push(cx.machine); if (pluginHold) await pluginHold; return { update: pluginMissing ? false : pluginPending, status: pluginMissing ? 'missing' : 'ready', ...(pluginMissing === 'runtime' ? { problem: 'RUNTIME_MISSING' } : {}), fix: { run: async () => pluginWrites.push('update') } }; },
 }] };
 let clock = Date.now();
 class Clock extends Date { static now() { return clock; } }
@@ -72,8 +72,8 @@ async function mount(kind, props) {
       for (const root of copies) refreshes.add(root);
     },
     exec: async (_command, args) => { assert.equal(rendering,false,'No worker request during render'); const request = JSON.parse(args[1]); calls.push({ kind, ...request }); if (failExec) throw Error('fixture transport unavailable'); return transport ? transport(request) : { code: 0, stdout: JSON.stringify(next) }; },
-    keys: () => [], spaces: () => [], terminals: () => [], panes: () => [], agents: () => [], machines: () => [],
-    hc: async () => ({ code: 0, stdout: '{"machines":[]}' }),
+    keys: () => [], spaces: () => [], terminals: () => [], panes: () => [], agents: () => [], machines: () => clone(pluginPeers),
+    hc: async () => ({ code: 0, stdout: JSON.stringify({ machines: pluginPeers.map(m => ({ name: m.name, state: 'connected' })) }) }),
     readTextFile: async () => null,
     run: command => nativeCommands.push(command), openOverlay: spec => { copy.openings.push(clone(spec)); return 'o1'; },
     closeOverlay: id => calls.push({ kind, action: 'closeOverlay', id }),
@@ -82,10 +82,12 @@ async function mount(kind, props) {
     Input: {}, InputState: { new: () => ({ on() {}, value: () => '' }) }, Popover: {}, Scrollbar: { vertical: element }, ScrollHandle: { new: () => ({ scroll_to_item() {} }) },
     Popup: { new: (id, trigger) => element().id(id).child(trigger) } };
   const values = { liveTheme: host.theme, pluginIsEnabled: () => true, pluginTextOpen: () => false,
+    cachedProfiles: () => [], composeProfiles: () => [],
+    machinePicker: (_theme, options) => element().id(options.id).pickerOptions(options),
     PLUGINS: [updatePlugin], pluginEnabled: () => true, pluginSetting: () => null, pluginContext: () => ({ setting: () => null }),
     checkPlugin: async (plugin, context) => Promise.all(plugin.prerequisites.map(async pre => ({ ...pre, ...await pre.check(context) }))),
     pluginEvent(name,context){if(name==='updates.watch')subscription.watchUpdates({...context,enabled:true,setting:()=> 'https://relay.test'});},
-    M: { bodyInset: 16 }, sectionRow: (_t, el) => el, sectionStack: (_t, el) => el, divider: () => element(), dividerHeight: () => 1 };
+    M: { bodyInset: 16 }, sectionRow: (_t, el) => el, sectionStack: (_t, el) => el, modalFooter: (_t, el) => el, divider: () => element(), dividerHeight: () => 1 };
   function source(name, file) {
     const text = read(file);
     for (const match of text.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
@@ -131,6 +133,61 @@ async function settle() {
     for (const copy of dirty) copy.render();
   }
 }
+// Opening/reopening/navigation/selection must only read cached plugin facts,
+// including a cache older than the discovery deadline. Chrome is not mounted yet.
+pluginPeers = [{ name: 'pc2', layout: 'ready' }];
+const pluginsKey = 'custom.plugin-updates';
+const cachedPlugins = { nextCheck: clock - 1, check: { known: true, checked: clock - 3600000, machines: [null, 'pc2'] },
+  rows: [null, 'pc2'].map(machine => ({ name: 'Probe', machine, known: true, pending: false, absent: true })) };
+store.set(pluginsKey, cachedPlugins);
+const cachedDate = new Date(cachedPlugins.check.checked), cachedTime = `${String(cachedDate.getHours()).padStart(2, '0')}:${String(cachedDate.getMinutes()).padStart(2, '0')}`;
+const pluginRowText = copy => {
+  const row = nodes(copy.tree).find(node => node.attrs.id?.[0]?.startsWith('st-row-herdr-plugins'));
+  return nodes(row?.kids[0]?.kids[1]).flatMap(node => node.kids).filter(value => typeof value === 'string').join(' ');
+};
+for (const machine of [null, 'pc2', null]) {
+  const opened = await mount('settings', { overlay: 'o1', section: 'updates', usageMachine: machine }); await settle();
+  assert.equal(opened.view.settingsMachine, machine);
+  assert.equal(pluginRowText(opened), `Up to date. Checked at ${cachedTime}.`);
+  assert.ok(find(opened.tree, 'st-update-plugins').kids.includes('Check now'));
+  assert.equal(find(opened.tree, 'st-update-plugins').attrs.disabled[0], false);
+  find(opened.tree, 'st-s-privacy').attrs.on_click[0]({}, opened.cx); await settle();
+  // Exercise the real Settings selector handler (only its visual shell is stubbed).
+  opened.view.selectSection('core');
+  opened.view.machinePicker(theme).attrs.pickerOptions[0].onSelect(machine === null ? 'pc2' : null, opened.cx);
+  await settle();
+  find(opened.tree, 'st-s-updates').attrs.on_click[0]({}, opened.cx); await settle();
+  assert.equal(find(opened.tree, 'st-update-plugins').attrs.disabled[0], false);
+  assert.equal(pluginRowText(opened), `Up to date. Checked at ${cachedTime}.`);
+  assert.equal(pluginReads.length, 0, 'open/reopen/page entry and selector changes cannot start discovery');
+  assert.equal(JSON.stringify(store.get(pluginsKey)), JSON.stringify(cachedPlugins), 'entry preserves exact local/remote cached facts');
+  retire(opened);
+}
+const entryClock = clock;
+for (const [snapshot, description, label] of [
+  [{}, 'Not checked.', 'Check now'],
+  [{ check: { error: 'old diagnostic' } }, 'Check failed. Try again.', 'Check now'],
+  [{ ...cachedPlugins, scan: { token: 'background-owner', expires: clock + 90000 } }, `Up to date. Checked at ${cachedTime}.`, 'Checking…'],
+]) {
+  store.set(pluginsKey, snapshot);
+  const opened = await mount('settings', { overlay: 'o1', section: 'updates' }); await settle();
+  assert.equal(pluginRowText(opened), description);
+  assert.ok(find(opened.tree, 'st-update-plugins').kids.includes(label));
+  assert.equal(find(opened.tree, 'st-update-plugins').attrs.disabled[0], label === 'Checking…');
+  find(opened.tree, 'st-s-privacy').attrs.on_click[0]({}, opened.cx); await settle();
+  find(opened.tree, 'st-s-updates').attrs.on_click[0]({}, opened.cx); await settle();
+  assert.equal(JSON.stringify(store.get(pluginsKey)), JSON.stringify(snapshot), 'navigation does not replace or cancel another owner scan');
+  if (snapshot.scan) {
+    clock = snapshot.scan.expires; opened.render();
+    assert.ok(find(opened.tree, 'st-update-plugins').kids.includes('Check now'));
+    assert.equal(find(opened.tree, 'st-update-plugins').attrs.disabled[0], false);
+    assert.equal(pluginRowText(opened), 'Check failed. Try again.');
+  }
+  assert.equal(pluginReads.length, 0, 'empty/failed/active/expired entry never starts discovery');
+  retire(opened);
+}
+clock = entryClock; store.set(pluginsKey, cachedPlugins);
+pluginPeers = [];
 const openingA = 'settings-first-opening-123456789';
 const settings = await mount('settings', { overlay: 'o1', section: 'look', settingsOpening: openingA });
 assert.equal(settings.view.section, 'look');
@@ -223,10 +280,12 @@ assert.deepEqual(captureUpdateRows().slice(0, 2).map(row => row.description), co
 const pluginDescription = captureUpdateRows()[3].description;
 let releasePlugin; pluginHold = new Promise(resolve => { releasePlugin = resolve; });
 const pluginsButton = find(settings.tree, 'st-update-plugins');
+const beforeManualPlugin = pluginReads.length;
 pluginsButton.attrs.on_click[0]({}, settings.cx); pluginsButton.attrs.on_click[0]({}, settings.cx);
 settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('Checking…'));
 assert.equal(captureUpdateRows()[3].description, pluginDescription);
 clock += 6000; releasePlugin(); pluginHold = null; await settle();
+assert.equal(pluginReads.length, beforeManualPlugin + 1, 'the real explicit button starts exactly one fresh local discovery despite duplicate clicks');
 assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('✓ Up to date'));
 const pluginCompletedDescription = captureUpdateRows()[3].description;
 clock += 2999; settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('✓ Up to date'));
@@ -286,10 +345,26 @@ for (const native of [false, true]) for (const custom of [false, true]) for (con
   assert.equal(find(body, 'st-plugin-updates'), undefined, 'Plugins never adds a separate block');
   assert.equal(body.kids.at(-2).attrs.id[0], `st-row-herdr-plugins ${next.revision.slice(0, 7)}`);
   assert.ok(find(body, 'st-update-plugins').kids.includes(pending ? 'Update' : 'Check now'));
-  if (pending) assert.ok(captureUpdateRows()[3].description.includes('Update available: Probe on This computer.'));
+  if (pending) assert.equal(captureUpdateRows()[3].description, 'Update available.');
   if (pending && !native && !custom) assert.deepEqual(markers().map(signature), customSignatures, 'plugin-only markers reuse exact native styling');
 }
-pluginPending = false; settings.pluginApi.refreshPluginUpdates(settings.view, settings.cx, { force: true }); await settle();
+// Ordinary missing setup on any connected machine contributes no attention by itself.
+pluginPending = false; pluginPeers = [{ name: 'pc2', layout: 'ready' }];
+for (const missing of ['tool', 'runtime']) for (const native of [false, true]) for (const custom of [false, true]) {
+  pluginMissing = missing; nativeReady = native;
+  next = { ...next, check: { checked: 3500, available: custom } };
+  settings.api.refreshCustomizationUpdates(settings.view, settings.cx);
+  settings.pluginApi.refreshPluginUpdates(settings.view, settings.cx, { force: true }); await settle();
+  assert.deepEqual(markers().map(Boolean), Array(4).fill(native || custom), 'absence never lights a marker or erases independent readiness');
+  const date = new Date(clock), time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  assert.equal(captureUpdateRows()[3].description, `Up to date. Checked at ${time}.`);
+  const button = find(settings.tree, 'st-update-plugins');
+  assert.ok(button.kids.includes('Check now')); assert.equal(button.attrs.disabled[0], false, 'ordinary absence keeps the action enabled');
+  assert.equal(settings.pluginApi.pluginUpdateAvailable(), false);
+}
+assert.ok(pluginReads.includes('pc2'), 'remote ordinary absence is checked on its captured machine');
+pluginMissing = null; pluginPeers = [];
+settings.pluginApi.refreshPluginUpdates(settings.view, settings.cx, { force: true }); await settle();
 assert.ok(pluginReads.length > 0); assert.equal(pluginWrites.length, 0, 'availability never updates a plugin');
 nativeReady = false; coreReady = true;
 next = { ...next, check: { checked: 4000, available: false } };

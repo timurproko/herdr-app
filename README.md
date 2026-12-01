@@ -1911,18 +1911,23 @@ use the same explicit-check feedback: a successful no-update completion shows
 completion, not at the click; background, failed and obsolete checks never arm it.
 Native Herdr/Core checks still share their native command and hourly schedule.
 A successful check with nothing pending shows **Up to date. Checked at
-HH:MM.** and **Check now**. If an optional provider cannot be probed, the row
-keeps the checked providers' results and quietly names **Could not check** plus
-the provider and machine; that provider is not claimed current. Only an inventory
-failure or no usable provider results shows **Check failed. Try again.** Unknown
-providers never acquire a successful check result. Confirmed updates name the plugins and machines in a concise status
-and offer **Update**. That action applies the existing plugin actions sequentially:
-this computer first, then connected peers in the all-machine inventory order.
-Progress, named machine failures and results stay in that row, not a separate
-Plugins section; a failure does not stop other machines. The existing Settings/Updates
-dots are unchanged. Checks are read-only, including **Check now**, mounted update-check
-opportunities and entering Updates; they neither install missing tools nor change
-the Plugins machine selection. An abandoned discovery scan stops disabling the row
+HH:MM.** and **Check now**, with no per-plugin remarks. A plugin that is not
+installed or not set up is an ordinary state: it adds no note, warning, action
+change or notification dot, even when every provider is absent. Real check
+failures show **Check failed. Try again.** without plugin/machine details or raw
+errors. Unknown failures are not inferred to mean missing installation. Confirmed
+updates show **Update available.** and offer **Update**. That action applies the
+existing plugin actions sequentially: this computer first, then connected peers in
+the all-machine inventory order. Progress says **Updating.**; real update failures
+and unknown outcomes retain plain failure wording. A failure does not stop other
+machines, and no separate Plugins section or diagnostic control is added. The existing Settings/Updates
+dots are unchanged. Read-only discovery runs from the existing mounted-chrome
+background schedule or explicit **Check now**, never from opening Settings,
+entering Updates or changing the machine selector. Entry immediately shows the
+last cached result and enabled **Check now**, unless a real operation or brief
+explicit-check confirmation is active. Before any result, it shows **Not checked.**
+and **Check now**. Discovery neither installs missing tools nor changes the
+Plugins machine selection. An abandoned discovery scan stops disabling the row
 when its 90-second lease expires. A timed-out submitted update is never automatically
 replayed: check that machine's actual tool state before retrying. Existing Plugins
 requirement Update buttons remain available and use the same action path.

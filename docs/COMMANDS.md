@@ -349,24 +349,29 @@ uncertain remote request.
 **Settings → Updates → herdr-plugins** is the fourth row in the Herdr list,
 directly below **herdr-custom**, not a separate Plugins section. A complete
 successful check shows **Up to date. Checked at HH:MM.** with **Check now**. Pending
-updates name their plugins and machines and offer **Update**, invoking the same
+updates show **Update available.** and offer **Update**, invoking the same
 plugin-declared actions as the individual Plugins requirement rows: this computer
 first, then connected peers in `hc machine ls --json` inventory order, sequentially.
-Progress, completion and named machine failures stay in that row's status; a failure
-does not prevent other machines from being attempted. No missing tools are installed
-by this shortcut. An expired 90-second discovery lease cannot strand its actions.
-Failed checks name only the provider and machine, such as **Could not check Crew
-on This computer.**, never a host exception or command diagnostic. A positively
-identified missing Trello runtime from a successful target-bound probe says
-**Trello is not set up on pc2.** An unknown, SSH, permission or identity failure
-remains **Could not check Trello on pc2.** A missing desktop payload can fail before
-SSH starts; its unbound runtime error does not prove pc2 lacks Trello and preserves
-pc2's earlier verified update and uncertain-write evidence.
-Failed update actions and unknown outcomes use the same quiet named wording.
+Progress says **Updating.**; a failure does not prevent other machines from being
+attempted. No missing tools are installed by this shortcut. An expired 90-second
+discovery lease cannot strand its actions. A positively identified not-installed
+or not-set-up provider is ordinary and adds no remark, warning, action change or
+dot. Completed checks with only current or absent providers show exactly the plain
+checked-at line above. Real check failures show **Check failed. Try again.**;
+update failures show **Update failed. Try again.** and uncertain outcomes show
+**Update outcome unknown.** No provider/machine prose, host exception or command
+diagnostic is appended. A missing desktop payload can fail before SSH starts;
+its unbound runtime error does not prove pc2 lacks Trello and preserves pc2's
+earlier verified update and uncertain-write evidence.
 
 Pending connected-machine plugin updates contribute to the existing Settings and
-Updates dots. Checks are read-only and share bounded Settings execution admission;
-entering Updates refreshes them without changing saved plugin machine preferences.
+Updates dots. Checks are read-only and share bounded Settings execution admission.
+The existing mounted-chrome background schedule and explicit **Check now** start
+discovery; opening Settings, entering Updates and changing machines do not. Entry
+immediately shows cached results with **Check now** enabled unless an actual check,
+update or brief explicit-check confirmation is active. Without a result it shows
+**Not checked.** with **Check now**. Discovery retains captured per-machine routes
+without changing saved plugin machine preferences.
 Unknown checks retain confirmed pending evidence; offline peers do not light the dots.
 **Update** means at least one connected target has a verified available update,
 possibly retained from an earlier successful check. A failed or unknown first check,
