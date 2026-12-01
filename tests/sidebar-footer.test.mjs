@@ -20,20 +20,20 @@ function element(asset) {
 function find(node, id) {
   if (!node || typeof node !== 'object') return null;
   if (node.attrs?.id?.[0] === id) return node;
-  return node.kids?.map(child => find(child, id)).find(Boolean);
+  return [...(node.kids ?? []), ...(node.attrs?.trigger ?? []), ...(node.attrs?.content ?? [])].map(child => find(child, id)).find(Boolean);
 }
 const state = new Map(), calls = [], context = vm.createContext({});
 let props = { footer: true }, width = 248, boot = 0, platform = 'windows', nativeReady = true, customReady = false;
 const host = {
   props: () => props, theme: () => ({}), layout: () => ({ id: 'sidebar', size: { px: width } }),
-  window: () => ({ platform }), updates: () => ({ app: { ready: nativeReady } }),
+  window: () => ({ platform }), settings: () => ({ zoom: 1 }), updates: () => ({ app: { ready: nativeReady } }),
   shared: key => state.get(key), setShared: (key, value) => state.set(key, structuredClone(value)),
   run: (...args) => calls.push(args), openOverlay: spec => calls.push(spec), closeOverlay: id => calls.push(['close', id]),
 };
 const exports = {
   './host.js': host,
   'gpui-kit': { View: class {}, div: element, svg: element, image: element },
-  'gpui-base': { h_flex: element, v_flex: element, Popover: {}, Input: {}, Popup: { new: (id, trigger) => element().id(id).child(trigger) }, ScrollHandle:{new:()=>({scroll_to_item(){}})} },
+  'gpui-base': { h_flex: element, v_flex: element, Popover: { new: () => element() }, Input: {}, Popup: { new: (id, trigger) => element().id(id).child(trigger) }, ScrollHandle:{new:()=>({scroll_to_item(){}})} },
   './palette-startup.js': { initPalettePolicy() {} },
   './look.js': { enterCustom: () => boot++ }, './startup.js': { restoreFrames: () => boot++ },
   './sidebar-usage.js': { syncSidebarUsage: () => boot++ },
@@ -67,6 +67,24 @@ customReady = true;
 assert.equal(find(view.render(cx), 'settings').kids.length, 2, 'Confirmed Custom availability adds the same expanded dot');
 width = 44; assert.equal(find(view.render(cx), 'footer-menu').kids.length, 2, 'Custom availability also lights compact More');
 customReady = false; assert.equal(find(view.render(cx), 'footer-menu').kids.length, 1);
+{ // The collapsed rail's three dots: shared anchored toggle, opened beside the rail, content-sized.
+  const walkPopover = x => x && typeof x === 'object' ? (x.attrs?.on_open_change ? x : (x.kids ?? []).map(walkPopover).find(Boolean)) : null;
+  const popover = walkPopover(view.render(cx));
+  assert.ok(popover.attrs.on_open_change, 'Native Popover owns the click toggle');
+  assert.equal(find(view.render(cx), 'footer-menu').attrs.on_click, undefined, 'No competing trigger click handler');
+  popover.attrs.on_open_change[0](true, cx);
+  const open = view.render(cx), walk = walkPopover, pop = walk(open);
+  assert.equal(pop.attrs.open[0], true);
+  const surface = pop.attrs.content[0];
+  assert.equal(surface.attrs.left[0], 28 + 2, 'Beside the 28px trigger after the shared 2px gap');
+  assert.ok(Math.abs(surface.attrs.top[0]) === 28, 'Aligned with the trigger edge, never over it');
+  const sized = surface.kids[0];
+  assert.equal(sized.attrs.min_w[0], 180); assert.equal(sized.attrs.max_w[0], 360);
+  assert.equal(sized.attrs.w, undefined, 'No fixed menu width');
+  assert.ok(find(open, 'rail-footer-settings'), 'Rows reuse the footer actions');
+  pop.attrs.on_open_change[0](false, cx);
+  assert.equal(walk(view.render(cx)).attrs.open[0], false, 'Second click on the same three dots closes');
+}
 width = 248; nativeReady = true;
 const footer = find(view.render(cx), 'sidebar-footer-controls');
 footer.attrs.on_mouse_down[1]({}, cx);

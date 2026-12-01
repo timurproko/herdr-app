@@ -15,12 +15,13 @@ function element(asset) {
     return (...args) => {o.style[k] = args; return el;};
   }}); return el;
 }
-const nodes = el => el && typeof el === 'object' ? [el, ...el.kids.flatMap(nodes)] : [];
+// A native Popover's trigger and content are part of the tree (the + menu is one).
+const nodes = el => el && typeof el === 'object' ? [el, ...[...el.kids, ...(el.style.trigger ?? []), ...(el.style.content ?? [])].flatMap(nodes)] : [];
 const byId = (el,id) => nodes(el).find(n => n.style.id?.[0] === id);
 const context = vm.createContext({});
 const values = {
   'gpui-kit': {View: class {}, div: element, svg: element, image: element},
-  'gpui-base': {h_flex: element, v_flex: element, Popover: {}, Input: {}, Toggle: {new: id=>element().id(id)}, Popup: {new: (id, trigger) => element().id(id).child(trigger)}},
+  'gpui-base': {h_flex: element, v_flex: element, Popover: {new: id => element().id(id)}, Input: {}, Toggle: {new: id=>element().id(id)}, Popup: {new: (id, trigger) => element().id(id).child(trigger)}},
 };
 const cache = new Map();
 async function load(name) {
@@ -112,8 +113,10 @@ const space={id:'s',active:true,tabs:[{id:'a',name:'One',active:true},{id:'b',na
 const host = {spaces:()=>[space],panes:()=>space.tabs.map(tab=>({tab:tab.id,program:{shell:true}})),
   run:(...args)=>calls.push(args),openOverlay:s=>overlays.push(s),theme:()=>({...t,chrome:'#111111',muted:'#aaaaaa',dim:'#888888',selected:'#242424',hover:'#333333',surface:'#151515'}),
   window:()=>({platform:'windows'}),shared:()=>null,setShared(){},layout:()=>({id:'sidebar',size:{px:248}}),settings:()=>({zoom:2})};
+// The + menu's controller (src/features/new-menu/main.js, packaged as new-tab-menu.js): counts every open.
+const newMenus=[];class NewMenu{constructor(){newMenus.push(this);}init(){}render(){return element();}}
 Object.assign(values,{
-  './host.js':host,'./file-icons.js':{fileIconAsset:x=>x},'./program-icon.js':{programIcon:element},'./directory.js':{tabDirectory:()=>({cwd:'/fixture'})},
+  './host.js':host,'./new-tab-menu.js':{default:NewMenu},'./file-icons.js':{fileIconAsset:x=>x},'./program-icon.js':{programIcon:element},'./directory.js':{tabDirectory:()=>({cwd:'/fixture'})},
   './panel-state.js':{changePanel(){},syncPanelState(){},panelAvailable:()=>true,panelSnapshot:()=>({open:true}),panelTab:()=>null},
   './plugins.js':{sidebarPanels:()=>sidebarEntries},
   './space-creation.js':{startSpaceCreations(){}},'./profile-warm.js':{startProfileWarm(){}},'./profile-launches.js':{startProfileLaunches(){}},'./rename-keys.js':{startRenameKeys(){}},
@@ -121,21 +124,23 @@ Object.assign(values,{
   './close-space.js':{closeWithConfirmation:(...args)=>calls.push(args)},'./space-lifecycle.js':{startSpaceLifecycle(){},workTabs:s=>s.tabs},
 });
 const tabsMod=await load('./tabs.js');await tabsMod.evaluate();const tabs=new tabsMod.namespace.default();tabs.init({},cx);
-let tree=tabs.render(cx), oldPlus=byId(tree,'tab-new'), oldClose=byId(tree,'close-a');
+let tree=tabs.render(cx), oldClose=byId(tree,'close-a');
 byId(tree,'tab-a').events.on_mouse_down({...press,click_count:1},cx);
 byId(tree,'tab-b').events.on_mouse_move({...motion,local_position:{x:90,y:10},bounds:{width:100}},cx);
 tree.events.on_mouse_move(motion,cx);tree=tabs.render(cx);
 for(const id of ['tab-a','tab-b','tab-c','tab-new','close-a','panel-files']){
   const node=byId(tree,id);assert.ok(node,id);assert.equal(node.hoverStyle,undefined,`${id} has no hover style during a tab drag`);assert.equal(node.style.tooltip,undefined);
 }
-oldPlus.events.on_click({},cx);oldClose.events.on_click({},cx);assert.equal(overlays.length,0);assert.equal(calls.length,0,'New/close controls cannot act during a reorder');
+byId(tree,'tab-new-popup').events.on_open_change(true,cx);byId(tree,'tab-new').events.on_key_down({key:'enter'},cx);oldClose.events.on_click({},cx);
+assert.equal(newMenus.length,0);assert.equal(overlays.length,0);assert.equal(calls.length,0,'New/close controls cannot act during a reorder');
 assert.equal(byId(tree,'tab-a').style.opacity[0],0.45);assert.ok(byId(tree,'tab-drop-indicator'));assert.ok(byId(tree,'tab-drag-preview'));
 byId(tree,'tab-b').events.on_mouse_up({},cx);assert.equal(calls.at(-1)[0],'tab.move');assert.equal(calls.at(-1)[1].index,2);
 tree=tabs.render(cx);assert.ok(byId(tree,'tab-new').hoverStyle);assert.ok(byId(tree,'tab-b').style.tooltip,'Normal tooltips return');
+byId(tree,'tab-new-popup').events.on_open_change(true,cx);assert.equal(newMenus.length,1,'Outside a reorder, + opens New');byId(tree,'tab-new-popup').events.on_open_change(false,cx);
 byId(tree,'tab-a').events.on_mouse_down({...press,click_count:1},cx);
 byId(tree,'tab-new').events.on_mouse_move(motion,cx);tree.events.on_mouse_move(motion,cx);tree=tabs.render(cx);
 assert.equal(byId(tree,'tab-new').hoverStyle,undefined);tree.events.on_mouse_up({},cx);
-byId(tree,'tab-new').events.on_click({},cx);assert.equal(overlays.length,0,'Drop over + only reorders; it never opens New');
+byId(tree,'tab-new-popup').events.on_open_change(true,cx);assert.equal(newMenus.length,1,'Drop over + only reorders; it never opens New');assert.equal(overlays.length,0);
 assert.equal(calls.at(-1)[1].index,3);
 tree=tabs.render(cx);byId(tree,'tab-a').events.on_mouse_down({...press,click_count:1},cx);tree.events.on_mouse_move(motion,cx);
 const before=calls.length;tree.events.on_hover(false,cx);assert.ok(tabs.drag.leaving);assert.equal(calls.length,before,'Leaving cancels without a tab command');

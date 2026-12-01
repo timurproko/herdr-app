@@ -27,14 +27,14 @@ let execStub = async () => ({ code: 0, stdout: '{}' }), notifyStub = spec => { t
 const host = { exec: (...a) => execStub(...a), appHome: () => '/app', spaces: () => world, panes: () => paneList, agents: () => agentList, focused: () => focusState,
   run: (...args) => calls.push(args), openOverlay: spec => overlays.push(spec),
   props: () => p, closeOverlay: id => closed.push(id), theme: () => t, terminals:()=>[], hc:async()=>({code:0}),
-  shared: () => spacePrefs, setShared: (_key, value) => { spacePrefs = value; },
+  shared: () => spacePrefs, setShared: (_key, value) => { spacePrefs = value; }, settings: () => ({ zoom: 1 }),
   machines: () => [{ name: 'pc2', layout: 'ready' }], notify: spec => notifyStub(spec) };
 const context = vm.createContext({});
 const cache = new Map();
 async function load(name) {
   if (cache.has(name)) return cache.get(name);
   let mod;
-  const values = name === './directory.js' ? { rememberSpaceDirectory() {},paneDirectory:()=>({cwd:'/fixture',name:'fixture'}),spaceDirectory:()=>({cwd:'/fixture',name:'fixture'}) }
+  const values = name === './shell-switch.js' ? {ShellSwitch:class{}} : name === './directory.js' ? { rememberSpaceDirectory() {},paneDirectory:()=>({cwd:'/fixture',name:'fixture'}),spaceDirectory:()=>({cwd:'/fixture',name:'fixture'}) }
     : name === './program-icon.js' ? {programIcon:element} : name === './file-icons.js' ? {fileIconAsset:()=>''}
     : name === './file-header.js' ? {fileHeader:()=>'',requestFileReload(){},fileReloadPending:()=>false} : name === './host.js' ? host : name === 'gpui-kit' ? { View: class {}, div: element, svg: element, image: element }
     : name === 'gpui-base' ? { h_flex: element, v_flex: element, Popover: {}, Input: {} } : null;

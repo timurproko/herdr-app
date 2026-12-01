@@ -14,7 +14,7 @@ const target={terminal:'t1',on:null};account.opening=sessionAccount(target);acco
 const actual=render(()=>account.render(target,t,cx));
 const trigger=actual.attrs.trigger[0],menu=actual.attrs.content[0].kids[0];
 assert.equal(actual.attrs.anchor[0],'bottom_left');assert.equal(actual.attrs.overlay_closable[0],true);
-assert.equal(actual.attrs.content[0].kids.at(-1).attrs.h[0],4);
+assert.equal(actual.attrs.content[0].kids.at(-1).attrs.h[0],2,'Account picker uses the shared 2px trigger gap');
 assert.equal(trigger.attrs.gap[0],6);assert.equal(trigger.attrs.text_color[0],t.muted);assert.equal(trigger.attrs.px[0],6);assert.equal(trigger.attrs.ml[0],-6);assert.equal(trigger.attrs.mr[0],-6);
 assert.equal(trigger.kids.at(-1).attrs.size[0],12);assert.match(trigger.kids.at(-1).attrs.asset[0],/chevron-up.svg$/);assert.equal(trigger.kids.at(-1).attrs.text_color,undefined,'Chevron inherits muted trigger colour');
 assert.equal(trigger.mouse.left,undefined,'Native Popover receives left mouse-down');assert.equal(typeof trigger.mouse.right,'function');

@@ -6,7 +6,7 @@ const noop=()=>{},space={id:'s',active:true,tabs:[{id:'tab-with-dashes',name:'A 
 const drag={active:false,current:null,view:null,guard:fn=>fn,control:e=>e,item:e=>e,surface:e=>e,preview:()=>null};
 const {Tabs,R}=await loadMod({mod:'custom-tabs',host:{spaces:()=>[space],panes:()=>[],run:noop,openOverlay:noop,theme:()=>t,settings:()=>({zoom:1}),window:()=>({platform:'windows'}),layout:()=>({id:'root',children:[]})},modules:{
  'main.js':'src/features/tabs/main.js','ui.js':'src/ui/ui.js','gpui-kit':{View:class{},div:element,svg,image:element},'gpui-base':{h_flex:()=>element().flex(),Popover:{},Input:{new:()=>element()},Toggle:{new:()=>element()}},
- 'file-icons.js':{fileIconAsset:()=>''},'program-icon.js':{programIcon:()=>element().size(16)},'directory.js':{tabDirectory:()=>null},
+ 'new-tab-menu.js':{default:class{}},'file-icons.js':{fileIconAsset:()=>''},'program-icon.js':{programIcon:()=>element().size(16)},'directory.js':{tabDirectory:()=>null},
  'space-creation.js':{startSpaceCreations:noop},'profile-warm.js':{startProfileWarm:noop},'profile-launches.js':{startProfileLaunches:noop},
  'tab-rename.js':{tabTitle:tab=>tab.name,beginTabRename:noop,cancelTabRename:noop,saveTabRename:noop,syncTabRename:noop},'rename-keys.js':{startRenameKeys:noop},'close-space.js':{closeWithConfirmation:noop},'space-lifecycle.js':{startSpaceLifecycle:noop,workTabs:s=>s.tabs},'reorder.js':{reorder:()=>drag,insertionIndex:()=>null,insertionSlot:()=>null},'panel-toggle.js':'src/ui/panel-toggle.js','panel-state.js':{changePanel:noop,syncPanelState:noop,panelAvailable:()=>false,panelTab:()=>null,panelSnapshot:()=>null},'plugins.js':{sidebarPanels:()=>[]},
 },entry:'export {default as Tabs} from "./main.js";export {INLINE_RENAME as R} from "./ui.js";'});

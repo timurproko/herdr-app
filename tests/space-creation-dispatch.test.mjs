@@ -25,7 +25,7 @@ export async function fixture({machine=null,populated=false,topology=false,platf
    onRun?.(name,a,world);
   }};
  const defaults={...host,View:class{},div:element,svg:element,h_flex:element,v_flex:element,U:{row:28,control:28,insetControl:24},INLINE_RENAME:{actionGap:2},
-  slot:e=>element().child(e),reorder:()=>({active:false,guard:f=>f,control:e=>e}),iconButton:(_t,p)=>element().id(p.id).on_click(p.onClick),sidebarSectionHeader:(_t,p)=>element().id(p.id).children(p.children??[]),sidebarDisclosure:element,spaceDirectory:s=>({cwd:s.folder})};
+  slot:e=>element().child(e),railCentre:e=>e.w(28).self_center(),reorder:()=>({active:false,guard:f=>f,control:e=>e}),iconButton:(_t,p)=>element().id(p.id).on_click(p.onClick),sidebarSectionHeader:(_t,p)=>element().id(p.id).children(p.children??[]),sidebarDisclosure:element,spaceDirectory:s=>({cwd:s.folder})};
  const actual=new Set(['src/features/spaces/main.js','src/shared/space-actions.js','src/shared/space-creation-state.js','src/features/tabs/space-creation.js','src/features/tabs/rename-keys.js']);
  async function policy(){const storage=new Map(),context=vm.createContext({sessionStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},Date:class extends Date{static now(){return clock;}},Math,window:{refresh(){}}}),cache=new Map();
   async function load(file){if(cache.has(file))return cache.get(file);const source=fs.readFileSync(file,'utf8'),m=new vm.SourceTextModule(source,{context});cache.set(file,m);

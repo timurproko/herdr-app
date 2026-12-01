@@ -17,20 +17,45 @@ Handmade font, shell-detail, plugin checklist, folder and preview rows use share
 production render trees, not native input or pixels; the change's inventory tracks
 native proof separately.
 
-## Menu geometry
+## Menu geometry and the trigger pattern
 
-`ui.menuSurface` uses one balanced 4px inset on every side (`MENU`), and
-`ui.menuFootprint(rows,{headings,separators,gaps})` is the single numeric height
-for overlays that need one: both borders, both insets, 28px rows, 30px headings and
-9px separators. Panel Show (`PANEL_MENU_HEIGHT`, shared by the sidebar title),
-+ new-tab, footer, Files and PR context menus use it instead of local formulas.
-Search/folder/colour/font pickers keep their own composed `p(0)`/`p(12)` chrome.
-Targeted checks: `tests/choice-menu.test.mjs`, `tests/file-delete.test.mjs`,
+`ui.menuSurface` uses one balanced 4px inset on every side, and `ui.MENU` holds the
+only menu metrics: border, 30px heading, 9px separator, `minWidth` 180, `maxWidth` 360
+and the trigger-to-menu `gap` of 2px. `menuWidth(el)` applies the width range: a menu
+is content-sized from 180 up to 360 and carries no fixed width of its own.
+`menuFootprint(rows,{headings,separators,gaps})` is the single numeric overlay height
+(Panel Show, +, footer, Files and PR context menus).
+
+Every click-opened menu goes through `ui.dropdown` (native Popover), usually via
+`menuPopover`, `optionsPopover`, `choiceDropdown` or the Settings field pickers:
+the trigger keeps its own hover and stays filled while open; the menu opens below
+(above at the window edge, `dropdownPlacement`) after `MENU.gap`, never over the
+trigger; the same trigger closes it; outside click and Escape close it; the fill
+leaves with the menu. `beside` opens next to a collapsed-rail trigger (bottom-aligned
+near the window bottom). Right-click menus open at the pointer and have no trigger.
+Collapsed-rail items use `railCentre` so icons, badges and their fills share one axis.
+Search/folder/colour/font pickers keep their own composed chrome and widths.
+
+Targeted checks: `tests/choice-menu.test.mjs`, `tests/menu-popover.test.mjs`,
+`tests/sidebar-footer.test.mjs` (rail three-dots beside, toggle, content width),
+`tests/sidebar-compact-items.test.mjs` (rail axis), `tests/file-delete.test.mjs`,
 `tests/git-context-menu.test.mjs`, `tests/sidebar-plugins.test.mjs`,
-`tests/menu-popover.test.mjs` and, after `npm run build`, packaged
+`tests/usage-settings-layout.test.mjs` (page-level disclosure fill is the content
+column; cards keep the hanging fill) and, after `npm run build`, packaged
 `dist/mods/custom-new-menu/panel-switch.test.mjs` and `shell-switch.test.mjs`.
-`tests/header-trailing-column.test.mjs` fails independently of this change
-(its host stub lacks `knownAgents`); it is not a menu-geometry regression.
+
+Agents' former `.pt(U.gap)` section-top inset came from `12867b4` (the standalone
+import), not PR 151/152; it is removed so the Agents title shares Spaces' top spacing.
+
+Opt-in Windows native proof:
+`HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/menu-trigger-native.mjs --run --zoom 1|1.3 [--rail] --output <outside>`
+deploys the build into an isolated home with the production Custom layout (the
+terminal pane replaced by a static note, synthetic spaces/agents/+ catalog, no
+terminals or live reads). Win32 pointer/key messages addressed to the disposable PID
+open each icon/title/+ menu, measure trigger and menu bounds, assert no overlap and
+close by second click, outside click and Escape; the rail run also measures the
+rail's ink centres from the screenshot. Receipts record the executable hash, source
+head, logical gaps/widths and App/Core shutdown.
 
 ## Shared sidebar options
 

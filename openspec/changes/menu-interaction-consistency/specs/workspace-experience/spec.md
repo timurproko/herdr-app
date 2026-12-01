@@ -32,6 +32,11 @@ Every customization-owned click-triggered menu SHALL open beside its trigger wit
 - **THEN** its menu opens outside the trigger bounds with that trigger still visible and clickable
 - **AND** clicking the same trigger again closes it and it stays closed through subsequent repaint
 
+#### Scenario: Collapsed rail three-dots
+- **WHEN** the person clicks the collapsed sidebar's bottom three-dots
+- **THEN** its shortcuts menu opens beside the rail, bottom-aligned and flipped at window edges, leaving the three-dots and the icon above visible and clickable
+- **AND** clicking the same three-dots again closes it, and outside click or Escape closes it
+
 #### Scenario: Account and field triggers near an edge
 - **WHEN** an account, machine, plugin or other choice trigger opens near a window edge
 - **THEN** its popup stays inside the viewport above or below without covering the trigger
@@ -62,6 +67,26 @@ Plain action and choice menus SHALL have equal top and bottom padding and conten
 - **WHEN** a menu has long labels, many choices, search chrome or a footer
 - **THEN** it remains viewport-bounded with readable or scrollable content, balanced list padding and reachable final items
 - **AND** unchanged headings, separators, icons and search/selection controls preserve their baseline geometry except for documented corrections
+
+### Requirement: One trigger gap and shared menu width range
+Every click-opened menu SHALL sit the same shared distance from its trigger, defined once in the shared popover code. Menus SHALL be content-sized between one shared minimum and maximum width, with no menu carrying a larger fixed width of its own. Functional pickers with search, colour or folder chrome and pointer menus whose content needs more room MAY keep their documented widths.
+
+#### Scenario: Icon menus share their gap
+- **WHEN** the Spaces, Agents or Git three-dots, the collapsed rail three-dots, the + button, a panel title chevron or the account picker opens its menu
+- **THEN** each menu starts the same shared distance from its trigger edge
+- **AND** may overlap neighbouring icons but never its own trigger
+
+#### Scenario: Short menu width
+- **WHEN** a menu has only short rows, such as the collapsed rail's shortcuts
+- **THEN** it is exactly the shared minimum width, and longer content grows it up to the shared maximum
+
+### Requirement: Collapsed rail centre axis
+In the collapsed sidebar every item SHALL centre on the rail's vertical axis, together with its hover and selected fill: sidebar toggle, machine icons, new-space +, space and agent badges, the Agents three-dots, the usage icon and the bottom three-dots.
+
+#### Scenario: Collapsed rail at supported zoom
+- **WHEN** the sidebar is collapsed to its rail at 100% or 130% zoom
+- **THEN** every rail item's centre lies on the same vertical axis as the footer three-dots
+- **AND** collapsing or expanding changes no grouping, order or actions
 
 ### Requirement: Matched sidebar heading top spacing
 The expanded Agents heading SHALL have the same title-to-section-top inset as Spaces, measured from its own divider or top boundary. The three-dots trigger SHALL stay vertically centred with its title. Grouping, folding, trailing columns, compact-mode behavior and native selection SHALL remain unchanged.

@@ -923,8 +923,8 @@ for (const scenario of ['priority','grouped','rail','empty']) {
       const nativeShell=ui.dialogSurface(theme,element(),{nativeFrame:true});for(const style of ['border_1','rounded','shadow_lg','bg'])assert.equal(nativeShell.style[style],undefined,'Native-framed palette cannot paint a second shell');
       const upMenu=ui.dropdown('gap-up',element(),element(),{open:true,above:true,onOpen:noop});
       const downMenu=ui.dropdown('gap-down',element(),element(),{open:true,above:false,onOpen:noop});
-      assert.equal(upMenu.kids.at(-1).kids.at(-1).style.h[0],4,'Upward menu has only a 4px gap');
-      assert.equal(downMenu.kids.at(-1).style.pt[0],4,'Downward menu has the same gap');
+      assert.equal(upMenu.kids.at(-1).kids.at(-1).style.h[0],ui.MENU.gap,'Upward menu has only the shared trigger gap');assert.equal(ui.MENU.gap,2);
+      assert.equal(downMenu.kids.at(-1).style.pt[0],ui.MENU.gap,'Downward menu has the same gap');
       assert.equal(ui.hotkey('Ctrl+Shift+P'),'ctrl-shift-p');assert.equal(ui.hotkey('alt-t'),'alt-t');assert.equal(ui.hotkey('F2'),'f2');
       assert.equal(ui.dropdownPlacement({y:750,height:32},264,1032,1.3).above,true);assert.equal(ui.dropdownPlacement({y:200,height:32},264,1032,1.3).above,false);assertions++;
       const paintOwner={};const painted=refreshes;look.refreshLook(paintOwner,paintCx);look.refreshLook(paintOwner,paintCx);pending.at(-1)();assert.equal(cancelled,1);assert.equal(refreshes,painted+1);assertions++;
