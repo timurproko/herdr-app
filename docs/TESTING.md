@@ -47,6 +47,26 @@ failed.
 
 ## Git options and disclosure snapshots
 
+`node --experimental-vm-modules tests/git-options-identity.test.mjs` retains the
+real location adapter: coordinator frames omit the shell cwd, while event-time
+location includes it. It checks matching menu identities, opening and choosing,
+coordinator cwd independence, ordinary cwd protection and retired source guards.
+Constant-location render fixtures cannot reproduce this native failure.
+
+Opt-in Windows `tests/features/git-options-native.mjs --run --output <outside>`
+uses a verified release executable (`HERDR_APP_BIN`), rebuilt packages and an
+isolated app/Core home. Repeat with `--zoom 1.3`. Win32 pointer move/down/up events
+hit the actual ordinary/coordinator options trigger and menu rows. Assertions
+cover opening, one-shot Collapse all / Expand all with stable folds and rendered
+bodies, both checked coordinator scope choices with two versus four synthetic PRs,
+and hover-revealed Refresh accepting one click and starting reads in both views.
+`--baseline <before-commit>` asserts ordinary opening versus the dead coordinator
+menu and records its mismatched frame/live keys. Screenshots, logs, executable
+hashes and confirmed app/Core shutdown receipts stay outside the checkout. Only
+identity and transport are synthetic; no credentials, real terminals, live GitHub
+or installed-home deployment are used. This is native pointer/popup proof, not a
+claim about live remote delivery.
+
 `node tests/git-disclosure-snapshots.test.mjs` reproduces a storage-order reversal:
 an event saves Collapse all, then reconciliation observes pre-action frame bytes.
 The byte-only implementation fails immediately; revision ordering retains the choice
