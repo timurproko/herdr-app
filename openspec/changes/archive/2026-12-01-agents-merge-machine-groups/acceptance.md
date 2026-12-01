@@ -28,7 +28,7 @@ The maintainer integration decision accepts these scenarios:
     "A merged group sits at its earliest member's machine block and Spaces position, and one fold hides it on every machine.",
     "Priority grouping, pinned agents, row selection and the Spaces pane behave as before."
   ],
-  "archiveDigest": "95f837f0fb9a55ad4a6b7998fc18673b7640a47ffc4fe8bb732e1b7e7a36f55d",
+  "archiveDigest": "36223bbe7b4654d042e9dbbfd7cca642a5a80ef5954b018441202ce5f18c7070",
   "specDigest": "50473c15105b8d201750f95aff1cf6b6674913612b1b3d5e9cfe01a4bb883b85",
   "tasksDigest": "1a9b2af9e06e8b497617ff4fd5f73162ad94e0186b4866cb07b01676c20ddc2b",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
