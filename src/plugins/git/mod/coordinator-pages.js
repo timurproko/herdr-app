@@ -78,7 +78,7 @@ export class CoordinatorPages extends AggregatePulls {
   // An Open publication does not establish an unread Closed presentation.
   get hasPresentation(){const ready=this.presentedViews.get(this.view());return ready==='rows'||ready==='header'&&!this.waiting||!this.publicationPending&&!this.waiting;}
   foldedHeader(repo,state){const page=this.pages.get(repo)?.[state];return page?.keys===null&&page.count>0&&this.readToken(repo)===null;}
-  get waiting(){return [...this.pages].some(([repo,p])=>this.readToken(repo)!==null&&p[this.view()].keys===null&&!p[this.view()].error);}
+  get waiting(){return [...this.pages].some(([repo,p])=>this.readToken(repo)!==null&&p[this.view()].keys===null&&!p[this.view()].error&&p[this.view()].deferred?.kind!=='rate');}
   // The selected tab is known empty only when every repository's total is 0.
   get deferredUnknown(){return [...this.pages.values()].some(p=>p[this.view()].keys===null&&p[this.view()].count!==0);}
   get countsLoading(){return [...this.pages.values()].some(p=>p[this.view()].count===null);}
@@ -88,7 +88,7 @@ export class CoordinatorPages extends AggregatePulls {
   // tab (seeded task rows or last-good rows) until R's own read replaces them.
   pageKeys(repo,state){const keys=this.pages.get(repo)?.[state]?.keys;return keys??[...this.entries].filter(([,e])=>e.pr&&e.link.repo===repo&&stateOf(e.pr)===state).map(([key])=>key);}
   counts(){return Object.fromEntries(states.map(state=>[state,[...this.pages.values()].every(p=>p[state].count!==null)?[...this.pages.values()].reduce((sum,p)=>sum+p[state].count,0):null]));}
-  readNotice(repo,state){const page=this.pages.get(repo)?.[state];return page?.error?.message??(page?.deferred?readOutage({...page.deferred,since:Math.max(page.deferred.since,this.contextSince??0)}):null);}
+  readNotice(repo,state){const page=this.pages.get(repo)?.[state];return page?.error?.message??(page?.deferred?.kind==='rate'?'Could not read pull requests: GitHub rate limit exceeded':page?.deferred?readOutage({...page.deferred,since:Math.max(page.deferred.since,this.contextSince??0)}):null);}
   sectionEntries(){
     const entries=new Map();
     // Updating a Map's existing value does not update its insertion order.

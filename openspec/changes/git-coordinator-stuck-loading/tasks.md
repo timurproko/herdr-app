@@ -2,10 +2,10 @@
 
 ## 1. Upgrade-safe coordinator first-load admission
 
-- [ ] 1.1 Reproduce the supplied four-child/multi-repository coordinator topology in source and disposable native fixtures before changing runtime code; preserve a failing trace and screenshots outside the checkout identifying the first stalled gate.
-- [ ] 1.2 Generate actual pre-138 persisted disclosure bytes with that revision's writer and feed them through current restoration; add local/pc2 cases for absent/tasks/all scope, expanded/Collapse all/individual folds and both tabs, asserting failing before and correct admission/publication after.
-- [ ] 1.3 Fix the reproduced provider/admission/page/publication cause at its narrow owner while retaining warm facts, saved folds, source identity, pagination and concurrency; pass the focused migration regression and existing coordinator page-state/bootstrap tests.
-- [ ] 1.4 Document the observed sequence, exact affected revisions and synthetic/native boundaries in the task report and focused testing guidance; verify no ordinary empty-state, Agents or Spaces-nesting lines were changed without a demonstrated dependency.
+- [x] 1.1 Reproduce the supplied four-child/multi-repository coordinator topology in source and disposable native fixtures before changing runtime code; preserve a failing trace and screenshots outside the checkout identifying the first stalled gate.
+- [x] 1.2 Generate actual pre-138 persisted disclosure bytes with that revision's writer and feed them through current restoration; add local/pc2 cases for absent/tasks/all scope, expanded/Collapse all/individual folds and both tabs, asserting failing before and correct admission/publication after.
+- [x] 1.3 Fix the reproduced provider/admission/page/publication cause at its narrow owner while retaining warm facts, saved folds, source identity, pagination and concurrency; pass the focused migration regression and existing coordinator page-state/bootstrap tests.
+- [x] 1.4 Document the observed sequence, exact affected revisions and synthetic/native boundaries in the task report and focused testing guidance; verify no ordinary empty-state, Agents or Spaces-nesting lines were changed without a demonstrated dependency.
 
 ## 2. Bounded coordinator loading and truthful failure recovery
 

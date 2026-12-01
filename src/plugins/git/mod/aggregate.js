@@ -163,7 +163,7 @@ export class AggregatePulls {
   loading(repository) {return [...this.entries.values()].some(e=>e.link.repo===repository && this.readable(e) && this.unresolved(e) && !e.error?.message);}
   // A return reconciliation is live work unless every retained entry is deliberately deferred.
   get returningLive() {return Boolean(this.returning) && (!this.entries.size || [...this.entries.values()].some(e=>this.readable(e)));}
-  get waiting() {return this.returningLive || [...this.entries.values()].some(e=>this.readable(e) && this.unresolved(e) && !e.error?.message);}
+  get waiting() {return this.returningLive || [...this.entries.values()].some(e=>this.readable(e) && this.unresolved(e) && !e.error?.message && e.deferred?.kind!=='rate');}
   get published() {return this.publication.value;}
   set published(value) {this.publication.value=value;}
   get publicationPending() {return Boolean(this.context?.stale || this.returningLive || this.busy || this.dirty);}
@@ -198,10 +198,10 @@ export class AggregatePulls {
       // reads belong to the history notice, never to the live Open list.
       : state==='closed' || e.link.targets.some(t=>!t.historical && t.terminal)));
     if(!failed.length) {
-      const notice=e=>[e.deferred,e.checksDeferred].reduce((value,error)=>value || (error?readOutage({...error,since:Math.max(error.since,this.contextSince??0)}):null),null);
+      const notice=e=>[e.deferred,e.checksDeferred].reduce((value,error)=>value || (error?.kind==='rate'?'Could not read pull requests: GitHub rate limit exceeded':error?readOutage({...error,since:Math.max(error.since,this.contextSince??0)}):null),null);
       const outage=[...this.entries.values()].find(e=>notice(e) && this.readable(e) && (e.pr
         ? this.eligible(e,now) && (state==='open'?['open','draft']:['closed','merged']).includes(e.pr.state)
-        : state==='closed' || e.link.targets.some(t=>!t.historical&&t.terminal)));
+        : e.deferred?.kind==='rate' || state==='closed' || e.link.targets.some(t=>!t.historical&&t.terminal)));
       return outage?.link.repo===repository?notice(outage):null;
     }
     const missing=failed.filter(e=>e.error.kind==='notfound'),other=failed.filter(e=>e.error.kind!=='notfound');
