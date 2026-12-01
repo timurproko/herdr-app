@@ -2292,7 +2292,7 @@ Ordinary and coordinator Git SHALL show one three-dots options button at the rig
 #### Scenario: Standard options menu lifecycle
 - **WHEN** the menu opens in ordinary Git or a coordinator context
 - **THEN** it uses the same three-dots glyph, menu surface, icon/label rows, check marks, hover and dismissal treatment as Agents/Spaces options
-- **AND** ordinary Git has disclosure only; coordinator Git additionally offers This agent's pull requests and All pull requests, with exactly one active check mark
+- **AND** ordinary Git has disclosure only; coordinator Git additionally offers All scopes and Current scope under Show pull requests for, with exactly one active check mark and each existing scope icon retained
 - **AND** opening or dismissing performs no read or preference write; stale callbacks after source, tab, pin or enable changes cannot apply to a replacement context
 - **AND** bulk actions remain unavailable during cold bootstrap, while Escape or outside dismissal changes nothing
 
@@ -2859,14 +2859,57 @@ A coordinator's All scope SHALL list repository-wide PRs regardless of author or
 - **AND** an initialized folded repository starts no group read on refresh or scope switching; cold bootstrap remains bounded and hidden or disabled panels start no new work
 
 ### Requirement: Durable coordinator pull request scope choice
-Git SHALL default to This agent's pull requests, preserving today's verified coordinator-home task inventory rather than an author filter. Its All choice SHALL persist like other client-local Git view state across coordinator visits, panel recreation, restart and disable/re-enable. Ordinary views SHALL ignore without erasing it. Only the choice SHALL persist, not PR facts, cursors, credentials, inventory or fresh authority; it SHALL NOT enter portable exports.
+Git SHALL default to Current scope, preserving today's verified coordinator-home task inventory rather than an author filter. Its All scopes choice SHALL persist like other client-local Git view state across coordinator visits, panel recreation, restart and disable/re-enable. Ordinary views SHALL ignore without erasing it. Only the choice SHALL persist, not PR facts, cursors, credentials, inventory or fresh authority; it SHALL NOT enter portable exports.
 
 #### Scenario: Checkable scope selection and restart
-- **WHEN** a coordinator chooses All pull requests, revisits Git, restarts or disables and re-enables the plugin
+- **WHEN** a coordinator chooses All scopes, revisits Git, restarts or disables and re-enables the plugin
 - **THEN** the corresponding checkable menu row is selected on return and fresh verified scope is required before reads
-- **AND** returning to This agent's pull requests restores the existing eligible task view, history policy and scoped counts without rewriting Crew data
+- **AND** returning to Current scope restores the existing eligible task view, history policy and scoped counts without rewriting Crew data
+- **AND** existing saved tasks and all values retain their meaning under the new captions without preference migration
 
 #### Scenario: Absent invalid or ordinary context
 - **WHEN** scope memory is absent, invalid or unsupported, or the source is an ordinary agent
 - **THEN** a coordinator defaults safely to task scope without overwriting unsupported data just by rendering, and ordinary Git has no scope rows
 - **AND** a held verified coordinator remains the effective source even if native selection moves to an ordinary space
+
+### Requirement: Consistent sidebar options placement and dismissal
+Spaces, Agents and Git options SHALL share menu row height, icon column, section-heading style and check column. Menus SHALL open below their three-dots trigger, right-aligned, remain inside the window and flip above when needed. The same trigger SHALL toggle its menu without dismissal followed by immediate reopening. Outside click, Escape and choosing a row SHALL close it, returning focus to its trigger without changing selection.
+
+#### Scenario: Pointer opens and closes each menu
+- **WHEN** the person clicks the Spaces, Agents or Git three-dots trigger
+- **THEN** its menu opens below the visible trigger with the right edges aligned
+- **AND** clicking that same trigger again closes it once and leaves it closed through repaint
+- **AND** opening and dismissing performs no feature read or preference write
+
+#### Scenario: Window edges and keyboard dismissal
+- **WHEN** a menu opens near the window's bottom or side edge, or the person dismisses it with Escape or an outside click
+- **THEN** its surface remains reachable inside the window, flipping above when necessary
+- **AND** dismissal returns focus to the trigger without applying a row action
+- **AND** keyboard opening, row navigation and selection remain usable
+
+#### Scenario: Shared rows and choices
+- **WHEN** a person chooses a current enabled row in any of the three menus
+- **THEN** it applies its existing action once, closes the menu and restores trigger focus
+- **AND** disabled or obsolete callbacks do nothing, and all three menus use matching row, icon, heading and check geometry
+- **AND** Spaces retains its built-in and enabled-plugin icon toggles without extra messages or controls
+
+### Requirement: Durable Agents bulk group disclosure
+Agents SHALL offer Collapse all or Expand all as the first menu row above Group agents by when groups exist. It SHALL use Git's disclosure icon, wording and availability treatment. A bulk choice SHALL apply its captured desired default once and clear group exceptions; individual group toggles SHALL remain independent afterward. Disclosure SHALL survive refresh and recreation on this client without changing agent order, grouping, pins or navigation.
+
+#### Scenario: Bulk choice and individual exception
+- **WHEN** Agents has groups in Priority or Space mode and the person chooses Collapse all
+- **THEN** all agent groups collapse and reopening the menu offers Expand all
+- **AND** reopening or repainting never applies another bulk change
+- **AND** an individual group can reopen alone; the next Expand all clears exceptions and expands every group
+- **AND** groups encountered later follow the chosen default, including Pinned when present, without changing sub-agent disclosure
+
+#### Scenario: Availability and empty pane
+- **WHEN** Agents has no groups to fold or no established actionable group presentation
+- **THEN** an empty pane offers no bulk row and an unavailable bulk row cannot activate through pointer or keyboard
+- **AND** Group agents by retains Priority and Space with exactly one checked choice
+
+#### Scenario: Refresh and older stored snapshots
+- **WHEN** a bulk or individual fold is saved and refresh, a new frame or pane recreation observes an older saved snapshot
+- **THEN** the newer chosen default and exceptions remain in force instead of flipping back
+- **AND** genuinely newer cross-view saves, including a return to a previous value, reconcile normally
+- **AND** refused persistence retains the current in-memory choice without a new message or rewriting unrelated settings
