@@ -99,7 +99,7 @@ export function customColorControl(owner,t) {
       .child(field(t,h_flex(),c.hexFocused).id('ds-color-hex').flex_1().min_w(0).cursor_text()
         .child(Input.new(c.hexInput).id('ds-color-hex-input').flex_1().min_w(0).h_full())))
     .when(Boolean(c.error),e=>e.child(div().text_size(U.meta).text_color(t.blocked).child(c.error)));
-  return dropdown('ds-color-popup',trigger,content,{open:c.open,focus:c.focus,above:c.placement?.above,onOpen:(open,cx)=>{
+  return dropdown('ds-color-popup',trigger,content,{open:c.open,openFill:t.hover,focus:c.focus,above:c.placement?.above,onOpen:(open,cx)=>{
     if(open===c.open)return;
     c.open=open;c.drag=false;
     if(open){syncColorPicker(owner,d.palette.accent);c.placement=dropdownPlacement(c.bounds,290,globalThis.window.viewport_size().height,settings().zoom);c.padFocus.focus();}

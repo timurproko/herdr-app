@@ -159,7 +159,7 @@ function modePicker(owner, t, enabled) {
     menuRow(t,{id:`st-permission-mode-${mode}`,label:modeLabel(mode),
       trailing:d?.mode===mode?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
       onClick:(_e, cx) => { if (machine !== machineOf(owner) || active(owner)) return;d.mode = mode;owner.permissionPickerOpen = false;cx.notify(); }})));
-  return dropdown('st-permission-mode-popup', trigger, menu, { open: owner.permissionPickerOpen, focus: owner.permissionFocus,
+  return dropdown('st-permission-mode-popup', trigger, menu, { open: owner.permissionPickerOpen, openFill:t.hover, focus: owner.permissionFocus,
     onOpen: (open, cx) => { owner.permissionPickerOpen = open;cx.notify(); } });
 }
 export function coreEditorActions(owner, t) {

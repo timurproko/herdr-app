@@ -745,7 +745,7 @@ function itemsAdd(view, t, plugin, item, canAdd) {
           });
         } }));
   };
-  return dropdown(`${id}-add-popup`, actionTrigger(t, `${id}-add`, spec.picker.label ?? 'Add', canAdd), picker ? content() : div(), { open: Boolean(picker), focus, align: 'right',
+  return dropdown(`${id}-add-popup`, actionTrigger(t, `${id}-add`, spec.picker.label ?? 'Add', canAdd), picker ? content() : div(), { open: Boolean(picker), openFill:t.hover, focus, align: 'right',
     onOpen: (open, cx) => { if (open && canAdd) openListPicker(view, cx, plugin, item); else close(cx); } });
 }
 
@@ -912,7 +912,7 @@ function multiselectField(view, t, plugin, def, id, value) {
         .bg(value.includes(v)?t.solid:'#00000000').flex().items_center().justify_center()
         .when(value.includes(v),e => e.child(svg(I('check')).size(10).text_color(t.solid_foreground))))
       .child(div().child(label))));
-  return dropdown(`${id}-popup`,trigger,list,{open:view.pluginOpen[key]===true,focus:view.pluginFocus[key],
+  return dropdown(`${id}-popup`,trigger,list,{open:view.pluginOpen[key]===true,openFill:t.hover,focus:view.pluginFocus[key],
     onOpen:(open,cx) => {if (!open || alive()) view.pluginOpen[key]=open;cx.notify();}});
 }
 
@@ -947,7 +947,7 @@ function selectField(view, t, plugin, def, id, value) {
         if (v !== pluginSetting(plugin,def.key)) setPluginSetting(plugin,def.key,v);
         cx.notify();
       }}).text_color(t.foreground)));
-  return dropdown(`${id}-popup`,trigger,list,{open:view.pluginOpen[key]===true,focus:view.pluginFocus[key],
+  return dropdown(`${id}-popup`,trigger,list,{open:view.pluginOpen[key]===true,openFill:t.hover,focus:view.pluginFocus[key],
     onOpen:(open,cx) => {if (!open || usable()) view.pluginOpen[key]=open;cx.notify();}});
 }
 

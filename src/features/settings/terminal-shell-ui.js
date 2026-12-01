@@ -36,6 +36,6 @@ export function terminalShellRow(owner,t,reload) {
       .child(v_flex().flex_1().min_w(0).child(div().truncate().child(p.name)).child(div().text_size(11).text_color(t.dim).truncate().child(p.source)))
       .when(p.key===(chosen?.key??(!override.command?null:undefined)),e=>e.child(svg('mods/custom-settings/check.svg').size(U.smallIcon)))))
     .when(owner.profileShellLoading,e=>e.child(div().px(8).py(6).text_size(U.meta).text_color(t.dim).child('Checking available shells…')));
-  const picker=dropdown('st-terminal-shell-popup',trigger,menu,{open:owner.profileShellOpen,focus:owner.profileShellFocus,onOpen:(open,cx)=>{owner.profileShellOpen=open;cx.notify();}});
+  const picker=dropdown('st-terminal-shell-popup',trigger,menu,{open:owner.profileShellOpen,openFill:t.hover,focus:owner.profileShellFocus,onOpen:(open,cx)=>{owner.profileShellOpen=open;cx.notify();}});
   return owner.row(t,'Default terminal','',picker);
 }

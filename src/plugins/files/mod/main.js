@@ -588,7 +588,7 @@ export default class Files extends View {
       .on_hover((hovered, cx) => { if (hovered) this.freshen(cx); })
       .child(h_flex().id('files-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered,cx)=>{this.headerHovered=hovered;cx.notify();})
-        .child(sidebarTitle(t, 'files', 'files-title'))
+        .child(sidebarTitle(t, 'files', 'files-title',this))
         .when(Boolean(this.file), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
         .child(h_flex().id('files-folder-slot').flex_1().min_w(0).pr(trailingWidth(3) + trailingInset() + U.gap - U.gutter).items_center()
           .child(div().id('files-folder').min_w(0).max_w_full().flex_shrink(1).truncate().text_size(U.meta).text_color(t.dim)

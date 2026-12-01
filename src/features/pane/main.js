@@ -7,9 +7,10 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { U, trailingInset, trailingWidth, slot, subtleActionFill, reveal, headerTools, refreshButton, rolePill, iconButton, panelTitle, tag, statusBulb } from "./ui.js";
-import { spaces, panes, terminals, props, run, hc, theme, openOverlay } from "./host.js";
+import { U, trailingInset, trailingWidth, slot, subtleActionFill, reveal, headerTools, refreshButton, rolePill, iconButton, panelTitle, tag, statusBulb, menuPopover } from "./ui.js";
+import { spaces, panes, terminals, props, run, hc, theme, openOverlay, settings } from "./host.js";
 
+import { ShellSwitch } from './shell-switch.js';
 import { fileIconAsset } from './file-icons.js';
 import { fileHeader, requestFileReload, fileReloadPending } from './file-header.js';
 import { programIcon } from './program-icon.js';
@@ -89,8 +90,9 @@ export default class Pane extends View {
       .on_click(() => run("pane.focus", { pane }))
       .when(!canSwitchShell, el=>el.child(pic))
       .child(canSwitchShell
-        ? panelTitle(t, { id: 'pane-title-slot', icon: pic, label: name, labelId: 'pane-name', labelColor: p.focused ? t.foreground : t.muted, medium: false, shrink: true, menuLabel: 'Open tab' },
-            () => openOverlay({mod:'custom-new-menu',kind:'popup',frame:'none',width:200,height:360,props:{switchPane:pane,switchTerminal:p.terminal}})).max_w(200)
+        ? menuPopover(t,{id:'pane-shell',owner:this,key:JSON.stringify([pane,p.terminal]),zoom:settings().zoom,
+            trigger:panelTitle(t, { id: 'pane-title-slot', icon: pic, label: name, labelId: 'pane-name', labelColor: p.focused ? t.foreground : t.muted, medium: false, shrink: true, menuLabel: 'Open tab', nativeMenu:true },()=>{}).max_w(200),
+            create:()=>new ShellSwitch(),props:{switchPane:pane,switchTerminal:p.terminal}})
         : h_flex().id('pane-title-slot').min_w(0).items_center()
           .when(file, el=>el.flex_1().pr(actionWidth + trailingInset() + U.gap - U.gutter))
           .when(!file, el=>el.max_w(200))

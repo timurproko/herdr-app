@@ -134,7 +134,7 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
       highlighted: Boolean(row?.keyboard && row.index === index),
       onHover: (over, cx) => { if (over) row?.hover?.(index, cx); },
       trailing: v === known?.[0] ? svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).text_color(t.muted) : null })));
-  return dropdown(`${id}-popup`, trigger, list, { open, focus, onOpen });
+  return dropdown(`${id}-popup`, trigger, list, { open, focus, onOpen, openFill:t.hover });
 }
 
 // A collapsible group (ui.js collapsible, chevron last): open, the header and its body

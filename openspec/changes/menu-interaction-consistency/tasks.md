@@ -9,10 +9,10 @@
 
 ## 2. Every click menu toggles from its visible anchored trigger
 
-- [ ] 2.1 Extract reusable panel/shell/+ presenters as needed and compose click menus through one shared anchored native Popover owner; packaging/build and existing launch/panel-route tests must preserve their captured actions with no duplicate menu implementation.
-- [ ] 2.2 Apply shared hover/open trigger chrome without focus-only fill to icon, title, plus, pill and field trigger families; focused trigger tests must cover same-click close, native outside/Escape dismissal, focus return and obsolete callbacks.
+- [x] 2.1 Extract reusable panel/shell/+ presenters as needed and compose click menus through one shared anchored native Popover owner; packaging/build and existing launch/panel-route tests must preserve their captured actions with no duplicate menu implementation.
+- [x] 2.2 Apply shared hover/open trigger chrome without focus-only fill to icon, title, plus, pill and field trigger families; focused trigger tests must cover same-click close, native outside/Escape dismissal, focus return and obsolete callbacks.
 - [ ] 2.3 Drive each inventory click trigger natively at both zooms through open, second-click close and a still-closed repaint; assert nonintersecting popup/trigger bounds, near-edge flip and outside/Escape close, recording right-click-only N/A cases explicitly.
-- [ ] 2.4 Update menu ownership/placement guidance with the common toggle path; native receipts and source imports must show that no competing trigger click handler or host patch was added.
+- [x] 2.4 Update menu ownership/placement guidance with the common toggle path; native receipts and source imports must show that no competing trigger click handler or host patch was added.
 
 ## 3. Shared inline role actions have distinct hover and keyboard-focus feedback
 

@@ -16,5 +16,5 @@ export function choiceDropdown(t, { id, popupId = `${id}-popup`, label, content,
     .children(rows.map((row, at) => menuRow(t, { ...row, highlighted: keyboard && at === index,
       trailing: div().size(U.smallIcon).flex_none()
         .when(Boolean(row.selected && row.selectedIcon), el => el.child(svg(row.selectedIcon).size(U.smallIcon))) })));
-  return dropdown(popupId, trigger, pillMenu(menu), { above: true, open, focus, onOpen });
+  return dropdown(popupId, trigger, pillMenu(menu), { above: true, open, focus, onOpen, openFill:t.hover });
 }

@@ -151,5 +151,5 @@ export function inlineDropdown(t, { id, text, label, options, selected, open, fo
     .children(options.map(option => menuRow(t, { id: `${optionPrefix}-${option.id}`, label: option.label, onClick: (_e, cx) => onSelect(option.id, cx),
       trailing: div().size(U.smallIcon).flex_none().when(option.id === selected, e => e.child(svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon)))
     }).min_w(0)));
-  return dropdown(`${id}-popup`, trigger, pillMenu(list), { open, focus, onOpen });
+  return dropdown(`${id}-popup`, trigger, pillMenu(list), { open, focus, onOpen, openFill:hover??t.hover });
 }

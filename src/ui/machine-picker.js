@@ -16,5 +16,5 @@ export function machinePicker(t,{id,selected,open,focus,onOpen,onSelect,disabled
  // The shared popup-menu row (ui.js): the machine's bulb, its name, a tick on the chosen one.
  const list=menuSurface(t,v_flex()).w(200).track_focus(focus).children(hosts.map(m=>menuRow(t,{id:`${id}-${m.name??'local'}`,icon:bulb(m),label:m.name??'This computer',
   enabled:!disabled,onClick:(_e,cx)=>onSelect(m.name,cx),trailing:m.name===selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).text_color(t.muted):null})));
- return dropdown(`${id}-popup`,trigger,list,{open:open&&!disabled,focus,onOpen:(next,cx)=>{if(!disabled||!next)onOpen(next,cx);}});
+ return dropdown(`${id}-popup`,trigger,list,{open:open&&!disabled,focus,openFill:t.hover,onOpen:(next,cx)=>{if(!disabled||!next)onOpen(next,cx);}});
 }

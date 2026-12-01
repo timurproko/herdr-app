@@ -75,6 +75,8 @@ export class ShellSwitch {
     return machines().some(m => m.name === (target.space.machine ?? null) && m.layout === 'ready') ? target : null;
   }
 
+  dismiss(cx) { if(this.onDismiss)this.onDismiss(cx);else closeOverlay(this.overlay); }
+
   choose(choice, cx) {
     if (!choice || this.busy || this.loading) return;
     const target = this.target();
@@ -83,12 +85,12 @@ export class ShellSwitch {
     if(!current||JSON.stringify(current.run)!==JSON.stringify(choice.run)){this.error='Terminal settings changed. Reopen the shell menu.';cx.notify();return;}
     this.busy = true; // Guard double-click/Enter before the popup closes.
     run('tab.new', shellTabArgs(target, choice, paneStartFolder(target.pane)));
-    closeOverlay(this.overlay);
+    this.dismiss(cx);
   }
 
-  editTerminals() {
+  editTerminals(cx) {
     if (this.busy || this.machine === undefined) return;
-    closeOverlay(this.overlay);
+    this.dismiss(cx);
     openSettings({section:'terminals',terminalsMachine:this.machine},{height:620});
   }
 
@@ -99,11 +101,11 @@ export class ShellSwitch {
       .track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (this.busy) { cx.stop_propagation(); return; }
-        if (e.key === 'escape') closeOverlay(this.overlay);
+        if (e.key === 'escape') this.dismiss(cx);
         else if (e.key === 'down' && count) this.at = (this.at + 1) % count;
         else if (e.key === 'up' && count) this.at = (this.at + count - 1) % count;
         else if (e.key === 'enter') {
-          if (this.at === this.choices.length) this.editTerminals();
+          if (this.at === this.choices.length) this.editTerminals(cx);
           else this.choose(this.choices[this.at], cx);
         }
         else return;
@@ -122,6 +124,6 @@ export class ShellSwitch {
       .child(divider(t,{id:'shell-edit-divider',compact:true,inset:4}))
       .child(menuRow(t, { id: 'edit-terminals', icon: 'mods/custom-settings/pencil.svg', label: 'Edit terminals', enabled: !this.busy && this.machine !== undefined,
         highlighted: this.keyboard && this.at === this.choices.length && this.machine !== undefined,
-        onHover: (over, cx) => hover(this.choices.length, over, cx), onClick: () => this.editTerminals() }).text_color(t.foreground));
+        onHover: (over, cx) => hover(this.choices.length, over, cx), onClick: (_e, cx) => this.editTerminals(cx) }).text_color(t.foreground));
   }
 }

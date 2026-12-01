@@ -133,7 +133,7 @@ export function accentControl(owner, t, cx) {
       .child(div().size(14).rounded(4).bg(value ?? d.customColor ?? d.palette.accent)).child(div().flex_1().child(name))
       .when(value === null ? d.custom : !d.custom && value === d.palette.accent, e => e.child(svg("mods/custom-workspace-chrome/check.svg").size(14).text_color(t.muted)))));
   const picker = dropdown("ds-accent-select", trigger, list, {
-    open: d.open, focus: d.listFocus, above: d.placement?.above, triggerHeight: d.placement?.triggerHeight, onOpen: (open, cx) => setAccentOpen(owner, open, cx),
+    open: d.open, openFill:t.hover, focus: d.listFocus, above: d.placement?.above, triggerHeight: d.placement?.triggerHeight, onOpen: (open, cx) => setAccentOpen(owner, open, cx),
   });
   return body.child(h_flex().gap(8).items_center().when(d.custom, e => e.child(customColorControl(owner, t))).child(picker))
     .when(Boolean(d.error), e => e.child(div().pt(12).text_size(U.meta).text_color(t.blocked).child(d.error)));

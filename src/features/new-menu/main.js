@@ -15,8 +15,9 @@ import { PanelSwitch } from './panel-switch.js';
 function shortcut(name){return hotkey(keys().find(k=>k.section==='global'&&k.action===name)?.keys);}
 export default class NewMenu extends View {
  init(_props,cx){
-  if(props()?.switchPane){this.switcher=new ShellSwitch();this.switcher.init(props(),cx);return;}
-  if(props()?.panelSwitch){this.switcher=new PanelSwitch();this.switcher.init(props(),cx);return;}
+  this.menuProps=this.onDismiss?_props:props();
+  if(this.menuProps?.switchPane){this.switcher=new ShellSwitch();this.switcher.init(this.menuProps,cx);return;}
+  if(this.menuProps?.panelSwitch){this.switcher=new PanelSwitch();this.switcher.init(this.menuProps,cx);return;}
   const space=spaces().find(s=>s.active);this.space=space?.id;this.machine=space?.machine??null;
   // Where a launch from here starts: a worker copy's primary checkout is read while the menu is open.
   warmSpaceStartFolder(space,readTextFile).catch(()=>{});
@@ -41,10 +42,11 @@ export default class NewMenu extends View {
  launch(profile){
   if(this.scopeValid())launchSpaceProfile(profile,this.space,this.machine);
  }
+ dismiss(cx){if(this.onDismiss)this.onDismiss(cx);else closeOverlay(this.menuProps?.overlay);}
  // The shared popup-menu row (ui.js), like every menu in the app.
  // The row under the mouse: only it shows its role pill (Start Crew).
  hover(id,over,cx){if(over)this.hoverRow=id;else if(this.hoverRow===id)this.hoverRow=null;cx?.notify();}
- row(id,icon,name,action,hint='',enabled=true,pill=null){const t=theme();return menuRow(t,{id,icon,label:name,hint:hint||null,trailing:this.hoverRow===id?pill:null,enabled,onHover:(over,cx)=>this.hover(id,over,cx),onClick:()=>{closeOverlay(props().overlay);action();}}).text_color(t.foreground);}
+ row(id,icon,name,action,hint='',enabled=true,pill=null){const t=theme();return menuRow(t,{id,icon,label:name,hint:hint||null,trailing:this.hoverRow===id?pill:null,enabled,onHover:(over,cx)=>this.hover(id,over,cx),onClick:(_e,cx)=>{this.dismiss(cx);action();}}).text_color(t.foreground);}
  render(){if(this.switcher)return this.switcher.render();const t=theme(),space=this.activeSpace(),roles=this.roles(),visible=launchList(this.items,roles),terminal=visible[0]?.key==='terminal'?visible[0]:null,profiles=visible.filter(p=>p!==terminal);
   // Number keys start the rows as themselves, in the order shown.
   const available=profiles.filter(p=>p.available===true);
@@ -52,12 +54,12 @@ export default class NewMenu extends View {
   const hint=p=>p.key==='terminal'?(p.run?'':shortcut('tab.new')):p.available===true?(available.indexOf(p)<9?String(available.indexOf(p)+1):''):p.available===false?'not found':'not checked';
   // The row starts the profile as itself; its role pill (Crew) starts it in that role.
   const pill=p=>roles.includes(p.role)?rolePillButton(t,{id:`new-menu-${p.role}-${p.key}`,label:ROLE_ACTIONS[p.role]??ROLE_LABELS[p.role],
-    enabled:this.scopeValid()&&p.available===true,onClick:()=>{closeOverlay(props().overlay);this.launch(p);}}):null;
+    enabled:this.scopeValid()&&p.available===true,onClick:(_e,cx)=>{this.dismiss(cx);this.launch(p);}}):null;
   const profileRow=(id,p)=>this.row(id,glyph(p),p.name,()=>this.launch(plainProfile(p)),hint(p),this.scopeValid()&&p.available===true,pill(p));
   return menuSurface(t,v_flex()).id('new-menu').p(4).gap(U.rowGap).min_h(0).w_full().h(this.menuHeight).track_focus(this.handle)
     // A fast exit can skip a row's leave event: leaving the menu clears the hovered row's pill.
     .on_hover((over,cx)=>{if(!over&&this.hoverRow!=null){this.hoverRow=null;cx?.notify();}})
-   .on_key_down((e,cx)=>{if(e.modifiers.control||e.modifiers.platform||e.modifiers.alt)return;const profile=/^[1-9]$/.test(e.key)?available[Number(e.key)-1]:null;if(!profile||!this.scopeValid())return;cx.stop_propagation();closeOverlay(props().overlay);this.launch(plainProfile(profile));})
+   .on_key_down((e,cx)=>{if(e.modifiers.control||e.modifiers.platform||e.modifiers.alt)return;const profile=/^[1-9]$/.test(e.key)?available[Number(e.key)-1]:null;if(!profile||!this.scopeValid())return;cx.stop_propagation();this.dismiss(cx);this.launch(plainProfile(profile));})
    .when(Boolean(terminal),el=>el.child(this.row('terminal',glyph(terminal),terminal.name,()=>this.launch(terminal),terminal.run?'':shortcut('tab.new'),this.scopeValid()&&terminal.available===true)))
    .child(menuHeading(t,'Profiles').id('new-menu-agent-heading').h(30).flex_none().px(8).pt(8).pb(4))
    .child(v_flex().flex_1().min_h(0).gap(U.rowGap).overflow_y_scrollbar().children(profiles.map(p=>profileRow(p.key,p)))

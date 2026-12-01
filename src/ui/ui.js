@@ -110,11 +110,11 @@ export function headerTools(element = div()) {
 // A header title that opens a menu: the right panel's (Files / Git switcher) and a
 // terminal pane's (its shell menu). `icon` is an asset path or a ready element (a
 // program icon); `shrink` lets a long label truncate inside a narrow header.
-export function panelTitle(t, { id, icon, label, labelId = null, labelColor = t.foreground, medium = true, shrink = false, menuLabel = 'Switch panel', iconFirst = true }, onOpen) {
+export function panelTitle(t, { id, icon, label, labelId = null, labelColor = t.foreground, medium = true, shrink = false, menuLabel = 'Switch panel', iconFirst = true, nativeMenu = false }, onOpen) {
   return insetActionChrome(t, div().id(id), Boolean(onOpen)).px(8).gap(U.gap).flex().items_center()
     .when(!shrink, el => el.flex_none()).when(shrink, el => el.min_w(0).flex_shrink(1))
-    .when(Boolean(onOpen), el => el.role('button').accessibility_label(menuLabel)
-      .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+    .when(Boolean(onOpen), el => el.role('button').accessibility_label(menuLabel))
+    .when(Boolean(onOpen) && !nativeMenu, el => el.on_mouse_down('left', (_e, cx) => cx.stop_propagation())
       .on_click((e, cx) => { cx.stop_propagation(); onOpen(e, cx); }))
     .when(iconFirst, el => el.child(typeof icon === 'string' ? slot(svg(icon).size(U.smallIcon).text_color(t.foreground)) : icon))
     .child(div().when(Boolean(labelId), e => e.id(labelId)).when(medium, e => e.font_medium()).when(shrink, e => e.min_w(0).truncate()).text_size(U.meta).text_color(labelColor).child(label))
@@ -225,14 +225,15 @@ export function dropdownPlacement(bounds, height, viewportHeight, zoom = 1) {
 }
 // `align: 'right'` lines the surface up with the trigger's right edge (a wide popup
 // from a button at the end of a row), like the folder browser.
-export function dropdown(id, trigger, content, { open, focus, onOpen, above = false, align = 'left' }) {
+export function dropdown(id, trigger, content, { open, focus, onOpen, above = false, align = 'left', openFill = null }) {
   // Native anchoring already selects the appropriate trigger edge.
   // Use the same 4px visual gap above and below; do not add its height again.
   const surface = open ? div().flex().flex_col()
     .when(!above, e => e.pt(4)).child(content)
     .when(above, e => e.child(div().h(4).flex_none())) : null;
+  trigger.when(Boolean(openFill), el => el.hover(s => s.bg(openFill)).when(open, el => el.bg(openFill)));
   return Popover.new(id).open(open).overlay_closable(true).anchor(`${above ? "bottom" : "top"}_${align === 'right' ? 'right' : 'left'}`)
-    .track_focus(focus).on_open_change(onOpen).trigger(trigger)
+    .when(Boolean(focus), el => el.track_focus(focus)).on_open_change(onOpen).trigger(trigger)
     .when(open, e => e.content(surface));
 }
 // A text dropdown drawn as a hover pill: its padding hangs out to the left (ml(-inset)) so the
@@ -253,6 +254,31 @@ export function pillTrigger(t, id, { label, open, children = [], chevronSize = U
 // Pass the result to dropdown(): dropdown(id, pillTrigger(...), pillMenu(menu), options).
 export function pillMenu(menu) {
   return menu.ml(-PILL.menuShift);
+}
+// Retained controller content, one native toggle owner. Handles are allocated on
+// opening, never render; the trigger stays outside the popup's 4px anchor gap.
+export function menuPopover(t, { id, owner, key = id, trigger, create, props = {}, height = 360, width = 200, zoom = 1, enabled = true, onMove = null }) {
+  const property = `${id}Menu`, boundsKey = `${id}Bounds`;
+  if (owner[property]?.key !== key) owner[property] = null;
+  const opening = owner[property];
+  const close = cx => { owner[property] = null; cx.notify(); };
+  const open = (shown, cx) => {
+    if (!shown) { close(cx); return; }
+    if (!enabled) return;
+    const controller = create();
+    controller.onDismiss = cx => { if(owner[property]?.controller===controller)close(cx); };
+    controller.init(props, cx);
+    let placement;
+    try { if(owner[boundsKey]) placement = dropdownPlacement(owner[boundsKey], height, globalThis.window.viewport_size().height, zoom); } catch {}
+    owner[property] = { key, controller, above: placement?.above ?? false };
+    cx.notify();
+  };
+  trigger.on_mouse_move((e,cx) => { owner[boundsKey] = e.bounds; onMove?.(e,cx); })
+    .on_mouse_down('left', e => { owner[boundsKey] = e.bounds; })
+    .tab_index(enabled ? 0 : -1)
+    .on_key_down((e, cx) => { if (enabled && ['enter', 'space', ' '].includes(e.key)) { cx.stop_propagation(); open(!owner[property], cx); } });
+  const content = opening ? div().min_w(width).max_w(360).child(opening.controller.render()) : null;
+  return dropdown(`${id}-popup`, trigger, content, { open:Boolean(opening), focus:opening?.controller.handle, onOpen:open, above:opening?.above, openFill:t.hover });
 }
 export function hotkey(value) {
   return String(value ?? "").trim().split(/\s+/).map(stroke => {

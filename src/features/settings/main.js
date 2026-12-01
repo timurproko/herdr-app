@@ -475,7 +475,7 @@ export default class Settings extends View {
       .child(div().flex_1().min_w(0).truncate().font_family(family).text_size(U.font).text_color(t.foreground).child(family))
       .child(slot(svg("mods/custom-workspace-chrome/chevron-down.svg").size(U.smallIcon).text_color(t.muted)));
     return dropdown(`st-font-popup-${which}`, trigger, open ? this.fontList(t, which, def) : div(), {
-      open, focus: this.fontListFocus, above: this.fontPlacement.above, triggerHeight: this.fontPlacement.triggerHeight,
+      open, openFill:t.hover, focus: this.fontListFocus, above: this.fontPlacement.above, triggerHeight: this.fontPlacement.triggerHeight,
       onOpen: (shown, cx) => {
         if (shown) this.fontPlacement = dropdownPlacement(this.fontBounds[which], 264, globalThis.window.viewport_size().height, settings().zoom);
         this.picking = shown ? which : null;
