@@ -53,7 +53,7 @@ for(const mod of ['custom-spaces','custom-agents','custom-changes']) {
  put(`mods/${mod}/plugins.js`,`export * from './native-plugins.js';import {context,state,iconItems} from './fixture.js';export const pluginPullContext=space=>space==='coordinator'?context:null;export const pluginPullPresentations=spaces=>Object.fromEntries(spaces.map(s=>[s,s==='coordinator'?context:null]));export const pluginPullRevisions=()=>0;export const pluginEvent=()=>{};export const pluginWorkspaceLinks=()=>[];export const pluginSpaceTags=()=>[];export const pluginMenuItems=slot=>slot==='spaces.icons'?iconItems():[];`);
  // Observations only: retain production Popover, handlers, menu rows and layout.
  let kit=fs.readFileSync(path.join(dir,'panel-kit.js'),'utf8');
- kit=`import {setShared as observe} from './native-host.js';\n`+kit.replace(".id(id).w(width).track_focus(focus)",".id(id).w(width).on_mouse_move(e=>observe('fixture.menu.'+id,e.bounds)).track_focus(focus)")
+ kit=`import {setShared as observe} from './native-host.js';\n`+kit.replace(".id(id).w(width)",".id(id).w(width).on_mouse_move(e=>observe('fixture.menu.'+id,e.bounds))")
   .replace("state[\x60${property}Bounds\x60]=event.bounds;", "state[\x60${property}Bounds\x60]=event.bounds;observe('fixture.trigger.'+id,event.bounds);");
  put(`mods/${mod}/panel-kit.js`,kit);
  fs.renameSync(path.join(dir,'main.js'),path.join(dir,'production-view.js'));
@@ -73,11 +73,11 @@ using System;using System.Runtime.InteropServices;public class Pointer{[DllImpor
 [void][Pointer]::SetProcessDPIAware();$w=(Get-Process -Id $AppPid).MainWindowHandle;if(!$w){throw 'Disposable window missing'};$r=New-Object Pointer+R;[void][Pointer]::GetClientRect($w,[ref]$r);$scale=[Pointer]::GetDpiForWindow($w)/96.0;$px=if($X -lt 0){$r.Rt+[int]($X*$scale)}else{[int]($X*$scale)};$py=[int]($Y*$scale);$lp=[IntPtr](($py -shl 16) -bor ($px -band 65535));[void][Pointer]::PostMessage($w,0x0200,[IntPtr]0,$lp);if($Action -eq 'click'){[void][Pointer]::PostMessage($w,0x0201,[IntPtr]1,$lp);Start-Sleep -Milliseconds 40;[void][Pointer]::PostMessage($w,0x0202,[IntPtr]0,$lp)};if($Action -eq 'key'){[void][Pointer]::PostMessage($w,0x0100,[IntPtr]$Key,[IntPtr]0);[void][Pointer]::PostMessage($w,0x0101,[IntPtr]$Key,[IntPtr]0)};@{width=$r.Rt/$scale;height=$r.B/$scale}|ConvertTo-Json -Compress`);
 const logfile=path.join(root,'app.log'),fd=fs.openSync(logfile,'w'),child=spawn(appBin,[],{env,stdio:['ignore',fd,fd]});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
-const receipt={zoom,home,pid:child.pid,archiveSha256,executableSha256:sha(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),frames:[],synthetic:true,interaction:'Win32 move/down/up and key messages addressed only to disposable PID'};
+const receipt={zoom,home,pid:child.pid,archiveSha256,executableSha256:sha(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),frames:[],sourceHashes:Object.fromEntries(['src/ui/panel-kit.js','src/ui/ui.js','src/features/agents/main.js','src/features/spaces/main.js','src/plugins/git/mod/main.js','src/shared/group-disclosure.js'].map(file=>[file,sha(fs.readFileSync(path.join(project,file)))])),synthetic:true,interaction:'Win32 move/down/up and key messages addressed only to disposable PID'};
 const snapshot=()=>{try{return JSON.parse(fs.readFileSync(path.join(home,'shared.json')));}catch{return {};}};
 const info=mod=>snapshot()['fixture.custom-'+mod];
 const wait=async(predicate,label)=>{for(let n=0;n<100;n++){await sleep(100);assert.equal(child.exitCode,null);if(predicate())return;}throw Error('Timed out: '+label+' '+JSON.stringify(snapshot()));};
-const capture=name=>{app(['shot',path.join(root,name+'.png')]);receipt.frames.push({name,spaces:info('spaces'),agents:info('agents'),git:info('changes')});};
+const capture=name=>{app(['shot',path.join(root,name+'.png')]);receipt.frames.push({name,spaces:info('spaces'),agents:info('agents'),git:info('changes'),geometry:Object.fromEntries(Object.entries(snapshot()).filter(([k])=>k.startsWith('fixture.trigger.')||k.startsWith('fixture.menu.')))});};
 const point=async(x,y,action='hover',key=0)=>{const result=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',pointer,'-AppPid',String(child.pid),'-X',String(x),'-Y',String(y),'-Action',action,'-Key',String(key)],{encoding:'utf8',timeout:10000});await sleep(180);return JSON.parse(result);};
 const trigger=id=>snapshot()['fixture.trigger.'+id];
 const click=async id=>{const b=trigger(id);assert.ok(b,'Observed trigger '+id);await point(b.x+b.width/2,b.y+b.height/2,'click');};
@@ -96,6 +96,8 @@ try {
   await click(id);await wait(()=>!info(mod).open,id+' same-trigger closes');await sleep(300);assert.equal(info(mod).open,false);assert.equal(info(mod).focused,true);capture(id+'-toggle-closed');
   await click(id);await wait(()=>info(mod).open,'reopen');await point(400*zoom,180*zoom,'click');await wait(()=>!info(mod).open,'outside close');assert.equal(info(mod).focused,true);
   await click(id);await wait(()=>info(mod).open,'reopen');await point(400*zoom,180*zoom,'key',27);await wait(()=>!info(mod).open,'Escape close');assert.equal(info(mod).focused,true);capture(id+'-escape-closed');
+  await point(400*zoom,180*zoom,'key',13);await wait(()=>info(mod).open,'keyboard Enter opens '+id);
+  await point(400*zoom,180*zoom,'key',27);await wait(()=>!info(mod).open,'keyboard Escape closes '+id);assert.equal(info(mod).focused,true);
  }
  // Every Spaces icon row toggles and closes; next open reflects stored state.
  for(const [index,key]of ['spaces.show.machineStatus','spaces.show.worktree','fixture.crew'].entries()) {
@@ -110,8 +112,11 @@ try {
  }
  for(const mode of ['ordinary','coordinator']) {
   fs.writeFileSync(control,JSON.stringify({mode,bottom:false}));await wait(()=>info('changes').mode===mode&&!info('changes').cold&&info('changes').rows>=2,'Git '+mode);
+  if(mode==='coordinator')for(const reason of ['trigger','outside','escape']){await click('git-options');await wait(()=>info('changes').open,'coordinator open');
+   if(reason==='trigger')await click('git-options');else await point(400*zoom,180*zoom,reason==='outside'?'click':'key',reason==='escape'?27:0);
+   await wait(()=>!info('changes').open,'coordinator '+reason+' closes');assert.equal(info('changes').focused,true);capture('coordinator-'+reason+'-closed');}
   for(const collapsed of [true,false]){await click('git-options');await wait(()=>info('changes').open,'Git bulk');const m=await hoverMenu('git-options',0,false);await point(m.x+60*zoom,m.y+22*zoom,'click');await wait(()=>!info('changes').open&&info('changes').collapsed===collapsed,'Git bulk choice');capture('git-'+mode+(collapsed?'-collapsed':'-expanded'));}
-  if(mode==='coordinator')for(const [scope,index]of [['all',2],['tasks',1]]){await click('git-options');await wait(()=>info('changes').open,'Git scope');const m=await hoverMenu('git-options',0,false);capture('git-'+scope+'-menu');await point(m.x+60*zoom,m.y+(8+28+28+14+28*(index-1))*zoom,'click');await wait(()=>!info('changes').open&&info('changes').scope===scope&&!info('changes').cold&&info('changes').rows===(scope==='all'?4:2),'Git scope inventory');capture('git-'+scope);}
+  if(mode==='coordinator')for(const [scope,index]of [['all',2],['tasks',1]]){await click('git-options');await wait(()=>info('changes').open,'Git scope');const m=await hoverMenu('git-options',0,false);capture(scope==='all'?'git-current-selected-menu':'git-all-selected-menu');await point(m.x+60*zoom,m.y+(8+28+28+14+28*(index-1))*zoom,'click');await wait(()=>!info('changes').open&&info('changes').scope===scope&&!info('changes').cold&&info('changes').rows===(scope==='all'?4:2),'Git scope inventory');capture('git-'+scope);}
  }
  fs.writeFileSync(control,JSON.stringify({mode:'coordinator',bottom:true}));await wait(()=>info('agents').bottom,'bottom layout');
  // Scan the bottom strip for the relocated Agents trigger, then assert real flip.

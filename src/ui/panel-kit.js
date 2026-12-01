@@ -65,7 +65,7 @@ export function contextMenu(t, { id, prefix, items, heading = null, headingId = 
 // Sidebar-heading options share one surface and icon/label/check row pattern.
 // Callers own captured scope and keyboard selection, never menu styling.
 export function optionsMenu(t,{id,width=240,focus,rows,index,onKeyDown,onHover,onChoose}) {
-  return menuSurface(t,v_flex()).id(id).w(width).track_focus(focus).on_key_down(onKeyDown)
+  return menuSurface(t,v_flex()).id(id).w(width).font_normal().text_color(t.foreground).track_focus(focus).on_key_down(onKeyDown)
     .children(rows.flatMap((item,at)=>[
       ...(item.heading?[menuHeading(t,item.heading).px(8).pt(4).pb(6)]:[]),
       menuRow(t,{id:`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,enabled:item.available,
@@ -95,7 +95,10 @@ export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,pr
     else if(canOpen() && currentKey()===key) {
       let placement;
       const height=8+rows.reduce((sum,row)=>sum+U.row+2+(row.heading?28:0),0);
-      try{placement=dropdownPlacement(state[`${property}Bounds`],height,globalThis.window.viewport_size().height,zoom);}catch{}
+      const bounds=state[`${property}Bounds`];
+      // A keyboard-first opening has no pointer bounds yet: prefer below,
+      // rather than the placement helper's near-bottom unknown-trigger fallback.
+      try{if(bounds)placement=dropdownPlacement(bounds,height,globalThis.window.viewport_size().height,zoom);}catch{}
       state[property]={key,...capture(),above:placement?.above??false};cx.notify();
     }
   };

@@ -7,7 +7,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton, dropdown } from './ui.js';
+import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
 import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
@@ -1014,8 +1014,8 @@ export default class Changes extends View {
     const coordinator=this.context?.startsWith('tasks:'),scope=this.pullScope?.value??'tasks';
     const rows=[{id:'disclosure',label:`${collapsed?'Expand':'Collapse'} all`,
       icon:`mods/custom-changes/sections-${collapsed?'expanded':'collapsed'}.svg`,available},...(coordinator?[
-        {id:'tasks',label:"This agent's pull requests",icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:'Pull requests'},
-        {id:'all',label:'All pull requests',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
+        {id:'tasks',label:'Current scope',icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:'Show pull requests for'},
+        {id:'all',label:'All scopes',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
       ]:[])];
     return div().id('git-options-slot').size(U.control).flex_none().mr(trailingInset(U.control)-trailingInset())
       .child(panelKit.optionsPopover(t,{id:'git-options',triggerId:'git-disclosure',label:'Git options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,

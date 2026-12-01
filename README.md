@@ -528,8 +528,9 @@ The **…** menu at the far right of **Open / Closed** uses the same menu as
 Spaces/Agents. **Collapse all / Expand all** changes all repository sections.
 Its chosen default follows you across agents,
 spaces and both Git views, including repositories first visited later.
-In a coordinator's space the same menu adds checked **This agent's pull requests**
-and **All pull requests** choices. The default keeps that verified Crew home's
+In a coordinator's space the same menu adds **Show pull requests for** with checked
+**Current scope** and **All scopes** choices. Current scope remains the default,
+using the same saved preference values as before. It keeps that verified Crew home's
 linked task/worker PRs. All lists repository-wide PRs, regardless of author, in
 the canonical repositories those links identify, including groups hidden by the
 current tab. It does not scan idle registered projects without a task PR link.

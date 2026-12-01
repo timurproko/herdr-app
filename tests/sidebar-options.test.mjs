@@ -16,7 +16,7 @@ a.storage={getItem:()=>null,setItem:()=>{throw Error('refused');}};a.setAll(fals
 values.clear();
 let sort='grouped',width=268,list=[['t1','Project',false],['pc2/t2','Remote',false],['t3','Pinned',true]].map(([address,space_name,pinned],seq)=>({address,space_name,space:space_name,pane:address,status:'idle',pinned,seq,title:address}));
 const order=[],writes=[];const cx={focus_handle:()=>({focus(){}}),timer:{every(){},after:(_ms,fn)=>fn()},notify(){},stop_propagation(){}};
-const {Main,optionsPopover}=await loadMod({mod:'custom-agents',globals:{localStorage:storage},host:{agents:()=>list,terminals:()=>[{address:'kid',parent:'t1',state:'live',status:'idle'}],panes:()=>[],focused:()=>null,
+const {Main,optionsPopover}=await loadMod({mod:'custom-agents',globals:{localStorage:storage,window:{viewport_size:()=>({height:300})}},host:{agents:()=>list,terminals:()=>[{address:'kid',parent:'t1',state:'live',status:'idle'}],panes:()=>[],focused:()=>null,
   spaces:()=>list.map(a=>({id:a.space,name:a.space_name,named:true})),theme:()=>t,settings:()=>({zoom:1}),shared:()=>sort,
   setShared:(key,value)=>{writes.push([key,value]);sort=value;},setAgentOrder:value=>order.splice(0,order.length,...value),props:()=>({}),layout:()=>({id:'sidebar',size:{px:width}}),
   run:()=>{throw Error('Menu cannot navigate');},openOverlay:()=>{throw Error('No overlay menu');}},modules:{
@@ -53,7 +53,7 @@ for(const id of ['spaces-options','agents-options','git-options']) {
   let tree=build(),trigger=find(tree,id+'-trigger');assert.equal(trigger.attrs.on_click,undefined,'No competing click-to-toggle handler');
   assert.equal(tree.attrs.anchor[0],'top_right');assert.equal(tree.attrs.overlay_closable[0],true);
   tree.attrs.on_open_change[0](true,eventCx);tree=build();const row=find(tree,id+'-choice'),menu=find(tree,id+'-menu');
-  assert.equal(menu.attrs.w[0],240);assert.equal(menu.attrs.rounded[0],8);assert.equal(row.attrs.h[0],28);
+  assert.equal(menu.attrs.w[0],240);assert.equal(menu.attrs.rounded[0],8);assert.ok(menu.attrs.font_normal,'Menu never inherits a bold header');assert.equal(menu.attrs.text_color[0],t.foreground);assert.equal(row.attrs.h[0],28);
   assert.equal(row.kids[0].attrs.size[0],16,'Shared icon column');assert.equal(row.kids.at(-1).attrs.size[0],14,'Shared check column');
   const stale=row;row.attrs.on_click[0]({},eventCx);assert.equal(actions,1);assert.equal(state.options,null);
   assert.equal(focus,0,'Focus return waits for native dismissal to finish');queue.shift()();assert.equal(focus,1);
@@ -62,5 +62,7 @@ for(const id of ['spaces-options','agents-options','git-options']) {
   find(tree,id+'-menu').attrs.on_key_down[0]({key:'enter'},eventCx);assert.equal(actions,2,'Enter chooses');
   tree=build();tree.attrs.on_open_change[0](true,eventCx);tree=build();const retired=find(tree,id+'-choice');current='replacement';build();retired.attrs.on_click[0]({},eventCx);assert.equal(actions,2);
   allowed=false;tree=build();tree.attrs.on_open_change[0](true,eventCx);assert.equal(state.options,null,'Disabled source cannot open');
+  allowed=true;tree=build();find(tree,id+'-trigger').mouse.left({bounds:{y:260,height:28}},eventCx);
+  tree.attrs.on_open_change[0](true,eventCx);assert.equal(build().attrs.anchor[0],'bottom_right','Existing placement helper flips above near bottom');
 }
 console.log('PASS shared all-three-menu row/icon/check geometry, one native pointer owner, keyboard choice, one-shot/stale guards and deferred trigger-focus return');

@@ -15,6 +15,6 @@
 
 ## 3. Git scope captions are shorter without preference changes
 
-- [ ] 3.1 Rename the section to Show pull requests for and options to All scopes and Current scope, retaining tasks/all values, default, icons and check behavior; update targeted coordinator-scope/menu assertions and related README wording.
-- [ ] 3.2 Extend native screenshots to show both selected scope choices and their actual row behavior, alongside final all-three-menu evidence; rerun the targeted scope/identity checks and native fixture and record observations plus confirmed App/Core shutdown.
-- [ ] 3.3 Validate this change with delivery openspec validate sidebar-menus-consistency --strict, record targeted command results and known gaps in the task report, and leave the pull request draft without marking ready or merging.
+- [x] 3.1 Rename the section to Show pull requests for and options to All scopes and Current scope, retaining tasks/all values, default, icons and check behavior; update targeted coordinator-scope/menu assertions and related README wording.
+- [x] 3.2 Extend native screenshots to show both selected scope choices and their actual row behavior, alongside final all-three-menu evidence; rerun the targeted scope/identity checks and native fixture and record observations plus confirmed App/Core shutdown.
+- [x] 3.3 Validate this change with delivery openspec validate sidebar-menus-consistency --strict, record targeted command results and known gaps in the task report, and leave the pull request draft without marking ready or merging.
