@@ -19,10 +19,12 @@ const modules={...choiceModules,'label-colors.js':'src/plugins/git/mod/label-col
  'location.js':{location:()=>selected},'plugins.js':{sidebarPanelEnabled:()=>enabled,pluginById:()=>({}),pluginSetting:(_p,key)=>key==='relay'?raw:account},
  'aggregate.js':{AggregatePulls:class{}},'coordinator-pages.js':{CoordinatorPages:class {constructor(){throw Error('All scope is covered by the coordinator-scope fixture');}}},'agent-links.js':{AgentLinks:class{}},'webhooks.js':{GitWebhooks:class{}},'pin-swap.js':{PinSwap:class{cancel(){}},PIN_SWAP_MS:320},
  'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},'panel-state.js':{changePanel(){}},'space-color-state.js':{currentSpaceColor:()=>null},
- 'panel-kit.js':{headerTool:(_t,o)=>element().id(o.id).on_click(o.onClick),contextMenu:element,panelMessage:(_t,id,o)=>element().id(id).child(o.text)},'settings-dialog.js':{openSettings:value=>settings.push(value)}};
+ 'panel-kit.js':'src/ui/panel-kit.js','settings-dialog.js':{openSettings:value=>settings.push(value)}};
 const {Main,GitNotices}=await loadMod({mod:'custom-changes',host,modules,globals:{URL},entry:'export {default as Main} from "./main.js";export * from "./notices.js";'});
 const panel=new Main();panel.refresh=()=>{};panel.init({}, {...cx,timer:{every(){}}});delete panel.refresh;
-assert.equal(handles.length,2,'Initialization owns separate enrollment and options focus handles');
+assert.equal(handles.length,3,'Initialization owns separate enrollment, options content and options trigger focus handles');
+assert.equal(new Set(handles).size,3,'The three focus owners must never alias');
+assert.equal(panel.enrollmentFocus,handles[0]);assert.equal(panel.optionsFocus,handles[1]);assert.equal(panel.optionsTriggerFocus,handles[2]);
 panel.syncAggregate=()=>true; // This fixture supplies the coordinator owner below.
 panel.view='open';panel.foldedRepositories=new Set();panel.context='tasks:fixture';panel.notices=new GitNotices();
 const entries=new Map();
@@ -87,5 +89,5 @@ for(const zoom of [0.75,1,1.25,1.5,2]){
 }
 const staleMeasure=label().kids[0].attrs.on_size_change[0],notified=notifications;context={...context,scope:'replacement'};panel.aggregate.context=context;render();staleMeasure({width:1},cx);assert.equal(notifications,notified,'Old-scope geometry cannot affect another coordinator');assert.equal(label().attrs.tooltip,undefined);
 assert.equal(text(find(tree,'git-view-open')),'Open');assert.equal(text(find(tree,'git-view-closed')),'Closed');assert.deepEqual({...panel.aggregate.counts()},{open:1,closed:0});
-assert.equal(handles.length,2,'Repeated render, open/close and context changes never allocate another handle');
+assert.equal(handles.length,3,'Repeated render, open/close and context changes never allocate another handle');
 console.log('PASS real coordinator footer, zero/one/many choices, ordered dedup, fold/scroll, keyboard/dismissal, cached reads and stale Settings guards');

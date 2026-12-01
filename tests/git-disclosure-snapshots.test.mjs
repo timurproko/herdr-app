@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {RepositoryDisclosure,DISCLOSURE_KEY} from '../src/plugins/git/mod/repository-disclosure.js';
+import {RepositoryDisclosure,DISCLOSURE_KEY} from '../src/shared/group-disclosure.js';
 
 // A captured frame may still supply the pre-action storage snapshot after a
 // successful event-time write. Immediate Map storage never exercises this path.

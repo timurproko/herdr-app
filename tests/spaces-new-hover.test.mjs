@@ -31,12 +31,13 @@ function fixture(main = source) {
     layout: () => ({ id: 'sidebar', size: { px: width } }), settings: () => ({ zoom: 1 }),
     theme: () => theme, shared: () => undefined, props: () => ({}),
     localStorage:{setItem(){}}, detailEvent:()=>true,
-    pluginWorkspaceLinks: () => [], pluginSpaceTags: () => [], projectLinkedRows: rows => rows,
+    pluginWorkspaceLinks: () => [], pluginSpaceTags: () => [], pluginMenuItems:()=>[], projectLinkedRows: rows => rows,
     displaySpace: space => space, spaceDirectory: () => ({}), reconcileSpaceColors() {}, syncSpaceRename() {},
     sidebarScroll: (_owner, id, _theme, children) => element().id(id).children(children),
     run: (command, args) => calls.push([command, args]),
     requestSpaceStart: args => calls.push(['request-space-start', args]),
   });
+  vm.runInContext(script(read('../src/ui/panel-kit.js').replace(/^export \{.*?\} from .*;\r?\n/gm,'')),context);
   vm.runInContext(script(read('../src/ui/reorder.js')) + '\nglobalThis.reorder = reorder;', context);
   vm.runInContext(script(read('../src/ui/space-title.js')) + '\nglobalThis.spaceTitle = spaceTitle;', context);
   vm.runInContext(script(main) + '\nglobalThis.Spaces = Spaces;', context);

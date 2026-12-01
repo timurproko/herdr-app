@@ -4,13 +4,15 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { U, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, menuSurface, chevron, menuHeading, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, subtleActionFill } from "./ui.js";
+import { U, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, chevron, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, subtleActionFill } from "./ui.js";
 import { programIcon } from './program-icon.js';
+import { GroupDisclosure } from './group-disclosure.js';
+import { optionsPopover } from './panel-kit.js';
 import { sidebarScroll } from './sidebar-scroll.js';
 import { paneDirectory } from './directory.js';
 import { pluginMenuItems, pluginWorkspaceLinks } from './plugins.js';
 import { projectLinkedRows } from './workspace-links.js';
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "./host.js";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, window, layout, settings } from "./host.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -68,7 +70,9 @@ function duration(ms) {
 // The agent's icon from the app's program table: a one-color glyph or a picture.
 export default class Agents extends View {
   init(_props, cx) {
-    if (props()?.sortMenu) return;
+    this.optionsFocus = cx.focus_handle();
+    this.optionsTriggerFocus = cx.focus_handle();
+    this.groupFolds = new GroupDisclosure(globalThis.localStorage, {key:'custom.agents.groups.disclosure'});
     this.folded = new Set();
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
@@ -133,37 +137,20 @@ export default class Agents extends View {
     return sawDone ? RANK.done : RANK[a.status] ?? 0;
   }
 
-  sortMenu(t) {
-    const on = sortOf().id;
-    return menuSurface(t, v_flex())
-      .w_full()
-      .child(menuHeading(t, "Group agents by").px(8).pt(4).pb(6))
-      .children(SORTS.map((s) => h_flex()
-        .id(`sort-${s.id}`)
-        .h(U.row)
-        .px(8)
-        .gap(U.gap)
-        .rounded(U.radius)
-        .items_center()
-        .text_color(t.foreground)
-        .hover((el) => el.bg(t.hover))
-        .on_click(() => {
-          setShared("agents.sort", s.id);
-          closeOverlay(props().overlay);
-        })
-        .child(svg(`mods/custom-workspace-chrome/${s.icon}.svg`).size(14).flex_none().text_color(t.muted))
-        .child(div().flex_1().child(s.label))
-        .when(s.id === on, (el) => el.child(svg("mods/custom-workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)))));
-  }
-
-  // The ⋯ options button, matching the Spaces header; it opens the sort menu.
-  sortButton(t, _sort) {
-    return div().id("ag-sort").size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
-      .text_size(U.meta).text_color(t.dim).cursor_pointer().role("button").accessibility_label("Group agents by")
-      .hover(s => s.bg(t.hover).text_color(t.foreground))
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "custom-agents", kind: "popup", frame: "none", width: 200, height: 140, props: { sortMenu: true } }); })
-      .child(svg("mods/custom-workspace-chrome/more.svg").size(U.smallIcon));
+  // Use the rendered groups' identities, independent of their machine/grouping policy.
+  sortButton(t, sort) {
+    const folds=this.groupFolds,collapsed=folds.collapsed;
+    const rows=[...(this.groupIds.length?[{id:'disclosure',label:`${collapsed?'Expand':'Collapse'} all`,
+      icon:`mods/custom-workspace-chrome/sections-${collapsed?'expanded':'collapsed'}.svg`,available:true}]:[]),
+      ...SORTS.map((s,index)=>({...s,icon:`mods/custom-workspace-chrome/${s.icon}.svg`,available:true,selected:s.id===sort.id,
+        ...(index===0?{heading:'Group agents by'}:{})}))];
+    return optionsPopover(t,{id:'agents-options',triggerId:'ag-sort',label:'Agents options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,
+      state:this,key:this.groupKey,currentKey:()=>this.groupKey,rows,zoom:settings().zoom,
+      capture:()=>({collapsed:!collapsed}),onChoose:(item,cx,opening)=>{
+        if(item.id==='disclosure' && this.groupIds.length)folds.setAll(opening.collapsed);
+        else if(SORTS.some(s=>s.id===item.id))setShared('agents.sort',item.id);
+        cx.notify();
+      }});
   }
 
   peek(addr) {
@@ -236,7 +223,8 @@ export default class Agents extends View {
 
   render(cx) {
     const t = theme();
-    if (props()?.sortMenu) return this.sortMenu(t);
+    this.groupFolds ??= new GroupDisclosure(globalThis.localStorage, {key:'custom.agents.groups.disclosure'});
+    this.groupFolds.sync();
     const collapsed = narrow();
     const sort = sortOf();
     const directoryPanes = panes(), all = terminals(), selection = focused();
@@ -302,6 +290,8 @@ export default class Agents extends View {
       groups.sort((a,b)=>Number(b.id==='pinned')-Number(a.id==='pinned') ||
         (machineRank.get(a.machine??null)-machineRank.get(b.machine??null)) || ranks.get(a)-ranks.get(b));
     }
+    this.groupIds=collapsed?[]:groups.map(g=>g.id);
+    this.groupKey=JSON.stringify([sort.id,this.groupIds]);
     list = groups.flatMap((g) => g.members);
     setAgentOrder(list.map((a) => a.address));
 
@@ -377,10 +367,10 @@ export default class Agents extends View {
 
     // A group's header; it folds the group. Folded, it says how many and the most urgent state.
     const header = (g) => {
-      const open = !this.folded.has(g.id);
+      const open = !this.groupFolds.has(g.id);
       const top = g.members.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
       const toggle = (_e, cx) => {
-        this.folded.has(g.id) ? this.folded.delete(g.id) : this.folded.add(g.id);
+        this.groupFolds.toggle(g.id);
         cx.notify();
       };
       return h_flex()
@@ -409,7 +399,7 @@ export default class Agents extends View {
     };
     const rows = collapsed
       ? list.flatMap(withKids)
-      : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
+      : groups.flatMap((g) => [header(g), ...(this.groupFolds.has(g.id) ? [] : g.members.flatMap(withKids))]);
 
     return v_flex()
       .size_full()

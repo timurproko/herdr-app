@@ -1,22 +1,25 @@
 // Real Agents renderer + shared status/slot helpers; no native host or sessions.
 import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
+import {GroupDisclosure} from '../src/shared/group-disclosure.js';
+import {Popover} from './support/choice-menu.mjs';
 import {element,svg,nodes,find,t,rowGeometry} from './support/git-row.mjs';
 let list=[],sort='grouped',sidebarWidth=268;
 const fail=()=>{throw Error('Geometry rendering must not perform host actions');};
 const {Main}=await loadMod({mod:'custom-agents',
   host:{agents:()=>list,terminals:()=>[],panes:()=>[],focused:()=>null,
-    spaces:()=>[],theme:()=>t,shared:key=>key==='agents.sort'?sort:null,
+    spaces:()=>[],theme:()=>t,settings:()=>({zoom:1}),shared:key=>key==='agents.sort'?sort:null,
     setShared:fail,setAgentOrder(){},run:fail,openOverlay:fail,closeOverlay:fail,
     props:()=>({}),window:()=>({platform:'windows'}),layout:()=>({id:'sidebar',size:{px:sidebarWidth}})},
   modules:{'main.js':'src/features/agents/main.js','ui.js':'src/ui/ui.js',
     'gpui-kit':{View:class{},div:element,image:element,svg},
-    'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{}},
+    'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{}},
     'program-icon.js':{programIcon:()=>element().size(16).flex_none()},
     'directory.js':{paneDirectory:()=>({})},'plugins.js':{pluginWorkspaceLinks:()=>[],pluginMenuItems:()=>[]},
     'sidebar-scroll.js':{sidebarScroll:(_view,id,_t,rows)=>element().id(id).flex().flex_col().children(rows)}},
   entry:'export {default as Main} from "./main.js";'});
 const panel=new Main(),cx={notify:fail};panel.changed={};panel.pendingPins=[];panel.migratingPins=new Set();
+panel.folded=new Set();panel.groupFolds=new GroupDisclosure(undefined,{key:'fixture'});
 panel.track=()=>{}; // Changes are controller-owned; no storage/timing IO in geometry.
 const setGroups=(counts,statuses)=>{
   list=counts.flatMap((count,g)=>Array.from({length:count},(_,i)=>({address:`t${g}-${i}`,space:`s${g}`,
@@ -36,7 +39,7 @@ for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
   // Count length AND status vary independently: the screenshot mixes green Done
   // (with margins) and blue Working (without), not merely different counts.
   for(const statuses of [['done','working','done'],['working','done','working'],['done','done','done']]) {
-    setGroups([1,10,100],statuses);panel.folded=new Set([0,1,2].map(g=>`sp-Group ${g}`));
+    setGroups([1,10,100],statuses);panel.groupFolds.setAll(true);
     const {tree,boxes}=render(width,zoom);let dotX,countRight,chevronX;
     for(let g=0;g<3;g++) {
       const header=find(tree,`sp-Group ${g}`),meta=find(tree,`agent-group-meta-sp-Group ${g}`);
@@ -56,7 +59,7 @@ for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
       assert.ok(count.attrs.flex_none,'Count width cannot shrink');
       near(center(boxes,meta.kids.at(-1)),chevronX,'Chevron rail stays fixed');comparisons++;
     }
-    panel.folded.clear();const expanded=render(width,zoom);
+    panel.groupFolds.setAll(false);const expanded=render(width,zoom);
     for(let g=0;g<3;g++) {
       assert.equal(find(expanded.tree,`agent-group-status-sp-Group ${g}`),undefined,'Expanded headers omit the dot');
       const count=find(expanded.tree,`agent-count-sp-Group ${g}`),box=expanded.boxes.get(count);
@@ -68,7 +71,7 @@ for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
     }
   }
   for(const counts of [[9,10,100],[10,10,100],[99,10,100],[100,10,100]]) {
-    setGroups(counts,['working','done','working']);panel.folded=new Set([0,1,2].map(g=>`sp-Group ${g}`));
+    setGroups(counts,['working','done','working']);panel.groupFolds.setAll(true);
     const {tree,boxes}=render(width,zoom),bulbs=[0,1,2].map(g=>nodes(find(tree,`sp-Group ${g}`)).find(n=>n.attrs.size?.[0]===7));
     near(center(boxes,bulbs[0]),center(boxes,bulbs[1]),'9/10 and 99/100 transitions cannot move the dot');
   }

@@ -37,6 +37,11 @@ async function setup(){
   find(f.render(),'git-options-popup').attrs.on_open_change[0](true,cx);tree=f.render();
   assert.ok(nodes(find(tree,'git-options-all')).some(n=>n.attrs.asset?.[0].endsWith('/check.svg')));
   assert.ok(!nodes(find(tree,'git-options-tasks')).some(n=>n.attrs.asset?.[0].endsWith('/check.svg')));
+  assert.equal(words(find(tree,'git-options-tasks')).join(''),'Current scope');
+  assert.equal(words(find(tree,'git-options-all')).join(''),'All scopes');
+  assert.ok(words(find(tree,'git-options-menu')).includes('Show pull requests for'));
+  assert.ok(nodes(find(tree,'git-options-tasks')).some(n=>n.attrs.asset?.[0].endsWith('/git-pull-request.svg')),'Task icon unchanged');
+  assert.ok(nodes(find(tree,'git-options-all')).some(n=>n.attrs.asset?.[0].endsWith('/layers.svg')),'All icon unchanged');
   for(const id of ['tasks','all'])assert.equal(find(tree,`git-options-${id}`).attrs.tooltip,undefined);
   find(tree,'git-options-popup').attrs.on_open_change[0](false,cx);
   p.setView('closed',cx);f.render();await f.drain();f.render();

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {rowHarness,find,t,words} from './support/git-row.mjs';
-import {RepositoryDisclosure,DISCLOSURE_KEY} from '../src/plugins/git/mod/repository-disclosure.js';
+import {RepositoryDisclosure,DISCLOSURE_KEY} from '../src/shared/group-disclosure.js';
 
 const storage=()=>{const data=new Map();return {getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};};
 const raw=(number,repo='owner/repo',state='OPEN')=>({number,title:`PR ${number}`,url:`https://github.com/${repo}/pull/${number}`,state,isDraft:false,

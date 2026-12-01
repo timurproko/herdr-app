@@ -521,12 +521,25 @@ menu are removed. **Code... / Pull requests... / Actions...** shortcuts are gone
 from this panel, not relocated; individual PR **Open... / Copy path** menus remain.
 Verification diagnostics stay on the existing activity indicator, never a Stale label.
 
+Spaces, Agents and Git use one shared **…** menu pattern: below the icon,
+right-aligned, flipping above near the bottom edge. Click the same icon again,
+click outside, press Escape or choose a row to close it and return focus to the
+icon. Spaces icon choices now close after each selection too. Rows, icon slots,
+section headings and check marks match across all three menus.
+
+Agents' **…** menu starts with **Collapse all / Expand all** when groups are
+shown, above **Group agents by**. It applies once to all groups, including Pinned;
+individual group rows remain independent afterward. The default and exceptions
+survive refresh and app restart on this client without changing agent order or
+sub-agent folds. Older saved frame snapshots cannot undo a newer choice.
+
 The **…** menu at the far right of **Open / Closed** uses the same menu as
 Spaces/Agents. **Collapse all / Expand all** changes all repository sections.
 Its chosen default follows you across agents,
 spaces and both Git views, including repositories first visited later.
-In a coordinator's space the same menu adds checked **This agent's pull requests**
-and **All pull requests** choices. The default keeps that verified Crew home's
+In a coordinator's space the same menu adds **Show pull requests for** with checked
+**Current scope** and **All scopes** choices. Current scope remains the default,
+using the same saved preference values as before. It keeps that verified Crew home's
 linked task/worker PRs. All lists repository-wide PRs, regardless of author, in
 the canonical repositories those links identify, including groups hidden by the
 current tab. It does not scan idle registered projects without a task PR link.

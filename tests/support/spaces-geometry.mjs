@@ -1,5 +1,6 @@
 // Real Spaces chrome/list/rows and shared UI; inert host and drag transport only.
 import {loadMod} from '../../tools/plugin-harness.mjs';
+import {Popover} from './choice-menu.mjs';
 import {element,svg,t} from './git-row.mjs';
 export async function spacesGeometryHarness({ui='src/ui/ui.js',width=300,compact=false}={}) {
   const spaces=[{id:'coordinator',name:'Coordinator',machine:null},{id:'fleet',name:'Fleet',machine:null},{id:'ordinary',name:'Ordinary',machine:null}];
@@ -10,7 +11,7 @@ export async function spacesGeometryHarness({ui='src/ui/ui.js',width=300,compact
     modules:{'main.js':'src/features/spaces/main.js','ui.js':ui,'space-title.js':'src/ui/space-title.js',
       'sidebar-scroll.js':'src/ui/sidebar-scroll.js','scroll-fade.js':{topFade:element,bottomFade:element},
       'gpui-kit':{View:class{},div:element,svg},
-      'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{new:()=>element()},ScrollHandle:{}},
+      'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{new:()=>element()},ScrollHandle:{}},
       'tab-arrival.js':{startTabArrivals(){},tabArrivalMotion:(_o,e)=>e},'reorder.js':{reorder:()=>drag},
       'space-rename.js':{beginSpaceRename:fail,cancelSpaceRename:fail,saveSpaceRename:fail,syncSpaceRename(){}},
       'directory.js':{displaySpace:s=>s,spaceDirectory:()=>({cwd:'/fixture'})},'space-color-state.js':{reconcileSpaceColors(){}},
