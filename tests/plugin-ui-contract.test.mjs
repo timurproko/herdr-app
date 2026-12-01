@@ -57,7 +57,25 @@ for (const id of ['files', 'git', 'usage']) assert.ok(JSON.parse(read(`src/plugi
 // 5. App-wide: every small icon button is ui.js's iconButton and every popup-menu row its
 // menuRow (pane and panel headers, tabs, Spaces, menus, Settings rows). Allowed: the
 // definitions, and controls that only look alike (the pin toggle, colour swatches, Git's
-// pull-request robot with its own press handling).
+// pull-request robot with its own press handling, Agents' whole-row group toggle).
+// Height + button role alone cannot distinguish a disclosure from a popup menu.
+// Recognise only the group header's root chain, never its entire function/file:
+// descendant menu rows and menu rows elsewhere in Agents must still be rejected.
+const agentsRel = 'src/features/agents/main.js';
+function hasInlineMenuRow(text, rel) {
+  const group = rel === agentsRel ? /const header = \(g\) => \{[\s\S]*?\n    \};/.exec(text) : null;
+  const root = group && /return h_flex\(\)\s*\.id\(g\.id\)[^;]*?\.h\(U\.row\)/.exec(group[0]);
+  const groupHeight = root ? group.index + root.index + root[0].lastIndexOf('h(U.row)') : -1;
+  return [...text.matchAll(/h\(U\.row\)[^;]{0,300}?role\(['"]button['"]\)/g)]
+    .some(match => match.index !== groupHeight);
+}
+const agentsText = code(read(agentsRel));
+assert.ok(!hasInlineMenuRow(agentsText, agentsRel), 'Agents group disclosure is not a popup-menu row');
+const manualMenu = "h_flex().h(U.row).role('button').child('Hand-built menu')";
+assert.ok(hasInlineMenuRow(manualMenu, agentsRel), 'Hand-built menu rows in Agents remain rejected');
+assert.ok(hasInlineMenuRow(agentsText.replace('.on_click(toggle)', `.on_click(toggle).child(${manualMenu})`), agentsRel),
+  'A hand-built menu row inside the group header remains rejected');
+assert.ok(hasInlineMenuRow(agentsText, 'src/features/other/main.js'), 'The disclosure exception is restricted to its inventoried caller');
 const allowed = new Set(['src/ui/ui.js', 'src/ui/panel-pin.js', 'src/features/menu/space-colors.js', 'src/plugins/git/mod/main.js']);
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 const sources = walk(path.join(project, 'src')).filter(f => /\.(m?js|cjs)$/.test(f) && !/\.test\./.test(f) && !/native-patches/.test(f));
@@ -66,6 +84,6 @@ for (const file of sources) {
   if (allowed.has(rel)) continue;
   const text = code(fs.readFileSync(file, 'utf8'));
   assert.ok(!/size\(U\.insetControl\)[^;]{0,400}?hover\([^;]{0,120}?subtleActionFill/.test(text), `${rel} builds an icon button itself; use iconButton`);
-  assert.ok(!/h\(U\.row\)[^;]{0,300}?role\(['"]button['"]\)/.test(text), `${rel} builds a menu row itself; use menuRow`);
+  assert.ok(!hasInlineMenuRow(text, rel), `${rel} builds a menu row itself; use menuRow`);
 }
 console.log('PASS: plugin UI contract: one renderer and kit with no plugin knowledge; plugins declare their Settings UI and use only list sections');

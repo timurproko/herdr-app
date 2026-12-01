@@ -32,7 +32,9 @@ tabs, Spaces, every popup menu, Settings rows), not only by plugins:
 
 `tests/plugin-ui-contract.test.mjs` fails on any hand-built icon button or menu row in `src/`,
 apart from a short, explained allowlist (the definitions, the pin toggle, colour swatches,
-Git's pull-request robot).
+Git's pull-request robot). Agents' inventoried whole-row group disclosure is not a
+popup-menu row; only that root chain is distinguished. Mutation checks still reject
+hand-built menu rows elsewhere in Agents or nested inside the group header.
 
 ## The panel kit
 
