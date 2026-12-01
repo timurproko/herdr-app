@@ -20,8 +20,10 @@ for(const zoom of [1,1.3])for(const selected of [true,false]) {
   const a=ag.get(agent),s=sg.get(space);
   for(const prop of ['x','width','height'])assert.equal(a[prop],s[prop],`Actual full-panel ${prop} matches at ${zoom}`);
   assert.deepEqual(agent.attrs.rounded,space.attrs.rounded);
-  const hovered=element();agent.attrs.hover[0](hovered);assert.equal(hovered.attrs.bg[0],selected?t.selected:t.hover);
-  if(selected)assert.equal(agent.attrs.bg[0],t.selected);
+  // The concrete shared palette exercises itemHover's existing 94% selected /
+  // 6% foreground blend; the selected idle fill itself must remain unchanged.
+  const hovered=element();agent.attrs.hover[0](hovered);assert.equal(hovered.attrs.bg[0],selected?'#5e5e5e':t.hover,'Selected hover lightens the selection; ordinary hover retains the chrome token');
+  if(selected){assert.equal(agent.attrs.bg[0],t.selected);assert.notEqual(hovered.attrs.bg[0],t.selected);}
   const before=calls.length;agent.attrs.on_click[0]();assert.equal(calls.length,before+1);assert.equal(calls.at(-1)[1].pane,`p${i}`);
  }
 }
