@@ -549,6 +549,8 @@ export function rolePillButton(t, { id, label, tooltip = null, enabled = true, r
       .hover(s => s.opacity(1).bg(itemHover(t,true)).border_color(t.input))
       .focus(s => s.opacity(1).bg(itemHover(t,true)).border_color(t.input)))
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+    // Focused, Enter/Space start it like a click, and the menu or row never sees the key.
+    .on_key_down((e, cx) => { if (['enter', 'space', ' '].includes(e.key)) { cx?.stop_propagation(); if (enabled) onClick(e, cx); } })
     .on_click((e, cx) => { cx?.stop_propagation(); if (enabled) onClick(e, cx); });
 }
 export const ROLE_LABELS = Object.freeze({ firstmate: 'Crew' });

@@ -57,6 +57,13 @@ close by second click, outside click and Escape; the rail run also measures the
 rail's ink centres from the screenshot. Receipts record the executable hash, source
 head, logical gaps/widths and App/Core shutdown.
 
+Natively proven at 100% and 130%: the Spaces/Agents/Git three-dots, the Git/Files title
+chevron, +, the rail bottom and middle three-dots, the rail axis and Start Crew's
+row-hover, button-hover and Tab-focus frames. Follow-up, proven only by unit tests so
+far: Settings Usage/Plugins disclosure rows, Settings field pickers, the status-bar
+account picker, the terminal title menu, every right-click menu, and Start Crew's
+Enter/Space activation (`tests/menu-inline-action.test.mjs`).
+
 ## Shared sidebar options
 
 `node --experimental-vm-modules tests/sidebar-options.test.mjs` covers Agents'
