@@ -7,7 +7,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
+import { U, TRAILING, menuFootprint, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
 import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
@@ -915,7 +915,7 @@ export default class Changes extends View {
       });
     }
     // Capture the clicked PR, never a later selection.
-    openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 180, height: 2 * U.row + 12 + 9,
+    openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 180, height: menuFootprint(2, { separators: 1 }),
       props: { pullMenu: menu } });
   }
 

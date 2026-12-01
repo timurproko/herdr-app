@@ -173,8 +173,12 @@ export function tag(t, id, label, { compact = false, tone = null } = {}) {
     .when(!compact && !tone, el => el.py(2).text_size(U.meta))
     .child(text.charAt(0).toUpperCase() + text.slice(1));
 }
+export const MENU = Object.freeze({ inset:4, border:1, heading:30, separator:9 });
+export function menuFootprint(rows, { headings=0, separators=0, gaps=0 } = {}) {
+  return 2*(MENU.inset+MENU.border)+rows*U.row+headings*MENU.heading+separators*MENU.separator+gaps*U.rowGap;
+}
 export function menuSurface(t, element = div()) {
-  return element.p(4).pt(5).pb(3).rounded(8).border_1().border_color(t.border).bg(t.popover).shadow_md().text_size(U.font);
+  return element.p(MENU.inset).pt(MENU.inset).pb(MENU.inset).rounded(8).border_1().border_color(t.border).bg(t.popover).shadow_md().text_size(U.font);
 }
 // Retain this keyed element across renders so native motion can interpolate targets.
 export function reveal(element, visible) {
@@ -225,13 +229,15 @@ export function dropdownPlacement(bounds, height, viewportHeight, zoom = 1) {
 }
 // `align: 'right'` lines the surface up with the trigger's right edge (a wide popup
 // from a button at the end of a row), like the folder browser.
-export function dropdown(id, trigger, content, { open, focus, onOpen, above = false, align = 'left', openFill = null }) {
+// `openFill` keeps the trigger filled while open; a trigger that already declares its own
+// hover passes `ownHover` so GPUI's single hover style is not replaced (it would drop e.g. text colour).
+export function dropdown(id, trigger, content, { open, focus, onOpen, above = false, align = 'left', openFill = null, ownHover = false }) {
   // Native anchoring already selects the appropriate trigger edge.
   // Use the same 4px visual gap above and below; do not add its height again.
   const surface = open ? div().flex().flex_col()
     .when(!above, e => e.pt(4)).child(content)
     .when(above, e => e.child(div().h(4).flex_none())) : null;
-  trigger.when(Boolean(openFill), el => el.hover(s => s.bg(openFill)).when(open, el => el.bg(openFill)));
+  trigger.when(Boolean(openFill), el => el.when(!ownHover, el => el.hover(s => s.bg(openFill))).when(open, el => el.bg(openFill)));
   return Popover.new(id).open(open).overlay_closable(true).anchor(`${above ? "bottom" : "top"}_${align === 'right' ? 'right' : 'left'}`)
     .when(Boolean(focus), el => el.track_focus(focus)).on_open_change(onOpen).trigger(trigger)
     .when(open, e => e.content(surface));
@@ -257,7 +263,7 @@ export function pillMenu(menu) {
 }
 // Retained controller content, one native toggle owner. Handles are allocated on
 // opening, never render; the trigger stays outside the popup's 4px anchor gap.
-export function menuPopover(t, { id, owner, key = id, trigger, create, props = {}, height = 360, width = 200, zoom = 1, enabled = true, onMove = null }) {
+export function menuPopover(t, { id, owner, key = id, trigger, create, props = {}, height = 360, width = 200, zoom = 1, enabled = true, onMove = null, openFill = t.hover }) {
   const property = `${id}Menu`, boundsKey = `${id}Bounds`;
   if (owner[property]?.key !== key) owner[property] = null;
   const opening = owner[property];
@@ -278,7 +284,7 @@ export function menuPopover(t, { id, owner, key = id, trigger, create, props = {
     .tab_index(enabled ? 0 : -1)
     .on_key_down((e, cx) => { if (enabled && ['enter', 'space', ' '].includes(e.key)) { cx.stop_propagation(); open(!owner[property], cx); } });
   const content = opening ? div().min_w(width).max_w(360).child(opening.controller.render()) : null;
-  return dropdown(`${id}-popup`, trigger, content, { open:Boolean(opening), focus:opening?.controller.handle, onOpen:open, above:opening?.above, openFill:t.hover });
+  return dropdown(`${id}-popup`, trigger, content, { open:Boolean(opening), focus:opening?.controller.handle, onOpen:open, above:opening?.above, openFill, ownHover:true });
 }
 export function hotkey(value) {
   return String(value ?? "").trim().split(/\s+/).map(stroke => {

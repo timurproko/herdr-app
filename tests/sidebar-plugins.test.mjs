@@ -17,35 +17,41 @@ function element(asset) {
 }
 const context=vm.createContext({}),overlays=[];
 let pane, otherPane, palette={}, labels={}, injectedPanels;
-const host={openOverlay:spec=>overlays.push(plain(spec)),theme:()=>palette,
+const host={openOverlay:spec=>overlays.push(plain(spec)),theme:()=>palette,settings:()=>({zoom:1}),
  props:()=>({pane:pane.pane}),panes:()=>[pane,...(otherPane?[otherPane]:[])],
  spaces:()=>[],terminals:()=>[{address:pane.terminal,labels}],run(){},hc(){}};
 const synthetic=exports=>new vm.SyntheticModule(Object.keys(exports),function(){for(const [key,value]of Object.entries(exports))this.setExport(key,value);},{context});
 const ui=new vm.SourceTextModule(fs.readFileSync(new URL('../src/ui/ui.js',import.meta.url),'utf8'),{context});
 const title=new vm.SourceTextModule(fs.readFileSync(new URL('../src/ui/sidebar-title.js',import.meta.url),'utf8'),{context});
-await title.link(name=>name==='./plugins.js'?synthetic({sidebarPanels:()=>injectedPanels??r.sidebarPanels()}):name==='./host.js'?synthetic(host):name==='./ui.js'?ui:name==='gpui-kit'?synthetic({div:element,svg:element}):synthetic({Popover:{},Input:{}}));
+await title.link(name=>name==='./plugins.js'?synthetic({sidebarPanels:()=>injectedPanels??r.sidebarPanels()}):name==='./host.js'?synthetic(host):name==='./ui.js'?ui:name==='gpui-kit'?synthetic({div:element,svg:element}):name==='./panel-switch.js'?synthetic({PanelSwitch:class{init(props){this.props=props;}render(){return element();}},PANEL_MENU_HEIGHT:96}):synthetic({Popover:{new:()=>element()},Input:{}}));
 await title.evaluate();
 const pin=new vm.SourceTextModule(fs.readFileSync(new URL('../src/ui/panel-pin.js',import.meta.url),'utf8'),{context});
 await pin.link(name=>name==='./ui.js'?ui:name==='gpui-kit'?synthetic({svg:element}):name==='gpui-base'?synthetic({Toggle:{new:element}}):synthetic({panelTab:()=>({tab:'tab'}),panelPinned:()=>false,togglePanelPin(){throw Error('Rendering cannot change pins');}}));
 await pin.evaluate();
 const paneModule=new vm.SourceTextModule(fs.readFileSync(new URL('../src/features/pane/main.js',import.meta.url),'utf8'),{context});
-await paneModule.link(name=>name==='./ui.js'?ui:name==='./host.js'?synthetic(host):name==='gpui-kit'?synthetic({View:class{},div:element,svg:element,image:element}):name==='gpui-base'?synthetic({h_flex:element}):synthetic({
+await paneModule.link(name=>name==='./ui.js'?ui:name==='./host.js'?synthetic(host):name==='gpui-kit'?synthetic({View:class{},div:element,svg:element,image:element}):name==='gpui-base'?synthetic({h_flex:element}):name==='./shell-switch.js'?synthetic({ShellSwitch:class{init(props){this.props=props;}render(){return element();}}}):synthetic({
  fileIconAsset:()=> 'file.svg',fileHeader:()=> 'File',fileReloadPending:()=>false,requestFileReload(){},
  programIcon:()=>element('program.svg'),paneDirectory:()=>({name:'repo',cwd:'/repo'}),spaceDirectory:()=>({name:'repo'}),closeWithConfirmation(){},
 }));
 await paneModule.evaluate();
-const nodes=n=>n&&typeof n==='object'?[n,...n.kids.flatMap(nodes)]:[];
+const nodes=n=>n&&typeof n==='object'?[n,...n.kids.flatMap(nodes),...(n.attrs.trigger?nodes(n.attrs.trigger[0]):[])]:[];
+const triggerOf=n=>n?.attrs?.trigger?.[0]??n;
 for(const [fileOn,gitOn,expected]of [[true,true,['files','changes']],[true,false,['files']],[false,true,['changes']],[false,false,[]]]) {
  r.setPluginEnabled(files,fileOn);r.setPluginEnabled(git,gitOn);
  assert.deepEqual(plain(r.sidebarPanels().map(p=>p.id)),expected);
  for(const id of ['files','changes']) {
-  const rendered=title.namespace.sidebarTitle({},id,'test-title');
+  const owner={},rendered=title.namespace.sidebarTitle({},id,'test-title',owner);
   if(!expected.includes(id)){assert.equal(rendered,null);continue;}
   const all=nodes(rendered),button=all.find(n=>n.attrs.accessibility_label?.[0]==='Switch panel');
   assert.equal(Boolean(button),expected.length>1,'One panel has a static title, not a dropdown');
   if(!button)assert.equal(rendered.attrs.hover,undefined,'Static title does not imply a hoverable control');
   assert.equal(all.some(n=>n.asset==='mods/custom-workspace-chrome/chevron-down.svg'),expected.length>1);
-  if(button){button.attrs.on_click[0]({}, {stop_propagation(){}});assert.equal(overlays.at(-1).props.panelSwitch,id);}
+  if(button){
+   assert.equal(button.attrs.on_click,undefined,'Native Popover owns the click toggle');
+   const cx={notify(){}};rendered.attrs.on_open_change[0](true,cx);assert.equal(owner['test-title-choicesMenu'].controller.props.panelSwitch,id);
+   assert.equal(rendered.attrs.anchor[0],'top_left','The menu opens below its trigger');
+   rendered.attrs.on_open_change[0](false,cx);assert.equal(owner['test-title-choicesMenu'],null,'A second click closes it');
+  }
  }
 }
 r.setPluginEnabled(files,true);r.setPluginEnabled(git,true);
@@ -55,7 +61,7 @@ for(const foreground of ['#ffffff','#111111','#81c2e3',null]) {
  const icon=ui.namespace.iconButton(t,{id:'close',icon:'close.svg',label:'Close',onClick(){}});
  const unpinned=pin.namespace.panelPin(t,{id:'pin',enabled:true});
  for(const id of ['files','changes']) {
-  const trigger=title.namespace.sidebarTitle(t,id,`${id}-title`);
+  const trigger=triggerOf(title.namespace.sidebarTitle(t,id,`${id}-title`,{}));
   assert.equal(trigger.attrs.h[0],icon.attrs.size[0],'Sidebar title and icon button share 24px hover height');
   assert.equal(trigger.attrs.h[0],unpinned.attrs.size[0],'Sidebar title and pin toggle share hover height');
   assert.equal(trigger.attrs.px[0],8,'Every sidebar title retains the same inline padding');
@@ -77,7 +83,7 @@ for(const foreground of ['#ffffff','#111111','#81c2e3',null]) {
   labels=role==='Crew'?{'custom.crew.home':'1'}:role==='Ship'?{'crew.task':'hover','crew.kind':'ship'}:{};
   const view=new paneModule.namespace.default();view.hovered=true;
   const rendered=view.render({}),all=nodes(rendered),byId=id=>all.find(n=>n.attrs.id?.[0]===id);
-  const trigger=byId('pane-title-slot'),tool=byId('ph-r-shell');
+  const trigger=byId('pane-title-slot'),tool=byId('ph-r-shell'),popover=all.find(n=>n.attrs.trigger?.[0]===trigger);
   assert.deepEqual(hoverStyle(trigger),hoverStyle(tool),'Every rendered terminal/split/remote title uses its actual icon-button hover');
   assert.equal(trigger.attrs.h[0],tool.attrs.size[0]);assert.equal(trigger.attrs.rounded[0],tool.attrs.rounded[0]);
   assert.equal(trigger.attrs.px[0],8,'Title padding stays identical to sidebar titles without changing inline width');
@@ -88,8 +94,8 @@ for(const foreground of ['#ffffff','#111111','#81c2e3',null]) {
   assert.equal(byId('pane-name').kids[0],'Claude Code');
   assert.equal(byId('pane-name').attrs.text_color[0],focused?t.foreground:t.muted);
   if(role)assert.ok(all.some(n=>n.attrs.absolute&&n.attrs.inset_0),'Crew/Ship overlay stays outside inline flow');
-  trigger.attrs.on_click[0]({}, {stop_propagation(){}});
-  assert.deepEqual(overlays.at(-1).props,{switchPane:'shell',switchTerminal:terminal});
+  popover.attrs.on_open_change[0](true,{notify(){}});
+  assert.deepEqual(plain(view['pane-shellMenu'].controller.props),{switchPane:'shell',switchTerminal:terminal});
  }
  // Agent/status, file, Start and other mod titles never had a dropdown; do not
  // add one merely to give static labels a hover treatment.
@@ -99,13 +105,13 @@ for(const foreground of ['#ffffff','#111111','#81c2e3',null]) {
   assert.equal(all.find(n=>n.attrs.id?.[0]==='pane-title-slot').attrs.hover,undefined);
  }
  injectedPanels=[...r.sidebarPanels(),{id:'third-party',name:'Other plugin',icon:'other.svg'}];
- const generic=title.namespace.sidebarTitle(t,'third-party','other-title');
+ const generic=triggerOf(title.namespace.sidebarTitle(t,'third-party','other-title',{}));
  assert.deepEqual(hoverStyle(generic),hoverStyle(icon),'Future plugin title metadata inherits chrome without opt-in');
  assert.equal(generic.attrs.h[0],icon.attrs.size[0]);assert.equal(generic.attrs.rounded[0],icon.attrs.rounded[0]);
  injectedPanels=undefined;
 }
-const control=title.namespace.sidebarTitle({},'files','test-title');r.setPluginEnabled(git,false);
-const count=overlays.length;control.attrs.on_click[0]({}, {stop_propagation(){}});assert.equal(overlays.length,count,'A stale dropdown cannot open after disabling its peer');
+{const owner={},control=title.namespace.sidebarTitle({},'files','test-title',owner);r.setPluginEnabled(git,false);
+assert.equal(title.namespace.sidebarTitle({},'files','test-title',owner).attrs.on_open_change,undefined,'Disabling its peer leaves a static title, not a stale dropdown');}
 const config=JSON.parse(fs.readFileSync(path.join(project,'customization.json'),'utf8'));
 const packed=pluginLayout(project,config);
 for(const id of ['files','git']) {

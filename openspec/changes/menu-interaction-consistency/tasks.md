@@ -23,10 +23,10 @@
 
 ## 4. Menu surfaces have balanced content-sized bounded geometry
 
-- [ ] 4.1 Centralize plain-menu insets and footprint metrics, remove the duplicate panel-height formula and adapt affected compositions; focused geometry tests must include borders, headings, separators, final rows and long/scrolling content at both zooms.
-- [ ] 4.2 Preserve functional font, folder, searchable multi-add, checkbox, colour and help-picker chrome while correcting only actual list/frame deviations; targeted picker tests must preserve search, tabs, checkboxes, footer actions and baseline geometry.
+- [x] 4.1 Centralize plain-menu insets and footprint metrics, remove the duplicate panel-height formula and adapt affected compositions; focused geometry tests must include borders, headings, separators, final rows and long/scrolling content at both zooms.
+- [x] 4.2 Preserve functional font, folder, searchable multi-add, checkbox, colour and help-picker chrome while correcting only actual list/frame deviations; targeted picker tests must preserve search, tabs, checkboxes, footer actions and baseline geometry.
 - [ ] 4.3 Complete every inventory menu's native before/after geometry ledger at 100% and 130%, retaining full-size originals and one indexed contact sheet per zoom; receipts must prove equal standard list insets, last-row clearance, bounded width and stopped app/Core/server processes.
-- [ ] 4.4 Update the relevant menu geometry/testing documentation with exact targeted commands and evidence boundaries; the inventory ledger must explicitly name unchanged surfaces and non-applicable selected/trigger states.
+- [x] 4.4 Update the relevant menu geometry/testing documentation with exact targeted commands and evidence boundaries; the inventory ledger must explicitly name unchanged surfaces and non-applicable selected/trigger states.
 
 ## 5. Agents and Spaces headings share top spacing and aligned tools
 

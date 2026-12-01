@@ -19,7 +19,7 @@ function fixture(machine=null){
   paneDirectory:()=>({cwd:state.cwd}),paneStartFolder:()=>state.cwd,warmPaneStartFolder:async()=>{},readTextFile:async()=>null,cachedTerminalShells:()=>choices,composeTerminals:()=>state.choices,warmTerminalShells:async()=>choices,
   run:(...args)=>calls.push(plain(args)),closeOverlay:id=>closed.push(id),openOverlay:s=>overlays.push(plain(s)),
   shared:()=>({phase:'queued',expiresAt:Date.now()+60000}),setShared:()=>{throw Error('No shell replacement state allowed');},exec:()=>{throw Error('No replacement worker allowed');}};
- {const real=uiReal(element);for(const name of ['menuRow','menuSeparator','iconButton'])if(!(name in context))context[name]=real[name];}
+ {const real=uiReal(element);for(const name of ['menuRow','menuSeparator','iconButton','MENU'])if(!(name in context))context[name]=real[name];}
  const opening=fs.readFileSync(new URL('./settings-dialog.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,'');
  vm.runInNewContext(opening+'\n'+source,context);
  const cx={focus_handle:()=>({focus(){}}),notify(){},stop_propagation(){},spawn:fn=>tasks.push(fn)};

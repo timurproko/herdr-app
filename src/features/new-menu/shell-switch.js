@@ -2,7 +2,7 @@
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { panes, spaces, terminals, machines, closeOverlay, theme, run, readTextFile } from './host.js';
-import { U, menuSurface, menuHeading, menuRow, emptyState } from './ui.js';
+import { U, menuSurface, menuHeading, menuRow, emptyState, MENU } from './ui.js';
 import { cachedTerminalShells, warmTerminalShells, composeTerminals } from './profiles.js';
 import { paneStartFolder, warmPaneStartFolder } from './directory.js';
 import { divider } from './modal-layout.js';
@@ -112,7 +112,7 @@ export class ShellSwitch {
         this.keyboard = e.key === 'down' || e.key === 'up';
         cx.stop_propagation(); cx.notify();
       })
-      .child(menuHeading(t, 'Open tab').id('shell-tab-heading').px(8).pt(4).pb(6))
+      .child(menuHeading(t, 'Open tab').id('shell-tab-heading').h(MENU.heading).flex_none().px(8).pt(8).pb(4))
       .child(v_flex().id('shell-choices')
         .h(Math.min(252, (this.rows ?? 3) * U.row)).flex_none().min_h(0).overflow_y_scrollbar()
         .when(!this.loading&&!this.choices.length,el=>el.child(emptyState(t,{id:'shell-switch-empty',title:'No terminals enabled',icon:'mods/custom-workspace-chrome/terminal.svg'}).h(112).tooltip(this.empty??'Open Settings → Terminals to show terminals')))

@@ -1,7 +1,7 @@
 // Custom skin: presentation-only clone of Herdr App 0.1.13's workspace-chrome.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { U, TRAILING, trailingInset, slot, interactionFill, menuSurface, menuItemChrome } from "./ui.js";
+import { U, TRAILING, trailingInset, slot, interactionFill, menuSurface, menuItemChrome, menuFootprint } from "./ui.js";
 import { openSettings } from './settings-dialog.js';
 import { FOOTER_ITEMS, footerItems, footerVisible, moveFooter } from './sidebar-footer.js';
 import { enterCustom } from "./look.js";
@@ -95,7 +95,7 @@ export default class WorkspaceChrome extends View {
   openFooterMenu() {
     this.drag.reset();
     openOverlay({ mod: 'custom-workspace-chrome', kind: 'popup', frame: 'none', width: 200,
-      height: 10 + U.row, props: { footerMenu: true } });
+      height: menuFootprint(1), props: { footerMenu: true } });
   }
   openFooter(id) {
     const action = footerItems().find(item => item.id === id)?.action;
@@ -171,7 +171,7 @@ export default class WorkspaceChrome extends View {
     if (props()?.footer) {
       if (collapsed) return this.footerSurface(t).justify_center()
         .when(FOOTER_ITEMS.some(item => footerVisible(item.id)), el => el.child(this.button("footer-menu", svg("mods/custom-workspace-chrome/more.svg").size(U.smallIcon),
-          () => openOverlay({ mod: "custom-menu", kind: "popup", frame: "none", width: 200, height: 10 + footerItems().length * U.row, props: { tab: "footer" } }))
+          () => openOverlay({ mod: "custom-menu", kind: "popup", frame: "none", width: 200, height: menuFootprint(footerItems().length), props: { tab: "footer" } }))
           .relative().when(footerVisible('settings') && Boolean(updates().app.ready || customizationUpdateAvailable() || pluginUpdateAvailable()), el => el.child(div().absolute().top(2).right(2).size(6).rounded_full().bg(t.accent)))));
       return this.footerSurface(t)
         .child(this.footerGroup('left', t))

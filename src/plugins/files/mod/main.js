@@ -2,7 +2,7 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
-import { U, trailingWidth, trailingInset, slot, headerTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
+import { U, menuFootprint, trailingWidth, trailingInset, slot, headerTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
 import { spaces, panes, terminals, focused, home, exec, readTextFile, writeTextFile, notify, theme, window, run, props, openOverlay, closeOverlay, nextCommand, layout } from "./host.js";
 import { fileIconAsset } from './file-icons.js';
 import { fullFilePath, fileHeader, publishFileHeader, fileViewerRoute, beginFileViewerOpen, cancelFileViewerOpen, acknowledgeFileViewers, fileReloadStamp, finishFileReload } from './file-header.js';
@@ -404,7 +404,7 @@ export default class Files extends View {
         }
       });
     }
-    openOverlay({ mod: 'custom-files', kind: 'popup', frame: 'none', width: 180, height: 3 * U.row + 12 + 9,
+    openOverlay({ mod: 'custom-files', kind: 'popup', frame: 'none', width: 180, height: menuFootprint(3, { separators: 1 }),
       props: { fileMenu: { ...this.menuTarget } } });
   }
 

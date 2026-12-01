@@ -1,7 +1,7 @@
 // Custom + menu: selected-machine profiles; detection never starts an agent.
 import { View, div, svg, image } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, slot, menuSurface, menuRow, hotkey, menuHeading, ROLE_LABELS, ROLE_ACTIONS, rolePillButton } from './ui.js';
+import { U, slot, MENU, menuSurface, menuFootprint, menuRow, hotkey, menuHeading, ROLE_LABELS, ROLE_ACTIONS, rolePillButton } from './ui.js';
 import { theme, spaces, run, openOverlay, closeOverlay, props, keys, readTextFile } from './host.js';
 import { launchSpaceProfile } from './profile-actions.js';
 import { requestSpaceStart } from './space-actions.js';
@@ -26,10 +26,10 @@ export default class NewMenu extends View {
   const visible=launchList(this.items,this.roles());
   // Freeze the popup footprint and membership for this opening. Background
   // discoveries are visible on the next click, never by moving rows under it.
-  // Fixed parts: 8 padding + 2 border, heading 30 (8+18+4), two 17px dividers, Edit profiles + 3 action rows,
+  // Fixed parts: shared frame and heading, two 17px compact dividers, Edit profiles + 3 action rows,
   // and U.rowGap between every child; the profile list holds at least one row (its placeholder).
-  const rows=visible.length+(visible.some(p=>p.key!=='terminal')?0:1),step=U.row+U.rowGap;
-  this.menuHeight=this.loading?356:Math.min(512,10+30+2*17+4*U.row+6*U.rowGap+rows*step);
+  const rows=visible.length+(visible.some(p=>p.key!=='terminal')?0:1);
+  this.menuHeight=this.loading?356:Math.min(512,menuFootprint(4+rows,{headings:1,gaps:6+rows})+2*17);
   this.handle=cx.focus_handle();this.handle.focus();
   if(!this.loading)return;
   // First installation only: retain a fixed viewport while the initial catalog loads.
@@ -61,7 +61,7 @@ export default class NewMenu extends View {
     .on_hover((over,cx)=>{if(!over&&this.hoverRow!=null){this.hoverRow=null;cx?.notify();}})
    .on_key_down((e,cx)=>{if(e.modifiers.control||e.modifiers.platform||e.modifiers.alt)return;const profile=/^[1-9]$/.test(e.key)?available[Number(e.key)-1]:null;if(!profile||!this.scopeValid())return;cx.stop_propagation();this.dismiss(cx);this.launch(plainProfile(profile));})
    .when(Boolean(terminal),el=>el.child(this.row('terminal',glyph(terminal),terminal.name,()=>this.launch(terminal),terminal.run?'':shortcut('tab.new'),this.scopeValid()&&terminal.available===true)))
-   .child(menuHeading(t,'Profiles').id('new-menu-agent-heading').h(30).flex_none().px(8).pt(8).pb(4))
+   .child(menuHeading(t,'Profiles').id('new-menu-agent-heading').h(MENU.heading).flex_none().px(8).pt(8).pb(4))
    .child(v_flex().flex_1().min_h(0).gap(U.rowGap).overflow_y_scrollbar().children(profiles.map(p=>profileRow(p.key,p)))
     .when(!profiles.length,el=>el.child(div().px(9).py(6).text_color(t.dim).child(this.loading?'Checking profiles…':this.failed?'Could not load profiles':'No visible profiles. Use Edit profiles.'))))
    .child(divider(t,{compact:true,inset:4}))

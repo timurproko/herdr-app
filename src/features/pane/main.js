@@ -90,7 +90,7 @@ export default class Pane extends View {
       .on_click(() => run("pane.focus", { pane }))
       .when(!canSwitchShell, el=>el.child(pic))
       .child(canSwitchShell
-        ? menuPopover(t,{id:'pane-shell',owner:this,key:JSON.stringify([pane,p.terminal]),zoom:settings().zoom,
+        ? menuPopover(t,{id:'pane-shell',owner:this,key:JSON.stringify([pane,p.terminal]),zoom:settings().zoom,openFill:subtleActionFill(t),
             trigger:panelTitle(t, { id: 'pane-title-slot', icon: pic, label: name, labelId: 'pane-name', labelColor: p.focused ? t.foreground : t.muted, medium: false, shrink: true, menuLabel: 'Open tab', nativeMenu:true },()=>{}).max_w(200),
             create:()=>new ShellSwitch(),props:{switchPane:pane,switchTerminal:p.terminal}})
         : h_flex().id('pane-title-slot').min_w(0).items_center()

@@ -17,6 +17,21 @@ Handmade font, shell-detail, plugin checklist, folder and preview rows use share
 production render trees, not native input or pixels; the change's inventory tracks
 native proof separately.
 
+## Menu geometry
+
+`ui.menuSurface` uses one balanced 4px inset on every side (`MENU`), and
+`ui.menuFootprint(rows,{headings,separators,gaps})` is the single numeric height
+for overlays that need one: both borders, both insets, 28px rows, 30px headings and
+9px separators. Panel Show (`PANEL_MENU_HEIGHT`, shared by the sidebar title),
++ new-tab, footer, Files and PR context menus use it instead of local formulas.
+Search/folder/colour/font pickers keep their own composed `p(0)`/`p(12)` chrome.
+Targeted checks: `tests/choice-menu.test.mjs`, `tests/file-delete.test.mjs`,
+`tests/git-context-menu.test.mjs`, `tests/sidebar-plugins.test.mjs`,
+`tests/menu-popover.test.mjs` and, after `npm run build`, packaged
+`dist/mods/custom-new-menu/panel-switch.test.mjs` and `shell-switch.test.mjs`.
+`tests/header-trailing-column.test.mjs` already fails on this branch's base
+(its host stub lacks `knownAgents`); it is not a menu-geometry regression.
+
 ## Shared sidebar options
 
 `node --experimental-vm-modules tests/sidebar-options.test.mjs` covers Agents'

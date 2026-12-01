@@ -163,7 +163,7 @@ const nodes = node => node && typeof node === 'object' ? [node, ...node.kids.fla
 const panel = new Files(); panel.root = 'C:/original'; panel.on = 'pc2'; panel.listening = true;
 panel.showFileMenu('folder/file.txt', cx, false);
 const menuSpec = overlays.at(-1), target = menuSpec.props.fileMenu;
-assert.equal(menuSpec.height, 105, 'Three rows fit without clipping');
+assert.equal(menuSpec.height, 10 + 3 * 28 + 9, 'Both borders, equal insets, three rows and the separator fit without clipping');
 const menu = new Files(); properties = { ...menuSpec.props, overlay: 'popup' }; menu.init({}, cx);
 const deleteItem = nodes(menu.renderFileMenu({})).find(n => n.attrs.id?.[0] === 'file-context-delete');
 assert.ok(deleteItem); deleteItem.attrs.on_click[0]({}, cx);

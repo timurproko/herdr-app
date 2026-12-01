@@ -5,11 +5,11 @@ import { h_flex, v_flex } from 'gpui-base';
 import { closeOverlay, theme } from './host.js';
 import { panelTab, changePanel } from './panel-state.js';
 import { sidebarPanels } from './plugins.js';
-import { U, menuSurface, menuHeading, menuRow } from './ui.js';
+import { U, menuSurface, menuHeading, menuRow, MENU, menuFootprint } from './ui.js';
 
 // Stack children of `panel-body` in the Custom layout; ids stay stock, labels are ours.
 export const PANELS = Object.freeze(sidebarPanels({enabled:false}));
-export const PANEL_MENU_HEIGHT = 8 + 24 + PANELS.length * U.row;
+export const PANEL_MENU_HEIGHT = menuFootprint(PANELS.length,{headings:1});
 
 export function panelCommands(id) {
   return [['layout.select', { stack: 'panel-body', child: id }], ['layout.show', { id: 'panel' }]];
@@ -51,7 +51,7 @@ export class PanelSwitch {
         this.keyboard = e.key === 'down' || e.key === 'up';
         cx.stop_propagation(); cx.notify();
       })
-      .child(menuHeading(t, 'Show').id('panel-switch-heading').px(8).pt(4).pb(6))
+      .child(menuHeading(t, 'Show').id('panel-switch-heading').h(MENU.heading).flex_none().px(8).pt(8).pb(4))
       .children(panels.map((p, i) =>
         menuRow(t, { id: `panel-choice-${p.id}`, icon: p.icon, label: p.name, highlighted: this.keyboard && this.at === i, enabled: !this.busy,
           onHover: (over, cx) => { if (over) { this.at = i; this.keyboard = false; cx.notify(); } }, onClick: (_e, cx) => this.choose(p, cx),

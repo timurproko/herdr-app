@@ -18,7 +18,7 @@ assert.equal(actual.attrs.content[0].kids.at(-1).attrs.h[0],4);
 assert.equal(trigger.attrs.gap[0],6);assert.equal(trigger.attrs.text_color[0],t.muted);assert.equal(trigger.attrs.px[0],6);assert.equal(trigger.attrs.ml[0],-6);assert.equal(trigger.attrs.mr[0],-6);
 assert.equal(trigger.kids.at(-1).attrs.size[0],12);assert.match(trigger.kids.at(-1).attrs.asset[0],/chevron-up.svg$/);assert.equal(trigger.kids.at(-1).attrs.text_color,undefined,'Chevron inherits muted trigger colour');
 assert.equal(trigger.mouse.left,undefined,'Native Popover receives left mouse-down');assert.equal(typeof trigger.mouse.right,'function');
-for(const [key,value] of Object.entries({min_w:180,max_w:360,max_h:280,p:4,pt:5,pb:3,rounded:8,ml:-8,bg:t.popover,border_color:t.border}))assert.equal(menu.attrs[key][0],value,key);
+for(const [key,value] of Object.entries({min_w:180,max_w:360,max_h:280,p:4,pt:4,pb:4,rounded:8,ml:-8,bg:t.popover,border_color:t.border}))assert.equal(menu.attrs[key][0],value,key);
 assert.ok(menu.attrs.overflow_y_scroll);assert.ok(menu.attrs.shadow_md);
 for(let i=0;i<2;i++){
  const row=find(menu,`status-claude-choice-${i}`);assert.equal(row.attrs.h[0],28);assert.equal(row.attrs.px[0],8);assert.equal(row.attrs.gap[0],8);assert.equal(row.attrs.rounded[0],6);
