@@ -2,6 +2,10 @@
 import * as kit from 'gpui-kit';
 import { U } from './ui.js';
 
+// Authoritative repository absence is body information, not a read notice.
+// Keep this exact: requested-resource/access failures are not empty states.
+export const isRepositoryEmptyState=text=>text==='Not a git repository'||text==='No GitHub repository';
+
 export function noticeCard(t,id,content) {
   return kit.div().id(`${id}-info`).flex_none().flex().w_full().px(8).py(6).gap(U.gap).items_start().rounded(U.radius).bg(t.raised)
     .child(kit.div().h(20).flex_none().flex().items_center()

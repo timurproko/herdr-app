@@ -1,5 +1,6 @@
 // Complete packaged coordinator rendering; fake host IO only, never the live app.
 import assert from 'node:assert/strict';
+import {rowHarness,t} from './support/git-row.mjs';
 import {legacyTargetResponses} from './support/github-read.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {MAX_MOUNTED_ROWS} from '../src/plugins/git/mod/task-reveal.js';
@@ -147,4 +148,40 @@ assert.ok(errors.some(line=>line.includes('previous render did not complete')&&l
 // Section notices have their own attribution boundary too.
 assert.throws(()=>panel.renderPart('repository-notice:timurproko/crew',()=>{throw Error('notice fixture exception');}),/notice fixture exception/);
 assert.ok(errors.some(line=>line.includes('repository-notice:timurproko/crew')&&line.includes('notice fixture exception')));
+// Repository absence is body information; genuine failures must not inherit
+// that exemption. Drive the ordinary shell and coordinator footer projection.
+const ordinary=await rowHarness(),p=ordinary.panel;
+p.shown=()=>true;p.associationMasked=()=>false;p.pulls.open=[];
+for(const [field,text] of [['error','Not a git repository'],['pullError','No GitHub repository']]) {
+ p[field]=text;const empty=ordinary.render(()=>p.renderPulls(t));
+ assert.deepEqual(words(find(empty,'git-empty')),[text]);
+ assert.equal(find(empty,'git-empty').attrs.text_color[0],t.dim);
+ assert.equal(find(empty,'git-read-footer'),undefined);p[field]=null;
+}
+const failures=[
+ 'Sign in first: gh auth login','GitHub CLI (gh) is not installed',
+ 'Repository or pull request is not accessible with the GitHub account','Repository or pull request not found',
+ 'owner/repo not accessible with the GitHub account fixture; sign in with gh auth login','owner/repo not found',
+ 'Could not read repository; refresh to retry','Could not read branch; refresh to retry',
+ 'Repository read interrupted; refresh to retry','Could not read linked pull request; refresh to retry',
+ 'Pull request read interrupted; refresh to retry','Repository machine unavailable; reconnect or refresh to retry',
+ 'Could not read some pull requests (GitHub CLI unavailable; repository unavailable); refresh to retry',
+ 'Could not read pull requests: GitHub rate limit exceeded','Could not read pull requests: GitHub returned an error',
+];
+for(const text of failures) {
+ p.pullError=text;const failed=ordinary.render(()=>p.renderPulls(t));
+ const footer=find(failed,'git-read-footer'),card=find(footer,'git-read-error');
+ assert.ok(card,`${text} remains in the pinned footer`);assert.equal(card.attrs.text_color[0],t.ansi1);
+ assert.equal(find(failed,'git-empty'),undefined,'A real failure cannot masquerade as an empty repository');
+ assert.ok(words(card).join(' ').includes(text));p.pullError=null;
+ const scoped=panel.readNoticeFooter(t,[{id:'scoped-failure',repository:'owner/repo',text,error:true}]);
+ assert.equal(find(scoped,'scoped-failure').attrs.text_color[0],t.ansi1,'Coordinator-scoped real failures retain red');
+ assert.ok(words(scoped).join(' ').includes(text));
+}
+p.pageError={state:'open',message:'Could not read page; refresh to retry'};
+assert.equal(find(p.renderPulls(t),'git-page-error').attrs.text_color[0],t.ansi1);p.pageError=null;
+// Retrying was already a neutral exception; this fix must not broaden severity
+// or turn quiet rate/network recovery into a newly visible red error.
+const retry=panel.readNoticeFooter(t,[{id:'retry',text:'GitHub is not responding. Retrying.',error:true}]);
+assert.equal(find(retry,'retry').attrs.text_color[0],t.dim);
 assert.ok(reads>=102);console.log(`Peak mounted render operations: ${peakOperations} / ${OP_BUDGET}; elements: ${peakElements} / ${MAX_MOUNTED_ROWS*125+500}`);console.log('PASS mounted 100-row Closed coordinator scrolling, probe cache, real aggregate/notices, inline-spawn guards and component/error diagnostics');
