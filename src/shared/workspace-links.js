@@ -45,8 +45,11 @@ export function captureSpaceBlock(all,links,id) {
     : {sources:[id],parent:block.ids[0],members:[...block.ids].sort(),order:block.ids.slice(1),binding:block.binding};
 }
 export function projectLinkedRows(rows,links) {
-  const map=new Map(rows.map(r=>[r.w.id,r])),pending=new Set(links.filter(l=>l.pending).map(l=>l.child));
-  return linkedBlocks(rows.map(r=>r.w),links).flatMap(block=>block.ids.map((id,i)=>{
+  // Split native publications must not mount the same element twice or replace
+  // its first native shortcut index with the duplicate's later position.
+  const map=new Map(),pending=new Set(links.filter(l=>l.pending).map(l=>l.child));
+  for(const row of rows)if(!map.has(row.w.id))map.set(row.w.id,row);
+  return linkedBlocks([...map.values()].map(r=>r.w),links).flatMap(block=>block.ids.map((id,i)=>{
     const row=map.get(id),name=block.names?.[id];
     return {...row,w:name && row.w.named===false?{...row.w,name}:row.w,linked:i>0,firstChild:i===1,lastChild:i===block.ids.length-1,block:block.ids,binding:block.binding,disclosure:block.disclosure,pending:pending.has(id) && i===0};
   })).map((r,position)=>({...r,position}));

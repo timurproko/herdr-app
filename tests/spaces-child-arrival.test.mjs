@@ -35,8 +35,9 @@ for(const machine of [null,'pc2']) {
  let currentView=null;
  const add=project=>{
   const id=`fm-crew-home-project-${project}`,tab=q(project+'-tab'),terminal=q(project+'-terminal');
-  groups.push({id:q(id),name:project,named:false,machine,tabs:[{id:tab}]});if(currentView)render(currentView);
-  all.push({tab,pane:q(project+'-pane'),terminal});if(currentView)render(currentView);
+  groups.push({id:q(id),name:project,named:false,machine,tabs:[{id:tab}]});
+  if(currentView){currentView.shown.add(q(id));render(currentView);assert.ok(!ids(currentView.visibleRows(false)).includes(q(id)),'Canonical adoption slot waits before its pane and labels');}
+  all.push({tab,pane:q(project+'-pane'),terminal});if(currentView){render(currentView);assert.ok(!ids(currentView.visibleRows(false)).includes(q(id)));}
   list.push({address:terminal,state:'live',labels:{'crew.home':'home','crew.task':project,'herdr.space':id,'crew.space.version':'1','crew.space.mode':'per-project','crew.space.project':project,'crew.space.name':project}});
   if(currentView)render(currentView);
   status.tasks.push({id:project,terminal:project+'-terminal',project,state:'working'});return q(id);
@@ -52,11 +53,24 @@ for(const machine of [null,'pc2']) {
  assert.ok(ids(v.visibleRows(true)).includes(second),'Compact native navigation remains available');
  assert.ok(!r.pluginWorkspaceLinks({presentation:true}).some(link=>link.child===second),'Ordinary consumers do not receive pending links');
  assert.ok(!r.pluginWorkspaceLinks({pending:true}).some(link=>link.child===second),'Pending facts cannot become action links');
+ groups.push({id:q('ordinary'),name:'fm-crew-home-project-three',machine,named:true,tabs:[]});v.shown.add(q('ordinary'));render(v);
+ assert.ok(ids(v.visibleRows(false)).includes(q('ordinary')),'A matching display name never defers an ordinary space');groups.pop();
+ // The status read before a terminal is published cannot establish that its
+ // canonical automatic slot is unrelated.
+ const worker=list.pop(),pane=all.pop();await verify({...status,tasks:status.tasks.slice(0,1)});
+ assert.deepEqual(ids(v.visibleRows(false)),[q('owner')]);list.push(worker);all.push(pane);
  const savedWorker=structuredClone(list.at(-1)),savedPane=structuredClone(all.at(-1));
- for(const mutate of [t=>t.labels['crew.home']='other',t=>t.labels['herdr.space']='wrong',t=>t.labels['crew.space.version']='2',t=>t.labels['crew.space.name']='../unsafe',t=>t.address='foreign/worker']) {
+ for(const mutate of [t=>t.labels['crew.home']='other',t=>t.labels['herdr.space']='wrong',t=>t.labels['crew.space.version']='2',t=>t.labels['crew.space.name']='../unsafe']) {
   mutate(list.at(-1));assert.ok(!r.pluginWorkspaceLinks({presentation:true,pending:true}).some(link=>link.pending && link.child===second),'Unknown, unsafe and cross-machine identities cannot defer an ordinary row');
   list[list.length-1]=structuredClone(savedWorker);render(v);
  }
+ list.at(-1).labels={};
+ for(const [key,value]of Object.entries(savedWorker.labels)) {
+  list.at(-1).labels[key]=value;render(v);
+  assert.ok(!ids(v.visibleRows(false)).includes(second),`Separate positive label update ${key} cannot promote the pending slot`);
+ }
+ const savedMachine=groups.at(-1).machine;groups.at(-1).machine='foreign';
+ assert.ok(!r.pluginWorkspaceLinks({presentation:true,pending:true}).some(link=>link.pending),'Automatic IDs on another machine cannot defer this machine');groups.at(-1).machine=savedMachine;
  all.push(savedPane);assert.ok(!r.pluginWorkspaceLinks({presentation:true,pending:true}).some(link=>link.pending),'Ambiguous native membership does not invent a pending relation');all.pop();
  state['custom.spaces.preferences'].connectFleetToCoordinator=false;
  assert.deepEqual(ids(v.visibleRows(false)),[q('owner'),first,second],'Disablement immediately removes pending and connected presentation');
@@ -66,6 +80,8 @@ for(const machine of [null,'pc2']) {
  assert.deepEqual(ids(v.visibleRows(false)),[q('owner')],'A failed verification cannot promote the pending child');
  const full=structuredClone(status);await verify({...status,tasks:status.tasks.slice(0,1)});
  assert.deepEqual(ids(v.visibleRows(false)),[q('owner'),second],'Completed negative evidence releases an independent row');
+ groups.push({id:q('fm-crew-home-project-new-slot'),name:'New slot',machine,tabs:[]});v.shown.add(q('fm-crew-home-project-new-slot'));render(v);
+ assert.ok(ids(v.visibleRows(false)).includes(second),'Another arrival cannot erase this member\'s authoritative negative acknowledgment');groups.pop();
  // Changed enrollment facts must invalidate that negative acknowledgment.
  list.at(-1).labels['crew.space.name']='Two renamed';
  assert.deepEqual(ids(v.visibleRows(false)),[q('owner')]);
@@ -91,5 +107,23 @@ for(const machine of [null,'pc2']) {
  status.home='/fixture/replaced-home';await verify(status);assert.deepEqual(ids(v.visibleRows(false)),[q('owner'),first],'A different home must not inherit the previous fold');
  v.toggleConnected(parent(),cx);list[0].address=q('replacement');all[0].terminal=q('replacement');status.owner.terminal='replacement';await verify(status);
  assert.deepEqual(ids(v.visibleRows(false)),[q('owner'),first],'A replacement owner must not inherit the previous fold');
+ // A verification dispatched before a new enrollment cannot acknowledge its
+ // absence after that enrollment arrives. Its old reply must be discarded.
+ let release;const oldStatus=JSON.stringify(status);
+ f.refreshFleets(cx,()=>new Promise(resolve=>release=resolve),true);
+ for(let tick=0;!release && tick<10;tick++)await Promise.resolve();assert.ok(release);
+ v.toggleConnected(parent(),cx);v.connectedSelection=q('owner');groups[0].active=true;
+ const third=add('three');v.shown.add(third);render(v);release(oldStatus);await Promise.all(jobs.splice(0));
+ assert.deepEqual(ids(v.visibleRows(false)),[q('owner')],'An obsolete pre-enrollment read cannot release the pending child');
+ // Selection can precede the relation, but must be honored once verified.
+ groups[0].active=false;groups.at(-1).active=true;v.syncConnectedSelection(cx);render(v);
+ await verify(status);v.syncConnectedSelection(cx);
+ assert.ok(ids(v.visibleRows(false)).includes(third),'Delayed attachment honors the earlier native selection transition');
+ v.toggleConnected(parent(),cx);v.syncConnectedSelection(cx);
+ assert.deepEqual(ids(v.visibleRows(false)),[q('owner')],'Explicit folding of the selected child is not immediately undone');
+ for(let i=0;i<4;i++){v.toggleConnected(parent(),cx);render(v);}
+ const complete=groups;groups=groups.filter(s=>s.id!==q('owner'));render(v);
+ groups=complete.filter(s=>s.id!==first);render(v);groups=complete;render(v);
+ v.toggleConnected(parent(),cx);groups=[...complete,complete[1]];render(v);groups=complete;
 }
 console.log(`PASS local/pc2 split child arrival, delayed/failed/negative verification, disclosure continuity, reload/migration, truthful badges and exact reorder membership; ${renders} full renders`);

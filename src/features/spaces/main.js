@@ -306,23 +306,26 @@ export default class Spaces extends View {
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
     // Establish the complete structure before applying drawing readiness. A
     // temporarily unready parent cannot promote its child to a root row.
+    const links=displayLinks(true);this.connectedFolds(links);
     const rows=projectLinkedRows(sp.map((w, i) => {
       const g = this.git[where(w, ps)] ?? null;
       return { w, i, g, tree: g?.linked ? true : null };
-    }), displayLinks(true)).filter(r=>this.shown.has(r.w.id) && (!r.linked || this.shown.has(r.block[0])));
+    }), links).filter(r=>this.shown.has(r.w.id) && (!r.linked || this.shown.has(r.block[0])));
     const children=new Map();
     for(const row of rows)if(row.linked){const siblings=children.get(row.block[0])??[];siblings.push(row.w.id);children.set(row.block[0],siblings);}
     return rows.map(row=>row.linked?{...row,firstChild:children.get(row.block[0])[0]===row.w.id,lastChild:children.get(row.block[0]).at(-1)===row.w.id}:row);
   }
 
-  connectedFolds() {
+  connectedFolds(links = null) {
     if(!this.parentFolds){let saved=[];try{saved=JSON.parse(localStorage.getItem('custom.spaces.parents.folded')??'[]');}catch{}
-      this.parentFolds=new Set(Array.isArray(saved)?saved.filter(key=>typeof key==='string').slice(-256):[]);}
+      this.parentFolds=new Set(Array.isArray(saved)?saved.filter(key=>typeof key==='string').slice(-256).map(key=>restoreSpaceFold(key,[])):[]);}
     // Cold restore can precede the provider's first available native frame.
     // Reconcile legacy keys in memory when its validated scope becomes known;
     // only explicit disclosure saves, never render-time persistence.
-    const links=displayLinks(),scope=JSON.stringify(links.map(link=>[link.parent,link.disclosure?.key]));
-    if(this.foldRestoreScope!==scope){this.parentFolds=new Set([...this.parentFolds].map(key=>restoreSpaceFold(key,links)));this.foldRestoreScope=scope;}
+    if(links){
+      const scope=JSON.stringify(links.map(link=>[link.parent,link.disclosure?.key]));
+      if(this.foldRestoreScope!==scope){this.parentFolds=new Set([...this.parentFolds].map(key=>restoreSpaceFold(key,links)));this.foldRestoreScope=scope;}
+    }
     return this.parentFolds;
   }
   parentKey(row) {return row.disclosure?spaceDisclosureKey(row.w.machine,row.block[0],row.disclosure):spaceBlockKey(row.w.machine,row.block,row.binding);}
@@ -335,10 +338,13 @@ export default class Spaces extends View {
   }
   syncConnectedSelection(cx) {
     const selected=spaces().find(space=>space.active)?.id;
-    if(selected===this.connectedSelection)return;
-    this.connectedSelection=selected;
+    if(selected!==this.connectedSelection){this.connectedSelection=selected;this.connectedSelectionAwaiting=selected;}
+    if(!selected || this.connectedSelectionAwaiting!==selected)return;
     const row=this.ordered().find(row=>row.w.id===selected);
-    if(row?.linked && this.connectedFolds().delete(this.parentKey(row))){this.saveConnectedFolds();cx.notify();}
+    if(row?.linked){
+      this.connectedSelectionAwaiting=null;
+      if(this.connectedFolds().delete(this.parentKey(row))){this.saveConnectedFolds();cx.notify();}
+    }
   }
   parentDisclosure(row,t) {
     const key=this.parentKey(row),open=!this.connectedFolds().has(key);
@@ -349,6 +355,7 @@ export default class Spaces extends View {
   toggleConnected(row,cx) {
     const key=this.parentKey(row);
     if(this.drag.active || this.rename || this.blockCommit?.pending || !this.ordered().some(current=>current.w.id===row.w.id && this.parentKey(current)===key))return;
+    this.connectedSelectionAwaiting=null; // An explicit choice wins over pending selection disclosure.
     this.connectedFolds().has(key)?this.connectedFolds().delete(key):this.connectedFolds().add(key);
     this.saveConnectedFolds();cx.notify();
   }

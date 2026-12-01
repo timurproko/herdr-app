@@ -1154,10 +1154,13 @@ contradictions. Per-project placement still requires matching task project evide
 Combined, project and mixed populations are supported without a Core document write.
 When exact native placement identifies a new worker in an established coordinator
 home before Crew verifies it, expanded Spaces defers that row rather than briefly
-showing it as a sibling. Only verified children enter the count; after verification,
+showing it as a sibling. A canonical adoption-derived automatic space ID also
+holds the provisional slot before its pane/terminal labels are published; a
+matching display name never does. Only verified children enter the count; after verification,
 a collapsed coordinator stays collapsed and expansion shows the new tree row.
 Unrelated or unidentifiable spaces remain ordinary. A completed negative read
-releases the candidate as ordinary; a failed read keeps the established block and
+of fully identified membership releases the candidate as ordinary; status read
+before terminal publication cannot yet disprove that provisional slot; a failed read keeps the established block and
 uses existing retries. Pending placement grants no attachment or action authority,
 and the compact rail still offers each native badge. Structural membership is
 resolved before startup drawing readiness, so an unready parent cannot promote an

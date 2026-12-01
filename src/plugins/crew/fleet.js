@@ -166,13 +166,32 @@ function enrollmentMembers(identity,snapshot) {
   if(!identity?.adoption)return [];
   const candidate=coordinatorCandidate(identity.machine,snapshot);
   if(!candidate || ['parent','owner','ownerTab','ownerPane'].some(key=>candidate[key]!==identity[key]))return [];
-  const tasks=snapshot.list.filter(t=>t.state==='live' && machineOf(t.address)===identity.machine && t.labels?.['crew.home']===identity.adoption)
-    .map(t=>({id:t.labels?.['crew.task'],terminal:t.address,state:'working',...(t.labels?.['crew.space.project']!==undefined?{project:t.labels['crew.space.project']}:{})}));
-  const bound=bindFleet({home:identity.home,owner:{terminal:identity.owner,live:true},tasks},identity.machine,snapshot);
-  if(!bound || JSON.stringify(identityParts(bound))!==JSON.stringify(identityParts(identity)))return [];
-  const known=new Set(fleetChildren(identity).map(c=>c.child));
-  return bound.tasks.filter(t=>!known.has(t.space)).map(t=>[t.id,t.terminal,t.space,t.tab,t.pane,fleetChildren(bound).find(c=>c.child===t.space)])
-    .sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  const known=new Set(fleetChildren(identity).map(c=>c.child)),members=[],base=`fm-crew-${identity.adoption}`;
+  for(const group of snapshot.groups) {
+    if((group.machine??null)!==identity.machine || group.id===identity.parent || known.has(group.id))continue;
+    const id=group.id.split('/').at(-1),project=id===base+'-self'?'crew:self':id.startsWith(base+'-project-')?id.slice((base+'-project-').length):null;
+    if(qualify(id,identity.machine)!==group.id || !(id===base || id===base+'-self' || projectName(project)))continue;
+    const mode=project?'per-project':'combined',tabs=new Set(group.tabs?.map(tab=>tab.id)??[]),panes=snapshot.all.filter(p=>tabs.has(p.tab));
+    if(panes.some(p=>p.mod || p.terminal && machineOf(p.terminal)!==identity.machine))continue;
+    const addresses=new Set(panes.map(p=>p.terminal)),people=snapshot.list.filter(t=>addresses.has(t.address) && t.state==='live');
+    // Partial positive labels may be published separately. Explicit conflicting
+    // fields refuse, but absence cannot promote this canonical slot to a root.
+    const differs=(labels,key,value)=>labels[key]!==undefined && labels[key]!==value;
+    if(people.some(t=>{const l=t.labels??{};return differs(l,'crew.home',identity.adoption) || differs(l,'herdr.space',id) ||
+      differs(l,'crew.space.version','1') || differs(l,'crew.space.mode',mode) || project && differs(l,'crew.space.project',project) ||
+      l['crew.task']!==undefined && !text(l['crew.task'],128) || l['crew.space.project']!==undefined && !text(l['crew.space.project'],128) || l['crew.space.name']!==undefined && (mode==='combined' || !displayName(l['crew.space.name']));}))continue;
+    const tasks=people.map(t=>({id:t.labels?.['crew.task'],terminal:t.address,state:'working',...(t.labels?.['crew.space.project']!==undefined?{project:t.labels['crew.space.project']}:{})}));
+    const complete=people.length && people.every((t,i)=>t.labels?.['crew.home']===identity.adoption && t.labels?.['herdr.space']===id && text(tasks[i].id,128) && placement(t.labels,tasks[i],identity.adoption)?.child===id);
+    if(complete) {
+      const bound=bindFleet({home:identity.home,owner:{terminal:identity.owner,live:true},tasks},identity.machine,snapshot);
+      if(bound && JSON.stringify(identityParts(bound))===JSON.stringify(identityParts(identity)))for(const task of bound.tasks)
+        members.push([task.id,task.terminal,task.space,task.tab,task.pane,fleetChildren(bound).find(c=>c.child===task.space)]);
+    } else {
+      const fields=['crew.home','crew.task','herdr.space','crew.space.version','crew.space.mode','crew.space.project','crew.space.name'];
+      members.push([null,null,group.id,[...tabs].sort(),panes.map(p=>[p.tab,p.pane,p.terminal]),{provisional:true,labels:people.map(t=>[t.address,...fields.map(key=>t.labels?.[key])])}]);
+    }
+  }
+  return members.sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
 }
 export function fleetPendingLinks() {
   if(!enabled())return [];
@@ -182,8 +201,14 @@ export function fleetPendingLinks() {
     const members=enrollmentMembers(identity,snapshot),entry=shared(FLEET_KEY)?.entries?.[identity.machine??'local'];
     // A completed read of this exact enrollment can authoritatively leave it
     // independent. A failed/obsolete read never acknowledges new membership.
-    if(entry?.arrivalSignature===JSON.stringify(members) && entry.status?.home===identity.home && qualify(entry.status?.owner?.terminal,identity.machine)===identity.owner)return [];
-    return [...new Set(members.map(member=>member[2]))].map(child=>({parent:identity.parent,child,machine:identity.machine,pending:true}));
+    let acknowledged=new Set();
+    if(entry?.status?.home===identity.home && qualify(entry.status?.owner?.terminal,identity.machine)===identity.owner)try {
+      const prior=JSON.parse(entry.arrivalSignature);if(Array.isArray(prior))acknowledged=new Set(prior.map(member=>JSON.stringify(member)));
+    }catch {}
+    // Status without an as-yet-unpublished terminal cannot disprove its slot;
+    // only that exact fully identified member receives a negative acknowledgment.
+    return [...new Set(members.filter(member=>member[5]?.provisional || !acknowledged.has(JSON.stringify(member))).map(member=>member[2]))]
+      .map(child=>({parent:identity.parent,child,machine:identity.machine,pending:true}));
   });
 }
 const taskMembership = bound => JSON.stringify((bound?.tasks??[]).filter(t=>!t.historical).map(t=>[t.id,t.terminal,t.space,t.tab,t.pane]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));

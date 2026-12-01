@@ -21,6 +21,12 @@ With fleet attachment enabled, adding or removing children SHALL preserve the es
 - **AND** successful verification publishes it only in its parent's connected block, subject to that parent's disclosure
 - **AND** pending presentation does not count an unverified child or grant nesting, colour writes, worker actions or move authority
 
+#### Scenario: Canonical automatic slot precedes its terminal
+- **WHEN** a new exact-machine native space has the established home's canonical adoption-derived automatic ID but its pane or terminal labels are not yet published
+- **THEN** expanded Spaces defers that provisional slot without inventing a verified relationship or increasing the child count
+- **AND** a status result before terminal publication does not authoritatively classify the slot as unrelated, while explicit incompatible placement prevents provisional deferral
+- **AND** matching display names without the canonical native identity do not cause deferral
+
 #### Scenario: Unknown or refused attachment
 - **WHEN** a new space lacks exact pending-member evidence, attachment is disabled, or authoritative verification rejects its proposed relationship
 - **THEN** it retains ordinary independent-space behavior under its own machine rather than being hidden or attached based only on a name
@@ -46,5 +52,5 @@ Spaces and Agents SHALL render intermediate space, pane, terminal and relationsh
 
 #### Scenario: Existing Agents semantics
 - **WHEN** Spaces folds or expands a coordinator during worker arrival
-- **THEN** Agents keeps its own folder/name grouping, same-machine combining, remote separation, group folds and counts
+- **THEN** Agents keeps its configured folder/name grouping, group folds and counts independently of Spaces disclosure
 - **AND** Priority ordering, pinned agents, native selection and running sessions remain unchanged
