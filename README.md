@@ -1424,8 +1424,10 @@ When Agents is set to **Grouped by space**, Custom visually groups agents by
 **each agent's own live folder**, not the containing space's selected tab. Tabs in
 `firstmate` and `Git` therefore have separate, focus-stable headings even inside
 one native space. Agents in the same full folder on the same machine share a
-heading across tabs/spaces on that machine; different machines keep separate
-groups even when their names match. Windows slash/case variants count as the same folder.
+heading across tabs/spaces on that machine. Headings with exactly the same name
+(case included) are one group on every machine: its count totals all members,
+its folded dot covers all of them, and each remote row keeps its machine label.
+Windows slash/case variants count as the same folder.
 An actual directory change moves that agent's row; selecting another tab does not
 rename its siblings' headings. Missing directory data falls back to the native
 space name. This is presentation only: native spaces, tabs, titles and running
@@ -1433,11 +1435,12 @@ sessions are untouched; the upper Spaces list and tab strip are unchanged.
 With **Group agents by: Space**, groups follow the Spaces list top to bottom,
 machine by machine: this computer first, then remote machines in the same order
 as Spaces. Attached fleet children keep their projected positions under their
-coordinator. There is no coordinator-first rule. Same-machine shared-name groups
-use their earliest represented space; unavailable spaces stay at their machine's
+coordinator. There is no coordinator-first rule. A shared-name group sits at its
+earliest member: the first machine block it appears in (this computer first),
+then that member's space position; unavailable spaces stay at their machine's
 tail. Native space/sibling reorders update the order without moving sessions.
-Same-name groups on different machines have independent counts and folds; local
-fold keys and same-machine grouping are retained. Keyboard navigation follows
+Each name has one fold, which stays as members on any machine come and go.
+Keyboard navigation follows
 the displayed groups, including folded members. Remote rows still show their machine, pinned agents stay separate, and
 Priority sorting is unchanged. The sort icon has no hover tooltip; its accessible
 label and sort menu remain available. Group counts are right-aligned in a fixed

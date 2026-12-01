@@ -284,7 +284,7 @@ export default class Agents extends View {
       const id = byPriority ? `sec-${r}` : `sp-${name}`;
       let group = byGroup.get(id);
       if (!group) {
-        group = { id, label: byPriority ? SECTION[r] : name, status: byPriority ? SECTION_STATUS[r] : null, machine:a.group_machine, members: [] };
+        group = { id, label: byPriority ? SECTION[r] : name, status: byPriority ? SECTION_STATUS[r] : null, members: [] };
         byGroup.set(id, group);
         groups.push(group);
       }
@@ -297,10 +297,12 @@ export default class Agents extends View {
       const machines=[...new Set([...nativeSpaces.map(s=>s.machine),...rest.map(a=>a.group_machine)].filter(Boolean))].sort();
       const machineRank=new Map([null,...machines].map((machine,i)=>[machine,i]));
       const spaceRank=new Map(rows.map((row,i)=>[row.w.id,i]));
-      const rank=group=>Math.min(...group.members.map(a=>spaceRank.get(a.space)??Infinity));
+      // A group sits at its earliest member: machine block first, then Spaces order.
+      const rank=group=>group.members.map(a=>[machineRank.get(a.group_machine??null),spaceRank.get(a.space)??Infinity])
+        .reduce((m,k)=>(k[0]-m[0]||k[1]-m[1])<0?k:m);
       const ranks=new Map(groups.map(group=>[group,rank(group)]));
       groups.sort((a,b)=>Number(b.id==='pinned')-Number(a.id==='pinned') ||
-        (machineRank.get(a.machine??null)-machineRank.get(b.machine??null)) || ranks.get(a)-ranks.get(b));
+        ranks.get(a)[0]-ranks.get(b)[0] || ranks.get(a)[1]-ranks.get(b)[1]);
     }
     list = groups.flatMap((g) => g.members);
     setAgentOrder(list.map((a) => a.address));

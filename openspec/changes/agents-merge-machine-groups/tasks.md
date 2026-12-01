@@ -7,6 +7,6 @@
 
 ## 2. Merged groups follow the existing order with one fold state
 
-- [ ] 2.1 Sort each group by the minimum machine rank and Spaces position over its members, so a merged name sits in its earliest member's block.
-- [ ] 2.2 Extend `tests/agents-grouping.test.mjs` for merged-group position, one fold state hiding every machine's members and surviving member arrival/removal, and unchanged selection navigation.
-- [ ] 2.3 Update the "Agents grouped by space" section of `README.md` and run the targeted Agents grouping and header fixtures.
+- [x] 2.1 Sort each group by the minimum machine rank and Spaces position over its members, so a merged name sits in its earliest member's block.
+- [x] 2.2 Extend `tests/agents-grouping.test.mjs` for merged-group position, one fold state hiding every machine's members and surviving member arrival/removal, and unchanged selection navigation.
+- [x] 2.3 Update the "Agents grouped by space" section of `README.md` and run the targeted Agents grouping and header fixtures.

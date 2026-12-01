@@ -263,11 +263,19 @@ list.splice(0,list.length,...records.map(([address,space,status],seq)=>({address
 paneList=[];selection=null;agents.folded=new Set(['sp-coordinator']);width=268;sort='grouped';
 terminalList=list.map(a=>({address:a.address,state:'live',labels:a.address==='t-coord'||a.address==='pc2/t-parent'?{'custom.crew.home':'1'}:{}}));
 links=['pc2/child2','pc2/child1'].map(child=>({parent:'pc2/parent',child,binding:'verified'}));
-view=render();assert.deepEqual(headingText(view),['xrbuild','coordinator','xrbuild','coordinator','core','herdr-app','other']);
-const ordered=['t-x','t-x2','t-coord','aa/t-x','pc2/t-parent','pc2/t-two','pc2/t-one','pc2/t-gap'];
-assert.deepEqual(order,ordered,'Group order follows Spaces machine blocks, not agent arrival or coordinator metadata');
-assert.equal(view.byId('agent-count-sp-xrbuild').kids[0].kids[0],'2');
-assert.ok(!view.byId('ag-t-coord'),'Local saved fold remains');assert.ok(view.byId('ag-pc2/t-parent'),'Same-named remote group is independent');
+view=render();assert.deepEqual(headingText(view),['xrbuild','coordinator','core','herdr-app','other'],'Same-named groups merge across machines at their earliest member');
+const ordered=['aa/t-x','t-x','t-x2','t-coord','pc2/t-parent','pc2/t-two','pc2/t-one','pc2/t-gap'];
+assert.deepEqual(order,ordered,'Group order follows Spaces machine blocks via each group earliest member; members keep list order');
+assert.equal(view.byId('agent-count-sp-xrbuild').kids[0].kids[0],'3');
+assert.ok(!view.byId('ag-t-coord')&&!view.byId('ag-pc2/t-parent'),'One fold hides the merged group on every machine');
+const parent=list.splice(list.findIndex(a=>a.address==='pc2/t-parent'),1)[0];
+assert.equal(render().byId('agent-count-sp-coordinator').kids[0].kids[0],'1');assert.ok(agents.folded.has('sp-coordinator'),'Fold survives a remote member leaving');
+list.push(parent);view=render();assert.equal(view.byId('agent-count-sp-coordinator').kids[0].kids[0],'2');assert.ok(!view.byId('ag-pc2/t-parent'),'Fold survives a remote member arriving');
+list.splice(list.length-1,1);list.splice(5,0,parent);agents.folded.clear();view=render();
+const remoteOnly=list.splice(list.findIndex(a=>a.address==='t-coord'),1)[0];
+assert.deepEqual(headingText(render()),['xrbuild','coordinator','core','herdr-app','other'],'A remote-only name sits in its own machine block');
+assert.deepEqual(order.slice(0,4),['aa/t-x','t-x','t-x2','pc2/t-parent']);
+list.splice(1,0,remoteOnly);agents.folded=new Set(['sp-coordinator']);view=render();
 const keys=headings(view).map(n=>n.attrs.id[0]),actions=calls.length;
 view.byId('ag-pc2/t-one').attrs.on_click[0]({},cx);assert.equal(calls.length,actions+1);assert.deepEqual(structuredClone(calls.at(-1)),['pane.focus',{pane:'p-pc2/t-one'}]);
 // Priority is its exact original urgency/time/sequence order, without querying
@@ -279,20 +287,20 @@ assert.deepEqual(view.all.map(n=>n.attrs.id?.[0]).filter(id=>id?.startsWith('sec
 [spaceList[1],spaceList[3]]=[spaceList[3],spaceList[1]];
 [spaceList[0],spaceList[6]]=[spaceList[6],spaceList[0]];
 terminalList.forEach(t=>t.labels={});view=render();assert.deepEqual(order,priority);assert.equal(linkQueries,queried,'Priority starts no attachment contribution query');
-sort='grouped';view=render();assert.deepEqual(headingText(view),['coordinator','xrbuild','xrbuild','coordinator','herdr-app','core','other']);
+sort='grouped';view=render();assert.deepEqual(headingText(view),['coordinator','xrbuild','herdr-app','core','other']);
 assert.deepEqual([...headings(view).map(n=>n.attrs.id[0])].sort(),[...keys].sort(),'Order changes preserve group identities/folds');
-assert.deepEqual(order,['t-coord','t-x','t-x2','aa/t-x','pc2/t-parent','pc2/t-one','pc2/t-two','pc2/t-gap']);
+assert.deepEqual(order,['t-coord','pc2/t-parent','aa/t-x','t-x','t-x2','pc2/t-one','pc2/t-two','pc2/t-gap']);
 // Detachment follows native sibling placement, while pinned rows remain the
 // separate leading section and missing spaces stay visible at their machine tail.
 links=[];list[4].pinned=true;view=render();assert.equal(order[0],'t-x');assert.equal(view.all.find(n=>n.attrs.id?.[0]==='pinned').kids[0].kids[0],'Pinned');
-assert.deepEqual(headingText(view),['coordinator','xrbuild','xrbuild','herdr-app','coordinator','other','core']);list[4].pinned=false;
+assert.deepEqual(headingText(view),['coordinator','xrbuild','herdr-app','other','core']);list[4].pinned=false;
 list.push({address:'pc2/missing',pane:'p-missing',space:'pc2/unavailable',space_name:'Missing',status:'idle',seq:8,title:'Still running'});
 view=render();assert.equal(headingText(view).at(-1),'Missing');assert.equal(order.at(-1),'pc2/missing');
 assert.equal(calls.length,actions+1,'Ordering starts no native action');
-console.log('PASS Spaces-projected Agents ordering machine by machine, linked-child/live reorder, independent equal names/folds, pins/missing spaces and exact unchanged Priority');
-console.log('PASS named-space and same-machine folder grouping, focus stability, counts, fold-once controls and navigation');
+console.log('PASS Spaces-projected Agents ordering machine by machine, linked-child/live reorder, merged equal names across machines with one fold, pins/missing spaces and exact unchanged Priority');
+console.log('PASS named-space, folder and cross-machine name grouping, focus stability, counts, fold-once controls and navigation');
 // Enrollment safety only: distinct labels intentionally do not prescribe how
-// same-named groups across machines merge (owned by a separate change).
+// same-named groups across machines merge (covered above).
 for(const machine of [null,'pc2']) {
  const q=id=>machine?`${machine}/${id}`:id,suffix=machine??'local';
  const owner={id:q('arrival-owner'),name:`Owner ${suffix}`,named:true,machine};
