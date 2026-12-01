@@ -4,7 +4,7 @@
 // particular plugin: wording comes from the declarations, geometry from the kit.
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
-import { U, slot, description, button, control, chevron, emptyState, dropdown, menuSurface, searchField, settingsRow, iconButton, chevronSlot } from "./ui.js";
+import { U, slot, description, button, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
 import { KIT, descriptionHint, badge, statusText, workingStatus, statusRail, actionButton, actionTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
   disclosure, fieldRow, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
@@ -706,10 +706,10 @@ function itemsAdd(view, t, plugin, item, canAdd) {
     const ready = !picker.loading && !picker.error;
     const line = (row) => {
       const on = picked.includes(row.id), off = Boolean(row.disabled);
-      return h_flex().id(`${id}-item-${picker.items.indexOf(row)}`).w_full().flex_none().px(8).py(6).gap(8).items_center().rounded(U.radius)
+      return menuItemChrome(t,h_flex()).id(`${id}-item-${picker.items.indexOf(row)}`).w_full().flex_none().px(8).py(6).gap(8).items_center().rounded(U.radius)
         // The host knows this role as check_box; any other spelling makes Settings fail to draw.
         .role('check_box').accessibility_label(row.label).when(off, e => e.opacity(0.5))
-        .when(!off, e => e.cursor_pointer().hover(s => s.bg(t.hover)))
+        .when(off, e => e.disabled(true))
         .on_click((_e, cx) => {
           if (off || view.listPicker !== picker) return;
           const at = picked.indexOf(row.id); if (at < 0) picked.push(row.id); else picked.splice(at, 1);
@@ -745,7 +745,7 @@ function itemsAdd(view, t, plugin, item, canAdd) {
           });
         } }));
   };
-  return dropdown(`${id}-add-popup`, actionTrigger(t, `${id}-add`, spec.picker.label ?? 'Add', canAdd), picker ? content() : div(), { open: Boolean(picker), focus, align: 'right',
+  return dropdown(`${id}-add-popup`, actionTrigger(t, `${id}-add`, spec.picker.label ?? 'Add', canAdd), picker ? content() : div(), { open: Boolean(picker), openFill:t.hover, focus, align: 'right',
     onOpen: (open, cx) => { if (open && canAdd) openListPicker(view, cx, plugin, item); else close(cx); } });
 }
 
@@ -797,14 +797,15 @@ function listRow(view, t, plugin, item, row, index, enabled) {
     const open = (value, cx, keyboard = false) => {
       if (!available()) return;
       if (!value) { close(cx, keyboard); return; }
-      state.open = true; state.keyboard = keyboard;
+      state.open = true; state.keyboard = keyboard; state.navigation = keyboard;
       state.index = Math.max(0, spec.options.findIndex(([v]) => v === row.choice.value)); state.menu.focus();
       cx.notify();
     };
     rowChoice = { revealed, remove: state.remove, widget: optionDropdown(t, { id: `${rid}-choice`, label: spec.label,
       value: row.choice.value, options: spec.options, disabled: !available(), open: state.open, focus: state.menu, onOpen: open,
-      row: { quiet: !revealed, trigger: state.trigger, index: state.index, move: (delta, cx) => {
-        if (!available() || !state.open) return; state.index = (state.index + delta + spec.options.length) % spec.options.length; cx.notify();
+      row: { quiet: !revealed, trigger: state.trigger, index: state.index, keyboard: state.navigation,
+        hover: (index, cx) => { state.index=index;state.navigation=false;cx.notify(); }, move: (delta, cx) => {
+        if (!available() || !state.open) return; state.navigation=true; state.index = (state.index + delta + spec.options.length) % spec.options.length; cx.notify();
       } },
       onSelect: (value, cx, keyboard = false) => {
         if (!available() || !state.open || !spec.options.some(([v]) => v === value)) return;
@@ -897,9 +898,9 @@ function multiselectField(view, t, plugin, def, id, value) {
     .child(div().flex_1().min_w(0).truncate().child(summary))
     .child(chevron(t,true));
   if (!alive()) return trigger;
-  const list = menuSurface(t, v_flex()).w(220).track_focus(view.pluginFocus[key])
-    .children(def.options.map(([v,label]) => Checkbox.new(`${id}-${v}`).checked(value.includes(v)).w_full()
-      .px(8).py(6).rounded(U.radius).flex().gap(8).items_center().cursor_pointer().hover(e => e.bg(t.hover))
+  const list = menuWidth(menuSurface(t, v_flex())).track_focus(view.pluginFocus[key])
+    .children(def.options.map(([v,label]) => menuItemChrome(t,Checkbox.new(`${id}-${v}`)).checked(value.includes(v)).w_full()
+      .px(8).py(6).rounded(U.radius).flex().gap(8).items_center()
       .accessibility_label(label).text_color(t.foreground)
       .on_change((checked,cx) => {
         if (!alive() || !view.pluginOpen[key] || !view.pluginOpen[`${plugin.id}-settings`] || typeof checked !== 'boolean') return;
@@ -911,7 +912,7 @@ function multiselectField(view, t, plugin, def, id, value) {
         .bg(value.includes(v)?t.solid:'#00000000').flex().items_center().justify_center()
         .when(value.includes(v),e => e.child(svg(I('check')).size(10).text_color(t.solid_foreground))))
       .child(div().child(label))));
-  return dropdown(`${id}-popup`,trigger,list,{open:view.pluginOpen[key]===true,focus:view.pluginFocus[key],
+  return dropdown(`${id}-popup`,trigger,list,{open:view.pluginOpen[key]===true,openFill:t.hover,focus:view.pluginFocus[key],
     onOpen:(open,cx) => {if (!open || alive()) view.pluginOpen[key]=open;cx.notify();}});
 }
 
@@ -937,18 +938,16 @@ function selectField(view, t, plugin, def, id, value) {
     .child(div().flex_1().min_w(0).truncate().text_color(current ? t.foreground : t.muted).child(current ? current[1] : loading ? skeleton(t, `${id}-loading`, 120).accessibility_label(`Loading ${def.label}`) : (def.empty ?? 'Nothing to choose')))
     .child(chevron(t,true));
   if (!usable()) return trigger;
-  const list = menuSurface(t, v_flex()).w(Math.max(width, 180)).track_focus(view.pluginFocus[key])
-    .children(options.map(([v,label],index) => div().id(`${id}-option-${index}`).px(8).py(6).rounded(U.radius).cursor_pointer()
-      .truncate().text_color(t.foreground).accessibility_label(label)
-      .when(current?.[0] === v, e => e.bg(t.selected)).hover(e => e.bg(t.hover))
-      .on_click((_e,cx) => {
+  const list = menuWidth(menuSurface(t, v_flex())).track_focus(view.pluginFocus[key])
+    .children(options.map(([v,label],index) => menuRow(t,{id:`${id}-option-${index}`,label,
+      trailing:current?.[0]===v?svg(I('check')).size(U.smallIcon).flex_none().text_color(t.foreground):null,
+      onClick:(_e,cx) => {
         if (!alive() || !view.pluginOpen[key]) return;
         view.pluginOpen[key] = false;
         if (v !== pluginSetting(plugin,def.key)) setPluginSetting(plugin,def.key,v);
         cx.notify();
-      })
-      .child(label)));
-  return dropdown(`${id}-popup`,trigger,list,{open:view.pluginOpen[key]===true,focus:view.pluginFocus[key],
+      }}).text_color(t.foreground)));
+  return dropdown(`${id}-popup`,trigger,list,{open:view.pluginOpen[key]===true,openFill:t.hover,focus:view.pluginFocus[key],
     onOpen:(open,cx) => {if (!open || usable()) view.pluginOpen[key]=open;cx.notify();}});
 }
 
@@ -1083,7 +1082,8 @@ export function pluginPage(owner, t, page) {
         const count=new Set(group.groups.flatMap(account=>account.options)
           .filter(option=>selected.includes(option.key)).map(option=>option.key)).size;
         const summary=div().w_full().text_size(U.meta).text_color(t.muted).child(`${count} selected`);
-        return disclosure(state,t,groupId,group.label,{keyboard:true,summary,
+        // Page-level rows: the fill is the toggle-content column (no bleed into the scrollbar).
+        return disclosure(state,t,groupId,group.label,{keyboard:true,summary,bleed:false,
           label:`${group.label}, ${open?'expanded. Collapse':'collapsed. Expand'}`,
           canToggle:()=>Boolean(liveGroup())&&(state.pluginOpen[groupId]===true)===open},
           ()=>v_flex().gap(U.gutter).children(group.groups.map(account=>v_flex()

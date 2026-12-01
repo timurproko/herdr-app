@@ -7,7 +7,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
+import { U, TRAILING, menuFootprint, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
 import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
@@ -915,7 +915,7 @@ export default class Changes extends View {
       });
     }
     // Capture the clicked PR, never a later selection.
-    openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 180, height: 2 * U.row + 12 + 9,
+    openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 180, height: menuFootprint(2, { separators: 1 }),
       props: { pullMenu: menu } });
   }
 
@@ -2080,7 +2080,7 @@ export default class Changes extends View {
     return v_flex().id('changes').relative().size_full().min_h(0).on_size_change((size,view)=>this.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
       .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered,view)=>{this.headerHovered=hovered;view.notify();})
-        .child(sidebarTitle(t,'changes','git-title'))
+        .child(sidebarTitle(t,'changes','git-title',this))
         .child(headerTools(h_flex()).id('git-actions').bg(t.surface)
           .child(this.refreshTool(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:catchingUp,spinning:false,keyboard:true,pointerEnabled:this.headerHovered,
             owner:this,scope:this.context,enabled:true,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,color:t.dim,hover:subtleActionFill(t),
@@ -2190,7 +2190,7 @@ export default class Changes extends View {
     return v_flex().id('changes').size_full().min_h(0).on_size_change((size,view)=>this.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
       .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered, cx) => { this.headerHovered = hovered; cx.notify(); })
-        .child(sidebarTitle(t, 'changes', 'git-title'))
+        .child(sidebarTitle(t, 'changes', 'git-title',this))
         .child(div().flex_1())
         .child(headerTools(h_flex()).id('git-actions').bg(t.surface)
           .when(entry?entry.refresh.visible:Boolean(this.root||this.repo?.name||rootRetryable),el=>el.child(this.refreshTool(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:entry.catchingUp,spinning:false,keyboard:true,pointerEnabled:this.headerHovered,owner:this,scope:entry?.context??this.context,

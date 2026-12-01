@@ -565,6 +565,11 @@ Enrollment and status-bar accounts SHALL share the muted 12px chevron, text-rela
 - **THEN** the opener press reaches native popup handling rather than being stopped by the trigger
 - **AND** Escape and a backdrop click close the menu without opening Settings or changing enrollment
 
+#### Scenario: Saved choice is not a permanent highlight
+- **WHEN** an account menu opens by pointer or the pointer leaves a previously hovered account or enrollment row
+- **THEN** there is no index-derived persistent row fill; a known current account retains only its trailing checkmark
+- **AND** intentional keyboard navigation supplies a transient highlight independently of saved account selection, without a new account operation
+
 ### Requirement: Captured enrollment Settings navigation
 Opening the coordinator enrollment picker SHALL capture its choices and coordinator/home/view scope without membership or GitHub reads or enrollment. Entries SHALL remain stable while open, with local keyboard index and focus. Choosing SHALL close the menu and open Git repository Settings only after revalidating captured presentation scope and choice eligibility. Obsolete menus SHALL close rather than retarget or shift entries under the pointer.
 
@@ -2923,6 +2928,11 @@ Spaces, Agents and Git options SHALL share menu row height, icon column, section
 - **AND** disabled or obsolete callbacks do nothing, and all three menus use matching row, icon, heading and check geometry
 - **AND** Spaces retains its built-in and enabled-plugin icon toggles without extra messages or controls
 
+#### Scenario: Checked rows and trigger background
+- **WHEN** a sidebar options menu is open with the pointer outside its rows, without intentional keyboard row navigation
+- **THEN** checked choices show only their trailing checkmarks, while its open trigger may retain its hover fill
+- **AND** closing the menu with focus restored and the pointer elsewhere clears the trigger fill without disabling keyboard opening
+
 ### Requirement: Durable Agents bulk group disclosure
 Agents SHALL offer Collapse all or Expand all as the first menu row above Group agents by when groups exist. It SHALL use Git's disclosure icon, wording and availability treatment. A bulk choice SHALL apply its captured desired default once and clear group exceptions; individual group toggles SHALL remain independent afterward. Disclosure SHALL survive refresh and recreation on this client without changing agent order, grouping, pins or navigation.
 
@@ -2943,3 +2953,16 @@ Agents SHALL offer Collapse all or Expand all as the first menu row above Group 
 - **THEN** the newer chosen default and exceptions remain in force instead of flipping back
 - **AND** genuinely newer cross-view saves, including a return to a previous value, reconcile normally
 - **AND** refused persistence retains the current in-memory choice without a new message or rewriting unrelated settings
+
+### Requirement: Symmetric Settings disclosure row insets
+Settings expandable rows SHALL share the Plugins disclosure presentation with equal left/right content insets inside the hover fill. Usage Automatic reset provider rows SHALL align to the surrounding toggle-content column, and their fill SHALL stop before the scrollbar. Geometry corrections SHALL NOT change wording, counts, independent folding, consent, keyboard operation or reset behavior.
+
+#### Scenario: Usage provider header hover
+- **WHEN** the person hovers collapsed or expanded Claude or Codex under Automatic reset at 100% or 130% zoom
+- **THEN** the fill has balanced left/right insets, the label and trailing chevron have the shared Plugins spacing from its edges, and no part extends beneath the scrollbar
+- **AND** the row remains aligned with the column used by the setting toggles above it
+
+#### Scenario: Plugins reference and other Settings consumers
+- **WHEN** Requirements, Projects, Settings or another shared Settings disclosure row is hovered
+- **THEN** it retains the same symmetric shared content/fill insets within its containing card or page
+- **AND** text, tools, summary values and existing expansion actions remain unchanged

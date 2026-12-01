@@ -15,7 +15,7 @@ function fixture(current='files',enabled=['files','changes']){
  const context={sidebarPanels:({enabled:filter=true}={})=>panels.filter(p=>!filter||enabled.includes(p.id)),div:element,svg:element,h_flex:element,v_flex:element,slot:v=>v,menuSurface:(_t,v)=>v,menuHeading:(_t,text)=>element().child(text),divider:element,U:{row:28,meta:12,gap:8,radius:6,smallIcon:14},theme:()=>({}),
   panelTab:()=>({id:'tab',space:'space'}),changePanel:(choice,target)=>{assert.deepEqual(plain(target),{id:'tab',space:'space'});shared.push(['custom.panel.view',choice.view]);calls.push(['layout.select',{stack:'panel-body',child:choice.view}],['layout.show',{id:'panel'}]);},
   run:(...args)=>calls.push(plain(args)),closeOverlay:id=>closed.push(id),setShared:(k,v)=>shared.push([k,v])};
- {const real=uiReal(element);for(const name of ['menuRow','menuSeparator','iconButton'])if(!(name in context))context[name]=real[name];}
+ {const real=uiReal(element);for(const name of ['menuRow','menuSeparator','iconButton','MENU','menuFootprint'])if(!(name in context))context[name]=real[name];}
  vm.runInNewContext(source,context);
  const cx={focus_handle:()=>({focus(){}}),notify(){},stop_propagation(){}};
  const menu=new context.api.PanelSwitch();menu.init({panelSwitch:current,overlay:'menu'},cx);
@@ -23,6 +23,8 @@ function fixture(current='files',enabled=['files','changes']){
 }
 {
  const f=fixture('files');const view=f.menu.render();
+ assert.equal(nodes(view).find(n=>n.style.id?.[0]==='panel-choice-files').style.bg,undefined,'Saved view has only a check, never a permanent fill');
+ assert.equal(f.menu.keyboard,false);
  assert.equal(nodes(view).find(n=>n.style.id?.[0]==='panel-switch-heading').kids[0],'Show');
  assert.deepEqual(plain(f.api.PANELS.map(p=>p.id)),['files','changes'],'Stack child ids stay stock; only labels are ours');
  assert.deepEqual(plain(f.api.PANELS.map(p=>p.name)),['Files','Git']);
@@ -36,7 +38,7 @@ function fixture(current='files',enabled=['files','changes']){
  f.menu.render().style.on_key_down[0]({key:'up'},f.cx);f.menu.render().style.on_key_down[0]({key:'enter'},f.cx);
  assert.deepEqual(f.calls[0],['layout.select',{stack:'panel-body',child:'files'}]);
  const h=fixture('bogus');assert.equal(h.menu.current,'files','Unknown panel ids fall back to Files');
- assert.ok(Number.isInteger(h.api.PANEL_MENU_HEIGHT)&&h.api.PANEL_MENU_HEIGHT>0);
+ assert.equal(h.api.PANEL_MENU_HEIGHT,10+30+2*28,'Both borders, equal insets and actual heading fit the popup');
 }
 for(const enabled of [[],['files'],['changes'],['files','changes']]) {
  const f=fixture('files',enabled),view=f.menu.render();

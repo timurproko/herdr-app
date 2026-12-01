@@ -11,7 +11,7 @@ const defaults={View:class{},div:element,svg:element,image:element,h_flex:elemen
  machines:()=>[{name:null,layout:'ready'},{name:'pc2',layout:'ready'}],keys:()=>[],props:()=>options,
  requestSpaceStart:args=>{requests.push(JSON.parse(JSON.stringify(args??{})));return true;},run:(...args)=>runs.push(args),closeOverlay(){},
  reorder:()=>drag,spaceDirectory:s=>({cwd:s?.folder??null}),pluginWorkspaceLinks:()=>[],pluginGateReady:()=>false,ROLE_LABELS:{},PROFILE_ROLES:[],
- launchList:items=>items,slot:e=>element().child(e),remember:()=>[],activation:entry=>entry,
+ launchList:items=>items,slot:e=>element().child(e),railCentre:e=>e.w(28).self_center(),remember:()=>[],activation:entry=>entry,
  iconButton:(_t,p)=>element().id(p.id).on_click(p.onClick),menuRow:(_t,p)=>element().id(p.id).on_click(p.onClick),
  sidebarSectionHeader:(_t,p)=>element().id(p.id).children(p.children??[]),sidebarDisclosure:element,
  exec:async()=>({code:0,stdout:'',stderr:''}),home:()=>'/home/test'};

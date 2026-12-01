@@ -18,7 +18,8 @@ function element(asset) {
     return (...args) => { o.attrs[key] = args; return el; };
   } }); return el;
 }
-const nodes = el => el && typeof el === 'object' && el.kids ? [el, ...el.kids.flatMap(nodes)] : [];
+// A native Popover's trigger and content are part of the tree (the rail's footer menu is one).
+const nodes = el => el && typeof el === 'object' && el.kids ? [el, ...[...el.kids, ...(el.attrs.trigger ?? []), ...(el.attrs.content ?? [])].flatMap(nodes)] : [];
 const find = (tree, id) => nodes(tree).find(el => el.attrs.id?.[0] === id);
 const marker = (tree, size) => nodes(tree).find(el => el.attrs.bg?.[0] === '#8844cc' && (el.attrs.size?.[0] === size || el.attrs.w?.[0] === size));
 const signature = node => JSON.stringify(node?.attrs);
@@ -63,7 +64,7 @@ async function mount(kind, props) {
   const host = {
     props: () => clone(copy.props), theme: () => clone(theme), updates: () => clone({ app: { ready: nativeReady, updates: true }, core: { ready: coreReady, managed }, checks: true, ...nativeStatus }),
     window: () => clone({ platform: 'windows' }), layout: () => clone({ id: 'sidebar', size: { px: width } }),
-    appHome: () => '/fixture', checking: () => false, shared: key => clone(store.get(key)),
+    appHome: () => '/fixture', checking: () => false, shared: key => clone(store.get(key)), settings: () => ({ zoom: 1 }),
     setShared(key, value) {
       assert.equal(rendering,false,'No shared publication from Settings/chrome/menu render');
       const encoded = JSON.stringify(value);
@@ -79,7 +80,7 @@ async function mount(kind, props) {
     closeOverlay: id => calls.push({ kind, action: 'closeOverlay', id }),
   };
   const primitives = { View: class {}, div: element, svg: element, image: element, h_flex: element, v_flex: element,
-    Input: {}, InputState: { new: () => ({ on() {}, value: () => '' }) }, Popover: {}, Scrollbar: { vertical: element }, ScrollHandle: { new: () => ({ scroll_to_item() {} }) },
+    Input: {}, InputState: { new: () => ({ on() {}, value: () => '' }) }, Popover: { new: id => element().id(id) }, Scrollbar: { vertical: element }, ScrollHandle: { new: () => ({ scroll_to_item() {} }) },
     Popup: { new: (id, trigger) => element().id(id).child(trigger) } };
   const values = { liveTheme: host.theme, pluginIsEnabled: () => true, pluginTextOpen: () => false,
     cachedProfiles: () => [], composeProfiles: () => [],

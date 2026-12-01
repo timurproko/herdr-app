@@ -1,9 +1,9 @@
 // A small folder browser for another machine: the system folder dialog only browses
 // this computer, so remote folders are listed over `exec --on` and picked here.
 import { div, svg } from 'gpui-kit';
-import { h_flex, v_flex, Popover } from 'gpui-base';
+import { h_flex, v_flex } from 'gpui-base';
 import { exec, machines, settings } from './host.js';
-import { U, menuSurface, control, itemHover, emptyState, dropdownPlacement } from './ui.js';
+import { U, menuSurface, control, itemHover, emptyState, dropdownPlacement, dropdown, menuItemChrome } from './ui.js';
 import { KIT, pickerHeader, pickerListHeight, pickerFooter, changeCount } from './settings-kit.js';
 
 const psQuote = text => "'" + String(text).replace(/['‘’‚‛]/g, "$&$&") + "'";
@@ -113,8 +113,8 @@ export function folderBrowser(view, t, { id, key, trigger, focus, onOpen, onPick
   const entry = (rid, name, path) => !multi || !b.path ? row(rid, name, 'mods/custom-workspace-chrome/folder.svg', cx => browse(view, cx, path))
     : h_flex().id(`${rid}-line`).w_full().gap(2).items_center().child(box(`${rid}-check`, path))
       .child(row(rid, name, 'mods/custom-workspace-chrome/folder.svg', cx => browse(view, cx, path)).flex_1().min_w(0));
-  const row = (rid, label, icon, onClick, muted = false) => h_flex().id(rid).h(U.row).px(8).gap(8).items_center().rounded(U.radius)
-    .cursor_pointer().hover(e => e.bg(t.hover)).on_click((_e, cx) => onClick(cx))
+  const row = (rid, label, icon, onClick, muted = false) => menuItemChrome(t,h_flex()).id(rid).h(U.row).px(8).gap(8).items_center().rounded(U.radius)
+    .on_click((_e, cx) => onClick(cx))
     .child(svg(icon).size(U.smallIcon).flex_none().text_color(t.muted))
     .child(div().flex_1().min_w(0).truncate().text_color(muted ? t.muted : t.foreground).child(label));
   const hosts = () => {
@@ -156,7 +156,6 @@ export function folderBrowser(view, t, { id, key, trigger, focus, onOpen, onPick
   const bounds = view.folderBrowserBounds ??= {};
   const anchored = trigger.on_mouse_move(e => { bounds[key] = e.bounds; }).on_mouse_down('left', e => { bounds[key] = e.bounds; });
   const above = Boolean(b?.placement?.above);
-  return Popover.new(`${id}-popup`).open(Boolean(b)).overlay_closable(true).anchor(above ? 'bottom_right' : 'top_right')
-    .track_focus(focus).on_open_change(onOpen).trigger(anchored)
-    .when(Boolean(b), e => e.content(div().flex().flex_col().when(!above, s => s.pt(4)).child(content()).when(above, s => s.child(div().h(4).flex_none()))));
+  // The shared trigger contract: native toggle, MENU.gap from the trigger, right-aligned.
+  return dropdown(`${id}-popup`, anchored, b ? content() : null, { open: Boolean(b), focus, onOpen, above, align: 'right' });
 }

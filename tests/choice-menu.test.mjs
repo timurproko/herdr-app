@@ -14,19 +14,21 @@ const target={terminal:'t1',on:null};account.opening=sessionAccount(target);acco
 const actual=render(()=>account.render(target,t,cx));
 const trigger=actual.attrs.trigger[0],menu=actual.attrs.content[0].kids[0];
 assert.equal(actual.attrs.anchor[0],'bottom_left');assert.equal(actual.attrs.overlay_closable[0],true);
-assert.equal(actual.attrs.content[0].kids.at(-1).attrs.h[0],4);
+assert.equal(actual.attrs.content[0].kids.at(-1).attrs.h[0],2,'Account picker uses the shared 2px trigger gap');
 assert.equal(trigger.attrs.gap[0],6);assert.equal(trigger.attrs.text_color[0],t.muted);assert.equal(trigger.attrs.px[0],6);assert.equal(trigger.attrs.ml[0],-6);assert.equal(trigger.attrs.mr[0],-6);
 assert.equal(trigger.kids.at(-1).attrs.size[0],12);assert.match(trigger.kids.at(-1).attrs.asset[0],/chevron-up.svg$/);assert.equal(trigger.kids.at(-1).attrs.text_color,undefined,'Chevron inherits muted trigger colour');
 assert.equal(trigger.mouse.left,undefined,'Native Popover receives left mouse-down');assert.equal(typeof trigger.mouse.right,'function');
-for(const [key,value] of Object.entries({min_w:180,max_w:360,max_h:280,p:4,pt:5,pb:3,rounded:8,ml:-8,bg:t.popover,border_color:t.border}))assert.equal(menu.attrs[key][0],value,key);
+for(const [key,value] of Object.entries({min_w:180,max_w:360,max_h:280,p:4,pt:4,pb:4,rounded:8,ml:-8,bg:t.popover,border_color:t.border}))assert.equal(menu.attrs[key][0],value,key);
 assert.ok(menu.attrs.overflow_y_scroll);assert.ok(menu.attrs.shadow_md);
 for(let i=0;i<2;i++){
  const row=find(menu,`status-claude-choice-${i}`);assert.equal(row.attrs.h[0],28);assert.equal(row.attrs.px[0],8);assert.equal(row.attrs.gap[0],8);assert.equal(row.attrs.rounded[0],6);
  assert.equal(row.kids.at(-1).attrs.size[0],14);assert.equal(row.kids.at(-1).kids.length,i?0:1);
  assert.equal(row.attrs.hover[0](element()).attrs.bg[0],t.selected);
 }
-assert.equal(find(menu,'status-claude-choice-0').attrs.bg[0],t.selected);
-find(menu,'status-claude-choice-1').attrs.on_hover[0](true,cx);assert.equal(account.index,1);assert.equal(find(render(()=>account.render(target,t,cx)).attrs.content[0],'status-claude-choice-1').attrs.bg[0],t.selected);
+assert.equal(find(menu,'status-claude-choice-0').attrs.bg,undefined,'Saved account is checked, never pre-highlighted');
+find(menu,'status-claude-choice-1').attrs.on_hover[0](true,cx);assert.equal(account.index,1);assert.equal(find(render(()=>account.render(target,t,cx)).attrs.content[0],'status-claude-choice-1').attrs.bg,undefined,'Hover index cannot latch a fill');
+menu.attrs.on_key_down[0]({key:'down'},cx);
+assert.equal(find(render(()=>account.render(target,t,cx)),'status-claude-choice-0').attrs.bg[0],t.selected,'Deliberate keyboard target uses the common visible fill');
 // Helper output is the account output, not an independently recreated row or popup.
 const focus=cx.focus_handle();
 const other=render(()=>choiceDropdown(t,{id:'other',label:'Choose',content:['Choose'],open:true,focus,onOpen(){},onKeyDown(){},rows:[{id:'other-row',label:'Owner/repo',onClick(){}}]}));
@@ -47,8 +49,9 @@ for(let i=0;i<2;i++){
  assert.deepEqual(b.kids.at(-1).attrs,a.kids.at(-1).attrs,'Enrollment preserves the empty selected slot');
  assert.equal(b.attrs.hover[0](element()).attrs.bg[0],t.selected);
 }
-assert.equal(find(enrollmentMenu,'git-enrollment-choice-0').attrs.bg[0],t.selected);
-find(enrollmentMenu,'git-enrollment-choice-1').attrs.on_hover[0](true,cx);assert.equal(find(render(()=>picker.render(t,snapshot)),'git-enrollment-choice-1').attrs.bg[0],t.selected);
+assert.equal(find(enrollmentMenu,'git-enrollment-choice-0').attrs.bg,undefined,'Navigation menu has no saved selection');
+find(enrollmentMenu,'git-enrollment-choice-1').attrs.on_hover[0](true,cx);assert.equal(find(render(()=>picker.render(t,snapshot)),'git-enrollment-choice-1').attrs.bg,undefined);
+enrollmentMenu.attrs.on_key_down[0]({key:'up'},cx);assert.equal(find(render(()=>picker.render(t,snapshot)),'git-enrollment-choice-0').attrs.bg[0],t.selected);
 // Compare against the actual ordinary-panel card, not a reconstructed reference.
 const {Main}=await loadMod({mod:'custom-changes',host:{...host,props(){},settings:()=>({zoom:1}),theme:()=>t,closeOverlay(){},openOverlay(){},nextCommand(){}},modules:{...choiceModules,
  'gpui-kit':{View:class{},div:element,svg,PathBuilder:{}},'gpui-base':{Popover,Input:{},h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col()},

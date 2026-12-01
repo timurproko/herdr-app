@@ -1,7 +1,7 @@
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { exec, appHome, shared, setShared, openOverlay, machines } from './host.js';
-import { U, control, dropdown, menuSurface, description, activity, startRefreshFeedback } from './ui.js';
+import { U, control, dropdown, menuSurface, menuWidth, description, activity, startRefreshFeedback, menuRow } from './ui.js';
 import { sectionStack, editorActionButton } from './modal-layout.js';
 
 const MODE_WIDTH = 170;
@@ -155,10 +155,11 @@ function modePicker(owner, t, enabled) {
     .when(enabled, e => e.cursor_pointer()).when(!enabled, e => e.opacity(0.4))
     .child(div().flex_1().min_w(0).child(d && !unknown ? modeLabel(d.mode) : owner.terminalPermissions?.get(machine)?.loading ? skeleton(t, 'st-core-permission-loading', 88) : 'Unavailable')).child(svg('mods/custom-workspace-chrome/chevron-down.svg').size(U.smallIcon));
   if (!enabled) return trigger;
-  const menu = menuSurface(t, v_flex()).id('st-permission-mode-menu').w(MODE_WIDTH).children(['standard', 'administrator'].map(mode =>
-    div().id(`st-permission-mode-${mode}`).h(U.row).px(8).rounded(U.radius).flex().items_center().cursor_pointer().hover(e => e.bg(t.hover))
-      .on_click((_e, cx) => { if (machine !== machineOf(owner) || active(owner)) return;d.mode = mode;owner.permissionPickerOpen = false;cx.notify(); }).child(modeLabel(mode))));
-  return dropdown('st-permission-mode-popup', trigger, menu, { open: owner.permissionPickerOpen, focus: owner.permissionFocus,
+  const menu = menuWidth(menuSurface(t, v_flex())).id('st-permission-mode-menu').children(['standard', 'administrator'].map(mode =>
+    menuRow(t,{id:`st-permission-mode-${mode}`,label:modeLabel(mode),
+      trailing:d?.mode===mode?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
+      onClick:(_e, cx) => { if (machine !== machineOf(owner) || active(owner)) return;d.mode = mode;owner.permissionPickerOpen = false;cx.notify(); }})));
+  return dropdown('st-permission-mode-popup', trigger, menu, { open: owner.permissionPickerOpen, openFill:t.hover, focus: owner.permissionFocus,
     onOpen: (open, cx) => { owner.permissionPickerOpen = open;cx.notify(); } });
 }
 export function coreEditorActions(owner, t) {

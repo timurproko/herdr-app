@@ -104,14 +104,14 @@ export class ClaudeAccount {
       onKeyDown:(event,cx)=>{
         if(event.key==='escape')this.opened=false;
         else if(event.key==='enter')this.choose(target,this.rows?.[this.index],cx);
-        else if((event.key==='up'||event.key==='down')&&this.rows?.length)this.index=(this.index+(event.key==='up'?this.rows.length-1:1))%this.rows.length;
+        else if((event.key==='up'||event.key==='down')&&this.rows?.length){this.keyboard=true;this.index=(this.index+(event.key==='up'?this.rows.length-1:1))%this.rows.length;}
         else return;
         cx.stop_propagation();cx.notify();
       },
       messages:[...(this.error&&!this.rows?[this.error]:[]),...(this.rows?.length===0?['No saved logins. Use /login in Claude.']:[])],
-      index:this.index,rows:(this.rows??[]).map((choice,index)=>({id:`status-claude-choice-${index}`,label:choice.email,accessibility:`Switch Claude session to ${choice.email}`,
-        onHover:(hovered,cx)=>{if(hovered){this.index=index;cx.notify();}},onClick:(_e,cx)=>this.choose(target,choice,cx),
+      index:this.index,keyboard:this.keyboard===true,rows:(this.rows??[]).map((choice,index)=>({id:`status-claude-choice-${index}`,label:choice.email,accessibility:`Switch Claude session to ${choice.email}`,
+        onHover:(hovered,cx)=>{if(hovered){this.index=index;this.keyboard=false;cx.notify();}},onClick:(_e,cx)=>this.choose(target,choice,cx),
         selected:same(choice,account.current),selectedIcon:'mods/custom-workspace-status/check.svg'})),
-      onOpen:(open,cx)=>{if(!open){this.opened=false;this.awaitingRows=false;}else if(!this.opened&&!this.awaitingRows)this.open(target,account,cx);cx.notify();}});
+      onOpen:(open,cx)=>{this.keyboard=false;if(!open){this.opened=false;this.awaitingRows=false;}else if(!this.opened&&!this.awaitingRows)this.open(target,account,cx);cx.notify();}});
   }
 }

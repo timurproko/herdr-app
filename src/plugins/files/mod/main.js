@@ -2,7 +2,7 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
-import { U, trailingWidth, trailingInset, slot, headerTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
+import { U, menuFootprint, trailingWidth, trailingInset, slot, headerTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
 import { spaces, panes, terminals, focused, home, exec, readTextFile, writeTextFile, notify, theme, window, run, props, openOverlay, closeOverlay, nextCommand, layout } from "./host.js";
 import { fileIconAsset } from './file-icons.js';
 import { fullFilePath, fileHeader, publishFileHeader, fileViewerRoute, beginFileViewerOpen, cancelFileViewerOpen, acknowledgeFileViewers, fileReloadStamp, finishFileReload } from './file-header.js';
@@ -404,7 +404,7 @@ export default class Files extends View {
         }
       });
     }
-    openOverlay({ mod: 'custom-files', kind: 'popup', frame: 'none', width: 180, height: 3 * U.row + 12 + 9,
+    openOverlay({ mod: 'custom-files', kind: 'popup', frame: 'none', width: 180, height: menuFootprint(3, { separators: 1 }),
       props: { fileMenu: { ...this.menuTarget } } });
   }
 
@@ -588,7 +588,7 @@ export default class Files extends View {
       .on_hover((hovered, cx) => { if (hovered) this.freshen(cx); })
       .child(h_flex().id('files-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered,cx)=>{this.headerHovered=hovered;cx.notify();})
-        .child(sidebarTitle(t, 'files', 'files-title'))
+        .child(sidebarTitle(t, 'files', 'files-title',this))
         .when(Boolean(this.file), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
         .child(h_flex().id('files-folder-slot').flex_1().min_w(0).pr(trailingWidth(3) + trailingInset() + U.gap - U.gutter).items_center()
           .child(div().id('files-folder').min_w(0).max_w_full().flex_shrink(1).truncate().text_size(U.meta).text_color(t.dim)

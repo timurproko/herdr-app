@@ -13,11 +13,11 @@ export const U = Object.freeze({
   icon: 16, smallIcon: 14, tinyIcon: 12, statusSize: 7,
   font: 13, meta: 12, radius: 6, dialogRadius: 8, gap: 8, gutter: 12, descriptionGap: 4,
 });
-// Compact Spaces and Agents share a panel-relative hit/highlight shell.
-// The enclosing sidebar list has an 8px gutter; contents remain caller-owned.
+// Compact Spaces and Agents share one rail axis: every collapsed item, its hover and
+// selected fill centre on the rail like the footer's usage icon and three dots.
+export function railCentre(element) { return element.w(U.control).self_center(); }
 export function sidebarCompactItem(element) {
-  return element.w(U.control).h(U.control).self_end().mr(trailingInset(U.control,8))
-    .flex_none().items_center().justify_center().gap(2).rounded(U.radius);
+  return railCentre(element).h(U.control).flex_none().items_center().justify_center().gap(2).rounded(U.radius);
 }
 const INLINE_RENAME_ACTION_GAP=TRAILING.gap;
 export const INLINE_RENAME = Object.freeze({gap:4, actionGap:INLINE_RENAME_ACTION_GAP, minFieldWidth:120,
@@ -110,11 +110,11 @@ export function headerTools(element = div()) {
 // A header title that opens a menu: the right panel's (Files / Git switcher) and a
 // terminal pane's (its shell menu). `icon` is an asset path or a ready element (a
 // program icon); `shrink` lets a long label truncate inside a narrow header.
-export function panelTitle(t, { id, icon, label, labelId = null, labelColor = t.foreground, medium = true, shrink = false, menuLabel = 'Switch panel', iconFirst = true }, onOpen) {
+export function panelTitle(t, { id, icon, label, labelId = null, labelColor = t.foreground, medium = true, shrink = false, menuLabel = 'Switch panel', iconFirst = true, nativeMenu = false }, onOpen) {
   return insetActionChrome(t, div().id(id), Boolean(onOpen)).px(8).gap(U.gap).flex().items_center()
     .when(!shrink, el => el.flex_none()).when(shrink, el => el.min_w(0).flex_shrink(1))
-    .when(Boolean(onOpen), el => el.role('button').accessibility_label(menuLabel)
-      .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+    .when(Boolean(onOpen), el => el.role('button').accessibility_label(menuLabel))
+    .when(Boolean(onOpen) && !nativeMenu, el => el.on_mouse_down('left', (_e, cx) => cx.stop_propagation())
       .on_click((e, cx) => { cx.stop_propagation(); onOpen(e, cx); }))
     .when(iconFirst, el => el.child(typeof icon === 'string' ? slot(svg(icon).size(U.smallIcon).text_color(t.foreground)) : icon))
     .child(div().when(Boolean(labelId), e => e.id(labelId)).when(medium, e => e.font_medium()).when(shrink, e => e.min_w(0).truncate()).text_size(U.meta).text_color(labelColor).child(label))
@@ -140,13 +140,15 @@ export function iconButton(t, { id, icon, label, enabled = true, available = tru
 // trailing element. `highlighted` is the keyboard's choice; the pointer hovers on its own.
 // `pointer` false suspends the pointer's highlight while the keyboard is choosing.
 // `dim` false keeps an inert row looking normal (a Start row waiting on its launch).
+export function menuItemChrome(t, element, { highlighted = false, pointer = true } = {}) {
+  return element.cursor_pointer().hover(s => pointer ? s.bg(t.selected) : s)
+    .focus(s => s.bg(t.selected)).when(highlighted, el => el.bg(t.selected));
+}
 export function menuRow(t, { id, icon = null, label, hint = null, trailing = null, highlighted = false, enabled = true, dim = true, pointer = true, onClick, onHover = null, accessibility = label }) {
   return div().id(id).flex().h(U.row).flex_none().px(8).gap(U.gap).items_center().rounded(U.radius)
     .role('button').accessibility_label(accessibility)
     .when(!enabled && dim, el => el.disabled(true).opacity(0.4))
-    // Native menus use selected on the popover surface; hover is the subtler chrome tint.
-    .when(enabled, el => el.cursor_pointer().hover(s => pointer ? s.bg(t.selected) : s))
-    .when(highlighted, el => el.bg(t.selected))
+    .when(enabled, el => menuItemChrome(t, el, { highlighted, pointer }))
     .when(Boolean(onHover), el => el.on_hover((over, cx) => onHover(over, cx)))
     .on_click((e, cx) => { cx?.stop_propagation(); if (enabled) onClick(e, cx); })
     .when(icon !== null, el => el.child(slot(typeof icon === 'string' ? svg(icon).size(U.smallIcon).text_color(t.muted) : icon)))
@@ -171,8 +173,15 @@ export function tag(t, id, label, { compact = false, tone = null } = {}) {
     .when(!compact && !tone, el => el.py(2).text_size(U.meta))
     .child(text.charAt(0).toUpperCase() + text.slice(1));
 }
+// One menu contract: equal insets, explicit footprint parts, a shared minimum width that
+// grows with content up to the maximum, and one trigger-to-menu gap for every trigger.
+export const MENU = Object.freeze({ inset:4, border:1, heading:30, separator:9, minWidth:180, maxWidth:360, gap:2 });
+export function menuWidth(element) { return element.min_w(MENU.minWidth).max_w(MENU.maxWidth); }
+export function menuFootprint(rows, { headings=0, separators=0, gaps=0 } = {}) {
+  return 2*(MENU.inset+MENU.border)+rows*U.row+headings*MENU.heading+separators*MENU.separator+gaps*U.rowGap;
+}
 export function menuSurface(t, element = div()) {
-  return element.p(4).pt(5).pb(3).rounded(8).border_1().border_color(t.border).bg(t.popover).shadow_md().text_size(U.font);
+  return element.p(MENU.inset).pt(MENU.inset).pb(MENU.inset).rounded(8).border_1().border_color(t.border).bg(t.popover).shadow_md().text_size(U.font);
 }
 // Retain this keyed element across renders so native motion can interpolate targets.
 export function reveal(element, visible) {
@@ -223,14 +232,21 @@ export function dropdownPlacement(bounds, height, viewportHeight, zoom = 1) {
 }
 // `align: 'right'` lines the surface up with the trigger's right edge (a wide popup
 // from a button at the end of a row), like the folder browser.
-export function dropdown(id, trigger, content, { open, focus, onOpen, above = false, align = 'left' }) {
+// `openFill` keeps the trigger filled while open; a trigger that already declares its own
+// hover passes `ownHover` so GPUI's single hover style is not replaced (it would drop e.g. text colour).
+// `beside` ({width,height} of the trigger) opens next to the trigger instead of below it,
+// top-aligned or, with `above`, bottom-aligned: a collapsed rail's trigger stays visible.
+export function dropdown(id, trigger, content, { open, focus, onOpen, above = false, align = 'left', openFill = null, ownHover = false, beside = null }) {
   // Native anchoring already selects the appropriate trigger edge.
-  // Use the same 4px visual gap above and below; do not add its height again.
-  const surface = open ? div().flex().flex_col()
-    .when(!above, e => e.pt(4)).child(content)
-    .when(above, e => e.child(div().h(4).flex_none())) : null;
+  // Every trigger uses the same MENU.gap above, below or beside; do not add its height again.
+  const surface = !open ? null : beside
+    ? div().flex().flex_col().relative().left(beside.width + MENU.gap).top(above ? beside.height : -beside.height).child(content)
+    : div().flex().flex_col()
+      .when(!above, e => e.pt(MENU.gap)).child(content)
+      .when(above, e => e.child(div().h(MENU.gap).flex_none()));
+  trigger.when(Boolean(openFill), el => el.when(!ownHover, el => el.hover(s => s.bg(openFill))).when(open, el => el.bg(openFill)));
   return Popover.new(id).open(open).overlay_closable(true).anchor(`${above ? "bottom" : "top"}_${align === 'right' ? 'right' : 'left'}`)
-    .track_focus(focus).on_open_change(onOpen).trigger(trigger)
+    .when(Boolean(focus), el => el.track_focus(focus)).on_open_change(onOpen).trigger(trigger)
     .when(open, e => e.content(surface));
 }
 // A text dropdown drawn as a hover pill: its padding hangs out to the left (ml(-inset)) so the
@@ -251,6 +267,32 @@ export function pillTrigger(t, id, { label, open, children = [], chevronSize = U
 // Pass the result to dropdown(): dropdown(id, pillTrigger(...), pillMenu(menu), options).
 export function pillMenu(menu) {
   return menu.ml(-PILL.menuShift);
+}
+// Retained controller content, one native toggle owner. Handles are allocated on
+// opening, never render; the trigger stays outside the popup's MENU.gap. Width is the
+// shared content-sized range; `beside` opens next to a collapsed-rail trigger.
+export function menuPopover(t, { id, owner, key = id, trigger, create, props = {}, height = 360, zoom = 1, enabled = true, onMove = null, openFill = t.hover, beside = null }) {
+  const property = `${id}Menu`, boundsKey = `${id}Bounds`;
+  if (owner[property]?.key !== key) owner[property] = null;
+  const opening = owner[property];
+  const close = cx => { owner[property] = null; cx.notify(); };
+  const open = (shown, cx) => {
+    if (!shown) { close(cx); return; }
+    if (!enabled) return;
+    const controller = create();
+    controller.onDismiss = cx => { if(owner[property]?.controller===controller)close(cx); };
+    controller.init(props, cx);
+    let placement;
+    try { if(owner[boundsKey]) placement = dropdownPlacement(owner[boundsKey], height, globalThis.window.viewport_size().height, zoom); } catch {}
+    owner[property] = { key, controller, above: placement?.above ?? false };
+    cx.notify();
+  };
+  trigger.on_mouse_move((e,cx) => { owner[boundsKey] = e.bounds; onMove?.(e,cx); })
+    .on_mouse_down('left', e => { owner[boundsKey] = e.bounds; })
+    .tab_index(enabled ? 0 : -1)
+    .on_key_down((e, cx) => { if (enabled && ['enter', 'space', ' '].includes(e.key)) { cx.stop_propagation(); open(!owner[property], cx); } });
+  const content = opening ? menuWidth(div()).child(opening.controller.render()) : null;
+  return dropdown(`${id}-popup`, trigger, content, { open:Boolean(opening), focus:opening?.controller.handle, onOpen:open, above:opening?.above, openFill, ownHover:true, beside });
 }
 export function hotkey(value) {
   return String(value ?? "").trim().split(/\s+/).map(stroke => {
@@ -377,7 +419,7 @@ export function sidebarSectionHeader(t, { id, label, open, compact = false, chil
   return div().id(id).h(U.control).flex_none().flex().pl(compact ? 0 : 8).pr(compact ? 0 : trailingInset(trailingSize,gutter))
     .gap(gap).items_center().rounded(U.radius).text_size(U.meta).text_color(t.muted)
     .role('button').accessibility_label(`${open ? 'Collapse' : 'Expand'} ${label}`)
-    .when(compact, el => el.w(U.control).self_end().mr(trailingInset(U.control,gutter)).justify_center())
+    .when(compact, el => railCentre(el).justify_center())
     .children(children)
     .when(!compact, el => el.child(disclosure ?? slot(chevron(t, open), trailingSize)));
 }
@@ -433,7 +475,7 @@ export function chevronSlot(t, direction, id = null) {
 }
 // `keyboard` opts a header into Tab/Enter/Space; interactive trailing controls must consume their own events.
 export function collapsible(t, { id, title, open, onToggle, chevron: side = "start", trailing = null, label = null,
-  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1, keyboard = false }, body) {
+  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1, keyboard = false, bleed = true }, body) {
   const panel = fill ?? collapsiblePanel(t, on, tint);
   // A body slides open and shut when its height is known: given (Usage's Resets), or
   // `measured`, an object the caller keeps: the body is then laid out even while closed (in
@@ -467,7 +509,10 @@ export function collapsible(t, { id, title, open, onToggle, chevron: side = "sta
     }))
     .child(body());
   // The panel stays declared while closed: a transition only runs from a value it has seen.
-  return div().id(id).relative().flex().flex_col().mx(-inset)
+  // Inside a padded card the fill hangs `inset` into the card padding so labels keep the
+  // card's text column; directly on a page (`bleed: false`) the fill is the content column
+  // itself, so it never reaches past the toggle column or under the scrollbar.
+  return div().id(id).relative().flex().flex_col().when(bleed, el => el.mx(-inset))
     .child(div().id(`${id}-panel`).absolute().inset_0().rounded(U.radius).bg(panel)
       .opacity(open ? 1 : 0).transition("opacity", { duration: COLLAPSE_MOTION, easing: "ease-out" }))
     .child(header)
@@ -493,14 +538,19 @@ export function rolePill(t, label, { status = false } = {}) {
 // The role as an action on a menu row (start that profile in the role), drawn like Settings ›
 // Plugins' row buttons (Check): bordered surface, 24px, 12px medium text. Its click is its
 // own: the row's click (the plain launch) never fires with it.
-export function rolePillButton(t, { id, label, tooltip = null, enabled = true, onClick }) {
+export function rolePillButton(t, { id, label, tooltip = null, enabled = true, revealed = true, onClick }) {
   return control(t).id(id).h(24).min_h(24).max_h(24).px(10).flex().items_center().justify_center()
     .whitespace_nowrap().text_size(12).font_medium().child(label)
-    .role('button').accessibility_label(tooltip ?? label)
+    .role('button').accessibility_label(tooltip ?? label).disabled(!enabled).tab_index(enabled?0:-1)
+    // Retain the target in Tab order; native focus reveals it even after pointer exit.
+    .opacity(revealed ? (enabled?1:0.4) : 0)
     .when(Boolean(tooltip), el => el.tooltip(tooltip))
-    .when(enabled, el => el.cursor_pointer().hover(s => s.bg(t.hover)))
-    .when(!enabled, el => el.opacity(0.4))
+    .when(enabled, el => el.cursor_pointer()
+      .hover(s => s.opacity(1).bg(itemHover(t,true)).border_color(t.input))
+      .focus(s => s.opacity(1).bg(itemHover(t,true)).border_color(t.input)))
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+    // Focused, Enter/Space start it like a click, and the menu or row never sees the key.
+    .on_key_down((e, cx) => { if (['enter', 'space', ' '].includes(e.key)) { cx?.stop_propagation(); if (enabled) onClick(e, cx); } })
     .on_click((e, cx) => { cx?.stop_propagation(); if (enabled) onClick(e, cx); });
 }
 export const ROLE_LABELS = Object.freeze({ firstmate: 'Crew' });

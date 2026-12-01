@@ -1,5 +1,69 @@
 # Testing the repository split
 
+## Menu interaction states
+
+Menus use one `selected` fill for transient pointer/keyboard targets; a saved value
+has only its checkmark. `choice-menu` now distinguishes pointer-origin indexes from
+keyboard navigation. Focused `tests/choice-menu.test.mjs`,
+`tests/claude-session-account.test.mjs` and built `custom-new-menu` shell/panel suites
+cover unfilled saved/default rows, keyboard targets and ambiguous shell identities.
+`tests/menu-inline-action.test.mjs` checks the role action's retained native Tab
+target, matching hover/focus reveal and selected-surface contrast in light/dark
+palettes, including disabled state and propagation isolation. + and Start keep the
+same shared action mounted with zero resting opacity when not pointer-revealed;
+native focus reveals it without unmounting on pointer exit.
+Handmade font, shell-detail, plugin checklist, folder and preview rows use shared
+`menuItemChrome` rather than a separate faint hover colour. These fixtures assert
+production render trees, not native input or pixels; the change's inventory tracks
+native proof separately.
+
+## Menu geometry and the trigger pattern
+
+`ui.menuSurface` uses one balanced 4px inset on every side, and `ui.MENU` holds the
+only menu metrics: border, 30px heading, 9px separator, `minWidth` 180, `maxWidth` 360
+and the trigger-to-menu `gap` of 2px. `menuWidth(el)` applies the width range: a menu
+is content-sized from 180 up to 360 and carries no fixed width of its own.
+`menuFootprint(rows,{headings,separators,gaps})` is the single numeric overlay height
+(Panel Show, +, footer, Files and PR context menus).
+
+Every click-opened menu goes through `ui.dropdown` (native Popover), usually via
+`menuPopover`, `optionsPopover`, `choiceDropdown` or the Settings field pickers:
+the trigger keeps its own hover and stays filled while open; the menu opens below
+(above at the window edge, `dropdownPlacement`) after `MENU.gap`, never over the
+trigger; the same trigger closes it; outside click and Escape close it; the fill
+leaves with the menu. `beside` opens next to a collapsed-rail trigger (bottom-aligned
+near the window bottom). Right-click menus open at the pointer and have no trigger.
+Collapsed-rail items use `railCentre` so icons, badges and their fills share one axis.
+Search/folder/colour/font pickers keep their own composed chrome and widths.
+
+Targeted checks: `tests/choice-menu.test.mjs`, `tests/menu-popover.test.mjs`,
+`tests/sidebar-footer.test.mjs` (rail three-dots beside, toggle, content width),
+`tests/sidebar-compact-items.test.mjs` (rail axis), `tests/file-delete.test.mjs`,
+`tests/git-context-menu.test.mjs`, `tests/sidebar-plugins.test.mjs`,
+`tests/usage-settings-layout.test.mjs` (page-level disclosure fill is the content
+column; cards keep the hanging fill) and, after `npm run build`, packaged
+`dist/mods/custom-new-menu/panel-switch.test.mjs` and `shell-switch.test.mjs`.
+
+Agents' former `.pt(U.gap)` section-top inset came from `12867b4` (the standalone
+import), not PR 151/152; it is removed so the Agents title shares Spaces' top spacing.
+
+Opt-in Windows native proof:
+`HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/menu-trigger-native.mjs --run --zoom 1|1.3 [--rail] --output <outside>`
+deploys the build into an isolated home with the production Custom layout (the
+terminal pane replaced by a static note, synthetic spaces/agents/+ catalog, no
+terminals or live reads). Win32 pointer/key messages addressed to the disposable PID
+open each icon/title/+ menu, measure trigger and menu bounds, assert no overlap and
+close by second click, outside click and Escape; the rail run also measures the
+rail's ink centres from the screenshot. Receipts record the executable hash, source
+head, logical gaps/widths and App/Core shutdown.
+
+Natively proven at 100% and 130%: the Spaces/Agents/Git three-dots, the Git/Files title
+chevron, +, the rail bottom and middle three-dots, the rail axis and Start Crew's
+row-hover, button-hover and Tab-focus frames. Follow-up, proven only by unit tests so
+far: Settings Usage/Plugins disclosure rows, Settings field pickers, the status-bar
+account picker, the terminal title menu, every right-click menu, and Start Crew's
+Enter/Space activation (`tests/menu-inline-action.test.mjs`).
+
 ## Shared sidebar options
 
 `node --experimental-vm-modules tests/sidebar-options.test.mjs` covers Agents'

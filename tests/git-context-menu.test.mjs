@@ -73,7 +73,7 @@ assert.equal(stopped,1);
 assert.equal(browser.length,0,'Right-click must not open the browser');
 const spec=opened[0];
 assert.equal(spec.mod,'custom-changes');assert.equal(spec.kind,'popup');assert.equal(spec.frame,'none');
-assert.equal(spec.height,2*U.row+12+9);assert.equal(spec.props.pullMenu.url,pr.url);
+assert.equal(spec.height,10+2*U.row+9,'Both borders, equal insets, two rows and the separator');assert.equal(spec.props.pullMenu.url,pr.url);
 assert.equal(panel.pullRow({},pr,true).attrs.on_mouse_down,undefined,'Animation ghosts are not interactive');
 panel.showPullMenu({number:2},cx);assert.equal(opened.length,1,'Missing URLs do not open a menu');
 assert.equal(commandReads,1,'One panel receiver owns browser work after the popup closes');

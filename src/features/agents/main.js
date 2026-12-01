@@ -4,7 +4,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { U, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, chevron, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, subtleActionFill } from "./ui.js";
+import { U, MENU, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, chevron, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, subtleActionFill } from "./ui.js";
 import { programIcon } from './program-icon.js';
 import { GroupDisclosure } from './group-disclosure.js';
 import { optionsPopover } from './panel-kit.js';
@@ -158,7 +158,7 @@ export default class Agents extends View {
   }
 
   menu(a) {
-    openOverlay({ mod: "custom-menu", kind: "popup", frame: "none", width: 200, height: 88 + pluginMenuItems('agents.context', { terminal: a.address }).length * U.row,
+    openOverlay({ mod: "custom-menu", kind: "popup", frame: "none", width: MENU.minWidth, height: 88 + pluginMenuItems('agents.context', { terminal: a.address }).length * U.row,
       props: { tab: "agent", target: { terminal: a.address } } });
   }
 
@@ -410,9 +410,8 @@ export default class Agents extends View {
       .border_t(1)
       .border_color(t.border)
       .text_size(U.font)
-      .pt(U.gap)
-      .child(h_flex().id("ag-header").pl(collapsed ? 8 : 16).pr(trailingInset(U.control)).h(U.section).flex_none().items_center()
-        .when(collapsed, el => el.justify_end())
+      .child(h_flex().id("ag-header").pl(collapsed ? 0 : 16).pr(collapsed ? 0 : trailingInset(U.control)).h(U.section).flex_none().items_center()
+        .when(collapsed, el => el.justify_center())
         .when(!collapsed, el => el.justify_between().child(div().text_size(U.font).font_semibold().text_color(t.foreground).child("Agents")))
         .child(this.sortButton(t, sort)))
       .when(list.length === 0 && !collapsed, (el) =>

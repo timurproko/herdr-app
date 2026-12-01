@@ -155,7 +155,7 @@ test('metadata-only rendering, zero background reads, uniform geometry and expli
   async function load(url) {
     if (cache.has(url.href)) return cache.get(url.href);
     const loading=(async()=>{const mod = new vm.SourceTextModule(await fs.readFile(url,'utf8'),{context,identifier:url.href});
-      await mod.link((s,r)=>s==='herdr'?synthetic(native):s==='gpui-kit'?synthetic({View:class{},div:element,svg:element}):s==='gpui-base'?synthetic({h_flex:element}):s==='./ui.js'?synthetic({menuRow:uiReal(element).menuRow,U:{smallIcon:14,icon:16},slot:v=>v,hotkey:()=>'',menuSurface:()=>element(),dropdown:()=>element(),PILL:{inset:6,menuShift:8},pillTrigger:()=>element(),pillMenu:m=>m}):load(new URL(s,r.identifier)));
+      await mod.link((s,r)=>s==='herdr'?synthetic(native):s==='gpui-kit'?synthetic({View:class{},div:element,svg:element}):s==='gpui-base'?synthetic({h_flex:element}):s==='./ui.js'?synthetic({menuRow:uiReal(element).menuRow,MENU:uiReal(element).MENU,menuWidth:x=>x,menuItemChrome:uiReal(element).menuItemChrome,U:{smallIcon:14,icon:16},slot:v=>v,hotkey:()=>'',menuSurface:()=>element(),dropdown:()=>element(),PILL:{inset:6,menuShift:8},pillTrigger:()=>element(),pillMenu:m=>m}):load(new URL(s,r.identifier)));
       return mod;})();
     cache.set(url.href,loading);return loading;
   }

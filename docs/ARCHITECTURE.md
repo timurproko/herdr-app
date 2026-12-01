@@ -1951,6 +1951,17 @@ A new patch must have all of the following before approval:
 Never patch `mods/confirm`, `mods/prompt`, `mods/toast`, or another built-in mod merely
 to restyle it.
 
+## Anchored click menus
+
+Panel titles, terminal titles and tab + use `ui.menuPopover`: one native Popover
+owns toggle/dismissal, keeps the trigger outside its 4px gap and composes the
+canonical panel/shell/new-tab controllers. Controllers retain their captured scope
+and dismiss through an injected callback; standalone overlay entrypoints still
+use their original close route. Handles are allocated on opening, never render.
+Packaging reuses the same source modules rather than maintaining another menu.
+Shared field/pill dropdowns apply hover/open fill, not a focus-only latched fill.
+Right-click menus remain context gestures, not competing left-click toggles.
+
 ## Shell tabs and profile startup
 
 The pane's shell menu is **Open new tab in…**. Selection uses `run('tab.new',

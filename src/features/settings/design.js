@@ -1,7 +1,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, readTextFile, writeTextFile, run, themes, shared, setShared, settings } from "./host.js";
-import { U, control, slot, dropdown, menuSurface, dropdownPlacement } from "./ui.js";
+import { U, control, slot, dropdown, menuSurface, menuWidth, dropdownPlacement, menuItemChrome } from "./ui.js";
 import { DEFAULT_PALETTE, THEME_NAME, buildTheme, hex } from "./palette.js";
 import { initColorPicker, customColorControl } from "./color-picker.js";
 import { isCustom, refreshLook } from "./look.js";
@@ -117,7 +117,7 @@ export function accentControl(owner, t, cx) {
     .when(!d.custom, e => e.child(div().size(14).rounded(4).bg(d.palette.accent)))
     .child(div().flex_1().child(current?.[0] ?? "Custom"))
     .child(slot(svg("mods/custom-workspace-chrome/chevron-down.svg").size(U.smallIcon).text_color(t.muted)));
-  const list = menuSurface(t, v_flex()).id("ds-accent-list").w(200).gap(U.rowGap).max_h(d.placement?.height ?? 308).overflow_y_scrollbar()
+  const list = menuWidth(menuSurface(t, v_flex())).id("ds-accent-list").gap(U.rowGap).max_h(d.placement?.height ?? 308).overflow_y_scrollbar()
     .track_focus(d.listFocus).on_key_down((e, cx) => {
       if (e.key === "down") d.index = (d.index + 1) % ACCENTS.length;
       else if (e.key === "up") d.index = (d.index + ACCENTS.length - 1) % ACCENTS.length;
@@ -125,17 +125,15 @@ export function accentControl(owner, t, cx) {
       else if (e.key === "escape") { d.open = false; d.trigger.focus(); }
       else return;
       d.keyboard = true; cx.stop_propagation(); cx.notify();
-    }).children(ACCENTS.map(([name, value], i) => h_flex().id(`ds-accent-${name.toLowerCase()}`).h(U.row).flex_none().px(8).gap(8).items_center().rounded(U.radius)
+    }).children(ACCENTS.map(([name, value], i) => menuItemChrome(t,h_flex(),{highlighted:d.keyboard && i===d.index}).id(`ds-accent-${name.toLowerCase()}`).h(U.row).flex_none().px(8).gap(8).items_center().rounded(U.radius)
       .role("list_box_option").when(i === d.index, e => e.aria_active_descendant())
-      .when(d.keyboard && i === d.index, e => e.bg(t.hover))
       .on_hover((hovered, cx) => { if (hovered && d.keyboard) { d.keyboard = false; cx.notify(); } })
-      .hover(e => e.bg(t.hover)).cursor_pointer()
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => { cx.stop_propagation(); chooseAccent(owner, value, cx); })
       .child(div().size(14).rounded(4).bg(value ?? d.customColor ?? d.palette.accent)).child(div().flex_1().child(name))
       .when(value === null ? d.custom : !d.custom && value === d.palette.accent, e => e.child(svg("mods/custom-workspace-chrome/check.svg").size(14).text_color(t.muted)))));
   const picker = dropdown("ds-accent-select", trigger, list, {
-    open: d.open, focus: d.listFocus, above: d.placement?.above, triggerHeight: d.placement?.triggerHeight, onOpen: (open, cx) => setAccentOpen(owner, open, cx),
+    open: d.open, openFill:t.hover, focus: d.listFocus, above: d.placement?.above, triggerHeight: d.placement?.triggerHeight, onOpen: (open, cx) => setAccentOpen(owner, open, cx),
   });
   return body.child(h_flex().gap(8).items_center().when(d.custom, e => e.child(customColorControl(owner, t))).child(picker))
     .when(Boolean(d.error), e => e.child(div().pt(12).text_size(U.meta).text_color(t.blocked).child(d.error)));

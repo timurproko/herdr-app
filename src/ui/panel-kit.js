@@ -3,7 +3,7 @@
 // the whole app uses; Settings has its own kit (settings-kit.js).
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, spinner, menuSurface, menuHeading, menuRow, menuSeparator, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
+import { U, spinner, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
 export { tag } from './ui.js';
 
 // A hover card's body: rows of cells laid out as left-aligned columns, so separators
@@ -65,9 +65,9 @@ export function contextMenu(t, { id, prefix, items, heading = null, headingId = 
 // Sidebar-heading options share one surface and icon/label/check row pattern.
 // Callers own captured scope and keyboard selection, never menu styling.
 export function optionsMenu(t,{id,focus,rows,index,onKeyDown,onHover,onChoose}) {
-  return menuSurface(t,v_flex()).id(id).p(4).min_w(180).max_w(360).gap(U.rowGap).font_normal().text_color(t.foreground).track_focus(focus).on_key_down(onKeyDown)
+  return menuWidth(menuSurface(t,v_flex())).id(id).p(4).gap(U.rowGap).font_normal().text_color(t.foreground).track_focus(focus).on_key_down(onKeyDown)
     .children(rows.flatMap((item,at)=>[
-      ...(item.heading?[menuHeading(t,item.heading).h(30).flex_none().px(8).pt(8).pb(4)]:[]),
+      ...(item.heading?[menuHeading(t,item.heading).h(MENU.heading).flex_none().px(8).pt(8).pb(4)]:[]),
       menuRow(t,{id:`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,enabled:item.available,
         trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
         highlighted:index===at,onHover:(over,cx)=>{if(over)onHover(at,cx);},onClick:(_event,cx)=>onChoose(item,cx)})]));
@@ -95,7 +95,7 @@ export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,pr
     else if(canOpen() && currentKey()===key) {
       let placement;
       const children=rows.length+rows.filter(row=>row.heading).length;
-      const height=10+rows.reduce((sum,row)=>sum+U.row+(row.heading?30:0),0)+Math.max(0,children-1)*U.rowGap;
+      const height=menuFootprint(rows.length,{headings:rows.filter(row=>row.heading).length,gaps:Math.max(0,children-1)});
       const bounds=state[`${property}Bounds`];
       // A keyboard-first opening has no pointer bounds yet: prefer below,
       // rather than the placement helper's near-bottom unknown-trigger fallback.
@@ -147,9 +147,9 @@ export function confirmDialog(t, { id, title, body, subject = null, confirm, con
 // so choosing never changes the menu's width.
 export function inlineDropdown(t, { id, text, label, options, selected, open, focus, onOpen, onSelect, optionPrefix = id, hover }) {
   const trigger = pillTrigger(t, id, { label, open, hover, children: [div().min_w(0).truncate().child(text)] }).text_size(U.meta);
-  const list = menuSurface(t, v_flex()).min_w(180).max_w(360).max_h(280).overflow_y_scroll().track_focus(focus)
+  const list = menuWidth(menuSurface(t, v_flex())).max_h(280).overflow_y_scroll().track_focus(focus)
     .children(options.map(option => menuRow(t, { id: `${optionPrefix}-${option.id}`, label: option.label, onClick: (_e, cx) => onSelect(option.id, cx),
       trailing: div().size(U.smallIcon).flex_none().when(option.id === selected, e => e.child(svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon)))
     }).min_w(0)));
-  return dropdown(`${id}-popup`, trigger, pillMenu(list), { open, focus, onOpen });
+  return dropdown(`${id}-popup`, trigger, pillMenu(list), { open, focus, onOpen, openFill:hover??t.hover });
 }

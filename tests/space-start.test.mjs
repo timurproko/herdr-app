@@ -117,20 +117,21 @@ state['custom.profile-launches'] = []; // nothing pending, so the rows are live
 crewOn = true; tree = view.render();
 assert.equal(find(tree, 'space-start-firstmate-heading'), undefined, 'No separate Crew heading or duplicate rows');
 let crewRow = find(tree, 'space-start-profile-crewcc'); assert.ok(crewRow, 'Listed under Profiles even when hidden from +');
-assert.equal(find(crewRow, 'space-start-firstmate-crewcc'), undefined, 'The Crew pill stays hidden until the row is hovered');
+// The pill stays mounted (a native Tab target) at zero resting opacity; hovering the row reveals it.
+assert.equal(find(crewRow, 'space-start-firstmate-crewcc')?.attrs.opacity[0], 0, 'The Crew pill stays hidden until the row is hovered');
 crewRow.attrs.on_hover[0](true, cx); tree = view.render(); crewRow = find(tree, 'space-start-profile-crewcc');
-const pill = find(crewRow, 'space-start-firstmate-crewcc'); assert.ok(pill, 'The row carries the Crew pill');
+const pill = find(crewRow, 'space-start-firstmate-crewcc'); assert.ok(pill, 'The row carries the Crew pill'); assert.equal(pill.attrs.opacity[0], 1, 'Hovering the row reveals the Crew pill');
 assert.ok(pill.kids.includes('Start Crew'), 'The pill reads Start Crew');
 let stopped = false;
 pill.attrs.on_click[0]({}, { stop_propagation() { stopped = true; } });
 assert.equal(state['custom.profile-launches'].at(-1).role, 'firstmate', 'The pill starts it as the crew coordinator'); assert.ok(stopped, 'The pill’s click is its own');
 state['custom.profile-launches'] = []; tree = view.render();
-assert.ok(find(find(tree, 'space-start-profile-crewcc'), 'space-start-firstmate-crewcc'), 'The pill stays while hovered');
+assert.equal(find(find(tree, 'space-start-profile-crewcc'), 'space-start-firstmate-crewcc')?.attrs.opacity[0], 1, 'The pill stays while hovered');
 find(tree, 'space-start-profile-crewcc').attrs.on_click[0]();
 assert.equal(state['custom.profile-launches'].at(-1).role, null, 'The row starts it as itself');
 assert.equal(find(find(tree, 'space-start-profile-a1'), 'space-start-firstmate-a1'), undefined, 'No pill on a profile outside Crew');
 find(tree, 'space-start-profile-crewcc').attrs.on_hover[0](false, cx); tree = view.render();
-assert.equal(find(find(tree, 'space-start-profile-crewcc'), 'space-start-firstmate-crewcc'), undefined, 'Leaving the row hides the pill');
+assert.equal(find(find(tree, 'space-start-profile-crewcc'), 'space-start-firstmate-crewcc')?.attrs.opacity[0], 0, 'Leaving the row hides the pill');
 items.pop(); crewOn = false; tree = view.render();
 const before = calls.length, queued = state['custom.profile-launches'].length;
 world[0].active = false;

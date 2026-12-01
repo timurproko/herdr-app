@@ -7,7 +7,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { U, trailingInset, sidebarCompactItem, slot, itemHover, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME } from "./ui.js";
+import { U, trailingInset, sidebarCompactItem, railCentre, slot, itemHover, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME } from "./ui.js";
 import { spaceTitle } from './space-title.js';
 import { optionsPopover } from './panel-kit.js';
 import { sidebarScroll } from './sidebar-scroll.js';
@@ -373,7 +373,7 @@ export default class Spaces extends View {
         || spaces().some(s => (s.machine ?? null) === m && !this.shown.has(s.id));
     };
     const loadingRow = m => div().id(`machine-loading-${m ?? "local"}`).h(U.control).flex_none().px(collapsed ? 0 : 8).text_size(12).text_color(t.dim)
-      .when(collapsed, el => el.w(U.control).self_end().mr(trailingInset(U.control,8)).flex().items_center().justify_center()).child(collapsed ? "…" : "Loading…");
+      .when(collapsed, el => railCentre(el).flex().items_center().justify_center()).child(collapsed ? "…" : "Loading…");
     // Each machine's space rows, as [first, last] indexes into the result:
     // how far drag auto-scroll may go (spaces don't change machine).
     this.spans = {};
@@ -434,7 +434,7 @@ export default class Spaces extends View {
           cx.notify();
         }));
       const empty = this.drag.control(h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(U.radius)
-        .when(collapsed, el => el.w(U.control).self_end().mr(trailingInset(U.control,8)).justify_center())
+        .when(collapsed, el => railCentre(el).justify_center())
         .text_size(12).text_color(t.dim), {hover: s => s.bg(t.hover), tooltip: collapsed ? `New space on ${m ?? 'this computer'}` : null})
         .role('button').accessibility_label(`New space on ${m ?? 'this computer'}`)
         .on_click(this.drag.guard(() => requestSpaceStart({ machine: m ?? "" })))

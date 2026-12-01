@@ -34,7 +34,7 @@ const host = {
   window: () => ({ platform: 'windows' }), props: () => props, theme: () => ({}),
   layout: () => ({ id: 'sidebar', size: { px: 268 } }), updates: () => ({ app: {} }),
   run: (...args) => calls.push(args), openOverlay: spec => overlays.push(spec), closeOverlay() {},
-  notify() {}, keys: () => [], spaces: () => [], panes: () => [], terminals: () => [], agents: () => [], exec: async () => ({}),
+  notify() {}, keys: () => [], spaces: () => [], panes: () => [], terminals: () => [], agents: () => [], exec: async () => ({}), settings: () => ({ zoom: 1 }),
 };
 const U = { control: 28, row: 28, smallIcon: 14, icon: 16, gap: 8, radius: 6 };
 const mocks = {

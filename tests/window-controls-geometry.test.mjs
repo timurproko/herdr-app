@@ -16,7 +16,7 @@ async function render({zoom=1,maximized=false,buttons=true,platform='windows',ui
   './tab-rename.js':{tabTitle:no,beginTabRename:no,cancelTabRename:no,saveTabRename:no,syncTabRename:no},'./rename-keys.js':{startRenameKeys:no},
   './close-space.js':{closeWithConfirmation:no},'./space-lifecycle.js':{startSpaceLifecycle:no,workTabs:()=>[]},
   './panel-state.js':{syncPanelState:no,panelAvailable:()=>true,panelTab:()=>({id:'tab'}),panelSnapshot:()=>({open:true}),changePanel:no},
-  './plugins.js':{sidebarPanels:()=>['files','git']},'./space-creation.js':{startSpaceCreations:no},
+  './plugins.js':{sidebarPanels:()=>['files','git']},'./space-creation.js':{startSpaceCreations:no},'./new-tab-menu.js':{default:class{}},
  };
  // Use the real drag controller and panel toggle, not lookalike controls.
  api['gpui-base'].Toggle={new:id=>element().id(id)};

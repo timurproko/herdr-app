@@ -182,6 +182,13 @@ for(const zoom of [1,1.3]){
  assert.deepEqual(boxes.get(find(actual,`${blockId('claude')}-chevron`)),refBoxes.get(find(reference,`${blockId('claude')}-chevron`)));
  const rail=find(actual,`${blockId('claude')}-status-rail`),refRail=find(reference,`${blockId('claude')}-status-rail`);
  assert.equal(boxes.get(rail).x,refBoxes.get(refRail).x,'Existing summary slot, no new column');
+ // Page-level rows: the hover fill is the toggle-content column itself, never bleeding past it
+ // (under the scrollbar); the padded Plugins card keeps its hanging fill.
+ assert.equal(actual.attrs.mx,undefined,'Usage provider fill does not bleed past the content column');assert.equal(reference.attrs.mx[0],-8,'Card disclosures keep their hanging fill');
+ const details=find(tree,`${id}-details`),columns=rowGeometry(details,740,zoom),fill=columns.get(find(details,blockId('claude')));
+ assert.equal(fill.x,columns.get(details).x,'Fill starts at the content column');assert.equal(fill.x+fill.width,columns.get(details).x+columns.get(details).width,'Fill ends at the toggle column edge');
+ const chevron=columns.get(find(details,`${blockId('claude')}-chevron`)),label=columns.get(header(tree,'claude').kids[0]);
+ assert.ok(Math.abs((label.x-fill.x)-((fill.x+fill.width)-(chevron.x+chevron.width)))<1e-6,'Equal label and chevron insets inside the fill');
 }
 // Empty/unavailable providers keep normal operable headers but never invent account rows.
 const saved=reports;reports=reports.filter(r=>r.sourceId==='claude');tree=render();

@@ -8,6 +8,7 @@
     "panel-context.js": "src/shared/panel-context.js",
     "panel-pin.js": "src/ui/panel-pin.js",
     "sidebar-title.js": "src/ui/sidebar-title.js",
+    "panel-switch.js": "src/features/new-menu/panel-switch.js",
     "refresh.svg": "src/shared/refresh.svg",
     "ui.js": "src/ui/ui.js",
     "sidebar-scroll.js": "src/ui/sidebar-scroll.js",
