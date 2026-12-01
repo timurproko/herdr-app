@@ -47,6 +47,30 @@ exclude remote secondary limiting. Healthy migration paths alone did not reprodu
 the reported symptom. Existing `git-options-native.mjs` retains actual pointer
 scope/bulk/Refresh interaction proof.
 
+`node --experimental-vm-modules tests/git-coordinator-review.test.mjs` reproduces
+all four blocking findings from reviews of `48a7cef`: mixed-success/rate siblings
+hidden by dirty retry demand; historical-only Open timeouts becoming false empty;
+CI safety expiry leaving scheduler/request ownership running; and successful slow
+multi-stage/depth reads retired by a whole-flight minute cap. It asserts immediate
+partial publication with unknown totals and unchanged server deadlines, persistent
+unknown-inventory feedback, automatic safety retry/late-cleanup isolation with real
+native reservations, and healthy 21-second-per-command Closed and depth-three Open
+completion. Shared stage observers notify only current subscribers and never leak
+into native exec options. Both scopes also expose safety-read rate deferrals.
+
+The native runner adds `--scenario partial`: three repositories finish before one
+receives HTTP 429. Against `--baseline 48a7cef` both scopes show zero rows; current
+code displays the three successful sections beside the unchanged rate notice,
+then all four after recovery. Paired pictures and shutdown receipts remain outside
+the checkout. This is native synthetic-transport proof, not a live pc2 diagnosis.
+
+CI run `46626563308` failed the same two source tests on Windows and Ubuntu.
+`fleet-reported-history` now gives zero-delay callbacks a real view context and
+retains delayed timers instead of running deadlines as immediate microtasks.
+`git-deferred-repositories` now requires healthy siblings plus rate feedback rather
+than the superseded rate-Loading barrier, preserving all count, fold, automatic
+retry, hidden/superseded and warm-retention assertions.
+
 ## Coordinator pull request scope
 
 `node --experimental-vm-modules tests/git-coordinator-scope.test.mjs` drives the

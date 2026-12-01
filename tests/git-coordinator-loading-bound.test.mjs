@@ -50,8 +50,10 @@ console.log('PASS silent deferred reads have a finite presentation bound without
 for(const end of ['hidden','disabled','generation','owner']){
  const f=await setup(),gate=f.hold(()=>true);f.render();await spin();
  if(end==='hidden')f.setShown(false);if(end==='disabled')f.setEnabled(false);if(end==='generation')f.setGeneration(1);if(end==='owner')f.context.scope='replacement-home';
- f.render();await f.advance(60001,{settle:false});await spin();
- gate.release();await f.drain();assert.ok(!f.p.aggregate.loadingNotice,'Retired source does not install its failure in another context');
+ f.render();await spin();
+ if(end==='generation'||end==='owner')assert.equal(f.p.aggregate.presentationRows('open').length,4,'Fresh context dispatches independently of obsolete queue ownership');
+ await f.advance(60001,{settle:false});await spin();
+ gate.release();await f.drain();assert.ok(!f.p.aggregate.loadingNotice,`${end}: retired source does not install its failure in another context`);
 }
 console.log('PASS expiry callbacks reject hidden, disabled, generation and owner replacement contexts');
 {

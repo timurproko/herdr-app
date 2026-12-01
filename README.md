@@ -368,8 +368,12 @@ Cold first reads normally stay Loading. Coordinators instead leave Loading after
 60 seconds without authoritative progress, including blocked verification/admission
 or an abandoned native read, and show existing recovery feedback with any known rows.
 Confirmed coordinator rate limits show the existing rate-limit notice immediately,
-not Loading for the cooldown. Retry attempts do not extend that bound; server
-retry deadlines and native execution reservations remain authoritative. After five continuous minutes of server/network
+not Loading for the cooldown, while successfully loaded siblings remain visible.
+Successful read stages extend only their active operation, not a failed retry's
+cold budget, so healthy paginated/detail reads may take more than a minute. Safety
+read expiry also retires its scheduler/request lease for automatic recovery; unknown
+historical inventory stays failure feedback, never a false empty tab. Server retry
+deadlines and native execution reservations remain authoritative. After five continuous minutes of server/network
 failure, at most one neutral “GitHub is not responding. Retrying.” line may appear
 without replacing content. Quota waits and local footer failures never claim an
 outage. Raw failed stderr/request IDs stay in the private customization debug log,
