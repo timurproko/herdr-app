@@ -90,7 +90,7 @@ export function resultRecorder(env = process.env, dryRun = false, ioOptions = {}
   const saved = Array.isArray(previous?.deferredPeers) ? previous.deferredPeers
     : (Array.isArray(previous?.results) ? previous.results : []).filter(offline).map(row => row.machine);
   const deferred = new Set(saved.filter(peerName).slice(0, 256));
-  return (results, complete = false, error = null, inventoryNames = null, sourceTarget = null) => {
+  return (results, complete = false, error = null, inventoryNames = null, sourceTarget = null, activeMachine = null) => {
     if (typeof sourceTarget === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(sourceTarget)) target = sourceTarget;
     for (const row of results) {
       if (!peerName(row.machine)) continue;
@@ -107,7 +107,7 @@ export function resultRecorder(env = process.env, dryRun = false, ioOptions = {}
     } else if (local?.action === 'failed' || error) {
       desktop = desktop ? { ...desktop, verified: false } : null;
     }
-    const value = { version: 1, runId, owner, token: env.HERDR_UPDATE_RUN_ID || null, at: Date.now(), complete, target, desktop, deferredPeers: [...deferred].sort(), results, error };
+    const value = { version: 1, runId, owner, token: env.HERDR_UPDATE_RUN_ID || null, at: Date.now(), complete, target, activeMachine: !complete && peerName(activeMachine) ? activeMachine : null, desktop, deferredPeers: [...deferred].sort(), results, error };
     // Publish terminal evidence before the final filesystem replacement. A
     // receipt-publication error must never erase what deployment already did.
     if (complete && ioOptions.log) ioOptions.log(updater.TERMINAL + JSON.stringify(value));
@@ -165,6 +165,9 @@ export function deployAll(args = [], { root = project, log = console.log, hostna
   for (const machine of machines) {
     if (selection.only && !selection.only.includes(machine.name)) results.push({ machine: machine.name, action: 'skipped', reason: 'not selected' });
     else {
+      // Publish the captured display alias before dispatch, never infer an active
+      // peer from desktop currency or completed results. The next record clears it.
+      record(results, false, null, null, null, machine.state === 'connected' ? machine.name : null);
       log(`${machine.name}: checking existing shell checkout`);
       results.push({ machine: machine.name, ...deployPeer(machine, { ...options, log, dryRun: selection.dryRun }) });
     }

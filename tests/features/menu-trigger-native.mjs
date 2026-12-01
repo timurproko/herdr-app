@@ -13,7 +13,7 @@ import {deploy} from '../../tools/deploy.mjs';
 assert.ok(process.platform==='win32'&&process.argv.includes('--run'));
 const arg=(k,d)=>process.argv.includes(k)?process.argv[process.argv.indexOf(k)+1]:d;
 const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),rail=process.argv.includes('--rail');
-const startPage=process.argv.includes('--start-page'),baseline=arg('--baseline',null),realPointer=process.argv.includes('--real-pointer');
+const startPage=process.argv.includes('--start-page'),updatePage=process.argv.includes('--updates'),remote=process.argv.includes('--remote'),baseline=arg('--baseline',null),realPointer=process.argv.includes('--real-pointer');
 // `--only a,b` runs just those cases (e.g. plus, start-crew, rail-footer-menu) to rerun a single failure.
 const only=arg('--only',null)?.split(','),wanted=name=>!only||only.includes(name);
 assert.ok(path.relative(project,output).startsWith('..'));assert.ok([1,1.3].includes(zoom));
@@ -30,12 +30,12 @@ fs.mkdirSync(home,{recursive:true});fs.mkdirSync(env.LOCALAPPDATA,{recursive:tru
 const put=(f,v)=>{f=path.join(home,f);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,typeof v==='string'?v:JSON.stringify(v));};
 deploy(build().output,home,{repair:false});
 // Compare the shared inline-action skin against a source baseline without altering source.
-if(baseline)for(const mod of fs.readdirSync(path.join(home,'mods'))){const file=path.join(home,'mods',mod,'ui.js');if(fs.existsSync(file))fs.writeFileSync(file,execFileSync('git',['show',`${baseline}:src/ui/ui.js`],{encoding:'utf8'}));}
+if(baseline)for(const mod of fs.readdirSync(path.join(home,'mods')))for(const [name,source]of [['ui.js','src/ui/ui.js'],...(updatePage?['plugins-update-model.js','customization-update-model.js'].map(name=>[name,`src/shared/${name}`]):[])]){const file=path.join(home,'mods',mod,name);if(fs.existsSync(file))fs.writeFileSync(file,execFileSync('git',['show',`${baseline}:${source}`],{encoding:'utf8'}));}
 put('settings.json',{core,telemetry:false,zoom});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
 // The production Custom layout, with the terminal pane replaced by a static note: no terminals.
 const layout=JSON.parse(fs.readFileSync(path.join(home,'layouts/Custom.json'),'utf8'));
 const walk=(n,f)=>{f(n);for(const c of n.children??[])walk(c,f);};
-walk(layout,n=>{if(n.id==='sidebar')n.size={px:rail?44:248};if(n.id==='main'){n.content={mod:startPage?'custom-space-start':'custom-proof-note'};delete n.floating;}if(n.id==='panel-body')n.active='changes';});
+walk(layout,n=>{if(n.id==='sidebar')n.size={px:rail?44:248};if(n.id==='main'){n.content={mod:startPage?'custom-space-start':updatePage?'custom-settings':'custom-proof-note'};delete n.floating;}if(n.id==='panel-body')n.active='changes';});
 put('layouts/MenuTriggerProof.json',layout);
 put('shared.json',{layout:'MenuTriggerProof','frame.welcomed':'skipped','agents.sort':'grouped','sidebar.width':248,
  'custom.plugins':{git:{enabled:true},files:{enabled:true},usage:{enabled:false},crew:{enabled:false}}});
@@ -75,6 +75,17 @@ if(startPage){
  put('mods/custom-space-start/main.js',`import Start from './start-production.js';export default class Fixture extends Start{init(p,cx){this.spaceId='s1';this.machine=null;this.handle=cx.focus_handle();this.handle.focus();}render(){this.hoverRow='space-start-profile-claude';return super.render();}roles(){return ['firstmate'];}profileItems(){return [{key:'terminal',name:'Terminal',available:true},{key:'claude',name:'Claude Code',available:true,role:'firstmate'}];}}`);
  put('mods/custom-space-start/profile-actions.js','export const pendingSpaceProfile=()=>null;export const launchSpaceProfile=()=>{throw Error("No launches in native proof");};');
 }
+if(updatePage){
+ fs.renameSync(path.join(home,'mods/custom-workspace-chrome/host.js'),path.join(home,'mods/custom-workspace-chrome/native-host.js'));
+ put('mods/custom-workspace-chrome/host.js',`export * from './native-host.js';export const checking=()=>true;export const exec=()=>{throw Error('No background update reads in native proof');};export const hc=exec;`);
+ const file=path.join(home,'shared.json'),s=JSON.parse(fs.readFileSync(file));
+ s['custom.customization-update']={revision:'a'.repeat(40),job:{token:'proof',state:'running',deadline:Date.now()+120000,activeMachine:remote?'pc2':null}};
+ s['custom.plugin-updates']={batch:{token:'proof',running:true,activeRow:'proof',expires:Date.now()+120000},rows:[{id:'proof',machine:remote?'pc2':null,outcome:'running'}]};put('shared.json',s);
+ fs.renameSync(path.join(home,'mods/custom-settings/host.js'),path.join(home,'mods/custom-settings/native-host.js'));
+ put('mods/custom-settings/host.js',`export * from './native-host.js';export const updates=()=>({app:{version:'0.1.18',updates:true},core:{version:'0.1.22',updating:true},checks:false});export const machines=()=>[{name:'pc2',layout:'ready'}];export const checking=()=>true;export const exec=()=>{throw Error('No update or live read in native proof');};export const hc=exec;export const run=exec;`);
+ fs.renameSync(path.join(home,'mods/custom-settings/main.js'),path.join(home,'mods/custom-settings/settings-production.js'));
+ put('mods/custom-settings/main.js',`import Settings from './settings-production.js';import {div} from 'gpui-kit';import {theme} from './host.js';export default class Fixture extends Settings{init(){this.section='updates';this.settingsMachine='unrelated';}render(){return div().size_full().p(24).child(this.updates(theme()));}}`);
+}
 const pointer=path.join(root,'pointer.ps1');
 fs.writeFileSync(pointer,`param([int]$AppPid,[double]$X,[double]$Y,[string]$Action,[int]$Key,[int]$RealPointer)
 Add-Type @'
@@ -83,7 +94,7 @@ using System;using System.Runtime.InteropServices;public class Pointer{[DllImpor
 [void][Pointer]::SetProcessDPIAware();$w=(Get-Process -Id $AppPid).MainWindowHandle;if(!$w){throw 'Disposable window missing'};$r=New-Object Pointer+R;[void][Pointer]::GetClientRect($w,[ref]$r);$scale=[Pointer]::GetDpiForWindow($w)/96.0;$px=[int]($X*$scale);$py=[int]($Y*$scale);$lp=[IntPtr](($py -shl 16) -bor ($px -band 65535));$original=New-Object Pointer+P;[void][Pointer]::GetCursorPos([ref]$original);if($Action -eq 'restore'){[void][Pointer]::SetCursorPos([int]$X,[int]$Y);exit};if($RealPointer){$p=New-Object Pointer+P;$p.X=$px;$p.Y=$py;[void][Pointer]::ClientToScreen($w,[ref]$p);[void][Pointer]::SetForegroundWindow($w);[void][Pointer]::SetCursorPos($p.X,$p.Y)};[void][Pointer]::PostMessage($w,0x0200,[IntPtr]0,$lp);if($Action -eq 'click'){[void][Pointer]::PostMessage($w,0x0201,[IntPtr]1,$lp);Start-Sleep -Milliseconds 40;[void][Pointer]::PostMessage($w,0x0202,[IntPtr]0,$lp)};if($Action -eq 'key'){[void][Pointer]::PostMessage($w,0x0100,[IntPtr]$Key,[IntPtr]0);[void][Pointer]::PostMessage($w,0x0101,[IntPtr]$Key,[IntPtr]0)};@{width=$r.Rt/$scale;height=$r.B/$scale;scale=$scale;originalX=$original.X;originalY=$original.Y}|ConvertTo-Json -Compress`);
 const logfile=path.join(root,'app.log'),fd=fs.openSync(logfile,'w'),child=spawn(appBin,[],{env,stdio:['ignore',fd,fd]});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
-const receipt={zoom,rail,startPage,baseline,realPointer,only,home,pid:child.pid,archiveSha256,executableSha256:sha(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+const receipt={zoom,rail,startPage,updatePage,remote,baseline,realPointer,only,home,pid:child.pid,archiveSha256,executableSha256:sha(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
  sourceDirty:execFileSync('git',['status','--porcelain','src'],{encoding:'utf8'}).trim().split('\n').filter(Boolean),frames:[],menus:{},synthetic:true,interaction:'Win32 move/down/up and key messages addressed only to the disposable PID'};
 const snapshot=()=>{try{return JSON.parse(fs.readFileSync(path.join(home,'shared.json')));}catch{return {};}};
 const capture=name=>{app(['shot',path.join(root,name+'.png')]);receipt.frames.push(name);};

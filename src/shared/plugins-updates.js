@@ -80,7 +80,8 @@ export function updatePlugins(owner, cx) {
     const change = (key, values) => {
       if (!current()) return;
       const snapshot = pluginUpdateSnapshot();
-      publish({ ...snapshot, batch: { ...snapshot.batch, expires: Date.now() + 360000 },
+      publish({ ...snapshot, batch: { ...snapshot.batch, expires: Date.now() + 360000,
+        ...('outcome' in values ? { activeRow: ['checking', 'running'].includes(values.outcome) ? key : null } : {}) },
         rows: snapshot.rows.map(row => row.id === key ? { ...row, ...values } : row) });
       taskContext.notify();
     };
@@ -145,7 +146,7 @@ export function updatePlugins(owner, cx) {
         const checked = successful && targets && targets.every(machine => providers().every(({ plugin, pre }) =>
           snapshot.rows.some(row => row.id === id(machine, plugin, pre) && row.known && !row.pending && !row.error)))
           && !snapshot.rows.some(row => row.pending && connected(row.machine));
-        publish({ ...snapshot, batch: { ...snapshot.batch, running: false, completed: Date.now() }, nextCheck: Date.now() + INTERVAL,
+        publish({ ...snapshot, batch: { ...snapshot.batch, running: false, activeRow: null, completed: Date.now() }, nextCheck: Date.now() + INTERVAL,
           ...(checked ? { error: null, check: { ...snapshot.check, completed: Date.now(), checked: Date.now(), known: true, machines: targets, error: null } } : {}),
           rows: snapshot.rows.map(row => ['running', 'checking', 'queued'].includes(row.outcome)
             ? { ...row, outcome: row.outcome === 'running' ? 'unknown' : 'failed', error: row.outcome === 'running' ? 'Could not verify the update.' : 'Not updated.' } : row) });

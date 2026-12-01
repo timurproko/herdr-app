@@ -27,15 +27,15 @@ Use the production Custom layout in an isolated native fixture. Compare the top 
 
 Use a compact 20px height, 6px horizontal padding and 11px text as the initial existing-style values, subject to native fit confirmation. Update all fixed height constraints together in `rolePillButton`; retain current surface, border, radius, hover/focus, opacity, Tab target and event isolation. The + menu, Start and any other consumers then agree without caller flags. Ordinary Settings actions remain 24px.
 
-### Reuse native progress wording with captured execution identity
+### Share the approved progress wording with captured execution identity
 
-First locate and cite the exact native local/remote update message in reviewed or installed source. Extract/reuse its wording through one small shared presentation helper if it cannot be called directly; do not independently invent a remote phrase in each model. Preserve Settings description punctuation and existing short busy button labels.
+Source audit: stock App v0.1.18 `defaults/frame/settings/main.js:798` says only `Updating… your terminals keep running.`; its machine action at line 670 says `Updating…`, with the separate copying explanation at line 708. The current upstream Settings has the same forms. App update/window code and Core v0.1.22 machine/update code expose no named remote formatter. The coordinator explicitly approved the person's own pattern: `Updating <component>` locally and `Updating <component> on <machine display name>` remotely. Implement it once in a pure helper rather than claim native reuse. Preserve Settings description punctuation and existing short busy button labels. Public `machines().name` and `hc machine ls`'s `name` are the user's display aliases, not SSH targets.
 
 For plugins, use the batch's captured active row/machine during the full preflight/action/recheck lifecycle. Clear the active target on settlement or retirement and never use the currently selected Settings machine. The visible component is herdr-plugins, not an individual provider/tool.
 
-For Custom, carry only the active execution machine as additional progress metadata through the existing updater status/projection if current receipts do not already expose it. Tie it to the existing run token/owner, clear it outside that operation, and use existing machine-display-name resolution. Retain all target/provenance checks internally; the running status names herdr-custom instead of displaying the former target-SHA prose. Old or incomplete receipts show named component progress without inventing a machine.
+For Custom, carry only the active execution machine as additional progress metadata through the existing updater status/projection if current receipts do not already expose it. Tie it to the existing run token/owner, clear it outside that operation, and use the captured `hc machine ls` display alias. Retain all target/provenance checks internally; the running status names herdr-custom instead of displaying the former target-SHA prose. Old or incomplete receipts show named component progress without inventing a machine.
 
-Use the same formatter on every existing component progress surface. Do not add a toast, polling cadence, machine row or independently executing progress controller.
+Use the same formatter on every existing component progress surface. Audit found no component progress notification/toast in the Settings rows, shared update controllers or updater worker, so there is no corner progress surface to change. Do not add a toast, polling cadence, machine row or independently executing progress controller.
 
 ### Native proof uses safe synthetic state
 

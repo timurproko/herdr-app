@@ -1944,8 +1944,10 @@ failures show **Check failed. Try again.** without plugin/machine details or raw
 errors. Unknown failures are not inferred to mean missing installation. Confirmed
 updates show **Update available.** and offer **Update**. That action applies the
 existing plugin actions sequentially: this computer first, then connected peers in
-the all-machine inventory order. Progress says **Updating.**; real update failures
-and unknown outcomes retain plain failure wording. A failure does not stop other
+the all-machine inventory order. Progress says **Updating herdr-plugins.** locally,
+or **Updating herdr-plugins on pc2.** while that captured machine is active, using
+its display name rather than the Settings selection. Real update failures and
+unknown outcomes retain plain failure wording. A failure does not stop other
 machines, and no separate Plugins section or diagnostic control is added. The existing Settings/Updates
 dots are unchanged. Read-only discovery runs from the existing mounted-chrome
 background schedule or explicit **Check now**, never from opening Settings,
@@ -1979,21 +1981,19 @@ Ordinary navigation is not remembered. A new opening honors its requested page o
 starts on Look; unqualified direct mod opens also keep that default rather than
 trusting an overlay ID. The update-only resume hint is runtime state, never a
 portable preference.
-While launching or running, the description says **Updating to 4c4bff1.**, using
-the published target's seven-character revision, or **Updating.** without an ellipsis
-until the target is known. The worker publishes its fetched main target before
-deployment; if deploy:all fetches newer main again, its run-qualified source target
-replaces that target before installation starts. The same-run desktop attempt
-remains authoritative while peers are still running. A cached availability check
-cannot keep advertising an older commit. The title follows verified installed provenance,
-not the fetched target: it retains the previous revision until desktop installation
-succeeds (or omits the revision if ownership evidence changes before success).
-Once the desktop succeeds, the title shows its new installed revision even while
-peers are still deploying, and the description switches to **Updating other machines
-to 4c4bff1.** Peer-only catch-up on an already-current desktop uses that same wording
-(or **Updating other machines.** until the target is known). If main advances beyond that desktop revision before Update, the row
-switches to ordinary **Updating to** the new target instead of claiming peer-only
-work. Every update-row description sentence ends with a full stop, including errors
+While launching or running locally, the description says **Updating herdr-custom.**
+During a captured peer operation it says **Updating herdr-custom on pc2.**, using
+that machine's display name. Old receipts without an active machine retain named
+component progress without inventing a peer. Both component rows use one shared
+formatter; no corner progress toast is added. Stock Herdr has no named remote
+formatter to reuse, so this follows the person's explicitly approved wording.
+The worker still publishes its fetched main target before deployment; if deploy:all
+fetches newer main again, its run-qualified source target replaces that target.
+The same-run desktop attempt remains authoritative while peers are running. The
+title follows verified installed provenance, not the fetched target: it retains
+the previous revision until desktop success, or omits it if ownership changes
+before success. It shows the new installed revision while peer work continues.
+Target verification, peer-only catch-up and update safety remain unchanged. Every update-row description sentence ends with a full stop, including errors
 and diagnostic log/details suffixes, without duplicate stops. This also applies to
 the Herdr and herdr-core rows built by Custom. The disabled button stays **Updating…**;
 button ellipses, the row layout and update behavior are unchanged. Shared launch

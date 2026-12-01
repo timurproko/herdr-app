@@ -1,3 +1,5 @@
+import { updateProgress } from './update-progress.js';
+
 // The user-visible name lives here only, independent of native Herdr branding.
 export const CUSTOMIZATION_LABEL = 'herdr-custom';
 export const CUSTOMIZATION_UPDATE_KEY = 'custom.customization-update';
@@ -50,15 +52,10 @@ export function customizationRowState(snapshot, { busy = null, error = null, now
   const canRecover = !running && snapshot?.clearRecovery?.eligible === true && snapshot.clearRecovery.until > now;
   let description, current = false;
   if (running) {
-    const progress = launch?.progress || (busy === 'launch' || busy === 'retry' ? updateLaunchProgress(snapshot)
-      : sameUpdateRun(snapshot?.progress, job) ? snapshot.progress : null);
-    const target = updateTarget(snapshot) || commit(progress?.target);
-    const peerRevision = commit(progress?.peerRevision);
-    // inspect() supplies manifest-verified installed provenance. deploy:all
-    // publishes it after desktop success, before the remaining peer work ends.
-    const desktopCurrent = target && commit(snapshot?.revision) === target;
-    const scope = desktopCurrent || (peerRevision && (!target || peerRevision === target)) ? 'Updating other machines' : target ? 'Updating this machine' : 'Updating';
-    description = target ? `${scope} to ${target.slice(0, 7)}.` : `${scope}.`;
+    // A pending new launch must never borrow the previous job's active peer.
+    // inspect() attaches only the matching run's current execution machine.
+    const machine = launch || busy === 'launch' || busy === 'retry' ? null : job?.activeMachine;
+    description = `${updateProgress(CUSTOMIZATION_LABEL, machine)}.`;
   }
   else if (unknown) description = `${updateSentence(`Update outcome unknown${job?.error ? `: ${job.error}` : ''}`)} Inspect ${details?.kind === 'result' ? 'details' : 'log'}: ${details?.path || 'unavailable'}.`;
   else if (snapshot?.clearRecovery) description = canRecover ? `Stopped updater state can be cleared without retrying.${log}` : `Updater state needs recovery; wait for work and its lease to stop.${log}`;
