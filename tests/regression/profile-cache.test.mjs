@@ -84,7 +84,7 @@ async function menuClass(profiles, getMachine) {
     'gpui-kit':{View:class{},div:element,svg:element,image:element},
     'gpui-base':{h_flex:element,v_flex:element,ScrollHandle:{new:()=>({scroll_to_item(){}})}},
     './host.js':{theme:()=>({}),spaces:()=>[{id:'space',active:true,machine:getMachine()}],run(){},openOverlay(){},closeOverlay(){},props:()=>({}),keys:()=>[],shared:k=>persisted.get(k),setShared:(k,v)=>persisted.set(k,v),readTextFile:async()=>null},
-    './ui.js':{menuRow:uiReal(element).menuRow,U:{row:28,gap:8,radius:6,icon:16,smallIcon:14},emptyState:element,slot:x=>x,menuSurface:(_,x)=>x,hotkey:()=>'',menuHeading:element,rolePill:element,rolePillButton:element,ROLE_LABELS:{firstmate:'Firstmate'},ROLE_ACTIONS:{firstmate:'Start Crew'}},
+    './ui.js':{menuRow:uiReal(element).menuRow,MENU:uiReal(element).MENU,menuFootprint:uiReal(element).menuFootprint,U:{row:28,gap:8,radius:6,icon:16,smallIcon:14},emptyState:element,slot:x=>x,menuSurface:(_,x)=>x,hotkey:()=>'',menuHeading:element,rolePill:element,rolePillButton:element,ROLE_LABELS:{firstmate:'Firstmate'},ROLE_ACTIONS:{firstmate:'Start Crew'}},
     './modal-layout.js':{divider:element}, './profiles.js':{PROFILE_ROLES:['firstmate'],launchList:(l,roles=[])=>l.filter(p=>p.show||(p.key!=='terminal'&&roles.includes(p.role))),plainProfile:p=>p,...profiles},
     './plugins.js':{pluginGateReady:()=>false},
     './profile-actions.js':{launchSpaceProfile(){}},'./space-actions.js':{requestSpaceStart(){}},

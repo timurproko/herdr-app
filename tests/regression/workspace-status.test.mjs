@@ -20,7 +20,7 @@ const context=vm.createContext({}),cache=new Map();
 function synthetic(exports){return new vm.SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v);},{context});}
 function load(file){if(cache.has(file))return cache.get(file);const m=new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file});cache.set(file,m);return m;}
 const main=load(path.join(root,'mods/custom-workspace-status/main.js'));
-await main.link((s,r)=>s==='herdr'?synthetic(native):s==='gpui-kit'?synthetic({View:class{},div:element,svg:element}):s==='gpui-base'?synthetic({h_flex:element}):s==='./ui.js'?synthetic({menuRow:uiReal(element).menuRow,U:{},slot:v=>v,hotkey:key=>key??'',menuSurface:()=>element(),dropdown:()=>element(),PILL:{inset:6,menuShift:8},pillTrigger:()=>element(),pillMenu:m=>m}):load(path.resolve(path.dirname(r.identifier),s)));await main.evaluate();
+await main.link((s,r)=>s==='herdr'?synthetic(native):s==='gpui-kit'?synthetic({View:class{},div:element,svg:element}):s==='gpui-base'?synthetic({h_flex:element}):s==='./ui.js'?synthetic({menuRow:uiReal(element).menuRow,MENU:uiReal(element).MENU,menuWidth:x=>x,menuItemChrome:uiReal(element).menuItemChrome,U:{},slot:v=>v,hotkey:key=>key??'',menuSurface:()=>element(),dropdown:()=>element(),PILL:{inset:6,menuShift:8},pillTrigger:()=>element(),pillMenu:m=>m}):load(path.resolve(path.dirname(r.identifier),s)));await main.evaluate();
 const loc=cache.get(path.join(root,'mods/custom-workspace-status/location.js')).namespace.statusLocation;
 const view=new main.namespace.default(),cx={spawn:fn=>tasks.push(fn(cx)),notify:()=>notifications++,timer:{after:()=>({cancel(){}})}};
 const strings=n=>typeof n==='string'?[n]:(n?.kids??[]).flatMap(strings);

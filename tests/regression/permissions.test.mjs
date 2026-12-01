@@ -6,7 +6,7 @@ const state=new Map(),jobs=[],calls=[],overlays=[];
 const facts={platform:'win32',running:true,elevated:false,supported:true,desktop:true,session:'default',savedMode:'standard',remember:false,autostartMode:null};
 let respond=()=>({code:0,stdout:JSON.stringify(facts)});
 // Visual timing is covered by settings-refresh.test.mjs; all privileged operations here are mocked.
-const context={Map,Set,Date,Math,startRefreshFeedback(){},div:el,svg:el,h_flex:el,v_flex:el,sectionStack:e=>e,activity:()=>el(),control:(_t,e)=>e,dropdown:(_id,trigger,menu)=>el().child(trigger).child(menu),menuSurface:(_t,e)=>e,description:(_t,s)=>el().child(s),U:{field:32,row:28,statusSize:7,gap:8,font:13,meta:12},shared:k=>state.get(k),setShared:(k,v)=>state.set(k,structuredClone(v)),appHome:()=>"/app",openOverlay:spec=>overlays.push(spec),machines:()=>[{name:'pc2',layout:'ready'},{name:'pc3',layout:'ready'}],exec:async(...a)=>{calls.push(a);return respond(JSON.parse(a[1].at(-1)));}};
+const context={Map,Set,Date,Math,startRefreshFeedback(){},div:el,svg:el,h_flex:el,v_flex:el,sectionStack:e=>e,activity:()=>el(),control:(_t,e)=>e,dropdown:(_id,trigger,menu)=>el().child(trigger).child(menu),menuSurface:(_t,e)=>e,menuWidth:e=>e.min_w(180).max_w(360),menuRow:(_t,{id,label,trailing,onClick})=>el().id(id).on_click(onClick).child(label).when(Boolean(trailing),e=>e.child(trailing)),description:(_t,s)=>el().child(s),U:{field:32,row:28,statusSize:7,gap:8,font:13,meta:12},shared:k=>state.get(k),setShared:(k,v)=>state.set(k,structuredClone(v)),appHome:()=>"/app",openOverlay:spec=>overlays.push(spec),machines:()=>[{name:'pc2',layout:'ready'},{name:'pc3',layout:'ready'}],exec:async(...a)=>{calls.push(a);return respond(JSON.parse(a[1].at(-1)));}};
 const text=fs.readFileSync(new URL('../mods/custom-settings/permissions.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,'')+'\nglobalThis.api={initPermissions,reloadPermissions,pollPermissionRelaunch,corePage,coreAction,coreHasChanges,coreNeedsRelaunch,coreChangeNotice,coreEditorActions};';
 const modal=fs.readFileSync(new URL('../mods/custom-settings/modal-layout.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,'');
 vm.runInNewContext(modal,context);vm.runInNewContext(text,context);const p=context.api;
@@ -33,7 +33,8 @@ assert.equal(byId('st-core-power').kids[0],'Stop');assert.equal(byId('st-core-po
 assert.ok(!nodes(byId('st-core-status-row')).some(n=>n.style.id?.[0]==='st-core-power'));
 assert.equal(nodes(byId('st-core-control-row')).find(n=>n.style.id?.[0]==='st-core-power').kids[0],'Stop');
 assert.equal(byId('st-permission-relaunch'),undefined);
-assert.equal(byId('st-permission-mode').style.w[0],byId('st-permission-mode-menu').style.w[0]);
+// The mode menu uses the shared content-sized range (ui.MENU 180–360), not a fixed width.
+{const m=byId('st-permission-mode-menu').style;assert.equal(m.w,undefined);assert.equal(m.min_w[0],180);assert.equal(m.max_w[0],360);}
 assert.equal(p.coreHasChanges(owner),false);assert.equal(p.coreNeedsRelaunch(owner),false);cleanFooter();assert.equal(mode(),'Standard user');
 const idleFooterShape=footerShape();
 assert.equal(page().kids.find(e=>e.kids[0]==='Permissions').kids[1],null,'Permissions has no current-value description');

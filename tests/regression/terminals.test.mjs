@@ -62,7 +62,7 @@ assert.equal(p.composeTerminals('pc2').filter(x=>x.key==='configured:terminal').
 p.selectTerminalShell('pc2',null);
 // Actual popup composition consumes the same settings, while freezing its opening rows.
 function el(){let e;e=new Proxy({kids:[]},{get(o,k){if(k in o)return o[k];if(k==='when')return(v,f)=>v?f(e):e;if(k==='child')return v=>{o.kids.push(v);return e;};if(k==='children')return v=>{o.kids.push(...v);return e;};return()=>e;}});return e;}
-const closed=[],jobs=[],tabCalls=[];Object.assign(context,{run:(...args)=>tabCalls.push(args)});Object.assign(context,{emptyState:el,div:el,svg:el,h_flex:el,v_flex:el,slot:v=>v,divider:el,menuSurface:(_t,v)=>v,menuHeading:(_t,text)=>el().child(text),U:{row:28,gap:8},theme:()=>({}),
+const closed=[],jobs=[],tabCalls=[];Object.assign(context,{run:(...args)=>tabCalls.push(args)});Object.assign(context,{emptyState:el,div:el,svg:el,h_flex:el,v_flex:el,slot:v=>v,divider:el,menuSurface:(_t,v)=>v,menuHeading:(_t,text)=>el().child(text),U:{row:28,gap:8},MENU:uiReal(el).MENU,theme:()=>({}),
  panes:()=>[{pane:'pane',terminal:'old',tab:'tab',program:{shell:true}}],spaces:()=>[{id:'space',machine:null,tabs:[{id:'tab'}]}],
  terminals:()=>[{address:'old',state:'live',foreground:{name:'bash.exe'}}],machines:()=>[{name:null,layout:'ready'}],
  paneDirectory:()=>({cwd:'D:/work folder'}),paneStartFolder:()=>'D:/work folder',warmPaneStartFolder:async()=>{},readTextFile:async()=>null,closeOverlay:id=>closed.push(id),openOverlay:()=>{}});

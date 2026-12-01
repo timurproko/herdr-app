@@ -13,9 +13,10 @@ function budget(result,mode,count) {
   assert.equal(chrome.length,mode==='coordinator'?5:0,'Disclosure chrome is exactly one spacer, slot, Popover, button and glyph, independent of mounted rows');
   if(strip){assert.equal(strip.kids.length,4);assert.equal(strip.kids[3].attrs.id[0],'git-options-slot');assert.equal(strip.kids[3].attrs.size[0],28);assert.equal(strip.builderOperations,14,'Disclosure strip has exactly 14 builder operations (separate left and shared right padding), including the two chrome attachments');}
   const chromeOperations=chrome.reduce((sum,node)=>sum+(node.builderOperations??0),0);
-  assert.equal(chromeOperations,mode==='coordinator'?35:0,'Disclosure chrome has exactly 35 subtree builder operations, independent of mounted rows');
+  // 36 = the former 35 plus the shared dropdown's one open-fill guard on its trigger (ui.dropdown), fixed chrome.
+  assert.equal(chromeOperations,mode==='coordinator'?36:0,'Disclosure chrome has exactly 36 subtree builder operations, independent of mounted rows');
   // The two strip.child calls attach the spacer and button; the button's own
-  // child call attaching its SVG is already included in the 35-operation subtree sum.
+  // child call attaching its SVG is already included in the 36-operation subtree sum.
   // Three added fixed trigger operations observe bounds twice and attach optional focus;
   // no PR row, probe, element or per-row operation allowance changes.
   const attachments=strip?3:0; // Two child attachments plus the intentional fixed strip padding operation.
@@ -50,4 +51,4 @@ const extraAttachment=h.renderMounted(60,'coordinator');find(extraAttachment.tre
 assert.throws(()=>budget({...extraAttachment,operations:extraAttachment.operations+1},'coordinator',60),/Disclosure strip.*operations/,'Extra parent-strip operations cannot be charged as fixed attachments');
 find(result.tree,'git-disclosure').child(element());
 assert.throws(()=>budget({...result,elements:result.elements+1},'coordinator',60),/Disclosure chrome/,'Extra chrome subtrees cannot hide in the fixed-cost accounting');
-console.log(`PASS ${comparisons} cold mounted ordinary/coordinator Open/Closed tree budgets against main ${baseline.revision}, real #56 reveal/caps, no new PR elements or probes (four intentional header-count nodes and fixed options chrome: five elements, 35 subtree operations plus two attachments), unchanged <=2 decorator operations/row and row/chrome/footer-shell/probe/operation mutations; native 30/60 timing gate: tools/measure-git-row-budget.mjs --run`);
+console.log(`PASS ${comparisons} cold mounted ordinary/coordinator Open/Closed tree budgets against main ${baseline.revision}, real #56 reveal/caps, no new PR elements or probes (four intentional header-count nodes and fixed options chrome: five elements, 36 subtree operations plus two attachments), unchanged <=2 decorator operations/row and row/chrome/footer-shell/probe/operation mutations; native 30/60 timing gate: tools/measure-git-row-budget.mjs --run`);
