@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import {setup,settle,spin,repos} from './git-coordinator-upgrade.test.mjs';
+import {words} from './support/git-row.mjs';
+import {createExecAdmission,EXEC_LEDGER} from '../src/integration/herdr/exec-admission.js';
+const text=f=>words(f.render()).join(' ');
+for(const scope of ['tasks','all'])for(const remote of [false,true])for(const warm of [false,true]){
+ const f=await setup({scope,remote});if(warm)await settle(f);
+ const gate=f.hold(call=>call.repo===repos[0]);
+ if(warm)f.p.requestRefresh(f.cx);else f.render();await spin();assert.ok(gate.release);
+ const owner=f.p.aggregate,token=[...owner.pending.values()][0];
+ assert.ok(token);assert.equal(token.task.is_done(),false,'The hung native task still appears live');
+ await f.advance(60001,{settle:false});await spin();
+ assert.equal(f.p.aggregateCold(),false,'Finite bound does not require task completion/finally');
+ assert.match(text(f),/interrupted; refresh to retry/);assert.doesNotMatch(text(f),/No open pull requests|Loading/);
+ assert.equal(owner.busy,false,'Only logical flights retire');assert.equal(token.retired,true);
+ assert.equal(token.task.is_done(),false,'Retirement does not forge native completion');
+ assert.equal(owner.presentationRows('open').length,warm?4:3,'Good siblings/last-good rows remain');
+ // Replacement must not serialize behind the never-settling obsolete flight.
+ f.data.get(1).title='Newer replacement';f.p.requestRefresh(f.cx);await spin();
+ assert.equal(owner.presentationRows('open').length,4);assert.equal(owner.entries.get(repos[0]+'#1').pr.title,'Newer replacement');
+ gate.release();await f.drain();await settle(f);assert.equal(owner.entries.get(repos[0]+'#1').pr.title,'Newer replacement');
+ assert.doesNotMatch(text(f),/interrupted|Loading/);
+}
+console.log('PASS cold/warm never-settling native reads retire logical ownership, keep rows, recover and reject late cleanup in both scopes/routes');
+for(const scope of ['tasks','all'])for(const mode of ['unverified','denied','offline']){
+ const f=await setup({scope,remote:mode==='offline'});if(mode==='unverified'||mode==='offline')f.context.stale=true; // provider refuses fresh authority while disconnected
+ if(mode==='denied'){
+  // Initialized-but-unread admission refusal: no task and no finally can help.
+  f.p.groupReadToken=()=>null;f.render();const owner=f.p.aggregate;
+  if(scope==='tasks'){owner.bootstrap=false;owner.pending.clear();for(const e of owner.entries.values())e.dirty=false;}
+  else for(const p of owner.pages.values()){p.initialized=true;p.open.count=1;} // legitimate header-only All is tested separately below
+ }
+ f.render();await spin();
+ if(mode==='denied'&&scope==='all'){await f.drain();continue;}
+ await f.advance(60001,{settle:false});await spin();assert.equal(f.p.aggregateCold(),false,mode);
+ assert.match(text(f),/interrupted; refresh to retry/,mode);assert.doesNotMatch(text(f),/No open pull requests|Loading/,mode);
+ // Re-enable genuine provider/admission rather than treating expiry as authority.
+ f.context.stale=false;if(mode!=='unverified')f.p.groupReadToken=()=>1;
+ f.p.requestRefresh(f.cx);await f.drain();await settle(f);assert.equal(f.p.aggregate.presentationRows('open').length,4,mode);
+}
+console.log('PASS pending verification and unavailable admission leave Loading with truthful feedback and recover without invented absence');
+// Quiet retries are not progress, and a long Retry-After cannot become an early read.
+for(const scope of ['tasks','all']){
+ const f=await setup({scope});f.setFailure({code:1,stderr:'HTTP 503 unavailable',headers:{'retry-after':'120'}});await settle(f);const calls=f.calls.length;
+ await f.advance(60001);await settle(f);assert.equal(f.p.aggregateCold(),false);assert.match(text(f),/interrupted/);assert.equal(f.calls.length,calls);
+ f.setFailure(null);await f.advance(61000);await settle(f);assert.equal(f.p.aggregate.presentationRows('open').length,4);assert.doesNotMatch(text(f),/interrupted/);
+}
+console.log('PASS silent deferred reads have a finite presentation bound without bypassing server deadlines');
+// Hidden, disabled or replaced source cannot receive a late expiry or replacement publication.
+for(const end of ['hidden','disabled','generation','owner']){
+ const f=await setup(),gate=f.hold(()=>true);f.render();await spin();
+ if(end==='hidden')f.setShown(false);if(end==='disabled')f.setEnabled(false);if(end==='generation')f.setGeneration(1);if(end==='owner')f.context.scope='replacement-home';
+ f.render();await f.advance(60001,{settle:false});await spin();
+ gate.release();await f.drain();assert.ok(!f.p.aggregate.loadingNotice,'Retired source does not install its failure in another context');
+}
+console.log('PASS expiry callbacks reject hidden, disabled, generation and owner replacement contexts');
+{
+ const ledger=new Map(),admit=createExecAdmission({read:k=>ledger.get(k),write:(k,v)=>ledger.set(k,structuredClone(v)),sleep:async()=>{}});
+ const f=await setup({admit}),gate=f.hold(call=>call.repo===repos[0]);f.render();await spin();assert.ok(gate.release);
+ const reads=f.facts.gitReads(f.transport),old=[...reads.tails.values()];assert.equal(ledger.get(EXEC_LEDGER).active.length,1);
+ await f.advance(60001,{settle:false});await spin();assert.equal(ledger.get(EXEC_LEDGER).active.length,1,'Presentation expiry never releases native capacity');
+ assert.ok(old.every(job=>job.consumers.every(current=>!current())),'All old subscribers lose authority');
+ f.p.requestRefresh(f.cx);await spin();assert.equal(f.p.aggregate.presentationRows('open').length,4);assert.equal(ledger.get(EXEC_LEDGER).active.length,1);
+ gate.release();await f.drain();assert.equal(ledger.get(EXEC_LEDGER).active.length,0);
+}
+console.log('PASS real shared admission retains native reservations through deadline expiry and successful replacement');

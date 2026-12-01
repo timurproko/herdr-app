@@ -7,8 +7,8 @@ const legacy=JSON.parse(fs.readFileSync(new URL('./fixtures/git-disclosure-pre13
 const repos=['fixture/.xrbuild','fixture/xrbuild','fixture/herdr-app','fixture/core'];
 const spin=async()=>{for(let i=0;i<500;i++)await Promise.resolve();};
 const settle=async f=>{for(let i=0;i<3;i++){f.render();await f.drain();}};
-async function setup({scope='tasks',fold='expanded',remote=false,view='open'}={}){
- const f=await fixture({queryFaithful:true,host:{machines:()=>[{name:'pc2',layout:'ready'}]}});
+async function setup({scope='tasks',fold='expanded',remote=false,view='open',admit}={}){
+ const f=await fixture({queryFaithful:true,admit,host:{machines:()=>[{name:'pc2',layout:'ready'}]}});
  f.data.clear();for(const [i,repo]of repos.entries()){f.data.set(i+1,raw(i+1,repo));f.data.set(i+101,raw(i+101,repo,'MERGED'));}f.links();
  if(remote){f.context.machine='pc2';f.place.on='pc2';f.place.space='pc2/coordinator';f.context.parent='pc2/coordinator';}
  const record=fold==='legacy'?{'custom.git.task-repositories.folded':JSON.stringify([repos[1]])}:legacy.records[fold];

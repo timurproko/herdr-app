@@ -62,6 +62,17 @@ export class CoordinatorPages extends AggregatePulls {
     }
     return true;
   }
+  interruptLoading(cx,cold,tokens) {
+    for(const [repo,record]of this.pages){
+      const token=this.pending.get(repo),page=record[token?.state??this.view()];
+      if(!(cold&&page.keys===null) && !tokens.has(token))continue;
+      if(token)token.retired=true;this.pending.delete(repo);page.dirty=false;
+      page.error={kind:'read',message:'Pull request read interrupted; refresh to retry'};
+      page.retryAt=Math.max(Date.now(),page.deferred?.retryAt??Date.now()+READ_RECHECK_INTERVAL);
+      retryRead(this,cx,{quiet:true,retryAt:page.retryAt},next=>this.pump(next));
+    }
+    if(tokens.has(this.fallbackBusy)){this.fallbackBusy.retired=true;this.fallbackBusy=false;}
+  }
   rememberPresentation() {
     if(!this.context)return;
     this.presentations.set(this.context.scope,{scope:this.context.scope,parent:this.context.parent,machine:this.context.machine,providerGeneration:this.context.presentationGeneration??0,
@@ -82,6 +93,7 @@ export class CoordinatorPages extends AggregatePulls {
   // The selected tab is known empty only when every repository's total is 0.
   get deferredUnknown(){return [...this.pages.values()].some(p=>p[this.view()].keys===null&&p[this.view()].count!==0);}
   get countsLoading(){return [...this.pages.values()].some(p=>p[this.view()].count===null);}
+  get blockedLoading(){return [...this.pages].some(([repo,p])=>{const page=p[this.view()];return this.readToken(repo)===null&&page.keys===null&&page.count===null&&!page.error&&page.deferred?.kind!=='rate';});}
   loading(repo){const page=this.pages.get(repo)?.[this.view()];return Boolean(page&&page.count===null&&this.readToken(repo)!==null);}
   sectionCount(repo,state){const page=this.pages.get(repo)?.[state];return page?.count??this.pageKeys(repo,state).filter(key=>{const pr=this.entries.get(key)?.pr;return pr&&stateOf(pr)===state;}).length;}
   // A read page owns its keys. An unread page shows R's retained facts in that
@@ -142,7 +154,7 @@ export class CoordinatorPages extends AggregatePulls {
       const due=page.retryAt??page.deferred?.retryAt;
       if(due>Date.now()&&!gitReads(exec).manualCurrent(manual)){if(this.readToken(repo)!==null)retryRead(this,cx,{quiet:true,retryAt:due},next=>this.pump(next));continue;}
       if(!page.dirty||this.pending.has(repo)||this.readToken(repo)===null||this.pending.size>=3||this.fallbackBusy)continue;
-      const token={state,probe:this.foldedProbe(repo)},admission=this.readToken(repo,true),append=page.append===true,depth=append?1:page.depth;
+      const token={state,startedAt:Date.now(),probe:this.foldedProbe(repo)},admission=this.readToken(repo,true),append=page.append===true,depth=append?1:page.depth;
       page.dirty=false;this.pending.set(repo,token);
       const current=()=>!token.retired&&this.serial===serial&&this.readRevision===revision&&this.pending.get(repo)===token&&this.pages.get(repo)===record&&this.shown()&&this.online()&&this.view()===state
         &&this.readToken(repo,true)===admission&&admission!==null&&this.presentationGeneration===JSON.stringify([this.presentationEpoch(),generation])
@@ -160,7 +172,7 @@ export class CoordinatorPages extends AggregatePulls {
           for(const row of rows){const key=`${repo}#${row.number}`,link=this.links.get(key)??{repo,key,number:row.number,targets:[]};keys.push(key);this.entries.set(key,{link,pr:{...row,repo,key},knownState:stateOf(row)});}
           page.keys=[...new Set([...(append?page.keys??[]:[]),...keys])];page.cursor=last.cursor;page.hasMore=last.hasMore;page.append=false;if(append)page.depth++;
           if(last.counts)for(const s of states)record[s].count=last.counts[s];else page.count=last.total;
-          page.error=null;page.deferred=null;page.retryAt=null;token.succeeded=true;
+          page.error=null;page.deferred=null;page.retryAt=null;token.succeeded=true;this.progressRevision=(this.progressRevision??0)+1;
           // Bound R's facts to R's read lists; a sibling's read never prunes R,
           // and facts of R's unread tab stay retained until that tab is read.
           for(const [key,e]of this.entries)if(e.link.repo===repo){const list=e.pr?record[stateOf(e.pr)].keys:null;if(!e.pr||list&&!list.includes(key))this.entries.delete(key);}
@@ -173,11 +185,11 @@ export class CoordinatorPages extends AggregatePulls {
         } finally {
           if(this.pending.get(repo)===token){const live=current();if(!live)page.dirty=true;this.pending.delete(repo);if(live&&token.succeeded)record.initialized=true;}
           if(this.serial===serial&&this.shown())this.pump(view);
-          this.rememberCounts();view.notify();
+          this.rememberCounts();this.syncLoading(view);view.notify();
         }
       });
     }
     if(!this.pending.size&&!this.dirty){gitReads(exec).finishManual(this.manualRead);this.manualRead=null;}
-    this.rememberCounts();
+    this.rememberCounts();this.syncLoading(cx);
   }
 }

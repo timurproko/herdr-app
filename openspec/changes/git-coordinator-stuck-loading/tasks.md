@@ -9,10 +9,10 @@
 
 ## 2. Bounded coordinator loading and truthful failure recovery
 
-- [ ] 2.1 Implement the 60-second cold no-progress deadline across verification, denied admission and pending reads using current lifecycle/owned deadline wakes; fake-clock regressions must end Loading without a native completion or another user event.
-- [ ] 2.2 Retire stalled logical ownership without releasing native reservations, preserve last-good rows and reject obsolete late replies; targeted tests must cover never-settling promises, native-done-without-finally, sibling success and scope/machine/owner/enable changes.
-- [ ] 2.3 Inspect the effective source-machine GitHub refusal/reset evidence and expose the existing rate-limit notice without cooldown-long Loading; deterministic primary/secondary refusal cases must retain rows, honor Retry-After/reset and avoid false outage or empty messages.
-- [ ] 2.4 Add recovery cases for auth, transport, offline/unverified contexts and healthy automatic/manual replacement; pass the affected read-policy/bootstrap/retry fixtures and document the new coordinator-only finite feedback policy.
+- [x] 2.1 Implement the 60-second cold no-progress deadline across verification, denied admission and pending reads using current lifecycle/owned deadline wakes; fake-clock regressions must end Loading without a native completion or another user event.
+- [x] 2.2 Retire stalled logical ownership without releasing native reservations, preserve last-good rows and reject obsolete late replies; targeted tests must cover never-settling promises, native-done-without-finally, sibling success and scope/machine/owner/enable changes.
+- [x] 2.3 Inspect the effective source-machine GitHub refusal/reset evidence and expose the existing rate-limit notice without cooldown-long Loading; deterministic primary/secondary refusal cases must retain rows, honor Retry-After/reset and avoid false outage or empty messages.
+- [x] 2.4 Add recovery cases for auth, transport, offline/unverified contexts and healthy automatic/manual replacement; pass the affected read-policy/bootstrap/retry fixtures and document the new coordinator-only finite feedback policy.
 
 ## 3. Native coordinator upgrade regression coverage
 

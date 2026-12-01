@@ -12,6 +12,16 @@ classification supplied no notice. Both coordinator scopes now use the existing
 rate-limit notice with retained rows, without a false empty tab or early retry.
 The healthy upgrade paths do not demonstrate a migration bug.
 
+`node --experimental-vm-modules tests/git-coordinator-loading-bound.test.mjs`
+checks the 60-second coordinator no-progress/read-lease deadline independently of
+native task completion or finally. Cold/warm hangs, denied admission, unverified
+or disconnected provider context, long server deadlines and context retirement
+must leave Loading with existing recovery feedback. Good siblings stay visible;
+replacement dispatch and late-response rejection use the real shared read owner.
+A real exec-admission case retains the abandoned native reservation until actual
+settlement. Quiet retry attempts never renew the no-progress budget. Native UI
+sleep/blocking can postpone servicing a deadline until the next lifecycle turn.
+
 ## Coordinator pull request scope
 
 `node --experimental-vm-modules tests/git-coordinator-scope.test.mjs` drives the

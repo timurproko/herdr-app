@@ -455,6 +455,7 @@ export default class Changes extends View {
       presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
         || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
     if(!this.aggregate.sync(cx,snapshot)) return false;
+    this.aggregate.syncLoading?.(cx);
     const scope=`tasks:${this.aggregate.context.scope}`;
     if(this.context!==scope || this.aggregateGeneration!==this.aggregate.presentationGeneration) {
       this.rememberRepository();
@@ -595,7 +596,7 @@ export default class Changes extends View {
   aggregateCold() {
     const aggregate=this.aggregate;
     const warm=aggregate.hasPresentation??[...(aggregate.entries?.values()??[])].some(e=>e.pr);
-    return !warm && Boolean(aggregate.context.stale || aggregate.waiting);
+    return !aggregate.loadingNotice && !warm && Boolean(aggregate.context.stale || aggregate.waiting);
   }
 
   repositorySections(snapshot) {
@@ -638,13 +639,14 @@ export default class Changes extends View {
   async readPendingChecks(repo,cx,current) {
     const aggregate=this.context?.startsWith('tasks:')?this.aggregate:null;
     const token=this.groupReadToken(repo.name),pin=!aggregate && token===null?this.pinNumber():null;
-    const admitted=current,epoch=this.readEpoch(),revision=aggregate?.readRevision;current=()=>this.readEpoch()===epoch && aggregate?.readRevision===revision && admitted()
+    let request;
+    const admitted=current,epoch=this.readEpoch(),revision=aggregate?.readRevision;current=()=>!request?.retired && this.readEpoch()===epoch && aggregate?.readRevision===revision && admitted()
       && (pin!=null?this.pinNumber()===pin:token!==null && this.groupReadToken(repo.name,true)===token);
     if(!current())return;
     if(this.refreshDemand || this.pullLoading || this.relatedRequest || aggregate?.busy)return {busy:true};
     const root=this.root,on=aggregate?aggregate.context.machine:this.on;
-    const request=this.fallbackRequest={},order=aggregate?aggregate.factOrder:this.factOrder,read=order.begin();
-    if(aggregate) {aggregate.rememberCounts();request.repository=repo.name;aggregate.fallbackBusy=request;}
+    request=this.fallbackRequest={startedAt:Date.now()};const order=aggregate?aggregate.factOrder:this.factOrder,read=order.begin();
+    if(aggregate) {aggregate.rememberCounts();request.repository=repo.name;aggregate.fallbackBusy=request;aggregate.syncLoading?.(cx);}
     else {this.pullLoading=true;this.pullRequest=request;}
     cx.notify();
     let retryAfter=0,rateLimited=false;
@@ -2068,7 +2070,8 @@ export default class Changes extends View {
     }
     const cold=this.aggregateCold();
     const footer=this.readNoticeFooter(t,sections.filter(section=>!section.rows.length || !this.foldedRepositories.has(section.repo))
-      .map(section=>({id:`task-error-${section.repo}`,text:section.error,repository:section.repo,error:true})));
+      .map(section=>({id:`task-error-${section.repo}`,text:section.error,repository:section.repo,error:true}))
+      .concat(aggregate.loadingNotice?[{id:'git-task-read-error',text:aggregate.loadingNotice,error:true}]:[]));
     const paging=this.taskSections(sections,scope), taskWindow=paging.window, taskZoom=taskWindow.zoom, taskZoomSequence=taskWindow.zoomSequence??0;
     taskWindow.renderSerial=(taskWindow.renderSerial??0)+1;
     this.applyTaskAnchor(taskWindow,scope,cx);
@@ -2115,7 +2118,7 @@ export default class Changes extends View {
                 .accessibility_label(taskWindow.more?'Show more task pull requests':'Show first task pull requests again')
                 .tooltip(taskWindow.more?'Show the next mounted batch':'Return to the first mounted batch')
                 .on_click((_event,cx)=>this.nextTaskChunk(taskWindow,scope,cx)).child('Show more')))
-              .when(!sections.length && !aggregate.deferredUnknown && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
+              .when(!sections.length && !aggregate.loadingNotice && !aggregate.deferredUnknown && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
             .when(Boolean(anchor),el=>el.child(div().id('task-pulls-anchor').absolute().left(0).w(1).h(1)
               .top(anchor.to+(anchor.to>anchor.from?taskWindow.viewport-1:0)))))
           .when(taskWindow.metrics.moreAbove,el=>el.child(topFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))
