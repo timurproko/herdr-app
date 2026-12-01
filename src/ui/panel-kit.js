@@ -64,10 +64,10 @@ export function contextMenu(t, { id, prefix, items, heading = null, headingId = 
 
 // Sidebar-heading options share one surface and icon/label/check row pattern.
 // Callers own captured scope and keyboard selection, never menu styling.
-export function optionsMenu(t,{id,width=240,focus,rows,index,onKeyDown,onHover,onChoose}) {
-  return menuSurface(t,v_flex()).id(id).w(width).font_normal().text_color(t.foreground).track_focus(focus).on_key_down(onKeyDown)
+export function optionsMenu(t,{id,focus,rows,index,onKeyDown,onHover,onChoose}) {
+  return menuSurface(t,v_flex()).id(id).p(4).min_w(180).max_w(360).gap(U.rowGap).font_normal().text_color(t.foreground).track_focus(focus).on_key_down(onKeyDown)
     .children(rows.flatMap((item,at)=>[
-      ...(item.heading?[menuHeading(t,item.heading).px(8).pt(4).pb(6)]:[]),
+      ...(item.heading?[menuHeading(t,item.heading).h(30).flex_none().px(8).pt(8).pb(4)]:[]),
       menuRow(t,{id:`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,enabled:item.available,
         trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
         highlighted:index===at,onHover:(over,cx)=>{if(over)onHover(at,cx);},onClick:(_event,cx)=>onChoose(item,cx)})]));
@@ -94,7 +94,8 @@ export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,pr
     if(!shown)close(cx);
     else if(canOpen() && currentKey()===key) {
       let placement;
-      const height=8+rows.reduce((sum,row)=>sum+U.row+2+(row.heading?28:0),0);
+      const children=rows.length+rows.filter(row=>row.heading).length;
+      const height=10+rows.reduce((sum,row)=>sum+U.row+(row.heading?30:0),0)+Math.max(0,children-1)*U.rowGap;
       const bounds=state[`${property}Bounds`];
       // A keyboard-first opening has no pointer bounds yet: prefer below,
       // rather than the placement helper's near-bottom unknown-trigger fallback.
@@ -105,17 +106,18 @@ export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,pr
   const trigger=div().id(triggerId).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
     .text_color(t.dim).cursor_pointer().role('button').accessibility_label(label).tab_index(0)
     .when(Boolean(triggerFocus),el=>el.track_focus(triggerFocus))
-    .hover(s=>s.bg(t.hover).text_color(t.foreground)).focus(s=>s.bg(t.hover))
+    .hover(s=>s.bg(t.hover).text_color(t.foreground))
+    .when(Boolean(opening),el=>el.bg(t.hover))
     .on_mouse_move(event=>{state[`${property}Bounds`]=event.bounds;})
     .on_mouse_down('left',event=>{state[`${property}Bounds`]=event.bounds;triggerFocus?.focus();})
     .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(!state[property])open(true,cx);}})
     .child(svg('mods/custom-workspace-chrome/more.svg').size(U.smallIcon));
-  const menu=opening?optionsMenu(t,{id:`${id}-menu`,focus,rows,index:opening.at,onChoose:choose,
-    onHover:(at,cx)=>{if(state[property]===opening){opening.at=at;cx.notify();}},
+  const menu=opening?optionsMenu(t,{id:`${id}-menu`,focus,rows,index:opening.keyboard?opening.at:null,onChoose:choose,
+    onHover:(at,cx)=>{if(state[property]===opening && (opening.at!==at || opening.keyboard)){opening.at=at;opening.keyboard=false;cx.notify();}},
     onKeyDown:(event,cx)=>{
       if(event.key==='escape')close(cx);
       else if(event.key==='enter'){const item=rows[opening.at??0];if(item)choose(item,cx);}
-      else if(event.key==='up'||event.key==='down'){opening.at=((opening.at??0)+(event.key==='up'?rows.length-1:1))%rows.length;cx.notify();}
+      else if(event.key==='up'||event.key==='down'){opening.at=((opening.at??0)+(event.key==='up'?rows.length-1:1))%rows.length;opening.keyboard=true;cx.notify();}
       else return;cx.stop_propagation();
     }}):null;
   return dropdown(`${id}-popup`,trigger,menu,{open:Boolean(opening),focus,align:'right',above:opening?.above,onOpen:open});

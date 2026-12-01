@@ -3,7 +3,7 @@ import {nativePaintReceipts} from './git-paint-receipts.mjs';
 import {githubInvocation} from './github-read.mjs';
 import {element,svg,nodes,find,words,Popover} from './choice-menu.mjs';
 export {element,svg,nodes,find,words};
-export const t={accent:'#55aaff',background:'#191d28',foreground:'#eeeeee',muted:'#999999',dim:'#666666',raised:'#222222',hover:'#333333',border:'#444444',ansi1:'red',ansi2:'green',ansi3:'yellow',ansi5:'purple'};
+export const t={accent:'#55aaff',background:'#191d28',foreground:'#eeeeee',muted:'#999999',dim:'#666666',raised:'#222222',hover:'#333333',selected:'#555555',border:'#444444',ansi1:'red',ansi2:'green',ansi3:'yellow',ansi5:'purple'};
 export async function rowHarness({host={},modules={},globals={}}={}) {
   let zoom=1,agent=false,rendering=false,renderOptions,renderPopover;
   const panelKit={headerTool:element,contextMenu:element,panelMessage:element,optionsMenu:(...args)=>renderOptions(...args),optionsPopover:(...args)=>renderPopover(...args)};
