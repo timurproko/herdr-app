@@ -706,8 +706,10 @@ export const MANAGED_STAGES = Object.freeze([
   {key:'review-approved', stage:'approved', name:'Approved', previousNames:[]},
 ]);
 export function pullStage(labels) {
-  const names=new Set((labels??[]).map(label=>label.name));
-  return MANAGED_STAGES.find(role=>[role.name,...role.previousNames].some(name=>names.has(name)||names.has(`🤖 ${name}`)))?.stage??null;
+  // Normalize only for matching; stageLabels owns captions and raw labels stay intact.
+  const names=new Set((labels??[]).filter(label=>typeof label?.name==='string')
+    .map(label=>label.name.trim().replace(/^🤖\s*/u,'').toLowerCase()));
+  return MANAGED_STAGES.find(role=>[role.name,...role.previousNames].some(name=>names.has(name.toLowerCase())))?.stage??null;
 }
 
 // Presentation-only aliases: never rename assigned GitHub labels or fetch a manifest.
