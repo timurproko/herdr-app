@@ -1,9 +1,9 @@
 // A small folder browser for another machine: the system folder dialog only browses
 // this computer, so remote folders are listed over `exec --on` and picked here.
 import { div, svg } from 'gpui-kit';
-import { h_flex, v_flex, Popover } from 'gpui-base';
+import { h_flex, v_flex } from 'gpui-base';
 import { exec, machines, settings } from './host.js';
-import { U, menuSurface, control, itemHover, emptyState, dropdownPlacement, menuItemChrome } from './ui.js';
+import { U, menuSurface, control, itemHover, emptyState, dropdownPlacement, dropdown, menuItemChrome } from './ui.js';
 import { KIT, pickerHeader, pickerListHeight, pickerFooter, changeCount } from './settings-kit.js';
 
 const psQuote = text => "'" + String(text).replace(/['‘’‚‛]/g, "$&$&") + "'";
@@ -156,7 +156,6 @@ export function folderBrowser(view, t, { id, key, trigger, focus, onOpen, onPick
   const bounds = view.folderBrowserBounds ??= {};
   const anchored = trigger.on_mouse_move(e => { bounds[key] = e.bounds; }).on_mouse_down('left', e => { bounds[key] = e.bounds; });
   const above = Boolean(b?.placement?.above);
-  return Popover.new(`${id}-popup`).open(Boolean(b)).overlay_closable(true).anchor(above ? 'bottom_right' : 'top_right')
-    .track_focus(focus).on_open_change(onOpen).trigger(anchored)
-    .when(Boolean(b), e => e.content(div().flex().flex_col().when(!above, s => s.pt(4)).child(content()).when(above, s => s.child(div().h(4).flex_none()))));
+  // The shared trigger contract: native toggle, MENU.gap from the trigger, right-aligned.
+  return dropdown(`${id}-popup`, anchored, b ? content() : null, { open: Boolean(b), focus, onOpen, above, align: 'right' });
 }
