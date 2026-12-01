@@ -8,9 +8,9 @@
 
 ## 2. Shared inline role actions fit comfortably inside menu rows
 
-- [ ] 2.1 Reduce all shared role-action height constraints, horizontal padding and text size in `src/ui/ui.js`, initially to 20px/6px/11px; extend `tests/menu-inline-action.test.mjs` to assert reduced sizing with retained hover/focus, disabled state, Tab target and isolated activation.
-- [ ] 2.2 Build customization packages and run `node --experimental-vm-modules tests/menu-inline-action.test.mjs`, `node --experimental-vm-modules tests/space-start.test.mjs` and the built + menu panel/shell targeted fixtures; ensure callers share the same dimensions and retain row/popup geometry.
-- [ ] 2.3 Update relevant UI/testing documentation and capture paired real-App + menu hover/button-hover/keyboard-focus screenshots at 100% and 130%, plus the shared Start-page action; inspect fit and record disposable App/Core shutdown.
+- [x] 2.1 Reduce all shared role-action height constraints, horizontal padding and text size in `src/ui/ui.js`, initially to 20px/6px/11px; extend `tests/menu-inline-action.test.mjs` to assert reduced sizing with retained hover/focus, disabled state, Tab target and isolated activation.
+- [x] 2.2 Build customization packages and run `node --experimental-vm-modules tests/menu-inline-action.test.mjs`, `node --experimental-vm-modules tests/space-start.test.mjs` and the built + menu panel/shell targeted fixtures; ensure callers share the same dimensions and retain row/popup geometry.
+- [x] 2.3 Update relevant UI/testing documentation and capture paired real-App + menu hover/button-hover/keyboard-focus screenshots at 100% and 130%, plus the shared Start-page action; inspect fit and record disposable App/Core shutdown.
 
 ## 3. Component update progress names the component and active remote machine
 

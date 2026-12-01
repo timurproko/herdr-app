@@ -536,11 +536,11 @@ export function rolePill(t, label, { status = false } = {}) {
     .text_size(10).font_medium().text_color(t.muted).child(label);
 }
 // The role as an action on a menu row (start that profile in the role), drawn like Settings ›
-// Plugins' row buttons (Check): bordered surface, 24px, 12px medium text. Its click is its
-// own: the row's click (the plain launch) never fires with it.
+// Plugins' row buttons (Check), but compact enough for a menu: 20px, 11px medium text.
+// Its click is its own: the row's click (the plain launch) never fires with it.
 export function rolePillButton(t, { id, label, tooltip = null, enabled = true, revealed = true, onClick }) {
-  return control(t).id(id).h(24).min_h(24).max_h(24).px(10).flex().items_center().justify_center()
-    .whitespace_nowrap().text_size(12).font_medium().child(label)
+  return control(t).id(id).h(20).min_h(20).max_h(20).px(6).flex().items_center().justify_center()
+    .whitespace_nowrap().text_size(11).font_medium().child(label)
     .role('button').accessibility_label(tooltip ?? label).disabled(!enabled).tab_index(enabled?0:-1)
     // Retain the target in Tab order; native focus reveals it even after pointer exit.
     .opacity(revealed ? (enabled?1:0.4) : 0)

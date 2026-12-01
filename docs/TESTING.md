@@ -11,7 +11,17 @@ cover unfilled saved/default rows, keyboard targets and ambiguous shell identiti
 target, matching hover/focus reveal and selected-surface contrast in light/dark
 palettes, including disabled state and propagation isolation. + and Start keep the
 same shared action mounted with zero resting opacity when not pointer-revealed;
-native focus reveals it without unmounting on pointer exit.
+native focus reveals it without unmounting on pointer exit. The shared inline action
+is 20px high with 6px horizontal padding and 11px text (formerly 24px/10px/12px),
+leaving 4px above and below inside the unchanged 28px menu row. Settings buttons
+are unchanged. `menu-trigger-native.mjs --start-page --only initial` captures the
+real Start renderer with a synthetic hovered profile; `--baseline <commit>` uses
+that commit's shared UI skin for before/after comparison. The normal + fixture's
+keyboard Tab frames exercise actual native focus reveal. `--real-pointer` additionally
+moves the OS pointer inside the disposable window for actual row/button hover and
+restores its original position during cleanup; the four paired 100%/130% before/after
+runs use that flag. Synthetic pointer-message frames that show no revealed button
+are not hover evidence.
 Handmade font, shell-detail, plugin checklist, folder and preview rows use shared
 `menuItemChrome` rather than a separate faint hover colour. These fixtures assert
 production render trees, not native input or pixels; the change's inventory tracks
