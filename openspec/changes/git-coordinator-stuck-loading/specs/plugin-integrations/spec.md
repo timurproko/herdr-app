@@ -57,7 +57,7 @@ Every Git panel read SHALL share transient GitHub server, rate and transport rec
 - **AND** failure is not published as an absent PR, null association or permission to focus an unverified agent
 
 ### Requirement: Sanitized Git read feedback and private debug evidence
-Git feedback SHALL NOT render raw stderr, request IDs or arbitrary exception text. Genuine sign-in, missing CLI and access/not-found conditions SHALL show immediate plain notices; confirmed coordinator rate limits SHALL use the existing rate notice. Coordinator no-progress expiry SHALL use existing failure feedback. Complete failures SHALL remain private debug evidence, excluding credentials and successful data. Shared diagnostics SHALL remain sanitized; logging failure SHALL NOT affect recovery.
+Git SHALL omit raw stderr, request IDs and arbitrary exception text from feedback. Sign-in, missing CLI and access/not-found failures SHALL show immediate plain notices. Coordinator rate limits and no-progress expiry SHALL use existing rate and failure notices. Complete failures SHALL remain private debug evidence without credentials or successful data. Shared diagnostics SHALL stay sanitized; logging failure SHALL NOT affect recovery.
 
 #### Scenario: Actionable authentication failure
 - **WHEN** gh returns a real HTTP 401, bad credentials or not-logged-in failure
