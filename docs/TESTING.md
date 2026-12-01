@@ -2596,6 +2596,17 @@ synthetic tests, not live space creation.
 
 ## Agents group dot columns
 
+`node --experimental-vm-modules tests/agents-grouping.test.mjs` exercises each
+space/status/pinned group header as one focusable button. Label, count and chevron
+clicks bubble to the row's sole toggle; native button-role Enter/Space activation
+folds once without navigation, and its accessible name announces expanded/collapsed
+state. A custom key handler is rejected because GPUI also dispatches the activation
+click, even when key propagation is stopped. Descendants have no
+separate action, focus stop, hover or pressed treatment. The passive chevron keeps
+its 24px slot. `node --experimental-vm-modules tests/header-trailing-column.test.mjs`
+also retains Spaces' independent square-hover fold controls and separate row
+selection route at 100%/130%, with machine headers deliberately unchanged.
+
 `node --experimental-vm-modules tests/agents-dot-column.test.mjs` resolves the real
 Agents renderer and shared status helpers at 220–390px widths and 75–200% zoom,
 including 130%. Mixed Working/Done states and 1/10/100 counts share a dot column;

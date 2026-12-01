@@ -124,14 +124,62 @@ assert.deepEqual(view.rows, ['ag-t0', 'ag-t2', 'ag-t5', 'ag-t6', 'ag-pc2/t3']);
 assert.deepEqual(order, expected, 'Folding does not change agent navigation membership');
 view.byId('sp-a1').attrs.on_click[0]({}, cx);
 assert.deepEqual(render().rows, expected.map(address => `ag-${address}`));
-let stopped=0,notified=0;const foldCx={stop_propagation(){stopped++;},notify(){notified++;}};
+let notified=0;const foldCx={stop_propagation(){},notify(){notified++;}};
 const beforeFoldActions=calls.length;
-render().byId('agent-group-fold-sp-a1').attrs.on_click[0]({},foldCx);
-assert.equal(stopped,1,'Chevron stops the parent header click');assert.equal(notified,1,'One click folds exactly once');
-assert.ok(agents.folded.has('sp-a1'));assert.deepEqual(order,expected);
-render().byId('agent-group-fold-sp-a1').attrs.on_key_down[0]({key:'enter'},foldCx);
-assert.ok(!agents.folded.has('sp-a1'),'Keyboard disclosure reopens only its group');
-assert.equal(calls.length,beforeFoldActions,'Folding does not navigate');
+// Bubble a click from the actual label/count/glyph leaf through its ancestors.
+// A nested disclosure would produce two actions, even if it stopped propagation.
+// GPUI dispatches a button-role activation click after its key handler, even
+// when that handler stops propagation. Model both paths to catch double toggles.
+function keyOn(header,key) {
+  header.attrs.on_key_down?.[0]({key},foldCx);
+  if(['enter','space',' '].includes(key)&&header.attrs.role?.[0]==='button'&&header.attrs.tab_index?.[0]===0)
+    header.attrs.on_click[0]({click_count:1},foldCx);
+}
+function clickFrom(root,target) {
+  const path=[];
+  function locate(node) {
+    if(!node || typeof node!=='object')return false;
+    path.push(node);if(node===target)return true;
+    for(const child of node.kids??[])if(locate(child))return true;
+    path.pop();return false;
+  }
+  assert.ok(locate(root));let actions=0,halted=false;
+  for(const node of path.reverse())if(node.attrs.on_click){actions++;node.attrs.on_click[0]({}, {...foldCx,stop_propagation(){halted=true;}});if(halted)break;}
+  assert.equal(actions,1,'Every header area reaches exactly one row action');
+}
+for(const mode of ['grouped','priority']) {
+  sort=mode;agents.folded.clear();
+  const ids=render().all.filter(node=>node.attrs.id?.[0]==='pinned'||/^(sp-|sec-)/.test(node.attrs.id?.[0]??'')).map(node=>node.attrs.id[0]);
+  for(const id of ids) {
+    for(const folded of [false,true])for(const area of ['label','count','chevron']) {
+      folded?agents.folded.add(id):agents.folded.delete(id);
+      const header=render().byId(id),label=header.kids[0].kids[0],all=nodes(header);
+      assert.equal(header.attrs.role[0],'button');assert.equal(header.attrs.tab_index[0],0);
+      assert.equal(header.attrs.accessibility_label[0],`${folded?'Expand':'Collapse'} ${label}, ${folded?'collapsed':'expanded'}`);
+      assert.deepEqual(all.filter(node=>node.attrs.on_click),[header],'The row owns the only click handler');
+      assert.deepEqual(all.filter(node=>node.attrs.tab_index),[header],'The row owns the only focus stop');
+      assert.equal(header.attrs.on_key_down,undefined,'Native button activation must not be duplicated by a key handler');
+      for(const child of all.slice(1))for(const attr of ['hover','active','pressed','focus','cursor_pointer','on_key_down','on_mouse_down','role','accessibility_label'])
+        assert.equal(child.attrs[attr],undefined,`Passive header child has no ${attr}`);
+      const count=all.find(node=>node.attrs.id?.[0]===`agent-count-${id}`),chevron=all.find(node=>node.attrs.id?.[0]===`agent-group-fold-${id}`);
+      const leaf=node=>node.kids.find(child=>child&&typeof child==='object')?leaf(node.kids.find(child=>child&&typeof child==='object')):node;
+      const before=notified;
+      clickFrom(header,leaf(area==='label'?header.kids[0]:area==='count'?count:chevron));
+      assert.equal(notified,before+1);assert.equal(agents.folded.has(id),!folded);
+    }
+    for(const key of ['enter','space',' '])for(const folded of [false,true]) {
+      folded?agents.folded.add(id):agents.folded.delete(id);
+      const before=notified;
+      keyOn(render().byId(id),key);
+      assert.equal(notified,before+1,'One native button keyboard activation toggles exactly once');
+      assert.equal(agents.folded.has(id),!folded);
+      assert.match(render().byId(id).attrs.accessibility_label[0],new RegExp(`${folded?'expanded':'collapsed'}$`),'Accessible state follows keyboard disclosure');
+    }
+    const before=notified;keyOn(render().byId(id),'escape');assert.equal(notified,before);
+  }
+}
+assert.equal(calls.length,beforeFoldActions,'Header disclosure never navigates');
+sort='grouped';agents.folded.clear();render();assert.deepEqual(order,expected);
 width = 44; view = render();
 assert.deepEqual(view.rows, expected.map(address => `ag-${address}`));
 assert.deepEqual(order, expected); assert.equal(view.byId('sp-a1'), undefined);
