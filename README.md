@@ -512,6 +512,12 @@ menu are removed. **Code... / Pull requests... / Actions...** shortcuts are gone
 from this panel, not relocated; individual PR **Open... / Copy path** menus remain.
 Verification diagnostics stay on the existing activity indicator, never a Stale label.
 
+Agents' **…** menu starts with **Collapse all / Expand all** when groups are
+shown, above **Group agents by**. It applies once to all groups, including Pinned;
+individual group rows remain independent afterward. The default and exceptions
+survive refresh and app restart on this client without changing agent order or
+sub-agent folds. Older saved frame snapshots cannot undo a newer choice.
+
 The **…** menu at the far right of **Open / Closed** uses the same menu as
 Spaces/Agents. **Collapse all / Expand all** changes all repository sections.
 Its chosen default follows you across agents,

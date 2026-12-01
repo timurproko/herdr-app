@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {fixture} from './git-panel-progress.test.mjs';
 import {find,nodes,words} from './support/git-row.mjs';
-import {DISCLOSURE_KEY} from '../src/plugins/git/mod/repository-disclosure.js';
+import {DISCLOSURE_KEY} from '../src/shared/group-disclosure.js';
 
 for(const coordinator of [false,true]) {
   const f=await fixture({coordinator}),{p,cx,folds,calls}=f;

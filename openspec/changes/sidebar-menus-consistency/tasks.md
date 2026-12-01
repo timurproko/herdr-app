@@ -2,9 +2,9 @@
 
 ## 1. Agents menu has durable bulk group disclosure
 
-- [ ] 1.1 Share Git's revisioned disclosure policy with Agents using separate keys and unchanged group identities; extend snapshot tests for older-frame rejection, newer ABA saves, failed writes and recreation, retaining Git legacy behavior.
-- [ ] 1.2 Add the first Collapse all / Expand all row with Git icons, captured single-use callbacks and empty/unavailable guards; extend Agents render tests for Priority, Space, Pinned, individual exceptions, repaint/refresh retention and unchanged sub-agent folds/order.
-- [ ] 1.3 Document Agents disclosure and its focused test command in README/testing guidance; run the new targeted tests plus agents-grouping, git-disclosure-snapshots and git-header-disclosure regressions.
+- [x] 1.1 Share Git's revisioned disclosure policy with Agents using separate keys and unchanged group identities; extend snapshot tests for older-frame rejection, newer ABA saves, failed writes and recreation, retaining Git legacy behavior.
+- [x] 1.2 Add the first Collapse all / Expand all row with Git icons, captured single-use callbacks and empty/unavailable guards; extend Agents render tests for Priority, Space, Pinned, individual exceptions, repaint/refresh retention and unchanged sub-agent folds/order.
+- [x] 1.3 Document Agents disclosure and its focused test command in README/testing guidance; run the new targeted tests plus agents-grouping, git-disclosure-snapshots and git-header-disclosure regressions.
 
 ## 2. Spaces and Agents share Git's below-icon popover and toggle lifecycle
 

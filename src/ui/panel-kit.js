@@ -3,7 +3,7 @@
 // the whole app uses; Settings has its own kit (settings-kit.js).
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, spinner, menuSurface, menuHeading, menuRow, menuSeparator, iconButton, dropdown, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
+import { U, spinner, menuSurface, menuHeading, menuRow, menuSeparator, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
 export { tag } from './ui.js';
 
 // A hover card's body: rows of cells laid out as left-aligned columns, so separators
@@ -71,6 +71,44 @@ export function optionsMenu(t,{id,width=240,focus,rows,index,onKeyDown,onHover,o
       menuRow(t,{id:`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,enabled:item.available,
         trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
         highlighted:index===at,onHover:(over,cx)=>{if(over)onHover(at,cx);},onClick:(_event,cx)=>onChoose(item,cx)})]));
+}
+
+// One owner for heading-options presses. Native Popover toggles the pointer;
+// callers capture feature identity and desired actions, never a second click toggle.
+export function optionsPopover(t,{id,triggerId,label,focus,state,property='options',key,currentKey=()=>key,canOpen=()=>true,capture=()=>({}),rows,onChoose,zoom=1}) {
+  if(state[property]?.key!==key)state[property]=null;
+  const opening=state[property];
+  const close=cx=>{state[property]=null;cx.notify();};
+  const choose=(item,cx)=>{
+    if(!opening || state[property]!==opening || item.available===false)return;
+    close(cx);
+    if(canOpen() && currentKey()===opening.key)onChoose(item,cx,opening);
+  };
+  const open=(shown,cx)=>{
+    if(!shown)close(cx);
+    else if(canOpen() && currentKey()===key) {
+      let placement;
+      const height=8+rows.reduce((sum,row)=>sum+U.row+2+(row.heading?28:0),0);
+      try{placement=dropdownPlacement(state[`${property}Bounds`],height,globalThis.window.viewport_size().height,zoom);}catch{}
+      state[property]={key,...capture(),above:placement?.above??false};cx.notify();
+    }
+  };
+  const trigger=div().id(triggerId).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+    .text_color(t.dim).cursor_pointer().role('button').accessibility_label(label).tab_index(0)
+    .hover(s=>s.bg(t.hover).text_color(t.foreground)).focus(s=>s.bg(t.hover))
+    .on_mouse_move(event=>{state[`${property}Bounds`]=event.bounds;})
+    .on_mouse_down('left',event=>{state[`${property}Bounds`]=event.bounds;})
+    .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(!state[property])open(true,cx);}})
+    .child(svg('mods/custom-workspace-chrome/more.svg').size(U.smallIcon));
+  const menu=opening?optionsMenu(t,{id:`${id}-menu`,focus,rows,index:opening.at,onChoose:choose,
+    onHover:(at,cx)=>{if(state[property]===opening){opening.at=at;cx.notify();}},
+    onKeyDown:(event,cx)=>{
+      if(event.key==='escape')close(cx);
+      else if(event.key==='enter'){const item=rows[opening.at??0];if(item)choose(item,cx);}
+      else if(event.key==='up'||event.key==='down'){opening.at=((opening.at??0)+(event.key==='up'?rows.length-1:1))%rows.length;cx.notify();}
+      else return;cx.stop_propagation();
+    }}):null;
+  return dropdown(`${id}-popup`,trigger,menu,{open:Boolean(opening),focus,align:'right',above:opening?.above,onOpen:open});
 }
 
 // A question before something that cannot be undone here: title, what happens, what it

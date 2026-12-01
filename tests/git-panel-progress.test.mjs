@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {rowHarness,find,t,words} from './support/git-row.mjs';
-import {RepositoryDisclosure} from '../src/plugins/git/mod/repository-disclosure.js';
+import {RepositoryDisclosure} from '../src/shared/group-disclosure.js';
 
 const raw=(number,repo='owner/repo',state='OPEN')=>({number,title:`PR ${number}`,url:`https://github.com/${repo}/pull/${number}`,state,isDraft:false,
   author:{login:'author'},createdAt:'2026-01-01T00:00:00Z',closedAt:state==='OPEN'?null:new Date().toISOString(),

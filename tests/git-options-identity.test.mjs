@@ -2,7 +2,7 @@
 // includes it. Keep the real location adapter; constant-place mocks miss this.
 import assert from 'node:assert/strict';
 import {rowHarness,find,t} from './support/git-row.mjs';
-import {RepositoryDisclosure} from '../src/plugins/git/mod/repository-disclosure.js';
+import {RepositoryDisclosure} from '../src/shared/group-disclosure.js';
 let cwd='/coordinator',space='coordinator',terminal='owner',generation=0,shown=true;
 const h=await rowHarness({host:{
   spaces:()=>[{id:space,active:true,machine:null,tabs:[{id:'tab',active:true}]}],

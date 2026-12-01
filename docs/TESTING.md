@@ -1,5 +1,15 @@
 # Testing the repository split
 
+## Shared sidebar options
+
+`node --experimental-vm-modules tests/sidebar-options.test.mjs` covers Agents'
+revision-safe bulk default, individual exceptions, Priority/Space/Pinned groups,
+single-use callbacks, recreation, case-sensitive rendered identities, empty menus
+and stale callbacks. It shares Git's production disclosure model, without assuming
+machine-qualified group IDs. `git-disclosure-snapshots`, `git-header-disclosure`
+and `agents-grouping` retain their existing targeted regressions. These are
+synthetic production-model/render-tree checks, not native popup evidence.
+
 ## Coordinator pull request scope
 
 `node --experimental-vm-modules tests/git-coordinator-scope.test.mjs` drives the
