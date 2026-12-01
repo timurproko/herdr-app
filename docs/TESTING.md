@@ -141,6 +141,18 @@ restoring the former 12px padding fails the independent geometry oracle.
 `tests/header-trailing-column.test.mjs` retains actual panel-relative comparison
 coverage. These deterministic boxes do not prove native pixels or OS dragging.
 
+## Neutral Git repository absence
+
+`node --experimental-vm-modules tests/git-empty-state.test.mjs` compares actual
+ordinary and immutable-entry Open/Closed renders of **Not a git repository** and
+**No GitHub repository** against the standard empty-state element at 100%/130%.
+It checks identical element styles (including font weight, size and padding),
+text anchors and row height, with no error card, repository header or footer.
+The original helper-only check did not reproduce the error flag in the real path.
+`tests/git-panel-errors.test.mjs` additionally preserves red ordinary/coordinator
+failure cards and neutral delayed Retrying; read admission and quiet recovery are
+unchanged. These are production render-tree/logical-layout checks, not native pixel proof.
+
 ## Bottom-pinned Git read notices
 
 `node --experimental-vm-modules tests/git-notice-footer.test.mjs` exercises real
@@ -724,6 +736,50 @@ typed persistence, enablement guards, checkmarks, menu staying open, contributio
 popup height, independent built-in toggles, connected/independent row labels,
 unchanged count/disclosure geometry, unrelated tags and unscoped terminal badges.
 Any external operation or navigation fails the fixture.
+
+`tests/spaces-child-arrival.test.mjs` mounts the real Crew provider/registry and
+full Spaces renderer for local and pc2 split space/pane/terminal/status arrival.
+It protects membership-independent disclosure (including legacy folds and cold
+provider arrival), count-only collapsed updates, later tree expansion, native
+badge indices, parent-readiness filtering, pending versus authoritative-negative
+publication, failure retention and exact gesture membership. Canonical automatic
+adoption slots remain deferred before pane/terminal publication and through
+separate positive label updates; display names never defer an ordinary row.
+Invalid placement, wrong home/machine, duplicate native membership and disablement
+cannot invent a verified relation. A negative acknowledgement belongs to that
+exact member, not the whole changing candidate list. The normal lifecycle sees
+new enrollment without another scheduler. The final fixture passes 64 full
+Spaces renders, including missing/duplicate endpoints, obsolete replies, rapid
+disclosure and selection preceding attachment. Duplicate native identities retain
+one row and their first native badge index. Explicit folding still wins over a
+pending selection-driven reveal.
+
+`tests/agents-grouping.test.mjs` appends local/pc2 split-arrival checks with distinct
+names, independent folds, full structural order, pins and unchanged Priority.
+No Agents production grouping code changes or cross-machine merge policy is
+introduced; same-name cross-machine merging is owned by a separate change.
+
+Opt-in `tests/features/spaces-child-arrival-native.mjs --run --output <outside>
+--zoom 1|1.3` uses the hash-verified published 0.1.18 host, production Spaces and
+Agents renderers and real Crew binding with synthetic topology/status only.
+`--baseline eff672e` reproduced the local and pc2 top-level sibling during delayed
+membership, followed by loss of the parent's fold when membership was verified.
+The final source passes both zooms with 14 captured states each: provisional
+space, pane, partial labels, complete labels, verified-but-collapsed count update
+and later connected expansion on each machine. Both final receipts report no
+native errors and stopped App/disposable Core. Earlier exploratory instances
+were stopped too. Pictures/receipts stay outside the checkout in the task folder.
+No real worker, SSH session, native space or live Crew mutation was used.
+
+Targeted commands passed: `node --experimental-vm-modules` with
+`tests/spaces-child-arrival.test.mjs`, `tests/agents-grouping.test.mjs`,
+`tests/fleet-project-spaces.test.mjs`, `tests/spaces-worktree-layout.test.mjs`,
+`tests/fleet-combined-spaces.test.mjs`, `tests/fleet-toggle-live.test.mjs` and
+`src/plugins/crew/fleet-refresh.test.mjs` and `src/plugins/crew/fleet.test.mjs`;
+also `node tests/fleet-reorder.test.mjs`.
+The reported exact view rendering error was not reproduced in either fixtures or
+native instances: native status errors remained empty. These guards are not a
+claim to have identified or fixed that unknown original exception.
 
 `tests/fleet-project-spaces.test.mjs` uses the Crew PR #22 placement-v1 contract
 with combined-only, project-only and mixed populations on local/qualified remote
@@ -1544,23 +1600,25 @@ uncertain-write guards, aggregate successful check time versus failed/unknown ev
 and recovery after an expired discovery lease. `tests/plugin-update-partial.test.mjs`
 uses the real Crew/Trello callbacks with the observed Node exit-1, empty-stdout,
 MODULE_NOT_FOUND response for an uninstalled Trello transport on pc2. It covers
-useful partial results with named unchecked provider/machine notices, peer
-continuation, retained availability and total/inventory failure without claiming
-the failed provider is current. The earlier reproduction used real read-only probes on
+plain failure status for genuine unknown probes, peer continuation, retained
+availability and total/inventory failure without claiming the failed provider is
+current. Target-bound ordinary absence on local and pc2 instead renders exactly
+the plain checked-at line with Check now and no warning or dot. The earlier reproduction used real read-only probes on
 pc2; the person's desktop itself was not observed.
 `node --experimental-vm-modules tests/plugin-update-context.test.mjs` models the
 host's callback lifetime: a synchronous event/init/timer context expires when its
 call returns, while spawn supplies a distinct async context for that task. It
 checks local/remote discovery, a repeated check, admission retry sleeps, the actual
-mounted-chrome scheduler callback after an hour, update preflight/actions/rechecks,
+mounted-chrome scheduler callbacks at the ordinary deadline and after an hour,
+active-only Checking feedback, coalesced concurrent demand, update preflight/actions/rechecks,
 failed completion and uncertain-write guards. The real Crew/Trello callback fixture
 also uses these strict contexts. Both fixtures failed before the notification fix
 with `cx is no longer valid: call.notify was captured during an earlier call`;
 they pass after replacing the three outer-context notifications with task-context
 notifications. The partial-provider fixture distinguishes a successful target-bound
 missing-runtime probe from unbound `RUNTIME_MISSING`, unknown, SSH, elevated-user
-and identity refusals: only positive target absence says **Trello is not set up on
-pc2.** `tests/plugin-update-runtime-origin.test.mjs` exercises the real transport
+and identity refusals: positive target absence is silent, whereas a real failure
+retains **Check failed. Try again.** without plugin/machine remarks. `tests/plugin-update-runtime-origin.test.mjs` exercises the real transport
 with an incomplete desktop payload and fake machine inventory: `RUNTIME_MISSING`
 occurs before any SSH call. The real provider and aggregate preserve the remote
 verified pending fact and uncertain-write guard across repeated failures and a
@@ -1568,14 +1626,20 @@ malformed unbound success; only a successful destination-bound missing-runtime
 probe clears them. `HERDR_TEST_ARTIFACTS` can select its disposable fixture root.
 The row fixture includes legacy persisted
 host exceptions and duplicate unchecked/batch facts; fixed check/update/unknown
-sentences never interpolate error or detail text. These are synthetic
+sentences never interpolate provider/machine/error/detail text. The evidence fixture
+also covers all-absent local/pc2 discovery without an installation or availability dot. These are synthetic
 host-boundary regressions, not observation of
 the person's desktop; no desktop, provider installation or real update is started.
 `node --experimental-vm-modules tests/plugin-update-evidence.test.mjs` covers
 failed first reads, malformed error-plus-update and error-plus-no-update results,
 install-only/missing-runtime evidence, real pending targets beside failed providers,
 retained earlier availability, rejected preflight, offline targets and uncertain-write
-reconciliation. The same verified-result predicate controls publication and preflight:
+reconciliation. Controller-to-row regressions also cover a local/pc2 updater that
+removes its old tool and then fails or loses acknowledgement: the settling probe's
+ordinary absence must not hide that action's failure or unknown outcome. Both plain
+missing-tool and structured missing-runtime results keep current feedback off until
+a subsequent authoritative check reconciles the recorded outcome, without replay.
+The same verified-result predicate controls publication and preflight:
 an error cannot create availability, clear it, or authorize replay. The existing row,
 feedback and mounted-marker fixtures preserve title provenance, exact in-flight
 descriptions and completion-based current confirmation.
@@ -1583,7 +1647,8 @@ descriptions and completion-based current confirmation.
 one always-visible **herdr-plugins** row, verified installed revision projection
 and invalidation, exact description retention during first/current/failed/available
 checks, the shared action-slot dimensions and recent-check feedback, concise
-availability/progress/results, named failures, stale
+availability/progress/results, plain failures, ordinary absence for arbitrary
+provider names on local/pc2, stale
 callbacks, and real-controller owner retirement immediately before/at/after expiry.
 `tests/update-check-feedback.test.mjs` fake-clock fixtures cover the shared
 completion-based three-second confirmation, fast and slow reads, exact expiry,
@@ -1603,10 +1668,17 @@ remote-process survival are not proven by these tests.
 `tests/update-markers.test.mjs` uses separate Settings/header/footer/menu VM
 contexts, the real controller/helper and a changed-shared-value refresh queue:
 manual checks reach already-mounted roots, and all native/Custom/plugin combinations
-produce the same marker markup. Plugin-only availability and clearing are covered through
-real discovery publications; the actual Updates body retains its native rows/explanation
-and appends Plugins beneath them. The Settings harness also runs real initialization
-and navigation, replacing the complete module graph with original overlay props
+produce the same marker markup. Plugin-only availability and clearing, plus
+all-absent local/pc2 results with enabled Check now and no plugin-only markers,
+are covered through real discovery publications; the actual Updates body retains its native rows/explanation
+and appends Plugins beneath them. The real Settings initialization/navigation and
+machine-selector handler also cover direct open, reopen, page re-entry and local/pc2
+selection with an expired cached result: no discovery starts, the exact prior
+checked-at line remains and Check now is enabled. Empty-cache and cached-failure
+entry, another owner's active scan and exact scan expiry are covered without
+invented success, duplicate work or cancellation. The explicit real button still
+starts one fresh check; normal and delayed background callbacks remain covered by
+the strict-context fixture. The Settings harness replaces the complete module graph with original overlay props
 and retained shared state to check update-only restoration and lifecycle teardown.
 The actual Settings opener supplies fresh per-opening identities: native/backdrop
 retirement without dismiss, a new VM with the same native `o1` ID, default/explicit
@@ -2662,6 +2734,17 @@ connected-space actions and folded-machine feedback coverage. These are targeted
 synthetic tests, not live space creation.
 
 ## Agents group dot columns
+
+`node --experimental-vm-modules tests/agents-grouping.test.mjs` exercises each
+space/status/pinned group header as one focusable button. Label, count and chevron
+clicks bubble to the row's sole toggle; native button-role Enter/Space activation
+folds once without navigation, and its accessible name announces expanded/collapsed
+state. A custom key handler is rejected because GPUI also dispatches the activation
+click, even when key propagation is stopped. Descendants have no
+separate action, focus stop, hover or pressed treatment. The passive chevron keeps
+its 24px slot. `node --experimental-vm-modules tests/header-trailing-column.test.mjs`
+also retains Spaces' independent square-hover fold controls and separate row
+selection route at 100%/130%, with machine headers deliberately unchanged.
 
 `node --experimental-vm-modules tests/agents-dot-column.test.mjs` resolves the real
 Agents renderer and shared status helpers at 220–390px widths and 75–200% zoom,

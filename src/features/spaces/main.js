@@ -17,7 +17,7 @@ import { beginSpaceRename, cancelSpaceRename, saveSpaceRename, syncSpaceRename }
 import { displaySpace, spaceDirectory } from './directory.js';
 import { reconcileSpaceColors } from './space-color-state.js';
 import { pluginEvent, pluginSpaceTags, pluginWorkspaceLinks, pluginMenuItems } from './plugins.js';
-import { projectLinkedRows, captureSpaceBlock, blockTarget, planBlockDrop, SpaceBlockCommit, spaceBlockKey } from './workspace-links.js';
+import { projectLinkedRows, captureSpaceBlock, blockTarget, planBlockDrop, SpaceBlockCommit, spaceBlockKey, spaceDisclosureKey, restoreSpaceFold } from './workspace-links.js';
 import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, props, watchFolder, window, layout, settings, notify } from "./host.js";
 
 // What the sidebar shows, chosen in the Spaces header's ⋯ menu. Kept in shared state like the
@@ -27,7 +27,7 @@ export const SPACE_OPTIONS = Object.freeze([
   { key: "spaces.show.worktree", label: "Worktree icon", icon: "branch" },
 ]);
 export const shows = key => shared(key) !== false;
-const displayLinks = () => pluginWorkspaceLinks({presentation:true});
+const displayLinks = (pending = false) => pluginWorkspaceLinks({presentation:true,pending});
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -304,31 +304,47 @@ export default class Spaces extends View {
     const ps = panes(), sp = spaces().map(s=>displaySpace(s,ps));
     const ready = (w) => this.shown.has(w.id) || where(w, ps) in this.git || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
-    return projectLinkedRows(sp.map((w, i) => {
+    // Establish the complete structure before applying drawing readiness. A
+    // temporarily unready parent cannot promote its child to a root row.
+    const links=displayLinks(true);this.connectedFolds(links);
+    const rows=projectLinkedRows(sp.map((w, i) => {
       const g = this.git[where(w, ps)] ?? null;
       return { w, i, g, tree: g?.linked ? true : null };
-    }).filter(r => this.shown.has(r.w.id)), displayLinks());
+    }), links).filter(r=>this.shown.has(r.w.id) && (!r.linked || this.shown.has(r.block[0])));
+    const children=new Map();
+    for(const row of rows)if(row.linked){const siblings=children.get(row.block[0])??[];siblings.push(row.w.id);children.set(row.block[0],siblings);}
+    return rows.map(row=>row.linked?{...row,firstChild:children.get(row.block[0])[0]===row.w.id,lastChild:children.get(row.block[0]).at(-1)===row.w.id}:row);
   }
 
-  connectedFolds() {
+  connectedFolds(links = null) {
     if(!this.parentFolds){let saved=[];try{saved=JSON.parse(localStorage.getItem('custom.spaces.parents.folded')??'[]');}catch{}
-      this.parentFolds=new Set(Array.isArray(saved)?saved.filter(key=>typeof key==='string').slice(-256).map(key=>{try{const [machine,ids,binding]=JSON.parse(key);if(Array.isArray(ids)&&ids.every(id=>typeof id==='string'))return spaceBlockKey(machine,ids,binding);}catch{}return key;}):[]);}
+      this.parentFolds=new Set(Array.isArray(saved)?saved.filter(key=>typeof key==='string').slice(-256).map(key=>restoreSpaceFold(key,[])):[]);}
+    // Cold restore can precede the provider's first available native frame.
+    // Reconcile legacy keys in memory when its validated scope becomes known;
+    // only explicit disclosure saves, never render-time persistence.
+    if(links){
+      const scope=JSON.stringify(links.map(link=>[link.parent,link.disclosure?.key]));
+      if(this.foldRestoreScope!==scope){this.parentFolds=new Set([...this.parentFolds].map(key=>restoreSpaceFold(key,links)));this.foldRestoreScope=scope;}
+    }
     return this.parentFolds;
   }
-  parentKey(row) {return spaceBlockKey(row.w.machine,row.block,row.binding);}
+  parentKey(row) {return row.disclosure?spaceDisclosureKey(row.w.machine,row.block[0],row.disclosure):spaceBlockKey(row.w.machine,row.block,row.binding);}
   saveConnectedFolds() {
     this.parentFolds=new Set([...this.connectedFolds()].slice(-256));
     try{localStorage.setItem('custom.spaces.parents.folded',JSON.stringify([...this.parentFolds]));}catch{}
   }
   visibleRows(collapsed,rows=this.ordered()) {
-    return rows.filter(row=>collapsed || !row.linked || !this.connectedFolds().has(this.parentKey(row))).map((row,position)=>({...row,position}));
+    return rows.filter(row=>collapsed || !row.pending && (!row.linked || !this.connectedFolds().has(this.parentKey(row)))).map((row,position)=>({...row,position}));
   }
   syncConnectedSelection(cx) {
     const selected=spaces().find(space=>space.active)?.id;
-    if(selected===this.connectedSelection)return;
-    this.connectedSelection=selected;
+    if(selected!==this.connectedSelection){this.connectedSelection=selected;this.connectedSelectionAwaiting=selected;}
+    if(!selected || this.connectedSelectionAwaiting!==selected)return;
     const row=this.ordered().find(row=>row.w.id===selected);
-    if(row?.linked && this.connectedFolds().delete(this.parentKey(row))){this.saveConnectedFolds();cx.notify();}
+    if(row?.linked){
+      this.connectedSelectionAwaiting=null;
+      if(this.connectedFolds().delete(this.parentKey(row))){this.saveConnectedFolds();cx.notify();}
+    }
   }
   parentDisclosure(row,t) {
     const key=this.parentKey(row),open=!this.connectedFolds().has(key);
@@ -339,6 +355,7 @@ export default class Spaces extends View {
   toggleConnected(row,cx) {
     const key=this.parentKey(row);
     if(this.drag.active || this.rename || this.blockCommit?.pending || !this.ordered().some(current=>current.w.id===row.w.id && this.parentKey(current)===key))return;
+    this.connectedSelectionAwaiting=null; // An explicit choice wins over pending selection disclosure.
     this.connectedFolds().has(key)?this.connectedFolds().delete(key):this.connectedFolds().add(key);
     this.saveConnectedFolds();cx.notify();
   }
@@ -486,7 +503,7 @@ export default class Spaces extends View {
     return badge(String(i + 1), fill);
   }
 
-  row({ w, i, g, tree, linked = false, firstChild = true, lastChild = true, block, binding, position = i }, t) {
+  row({ w, i, g, tree, linked = false, firstChild = true, lastChild = true, block, binding, disclosure, position = i }, t) {
     const on = w.active;
     const edit = this.rename?.id === w.id ? this.rename : null;
     const drag = this.drag, d = drag.view;
@@ -570,7 +587,7 @@ export default class Spaces extends View {
                 .id(`space-tag-${w.id}-${tag.plugin}-${tag.index}`).mr(parent?INLINE_RENAME.labelGap-INLINE_RENAME.actionGap:(U.insetControl-U.smallIcon)/2)
                 .when(Boolean(tag.tooltip),e=>e.tooltip(tag.tooltip))))
               .when(parent,e=>e.child(sidebarNumericSlot(t,`space-count-${w.id}`,String(block.length-1),{centered:true}))
-                .child(this.parentDisclosure({w,block,binding},t))));
+                .child(this.parentDisclosure({w,block,binding,disclosure},t))));
           }),
       );
   }

@@ -4,7 +4,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { U, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, menuSurface, chevron, menuHeading, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, sidebarDisclosure, subtleActionFill } from "./ui.js";
+import { U, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, menuSurface, chevron, menuHeading, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, subtleActionFill } from "./ui.js";
 import { programIcon } from './program-icon.js';
 import { sidebarScroll } from './sidebar-scroll.js';
 import { paneDirectory } from './directory.js';
@@ -394,6 +394,10 @@ export default class Agents extends View {
         .text_size(U.meta)
         .cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .role('button').accessibility_label(`${open?'Collapse':'Expand'} ${g.label}, ${open?'expanded':'collapsed'}`)
+        .tab_index(0).focus(s=>s.bg(subtleActionFill(t)))
+        // The native button role dispatches Enter/Space as clicks; a key handler
+        // here would toggle a second time even after stopping propagation.
         .on_click(toggle)
         .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(g.label))
         .child(h_flex().id(`agent-group-meta-${g.id}`).flex_none().gap(TRAILING.gap).items_center()
@@ -401,9 +405,7 @@ export default class Agents extends View {
           // them in one fixed rail before the three-digit count slot.
           .when(!open && !byPriority && top && top !== "idle", el => el.child(this.statusSlot(t, { status: top }, true).id(`agent-group-status-${g.id}`)))
           .child(sidebarNumericSlot(t, `agent-count-${g.id}`, String(g.members.length), {centered:true}))
-          .child(sidebarDisclosure(t, {id:`agent-group-fold-${g.id}`,open,label:`${open?'Collapse':'Expand'} ${g.label}`,onClick:toggle})
-            .tab_index(0).focus(s=>s.bg(subtleActionFill(t)))
-            .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();toggle(event,cx);}})));
+          .child(slot(chevron(t,open),U.insetControl).id(`agent-group-fold-${g.id}`)));
     };
     const rows = collapsed
       ? list.flatMap(withKids)

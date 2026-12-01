@@ -124,14 +124,62 @@ assert.deepEqual(view.rows, ['ag-t0', 'ag-t2', 'ag-t5', 'ag-t6', 'ag-pc2/t3']);
 assert.deepEqual(order, expected, 'Folding does not change agent navigation membership');
 view.byId('sp-a1').attrs.on_click[0]({}, cx);
 assert.deepEqual(render().rows, expected.map(address => `ag-${address}`));
-let stopped=0,notified=0;const foldCx={stop_propagation(){stopped++;},notify(){notified++;}};
+let notified=0;const foldCx={stop_propagation(){},notify(){notified++;}};
 const beforeFoldActions=calls.length;
-render().byId('agent-group-fold-sp-a1').attrs.on_click[0]({},foldCx);
-assert.equal(stopped,1,'Chevron stops the parent header click');assert.equal(notified,1,'One click folds exactly once');
-assert.ok(agents.folded.has('sp-a1'));assert.deepEqual(order,expected);
-render().byId('agent-group-fold-sp-a1').attrs.on_key_down[0]({key:'enter'},foldCx);
-assert.ok(!agents.folded.has('sp-a1'),'Keyboard disclosure reopens only its group');
-assert.equal(calls.length,beforeFoldActions,'Folding does not navigate');
+// Bubble a click from the actual label/count/glyph leaf through its ancestors.
+// A nested disclosure would produce two actions, even if it stopped propagation.
+// GPUI dispatches a button-role activation click after its key handler, even
+// when that handler stops propagation. Model both paths to catch double toggles.
+function keyOn(header,key) {
+  header.attrs.on_key_down?.[0]({key},foldCx);
+  if(['enter','space',' '].includes(key)&&header.attrs.role?.[0]==='button'&&header.attrs.tab_index?.[0]===0)
+    header.attrs.on_click[0]({click_count:1},foldCx);
+}
+function clickFrom(root,target) {
+  const path=[];
+  function locate(node) {
+    if(!node || typeof node!=='object')return false;
+    path.push(node);if(node===target)return true;
+    for(const child of node.kids??[])if(locate(child))return true;
+    path.pop();return false;
+  }
+  assert.ok(locate(root));let actions=0,halted=false;
+  for(const node of path.reverse())if(node.attrs.on_click){actions++;node.attrs.on_click[0]({}, {...foldCx,stop_propagation(){halted=true;}});if(halted)break;}
+  assert.equal(actions,1,'Every header area reaches exactly one row action');
+}
+for(const mode of ['grouped','priority']) {
+  sort=mode;agents.folded.clear();
+  const ids=render().all.filter(node=>node.attrs.id?.[0]==='pinned'||/^(sp-|sec-)/.test(node.attrs.id?.[0]??'')).map(node=>node.attrs.id[0]);
+  for(const id of ids) {
+    for(const folded of [false,true])for(const area of ['label','count','chevron']) {
+      folded?agents.folded.add(id):agents.folded.delete(id);
+      const header=render().byId(id),label=header.kids[0].kids[0],all=nodes(header);
+      assert.equal(header.attrs.role[0],'button');assert.equal(header.attrs.tab_index[0],0);
+      assert.equal(header.attrs.accessibility_label[0],`${folded?'Expand':'Collapse'} ${label}, ${folded?'collapsed':'expanded'}`);
+      assert.deepEqual(all.filter(node=>node.attrs.on_click),[header],'The row owns the only click handler');
+      assert.deepEqual(all.filter(node=>node.attrs.tab_index),[header],'The row owns the only focus stop');
+      assert.equal(header.attrs.on_key_down,undefined,'Native button activation must not be duplicated by a key handler');
+      for(const child of all.slice(1))for(const attr of ['hover','active','pressed','focus','cursor_pointer','on_key_down','on_mouse_down','role','accessibility_label'])
+        assert.equal(child.attrs[attr],undefined,`Passive header child has no ${attr}`);
+      const count=all.find(node=>node.attrs.id?.[0]===`agent-count-${id}`),chevron=all.find(node=>node.attrs.id?.[0]===`agent-group-fold-${id}`);
+      const leaf=node=>node.kids.find(child=>child&&typeof child==='object')?leaf(node.kids.find(child=>child&&typeof child==='object')):node;
+      const before=notified;
+      clickFrom(header,leaf(area==='label'?header.kids[0]:area==='count'?count:chevron));
+      assert.equal(notified,before+1);assert.equal(agents.folded.has(id),!folded);
+    }
+    for(const key of ['enter','space',' '])for(const folded of [false,true]) {
+      folded?agents.folded.add(id):agents.folded.delete(id);
+      const before=notified;
+      keyOn(render().byId(id),key);
+      assert.equal(notified,before+1,'One native button keyboard activation toggles exactly once');
+      assert.equal(agents.folded.has(id),!folded);
+      assert.match(render().byId(id).attrs.accessibility_label[0],new RegExp(`${folded?'expanded':'collapsed'}$`),'Accessible state follows keyboard disclosure');
+    }
+    const before=notified;keyOn(render().byId(id),'escape');assert.equal(notified,before);
+  }
+}
+assert.equal(calls.length,beforeFoldActions,'Header disclosure never navigates');
+sort='grouped';agents.folded.clear();render();assert.deepEqual(order,expected);
 width = 44; view = render();
 assert.deepEqual(view.rows, expected.map(address => `ag-${address}`));
 assert.deepEqual(order, expected); assert.equal(view.byId('sp-a1'), undefined);
@@ -237,3 +285,36 @@ view=render();assert.equal(headingText(view).at(-1),'Missing');assert.equal(orde
 assert.equal(calls.length,actions+1,'Ordering starts no native action');
 console.log('PASS Spaces-projected Agents ordering machine by machine, linked-child/live reorder, independent equal names/folds, pins/missing spaces and exact unchanged Priority');
 console.log('PASS named-space and same-machine folder grouping, focus stability, counts, fold-once controls and navigation');
+// Enrollment safety only: distinct labels intentionally do not prescribe how
+// same-named groups across machines merge (owned by a separate change).
+for(const machine of [null,'pc2']) {
+ const q=id=>machine?`${machine}/${id}`:id,suffix=machine??'local';
+ const owner={id:q('arrival-owner'),name:`Owner ${suffix}`,named:true,machine};
+ const one={id:q('arrival-one'),name:`One ${suffix}`,named:true,machine};
+ const gap={id:q('arrival-gap'),name:`Gap ${suffix}`,named:true,machine};
+ const two={id:q('arrival-two'),name:`Two ${suffix}`,named:true,machine};
+ const agent=(space,id,seq)=>({address:q(id),space:space.id,space_name:space.name,title:id,pane:q('pane-'+id),status:'idle',seq});
+ spaceList=[owner,gap,one];list.splice(0,list.length,agent(owner,'arrival-c',0),agent(one,'arrival-a',1),agent(gap,'arrival-g',2));
+ paneList=[];terminalList=[];selection=null;agents.folded.clear();sort='grouped';width=268;
+ links=[{parent:owner.id,child:one.id,binding:'arrival'}];
+ const safeRender=()=>{
+  let frame;assert.doesNotThrow(()=>frame=render(),'Agents renders every split enrollment snapshot');
+  const ids=frame.all.map(n=>n.attrs.id?.[0]).filter(Boolean);assert.equal(ids.length,new Set(ids).size,'Agents mounts unique element identities');
+  return frame;
+ };
+ let frame=safeRender();const header=headings(frame).find(n=>n.kids[0].kids[0]===owner.name);
+ header.attrs.on_click[0]({},cx);const savedFolds=[...agents.folded];
+ spaceList.push(two);safeRender();
+ paneList.push({pane:q('pane-arrival-b'),terminal:q('arrival-b')});safeRender();
+ terminalList.push({address:q('arrival-b'),state:'live',labels:{'crew.home':'home'}});safeRender();
+ list.push(agent(two,'arrival-b',3));safeRender();
+ links.push({parent:owner.id,child:two.id,pending:true});safeRender();
+ links[1]={parent:owner.id,child:two.id,binding:'arrival-new'};frame=safeRender();
+ assert.deepEqual(order,['arrival-c','arrival-a','arrival-b','arrival-g'].map(q),'Full structural order survives Spaces folding and late relationships');
+ assert.deepEqual([...agents.folded],savedFolds,'Enrollment never changes Agents own fold choices');
+ assert.ok(frame.byId(`ag-${q('arrival-b')}`),'Spaces parent folds do not hide Agents worker rows');
+ const settled=spaceList;spaceList=settled.filter(s=>s.id!==owner.id);safeRender();spaceList=settled.filter(s=>s.id!==one.id);safeRender();spaceList=[...settled,one];safeRender();spaceList=settled;
+ list[1].pinned=true;safeRender();assert.equal(order[0],q('arrival-a'));list[1].pinned=false;
+ sort='priority';const beforeQueries=linkQueries;safeRender();assert.equal(linkQueries,beforeQueries,'Priority remains independent of attachment');
+}
+console.log('PASS local/pc2 Agents split-enrollment render safety, full structural order, independent folds/counts, pins and Priority; no grouping policy change');

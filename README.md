@@ -1128,7 +1128,10 @@ Counts, machine + and rename Confirm share one centred inner column; chevrons an
 rename Cancel share the outer column. The coordinator itself is not counted.
 Agents group and Git repository counts use the same centred 24px header slot;
 ordinary agent time/status rails remain unchanged. These axes scale together at 130%. Folds are local,
-identity-scoped and restored on reload, never portable preferences. Selecting a
+identity-scoped and restored on reload, never portable preferences. Adding, removing
+or reordering verified children preserves that coordinator's fold; replacing its
+owner or home does not inherit it. Exact child membership still guards drag/drop.
+Selecting a
 hidden child through native shortcuts/navigation discloses its parent without
 changing the native selection target. Explicit folding itself never selects the
 parent. The compact rail ignores these folds and keeps both numbered badges.
@@ -1155,6 +1158,19 @@ never link. Minimal Crew fleet replies omit task projects: combined placement ac
 that absence, including legacy and v1 workers in one space, but rejects explicit
 contradictions. Per-project placement still requires matching task project evidence.
 Combined, project and mixed populations are supported without a Core document write.
+When exact native placement identifies a new worker in an established coordinator
+home before Crew verifies it, expanded Spaces defers that row rather than briefly
+showing it as a sibling. A canonical adoption-derived automatic space ID also
+holds the provisional slot before its pane/terminal labels are published; a
+matching display name never does. Only verified children enter the count; after verification,
+a collapsed coordinator stays collapsed and expansion shows the new tree row.
+Unrelated or unidentifiable spaces remain ordinary. A completed negative read
+of fully identified membership releases the candidate as ordinary; status read
+before terminal publication cannot yet disprove that provisional slot; a failed read keeps the established block and
+uses existing retries. Pending placement grants no attachment or action authority,
+and the compact rail still offers each native badge. Structural membership is
+resolved before startup drawing readiness, so an unready parent cannot promote an
+already connected child into a top-level row.
 
 Choosing a colour or Automatic from either attached row edits the coordinator's
 colour; the fleet's saved colour and Automatic flag stay untouched. Its palette and
@@ -1901,18 +1917,23 @@ use the same explicit-check feedback: a successful no-update completion shows
 completion, not at the click; background, failed and obsolete checks never arm it.
 Native Herdr/Core checks still share their native command and hourly schedule.
 A successful check with nothing pending shows **Up to date. Checked at
-HH:MM.** and **Check now**. If an optional provider cannot be probed, the row
-keeps the checked providers' results and quietly names **Could not check** plus
-the provider and machine; that provider is not claimed current. Only an inventory
-failure or no usable provider results shows **Check failed. Try again.** Unknown
-providers never acquire a successful check result. Confirmed updates name the plugins and machines in a concise status
-and offer **Update**. That action applies the existing plugin actions sequentially:
-this computer first, then connected peers in the all-machine inventory order.
-Progress, named machine failures and results stay in that row, not a separate
-Plugins section; a failure does not stop other machines. The existing Settings/Updates
-dots are unchanged. Checks are read-only, including **Check now**, mounted update-check
-opportunities and entering Updates; they neither install missing tools nor change
-the Plugins machine selection. An abandoned discovery scan stops disabling the row
+HH:MM.** and **Check now**, with no per-plugin remarks. A plugin that is not
+installed or not set up is an ordinary state: it adds no note, warning, action
+change or notification dot, even when every provider is absent. Real check
+failures show **Check failed. Try again.** without plugin/machine details or raw
+errors. Unknown failures are not inferred to mean missing installation. Confirmed
+updates show **Update available.** and offer **Update**. That action applies the
+existing plugin actions sequentially: this computer first, then connected peers in
+the all-machine inventory order. Progress says **Updating.**; real update failures
+and unknown outcomes retain plain failure wording. A failure does not stop other
+machines, and no separate Plugins section or diagnostic control is added. The existing Settings/Updates
+dots are unchanged. Read-only discovery runs from the existing mounted-chrome
+background schedule or explicit **Check now**, never from opening Settings,
+entering Updates or changing the machine selector. Entry immediately shows the
+last cached result and enabled **Check now**, unless a real operation or brief
+explicit-check confirmation is active. Before any result, it shows **Not checked.**
+and **Check now**. Discovery neither installs missing tools nor changes the
+Plugins machine selection. An abandoned discovery scan stops disabling the row
 when its 90-second lease expires. A timed-out submitted update is never automatically
 replayed: check that machine's actual tool state before retrying. Existing Plugins
 requirement Update buttons remain available and use the same action path.
