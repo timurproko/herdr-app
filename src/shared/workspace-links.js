@@ -15,7 +15,10 @@ export function linkedBlocks(all, links) {
     const accepted=all.filter(s=>members.has(s.id) && owners.get(s.id)?.size===1 && !parents.has(s.id) && !owners.has(parent));
     if(!accepted.length)continue;
     const records=accepted.map(s=>members.get(s.id));accepted.forEach(s=>children.add(s.id));
-    blocks.set(parent,{ids:[parent,...accepted.map(s=>s.id)],binding:records.length===1?records[0].binding??null:JSON.stringify(records.map(l=>[l.child,l.binding??null]).sort((a,b)=>a[0].localeCompare(b[0]))),names:Object.fromEntries(records.filter(l=>l.name).map(l=>[l.child,l.name]))});
+    const disclosure=records[0].disclosure?.key;
+    blocks.set(parent,{ids:[parent,...accepted.map(s=>s.id)],binding:records.length===1?records[0].binding??null:JSON.stringify(records.map(l=>[l.child,l.binding??null]).sort((a,b)=>a[0].localeCompare(b[0]))),
+      disclosure:typeof disclosure==='string' && records.every(l=>l.disclosure?.key===disclosure)?disclosure:null,
+      names:Object.fromEntries(records.filter(l=>l.name).map(l=>[l.child,l.name]))});
   }
   return all.filter(s=>!children.has(s.id)).map(s=>({...blocks.get(s.id),ids:blocks.get(s.id)?.ids??[s.id],binding:blocks.get(s.id)?.binding??null,machine:s.machine??null}));
 }
@@ -23,6 +26,16 @@ export function linkedBlocks(all, links) {
 export function spaceBlockKey(machine,ids,binding) {
   try {const records=JSON.parse(binding);if(Array.isArray(records) && records.every(r=>Array.isArray(r)&&typeof r[0]==='string'))binding=JSON.stringify(records.sort((a,b)=>a[0].localeCompare(b[0])));}catch{}
   return JSON.stringify([machine??null,[...ids].sort(),binding??null]);
+}
+export const spaceDisclosureKey = (machine,parent,scope) => JSON.stringify(['disclosure-v1',machine??null,parent,scope]);
+export function restoreSpaceFold(key,links) {
+  try {
+    const [machine,ids,binding]=JSON.parse(key);
+    if(!Array.isArray(ids) || !ids.every(id=>typeof id==='string'))return key;
+    for(const link of links)if((link.machine??null)===(machine??null) && ids.includes(link.parent) && typeof link.disclosure?.key==='string' &&
+      link.disclosure.restore?.(binding)===link.disclosure.key)return spaceDisclosureKey(machine,link.parent,link.disclosure.key);
+    return spaceBlockKey(machine,ids,binding);
+  }catch {return key;}
 }
 export function captureSpaceBlock(all,links,id) {
   const block=linkedBlocks(all,links).find(b=>b.ids.includes(id));
@@ -34,7 +47,7 @@ export function projectLinkedRows(rows,links) {
   const map=new Map(rows.map(r=>[r.w.id,r]));
   return linkedBlocks(rows.map(r=>r.w),links).flatMap(block=>block.ids.map((id,i)=>{
     const row=map.get(id),name=block.names?.[id];
-    return {...row,w:name && row.w.named===false?{...row.w,name}:row.w,linked:i>0,firstChild:i===1,lastChild:i===block.ids.length-1,block:block.ids,binding:block.binding};
+    return {...row,w:name && row.w.named===false?{...row.w,name}:row.w,linked:i>0,firstChild:i===1,lastChild:i===block.ids.length-1,block:block.ids,binding:block.binding,disclosure:block.disclosure};
   })).map((r,position)=>({...r,position}));
 }
 export function blockTarget(all,links,source,target) {

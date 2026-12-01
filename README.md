@@ -1122,7 +1122,10 @@ Counts, machine + and rename Confirm share one centred inner column; chevrons an
 rename Cancel share the outer column. The coordinator itself is not counted.
 Agents group and Git repository counts use the same centred 24px header slot;
 ordinary agent time/status rails remain unchanged. These axes scale together at 130%. Folds are local,
-identity-scoped and restored on reload, never portable preferences. Selecting a
+identity-scoped and restored on reload, never portable preferences. Adding, removing
+or reordering verified children preserves that coordinator's fold; replacing its
+owner or home does not inherit it. Exact child membership still guards drag/drop.
+Selecting a
 hidden child through native shortcuts/navigation discloses its parent without
 changing the native selection target. Explicit folding itself never selects the
 parent. The compact rail ignores these folds and keeps both numbered badges.

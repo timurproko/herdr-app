@@ -2,9 +2,9 @@
 
 ## 1. Stable disclosure for changing child populations
 
-- [ ] 1.1 Add a focused real-Spaces fixture that folds an established parent, adds another verified child on local and pc2 snapshots, and demonstrates the current fold-key change before the fix.
-- [ ] 1.2 Separate coordinator disclosure scope from exact block membership and migrate matching legacy folds; verify add/remove/reorder/reload preserve folds while owner/home replacement does not.
-- [ ] 1.3 Preserve full captured membership for drag/drop safety; run the focused arrival fixture and `fleet-reorder.test.mjs`, including rejection after membership changes, and document disclosure continuity in README.md.
+- [x] 1.1 Add a focused real-Spaces fixture that folds an established parent, adds another verified child on local and pc2 snapshots, and demonstrates the current fold-key change before the fix.
+- [x] 1.2 Separate coordinator disclosure scope from exact block membership and migrate matching legacy folds; verify add/remove/reorder/reload preserve folds while owner/home replacement does not.
+- [x] 1.3 Preserve full captured membership for drag/drop safety; run the focused arrival fixture and `fleet-reorder.test.mjs`, including rejection after membership changes, and document disclosure continuity in README.md.
 
 ## 2. Coherent child placement through delayed enrollment
 

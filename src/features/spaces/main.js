@@ -17,7 +17,7 @@ import { beginSpaceRename, cancelSpaceRename, saveSpaceRename, syncSpaceRename }
 import { displaySpace, spaceDirectory } from './directory.js';
 import { reconcileSpaceColors } from './space-color-state.js';
 import { pluginEvent, pluginSpaceTags, pluginWorkspaceLinks, pluginMenuItems } from './plugins.js';
-import { projectLinkedRows, captureSpaceBlock, blockTarget, planBlockDrop, SpaceBlockCommit, spaceBlockKey } from './workspace-links.js';
+import { projectLinkedRows, captureSpaceBlock, blockTarget, planBlockDrop, SpaceBlockCommit, spaceBlockKey, spaceDisclosureKey, restoreSpaceFold } from './workspace-links.js';
 import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, props, watchFolder, window, layout, settings, notify } from "./host.js";
 
 // What the sidebar shows, chosen in the Spaces header's ⋯ menu. Kept in shared state like the
@@ -312,10 +312,15 @@ export default class Spaces extends View {
 
   connectedFolds() {
     if(!this.parentFolds){let saved=[];try{saved=JSON.parse(localStorage.getItem('custom.spaces.parents.folded')??'[]');}catch{}
-      this.parentFolds=new Set(Array.isArray(saved)?saved.filter(key=>typeof key==='string').slice(-256).map(key=>{try{const [machine,ids,binding]=JSON.parse(key);if(Array.isArray(ids)&&ids.every(id=>typeof id==='string'))return spaceBlockKey(machine,ids,binding);}catch{}return key;}):[]);}
+      this.parentFolds=new Set(Array.isArray(saved)?saved.filter(key=>typeof key==='string').slice(-256):[]);}
+    // Cold restore can precede the provider's first available native frame.
+    // Reconcile legacy keys in memory when its validated scope becomes known;
+    // only explicit disclosure saves, never render-time persistence.
+    const links=displayLinks(),scope=JSON.stringify(links.map(link=>[link.parent,link.disclosure?.key]));
+    if(this.foldRestoreScope!==scope){this.parentFolds=new Set([...this.parentFolds].map(key=>restoreSpaceFold(key,links)));this.foldRestoreScope=scope;}
     return this.parentFolds;
   }
-  parentKey(row) {return spaceBlockKey(row.w.machine,row.block,row.binding);}
+  parentKey(row) {return row.disclosure?spaceDisclosureKey(row.w.machine,row.block[0],row.disclosure):spaceBlockKey(row.w.machine,row.block,row.binding);}
   saveConnectedFolds() {
     this.parentFolds=new Set([...this.connectedFolds()].slice(-256));
     try{localStorage.setItem('custom.spaces.parents.folded',JSON.stringify([...this.parentFolds]));}catch{}
@@ -486,7 +491,7 @@ export default class Spaces extends View {
     return badge(String(i + 1), fill);
   }
 
-  row({ w, i, g, tree, linked = false, firstChild = true, lastChild = true, block, binding, position = i }, t) {
+  row({ w, i, g, tree, linked = false, firstChild = true, lastChild = true, block, binding, disclosure, position = i }, t) {
     const on = w.active;
     const edit = this.rename?.id === w.id ? this.rename : null;
     const drag = this.drag, d = drag.view;
@@ -570,7 +575,7 @@ export default class Spaces extends View {
                 .id(`space-tag-${w.id}-${tag.plugin}-${tag.index}`).mr(parent?INLINE_RENAME.labelGap-INLINE_RENAME.actionGap:(U.insetControl-U.smallIcon)/2)
                 .when(Boolean(tag.tooltip),e=>e.tooltip(tag.tooltip))))
               .when(parent,e=>e.child(sidebarNumericSlot(t,`space-count-${w.id}`,String(block.length-1),{centered:true}))
-                .child(this.parentDisclosure({w,block,binding},t))));
+                .child(this.parentDisclosure({w,block,binding,disclosure},t))));
           }),
       );
   }

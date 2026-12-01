@@ -97,7 +97,22 @@ function placement(labels, task, tag) {
   return projectName(project) ? {child:`${base}-project-${project}`,adoption:tag,mode,project,name}:null;
 }
 export const fleetChildren = value => value?.children ?? (value?.child ? [{child:value.child,adoption:value.adoption,mode:'combined',project:null,name:null}] : []);
-export const fleetLinks = context => fleetChildren(context).map(child=>({...context,...child,binding:context.binding}));
+// Disclosure follows the coordinator identity, not its changing population.
+// This decoder is presentation-only migration for old membership-scoped folds.
+function disclosureScope(binding) {
+  try {
+    const value=JSON.parse(binding);
+    if(!Array.isArray(value))return null;
+    if(value.length===7 && (value[0]===null || typeof value[0]==='string') && value.slice(1,4).every(v=>typeof v==='string'))return JSON.stringify(value.slice(0,6));
+    if(value.length && value.every(v=>Array.isArray(v) && v.length===2 && typeof v[0]==='string')) {
+      const scopes=value.map(v=>disclosureScope(v[1]));
+      return scopes[0] && scopes.every(scope=>scope===scopes[0])?scopes[0]:null;
+    }
+  }catch {}
+  return null;
+}
+export const fleetLinks = context => fleetChildren(context).map(child=>({...context,...child,binding:context.binding,
+  disclosure:{key:context.pullScope,restore:disclosureScope}}));
 export function bindFleet(status, machine, {groups, all, list}) {
   if(!status?.owner?.live || !Array.isArray(status.tasks)) return null;
   const membership = address => {
