@@ -19,7 +19,7 @@
 
 - [x] 3.1 Update the shared role button's enabled focus/hover treatment and retain a reachable, focus-safe reveal in both + and Start callers; targeted profile/role tests must retain single role activation, ordinary row launch and disabled/event-isolation guards.
 - [x] 3.2 Add contrast/state regressions for the button against normal and highlighted row substrates using existing tokens; shared presentation tests must show no new colours, controls or labels.
-- [ ] 3.3 Capture + row hovered with pointer off Start Crew, button hovered and real keyboard focus on the button at 100% and 130%; native images must show distinct matching button feedback and retained reveal, with all fixture processes stopped.
+- [x] 3.3 Capture + row hovered with pointer off Start Crew, button hovered and real keyboard focus on the button at 100% and 130%; native images must show distinct matching button feedback and retained reveal, with all fixture processes stopped.
 - [x] 3.4 Document the shared inline-action accessibility/visual contract; the + and Start call sites must import one canonical implementation rather than duplicate styles.
 
 ## 4. Menu surfaces have balanced content-sized bounded geometry
@@ -34,7 +34,7 @@
 
 - [x] 5.4 Centre every collapsed-rail item and its fill on the rail axis through one shared helper; compact-item tests must reject right-hand offsets.
 - [x] 5.1 Remove surplus Agents section-top padding while retaining its common title/tool row; focused Agents/header geometry tests must show matching section-top offsets without changing group membership, folds, compact mode or trailing columns.
-- [ ] 5.2 Capture whole-sidebar native screenshots and measured title/three-dots centres at 100% and 130%; receipts must show matched Spaces/Agents top spacing and stopped fixture processes.
+- [x] 5.2 Capture whole-sidebar native screenshots and measured title/three-dots centres at 100% and 130%; receipts must show matched Spaces/Agents top spacing and stopped fixture processes.
 - [x] 5.3 Record the padding's actual provenance at commit 12867b4 rather than blaming PR 151/152; document exact commands, results and any remaining sidebar coverage limitation.
 
 ## 6. Settings disclosure rows share symmetric scrollbar-safe insets

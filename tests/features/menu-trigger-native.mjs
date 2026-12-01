@@ -13,6 +13,8 @@ import {deploy} from '../../tools/deploy.mjs';
 assert.ok(process.platform==='win32'&&process.argv.includes('--run'));
 const arg=(k,d)=>process.argv.includes(k)?process.argv[process.argv.indexOf(k)+1]:d;
 const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),rail=process.argv.includes('--rail');
+// `--only a,b` runs just those cases (e.g. plus, start-crew, rail-footer-menu) to rerun a single failure.
+const only=arg('--only',null)?.split(','),wanted=name=>!only||only.includes(name);
 assert.ok(path.relative(project,output).startsWith('..'));assert.ok([1,1.3].includes(zoom));
 const appBin=path.resolve(process.env.HERDR_APP_BIN),core=path.join(process.env.LOCALAPPDATA,'Programs/herdr-core/herdr-core.exe');
 const sha=x=>createHash('sha256').update(x).digest('hex'),archive=path.resolve(appBin,'../../app.tar.gz');
@@ -62,7 +64,7 @@ for(const mod of fs.readdirSync(path.join(home,'mods'))){
 // The real + renderer with a fixed catalog (one Crew-role profile) and no discovery/launch work.
 fs.renameSync(path.join(home,'mods/custom-tabs/new-tab-menu.js'),path.join(home,'mods/custom-tabs/new-tab-production.js'));
 put('mods/custom-tabs/new-tab-menu.js',`import NewMenu from './new-tab-production.js';import {setShared} from './native-host.js';import {menuFootprint} from './ui.js';
-export default class Fixture extends NewMenu{init(_p,cx){this.space='s1';this.machine=null;this.items=[{key:'terminal',name:'Terminal',available:true,show:true},{key:'a1',name:'a1',available:true,show:true},{key:'claude',name:'Claude Code',available:true,show:true,role:'firstmate'}];this.menuHeight=menuFootprint(6,{headings:1,gaps:8})+34;this.handle=cx.focus_handle();this.handle.focus();}
+export default class Fixture extends NewMenu{init(_p,cx){this.space='s1';this.machine=null;this.items=[{key:'terminal',name:'Terminal',available:true,show:true},{key:'a1',name:'a1',available:true,show:true},{key:'claude',name:'Claude Code',available:true,show:true,role:'firstmate'}];this.menuHeight=menuFootprint(7,{headings:1,gaps:9})+34;this.handle=cx.focus_handle();this.handle.focus();}
 roles(){return ['firstmate'];}activeSpace(){return {id:'s1'};}scopeValid(){return true;}launch(){setShared('fixture.launch',Date.now());}
 render(){const view=super.render();return view.on_mouse_move(e=>setShared('fixture.plus-menu',{...e.bounds,at:Date.now()}));}}`);
 const pointer=path.join(root,'pointer.ps1');
@@ -73,7 +75,7 @@ using System;using System.Runtime.InteropServices;public class Pointer{[DllImpor
 [void][Pointer]::SetProcessDPIAware();$w=(Get-Process -Id $AppPid).MainWindowHandle;if(!$w){throw 'Disposable window missing'};$r=New-Object Pointer+R;[void][Pointer]::GetClientRect($w,[ref]$r);$scale=[Pointer]::GetDpiForWindow($w)/96.0;$px=[int]($X*$scale);$py=[int]($Y*$scale);$lp=[IntPtr](($py -shl 16) -bor ($px -band 65535));[void][Pointer]::PostMessage($w,0x0200,[IntPtr]0,$lp);if($Action -eq 'click'){[void][Pointer]::PostMessage($w,0x0201,[IntPtr]1,$lp);Start-Sleep -Milliseconds 40;[void][Pointer]::PostMessage($w,0x0202,[IntPtr]0,$lp)};if($Action -eq 'key'){[void][Pointer]::PostMessage($w,0x0100,[IntPtr]$Key,[IntPtr]0);[void][Pointer]::PostMessage($w,0x0101,[IntPtr]$Key,[IntPtr]0)};@{width=$r.Rt/$scale;height=$r.B/$scale;scale=$scale}|ConvertTo-Json -Compress`);
 const logfile=path.join(root,'app.log'),fd=fs.openSync(logfile,'w'),child=spawn(appBin,[],{env,stdio:['ignore',fd,fd]});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
-const receipt={zoom,rail,home,pid:child.pid,archiveSha256,executableSha256:sha(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+const receipt={zoom,rail,only,home,pid:child.pid,archiveSha256,executableSha256:sha(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
  sourceDirty:execFileSync('git',['status','--porcelain','src'],{encoding:'utf8'}).trim().split('\n').filter(Boolean),frames:[],menus:{},synthetic:true,interaction:'Win32 move/down/up and key messages addressed only to the disposable PID'};
 const snapshot=()=>{try{return JSON.parse(fs.readFileSync(path.join(home,'shared.json')));}catch{return {};}};
 const capture=name=>{app(['shot',path.join(root,name+'.png')]);receipt.frames.push(name);};
@@ -86,7 +88,10 @@ const discover=async(id,points)=>{for(const [x,y]of points){await point(x,y);if(
 // Sweep from the trigger's edge in the expected direction until the menu surface reports bounds.
 const findMenu=async(id,b,dir)=>{const since=Date.now();for(let s=1;s<60;s++){const x=dir==='right'?b.x+b.width+s*2:b.x+Math.min(b.width/2,12),y=dir==='right'?b.y+b.height/2:dir==='up'?b.y-s*2:b.y+b.height+s*2;await point(x,y);const m=menu(id);if(m&&m.at>=since)return m;}return null;};
 const intersects=(a,b)=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height;
+// The trigger reports the open state the shared dropdown received; hover it to read it.
+const openState=async(id,b)=>{const t=Date.now();for(let i=0;i<10;i++){await point(b.x+b.width/2+(i%3)-1,b.y+b.height/2+(i%2));await sleep(120);const o=trig(id);if(o&&o.at>=t)return o.open;}return null;};
 async function exercise(id,points,{dir='down',name=id}={}){
+ if(!wanted(name))return null;
  const b=await discover(id,points);const click=()=>point(b.x+b.width/2,b.y+b.height/2,'click');
  await click();await sleep(500);capture(name+'-after-click');
  let m=await findMenu(id,b,dir);if(!m&&dir==='down')m=await findMenu(id,b,'up');
@@ -99,11 +104,11 @@ async function exercise(id,points,{dir='down',name=id}={}){
  await click();await sleep(500);const after=Date.now();await point(m.x+m.width/2,m.y+Math.min(m.height/2,14));await sleep(250);
  r.secondClickClosed=!(menu(id)?.at>after);assert.ok(r.secondClickClosed,'Same trigger closes '+name);
  await point(b.x+b.width/2,b.y+b.height/2);capture(name+'-closed-hovered');
- await point(viewport.width*0.6,viewport.height*0.5);await sleep(200);capture(name+'-closed-away');
+ await point(viewport.width*0.55,viewport.height*0.85);await sleep(200);capture(name+'-closed-away');
  for(const [how,act,key]of [['outside','click',0],['escape','key',27]]){
-  await click();await sleep(400);const opened=await findMenu(id,b,r.placement==='beside'?'right':r.placement==='above'?'up':'down');assert.ok(opened,'Reopen '+name);
-  await point(viewport.width*0.6,viewport.height*0.5,act,key);await sleep(400);const t=Date.now();await point(m.x+m.width/2,m.y+Math.min(m.height/2,14));await sleep(250);
-  r[how+'Closed']=!(menu(id)?.at>t);assert.ok(r[how+'Closed'],how+' closes '+name);
+  await click();await sleep(400);capture(name+'-reopen-'+how);assert.equal(await openState(id,b),true,'Reopen '+name);
+  await point(viewport.width*0.55,viewport.height*0.85,act,key);await sleep(400);
+  r[how+'Closed']=(await openState(id,b))===false;assert.ok(r[how+'Closed'],how+' closes '+name);
  }
  receipt.menus[name]=r;return r;
 }
@@ -119,7 +124,7 @@ try{
   await exercise('git-title-choices-popup',ys(40*Z,80*Z,4).flatMap(y=>[[W-368*Z+20*Z,y],[W-368*Z+40*Z,y]]),{name:'git-title-chevron'});
   await exercise('tab-new-popup',[...Array(40)].map((_,i)=>[side+i*8,20*Z]),{name:'plus'});
   // Start Crew: row hovered with pointer off the button, pointer on the button, keyboard focus.
-  const b=trig('tab-new-popup');await point(b.x+b.width/2,b.y+b.height/2,'click');await sleep(600);
+  if(wanted('start-crew')){const b=trig('tab-new-popup')??await discover('tab-new-popup',[...Array(40)].map((_,i)=>[side+i*8,20*Z]));await point(b.x+b.width/2,b.y+b.height/2,'click');await sleep(600);
   const pm=await findMenu('tab-new-popup',b,'down');const rowY=pm.y+(4+28+2+30+2+28+2+14)*zoom;
   await point(pm.x+40*zoom,rowY);await sleep(300);capture('start-crew-row-hover-off-button');
   const plusMenu=snapshot()['fixture.plus-menu'];receipt.plusMenu=plusMenu;
@@ -127,7 +132,7 @@ try{
   await point(pm.x+pm.width-75*zoom,rowY);await sleep(300);capture('start-crew-button-hover');
   await point(pm.x+pm.width+40*zoom,pm.y+pm.height+40*zoom);await sleep(300);
   for(let i=1;i<=6;i++){await point(pm.x+pm.width+40*zoom,pm.y+pm.height+40*zoom,'key',9);await sleep(250);capture('start-crew-keyboard-tab-'+i);}
-  await point(viewport.width*0.6,viewport.height*0.5,'key',27);
+  await point(viewport.width*0.55,viewport.height*0.85,'key',27);}
  } else {
   capture('rail');
   await exercise('agents-options-popup',ys(H*0.4,H-90*zoom).map(y=>[22*zoom,y]),{name:'rail-agents-options'});
