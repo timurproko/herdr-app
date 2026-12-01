@@ -285,3 +285,36 @@ view=render();assert.equal(headingText(view).at(-1),'Missing');assert.equal(orde
 assert.equal(calls.length,actions+1,'Ordering starts no native action');
 console.log('PASS Spaces-projected Agents ordering machine by machine, linked-child/live reorder, independent equal names/folds, pins/missing spaces and exact unchanged Priority');
 console.log('PASS named-space and same-machine folder grouping, focus stability, counts, fold-once controls and navigation');
+// Enrollment safety only: distinct labels intentionally do not prescribe how
+// same-named groups across machines merge (owned by a separate change).
+for(const machine of [null,'pc2']) {
+ const q=id=>machine?`${machine}/${id}`:id,suffix=machine??'local';
+ const owner={id:q('arrival-owner'),name:`Owner ${suffix}`,named:true,machine};
+ const one={id:q('arrival-one'),name:`One ${suffix}`,named:true,machine};
+ const gap={id:q('arrival-gap'),name:`Gap ${suffix}`,named:true,machine};
+ const two={id:q('arrival-two'),name:`Two ${suffix}`,named:true,machine};
+ const agent=(space,id,seq)=>({address:q(id),space:space.id,space_name:space.name,title:id,pane:q('pane-'+id),status:'idle',seq});
+ spaceList=[owner,gap,one];list.splice(0,list.length,agent(owner,'arrival-c',0),agent(one,'arrival-a',1),agent(gap,'arrival-g',2));
+ paneList=[];terminalList=[];selection=null;agents.folded.clear();sort='grouped';width=268;
+ links=[{parent:owner.id,child:one.id,binding:'arrival'}];
+ const safeRender=()=>{
+  let frame;assert.doesNotThrow(()=>frame=render(),'Agents renders every split enrollment snapshot');
+  const ids=frame.all.map(n=>n.attrs.id?.[0]).filter(Boolean);assert.equal(ids.length,new Set(ids).size,'Agents mounts unique element identities');
+  return frame;
+ };
+ let frame=safeRender();const header=headings(frame).find(n=>n.kids[0].kids[0]===owner.name);
+ header.attrs.on_click[0]({},cx);const savedFolds=[...agents.folded];
+ spaceList.push(two);safeRender();
+ paneList.push({pane:q('pane-arrival-b'),terminal:q('arrival-b')});safeRender();
+ terminalList.push({address:q('arrival-b'),state:'live',labels:{'crew.home':'home'}});safeRender();
+ list.push(agent(two,'arrival-b',3));safeRender();
+ links.push({parent:owner.id,child:two.id,pending:true});safeRender();
+ links[1]={parent:owner.id,child:two.id,binding:'arrival-new'};frame=safeRender();
+ assert.deepEqual(order,['arrival-c','arrival-a','arrival-b','arrival-g'].map(q),'Full structural order survives Spaces folding and late relationships');
+ assert.deepEqual([...agents.folded],savedFolds,'Enrollment never changes Agents own fold choices');
+ assert.ok(frame.byId(`ag-${q('arrival-b')}`),'Spaces parent folds do not hide Agents worker rows');
+ const settled=spaceList;spaceList=settled.filter(s=>s.id!==owner.id);safeRender();spaceList=settled.filter(s=>s.id!==one.id);safeRender();spaceList=[...settled,one];safeRender();spaceList=settled;
+ list[1].pinned=true;safeRender();assert.equal(order[0],q('arrival-a'));list[1].pinned=false;
+ sort='priority';const beforeQueries=linkQueries;safeRender();assert.equal(linkQueries,beforeQueries,'Priority remains independent of attachment');
+}
+console.log('PASS local/pc2 Agents split-enrollment render safety, full structural order, independent folds/counts, pins and Priority; no grouping policy change');

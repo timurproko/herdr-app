@@ -1595,9 +1595,10 @@ partial/truncated, stale or reset-invalidated readings leave counts blank; compl
 zero is numeric zero. The same strict ten-minute quota TTL, existing minute cadence
 and explicit/post-reset reads supply counts, with no count-specific polling.
 Declarative option `trailing` text uses the existing `KIT.badge` status width and
-shared chevron slot/gap at the right; the selected summary is right-aligned in that
-same column. Native checkboxes, email-first stacks and provider disclosures stay
-unchanged.
+shared chevron slot/gap at the right; availability and selected-summary texts are
+left-aligned in that same fixed-width column. Unknown counts retain a blank rail so
+row height and checkbox/label anchors do not shift. Native checkboxes, email-first
+stacks and provider disclosures stay unchanged.
 
 `plugins/usage/reset-journal.cjs` is a Node-builtins-only local admission worker.
 It uses exclusive process-owned locks, atomic synced writes and bounded hashed

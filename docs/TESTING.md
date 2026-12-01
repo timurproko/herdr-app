@@ -47,6 +47,26 @@ failed.
 
 ## Git options and disclosure snapshots
 
+`node --experimental-vm-modules tests/git-options-identity.test.mjs` retains the
+real location adapter: coordinator frames omit the shell cwd, while event-time
+location includes it. It checks matching menu identities, opening and choosing,
+coordinator cwd independence, ordinary cwd protection and retired source guards.
+Constant-location render fixtures cannot reproduce this native failure.
+
+Opt-in Windows `tests/features/git-options-native.mjs --run --output <outside>`
+uses a verified release executable (`HERDR_APP_BIN`), rebuilt packages and an
+isolated app/Core home. Repeat with `--zoom 1.3`. Win32 pointer move/down/up events
+hit the actual ordinary/coordinator options trigger and menu rows. Assertions
+cover opening, one-shot Collapse all / Expand all with stable folds and rendered
+bodies, both checked coordinator scope choices with two versus four synthetic PRs,
+and hover-revealed Refresh accepting one click and starting reads in both views.
+`--baseline <before-commit>` asserts ordinary opening versus the dead coordinator
+menu and records its mismatched frame/live keys. Screenshots, logs, executable
+hashes and confirmed app/Core shutdown receipts stay outside the checkout. Only
+identity and transport are synthetic; no credentials, real terminals, live GitHub
+or installed-home deployment are used. This is native pointer/popup proof, not a
+claim about live remote delivery.
+
 `node tests/git-disclosure-snapshots.test.mjs` reproduces a storage-order reversal:
 an event saves Collapse all, then reconciliation observes pre-action frame bytes.
 The byte-only implementation fails immediately; revision ordering retains the choice
@@ -657,6 +677,50 @@ typed persistence, enablement guards, checkmarks, menu staying open, contributio
 popup height, independent built-in toggles, connected/independent row labels,
 unchanged count/disclosure geometry, unrelated tags and unscoped terminal badges.
 Any external operation or navigation fails the fixture.
+
+`tests/spaces-child-arrival.test.mjs` mounts the real Crew provider/registry and
+full Spaces renderer for local and pc2 split space/pane/terminal/status arrival.
+It protects membership-independent disclosure (including legacy folds and cold
+provider arrival), count-only collapsed updates, later tree expansion, native
+badge indices, parent-readiness filtering, pending versus authoritative-negative
+publication, failure retention and exact gesture membership. Canonical automatic
+adoption slots remain deferred before pane/terminal publication and through
+separate positive label updates; display names never defer an ordinary row.
+Invalid placement, wrong home/machine, duplicate native membership and disablement
+cannot invent a verified relation. A negative acknowledgement belongs to that
+exact member, not the whole changing candidate list. The normal lifecycle sees
+new enrollment without another scheduler. The final fixture passes 64 full
+Spaces renders, including missing/duplicate endpoints, obsolete replies, rapid
+disclosure and selection preceding attachment. Duplicate native identities retain
+one row and their first native badge index. Explicit folding still wins over a
+pending selection-driven reveal.
+
+`tests/agents-grouping.test.mjs` appends local/pc2 split-arrival checks with distinct
+names, independent folds, full structural order, pins and unchanged Priority.
+No Agents production grouping code changes or cross-machine merge policy is
+introduced; same-name cross-machine merging is owned by a separate change.
+
+Opt-in `tests/features/spaces-child-arrival-native.mjs --run --output <outside>
+--zoom 1|1.3` uses the hash-verified published 0.1.18 host, production Spaces and
+Agents renderers and real Crew binding with synthetic topology/status only.
+`--baseline eff672e` reproduced the local and pc2 top-level sibling during delayed
+membership, followed by loss of the parent's fold when membership was verified.
+The final source passes both zooms with 14 captured states each: provisional
+space, pane, partial labels, complete labels, verified-but-collapsed count update
+and later connected expansion on each machine. Both final receipts report no
+native errors and stopped App/disposable Core. Earlier exploratory instances
+were stopped too. Pictures/receipts stay outside the checkout in the task folder.
+No real worker, SSH session, native space or live Crew mutation was used.
+
+Targeted commands passed: `node --experimental-vm-modules` with
+`tests/spaces-child-arrival.test.mjs`, `tests/agents-grouping.test.mjs`,
+`tests/fleet-project-spaces.test.mjs`, `tests/spaces-worktree-layout.test.mjs`,
+`tests/fleet-combined-spaces.test.mjs`, `tests/fleet-toggle-live.test.mjs` and
+`src/plugins/crew/fleet-refresh.test.mjs` and `src/plugins/crew/fleet.test.mjs`;
+also `node tests/fleet-reorder.test.mjs`.
+The reported exact view rendering error was not reproduced in either fixtures or
+native instances: native status errors remained empty. These guards are not a
+claim to have identified or fixed that unknown original exception.
 
 `tests/fleet-project-spaces.test.mjs` uses the Crew PR #22 placement-v1 contract
 with combined-only, project-only and mixed populations on local/qualified remote

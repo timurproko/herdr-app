@@ -197,7 +197,7 @@ for(const inventory of [[],saved.map(r=>({...r,report:{status:'error',lastSucces
  }
 }
 reports=saved;
-// Optional trailing counts use the same right edge as the provider summary.
+// Counts share the existing summary column's LEFT text edge, not just its box.
 for(const provider of ['claude','codex'])for(const zoom of [1,1.3]) {
  appZoom=zoom;
  const live=report(provider,provider+'-counts');live.checkedAt=Date.now();live.report.resetCredits={available:2,applicable:2};
@@ -210,8 +210,12 @@ for(const provider of ['claude','codex'])for(const zoom of [1,1.3]) {
  const block=find(tree,blockId(provider)),boxes=rowGeometry(block,740,zoom);
  const count=flatten(block).find(n=>n.kids.includes('2 available'));
  const selected=flatten(block).find(n=>n.kids.includes('1 selected'));
- assert.equal(count.attrs.text_size[0],ui.U.meta);assert.equal(count.attrs.text_right.length,0);
- const a=boxes.get(count),b=boxes.get(selected);assert.equal(a.x+a.width,b.x+b.width,'Count shares summary right edge at both zooms');
+ assert.equal(count.attrs.text_size[0],ui.U.meta);assert.equal(count.attrs.text_right,undefined);
+ const a=boxes.textLines.find(line=>line.ancestors.includes(count));
+ const b=boxes.textLines.find(line=>line.ancestors.includes(selected));
+ assert.equal(a.x,b.x,'Count and selected text share a left edge at both zooms');
+ assert.equal(a.x,boxes.get(count).x,'Count text starts at the column left edge');
+ assert.equal(b.x,boxes.get(selected).x,'Selected text starts at the column left edge');
  list.available=0;list.groups=[];list.inventory=[{id:'full',label:'Full reset'}];
  tree=render();assert.match(words(tree),/0 available/);assert.match(words(find(tree,`${blockId(provider)}-status-rail`)),/1 selected/);
  assert.equal(checks(tree)[0].attrs.checked[0],true);assert.equal(checks(tree)[0].attrs.disabled[0],false);
@@ -219,5 +223,54 @@ for(const provider of ['claude','codex'])for(const zoom of [1,1.3]) {
  assert.equal(checks(tree).length,1);
 }
 reports=saved;
+// Mixed one/two-digit rows and summaries keep all other anchors and heights fixed.
+for(const provider of ['claude','codex'])for(const zoom of [1,1.3]) {
+ appZoom=zoom;
+ reports=Array.from({length:10},(_,i)=>{
+  const live=report(provider,`${provider}-mixed-${i}`),available=[0,1,2,10][i%4];
+  live.checkedAt=Date.now();live.report.resetCredits={available,applicable:available};
+  const list=live.report[provider==='claude'?'claudeResets':'codexResets'];
+  list.available=available;list.groups=[{typeId:'full',name:'Full reset',grantId:`grant-${i}`,left:available,usable:true,covers:['weekly']}];
+  return live;
+ });
+ const options=resetChoiceGroups(reports)[provider==='claude'?0:1].groups.flatMap(a=>a.options);
+ if(!open(provider))toggleGroup(provider);
+ let baseline;
+ for(const selectedCount of [0,1,10])for(const unknown of [false,true]) {
+  settings.get(null).resetSelections=options.slice(0,selectedCount).map(o=>o.key);
+  for(const live of reports)live.report[provider==='claude'?'claudeResets':'codexResets'].complete=!unknown;
+  tree=renderer.pluginPage(owner,{muted:'#999999'},page);
+  const block=find(tree,blockId(provider)),boxes=rowGeometry(block,740,zoom),head=header(tree,provider);
+  const rail=find(block,`${blockId(provider)}-status-rail`),selected=flatten(rail).find(n=>n.kids.includes(`${selectedCount} selected`));
+  const column=boxes.get(selected),summary=boxes.textLines.find(line=>line.ancestors.includes(selected));
+  assert.equal(column.width,kit.KIT.badge*zoom,'Existing fixed status width is retained');
+  assert.equal(summary.x,column.x,'Every selected count starts at the fixed column left edge');
+  assert.ok(summary.x+summary.naturalWidth<=column.x+column.width,'Two-digit selected text fits the column');
+  const reference=kit.disclosure({pluginOpen:{[groupKey(provider)]:true},pluginHeights:{}},{},groupKey(provider),provider,
+   {summary:element().child(`${selectedCount} selected`)},element),refBoxes=rowGeometry(reference,740,zoom);
+  assert.deepEqual(boxes.get(find(block,`${blockId(provider)}-chevron`)),refBoxes.get(find(reference,`${blockId(provider)}-chevron`)),
+   'Chevron stays in the standard far-right slot');
+  const anchors=[boxes.get(head),boxes.get(head.kids[0]),boxes.get(rail)];
+  for(const [i,live] of reports.entries()) {
+   const account=find(block,`${id}-account-${live.id}`),checkbox=checks(account)[0],row=account.kids[1].kids[0];
+   // Blank rails preserve the glyph, label, account title and whole row geometry.
+   anchors.push(boxes.get(account.kids[0]),boxes.get(row),boxes.get(checkbox.kids[0]),boxes.get(checkbox.kids[1]));
+   assert.equal(checkbox.attrs.checked[0],i<selectedCount);
+   const text=boxes.textLines.find(line=>line.ancestors.includes(row)&&/available$/.test(line.text));
+   if(unknown)assert.equal(text,undefined,'Unknown count stays blank');
+   else {
+    assert.equal(text.text,`${[0,1,2,10][i%4]} available`);
+    assert.equal(text.x,column.x,'All row numbers line up directly below the summary number');
+    assert.ok(text.x+text.naturalWidth<=column.x+column.width,'Two-digit available text fits before the chevron');
+    const count=text.ancestors.at(-1);
+    assert.equal(count.attrs.text_size[0],ui.U.meta);assert.equal(count.attrs.text_color[0],'#999999','Muted style is unchanged');
+    assert.deepEqual(count.attrs.text_color,selected.attrs.text_color);
+   }
+  }
+  if(!baseline)baseline=anchors;
+  else assert.deepEqual(anchors,baseline,'Counts and unknown blanks do not move headers, rows, checkbox glyphs or labels');
+ }
+}
+reports=saved;
 assert.equal(prefs().automaticReset,false);assert.deepEqual(prefs().resetSelections,[]);
-console.log('PASS: ordinary switch, composite divider, Plugins disclosure, 100%/130% email-first indented account geometry, summaries, empty providers, machine folds, keyboard and consent guards');
+console.log('PASS: ordinary switch, composite divider, Plugins disclosure, 100%/130% email-first indented account geometry, left-aligned one/two-digit counts, stable blank rows, empty providers, machine folds, keyboard and consent guards');

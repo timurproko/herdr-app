@@ -986,7 +986,14 @@ export default class Changes extends View {
       .focus(s=>s.opacity(dim?0.4:1));
   }
 
-  optionsKey(frame) {return JSON.stringify([this.context,this.view,location(frame),this.readEpoch(false),this.shown(),this.pullScope?.value]);}
+  optionsKey(frame) {
+    const source=location(frame);
+    // Coordinator frames deliberately omit the shell directory. Live event
+    // guards must use that same identity: this menu belongs to the task home,
+    // not its owner's cwd. Ordinary folder menus still guard the exact cwd.
+    const target=this.context?.startsWith('tasks:')?{...source,cwd:null}:source;
+    return JSON.stringify([this.context,this.view,target,this.readEpoch(false),this.shown(),this.pullScope?.value]);
+  }
   disclosureCold(frame) {return this.context?.startsWith('tasks:')?this.aggregateCold():this.pullFeedback([],frame).cold;}
 
   disclosureButton(t,f) {
