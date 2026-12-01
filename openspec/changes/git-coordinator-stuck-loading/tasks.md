@@ -16,11 +16,11 @@
 
 ## 3. Native coordinator upgrade regression coverage
 
-- [ ] 3.1 Extend the opt-in isolated native fixture with production preference restoration, multi-repository task links, local/pc2 topology and provider-inclusive verification cases; assertions must cover both scopes, saved-state combinations, scope changes and usable folded headers after bootstrap.
-- [ ] 3.2 Capture and inspect matched native before/after screenshots plus sanitized transition/error receipts under the crew task folder, including reproduced legacy state and a bounded failure/rate recovery case; report exact observed behavior and any unreproduced live condition.
-- [ ] 3.3 Register only the focused new regression commands in the existing targeted test publication path where needed, document how to run them, and confirm the native harness stops every app/Core/server it owns in finally with shutdown receipts.
+- [x] 3.1 Extend the opt-in isolated native fixture with production preference restoration, multi-repository task links, local/pc2 topology and provider-inclusive verification cases; assertions must cover both scopes, saved-state combinations, scope changes and usable folded headers after bootstrap.
+- [x] 3.2 Capture and inspect matched native before/after screenshots plus sanitized transition/error receipts under the crew task folder, including reproduced legacy state and a bounded failure/rate recovery case; report exact observed behavior and any unreproduced live condition.
+- [x] 3.3 Register only the focused new regression commands in the existing targeted test publication path where needed, document how to run them, and confirm the native harness stops every app/Core/server it owns in finally with shutdown receipts.
 
 ## Workflow follow-up
 
-- This commit is a plan only; stop for explicit approval before implementing or running disposable app reproduction.
+- Plan approval was received before implementation; this draft handoff is not merge permission.
 - Keep the implementation draft, publish through the project path, report targeted results without waiting for CI, and never mark ready or merge.

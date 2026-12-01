@@ -605,6 +605,18 @@ moving entries under the pointer. Escape/backdrop dismiss; local hover and arrow
 navigation share menu-row highlighting. Global missing setup takes precedence;
 ordinary Git's card is unchanged. No picker action enrolls or changes account.
 
+Coordinator task and All owners share `AggregatePulls.syncLoading`'s runtime-only
+60-second no-progress and logical-flight deadline. An owned one-shot wake is also
+serviced by lifecycle entry, independent of Task completion/finally. Only accepted
+PR/page/absence facts advance progress; retry starts and renders do not. Expiry
+retires subscriber authority, never native exec reservations, preserves known
+facts, exposes existing interrupted-read feedback and keeps guarded retry demand.
+Pending verification receives the same bound without gaining read authority.
+Known-total folded All headers remain valid quiet presentation, not blocked reads.
+Both coordinator owners expose existing rate-limit wording on confirmed refusal
+while retaining cooldown/reset deadlines and warm rows; ordinary quiet policy is
+unchanged. No deadline or failure record is persisted as inventory or preference.
+
 Plain read-status/actionable feedback is projected into `git-read-footer` in both
 Git views using `notice-footer.js`, the same content-sized raised info card and
 footer shell as setup/enrollment: a non-shrinking flex sibling after the

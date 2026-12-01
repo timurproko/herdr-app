@@ -28,14 +28,14 @@ for(const scope of ['tasks','all'])for(const mode of ['unverified','denied','off
   // Initialized-but-unread admission refusal: no task and no finally can help.
   f.p.groupReadToken=()=>null;f.render();const owner=f.p.aggregate;
   if(scope==='tasks'){owner.bootstrap=false;owner.pending.clear();for(const e of owner.entries.values())e.dirty=false;}
-  else for(const p of owner.pages.values()){p.initialized=true;p.open.count=1;} // legitimate header-only All is tested separately below
+  else {owner.readToken=()=>null;owner.pending.clear();for(const p of owner.pages.values()){p.initialized=true;p.open.dirty=false;}}
  }
  f.render();await spin();
- if(mode==='denied'&&scope==='all'){await f.drain();continue;}
  await f.advance(60001,{settle:false});await spin();assert.equal(f.p.aggregateCold(),false,mode);
  assert.match(text(f),/interrupted; refresh to retry/,mode);assert.doesNotMatch(text(f),/No open pull requests|Loading/,mode);
  // Re-enable genuine provider/admission rather than treating expiry as authority.
  f.context.stale=false;if(mode!=='unverified')f.p.groupReadToken=()=>1;
+ if(mode==='denied'&&scope==='all')f.p.aggregate.readToken=()=>1;
  f.p.requestRefresh(f.cx);await f.drain();await settle(f);assert.equal(f.p.aggregate.presentationRows('open').length,4,mode);
 }
 console.log('PASS pending verification and unavailable admission leave Loading with truthful feedback and recover without invented absence');

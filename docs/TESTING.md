@@ -22,6 +22,31 @@ A real exec-admission case retains the abandoned native reservation until actual
 settlement. Quiet retry attempts never renew the no-progress budget. Native UI
 sleep/blocking can postpone servicing a deadline until the next lifecycle turn.
 
+Opt-in Windows native proof:
+`HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/git-coordinator-loading-native.mjs --run --matrix --output <outside>`
+executes 36 production-provider/restoration/Git entries: absent/tasks/all scope,
+pre-138 expanded/Collapse all/individual records, local/pc2 topology and both tabs.
+Each native run has four project children and four repositories with live Open and
+historical Closed links. Scoped source tests add the older legacy key. The runner
+records header counts, rendered notices, GitReads transitions, executable hash,
+screenshots and app/Core shutdown receipts; every process is isolated and stopped
+in finally. Output stays outside the checkout. Normal source tests are discovered
+by the existing CI plan; this opt-in script is never auto-run.
+
+Single-run options `--scope tasks|all|absent --fold expanded|collapsed|individual
+--scenario healthy|rate|hung --view open|closed --remote` select a case.
+`--baseline 47ed91d` reproduces rate-refused Loading in either scope after a
+simulated 61 seconds; current code shows the existing rate-limit footer instead.
+A never-settling current read shows interrupted-read feedback at that bound, then
+manual recovery publishes four sections without the old promise settling.
+Only Date.now is advanced for deadline/cooldown proof; native layout/timer callbacks
+remain real. This is native synthetic-transport evidence, not proof of the person's
+live pc2 failure: the task's Core reported no configured pc2 machine, so its live
+account and refusal history could not be inspected. Local positive quota cannot
+exclude remote secondary limiting. Healthy migration paths alone did not reproduce
+the reported symptom. Existing `git-options-native.mjs` retains actual pointer
+scope/bulk/Refresh interaction proof.
+
 ## Coordinator pull request scope
 
 `node --experimental-vm-modules tests/git-coordinator-scope.test.mjs` drives the
