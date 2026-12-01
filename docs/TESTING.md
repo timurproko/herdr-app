@@ -29,7 +29,7 @@ Targeted checks: `tests/choice-menu.test.mjs`, `tests/file-delete.test.mjs`,
 `tests/git-context-menu.test.mjs`, `tests/sidebar-plugins.test.mjs`,
 `tests/menu-popover.test.mjs` and, after `npm run build`, packaged
 `dist/mods/custom-new-menu/panel-switch.test.mjs` and `shell-switch.test.mjs`.
-`tests/header-trailing-column.test.mjs` already fails on this branch's base
+`tests/header-trailing-column.test.mjs` fails independently of this change
 (its host stub lacks `knownAgents`); it is not a menu-geometry regression.
 
 ## Shared sidebar options
