@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {realUi} from './support/panel-kit.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
+import {Popover} from './support/choice-menu.mjs';
 import {spacesGeometryHarness} from './support/spaces-geometry.mjs';
 import {rowHarness,element,svg,find,nodes,rowGeometry,t} from './support/git-row.mjs';
 const source=fs.readFileSync(new URL('../src/ui/ui.js',import.meta.url),'utf8');
@@ -11,7 +12,7 @@ const no=()=>{};
 async function git(ui,zoom,coordinator){
  const h=await rowHarness({modules:{'ui.js':ui,'panel-kit.js':'src/ui/panel-kit.js','panel-pin.js':'src/ui/panel-pin.js',
   'panel-state.js':{changePanel:no,panelTab:()=>({tab:'tab'}),panelPinned:()=>false,togglePanelPin:no},
-  'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{},Toggle:{new:id=>element().id(id)}}}}),p=h.panel;
+  'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{},Toggle:{new:id=>element().id(id)}}}}),p=h.panel;
  h.place.space='fixture-space';h.setZoom(zoom);p.context=coordinator?'tasks:home':JSON.stringify(['/repo',null]);p.headerHovered=true;p.sectionEntry=true;p.motionPreference={reduced:true};
  for(const method of ['syncAgent','loadRelatedPull','syncWebhooks','syncChecksFallback','syncMotionPreference','scheduleDiscovery'])p[method]=no;
  p.pullsDue=()=>false;p.agentLinks.refresh=no;p.notices={sync:no,presentation:no};p.enrollmentPresentation=no;p.enrollmentPicker={render:no,stop:no};
@@ -49,10 +50,10 @@ async function otherSurfaces(ui,zoom,compact,folded){
   find(tree,'space-fold-coordinator').attrs.on_click[0]({},cx);assert.equal(spaces.panel.connectedFolds().has(key),!folded);assert.equal(saves,1);assert.equal(notifies,1);assert.equal(stops,2,'Separate fold stops propagation to row');assert.deepEqual(clicks,['coordinator'],'Chevron never selects the space');
  }
  else {const g=rowGeometry(tree,width,zoom,600),machine=find(tree,'machine-local');near(centre(g.get(machine)),expected,'Compact machine header follows shared axis');positions.compactMachine=centre(g.get(machine));near(centre(g.get(find(tree,'machine-new-local'))),expected,'Compact New space plus shares the machine/header axis');assert.equal(find(tree,'space-fold-coordinator'),undefined,'Compact does not fabricate disclosure');}
- const baseModules={'ui.js':ui,'gpui-kit':{View:class{},div:element,svg,image:element},'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{}},'program-icon.js':{programIcon:()=>element().size(16)},'directory.js':{paneDirectory:()=>({cwd:'/fixture',name:'fixture'}),spaceDirectory:()=>({name:'fixture'})}};
- const host={props:()=>({}),theme:()=>t,layout:()=>({id:'sidebar',size:{px:width}}),window:()=>({platform:'windows'}),home:()=>'/fixture',run:no,openOverlay:no,closeOverlay:no,spaces:()=>[{id:'s',name:'Fixture',named:true}],terminals:()=>[],panes:()=>[],focused:()=>null,shared:()=> 'grouped',setShared:no,setAgentOrder:no};
+ const baseModules={'ui.js':ui,'gpui-kit':{View:class{},div:element,svg,image:element},'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{}},'program-icon.js':{programIcon:()=>element().size(16)},'directory.js':{paneDirectory:()=>({cwd:'/fixture',name:'fixture'}),spaceDirectory:()=>({name:'fixture'})}};
+ const host={props:()=>({}),theme:()=>t,settings:()=>({zoom}),layout:()=>({id:'sidebar',size:{px:width}}),window:()=>({platform:'windows'}),home:()=>'/fixture',run:no,openOverlay:no,closeOverlay:no,spaces:()=>[{id:'s',name:'Fixture',named:true}],terminals:()=>[],panes:()=>[],focused:()=>null,shared:()=> 'grouped',setShared:no,setAgentOrder:no};
  const {Main:Agents}=await loadMod({mod:'custom-agents',host:{...host,agents:()=>[{address:'t',space:'s',space_name:'Fixture',pane:'p',title:'Agent',program:{key:'a1',name:'A1'},seq:0,status:'idle'}]},globals:{localStorage:{getItem:()=>null,setItem:no,removeItem:no}},modules:{...baseModules,'main.js':'src/features/agents/main.js','sidebar-scroll.js':'src/ui/sidebar-scroll.js','plugins.js':{pluginWorkspaceLinks:()=>[],pluginMenuItems:()=>[]}},entry:'export {default as Main} from "./main.js";'});
- const agents=new Agents();agents.init({}, {timer:{every:no}});tree=agents.render({});if(folded&&!compact){const fold=nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('agent-group-fold-'));agents.folded.add(fold.attrs.id[0].slice('agent-group-fold-'.length));tree=agents.render({});}check(tree,'ag-sort');
+ const agents=new Agents();agents.init({}, {focus_handle:()=>({focus:no}),timer:{every:no}});tree=agents.render({});if(folded&&!compact){const fold=nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('agent-group-fold-'));agents.groupFolds.add(fold.attrs.id[0].slice('agent-group-fold-'.length));tree=agents.render({});}check(tree,'ag-sort');
  if(!compact){const disclosure=nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('agent-group-fold-'));assert.ok(disclosure);const g=check(tree,disclosure.attrs.id[0]),count=nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('agent-count-'));near(centre(g.get(count)),expected-(24+ui.TRAILING.gap)*zoom,'Agent count shares adjacent control column');
   const header=find(tree,disclosure.attrs.id[0].slice('agent-group-fold-'.length)),children=nodes(header);
   assert.equal(header.attrs.role[0],'button');assert.equal(header.attrs.tab_index[0],0);assert.match(header.attrs.accessibility_label[0],new RegExp(`${folded?'collapsed':'expanded'}$`));

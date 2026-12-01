@@ -483,7 +483,11 @@ local, scope-keyed and updated after layout with changed-only notifications, not
 render-time effects. Internal task totals still include last-known folded repositories, retaining
 unknown/incomplete metadata for unread identities; Open/Closed controls show labels
 only, without badge subtrees or reservations.
-Git's `repository-disclosure.js` owns a version-1 localStorage record
+The shared `src/shared/group-disclosure.js` supplies Git's packaged
+`repository-disclosure.js` and Agents' group disclosure. Agents uses a separate
+`custom.agents.groups.disclosure` record with the renderer's exact case-sensitive
+group IDs, not repository canonicalization or machine-derived IDs; sub-agent
+folds remain separate. Git's adapter owns a version-1 localStorage record
 (`custom.git.repositories.disclosure`) with a global collapsed default and
 canonical repository exceptions. Initially expanded, it imports the previous
 `custom.git.task-repositories.folded` set as collapsed exceptions until an explicit
@@ -491,7 +495,13 @@ new-format save; the old key remains rollback data. Individual chevrons toggle
 only that repository's exception; the strip's shared three-dots menu offers the
 opposite bulk action, applying its captured default once and clearing all exceptions,
 including hidden repositories. Menu rows/surface and the heading-style more glyph
-reuse the existing UI primitives; the popup has one native Popover owner. The policy survives
+reuse the existing UI primitives. Spaces, Agents and Git compose the same
+`panel-kit.optionsPopover` and `optionsMenu`: one native Popover owns pointer
+toggling, right-aligned anchoring and outside dismissal. The existing shared
+placement helper chooses above near the bottom edge. Separate retained trigger
+and content focus handles avoid focus aliasing; a single foreground callback
+returns trigger focus after native dismissal finishes, rather than a focus loop.
+Rows consume their captured action once and close, including Spaces icon choices. The policy survives
 agent/space/tab changes, panel recreation, disable/re-enable and app restart on
 this client, separately from PR snapshots and without portable preference export.
 An unchanged or refused store preserves unsaved in-memory choices; restart
@@ -604,6 +614,25 @@ configuration, membership or scope changes close an obsolete menu rather than
 moving entries under the pointer. Escape/backdrop dismiss; local hover and arrow
 navigation share menu-row highlighting. Global missing setup takes precedence;
 ordinary Git's card is unchanged. No picker action enrolls or changes account.
+
+Coordinator task and All owners share `AggregatePulls.syncLoading`'s runtime-only
+60-second no-progress deadline. An owned one-shot wake is also serviced by
+lifecycle entry, independent of Task completion/finally. Accepted read stages
+renew their current flight, so healthy retained-page and list/target/detail chains
+may exceed one minute. Finished PR/page/absence facts advance the cold episode;
+retry starts, renders and successful prefixes of a failed attempt do not renew it.
+Progress observers follow surviving shared-read subscribers and never reach native
+exec options. Expiry retires subscriber authority, never native exec reservations,
+preserves known facts and keeps guarded retry demand. CI safety expiry retires its
+scheduler lease and panel request together; old cleanup cannot touch replacement
+jobs. Interrupted inventory remains unknown with applicable failure feedback,
+including historical-only links in Open, until an authoritative read recovers it.
+Pending verification receives the same bound without gaining read authority.
+Known-total folded All headers remain valid quiet presentation, not blocked reads.
+Both coordinator owners expose existing rate-limit wording on confirmed refusal,
+including safety-read deferrals. Rate-wait retry demand stays dirty but no longer
+blocks publication of successfully read siblings. Cooldown/reset deadlines, unknown
+scoped totals and warm rows remain; ordinary quiet policy is unchanged. No deadline or failure record is persisted as inventory or preference.
 
 Plain read-status/actionable feedback is projected into `git-read-footer` in both
 Git views using `notice-footer.js`, the same content-sized raised info card and

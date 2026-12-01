@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
+import {Popover} from './support/choice-menu.mjs';
 import {spacesGeometryHarness} from './support/spaces-geometry.mjs';
 import {element,svg,find,rowGeometry,t} from './support/git-row.mjs';
 const no=()=>{},calls=[];
@@ -7,9 +8,9 @@ for(const zoom of [1,1.3])for(const selected of [true,false]) {
  const spaces=await spacesGeometryHarness({compact:true});spaces.panel.folded=new Set();
  const tree=spaces.render(),space=find(tree,'space-ordinary');
  const {Main}=await loadMod({mod:'custom-agents',host:{agents:()=>Array.from({length:12},(_,i)=>({address:`t${i}`,pane:`p${i}`,title:'Agent',status:'idle',seq:i,focused:selected})),
-  terminals:()=>[],panes:()=>[],spaces:()=>[],focused:()=>null,theme:()=>t,shared:()=>null,props:()=>({}),layout:()=>({id:'sidebar',size:{px:44}}),window:()=>({platform:'windows'}),run:(...a)=>calls.push(a),setAgentOrder:no,setShared:no,openOverlay:no,closeOverlay:no},
+  terminals:()=>[],panes:()=>[],spaces:()=>[],focused:()=>null,theme:()=>t,settings:()=>({zoom}),shared:()=>null,props:()=>({}),layout:()=>({id:'sidebar',size:{px:44}}),window:()=>({platform:'windows'}),run:(...a)=>calls.push(a),setAgentOrder:no,setShared:no,openOverlay:no,closeOverlay:no},
   modules:{'main.js':'src/features/agents/main.js','ui.js':'src/ui/ui.js','gpui-kit':{View:class{},div:element,svg,image:element},
-   'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{}},
+   'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{}},
    'program-icon.js':{programIcon:element},'directory.js':{paneDirectory:()=>({})},'plugins.js':{pluginWorkspaceLinks:()=>[],pluginMenuItems:()=>[]},
    'sidebar-scroll.js':'src/ui/sidebar-scroll.js'},entry:'export {default as Main} from "./main.js";'});
  const agents=new Main();agents.folded=new Set();agents.changed={};agents.pendingPins=[];agents.migratingPins=new Set();agents.track=no;

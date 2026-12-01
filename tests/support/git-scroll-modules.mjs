@@ -15,7 +15,7 @@ const files={
  './coordinator-pages.js':'../../src/plugins/git/mod/coordinator-pages.js',
  './pull-scope.js':'../../src/plugins/git/mod/pull-scope.js',
  './task-reveal.js':'../../src/plugins/git/mod/task-reveal.js',
- './repository-disclosure.js':'../../src/plugins/git/mod/repository-disclosure.js',
+ './repository-disclosure.js':'../../src/shared/group-disclosure.js',
  './row-presentation.js':'../../src/plugins/git/mod/row-presentation.js',
  './sidebar-scroll.js':'../../src/ui/sidebar-scroll.js',
  './scroll-fade.js':'../../src/ui/scroll-fade.js',

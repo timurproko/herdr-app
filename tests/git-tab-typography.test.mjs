@@ -27,13 +27,13 @@ const no=()=>{},near=(a,b,message)=>assert.ok(Math.abs(a-b)<1e-5,`${message}: ${
 const source=fs.readFileSync(new URL('../src/ui/ui.js',import.meta.url),'utf8');
 async function sidebarTrees(ui){
  const spaces=await spacesGeometryHarness({ui,width:320,compact:false});
- const {Main}=await loadMod({mod:'custom-agents',host:{props:()=>({}),theme:()=>t,layout:()=>({size:{px:320}}),window:()=>({platform:'windows'}),
+ const {Main}=await loadMod({mod:'custom-agents',host:{props:()=>({}),theme:()=>t,settings:()=>({zoom:1}),layout:()=>({size:{px:320}}),window:()=>({platform:'windows'}),
   agents:()=>[],terminals:()=>[],panes:()=>[],focused:()=>null,spaces:()=>[],shared:()=> 'grouped',setShared:no,setAgentOrder:no,run:no,openOverlay:no,closeOverlay:no},
   globals:{localStorage:{getItem:()=>null,setItem:no,removeItem:no}},modules:{'main.js':'src/features/agents/main.js','ui.js':ui,
    'gpui-kit':{View:class{},div:element,svg:element,image:element},'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover:{},Input:{}},
    'program-icon.js':{programIcon:element},'directory.js':{paneDirectory:()=>({})},'sidebar-scroll.js':'src/ui/sidebar-scroll.js',
    'plugins.js':{pluginWorkspaceLinks:()=>[],pluginMenuItems:()=>[]}},entry:'export {default as Main} from "./main.js";'});
- const agents=new Main();agents.init({}, {timer:{every:no}});
+ const agents=new Main();agents.init({}, {focus_handle:()=>({focus:no}),timer:{every:no}});
  return {Spaces:spaces.render(),Agents:agents.render({})};
 }
 async function git(ui,coordinator,view,zoom){

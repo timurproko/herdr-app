@@ -7,7 +7,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton, dropdown } from './ui.js';
+import { U, TRAILING, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
 import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
@@ -317,6 +317,7 @@ export default class Changes extends View {
     // Focus outlives render; the host forbids allocating handles in renderAggregate.
     this.enrollmentFocus = cx.focus_handle();
     this.optionsFocus = cx.focus_handle();
+    this.optionsTriggerFocus = cx.focus_handle();
     this.headerHovered = false;
     this.agentLinks = new AgentLinks(() => this.shown(),()=>this.readEpoch());
     let view = null;
@@ -455,6 +456,7 @@ export default class Changes extends View {
       presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
         || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
     if(!this.aggregate.sync(cx,snapshot)) return false;
+    this.aggregate.syncLoading?.(cx);
     const scope=`tasks:${this.aggregate.context.scope}`;
     if(this.context!==scope || this.aggregateGeneration!==this.aggregate.presentationGeneration) {
       this.rememberRepository();
@@ -595,7 +597,7 @@ export default class Changes extends View {
   aggregateCold() {
     const aggregate=this.aggregate;
     const warm=aggregate.hasPresentation??[...(aggregate.entries?.values()??[])].some(e=>e.pr);
-    return !warm && Boolean(aggregate.context.stale || aggregate.waiting);
+    return !aggregate.loadingNotice && !warm && Boolean(aggregate.context.stale || aggregate.waiting);
   }
 
   repositorySections(snapshot) {
@@ -629,22 +631,31 @@ export default class Changes extends View {
 
   syncChecksFallback(cx,snapshot) {
     cx=this.controllerContext(cx,true);
-    this.checksFallback ??= new ChecksFallback({snapshot:()=>this.fallbackSnapshot(),read:(repo,view,current)=>this.readPendingChecks(repo,view,current)});
+    this.checksFallback ??= new ChecksFallback({snapshot:()=>this.fallbackSnapshot(),read:(repo,view,current,retire)=>this.readPendingChecks(repo,view,current,retire)});
     // Only synchronous scheduling uses frame facts. The timer/read callbacks
     // retain their original fresh snapshot function, never this frame object.
     this.checksFallback.sync(cx,snapshot?this.checksFallback.eligible(this.fallbackSnapshot(snapshot)):undefined);
   }
 
-  async readPendingChecks(repo,cx,current) {
+  async readPendingChecks(repo,cx,current,retire) {
     const aggregate=this.context?.startsWith('tasks:')?this.aggregate:null;
     const token=this.groupReadToken(repo.name),pin=!aggregate && token===null?this.pinNumber():null;
-    const admitted=current,epoch=this.readEpoch(),revision=aggregate?.readRevision;current=()=>this.readEpoch()===epoch && aggregate?.readRevision===revision && admitted()
+    let request;
+    const admitted=current,epoch=this.readEpoch(),revision=aggregate?.readRevision;current=()=>!request?.retired && this.readEpoch()===epoch && aggregate?.readRevision===revision && admitted()
       && (pin!=null?this.pinNumber()===pin:token!==null && this.groupReadToken(repo.name,true)===token);
     if(!current())return;
     if(this.refreshDemand || this.pullLoading || this.relatedRequest || aggregate?.busy)return {busy:true};
     const root=this.root,on=aggregate?aggregate.context.machine:this.on;
-    const request=this.fallbackRequest={},order=aggregate?aggregate.factOrder:this.factOrder,read=order.begin();
-    if(aggregate) {aggregate.rememberCounts();request.repository=repo.name;aggregate.fallbackBusy=request;}
+    request=this.fallbackRequest={startedAt:Date.now()};const order=aggregate?aggregate.factOrder:this.factOrder,read=order.begin();
+    if(aggregate) {
+      aggregate.rememberCounts();request.repository=repo.name;
+      request.retire=(view,failed)=>{
+        if(this.fallbackRequest===request)this.fallbackRequest=null;
+        if(failed)for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name)entry.checksFailure={kind:'read',message:'Pull request read interrupted; refresh to retry'};
+        retire?.(view);
+      };
+      aggregate.fallbackBusy=request;aggregate.syncLoading?.(cx);
+    }
     else {this.pullLoading=true;this.pullRequest=request;}
     cx.notify();
     let retryAfter=0,rateLimited=false;
@@ -661,7 +672,7 @@ export default class Changes extends View {
       const updates=new Map(),previous=new Map(repo.rows.map(pr=>[pr.number,pr]));let counts=null;
       const gh=async args=>{
         if(!current())throw Error('Obsolete safety read');
-        const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh});
+        const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh,onProgress:()=>{if(current())aggregate?.readProgress?.(request,cx);}});
         if(!current())throw Error('Obsolete safety read');
         retryAfter=Math.max(retryAfter,pullRetryAfter(result));
         if(result.code!==0 || result.timed_out || result.timedOut || result.signal) {
@@ -719,7 +730,7 @@ export default class Changes extends View {
         if(accepted)this.counts=counts;
       }
       this.ciRevision=(this.ciRevision??0)+1;
-      if(aggregate)for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name)entry.checksDeferred=null;
+      if(aggregate)for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name){entry.checksDeferred=null;entry.checksFailure=null;}
       if(this.checksReadDeferral?.repository===repo.name)this.checksReadDeferral=null;
       return {failed:false};
     } catch(error) {
@@ -998,13 +1009,9 @@ export default class Changes extends View {
 
   disclosureButton(t,f) {
     const key=this.optionsKey(f);
-    if(this.gitOptions?.key!==key)this.gitOptions=null;
-    const opening=this.gitOptions,collapsed=Boolean(this.foldedRepositories?.collapsed);
+    const collapsed=Boolean(this.foldedRepositories?.collapsed);
     const available=!this.disclosureCold(f);
-    const choose=(item,cx)=>{
-      if(!opening || this.gitOptions!==opening)return;
-      this.gitOptions=null;cx.notify();
-      if(!this.shown() || this.optionsKey()!==opening.key)return;
+    const choose=(item,cx,opening)=>{
       if(item.id==='disclosure' && !this.disclosureCold()) {
         // A retained menu callback describes one desired state, not a second
         // inversion of whichever default a later render happens to expose.
@@ -1017,27 +1024,13 @@ export default class Changes extends View {
     const coordinator=this.context?.startsWith('tasks:'),scope=this.pullScope?.value??'tasks';
     const rows=[{id:'disclosure',label:`${collapsed?'Expand':'Collapse'} all`,
       icon:`mods/custom-changes/sections-${collapsed?'expanded':'collapsed'}.svg`,available},...(coordinator?[
-        {id:'tasks',label:"This agent's pull requests",icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:'Pull requests'},
-        {id:'all',label:'All pull requests',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
+        {id:'tasks',label:'Current scope',icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:'Show pull requests for'},
+        {id:'all',label:'All scopes',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
       ]:[])];
-    const trigger=div().id('git-disclosure').size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
-      .text_color(t.dim).cursor_pointer().role('button').accessibility_label('Git options').tab_index(0)
-      .hover(s=>s.bg(t.hover).text_color(t.foreground)).focus(s=>s.bg(t.hover))
-      .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(!this.gitOptions)this.gitOptions={key,collapsed:!collapsed};cx.notify();}})
-      .child(svg('mods/custom-workspace-chrome/more.svg').size(U.smallIcon));
-    const menu=opening?panelKit.optionsMenu(t,{id:'git-options-menu',focus:this.optionsFocus,rows,index:opening.at,
-      onKeyDown:(event,cx)=>{
-        if(event.key==='escape'){this.gitOptions=null;cx.notify();}
-        else if(event.key==='enter'){const item=rows[opening?.at??0];if(item.available)choose(item,cx);}
-        else if(event.key==='up'||event.key==='down'){if(opening)opening.at=((opening.at??0)+(event.key==='up'?rows.length-1:1))%rows.length;cx.notify();}
-        else return;cx.stop_propagation();
-      },onHover:(index,cx)=>{if(opening){opening.at=index;cx.notify();}},onChoose:choose}):null;
     return div().id('git-options-slot').size(U.control).flex_none().mr(trailingInset(U.control)-trailingInset())
-      .child(dropdown('git-options-popup',trigger,menu,{open:Boolean(opening),focus:this.optionsFocus,align:'right',onOpen:(open,cx)=>{
-        if(!open)this.gitOptions=null;
-        else if(this.shown() && this.optionsKey()===key)this.gitOptions={key,collapsed:!collapsed};
-        cx.notify();
-      }}));
+      .child(panelKit.optionsPopover(t,{id:'git-options',triggerId:'git-disclosure',label:'Git options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,
+        state:this,property:'gitOptions',key,currentKey:()=>this.optionsKey(),canOpen:()=>this.shown(),
+        capture:()=>({collapsed:!collapsed}),rows,onChoose:choose,zoom:settingsOf(f).zoom}));
   }
 
   pullIcon(t, pr) {
@@ -2067,8 +2060,10 @@ export default class Changes extends View {
       for(const id of this.repositoryNameSizes.keys())if(!ids.has(id))this.repositoryNameSizes.delete(id);
     }
     const cold=this.aggregateCold();
-    const footer=this.readNoticeFooter(t,sections.filter(section=>!section.rows.length || !this.foldedRepositories.has(section.repo))
-      .map(section=>({id:`task-error-${section.repo}`,text:section.error,repository:section.repo,error:true})));
+    const readNotices=sections.filter(section=>!section.rows.length || !this.foldedRepositories.has(section.repo))
+      .map(section=>({id:`task-error-${section.repo}`,text:section.error,repository:section.repo,error:true}));
+    if(aggregate.loadingNotice&&!readNotices.some(notice=>notice.text))readNotices.push({id:'git-task-read-error',text:aggregate.loadingNotice,error:true});
+    const footer=this.readNoticeFooter(t,readNotices);
     const paging=this.taskSections(sections,scope), taskWindow=paging.window, taskZoom=taskWindow.zoom, taskZoomSequence=taskWindow.zoomSequence??0;
     taskWindow.renderSerial=(taskWindow.renderSerial??0)+1;
     this.applyTaskAnchor(taskWindow,scope,cx);
@@ -2115,7 +2110,7 @@ export default class Changes extends View {
                 .accessibility_label(taskWindow.more?'Show more task pull requests':'Show first task pull requests again')
                 .tooltip(taskWindow.more?'Show the next mounted batch':'Return to the first mounted batch')
                 .on_click((_event,cx)=>this.nextTaskChunk(taskWindow,scope,cx)).child('Show more')))
-              .when(!sections.length && !aggregate.deferredUnknown && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
+              .when(!sections.length && !aggregate.loadingNotice && !aggregate.deferredUnknown && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
             .when(Boolean(anchor),el=>el.child(div().id('task-pulls-anchor').absolute().left(0).w(1).h(1)
               .top(anchor.to+(anchor.to>anchor.from?taskWindow.viewport-1:0)))))
           .when(taskWindow.metrics.moreAbove,el=>el.child(topFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))

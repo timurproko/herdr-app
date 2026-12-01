@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {RepositoryDisclosure, DISCLOSURE_KEY, LEGACY_FOLDS_KEY} from '../src/plugins/git/mod/repository-disclosure.js';
+import {RepositoryDisclosure, DISCLOSURE_KEY, LEGACY_FOLDS_KEY} from '../src/shared/group-disclosure.js';
 
 function storage(entries = {}) {
   const data = new Map(Object.entries(entries));

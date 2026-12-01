@@ -82,13 +82,13 @@ const healthy=repository=>({code:0,stdout:JSON.stringify({data:{repository:Objec
 respond('timurproko/crew',healthy('timurproko/crew'));respond('timurproko/myworkflows',healthy('timurproko/myworkflows'));await flush();
 respond('timurproko/herdr-app',{code:1,stderr:'You have exceeded a secondary rate limit'});await flush();
 const allVisible=()=>{let out=render();while(panel.selectedTaskWindow.revealMore())out=render();return out;};
-tree=allVisible();assert.equal(find(tree,'task-repo-header-timurproko/herdr-app'),undefined);assert.ok(find(tree,'git-task-empty'));assert.equal(find(tree,'task-loading-timurproko/herdr-app'),undefined);
-assert.equal(find(tree,'task-repo-header-timurproko/crew'),undefined,'Cold healthy siblings wait behind the complete inventory barrier');
-assert.equal(find(tree,'task-repo-header-timurproko/myworkflows'),undefined);
+tree=allVisible();assert.equal(find(tree,'task-repo-header-timurproko/herdr-app'),undefined);assert.equal(find(tree,'git-task-empty'),undefined);assert.equal(find(tree,'task-loading-timurproko/herdr-app'),undefined);
+assert.ok(find(tree,'task-repo-header-timurproko/crew'),'Healthy siblings publish when the remaining first read is rate-deferred');
+assert.equal(find(tree,'task-repo-header-timurproko/myworkflows'),undefined,'Closed-only repository has no Open header');assert.equal(aggregate.presentationRows('open').length,2);
 assert.equal(aggregate.rows('open').length,2);assert.equal(aggregate.rows('closed').length,5);
-assert.deepEqual({...aggregate.counts()},{open:null,closed:null});assert.doesNotMatch(words(tree).join(' '),/rate limit|Could not read|Stale/);
+assert.deepEqual({...aggregate.counts()},{open:null,closed:null});assert.match(words(tree).join(' '),/GitHub rate limit exceeded/);assert.doesNotMatch(words(tree).join(' '),/Loading|No open pull requests|Stale/);
 for(const tab of ['open','closed'])assert.equal(find(tree,`git-view-${tab}-count`),undefined,'Cold tabs stay label-only');
-panel.view='closed';tree=allVisible();assert.ok(find(tree,'git-task-empty'));assert.equal(find(tree,'task-repo-header-timurproko/herdr-app'),undefined);assert.equal(aggregate.rows('closed').length,5);
+panel.view='closed';tree=allVisible();assert.equal(find(tree,'git-task-empty'),undefined);assert.equal(find(tree,'task-repo-header-timurproko/herdr-app'),undefined);assert.equal(aggregate.presentationRows('closed').length,5);assert.ok(find(tree,'task-repo-header-timurproko/myworkflows'));assert.match(words(tree).join(' '),/rate limit/);
 panel.view='open';tree=allVisible();const selectedWindow=panel.selectedTaskWindow,readsBefore=calls.length;
 const due=aggregate.readWake.due;now=due-1;aggregate.pump(cx);await flush();assert.equal(calls.length,readsBefore,'No automatic read before cooldown ends');
 now=due;timers.find(w=>w.at===due).fn(cx);await flush();assert.equal(held.length,1,'Cold aggregate retries without another event');
@@ -106,4 +106,4 @@ assert.ok(find(tree,'pr-timurproko/herdr-app#74'));assert.equal(find(tree,'task-
 shown=false;const beforeHide=calls.length;now=aggregate.readWake.due;timers.filter(w=>w.at<=now).forEach(w=>w.fn(cx));await flush();assert.equal(calls.length,beforeHide,'Hidden scope cannot retry');
 shown=true;context.scope='replacement-home';context.links=[];aggregate.sync(cx);assert.deepEqual({...aggregate.counts()},{open:0,closed:0});assert.equal(aggregate.lastCounts.size,0);
 await Promise.all(jobs);
-console.log('PASS report-equivalent verified mixed fleet: herdr-app Loading with Open 0/Closed 0 loading instead of partial 2/5, automatic exact-deadline retry to both PRs and 4/5, warm retention and hidden/superseded guards');
+console.log('PASS verified mixed fleet publishes healthy 2/5 beside rate feedback with unknown totals, retries exactly to 4/5, and retains warm/hidden/superseded guards');

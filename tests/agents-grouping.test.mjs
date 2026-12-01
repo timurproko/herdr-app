@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {realUi} from './support/panel-kit.mjs';
+import {realUi,kitModule} from './support/panel-kit.mjs';
 import {projectLinkedRows} from '../src/shared/workspace-links.js';
 
 function element() {
@@ -11,6 +11,7 @@ function element() {
     if (key === 'then') return undefined;
     if (key === 'when') return (yes, fn) => yes ? fn(proxy) : proxy;
     if (key === 'child') return child => { node.kids.push(child); return proxy; };
+    if (key === 'trigger' || key === 'content') return child => { node.attrs[key]=[child];node.kids.push(child);return proxy; };
     if (key === 'children') return children => { node.kids.push(...children); return proxy; };
     return (...args) => { node.attrs[key] = args; return proxy; };
   } });
@@ -36,7 +37,7 @@ let links=[],linkQueries=0;
 const calls = [], overlays = [], storage = new Map();
 const host = {
   agents: () => list, terminals: () => terminalList, panes: () => paneList, focused: () => selection,
-  spaces: () => spaceList, home: () => 'C:/Users/me',
+  spaces: () => spaceList, home: () => 'C:/Users/me', settings:()=>({zoom:1}),
   run: (...args) => calls.push(args), theme: () => ({}), shared: () => sort,
   setShared() {}, setAgentOrder: value => { order = Array.from(value); },
   openOverlay: value => overlays.push(value), closeOverlay() {}, props: () => ({}),
@@ -70,12 +71,13 @@ function providerModule(url) { const key=String(url);if(!providerModules.has(key
 const provider = providerModule(new URL('../src/integration/agent-context/context.js',import.meta.url));
 await provider.link((name,ref)=>providerModule(new URL(name,ref.identifier)));
 await directory.link(name => name === './host.js' ? native : name === './terminal-labels.js' ? terminalLabels : provider);
-await mod.link(name => name === './directory.js' ? directory : name === './host.js' ? native : new vm.SyntheticModule(Object.keys(dependencies[name]), function() {
+const groupDisclosure=new vm.SourceTextModule(fs.readFileSync(new URL('../src/shared/group-disclosure.js',import.meta.url),'utf8'),{context});
+await mod.link(name => name === './group-disclosure.js' ? groupDisclosure : name === './panel-kit.js' ? kitModule(context) : name === './directory.js' ? directory : name === './host.js' ? native : new vm.SyntheticModule(Object.keys(dependencies[name]), function() {
   for (const [key, value] of Object.entries(dependencies[name])) this.setExport(key, value);
 }, { context }));
 await mod.evaluate();
 const agents = new mod.namespace.default();
-const cx = { timer: { every() {} }, notify() {}, stop_propagation() {} };
+const cx = { focus_handle:()=>({focus(){}}), timer: { every() {}, after:(_ms,fn)=>fn() }, notify() {}, stop_propagation() {} };
 agents.init({}, cx);
 function render() {
   const all = nodes(agents.render(cx));
@@ -153,11 +155,11 @@ function clickFrom(root,target) {
   assert.equal(actions,1,'Every header area reaches exactly one row action');
 }
 for(const mode of ['grouped','priority']) {
-  sort=mode;agents.folded.clear();
+  sort=mode;agents.groupFolds.setAll(false);
   const ids=render().all.filter(node=>node.attrs.id?.[0]==='pinned'||/^(sp-|sec-)/.test(node.attrs.id?.[0]??'')).map(node=>node.attrs.id[0]);
   for(const id of ids) {
     for(const folded of [false,true])for(const area of ['label','count','chevron']) {
-      folded?agents.folded.add(id):agents.folded.delete(id);
+      folded?agents.groupFolds.add(id):agents.groupFolds.delete(id);
       const header=render().byId(id),label=header.kids[0].kids[0],all=nodes(header);
       assert.equal(header.attrs.role[0],'button');assert.equal(header.attrs.tab_index[0],0);
       assert.equal(header.attrs.accessibility_label[0],`${folded?'Expand':'Collapse'} ${label}, ${folded?'collapsed':'expanded'}`);
@@ -170,21 +172,21 @@ for(const mode of ['grouped','priority']) {
       const leaf=node=>node.kids.find(child=>child&&typeof child==='object')?leaf(node.kids.find(child=>child&&typeof child==='object')):node;
       const before=notified;
       clickFrom(header,leaf(area==='label'?header.kids[0]:area==='count'?count:chevron));
-      assert.equal(notified,before+1);assert.equal(agents.folded.has(id),!folded);
+      assert.equal(notified,before+1);assert.equal(agents.groupFolds.has(id),!folded);
     }
     for(const key of ['enter','space',' '])for(const folded of [false,true]) {
-      folded?agents.folded.add(id):agents.folded.delete(id);
+      folded?agents.groupFolds.add(id):agents.groupFolds.delete(id);
       const before=notified;
       keyOn(render().byId(id),key);
       assert.equal(notified,before+1,'One native button keyboard activation toggles exactly once');
-      assert.equal(agents.folded.has(id),!folded);
+      assert.equal(agents.groupFolds.has(id),!folded);
       assert.match(render().byId(id).attrs.accessibility_label[0],new RegExp(`${folded?'expanded':'collapsed'}$`),'Accessible state follows keyboard disclosure');
     }
     const before=notified;keyOn(render().byId(id),'escape');assert.equal(notified,before);
   }
 }
 assert.equal(calls.length,beforeFoldActions,'Header disclosure never navigates');
-sort='grouped';agents.folded.clear();render();assert.deepEqual(order,expected);
+sort='grouped';agents.groupFolds.setAll(false);render();assert.deepEqual(order,expected);
 width = 44; view = render();
 assert.deepEqual(view.rows, expected.map(address => `ag-${address}`));
 assert.deepEqual(order, expected); assert.equal(view.byId('sp-a1'), undefined);
@@ -192,10 +194,10 @@ for (const mode of ['priority', 'grouped']) {
   sort = mode; width = 268; view = render();
   const button = view.byId('ag-sort');
   assert.equal(button.attrs.tooltip, undefined);
-  assert.equal(button.attrs.accessibility_label[0], 'Group agents by');
-  button.attrs.on_click[0]({}, cx);
-  assert.equal(overlays.at(-1).mod, 'custom-agents');
-  assert.equal(overlays.at(-1).props.sortMenu, true);
+  assert.equal(button.attrs.accessibility_label[0], 'Agents options');
+  view.byId('agents-options-popup').attrs.on_open_change[0](true,cx);
+  assert.ok(render().byId('agents-options-menu'));
+  view.byId('agents-options-popup').attrs.on_open_change[0](false,cx);
   if (mode === 'priority') {
     assert.deepEqual(order, ['t0', 'pc2/t3', 't2', 't6', 't5', 't4', 't1']);
     assert.deepEqual(view.all.map(node => node.attrs.id?.[0]).filter(id => id === 'pinned' || id?.startsWith('sec-')), ['pinned', 'sec-4', 'sec-2', 'sec-1']);
@@ -260,7 +262,7 @@ spaceList=[
 ].map(s=>({...s,named:true}));
 const records=[['pc2/t-gap','pc2/gap','idle'],['t-coord','local-c','working'],['pc2/t-one','pc2/child1','done'],['aa/t-x','aa/x','idle'],['t-x','local-x','idle'],['pc2/t-parent','pc2/parent','blocked'],['pc2/t-two','pc2/child2','working'],['t-x2','local-x','idle']];
 list.splice(0,list.length,...records.map(([address,space,status],seq)=>({address,space,status,seq,pane:`p-${address}`,space_name:spaceList.find(s=>s.id===space).name,title:`Task ${seq}`})));
-paneList=[];selection=null;agents.folded=new Set(['sp-coordinator']);width=268;sort='grouped';
+paneList=[];selection=null;agents.groupFolds.setAll(false);agents.groupFolds.add('sp-coordinator');width=268;sort='grouped';
 terminalList=list.map(a=>({address:a.address,state:'live',labels:a.address==='t-coord'||a.address==='pc2/t-parent'?{'custom.crew.home':'1'}:{}}));
 links=['pc2/child2','pc2/child1'].map(child=>({parent:'pc2/parent',child,binding:'verified'}));
 view=render();assert.deepEqual(headingText(view),['xrbuild','coordinator','core','herdr-app','other'],'Same-named groups merge across machines at their earliest member');
@@ -309,7 +311,7 @@ for(const machine of [null,'pc2']) {
  const two={id:q('arrival-two'),name:`Two ${suffix}`,named:true,machine};
  const agent=(space,id,seq)=>({address:q(id),space:space.id,space_name:space.name,title:id,pane:q('pane-'+id),status:'idle',seq});
  spaceList=[owner,gap,one];list.splice(0,list.length,agent(owner,'arrival-c',0),agent(one,'arrival-a',1),agent(gap,'arrival-g',2));
- paneList=[];terminalList=[];selection=null;agents.folded.clear();sort='grouped';width=268;
+ paneList=[];terminalList=[];selection=null;agents.groupFolds.setAll(false);sort='grouped';width=268;
  links=[{parent:owner.id,child:one.id,binding:'arrival'}];
  const safeRender=()=>{
   let frame;assert.doesNotThrow(()=>frame=render(),'Agents renders every split enrollment snapshot');
@@ -317,7 +319,7 @@ for(const machine of [null,'pc2']) {
   return frame;
  };
  let frame=safeRender();const header=headings(frame).find(n=>n.kids[0].kids[0]===owner.name);
- header.attrs.on_click[0]({},cx);const savedFolds=[...agents.folded];
+ header.attrs.on_click[0]({},cx);const savedFolds=[...agents.groupFolds];
  spaceList.push(two);safeRender();
  paneList.push({pane:q('pane-arrival-b'),terminal:q('arrival-b')});safeRender();
  terminalList.push({address:q('arrival-b'),state:'live',labels:{'crew.home':'home'}});safeRender();
@@ -325,7 +327,7 @@ for(const machine of [null,'pc2']) {
  links.push({parent:owner.id,child:two.id,pending:true});safeRender();
  links[1]={parent:owner.id,child:two.id,binding:'arrival-new'};frame=safeRender();
  assert.deepEqual(order,['arrival-c','arrival-a','arrival-b','arrival-g'].map(q),'Full structural order survives Spaces folding and late relationships');
- assert.deepEqual([...agents.folded],savedFolds,'Enrollment never changes Agents own fold choices');
+ assert.deepEqual([...agents.groupFolds],savedFolds,'Enrollment never changes Agents own fold choices');
  assert.ok(frame.byId(`ag-${q('arrival-b')}`),'Spaces parent folds do not hide Agents worker rows');
  const settled=spaceList;spaceList=settled.filter(s=>s.id!==owner.id);safeRender();spaceList=settled.filter(s=>s.id!==one.id);safeRender();spaceList=[...settled,one];safeRender();spaceList=settled;
  list[1].pinned=true;safeRender();assert.equal(order[0],q('arrival-a'));list[1].pinned=false;

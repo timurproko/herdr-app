@@ -364,7 +364,16 @@ Transient GitHub server/network failures retry silently with jittered exponentia
 backoff (2 seconds up to 60 seconds), honoring Retry-After and quota reset deadlines.
 The same policy covers pages, targeted PRs, counts, checks, discovery and footer
 association; uncertainty never clears known rows, pagination or the selected pin.
-Cold first reads stay Loading. After five continuous minutes of server/network
+Cold first reads normally stay Loading. Coordinators instead leave Loading after
+60 seconds without authoritative progress, including blocked verification/admission
+or an abandoned native read, and show existing recovery feedback with any known rows.
+Confirmed coordinator rate limits show the existing rate-limit notice immediately,
+not Loading for the cooldown, while successfully loaded siblings remain visible.
+Successful read stages extend only their active operation, not a failed retry's
+cold budget, so healthy paginated/detail reads may take more than a minute. Safety
+read expiry also retires its scheduler/request lease for automatic recovery; unknown
+historical inventory stays failure feedback, never a false empty tab. Server retry
+deadlines and native execution reservations remain authoritative. After five continuous minutes of server/network
 failure, at most one neutral “GitHub is not responding. Retrying.” line may appear
 without replacing content. Quota waits and local footer failures never claim an
 outage. Raw failed stderr/request IDs stay in the private customization debug log,
@@ -512,12 +521,25 @@ menu are removed. **Code... / Pull requests... / Actions...** shortcuts are gone
 from this panel, not relocated; individual PR **Open... / Copy path** menus remain.
 Verification diagnostics stay on the existing activity indicator, never a Stale label.
 
+Spaces, Agents and Git use one shared **…** menu pattern: below the icon,
+right-aligned, flipping above near the bottom edge. Click the same icon again,
+click outside, press Escape or choose a row to close it and return focus to the
+icon. Spaces icon choices now close after each selection too. Rows, icon slots,
+section headings and check marks match across all three menus.
+
+Agents' **…** menu starts with **Collapse all / Expand all** when groups are
+shown, above **Group agents by**. It applies once to all groups, including Pinned;
+individual group rows remain independent afterward. The default and exceptions
+survive refresh and app restart on this client without changing agent order or
+sub-agent folds. Older saved frame snapshots cannot undo a newer choice.
+
 The **…** menu at the far right of **Open / Closed** uses the same menu as
 Spaces/Agents. **Collapse all / Expand all** changes all repository sections.
 Its chosen default follows you across agents,
 spaces and both Git views, including repositories first visited later.
-In a coordinator's space the same menu adds checked **This agent's pull requests**
-and **All pull requests** choices. The default keeps that verified Crew home's
+In a coordinator's space the same menu adds **Show pull requests for** with checked
+**Current scope** and **All scopes** choices. Current scope remains the default,
+using the same saved preference values as before. It keeps that verified Crew home's
 linked task/worker PRs. All lists repository-wide PRs, regardless of author, in
 the canonical repositories those links identify, including groups hidden by the
 current tab. It does not scan idle registered projects without a task PR link.
@@ -737,8 +759,9 @@ including an explicitly linked older PR; expanded lists retain their depth and
 renewed cursors. Hidden Closed pages are not reread; known final rows use a session
 cache. Repository batching and shared in-flight facts reduce each event's reads.
 Event, window and enrollment scheduling retain main behavior: no two-second
-window, inactive pause/catch-up or deferred enrollment retry. Rate refusals stay
-quiet with retained rows/counts or cold Loading, shared cooldown and manual retry.
+window, inactive pause/catch-up or deferred enrollment retry. Rate refusals retain
+rows/counts, shared cooldown and manual retry. Coordinator views expose the existing
+rate-limit notice instead of retaining cold Loading; ordinary views stay quiet.
 See the [measured request budget and final-cache limits](docs/GIT-REQUEST-BUDGET.md).
 Main's in-flight coalescing and reconnect/open catch-up remain; stale replies
 cannot update another machine/repository. Hiding Git or
