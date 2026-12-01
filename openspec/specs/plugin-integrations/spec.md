@@ -2884,6 +2884,24 @@ Git SHALL default to Current scope, preserving today's verified coordinator-home
 - **THEN** a coordinator defaults safely to task scope without overwriting unsupported data just by rendering, and ordinary Git has no scope rows
 - **AND** a held verified coordinator remains the effective source even if native selection moves to an ordinary space
 
+### Requirement: Coordinator upgrade view state preserves first-load progress
+Coordinator Git SHALL restore client-local scope and disclosure without treating saved preferences as loaded inventory or fresh authority. Absent scope SHALL mean tasks; explicit tasks or all SHALL retain their choice. Pre-scope saved folds SHALL migrate as expanded-default exceptions without rewriting rollback data. All valid scope/fold combinations SHALL finish cold loading locally and on ready remote machines under the same bounded-loading contract.
+
+#### Scenario: Upgrade from pre-scope persistence
+- **WHEN** a coordinator starts from the actual persisted disclosure record produced before PR 138, with no scope record, either no folds or individual saved folds, and several linked repositories
+- **THEN** its default task inventory is read and published before remembered folds gate later refreshes
+- **AND** all represented repositories with qualifying PRs appear as rows or real folded headers, not endless Loading or a false empty tab
+
+#### Scenario: Saved new-format combinations
+- **WHEN** a coordinator restarts with absent, tasks or all scope and expanded, Collapse all or individual fold exceptions
+- **THEN** the chosen scope and folds survive while first reads make progress for Open and Closed
+- **AND** scope switching, refresh and repository expansion retain the existing bounded pagination, quiet initialized folds and independently verified worker authority
+
+#### Scenario: Remote and local identity isolation
+- **WHEN** equivalent saved state is opened for a local coordinator or a ready pc2 coordinator with several task-linked repositories
+- **THEN** reads and publications match that exact source identity without depending on its owner's shell working directory
+- **AND** remote failures never substitute local reads, rows or action authority
+
 ### Requirement: Consistent sidebar options placement and dismissal
 Spaces, Agents and Git options SHALL share menu row height, icon column, section-heading style and check column. Menus SHALL open below their three-dots trigger, right-aligned, remain inside the window and flip above when needed. The same trigger SHALL toggle its menu without dismissal followed by immediate reopening. Outside click, Escape and choosing a row SHALL close it, returning focus to its trigger without changing selection.
 
@@ -2925,21 +2943,3 @@ Agents SHALL offer Collapse all or Expand all as the first menu row above Group 
 - **THEN** the newer chosen default and exceptions remain in force instead of flipping back
 - **AND** genuinely newer cross-view saves, including a return to a previous value, reconcile normally
 - **AND** refused persistence retains the current in-memory choice without a new message or rewriting unrelated settings
-
-### Requirement: Coordinator upgrade view state preserves first-load progress
-Coordinator Git SHALL restore client-local scope and disclosure without treating saved preferences as loaded inventory or fresh authority. Absent scope SHALL mean tasks; explicit tasks or all SHALL retain their choice. Pre-scope saved folds SHALL migrate as expanded-default exceptions without rewriting rollback data. All valid scope/fold combinations SHALL finish cold loading locally and on ready remote machines under the same bounded-loading contract.
-
-#### Scenario: Upgrade from pre-scope persistence
-- **WHEN** a coordinator starts from the actual persisted disclosure record produced before PR 138, with no scope record, either no folds or individual saved folds, and several linked repositories
-- **THEN** its default task inventory is read and published before remembered folds gate later refreshes
-- **AND** all represented repositories with qualifying PRs appear as rows or real folded headers, not endless Loading or a false empty tab
-
-#### Scenario: Saved new-format combinations
-- **WHEN** a coordinator restarts with absent, tasks or all scope and expanded, Collapse all or individual fold exceptions
-- **THEN** the chosen scope and folds survive while first reads make progress for Open and Closed
-- **AND** scope switching, refresh and repository expansion retain the existing bounded pagination, quiet initialized folds and independently verified worker authority
-
-#### Scenario: Remote and local identity isolation
-- **WHEN** equivalent saved state is opened for a local coordinator or a ready pc2 coordinator with several task-linked repositories
-- **THEN** reads and publications match that exact source identity without depending on its owner's shell working directory
-- **AND** remote failures never substitute local reads, rows or action authority
