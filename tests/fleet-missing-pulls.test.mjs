@@ -69,7 +69,9 @@ for(const [i,[failure,kind]]of failures.entries()){
  const n=100+i;context.links=[source(n)];results.set(key(n),failure);a.sync(cx);await drain();
  const entry=a.entries.get(key(n));assert.equal(entry.missing??false,false,'An ambiguous failure never becomes cached absence');
  if(readFailureKind(failure)) {
-  assert.equal(entry.error,null);assert.equal(a.readNotice(repo,'closed'),null);assert.ok(entry.deferred?.quiet);
+  assert.equal(entry.error,null);assert.ok(entry.deferred?.quiet);
+  if(kind==='rate')assert.match(a.readNotice(repo,'closed'),/GitHub rate limit exceeded/,'Confirmed rate refusal is visible, never cached PR absence');
+  else assert.equal(a.readNotice(repo,'closed'),null);
   const before=reads(key(n));a.pump(cx);await drain();assert.equal(reads(key(n)),before,'Transient failure waits for its deadline instead of hot-looping');
   now=entry.deferred.retryAt+1;a.readWake=null;continue;
  }

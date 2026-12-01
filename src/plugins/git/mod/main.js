@@ -456,6 +456,7 @@ export default class Changes extends View {
       presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
         || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
     if(!this.aggregate.sync(cx,snapshot)) return false;
+    this.aggregate.syncLoading?.(cx);
     const scope=`tasks:${this.aggregate.context.scope}`;
     if(this.context!==scope || this.aggregateGeneration!==this.aggregate.presentationGeneration) {
       this.rememberRepository();
@@ -596,7 +597,7 @@ export default class Changes extends View {
   aggregateCold() {
     const aggregate=this.aggregate;
     const warm=aggregate.hasPresentation??[...(aggregate.entries?.values()??[])].some(e=>e.pr);
-    return !warm && Boolean(aggregate.context.stale || aggregate.waiting);
+    return !aggregate.loadingNotice && !warm && Boolean(aggregate.context.stale || aggregate.waiting);
   }
 
   repositorySections(snapshot) {
@@ -630,22 +631,31 @@ export default class Changes extends View {
 
   syncChecksFallback(cx,snapshot) {
     cx=this.controllerContext(cx,true);
-    this.checksFallback ??= new ChecksFallback({snapshot:()=>this.fallbackSnapshot(),read:(repo,view,current)=>this.readPendingChecks(repo,view,current)});
+    this.checksFallback ??= new ChecksFallback({snapshot:()=>this.fallbackSnapshot(),read:(repo,view,current,retire)=>this.readPendingChecks(repo,view,current,retire)});
     // Only synchronous scheduling uses frame facts. The timer/read callbacks
     // retain their original fresh snapshot function, never this frame object.
     this.checksFallback.sync(cx,snapshot?this.checksFallback.eligible(this.fallbackSnapshot(snapshot)):undefined);
   }
 
-  async readPendingChecks(repo,cx,current) {
+  async readPendingChecks(repo,cx,current,retire) {
     const aggregate=this.context?.startsWith('tasks:')?this.aggregate:null;
     const token=this.groupReadToken(repo.name),pin=!aggregate && token===null?this.pinNumber():null;
-    const admitted=current,epoch=this.readEpoch(),revision=aggregate?.readRevision;current=()=>this.readEpoch()===epoch && aggregate?.readRevision===revision && admitted()
+    let request;
+    const admitted=current,epoch=this.readEpoch(),revision=aggregate?.readRevision;current=()=>!request?.retired && this.readEpoch()===epoch && aggregate?.readRevision===revision && admitted()
       && (pin!=null?this.pinNumber()===pin:token!==null && this.groupReadToken(repo.name,true)===token);
     if(!current())return;
     if(this.refreshDemand || this.pullLoading || this.relatedRequest || aggregate?.busy)return {busy:true};
     const root=this.root,on=aggregate?aggregate.context.machine:this.on;
-    const request=this.fallbackRequest={},order=aggregate?aggregate.factOrder:this.factOrder,read=order.begin();
-    if(aggregate) {aggregate.rememberCounts();request.repository=repo.name;aggregate.fallbackBusy=request;}
+    request=this.fallbackRequest={startedAt:Date.now()};const order=aggregate?aggregate.factOrder:this.factOrder,read=order.begin();
+    if(aggregate) {
+      aggregate.rememberCounts();request.repository=repo.name;
+      request.retire=(view,failed)=>{
+        if(this.fallbackRequest===request)this.fallbackRequest=null;
+        if(failed)for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name)entry.checksFailure={kind:'read',message:'Pull request read interrupted; refresh to retry'};
+        retire?.(view);
+      };
+      aggregate.fallbackBusy=request;aggregate.syncLoading?.(cx);
+    }
     else {this.pullLoading=true;this.pullRequest=request;}
     cx.notify();
     let retryAfter=0,rateLimited=false;
@@ -662,7 +672,7 @@ export default class Changes extends View {
       const updates=new Map(),previous=new Map(repo.rows.map(pr=>[pr.number,pr]));let counts=null;
       const gh=async args=>{
         if(!current())throw Error('Obsolete safety read');
-        const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh});
+        const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh,onProgress:()=>{if(current())aggregate?.readProgress?.(request,cx);}});
         if(!current())throw Error('Obsolete safety read');
         retryAfter=Math.max(retryAfter,pullRetryAfter(result));
         if(result.code!==0 || result.timed_out || result.timedOut || result.signal) {
@@ -720,7 +730,7 @@ export default class Changes extends View {
         if(accepted)this.counts=counts;
       }
       this.ciRevision=(this.ciRevision??0)+1;
-      if(aggregate)for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name)entry.checksDeferred=null;
+      if(aggregate)for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name){entry.checksDeferred=null;entry.checksFailure=null;}
       if(this.checksReadDeferral?.repository===repo.name)this.checksReadDeferral=null;
       return {failed:false};
     } catch(error) {
@@ -2050,8 +2060,10 @@ export default class Changes extends View {
       for(const id of this.repositoryNameSizes.keys())if(!ids.has(id))this.repositoryNameSizes.delete(id);
     }
     const cold=this.aggregateCold();
-    const footer=this.readNoticeFooter(t,sections.filter(section=>!section.rows.length || !this.foldedRepositories.has(section.repo))
-      .map(section=>({id:`task-error-${section.repo}`,text:section.error,repository:section.repo,error:true})));
+    const readNotices=sections.filter(section=>!section.rows.length || !this.foldedRepositories.has(section.repo))
+      .map(section=>({id:`task-error-${section.repo}`,text:section.error,repository:section.repo,error:true}));
+    if(aggregate.loadingNotice&&!readNotices.some(notice=>notice.text))readNotices.push({id:'git-task-read-error',text:aggregate.loadingNotice,error:true});
+    const footer=this.readNoticeFooter(t,readNotices);
     const paging=this.taskSections(sections,scope), taskWindow=paging.window, taskZoom=taskWindow.zoom, taskZoomSequence=taskWindow.zoomSequence??0;
     taskWindow.renderSerial=(taskWindow.renderSerial??0)+1;
     this.applyTaskAnchor(taskWindow,scope,cx);
@@ -2098,7 +2110,7 @@ export default class Changes extends View {
                 .accessibility_label(taskWindow.more?'Show more task pull requests':'Show first task pull requests again')
                 .tooltip(taskWindow.more?'Show the next mounted batch':'Return to the first mounted batch')
                 .on_click((_event,cx)=>this.nextTaskChunk(taskWindow,scope,cx)).child('Show more')))
-              .when(!sections.length && !aggregate.deferredUnknown && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
+              .when(!sections.length && !aggregate.loadingNotice && !aggregate.deferredUnknown && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
             .when(Boolean(anchor),el=>el.child(div().id('task-pulls-anchor').absolute().left(0).w(1).h(1)
               .top(anchor.to+(anchor.to>anchor.from?taskWindow.viewport-1:0)))))
           .when(taskWindow.metrics.moreAbove,el=>el.child(topFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))

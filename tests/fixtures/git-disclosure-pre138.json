@@ -1,0 +1,9 @@
+{
+  "revision": "acb0304271c4657e854aef5dda2d8b51d51af07d",
+  "source": "src/plugins/git/mod/repository-disclosure.js",
+  "records": {
+    "expanded": {"custom.git.repositories.disclosure": "{\"version\":1,\"collapsed\":false,\"exceptions\":[]}"},
+    "collapsed": {"custom.git.repositories.disclosure": "{\"version\":1,\"collapsed\":true,\"exceptions\":[]}"},
+    "individual": {"custom.git.repositories.disclosure": "{\"version\":1,\"collapsed\":false,\"exceptions\":[\"fixture/xrbuild\"]}"}
+  }
+}

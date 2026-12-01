@@ -2630,12 +2630,12 @@ Internal UI extraction SHALL preserve existing geometry, colours, text, icons, c
 - **AND** passing existing geometry and interaction suites cannot substitute for full-controller native evidence or justify suppressing a genuine failure
 
 ### Requirement: Shared transient Git read recovery
-Every Git panel read SHALL use one shared failure policy for transient GitHub server, rate and transport failures, retaining presentation and retrying silently with capped exponential backoff and jitter. Retry-After and quota reset deadlines SHALL be lower bounds on automatic retries. Existing execution admission, coalescing, visibility, disclosure and context guards SHALL remain authoritative; actions SHALL NOT be replayed.
+Every Git panel read SHALL share transient GitHub server, rate and transport recovery, retaining presentation with capped exponential backoff and jitter. Coordinator cold Loading SHALL obey its finite no-progress bound and confirmed coordinator rate limits SHALL expose the existing rate-limit notice. Retry-After and quota reset deadlines SHALL bound automatic retries from below. Admission, coalescing, visibility, disclosure and context guards SHALL remain; actions SHALL NOT replay.
 
 #### Scenario: GraphQL server incident
 - **WHEN** any pull list, targeted PR, count, check, discovery or association read receives "gh: Something went wrong while executing your query on 2026-11-29T07:50:03Z. Please include `D878:2B671B:14B16B3C:1F474793:6B0BD92A` when reporting this issue."
 - **THEN** no panel text, tooltip or toast contains that message or request ID, previously shown content remains and the read retries silently
-- **AND** a group that has never loaded remains in normal Loading without invented data or a red notice
+- **AND** a group that has never loaded remains in normal Loading without invented data or a red notice until the coordinator's no-progress bound requires existing failure feedback
 
 #### Scenario: Transport and HTTP failures
 - **WHEN** an eligible read receives HTTP 500, 502, 503 or 504, timeout, connection reset, DNS/network-unreachable failure or gh unexpected EOF
@@ -2646,6 +2646,7 @@ Every Git panel read SHALL use one shared failure policy for transient GitHub se
 - **WHEN** a read receives primary, secondary or abuse rate limiting with Retry-After or an absolute quota reset time
 - **THEN** no automatic retry starts before the latest applicable server deadline or the existing fifteen-minute rate floor
 - **AND** repeated failures extend shared cooldown without request fan-out, and the existing single explicit manual bypass remains bounded
+- **AND** a coordinator shows the existing rate-limit notice and last-known rows, without leaving cold Loading active for the cooldown or claiming a GitHub outage
 
 #### Scenario: Recovery and lifecycle retirement
 - **WHEN** a retry succeeds or its panel demand is hidden, disabled, folded or superseded
@@ -2658,7 +2659,7 @@ Every Git panel read SHALL use one shared failure policy for transient GitHub se
 - **AND** failure is not published as an absent PR, null association or permission to focus an unverified agent
 
 ### Requirement: Sanitized Git read feedback and private debug evidence
-Git read feedback SHALL never render raw command stderr, request IDs or arbitrary exception text. Only genuine sign-in, missing CLI and access/not-found conditions SHALL show immediate short plain notices. Complete failure text SHALL remain available only in a private local debug log, excluding credentials and successful response data. Shared diagnostics and ordinary episode logs SHALL remain sanitized; logging failure SHALL NOT affect recovery.
+Git SHALL omit raw stderr, request IDs and arbitrary exception text from feedback. Sign-in, missing CLI and access/not-found failures SHALL show immediate plain notices. Coordinator rate limits and no-progress expiry SHALL use existing rate and failure notices. Complete failures SHALL remain private debug evidence without credentials or successful data. Shared diagnostics SHALL stay sanitized; logging failure SHALL NOT affect recovery.
 
 #### Scenario: Actionable authentication failure
 - **WHEN** gh returns a real HTTP 401, bad credentials or not-logged-in failure
@@ -2672,11 +2673,11 @@ Git read feedback SHALL never render raw command stderr, request IDs or arbitrar
 
 #### Scenario: Prolonged outage
 - **WHEN** server or network retries fail continuously for at least five minutes in the current read scope
-- **THEN** at most one neutral "GitHub is not responding. Retrying." line is permitted without replacing last-good content or cold Loading
+- **THEN** at most one neutral "GitHub is not responding. Retrying." line is permitted without replacing last-good content; coordinator cold Loading still obeys its shorter finite bound
 - **AND** rate cooldown alone does not assert an outage; recovery removes the line and context replacement cannot inherit another scope's outage age
 
 ### Requirement: Cold Git bootstrap precedes remembered folding
-Shown enabled Git SHALL complete bounded initial repository discovery and first reads before remembered folding gates group work. Bulk disclosure SHALL be disabled throughout first Loading. Once authoritative sections and counts are available, saved folds SHALL apply and disclosure SHALL enable. Body Loading SHALL NOT remain without active read/verification work or a scheduled retry; terminal failures SHALL leave actionable feedback rather than idle Loading.
+Shown enabled Git SHALL complete bounded initial discovery and first reads before remembered folding gates group work. Bulk disclosure SHALL be disabled during first Loading. Saved folds SHALL apply to authoritative sections. Coordinator Loading SHALL end within sixty seconds without authoritative progress, using last-known rows and existing failure feedback, never invented emptiness. Retry cycles SHALL NOT renew this bound; hidden or sleeping apps resume checks on their next lifecycle turn.
 
 #### Scenario: Restart with every section saved collapsed
 - **WHEN** ordinary or coordinator Git starts without session PR facts and every repository is saved collapsed
@@ -2686,8 +2687,19 @@ Shown enabled Git SHALL complete bounded initial repository discovery and first 
 
 #### Scenario: Quiet or failed first read
 - **WHEN** initial work is deferred, superseded, fails, or loses its task before producing authoritative content
-- **THEN** the panel retains Loading only with active work or a scheduled eligible retry, otherwise exposes existing actionable recovery feedback
+- **THEN** Loading requires active work or a scheduled eligible retry and terminal failures expose existing actionable recovery feedback
+- **AND** coordinator Loading ends at the no-progress bound even when a read remains pending or retries remain scheduled
 - **AND** hidden, disabled, offline or unverified contexts do not gain read authority from bootstrap
+
+#### Scenario: No read can be admitted
+- **WHEN** a shown coordinator has unresolved first inventory but no eligible admission or continuation
+- **THEN** it leaves Loading for the existing applicable failure feedback by the bound instead of waiting for a user event
+- **AND** Refresh remains usable and a later eligible successful read replaces feedback with coherent rows or authoritative empty content
+
+#### Scenario: A dispatched read never settles
+- **WHEN** a coordinator read or its native task never delivers completion or JavaScript cleanup
+- **THEN** the panel ends Loading by the bound and retires only obsolete logical demand, not the native execution reservation
+- **AND** late replies cannot overwrite a replacement or restore authority after a scope, machine, owner/home or enable-generation change
 
 ### Requirement: Git refresh remains usable during work
 Git Refresh SHALL remain enabled at normal contrast during background reads. Manual activation SHALL demand real fresh reads with at most one latest replacement and reuse the shared Usage Refresh rotation, disabled treatment and short feedback timer. The timer SHALL restore clickability even if the read is abandoned. Shared execution admission and authority guards SHALL remain; other panels SHALL remain unchanged.
@@ -2913,3 +2925,21 @@ Agents SHALL offer Collapse all or Expand all as the first menu row above Group 
 - **THEN** the newer chosen default and exceptions remain in force instead of flipping back
 - **AND** genuinely newer cross-view saves, including a return to a previous value, reconcile normally
 - **AND** refused persistence retains the current in-memory choice without a new message or rewriting unrelated settings
+
+### Requirement: Coordinator upgrade view state preserves first-load progress
+Coordinator Git SHALL restore client-local scope and disclosure without treating saved preferences as loaded inventory or fresh authority. Absent scope SHALL mean tasks; explicit tasks or all SHALL retain their choice. Pre-scope saved folds SHALL migrate as expanded-default exceptions without rewriting rollback data. All valid scope/fold combinations SHALL finish cold loading locally and on ready remote machines under the same bounded-loading contract.
+
+#### Scenario: Upgrade from pre-scope persistence
+- **WHEN** a coordinator starts from the actual persisted disclosure record produced before PR 138, with no scope record, either no folds or individual saved folds, and several linked repositories
+- **THEN** its default task inventory is read and published before remembered folds gate later refreshes
+- **AND** all represented repositories with qualifying PRs appear as rows or real folded headers, not endless Loading or a false empty tab
+
+#### Scenario: Saved new-format combinations
+- **WHEN** a coordinator restarts with absent, tasks or all scope and expanded, Collapse all or individual fold exceptions
+- **THEN** the chosen scope and folds survive while first reads make progress for Open and Closed
+- **AND** scope switching, refresh and repository expansion retain the existing bounded pagination, quiet initialized folds and independently verified worker authority
+
+#### Scenario: Remote and local identity isolation
+- **WHEN** equivalent saved state is opened for a local coordinator or a ready pc2 coordinator with several task-linked repositories
+- **THEN** reads and publications match that exact source identity without depending on its owner's shell working directory
+- **AND** remote failures never substitute local reads, rows or action authority

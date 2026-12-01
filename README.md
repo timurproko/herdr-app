@@ -364,7 +364,16 @@ Transient GitHub server/network failures retry silently with jittered exponentia
 backoff (2 seconds up to 60 seconds), honoring Retry-After and quota reset deadlines.
 The same policy covers pages, targeted PRs, counts, checks, discovery and footer
 association; uncertainty never clears known rows, pagination or the selected pin.
-Cold first reads stay Loading. After five continuous minutes of server/network
+Cold first reads normally stay Loading. Coordinators instead leave Loading after
+60 seconds without authoritative progress, including blocked verification/admission
+or an abandoned native read, and show existing recovery feedback with any known rows.
+Confirmed coordinator rate limits show the existing rate-limit notice immediately,
+not Loading for the cooldown, while successfully loaded siblings remain visible.
+Successful read stages extend only their active operation, not a failed retry's
+cold budget, so healthy paginated/detail reads may take more than a minute. Safety
+read expiry also retires its scheduler/request lease for automatic recovery; unknown
+historical inventory stays failure feedback, never a false empty tab. Server retry
+deadlines and native execution reservations remain authoritative. After five continuous minutes of server/network
 failure, at most one neutral “GitHub is not responding. Retrying.” line may appear
 without replacing content. Quota waits and local footer failures never claim an
 outage. Raw failed stderr/request IDs stay in the private customization debug log,
@@ -750,8 +759,9 @@ including an explicitly linked older PR; expanded lists retain their depth and
 renewed cursors. Hidden Closed pages are not reread; known final rows use a session
 cache. Repository batching and shared in-flight facts reduce each event's reads.
 Event, window and enrollment scheduling retain main behavior: no two-second
-window, inactive pause/catch-up or deferred enrollment retry. Rate refusals stay
-quiet with retained rows/counts or cold Loading, shared cooldown and manual retry.
+window, inactive pause/catch-up or deferred enrollment retry. Rate refusals retain
+rows/counts, shared cooldown and manual retry. Coordinator views expose the existing
+rate-limit notice instead of retaining cold Loading; ordinary views stay quiet.
 See the [measured request budget and final-cache limits](docs/GIT-REQUEST-BUDGET.md).
 Main's in-flight coalescing and reconnect/open catch-up remain; stale replies
 cannot update another machine/repository. Hiding Git or

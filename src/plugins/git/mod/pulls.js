@@ -14,6 +14,8 @@ process.exitCode=r.status??1;`;
 // Session memory only: never publish credentials, PR inventories or promises to
 // persisted shared state. Both ordinary and coordinator readers use this boundary.
 const readers = new WeakMap(), responsePayloads=new WeakMap();
+function readProgress(options) {if(options.onProgress&&(!options.current||options.current()))options.onProgress();}
+function subscribeProgress(job,options) {if(options.onProgress)job.progressObservers?.set(options.onProgress,()=>readProgress(options));}
 // Multiple policies inspect one reply; parse it once, never keep it alive in a
 // durable/shared cache or repeatedly decode a large successful GraphQL body.
 function responsePayload(result) {
@@ -183,7 +185,7 @@ export class GitReads {
       && (!options.manual.recovery || this.manualCurrent(options.manual,options));
     if(bypass && !options.local)options.manual.remaining--; // An earlier healthy click is not a future bypass credit.
     if(this.pending.has(id)) {
-      const job=this.pending.get(id);job.consumers.push(options.current??(()=>true));return job;
+      const job=this.pending.get(id);job.consumers.push(options.current??(()=>true));return job.then(result=>{if(acceptedRead(result,options))readProgress(options);return result;});
     }
     const consumers=[options.current??(()=>true)],current=()=>consumers.some(consumer=>consumer());
     const diagnostic=this.beginDiagnostic(key,repository,options);
@@ -226,7 +228,7 @@ export class GitReads {
     })();
     job.consumers=consumers;job.scope=scope;this.pending.set(id,job);if(scope)this.tails.set(scope,job);
     try{const result=await job;
-      const accepted=acceptedRead(result,options);
+      const accepted=acceptedRead(result,options);if(accepted)readProgress(options);
       if(!options.local && manualCurrent() && !accepted)recovery.failed=true;
       this.recordDiagnostic(diagnostic,accepted?'success':'failure');return result;}
     catch(error){
@@ -263,7 +265,7 @@ export function rateRefusal(result) {
 }
 export function repositoryRead(exec, args, repository, options = {}) {
   if(args[0]==='api' && (typeof repository!=='string' || repository.trim()!==repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split('/').some(p=>p==='.'||p==='..')))throw Error('Invalid GitHub repository');
-  const {current,manual,credentialScope,skipList,generation,fresh,acceptResult,...transport}=options;
+  const {current,manual,credentialScope,skipList,generation,fresh,acceptResult,onProgress,...transport}=options;
   return gitReads(exec).read(args,repository,options,active=>{
     const native={...transport,read:true,current:active,coalesce:!fresh};
     if(args[0]!=='api')return exec('gh',args,native);
@@ -359,13 +361,19 @@ export class ChecksFallback {
     for(const repo of state.repositories) {
       const job=this.jobs.get(repo.name);
       if(!job || job.running || job.due>this.now())continue;
-      const current=()=>this.jobs.get(repo.name)===job && this.eligible()?.scope===job.scope
+      const lease=job.lease={};
+      const current=()=>this.jobs.get(repo.name)===job && job.lease===lease && this.eligible()?.scope===job.scope
         && this.eligible()?.repositories.some(r=>r.name===repo.name && r.rows.length);
       if(!current())continue;
       job.running=true;
       let result;
-      try {result=await this.read(repo,cx,current);}catch {result={failed:true};}
+      const retire=(view=cx)=>{
+        if(this.jobs.get(repo.name)!==job||job.lease!==lease)return;
+        job.lease=null;job.running=false;job.due=Math.max(this.now()+READ_RECHECK_INTERVAL,this.cooldowns.get(repo.name)??0,this.cooldownUntil??0);this.arm(view);
+      };
+      try {result=await this.read(repo,cx,current,retire);}catch {result={failed:true};}
       if(this.jobs.get(repo.name)!==job)continue;
+      if(job.lease!==lease)return; // Late cleanup cannot retire a replacement flight.
       job.running=false;
       if(result?.busy)job.due=this.now()+1000;
       else if(result?.failed) {
@@ -520,7 +528,9 @@ export async function completePulls(exec,values,repository,options={}) {
 }
 export async function readPullPage(exec,state,repository,after=null,options={}) {
   const session=gitReads(exec),key=JSON.stringify([session.route(options),repository.toLowerCase()]);
-  const consumers=[options.current??(()=>true)],shared={...options,generation:++session.generation,current:()=>consumers.some(current=>current())};
+  const consumers=[options.current??(()=>true)],progressObservers=new Map();
+  if(options.onProgress)progressObservers.set(options.onProgress,()=>readProgress(options));
+  const shared={...options,generation:++session.generation,current:()=>consumers.some(current=>current()),onProgress:()=>{for(const observer of progressObservers.values())observer();}};
   const job=(async()=>{
     const page=parsePullPage(successful(await repositoryRead(exec,pullListArgs(state,repository,after),repository,shared)));
     if(state==='closed') {
@@ -529,7 +539,7 @@ export async function readPullPage(exec,state,repository,after=null,options={}) 
     } else page.rows=await completePulls(exec,page.pulls,repository,shared);
     return page;
   })();
-  job.consumers=consumers;session.lists.set(key,job);
+  job.consumers=consumers;job.progressObservers=progressObservers;session.lists.set(key,job);
   try{return await job;}finally{if(session.lists.get(key)===job)session.lists.delete(key);}
 }
 export function targetPullArgs(numbers,repository) {
@@ -561,15 +571,17 @@ export async function readTargetPulls(exec,numbers,repository,options={}) {
   const pendingList=options.skipList||options.fresh?null:session.lists.get(JSON.stringify([session.route(options),repository.toLowerCase()]));
   const list=live(pendingList)?pendingList:null;
   let covered=new Set();
-  if(list) {list.consumers?.push(options.current??(()=>true));const page=await list;covered=new Set(page.rows.map(pr=>pr.number));}
+  if(list) {list.consumers?.push(options.current??(()=>true));subscribeProgress(list,options);const page=await list;covered=new Set(page.rows.map(pr=>pr.number));}
   for(const number of numbers) {
     const key=factKey(session,repository,number,options),known=session.facts.get(key);
     if(known && !options.fresh && (finalPull(known)||covered.has(number)))result.set(number,{row:known});
-    else if(!options.fresh && live(session.targets.get(key))) {const pending=session.targets.get(key);pending.consumers?.push(options.current??(()=>true));waiting.push([number,pending]);}
+    else if(!options.fresh && live(session.targets.get(key))) {const pending=session.targets.get(key);pending.consumers?.push(options.current??(()=>true));subscribeProgress(pending,options);waiting.push([number,pending]);}
     else fresh.push(number);
   }
   for(let at=0;at<fresh.length;at+=20) {
-    const batch=fresh.slice(at,at+20),consumers=[options.current??(()=>true)],shared={...options,generation:++session.generation,current:()=>consumers.some(current=>current())};
+    const batch=fresh.slice(at,at+20),consumers=[options.current??(()=>true)],progressObservers=new Map();
+    if(options.onProgress)progressObservers.set(options.onProgress,()=>readProgress(options));
+    const shared={...options,generation:++session.generation,current:()=>consumers.some(current=>current()),onProgress:()=>{for(const observer of progressObservers.values())observer();}};
     const job=(async()=>{
       const result=await repositoryRead(exec,targetPullArgs(batch,repository),repository,{...shared,acceptResult:reply=>Boolean(partialTargetReply(reply,batch))});
       const response=partialTargetReply(result,batch)?responsePayload(result):JSON.parse(pullPayload(successful(result)));
@@ -598,7 +610,7 @@ export async function readTargetPulls(exec,numbers,repository,options={}) {
       return new Map(batch.map(number=>[number,errors.has(number)?{error:errors.get(number)}:{row:rows.find(row=>row.number===number)}]));
     })();
     for(const number of batch) {
-      const key=factKey(session,repository,number,options),value=job.then(rows=>rows.get(number));value.consumers=consumers;session.targets.set(key,value);waiting.push([number,value]);
+      const key=factKey(session,repository,number,options),value=job.then(rows=>rows.get(number));value.consumers=consumers;value.progressObservers=progressObservers;session.targets.set(key,value);waiting.push([number,value]);
       // Install a rejection handler immediately, including when an earlier chunk fails.
       value.catch(()=>{}).finally(()=>{if(session.targets.get(key)===value)session.targets.delete(key);});
     }
@@ -706,8 +718,10 @@ export const MANAGED_STAGES = Object.freeze([
   {key:'review-approved', stage:'approved', name:'Approved', previousNames:[]},
 ]);
 export function pullStage(labels) {
-  const names=new Set((labels??[]).map(label=>label.name));
-  return MANAGED_STAGES.find(role=>[role.name,...role.previousNames].some(name=>names.has(name)||names.has(`🤖 ${name}`)))?.stage??null;
+  // Normalize only for matching; stageLabels owns captions and raw labels stay intact.
+  const names=new Set((labels??[]).filter(label=>typeof label?.name==='string')
+    .map(label=>label.name.trim().replace(/^🤖\s*/u,'').toLowerCase()));
+  return MANAGED_STAGES.find(role=>[role.name,...role.previousNames].some(name=>names.has(name.toLowerCase())))?.stage??null;
 }
 
 // Presentation-only aliases: never rename assigned GitHub labels or fetch a manifest.

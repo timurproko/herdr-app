@@ -23,8 +23,10 @@ for(const machine of [null,'pc2'])for(const full of [false,true]) {
  const all=[{terminal:q('t1'),tab:q('c'),pane:q('cp')},{terminal:q('t2'),tab:q('a'),pane:q('ap')},{terminal:q('t3'),tab:q('b'),pane:q('bp')}];
  const worker=(n,task,state='live')=>({address:q(`t${n}`),state,labels:{'crew.task':task,'crew.home':'home','herdr.space':'fm-crew-home','crew.space.version':'1','crew.space.mode':'combined','crew.space.project':'fixture'}});
  const list=[{address:q('t1'),state:'live',labels:{'custom.crew.home':'1'}},worker(2,'active'),worker(3,'reported-live'),worker(4,'reported-ended','finished')];
- const jobs=[],reads=[],focus=[];
- const cx={spawn(fn){jobs.push(Promise.resolve().then(()=>fn(cx)));},notify(){},timer:{after(_ms,fn){jobs.push(Promise.resolve().then(fn));}}};
+ const jobs=[],reads=[],focus=[],timers=[];
+ // A delayed native timer is not an immediate microtask. Zero-delay provider
+ // yields still run, and every callback receives the real view context.
+ const cx={spawn(fn){jobs.push(Promise.resolve().then(()=>fn(cx)));},notify(){},timer:{after(ms,fn){if(ms===0)jobs.push(Promise.resolve().then(()=>fn(cx)));else timers.push({ms,fn});}}};
  const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
  const host={shared:k=>state[k],setShared:(k,v)=>state[k]=plain(v),spaces:()=>groups,panes:()=>all,terminals:()=>list,machines:()=>[{name:machine,layout:'ready'}],checking:()=>false,run:(...args)=>focus.push(args),exec:legacyTargetResponses(async(command,args)=>{
   assert.equal(command,'gh');assert.equal(args[0],'pr');const number=Number(args[2]);reads.push(number);

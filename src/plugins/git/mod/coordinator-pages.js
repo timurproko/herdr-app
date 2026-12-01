@@ -30,15 +30,16 @@ export class CoordinatorPages extends AggregatePulls {
     const generation=JSON.stringify([this.presentationEpoch(),context?.presentationGeneration??this.providerGeneration??0]);
     if(this.presentationGeneration!==generation){this.presentations.clear();this.stagePresentations.clear();}
     if(context?.scope!==previous?.scope || this.presentationGeneration!==generation) {
+      this.retireSafety(cx,new Set([this.fallbackBusy]),false);
       if(previous && this.presentationGeneration===generation)this.rememberPresentation();
-      this.serial++;this.pending.clear();this.pages.clear();this.entries.clear();this.frozen.clear();this.presentedViews.clear();this.published=null;this.factOrder.reset();this.fallbackBusy=false;
+      this.serial++;this.pending.clear();this.pages.clear();this.entries.clear();this.frozen.clear();this.presentedViews.clear();this.published=null;this.factOrder.reset();this.fallbackBusy=false;gitReads(exec).retireObsolete();
       this.contextSince=Date.now();this.readWake=null;this.readRevision=(this.readRevision??0)+1;
       const saved=context&&this.presentations.get(context.scope);
       if(saved){this.presentedViews=new Map(saved.presentedViews??[]);this.pages=new Map(saved.pages.map(([repo,pages])=>[repo,{...pages,open:{...pages.open,dirty:true},closed:{...pages.closed,dirty:true}}]));this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link,targets:[...e.link.targets]}}]));this.published=saved.published?new Map(saved.published):null;}
     }
     this.presentationGeneration=generation;this.providerGeneration=context?.presentationGeneration??this.providerGeneration;this.context=context?{...context}:null;
     if(!context){if(!sidebarPanelEnabled('changes'))this.stop();return false;}
-    if(context.stale)return true;
+    if(context.stale){this.retireSafety(cx,new Set([this.fallbackBusy]),false);return true;}
     const links=new Map(),repositories=new Set();
     for(const source of context.links){const link=taskPullLink(source.url);if(!link)continue;repositories.add(link.repo);const value=links.get(link.key)??{...link,targets:[]};value.targets.push({...source,historical:source.historical===true});links.set(link.key,value);}
     if(this.seed?.context?.scope===context.scope && (this.seed.context.machine??null)===(context.machine??null)
@@ -62,6 +63,17 @@ export class CoordinatorPages extends AggregatePulls {
     }
     return true;
   }
+  interruptLoading(cx,cold,tokens) {
+    for(const [repo,record]of this.pages){
+      const token=this.pending.get(repo),page=record[token?.state??this.view()];
+      if(!(cold&&page.keys===null) && !tokens.has(token))continue;
+      if(token)token.retired=true;this.pending.delete(repo);page.dirty=false;
+      page.error={kind:'read',inventory:page.keys===null,message:'Pull request read interrupted; refresh to retry'};
+      page.retryAt=Math.max(Date.now(),page.deferred?.retryAt??Date.now()+READ_RECHECK_INTERVAL);
+      retryRead(this,cx,{quiet:true,retryAt:page.retryAt},next=>this.pump(next));
+    }
+    this.retireSafety(cx,tokens);
+  }
   rememberPresentation() {
     if(!this.context)return;
     this.presentations.set(this.context.scope,{scope:this.context.scope,parent:this.context.parent,machine:this.context.machine,providerGeneration:this.context.presentationGeneration??0,
@@ -74,21 +86,24 @@ export class CoordinatorPages extends AggregatePulls {
   repositories(snapshot){return repositorySpaceOrder([...this.pages.keys()].sort(),this.context,this.entries.values(),snapshot?.groups??spaces());}
   get dirty(){return [...this.pages].some(([repo,p])=>this.readToken(repo)!==null&&p[this.view()].dirty);}
   get busy(){return this.pending.size>0||Boolean(this.fallbackBusy);}
+  get publicationDirty(){return [...this.pages].some(([repo,p])=>{const page=p[this.view()];return this.readToken(repo)!==null&&page.dirty&&!(page.deferred?.kind==='rate'&&page.deferred.retryAt>Date.now());});}
+  get loadingFailed(){return super.loadingFailed||[...this.pages.values()].some(p=>p[this.view()].error?.inventory);}
   get returningLive(){return false;}
   // An Open publication does not establish an unread Closed presentation.
   get hasPresentation(){const ready=this.presentedViews.get(this.view());return ready==='rows'||ready==='header'&&!this.waiting||!this.publicationPending&&!this.waiting;}
   foldedHeader(repo,state){const page=this.pages.get(repo)?.[state];return page?.keys===null&&page.count>0&&this.readToken(repo)===null;}
-  get waiting(){return [...this.pages].some(([repo,p])=>this.readToken(repo)!==null&&p[this.view()].keys===null&&!p[this.view()].error);}
+  get waiting(){return [...this.pages].some(([repo,p])=>this.readToken(repo)!==null&&p[this.view()].keys===null&&!p[this.view()].error&&p[this.view()].deferred?.kind!=='rate');}
   // The selected tab is known empty only when every repository's total is 0.
   get deferredUnknown(){return [...this.pages.values()].some(p=>p[this.view()].keys===null&&p[this.view()].count!==0);}
   get countsLoading(){return [...this.pages.values()].some(p=>p[this.view()].count===null);}
+  get blockedLoading(){return [...this.pages].some(([repo,p])=>{const page=p[this.view()];return this.readToken(repo)===null&&page.keys===null&&page.count===null&&!page.error&&page.deferred?.kind!=='rate';});}
   loading(repo){const page=this.pages.get(repo)?.[this.view()];return Boolean(page&&page.count===null&&this.readToken(repo)!==null);}
   sectionCount(repo,state){const page=this.pages.get(repo)?.[state];return page?.count??this.pageKeys(repo,state).filter(key=>{const pr=this.entries.get(key)?.pr;return pr&&stateOf(pr)===state;}).length;}
   // A read page owns its keys. An unread page shows R's retained facts in that
   // tab (seeded task rows or last-good rows) until R's own read replaces them.
   pageKeys(repo,state){const keys=this.pages.get(repo)?.[state]?.keys;return keys??[...this.entries].filter(([,e])=>e.pr&&e.link.repo===repo&&stateOf(e.pr)===state).map(([key])=>key);}
   counts(){return Object.fromEntries(states.map(state=>[state,[...this.pages.values()].every(p=>p[state].count!==null)?[...this.pages.values()].reduce((sum,p)=>sum+p[state].count,0):null]));}
-  readNotice(repo,state){const page=this.pages.get(repo)?.[state];return page?.error?.message??(page?.deferred?readOutage({...page.deferred,since:Math.max(page.deferred.since,this.contextSince??0)}):null);}
+  readNotice(repo,state){const page=this.pages.get(repo)?.[state];return page?.error?.message??(page?.deferred?.kind==='rate'?'Could not read pull requests: GitHub rate limit exceeded':page?.deferred?readOutage({...page.deferred,since:Math.max(page.deferred.since,this.contextSince??0)}):null)??super.readNotice(repo,state);}
   sectionEntries(){
     const entries=new Map();
     // Updating a Map's existing value does not update its insertion order.
@@ -117,7 +132,7 @@ export class CoordinatorPages extends AggregatePulls {
   reconcileDisclosure(){
     for(const [repo,token]of this.pending)if(!this.pages.has(repo)||this.readToken(repo)===null){token.retired=true;this.pending.delete(repo);}
     for(const [repo,record]of this.pages){const folded=this.readToken(repo)===null;if(record.folded&&!folded)record[this.view()].dirty=true;record.folded=folded;}
-    if(this.fallbackBusy?.repository&&this.readToken(this.fallbackBusy.repository)===null)this.fallbackBusy=false;
+    if(this.fallbackBusy?.repository&&this.readToken(this.fallbackBusy.repository)===null)this.retireSafety(undefined,new Set([this.fallbackBusy]),false);
   }
   invalidate(repo=null){for(const [name,p]of this.pages)if(!repo||name===repo.toLowerCase())for(const state of states)p[state].dirty=true;}
   refresh(cx){for(const p of this.pages.values()){p[this.view()].depth=1;p[this.view()].append=false;}super.refresh(cx);}
@@ -142,7 +157,7 @@ export class CoordinatorPages extends AggregatePulls {
       const due=page.retryAt??page.deferred?.retryAt;
       if(due>Date.now()&&!gitReads(exec).manualCurrent(manual)){if(this.readToken(repo)!==null)retryRead(this,cx,{quiet:true,retryAt:due},next=>this.pump(next));continue;}
       if(!page.dirty||this.pending.has(repo)||this.readToken(repo)===null||this.pending.size>=3||this.fallbackBusy)continue;
-      const token={state,probe:this.foldedProbe(repo)},admission=this.readToken(repo,true),append=page.append===true,depth=append?1:page.depth;
+      const token={state,startedAt:Date.now(),probe:this.foldedProbe(repo)},admission=this.readToken(repo,true),append=page.append===true,depth=append?1:page.depth;
       page.dirty=false;this.pending.set(repo,token);
       const current=()=>!token.retired&&this.serial===serial&&this.readRevision===revision&&this.pending.get(repo)===token&&this.pages.get(repo)===record&&this.shown()&&this.online()&&this.view()===state
         &&this.readToken(repo,true)===admission&&admission!==null&&this.presentationGeneration===JSON.stringify([this.presentationEpoch(),generation])
@@ -152,7 +167,7 @@ export class CoordinatorPages extends AggregatePulls {
           await Promise.resolve();if(!current())return;view.notify();
           let cursor=append?page.cursor:null,rows=[],last;
           for(let index=0;index<depth;index++){
-            last=await readPullPage(exec,state,repo,cursor,{on:this.context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh)});
+            last=await readPullPage(exec,state,repo,cursor,{on:this.context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
             if(!current())return;rows.push(...last.rows);cursor=last.cursor;if(!last.hasMore)break;
           }
           if(!current())return;
@@ -160,7 +175,7 @@ export class CoordinatorPages extends AggregatePulls {
           for(const row of rows){const key=`${repo}#${row.number}`,link=this.links.get(key)??{repo,key,number:row.number,targets:[]};keys.push(key);this.entries.set(key,{link,pr:{...row,repo,key},knownState:stateOf(row)});}
           page.keys=[...new Set([...(append?page.keys??[]:[]),...keys])];page.cursor=last.cursor;page.hasMore=last.hasMore;page.append=false;if(append)page.depth++;
           if(last.counts)for(const s of states)record[s].count=last.counts[s];else page.count=last.total;
-          page.error=null;page.deferred=null;page.retryAt=null;token.succeeded=true;
+          page.error=null;page.deferred=null;page.retryAt=null;token.succeeded=true;this.progressRevision=(this.progressRevision??0)+1;
           // Bound R's facts to R's read lists; a sibling's read never prunes R,
           // and facts of R's unread tab stay retained until that tab is read.
           for(const [key,e]of this.entries)if(e.link.repo===repo){const list=e.pr?record[stateOf(e.pr)].keys:null;if(!e.pr||list&&!list.includes(key))this.entries.delete(key);}
@@ -173,11 +188,11 @@ export class CoordinatorPages extends AggregatePulls {
         } finally {
           if(this.pending.get(repo)===token){const live=current();if(!live)page.dirty=true;this.pending.delete(repo);if(live&&token.succeeded)record.initialized=true;}
           if(this.serial===serial&&this.shown())this.pump(view);
-          this.rememberCounts();view.notify();
+          this.rememberCounts();this.syncLoading(view);view.notify();
         }
       });
     }
     if(!this.pending.size&&!this.dirty){gitReads(exec).finishManual(this.manualRead);this.manualRead=null;}
-    this.rememberCounts();
+    this.rememberCounts();this.syncLoading(cx);
   }
 }
