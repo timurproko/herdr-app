@@ -1077,12 +1077,12 @@ export function pluginPage(owner, t, page) {
           .child(div().child(option.label));
         const optionRow=(account,option)=>h_flex().w_full().min_w(0).gap(U.gap).items_center()
           .child(check(account,option).flex_1().min_w(0))
-          .when(typeof option.trailing==='string',e=>e.child(h_flex().flex_none().gap(U.gap).items_center()
-            .child(div().w(KIT.badge).flex_none().text_right().text_size(U.meta).text_color(t.muted).child(option.trailing))
-            .child(chevronSlot(t,'down').invisible())));
+          .child(h_flex().flex_none().gap(U.gap).items_center()
+            .child(div().w(KIT.badge).flex_none().text_size(U.meta).text_color(t.muted).child(option.trailing??''))
+            .child(chevronSlot(t,'down').invisible()));
         const count=new Set(group.groups.flatMap(account=>account.options)
           .filter(option=>selected.includes(option.key)).map(option=>option.key)).size;
-        const summary=div().w_full().text_right().text_size(U.meta).text_color(t.muted).child(`${count} selected`);
+        const summary=div().w_full().text_size(U.meta).text_color(t.muted).child(`${count} selected`);
         return disclosure(state,t,groupId,group.label,{keyboard:true,summary,
           label:`${group.label}, ${open?'expanded. Collapse':'collapsed. Expand'}`,
           canToggle:()=>Boolean(liveGroup())&&(state.pluginOpen[groupId]===true)===open},
