@@ -512,6 +512,12 @@ menu are removed. **Code... / Pull requests... / Actions...** shortcuts are gone
 from this panel, not relocated; individual PR **Open... / Copy path** menus remain.
 Verification diagnostics stay on the existing activity indicator, never a Stale label.
 
+Spaces, Agents and Git use one shared **…** menu pattern: below the icon,
+right-aligned, flipping above near the bottom edge. Click the same icon again,
+click outside, press Escape or choose a row to close it and return focus to the
+icon. Spaces icon choices now close after each selection too. Rows, icon slots,
+section headings and check marks match across all three menus.
+
 Agents' **…** menu starts with **Collapse all / Expand all** when groups are
 shown, above **Group agents by**. It applies once to all groups, including Pinned;
 individual group rows remain independent afterward. The default and exceptions

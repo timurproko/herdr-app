@@ -49,6 +49,8 @@ put('mods/custom-changes/plugins.js',`export * from './native-plugins.js';import
 let source=baseline?execFileSync('git',['show',baseline+':src/plugins/git/mod/main.js'],{encoding:'utf8'}):fs.readFileSync(path.join(home,'mods/custom-changes/main.js'),'utf8');
 // Add observation only, never a click handler or alternate open-state owner.
 source=source.replace(".accessibility_label('Git options').tab_index(0)",".accessibility_label('Git options').tab_index(0).on_mouse_move(event=>host.setShared('fixture.trigger',event.bounds))");
+if(!baseline){const kitPath=path.join(home,'mods/custom-changes/panel-kit.js');const kit=fs.readFileSync(kitPath,'utf8');
+  put('mods/custom-changes/panel-kit.js',"import {setShared as observe} from './native-host.js';\n"+kit.replace('state[`${property}Bounds`]=event.bounds;',"state[`${property}Bounds`]=event.bounds;observe('fixture.trigger',event.bounds);"));}
 put('mods/custom-changes/changes-view.js',source);
 put('mods/custom-changes/main.js',`import Changes from './changes-view.js';import {state} from './fixture.js';import {readTextFile,setShared} from './host.js';
 export default class Fixture extends Changes{

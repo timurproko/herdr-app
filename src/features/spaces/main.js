@@ -7,8 +7,9 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { U, trailingInset, sidebarCompactItem, slot, itemHover, interactionFill, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, menuSurface, menuHeading, menuRow, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME } from "./ui.js";
+import { U, trailingInset, sidebarCompactItem, slot, itemHover, interactionFill, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME } from "./ui.js";
 import { spaceTitle } from './space-title.js';
+import { optionsPopover } from './panel-kit.js';
 import { sidebarScroll } from './sidebar-scroll.js';
 import { requestSpaceStart } from './space-actions.js';
 import { startTabArrivals, tabArrivalMotion } from './tab-arrival.js';
@@ -18,7 +19,7 @@ import { displaySpace, spaceDirectory } from './directory.js';
 import { reconcileSpaceColors } from './space-color-state.js';
 import { pluginEvent, pluginSpaceTags, pluginWorkspaceLinks, pluginMenuItems } from './plugins.js';
 import { projectLinkedRows, captureSpaceBlock, blockTarget, planBlockDrop, SpaceBlockCommit, spaceBlockKey, spaceDisclosureKey, restoreSpaceFold } from './workspace-links.js';
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, props, watchFolder, window, layout, settings, notify } from "./host.js";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, settings, notify } from "./host.js";
 
 // What the sidebar shows, chosen in the Spaces header's ⋯ menu. Kept in shared state like the
 // Agents sort; everything is shown until it is switched off.
@@ -62,7 +63,8 @@ export function tone(t, status) {
 
 export default class Spaces extends View {
   init(_props, cx) {
-    if (props()?.optionsMenu) return; // the ⋯ popup: no sidebar work
+    this.optionsFocus = cx.focus_handle();
+    this.optionsTriggerFocus = cx.focus_handle();
     pluginEvent('spaces.refresh', { owner: this, cx }); // e.g. A1 colors follows space colors
     pluginEvent('workspace.settings.refresh', { owner: this, cx });
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
@@ -602,30 +604,25 @@ export default class Spaces extends View {
         .when(this.tabArrival?.spaceId === w.id, el => tabArrivalMotion(this, el)));
   }
 
-  // The ⋯ popup: a tick per thing the sidebar can show; it stays open so several can change.
+  // Icon visibility stays feature-owned; the shared options Popover owns dismissal.
   options() {
     return [...SPACE_OPTIONS.map(o=>({...o,icon:`mods/custom-workspace-chrome/${o.icon}.svg`,checked:shows(o.key),
       run:cx=>{setShared(o.key,!shows(o.key));cx?.notify();}})),...pluginMenuItems('spaces.icons')];
   }
-  optionsMenu(t) {
-    return menuSurface(t, v_flex()).id("spaces-options-menu").w_full()
-      .child(menuHeading(t, "Show icons").px(8).pt(4).pb(6))
-      .children(this.options().map(o => menuRow(t, { id: `spaces-option-${o.key??o.id}`, icon: o.icon, label: o.label,
-        trailing: o.checked ? svg("mods/custom-workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground) : null,
-        onClick: (_e, cx) => o.run(cx) }).text_color(t.foreground)));
+  optionRows() {
+    return this.options().map((o,index)=>({...o,id:o.key??o.id,selected:o.checked,available:o.enabled!==false,
+      ...(index===0?{heading:'Show icons'}:{})}));
   }
   optionsButton(t) {
-    return this.drag.control(div().id("spaces-options").size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).text_color(t.dim)
-      .role("button").accessibility_label("Spaces options"),
-      {hover: s => s.bg(interactionFill(t)).text_color(t.foreground), tooltip: "Show icons"})
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click(this.drag.guard((_e, cx) => { cx?.stop_propagation(); openOverlay({ mod: "custom-spaces", kind: "popup", frame: "none", width: 200, height: 40 + this.options().length * (U.row + 2) + 8, props: { optionsMenu: true } }); }))
-      .child(svg("mods/custom-workspace-chrome/more.svg").size(14));
+    const rows=this.optionRows(),key=()=>JSON.stringify(this.optionRows().map(o=>[o.id,o.selected,o.available]));
+    return optionsPopover(t,{id:'spaces-options',triggerId:'spaces-options',label:'Spaces options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,
+      state:this,property:'iconOptions',key:key(),currentKey:key,rows,zoom:settings().zoom,
+      canOpen:()=>!this.drag.active && !this.rename && !(Date.now()<this.drag.suppressClickUntil),
+      onChoose:(item,cx)=>item.run(cx)});
   }
 
   render(cx) {
     const t = theme();
-    if (props()?.optionsMenu) return this.optionsMenu(t);
     syncSpaceRename(this, cx);
     const collapsed = narrow();
     const sp = spaces();

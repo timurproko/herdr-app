@@ -5,12 +5,12 @@ import {element,svg,nodes,find,words,Popover} from './choice-menu.mjs';
 export {element,svg,nodes,find,words};
 export const t={accent:'#55aaff',background:'#191d28',foreground:'#eeeeee',muted:'#999999',dim:'#666666',raised:'#222222',hover:'#333333',border:'#444444',ansi1:'red',ansi2:'green',ansi3:'yellow',ansi5:'purple'};
 export async function rowHarness({host={},modules={},globals={}}={}) {
-  let zoom=1,agent=false,rendering=false,renderOptions;
-  const panelKit={headerTool:element,contextMenu:element,panelMessage:element,optionsMenu:(...args)=>renderOptions(...args)};
+  let zoom=1,agent=false,rendering=false,renderOptions,renderPopover;
+  const panelKit={headerTool:element,contextMenu:element,panelMessage:element,optionsMenu:(...args)=>renderOptions(...args),optionsPopover:(...args)=>renderPopover(...args)};
   const place={cwd:'/repo',on:null,terminal:'t1'},focus=[];
   const chain=new Proxy({},{get:(_n,key)=>key==='build'?()=>({}):()=>chain});
   const transport=host.exec?((command,args,options)=>{const call=githubInvocation(command,args,options);return host.exec(call.command,call.args,call.options);}):undefined;
-  const {Main,facts,U,AggregatePulls,AgentLinks,optionsMenu}=await loadMod({mod:'custom-changes',globals:{window:{paint_path:(shape,background)=>element().native_path(shape).background(background)},...globals},
+  const {Main,facts,U,AggregatePulls,AgentLinks,optionsMenu,optionsPopover}=await loadMod({mod:'custom-changes',globals:{window:{paint_path:(shape,background)=>element().native_path(shape).background(background)},...globals},
     host:{props:()=>null,settings:()=>({zoom}),theme:()=>t,terminals:()=>[],closeOverlay(){},openOverlay(){},nextCommand(){},run:(...args)=>focus.push(args),
       layout:()=>({id:'panel',children:[{id:'panel-body',active:'changes'}]}),...host,
       ...(transport?{exec:transport}:{})},
@@ -22,8 +22,8 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
       'aggregate.js':{AggregatePulls:class{sync(){return false;}recoverTasks(){}stop(){}}},'coordinator-pages.js':{CoordinatorPages:class{}},'webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'notices.js':{GitNotices:class{sync(){return null;}presentation(){return null;}stop(){}}},
       'enrollment-picker.js':{EnrollmentPicker:class{}},'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},
       'panel-state.js':{changePanel(){}},'settings-dialog.js':{openSettings(){}},'panel-kit.js':panelKit,'real-panel-kit.js':'src/ui/panel-kit.js',...modules},
-    entry:'export {default as Main} from "./main.js"; export * as facts from "./pulls.js"; export {U} from "./ui.js"; export {AggregatePulls} from "./aggregate.js"; export {AgentLinks} from "./agent-links.js"; export {optionsMenu} from "./real-panel-kit.js";'});
-  renderOptions=optionsMenu;
+    entry:'export {default as Main} from "./main.js"; export * as facts from "./pulls.js"; export {U} from "./ui.js"; export {AggregatePulls} from "./aggregate.js"; export {AgentLinks} from "./agent-links.js"; export {optionsMenu,optionsPopover} from "./real-panel-kit.js";'});
+  renderOptions=optionsMenu;renderPopover=optionsPopover;
   const panel=new Main();panel.resetRepository();panel.root='/repo';panel.repo={name:'owner/repo'};panel.context=JSON.stringify(['/repo',null]);panel.view='open';panel.foldedRepositories=new Set();
   panel.agentLinks={related:()=>agent?{key:'agent',address:'t2'}:null};
   panel.aggregate={sync:()=>false,recoverTasks(){},stop(){},context:{scope:'home'},target:()=>agent?{terminal:'t2'}:null,focus:(...args)=>focus.push(args)};

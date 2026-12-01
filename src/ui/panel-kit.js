@@ -75,10 +75,16 @@ export function optionsMenu(t,{id,width=240,focus,rows,index,onKeyDown,onHover,o
 
 // One owner for heading-options presses. Native Popover toggles the pointer;
 // callers capture feature identity and desired actions, never a second click toggle.
-export function optionsPopover(t,{id,triggerId,label,focus,state,property='options',key,currentKey=()=>key,canOpen=()=>true,capture=()=>({}),rows,onChoose,zoom=1}) {
+export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,property='options',key,currentKey=()=>key,canOpen=()=>true,capture=()=>({}),rows,onChoose,zoom=1}) {
   if(state[property]?.key!==key)state[property]=null;
   const opening=state[property];
-  const close=cx=>{state[property]=null;cx.notify();};
+  const close=cx=>{
+    state[property]=null;
+    // Native dismissal restores its own previous focus after this callback.
+    // Return ours on one foreground turn, never a polling/focus loop.
+    if(triggerFocus)cx.timer.after(0,()=>{if(!state[property])triggerFocus.focus();});
+    cx.notify();
+  };
   const choose=(item,cx)=>{
     if(!opening || state[property]!==opening || item.available===false)return;
     close(cx);
@@ -95,9 +101,10 @@ export function optionsPopover(t,{id,triggerId,label,focus,state,property='optio
   };
   const trigger=div().id(triggerId).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
     .text_color(t.dim).cursor_pointer().role('button').accessibility_label(label).tab_index(0)
+    .when(Boolean(triggerFocus),el=>el.track_focus(triggerFocus))
     .hover(s=>s.bg(t.hover).text_color(t.foreground)).focus(s=>s.bg(t.hover))
     .on_mouse_move(event=>{state[`${property}Bounds`]=event.bounds;})
-    .on_mouse_down('left',event=>{state[`${property}Bounds`]=event.bounds;})
+    .on_mouse_down('left',event=>{state[`${property}Bounds`]=event.bounds;triggerFocus?.focus();})
     .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(!state[property])open(true,cx);}})
     .child(svg('mods/custom-workspace-chrome/more.svg').size(U.smallIcon));
   const menu=opening?optionsMenu(t,{id:`${id}-menu`,focus,rows,index:opening.at,onChoose:choose,

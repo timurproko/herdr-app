@@ -9,6 +9,23 @@ and stale callbacks. It shares Git's production disclosure model, without assumi
 machine-qualified group IDs. `git-disclosure-snapshots`, `git-header-disclosure`
 and `agents-grouping` retain their existing targeted regressions. These are
 synthetic production-model/render-tree checks, not native popup evidence.
+The same test inspects shared row/icon/check geometry, absence of a competing
+trigger click handler, keyboard activation, disabled/stale callbacks and the
+one-shot focus return after native dismissal. `spaces-crew-label` exercises the
+real registry's contributed row through the actual shared Popover, retaining
+plugin-disable guards and asserting row-choice dismissal.
+
+Opt-in Windows `tests/features/sidebar-options-native.mjs --run --zoom 1|1.3
+--output <outside>` uses `HERDR_APP_BIN` pointing to the checksum-verified 0.1.18
+release, an isolated App/Core home and synthetic topology/GitHub transport. Real
+Win32 pointer/key events cover all three menus below their icons, same-icon
+close without reopening, outside/Escape close, actual trigger focus return, every
+menu row, both Agents grouping modes, ordinary/coordinator Git and a native
+bottom-edge flip. Receipts include screenshots, hashes and App/Core shutdown.
+Both 100% and 130% pass. No credentials, real terminals, live GitHub or production
+deployment are used. The shared helper adds three fixed trigger builder calls
+(bounds observers and optional focus attachment); the mounted-row budget remains
+unchanged and still rejects extra per-row work.
 
 ## Coordinator pull request scope
 

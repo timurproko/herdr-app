@@ -71,7 +71,8 @@ function duration(ms) {
 export default class Agents extends View {
   init(_props, cx) {
     this.optionsFocus = cx.focus_handle();
-    this.groupFolds = new GroupDisclosure(localStorage, {key:'custom.agents.groups.disclosure'});
+    this.optionsTriggerFocus = cx.focus_handle();
+    this.groupFolds = new GroupDisclosure(globalThis.localStorage, {key:'custom.agents.groups.disclosure'});
     this.folded = new Set();
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
@@ -143,7 +144,7 @@ export default class Agents extends View {
       icon:`mods/custom-workspace-chrome/sections-${collapsed?'expanded':'collapsed'}.svg`,available:true}]:[]),
       ...SORTS.map((s,index)=>({...s,icon:`mods/custom-workspace-chrome/${s.icon}.svg`,available:true,selected:s.id===sort.id,
         ...(index===0?{heading:'Group agents by'}:{})}))];
-    return optionsPopover(t,{id:'agents-options',triggerId:'ag-sort',label:'Agents options',focus:this.optionsFocus,
+    return optionsPopover(t,{id:'agents-options',triggerId:'ag-sort',label:'Agents options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,
       state:this,key:this.groupKey,currentKey:()=>this.groupKey,rows,zoom:settings().zoom,
       capture:()=>({collapsed:!collapsed}),onChoose:(item,cx,opening)=>{
         if(item.id==='disclosure' && this.groupIds.length)folds.setAll(opening.collapsed);
@@ -222,7 +223,7 @@ export default class Agents extends View {
 
   render(cx) {
     const t = theme();
-    this.groupFolds ??= new GroupDisclosure(localStorage, {key:'custom.agents.groups.disclosure'});
+    this.groupFolds ??= new GroupDisclosure(globalThis.localStorage, {key:'custom.agents.groups.disclosure'});
     this.groupFolds.sync();
     const collapsed = narrow();
     const sort = sortOf();

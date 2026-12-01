@@ -77,7 +77,7 @@ await mod.link(name => name === './group-disclosure.js' ? groupDisclosure : name
 }, { context }));
 await mod.evaluate();
 const agents = new mod.namespace.default();
-const cx = { focus_handle:()=>({focus(){}}), timer: { every() {} }, notify() {}, stop_propagation() {} };
+const cx = { focus_handle:()=>({focus(){}}), timer: { every() {}, after:(_ms,fn)=>fn() }, notify() {}, stop_propagation() {} };
 agents.init({}, cx);
 function render() {
   const all = nodes(agents.render(cx));

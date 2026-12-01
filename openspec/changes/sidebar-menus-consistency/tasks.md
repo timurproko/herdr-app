@@ -8,10 +8,10 @@
 
 ## 2. Spaces and Agents share Git's below-icon popover and toggle lifecycle
 
-- [ ] 2.1 Reuse the shared native dropdown and options-menu shell for all three menus, removing competing overlay/click ownership; assert right-aligned below placement, existing flip logic, identical row/icon/heading/check geometry and unchanged Git source identity guards.
-- [ ] 2.2 Cover same-trigger toggle, outside/Escape/row dismissal, trigger focus return, keyboard navigation, disabled/stale callbacks and Spaces built-in/plugin checks in targeted regressions; retain drag and disabled-plugin guards.
-- [ ] 2.3 Extend disposable native proof for Spaces, Agents and ordinary/coordinator Git at 100%/130%; exercise every dismissal and row, normal below placement and near-bottom flip, capture screenshots and stop App/Core in finally with shutdown receipts outside the checkout.
-- [ ] 2.4 Update menu guidance and native test instructions; run the affected menu/identity tests and Spaces icon-contribution regressions, without a full-suite run or live deployment.
+- [x] 2.1 Reuse the shared native dropdown and options-menu shell for all three menus, removing competing overlay/click ownership; assert right-aligned below placement, existing flip logic, identical row/icon/heading/check geometry and unchanged Git source identity guards.
+- [x] 2.2 Cover same-trigger toggle, outside/Escape/row dismissal, trigger focus return, keyboard navigation, disabled/stale callbacks and Spaces built-in/plugin checks in targeted regressions; retain drag and disabled-plugin guards.
+- [x] 2.3 Extend disposable native proof for Spaces, Agents and ordinary/coordinator Git at 100%/130%; exercise every dismissal and row, normal below placement and near-bottom flip, capture screenshots and stop App/Core in finally with shutdown receipts outside the checkout.
+- [x] 2.4 Update menu guidance and native test instructions; run the affected menu/identity tests and Spaces icon-contribution regressions, without a full-suite run or live deployment.
 
 ## 3. Git scope captions are shorter without preference changes
 

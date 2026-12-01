@@ -317,6 +317,7 @@ export default class Changes extends View {
     // Focus outlives render; the host forbids allocating handles in renderAggregate.
     this.enrollmentFocus = cx.focus_handle();
     this.optionsFocus = cx.focus_handle();
+    this.optionsTriggerFocus = cx.focus_handle();
     this.headerHovered = false;
     this.agentLinks = new AgentLinks(() => this.shown(),()=>this.readEpoch());
     let view = null;
@@ -998,13 +999,9 @@ export default class Changes extends View {
 
   disclosureButton(t,f) {
     const key=this.optionsKey(f);
-    if(this.gitOptions?.key!==key)this.gitOptions=null;
-    const opening=this.gitOptions,collapsed=Boolean(this.foldedRepositories?.collapsed);
+    const collapsed=Boolean(this.foldedRepositories?.collapsed);
     const available=!this.disclosureCold(f);
-    const choose=(item,cx)=>{
-      if(!opening || this.gitOptions!==opening)return;
-      this.gitOptions=null;cx.notify();
-      if(!this.shown() || this.optionsKey()!==opening.key)return;
+    const choose=(item,cx,opening)=>{
       if(item.id==='disclosure' && !this.disclosureCold()) {
         // A retained menu callback describes one desired state, not a second
         // inversion of whichever default a later render happens to expose.
@@ -1020,24 +1017,10 @@ export default class Changes extends View {
         {id:'tasks',label:"This agent's pull requests",icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:'Pull requests'},
         {id:'all',label:'All pull requests',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
       ]:[])];
-    const trigger=div().id('git-disclosure').size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
-      .text_color(t.dim).cursor_pointer().role('button').accessibility_label('Git options').tab_index(0)
-      .hover(s=>s.bg(t.hover).text_color(t.foreground)).focus(s=>s.bg(t.hover))
-      .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(!this.gitOptions)this.gitOptions={key,collapsed:!collapsed};cx.notify();}})
-      .child(svg('mods/custom-workspace-chrome/more.svg').size(U.smallIcon));
-    const menu=opening?panelKit.optionsMenu(t,{id:'git-options-menu',focus:this.optionsFocus,rows,index:opening.at,
-      onKeyDown:(event,cx)=>{
-        if(event.key==='escape'){this.gitOptions=null;cx.notify();}
-        else if(event.key==='enter'){const item=rows[opening?.at??0];if(item.available)choose(item,cx);}
-        else if(event.key==='up'||event.key==='down'){if(opening)opening.at=((opening.at??0)+(event.key==='up'?rows.length-1:1))%rows.length;cx.notify();}
-        else return;cx.stop_propagation();
-      },onHover:(index,cx)=>{if(opening){opening.at=index;cx.notify();}},onChoose:choose}):null;
     return div().id('git-options-slot').size(U.control).flex_none().mr(trailingInset(U.control)-trailingInset())
-      .child(dropdown('git-options-popup',trigger,menu,{open:Boolean(opening),focus:this.optionsFocus,align:'right',onOpen:(open,cx)=>{
-        if(!open)this.gitOptions=null;
-        else if(this.shown() && this.optionsKey()===key)this.gitOptions={key,collapsed:!collapsed};
-        cx.notify();
-      }}));
+      .child(panelKit.optionsPopover(t,{id:'git-options',triggerId:'git-disclosure',label:'Git options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,
+        state:this,property:'gitOptions',key,currentKey:()=>this.optionsKey(),canOpen:()=>this.shown(),
+        capture:()=>({collapsed:!collapsed}),rows,onChoose:choose,zoom:settingsOf(f).zoom}));
   }
 
   pullIcon(t, pr) {

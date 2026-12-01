@@ -415,6 +415,7 @@
     "mods/custom-settings/ui.js": "src/ui/ui.js",
     "mods/custom-spaces/directory.js": "src/ui/directory.js",
     "mods/custom-spaces/main.js": "src/features/spaces/main.js",
+    "mods/custom-spaces/panel-kit.js": "src/ui/panel-kit.js",
     "mods/custom-spaces/mod.json": "src/features/spaces/mod.json",
     "mods/custom-spaces/sidebar-scroll.js": "src/ui/sidebar-scroll.js",
     "mods/custom-spaces/scroll-fade.js": "src/ui/scroll-fade.js",
