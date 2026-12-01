@@ -1531,7 +1531,12 @@ the person's desktop; no desktop, provider installation or real update is starte
 failed first reads, malformed error-plus-update and error-plus-no-update results,
 install-only/missing-runtime evidence, real pending targets beside failed providers,
 retained earlier availability, rejected preflight, offline targets and uncertain-write
-reconciliation. The same verified-result predicate controls publication and preflight:
+reconciliation. Controller-to-row regressions also cover a local/pc2 updater that
+removes its old tool and then fails or loses acknowledgement: the settling probe's
+ordinary absence must not hide that action's failure or unknown outcome. Both plain
+missing-tool and structured missing-runtime results keep current feedback off until
+a subsequent authoritative check reconciles the recorded outcome, without replay.
+The same verified-result predicate controls publication and preflight:
 an error cannot create availability, clear it, or authorize replay. The existing row,
 feedback and mounted-marker fixtures preserve title provenance, exact in-flight
 descriptions and completion-based current confirmation.

@@ -94,4 +94,37 @@ peerReady = false;
 assert.equal(row().action, 'check'); assert.equal(api.pluginUpdateAvailable(), false, 'offline evidence is not actionable');
 peerReady = true;
 assert.equal(row().action, 'update');
-console.log('PASS: verified-only Update/dots/targets, malformed and failed first reads, retained evidence, error preflight and uncertain-write reconciliation');
+// A post-action probe may find no installation because the update removed the
+// old tool before failing. Absence is ordinary, but cannot erase that action's
+// failed/unknown outcome. Only a subsequent authoritative reconciliation can.
+for (const machine of [null, 'pc2']) for (const uncertain of [false, true]) for (const missing of [
+  { status: 'missing', update: false },
+  { status: 'missing', update: false, problem: 'RUNTIME_MISSING' },
+]) {
+  state[api.PLUGIN_UPDATES_KEY] = {}; writes.length = 0;
+  const failedFix = { async run(cx) {
+    writes.push(cx.machine);
+    results.set(cx.machine, missing);
+    throw Object.assign(Error('Updater failed after removing the old tool'), { uncertain });
+  } };
+  results = new Map([[null, current], ['pc2', current]]);
+  results.set(machine, { status: 'missing', update: true, fix: failedFix });
+  await refresh(); assert.equal(row().action, 'update');
+  await update();
+  const failed = snapshot().rows.find(r => r.machine === machine);
+  assert.deepEqual(writes, [machine], 'one captured action was attempted');
+  assert.equal(failed.known, true); assert.equal(failed.absent, true); assert.equal(failed.pending, false);
+  assert.equal(failed.outcome, uncertain ? 'unknown' : 'failed');
+  assert.equal(failed.failure, uncertain ? 'unknown' : 'update');
+  assert.equal(row().description, uncertain ? 'Update outcome unknown.' : 'Update failed. Try again.',
+    'post-action absence must not hide a genuine failed or uncertain update');
+  assert.equal(row().current, false);
+  assert.equal(row().label, 'Check now'); assert.equal(row().enabled, true);
+  assert.equal(api.pluginUpdateAvailable(), false, 'a failed action cannot invent pending availability');
+  await update(); assert.deepEqual(writes, [machine], 'the failed action is not automatically replayed');
+  await refresh();
+  assert.equal(snapshot().rows.find(r => r.machine === machine).outcome, undefined);
+  assert.equal(row().current, true, 'only a subsequent authoritative absence check clears the outcome');
+  assert.match(row().description, /^Up to date\. Checked at \d\d:\d\d\.$/);
+}
+console.log('PASS: verified-only actions/dots, retained evidence, uncertain-write guards, failed/unknown updates followed by absence and subsequent reconciliation');

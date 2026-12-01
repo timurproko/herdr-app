@@ -12,7 +12,9 @@ export function pluginUpdateRowState(snapshot = {}, { machines = [], revision = 
   const connected = machine => machine === null || machines.some(m => m.name === machine && m.layout === 'ready');
   const rows = snapshot.rows ?? [];
   const pending = rows.filter(row => row.pending && connected(row.machine));
-  const failed = rows.filter(row => !absent(row) && (row.error || ['failed', 'unknown'].includes(row.outcome)));
+  // A settling probe can find absence after an update removed the old tool.
+  // Its explicit failure/unknown outcome wins until later reconciliation clears it.
+  const failed = rows.filter(row => ['failed', 'unknown'].includes(row.outcome) || (row.error && !absent(row)));
   const unchecked = rows.filter(row => row.known === false && connected(row.machine) && !absent(row) && !failed.includes(row));
   const updated = rows.some(row => row.outcome === 'updated');
   const busy = snapshot.batch?.running === true;
