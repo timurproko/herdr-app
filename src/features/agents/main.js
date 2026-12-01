@@ -258,8 +258,8 @@ export default class Agents extends View {
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
     const pinned = list.filter((a) => a.pinned);
     const rest = list.filter((a) => !a.pinned);
-    // Same-name headings still combine within a machine. Separate machines so
-    // Space mode can follow contiguous machine blocks like the Spaces sidebar.
+    // One heading per displayed name: equal names combine on one machine and
+    // across machines; each row keeps its own machine label.
     let groups = pinned.length ? [{ id: "pinned", label: "Pinned", status: null, members: pinned }] : [];
     const byGroup = new Map(), folderNames = new Map();
     for (const a of rest) {
@@ -269,10 +269,10 @@ export default class Agents extends View {
         if (folderNames.has(a.group_folder)) name = folderNames.get(a.group_folder);
         else folderNames.set(a.group_folder, name);
       }
-      const id = byPriority ? `sec-${r}` : a.group_machine ? `sp-${JSON.stringify([a.group_machine,name])}` : `sp-${name}`;
+      const id = byPriority ? `sec-${r}` : `sp-${name}`;
       let group = byGroup.get(id);
       if (!group) {
-        group = { id, label: byPriority ? SECTION[r] : name, status: byPriority ? SECTION_STATUS[r] : null, machine:a.group_machine, members: [] };
+        group = { id, label: byPriority ? SECTION[r] : name, status: byPriority ? SECTION_STATUS[r] : null, members: [] };
         byGroup.set(id, group);
         groups.push(group);
       }
@@ -285,10 +285,12 @@ export default class Agents extends View {
       const machines=[...new Set([...nativeSpaces.map(s=>s.machine),...rest.map(a=>a.group_machine)].filter(Boolean))].sort();
       const machineRank=new Map([null,...machines].map((machine,i)=>[machine,i]));
       const spaceRank=new Map(rows.map((row,i)=>[row.w.id,i]));
-      const rank=group=>Math.min(...group.members.map(a=>spaceRank.get(a.space)??Infinity));
+      // A group sits at its earliest member: machine block first, then Spaces order.
+      const rank=group=>group.members.map(a=>[machineRank.get(a.group_machine??null),spaceRank.get(a.space)??Infinity])
+        .reduce((m,k)=>(k[0]-m[0]||k[1]-m[1])<0?k:m);
       const ranks=new Map(groups.map(group=>[group,rank(group)]));
       groups.sort((a,b)=>Number(b.id==='pinned')-Number(a.id==='pinned') ||
-        (machineRank.get(a.machine??null)-machineRank.get(b.machine??null)) || ranks.get(a)-ranks.get(b));
+        ranks.get(a)[0]-ranks.get(b)[0] || ranks.get(a)[1]-ranks.get(b)[1]);
     }
     this.groupIds=collapsed?[]:groups.map(g=>g.id);
     this.groupKey=JSON.stringify([sort.id,this.groupIds]);
