@@ -23,6 +23,8 @@ function fixture(current='files',enabled=['files','changes']){
 }
 {
  const f=fixture('files');const view=f.menu.render();
+ assert.equal(nodes(view).find(n=>n.style.id?.[0]==='panel-choice-files').style.bg,undefined,'Saved view has only a check, never a permanent fill');
+ assert.equal(f.menu.keyboard,false);
  assert.equal(nodes(view).find(n=>n.style.id?.[0]==='panel-switch-heading').kids[0],'Show');
  assert.deepEqual(plain(f.api.PANELS.map(p=>p.id)),['files','changes'],'Stack child ids stay stock; only labels are ours');
  assert.deepEqual(plain(f.api.PANELS.map(p=>p.name)),['Files','Git']);

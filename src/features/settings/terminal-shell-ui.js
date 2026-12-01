@@ -1,6 +1,6 @@
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, control, dropdown, menuSurface } from './ui.js';
+import { U, control, dropdown, menuSurface, menuItemChrome } from './ui.js';
 import { profileConfig, cachedTerminalShells, warmTerminalShells, selectTerminalShell, composeTerminals, selectedTerminal, loadTerminalShells } from './profiles.js';
 
 export function initTerminalShells(owner,cx) {
@@ -27,7 +27,7 @@ export function terminalShellRow(owner,t,reload) {
     .child(div().flex_1().min_w(0).truncate().child(label))
     .child(svg('mods/custom-workspace-chrome/chevron-down.svg').size(U.smallIcon));
   const menu=menuSurface(t,v_flex()).id('st-terminal-shell-options').w(300).max_h(320).overflow_y_scrollbar()
-    .children(options.map((p,i)=>h_flex().id(`st-terminal-shell-${i}`).h(44).flex_none().px(8).gap(8).items_center().cursor_pointer().hover(e=>e.bg(t.hover))
+    .children(options.map((p,i)=>menuItemChrome(t,h_flex()).id(`st-terminal-shell-${i}`).h(44).flex_none().px(8).gap(8).items_center()
       .on_click((_e,cx)=>{
         if(machine!==owner.profileMachine)return;
         try{selectTerminalShell(machine,p.key===null?null:p);owner.profileShellOpen=false;reload(owner,cx);}catch{owner.profileError='Could not save this shell choice.';}

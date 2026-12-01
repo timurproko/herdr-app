@@ -131,7 +131,8 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
       cx.stop_propagation(); cx.notify();
     }))
     .children(options.map(([v, text], index) => menuRow(t, { id: `${id}-${v}`, label: text, onClick: (_e, cx) => onSelect(v, cx),
-      highlighted: Boolean(row && row.index === index),
+      highlighted: Boolean(row?.keyboard && row.index === index),
+      onHover: (over, cx) => { if (over) row?.hover?.(index, cx); },
       trailing: v === known?.[0] ? svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).text_color(t.muted) : null })));
   return dropdown(`${id}-popup`, trigger, list, { open, focus, onOpen });
 }

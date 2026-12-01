@@ -1,7 +1,7 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, readTextFile, writeTextFile, run, themes, shared, setShared, settings } from "./host.js";
-import { U, control, slot, dropdown, menuSurface, dropdownPlacement } from "./ui.js";
+import { U, control, slot, dropdown, menuSurface, dropdownPlacement, menuItemChrome } from "./ui.js";
 import { DEFAULT_PALETTE, THEME_NAME, buildTheme, hex } from "./palette.js";
 import { initColorPicker, customColorControl } from "./color-picker.js";
 import { isCustom, refreshLook } from "./look.js";
@@ -125,11 +125,9 @@ export function accentControl(owner, t, cx) {
       else if (e.key === "escape") { d.open = false; d.trigger.focus(); }
       else return;
       d.keyboard = true; cx.stop_propagation(); cx.notify();
-    }).children(ACCENTS.map(([name, value], i) => h_flex().id(`ds-accent-${name.toLowerCase()}`).h(U.row).flex_none().px(8).gap(8).items_center().rounded(U.radius)
+    }).children(ACCENTS.map(([name, value], i) => menuItemChrome(t,h_flex(),{highlighted:d.keyboard && i===d.index}).id(`ds-accent-${name.toLowerCase()}`).h(U.row).flex_none().px(8).gap(8).items_center().rounded(U.radius)
       .role("list_box_option").when(i === d.index, e => e.aria_active_descendant())
-      .when(d.keyboard && i === d.index, e => e.bg(t.hover))
       .on_hover((hovered, cx) => { if (hovered && d.keyboard) { d.keyboard = false; cx.notify(); } })
-      .hover(e => e.bg(t.hover)).cursor_pointer()
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => { cx.stop_propagation(); chooseAccent(owner, value, cx); })
       .child(div().size(14).rounded(4).bg(value ?? d.customColor ?? d.palette.accent)).child(div().flex_1().child(name))

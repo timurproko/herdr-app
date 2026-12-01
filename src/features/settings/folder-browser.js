@@ -3,7 +3,7 @@
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex, Popover } from 'gpui-base';
 import { exec, machines, settings } from './host.js';
-import { U, menuSurface, control, itemHover, emptyState, dropdownPlacement } from './ui.js';
+import { U, menuSurface, control, itemHover, emptyState, dropdownPlacement, menuItemChrome } from './ui.js';
 import { KIT, pickerHeader, pickerListHeight, pickerFooter, changeCount } from './settings-kit.js';
 
 const psQuote = text => "'" + String(text).replace(/['‘’‚‛]/g, "$&$&") + "'";
@@ -113,8 +113,8 @@ export function folderBrowser(view, t, { id, key, trigger, focus, onOpen, onPick
   const entry = (rid, name, path) => !multi || !b.path ? row(rid, name, 'mods/custom-workspace-chrome/folder.svg', cx => browse(view, cx, path))
     : h_flex().id(`${rid}-line`).w_full().gap(2).items_center().child(box(`${rid}-check`, path))
       .child(row(rid, name, 'mods/custom-workspace-chrome/folder.svg', cx => browse(view, cx, path)).flex_1().min_w(0));
-  const row = (rid, label, icon, onClick, muted = false) => h_flex().id(rid).h(U.row).px(8).gap(8).items_center().rounded(U.radius)
-    .cursor_pointer().hover(e => e.bg(t.hover)).on_click((_e, cx) => onClick(cx))
+  const row = (rid, label, icon, onClick, muted = false) => menuItemChrome(t,h_flex()).id(rid).h(U.row).px(8).gap(8).items_center().rounded(U.radius)
+    .on_click((_e, cx) => onClick(cx))
     .child(svg(icon).size(U.smallIcon).flex_none().text_color(t.muted))
     .child(div().flex_1().min_w(0).truncate().text_color(muted ? t.muted : t.foreground).child(label));
   const hosts = () => {

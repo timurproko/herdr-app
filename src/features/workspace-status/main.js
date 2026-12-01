@@ -1,7 +1,7 @@
 // Custom status bar: selected-terminal metadata, explicit previews and isolated Claude switching.
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { U, slot, hotkey, menuSurface } from "./ui.js";
+import { U, slot, hotkey, menuSurface, menuItemChrome } from "./ui.js";
 import { terminals, theme, run, exec, keys, nextCommand, shared, setShared, appHome, notify, props, openOverlay, closeOverlay } from "./host.js";
 import { statusLocation } from "./location.js";
 import { previewLink, previewEndpoint, previewName, previewOpenRequests } from "./preview-link.js";
@@ -204,17 +204,15 @@ export default class WorkspaceStatus extends View {
         else if (event.key === "up" || event.key === "down") {
           const enabled = items.map((item, index) => item.enabled ? index : -1).filter(index => index >= 0);
           if (enabled.length) this.menuIndex = enabled[(enabled.indexOf(this.menuIndex) + (event.key === "up" ? enabled.length - 1 : 1)) % enabled.length];
-          cx.notify();
+          this.menuKeyboard=true;cx.notify();
         } else return;
         cx.stop_propagation();
       })
       .child(div().id("preview-menu-heading").px(8).pt(6).pb(8).text_size(U.meta).text_color(t.dim).child("Localhost"))
-      .children(items.map((item, index) => h_flex().id(`preview-menu-${item.action}`).h(U.control).px(8).gap(8).items_center().rounded(U.radius)
+      .children(items.map((item, index) => menuItemChrome(t,h_flex(),{highlighted:item.enabled && this.menuKeyboard && index===this.menuIndex}).id(`preview-menu-${item.action}`).h(U.control).px(8).gap(8).items_center().rounded(U.radius)
         .role("button").accessibility_label(item.label).disabled(!item.enabled).text_color(t.foreground)
         .when(!item.enabled, el => el.opacity(0.4))
-        .when(item.enabled && index === this.menuIndex, el => el.bg(t.hover))
-        .when(item.enabled, el => el.cursor_pointer().hover(el => el.bg(t.hover)))
-        .on_hover((hovered, cx) => { if (hovered && item.enabled) { this.menuIndex = index; cx.notify(); } })
+        .on_hover((hovered, cx) => { if (hovered && item.enabled) { this.menuIndex = index; this.menuKeyboard=false; cx.notify(); } })
         .on_click((_event, cx) => { cx.stop_propagation(); this.choosePreviewMenu(item); })
         .child(slot(svg(item.icon).size(U.smallIcon))).child(item.label)));
   }

@@ -8,7 +8,7 @@ Menu changes in PRs 152 and 153 affected shared renderers beyond the intended si
 
 - Inventory every customization-owned menu, dropdown and picker, recording its shared renderer, baseline tokens and the visual delta against `df87ea9` before PR 152.
 - Separate saved checked choices from transient pointer/keyboard highlights throughout the shared menu families; retain captured-target actions, native dismissal and current feature options.
-- Restore baseline appearance for menus unintentionally affected by the global row-token change, while retaining the intentional standard sidebar-options treatment and recording any necessary correction explicitly.
+- Use the same clearly visible selected-token hover/keyboard fill in every menu; restore only incidental baseline geometry/width differences, never the faint old hover fill.
 - Make every click-triggered menu toggle on its own still-visible trigger, positioned below it or flipped above without overlap; retain outside-click and Escape dismissal, including panel titles, terminal titles, + and account pickers.
 - Give the shared inline role action its own pointer and matching keyboard-focus treatment, including reachable focus and focus-safe reveal in the + menu and Start page.
 - Use balanced standard menu insets and content-sized, bounded widths; account for borders, section labels and scrolling in popup sizing rather than clipping the last row.

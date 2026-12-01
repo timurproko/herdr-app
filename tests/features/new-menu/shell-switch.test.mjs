@@ -6,7 +6,7 @@ import nodeFs from 'node:fs';
 // The real ui.js basics (this mod's ui.js) on this test's element: shared rows as shipped.
 const uiReal=(el,svgEl=el)=>{const src=nodeFs.readFileSync(new URL('./ui.js',import.meta.url),'utf8').replace(/^import [^\n]*\n/gm,'');const names=[...src.matchAll(/^export (?:function|const) (\w+)/gm)].map(m=>m[1]);return vm.runInNewContext(src.replace(/^export /gm,'')+`\n({${names.join(',')}})`,{div:el,svg:svgEl,Popover:{new:el},Input:{new:el}});};
 const plain=v=>JSON.parse(JSON.stringify(v));
-const source=fs.readFileSync(new URL('./shell-switch.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,'')+'\nglobalThis.api={ShellSwitch,shellTabArgs};';
+const source=fs.readFileSync(new URL('./shell-switch.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,'')+'\nglobalThis.api={ShellSwitch,shellTabArgs,currentShellChoice};';
 function element(){let e;const n={kids:[],style:{}};e=new Proxy(n,{get(o,k){if(k in o)return o[k];if(k==='when')return(v,f)=>v?f(e):e;if(k==='child')return v=>{o.kids.push(v);return e;};if(k==='children')return v=>{o.kids.push(...v);return e;};return(...v)=>{o.style[k]=v;return e;};}});return e;}
 const nodes=e=>e&&typeof e==='object'?[e,...e.kids.flatMap(nodes)]:[];
 function fixture(machine=null){
@@ -28,7 +28,11 @@ function fixture(machine=null){
 }
 for(const machine of [null,'pc2']){
  const f=fixture(machine),before=plain(f.state);
- const view=f.menu.render();assert.equal(nodes(view).find(n=>n.style.id?.[0]==='shell-tab-heading').kids[0],'Open tab');
+ const view=f.menu.render();assert.equal(nodes(view).find(n=>n.style.id?.[0]==='shell-choice-0').style.bg,undefined,'Default navigation index never paints a selected row');
+ const choose=f.context.api.currentShellChoice;assert.equal(choose({pane:f.pane,terminal:f.state.terminals[0]},f.choices),'bash');
+ assert.equal(choose({pane:f.pane,terminal:f.state.terminals[0]},[...f.choices,{key:'other-bash',run:['elsewhere/bash.exe']}]),null,'Ambiguous executable names do not invent a current shell');
+ assert.equal(choose(null,f.choices),null);
+ assert.equal(nodes(view).find(n=>n.style.id?.[0]==='shell-tab-heading').kids[0],'Open tab');
  f.menu.choose(f.choices[0],f.cx);f.menu.choose(f.choices[0],f.cx);
  assert.deepEqual(f.calls,[['tab.new',{space:f.space.id,folder:'D:/work folder',argv:f.choices[0].run}]],'One public native command with qualified target and literal argv');
  assert.deepEqual(f.closed,['menu']);assert.deepEqual(plain(f.state),before,'Source terminal, tab and topology are not modified');assert.equal(f.tasks.length,0);

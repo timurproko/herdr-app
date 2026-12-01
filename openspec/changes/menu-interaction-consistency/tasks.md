@@ -2,9 +2,9 @@
 
 ## 1. Shared menu rows distinguish checked choices from transient highlights
 
-- [ ] 1.1 Apply the inventory's shared-family token policy and independent checked/navigation state; targeted shared-row and sidebar-options tests must cover pointer-away, hovered, keyboard, disabled and stale-callback cases without changing actions.
-- [ ] 1.2 Adapt panel, shell, account/enrollment, generic plugin select, row-choice and preview menu callers to the common state contract; focused picker/new-menu/account tests must reject default-index or last-hover background and fabricated ambiguous-shell checks.
-- [ ] 1.3 Record before/after/no-change decisions for inventory 01–35 and document token/state ownership in the relevant UI guidance; source audit must show no unrelated sidebar grouping or coordinator-loading edits.
+- [x] 1.1 Apply the inventory's shared-family token policy and independent checked/navigation state; targeted shared-row and sidebar-options tests must cover pointer-away, hovered, keyboard, disabled and stale-callback cases without changing actions.
+- [x] 1.2 Adapt panel, shell, account/enrollment, generic plugin select, row-choice and preview menu callers to the common state contract; focused picker/new-menu/account tests must reject default-index or last-hover background and fabricated ambiguous-shell checks.
+- [x] 1.3 Record before/after/no-change decisions for inventory 01–35 and document token/state ownership in the relevant UI guidance; source audit must show no unrelated sidebar grouping or coordinator-loading edits.
 - [ ] 1.4 Capture the row-state proof matrix in isolated native homes at 100% and 130% using synthetic data, with per-entry full-size frames and no real feature actions; receipts must identify the baseline and source hashes.
 
 ## 2. Every click menu toggles from its visible anchored trigger

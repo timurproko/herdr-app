@@ -3,7 +3,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, InputState, Input } from "gpui-base";
-import { U, DIALOG_SCROLL, control, slot, itemHover, spinner, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState } from "./ui.js";
+import { U, DIALOG_SCROLL, control, slot, itemHover, spinner, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState, menuItemChrome } from "./ui.js";
 import { initDesign, accentControl } from "./design.js";
 import { isCustom, refreshLook, watchSettingsLayout, liveTheme as theme } from "./look.js";
 import { hc, run, themes, fonts, updates, telemetry, settings, layouts, shared, setShared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, window, spaces, machines } from "./host.js";
@@ -501,14 +501,12 @@ export default class Settings extends View {
     };
     const selected = which === 'preview_font' ? previewFontPreference().family : this.person[which] ?? null;
     const item = (id, label, family, value, onClick) =>
-      div()
+      menuItemChrome(t,div())
         .id(id)
         .px(U.gutter)
         .h(U.field).flex().items_center().gap(8)
         .rounded(U.radius)
         .role("list_box_option")
-        .cursor_pointer()
-        .hover((s) => s.bg(t.hover))
         .on_click(onClick)
         .child(div().flex_1().min_w(0).truncate().font_family(family).text_size(U.font).text_color(t.foreground).child(label))
         .child(slot(value === selected ? svg(I("check")).size(U.smallIcon).text_color(t.muted) : div(), U.smallIcon));

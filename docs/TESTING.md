@@ -1,5 +1,17 @@
 # Testing the repository split
 
+## Menu interaction states
+
+Menus use one `selected` fill for transient pointer/keyboard targets; a saved value
+has only its checkmark. `choice-menu` now distinguishes pointer-origin indexes from
+keyboard navigation. Focused `tests/choice-menu.test.mjs`,
+`tests/claude-session-account.test.mjs` and built `custom-new-menu` shell/panel suites
+cover unfilled saved/default rows, keyboard targets and ambiguous shell identities.
+Handmade font, shell-detail, plugin checklist, folder and preview rows use shared
+`menuItemChrome` rather than a separate faint hover colour. These fixtures assert
+production render trees, not native input or pixels; the change's inventory tracks
+native proof separately.
+
 ## Shared sidebar options
 
 `node --experimental-vm-modules tests/sidebar-options.test.mjs` covers Agents'

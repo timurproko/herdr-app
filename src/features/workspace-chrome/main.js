@@ -1,7 +1,7 @@
 // Custom skin: presentation-only clone of Herdr App 0.1.13's workspace-chrome.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { U, TRAILING, trailingInset, slot, interactionFill, menuSurface } from "./ui.js";
+import { U, TRAILING, trailingInset, slot, interactionFill, menuSurface, menuItemChrome } from "./ui.js";
 import { openSettings } from './settings-dialog.js';
 import { FOOTER_ITEMS, footerItems, footerVisible, moveFooter } from './sidebar-footer.js';
 import { enterCustom } from "./look.js";
@@ -80,9 +80,8 @@ export default class WorkspaceChrome extends View {
         else return;
         cx.stop_propagation();
       })
-      .children(entries.map((item, index) => h_flex().id(`footer-toggle-${item.id}`)
+      .children(entries.map((item, index) => menuItemChrome(t,h_flex(),{highlighted:this.at===index}).id(`footer-toggle-${item.id}`)
         .h(U.row).px(8).gap(U.gap).items_center().rounded(U.radius).text_color(t.foreground)
-        .when(this.at === index, el => el.bg(t.hover)).hover(el => el.bg(t.hover)).cursor_pointer()
         .role('menu_item').accessibility_label(item.label)
         .on_click(() => this.chooseFooter(item))
         .child(slot(svg(item.icon).size(U.smallIcon).text_color(t.muted)))

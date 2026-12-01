@@ -140,13 +140,15 @@ export function iconButton(t, { id, icon, label, enabled = true, available = tru
 // trailing element. `highlighted` is the keyboard's choice; the pointer hovers on its own.
 // `pointer` false suspends the pointer's highlight while the keyboard is choosing.
 // `dim` false keeps an inert row looking normal (a Start row waiting on its launch).
+export function menuItemChrome(t, element, { highlighted = false, pointer = true } = {}) {
+  return element.cursor_pointer().hover(s => pointer ? s.bg(t.selected) : s)
+    .focus(s => s.bg(t.selected)).when(highlighted, el => el.bg(t.selected));
+}
 export function menuRow(t, { id, icon = null, label, hint = null, trailing = null, highlighted = false, enabled = true, dim = true, pointer = true, onClick, onHover = null, accessibility = label }) {
   return div().id(id).flex().h(U.row).flex_none().px(8).gap(U.gap).items_center().rounded(U.radius)
     .role('button').accessibility_label(accessibility)
     .when(!enabled && dim, el => el.disabled(true).opacity(0.4))
-    // Native menus use selected on the popover surface; hover is the subtler chrome tint.
-    .when(enabled, el => el.cursor_pointer().hover(s => pointer ? s.bg(t.selected) : s))
-    .when(highlighted, el => el.bg(t.selected))
+    .when(enabled, el => menuItemChrome(t, el, { highlighted, pointer }))
     .when(Boolean(onHover), el => el.on_hover((over, cx) => onHover(over, cx)))
     .on_click((e, cx) => { cx?.stop_propagation(); if (enabled) onClick(e, cx); })
     .when(icon !== null, el => el.child(slot(typeof icon === 'string' ? svg(icon).size(U.smallIcon).text_color(t.muted) : icon)))

@@ -4,6 +4,10 @@ Audit head: `14f51c324176662d52f2182b26819aa4e594f846`.
 Requested baseline: `df87ea9` (before PR 152); PR 152 is `d2f0031`, PR 151 is `d6746d8`, PR 153 is `14f51c3`.
 This is source evidence, not completed native pixel proof. Implementation and screenshots remain pending plan approval.
 
+## Approved clarification
+
+Every menu must finish with the same clearly visible `selected` hover/keyboard fill. Any table disposition below referring to restoring the baseline R token is superseded: restore incidental geometry/width only, never faint old hover. Shell checkmarks require genuine captured current/default identity, not a navigation index; unknown/ambiguous choices have no check.
+
 ## Shared contracts and baseline deltas
 
 - **Surface S:** `ui.menuSurface`: popover background, border token, 1px border, 8px radius, medium shadow, 13px font; raw builder insets are `p(4).pt(5).pb(3)`. Unchanged by both PRs. Some callers override insets; effective geometry must be measured, not inferred from the last general padding call.
@@ -75,7 +79,7 @@ Proof must additionally include hovered Usage Claude/Codex and Plugins Requireme
 
 ## Root causes, not inferred blame
 
-1. `git diff df87ea9 14f51c3 -- src/ui/ui.js` shows the global R token change in PR 153. It is intentional for the new standard sidebar options but collateral for Q/I/D/P and existing +/Start menus. Proposed default: restore baseline R token, scope the standard options token in the shared O composition, and keep hover/keyboard identical within each semantic family. Do not fork styles in individual features.
+1. `git diff df87ea9 14f51c3 -- src/ui/ui.js` shows the global R token change in PR 153. It is intentional for the new standard sidebar options but collateral for Q/I/D/P and existing +/Start menus. Approved policy: use the same visible selected token in every menu and keep hover/keyboard identical; restore only incidental baseline geometry/width. Do not fork styles in individual features.
 2. Panel/shell initial highlights and Q/rowChoice index highlights predate the two PRs. Panel already had a check plus selected-index fill. Shell's first index was never proof of current shell. The stronger selected token exposed this confusion; changing colour alone will not fix it.
 3. The asymmetric S builder insets predate both PRs. The panel overlay formula `8 + 24 + n*28` is duplicated in `panel-switch.js` and `sidebar-title.js`; it does not explicitly account for border and actual heading metrics. Correct shared geometry/footprint first and measure native final-row clearance.
 4. `git blame` locates Agents' `.pt(U.gap)` at `12867b4` on 2026-11-21, already present in `df87ea9`. Neither PR 151 nor 152 added that 8px top inset. Spaces has no corresponding root inset. Correct it at the section shell, not by moving only the title or dots.

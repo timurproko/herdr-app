@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Distinct checked and transient menu states
-Customization-owned menu choices SHALL show a trailing checkmark for a known selected value, not a persistent row fill. Row fill SHALL indicate only current pointer hover or deliberate keyboard navigation, with matching treatment within each menu. Pointer movement SHALL release obsolete keyboard highlighting. Unaffected menu families SHALL retain their pre-152 appearance except for explicitly requested state and geometry corrections.
+Customization-owned menu choices SHALL show a trailing checkmark for a known selected value, not a persistent row fill. Every menu SHALL use the same clearly visible fill for pointer hover and deliberate keyboard navigation. Pointer movement SHALL release obsolete keyboard highlighting. Unaffected baseline geometry and width SHALL remain, but faint old hover fills SHALL NOT be restored.
 
 #### Scenario: Selected row with pointer elsewhere
 - **WHEN** a panel, shell, account, machine, plugin or other choice menu is opened by pointer with a known selected item and the pointer is outside its rows
@@ -10,7 +10,7 @@ Customization-owned menu choices SHALL show a trailing checkmark for a known sel
 
 #### Scenario: Pointer and keyboard highlights
 - **WHEN** the person hovers a row or navigates rows with the keyboard
-- **THEN** that transient target receives the menu's existing clearly visible highlight and all other rows remain unfilled unless independently hovered
+- **THEN** that transient target receives the same clearly visible highlight used by all menus and all other rows remain unfilled unless independently hovered
 - **AND** moving the pointer to another row retires the obsolete keyboard highlight rather than leaving a second latched row
 - **AND** the checked item remains checked without changing any saved value until activation
 

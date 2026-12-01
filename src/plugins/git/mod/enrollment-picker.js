@@ -26,21 +26,21 @@ export class EnrollmentPicker {
             onOpen:(open,cx)=>{
               if(!open){if(this.opening===opening)this.stop();}
               else if(!this.opening && this.valid(presentation)){
-                this.opening={key:presentation.key,choices:[...presentation.choices]};this.index=0;
+                this.opening={key:presentation.key,choices:[...presentation.choices]};this.index=0;this.keyboard=false;
               }
               cx.notify();
             },
-            index:this.index,
+            index:this.index,keyboard:this.keyboard===true,
             onKeyDown:(event,cx)=>{
               if(this.opening!==opening || !this.valid(opening)){if(this.opening===opening)this.stop();cx.notify();return;}
               if(event.key==='escape')this.stop();
               else if(event.key==='enter'){this.choose(opening,opening.choices[this.index],cx);cx.stop_propagation();return;}
-              else if(event.key==='up'||event.key==='down')this.index=(this.index+(event.key==='up'?rows.length-1:1))%rows.length;
+              else if(event.key==='up'||event.key==='down'){this.keyboard=true;this.index=(this.index+(event.key==='up'?rows.length-1:1))%rows.length;}
               else return;
               cx.stop_propagation();cx.notify();
             },
             rows:rows.map((repository,index)=>({id:`git-enrollment-choice-${index}`,label:repository,accessibility:`Open Git settings for ${repository}`,
-              onHover:(over,cx)=>{if(over&&this.opening===opening&&this.valid(opening)){this.index=index;cx.notify();}},
+              onHover:(over,cx)=>{if(over&&this.opening===opening&&this.valid(opening)){this.index=index;this.keyboard=false;cx.notify();}},
               onClick:(_e,cx)=>this.choose(opening,repository,cx)})),
           }))).accessibility_label('Add this repo in Settings')]);
   }

@@ -22,6 +22,7 @@ export class PanelSwitch {
     const panels = sidebarPanels();
     this.current = panels.some(x => x.id === p.panelSwitch) ? p.panelSwitch : panels[0]?.id;
     this.at = Math.max(0, panels.findIndex(x => x.id === this.current));
+    this.keyboard = false;
     this.handle = cx.focus_handle();
     this.handle.focus();
   }
@@ -45,11 +46,13 @@ export class PanelSwitch {
         else if (e.key === 'up' && count) this.at = (this.at + count - 1) % count;
         else if (e.key === 'enter' && count) this.choose(panels[this.at]);
         else return;
+        this.keyboard = e.key === 'down' || e.key === 'up';
         cx.stop_propagation(); cx.notify();
       })
       .child(menuHeading(t, 'Show').id('panel-switch-heading').px(8).pt(4).pb(6))
       .children(panels.map((p, i) =>
-        menuRow(t, { id: `panel-choice-${p.id}`, icon: p.icon, label: p.name, highlighted: this.at === i, enabled: !this.busy, onClick: () => this.choose(p),
+        menuRow(t, { id: `panel-choice-${p.id}`, icon: p.icon, label: p.name, highlighted: this.keyboard && this.at === i, enabled: !this.busy,
+          onHover: (over, cx) => { if (over) { this.at = i; this.keyboard = false; cx.notify(); } }, onClick: () => this.choose(p),
           trailing: p.id === this.current ? svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground) : null }).text_color(t.foreground)));
   }
 }
