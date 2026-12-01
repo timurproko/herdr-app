@@ -27,6 +27,20 @@ deployment are used. The shared helper adds three fixed trigger builder calls
 (bounds observers and optional focus attachment); the mounted-row budget remains
 unchanged and still rejects extra per-row work.
 
+CI run `46650037633`, Ubuntu job `142651664962`, exposed six older fixture
+contracts after finalization at `b6facbf`: packaged `space-rename`,
+`fleet-discovery`, `fleet-enrollment`, `fleet-history`, `fleet-read-notices` and
+`git-panel-errors`. Trello's deadline test passed in that run. The five Git fixtures
+now load the real panel kit instead of partial mocks without `optionsPopover`;
+enrollment asserts three distinct retained handles (enrollment, options content,
+options trigger), with no allocation during render. The packaged rename fixture
+loads the emitted kit and supplies its existing plugin/settings/native-Popover
+boundaries. All original rename, scope, enrollment, read-error and mounted-budget
+assertions remain. Rebuild before running
+`node --experimental-vm-modules dist/scripts/space-rename.test.mjs`; run the other
+five source files with the same VM flag. This correction changes fixtures only,
+not production UI, native behavior or the accepted pixel-proof sources.
+
 ## Coordinator pull request scope
 
 `node --experimental-vm-modules tests/git-coordinator-scope.test.mjs` drives the
