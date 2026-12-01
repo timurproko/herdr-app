@@ -605,6 +605,25 @@ moving entries under the pointer. Escape/backdrop dismiss; local hover and arrow
 navigation share menu-row highlighting. Global missing setup takes precedence;
 ordinary Git's card is unchanged. No picker action enrolls or changes account.
 
+Coordinator task and All owners share `AggregatePulls.syncLoading`'s runtime-only
+60-second no-progress deadline. An owned one-shot wake is also serviced by
+lifecycle entry, independent of Task completion/finally. Accepted read stages
+renew their current flight, so healthy retained-page and list/target/detail chains
+may exceed one minute. Finished PR/page/absence facts advance the cold episode;
+retry starts, renders and successful prefixes of a failed attempt do not renew it.
+Progress observers follow surviving shared-read subscribers and never reach native
+exec options. Expiry retires subscriber authority, never native exec reservations,
+preserves known facts and keeps guarded retry demand. CI safety expiry retires its
+scheduler lease and panel request together; old cleanup cannot touch replacement
+jobs. Interrupted inventory remains unknown with applicable failure feedback,
+including historical-only links in Open, until an authoritative read recovers it.
+Pending verification receives the same bound without gaining read authority.
+Known-total folded All headers remain valid quiet presentation, not blocked reads.
+Both coordinator owners expose existing rate-limit wording on confirmed refusal,
+including safety-read deferrals. Rate-wait retry demand stays dirty but no longer
+blocks publication of successfully read siblings. Cooldown/reset deadlines, unknown
+scoped totals and warm rows remain; ordinary quiet policy is unchanged. No deadline or failure record is persisted as inventory or preference.
+
 Plain read-status/actionable feedback is projected into `git-read-footer` in both
 Git views using `notice-footer.js`, the same content-sized raised info card and
 footer shell as setup/enrollment: a non-shrinking flex sibling after the

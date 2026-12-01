@@ -49,7 +49,7 @@ function rememberMissing(entry) {
 export class AggregatePulls {
   // Cold scopes admit bounded first reads before saved folds. Failures keep
   // bootstrap admission for their normal retry; successful facts end it once.
-  constructor({shown,onUpdate,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.bootstrap=true;this.bootstrapRepositories=new Set();this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap && (this.published===null || this.bootstrapRepositories.has(repo))?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.stagePresentations=new Map();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
+  constructor({shown,onUpdate,view=()=>undefined,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.view=view;this.bootstrap=true;this.bootstrapRepositories=new Set();this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap && (this.published===null || this.bootstrapRepositories.has(repo))?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.stagePresentations=new Map();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
   currentContext({presentation = false,space} = {}) {
     const source=location(), held=source.git;
     if(space===undefined)space=source.space;
@@ -67,6 +67,65 @@ export class AggregatePulls {
       }
     }
     return !presentation && context?.stale ? null : context;
+  }
+  // A logical deadline, independent of native task completion and finally.
+  // It owns no execution capacity and grants no provider/read authority.
+  get blockedLoading() {return ![...this.entries.values()].some(entry=>entry.pr) && [...this.entries.values()].some(entry=>this.unresolved(entry)&&!this.readable(entry)&&!entry.error?.message&&entry.deferred?.kind!=='rate');}
+  readProgress(token,cx) {
+    if(token.retired)return;
+    token.progressAt=Date.now();this.syncLoading(cx);
+  }
+  get loadingFailed() {return [...this.entries.values()].some(entry=>(entry.error?.inventory&&this.unresolved(entry)) || entry.checksFailure&&(!entry.pr||this.view?.()===undefined||(this.view()==='open'?['open','draft']:['closed','merged']).includes(entry.pr.state)));}
+  retireSafety(cx,tokens,failed=true) {
+    const request=this.fallbackBusy;
+    if(request&&tokens.has(request)){request.retired=true;this.fallbackBusy=false;request.retire?.(cx,failed);gitReads(exec).retireObsolete();}
+  }
+  syncLoading(cx) {
+    if(!this.context || !this.shown()){this.retireSafety(cx,new Set([this.fallbackBusy]),false);this.loadingWake=null;this.loadingEpisode=null;return;}
+    const key=JSON.stringify([this.context.scope,this.presentationGeneration,this.view?.()]);
+    let episode=this.loadingEpisode;
+    if(episode?.key!==key){episode=this.loadingEpisode={key,at:Date.now(),progress:this.progressRevision??0};this.loadingNotice=null;this.loadingWake=null;}
+    if(episode.progress!==(this.progressRevision??0)){episode.progress=this.progressRevision??0;episode.at=Date.now();}
+    const unresolved=this.blockedLoading;
+    const cold=Boolean(unresolved || !this.hasPresentation&&(this.context.stale||this.waiting));
+    if(!this.context.stale&&!this.waiting&&!this.publicationPending&&!unresolved&&!this.loadingFailed)this.loadingNotice=null;
+    const flights=[...new Set(this.pending.values()),...(this.fallbackBusy?[this.fallbackBusy]:[])];
+    for(const token of flights)token.startedAt??=Date.now();
+    // Accepted stages extend this flight, not the failed retry episode. A
+    // healthy list/target/detail sequence may legitimately exceed one minute.
+    const progressAt=Math.max(episode.at,...flights.map(token=>token.progressAt??episode.at));
+    const due=Math.min(...flights.map(token=>(token.progressAt??token.startedAt)+60000),cold&&!episode.expired?progressAt+60000:Infinity);
+    if(!Number.isFinite(due)){this.loadingWake=null;return;}
+    if(this.loadingWake?.key===key&&this.loadingWake.due<=due&&this.loadingWake.due>Date.now())return;
+    const wake=this.loadingWake={key,due};
+    cx.timer?.after(Math.max(1,due-Date.now()),view=>{
+      if(this.loadingWake!==wake || this.loadingEpisode!==episode || !this.shown())return;
+      this.loadingWake=null;
+      // A replacement context that has not rendered cannot inherit this expiry.
+      const current=this.currentContext({presentation:true});
+      if(current?.scope!==this.context?.scope || (current.presentationGeneration??0)!==(this.context.presentationGeneration??0))return;
+      const unresolved=this.blockedLoading;
+      const flights=[...new Set(this.pending.values()),...(this.fallbackBusy?[this.fallbackBusy]:[])];
+      const progressAt=Math.max(episode.at,...flights.map(token=>token.progressAt??episode.at));
+      const coldExpired=(unresolved || !this.hasPresentation&&(this.context.stale||this.waiting))&&!episode.expired&&progressAt+60000<=Date.now();
+      const stalled=flights.filter(token=>(token.progressAt??token.startedAt)+60000<=Date.now());
+      if(coldExpired||stalled.length){
+        episode.expired=true;this.loadingNotice='Pull request read interrupted; refresh to retry';
+        this.interruptLoading(view,coldExpired,new Set(stalled));
+        gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;
+        gitReads(exec).retireObsolete();this.rememberCounts();
+      }
+      this.syncLoading(view);view.notify();
+    });
+  }
+  interruptLoading(cx,cold,tokens) {
+    for(const [key,entry]of this.entries)if(cold&&this.unresolved(entry)||tokens.has(this.pending.get(key))){
+      const token=this.pending.get(key);if(token)token.retired=true;this.pending.delete(key);
+      entry.dirty=false;entry.error={kind:'read',inventory:this.unresolved(entry),message:'Pull request read interrupted; refresh to retry'};
+      entry.failureRetryAt=Math.max(Date.now(),entry.deferred?.retryAt??Date.now()+READ_RECHECK_INTERVAL);
+      retryRead(this,cx,{quiet:true,retryAt:entry.failureRetryAt},next=>this.pump(next));
+    }
+    this.retireSafety(cx,tokens);
   }
   sync(cx,snapshot) {
     if(this.shown()) {
@@ -87,18 +146,19 @@ export class AggregatePulls {
     const compatible=this.presentationGeneration===generation;
     this.presentationGeneration=generation;if(context)this.providerGeneration=context.presentationGeneration??0;
     if(context?.scope!==previous?.scope || !compatible) {
+      this.retireSafety(cx,new Set([this.fallbackBusy]),false);
       if(previous && compatible && sidebarPanelEnabled('changes') && (context || location(snapshot).space!==previous.parent))this.rememberPresentation();
       else if(previous && !context)this.presentations.delete(previous.scope);
-      this.contextSince=Date.now();this.readWake=null;this.manualRead=null;this.serial++;this.factOrder.reset();this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();this.lastCounts=null;this.returning=false;this.published=null;this.bootstrap=true;this.bootstrapRepositories.clear();this.fallbackBusy=false;
+      this.contextSince=Date.now();this.readWake=null;this.manualRead=null;this.serial++;this.factOrder.reset();this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();this.lastCounts=null;this.returning=false;this.published=null;this.bootstrap=true;this.bootstrapRepositories.clear();this.fallbackBusy=false;gitReads(exec).retireObsolete();
       if(context && !context.stale && context.parent)for(const [scope,saved]of this.presentations)if(scope!==context.scope && saved.parent===context.parent && saved.machine===context.machine)this.presentations.delete(scope);
       const saved=context && this.presentations.get(context.scope);
       if(saved){this.bootstrap=saved.bootstrap??!saved.published;this.returning=true;this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link},dirty:true}]));this.bootstrapRepositories=new Set([...this.entries.values()].filter(e=>this.unresolved(e)).map(e=>e.link.repo));this.lastCounts=saved.lastCounts;this.frozen=new Map(saved.frozen??[]);this.published=saved.published?new Map(saved.published):null;this.presentations.delete(context.scope);}
     }
     if(!sidebarPanelEnabled('changes'))this.presentations.clear();
-    this.context=context;
+    this.context=context?{...context}:null;
     if(!context) return false;
     if(context.stale) {
-      if(!previous?.stale) {this.serial++;this.factOrder.reset();this.fallbackBusy=false;this.pending.clear();this.diagnostics.clear();for(const entry of this.entries.values())entry.dirty=true;}
+      if(!previous?.stale) {this.retireSafety(cx,new Set([this.fallbackBusy]),false);this.serial++;this.factOrder.reset();this.fallbackBusy=false;this.pending.clear();this.diagnostics.clear();for(const entry of this.entries.values())entry.dirty=true;}
       // Retain only already-loaded same-home rows. Empty stale links are not
       // an authoritative deletion, nor permission to read or navigate.
       return true;
@@ -120,7 +180,7 @@ export class AggregatePulls {
       }
     }
     this.reconcileDisclosure();this.rememberCounts();
-    if(!this.shown()) {this.serial++;this.factOrder.reset();this.fallbackBusy=false;this.pending.clear();this.diagnostics.clear();for(const e of this.entries.values())e.dirty=true;}
+    if(!this.shown()) {this.retireSafety(cx,new Set([this.fallbackBusy]),false);this.serial++;this.factOrder.reset();this.fallbackBusy=false;this.pending.clear();this.diagnostics.clear();for(const e of this.entries.values())e.dirty=true;}
     else this.pump(cx,snapshot);
     return true;
   }
@@ -131,7 +191,7 @@ export class AggregatePulls {
     this.presentations.delete(this.context.scope);
     this.presentations.set(this.context.scope,{scope:this.context.scope,bootstrap:this.bootstrap,providerGeneration:this.context.presentationGeneration??0,entries,frozen:[...this.frozen],published:this.published?[...this.published]:null,lastCounts:this.lastCounts?new Map(this.lastCounts):null,parent:this.context.parent,machine:this.context.machine});
   }
-  stop() {this.presentations.clear();this.stagePresentations.clear();this.published=null;this.returning=false;this.lastCounts=null;this.fallbackBusy=false;this.serial++;this.factOrder.reset();this.context=null;this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();}
+  stop() {this.retireSafety(undefined,new Set([this.fallbackBusy]),false);this.loadingWake=null;this.loadingEpisode=null;this.loadingNotice=null;this.presentations.clear();this.stagePresentations.clear();this.published=null;this.returning=false;this.lastCounts=null;this.fallbackBusy=false;this.serial++;this.factOrder.reset();this.context=null;this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();}
   readable(entry) {return this.readToken(entry.link.repo)!==null;}
   get deferredUnknown() {return [...this.entries.values()].some(e=>this.unresolved(e) && !this.readable(e));}
   reconcileDisclosure() {
@@ -150,7 +210,7 @@ export class AggregatePulls {
       const entry=this.entries.get(key);
       if(!entry || !this.readable(entry))this.pending.delete(key);
     }
-    if(this.fallbackBusy?.repository && this.readToken(this.fallbackBusy.repository)===null)this.fallbackBusy=false;
+    if(this.fallbackBusy?.repository && this.readToken(this.fallbackBusy.repository)===null)this.retireSafety(undefined,new Set([this.fallbackBusy]),false);
     if(opening.size)for(const entry of this.entries.values())if(opening.has(entry.link.repo))entry.dirty=true;
     // Same bounds as retained repository identities and PR presentation memory.
     for(const [repo,rows]of this.frozen)if(!rows.size && !repositories.has(repo))this.frozen.delete(repo);
@@ -163,10 +223,12 @@ export class AggregatePulls {
   loading(repository) {return [...this.entries.values()].some(e=>e.link.repo===repository && this.readable(e) && this.unresolved(e) && !e.error?.message);}
   // A return reconciliation is live work unless every retained entry is deliberately deferred.
   get returningLive() {return Boolean(this.returning) && (!this.entries.size || [...this.entries.values()].some(e=>this.readable(e)));}
-  get waiting() {return this.returningLive || [...this.entries.values()].some(e=>this.readable(e) && this.unresolved(e) && !e.error?.message);}
+  get returningPending() {return Boolean(this.returning) && (this.pending.size>0 || this.publicationDirty || [...this.entries.values()].some(e=>this.readable(e)&&this.unresolved(e)&&!e.error?.message&&e.deferred?.kind!=='rate'));}
+  get waiting() {return this.returningPending || [...this.entries.values()].some(e=>this.readable(e) && this.unresolved(e) && !e.error?.message && e.deferred?.kind!=='rate');}
   get published() {return this.publication.value;}
   set published(value) {this.publication.value=value;}
-  get publicationPending() {return Boolean(this.context?.stale || this.returningLive || this.busy || this.dirty);}
+  get publicationDirty() {return [...this.entries.values()].some(e=>e.dirty&&this.readable(e)&&!(e.deferred?.kind==='rate'&&e.deferred.retryAt>Date.now()));}
+  get publicationPending() {return Boolean(this.context?.stale || this.returningPending || this.busy || this.publicationDirty);}
   get hasPresentation() {return this.published!==null || !this.publicationPending && !this.waiting;}
   get updating() {return Boolean(this.context?.stale || this.busy || (!this.readWake || this.readWake.due<=Date.now()) && (this.returningLive || this.dirty));}
   // Pure projection: a cold partial read cannot become warm on re-entry.
@@ -192,16 +254,16 @@ export class AggregatePulls {
   }
   readNotice(repository, state) {
     const now=Date.now();
-    const failed=[...this.entries.values()].filter(e=>e.link.repo===repository && e.error?.message && (e.pr
+    const failed=[...this.entries.values()].filter(e=>e.link.repo===repository).map(e=>e.checksFailure&&!e.error?{...e,error:e.checksFailure}:e).filter(e=>e.error?.message && (e.pr
       ? this.eligible(e,now) && (state==='open'?['open','draft']:['closed','merged']).includes(e.pr.state)
-      // On cold failure there is no GitHub state to invent. Historical-only
-      // reads belong to the history notice, never to the live Open list.
-      : state==='closed' || e.link.targets.some(t=>!t.historical && t.terminal)));
+      // An interrupted inventory is still unknown on both tabs. Other cold
+      // historical failures retain their existing Closed-history applicability.
+      : e.error.inventory || state==='closed' || e.link.targets.some(t=>!t.historical && t.terminal)));
     if(!failed.length) {
-      const notice=e=>[e.deferred,e.checksDeferred].reduce((value,error)=>value || (error?readOutage({...error,since:Math.max(error.since,this.contextSince??0)}):null),null);
+      const notice=e=>[e.deferred,e.checksDeferred].reduce((value,error)=>value || (error?.kind==='rate'?'Could not read pull requests: GitHub rate limit exceeded':error?readOutage({...error,since:Math.max(error.since,this.contextSince??0)}):null),null);
       const outage=[...this.entries.values()].find(e=>notice(e) && this.readable(e) && (e.pr
         ? this.eligible(e,now) && (state==='open'?['open','draft']:['closed','merged']).includes(e.pr.state)
-        : state==='closed' || e.link.targets.some(t=>!t.historical&&t.terminal)));
+        : e.deferred?.kind==='rate' || state==='closed' || e.link.targets.some(t=>!t.historical&&t.terminal)));
       return outage?.link.repo===repository?notice(outage):null;
     }
     const missing=failed.filter(e=>e.error.kind==='notfound'),other=failed.filter(e=>e.error.kind!=='notfound');
@@ -253,7 +315,7 @@ export class AggregatePulls {
     let retired=false;
     for(const [key,token]of this.pending)if(token.task?.is_done?.()) {
       token.retired=true;retired=true;this.pending.delete(key);const entry=this.entries.get(key);
-      if(entry){entry.dirty=false;entry.deferred=null;entry.error={kind:'read',message:'Pull request read interrupted; refresh to retry'};entry.failureRetryAt=Date.now()+READ_RECHECK_INTERVAL;}
+      if(entry){entry.dirty=false;entry.deferred=null;entry.error={kind:'read',inventory:this.unresolved(entry),message:'Pull request read interrupted; refresh to retry'};entry.failureRetryAt=Date.now()+READ_RECHECK_INTERVAL;}
     }
     // Only domain/subscriber leases retire. Native execution reservations stay
     // owned by the facade until dispatched work settles or its lease expires.
@@ -288,7 +350,7 @@ export class AggregatePulls {
     for(const [repository,entries]of groups)for(let at=0;at<entries.length;at+=20) {
       if([...this.pending.keys()].some(key=>this.entries.get(key)?.link.repo===repository))break;
       if(new Set(this.pending.values()).size>=3)return;
-      const batch=entries.slice(at,at+20),token={},read=this.factOrder.begin(),admission=this.readToken(repository,true);
+      const batch=entries.slice(at,at+20),token={startedAt:Date.now()},read=this.factOrder.begin(),admission=this.readToken(repository,true);
       if(admission===null)continue;
       for(const entry of batch) {entry.dirty=false;this.pending.set(entry.link.key,token);}
       const live=()=>!token.retired && this.serial===serial && this.readRevision===revision && this.shown() && this.presentationEpoch()===epoch && admission!==null && this.readToken(repository,true)===admission;
@@ -309,7 +371,7 @@ export class AggregatePulls {
           if(quietRead(error)) {entry.deferred=error;entry.dirty=true;retryRead(this,view,error,next=>this.pump(next));return;}
           if(missingTaskPull(error,entry.link.number)) {
             const published=this.factOrder.publish(read,entry.link.key,()=>null);
-            if(published.accepted)rememberMissing(entry);else entry.dirty=true;
+            if(published.accepted){rememberMissing(entry);this.progressRevision=(this.progressRevision??0)+1;}else entry.dirty=true;
           } else {
             const failure=await repositoryFailure(exec,error,repository,{on:context.machine,current:()=>member(entry)},this.diagnostics);
             if(member(entry)) {
@@ -322,7 +384,7 @@ export class AggregatePulls {
         try {
           await Promise.resolve();if(!current())return;
           view.notify(); // Show pending-work feedback for timer-driven retries too.
-          const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh)});
+          const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
           // One fresh verification admits this synchronous commit, not one
           // complete native/Crew rebind per alias. No success below yields;
           // any error path that awaits must acquire fresh membership again.
@@ -335,7 +397,7 @@ export class AggregatePulls {
             if(!published.accepted) {entry.dirty=true;continue;}
             missingPulls.delete(key);entry.missing=false;entry.pr=published.value;
             const completedAt=Date.parse(value.mergedAt??value.closedAt??'');
-            entry.completedAt=completedAt<=Date.now()?completedAt:NaN;entry.error=null;entry.deferred=null;entry.failureRetryAt=null;updated=true;
+            entry.completedAt=completedAt<=Date.now()?completedAt:NaN;entry.error=null;entry.deferred=null;entry.checksFailure=null;entry.checksDeferred=null;entry.failureRetryAt=null;updated=true;this.progressRevision=(this.progressRevision??0)+1;
           }
         }catch(error){for(const entry of batch)await failed(entry,error);}
         finally {
@@ -345,13 +407,13 @@ export class AggregatePulls {
           }
           if(this.serial===serial && this.shown())this.pump(view);
           if(!this.pending.size && !this.dirty) {this.diagnostics.clear();gitReads(exec).finishManual(this.manualRead);this.manualRead=null;this.returning=false;}
-          this.rememberCounts();view.notify();
+          this.rememberCounts();this.syncLoading(view);view.notify();
         }
         if(updated && current())this.onUpdate?.(view);
       });
     }
     if(!this.pending.size && !this.dirty){gitReads(exec).finishManual(this.manualRead);this.manualRead=null;this.returning=false;}
-    this.rememberCounts();
+    this.rememberCounts();this.syncLoading(cx);
   }
   // A render may reuse read-only context, never action authority. Click/focus
   // paths pass no snapshot and therefore resolve the current provider again.
