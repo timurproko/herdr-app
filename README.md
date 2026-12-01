@@ -1122,7 +1122,10 @@ Counts, machine + and rename Confirm share one centred inner column; chevrons an
 rename Cancel share the outer column. The coordinator itself is not counted.
 Agents group and Git repository counts use the same centred 24px header slot;
 ordinary agent time/status rails remain unchanged. These axes scale together at 130%. Folds are local,
-identity-scoped and restored on reload, never portable preferences. Selecting a
+identity-scoped and restored on reload, never portable preferences. Adding, removing
+or reordering verified children preserves that coordinator's fold; replacing its
+owner or home does not inherit it. Exact child membership still guards drag/drop.
+Selecting a
 hidden child through native shortcuts/navigation discloses its parent without
 changing the native selection target. Explicit folding itself never selects the
 parent. The compact rail ignores these folds and keeps both numbered badges.
@@ -1149,6 +1152,19 @@ never link. Minimal Crew fleet replies omit task projects: combined placement ac
 that absence, including legacy and v1 workers in one space, but rejects explicit
 contradictions. Per-project placement still requires matching task project evidence.
 Combined, project and mixed populations are supported without a Core document write.
+When exact native placement identifies a new worker in an established coordinator
+home before Crew verifies it, expanded Spaces defers that row rather than briefly
+showing it as a sibling. A canonical adoption-derived automatic space ID also
+holds the provisional slot before its pane/terminal labels are published; a
+matching display name never does. Only verified children enter the count; after verification,
+a collapsed coordinator stays collapsed and expansion shows the new tree row.
+Unrelated or unidentifiable spaces remain ordinary. A completed negative read
+of fully identified membership releases the candidate as ordinary; status read
+before terminal publication cannot yet disprove that provisional slot; a failed read keeps the established block and
+uses existing retries. Pending placement grants no attachment or action authority,
+and the compact rail still offers each native badge. Structural membership is
+resolved before startup drawing readiness, so an unready parent cannot promote an
+already connected child into a top-level row.
 
 Choosing a colour or Automatic from either attached row edits the coordinator's
 colour; the fleet's saved colour and Automatic flag stay untouched. Its palette and
