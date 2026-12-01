@@ -1152,6 +1152,16 @@ never link. Minimal Crew fleet replies omit task projects: combined placement ac
 that absence, including legacy and v1 workers in one space, but rejects explicit
 contradictions. Per-project placement still requires matching task project evidence.
 Combined, project and mixed populations are supported without a Core document write.
+When exact native placement identifies a new worker in an established coordinator
+home before Crew verifies it, expanded Spaces defers that row rather than briefly
+showing it as a sibling. Only verified children enter the count; after verification,
+a collapsed coordinator stays collapsed and expansion shows the new tree row.
+Unrelated or unidentifiable spaces remain ordinary. A completed negative read
+releases the candidate as ordinary; a failed read keeps the established block and
+uses existing retries. Pending placement grants no attachment or action authority,
+and the compact rail still offers each native badge. Structural membership is
+resolved before startup drawing readiness, so an unready parent cannot promote an
+already connected child into a top-level row.
 
 Choosing a colour or Automatic from either attached row edits the coordinator's
 colour; the fleet's saved colour and Automatic flag stay untouched. Its palette and

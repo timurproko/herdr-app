@@ -159,6 +159,33 @@ export function bindFleet(status, machine, {groups, all, list}) {
 }
 const identityOf = bound => bound ? Object.fromEntries(['machine','parent','child','home','owner','ownerTab','ownerPane','adoption',...(bound.children?['children']:[])].map(key=>[key,bound[key]])) : null;
 const identityParts = identity => [identity.machine,identity.home,identity.owner,identity.parent,identity.ownerTab,identity.ownerPane];
+// Native placement is sufficient to defer a potential new row, never to attach
+// it or authorize an action. Reuse exact membership/placement validation, with
+// the label's project as provisional input until authoritative Crew status.
+function enrollmentMembers(identity,snapshot) {
+  if(!identity?.adoption)return [];
+  const candidate=coordinatorCandidate(identity.machine,snapshot);
+  if(!candidate || ['parent','owner','ownerTab','ownerPane'].some(key=>candidate[key]!==identity[key]))return [];
+  const tasks=snapshot.list.filter(t=>t.state==='live' && machineOf(t.address)===identity.machine && t.labels?.['crew.home']===identity.adoption)
+    .map(t=>({id:t.labels?.['crew.task'],terminal:t.address,state:'working',...(t.labels?.['crew.space.project']!==undefined?{project:t.labels['crew.space.project']}:{})}));
+  const bound=bindFleet({home:identity.home,owner:{terminal:identity.owner,live:true},tasks},identity.machine,snapshot);
+  if(!bound || JSON.stringify(identityParts(bound))!==JSON.stringify(identityParts(identity)))return [];
+  const known=new Set(fleetChildren(identity).map(c=>c.child));
+  return bound.tasks.filter(t=>!known.has(t.space)).map(t=>[t.id,t.terminal,t.space,t.tab,t.pane,fleetChildren(bound).find(c=>c.child===t.space)])
+    .sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+}
+export function fleetPendingLinks() {
+  if(!enabled())return [];
+  const snapshot=model(),hosts=machines();
+  return savedDisplays().flatMap(identity=>{
+    if(!readyLayout(identity.machine,hosts) || !inMachine(snapshot,identity.parent,identity.machine))return [];
+    const members=enrollmentMembers(identity,snapshot),entry=shared(FLEET_KEY)?.entries?.[identity.machine??'local'];
+    // A completed read of this exact enrollment can authoritatively leave it
+    // independent. A failed/obsolete read never acknowledges new membership.
+    if(entry?.arrivalSignature===JSON.stringify(members) && entry.status?.home===identity.home && qualify(entry.status?.owner?.terminal,identity.machine)===identity.owner)return [];
+    return [...new Set(members.map(member=>member[2]))].map(child=>({parent:identity.parent,child,machine:identity.machine,pending:true}));
+  });
+}
 const taskMembership = bound => JSON.stringify((bound?.tasks??[]).filter(t=>!t.historical).map(t=>[t.id,t.terminal,t.space,t.tab,t.pane]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
 const withScopes = identity => ({...identity,pullScope:JSON.stringify(identityParts(identity)),binding:JSON.stringify([...identityParts(identity),identity.children??identity.child])});
 const text = (value, max = 512) => typeof value==='string' && value.length>0 && value.length<=max && !/[\u0000-\u001f\u007f]/.test(value);
@@ -256,7 +283,7 @@ function signature(machine, snapshot, identity) {
       .map(t=>JSON.stringify([t.state,t.labels?.['crew.home'],t.labels?.['herdr.space'],t.labels?.['crew.space.version'],t.labels?.['crew.space.mode'],t.labels?.['crew.space.project'],t.labels?.['crew.space.name']])) )].sort();
     return [c.child,Boolean(child),labels];
   });
-  return JSON.stringify([machine,identity.home,identity.parent,inMachine(snapshot,identity.parent,machine),owner?.state,owner?.labels?.['custom.crew.home'],locations(identity.owner),facts]);
+  return JSON.stringify([machine,identity.home,identity.parent,inMachine(snapshot,identity.parent,machine),owner?.state,owner?.labels?.['custom.crew.home'],locations(identity.owner),facts,enrollmentMembers(identity,snapshot)]);
 }
 function locallyVerified(key, entry, observe=true) {
   if(observe && entry?.token && pendingTokens.get(key)===entry.token)verifiedTokens.set(key,entry.token);
@@ -410,7 +437,7 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
         const display=nextDisplay(machine,bound,snapshot), verifiedSignature=signature(machine,snapshot,identity);
         setShared(FLEET_KEY,{version:1,entries:{...(latest?.version===1?latest.entries:{}),[key]:{
           machine,at,attemptAt:at,token,attemptToken:token,signature:verifiedSignature,attemptSignature:signature(machine,snapshot,display??identity),status,verificationStatus,discoveryAttemptAt:forced?undefined:previous?.discoveryAttemptAt,binding:bound?.binding??null,identity,members:taskMembership(bound),
-          displayIdentity:identityOf(display),displaySignature:signature(machine,snapshot,display)}}});
+          displayIdentity:identityOf(display),displaySignature:signature(machine,snapshot,display),arrivalSignature:JSON.stringify(enrollmentMembers(display,snapshot))}}});
         verifiedTokens.set(key,token);publishDisplay(machine,display,evidence);
         if(bound && (bound.child || display))resolveFleetFailure(machine);
         else {

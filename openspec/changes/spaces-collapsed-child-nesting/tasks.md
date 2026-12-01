@@ -8,9 +8,9 @@
 
 ## 2. Coherent child placement through delayed enrollment
 
-- [ ] 2.1 Project structural relationships from the full captured native snapshot before drawing readiness/fold filtering; verify a temporarily unready endpoint never promotes a linked child to top level and native badge indices remain unchanged.
-- [ ] 2.2 Add the narrow provider/registry pending-member presentation signal and defer recognized same-home enrollment rows until verification resolves; verify delayed relation publication, negative completion, timeout, disablement and unrelated/cross-machine cases without granting actions.
-- [ ] 2.3 Extend the arrival fixture to render each split space/pane/terminal/status update on both machines, expand afterwards and assert count, one row per child and existing tree lines; run relevant `fleet-project-spaces.test.mjs` and `spaces-worktree-layout.test.mjs` and document the pending-arrival policy in README.md and docs/TESTING.md.
+- [x] 2.1 Project structural relationships from the full captured native snapshot before drawing readiness/fold filtering; verify a temporarily unready endpoint never promotes a linked child to top level and native badge indices remain unchanged.
+- [x] 2.2 Add the narrow provider/registry pending-member presentation signal and defer recognized same-home enrollment rows until verification resolves; verify delayed relation publication, negative completion, timeout, disablement and unrelated/cross-machine cases without granting actions.
+- [x] 2.3 Extend the arrival fixture to render each split space/pane/terminal/status update on both machines, expand afterwards and assert count, one row per child and existing tree lines; run relevant `fleet-project-spaces.test.mjs` and `spaces-worktree-layout.test.mjs` and document the pending-arrival policy in README.md and docs/TESTING.md.
 
 ## 3. Exception-safe Spaces and Agents topology transitions
 

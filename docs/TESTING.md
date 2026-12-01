@@ -658,6 +658,17 @@ popup height, independent built-in toggles, connected/independent row labels,
 unchanged count/disclosure geometry, unrelated tags and unscoped terminal badges.
 Any external operation or navigation fails the fixture.
 
+`tests/spaces-child-arrival.test.mjs` mounts the real Crew provider/registry and
+full Spaces renderer for local and pc2 split space/pane/terminal/status arrival.
+It protects membership-independent disclosure (including legacy folds and cold
+provider arrival), count-only collapsed updates, later tree expansion, native
+badge indices, parent-readiness filtering, pending versus authoritative-negative
+publication, failure retention and exact gesture membership. Invalid placement,
+wrong home/machine, duplicate native membership and disablement cannot invent a
+pending relation. The normal verification lifecycle sees new exact enrollment
+without another scheduler. This is synthetic render proof, not native pixels or
+a reproduction of the person's exact view-rendering exception.
+
 `tests/fleet-project-spaces.test.mjs` uses the Crew PR #22 placement-v1 contract
 with combined-only, project-only and mixed populations on local/qualified remote
 models. It covers exact native membership, malformed labels, repository display

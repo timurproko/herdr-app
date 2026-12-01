@@ -27,7 +27,7 @@ export const SPACE_OPTIONS = Object.freeze([
   { key: "spaces.show.worktree", label: "Worktree icon", icon: "branch" },
 ]);
 export const shows = key => shared(key) !== false;
-const displayLinks = () => pluginWorkspaceLinks({presentation:true});
+const displayLinks = (pending = false) => pluginWorkspaceLinks({presentation:true,pending});
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -304,10 +304,15 @@ export default class Spaces extends View {
     const ps = panes(), sp = spaces().map(s=>displaySpace(s,ps));
     const ready = (w) => this.shown.has(w.id) || where(w, ps) in this.git || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
-    return projectLinkedRows(sp.map((w, i) => {
+    // Establish the complete structure before applying drawing readiness. A
+    // temporarily unready parent cannot promote its child to a root row.
+    const rows=projectLinkedRows(sp.map((w, i) => {
       const g = this.git[where(w, ps)] ?? null;
       return { w, i, g, tree: g?.linked ? true : null };
-    }).filter(r => this.shown.has(r.w.id)), displayLinks());
+    }), displayLinks(true)).filter(r=>this.shown.has(r.w.id) && (!r.linked || this.shown.has(r.block[0])));
+    const children=new Map();
+    for(const row of rows)if(row.linked){const siblings=children.get(row.block[0])??[];siblings.push(row.w.id);children.set(row.block[0],siblings);}
+    return rows.map(row=>row.linked?{...row,firstChild:children.get(row.block[0])[0]===row.w.id,lastChild:children.get(row.block[0]).at(-1)===row.w.id}:row);
   }
 
   connectedFolds() {
@@ -326,7 +331,7 @@ export default class Spaces extends View {
     try{localStorage.setItem('custom.spaces.parents.folded',JSON.stringify([...this.parentFolds]));}catch{}
   }
   visibleRows(collapsed,rows=this.ordered()) {
-    return rows.filter(row=>collapsed || !row.linked || !this.connectedFolds().has(this.parentKey(row))).map((row,position)=>({...row,position}));
+    return rows.filter(row=>collapsed || !row.pending && (!row.linked || !this.connectedFolds().has(this.parentKey(row)))).map((row,position)=>({...row,position}));
   }
   syncConnectedSelection(cx) {
     const selected=spaces().find(space=>space.active)?.id;
