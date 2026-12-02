@@ -59,7 +59,9 @@ export default class Browser extends View {
     });
   }
   send(op,args={}) {
-    if(this.queued>=32)return Promise.reject(Error('Browser is busy'));
+    // The single coalesced frame-ack flight owns a reserved slot beyond input's bound.
+    // It still shares FIFO transport ordering, so it never races an active service operation.
+    if(this.queued>=32&&op!=='frameAck')return Promise.reject(Error('Browser is busy'));
     this.queued++;
     const gen=this.gen;
     const job=this.queue.catch(()=>{}).then(async()=>{
@@ -92,10 +94,31 @@ export default class Browser extends View {
   }
   async disconnect() {
     const ws=this.ws;this.ws=null;
+    this.frameAck=null;this.ackRetry?.cancel();this.ackRetry=null;
     for(const p of this.pending.values()){p.timer.cancel();p.reject(Error('Browser disconnected'));}this.pending.clear();
     if(ws)await ws.close().catch(()=>{});
   }
-  present(frame,cx,gen=this.gen) {if(!this.current(gen))return;if(this.fps.add(frame.path)){this.frame=frame;this.layers=frame.layers??[frame];cx.notify();}this.send('frameAck',{path:frame.path}).catch(()=>{});}
+  present(frame,cx,gen=this.gen) {
+    if(!this.current(gen))return;
+    if(this.fps.add(frame.path)){this.frame=frame;this.layers=frame.layers??[frame];cx.notify();}
+    if(this.frameAck?.path!==frame.path||this.frameAck?.gen!==gen||this.frameAck?.ws!==this.ws)this.frameAck={path:frame.path,gen,ws:this.ws};
+    this.flushFrameAck();
+  }
+  flushFrameAck() {
+    const ack=this.frameAck;
+    if(!ack||this.ackFlight||this.ackRetry||!this.current(ack.gen)||this.ws!==ack.ws)return;
+    this.ackFlight=ack;
+    this.send('frameAck',{path:ack.path}).then(()=>{
+      if(this.frameAck===ack)this.frameAck=null;
+    },()=>{
+      // Only this idempotent, exact-frame acknowledgement retries, never user actions.
+      if(this.frameAck===ack&&this.current(ack.gen)&&this.ws===ack.ws)
+        this.ackRetry=this.cx.timer.after(250,()=>{this.ackRetry=null;this.flushFrameAck();});
+    }).finally(()=>{
+      if(this.ackFlight===ack)this.ackFlight=null;
+      if(this.frameAck&&this.frameAck!==ack)this.flushFrameAck();
+    });
+  }
   setUrl(url) {if(this.url!==url)this.fps.reset();this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
   go(text,cx) {
     const url=toUrl(text);if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
@@ -122,7 +145,14 @@ export default class Browser extends View {
   key(e,cx) {
     const k=keyToCdp(e,this.mac);if(!k||this.state!=='ready')return;cx.stop_propagation();
     if(k.paste){const text=cx.read_from_clipboard();if(text)this.action('paste',{text});}
-    else if(k.copy||k.cut){this.send('copy').then(r=>{if(!this.current())return;if(r.text)cx.write_to_clipboard(r.text);if(k.cut)this.action('key',{type:'rawKeyDown',key:'Delete',code:'Delete',windowsVirtualKeyCode:46});}).catch(()=>{});}
+    else if(k.copy||k.cut){
+      const gen=this.gen,ws=this.ws;
+      this.send('copy').then(r=>{
+        if(!this.current(gen)||this.ws!==ws||!r.text)return;
+        cx.write_to_clipboard(r.text); // A failed clipboard write must never remove text.
+        if(k.cut)this.action('cut',{text:r.text}); // The worker rechecks the selected range atomically.
+      }).catch(()=>{});
+    }
     else for(const event of k.send)this.action('key',event);
   }
   async close() {

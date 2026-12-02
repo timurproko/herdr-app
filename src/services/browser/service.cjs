@@ -136,6 +136,22 @@ class BrowserService {
       if (typeof args.text !== 'string' || args.text.length>65536) throw Error('Clipboard too large');
       return this.cdp.send('Input.insertText',{text:args.text},tab.session);
     }
+    if (op === 'cut') {
+      if(typeof args.text!=='string'||!args.text||args.text.length>65536)throw Error('Invalid cut selection');
+      // Fixed editing operation, not an evaluation API. Recheck and delete in the same
+      // browser task: an intervening caret/selection change must never become Delete.
+      const expression=`(${function(text) {
+        const element=document.activeElement,selection=getSelection();
+        const start=element?.selectionStart,end=element?.selectionEnd;
+        const inputRange=typeof start==='number'&&typeof end==='number';
+        const selected=inputRange?(end>start?element.value.slice(start,end):''):
+          selection&&!selection.isCollapsed?String(selection):'';
+        if(!selected||selected!==text)return false;
+        return document.execCommand('delete');
+      }.toString()})(${JSON.stringify(args.text)})`;
+      const result=await this.cdp.send('Runtime.evaluate',{expression,returnByValue:true,userGesture:true},tab.session);
+      return {cut:result.result?.value===true};
+    }
     if (op === 'copy') {
       // Fixed expression only, for the explicit UI clipboard action, never an eval API.
       const result=await this.cdp.send('Runtime.evaluate',{expression:"String(getSelection()) || (document.activeElement?.value ?? '').slice(document.activeElement.selectionStart, document.activeElement.selectionEnd)",returnByValue:true},tab.session);

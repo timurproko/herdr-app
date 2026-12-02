@@ -40,6 +40,14 @@ The opt-in proof command is `HERDR_APP_BIN=<verified-0.1.18-exe> node tests/feat
 
 Native proof covered the actual palette Open Browser entry and native `tab.new`, blank-tab/address submit through a real native Enter event, URL-prop tabs, CDP pipe, page-key/mouse/wheel handlers through deterministic native command dispatch, resize via app zoom, two independent tabs, hidden-tab survival, last-tab shutdown and plugin disablement. Pointer hit-testing, full clipboard/IME integration, connected-remote behavior, crash/PID and hostile-transport cases remain unit/model evidence rather than real-remote or exhaustive OS-interaction proof. The + menu contribution is covered by targeted tests, not a new native pointer proof.
 
+## Input/backpressure regression coverage
+
+Frame acknowledgements have one reserved, coalesced slot beyond the 32-operation input bound. A rejected or timed-out acknowledgement is retained and safely retried for its exact frame and live connection/generation; user navigation/input actions are never automatically replayed. Disconnect cancels the acknowledgement retry. This prevents a saturated input queue from permanently stopping frame publication.
+
+Cut requires nonempty copied text and successful native clipboard handling first. Its narrow worker operation rechecks the currently selected text and removes only a matching nonempty range in one browser task; it never sends an unconditional Delete key. A collapsed/changed selection or failed clipboard write leaves the page unchanged.
+
+`tests/browser-review.test.mjs` couples the real packaged view and service to cover saturation, failed-ack recovery, continued publications, stale/duplicate acknowledgements, disconnect and Ctrl/Cmd+X guards. The opt-in `tests/features/browser-review-native.mjs --run --output <outside>` additionally proved in Edge 158.0.4370.45 that caret-only Cut keeps `abcd`, selecting `bc` produces `ad` and copies `bc`, and clipboard failure or a selection collapsed after copying leaves `abcd`. Its Herdr clipboard sink is in memory; this is real browser/CDP editing proof, not a new GPUI/OS-clipboard or macOS proof. The measured FPS table above predates this review-fix delta; the zero interval and normal publication mechanism are unchanged, and throughput was not re-benchmarked for these fixes.
+
 ## Limits
 
 This is a CDP screencast, not a native webview. Standard pointer/wheel, ordinary key editing and explicit clipboard shortcuts are forwarded. IME composition is not equivalent to a native browser input and is not guaranteed. File-picker/uploads and browser popups are unsupported; popup targets are closed and downloads are blocked. There is no download manager, browser extension integration or access to the person's normal browser logins. The dedicated profile can retain logins made inside Browser.
