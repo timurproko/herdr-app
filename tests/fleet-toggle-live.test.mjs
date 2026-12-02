@@ -107,7 +107,9 @@ async function mounted({enabled=false,initialMode='success',selected='coordinato
   assert.ok(dialogOpen,'Assertions never close Settings');
   for(const machine of [null,'pc2']){
    const q=id=>machine?`${machine}/${id}`:id;
-   assert.deepEqual(rows(machine).map(r=>r.attrs.id[0]),(attached?['coordinator','fm-crew-home','other']:['coordinator','other','fm-crew-home']).map(id=>`space-content-${q(id)}`));
+   const coldPending=!attached && sidebar.api.r.pluginWorkspaceLinks({presentation:true,pending:true}).some(l=>l.pending && l.child===q('fm-crew-home')) &&
+    now<(sidebar.view.arrivalHolds?.get(q('fm-crew-home'))?.until??0);
+   assert.deepEqual(rows(machine).map(r=>r.attrs.id[0]),(attached?['coordinator','fm-crew-home','other']:coldPending?['coordinator','other']:['coordinator','other','fm-crew-home']).map(id=>`space-content-${q(id)}`));
    const parent=find(sidebar.tree,`space-content-${q('coordinator')}`),child=find(sidebar.tree,`space-content-${q('fm-crew-home')}`);
    // Herdr 0.1.17 defaults/keys.json binds Alt+N to space.select:N;
    // window.rs resolves that against model.spaces[N-1], not our projection.
@@ -129,6 +131,7 @@ async function mounted({enabled=false,initialMode='success',selected='coordinato
      assert.equal(find(chip,`space-link-${record.w.id}`),undefined,'Drag chip never shows a chain');
     }finally{sidebar.view.drag.leaving=null;rendering=false;}
    }
+   if(coldPending){assert.equal(child,undefined,'Unverified first worker stays deferred within its bounded arrival window');continue;}
    assert.equal(numbered(child).attrs.bg[0],attached?theme.ansi2:theme.ansi3);
    for(const id of ['coordinator','fm-crew-home']){
     const row=find(sidebar.tree,`space-content-${q(id)}`),chain=find(sidebar.tree,`space-link-${q(id)}`);

@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {element,svg,find,nodes,t} from './support/git-row.mjs';
 const state={'custom.plugins':{crew:{enabled:true}},'custom.spaces.preferences':{connectFleetToCoordinator:true}};
-let groups=[],all=[],list=[],status;
+let groups=[],all=[],list=[],status,now=100000;
+const clock={Date:class extends Date {static now(){return now;}}};
 const host={shared:k=>state[k],setShared:(k,v)=>state[k]=v,spaces:()=>groups,panes:()=>all,terminals:()=>list,machines:()=>[{name:null,layout:'ready'},{name:'pc2',layout:'ready'}],checking:()=>false};
-const {f,r,links}=await loadMod({host,entry:'import * as f from "./plugins/crew/fleet.js";import * as r from "./plugins.js";import * as links from "./workspace-links.js";export {f,r,links};',modules:{'workspace-links.js':'src/shared/workspace-links.js','space-color-state.js':'src/shared/space-color-state.js'}});
+const {f,r,links}=await loadMod({host,globals:clock,entry:'import * as f from "./plugins/crew/fleet.js";import * as r from "./plugins.js";import * as links from "./workspace-links.js";export {f,r,links};',modules:{'workspace-links.js':'src/shared/workspace-links.js','space-color-state.js':'src/shared/space-color-state.js'}});
 const storage=new Map(),drag={view:null,active:false,item:e=>e,sourceLayer:e=>e,guard:fn=>fn,control:e=>e,surface:e=>e};
 const {Main}=await loadMod({mod:'custom-spaces',host:{...host,openOverlay(){},watchFolder(){throw Error('No IO');},props:()=>null,settings:()=>({zoom:1}),theme:()=>t,window:()=>({active:false}),layout:()=>({id:'sidebar',size:{px:268}})},
- globals:{localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}},modules:{
+ globals:{...clock,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}},modules:{
   'main.js':'src/features/spaces/main.js','space-title.js':'src/ui/space-title.js','workspace-links.js':'src/shared/workspace-links.js','ui.js':'src/ui/ui.js',
   'gpui-kit':{View:class{},div:element,svg},'gpui-base':{h_flex:element,v_flex:element,Input:{},Popover:{},ScrollHandle:{}},
   'plugins.js':{pluginWorkspaceLinks:r.pluginWorkspaceLinks,pluginSpaceTags:r.pluginSpaceTags,pluginMenuItems:r.pluginMenuItems,pluginEvent(){}},'reorder.js':{reorder:()=>drag},
@@ -26,6 +27,69 @@ const render=v=>{
  for(const row of v.ordered())assert.equal(row.i,groups.findIndex(s=>s.id===row.w.id),'Badges retain native indices, not filtered row positions');
  return tree;
 };
+// First-worker coverage deliberately has NO previously verified child/display.
+for(const machine of [null,'pc2'])for(const mode of ['combined','per-project','self']) {
+ const q=id=>machine?`${machine}/${id}`:id;
+ now+=10000;storage.clear();delete state[f.DISPLAY_KEY];delete state[f.FLEET_KEY];f.invalidateFleet();
+ groups=[{id:q('owner'),name:'coordinator',named:true,machine,tabs:[{id:q('ot')}]}];
+ all=[{tab:q('ot'),pane:q('op'),terminal:q('t0')}];list=[{address:q('t0'),state:'live',labels:{'custom.crew.home':'1'}}];
+ status={home:'/fixture/home',owner:{terminal:'t0',live:true},tasks:[]};await verify(status);
+ const id='fm-crew-home'+(mode==='combined'?'':mode==='self'?'-self':'-project-demo'),child=q(id),project=mode==='self'?'crew:self':'demo';
+ groups.push({id:child,name:'worker',named:false,machine,tabs:[{id:q('wt')}]});
+ const v=view(),start=now;
+ const held=()=>{const tree=render(v);assert.ok(!ids(v.visibleRows(false)).includes(child),`${machine}/${mode}: no detached first paint`);assert.ok(!find(tree,`space-content-${child}`),'The full render tree contains no detached row');assert.ok(ids(v.visibleRows(true)).includes(child));};
+ held();state['custom.spaces.preferences'].connectFleetToCoordinator=false;
+ assert.ok(ids(v.visibleRows(false)).includes(child),'Disabled attachment never defers first workers');
+ state['custom.spaces.preferences'].connectFleetToCoordinator=true;held();
+ state['custom.plugins'].crew.enabled=false;assert.ok(ids(v.visibleRows(false)).includes(child));state['custom.plugins'].crew.enabled=true;held();
+ all.push({tab:q('wt'),pane:q('wp'),terminal:q('t1')});held();
+ const labels={'crew.home':'home','crew.task':'demo','herdr.space':id,'crew.space.version':'1','crew.space.mode':mode==='combined'?'combined':'per-project','crew.space.project':project,...(mode==='combined'?{}:{'crew.space.name':'Demo'})};
+ list.push({address:q('t1'),state:'live',labels:{}});
+ for(const [key,value]of Object.entries(labels)){list.at(-1).labels[key]=value;held();}
+ assert.equal(r.pluginWorkspaceLinks().length,0,'Provisional native labels grant no action link');
+ for(const [key,value]of [['crew.home','foreign'],['herdr.space','wrong'],['crew.space.version','2'],['crew.space.name','../unsafe']]) {
+   const old=list.at(-1).labels[key];list.at(-1).labels[key]=value;
+   assert.ok(!r.pluginWorkspaceLinks({presentation:true,pending:true}).some(l=>l.child===child),'Cold conflicting placement cannot defer');
+   if(old===undefined)delete list.at(-1).labels[key];else list.at(-1).labels[key]=old;
+ }
+ all.push({...all.at(-1)});assert.ok(!r.pluginWorkspaceLinks({presentation:true,pending:true}).some(l=>l.child===child),'Duplicate cold membership cannot defer');all.pop();
+ list.push({address:q('other-owner'),state:'live',labels:{'custom.crew.home':'1'}});all.push({terminal:q('other-owner'),tab:q('ot'),pane:q('other-pane')});
+ assert.ok(!r.pluginWorkspaceLinks({presentation:true,pending:true}).some(l=>l.child===child),'Ambiguous coordinator cannot defer');list.pop();all.pop();held();
+ status.tasks=[{id:'demo',project,state:'preparing',terminal:null}];await verify(status);held();
+ let reads=0;
+ const poll=async()=>{f.refreshFleets(cx,async()=>{reads++;return JSON.stringify(status);});await Promise.all(jobs.splice(0));};
+ now=start+250;await poll();held();assert.equal(reads,0,'Preparing result keeps the healthy TTL until bounded arrival demand');
+ status.tasks[0]={id:'demo',project,state:'working',terminal:'t1'};now=start+500;await poll();
+ assert.equal(reads,1,'First bounded lifecycle recheck sees the post-Core task address');
+ const tree=render(v),row=v.visibleRows(false).find(r=>r.w.id===child);
+ assert.ok(row?.linked,'The first visible expanded row is attached');assert.ok(find(tree,`space-branch-${child}`));assert.equal(row.i,1);
+ // Use another valid adoption slot on a cold coordinator for fallback.
+ delete state[f.DISPLAY_KEY];delete state[f.FLEET_KEY];groups=groups.slice(0,1);all=all.slice(0,1);list=list.slice(0,1);
+ const unresolved=q('fm-crew-fresh-project-demo');groups.push({id:unresolved,machine,tabs:[]});v.shown.add(unresolved);now+=10000;
+ render(v);assert.ok(!ids(v.visibleRows(false)).includes(unresolved));
+ status.tasks=[];let attempts=0,release;const fallbackStart=now;
+ const read=async()=>{attempts++;if(attempts===2 && mode==='combined')throw Error('fixture transport failure');if(attempts===3)return new Promise(resolve=>release=resolve);return JSON.stringify(status);};
+ f.refreshFleets(cx,read);await Promise.all(jobs.splice(0));assert.equal(attempts,1,'Cold enrollment invalidates the empty cache immediately');
+ now+=500;f.refreshFleets(cx,read);await Promise.all(jobs.splice(0));assert.equal(attempts,2);
+ now=fallbackStart+(mode==='combined'?2500:1500);f.refreshFleets(cx,read);for(let i=0;!release && i<10;i++)await Promise.resolve();assert.ok(release);assert.equal(attempts,3);
+ now=fallbackStart+2999;f.refreshFleets(cx,read);assert.equal(attempts,3,'A hung active lease admits no overlapping arrival read');render(v);assert.ok(!ids(v.visibleRows(false)).includes(unresolved));
+ now++;let notified=0;v.due=()=>new Set();v.checkNew({...cx,notify(){notified++;}});
+ assert.ok(notified,'The existing lifecycle requests fallback paint without user input');
+ render(v);assert.ok(ids(v.visibleRows(false)).includes(unresolved),'Three-second fallback releases unresolved slots even with a hung read');
+ notified=0;v.checkNew({...cx,notify(){notified++;}});assert.equal(notified,0,'Consumed arrival deadlines do not create permanent 250 ms redraw demand');
+ release(JSON.stringify(status));await Promise.all(jobs.splice(0));f.refreshFleets(cx,read);await Promise.all(jobs.splice(0));assert.equal(attempts,3,'Expired arrival demand does not change healthy polling');
+ now+=100;render(v);assert.ok(ids(v.visibleRows(false)).includes(unresolved),'Repeated renders cannot restart the hold');
+ all.push({tab:q('late-tab'),pane:q('late-pane'),terminal:q('late-terminal')});groups.at(-1).tabs=[{id:q('late-tab')}];
+ list.push({address:q('late-terminal'),state:'live',labels:{}});
+ for(const [key,value]of Object.entries({'crew.home':'fresh','crew.task':'late','herdr.space':'fm-crew-fresh-project-demo','crew.space.version':'1','crew.space.mode':'per-project','crew.space.project':'demo','crew.space.name':'Late'})) {
+   list.at(-1).labels[key]=value;render(v);assert.ok(ids(v.visibleRows(false)).includes(unresolved),'Late metadata never renews the expired hold');
+ }
+ state['custom.spaces.preferences'].connectFleetToCoordinator=false;render(v);assert.ok(ids(v.visibleRows(false)).includes(unresolved));
+ state['custom.spaces.preferences'].connectFleetToCoordinator=true;render(v);assert.ok(ids(v.visibleRows(false)).includes(unresolved),'Toggle does not rehide released identity');
+ groups.pop();render(v);all.pop();list.pop();groups.push({id:unresolved,machine,tabs:[]});render(v);assert.ok(!ids(v.visibleRows(false)).includes(unresolved),'Removal retires arrival state');
+ // A coherent no-owner result for this exact snapshot releases immediately.
+ await verify({...status,owner:null});render(v);assert.ok(ids(v.visibleRows(false)).includes(unresolved),'Authoritative absence releases a cold provisional slot');
+}
 for(const machine of [null,'pc2']) {
  const q=id=>machine?`${machine}/${id}`:id;
  storage.clear();delete state[f.DISPLAY_KEY];delete state[f.FLEET_KEY];f.invalidateFleet();

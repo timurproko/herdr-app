@@ -966,9 +966,19 @@ separate positive label updates; display names never defer an ordinary row.
 Invalid placement, wrong home/machine, duplicate native membership and disablement
 cannot invent a verified relation. A negative acknowledgement belongs to that
 exact member, not the whole changing candidate list. The normal lifecycle sees
-new enrollment without another scheduler. The final fixture passes 64 full
-Spaces renders, including missing/duplicate endpoints, obsolete replies, rapid
-disclosure and selection preceding attachment. Duplicate native identities retain
+new enrollment without another scheduler. The fixture also starts without any saved child for local/pc2 combined, per-project
+and self slots. Every space-only, pane-only and partial/full-label frame must omit
+the actual expanded row; its first visible frame must contain the real child connector.
+The original source fails immediately with `no detached first paint`, rather than
+only an eventual-link assertion. Fake-clock cases cover early preparing tasks without
+addresses, automatic arrival demand at 500/1500 ms, retained failure backoff, hung
+read coalescing, lifecycle-driven three-second fallback, late labels not renewing the
+hold, immediate disablement, removal/recreation, authoritative absence and rejected
+cold identities. The updated fixture passes 248 full Spaces renders, also retaining
+missing/duplicate endpoints, obsolete replies, rapid disclosure and selection preceding
+attachment. `fleet-toggle-live.test.mjs` accepts this bounded cold-row deferral while
+preserving its existing separate-sandbox toggles, native-index/colour guards and
+failure-recovery timing assertions. Duplicate native identities retain
 one row and their first native badge index. Explicit folding still wins over a
 pending selection-driven reveal.
 
