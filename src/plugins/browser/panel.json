@@ -1,0 +1,8 @@
+{
+  "mod": "custom-browser",
+  "shared": {
+    "ui.js": "src/ui/ui.js",
+    "panel-kit.js": "src/ui/panel-kit.js",
+    "space-color-state.js": "src/shared/space-color-state.js"
+  }
+}

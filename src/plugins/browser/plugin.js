@@ -1,0 +1,16 @@
+import { appHome, exec } from '../api.js';
+
+export default {
+  id: 'browser', name: 'Browser', category: 'Tools', version: '1.0.0',
+  icon: 'mods/custom-browser/browser.svg', defaultEnabled: false,
+  description: 'Browse in central tabs using a separate local Edge or Chrome. Screencast performance is shown in fps.',
+  prerequisites: [{ id: 'browser', label: 'Local Node and Edge / Chrome',
+    about: 'Runs on this computer, including when a remote space is selected. No browser is installed automatically.',
+    async check(cx) {
+      const r = await exec('node', [`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`, 'check'],
+        { on: null, timeout: 10000, read: true, current: () => cx.isCurrent?.() !== false });
+      if (r.code !== 0) return { status: 'missing', detail: 'Install Node.js 20+ and Edge or Chrome on this computer.' };
+      try { return JSON.parse(r.stdout).browser ? { status: 'ready' } : { status: 'missing', detail: 'Install Edge or Chrome on this computer.' }; }
+      catch { return { status: 'error', detail: 'Could not check the local browser.' }; }
+    } }],
+};

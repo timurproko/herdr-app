@@ -2,9 +2,9 @@
 
 ## 1. Browser ships as an optional licensed plugin through generated customization packages
 
-- [ ] 1.1 Add off-by-default Browser declaration, plugin-owned mod/panel mappings and GUI-local prerequisite checks; cover enable defaults and local-only checks with plugin-harness tests.
-- [ ] 1.2 Register the feature, plugin consumer and deployed runtime outputs in customization.json using tools/plugins.mjs generation; assert packaged entrypoints, facade boundaries and implementation isolation with focused package tests and npm run build.
-- [ ] 1.3 Retain upstream MIT text byte-for-byte, source URL and revision beside adapted code and in generated output; add package assertions excluding upstream installer, MCP and agent tools, and document provenance plus installation/enable prerequisites.
+- [x] 1.1 Add off-by-default Browser declaration, plugin-owned mod/panel mappings and GUI-local prerequisite checks; cover enable defaults and local-only checks with plugin-harness tests.
+- [x] 1.2 Register the feature, plugin consumer and deployed runtime outputs in customization.json using tools/plugins.mjs generation; assert packaged entrypoints, facade boundaries and implementation isolation with focused package tests and npm run build.
+- [x] 1.3 Retain upstream MIT text byte-for-byte, source URL and revision beside adapted code and in generated output; add package assertions excluding upstream installer, MCP and agent tools, and document provenance plus installation/enable prerequisites.
 
 ## 2. A guarded GUI-local companion owns private browser transport, storage and teardown
 
