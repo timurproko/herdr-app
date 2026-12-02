@@ -1805,8 +1805,12 @@ old sole-Start header cannot escalate after a split appears, and an old split
 header cannot become space-close after its sibling disappears. A Start tab alongside
 work never grants whole-space close: retention keeps it, or only that Start tab
 closes. Other mod panes and mixed Start/terminal splits remain protected.
-`shared/space-actions.js` captures ordinary new-space machine/folder requests in
-transient native mod commands to Tabs' existing command receiver. Session storage
+`shared/space-actions.js` resolves the positive Start preference once per ordinary
+user request. OFF uses native `space.new` with the captured machine/folder, as
+before Start existed: no explicit argv, bootstrap marker, platform probes, swap
+or dependency on the Start receiver/queue. ON captures machine/folder requests in
+transient native mod commands to Tabs' existing command receiver. A later toggle
+does not change an already-admitted ON swap; subsequent clicks use the new choice. Session storage
 is policy-local and cannot deliver between mods. Only opaque expiring admission,
 receiver-generation and swap-protection tokens enter public shared state; payloads
 stay in native messages and the receiver's local session queue, never durable jobs.

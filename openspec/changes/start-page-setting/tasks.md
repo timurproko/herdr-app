@@ -8,9 +8,9 @@
 
 ## 2. Preference-controlled local and remote creation
 
-- [ ] 2.1 Branch the shared ordinary creation boundary: OFF uses native space.new without bootstrap argv/marker/probes/swap or receiver dependency, ON retains the guarded adapter; exercise local/remote, empty-window, captured folder, refusal and in-flight-toggle cases in space-creation-dispatch and space-creation fixtures.
-- [ ] 2.2 Cover sidebar plus/rows/compact rail, menus, picker, palette, shortcut and ordinary worktree routes in focused creation-route fixtures; retain explicit-agent worktree requests and existing-space navigation and update package mappings for new shared imports if required.
-- [ ] 2.3 Update creation behavior and retained ON adapter limitations in README.md, docs/ARCHITECTURE.md and docs/TESTING.md; run only the affected creation fixture commands and record their results.
+- [x] 2.1 Branch the shared ordinary creation boundary: OFF uses native space.new without bootstrap argv/marker/probes/swap or receiver dependency, ON retains the guarded adapter; exercise local/remote, empty-window, captured folder, refusal and in-flight-toggle cases in space-creation-dispatch and space-creation fixtures.
+- [x] 2.2 Cover sidebar plus/rows/compact rail, menus, picker, palette, shortcut and ordinary worktree routes in focused creation-route fixtures; retain explicit-agent worktree requests and existing-space navigation and update package mappings for new shared imports if required.
+- [x] 2.3 Update creation behavior and retained ON adapter limitations in README.md, docs/ARCHITECTURE.md and docs/TESTING.md; run only the affected creation fixture commands and record their results.
 
 ## 3. Existing close and lifecycle behavior under the unified switch
 

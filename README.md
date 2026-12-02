@@ -1348,10 +1348,12 @@ independent spaces and folder-based Git. Only the boolean is portable; pair bind
 homes, task/terminal identities and in-flight ordering are not exported.
 
 Ordinary **New space** actions (local/remote machine plus and rows, **+** menu,
-workspace menu, Jump, palette and shortcut) finish on **Start**, where you choose
-Terminal or a Profile. Ordinary worktree creation/opening does too; an explicitly
-requested agent in worktree creation keeps its launch behavior.
-The current host cannot create a mod-only space directly. One isolated interim
+workspace menu, Jump, palette and shortcut) follow **Settings → Spaces → Show Start
+page in empty spaces**. ON finishes on **Start**, where you choose Terminal or a
+Profile. OFF (the default) opens a native terminal directly, with no temporary
+shell or Start swap. Ordinary worktree creation/opening follows the same choice;
+an explicitly requested agent in worktree creation keeps its launch behavior.
+For ON, the current host cannot create a mod-only space directly. One isolated interim
 adapter requests fixed inner shell arguments (CMD `/d` on Windows or `/bin/sh`
 on POSIX), adds Start and closes only the captured initial tab after Start is
 acknowledged and its shell identity still matches. **Native creation wraps those

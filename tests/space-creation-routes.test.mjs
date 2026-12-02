@@ -3,13 +3,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 function element(){const node={attrs:{},kids:[]};let p;p=new Proxy(node,{get:(o,k)=>k in o?o[k]:k==='then'?undefined:k==='when'?(yes,fn)=>yes?fn(p):p:k==='child'?v=>{node.kids.push(v);return p;}:k==='children'?v=>{node.kids.push(...v);return p;}:(...v)=>{node.attrs[k]=v;return p;}});return p;}
 const find=(node,id)=>Array.isArray(node)?node.map(n=>find(n,id)).find(Boolean):node?.attrs?.id?.[0]===id?node:node?.kids?.map(n=>find(n,id)).find(Boolean);
-const requests=[],runs=[];let machine=null,options={},world=[];
+const requests=[],runs=[],landings=[];let machine=null,options={},world=[],showStartPage=false;
 const drag={active:false,guard:fn=>fn,control:e=>e};
 const defaults={View:class{},div:element,svg:element,image:element,h_flex:element,v_flex:element,
  U:{row:28,rowGap:2,control:28,insetControl:24,smallIcon:14,icon:16},INLINE_RENAME:{actionGap:2},
  theme:()=>({}),liveTheme:()=>({}),shared:()=>undefined,setShared(){},settings:()=>({zoom:1}),spaces:()=>world,panes:()=>[],
  machines:()=>[{name:null,layout:'ready'},{name:'pc2',layout:'ready'}],keys:()=>[],props:()=>options,
- requestSpaceStart:args=>{requests.push(JSON.parse(JSON.stringify(args??{})));return true;},run:(...args)=>runs.push(args),closeOverlay(){},
+ requestSpaceStart:args=>{requests.push(JSON.parse(JSON.stringify(args??{})));const accepted=action.requestSpaceStart(args);assert.equal(accepted,true);const [name,value]=landings.at(-1);if(showStartPage){assert.ok(name.startsWith('custom-tabs.space-start:'));}else{assert.equal(name,'space.new');assert.equal(value.argv,undefined);assert.equal(value.tab,undefined);}return accepted;},run:(...args)=>runs.push(args),closeOverlay(){},
  reorder:()=>drag,spaceDirectory:s=>({cwd:s?.folder??null}),pluginWorkspaceLinks:()=>[],pluginGateReady:()=>false,ROLE_LABELS:{},PROFILE_ROLES:[],
  launchList:items=>items,slot:e=>element().child(e),railCentre:e=>e.w(28).self_center(),remember:()=>[],activation:entry=>entry,
  iconButton:(_t,p)=>element().id(p.id).on_click(p.onClick),menuRow:(_t,p)=>element().id(p.id).on_click(p.onClick),
@@ -23,7 +23,16 @@ async function load(file,extra={}){
   const dep=new vm.SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v);},{context});cache.set(name,dep);return dep;
  });await mod.evaluate();return mod.namespace;
 }
-for(machine of [null,'pc2']){
+// Use the real shared action and preference decoder behind every actual handler.
+const actionContext=vm.createContext({}),actionCache=new Map();
+const actionMocks={
+ './host.js':{spaces:()=>world,machines:defaults.machines,run:(...args)=>landings.push(args),shared:()=>({version:1,closeOnLastTab:!showStartPage}),setShared(){}},
+ './directory.js':{spaceDirectory:defaults.spaceDirectory},
+ './space-creation-state.js':{creationProgress:()=>({receiver:{id:'fixture',until:Date.now()+60000},requests:[]}),saveCreationProgress(){},spaceCreationNotice:body=>assert.fail(body),SPACE_CREATION_PREFIX:'space-start:',SPACE_CREATION_LIFETIME:45000,spaceCreations(){},saveSpaceCreations(){}}
+};
+async function loadAction(name){if(actionCache.has(name))return actionCache.get(name);const values=actionMocks[name];const mod=values?new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context:actionContext}):new vm.SourceTextModule(fs.readFileSync('src/shared/'+name.slice(2),'utf8'),{context:actionContext});actionCache.set(name,mod);await mod.link(loadAction);return mod;}
+const actionModule=await loadAction('./space-actions.js');await actionModule.evaluate();const action=actionModule.namespace;
+for(showStartPage of [false,true])for(machine of [null,'pc2']){
  world=[{id:'source',machine,active:true,folder:'/captured',tabs:[{id:'source-tab',active:true}]}];
  const Spaces=(await load('src/features/spaces/main.js')).default,s=new Spaces();s.machines=[{name:'pc2',state:'connected'}];s.reconnecting={};s.folded=new Set();s.rebuilt=()=>false;
  for(const compact of [false,true])for(const target of [null,'pc2']){
@@ -44,5 +53,10 @@ for(machine of [null,'pc2']){
  options={argv:['a1','--explicit'],tab:'Agent'};const count=requests.length;assert.equal(await w.create(),'');assert.equal(requests.length,count,'Explicit agent worktree creation is preserved');assert.equal(runs.at(-1)[0],'space.new');assert.deepEqual(JSON.parse(JSON.stringify(runs.at(-1)[1].argv)),options.argv);
  const saved=world[0];world=[{...saved,folder:'/tree',tabs:[{id:'existing'}]}];w.open({path:'/tree'});assert.equal(runs.at(-1)[0],'space.select');assert.equal(requests.length,count,'Existing worktree only navigates');
 }
-const creationOnly=runs.filter(([name])=>name!=='space.select');assert.equal(creationOnly.length,2,'Only the two explicit-agent worktree requests bypass Start');
-console.log('PASS: actual local/remote plus/rows, compact rail, New menu, workspace menu, picker, palette, shortcut and worktree handlers share Start routing; explicit argv and existing-space navigation preserved');
+const creationOnly=runs.filter(([name])=>name!=='space.select');assert.equal(creationOnly.length,4,'Only explicit-agent worktree requests bypass the ordinary creation policy');
+const manifest=JSON.parse(fs.readFileSync('customization.json','utf8'));
+for(const [dest,source]of Object.entries(manifest.files))if(source==='src/shared/space-actions.js'){
+ const preference=dest.replace('space-actions.js','space-preferences.js');
+ assert.equal(manifest.files[preference],'src/shared/space-preferences.js',`${dest} packages its new shared preference dependency`);
+}
+console.log('PASS: actual local/remote plus/rows, compact rail, New menu, workspace menu, picker, palette, shortcut and worktree handlers honor both Start/native-terminal policies; explicit argv and existing-space navigation preserved');
