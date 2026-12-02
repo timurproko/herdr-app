@@ -235,7 +235,8 @@ export function removableRow(state, t, rid, label, onRemove, enabled, resting = 
     })
     .child(div().flex_1().min_w(0).pr(8).truncate().text_size(U.font).text_color(t.foreground).tooltip(label).child(label))
     .when(Boolean(rowChoice), el => el.child(div().id(`${rid}-choice-slot`).flex_none().flex().justify_end().child(rowChoice.widget)))
-    .when(!rowChoice && Boolean(resting), el => el.child(div().flex_none().child(resting)))
+    // On hover Remove takes the resting status's place, as before.
+    .when(!rowChoice && !shown && Boolean(resting), el => el.child(div().flex_none().child(resting)))
     .child(div().id(`${rid}-rail`).flex_none().w(U.control).ml(U.gap - 10).child(rowChoice
       ? remove.track_focus(rowChoice.remove).tab_index(0).opacity(shown ? 1 : 0)
         .on_key_down((e, cx) => { if (enabled && ['enter', 'space', ' '].includes(e.key)) { cx.stop_propagation(); onRemove(e, cx); } })
