@@ -126,7 +126,9 @@ export default class Spaces extends View {
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
     const due = this.due(now, sp, panes());
     if (due.size) this.refreshGit(due, cx);
-    if (sp.some((s) => !this.shown.has(s.id))) cx.notify();
+    let arrivalExpired=false;
+    for(const hold of this.arrivalHolds?.values()??[])if(!hold.released && now>=hold.until){hold.released=true;arrivalExpired=true;}
+    if (sp.some((s) => !this.shown.has(s.id)) || arrivalExpired) cx.notify();
   }
 
   // Places whose git could have changed: new ones (a new space, a cd), where a
@@ -301,6 +303,22 @@ export default class Spaces extends View {
     openOverlay({ mod: "custom-menu", kind: "popup", frame: "none", width: 200, height: 260, props: { tab: "space", target: { id: w.id, folder, checkout } } });
   }
 
+  arrivalLinks(links,sp) {
+    // Synchronous drawing gate: native snapshots can arrive before checkNew.
+    // Only view memory changes here, never IO/shared state or verified links.
+    const holds=this.arrivalHolds??=new Map(),present=new Set(sp.map(s=>s.id)),now=Date.now();
+    for(const [id]of holds)if(!present.has(id))holds.delete(id);
+    return links.filter(link=>{
+      if(!link.pending)return true;
+      let hold=holds.get(link.child);
+      if(!hold || hold.scope!==link.arrival) {
+        if(!hold && holds.size>=4096)return false; // Bounded memory fails visible.
+        hold={scope:link.arrival,until:now+3000,released:false};holds.set(link.child,hold);
+      }
+      if(now>=hold.until)hold.released=true;
+      return !hold.released;
+    });
+  }
   // Core owns the user's order. Git metadata decorates rows, never moves them.
   ordered() {
     const ps = panes(), sp = spaces().map(s=>displaySpace(s,ps));
@@ -308,7 +326,7 @@ export default class Spaces extends View {
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
     // Establish the complete structure before applying drawing readiness. A
     // temporarily unready parent cannot promote its child to a root row.
-    const links=displayLinks(true);this.connectedFolds(links);
+    const links=this.arrivalLinks(displayLinks(true),sp);this.connectedFolds(links);
     const rows=projectLinkedRows(sp.map((w, i) => {
       const g = this.git[where(w, ps)] ?? null;
       return { w, i, g, tree: g?.linked ? true : null };

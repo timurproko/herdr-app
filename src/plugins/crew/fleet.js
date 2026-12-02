@@ -4,7 +4,7 @@ import { observeWorkerHome } from './worker-space.js';
 import { fleetError, fleetGeneration, recordFleetFailure, resolveFleetFailure, fleetVerification, fleetRetry, deferFleetRetry, clearFleetRetry, clearFleetRetries } from './fleet-diagnostics.js';
 export const FLEET_KEY = 'custom.fleet.links', DISPLAY_KEY = FLEET_DISPLAY_KEY;
 const READS = 'custom.fleet.reads', TTL = 10000, EXPIRY = 30000, READ_LEASE = 45000, PROCESSING_LEASE = 2000;
-const readerOwner=`${Date.now()}-${Math.random()}`, activeReads=new Map();
+const readerOwner=`${Date.now()}-${Math.random()}`, activeReads=new Map(), arrivals=new Map();
 const sourceIdentity = status => JSON.stringify([status?.home,status?.owner,status?.tasks?.map(t=>[t.id,t.state,t.terminal,t.project])]);
 // Only reads witnessed by this running mod can authorize actions. Persisted
 // timestamps/tokens alone are display history, not cold-start verification.
@@ -193,12 +193,36 @@ function enrollmentMembers(identity,snapshot) {
   }
   return members.sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
 }
-export function fleetPendingLinks() {
-  if(!enabled())return [];
-  const snapshot=model(),hosts=machines();
-  return savedDisplays().flatMap(identity=>{
+// Cold arrival has no saved adoption yet. Reserved automatic IDs are only a
+// bounded drawing hint; exact status/native binding remains the sole authority.
+function arrivalIdentities(snapshot,remembered=true) {
+  const saved=remembered?savedDisplays():[], identities=[...saved];
+  for(const machine of new Set(snapshot.groups.map(s=>s.machine??null))) {
+    const candidate=coordinatorCandidate(machine,snapshot);
+    if(!candidate || saved.some(d=>d.machine===machine && ['parent','owner','ownerTab','ownerPane'].every(k=>d[k]===candidate[k])))continue;
+    const entry=shared(FLEET_KEY)?.entries?.[machine??'local'];
+    const home=qualify(entry?.status?.owner?.terminal,machine)===candidate.owner?entry.status.home:'';
+    const tags=new Set();
+    for(const group of snapshot.groups.filter(s=>(s.machine??null)===machine)) {
+      const id=group.id.split('/').at(-1);
+      if(qualify(id,machine)!==group.id)continue;
+      const tabs=new Set(group.tabs?.map(t=>t.id)),addresses=new Set(snapshot.all.filter(p=>tabs.has(p.tab)).map(p=>p.terminal));
+      const labelled=snapshot.list.find(t=>addresses.has(t.address) && t.labels?.['crew.home'])?.labels['crew.home'];
+      const match=/^fm-crew-([a-zA-Z0-9-]{1,80}?)(?:-project-((?:[a-z0-9]|\.[a-z0-9])[a-z0-9.-]*)|-self)?$/.exec(id);
+      const tag=labelled??match?.[1];
+      if(typeof tag==='string' && /^[a-zA-Z0-9-]{1,80}$/.test(tag))tags.add(tag);
+    }
+    for(const adoption of tags)identities.push({...candidate,machine,home,adoption,child:null});
+  }
+  return identities;
+}
+const arrivalMembers = (machine,snapshot,identity=null) => identity?.adoption ? enrollmentMembers(identity,snapshot)
+  : arrivalIdentities(snapshot,false).filter(i=>i.machine===machine).flatMap(i=>enrollmentMembers(i,snapshot));
+function pendingLinks(snapshot,hosts) {
+  return arrivalIdentities(snapshot).flatMap(identity=>{
     if(!readyLayout(identity.machine,hosts) || !inMachine(snapshot,identity.parent,identity.machine))return [];
-    const members=enrollmentMembers(identity,snapshot),entry=shared(FLEET_KEY)?.entries?.[identity.machine??'local'];
+    const members=enrollmentMembers(identity,snapshot),key=identity.machine??'local',entry=shared(FLEET_KEY)?.entries?.[key];
+    if(entry?.status?.owner?.live===false && locallyVerified(key,entry,false) && entry.signature===signature(identity.machine,snapshot,null))return [];
     // A completed read of this exact enrollment can authoritatively leave it
     // independent. A failed/obsolete read never acknowledges new membership.
     let acknowledged=new Set();
@@ -207,9 +231,13 @@ export function fleetPendingLinks() {
     }catch {}
     // Status without an as-yet-unpublished terminal cannot disprove its slot;
     // only that exact fully identified member receives a negative acknowledgment.
-    return [...new Set(members.filter(member=>member[5]?.provisional || !acknowledged.has(JSON.stringify(member))).map(member=>member[2]))]
-      .map(child=>({parent:identity.parent,child,machine:identity.machine,pending:true}));
+    return [...new Set(members.filter(member=>member[5]?.provisional || entry?.status?.tasks.some(t=>t.id===member[0] && t.state==='preparing' && !t.terminal) || !acknowledged.has(JSON.stringify(member))).map(member=>member[2]))]
+      .map(child=>({parent:identity.parent,child,machine:identity.machine,pending:true,
+        arrival:JSON.stringify([identity.machine,identity.parent,identity.owner,identity.ownerTab,identity.ownerPane])}));
   });
+}
+export function fleetPendingLinks() {
+  return enabled()?pendingLinks(model(),machines()):[];
 }
 const taskMembership = bound => JSON.stringify((bound?.tasks??[]).filter(t=>!t.historical).map(t=>[t.id,t.terminal,t.space,t.tab,t.pane]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
 const withScopes = identity => ({...identity,pullScope:JSON.stringify(identityParts(identity)),binding:JSON.stringify([...identityParts(identity),identity.children??identity.child])});
@@ -298,8 +326,8 @@ const witnessed = (key, token) => Boolean(token && (verifiedTokens.get(key)===to
 function signature(machine, snapshot, identity) {
   const locations = terminal => snapshot.all.filter(p=>p.terminal===terminal && !p.mod).map(p=>[
     snapshot.groups.filter(s=>(s.machine??null)===machine && s.tabs?.some(t=>t.id===p.tab)).map(s=>s.id).sort(),p.tab,p.pane]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  if(!identity) return JSON.stringify(snapshot.list.filter(t=>machineOf(t.address)===machine && (t.labels?.['custom.crew.home']==='1' || t.labels?.['crew.task']))
-    .map(t=>[t.address,t.state,t.labels?.['custom.crew.home'],t.labels?.['crew.home'],t.labels?.['herdr.space'],locations(t.address)]).sort((a,b)=>a[0].localeCompare(b[0])));
+  if(!identity) return JSON.stringify([snapshot.list.filter(t=>machineOf(t.address)===machine && (t.labels?.['custom.crew.home']==='1' || t.labels?.['crew.task']))
+    .map(t=>[t.address,t.state,t.labels?.['custom.crew.home'],t.labels?.['crew.home'],t.labels?.['herdr.space'],locations(t.address)]).sort((a,b)=>a[0].localeCompare(b[0])),arrivalMembers(machine,snapshot)]);
   const owner=snapshot.list.find(t=>t.address===identity.owner),children=fleetChildren(identity);
   const facts=children.map(c=>{
     const child=snapshot.groups.find(s=>s.id===c.child && (s.machine??null)===machine),tabs=new Set(child?.tabs?.map(t=>t.id)??[]);
@@ -308,7 +336,7 @@ function signature(machine, snapshot, identity) {
       .map(t=>JSON.stringify([t.state,t.labels?.['crew.home'],t.labels?.['herdr.space'],t.labels?.['crew.space.version'],t.labels?.['crew.space.mode'],t.labels?.['crew.space.project'],t.labels?.['crew.space.name']])) )].sort();
     return [c.child,Boolean(child),labels];
   });
-  return JSON.stringify([machine,identity.home,identity.parent,inMachine(snapshot,identity.parent,machine),owner?.state,owner?.labels?.['custom.crew.home'],locations(identity.owner),facts,enrollmentMembers(identity,snapshot)]);
+  return JSON.stringify([machine,identity.home,identity.parent,inMachine(snapshot,identity.parent,machine),owner?.state,owner?.labels?.['custom.crew.home'],locations(identity.owner),facts,arrivalMembers(machine,snapshot,identity)]);
 }
 function locallyVerified(key, entry, observe=true) {
   if(observe && entry?.token && pendingTokens.get(key)===entry.token)verifiedTokens.set(key,entry.token);
@@ -377,7 +405,9 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
   if(!enabled()) {clearFleetRetries();return;}
   if(shared(FLEET_KEY) && shared(FLEET_KEY).version!==1)return;
   const deferred=[];
-  const displays=savedDisplays();
+  const displays=savedDisplays(), candidates=pendingLinks(snapshot,hosts), present=new Set(snapshot.groups.map(s=>s.id));
+  for(const [id]of arrivals)if(!present.has(id))arrivals.delete(id);
+  for(const link of candidates)if((arrivals.has(link.child) || arrivals.size<4096) && arrivals.get(link.child)?.scope!==link.arrival)arrivals.set(link.child,{scope:link.arrival,at:Date.now(),retry:0});
   const relevant=new Set([...snapshot.list.filter(t=>t.state==='live' && (t.labels?.['custom.crew.home']==='1' || t.labels?.['crew.task'])).map(t=>machineOf(t.address)),...displays.map(d=>d.machine)]);
   clearFleetRetries(new Set([...relevant].map(machine=>machine??'local')));
   for(const machine of relevant) {
@@ -406,12 +436,23 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
         continue;
       }
     }
+    // Two finite arrival rechecks cover Crew's post-Core task-address window.
+    // Never queue or force past an active native lease, or alter healthy polling.
+    let arrivalDue=false;
+    for(const link of candidates.filter(l=>l.machine===machine)) {
+      // Transport failures keep their existing failure backoff. Only a coherent
+      // owner snapshot can be waiting specifically for task-address publication.
+      if(!entry?.status?.owner?.live || fleetRetry(machine))continue;
+      const arrival=arrivals.get(link.child);if(!arrival)continue;
+      const age=now-arrival.at;
+      if(age<3000 && arrival.retry<2 && age>=[500,1500][arrival.retry]){arrival.retry++;arrivalDue=true;}
+    }
     // Abandoned ownership/processing bypasses attempt and backoff gates.
     // Healthy native tasks renew liveness; cancelled predecessors cannot publish.
     const abandoned=Boolean(pending && pending.until<=now);
     const sameAttempt=(entry?.attemptSignature??entry?.signature)===sig, retry=sameAttempt?fleetRetry(machine):null;
-    if(!forced && !abandoned && retry && now<retry.nextAt)continue;
-    const cached=!forced && !abandoned && !retry && witnessed(key,entry?.attemptToken) && sameAttempt && now-(entry.attemptAt??entry.at)<TTL;
+    if(!forced && !arrivalDue && !abandoned && retry && now<retry.nextAt)continue;
+    const cached=!forced && !arrivalDue && !abandoned && !retry && witnessed(key,entry?.attemptToken) && sameAttempt && now-(entry.attemptAt??entry.at)<TTL;
     const discovery=Boolean(cached && readDiscovery && shared('custom.plugins')?.git?.enabled!==false && entry?.binding && now-entry.at<EXPIRY && now-(entry.discoveryAttemptAt??-Infinity)>=TTL);
     if(cached && !discovery)continue;
     if(pending && pending.until<=now)recordFleetFailure(machine,'expired-read',pending.generation??fleetGeneration(),{discard:true,subject:pending.subject??coordinatorCandidate(machine,snapshot)});
@@ -462,7 +503,7 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
         const display=nextDisplay(machine,bound,snapshot), verifiedSignature=signature(machine,snapshot,identity);
         setShared(FLEET_KEY,{version:1,entries:{...(latest?.version===1?latest.entries:{}),[key]:{
           machine,at,attemptAt:at,token,attemptToken:token,signature:verifiedSignature,attemptSignature:signature(machine,snapshot,display??identity),status,verificationStatus,discoveryAttemptAt:forced?undefined:previous?.discoveryAttemptAt,binding:bound?.binding??null,identity,members:taskMembership(bound),
-          displayIdentity:identityOf(display),displaySignature:signature(machine,snapshot,display),arrivalSignature:JSON.stringify(enrollmentMembers(display,snapshot))}}});
+          displayIdentity:identityOf(display),displaySignature:signature(machine,snapshot,display),arrivalSignature:JSON.stringify(arrivalMembers(machine,snapshot))}}});
         verifiedTokens.set(key,token);publishDisplay(machine,display,evidence);
         if(bound && (bound.child || display))resolveFleetFailure(machine);
         else {
