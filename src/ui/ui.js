@@ -358,7 +358,8 @@ export function button(t, id, label, onClick, { primary = false, danger = false,
 }
 // Dialogs share a title rail and a close action at the window's top-right.
 export function dialogHeader(t, title, close, tools) {
-  return div().id("dialog-header").relative().w_full().h(48).flex_none().pl(16).pr(trailingInset(U.control)).flex().items_center().gap(TRAILING.gap).border_b(1).border_color(t.border)
+  // The close square keeps even space above, below and to its right ((48 - 28) / 2).
+  return div().id("dialog-header").relative().w_full().h(48).flex_none().pl(16).pr((48 - U.control) / 2).flex().items_center().gap(TRAILING.gap).border_b(1).border_color(t.border)
     .child(div().id("dialog-title").flex_1().text_size(16).font_semibold().text_color(t.foreground).child(title))
     .when(Boolean(tools), e => e.child(tools))
     .child(div().id("dialog-close").size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
