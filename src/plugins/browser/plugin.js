@@ -1,11 +1,12 @@
-import { appHome, exec } from '../api.js';
+import { appHome, exec, shared, setShared } from '../api.js';
 import { updateBrowserLifecycle } from './lifecycle.js';
-import { browserMenu } from './open.js';
+import { browserMenu, closeBrowserTabs } from './open.js';
 
 export default {
   id: 'browser', name: 'Browser', category: 'Tools', version: '1.0.0',
   icon: 'mods/custom-browser/browser.svg', defaultEnabled: false,
   description: 'Browse in central tabs using a separate local Edge or Chrome. Screencast performance is shown in fps.',
+  onEnabledChange(next) { setShared('custom.browser.generation',(Number(shared('custom.browser.generation'))||0)+1);if(!next)closeBrowserTabs(); },
   menus: { palette: browserMenu, 'new-tab': browserMenu },
   lifecycle: { 'sidebar.sync': ({owner,cx,enabled}) => updateBrowserLifecycle(owner,cx,enabled) },
   prerequisites: [{ id: 'browser', label: 'Local Node and Edge / Chrome',

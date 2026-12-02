@@ -4,7 +4,7 @@ const { randomBytes, timingSafeEqual } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { WebSocketServer } = require('../private-actions/vendor/ws');
 const { Pipe } = require('./transport.cjs');
-const { Frames, directory } = require('./frames.cjs');
+const { Frames, directory, recoverFrames } = require('./frames.cjs');
 const { FRAME_INTERVAL_MS } = require('./config.cjs');
 const LEASE_MS = 45000;
 const id = () => randomBytes(16).toString('hex');
@@ -92,6 +92,7 @@ class BrowserService {
     if (op === 'sync') {
       if (!Array.isArray(args.panes) || args.panes.length > 1024 || !args.panes.every(validPane) || typeof args.enabled !== 'boolean') throw Error('Invalid lifecycle');
       this.lastSync = Date.now();
+      if(!args.enabled){setImmediate(()=>this.stop());return {};}
       for (const tab of [...this.tabs.values()]) if (!args.enabled || !args.panes.includes(tab.pane)) await this.release(tab);
       if (!args.enabled || (!this.tabs.size && args.panes.length === 0)) setImmediate(() => this.stop());
       return {};
@@ -99,6 +100,10 @@ class BrowserService {
     if (op === 'acquire') return this.acquire(socket,args);
     const tab = socket.tab;
     if (!tab || tab.closed || tab.socket !== socket || this.tabs.get(tab.pane) !== tab) throw Error('Page retired');
+    if (op === 'frameAck') {
+      if(args.path===tab.frame?.path){tab.waiting=false;this.publishFrame(tab);}
+      return {};
+    }
     if (op === 'release') { await this.release(tab); if (!this.tabs.size) setImmediate(() => this.stop()); return {}; }
     if (op === 'navigate') { const url=pageURL(args.url); return this.cdp.send('Page.navigate',{url},tab.session); }
     if (op === 'reload') return this.cdp.send('Page.reload',{},tab.session);
@@ -148,27 +153,32 @@ class BrowserService {
     const p=msg.params ?? {};
     if (msg.method==='Page.screencastFrame') {
       tab.received++;
-      if (tab.lastData===p.data || tab.writing) { this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{}); return; }
-      tab.lastData=p.data;
-      tab.writing=(async()=>{
-        try {
-          const frame=await tab.frames.put(p);
-          if (frame && !tab.closed) { tab.frame=frame; tab.published++; this.emit(tab,{event:'frame',frame,received:tab.received,published:tab.published}); }
-          const wait=Math.max(0,tab.lastAck+FRAME_INTERVAL_MS-Date.now());
-          await delay(wait); tab.lastAck=Date.now();
-        } catch { this.emit(tab,{event:'notice',text:'A browser frame could not be displayed.'}); }
-        finally { if (!tab.closed) await this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{}); tab.writing=null; }
-      })();
+      this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{});
+      if(tab.lastData!==p.data){tab.latest=p;this.publishFrame(tab);}
     } else if (msg.method==='Page.frameNavigated' && !p.frame?.parentId || msg.method==='Page.navigatedWithinDocument') {
       tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
     } else if (msg.method==='Inspector.detached') this.release(tab).catch(()=>{});
+  }
+  publishFrame(tab) {
+    if(tab.closed||tab.waiting||tab.writing||!tab.latest)return;
+    tab.writing=(async()=>{
+      try {
+        await delay(Math.max(0,tab.lastAck+FRAME_INTERVAL_MS-Date.now()));
+        if(tab.closed)return;
+        const p=tab.latest;tab.latest=null;
+        if(tab.lastData===p.data)return;
+        const frame=await tab.frames.put(p);
+        if(frame&&!tab.closed){tab.lastData=p.data;tab.lastAck=Date.now();tab.frame=frame;tab.published++;tab.waiting=true;this.emit(tab,{event:'frame',frame,received:tab.received,published:tab.published});}
+      } catch {this.emit(tab,{event:'notice',text:'A browser frame could not be displayed.'});}
+      finally {tab.writing=null;if(!tab.waiting&&tab.latest)this.publishFrame(tab);}
+    })();
   }
   emit(tab,msg) { if (!tab.closed && tab.socket?.readyState===1) tab.socket.send(JSON.stringify(msg)); }
   async release(tab) {
     if (tab.closed) return; tab.closed=true; this.tabs.delete(tab.pane);
     if (tab.socket) { tab.socket.tab=null; if(tab.socket.readyState===1)tab.socket.send(JSON.stringify({event:'retired'})); }
     await tab.writing;
-    if (tab.target) await this.cdp.send('Target.closeTarget',{targetId:tab.target}).catch(()=>{});
+    if (tab.target && !this.stopping) await this.cdp.send('Target.closeTarget',{targetId:tab.target}).catch(()=>{});
     await tab.frames.close();
   }
   async stop() {
@@ -202,11 +212,11 @@ async function worker(home, owner, exe) {
     if((await read(lock))?.owner===owner){await fs.rm(state,{force:true});await fs.rm(lock,{force:true});}
   };
   try {
-    await pipe.send('Browser.getVersion');
+    const version=await pipe.send('Browser.getVersion');
     await pipe.send('Browser.setDownloadBehavior',{behavior:'deny'});
     await pipe.send('Target.setDiscoverTargets',{discover:true});
     service=new BrowserService(home,pipe,{stop:cleanup}); const port=await service.listen();
-    await publish(state,{owner,pid:process.pid,port,capability:service.capability});
+    await publish(state,{owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
     for (const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop());
   } catch(error) { if(service)await service.stop();else await cleanup();throw error; }
 }
@@ -217,6 +227,7 @@ async function start(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
   // Refuse ambiguous ownership. Only a recorded dead PID proves a stale worker.
   if(previous){if(!Number.isInteger(previous.pid)||alive(previous.pid)||(previous.browserPid&&alive(previous.browserPid)))throw Error('Browser is starting or already owned');await fs.rm(lock);await fs.rm(state,{force:true});}
   const owner=id(); const handle=await fs.open(lock,'wx',0o600); await handle.writeFile(JSON.stringify({owner,pid:process.pid}));await handle.close();
+  await recoverFrames(home);
   let failed;
   const child=launch(process.execPath,[__filename,'worker',home,owner,exe],{detached:true,windowsHide:true,stdio:'ignore'});child.on('error',error=>{failed=error;});child.unref();
   for(let n=0;n<attempts;n++){

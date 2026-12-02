@@ -96,6 +96,8 @@
     "nodeWorkers": ["a1-colors/session-color.cjs"]
   },
   "files": {
+    "lib/browser/LICENSE.txt": "src/plugins/browser/mod/LICENSE.txt",
+    "lib/browser/UPSTREAM.txt": "src/plugins/browser/mod/UPSTREAM.txt",
     "lib/browser/browser.cjs": "src/services/browser/browser.cjs",
     "lib/browser/service.cjs": "src/services/browser/service.cjs",
     "lib/browser/transport.cjs": "src/services/browser/transport.cjs",

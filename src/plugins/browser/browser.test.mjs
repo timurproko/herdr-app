@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import { loadMod } from '../../../tools/plugin-harness.mjs';
 import { build, project } from '../../../tools/build.mjs';
 import { pluginLayout } from '../../../tools/plugins.mjs';
@@ -18,6 +19,8 @@ assert.ok(layout.modFiles.filter(x=>x.source.includes('/browser/mod/')).every(x=
 const {output}=build();
 const license=fs.readFileSync(`${project}/src/plugins/browser/mod/LICENSE.txt`);
 assert.deepEqual(fs.readFileSync(`${output}/mods/custom-browser/LICENSE.txt`),license);
+assert.equal(createHash('sha256').update(license).digest('hex'),'41319e2230c9dbef0acba6584e82e0a621de76f85a7bb3a493d4660991fbdaa3','upstream license bytes preserved');
+assert.ok(fs.existsSync(`${output}/lib/browser/UPSTREAM.txt`));
 assert.match(license.toString(),/Copyright \(c\) 2026 Sina Dilek/);
 for(const x of layout.modFiles.filter(x=>x.dest.startsWith('mods/custom-browser/')))assert.doesNotMatch(x.dest,/install\.mjs|tools\.mjs|page\.js/);
 assert.ok(fs.existsSync(`${output}/lib/browser/browser.cjs`));

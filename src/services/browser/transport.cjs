@@ -1,10 +1,11 @@
 // Private Chromium CDP pipe. No DevTools listener, arbitrary CDP relay or agent API.
 const { EventEmitter } = require('node:events');
+const { StringDecoder } = require('node:string_decoder');
 class Pipe extends EventEmitter {
   constructor(child, timeout = 10000) {
-    super(); this.child = child; this.pending = new Map(); this.seq = 0; this.buffer = ''; this.timeout = timeout;
+    super(); this.child = child; this.pending = new Map(); this.seq = 0; this.buffer = ''; this.decoder = new StringDecoder('utf8'); this.timeout = timeout;
     child.stdio[4].on('data', data => {
-      this.buffer += data.toString('utf8');
+      this.buffer += this.decoder.write(data);
       if (this.buffer.length > 12 * 1024 * 1024) return this.close();
       let at;
       while ((at = this.buffer.indexOf('\0')) >= 0) {

@@ -7,7 +7,7 @@ import {PassThrough} from 'node:stream';
 const require=createRequire(import.meta.url);
 const {BrowserService,browserArgs,pageURL,start}=require('../src/services/browser/service.cjs');
 const {Pipe}=require('../src/services/browser/transport.cjs');
-const {Frames,KEEP,directory}=require('../src/services/browser/frames.cjs');
+const {Frames,KEEP,directory,recoverFrames}=require('../src/services/browser/frames.cjs');
 const {WebSocket}=require('../src/services/private-actions/vendor/ws');
 const root=await fs.mkdtemp(path.join(path.resolve(process.env.BROWSER_TEST_OUTPUT || '.artifacts'),'browser-service-'));
 class Cdp extends EventEmitter {
@@ -61,16 +61,26 @@ try {
  const conflict=new Frames(dir,'b'.repeat(32));await conflict.init();await fs.writeFile(path.join(conflict.dir,'1.svg.tmp'),'unknown');
  await assert.rejects(conflict.put({metadata:{deviceWidth:2,deviceHeight:2},data:'YWJj'}),/EEXIST/);
  assert.equal(await fs.readFile(path.join(conflict.dir,'1.svg.tmp'),'utf8'),'unknown');await conflict.close();
+ const stale=new Frames(dir,'c'.repeat(32));await stale.init();await stale.put({metadata:{deviceWidth:2,deviceHeight:2},data:'YWJj'});
+ await recoverFrames(dir);assert.ok(await fs.stat(stale.dir),'live cache is untouched');
+ const staleOwner=JSON.parse(await fs.readFile(path.join(stale.dir,'owner.json'),'utf8'));staleOwner.pid=2147483647;await fs.writeFile(path.join(stale.dir,'owner.json'),JSON.stringify(staleOwner));await recoverFrames(dir);await assert.rejects(fs.stat(stale.dir),/ENOENT/);
+ const modified=new Frames(dir,'d'.repeat(32));await modified.init();await modified.put({metadata:{deviceWidth:2,deviceHeight:2},data:'YWJj'});const modifiedOwner=JSON.parse(await fs.readFile(path.join(modified.dir,'owner.json'),'utf8'));modifiedOwner.pid=2147483647;await fs.writeFile(path.join(modified.dir,'owner.json'),JSON.stringify(modifiedOwner));await fs.writeFile(path.join(modified.dir,'1.svg'),'unknown edit');await recoverFrames(dir);assert.equal(await fs.readFile(path.join(modified.dir,'1.svg'),'utf8'),'unknown edit');
+ const tab=service.tabs.get('p1');
+ const eventFrame=n=>cdp.emit('event',{method:'Page.screencastFrame',sessionId:tab.session,params:{metadata:{deviceWidth:2,deviceHeight:2},data:Buffer.from('backpressure'+n).toString('base64'),sessionId:n}});
+ const pushed=once(c,'message');eventFrame(1);await pushed;
+ for(let n=2;n<100;n++)eventFrame(n);await new Promise(r=>setTimeout(r,20));assert.equal(tab.published,1,'no native receive backlog');assert.ok(tab.latest,'only newest pending frame retained');
+ const pushedAgain=once(c,'message');await service.operation(c.tab?.socket??tab.socket,'frameAck',{path:tab.frame.path});await pushedAgain;assert.equal(tab.published,2);
  const pipeChild=new EventEmitter();pipeChild.stdio=[null,null,null,new PassThrough(),new PassThrough()];
  const pipe=new Pipe(pipeChild,30);let wire='';pipeChild.stdio[3].on('data',x=>wire+=x);
  const response=pipe.send('Browser.getVersion');const request=JSON.parse(wire.slice(0,-1));pipeChild.stdio[4].write('{"id":'+request.id+',"result":');pipeChild.stdio[4].write('{"ok":true}}\0');assert.equal((await response).ok,true);
  await assert.rejects(pipe.send('hang'),/timed out/);const pending=pipe.send('close');pipe.close();await assert.rejects(pending,/closed/);assert.equal(pipe.pending.size,0);
  // Guarded startup: exclusive lock, reuse only matching live ownership, finite failure.
  const startup=path.join(root,'startup');await fs.mkdir(startup);
+ let releaseFake,launched;const launchReady=new Promise(r=>launched=r);
  const launch=(_node,args)=>{const child=new EventEmitter();child.unref=()=>{};
-   setTimeout(async()=>{await fs.writeFile(path.join(startup,'data/browser/service.json'),JSON.stringify({owner:args[3],pid:process.pid,port:1234,capability:'a'.repeat(64)}));},5);return child;};
- const begun=start(startup,'fake',{launch});await new Promise(r=>setTimeout(r,2));
- await assert.rejects(start(startup,'fake',{launch}),/starting|owned|EEXIST/);
+   releaseFake=()=>fs.writeFile(path.join(startup,'data/browser/service.json'),JSON.stringify({owner:args[3],pid:process.pid,port:1234,capability:'a'.repeat(64)}));launched();return child;};
+ const begun=start(startup,'fake',{launch});await launchReady;
+ await assert.rejects(start(startup,'fake',{launch}),/starting|owned|EEXIST/);await releaseFake();
  const ready=await begun;assert.equal(ready.port,1234);assert.deepEqual(await start(startup,'fake',{launch:()=>{throw Error('must not launch twice');}}),ready);
  const failedHome=path.join(root,'failed');await fs.mkdir(failedHome);
  await assert.rejects(start(failedHome,'missing',{attempts:1,pause:async()=>{},launch:()=>{const child=new EventEmitter();child.unref=()=>{};queueMicrotask(()=>child.emit('error',Error('missing')));return child;}}),/did not start/);

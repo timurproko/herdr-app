@@ -22,7 +22,7 @@
 
 ## 4. Browser tabs expose measured FPS with a host-tuned interval and documented limits
 
-- [ ] 4.1 Add one frame-interval constant starting at upstream's 250 ms and muted rolling published-frame FPS; unit tests must cover distinct-frame counts, elapsed-time math, idle zero, stale frames and navigation resets.
-- [ ] 4.2 Add an opt-in disposable App 0.1.18 proof runner with deterministic animation/input workload and isolated app/profile/frame paths; assert real tab.new opening, URL/address navigation, input, resize, independent tabs, disablement, last-tab shutdown and bounded files, with cleanup receipts outside the checkout.
-- [ ] 4.3 Compare the 250 ms baseline with 125 ms and a lower interval if stable in the disposable host; record versions, viewport, duration, received/published FPS, responsiveness and blanking, select the lowest demonstrated stable value of the single constant and report unavailable evidence honestly.
-- [ ] 4.4 Publish measured results and evidence boundaries with IME caveats, unsupported file-picker/uploads and blocked downloads; run targeted FPS/service/UI/package regressions, preserve shutdown receipts and hand off the pushed draft without waiting for CI or marking it ready.
+- [x] 4.1 Add one frame-interval constant starting at upstream's 250 ms and muted rolling published-frame FPS; unit tests must cover distinct-frame counts, elapsed-time math, idle zero, stale frames and navigation resets.
+- [x] 4.2 Add an opt-in disposable App 0.1.18 proof runner with deterministic animation/input workload and isolated app/profile/frame paths; assert real tab.new opening, URL/address navigation, input, resize, independent tabs, disablement, last-tab shutdown and bounded files, with cleanup receipts outside the checkout.
+- [x] 4.3 Compare the 250 ms baseline with 125 ms and a lower interval if stable in the disposable host; record versions, viewport, duration, received/published FPS, responsiveness and blanking, select the lowest demonstrated stable value of the single constant and report unavailable evidence honestly.
+- [x] 4.4 Publish measured results and evidence boundaries with IME caveats, unsupported file-picker/uploads and blocked downloads; run targeted FPS/service/UI/package regressions, preserve shutdown receipts and hand off the pushed draft without waiting for CI or marking it ready.

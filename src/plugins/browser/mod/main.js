@@ -1,30 +1,34 @@
 // Screencast image/input mechanism adapted from herdr-browser, Copyright 2026 Sina Dilek.
-// MIT license and pinned provenance are beside this file in LICENSE.txt and UPSTREAM.md.
+// MIT license and pinned provenance are beside this file in LICENSE.txt and UPSTREAM.txt.
 import { View, div, image } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input } from 'gpui-base';
-import { exec, theme, props, appHome, panes, checking, window as win } from './host.js';
+import { exec, theme, props, appHome, panes, checking, shared, window as win } from './host.js';
 import { pluginIsEnabled } from './plugins.js';
 import { WebSocket } from 'websocket';
 import { iconButton } from './ui.js';
 import { panelMessage } from './panel-kit.js';
 import { toUrl, keyToCdp, fit, toPage } from './input.js';
+import { FrameRate } from './fps.js';
 const BAR = 34;
 export default class Browser extends View {
   init(_p, cx) {
+    this.pluginGeneration=shared('custom.browser.generation');
+    this.fps=new FrameRate();this.received=0;
     this.cx=cx; this.gen=0; this.seq=0; this.pending=new Map(); this.queue=Promise.resolve();this.queued=0;
     this.url=props()?.url || 'about:blank';this.state='starting';this.nav={};this.mac=win()?.platform==='macos';
     this.handle=cx.focus_handle();this.address=InputState.new({placeholder:'Type a URL or localhost port'});
     this.address.set_value(this.url==='about:blank'?'':this.url);
     this.address.on('submit',(_e,cx)=>this.go(this.address.value(),cx));
     if(checking()){this.state='blank';return;}
-    cx.timer.every(500,cx=>{if(!pluginIsEnabled('browser')&&!this.disabled){this.disabled=true;this.close();cx.notify();}});
+    cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}cx.notify();});
     this.start(cx);
   }
-  current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser'); }
+  current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser') && shared('custom.browser.generation')===this.pluginGeneration; }
   start(cx) {
     if(!pluginIsEnabled('browser')||this.starting)return;
+    this.pluginGeneration=shared('custom.browser.generation');
     this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;
-    const gen=++this.gen;cx.notify();
+    const gen=++this.gen;this.fps.reset();cx.notify();
     cx.spawn(async cx=>{
       await cx.sleep(0);
       try {
@@ -78,7 +82,7 @@ export default class Browser extends View {
         const message=JSON.parse(await ws.read());
         if(!this.current(gen))break;
         if(message.id){const p=this.pending.get(message.id);if(p){this.pending.delete(message.id);p.timer.cancel();message.error?p.reject(Error(message.error)):p.resolve(message.result);}continue;}
-        if(message.event==='frame')this.present(message.frame,cx);
+        if(message.event==='frame'){this.received=message.received;this.present(message.frame,cx,gen);}
         else if(message.event==='url'){this.setUrl(message.url);this.history(cx);cx.notify();}
         else if(message.event==='retired'){this.state='gone';break;}
         else if(message.event==='notice'){this.error=message.text;cx.notify();}
@@ -91,11 +95,11 @@ export default class Browser extends View {
     for(const p of this.pending.values()){p.timer.cancel();p.reject(Error('Browser disconnected'));}this.pending.clear();
     if(ws)await ws.close().catch(()=>{});
   }
-  present(frame,cx) {this.frame=frame;this.layers=frame.layers??[frame];cx.notify();}
-  setUrl(url) {this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
+  present(frame,cx,gen=this.gen) {if(!this.current(gen))return;if(this.fps.add(frame.path)){this.frame=frame;this.layers=frame.layers??[frame];cx.notify();}this.send('frameAck',{path:frame.path}).catch(()=>{});}
+  setUrl(url) {if(this.url!==url)this.fps.reset();this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
   go(text,cx) {
     const url=toUrl(text);if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
-    this.error=null;this.handle.focus();
+    this.error=null;this.fps.reset();this.handle.focus();
     if(this.state!=='ready'){this.url=url;return this.start(cx);}
     this.action('navigate',{url},cx);
   }
@@ -127,7 +131,7 @@ export default class Browser extends View {
     this.gen++;await this.disconnect();
   }
   render() {
-    const t=theme(),enabled=pluginIsEnabled('browser'),ready=enabled&&this.state==='ready',box=this.box();
+    const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
     const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??(this.state==='starting'?'Starting the local browser…':this.state==='gone'?'The browser closed. Submit an address to reopen.':this.url==='about:blank'?'Type a URL above, or a localhost port such as 3000.':!this.frame?'Loading…':null);
     return v_flex().id('browser-root').size_full().min_w(0).min_h(0).bg(t.background).text_color(t.foreground)
@@ -137,7 +141,8 @@ export default class Browser extends View {
         .child(tool('browser-forward','forward','Forward','step',{by:1},this.nav.forward))
         .child(tool('browser-reload','reload','Reload','reload'))
         .child(h_flex().flex_1().min_w(0).h(24).mx(4).px(8).items_center().rounded(4).bg(t.background).border_1().border_color(t.border)
-          .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address'))))
+          .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address')))
+        .child(div().id('browser-fps').flex_none().px(4).text_size(11).text_color(t.dim).accessibility_label('Published frames per second').child(`${ready?this.fps.value().toFixed(1):'0.0'} fps`)))
       .child(div().id('browser-page').flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
         .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))
         .on_mouse_up('left',e=>{this.pressed=null;this.mouse('mouseReleased',e,{button:'left',clickCount:e.click_count||1});})

@@ -1,4 +1,4 @@
-// GUI-local Browser companion. Renderer/input provenance: plugins/browser/mod/UPSTREAM.md.
+// GUI-local Browser companion. Renderer/input provenance: plugins/browser/mod/UPSTREAM.txt.
 const fs = require('node:fs');
 const path = require('node:path');
 function candidates(platform = process.platform, env = process.env) {
@@ -12,6 +12,7 @@ function candidates(platform = process.platform, env = process.env) {
 const executable = () => candidates().find(p => path.isAbsolute(p) && fs.existsSync(p));
 module.exports = { candidates, executable };
 if (require.main === module) (async () => {
+  if(Number(process.versions.node.split('.')[0])<20)throw Error('Node.js 20+ required');
   const exe = executable();
   if (process.argv[2] === 'check') return { browser: exe || null };
   if (process.argv[2] !== 'start' || !exe) throw Error('Install Node.js 20+ and Edge or Chrome on this computer.');

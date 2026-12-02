@@ -19,6 +19,27 @@ run('tab.new', {
 
 A script-created or restored Browser tab still requires the plugin to be enabled. HTTP and HTTPS are supported; file/data/javascript URLs and embedded credentials are refused. Disconnected actions are never automatically replayed. Submit an address to explicitly reconnect after failure.
 
+## Frame rate and measured performance
+
+The small `fps` label is **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. Native image-cache eviction can still leave the page briefly blank, even while the readout advances. This is a known limitation of this image-based host mechanism, not a native webview.
+
+One `FRAME_INTERVAL_MS` constant in `src/services/browser/config.cjs` started at upstream's 250 ms. The shipped value is **0 ms**: consumer acknowledgements and one latest pending frame bound work without adding an artificial gap. Each connection owns one page and accepts no unbounded frame/event backlog. The upstream three-layer image workaround is retained, with smaller quarter-size intrinsic SVG dimensions (JPEG and viewBox remain full-sized).
+
+Measured in a disposable Windows **App 0.1.18**, SHA-256 `cfea987a8ccffa77fa4e4d463f9a9f13354510eb4e907ca818b5886613e1406c`, **Edge 158.0.4370.45**, 100% app zoom, 1280×758 logical Browser area / 1280×724 page viewport, deterministic CSS animation and input fixture:
+
+| Interval | Published frames / duration | Published FPS | CDP received FPS | Blank sentinel samples |
+|---|---:|---:|---:|---:|
+| 250 ms | 46 / 12.131 s | 3.79 | 29.84 | 1 / 4 |
+| 125 ms | 90 / 12.102 s | 7.44 | 29.66 | 1 / 4 |
+| 62 ms | 139 / 12.115 s | 11.47 | 29.80 | 0 / 4 |
+| **0 ms** | **148 / 12.095 s** | **12.24** | **29.93** | **1 / 4** |
+
+These are final consumer-backpressure trials, not upstream benchmark claims. Four periodic screenshots sampled a fixed white input pixel; this is sparse blanking evidence, not continuous compositor measurement. An earlier additional screenshot in a 0 ms run **also caught a blank page**; the shipping-repeat trial above caught one of its four sentinel samples blank. No interval eliminated that host limitation. A prior 31 ms trial published 12.39 FPS but used the earlier half-size SVG; it is not directly comparable. Input/resize remained responsive in the completed final trials, with no native render errors. There is no promised minimum FPS on other machines/sites.
+
+The opt-in proof command is `HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/browser-native.mjs --run --output <outside-checkout> --interval 0`. Its isolated app/Core home, local HTTP fixture, browser/profile and screenshots never use the person's running sessions or credentials. A bounded disposable Node terminal seeds the native space; the runner kills that exact terminal, stops App/Core, browser and HTTP server, and records shutdown receipts.
+
+Native proof covered the actual palette Open Browser entry and native `tab.new`, blank-tab/address submit through a real native Enter event, URL-prop tabs, CDP pipe, page-key/mouse/wheel handlers through deterministic native command dispatch, resize via app zoom, two independent tabs, hidden-tab survival, last-tab shutdown and plugin disablement. Pointer hit-testing, full clipboard/IME integration, connected-remote behavior, crash/PID and hostile-transport cases remain unit/model evidence rather than real-remote or exhaustive OS-interaction proof. The + menu contribution is covered by targeted tests, not a new native pointer proof.
+
 ## Limits
 
 This is a CDP screencast, not a native webview. Standard pointer/wheel, ordinary key editing and explicit clipboard shortcuts are forwarded. IME composition is not equivalent to a native browser input and is not guaranteed. File-picker/uploads and browser popups are unsupported; popup targets are closed and downloads are blocked. There is no download manager, browser extension integration or access to the person's normal browser logins. The dedicated profile can retain logins made inside Browser.
@@ -27,6 +48,6 @@ This is a CDP screencast, not a native webview. Standard pointer/wheel, ordinary
 
 The GUI-local Node worker launches a separate headless browser with a private CDP pipe: there is no DevTools TCP port or wildcard origin flag. The UI bridge binds an OS-assigned `127.0.0.1` port, rejects web Origins and authenticates a random capability from private app-home state before accepting bounded, page-scoped operations. It is not a general CDP or evaluation endpoint. The same OS account is trusted; this does not defend against a compromised login account.
 
-Profile and service ownership records live in `<appHome>/data/browser/`. Frame SVGs live in `<appHome>/mods/custom-browser-frames/<random-session>/`, not the source checkout or the Browser mod folder. At most 40 recent files, three protected image layers and one in-progress write per tab are retained, with an 8 MiB base64 payload limit. Unknown files and symlinked directories are not adopted or recursively deleted. Cookies/history persist in the private profile; frames are transient.
+Profile and service ownership records live in `<appHome>/data/browser/`. Frame SVGs live in `<appHome>/mods/custom-browser-frames/<random-session>/`, not the source checkout or the Browser mod folder. At most 40 recent files, three protected image layers and one in-progress write per tab are retained, with an 8 MiB base64 payload limit. An additional small ownership manifest records frame hashes for conservative crash recovery: only unchanged recorded files of a dead worker are removed at a later start. Unknown/modified files, interrupted unrecorded writes, reused-live-PID records and symlinked directories are preserved or refused, never recursively deleted. Cookies/history persist in the private profile; frames are transient.
 
-The mounted workspace chrome renews the exact native Browser pane list every two seconds, including hidden tabs. Closing a tab releases its page; closing the last one or disabling Browser stops the owned browser and bridge. A crash or abandoned lifecycle expires after 45 seconds. Locks and exact session identities guard replacement; uncertain live ownership refuses another browser rather than killing a process by name. Re-enabling permits a fresh explicit open; no uncertain input is replayed. A normal app deployment does not restart the desktop or existing terminals.
+The mounted workspace chrome renews the exact native Browser pane list every two seconds, including hidden tabs. Closing a tab releases its page; closing the last one stops the owned browser and bridge. Disabling closes only Browser tabs/panes (preserving neighboring work), revokes old enable-generation callbacks and stops the companion. A crash or abandoned lifecycle expires after 45 seconds, followed by bounded owned-child cleanup. Locks and exact session identities guard replacement; uncertain live ownership refuses another browser rather than killing a process by name. Re-enabling permits a fresh explicit open; no uncertain input is replayed. A normal app deployment does not restart the desktop or existing terminals.
