@@ -8,10 +8,10 @@
 
 ## 2. A guarded GUI-local companion owns private browser transport, storage and teardown
 
-- [ ] 2.1 Implement self-contained local Node service with owned-child launch arrays, Chromium CDP pipe, authenticated random-loopback UI bridge and per-tab target restrictions; add focused pipe/protocol, Origin/authentication, payload-bound and cross-tab refusal tests.
-- [ ] 2.2 Implement exclusive owner locking, private profile/state, bounded readiness and request deadlines, exact-token renewal/release and last-session shutdown following previews; add fake-process tests for startup races, timeouts, disabled generations, late replies and failure cleanup.
-- [ ] 2.3 Implement bounded distinct atomic frame files under the resolved app-home frame directory with safe ownership-aware pruning; cover write failure, protected-layer rotation, reload, stale cleanup, oversized frames and path/symlink refusal in service tests.
-- [ ] 2.4 Connect a mounted lifecycle owner to actual open Browser tabs so hidden tabs stay alive, normal close releases promptly, disable releases all sessions and crash lease expiry stops abandoned children; add multiple-tab/mount/reload tests and document leases, private storage and same-user security limits.
+- [x] 2.1 Implement self-contained local Node service with owned-child launch arrays, Chromium CDP pipe, authenticated random-loopback UI bridge and per-tab target restrictions; add focused pipe/protocol, Origin/authentication, payload-bound and cross-tab refusal tests.
+- [x] 2.2 Implement exclusive owner locking, private profile/state, bounded readiness and request deadlines, exact-token renewal/release and last-session shutdown following previews; add fake-process tests for startup races, timeouts, disabled generations, late replies and failure cleanup.
+- [x] 2.3 Implement bounded distinct atomic frame files under the resolved app-home frame directory with safe ownership-aware pruning; cover write failure, protected-layer rotation, reload, stale cleanup, oversized frames and path/symlink refusal in service tests.
+- [x] 2.4 Connect a mounted lifecycle owner to actual open Browser tabs so hidden tabs stay alive, normal close releases promptly, disable releases all sessions and crash lease expiry stops abandoned children; add multiple-tab/mount/reload tests and document leases, private storage and same-user security limits.
 
 ## 3. Open Browser creates central tabs with address input and screencast interaction
 

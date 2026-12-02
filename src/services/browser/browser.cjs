@@ -11,4 +11,9 @@ function candidates(platform = process.platform, env = process.env) {
 }
 const executable = () => candidates().find(p => path.isAbsolute(p) && fs.existsSync(p));
 module.exports = { candidates, executable };
-if (require.main === module) console.log(JSON.stringify({ browser: executable() || null }));
+if (require.main === module) (async () => {
+  const exe = executable();
+  if (process.argv[2] === 'check') return { browser: exe || null };
+  if (process.argv[2] !== 'start' || !exe) throw Error('Install Node.js 20+ and Edge or Chrome on this computer.');
+  return require('./service.cjs').start(process.argv[3], exe);
+})().then(value => console.log(JSON.stringify(value))).catch(() => { console.error('Local browser unavailable. Check Requirements and try again.'); process.exitCode = 1; });

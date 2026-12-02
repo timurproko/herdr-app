@@ -1,0 +1,230 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { randomBytes, timingSafeEqual } = require('node:crypto');
+const { spawn } = require('node:child_process');
+const { WebSocketServer } = require('../private-actions/vendor/ws');
+const { Pipe } = require('./transport.cjs');
+const { Frames, directory } = require('./frames.cjs');
+const { FRAME_INTERVAL_MS } = require('./config.cjs');
+const LEASE_MS = 45000;
+const id = () => randomBytes(16).toString('hex');
+const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
+const validPane = value => typeof value === 'string' && value.length > 0 && value.length <= 256 && !/[\x00-\x20]/.test(value);
+function pageURL(value) {
+  if (value === 'about:blank') return value;
+  if (typeof value !== 'string' || value.length > 8192) throw Error('Unsupported address');
+  const url = new URL(value);
+  if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw Error('Only HTTP and HTTPS addresses are supported');
+  return url.href;
+}
+function browserArgs(profile) {
+  return ['--headless=new','--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-extensions','--disable-background-networking','--disable-component-update','about:blank'];
+}
+const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
+async function read(file) { try { return JSON.parse(await fs.readFile(file,'utf8')); } catch { return null; } }
+async function publish(file,data) { const temp = `${file}.tmp`; await fs.writeFile(temp,JSON.stringify(data),{mode:0o600,flag:'wx'}); await fs.rename(temp,file); }
+const alive = pid => { try { process.kill(pid,0); return true; } catch { return false; } };
+
+class BrowserService {
+  constructor(home, cdp, options = {}) {
+    this.home = home; this.cdp = cdp; this.tabs = new Map(); this.sockets = new Set(); this.capability = randomBytes(32).toString('hex');
+    this.lastSync = Date.now(); this.created = Date.now(); this.stopping = false; this.options = options;
+    cdp.on('event', message => this.event(message));
+    cdp.on('closed', () => this.stop());
+  }
+  async listen() {
+    this.server = new WebSocketServer({host:'127.0.0.1',port:0,maxPayload:128*1024,perMessageDeflate:false,
+      verifyClient: info => !info.origin && !info.req.headers.origin && this.sockets.size < 16 });
+    await new Promise((resolve,reject) => { this.server.once('listening',resolve); this.server.once('error',reject); });
+    this.server.on('connection', socket => this.connection(socket));
+    this.timer = setInterval(() => {
+      const now = Date.now();
+      if (now - this.lastSync > LEASE_MS || (!this.tabs.size && now - this.created > 15000)) this.stop();
+    },1000);
+    return this.server.address().port;
+  }
+  connection(socket) {
+    this.sockets.add(socket); let authenticated = false, busy = false;
+    const timer = setTimeout(() => { if (!authenticated) socket.terminate(); },2000);
+    socket.on('close',() => { clearTimeout(timer); this.sockets.delete(socket); });
+    socket.on('error',() => {});
+    socket.on('message',async bytes => {
+      let msg;
+      try {
+        msg = JSON.parse(bytes.toString());
+        if (!authenticated) {
+          if (!same(msg.auth,this.capability)) return socket.close(1008);
+          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true})); return;
+        }
+        if (busy || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
+        busy = true;
+        const result = await this.operation(socket,msg.op,msg.args ?? {});
+        if (socket.readyState === 1) socket.send(JSON.stringify({id:msg.id,result}));
+      } catch (e) { if (socket.readyState === 1) socket.send(JSON.stringify({id:msg?.id,error: e.message === 'Unsupported address' ? e.message : 'Browser operation did not finish. Try again.'})); }
+      finally { busy = false; }
+    });
+  }
+  async acquire(socket, args) {
+    if (!validPane(args.pane)) throw Error('Invalid pane');
+    const url = pageURL(args.url || 'about:blank');
+    if (socket.tab && socket.tab.pane !== args.pane) throw Error('Connection already owns a page');
+    let tab = this.tabs.get(args.pane);
+    if (tab) {
+      if (tab.socket && tab.socket !== socket) { tab.socket.tab = null; tab.socket.close(1000); }
+      tab.socket = socket; socket.tab = tab;
+      return {ready:true,url:tab.url,frame:tab.frame ?? null};
+    }
+    if (this.tabs.size >= 8) throw Error('Too many browser tabs');
+    tab = {pane:args.pane,socket,url,frames:new Frames(this.home,id()),closed:false,received:0,published:0,lastAck:0};
+    this.tabs.set(tab.pane,tab); socket.tab = tab;
+    try {
+      await tab.frames.init();
+      const target = await this.cdp.send('Target.createTarget',{url:'about:blank',newWindow:true}); tab.target = target.targetId;
+      const attached = await this.cdp.send('Target.attachToTarget',{targetId:tab.target,flatten:true}); tab.session = attached.sessionId;
+      await this.cdp.send('Page.enable',{},tab.session);
+      await this.cdp.send('Page.setInterceptFileChooserDialog',{enabled:true},tab.session);
+      await this.cdp.send('Page.startScreencast',{format:'jpeg',quality:80,maxWidth:3840,maxHeight:2400},tab.session);
+      if (url !== 'about:blank') await this.cdp.send('Page.navigate',{url},tab.session);
+      return {ready:true,url};
+    } catch (error) { await this.release(tab); throw error; }
+  }
+  async operation(socket, op, args) {
+    if (op === 'sync') {
+      if (!Array.isArray(args.panes) || args.panes.length > 1024 || !args.panes.every(validPane) || typeof args.enabled !== 'boolean') throw Error('Invalid lifecycle');
+      this.lastSync = Date.now();
+      for (const tab of [...this.tabs.values()]) if (!args.enabled || !args.panes.includes(tab.pane)) await this.release(tab);
+      if (!args.enabled || (!this.tabs.size && args.panes.length === 0)) setImmediate(() => this.stop());
+      return {};
+    }
+    if (op === 'acquire') return this.acquire(socket,args);
+    const tab = socket.tab;
+    if (!tab || tab.closed || tab.socket !== socket || this.tabs.get(tab.pane) !== tab) throw Error('Page retired');
+    if (op === 'release') { await this.release(tab); if (!this.tabs.size) setImmediate(() => this.stop()); return {}; }
+    if (op === 'navigate') { const url=pageURL(args.url); return this.cdp.send('Page.navigate',{url},tab.session); }
+    if (op === 'reload') return this.cdp.send('Page.reload',{},tab.session);
+    if (op === 'history') return this.cdp.send('Page.getNavigationHistory',{},tab.session);
+    if (op === 'step') {
+      const history=await this.cdp.send('Page.getNavigationHistory',{},tab.session);
+      const entry=history.entries[history.currentIndex + (args.by === -1 ? -1 : 1)];
+      return entry ? this.cdp.send('Page.navigateToHistoryEntry',{entryId:entry.id},tab.session) : {};
+    }
+    if (op === 'resize') {
+      if (![args.width,args.height].every(x=>Number.isInteger(x)&&x>=1&&x<=4096)) throw Error('Invalid viewport');
+      return this.cdp.send('Emulation.setDeviceMetricsOverride',{width:args.width,height:args.height,deviceScaleFactor:1,mobile:false},tab.session);
+    }
+    if (op === 'mouse') {
+      if (!['mouseMoved','mousePressed','mouseReleased','mouseWheel'].includes(args.type) || ![args.x,args.y].every(x=>Number.isFinite(x)&&Math.abs(x)<=8192)) throw Error('Invalid pointer');
+      const p={type:args.type,x:args.x,y:args.y};
+      if (['left','right','none'].includes(args.button)) p.button=args.button;
+      for (const k of ['modifiers','buttons','clickCount','deltaX','deltaY']) if (args[k] != null && Number.isFinite(args[k]) && Math.abs(args[k])<=16384) p[k]=args[k];
+      return this.cdp.send('Input.dispatchMouseEvent',p,tab.session);
+    }
+    if (op === 'key') {
+      if (!['keyDown','rawKeyDown','keyUp','char'].includes(args.type)) throw Error('Invalid key');
+      const p={type:args.type};
+      for (const k of ['key','code','text','unmodifiedText']) if (typeof args[k] === 'string' && args[k].length <= 64) p[k]=args[k];
+      for (const k of ['windowsVirtualKeyCode','nativeVirtualKeyCode','modifiers']) if (Number.isInteger(args[k]) && args[k]>=0 && args[k]<=65535) p[k]=args[k];
+      if (Array.isArray(args.commands) && args.commands.length<=1 && args.commands.every(c=>['selectAll','undo','redo'].includes(c))) p.commands=args.commands;
+      return this.cdp.send('Input.dispatchKeyEvent',p,tab.session);
+    }
+    if (op === 'paste') {
+      if (typeof args.text !== 'string' || args.text.length>65536) throw Error('Clipboard too large');
+      return this.cdp.send('Input.insertText',{text:args.text},tab.session);
+    }
+    if (op === 'copy') {
+      // Fixed expression only, for the explicit UI clipboard action, never an eval API.
+      const result=await this.cdp.send('Runtime.evaluate',{expression:"String(getSelection()) || (document.activeElement?.value ?? '').slice(document.activeElement.selectionStart, document.activeElement.selectionEnd)",returnByValue:true},tab.session);
+      return {text:typeof result.result?.value==='string'?result.result.value.slice(0,65536):''};
+    }
+    throw Error('Unsupported browser operation');
+  }
+  event(msg) {
+    const tab=[...this.tabs.values()].find(t=>t.session===msg.sessionId);
+    if (msg.method==='Target.targetCreated' && msg.params?.targetInfo?.openerId) {
+      // Popups are not hidden background browser tabs in this initial version.
+      this.cdp.send('Target.closeTarget',{targetId:msg.params.targetInfo.targetId}).catch(()=>{}); return;
+    }
+    if (!tab || tab.closed) return;
+    const p=msg.params ?? {};
+    if (msg.method==='Page.screencastFrame') {
+      tab.received++;
+      if (tab.lastData===p.data || tab.writing) { this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{}); return; }
+      tab.lastData=p.data;
+      tab.writing=(async()=>{
+        try {
+          const frame=await tab.frames.put(p);
+          if (frame && !tab.closed) { tab.frame=frame; tab.published++; this.emit(tab,{event:'frame',frame,received:tab.received,published:tab.published}); }
+          const wait=Math.max(0,tab.lastAck+FRAME_INTERVAL_MS-Date.now());
+          await delay(wait); tab.lastAck=Date.now();
+        } catch { this.emit(tab,{event:'notice',text:'A browser frame could not be displayed.'}); }
+        finally { if (!tab.closed) await this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{}); tab.writing=null; }
+      })();
+    } else if (msg.method==='Page.frameNavigated' && !p.frame?.parentId || msg.method==='Page.navigatedWithinDocument') {
+      tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
+    } else if (msg.method==='Inspector.detached') this.release(tab).catch(()=>{});
+  }
+  emit(tab,msg) { if (!tab.closed && tab.socket?.readyState===1) tab.socket.send(JSON.stringify(msg)); }
+  async release(tab) {
+    if (tab.closed) return; tab.closed=true; this.tabs.delete(tab.pane);
+    if (tab.socket) { tab.socket.tab=null; if(tab.socket.readyState===1)tab.socket.send(JSON.stringify({event:'retired'})); }
+    await tab.writing;
+    if (tab.target) await this.cdp.send('Target.closeTarget',{targetId:tab.target}).catch(()=>{});
+    await tab.frames.close();
+  }
+  async stop() {
+    if (this.stopping) return this.stopped; this.stopping=true; clearInterval(this.timer);
+    this.stopped=(async()=>{
+      for (const tab of [...this.tabs.values()]) await this.release(tab).catch(()=>{});
+      for (const socket of this.sockets) socket.terminate();
+      if (this.server) await new Promise(resolve=>this.server.close(resolve));
+      await this.options.stop?.();
+    })();
+    return this.stopped;
+  }
+}
+async function worker(home, owner, exe) {
+  const dir=await directory(home,'data/browser'), lock=path.join(dir,'owner.json'), state=path.join(dir,'service.json');
+  const record=await read(lock); if(record?.owner!==owner)throw Error('Browser owner changed');
+  await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid}),{mode:0o600});
+  const profile=await directory(home,'data/browser/profile');
+  const child=spawn(exe,browserArgs(profile),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
+  const pipe=new Pipe(child);
+  await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,browserPid:child.pid}),{mode:0o600});
+  let service;
+  const cleanup=async()=>{
+    await pipe.send('Browser.close').catch(()=>{});
+    if (child.exitCode===null) {
+      await Promise.race([new Promise(r=>child.once('exit',r)),delay(2000)]);
+      if(child.exitCode===null){child.kill();await Promise.race([new Promise(r=>child.once('exit',r)),delay(2000)]);}
+    }
+    pipe.close();
+    if(child.pid && alive(child.pid)) return; // Keep ownership evidence if termination is uncertain.
+    if((await read(lock))?.owner===owner){await fs.rm(state,{force:true});await fs.rm(lock,{force:true});}
+  };
+  try {
+    await pipe.send('Browser.getVersion');
+    await pipe.send('Browser.setDownloadBehavior',{behavior:'deny'});
+    await pipe.send('Target.setDiscoverTargets',{discover:true});
+    service=new BrowserService(home,pipe,{stop:cleanup}); const port=await service.listen();
+    await publish(state,{owner,pid:process.pid,port,capability:service.capability});
+    for (const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop());
+  } catch(error) { if(service)await service.stop();else await cleanup();throw error; }
+}
+async function start(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
+  const dir=await directory(home,'data/browser'),lock=path.join(dir,'owner.json'),state=path.join(dir,'service.json');
+  const existing=await read(state),previous=await read(lock);
+  if(existing&&previous&&existing.owner===previous.owner&&alive(existing.pid))return existing;
+  // Refuse ambiguous ownership. Only a recorded dead PID proves a stale worker.
+  if(previous){if(!Number.isInteger(previous.pid)||alive(previous.pid)||(previous.browserPid&&alive(previous.browserPid)))throw Error('Browser is starting or already owned');await fs.rm(lock);await fs.rm(state,{force:true});}
+  const owner=id(); const handle=await fs.open(lock,'wx',0o600); await handle.writeFile(JSON.stringify({owner,pid:process.pid}));await handle.close();
+  let failed;
+  const child=launch(process.execPath,[__filename,'worker',home,owner,exe],{detached:true,windowsHide:true,stdio:'ignore'});child.on('error',error=>{failed=error;});child.unref();
+  for(let n=0;n<attempts;n++){
+    await pause(50); const result=await read(state);
+    if(result?.owner===owner)return result;
+    if(failed||!(await read(lock)))break;
+  }
+  throw Error('Local browser did not start. Check Edge or Chrome supports the debugging pipe.');
+}
+module.exports={BrowserService,browserArgs,pageURL,start,worker,LEASE_MS,validPane};
+if(require.main===module)worker(...process.argv.slice(3)).catch(()=>{process.exitCode=1;});
