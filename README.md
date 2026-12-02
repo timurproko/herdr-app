@@ -1176,17 +1176,24 @@ never link. Minimal Crew fleet replies omit task projects: combined placement ac
 that absence, including legacy and v1 workers in one space, but rejects explicit
 contradictions. Per-project placement still requires matching task project evidence.
 Combined, project and mixed populations are supported without a Core document write.
-When exact native placement identifies a new worker in an established coordinator
-home before Crew verifies it, expanded Spaces defers that row rather than briefly
-showing it as a sibling. A canonical adoption-derived automatic space ID also
-holds the provisional slot before its pane/terminal labels are published; a
-matching display name never does. Only verified children enter the count; after verification,
-a collapsed coordinator stays collapsed and expansion shows the new tree row.
-Unrelated or unidentifiable spaces remain ordinary. A completed negative read
-of fully identified membership releases the candidate as ordinary; status read
-before terminal publication cannot yet disprove that provisional slot; a failed read keeps the established block and
-uses existing retries. Pending placement grants no attachment or action authority,
-and the compact rail still offers each native badge. Structural membership is
+When a canonical Crew automatic space arrives before verification, expanded Spaces
+defers its row rather than briefly showing it as a sibling. This includes the
+coordinator's first worker, without a remembered pair, in combined or per-project
+mode on this computer or a ready remote machine. A unique same-machine coordinator
+and compatible native identity are required; matching display names never defer
+ordinary spaces. The hold covers separate space, pane, label and task-address
+publications. Crew records a preparing task before launch but saves its terminal
+address after Core returns, so native adoption can precede that final join.
+Only verified children enter the count; verification within the arrival window
+makes the first visible row a connected child, respecting the parent's fold.
+An unresolved row is released after **three seconds**, even when a read hangs;
+late labels, retries and refreshes cannot renew that hold or repeatedly hide it.
+Later verification may attach the fallback row. Coherent contradictory evidence
+releases it sooner; an incomplete preparing task does not. Up to two coalesced
+arrival rechecks use the existing lifecycle; transport failures retain normal
+backoff. Already verified children retain their established block through failures.
+Pending placement grants no attachment or action authority, the compact rail
+always offers each native badge, and attachment off retains independent behavior. Structural membership is
 resolved before startup drawing readiness, so an unready parent cannot promote an
 already connected child into a top-level row.
 

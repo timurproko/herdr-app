@@ -250,8 +250,9 @@ retired owner or abandoned processing leaves an expired-read marker; the existin
 lifecycle replaces it independently of finally and prior attempt TTL/backoff. Generation, token and exact identity checks remain unchanged. There is no
 new healthy polling loop; the existing 10-second TTL/refresh cadence is unchanged.
 Spaces invokes the provider at init and from its existing 250 ms lifecycle, including
-after cold start or mod replacement. A cold failed first read remains independent
-until verification succeeds; remembered display survives uncertainty. Abandoned
+after cold start or mod replacement. A cold failed first read never invents attachment;
+new canonical Crew rows may be briefly deferred as described below, while remembered
+display survives uncertainty. Abandoned
 transport ownership expires within two seconds plus one lifecycle tick, including
 across module replacement. Older leases without liveness evidence receive the same
 short recovery bound rather than a remaining 45-second wait. Recorded verification
@@ -381,6 +382,31 @@ reorder authority; only drawing/drop geometry filters hidden children. A folded
 parent moves its hidden child too, and native selection transitions disclose a
 hidden selected child on the existing lifecycle. Compact rail membership and
 native shortcuts are unchanged. Cross-machine candidates remain independent.
+
+Cold worker arrival does not require a saved child: Crew's pure pending contribution
+recognizes its reserved automatic-ID grammar against a unique routed live coordinator
+on that machine, then reuses native membership/placement validation to reject conflicts.
+The ID is only a drawing hint, never a verified relation. `Spaces.arrivalLinks` keeps
+an app-view-only first deadline keyed by qualified child and coordinator identity;
+partial labels do not reset it. Expanded rendering suppresses that provisional row
+for at most three seconds, including before the next lifecycle tick. The existing
+250 ms timer requests expiry paint even when ordinary Git readiness has settled.
+Once released, the same native identity cannot be repeatedly hidden; disappearance
+retires the marker. Both arrival maps cap at 4096 entries and fail visible at capacity.
+Compact badges and verified child blocks bypass the hold. No render-time IO/shared
+writes, durable inferred links or new periodic timers are introduced.
+
+Crew saves a preparing task/launch intent before Core creation, but publishes the
+concrete terminal address only after the labelled Core launch returns. An owner-only
+or preparing snapshot therefore cannot yet supply the recorded/native join. Cold
+enrollment participates in dependency signatures even without adoption history; a
+pre-arrival reply becomes obsolete. A coherent preparing task without its address
+cannot negatively acknowledge its pending member. While awaiting address publication,
+at most two lifecycle rechecks are due at 500/1500 ms within the original three-second
+window, coalesced through the existing lease. Active reads and failure backoff still
+win; transport failures are not absence. Exact completed negative evidence releases
+an unverified row immediately. The normal ten-second healthy TTL and durable verified
+presentation/action boundaries are unchanged.
 
 Colour is a separate binding-scoped action, not live-worker navigation. The generic
 `pluginAllows('spaces.color', {pair})` guard accepts the exact displayed pair only
