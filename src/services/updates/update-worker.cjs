@@ -436,6 +436,11 @@ function inspectRun(home, { now = Date.now, isAlive = alive, isQuiescent = job =
   // Ownerless legacy receipts are unfinished too: never guess a safe retry or
   // expose ordinary Update merely because no peer has reported a timeout yet.
   if (!job && result?.complete === false) job = { state: 'unknown', source: 'cli', phase: 'deploying', finished: result.at };
+  // Presentation only: an active peer belongs to this live run, not to an old
+  // receipt or carried desktop provenance. Legacy receipts simply omit it.
+  if (job) job = { ...job, activeMachine: job.state === 'running' && result?.complete === false
+    && runIdentity(result) === job.token && Number.isFinite(result.at) && result.at >= job.started
+    ? result.activeMachine ?? null : null };
   const recovery = recoveryState(p, job, result, check, job?.state === 'unknown' || lastRun?.state === 'unknown' || peerUnknown, now(), isQuiescent);
   return { job, lastRun, result, peerPending, peerUnknown, recovery, check, checking: (read(p.checkLock)?.until || 0) > now(), revision, locked: fs.existsSync(p.lock), details, log: details?.kind === 'log' ? details.path : '' };
 }

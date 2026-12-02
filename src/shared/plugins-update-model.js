@@ -1,3 +1,5 @@
+import { updateProgress } from './update-progress.js';
+
 const at = millis => { const date = new Date(millis); return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`; };
 // Only authoritative absence is ordinary setup state, never an unknown probe.
 const absent = row => row.known === true && !row.pending && (row.absent || row.problem === 'RUNTIME_MISSING');
@@ -24,7 +26,7 @@ export function pluginUpdateRowState(snapshot = {}, { machines = [], revision = 
     .every(machine => check?.machines?.includes(machine));
   const usable = (check?.known && !unchecked.length) || (check?.usable && rows.some(row => row.known && connected(row.machine)));
   let description, current = false;
-  if (busy) description = 'Updating.';
+  if (busy) description = `${updateProgress('herdr-plugins', rows.find(row => row.id === snapshot.batch.activeRow)?.machine)}.`;
   else if (failed.length) description = failure(failed);
   else if (unchecked.length || check?.error || snapshot.error) description = 'Check failed. Try again.';
   else if (pending.length) description = 'Update available.';

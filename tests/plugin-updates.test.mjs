@@ -10,6 +10,7 @@ let clock = 1000000;
 class Clock extends Date { static now() { return clock; } }
 const update = { label: 'Update', async run(cx) {
   const machine = cx.setting('machine'); writes.push(machine);
+  if(snapshot().batch?.running)assert.equal(api.pluginUpdateRowState(snapshot()).description,`Updating herdr-plugins${machine ? ` on ${machine}` : ''}.`,'Action progress uses its captured display alias, not saved-selection');
   if (holdWrite) await holdWrite;
   if (failures.has(machine)) throw failures.get(machine);
   modes.set(machine, false); afterWrite(machine);
@@ -19,6 +20,7 @@ const plugin = { id: 'probe', name: 'Probe', settings: [{ key: 'machine', type: 
     const machine = cx.setting('machine'); reads.push(machine);
     assert.equal(cx.updateCheck, true);
     assert.equal(cx.machine, machine);
+    if(snapshot().batch?.running)assert.equal(api.pluginUpdateRowState(snapshot()).description,`Updating herdr-plugins${machine ? ` on ${machine}` : ''}.`,'Preflight/recheck identifies the active captured machine');
     if (hold) await hold;
     const mode = modes.get(machine);
     if (mode === 'error') throw Error('Cannot inspect');
@@ -33,7 +35,7 @@ const host = {
 };
 async function load() {
   return loadMod({ host, globals: { Date: Clock }, modules: { 'plugins/index.js': { default: [plugin] } },
-    entry: "export * from './plugins-updates.js'; export * as registry from './plugins.js'; export * as operations from './plugins-operations.js';" });
+    entry: "export * from './plugins-updates.js'; export {pluginUpdateRowState} from './plugins-update-model.js'; export * as registry from './plugins.js'; export * as operations from './plugins-operations.js';" });
 }
 const api = await load(), other = await load();
 const cx = { notify() {}, sleep: async () => {}, spawn(fn) { const job = { done: false, is_done() { return this.done; } }; jobs.push(Promise.resolve().then(() => fn(cx)).finally(() => { job.done = true; })); return job; } };
@@ -107,7 +109,7 @@ api.updatePlugins(owner, cx); other.updatePlugins({}, cx);
 assert.equal(snapshot().batch.running, true);
 await drain();
 assert.deepEqual(writes, [null, 'z-peer', 'a-peer'], 'one batch, sequential local-first inventory order');
-assert.equal(snapshot().batch.running, false);
+assert.equal(snapshot().batch.running, false);assert.equal(snapshot().batch.activeRow,null,'Settlement clears the active target');
 assert.equal(snapshot().check.checked, snapshot().batch.completed, 'successful batch rechecks supply the current result time');
 assert.ok(snapshot().rows.every(row => !row.pending && row.outcome === 'updated'));
 assert.equal(api.pluginUpdateAvailable(), false);

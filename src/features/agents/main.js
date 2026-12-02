@@ -226,6 +226,9 @@ export default class Agents extends View {
     this.groupFolds ??= new GroupDisclosure(globalThis.localStorage, {key:'custom.agents.groups.disclosure'});
     this.groupFolds.sync();
     const collapsed = narrow();
+    // Match the options hover box's clear top/right gaps without changing its
+    // size, the 32px header or Spaces. The compact button stays rail-centred.
+    const headerGap = collapsed ? (find(layout(), "sidebar").size.px - U.control) / 2 : trailingInset(U.control);
     const sort = sortOf();
     const directoryPanes = panes(), all = terminals(), selection = focused();
     const nativeSpaces = spaces();
@@ -410,7 +413,7 @@ export default class Agents extends View {
       .border_t(1)
       .border_color(t.border)
       .text_size(U.font)
-      .child(h_flex().id("ag-header").pl(collapsed ? 0 : 16).pr(collapsed ? 0 : trailingInset(U.control)).h(U.section).flex_none().items_center()
+      .child(h_flex().id("ag-header").mt(Math.max(0, headerGap - (U.section - U.control) / 2)).pl(collapsed ? 0 : 16).pr(collapsed ? 0 : trailingInset(U.control)).h(U.section).flex_none().items_center()
         .when(collapsed, el => el.justify_center())
         .when(!collapsed, el => el.justify_between().child(div().text_size(U.font).font_semibold().text_color(t.foreground).child("Agents")))
         .child(this.sortButton(t, sort)))

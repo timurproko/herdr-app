@@ -11,7 +11,17 @@ cover unfilled saved/default rows, keyboard targets and ambiguous shell identiti
 target, matching hover/focus reveal and selected-surface contrast in light/dark
 palettes, including disabled state and propagation isolation. + and Start keep the
 same shared action mounted with zero resting opacity when not pointer-revealed;
-native focus reveals it without unmounting on pointer exit.
+native focus reveals it without unmounting on pointer exit. The shared inline action
+is 20px high with 6px horizontal padding and 11px text (formerly 24px/10px/12px),
+leaving 4px above and below inside the unchanged 28px menu row. Settings buttons
+are unchanged. `menu-trigger-native.mjs --start-page --only initial` captures the
+real Start renderer with a synthetic hovered profile; `--baseline <commit>` uses
+that commit's shared UI skin for before/after comparison. The normal + fixture's
+keyboard Tab frames exercise actual native focus reveal. `--real-pointer` additionally
+moves the OS pointer inside the disposable window for actual row/button hover and
+restores its original position during cleanup; the four paired 100%/130% before/after
+runs use that flag. Synthetic pointer-message frames that show no revealed button
+are not hover evidence.
 Handmade font, shell-detail, plugin checklist, folder and preview rows use shared
 `menuItemChrome` rather than a separate faint hover colour. These fixtures assert
 production render trees, not native input or pixels; the change's inventory tracks
@@ -44,8 +54,24 @@ Targeted checks: `tests/choice-menu.test.mjs`, `tests/menu-popover.test.mjs`,
 column; cards keep the hanging fill) and, after `npm run build`, packaged
 `dist/mods/custom-new-menu/panel-switch.test.mjs` and `shell-switch.test.mjs`.
 
-Agents' former `.pt(U.gap)` section-top inset came from `12867b4` (the standalone
-import), not PR 151/152; it is removed so the Agents title shares Spaces' top spacing.
+Agents' header spacing follows the options hover box, not Spaces' title inset:
+clear top gap below the divider equals the box's existing right gap. Its unchanged
+32px header already centres the unchanged 28px button with 2px above it. A header
+margin supplies the deficit: 4px expanded (6px right gap), 6px in the 44px rail
+(8px right gap), derived from actual sidebar width in other compact states.
+`tests/sidebar-compact-items.test.mjs` covers 44/76/120px at 100%/130%; the complete
+`tests/header-trailing-column.test.mjs` also varies shared trailing insets and folds.
+Neither asserts equal Spaces/Agents title insets; Spaces and row/control sizes stay
+unchanged. This replaces both the old removed 8px inset and the later equal-title rule.
+
+Opt-in native `menu-trigger-native.mjs --agents-spacing --real-pointer --only
+agents-spacing --zoom 1|1.3 [--rail] --output <outside>` captures the hovered box and
+records native content-box panel/header/button bounds. Add `--baseline 0901066`
+for the pre-spacing source. Clear top/right gaps are 6/6px expanded and 8/8px rail
+at 100%. At 130%, GPUI raster rounding yields 7.5/8 window units expanded (one
+physical pixel difference at the measured 2x DPI) and 10.5/10.5 in the rail; exact
+logical geometry is asserted separately. Receipts retain dimensions and App/Core
+shutdown. No production measurement callback or pixel-rounding workaround is added.
 
 Opt-in Windows native proof:
 `HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/menu-trigger-native.mjs --run --zoom 1|1.3 [--rail] --output <outside>`
@@ -63,6 +89,26 @@ row-hover, button-hover and Tab-focus frames. Follow-up, proven only by unit tes
 far: Settings Usage/Plugins disclosure rows, Settings field pickers, the status-bar
 account picker, the terminal title menu, every right-click menu, and Start Crew's
 Enter/Space activation (`tests/menu-inline-action.test.mjs`).
+
+## Named component update progress
+
+`tests/update-progress.test.mjs` covers the one display-only formatter, local and
+remote aliases, malformed/unknown targets, full-stop status punctuation and unchanged
+busy button labels. Plugin row/controller fixtures cover the captured active row
+through preflight, action and recheck, independent of selected Settings machine;
+Custom row/runner fixtures cover run-qualified receipt progress and reload.
+`tests/features/menu-trigger-native.mjs --updates --only initial [--remote]`
+renders the real four-row Settings page with frozen local/remote snapshots and no
+update dispatch/background updater reads. Pair `--baseline 6bf8c54` with the current
+source at `--zoom 1` and `1.3` for native before/after screenshots. Component
+controllers have no corner progress toast, and none was added.
+
+Stock App v0.1.18 `defaults/frame/settings/main.js:798` uses only **Updating… your
+terminals keep running.** The machine action uses **Updating…** at line 670 and a
+separate copying explanation at line 708. No named remote formatter exists there
+(or in the audited current upstream Settings/App/Core update paths). The person
+explicitly approved **Updating component on display-name**, shared by both models;
+this is not claimed to reuse nonexistent native code.
 
 ## Shared sidebar options
 
@@ -1675,8 +1721,9 @@ a mocked connected peer's deployment, the row must use C from the same-run deskt
 attempt, not A or bootstrap target B. The title retains verified pre-update provenance
 during launch, fetch and installation, omits it if ownership changes before success,
 and switches to C only when the real recorder verifies desktop success. While peers
-remain active, the description then says **Updating other machines to C.**, including
-with no remembered launch progress after replacement. Completion plus a fresh check
+remain active, the description says **Updating herdr-custom on peer.**, including
+with no remembered launch progress after replacement. The active machine is recorded
+before dispatch and cleared on settlement; foreign/older receipts cannot name it. Completion plus a fresh check
 restores Up to date. Real-recorder failure cases cover pre-install refusal retaining
 the previous revision, desktop failure invalidating it, and peer failure retaining
 the newly installed revision with the partial-outcome warning.
@@ -1693,14 +1740,12 @@ failure/recovery details and launch blocking after a successful main check.
 confirmation path, success/expiry and unchanged busy/error/unknown states. Its
 known/missing-revision matrix exercises the real model and row renderer across
 idle, checking, available, launching/running, failed, partial and unknown-outcome
-states. Launching, pending-receipt, active-running and replacement cases assert
-**Updating to 4c4bff1.** from the published target, or **Updating.** without an ellipsis
-until a valid target arrives, with the unchanged disabled **Updating…** button.
-Peer-only catch-up says **Updating other machines to 4c4bff1.**, with a targetless
-**Updating other machines.** fallback. Fixtures distinguish installed and target
-revisions, reject malformed or foreign-run targets, preserve launch scope through
-replacement and narrow scope after verified desktop completion without inferring
-installation from the target alone;
+states. Launching and pending receipts assert **Updating herdr-custom.** without
+inventing an active peer. Active remote operations assert **Updating herdr-custom
+on pc2.** with unchanged disabled **Updating…** buttons. Replacement retains the
+captured machine, while a new launch or foreign receipt cannot inherit it. Target
+validation remains independently asserted and still rejects malformed or foreign
+run targets without inferring installation from the target alone;
 other state meaning and the native action-slot geometry stay unchanged. Every Custom
 description ends with a full stop, including completed/unchecked/checking states,
 local errors and failed/partial/unknown log or details suffixes. Error fixtures cover

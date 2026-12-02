@@ -352,8 +352,9 @@ successful check shows **Up to date. Checked at HH:MM.** with **Check now**. Pen
 updates show **Update available.** and offer **Update**, invoking the same
 plugin-declared actions as the individual Plugins requirement rows: this computer
 first, then connected peers in `hc machine ls --json` inventory order, sequentially.
-Progress says **Updating.**; a failure does not prevent other machines from being
-attempted. No missing tools are installed by this shortcut. An expired 90-second
+Progress says **Updating herdr-plugins.** locally or **Updating herdr-plugins on pc2.**
+for the captured active remote machine's display name, never the Settings selection.
+A failure does not prevent other machines from being attempted. No missing tools are installed by this shortcut. An expired 90-second
 discovery lease cannot strand its actions. A positively identified not-installed
 or not-set-up provider is ordinary and adds no remark, warning, action change or
 dot. Completed checks with only current or absent providers show exactly the plain

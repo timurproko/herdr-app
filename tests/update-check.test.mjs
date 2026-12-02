@@ -136,9 +136,9 @@ try {
   assert.equal(customizationRowState(current, { busy: 'check' }).description, customizationRowState(current).description);
   assert.equal(customizationRowState(current, { busy: 'check' }).label, 'Checking…');
   row = customizationRowState({ ...current, job: { state: 'running', deadline: clock + 10000 } }, { now: clock });
-  assert.equal(row.description, 'Updating.'); assert.equal(row.enabled, false);
+  assert.equal(row.description, 'Updating herdr-custom.'); assert.equal(row.enabled, false);
   row = customizationRowState({ ...current, check: { ...current.check, target: 'b'.repeat(40) }, job: { state: 'running', deadline: clock + 10000 } }, { now: clock });
-  assert.equal(row.description, 'Updating this machine to bbbbbbb.'); assert.equal(row.label, 'Updating…'); assert.equal(row.enabled, false);
+  assert.equal(row.description, 'Updating herdr-custom.'); assert.equal(row.label, 'Updating…'); assert.equal(row.enabled, false);
   row = customizationRowState({ ...current, job: { state: 'unknown' }, locked: true });
   assert.match(row.description, /outcome unknown.*fixture/); assert.equal(row.action, 'check');
   row = customizationRowState({ ...current, job: { state: 'failed', error: 'fixture conflict', finished: clock } });
@@ -176,7 +176,7 @@ try {
     const run = deployAll([], f), result = worker.read(p.result);
     const title = `${source}/${state}`;
     assert.equal(result.complete, true, title); assert.equal(result.token, token, title);
-    assert.equal(run.code, ['failed', 'unknown'].includes(state) ? 1 : 0, title);
+    assert.equal(run.code, ['failed', 'unknown'].includes(state) ? 1 : 0, `${title}: ${JSON.stringify(run)}`);
     if (source === 'settings') {
       worker.atomic(p.status, { token, ...worker.outcome(result), source, started: result.at - 10, finished: result.at });
       fs.writeFileSync(p.log, 'matching Settings output');

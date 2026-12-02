@@ -5,6 +5,8 @@ const {rolePillButton,itemHover}=await loadMod({modules:{'gpui-kit':{div:element
 for(const t of [{surface:'#202024',selected:'#282830',foreground:'#eeeeee',input:'#55555b',border:'#303036'},{surface:'#ffffff',selected:'#dedee8',foreground:'#15151a',input:'#88888b',border:'#cccccc'}]){
  let clicks=0,stops=0;const cx={stop_propagation(){stops++;}};
  const b=rolePillButton(t,{id:'inline',label:'Start Crew',revealed:false,onClick(){clicks++;}});
+ for(const height of ['h','min_h','max_h'])assert.equal(b.attrs[height][0],20,'Inline height leaves 4px above/below in a 28px row');
+ assert.equal(b.attrs.px[0],6);assert.equal(b.attrs.text_size[0],11);
  assert.equal(b.attrs.opacity[0],0);assert.equal(b.attrs.tab_index[0],0,'Hover-only action remains a reachable native Tab target');
  const hover=b.attrs.hover[0](element()),focus=b.attrs.focus[0](element());
  assert.equal(hover.attrs.opacity[0],1);assert.deepEqual(focus.attrs,hover.attrs,'Keyboard focus reveals the same treatment as hover');
