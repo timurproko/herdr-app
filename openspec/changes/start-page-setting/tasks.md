@@ -14,6 +14,6 @@
 
 ## 3. Existing close and lifecycle behavior under the unified switch
 
-- [ ] 3.1 Extend focused close-space fixtures for positive ON/OFF policy across confirmation on/off, tab/pane controls, pane-backed Agents menu, picker, palette and shortcuts; retain captured-target, split and silent Start-only close behavior.
-- [ ] 3.2 Extend spaces-settings, spaces-startup and space-start fixtures for last-tab process exit, live toggle reconciliation, automatic-space exemption and existing empty-space preservation; retain move-specific retention and run targeted tab-move coverage if its reader changes.
-- [ ] 3.3 Reconcile close-policy wording and targeted command documentation, run only the affected close/lifecycle/preference fixtures, and pass pinned OpenSpec validation with every mapped outcome complete.
+- [x] 3.1 Extend focused close-space fixtures for positive ON/OFF policy across confirmation on/off, tab/pane controls, pane-backed Agents menu, picker, palette and shortcuts; retain captured-target, split and silent Start-only close behavior.
+- [x] 3.2 Extend spaces-settings, spaces-startup and space-start fixtures for last-tab process exit, live toggle reconciliation, automatic-space exemption and existing empty-space preservation; retain move-specific retention and run targeted tab-move coverage if its reader changes.
+- [x] 3.3 Reconcile close-policy wording and targeted command documentation, run only the affected close/lifecycle/preference fixtures, and pass pinned OpenSpec validation with every mapped outcome complete.

@@ -72,7 +72,7 @@ for (const closeOnLastTab of [true, false]) {
 }
 delete state['custom.spaces.preferences'];
 reconcileSpaceStarts(); assert.equal(calls.length, 0, 'Deployment/default settings must not change topology');
-prefs.updateSpacePreferences({ closeOnLastTab: false, ignored: 'not saved' });
+prefs.updateSpacePreferences({ showStartPage: true, ignored: 'not saved' });
 assert.equal(state['custom.spaces.preferences'].ignored, undefined);
 const original = JSON.stringify(current());
 reconcileSpaceStarts();
@@ -93,7 +93,7 @@ assert.equal(workTabs(world[1]).length, 0);
 reconcileSpaceStarts(); assert.equal(calls.length, before);
 // Re-enabling auto-close is non-destructive for an already-empty space; populated
 // spaces lose only their terminal-free Start tab, not work or processes.
-prefs.updateSpacePreferences({ closeOnLastTab: true });
+prefs.updateSpacePreferences({ showStartPage: false });
 state['custom.tab-move.busy'] = {sourceSpaceId:'local',until:Date.now()+5000};
 reconcileSpaceStarts();
 assert.equal(world[0].tabs.filter(t=>isStartTab(t)).length,1,'An in-flight move keeps its prepared Start page even under auto-close');
@@ -108,7 +108,7 @@ reconcileSpaceStarts();
 assert.equal(world[1].tabs.length, 1); assert.equal(world[1].tabs[0].id, 'pc2/c');
 removeTab('pc2/c'); assert.equal(world.length, 1);
 // Offline machines aren't structurally edited or silently replaced.
-prefs.updateSpacePreferences({ closeOnLastTab: false }); ready = false;
+prefs.updateSpacePreferences({ showStartPage: true }); ready = false;
 world.push({ id: 'pc2/offline', machine: 'pc2', tabs: [{ id: 'pc2/offline-tab', active: true }] });
 reconcileSpaceStarts();
 assert.equal(world[1].tabs.length, 1);
@@ -138,4 +138,18 @@ assert.deepEqual(automatic.tabs.map(t => t.id), ['fm-w1'], 'A Start page beside 
 automatic.tabs.push({ id: 'fm-start-2', active: false, settled: true }); paneList.push({ pane: 'fm-ps2', tab: 'fm-start-2', mod: 'custom-space-start' });
 removeTab('fm-w1'); reconcileSpaceStarts();
 assert.ok(!world.some(s => s.id === 'fm-home-1a2b'), 'An automatic space left with only a Start page is closed');
+// Natural exits obey the same positive policy on each machine, with no custom
+// close entry point involved. Prepared ON retains Start; OFF has no placeholder.
+ready=true;
+for(const machine of [null,'pc2'])for(const showStartPage of [false,true]) {
+  const id=machine?'pc2/natural':'natural',tab=id+'-work';
+  world=[{id,machine,active:true,tabs:[{id:tab,active:true}]}];
+  paneList=[{pane:tab+'-pane',tab,terminal:tab+'-terminal'}];focus=tab+'-pane';
+  prefs.updateSpacePreferences({showStartPage,confirmLastTab:true});
+  reconcileSpaceStarts();
+  assert.equal(world[0].tabs.some(t=>isStartTab(t)),showStartPage);
+  removeTab(tab);
+  assert.equal(world.length,showStartPage?1:0,'Natural last-terminal exit follows the positive Start policy');
+  const before=calls.length;reconcileSpaceStarts();assert.equal(calls.length,before,'No prompts or new processes after exit');
+}
 console.log('PASS: Spaces preference defaults, persistence, terminal-free retention, natural exits, hidden Start identity, focus/background/remote safety, no-op reconciliation and non-destructive auto-close changes, and automatic Firstmate spaces never retained');

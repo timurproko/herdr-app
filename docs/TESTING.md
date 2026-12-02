@@ -668,7 +668,21 @@ cannot close new work. Fresh local/remote split Start headers issue only pane.cl
 stale sole-Start/split handlers cannot escalate when sibling membership changes.
 Start beside work cannot close that space. Existing ordinary
 work, other-mod, agent/terminal counts, native split, focus and confirmation cases
-remain in the same targeted synthetic suite. No terminal is actually closed.
+remain in the same targeted synthetic suite. Its positive-switch matrix saves
+ON/OFF through the real preference boundary and exercises local/remote final-tab
+and pane closes, actual Agents/tab/pane menus, Jump Ctrl+D, real palette activation
+through Tabs' key receiver, and close shortcuts with confirmation on/off. Accepted
+confirmations retain their captured machine-qualified space/tab after focus moves.
+No terminal is actually closed.
+
+`node --experimental-vm-modules tests/spaces-startup.test.mjs` also checks an
+OFF-to-ON change before queued local/remote Start acknowledgements. The
+`spaces-settings` fixture exercises process exits on both machines under both
+positive values, including confirmation enabled, live OFF cleanup, already-empty
+preservation, split protection, automatic Firstmate-space nonretention and
+move-specific Start protection. `space-start` confirms policy toggles themselves
+never launch a profile or close/start a terminal. The unchanged legacy close alias
+keeps existing move-specific policy separate from the positive user setting.
 
 ## Start preference and creation bridge
 

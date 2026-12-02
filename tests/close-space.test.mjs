@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import * as paletteModel from '../src/features/palette/model.js';
 
 function element() {
   const node = { attrs: {}, kids: [] }; let proxy;
@@ -28,7 +29,7 @@ const host = { exec: (...a) => execStub(...a), appHome: () => '/app', spaces: ()
   run: (...args) => calls.push(args), openOverlay: spec => overlays.push(spec),
   props: () => p, closeOverlay: id => closed.push(id), theme: () => t, terminals:()=>[], hc:async()=>({code:0}),
   shared: () => spacePrefs, setShared: (_key, value) => { spacePrefs = value; }, settings: () => ({ zoom: 1 }),
-  machines: () => [{ name: 'pc2', layout: 'ready' }], notify: spec => notifyStub(spec) };
+  machines: () => [{ name: null, layout: 'ready' }, { name: 'pc2', layout: 'ready' }], notify: spec => notifyStub(spec) };
 const context = vm.createContext({});
 const cache = new Map();
 async function load(name) {
@@ -331,5 +332,57 @@ assert.equal(calls.length, unchanged); assert.equal(overlays.length, opened + 1)
   const refused = new Confirm(); refused.init({}, rcx); refused.reboot(rcx); refused.reboot(rcx);
   while (jobs.length) await jobs.shift()(rcx);
   assert.equal(notes.at(-1).level, 'error'); assert.equal(notes.at(-1).body, 'Windows refused the restart.');
+}
+// Execute real menu/palette/picker/key handlers through the actual close helper
+// after saving the positive preference, rather than fabricating a new wire bit.
+const prefs = cache.get('./space-preferences.js').namespace;
+let keyRoutes;
+async function routeModule(file) {
+  const source=fs.readFileSync(file,'utf8'),routeContext=vm.createContext({});
+  const imports=new Map([...source.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)].map(m=>[m[2],m[1].split(',').map(s=>s.trim().split(/\s+as\s+/)[0])]));
+  const defaults={...host,View:class{},div:element,svg:element,image:element,h_flex:element,v_flex:element,
+    closeWithConfirmation:close,shared:key=>key==='layout'?'Custom':key==='custom.spaces.preferences'?spacePrefs:[],setShared(){},
+    run:(name,args)=>name.startsWith('custom-tabs.close-')?keyRoutes.routeClose(name.slice('custom-tabs.'.length)):host.run(name,args),
+    dialogSurface:(_t,el)=>el,dialogScrollFrame:el=>el,dialogScrollRow:el=>el,U:{},slot:el=>el,dividerHeight:()=>0};
+  const mod=new vm.SourceTextModule(source,{context:routeContext});
+  await mod.link(name=>{const values=name==='./model.js'?paletteModel:Object.fromEntries(imports.get(name).map(k=>[k,k in defaults?defaults[k]:()=>element()]));
+    return new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context:routeContext});});
+  await mod.evaluate();return mod.namespace;
+}
+keyRoutes=await routeModule('src/features/tabs/rename-keys.js');
+const Menu=(await routeModule('src/features/menu/main.js')).default;
+const Palette=(await routeModule('src/features/palette/main.js')).default;
+const Picker=(await routeModule('src/features/picker/main.js')).default;
+for(const machine of [null,'pc2'])for(const showStartPage of [false,true])for(const confirmLastTab of [false,true])for(const entry of ['tab','pane','agent-menu','tab-menu','pane-menu','picker','palette-tab','palette-pane','shortcut-tab','shortcut-pane']) {
+  const prefix=machine?'pc2/':'',spaceId=prefix+'policy',tabId=prefix+'policy-tab',paneId=prefix+'policy-pane';
+  world=[{id:spaceId,machine,active:true,tabs:[{id:tabId,active:true},{id:prefix+'policy-start',settled:true}]}];
+  paneList=[{pane:paneId,tab:tabId,terminal:prefix+'policy-terminal'},{pane:prefix+'policy-start-pane',tab:prefix+'policy-start',mod:'custom-space-start'}];
+  focusState={space:spaceId,tab:tabId,pane:paneId};agentList=[{address:prefix+'policy-terminal'}];
+  prefs.updateSpacePreferences({showStartPage,confirmLastTab});
+  assert.equal(spacePrefs.closeOnLastTab,!showStartPage);
+  const before=calls.length,dialogs=overlays.length;
+  if(entry==='tab')close('tab.close',{id:tabId});
+  else if(entry==='pane')close('pane.close',{pane:paneId});
+  else if(entry.endsWith('-menu')) {
+    p={tab:entry.split('-')[0],target:{terminal:prefix+'policy-terminal',pane:paneId,id:tabId}};
+    const menu=new Menu(),index=menu.list().findIndex(row=>row[0].startsWith('Close'));
+    assert.ok(index>=0);menu.choose(index,{notify(){}});
+  } else if(entry==='picker') {
+    const picker=new Picker();picker.at=0;picker.close=()=>{};picker.syncScrollHint=()=>{};picker.glyph=()=>element();
+    picker.world={spaces:world,panes:paneList};picker.rows=()=>[{kind:'ctx',ctx:world[0].tabs[0],w:world[0],mine:[],who:'Agent'}];
+    picker.render().attrs.on_key_down[0]({key:'d',modifiers:{control:true}},{stop_propagation(){},notify(){}});
+  } else if(entry.startsWith('palette-')) {
+    const palette=new Palette();palette.close=()=>{};
+    palette.go({name:entry.endsWith('tab')?'tab.close':'pane.close',args:{},id:entry});
+  } else assert.equal(keyRoutes.routeClose(entry.endsWith('tab')?'close-tab':'close-pane'),true);
+  if(confirmLastTab) {
+    assert.equal(calls.length,before,entry+': confirmation precedes mutation');assert.equal(overlays.length,dialogs+1);
+    const spec=overlays.at(-1);assert.equal(spec.props.spaceId,spaceId);assert.equal(spec.props.tabId,showStartPage?tabId:undefined);
+    p={...spec.props,overlay:'policy-confirm'};const view=new Confirm();view.init({},cx);
+    world[0].active=false;world.push({id:'later-focus',active:true,tabs:[]});
+    view.confirm();view.confirm();
+  } else assert.equal(overlays.length,dialogs);
+  assert.equal(calls.length,before+1,entry+': exactly one close');
+  assert.equal(JSON.stringify(calls.at(-1)),JSON.stringify(showStartPage?['tab.close',{id:tabId,confirmed:true}]:['space.close',{id:spaceId,confirmed:true}]),entry+': positive switch preserves exact close policy/target');
 }
 console.log('PASS: empty Start-only spaces close immediately across settings/local/remote targets; nonempty spaces retain confirmation; final tab/pane, split/mod/peek/subagent guards, counts and cancel/Escape/Enter safety (no real terminals closed)');

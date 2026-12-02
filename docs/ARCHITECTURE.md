@@ -1773,8 +1773,9 @@ per space rather than blocking other local/remote preparations.
 It restores selection/focus after preparation, hides only a sole Start-mod pane
 from the Custom tab strip, and settles it out of native tab-next/previous while
 work exists. Normal terminal exits leave that tab in place. Steady state issues
-no structural commands. Re-enabling auto-close removes only terminal-free Start
-tabs alongside work; it never closes already-empty spaces or real processes.
+no structural commands. Turning the positive Start switch OFF (auto-close on)
+removes only terminal-free Start tabs alongside work; it never closes already-empty
+spaces or real processes.
 A split Start tab is ordinary work, never automatically removed.
 
 `isAutomaticSpace` exempts spaces whose id is Firstmate's own adoption label

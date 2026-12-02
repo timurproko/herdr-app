@@ -1082,8 +1082,9 @@ completes, and verifies in the background. Disabling immediately restores indepe
 rows and badge colours without forgetting that pair. Restart, reload and update also
 restore remembered pairs when both exact native spaces still exist. Failed, slow or
 expired reads keep the picture; authoritative absence clears memory. First-ever
-pairing alone waits for successful verification; names never invent a link. The two last-tab
-switches on this page also save immediately; close actions and empty-space
+pairing alone waits for successful verification; names never invent a link.
+**Confirm before closing the last tab** and **Show Start page in empty spaces**
+also save immediately; new-space actions, close actions and empty-space
 reconciliation read their current values without waiting for Settings to close.
 Fleet verification failures and discarded replies retain sanitized reason/time/generation
 facts in runtime-only `custom.fleet.diagnostics`. Hover the Git cold **Loading**
@@ -1431,8 +1432,8 @@ Spaces that Firstmate's worker backend creates for itself (their id is its own
 disappear with their last terminal, and a Start page already left alone in one is
 closed. Spaces you create, including the coordinator's, keep the behaviour above.
 
-Turning auto-close back on removes only terminal-free Start tabs beside existing
-work, never running terminals; already-empty spaces stay until you close them or
+Turning **Show Start page in empty spaces** off removes only terminal-free Start
+tabs beside existing work, never running terminals; already-empty spaces stay until you close them or
 add work again. If a Start tab is split with real work, it is treated as an ordinary
 work tab and never hidden or automatically deleted. Preference snapshots export
 only the three Spaces switches and their schema version, not space/session IDs.
@@ -2174,8 +2175,9 @@ relaunch. The stock confirmation, prompt and toast mods remain untouched. Custom
 close button, pane-header close button, tab/pane/agent context-menu close
 actions (including the Agents sidebar), Jump's close action, close shortcuts and
 Custom palette tab/pane close entries follow Settings → Spaces for the last work
-tab. Defaults close immediately and remove the space; retention and confirmation
-are independent opt-ins. Explicit Close space actions use the private
+tab. Defaults close immediately and remove the space; **Show Start page in empty
+spaces** and confirmation are independent opt-ins. The Start switch governs new
+spaces as well as last-tab retention; process exits never prompt. Explicit Close space actions use the private
 `custom-confirm` dialog only when work remains. A space containing only terminal-free
 Start pages closes immediately, including from its context menu and Start's
 pane-header X, with no confirmation or toast; other mod panes
