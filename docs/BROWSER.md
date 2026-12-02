@@ -4,6 +4,25 @@ Browser is optional and **off by default**. Install this customization normally,
 
 This adapts [noxire-dev/herdr-browser](https://github.com/noxire-dev/herdr-browser) at `2d7e2471f9c23985c097078543b9f5510addcc76`, Copyright (c) 2026 Sina Dilek, MIT. The original license and attribution ship beside the adapted code in `custom-browser`. It retains CDP screencast image rendering, not a native webview. No upstream installer, MCP/agent tools or Claude configuration changes are included.
 
+## Open a tab
+
+With a space open, choose **Open Browser** in the command palette or the **+** menu. Each invocation opens a new central tab. Type an HTTP(S) URL, a bare domain, a search, or a localhost port such as `3000` into the address bar and press Enter. Back, Forward and Reload affect only that tab. Browsing is always on the GUI client: a remote space does not turn localhost into the remote machine, and no existing preview/Lavish route is changed.
+
+A mod script can open a URL with the supported host command (import `run` from its packaged `./host.js`):
+
+```js
+run('tab.new', {
+  space, name: 'Browser', mod: 'custom-browser',
+  props: { url: 'https://example.com' }
+});
+```
+
+A script-created or restored Browser tab still requires the plugin to be enabled. HTTP and HTTPS are supported; file/data/javascript URLs and embedded credentials are refused. Disconnected actions are never automatically replayed. Submit an address to explicitly reconnect after failure.
+
+## Limits
+
+This is a CDP screencast, not a native webview. Standard pointer/wheel, ordinary key editing and explicit clipboard shortcuts are forwarded. IME composition is not equivalent to a native browser input and is not guaranteed. File-picker/uploads and browser popups are unsupported; popup targets are closed and downloads are blocked. There is no download manager, browser extension integration or access to the person's normal browser logins. The dedicated profile can retain logins made inside Browser.
+
 ## Ownership and security
 
 The GUI-local Node worker launches a separate headless browser with a private CDP pipe: there is no DevTools TCP port or wildcard origin flag. The UI bridge binds an OS-assigned `127.0.0.1` port, rejects web Origins and authenticates a random capability from private app-home state before accepting bounded, page-scoped operations. It is not a general CDP or evaluation endpoint. The same OS account is trusted; this does not defend against a compromised login account.

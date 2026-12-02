@@ -1,10 +1,12 @@
 import { appHome, exec } from '../api.js';
 import { updateBrowserLifecycle } from './lifecycle.js';
+import { browserMenu } from './open.js';
 
 export default {
   id: 'browser', name: 'Browser', category: 'Tools', version: '1.0.0',
   icon: 'mods/custom-browser/browser.svg', defaultEnabled: false,
   description: 'Browse in central tabs using a separate local Edge or Chrome. Screencast performance is shown in fps.',
+  menus: { palette: browserMenu, 'new-tab': browserMenu },
   lifecycle: { 'sidebar.sync': ({owner,cx,enabled}) => updateBrowserLifecycle(owner,cx,enabled) },
   prerequisites: [{ id: 'browser', label: 'Local Node and Edge / Chrome',
     about: 'Runs on this computer, including when a remote space is selected. No browser is installed automatically.',

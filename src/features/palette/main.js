@@ -6,7 +6,7 @@ import {searchHeader,hotkey,menuHeading,dialogSurface,emptyState,dialogScrollFra
 import {liveTheme,ensureNativeSelection} from './look.js';
 import {topFade,bottomFade} from './scroll-fade.js';
 import {openSettings} from './settings-dialog.js';
-import {pluginIsEnabled} from './plugins.js';
+import {pluginIsEnabled,pluginMenuItems} from './plugins.js';
 import {entries,rows as catalogRows,keyOf,activation,HISTORY_KEY,recentIds,remember} from './model.js';
 import { requestSpaceStart } from './space-actions.js';
 const SHOWN=10,ROW_H=32,HEAD_H=26;
@@ -55,13 +55,17 @@ export default class Palette extends View{
   close(){this.closed=true;this.headingSync?.cancel();closeOverlay(props().overlay);}
   go(e){
     if(!e)return;this.recent=remember(shared(HISTORY_KEY)??this.recent,e.id);setShared(HISTORY_KEY,this.recent);this.close();
+    if(e.pluginAction){e.pluginAction.run();return;}
     const target=activation(e,shared('layout'));
     if(target.settings)openSettings(target.settings);
     else if(target.prompt)openOverlay({mod:'prompt',kind:'dialog',width:380,props:{title:'Duplicate mod',hint:'Mod to copy; creates <name>-copy',command:{name:'mod.clone',args:{}}}});
     else if(target.name==='space.new' && !target.args?.argv && !target.args?.task) requestSpaceStart(target.args);
     else run(target.name,target.args);
   }
-  rows(){return catalogRows(entries({commands:commands(),layouts:layouts(),themes:themes(),dark:Boolean(settings().dark),layout:shared('layout'),platform:win()?.platform,usage:pluginIsEnabled('usage')},this.mods),this.query,this.recent);}
+  rows(){
+    const actions=pluginMenuItems('palette').map(item=>({id:`plugin:${item.id}`,name:'plugin.action',args:{},title:item.label,group:item.group??'Mod',words:item.words??'',pluginAction:item}));
+    return catalogRows([...entries({commands:commands(),layouts:layouts(),themes:themes(),dark:Boolean(settings().dark),layout:shared('layout'),platform:win()?.platform,usage:pluginIsEnabled('usage')},this.mods),...actions],this.query,this.recent);
+  }
   title(t,text,hits,on){
     if(!hits?.length)return div().text_color(on?t.foreground:t.muted).child(text);
     const parts=[];let cur='',lit=false;

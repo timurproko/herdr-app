@@ -15,10 +15,10 @@
 
 ## 3. Open Browser creates central tabs with address input and screencast interaction
 
-- [ ] 3.1 Consume generic plugin menu contributions in palette and + menu, including frozen footprint and Recent/disable/destination revalidation; add focused production-model tests without importing Browser implementation into feature consumers.
-- [ ] 3.2 Implement plugin-owned tab.new opening helper, unique page identity, blank address focus and optional script url prop; cover repeated opens, unsupported URLs, missing destination and disabled/restored/script-created tabs.
-- [ ] 3.3 Adapt upstream navigation, SVG/JPEG image layering and pointer/wheel/key/clipboard forwarding through the guarded transport using panel-kit UI; cover URL normalization, resize coordinates, keyboard editing, clipboard actions, disconnect deadlines and no uncertain-input replay.
-- [ ] 3.4 Document exact Settings → Plugins → Browser, palette/+ opening and tab.new URL-prop steps; run only the new tab/menu/input tests and relevant existing plugin UI, palette and + menu regression tests.
+- [x] 3.1 Consume generic plugin menu contributions in palette and + menu, including frozen footprint and Recent/disable/destination revalidation; add focused production-model tests without importing Browser implementation into feature consumers.
+- [x] 3.2 Implement plugin-owned tab.new opening helper, unique page identity, blank address focus and optional script url prop; cover repeated opens, unsupported URLs, missing destination and disabled/restored/script-created tabs.
+- [x] 3.3 Adapt upstream navigation, SVG/JPEG image layering and pointer/wheel/key/clipboard forwarding through the guarded transport using panel-kit UI; cover URL normalization, resize coordinates, keyboard editing, clipboard actions, disconnect deadlines and no uncertain-input replay.
+- [x] 3.4 Document exact Settings → Plugins → Browser, palette/+ opening and tab.new URL-prop steps; run only the new tab/menu/input tests and relevant existing plugin UI, palette and + menu regression tests.
 
 ## 4. Browser tabs expose measured FPS with a host-tuned interval and documented limits
 
