@@ -130,7 +130,7 @@ export async function runtimeStatus(cx = {}) {
     hints(cx).destination = binding;
     const ready = d.runtime === 'ready';
     return {status: ready ? 'ready' : 'missing', update: d.runtime === 'outdated', problem: d.runtime === 'missing' ? 'RUNTIME_MISSING' : null,
-      statusLabel: ready ? 'Ready' : d.runtime === 'missing' ? 'Not installed' : 'Outdated',
+      statusLabel: ready ? 'Ready' : d.runtime === 'missing' ? 'Missing' : 'Outdated',
       fix: ready ? null : {label: d.runtime === 'missing' ? 'Install' : 'Update', manual: true, requiresEnabled: true,
         run: async current => {
           let result;
@@ -165,7 +165,7 @@ export async function localStatus(cx = {}) {
     return {...d, refreshSections: verified, status: d.configured && d.account && !activationBlocked ? 'ready' : 'missing', usable: d.configured,
       statusLabel:!d.configured ? 'Add' : !d.account ? 'Check names' : activationBlocked ? d.activation==='disabled'?'Enable on host':'Check activation' : 'Ready',
       detail:activationBlocked ? `${cx.machine ?? 'This computer'} · ${d.activation==='disabled'?'Trello is disabled':'Activation check failed'}` : null};
-  } catch (e) { if(e?.obsolete)throw e;return {...cached, status: 'error', statusLabel:'Check failed', detail:Object.values(safeErrors).includes(e?.message) ? e.message : 'Setup check failed.', configured:cached?.configured ?? null, problem:e.code ?? 'INTERNAL', ...unavailable(cx,e.code), usable:cached?.configured === true}; }
+  } catch (e) { if(e?.obsolete)throw e;return {...cached, status: 'error', statusLabel:'Failed', detail:Object.values(safeErrors).includes(e?.message) ? e.message : 'Setup check failed.', configured:cached?.configured ?? null, problem:e.code ?? 'INTERNAL', ...unavailable(cx,e.code), usable:cached?.configured === true}; }
 }
 export async function credentialAction(cx, values, item, action) {
   try {
@@ -211,7 +211,8 @@ export async function removeBoard(cx, id) {
 export function accessState(cx) {
   const g = hints(cx).global;
   return {shown:true, available:Boolean(g), revision:g?.revision, value:g?.access ?? 'read-only',
-    statusLabel:!g ? 'Check needed' : g.pending.length ? 'Pending' : null,
+    // While unresolved the control is simply disabled (available: false); no status label.
+    statusLabel:g?.pending.length ? 'Pending' : null,
     detail:g?.pending.length ? g.pending.join(', ') : null, retry:Boolean(g?.pending.length)};
 }
 export async function setAccess(cx, value, snapshot) {

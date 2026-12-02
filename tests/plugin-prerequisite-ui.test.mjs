@@ -252,8 +252,8 @@ try{
     let tree=render();
     assert.ok(find(tree,'st-plugin-list-git-repository-where'),'Repositories open with the account row');
     assert.ok(find(tree,'st-plugin-list-git-repository-add').kids.includes('Add repo'));
-    {const where=find(tree,'st-plugin-list-git-repository-where'),i=id=>where.kids.findIndex(k=>find(k,id));assert.ok(i('st-plugin-git-repository-selection')<i('st-plugin-list-git-repository-add'),'The dropdown comes before Add');
-     const rail=find(where,'st-plugin-list-git-repository-where-rail'),rowRail=find(tree,'st-plugin-list-git-repository-row-0-rail');assert.ok(find(rail,'st-plugin-list-git-repository-add'),'Add sits in the rail column');assert.equal(rail.attrs.w[0],rowRail.attrs.w[0],'Add and Remove share one column, flush at the right edge');assert.equal(rail.kids.length,1,'No reserved status column after Add');assert.equal(find(tree,'st-plugin-list-git-repository-add').attrs.w[0],80,'Add is as wide as Check and Remove');}
+    {const where=find(tree,'st-plugin-list-git-repository-where'),i=id=>where.kids.findIndex(k=>find(k,id));assert.ok(i('st-plugin-git-repository-selection')>i('st-plugin-list-git-repository-add'),'Add comes before the dropdown, which takes the right edge');
+     const rail=find(where,'st-plugin-list-git-repository-where-rail'),rowRail=find(tree,'st-plugin-list-git-repository-row-0-rail');assert.ok(find(rail,'st-plugin-list-git-repository-add'),'Add sits in the rail column');assert.equal(rail.attrs.w[0],rowRail.attrs.w[0],'Add and Remove share one column width');assert.equal(rail.kids.length,1,'No reserved status column after Add');assert.equal(find(tree,'st-plugin-list-git-repository-add').attrs.w[0],80,'Add is as wide as Check and Remove');}
     assert.ok(find(tree,'st-plugin-git-repository-selection'),'The account is a dropdown beside Add');
         assert.equal(find(tree,'st-plugin-list-git-repository-remove-0'),undefined,'Remove is hidden until the row is hovered');
     find(tree,'st-plugin-list-git-repository-row-0').attrs.on_hover[0](true,cx);tree=render();

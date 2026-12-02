@@ -475,7 +475,7 @@ export function chevronSlot(t, direction, id = null) {
 }
 // `keyboard` opts a header into Tab/Enter/Space; interactive trailing controls must consume their own events.
 export function collapsible(t, { id, title, open, onToggle, chevron: side = "start", trailing = null, label = null,
-  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1, keyboard = false, bleed = true }, body) {
+  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyEnd = 0, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1, keyboard = false, bleed = true }, body) {
   const panel = fill ?? collapsiblePanel(t, on, tint);
   // A body slides open and shut when its height is known: given (Usage's Resets), or
   // `measured`, an object the caller keeps: the body is then laid out even while closed (in
@@ -483,10 +483,12 @@ export function collapsible(t, { id, title, open, onToggle, chevron: side = "sta
   const measuring = givenHeight === null && measured && typeof measured === "object";
   const bodyHeight = givenHeight ?? (measuring ? measured[id] ?? 0 : null);
   const arrow = side === "end"
-    ? chevronSlot(t, open ? "up" : "down", `${id}-chevron`)
+    // Its own hover square, like a space row's chevron in the sidebar.
+    ? chevronSlot(t, open ? "up" : "down", `${id}-chevron`).rounded(U.radius).hover(s => s.bg(t.hover).text_color(t.foreground))
     : svg(`mods/custom-workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(U.smallIcon).flex_none().text_color(t.muted);
   const header = div().id(`${id}-toggle`).flex().items_center().w_full().h(height).gap(side === "end" ? U.gap : 6)
-    .px(inset).rounded(U.radius).cursor_pointer()
+    // An end chevron sits near the edge, like a space row's: half the inset on the right.
+    .px(inset).when(side === "end", el => el.pr(inset / 2)).rounded(U.radius).cursor_pointer()
     .hover(e => e.bg(raisedHover(t, open ? panel : on)))
     .role("button").accessibility_label(label ?? `${open ? "Collapse" : "Expand"} ${title}`)
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
@@ -500,7 +502,9 @@ export function collapsible(t, { id, title, open, onToggle, chevron: side = "sta
     .child(div().flex_1().min_w(0).truncate().text_size(U.font).text_color(t.foreground).child(title))
     .when(Boolean(trailing), el => el.child(trailing))
     .when(side === "end", el => el.child(arrow));
-  const content = () => div().id(`${id}-body`).flex().flex_col().w_full().px(bodyInset).pt(bodyPadY).pb(bodyPadY).gap(bodyGap)
+  // `bodyEnd` keeps the body's right column clear of an end chevron, so body controls end
+  // under the header's trailing controls instead of under the chevron.
+  const content = () => div().id(`${id}-body`).flex().flex_col().w_full().pl(bodyInset).pr(bodyInset + bodyEnd).pt(bodyPadY).pb(bodyPadY).gap(bodyGap)
     .when(measuring, el => el.flex_none().on_size_change((size, cx) => {
       // Native measurements are window px; h()/padding are logical px. Feeding a
       // scaled height back into the clip leaves a zoom-sized tail in every section.
