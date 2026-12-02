@@ -188,7 +188,7 @@ for(const zoom of [1,1.3]){
  const details=find(tree,`${id}-details`),columns=rowGeometry(details,740,zoom),fill=columns.get(find(details,blockId('claude')));
  assert.equal(fill.x,columns.get(details).x,'Fill starts at the content column');assert.equal(fill.x+fill.width,columns.get(details).x+columns.get(details).width,'Fill ends at the toggle column edge');
  const chevron=columns.get(find(details,`${blockId('claude')}-chevron`)),label=columns.get(header(tree,'claude').kids[0]);
- assert.ok(Math.abs((label.x-fill.x)-((fill.x+fill.width)-(chevron.x+chevron.width)))<1e-6,'Equal label and chevron insets inside the fill');
+ assert.ok(Math.abs((label.x-fill.x)/2-((fill.x+fill.width)-(chevron.x+chevron.width)))<1e-6,'The end chevron sits at half the label inset, near the edge like a space row');
 }
 // Empty/unavailable providers keep normal operable headers but never invent account rows.
 const saved=reports;reports=reports.filter(r=>r.sourceId==='claude');tree=render();

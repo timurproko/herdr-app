@@ -92,7 +92,7 @@ export default class Fixture extends Settings {
  if((this.command==='picker-active'||this.command==='remote-picker')&&this.listPicker&&!this.listPicker.loading)this.phase=this.command;
  if((this.command==='allowed'||this.command==='remote-allowed')&&s?.allowedBoards===1){this.pluginRowHover='st-plugin-list-trello-boards-row-0';this.phase=this.command;}
  if((this.command==='writable'||this.command==='remote-writable')&&s?.localWrites)this.phase=this.command;
- if(this.command==='remote-missing'&&this.settingsMachine==='fixture-ssh'&&item('runtime')?.statusLabel==='Not installed')this.phase=this.command;
+ if(this.command==='remote-missing'&&this.settingsMachine==='fixture-ssh'&&item('runtime')?.statusLabel==='Missing')this.phase=this.command;
  if(this.command==='remote-installed'&&item('runtime')?.status==='ready'&&s?.configured===false)this.phase=this.command;
  if(this.command==='remote-unknown'&&this.pluginForms['trello:local-setup']?.result?.detail?.includes('outcome unknown'))this.phase=this.command;
  if(this.command==='core-elevated'&&item('runtime')?.problem==='CORE_ELEVATED')this.phase=this.command;

@@ -56,7 +56,7 @@ assert.ok(clipH(tree,'st-plugin-crew-projects')>0,'Opens on click');
  view.pluginOpen['crew-projects']=false;assert.equal(clipH(render(),'st-plugin-crew-projects'),0,'Closed: slides shut');view.pluginOpen['crew-projects']=true;tree=render();}
 
 // The section names its machine; there is no dropdown in the card (the Settings header has the one).
-{const where=find(tree,`${P}-where`);assert.ok(words(where).includes('pc2'),'The machine’s name stands where “Machine” was');assert.ok(!words(where).includes('Machine'));assert.equal(find(tree,`${P}-scope`),undefined,'No machine dropdown in the card');assert.ok(find(find(where,`${P}-where-rail`),`${P}-add`),'Add project sits in the Check/Remove column');assert.equal(find(tree,`${P}-add`).attrs.w[0],80);}
+{const where=find(tree,`${P}-where`);assert.ok(words(where).includes('pc2'),'The machine’s name stands where “Machine” was');assert.ok(!words(where).includes('Machine'));assert.equal(find(tree,`${P}-scope`),undefined,'No machine dropdown in the card');assert.ok(find(find(where,`${P}-where-rail`),`${P}-add`),'Add project sits in the Check/Remove column');assert.equal(find(tree,`${P}-add`).attrs.size[0],28,'Add is an icon in the chevron column');assert.equal(find(tree,`${P}-add`).attrs.accessibility_label[0],'Add project');}
 // The header's machine is every plugin's machine: following it changes where Crew looks.
 view.settingsMachine=null;
 assert.equal(JSON.stringify(ui.followSettingsMachine(view)),'["crew"]','Crew follows the header machine');

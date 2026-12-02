@@ -32,9 +32,10 @@ for(const label of options.map(o=>o[0])) {
  value=label;ui.reloadPlugins(view,cx,plugin.id);await flush();
  for(const width of [320,360,480,700])for(const zoom of [.75,1,1.3,2]) {
   const tree=render(),slot=find(tree,rid+'-choice-slot'),rail=find(tree,rid+'-rail'),rowNode=find(tree,rid);
-  assert.equal(slot.attrs.w[0],150);assert.equal(rail.attrs.w[0],80);assert.equal(rowNode.attrs.h[0],28);
-  assert.ok((width-150-80-20)*zoom>0,'Independent fixed columns leave a bounded path column');
-  hover(false);assert.equal(find(render(),rid+'-choice-slot').attrs.w[0],150,'Reveal never changes column width');
+  assert.equal(slot.attrs.w,undefined,'The slot fits its dropdown');assert.equal(find(slot,choice).attrs.w[0],162,'The dropdown spans the Check and badge columns');
+  assert.equal(rail.attrs.w[0],28,'Remove sits in the chevron column');assert.equal(rowNode.attrs.h[0],28);
+  assert.ok((width-162-28-20)*zoom>0,'Independent fixed columns leave a bounded path column');
+  hover(false);assert.equal(find(render(),choice).attrs.w[0],162,'Reveal never changes column width');
  }
 }
 hover(true);const removeId=rid.replace('-row-0','-remove-0'),remove=find(render(),removeId);remove.attrs.track_focus[0].focus();hover(false);assert.equal(find(render(),removeId).attrs.opacity[0],1);key(removeId,'enter');await flush();assert.equal(removed,1,'Keyboard Remove remains separate');
