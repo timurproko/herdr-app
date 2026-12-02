@@ -240,7 +240,7 @@ The command SHALL end with machine, action, source commit and printed backup ID 
 - **THEN** the command exits zero and preserves each deploy's printed backup ID
 
 ### Requirement: Single Custom customization update row
-Custom Settings Updates SHALL retain its native rows and add one herdr-custom row with a short verified installed revision when known, a short status and one action slot. Without a verified revision, its title SHALL be only herdr-custom. The slot SHALL show Check now, Update, Retry update, Recover update or busy/current feedback matching the native rows. It SHALL NOT add machine rows, news, settings or rollback controls. Checking and updating SHALL disable only that row's action.
+Custom Settings Updates SHALL retain native rows and add one herdr-custom row with a short verified installed revision when known, short status and one action slot. Unknown revision SHALL show only herdr-custom. The slot SHALL retain native-matching Check now, Update, Retry update, Recover update and busy/current feedback. Running status SHALL name the component and known active remote machine using shared wording. No extra rows or controls SHALL be added; busy state SHALL disable only this row.
 
 #### Scenario: Current or newer published main
 - **WHEN** a successful check compares the verified desktop installation with published main
@@ -273,20 +273,20 @@ Custom Settings Updates SHALL retain its native rows and add one herdr-custom ro
 - **AND** unknown-update-outcome and failure diagnostics retain their meaning
 
 #### Scenario: Concise running description
-- **WHEN** Custom is launching an update, waiting for its launch receipt or running the local update with a known published target, including when no other machines exist
-- **THEN** the row description says Updating this machine to followed by that target's first seven characters and a full stop, such as `Updating this machine to 4c4bff1.`
-- **AND** the target comes from the update check or the active run's target receipt, never from an invented value or unverified installed revision
-- **AND** its disabled Updating… button and row layout remain unchanged, and every other phase text, timing and update logic remain unchanged
+- **WHEN** Custom is launching an update, waiting for its launch receipt or running the local update, including when no other machines exist
+- **THEN** the row description says `Updating herdr-custom.` with normal description sentence punctuation
+- **AND** the running description no longer substitutes this machine, other machines or a target commit for the component name
+- **AND** verified target tracking remains authoritative internally, with the disabled Updating… button, layout, other phase text and update logic unchanged
 
 #### Scenario: Target becomes known after launch
 - **WHEN** Custom is launching, waiting for a launch receipt or running without a trustworthy target yet
-- **THEN** its description is `Updating.` without an ellipsis
-- **AND** it switches to the target-aware description as soon as the update flow supplies the target
+- **THEN** its description still names herdr-custom without inventing a target revision or machine
+- **AND** later target evidence does not remove the component name or weaken provenance checks
 
 #### Scenario: Only other machines need updating
 - **WHEN** an explicit update is catching up other machines and this computer is already verified current for the update target
-- **THEN** the running description says Updating other machines to followed by the seven-character target and a full stop, such as `Updating other machines to 4c4bff1.`
-- **AND** if the peer-only scope is known but its target is not yet known, the description is `Updating other machines.` without an ellipsis
+- **THEN** progress names herdr-custom and, while a captured remote target is active, says `Updating herdr-custom on` followed by that machine's display name and a full stop
+- **AND** without a known active peer it shows named component progress without inventing a machine or claiming local work is running
 - **AND** unknown desktop currency never claims that only other machines need updating
 
 ### Requirement: Managed desktop all-machine update
@@ -308,8 +308,8 @@ An update SHALL run independently of the mod it replaces, with a finite deadline
 #### Scenario: Page replaced during deploy
 - **WHEN** deployment replaces Settings or the user closes and reopens it
 - **THEN** the same update continues independently and the row reattaches to its status
-- **AND** its description retains the target-aware running wording, or `Updating.` until the target is known, with the unchanged disabled Updating… action until a result is known
-- **AND** a verified peer-only update retains its Updating other machines wording and known target
+- **AND** its description retains named component progress and any attributable active remote-machine display name using the shared wording, with the unchanged disabled Updating… action until a result is known
+- **AND** verified target and peer-only scope remain tracked without reusing a previous run's active machine
 
 #### Scenario: Open Updates view replaced
 - **WHEN** an update started from Updates replaces the still-open Settings view, while the runner is active or has just finished
@@ -838,13 +838,14 @@ Confirmed pending plugin updates on connected machines SHALL contribute to the e
 - **AND** disconnecting a peer excludes it from connected-machine availability without claiming it was updated
 
 ### Requirement: One explicit local-first plugin batch update
-The row's explicit Update SHALL use existing per-plugin actions and safety rules, processing this computer first and connected peers sequentially in all-machine inventory order. Its status SHALL use plain updating, completion, failure or unknown-outcome wording without plugin-specific remarks. Failures SHALL NOT prevent remaining machines from being attempted, and uncertain writes SHALL NOT be automatically replayed.
+The row's explicit Update SHALL use existing per-plugin actions and safety rules, processing this computer first and connected peers sequentially in inventory order. Running status SHALL name herdr-plugins and any known active remote machine using shared update wording. Completion, failure and unknown outcomes SHALL remain quiet plain feedback. Failures SHALL NOT prevent remaining machines being attempted; uncertain writes SHALL NOT replay automatically.
 
 #### Scenario: Multiple pending updates
 - **WHEN** Update is activated with pending updates on this computer and two connected peers
 - **THEN** existing plugin update actions run for this computer first and then each peer in inventory order, without overlapping machine updates
 - **AND** each action uses its captured machine rather than the currently selected Settings machine
-- **AND** the row says `Updating.` with disabled Updating feedback, without naming the active plugin, machine or completed-provider counts, while duplicate clicks cannot start another batch
+- **AND** the row names herdr-plugins in progress, adds `on` and the active remote machine's display name, and keeps disabled Updating feedback without provider remarks or completed-provider counts
+- **AND** duplicate clicks cannot start another batch
 
 #### Scenario: Failed or disconnected machine during update
 - **WHEN** one machine refuses, disconnects or returns an uncertain update outcome
@@ -1041,3 +1042,26 @@ Plugin discovery SHALL run through existing mounted-chrome background check oppo
 - **WHEN** Updates opens before any plugins result exists and no scheduled check is active
 - **THEN** the row shows `Not checked.` with enabled Check now, matching the ordinary unchecked state
 - **AND** opening alone starts no discovery and invents no successful result
+
+### Requirement: Consistent named component update progress
+Existing progress surfaces for herdr-custom and herdr-plugins SHALL name the updating component. Remote progress SHALL say Updating, the component name, on, then the captured active machine's display name. Unknown active targets SHALL NOT fabricate a machine. Settings descriptions SHALL retain full-stop punctuation; busy action labels and update guards SHALL remain unchanged. This change SHALL NOT introduce new notifications or progress surfaces.
+
+#### Scenario: Local component progress
+- **WHEN** either component is updating locally or launching before an active machine is established
+- **THEN** its existing progress status names herdr-custom or herdr-plugins rather than saying only Updating
+- **AND** it does not append a remote-machine phrase for local or unknown work
+
+#### Scenario: Remote progress follows the actual operation
+- **WHEN** the active update moves to another captured machine while Settings selects a different machine
+- **THEN** the progress uses `Updating herdr-custom on` or `Updating herdr-plugins on` followed by the active update machine's display name, not the current Settings selection or raw route identifier
+- **AND** a late previous-run result cannot rename the active target
+
+#### Scenario: Existing corner progress
+- **WHEN** an existing corner notice or toast reports progress for either component
+- **THEN** it uses the same component identity and shared remote phrasing as the Settings status for that operation
+- **AND** no extra toast is added if the component previously had no corner progress surface
+
+#### Scenario: Failure wording remains quiet
+- **WHEN** a named running update completes, fails or becomes uncertain
+- **THEN** its existing authoritative completion, quiet failure or unknown-outcome feedback replaces progress
+- **AND** raw provider diagnostics are not exposed and named progress never authorizes a retry or claims success
