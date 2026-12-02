@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {nativeSpaceLaunch} from './fixtures/space-creation/native-launch.mjs';
 async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false}={}) {
  let clock=1000,seq=0;
- const values=new Map(),sharedValues=new Map(),jobs=[],calls=[],notices=[],execs=[],pending=[],nativeLaunches=[];
+ const values=new Map(),sharedValues=new Map([['custom.spaces.preferences',{version:1,closeOnLastTab:false}]]),jobs=[],calls=[],notices=[],execs=[],pending=[],nativeLaunches=[];
  const origin={id:'origin',machine:null,active:true,folder:'C:/origin',tabs:[{id:'work',active:true,name:'Work'}]};
  const other={id:'other',machine:null,active:false,tabs:[{id:'other-tab',active:true,name:'Other'}]};
  let world=empty?[]:[origin,other],members=empty?[]:[{tab:'work',pane:'work-pane',terminal:'work-terminal',program:{agent:true}}];
@@ -36,7 +36,7 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
   else assert.fail('Unexpected command '+name);
  }}
  const host={checking:()=>false,spaces:()=>world,panes:()=>members,machines:()=>[...ready].map(([name,layout])=>({name,layout})),window:()=>({platform}),
- shared:key=>key==='custom.spaces.preferences'?{version:1,closeOnLastTab:true}:sharedValues.get(key),setShared:(key,value)=>sharedValues.set(key,clone(value)),focused:()=>null,
+ shared:key=>sharedValues.get(key),setShared:(key,value)=>sharedValues.set(key,clone(value)),focused:()=>null,
  notify:n=>notices.push(n),exec:async(command,args,options)=>{execs.push({command,args,options});return {code:command==='cmd.exe'&&platform!=='windows'?127:0,stdout:'custom-start-shell'};},
  run:(name,args)=>{if(name.startsWith('custom-tabs.')){service.namespace.routeSpaceCreation(name.slice('custom-tabs.'.length),cx);return;}calls.push([name,clone(args)]);if(throwStart&&name==='tab.new')throw Error('fixture: refused Start');pending.push([name,clone(args)]);}};
  const memory={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
@@ -48,15 +48,20 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
   cache.set(name,m);await m.link(load);return m;}
  const action=await load('./space-actions.js');await action.evaluate();const service=await load('creation');await service.evaluate();const lifecycle=await load('./space-lifecycle.js');await lifecycle.evaluate();
  const cx={notify(){},spawn:fn=>jobs.push(()=>fn(cx)),sleep:async ms=>{clock+=ms;flush();lifecycle.namespace.reconcileSpaceStarts();}};
- const request=folder=>action.namespace.requestSpaceStart({machine, ...(folder?{folder}:{})});
+ // Accept ON intent, then switch OFF while the queued adapter is in flight.
+ // This also isolates ordinary retention of unrelated fixture spaces from the
+ // swap assertions: the captured request must still finish safely at Start.
+ const request=folder=>{const accepted=action.namespace.requestSpaceStart({machine, ...(folder?{folder}:{})});sharedValues.set('custom.spaces.preferences',{version:1,closeOnLastTab:true});return accepted;};
  const start=()=>service.namespace.startSpaceCreations({},cx);
  start();
  const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0).map(fn=>fn()));flush();};
  return {request,start,drain,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
+  setStart:on=>sharedValues.set('custom.spaces.preferences',{version:1,closeOnLastTab:!on}),
   advance:async()=>{clock+=50000;start();await drain();}};
 }
 for(const machine of [null,'pc2'])for(const platform of ['windows','linux','macos'])for(const empty of [false,true]){
- const h=await harness({machine,platform,empty});assert.equal(h.request('D:/chosen folder'),true);assert.equal(h.request('D:/chosen folder'),false,'Double click single-flight');assert.match(h.notices.pop().body,/already being opened/);h.start();h.start();await h.drain();
+ const h=await harness({machine,platform,empty});assert.equal(h.request('D:/chosen folder'),true);// Restore ON for the duplicate click: OFF intentionally opens a native terminal.
+ h.setStart(true);assert.equal(h.request('D:/chosen folder'),false,'Double click single-flight');assert.match(h.notices.pop().body,/already being opened/);h.start();h.start();await h.drain();
  const create=h.calls.filter(([n])=>n==='space.new');assert.equal(create.length,1,'Mounted copies claim one request');const args=create[0][1];
  assert.equal(args.machine,machine??'');assert.equal(args.folder,'D:/chosen folder');assert.equal(args.focus,false);assert.equal(args.task,undefined);
  assert.deepEqual(args.argv,platform==='windows'?['cmd.exe','/d','/q']:['/bin/sh','-c','unset ENV BASH_ENV; exec /bin/sh -i']);
@@ -108,6 +113,6 @@ for(const option of ['omitStart','closeFail','changeShell','splitShell','throwSt
 }
 {
  const h=await harness();h.request();await h.drain();const before=h.calls.length;h.action.saveSpaceCreations(h.action.spaceCreations().map(j=>({...j,phase:'starting'})));h.start();await h.drain();assert.equal(h.calls.length,before,'Started request is never replayed');
- h.memory.setItem=()=>{throw Error('storage');};assert.equal(h.request('/new'),true,'Transport accepted; receiver reports storage failure');assert.equal(h.calls.length,before);assert.ok(h.notices.length);
+ h.setStart(true);h.memory.setItem=()=>{throw Error('storage');};assert.equal(h.request('/new'),true,'Transport accepted; receiver reports storage failure');assert.equal(h.calls.length,before);assert.ok(h.notices.length);
 }
 console.log('PASS: local/remote Windows/Linux/macOS native argv wrapping, profile-before-inner sentinel, blocked/takeover timeout retention, acknowledged swap, exact targets and no replay');

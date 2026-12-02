@@ -1746,9 +1746,17 @@ Unavailable identity/control is silently skipped, with no warning toasts. No pri
 
 `shared/space-preferences.js` owns the version-1 `custom.spaces.preferences`
 switches (`confirmLastTab: false`, `closeOnLastTab: true`, and optional
-`connectFleetToCoordinator: false` by default). Settings'
-Spaces page edits only those switches through the host facade; the preference
-exporter allowlists and type-checks them without exporting runtime identities.
+`connectFleetToCoordinator: false` by default). Settings exposes the inverse as
+**Show Start page in empty spaces** (`showStartPage`, default false): old close
+true maps to OFF, old false to ON. The normalized positive value is never stored;
+saving it writes only the inverse version-1 `closeOnLastTab` bit. Existing close
+and lifecycle readers keep that negative policy alias, not a second user setting.
+This semantic migration requires no startup rewrite and preserves older mod
+copies and portable snapshots. The namespace belongs to Custom, not Herdr Core:
+one desktop's shared choice applies to local and remote spaces, without automatic
+cross-desktop synchronization. Settings edits these switches through the host
+facade; the preference exporter allowlists and type-checks the existing wire
+format without exporting runtime identities.
 
 Herdr cannot retain zero-tab spaces through its public commands. The mounted
 Custom Tabs view starts `shared/space-lifecycle.js`: when retention is enabled,
@@ -1765,8 +1773,9 @@ per space rather than blocking other local/remote preparations.
 It restores selection/focus after preparation, hides only a sole Start-mod pane
 from the Custom tab strip, and settles it out of native tab-next/previous while
 work exists. Normal terminal exits leave that tab in place. Steady state issues
-no structural commands. Re-enabling auto-close removes only terminal-free Start
-tabs alongside work; it never closes already-empty spaces or real processes.
+no structural commands. Turning the positive Start switch OFF (auto-close on)
+removes only terminal-free Start tabs alongside work; it never closes already-empty
+spaces or real processes.
 A split Start tab is ordinary work, never automatically removed.
 
 `isAutomaticSpace` exempts spaces whose id is Firstmate's own adoption label
@@ -1797,8 +1806,12 @@ old sole-Start header cannot escalate after a split appears, and an old split
 header cannot become space-close after its sibling disappears. A Start tab alongside
 work never grants whole-space close: retention keeps it, or only that Start tab
 closes. Other mod panes and mixed Start/terminal splits remain protected.
-`shared/space-actions.js` captures ordinary new-space machine/folder requests in
-transient native mod commands to Tabs' existing command receiver. Session storage
+`shared/space-actions.js` resolves the positive Start preference once per ordinary
+user request. OFF uses native `space.new` with the captured machine/folder, as
+before Start existed: no explicit argv, bootstrap marker, platform probes, swap
+or dependency on the Start receiver/queue. ON captures machine/folder requests in
+transient native mod commands to Tabs' existing command receiver. A later toggle
+does not change an already-admitted ON swap; subsequent clicks use the new choice. Session storage
 is policy-local and cannot deliver between mods. Only opaque expiring admission,
 receiver-generation and swap-protection tokens enter public shared state; payloads
 stay in native messages and the receiver's local session queue, never durable jobs.

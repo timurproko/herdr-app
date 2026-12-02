@@ -15,7 +15,7 @@ const draw=()=>{rendering=true;try{return api.spacesPage(owner,{});}finally{rend
 assert.equal(api.r.pluginSetting(crew,setting),false);
 let tree=draw(), toggle=find(tree,'st-crew-separateProjectSpaces');
 assert.ok(words(tree).join(' ').includes('Give each project its own space'));
-assert.deepEqual(tree.kids.slice(1).map(n=>n.attrs.id[0]),['Confirm before closing the last tab','Close space when the last tab closes','Connect fleet space to coordinator','Separate space per project']);
+assert.deepEqual(tree.kids.slice(1).map(n=>n.attrs.id[0]),['Confirm before closing the last tab','Show Start page in empty spaces','Connect fleet space to coordinator','Separate space per project']);
 assert.deepEqual(toggle.attrs.disabled,[true]);toggle.attrs.on_click[0](null,{notify(){}});assert.equal(api.r.pluginSetting(crew,setting),false);
 state[key]={available:true,statuses:[{machine:'pc2',label:'Pending',status:'recommended',detail:'Applying current choice'}]};
 assert.ok(!words(draw()).join(' ').includes('Applying current choice'),'legacy persisted progress stays hidden');

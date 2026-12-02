@@ -1082,8 +1082,9 @@ completes, and verifies in the background. Disabling immediately restores indepe
 rows and badge colours without forgetting that pair. Restart, reload and update also
 restore remembered pairs when both exact native spaces still exist. Failed, slow or
 expired reads keep the picture; authoritative absence clears memory. First-ever
-pairing alone waits for successful verification; names never invent a link. The two last-tab
-switches on this page also save immediately; close actions and empty-space
+pairing alone waits for successful verification; names never invent a link.
+**Confirm before closing the last tab** and **Show Start page in empty spaces**
+also save immediately; new-space actions, close actions and empty-space
 reconciliation read their current values without waiting for Settings to close.
 Fleet verification failures and discarded replies retain sanitized reason/time/generation
 facts in runtime-only `custom.fleet.diagnostics`. Hover the Git cold **Loading**
@@ -1348,10 +1349,12 @@ independent spaces and folder-based Git. Only the boolean is portable; pair bind
 homes, task/terminal identities and in-flight ordering are not exported.
 
 Ordinary **New space** actions (local/remote machine plus and rows, **+** menu,
-workspace menu, Jump, palette and shortcut) finish on **Start**, where you choose
-Terminal or a Profile. Ordinary worktree creation/opening does too; an explicitly
-requested agent in worktree creation keeps its launch behavior.
-The current host cannot create a mod-only space directly. One isolated interim
+workspace menu, Jump, palette and shortcut) follow **Settings → Spaces → Show Start
+page in empty spaces**. ON finishes on **Start**, where you choose Terminal or a
+Profile. OFF (the default) opens a native terminal directly, with no temporary
+shell or Start swap. Ordinary worktree creation/opening follows the same choice;
+an explicitly requested agent in worktree creation keeps its launch behavior.
+For ON, the current host cannot create a mod-only space directly. One isolated interim
 adapter requests fixed inner shell arguments (CMD `/d` on Windows or `/bin/sh`
 on POSIX), adds Start and closes only the captured initial tab after Start is
 acknowledged and its shell identity still matches. **Native creation wraps those
@@ -1376,8 +1379,11 @@ startup-profile execution and the transient first-space terminal.
   pane header's **X** also closes that space silently: no confirmation or toast.
   When Start shares a split with work, X closes only that Start pane through the
   ordinary pane-close path; the other pane and space remain.
-- **Close space when the last tab closes** (on by default): turn off to retain the
-  space in the sidebar after its terminals exit or you close its last work tab.
+- **Show Start page in empty spaces** (off by default): turn on to open new spaces
+  on Start and retain the space in the sidebar after its terminals exit or you
+  close its last work tab. Turn off to open a terminal directly and close the
+  space with its last tab. Existing last-tab behavior is preserved: the old
+  close-on-last-tab ON becomes this switch OFF, and old OFF becomes ON.
   Its pane header shows a checkered racing flag before **Start**, matching the robot
   glyph's size, stroke and color. The space's folder appears after **Start**, using
   the same muted, truncated label and full-path tooltip as agent/terminal headers;
@@ -1426,11 +1432,16 @@ Spaces that Firstmate's worker backend creates for itself (their id is its own
 disappear with their last terminal, and a Start page already left alone in one is
 closed. Spaces you create, including the coordinator's, keep the behaviour above.
 
-Turning auto-close back on removes only terminal-free Start tabs beside existing
-work, never running terminals; already-empty spaces stay until you close them or
+Turning **Show Start page in empty spaces** off removes only terminal-free Start
+tabs beside existing work, never running terminals; already-empty spaces stay until you close them or
 add work again. If a Start tab is split with real work, it is treated as an ordinary
 work tab and never hidden or automatically deleted. Preference snapshots export
 only the three Spaces switches and their schema version, not space/session IDs.
+The positive Start switch is stored as the inverse of the existing version-1
+`custom.spaces.preferences.closeOnLastTab` bit, preserving older customization
+readers and preference snapshots. This is customization-owned, shared across mods
+on this desktop and applied to local/remote spaces, not a Core setting or an
+automatic cross-desktop sync. There is no competing stored positive bit.
 
 ## Jump dialog
 
@@ -2164,8 +2175,9 @@ relaunch. The stock confirmation, prompt and toast mods remain untouched. Custom
 close button, pane-header close button, tab/pane/agent context-menu close
 actions (including the Agents sidebar), Jump's close action, close shortcuts and
 Custom palette tab/pane close entries follow Settings → Spaces for the last work
-tab. Defaults close immediately and remove the space; retention and confirmation
-are independent opt-ins. Explicit Close space actions use the private
+tab. Defaults close immediately and remove the space; **Show Start page in empty
+spaces** and confirmation are independent opt-ins. The Start switch governs new
+spaces as well as last-tab retention; process exits never prompt. Explicit Close space actions use the private
 `custom-confirm` dialog only when work remains. A space containing only terminal-free
 Start pages closes immediately, including from its context menu and Start's
 pane-header X, with no confirmation or toast; other mod panes

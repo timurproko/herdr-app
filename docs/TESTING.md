@@ -668,9 +668,32 @@ cannot close new work. Fresh local/remote split Start headers issue only pane.cl
 stale sole-Start/split handlers cannot escalate when sibling membership changes.
 Start beside work cannot close that space. Existing ordinary
 work, other-mod, agent/terminal counts, native split, focus and confirmation cases
-remain in the same targeted synthetic suite. No terminal is actually closed.
+remain in the same targeted synthetic suite. Its positive-switch matrix saves
+ON/OFF through the real preference boundary and exercises local/remote final-tab
+and pane closes, actual Agents/tab/pane menus, Jump Ctrl+D, real palette activation
+through Tabs' key receiver, and close shortcuts with confirmation on/off. Accepted
+confirmations retain their captured machine-qualified space/tab after focus moves.
+No terminal is actually closed.
 
-## Start creation bridge
+`node --experimental-vm-modules tests/spaces-startup.test.mjs` also checks an
+OFF-to-ON change before queued local/remote Start acknowledgements. The
+`spaces-settings` fixture exercises process exits on both machines under both
+positive values, including confirmation enabled, live OFF cleanup, already-empty
+preservation, split protection, automatic Firstmate-space nonretention and
+move-specific Start protection. `space-start` confirms policy toggles themselves
+never launch a profile or close/start a terminal. The unchanged legacy close alias
+keeps existing move-specific policy separate from the positive user setting.
+
+## Start preference and creation bridge
+
+`node --experimental-vm-modules tests/spaces-settings.test.mjs`,
+`tests/space-start.test.mjs` and `tests/fleet-preferences.test.mjs` cover the
+positive switch's exact text/accessibility label, OFF default, legacy true/false
+inversion and inverse version-1 writes. Snapshot round trips retain confirmation
+and fleet choices without persisting a competing positive bit. After
+`npm run build`, run only `node --experimental-vm-modules dist/scripts/preferences.test.mjs`
+for the packaged preference fixture (the source regression file uses packaged
+relative imports and is not directly runnable).
 
 `node --experimental-vm-modules tests/space-creation-dispatch.test.mjs` joins actual
 Spaces header/empty-row/compact handlers, the shared request adapter, Tabs' existing
@@ -684,6 +707,12 @@ messages, abandoned tasks and a hung dispatched read get one lifecycle reason.
 A screenshot-shaped remote coordinator/two-child fixture leaves local space count
 zero; its existing work is unchanged. These synthetic fixtures start no native
 processes and do not claim observation of the owner's desktop or real Core load.
+The same actual sidebar handlers cover OFF and missing preferences: a single
+native `space.new` retains machine/folder with no argv, marker, platform read,
+Start creation or tab close. OFF works with an expired receiver or full Start
+queue, still refuses an unavailable machine, and never replays uncertain native
+submission. A request accepted ON still finishes safely if the switch turns OFF;
+the next click immediately takes the native path.
 
 `node --experimental-vm-modules tests/space-creation.test.mjs` executes the real
 request queue, adapter and lifecycle against queued host snapshots on local/remote
@@ -695,9 +724,14 @@ with delayed Start acknowledgement and exec-style takeover both time out, retain
 the original terminal/program/output and space without close, kill or replay,
 including after lease expiry. It also checks exact routing, claim-once behavior,
 acknowledged Start before close, stale/split/changed-shell refusal and navigation
-preservation. `tests/space-creation-routes.test.mjs` executes the actual plus/row,
-compact, menu, picker, palette, shortcut and worktree handlers, including explicit
-agent argv and existing-worktree exceptions. They start no native process.
+preservation. The queued-snapshot adapter matrix accepts ON intent and then turns
+OFF in flight, checking captured intent and preventing ordinary retention of
+unrelated fixture spaces from obscuring swap assertions.
+`node --experimental-vm-modules tests/space-creation-routes.test.mjs` executes the
+actual plus/row, compact, menu, picker, palette, shortcut and worktree handlers
+through the real shared action and preference decoder in both modes. It checks
+explicit agent argv and existing-worktree exceptions, plus package mappings for
+every consumer's preference dependency. They start no native process.
 
 ## Empty-window sidebar
 

@@ -6,8 +6,8 @@ import vm from 'node:vm';
 import { createExecAdmission, EXEC_LEDGER } from '../src/integration/herdr/exec-admission.js';
 function element(){const n={attrs:{},kids:[]};let p;p=new Proxy(n,{get:(o,k)=>k in o?o[k]:k==='then'?undefined:k==='when'?(v,f)=>v?f(p):p:k==='child'?v=>{n.kids.push(v);return p;}:k==='children'?v=>{n.kids.push(...v);return p;}:(...v)=>{n.attrs[k]=v;return p;}});return p;}
 const find=(n,id)=>Array.isArray(n)?n.map(v=>find(v,id)).find(Boolean):n?.attrs?.id?.[0]===id?n:n?.kids?.map(v=>find(v,id)).find(Boolean);
-export async function fixture({machine=null,populated=false,topology=false,platform='windows',exec:execute,onRun,sendFailure=false,dropDelivery=false}={}){
- let clock=1000,seq=0;const data=new Map(),calls=[],notices=[],tasks=[],commands=[],waiters=[],timers=[];
+export async function fixture({machine=null,populated=false,topology=false,platform='windows',showStartPage=true,exec:execute,onRun,sendFailure=false,dropDelivery=false}={}){
+ let clock=1000,seq=0;const data=new Map([['custom.spaces.preferences',{version:1,closeOnLastTab:!showStartPage}]]),calls=[],notices=[],tasks=[],commands=[],waiters=[],timers=[];
  const world=topology?['coordinator','herdr-app','xrbuild'].map((id,i)=>({id,machine:'pc2',active:i===0,folder:'/remote',tabs:[{id:id+'-tab',active:true}]})):populated?[{id:'origin',machine,active:true,folder:'/captured',tabs:[{id:'original-tab',active:true}]}]:[];
  let members=world.flatMap(s=>s.tabs.map(t=>({tab:t.id,pane:t.id+'-pane',terminal:t.id+'-terminal',program:{agent:true}})));
  const ready=new Map([[null,'ready'],['pc2','ready']]);
@@ -26,11 +26,11 @@ export async function fixture({machine=null,populated=false,topology=false,platf
   }};
  const defaults={...host,View:class{},div:element,svg:element,h_flex:element,v_flex:element,U:{row:28,control:28,insetControl:24},INLINE_RENAME:{actionGap:2},
   slot:e=>element().child(e),railCentre:e=>e.w(28).self_center(),reorder:()=>({active:false,guard:f=>f,control:e=>e}),iconButton:(_t,p)=>element().id(p.id).on_click(p.onClick),sidebarSectionHeader:(_t,p)=>element().id(p.id).children(p.children??[]),sidebarDisclosure:element,spaceDirectory:s=>({cwd:s.folder})};
- const actual=new Set(['src/features/spaces/main.js','src/shared/space-actions.js','src/shared/space-creation-state.js','src/features/tabs/space-creation.js','src/features/tabs/rename-keys.js']);
+ const actual=new Set(['src/features/spaces/main.js','src/shared/space-actions.js','src/shared/space-preferences.js','src/shared/space-creation-state.js','src/features/tabs/space-creation.js','src/features/tabs/rename-keys.js']);
  async function policy(){const storage=new Map(),context=vm.createContext({sessionStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},Date:class extends Date{static now(){return clock;}},Math,window:{refresh(){}}}),cache=new Map();
   async function load(file){if(cache.has(file))return cache.get(file);const source=fs.readFileSync(file,'utf8'),m=new vm.SourceTextModule(source,{context});cache.set(file,m);
    const imports=new Map([...source.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)].map(x=>[x[2],x[1].split(',').map(s=>s.trim().split(/\s+as\s+/)[0])]));
-   await m.link(async name=>{let target=path.posix.normalize(path.posix.join(path.posix.dirname(file),name));if(['./space-actions.js','./space-creation-state.js'].includes(name))target='src/shared/'+name.slice(2);if(actual.has(target))return load(target);
+   await m.link(async name=>{let target=path.posix.normalize(path.posix.join(path.posix.dirname(file),name));if(['./space-actions.js','./space-preferences.js','./space-creation-state.js'].includes(name))target='src/shared/'+name.slice(2);if(actual.has(target))return load(target);
     const keys=[...new Set([...(imports.get(name)??[]),...(name==='./host.js'?Object.keys(host):[])])],values=Object.fromEntries(keys.map(k=>[k,k in defaults?defaults[k]:()=>false]));return new vm.SyntheticModule(keys,function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context});});return m;}
   return {storage,async get(file){const m=await load(file);if(m.status!=='evaluated')await m.evaluate();return m.namespace;}};
  }
@@ -52,6 +52,27 @@ for(const machine of [null,'pc2'])for(const populated of [false,true])for(const 
  const created=h.world.find(s=>s.id.startsWith('new-'));assert.equal(created.machine,machine);assert.equal(created.tabs.length,1);assert.equal(created.tabs[0].name,'Start');assert.equal(created.folder,populated?'/captured':undefined);assert.equal(h.notices.length,0);
  assert.notEqual(h.sidebar.storage,h.tabs.storage);
 }
+// OFF (including missing/legacy-true data) is the native pre-Start path.
+for(const machine of [null,'pc2'])for(const populated of [false,true])for(const entry of populated?['header','compact']:['header','row','compact'])for(const absent of [false,true]) {
+ const h=await fixture({machine,populated,showStartPage:false,exec:()=>assert.fail('OFF must not probe a platform')});
+ if(absent)h.data.delete('custom.spaces.preferences');
+ h.advance(3000); // No live Start receiver is needed.
+ h.click(entry);await h.drain();
+ assert.equal(h.calls.length,1);
+ assert.deepEqual(JSON.parse(JSON.stringify(h.calls[0])),['space.new',{machine:machine??'',...(populated?{folder:'/captured'}:{})}]);
+ const created=h.world.find(s=>s.id.startsWith('new-'));
+ assert.equal(created.tabs.length,1);assert.equal(created.tabs[0].name,undefined);
+ assert.equal(h.notices.length,0);
+}
+for(const machine of [null,'pc2'])for(const failure of ['machine','full','native']) {
+ const h=await fixture({machine,showStartPage:false,onRun:name=>{if(failure==='native'&&name==='space.new')throw Error('uncertain native dispatch');}});
+ if(failure==='machine')h.ready.set(machine,'unavailable');
+ if(failure==='full'){const state=h.state.creationProgress();state.requests=Array.from({length:16},(_,i)=>({token:'pending-'+i,receiver:state.receiver.id,phase:'starting',until:h.time()+45000}));h.state.saveCreationProgress(state);}
+ h.click();await h.drain();
+ assert.equal(h.calls.filter(([name])=>name==='space.new').length,failure==='machine'?0:1);
+ assert.equal(h.notices.length,failure==='full'?0:1,'OFF ignores Start queue saturation but explains native/machine refusal');
+ assert.equal(h.calls.some(([name])=>name.startsWith('custom-tabs.')),false,'No submitted creation is replayed through Start');
+}
 for(const machine of [null,'pc2']) {
  let h;h=await fixture({machine,onRun:(name,_args,world)=>{if(['space.new','tab.new'].includes(name))assert.equal(h.state.creatingSpace(world.at(-1)),true,'Independent lifecycle sees swap protection');}});
  h.click();h.click();await h.drain();assert.equal(h.calls.filter(([n])=>n==='space.new').length,1);assert.match(h.notices[0].body,/already being opened/);
@@ -63,6 +84,16 @@ for(const machine of [null,'pc2']) {
  const h=await fixture({machine,populated:true});h.click();h.world[0].folder='/changed';h.world[0].active=false;
  h.world.push({id:'later-focus',machine:null,active:true,tabs:[{id:'later-tab',active:true}]});await h.drain();
  assert.equal(h.world.find(s=>s.id.startsWith('new-')).folder,'/captured');assert.equal(h.world.find(s=>s.active).id,'later-focus','Delivery cannot retarget later focus');
+}
+for(const machine of [null,'pc2']) {
+ const h=await fixture({machine});h.click();
+ h.data.set('custom.spaces.preferences',{version:1,closeOnLastTab:true});
+ await h.drain();
+ assert.equal(h.world.find(s=>s.id.startsWith('new-')).tabs[0].name,'Start','Accepted ON intent retains its guarded swap after toggle OFF');
+ h.click();await h.drain();
+ const native=h.calls.filter(([name])=>name==='space.new');
+ assert.equal(native.length,2);assert.equal(native[1][1].argv,undefined,'The next click immediately observes OFF');
+ assert.equal(h.notices.length,0);
 }
 for(const reason of ['machine','receiver','full','send','storage']) {
  const h=await fixture({machine:'pc2',sendFailure:reason==='send'});

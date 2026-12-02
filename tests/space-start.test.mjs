@@ -146,11 +146,24 @@ assert.equal(calls.length, before, 'Unavailable configured shells never fall bac
 const settings = await load('settings'); await settings.evaluate();
 const owner = { heading: element, row: (_t, title, about, control) => element().id(title).child(about).child(control),
   toggle: (_t, id, on, click) => element().id(id).on_click(click).value(on) };
+const beforeSettingsLaunches = state['custom.profile-launches'].length, beforeSettingsCalls = calls.length;
 tree = settings.namespace.spacesPage(owner, {});
 assert.equal(find(tree, 'st-spaces-confirm').attrs.value[0], false);
-assert.equal(find(tree, 'st-spaces-close').attrs.value[0], true);
+assert.equal(find(tree, 'st-spaces-close').attrs.value[0], false);
+assert.equal(find(tree, 'st-spaces-close').attrs.accessibility_label[0], 'Show Start page in empty spaces');
+const startRow = find(tree, 'Show Start page in empty spaces');
+assert.ok(startRow);
+assert.equal(startRow.kids[0], 'New spaces open on a Start page with a Terminal row and your exposed profiles, and a space stays in the sidebar when its last tab closes. Turn off to open a terminal straight away and close the space with its last tab.');
 find(tree, 'st-spaces-confirm').attrs.on_click[0]({}, cx);
 find(tree, 'st-spaces-close').attrs.on_click[0]({}, cx);
 assert.equal(state['custom.spaces.preferences'].confirmLastTab, true);
 assert.equal(state['custom.spaces.preferences'].closeOnLastTab, false);
+tree = settings.namespace.spacesPage(owner, {});
+assert.equal(find(tree, 'st-spaces-close').attrs.value[0], true, 'Saved legacy false shows the positive switch ON');
+find(tree, 'st-spaces-close').attrs.on_click[0]({}, cx);
+assert.equal(state['custom.spaces.preferences'].closeOnLastTab, true);
+assert.equal(state['custom.spaces.preferences'].showStartPage, undefined);
+assert.equal(state['custom.spaces.preferences'].confirmLastTab, true, 'Toggling Start does not reset confirmation');
+assert.equal(state['custom.profile-launches'].length, beforeSettingsLaunches, 'Changing Start policy never launches a profile');
+assert.equal(calls.length, beforeSettingsCalls, 'Changing Start policy never launches or closes a terminal directly');
 console.log('PASS: Spaces page toggle actions, deferred Start UI, enabled/available profiles, configured terminal/profile launch reuse, remote scope, stale-focus rejection and zero automatic launches');

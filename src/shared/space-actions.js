@@ -1,6 +1,7 @@
 // Transient native mod commands cross policy boundaries; sessionStorage does not.
 import { spaces, machines, run } from './host.js';
 import { spaceDirectory } from './directory.js';
+import { spacePreferences } from './space-preferences.js';
 import { creationProgress, saveCreationProgress, spaceCreationNotice, SPACE_CREATION_PREFIX, SPACE_CREATION_LIFETIME } from './space-creation-state.js';
 export { spaceCreations, saveSpaceCreations } from './space-creation-state.js';
 const refuse=body=>{spaceCreationNotice(body);return false;};
@@ -12,6 +13,12 @@ export function requestSpaceStart(args = {}) {
     const origin=spaces().find(s=>s.active), machine=args.machine === undefined ? origin?.machine??null : args.machine||null;
     if (!machines().some(m=>m.name===machine && m.layout==='ready')) return refuse('This machine is not ready.');
     const folder=(args.folder ?? ((origin?.machine??null)===machine && origin ? spaceDirectory(origin).cwd??origin.folder : null))??null;
+    // Native creation without argv is the historical terminal path. Do not send
+    // it through the temporary shell/Start swap or require its receiver/queue.
+    if (!spacePreferences().showStartPage) {
+      run('space.new', { machine:machine??'', ...(folder?{folder}:{}) });
+      return true;
+    }
     const state=creationProgress(), now=Date.now();
     if (!(state.receiver?.until>now)) return refuse('Space controls are not ready. Try again shortly.');
     const key=requestKey(JSON.stringify([machine,folder]));
