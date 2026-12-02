@@ -19,9 +19,9 @@ See `proposal.md` for motivation and the spec deltas for changed contracts.
 
 ## Decisions
 
-### Measure the entire sidebar before correcting Agents
+### Match the Agents hover box's top and right gaps
 
-Use the production Custom layout in an isolated native fixture. Compare the top boundary above Spaces with the divider above Agents at 100% and 130% and in the compact rail. Change only the relevant top inset and derive it from existing shared spacing. Keep heading centring, divider, row heights and trailing rails intact. Unlike a hardcoded title offset, section padding also carries the compact options control and cannot shift its icon away from its row.
+The person's clarified rule supersedes matching Spaces' title inset: measure the actual 28px three-dots hover box, and give it equal clear top/right gaps. Exclude the divider's 1px stroke. Expanded right inset derives from `trailingInset(U.control)` (6px); the existing 32px header already centres the button with 2px above it, so add 4px margin before that header. Compact centres the same button on the sidebar width: at 44px the right gap is 8px, so add 6px. Derive compact padding from the actual layout width, including other narrow widths; do not hardcode a 44px rail. Keep the header 32px and button 28px, preserve their centring, and leave Spaces, the divider, trailing columns and row dimensions untouched. Native before/after bounds and hovered screenshots at 100%/130% verify the equation; geometry fixtures also vary width and the shared trailing inset.
 
 ### Resize the shared inline action, not each menu
 
@@ -43,7 +43,7 @@ Reuse or narrowly extend the existing opt-in menu/sidebar native runners. Render
 
 ## Risks / Trade-offs
 
-- Apparent spacing may reflect stale installed output rather than the current source → capture the current source baseline in the actual Custom layout; document any mismatch rather than claiming an isolated header comparison proves it.
+- Confusing title spacing with hover-box clearance → use the native button bounds and the Agents panel's divider/content boundary. Preserve the earlier equal-title baseline as history, but assert only the clarified top-gap-equals-right-gap rule.
 - Custom currently lacks an obvious active-peer display fact → publish narrowly scoped status metadata at the worker's existing sequential peer boundary, retaining locks and unknown-outcome behavior; never infer the peer from a pending list.
 - Late receipts or navigation could mislabel the target → require the same current run token and captured execution route; test replacement and obsolete callbacks.
 - A smaller inline action could impair keyboard interaction → retain the native Tab/focus/action contract and assert enclosing row and popup geometry separately.

@@ -14,6 +14,7 @@ assert.ok(process.platform==='win32'&&process.argv.includes('--run'));
 const arg=(k,d)=>process.argv.includes(k)?process.argv[process.argv.indexOf(k)+1]:d;
 const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),rail=process.argv.includes('--rail');
 const startPage=process.argv.includes('--start-page'),updatePage=process.argv.includes('--updates'),remote=process.argv.includes('--remote'),baseline=arg('--baseline',null),realPointer=process.argv.includes('--real-pointer');
+const agentsSpacing=process.argv.includes('--agents-spacing');
 // `--only a,b` runs just those cases (e.g. plus, start-crew, rail-footer-menu) to rerun a single failure.
 const only=arg('--only',null)?.split(','),wanted=name=>!only||only.includes(name);
 assert.ok(path.relative(project,output).startsWith('..'));assert.ok([1,1.3].includes(zoom));
@@ -31,6 +32,7 @@ const put=(f,v)=>{f=path.join(home,f);fs.mkdirSync(path.dirname(f),{recursive:tr
 deploy(build().output,home,{repair:false});
 // Compare the shared inline-action skin against a source baseline without altering source.
 if(baseline)for(const mod of fs.readdirSync(path.join(home,'mods')))for(const [name,source]of [['ui.js','src/ui/ui.js'],...(updatePage?['plugins-update-model.js','customization-update-model.js'].map(name=>[name,`src/shared/${name}`]):[])]){const file=path.join(home,'mods',mod,name);if(fs.existsSync(file))fs.writeFileSync(file,execFileSync('git',['show',`${baseline}:${source}`],{encoding:'utf8'}));}
+if(baseline&&agentsSpacing)put('mods/custom-agents/main.js',execFileSync('git',['show',`${baseline}:src/features/agents/main.js`],{encoding:'utf8'}));
 put('settings.json',{core,telemetry:false,zoom});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
 // The production Custom layout, with the terminal pane replaced by a static note: no terminals.
 const layout=JSON.parse(fs.readFileSync(path.join(home,'layouts/Custom.json'),'utf8'));
@@ -70,6 +72,13 @@ put('mods/custom-tabs/new-tab-menu.js',`import NewMenu from './new-tab-productio
 export default class Fixture extends NewMenu{init(_p,cx){this.space='s1';this.machine=null;this.items=[{key:'terminal',name:'Terminal',available:true,show:true},{key:'a1',name:'a1',available:true,show:true},{key:'claude',name:'Claude Code',available:true,show:true,role:'firstmate'}];this.menuHeight=menuFootprint(7,{headings:1,gaps:9})+34;this.handle=cx.focus_handle();this.handle.focus();}
 roles(){return ['firstmate'];}activeSpace(){return {id:'s1'};}scopeValid(){return true;}launch(){setShared('fixture.launch',Date.now());}
 render(){const view=super.render();return view.on_mouse_move(e=>setShared('fixture.plus-menu',{...e.bounds,at:Date.now()}));}}`);
+if(agentsSpacing){
+ const file=path.join(home,'mods/custom-agents/main.js'),source=fs.readFileSync(file,'utf8');
+ assert.ok(source.includes('.id("ag-header")'));
+ fs.writeFileSync(file,source.replace('.id("ag-header")','.id("ag-header").on_mouse_move(e=>setShared("fixture.agents-header",e.bounds))'));
+ fs.renameSync(file,path.join(home,'mods/custom-agents/agents-production.js'));
+ put('mods/custom-agents/main.js',`import Agents from './agents-production.js';import {setShared} from './native-host.js';export default class Fixture extends Agents{render(cx){return super.render(cx).on_mouse_move(e=>setShared('fixture.agents-panel',e.bounds));}}`);
+}
 if(startPage){
  fs.renameSync(path.join(home,'mods/custom-space-start/main.js'),path.join(home,'mods/custom-space-start/start-production.js'));
  put('mods/custom-space-start/main.js',`import Start from './start-production.js';export default class Fixture extends Start{init(p,cx){this.spaceId='s1';this.machine=null;this.handle=cx.focus_handle();this.handle.focus();}render(){this.hoverRow='space-start-profile-claude';return super.render();}roles(){return ['firstmate'];}profileItems(){return [{key:'terminal',name:'Terminal',available:true},{key:'claude',name:'Claude Code',available:true,role:'firstmate'}];}}`);
@@ -94,7 +103,7 @@ using System;using System.Runtime.InteropServices;public class Pointer{[DllImpor
 [void][Pointer]::SetProcessDPIAware();$w=(Get-Process -Id $AppPid).MainWindowHandle;if(!$w){throw 'Disposable window missing'};$r=New-Object Pointer+R;[void][Pointer]::GetClientRect($w,[ref]$r);$scale=[Pointer]::GetDpiForWindow($w)/96.0;$px=[int]($X*$scale);$py=[int]($Y*$scale);$lp=[IntPtr](($py -shl 16) -bor ($px -band 65535));$original=New-Object Pointer+P;[void][Pointer]::GetCursorPos([ref]$original);if($Action -eq 'restore'){[void][Pointer]::SetCursorPos([int]$X,[int]$Y);exit};if($RealPointer){$p=New-Object Pointer+P;$p.X=$px;$p.Y=$py;[void][Pointer]::ClientToScreen($w,[ref]$p);[void][Pointer]::SetForegroundWindow($w);[void][Pointer]::SetCursorPos($p.X,$p.Y)};[void][Pointer]::PostMessage($w,0x0200,[IntPtr]0,$lp);if($Action -eq 'click'){[void][Pointer]::PostMessage($w,0x0201,[IntPtr]1,$lp);Start-Sleep -Milliseconds 40;[void][Pointer]::PostMessage($w,0x0202,[IntPtr]0,$lp)};if($Action -eq 'key'){[void][Pointer]::PostMessage($w,0x0100,[IntPtr]$Key,[IntPtr]0);[void][Pointer]::PostMessage($w,0x0101,[IntPtr]$Key,[IntPtr]0)};@{width=$r.Rt/$scale;height=$r.B/$scale;scale=$scale;originalX=$original.X;originalY=$original.Y}|ConvertTo-Json -Compress`);
 const logfile=path.join(root,'app.log'),fd=fs.openSync(logfile,'w'),child=spawn(appBin,[],{env,stdio:['ignore',fd,fd]});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
-const receipt={zoom,rail,startPage,updatePage,remote,baseline,realPointer,only,home,pid:child.pid,archiveSha256,executableSha256:sha(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+const receipt={zoom,rail,startPage,updatePage,remote,agentsSpacing,baseline,realPointer,only,home,pid:child.pid,archiveSha256,executableSha256:sha(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
  sourceDirty:execFileSync('git',['status','--porcelain','src'],{encoding:'utf8'}).trim().split('\n').filter(Boolean),frames:[],menus:{},synthetic:true,interaction:'Win32 move/down/up and key messages addressed only to the disposable PID'};
 const snapshot=()=>{try{return JSON.parse(fs.readFileSync(path.join(home,'shared.json')));}catch{return {};}};
 const capture=name=>{app(['shot',path.join(root,name+'.png')]);receipt.frames.push(name);};
@@ -157,6 +166,20 @@ try{
   await exercise('agents-options-popup',ys(H*0.4,H-90*zoom).map(y=>[22*zoom,y]),{name:'rail-agents-options'});
   await exercise('footer-menu-popup',ys(H-36*zoom,H,4).map(y=>[22*zoom,y]),{dir:'right',name:'rail-footer-menu'});
  }
+ if(agentsSpacing){
+  assert.ok(realPointer,'Spacing proof requires an actually hovered native button');
+  const x=(rail?22:248-20)*zoom;
+  const b=await discover('agents-options-popup',ys(H/2,H/2+64*zoom,4*zoom).map(y=>[x,y]));
+  await point(b.x+b.width/2,b.y+b.height/2);await sleep(300);capture('agents-options-hover');
+  const s=snapshot(),panel=s['fixture.agents-panel'],header=s['fixture.agents-header'];assert.ok(panel&&header,'Native panel/header bounds observed');
+  const button=trig('agents-options-popup');
+  // Native mouse bounds are the content box: panel.y is already below its top border.
+  const top=(button.y-panel.y)/zoom,right=(panel.x+panel.width-button.x-button.width)/zoom;
+  receipt.agentsSpacing={panel,header,button,topLogical:top,rightLogical:right,headerHeight:header.height/zoom,buttonWidth:button.width/zoom,buttonHeight:button.height/zoom};
+  assert.ok(Math.abs(button.width/zoom-28)<0.6&&Math.abs(button.height/zoom-28)<0.6,'Button remains 28px');
+  assert.ok(Math.abs(header.height/zoom-32)<0.6,'Header remains 32px');
+  if(!baseline)assert.ok(Math.abs(top-right)<0.6,`Clear top/right gaps match: ${top} vs ${right}`);
+ }
  // Rail/sidebar pixel geometry: non-background ink per row band in the first 44px column.
  const pixels=path.join(root,'pixels.ps1');
  fs.writeFileSync(pixels,`Add-Type -AssemblyName System.Drawing;$i=[System.Drawing.Bitmap]::FromFile('${path.join(root,'initial.png').replaceAll("'","''")}');$s=$i.Width/${W};$bg=$i.GetPixel([int](${40*zoom}*$s),[int](${H/2}*$s));$out=@();$cols=[int](${44*zoom}*$s);for($y=[int](4*$s);$y -lt $i.Height-2;$y+=2){$xs=@();for($x=0;$x -lt $cols;$x++){$c=$i.GetPixel($x,$y);if([Math]::Abs($c.R-$bg.R)+[Math]::Abs($c.G-$bg.G)+[Math]::Abs($c.B-$bg.B) -gt 60){$xs+=$x}};if($xs.Count -gt 0){$out+=@{y=$y/$s;min=($xs|Measure-Object -Minimum).Minimum/$s;max=($xs|Measure-Object -Maximum).Maximum/$s}}};$i.Dispose();ConvertTo-Json -Compress -InputObject $out`);
@@ -170,4 +193,4 @@ finally{
  try{receipt.coreStop=JSON.parse(execFileSync(core,['server','stop'],{env,encoding:'utf8',timeout:10000}));}catch(e){receipt.coreStop={code:e.status};}
  fs.closeSync(fd);fs.writeFileSync(path.join(root,'receipt.json'),JSON.stringify(receipt,null,2));
 }
-console.log(JSON.stringify({root,passed:receipt.passed,error:receipt.error,stopped:receipt.stopped,coreStop:receipt.coreStop,menus:Object.fromEntries(Object.entries(receipt.menus).map(([k,v])=>[k,{gap:v.gapLogical,width:v.widthLogical,placement:v.placement,covers:v.covers,closes:[v.secondClickClosed,v.outsideClosed,v.escapeClosed]}]))},null,2));
+console.log(JSON.stringify({root,passed:receipt.passed,error:receipt.error,stopped:receipt.stopped,coreStop:receipt.coreStop,agentsSpacing:receipt.agentsSpacing,menus:Object.fromEntries(Object.entries(receipt.menus).map(([k,v])=>[k,{gap:v.gapLogical,width:v.widthLogical,placement:v.placement,covers:v.covers,closes:[v.secondClickClosed,v.outsideClosed,v.escapeClosed]}]))},null,2));

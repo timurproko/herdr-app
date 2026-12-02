@@ -54,8 +54,24 @@ Targeted checks: `tests/choice-menu.test.mjs`, `tests/menu-popover.test.mjs`,
 column; cards keep the hanging fill) and, after `npm run build`, packaged
 `dist/mods/custom-new-menu/panel-switch.test.mjs` and `shell-switch.test.mjs`.
 
-Agents' former `.pt(U.gap)` section-top inset came from `12867b4` (the standalone
-import), not PR 151/152; it is removed so the Agents title shares Spaces' top spacing.
+Agents' header spacing follows the options hover box, not Spaces' title inset:
+clear top gap below the divider equals the box's existing right gap. Its unchanged
+32px header already centres the unchanged 28px button with 2px above it. A header
+margin supplies the deficit: 4px expanded (6px right gap), 6px in the 44px rail
+(8px right gap), derived from actual sidebar width in other compact states.
+`tests/sidebar-compact-items.test.mjs` covers 44/76/120px at 100%/130%; the complete
+`tests/header-trailing-column.test.mjs` also varies shared trailing insets and folds.
+Neither asserts equal Spaces/Agents title insets; Spaces and row/control sizes stay
+unchanged. This replaces both the old removed 8px inset and the later equal-title rule.
+
+Opt-in native `menu-trigger-native.mjs --agents-spacing --real-pointer --only
+agents-spacing --zoom 1|1.3 [--rail] --output <outside>` captures the hovered box and
+records native content-box panel/header/button bounds. Add `--baseline 0901066`
+for the pre-spacing source. Clear top/right gaps are 6/6px expanded and 8/8px rail
+at 100%. At 130%, GPUI raster rounding yields 7.5/8 window units expanded (one
+physical pixel difference at the measured 2x DPI) and 10.5/10.5 in the rail; exact
+logical geometry is asserted separately. Receipts retain dimensions and App/Core
+shutdown. No production measurement callback or pixel-rounding workaround is added.
 
 Opt-in Windows native proof:
 `HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/menu-trigger-native.mjs --run --zoom 1|1.3 [--rail] --output <outside>`

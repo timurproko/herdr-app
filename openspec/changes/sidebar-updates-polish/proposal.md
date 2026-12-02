@@ -6,7 +6,7 @@ Agents' divider-to-heading rhythm, oversized inline Start Crew actions and anony
 
 ## What Changes
 
-- Match Agents' top spacing to Spaces in expanded and compact sidebar presentations, based on the complete native layout rather than isolated header height.
+- Give the Agents three-dots hover box equal clear top and right gaps, measured outside its divider, using only Agents header spacing in expanded and compact presentations. Keep Spaces and control/row dimensions unchanged.
 - Reduce the shared inline role-action button's height, horizontal padding and text size in the + menu and its other shared presentations, preserving hover, keyboard focus and action isolation.
 - Name herdr-plugins and herdr-custom in update progress and use the approved `Updating <component> on <machine display name>` pattern wherever component progress already appears.
 - Capture before/after screenshots in an isolated real App with synthetic state and run only relevant tests after implementation approval.
@@ -19,7 +19,7 @@ None.
 
 ### Modified Capabilities
 
-- `workspace-experience`: matched expanded/compact section-top rhythm and smaller shared inline menu actions.
+- `workspace-experience`: equal Agents hover-box top/right gaps in expanded/compact states and smaller shared inline menu actions.
 - `customization-lifecycle`: named component progress and shared remote wording, replacing the explicit anonymous-progress requirement while retaining update safety and quiet failure wording.
 
 ## Impact
@@ -31,7 +31,7 @@ None.
 
 ## Approved source-audit clarification
 
-The audited stock App 0.1.18 Settings and current upstream source have no named remote-update formatter to reuse. The coordinator explicitly approved using the person's own `Updating <component>` / `Updating <component> on <machine display name>` pattern through one shared helper, retaining each surface's punctuation. Agents spacing remains unchanged pending the person's clarification because the native baseline already has matching heading insets.
+The audited stock App 0.1.18 Settings and current upstream source have no named remote-update formatter to reuse. The coordinator explicitly approved using the person's own `Updating <component>` / `Updating <component> on <machine display name>` pattern through one shared helper, retaining each surface's punctuation. The person subsequently clarified Agents spacing: match the three-dots hover box's clear gap above to its right inset, not Spaces' title inset. The 28px button remains unchanged; add spacing only to Agents' header.
 
 ## Existing contract conflict
 

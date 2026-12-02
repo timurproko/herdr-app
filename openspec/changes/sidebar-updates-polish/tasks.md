@@ -1,10 +1,10 @@
 # Tasks
 
-## 1. Agents matches Spaces section-top spacing in expanded and compact sidebars
+## 1. Agents options hover box has equal clear top and right gaps
 
-- [ ] 1.1 Capture the current source baseline with the production Custom layout in an isolated real App at 100% and 130%, expanded and compact; retain screenshots and section-boundary measurements in the crew task folder and stop all disposable App/Core processes.
-- [ ] 1.2 Apply the minimal Agents section-top correction using existing shared spacing; add complete-renderer geometry coverage comparing Spaces and Agents boundaries, title/control centres and unchanged rows, then run that targeted fixture and `node --experimental-vm-modules tests/header-trailing-column.test.mjs`.
-- [ ] 1.3 Update the obsolete Agents-padding note in `docs/TESTING.md`; capture and inspect paired native after screenshots at both zooms/states, recording measurements and successful disposable App/Core shutdown.
+- [x] 1.1 Capture current-source Agents three-dots hover screenshots and native panel/button bounds in the production Custom layout at 100%/130%, expanded/compact; record clear top/right gaps outside the divider and stop every disposable App/Core.
+- [x] 1.2 Add only Agents header spacing so the options hover box's clear top gap equals its existing right inset; replace equal-Spaces-inset assertions with this equation for expanded/narrow/compact widths and both zooms, preserve row/control sizes and run sidebar-compact-items/header-trailing-column fixtures.
+- [x] 1.3 Update the Agents-spacing documentation; capture and inspect paired hovered native after screenshots and bounds at both zooms/states, asserting equal top/right gaps and unchanged Spaces/row/button geometry, with disposable App/Core shutdown receipts.
 
 ## 2. Shared inline role actions fit comfortably inside menu rows
 

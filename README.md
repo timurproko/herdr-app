@@ -1443,6 +1443,11 @@ list. A Start row disappears if its space gains work or the Start tab is removed
 
 ## Agents grouped by space
 
+The Agents header's three-dots hover box has the same clear gap above it, below
+the divider, as on its right: 6px expanded and 8px in the 44px compact rail at
+100% zoom. Only header spacing changes; the button, heading and agent rows keep
+their sizes, and Spaces stays unchanged. Compact spacing follows the actual rail width.
+
 When Agents is set to **Grouped by space**, Custom visually groups agents by
 **each agent's own live folder**, not the containing space's selected tab. Tabs in
 `firstmate` and `Git` therefore have separate, focus-stable headings even inside
