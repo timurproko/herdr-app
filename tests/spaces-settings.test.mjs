@@ -57,6 +57,20 @@ const { reconcileSpaceStarts, workTabs, isStartTab } = mod.namespace;
 const prefs = cache.get('./space-preferences.js').namespace;
 assert.equal(prefs.spacePreferences().closeOnLastTab, true);
 assert.equal(prefs.spacePreferences().confirmLastTab, false);
+assert.equal(prefs.spacePreferences().showStartPage, false, 'Absent preference preserves default auto-close');
+for (const closeOnLastTab of [true, false]) {
+  const stored = { version: 1, confirmLastTab: true, closeOnLastTab, connectFleetToCoordinator: true };
+  state['custom.spaces.preferences'] = stored;
+  assert.equal(prefs.spacePreferences().showStartPage, !closeOnLastTab, 'Legacy values invert without changing close behavior');
+  assert.equal(state['custom.spaces.preferences'], stored, 'Reading does not rewrite persisted state');
+  prefs.updateSpacePreferences({ showStartPage: closeOnLastTab });
+  assert.equal(state['custom.spaces.preferences'].closeOnLastTab, !closeOnLastTab);
+  assert.equal(prefs.spacePreferences().showStartPage, closeOnLastTab);
+  assert.equal(state['custom.spaces.preferences'].showStartPage, undefined, 'Only the legacy wire bit is persisted');
+  assert.equal(state['custom.spaces.preferences'].confirmLastTab, true);
+  assert.equal(state['custom.spaces.preferences'].connectFleetToCoordinator, true);
+}
+delete state['custom.spaces.preferences'];
 reconcileSpaceStarts(); assert.equal(calls.length, 0, 'Deployment/default settings must not change topology');
 prefs.updateSpacePreferences({ closeOnLastTab: false, ignored: 'not saved' });
 assert.equal(state['custom.spaces.preferences'].ignored, undefined);

@@ -1746,9 +1746,17 @@ Unavailable identity/control is silently skipped, with no warning toasts. No pri
 
 `shared/space-preferences.js` owns the version-1 `custom.spaces.preferences`
 switches (`confirmLastTab: false`, `closeOnLastTab: true`, and optional
-`connectFleetToCoordinator: false` by default). Settings'
-Spaces page edits only those switches through the host facade; the preference
-exporter allowlists and type-checks them without exporting runtime identities.
+`connectFleetToCoordinator: false` by default). Settings exposes the inverse as
+**Show Start page in empty spaces** (`showStartPage`, default false): old close
+true maps to OFF, old false to ON. The normalized positive value is never stored;
+saving it writes only the inverse version-1 `closeOnLastTab` bit. Existing close
+and lifecycle readers keep that negative policy alias, not a second user setting.
+This semantic migration requires no startup rewrite and preserves older mod
+copies and portable snapshots. The namespace belongs to Custom, not Herdr Core:
+one desktop's shared choice applies to local and remote spaces, without automatic
+cross-desktop synchronization. Settings edits these switches through the host
+facade; the preference exporter allowlists and type-checks the existing wire
+format without exporting runtime identities.
 
 Herdr cannot retain zero-tab spaces through its public commands. The mounted
 Custom Tabs view starts `shared/space-lifecycle.js`: when retention is enabled,

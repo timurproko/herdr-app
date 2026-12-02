@@ -11,11 +11,11 @@ export function spacesPage(owner, t) {
     // (or the focus/snapshot refresh when the dialog closes).
     if (key === 'connectFleetToCoordinator') pluginEvent('workspace.context.refresh', { owner, cx });
     cx.notify();
-  }).role('switch').accessibility_label(key === 'connectFleetToCoordinator' ? 'Connect fleet space to coordinator' : key === 'confirmLastTab' ? 'Confirm before closing the last tab' : 'Close space when the last tab closes');
+  }).role('switch').accessibility_label(key === 'connectFleetToCoordinator' ? 'Connect fleet space to coordinator' : key === 'confirmLastTab' ? 'Confirm before closing the last tab' : 'Show Start page in empty spaces');
   const page = v_flex().w_full()
     .child(owner.heading(t, 'Spaces', 'Applies to the Custom layout on this computer, for local and remote spaces.'))
     .child(owner.row(t, 'Confirm before closing the last tab', 'Ask when you close the last tab or its last pane, including from the Agents menu. Process exits never prompt.', toggle('confirmLastTab', 'st-spaces-confirm')))
-    .child(owner.row(t, 'Close space when the last tab closes', 'Turn off to keep the space in the sidebar with a Start page, a Terminal row and your exposed profiles.', toggle('closeOnLastTab', 'st-spaces-close')))
+    .child(owner.row(t, 'Show Start page in empty spaces', 'New spaces open on a Start page with a Terminal row and your exposed profiles, and a space stays in the sidebar when its last tab closes. Turn off to open a terminal straight away and close the space with its last tab.', toggle('showStartPage', 'st-spaces-close')))
     .child(owner.row(t, 'Connect fleet space to coordinator', 'Attach the Crew fleet in the sidebar and show recorded task PRs in the coordinator’s Git panel.', toggle('connectFleetToCoordinator', 'st-spaces-fleet'), !rows.length));
   rows.forEach((row, index) => page.child(owner.row(t, row.title, row.about,
       owner.toggle(t, `st-${row.id}`, row.value, (_e, cx) => row.change(!row.value, cx))

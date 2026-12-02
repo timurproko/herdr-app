@@ -1376,8 +1376,11 @@ startup-profile execution and the transient first-space terminal.
   pane header's **X** also closes that space silently: no confirmation or toast.
   When Start shares a split with work, X closes only that Start pane through the
   ordinary pane-close path; the other pane and space remain.
-- **Close space when the last tab closes** (on by default): turn off to retain the
-  space in the sidebar after its terminals exit or you close its last work tab.
+- **Show Start page in empty spaces** (off by default): turn on to open new spaces
+  on Start and retain the space in the sidebar after its terminals exit or you
+  close its last work tab. Turn off to open a terminal directly and close the
+  space with its last tab. Existing last-tab behavior is preserved: the old
+  close-on-last-tab ON becomes this switch OFF, and old OFF becomes ON.
   Its pane header shows a checkered racing flag before **Start**, matching the robot
   glyph's size, stroke and color. The space's folder appears after **Start**, using
   the same muted, truncated label and full-path tooltip as agent/terminal headers;
@@ -1431,6 +1434,11 @@ work, never running terminals; already-empty spaces stay until you close them or
 add work again. If a Start tab is split with real work, it is treated as an ordinary
 work tab and never hidden or automatically deleted. Preference snapshots export
 only the three Spaces switches and their schema version, not space/session IDs.
+The positive Start switch is stored as the inverse of the existing version-1
+`custom.spaces.preferences.closeOnLastTab` bit, preserving older customization
+readers and preference snapshots. This is customization-owned, shared across mods
+on this desktop and applied to local/remote spaces, not a Core setting or an
+automatic cross-desktop sync. There is no competing stored positive bit.
 
 ## Jump dialog
 

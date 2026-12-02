@@ -2,9 +2,9 @@
 
 ## 1. Inverted Settings preference with compatible storage
 
-- [ ] 1.1 Add normalized showStartPage and inverse update handling while retaining version-1 closeOnLastTab storage; extend spaces-settings and preference snapshot fixtures for old true/false, absent defaults and inverse save/read round trips.
-- [ ] 1.2 Bind the Settings row and accessible switch label to Show Start page in empty spaces with the exact requested description; cover rendered text and switch state in focused Settings/space-start fixtures.
-- [ ] 1.3 Document the OFF default, mapping and customization-owned cross-mod/portable storage boundary in README.md and docs/ARCHITECTURE.md; preserve unrelated fleet/confirmation fields and check them with focused fleet-preferences/fleet-toggle-live fixtures.
+- [x] 1.1 Add normalized showStartPage and inverse update handling while retaining version-1 closeOnLastTab storage; extend spaces-settings and preference snapshot fixtures for old true/false, absent defaults and inverse save/read round trips.
+- [x] 1.2 Bind the Settings row and accessible switch label to Show Start page in empty spaces with the exact requested description; cover rendered text and switch state in focused Settings/space-start fixtures.
+- [x] 1.3 Document the OFF default, mapping and customization-owned cross-mod/portable storage boundary in README.md and docs/ARCHITECTURE.md; preserve unrelated fleet/confirmation fields and check them with focused fleet-preferences/fleet-toggle-live fixtures.
 
 ## 2. Preference-controlled local and remote creation
 
