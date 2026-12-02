@@ -175,7 +175,7 @@ export function disclosure(state, t, id, title, { summary = null, tools = null, 
   return collapsible(t, { id: `st-plugin-${id}`, title, open, on: t.background, tint: 1, bodyPadY: 8, bodyGap: 12, chevron: 'end',
     // The body's right column ends under the header's summary, not under the chevron; a body
     // that reserves its own chevron column passes `endColumn: false`.
-    bodyEnd: endColumn ? END_COLUMN : 0,
+    bodyEnd: endColumn === true ? END_COLUMN : endColumn === false ? 0 : endColumn,
     measured: state.pluginHeights ??= {}, zoom: settings().zoom ?? 1, keyboard, label, bleed,
     onToggle: (_e, cx) => {
       if (canToggle?.() === false) return;

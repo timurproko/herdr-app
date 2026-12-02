@@ -251,9 +251,9 @@ try{
     view.pluginChecks.git={loading:false,items:[listed]};
     let tree=render();
     assert.ok(find(tree,'st-plugin-list-git-repository-where'),'Repositories open with the account row');
-    assert.ok(find(tree,'st-plugin-list-git-repository-add').kids.includes('Add repo'));
-    {const where=find(tree,'st-plugin-list-git-repository-where'),i=id=>where.kids.findIndex(k=>find(k,id));assert.ok(i('st-plugin-git-repository-selection')>i('st-plugin-list-git-repository-add'),'Add comes before the dropdown, which takes the right edge');
-     const rail=find(where,'st-plugin-list-git-repository-where-rail'),rowRail=find(tree,'st-plugin-list-git-repository-row-0-rail');assert.ok(find(rail,'st-plugin-list-git-repository-add'),'Add sits in the rail column');assert.equal(rail.attrs.w[0],rowRail.attrs.w[0],'Add and Remove share one column width');assert.equal(rail.kids.length,1,'No reserved status column after Add');assert.equal(find(tree,'st-plugin-list-git-repository-add').attrs.w[0],80,'Add is as wide as Check and Remove');}
+    {const add=find(tree,'st-plugin-list-git-repository-add');assert.equal(add.attrs.accessibility_label[0],'Add repo');assert.equal(add.attrs.tooltip[0],'Add repo');assert.ok(!add.kids.includes('Add repo'),'Add is an icon; its label is the tooltip');}
+    {const where=find(tree,'st-plugin-list-git-repository-where'),i=id=>where.kids.findIndex(k=>find(k,id));assert.ok(i('st-plugin-git-repository-selection')<i('st-plugin-list-git-repository-add'),'The dropdown comes before Add, which takes the chevron column');
+     const rail=find(where,'st-plugin-list-git-repository-where-rail'),rowRail=find(tree,'st-plugin-list-git-repository-row-0-rail');assert.ok(find(rail,'st-plugin-list-git-repository-add'),'Add sits in the rail column');assert.equal(rail.attrs.w[0],rowRail.attrs.w[0],'Add and Remove share one column width');assert.equal(rail.kids.length,1,'No reserved status column after Add');assert.equal(rail.attrs.w[0],28,'The rail is the chevron column');assert.equal(find(tree,'st-plugin-list-git-repository-add').attrs.size[0],28,'Add is an icon the size of Remove');}
     assert.ok(find(tree,'st-plugin-git-repository-selection'),'The account is a dropdown beside Add');
         assert.equal(find(tree,'st-plugin-list-git-repository-remove-0'),undefined,'Remove is hidden until the row is hovered');
     find(tree,'st-plugin-list-git-repository-row-0').attrs.on_hover[0](true,cx);tree=render();
@@ -336,7 +336,7 @@ try{
     registry.setPluginSetting(git,'githubAccount','');
     view.pluginChecks.git={loading:true,items:[{...repoDef,list,status:null}]};tree=render();
     assert.ok(find(tree,'st-plugin-git-repository-selection'),'The account dropdown stays while loading');assert.ok(find(tree,'st-plugin-git-repository-selection-loading'),'It shows a placeholder inside, like Core');assert.equal(find(tree,'st-plugin-git-repository-selection-popup'),undefined,'It cannot open while loading');
-    view.pluginChecks.git={loading:false,items:[{...listed,rows:[],statusLabel:'0 added'}]};tree=render();assert.equal(find(tree,'st-plugin-list-git-repository-empty'),undefined,'No empty-state panel, only the description');assert.equal(find(tree,'st-plugin-list-git-repository-add').attrs.h[0],24,'Add is the small header-style button');assert.equal(find(tree,'st-plugin-list-git-repository-add').attrs.bg,undefined,'Add is plain, not primary');
+    view.pluginChecks.git={loading:false,items:[{...listed,rows:[],statusLabel:'0 added'}]};tree=render();assert.equal(find(tree,'st-plugin-list-git-repository-empty'),undefined,'No empty-state panel, only the description');assert.equal(find(tree,'st-plugin-list-git-repository-add').attrs.size[0],28,'Add is the small icon button');assert.equal(find(tree,'st-plugin-list-git-repository-add').attrs.bg,undefined,'Add is plain, not primary');
   }finally{git.prerequisites=saved;}
 }
 console.log('PASS: requirements fixes and choices, list sections (scope, Add popup, hover Remove), independent check groups, out-of-order/stale/closed results and shared controls');

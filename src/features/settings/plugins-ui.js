@@ -1084,7 +1084,9 @@ export function pluginPage(owner, t, page) {
           .filter(option=>selected.includes(option.key)).map(option=>option.key)).size;
         const summary=div().w_full().text_size(U.meta).text_color(t.muted).child(`${count} selected`);
         // Page-level rows: the fill is the toggle-content column (no bleed into the scrollbar).
-        return disclosure(state,t,groupId,group.label,{keyboard:true,summary,bleed:false,endColumn:false,
+        return disclosure(state,t,groupId,group.label,{keyboard:true,summary,bleed:false,
+          // Its rows keep their own chevron spacer; -4 follows the header's half-inset chevron.
+          endColumn:-4,
           label:`${group.label}, ${open?'expanded. Collapse':'collapsed. Expand'}`,
           canToggle:()=>Boolean(liveGroup())&&(state.pluginOpen[groupId]===true)===open},
           ()=>v_flex().gap(U.gutter).children(group.groups.map(account=>v_flex()

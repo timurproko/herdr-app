@@ -21,10 +21,10 @@ for(const route of ['select','escape','outside']) {
  assert.equal(revealed(0),false,route+' retires pointer-origin focus');
  assert.ok(revealed(1));
  hover(1,false);hover(0,true);assert.ok(revealed(0),'Pointer on original row keeps reveal');
- const text=find(h.render(),id).kids[0];assert.equal(text.attrs.text_right,undefined);assert.equal(text.attrs.truncate,undefined);
+ const text=find(h.render(),id).kids[0];assert.equal(text.attrs.text_right,undefined);assert.deepEqual(text.attrs.truncate,[],'A long caption truncates inside its fixed-width trigger');
  for(const zoom of [1,1.3]) {
-  assert.equal(find(h.render(),rid(0)+'-choice-slot').attrs.w[0]*zoom,80*zoom);
-  assert.equal(find(h.render(),rid(0)+'-rail').attrs.w[0]*zoom,80*zoom);
+  assert.equal(find(h.render(),id).attrs.w[0]*zoom,162*zoom);
+  assert.equal(find(h.render(),rid(0)+'-rail').attrs.w[0]*zoom,28*zoom);
  }
 }
-console.log('PASS row menu dismissal routes, second-row hover, stable left anchor and untruncated captions');
+console.log('PASS row menu dismissal routes, second-row hover, stable left anchor and truncated captions');
