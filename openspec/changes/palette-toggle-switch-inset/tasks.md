@@ -9,10 +9,10 @@
 
 ## 2. All Settings trailing controls follow the Plugins reference column
 
-- [ ] 2.1 Extract Plugins > VS Code Remote's existing card/widget/chevron relationships into shared Settings metrics and control slots; production render-tree tests must match the plugin switch, nested switches, Reuse/New and section chevrons without changing PR 158's grid.
-- [ ] 2.2 Route Settings row, nested field and disclosure composition through the same structural page/card rule for switches, segmented controls, dropdowns, buttons and chevrons; targeted tests must cover all eleven pages without per-page margin patches or shortened dividers.
-- [ ] 2.3 Add 100%/130%, narrow-width and token-mutation geometry cases proving shared widget right edges, inset chevrons, no double card inset and no label/control overlap; run only these focused fixtures and related Usage/Plugins regressions, recording exact commands and results.
-- [ ] 2.4 Extend opt-in native proof and its testing documentation for baseline/changed Usage, Plugins > VS Code Remote, Look and Spaces at both zooms. Usage frames must contain switches, Used/Remaining and Claude/Codex chevrons together; Plugins must contain nested switches and Reuse/New; Look must contain another segmented control or dropdown. Store paired pictures and bounds outside the checkout and confirm every disposable process stopped before the complete implementation report.
+- [x] 2.1 Extract Plugins > VS Code Remote's existing card/widget/chevron relationships into shared Settings metrics and control slots; production render-tree tests must match the plugin switch, nested switches, Reuse/New and section chevrons without changing PR 158's grid.
+- [x] 2.2 Route Settings row, nested field and disclosure composition through the same structural page/card rule for switches, segmented controls, dropdowns, buttons and chevrons; targeted tests must cover all eleven pages without per-page margin patches or shortened dividers.
+- [x] 2.3 Add 100%/130%, narrow-width and token-mutation geometry cases proving shared widget right edges, inset chevrons, no double card inset and no label/control overlap; run only these focused fixtures and related Usage/Plugins regressions, recording exact commands and results.
+- [x] 2.4 Extend opt-in native proof and its testing documentation for baseline/changed Usage, Plugins > VS Code Remote, Look and Spaces at both zooms. Usage frames must contain switches, Used/Remaining and Claude/Codex chevrons together; Plugins must contain nested switches and Reuse/New; Look must contain another segmented control or dropdown. Store paired pictures and bounds outside the checkout and confirm every disposable process stopped before the complete implementation report.
 
 ## 3. Shared sidebar Loading text keeps the first-header anchor
 

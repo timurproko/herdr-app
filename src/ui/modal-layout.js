@@ -1,5 +1,6 @@
 // Modal layout contract. Content rows own their spacing: parent stacks add none.
 import { div } from 'gpui-kit';
+import { settingsControlInset } from './ui.js';
 export const M = Object.freeze({
   sectionInset: 12, rowMin: 64, bodyInset: 16,
   dividerGap: 12, compactDividerGap: 8,
@@ -14,6 +15,11 @@ export function sectionAction(element) {
 export function sectionRow(t, element, { last = false } = {}) {
   return element.w_full().min_h(M.rowMin).py(M.sectionInset)
     .when(!last, e => e.border_b(1).border_color(t.border));
+}
+// Settings rows share the Plugins-derived control boundary. Padding remains
+// inside the divider box; nested card fields already carry their own inset.
+export function settingsSectionRow(t, element, options) {
+  return sectionRow(t, element, options).pr(settingsControlInset());
 }
 export function dividerHeight(compact = false) {
   return 1 + 2 * (compact ? M.compactDividerGap : M.dividerGap);

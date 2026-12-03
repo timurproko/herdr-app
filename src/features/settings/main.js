@@ -25,7 +25,7 @@ import { cachedProfiles, composeProfiles, warmProfiles, setProfileRole, roleOrde
 import { machinePicker } from './machine-picker.js';
 import { initPermissions, reloadPermissions, corePage, coreEditorActions } from './permissions.js';
 
-import { M, sectionAction, sectionRow, modalFooter } from './modal-layout.js';
+import { M, sectionAction, settingsSectionRow as sectionRow, modalFooter } from './modal-layout.js';
 import { initCustomizationUpdates, refreshCustomizationUpdates, customizationUpdateAvailable, customizationUpdateSnapshot } from './customization-updates.js';
 import { pluginUpdateAvailable, pluginUpdateSnapshot } from './plugins-updates.js';
 import { pluginUpdateRow } from './plugins-update-row.js';

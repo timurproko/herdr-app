@@ -34,3 +34,18 @@ Shared sidebar loading rows SHALL place Loading text at the same left edge and b
 - **WHEN** Files or another shared sidebar consumer replaces its loading row with content
 - **THEN** its Loading text uses the same content text column and first-row vertical geometry
 - **AND** the dot does not reserve leading space at 100% or 130% zoom
+
+## MODIFIED Requirements
+
+### Requirement: Symmetric Settings disclosure row insets
+Settings expandable rows SHALL share the Plugins disclosure presentation with balanced hover-fill bounds and the shared trailing-control column. Usage Automatic reset provider rows SHALL align to surrounding Settings content, and their fill SHALL stop before the scrollbar. Geometry corrections SHALL NOT change wording, counts, independent folding, consent, keyboard operation or reset behavior.
+
+#### Scenario: Usage provider header hover
+- **WHEN** the person hovers collapsed or expanded Claude or Codex under Automatic reset at 100% or 130% zoom
+- **THEN** the fill has balanced bounds, the label keeps its shared Settings content inset, the trailing chevron follows the Plugins right-column rule, and no part extends beneath the scrollbar
+- **AND** the row remains aligned with the column used by the setting toggles above it
+
+#### Scenario: Plugins reference and other Settings consumers
+- **WHEN** Requirements, Projects, Settings or another shared Settings disclosure row is hovered
+- **THEN** it retains the same symmetric shared content/fill insets within its containing card or page, with structural page/card compensation for the shared trailing-control boundary
+- **AND** text, tools, summary values and existing expansion actions remain unchanged

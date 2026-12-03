@@ -458,14 +458,19 @@ export const COLLAPSE_MOTION = 180; // expand/collapse ms
 // page rows, every collapsible header: plugin sections, Usage's Resets) share one height,
 // so they read as one control.
 export const SETTINGS_ROW = U.field;
+// Plugins' card padding is the Settings control boundary. Hanging disclosure
+// targets extend half a gap beyond widget edges, without moving the widgets.
+export const SETTINGS_COLUMN = Object.freeze({ inset: U.control / 2, bleed: U.gap });
+export const settingsControlInset = (context = 'page') => context === 'card' ? 0 : SETTINGS_COLUMN.inset;
+export const settingsChevronInset = (context = 'page') => settingsControlInset(context) - U.gap / 2;
 // The clickable row shell: hover fill bleeds 8px left; on the right it stops where a
 // trailing chevron's visible glyph ends (Lucide's chevron leaves its right third blank).
 // `tall`: the row has a description under its label and sizes to it instead.
-export function settingsRow(t, id, { label, tall = false } = {}) {
+export function settingsRow(t, id, { label, tall = false, context = 'page' } = {}) {
   // The hover reaches 8px past the content on both sides, like a section header's; the
   // chevron (chevronSlot) ends at the content edge, under the section's own chevron.
   return div().id(id).flex().items_center().w_auto().self_stretch().ml(-8).mr(-8).flex_none()
-    .px(8).when(tall, el => el.py(6)).when(!tall, el => el.h(SETTINGS_ROW)).gap(U.gap).rounded(U.radius)
+    .px(8).pr(8 + settingsChevronInset(context)).when(tall, el => el.py(6)).when(!tall, el => el.h(SETTINGS_ROW)).gap(U.gap).rounded(U.radius)
     .cursor_pointer().hover(el => el.bg(t.hover)).role("button").accessibility_label(label);
 }
 // The chevron at the right edge of a row: a collapsible section's (up/down) and a row that opens
@@ -476,7 +481,7 @@ export function chevronSlot(t, direction, id = null) {
 }
 // `keyboard` opts a header into Tab/Enter/Space; interactive trailing controls must consume their own events.
 export function collapsible(t, { id, title, open, onToggle, chevron: side = "start", trailing = null, label = null,
-  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyEnd = 0, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1, keyboard = false, bleed = true }, body) {
+  height = SETTINGS_ROW, on = t.surface, tint = 0.5, panel: fill = null, inset = 8, bodyInset = inset, bodyEnd = 0, bodyPadY = 4, bodyGap = 2, bodyHeight: givenHeight = null, measured = null, zoom = 1, keyboard = false, bleed = true, endInset = inset / 2 }, body) {
   const panel = fill ?? collapsiblePanel(t, on, tint);
   // A body slides open and shut when its height is known: given (Usage's Resets), or
   // `measured`, an object the caller keeps: the body is then laid out even while closed (in
@@ -489,7 +494,7 @@ export function collapsible(t, { id, title, open, onToggle, chevron: side = "sta
     : svg(`mods/custom-workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(U.smallIcon).flex_none().text_color(t.muted);
   const header = div().id(`${id}-toggle`).flex().items_center().w_full().h(height).gap(side === "end" ? U.gap : 6)
     // An end chevron sits near the edge, like a space row's: half the inset on the right.
-    .px(inset).when(side === "end", el => el.pr(inset / 2)).rounded(U.radius).cursor_pointer()
+    .px(inset).when(side === "end", el => el.pr(endInset)).rounded(U.radius).cursor_pointer()
     .hover(e => e.bg(raisedHover(t, open ? panel : on)))
     .role("button").accessibility_label(label ?? `${open ? "Collapse" : "Expand"} ${title}`)
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())

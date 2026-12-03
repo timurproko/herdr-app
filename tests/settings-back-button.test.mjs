@@ -36,7 +36,7 @@ const values = {
   dialogScrollFrame: el => el, dialogScrollBody: el => el, dialogScrollbar: el => el,
   Scrollbar: { vertical: id => element().id('scrollbar').target(id) },
   ScrollHandle: { new: () => ({ resets: 0, scroll_to_item(index) { assert.equal(index, 0); this.resets++; } }) },
-  slot: child => element().child(child), sectionRow: (_t, el) => el,
+  slot: child => element().child(child), sectionRow: (_t, el) => el, settingsSectionRow: (_t, el) => el,
 };
 // Mock unrelated page controllers without running their initialization or services.
 const requested = new Map();

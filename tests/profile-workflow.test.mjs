@@ -33,7 +33,7 @@ const deps={
  'gpui-kit':{div:element,svg:()=>element('svg'),image:()=>element('image')},
  'gpui-base':{h_flex:()=>element('row'),v_flex:()=>element('column'),Input:{new:()=>element('input')},InputState:{new:input},Popup:{new:()=>element('popup')},Scrollbar:{vertical:id=>element('scrollbar').target(id)},ScrollHandle:{new:()=>({scroll_to_item(){}})}},
  './host.js':{settings:()=>({zoom:1})},'./ui.js':ui,'./profiles.js':model,'./terminals-ui.js':{showTerminals(){}},
- './modal-layout.js':{M:{bodyInset:16},sectionAction:x=>x,sectionRow:(_t,x)=>x,sectionStack:x=>x},
+ './modal-layout.js':{M:{bodyInset:16},sectionAction:x=>x,sectionRow:(_t,x)=>x,settingsSectionRow:(_t,x)=>x,sectionStack:x=>x},
  './plugins.js':{pluginById:()=>null,pluginIsEnabled:()=>false,pluginSetting(){}}};
 const synthetic=values=>new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context});
 async function load(file){

@@ -20,6 +20,27 @@ sends no global keys. Receipts capture intermediate press/release screenshots an
 unchanged overlay-init counts after closing, proving no replacement/flicker, then
 confirm App/Core shutdown. No credentials or production deployment are used.
 
+## Shared Settings trailing column
+
+`node --experimental-vm-modules tests/settings-trailing-column.test.mjs` renders the
+production Settings row and shared field/disclosure kit across all eleven section
+contexts, four widget types, narrow/normal widths, 100%/130% and a changed column token.
+`settingsSectionRow` reserves Plugins' 14px card inset inside the original full-width
+rule. Card fields reuse enclosure padding, never double it. Page chevrons retain the
+Plugins target-to-widget relationship (target edge extends 4px beyond the widget edge).
+Profiles/Terminals lists, Machines and Look's sidebar rows consume that same row helper.
+`usage-settings-layout`, `plugin-section-geometry`, `settings-refresh`, `settings-catalog`,
+`settings-back-button`, `profile-workflow` and `update-markers` retain their existing
+interaction/lifecycle contracts; legacy partial fixtures expose the renamed row import.
+
+The native runner above also accepts `--only settings`, with the same zoom/baseline
+flags. It captures Usage (switches, provider chevrons and Used/Remaining together),
+Plugins > VS Code Remote (enable/nested switches and Reuse/New), Look's font dropdowns
+and Spaces. Production Settings initialization uses an inert task context to prevent
+background services; preferences/topology are synthetic. Look is scrolled with targeted
+native wheel input; the disposable window is enlarged so the complete Usage group fits
+at 130%. Paired frames and shutdown receipts stay outside the checkout.
+
 ## Menu interaction states
 
 Menus use one `selected` fill for transient pointer/keyboard targets; a saved value

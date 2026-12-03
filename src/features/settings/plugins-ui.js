@@ -6,7 +6,7 @@ import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
 import { U, slot, description, button, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
 import { KIT, descriptionHint, badge, statusText, workingStatus, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
-  disclosure, endRule, fieldRow, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
+  disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
 import { machinePicker } from './machine-picker.js';
@@ -979,7 +979,7 @@ function settingField(view, t, plugin, def) {
   }
   if (def.type === 'profiles') {
     // A row that opens the role's profile list, like a longtext row.
-    return settingsRow(t, id, { tall: Boolean(def.about), label: def.about ? `${def.label}: ${def.about}` : def.label })
+    return settingsRow(t, id, { tall: Boolean(def.about), context: 'card', label: def.about ? `${def.label}: ${def.about}` : def.label })
       .on_click((_e, cx) => openRolePage(view, cx, plugin, def))
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().text_size(U.font).text_color(t.foreground).child(def.label))
@@ -989,7 +989,7 @@ function settingField(view, t, plugin, def) {
   if (def.type === 'longtext') {
     // A row that opens the setting's own page, like Look > Statusbar > Left sidebar;
     // its description sits under the label, as on every other setting row.
-    return settingsRow(t, id, { tall: Boolean(def.about), label: def.about ? `${def.label}: ${def.about}` : def.label })
+    return settingsRow(t, id, { tall: Boolean(def.about), context: 'card', label: def.about ? `${def.label}: ${def.about}` : def.label })
       .on_click((_e, cx) => openTextPage(view, cx, plugin, def))
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().text_size(U.font).text_color(t.foreground).child(def.label))
@@ -1117,7 +1117,7 @@ export function pluginConfirmation(view,t) {
 
 function card(view, t, plugin) {
   const on = pluginEnabled(plugin);
-  return v_flex().id(`st-plugin-${plugin.id}`).w_full().p(14).gap(10).rounded(8)
+  return v_flex().id(`st-plugin-${plugin.id}`).w_full().p(settingsCardInset()).gap(10).rounded(8)
     .border_1().border_color(t.border).bg(t.background)
     .child(h_flex().w_full().gap(12).items_center()
       .child(div().size(36).flex_none().rounded(8).bg(t.hover).flex().items_center().justify_center()

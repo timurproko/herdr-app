@@ -89,7 +89,7 @@ async function mount(kind, props) {
     PLUGINS: [updatePlugin], pluginEnabled: () => true, pluginSetting: () => null, pluginContext: () => ({ setting: () => null }),
     checkPlugin: async (plugin, context) => Promise.all(plugin.prerequisites.map(async pre => ({ ...pre, ...await pre.check(context) }))),
     pluginEvent(name,context){if(name==='updates.watch')subscription.watchUpdates({...context,enabled:true,setting:()=> 'https://relay.test'});},
-    M: { bodyInset: 16 }, sectionRow: (_t, el) => el, sectionStack: (_t, el) => el, modalFooter: (_t, el) => el, divider: () => element(), dividerHeight: () => 1 };
+    M: { bodyInset: 16 }, sectionRow: (_t, el) => el, settingsSectionRow: (_t, el) => el, sectionStack: (_t, el) => el, modalFooter: (_t, el) => el, divider: () => element(), dividerHeight: () => 1 };
   function source(name, file) {
     const text = read(file);
     for (const match of text.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
