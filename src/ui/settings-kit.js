@@ -6,7 +6,16 @@ import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex, HoverCard, Popup } from 'gpui-base';
 import { hintTable } from './panel-kit.js';
 import { settings } from './host.js';
-import { U, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible } from './ui.js';
+import { sectionRow } from './modal-layout.js';
+import { U, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover } from './ui.js';
+
+// Keep Settings geometry here: the generic modal helper is also deployed as
+// custom-modal-layout.js in the Feedback frame, without a sibling ui.js.
+export function settingsSectionRow(t, element, options) {
+  return sectionRow(t, element, options).pr(settingsControlInset());
+}
+export const settingsControlSlot = (widget, context = 'card') => div().flex_none().pr(settingsControlInset(context)).child(widget);
+export const settingsCardInset = () => SETTINGS_COLUMN.inset;
 
 // One geometry for every plugin: row buttons, status badges and the Add popups.
 export const KIT = Object.freeze({
@@ -16,6 +25,13 @@ export const KIT = Object.freeze({
   dropdown: 150,    // scope dropdowns (machine, account)
   picker: Object.freeze({ width: 320, height: 350, header: U.field + 2 * U.gutter, footerButton: 26 }),
 });
+
+// A disclosure body stops short of the header's chevron by this much, so its right column
+// ends under the header's summary. Divider lines reach back over it (`endRule`), keeping the
+// same margin on the right as on the left.
+// The header's end chevron sits at half the inset (4px) from the panel edge.
+export const END_COLUMN = U.control + U.gap - 4;
+export const endRule = (el, t) => el.mr(-END_COLUMN).pr(END_COLUMN).border_b_1().border_color(t.border);
 
 // Informational, not a link: same inline accent placement, dashed underline.
 // Reuse Usage's HoverCard treatment with aligned entry columns or the existing table format.
@@ -81,6 +97,15 @@ export function actionTrigger(t, id, label, enabled) {
     .px(6).flex_none().flex().items_center().justify_center().role('button').whitespace_nowrap().text_size(12).font_medium()
     .disabled(!enabled).when(!enabled, e => e.opacity(0.4)).when(enabled, e => e.cursor_pointer().hover(s => s.bg(t.hover))).child(label);
 }
+// A section's Add: a plus icon like the sidebar's New space, its label as the tooltip. The
+// popup that owns it handles the click.
+export function addTrigger(t, id, label, enabled) {
+  return div().id(id).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+    .role('button').accessibility_label(label).tooltip(label).text_color(t.muted)
+    .disabled(!enabled).when(!enabled, e => e.opacity(0.4))
+    .when(enabled, e => e.cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)))
+    .child(svg('mods/custom-workspace-chrome/plus.svg').size(U.smallIcon));
+}
 export const checkButton = (t, id, loading, onClick, enabled) => actionButton(t, id, 'Check', onClick, { enabled: enabled && !loading });
 
 // A segmented choice (Used | Remaining).
@@ -106,23 +131,32 @@ export function pickerTabs(t, id, options, value, onPick, enabled = true) {
 
 // One value from a list: an account, say. While `loading` it keeps its place with a
 // placeholder inside, so whatever sits beside it never moves.
-export function optionDropdown(t, { id, label = 'Choose', value = '', options = [], loading = false, disabled = false, open = false, focus, onOpen, onSelect, row = null }) {
+// `compact` (always on in a row): a row button's size, a compact menu ending at its right edge.
+export function optionDropdown(t, { id, label = 'Choose', value = '', options = [], loading = false, disabled = false, open = false, focus, onOpen, onSelect, row = null, compact = Boolean(row) }) {
   const known = options.find(([v]) => v.toLowerCase() === String(value ?? '').toLowerCase());
   const off = disabled || loading || !options.length;
   const trigger = control(t, h_flex()).id(id).w(KIT.dropdown).px(10).gap(6).items_center().role('button')
     .accessibility_label(label).disabled(off)
     .when(!off, e => e.cursor_pointer()).when(off && !loading, e => e.opacity(0.4))
-    .child(div().flex_1().min_w(0).when(!row, el => el.truncate()).whitespace_nowrap().text_color(known && !row?.quiet ? t.foreground : t.muted)
+    .child(div().flex_1().min_w(0).truncate().whitespace_nowrap().text_color(known && !row?.quiet ? t.foreground : t.muted)
       .child(loading ? skeleton(t, `${id}-loading`, 80).accessibility_label(`Loading ${label}`) : known?.[1] ?? (options.length ? 'Choose' : 'None')))
     .child(svg('mods/custom-workspace-chrome/chevron-down.svg').size(U.smallIcon).text_color(t.muted).when(Boolean(row?.quiet), el => el.opacity(0)));
-  if (row) trigger.h(U.control).track_focus(row.trigger).tab_index(0)
+  // Compact, the choice is a row button: Add's size, so it reads as something to click.
+  // Compact keeps the standard dropdown look (the Settings machine picker's) and only fits its label.
+  // Compact keeps the standard look and spans the header's Check and badge columns.
+  if (compact) trigger.w(KIT.action + 10 + KIT.badge).min_w(KIT.action + 10 + KIT.badge).max_w(KIT.action + 10 + KIT.badge).flex_none();
+  // Inside a list row it is a row button's size, so it fits the line.
+  // It spans the header's Check and badge columns (80 + 10 + 72), from Check's left edge.
+  if (row) trigger.w(KIT.action + 10 + KIT.badge).min_w(KIT.action + 10 + KIT.badge).max_w(KIT.action + 10 + KIT.badge).h(KIT.actionHeight).px(8).gap(6).text_size(12);
+  if (row) trigger.track_focus(row.trigger).tab_index(0)
     .when(row.quiet, e => e.bg('#00000000').border_color('#00000000').text_color(t.muted))
     .on_key_down((e, cx) => {
       if (!off && ['enter', 'space', ' ', 'down', 'up'].includes(e.key)) { cx.stop_propagation(); onOpen(true, cx, true); }
     });
   // Same trigger and focus target at rest; only its chrome changes.
   if (off) return trigger;
-  const list = menuWidth(menuSurface(t, v_flex())).track_focus(focus)
+  // A row's menu stays compact: wide enough for its options, not a full menu width.
+  const list = (compact ? menuSurface(t, v_flex()).w(KIT.action + 10 + KIT.badge) : menuWidth(menuSurface(t, v_flex()))).track_focus(focus)
     .when(Boolean(row), el => el.id(`${id}-options`).on_key_down((e, cx) => {
       if (e.key === 'down' || e.key === 'up') row.move(e.key === 'down' ? 1 : -1, cx);
       else if (e.key === 'enter' || e.key === 'space' || e.key === ' ') onSelect(options[row.index]?.[0], cx, true);
@@ -134,7 +168,7 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
       highlighted: Boolean(row?.keyboard && row.index === index),
       onHover: (over, cx) => { if (over) row?.hover?.(index, cx); },
       trailing: v === known?.[0] ? svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).text_color(t.muted) : null })));
-  return dropdown(`${id}-popup`, trigger, list, { open, focus, onOpen, openFill:t.hover });
+  return dropdown(`${id}-popup`, trigger, list, { open, focus, onOpen, openFill:t.hover, ...(compact ? { align: 'right' } : {}) });
 }
 
 // A collapsible group (ui.js collapsible, chevron last): open, the header and its body
@@ -142,13 +176,18 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
 // shows. The header carries a summary (a badge or the working bulb) and its
 // tools on the right, in the same column as the body's own actions.
 export function disclosure(state, t, id, title, { summary = null, tools = null, open: fallback = false, onOpen = null,
-  keyboard = false, label = null, canToggle = null, bleed = true } = {}, body) {
+  keyboard = false, label = null, canToggle = null, bleed = true, endColumn = true } = {}, body) {
   const open = state.pluginOpen[id] ?? fallback;
   // The chevron at the right edge, after the summary, like Usage's Resets: one look for every
   // collapsible block.
   // `measured`: the bodies slide open and shut like Usage's Resets (heights kept on the view).
   return collapsible(t, { id: `st-plugin-${id}`, title, open, on: t.background, tint: 1, bodyPadY: 8, bodyGap: 12, chevron: 'end',
+    // The body's right column ends under the header's summary, not under the chevron; a body
+    // that reserves its own chevron column passes `endColumn: false`.
+    bodyEnd: (endColumn === true ? END_COLUMN : endColumn === false ? 0 : endColumn)
+      + (bleed ? 0 : settingsControlInset() - SETTINGS_COLUMN.bleed),
     measured: state.pluginHeights ??= {}, zoom: settings().zoom ?? 1, keyboard, label, bleed,
+    endInset: bleed ? SETTINGS_COLUMN.bleed / 2 : settingsChevronInset(),
     onToggle: (_e, cx) => {
       if (canToggle?.() === false) return;
       state.pluginOpen[id] = !open; if (!open) onOpen?.(cx); cx.notify();
@@ -162,7 +201,7 @@ export function fieldRow(t, { label, about, widget, id = null }) {
     .child(v_flex().flex_1().min_w(0).gap(2)
       .child(div().text_size(U.font).text_color(t.foreground).child(label))
       .when(Boolean(about), el => el.child(description(t, about))))
-    .child(div().flex_none().child(widget));
+    .child(settingsControlSlot(widget));
 }
 // Transient action inputs deliberately have no preference binding or blur/submit handler.
 export function actionInput(t, { id, label, widget, enabled = true }) {
@@ -175,12 +214,13 @@ export function actionInput(t, { id, label, widget, enabled = true }) {
 // A section's top row: what it is scoped to (Machine, Account), its dropdown, then the
 // section's action in the same column as Check above and each row's Remove below.
 export function scopeRow(t, { id, label, dropdown: picker, action, separator = true }) {
-  return h_flex().id(`${id}-where`).w_full().gap(8).items_center()
+  // The row reaches into the body's end column: the dropdown ends under the header's summary
+  // and the Add icon sits in the chevron's column, like each row's Remove.
+  return h_flex().id(`${id}-where`).mr(-END_COLUMN - 4).gap(8).items_center()
     .when(separator, e => e.pb(10).border_b_1().border_color(t.border))
     .child(div().flex_1().min_w(0).text_size(U.font).text_color(t.foreground).child(label))
     .when(Boolean(picker), el => el.child(div().flex_none().child(picker)))
-    // Inside a section the action ends at the right edge: no reserved status column.
-    .child(div().id(`${id}-where-rail`).flex_none().w(KIT.action).when(Boolean(action), el => el.child(action)));
+    .child(div().id(`${id}-where-rail`).flex_none().w(U.control).ml(Boolean(picker) ? U.gap - 8 : 0).when(Boolean(action), el => el.child(action)));
 }
 // One added item: a single line that highlights on hover like the section headers, with
 // Remove shown only then. Remove keeps its place while hidden, so nothing moves.
@@ -188,21 +228,30 @@ export function scopeRow(t, { id, label, dropdown: picker, action, separator = t
 // Remove stays in the Check/Add column.
 export function removableRow(state, t, rid, label, onRemove, enabled, resting = null, rowChoice = null) {
   const shown = state.pluginRowHover === rid || Boolean(rowChoice?.revealed);
-  return h_flex().id(rid).h(U.control).mx(-8).px(8).gap(10).items_center().rounded(U.radius)
+  const removeId = rid.replace(/-row-(\d+)$/, '-remove-$1');
+  // Remove is an x icon in the header chevron's column, shown on hover like a space row's chevron.
+  const remove = div().id(removeId).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+    .role('button').accessibility_label('Remove').tooltip('Remove').text_color(t.muted).disabled(!enabled)
+    // The row is already hover-filled, so the icon's own hover is raised one step above it.
+    .when(enabled, e => e.cursor_pointer().hover(s => s.bg(raisedHover(t, t.hover)).text_color(t.foreground)))
+    .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+    .on_click((e, cx) => { if (enabled) onRemove(e, cx); })
+    .child(svg('mods/custom-workspace-chrome/x.svg').size(U.smallIcon));
+  // The hover fill also covers the body's end column, so it spans the panel like the header's.
+  return h_flex().id(rid).h(U.control).ml(-8).pl(8).mr(-8 - END_COLUMN).pr(4).gap(10).items_center().rounded(U.radius)
     .when(shown, el => el.bg(t.hover))
     .on_hover((hovered, cx) => {
       if (hovered) state.pluginRowHover = rid; else if (state.pluginRowHover === rid) state.pluginRowHover = null;
       cx.notify();
     })
     .child(div().flex_1().min_w(0).pr(8).truncate().text_size(U.font).text_color(t.foreground).tooltip(label).child(label))
-    .when(Boolean(rowChoice), el => el.child(div().id(`${rid}-choice-slot`).flex_none().w(KIT.dropdown).child(rowChoice.widget)))
-    // Remove ends at the right edge, under the Add button above it.
-    .child(div().id(`${rid}-rail`).flex_none().w(KIT.action).flex().justify_end().child(rowChoice
-      ? actionButton(t, rid.replace(/-row-(\d+)$/, '-remove-$1'), 'Remove', onRemove, { enabled })
-        .track_focus(rowChoice.remove).tab_index(0).opacity(shown ? 1 : 0)
+    .when(Boolean(rowChoice), el => el.child(div().id(`${rid}-choice-slot`).flex_none().flex().justify_end().child(rowChoice.widget)))
+    // On hover Remove takes the resting status's place, as before.
+    .when(!rowChoice && !shown && Boolean(resting), el => el.child(div().flex_none().child(resting)))
+    .child(div().id(`${rid}-rail`).flex_none().w(U.control).ml(U.gap - 10).child(rowChoice
+      ? remove.track_focus(rowChoice.remove).tab_index(0).opacity(shown ? 1 : 0)
         .on_key_down((e, cx) => { if (enabled && ['enter', 'space', ' '].includes(e.key)) { cx.stop_propagation(); onRemove(e, cx); } })
-      : shown ? actionButton(t, rid.replace(/-row-(\d+)$/, '-remove-$1'), 'Remove', onRemove, { enabled })
-      : resting ?? div().id(`${rid}-remove-slot`).h(KIT.actionHeight).w(KIT.action)));
+      : shown ? remove : div().id(`${rid}-remove-slot`).size(U.control)));
 }
 
 // The Add popups' frame: a 56px header (a search field or where you are), the list, and a

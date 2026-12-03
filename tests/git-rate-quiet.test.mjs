@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
-import {rowHarness,words,element} from './support/git-row.mjs';
+import {rowHarness,words,find} from './support/git-row.mjs';
 const f=await loadMod({host:{},modules:{'pulls.js':'src/plugins/git/mod/pulls.js'},entry:'export * from "./pulls.js";'});
 for(const result of [
  {code:1,stderr:'GraphQL: API rate limit already exceeded for user ID 123'},
@@ -81,14 +81,20 @@ eligible=false;serial.retireObsolete();const afterRetirement=serial.read('after-
 }
 const tick=async()=>{for(let i=0;i<60;i++)await Promise.resolve();};
 for(const initial of [true,false]) {
- const h=await rowHarness({host:{exec:async()=>({code:1,stderr:'GraphQL: API rate limit already exceeded for user ID 123'})},modules:{'panel-kit.js':{headerTool:element,contextMenu:element,panelMessage:(_t,id,o)=>element().id(id).child(o.text)}}});
+ const h=await rowHarness({host:{exec:async()=>({code:1,stderr:'GraphQL: API rate limit already exceeded for user ID 123'})},modules:{'panel-kit.js':'src/ui/panel-kit.js'}});
  const {panel,cx}=h;cx.timer={after(){}};panel.aggregate=null;
  if(!initial){panel.pulls.open=[h.facts.pullRow({number:1,title:'Retained',state:'OPEN',url:'https://github.com/owner/repo/pull/1',statusCheckRollup:[]})];panel.counts={open:5,closed:30};}
  const previous=panel.pulls.open;panel.loadPulls('open',cx,true);await tick();
  assert.equal(panel.pullError,null);assert.equal(panel.pulls.open,previous);assert.equal(panel.pullLoading,false);
- const text=words(panel.renderPulls({})).join(' ');
+ const tree=panel.renderPulls({}),text=words(tree).join(' ');
  assert.ok(!/rate limit|Could not read|No open/.test(text));
- if(initial)assert.match(text,/Loading/);else assert.deepEqual(panel.counts,{open:5,closed:30});
+ if(initial){
+  assert.match(text,/Loading/);
+  const row=find(tree,'git-empty'),label=find(row,'git-empty-text');
+  assert.equal(words(label).join(' '),'Loading','Cold refusal uses the real shared default label');
+  assert.equal(row.kids[0],label,'Working feedback is trailing, not a leading text spacer');
+  assert.ok(row.kids.at(-1).kids[0].attrs.rounded_full,'The real trailing status dot remains present');
+ }else assert.deepEqual(panel.counts,{open:5,closed:30});
  assert.ok(panel.readWake,'Cold refusal retains retry demand without known rows');
 }
 // Compatibility count read can itself be refused after a successful list.

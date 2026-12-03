@@ -52,6 +52,7 @@ const mocks = {
   './directory.js': { displaySpace: s => s, spaceDirectory:()=>({cwd:null}) },
   './tab-moves.js': { inspectTabMove: async () => ({ok:false}), tabMoveDestinations: () => [], requestTabMove: () => false },
   './modal-layout.js': { sectionRow: (_t, el) => el, divider: element, dividerHeight: () => 17 },
+  './settings-kit.js': { settingsSectionRow: (_t, el) => el.pr(14) },
   './palette-startup.js': { initPalettePolicy() {} },
   './look.js': { enterCustom() {} }, './startup.js': { restoreFrames() {} }, './sidebar-usage.js': { syncSidebarUsage() {} },
   './customization-updates.js': { initCustomizationUpdates() {}, customizationUpdateAvailable: () => false, observeCustomizationUpdates() {}, invalidateCustomizationUpdates() {} },

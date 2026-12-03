@@ -60,6 +60,7 @@ async function load(file) {
     if (specifier === 'gpui-base') return synthetic(specifier,base);
     if (specifier === './host.js') return synthetic(specifier,api);
     if (specifier === './custom-look.js') return synthetic(specifier,{ isCustom:() => skin, liveTheme:() => t, ensureNativeSelection:() => selectionFocusEvents++ });
+    // Keep the deployed frame's names strict: it has custom-ui.js, not ui.js.
     if (specifier === './custom-ui.js') return load(path.join(root,'lib/ui.js'));
     if (specifier === './custom-modal-layout.js') return load(path.join(root,'lib/modal-layout.js'));
     throw Error(`Unexpected import: ${specifier}`);
@@ -67,6 +68,9 @@ async function load(file) {
   return mod;
 }
 const mod = await load(path.join(root,'frame-patches/feedback/main.js')); await mod.evaluate();
+const modalSource=fs.readFileSync(path.join(root,'lib/modal-layout.js'),'utf8');
+assert.doesNotMatch(modalSource,/from\s+['"]\.\/ui\.js['"]/,
+  'Generic modal layout must not depend on a ui.js sibling absent from the Feedback patch');
 // The one-time draft load is spawned on init; keep it apart from the send/pick jobs.
 const fresh = () => { const form = new mod.namespace.default(); const before = jobs.length; form.init({},cx); form.draftJob = jobs.splice(before, 1)[0]; return form; };
 const form = fresh();

@@ -179,16 +179,17 @@ for(const zoom of [1,1.3]){
  const reference=kit.disclosure({pluginOpen:{[groupKey('claude')]:true},pluginHeights:{}},{},groupKey('claude'),'Claude',
   {summary:element().child('2 selected')},element);
  const refBoxes=rowGeometry(reference,740,zoom);
- assert.deepEqual(boxes.get(find(actual,`${blockId('claude')}-chevron`)),refBoxes.get(find(reference,`${blockId('claude')}-chevron`)));
+ const pageChevron=boxes.get(find(actual,`${blockId('claude')}-chevron`)),cardChevron=refBoxes.get(find(reference,`${blockId('claude')}-chevron`));
+ assert.deepEqual({...pageChevron,x:pageChevron.x+6*zoom},cardChevron,'Page compensates the Plugins card/hanging inset while retaining its target size');
  const rail=find(actual,`${blockId('claude')}-status-rail`),refRail=find(reference,`${blockId('claude')}-status-rail`);
- assert.equal(boxes.get(rail).x,refBoxes.get(refRail).x,'Existing summary slot, no new column');
+ assert.equal(boxes.get(rail).x+6*zoom,refBoxes.get(refRail).x,'Summary follows the same page/card column compensation');
  // Page-level rows: the hover fill is the toggle-content column itself, never bleeding past it
  // (under the scrollbar); the padded Plugins card keeps its hanging fill.
  assert.equal(actual.attrs.mx,undefined,'Usage provider fill does not bleed past the content column');assert.equal(reference.attrs.mx[0],-8,'Card disclosures keep their hanging fill');
  const details=find(tree,`${id}-details`),columns=rowGeometry(details,740,zoom),fill=columns.get(find(details,blockId('claude')));
  assert.equal(fill.x,columns.get(details).x,'Fill starts at the content column');assert.equal(fill.x+fill.width,columns.get(details).x+columns.get(details).width,'Fill ends at the toggle column edge');
  const chevron=columns.get(find(details,`${blockId('claude')}-chevron`)),label=columns.get(header(tree,'claude').kids[0]);
- assert.ok(Math.abs((label.x-fill.x)-((fill.x+fill.width)-(chevron.x+chevron.width)))<1e-6,'Equal label and chevron insets inside the fill');
+ assert.ok(Math.abs(10*zoom-((fill.x+fill.width)-(chevron.x+chevron.width)))<1e-6,'Page end targets use the Plugins-derived right column, not the divider edge');
 }
 // Empty/unavailable providers keep normal operable headers but never invent account rows.
 const saved=reports;reports=reports.filter(r=>r.sourceId==='claude');tree=render();
@@ -255,8 +256,9 @@ for(const provider of ['claude','codex'])for(const zoom of [1,1.3]) {
   assert.ok(summary.x+summary.naturalWidth<=column.x+column.width,'Two-digit selected text fits the column');
   const reference=kit.disclosure({pluginOpen:{[groupKey(provider)]:true},pluginHeights:{}},{},groupKey(provider),provider,
    {summary:element().child(`${selectedCount} selected`)},element),refBoxes=rowGeometry(reference,740,zoom);
-  assert.deepEqual(boxes.get(find(block,`${blockId(provider)}-chevron`)),refBoxes.get(find(reference,`${blockId(provider)}-chevron`)),
-   'Chevron stays in the standard far-right slot');
+  const pageBox=boxes.get(find(block,`${blockId(provider)}-chevron`));
+  assert.deepEqual({...pageBox,x:pageBox.x+6*zoom},refBoxes.get(find(reference,`${blockId(provider)}-chevron`)),
+   'Chevron follows the shared page/card compensation');
   const anchors=[boxes.get(head),boxes.get(head.kids[0]),boxes.get(rail)];
   for(const [i,live] of reports.entries()) {
    const account=find(block,`${id}-account-${live.id}`),checkbox=checks(account)[0],row=account.kids[1].kids[0];

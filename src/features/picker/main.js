@@ -65,6 +65,7 @@ function jumpTabLabels(tab, allPanes, allAgents, allTerminals) {
 
 export default class Picker extends View {
   init(_props, cx) {
+    this.closed = false;
     // Freeze membership at opening: late host/status refreshes must not reveal new rows.
     const allPanes=panes(),allTerminals=terminals(),allAgents=agents(),nativeSpaces=spaces();
     const allSpaces=nativeSpaces.map(s=>({...displaySpace(s,allPanes,allTerminals),tabs:s.tabs.map(tab=>{
@@ -106,7 +107,10 @@ export default class Picker extends View {
   }
 
   close() {
-    closeOverlay(props().overlay);
+    if (this.closed) return;
+    this.closed = true;
+    const id = props()?.overlay;
+    if (id) closeOverlay(id);
   }
 
   rows() {
@@ -268,6 +272,9 @@ export default class Picker extends View {
 
     return dialogSurface(t, v_flex())
       .id("picker")
+      // Consume the dismissing press in capture, before the search trigger can
+      // arm a click that would reopen this picker on release.
+      .on_mouse_down_out((_e, cx) => { cx.stop_propagation(); this.close(); })
       .overflow_hidden()
       .track_focus(this.handle)
       .w_full()

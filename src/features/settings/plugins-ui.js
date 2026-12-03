@@ -5,8 +5,8 @@
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
 import { U, slot, description, button, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
-import { KIT, descriptionHint, badge, statusText, workingStatus, statusRail, actionButton, actionTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
-  disclosure, fieldRow, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
+import { KIT, descriptionHint, badge, statusText, workingStatus, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
+  disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
 import { machinePicker } from './machine-picker.js';
@@ -517,14 +517,14 @@ function runFixes(view, cx, plugin, items, confirmed = false) {
 
 // A check may offer a choice (`selection: { key, label, options, value }`, e.g. the account
 // to use): the shared dropdown, saved into that plugin setting, which re-checks the plugin.
-function selectionDropdown(view, t, plugin, item, { loading = false, only = null } = {}) {
+function selectionDropdown(view, t, plugin, item, { loading = false, only = null, compact = false } = {}) {
   const selection = item.selection?.options?.length ? item.selection : null;
   const id = `st-plugin-${plugin.id}-${item.id}-selection`, openKey = `${plugin.id}-${item.id}-selection`;
   const saved = String(selection ? pluginSetting(plugin, selection.key) ?? '' : '');
   const offered = selection?.options ?? [];
   const value = offered.some(([v]) => v.toLowerCase() === saved.toLowerCase()) ? saved : selection?.value ?? '';
   const locked = view.pluginClosed || !pluginEnabled(plugin) || Boolean(view.pluginFixing) || view.pluginSettling?.[sectionKey(plugin, item)] === true;
-  return optionDropdown(t, { id, label: selection?.label ?? 'Account', value, options: offered, loading, disabled: locked,
+  return optionDropdown(t, { id, label: selection?.label ?? 'Account', value, options: offered, loading, disabled: locked, compact,
     open: view.pluginOpen[openKey] === true, focus: view.pluginFocus[openKey],
     onOpen: (open, cx) => { view.pluginOpen[openKey] = open; cx.notify(); },
     onSelect: (next, cx) => {
@@ -574,7 +574,7 @@ function requirements(view, t, plugin) {
     : badge(t, 'ready', 'All ready');
   // Closed until the person opens it: its header already says what needs fixing.
   return disclosure(view, t, `${plugin.id}-requirements`, 'Requirements', { summary, tools }, () => v_flex().w_full().gap(10)
-    .children(where.map((def, index) => h_flex().id(`st-plugin-${plugin.id}-${def.key}-where`).w_full().gap(8).items_center().pb(10).border_b_1().border_color(t.border)
+    .children(where.map((def, index) => endRule(h_flex().id(`st-plugin-${plugin.id}-${def.key}-where`).gap(8).items_center().pb(10), t)
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().id(`st-plugin-${plugin.id}-${def.key}`).text_size(U.font).text_color(t.foreground).child(machineName(pluginSetting(plugin, def.key))))
         .when(Boolean(def.about), el => el.child(description(t, def.about))))
@@ -655,7 +655,7 @@ function foldersAdd(view, t, plugin, item, canAdd, loading) {
   const spec = item.list, def = scopeSetting(plugin, item), pickKey = `${plugin.id}-${item.id}-pick`, id = listId(plugin, item);
   const machine = def ? pluginSetting(plugin, def.key) ?? null : null;
   const known = loading ? [] : (item.rows ?? []).filter(row => typeof row.path === 'string' && row.path);
-  return folderBrowser(view, t, { id: `${id}-add`, key: pickKey, trigger: actionTrigger(t, `${id}-add`, spec.picker.label ?? 'Add', canAdd), focus: view.pluginFocus[pickKey],
+  return folderBrowser(view, t, { id: `${id}-add`, key: pickKey, trigger: addTrigger(t, `${id}-add`, spec.picker.label ?? 'Add', canAdd), focus: view.pluginFocus[pickKey],
     onOpen: (open, cx) => { if (open && canAdd) openBrowser(view, cx, pickKey, machine, null, { from: '', selected: known.map(row => row.path) }); else closeBrowser(view); cx.notify(); },
     multi: { label: changeLabel, existing: known.map(row => row.path) }, machineSwitch: false,
     onPick: ({ add, remove }, cx) => {
@@ -745,7 +745,7 @@ function itemsAdd(view, t, plugin, item, canAdd) {
           });
         } }));
   };
-  return dropdown(`${id}-add-popup`, actionTrigger(t, `${id}-add`, spec.picker.label ?? 'Add', canAdd), picker ? content() : div(), { open: Boolean(picker), openFill:t.hover, focus, align: 'right',
+  return dropdown(`${id}-add-popup`, addTrigger(t, `${id}-add`, spec.picker.label ?? 'Add', canAdd), picker ? content() : div(), { open: Boolean(picker), openFill:t.hover, focus, align: 'right',
     onOpen: (open, cx) => { if (open && canAdd) openListPicker(view, cx, plugin, item); else close(cx); } });
 }
 
@@ -833,7 +833,7 @@ function listSection(view, t, plugin, item, loading) {
   // The scope: a machine setting is named (the Settings header's machine changes it);
   // otherwise the check's selection is offered as a dropdown.
   const def = scopeSetting(plugin, item);
-  const scope = def || spec.scope?.header === true ? null : spec.scope ? selectionDropdown(view, t, plugin, item, { loading: loading && !applying, only: item.id }) : null;
+  const scope = def || spec.scope?.header === true ? null : spec.scope ? selectionDropdown(view, t, plugin, item, { loading: loading && !applying, only: item.id, compact: true }) : null;
   const add = spec.hideUnavailable === true && item.usable !== true ? null
     : spec.picker?.kind === 'folders' ? foldersAdd(view, t, plugin, item, canAdd, loading) : itemsAdd(view, t, plugin, item, canAdd);
   // Applying already has header feedback. Keep the last confirmed body, including
@@ -843,8 +843,8 @@ function listSection(view, t, plugin, item, loading) {
   const enabled = !locked;
   return v_flex().w_full().gap(8)
     .child(scopeRow(t, { id, label: def ? machineName(pluginSetting(plugin, def.key)) : spec.scope?.header === true ? machineName(view.settingsMachine ?? null) : spec.scope?.label ?? 'Machine', dropdown: scope, action: add, separator: spec.scope?.divider === 'items' ? rows.length > 0 : true }))
-    .when(Boolean(detail), el => el.child(h_flex().flex_wrap().gap(4).items_center()
-      .child(description(t, detail))
+    .when(Boolean(detail), el => el.child(h_flex().w_full().min_w(0).flex_wrap().gap(4).items_center()
+      .child(description(t, detail).min_w(0).max_w_full())
       .when(Boolean(spec.descriptionHint), e => e.child(descriptionHint(t, `${id}-about`, spec.descriptionHint, view.pluginFocus[`${plugin.id}-${item.id}-hint`])))))
     // A row's note (an incomplete webhook) follows its name: one line per item.
     .when(rows.length > 0, el => el.child(v_flex().id(id).track_focus(view.pluginFocus[`${plugin.id}-${item.id}-dismiss`]).w_full().gap(U.rowGap)
@@ -979,7 +979,7 @@ function settingField(view, t, plugin, def) {
   }
   if (def.type === 'profiles') {
     // A row that opens the role's profile list, like a longtext row.
-    return settingsRow(t, id, { tall: Boolean(def.about), label: def.about ? `${def.label}: ${def.about}` : def.label })
+    return settingsRow(t, id, { tall: Boolean(def.about), context: 'card', label: def.about ? `${def.label}: ${def.about}` : def.label })
       .on_click((_e, cx) => openRolePage(view, cx, plugin, def))
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().text_size(U.font).text_color(t.foreground).child(def.label))
@@ -989,7 +989,7 @@ function settingField(view, t, plugin, def) {
   if (def.type === 'longtext') {
     // A row that opens the setting's own page, like Look > Statusbar > Left sidebar;
     // its description sits under the label, as on every other setting row.
-    return settingsRow(t, id, { tall: Boolean(def.about), label: def.about ? `${def.label}: ${def.about}` : def.label })
+    return settingsRow(t, id, { tall: Boolean(def.about), context: 'card', label: def.about ? `${def.label}: ${def.about}` : def.label })
       .on_click((_e, cx) => openTextPage(view, cx, plugin, def))
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().text_size(U.font).text_color(t.foreground).child(def.label))
@@ -1023,7 +1023,8 @@ function settingField(view, t, plugin, def) {
   return fieldRow(t, { label: def.label, about: def.about, widget });
 }
 function settingsBlock(view, t, plugin) {
-  return disclosure(view, t, `${plugin.id}-settings`, 'Settings', {}, () => v_flex().w_full().gap(10)
+  // Settings has no header summary: its switches end at the card edge, under the plugin's own switch.
+  return disclosure(view, t, `${plugin.id}-settings`, 'Settings', { endColumn: false }, () => v_flex().w_full().gap(10)
     .children(shownSettings(view, plugin).map(def => settingField(view, t, plugin, def))));
 }
 
@@ -1084,6 +1085,8 @@ export function pluginPage(owner, t, page) {
         const summary=div().w_full().text_size(U.meta).text_color(t.muted).child(`${count} selected`);
         // Page-level rows: the fill is the toggle-content column (no bleed into the scrollbar).
         return disclosure(state,t,groupId,group.label,{keyboard:true,summary,bleed:false,
+          // Its rows keep their own chevron spacer; -4 follows the header's half-inset chevron.
+          endColumn:-4,
           label:`${group.label}, ${open?'expanded. Collapse':'collapsed. Expand'}`,
           canToggle:()=>Boolean(liveGroup())&&(state.pluginOpen[groupId]===true)===open},
           ()=>v_flex().gap(U.gutter).children(group.groups.map(account=>v_flex()
@@ -1114,7 +1117,7 @@ export function pluginConfirmation(view,t) {
 
 function card(view, t, plugin) {
   const on = pluginEnabled(plugin);
-  return v_flex().id(`st-plugin-${plugin.id}`).w_full().p(14).gap(10).rounded(8)
+  return v_flex().id(`st-plugin-${plugin.id}`).w_full().p(settingsCardInset()).gap(10).rounded(8)
     .border_1().border_color(t.border).bg(t.background)
     .child(h_flex().w_full().gap(12).items_center()
       .child(div().size(36).flex_none().rounded(8).bg(t.hover).flex().items_center().justify_center()
@@ -1133,8 +1136,11 @@ function card(view, t, plugin) {
         if (!on) reloadPlugins(view, cx, plugin.id);
         cx.notify();
       }).accessibility_label(`${plugin.name} enabled`)))
-    .child(h_flex().flex_wrap().items_center().gap_x(4).gap_y(0)
-      .child(description(t, plugin.description))
+    // The description flows word by word, so its links continue the last sentence inline and the
+    // whole paragraph wraps inside the card (GPUI has no inline link run).
+    .child(h_flex().id(`st-plugin-${plugin.id}-description`).w_full().min_w(0).flex_wrap().items_center().gap_x(3).gap_y(0)
+      .accessibility_label(plugin.description)
+      .children(String(plugin.description ?? '').split(/\s+/).filter(Boolean).map(word => description(t, word).flex_none()))
       .children((plugin.descriptionLinks ?? []).filter(link=>/^https:\/\//.test(link.url)).map((link,index)=>
         description(t,link.label).id(`st-plugin-${plugin.id}-description-link-${index}`).text_color(t.accent).underline().cursor_pointer().role('link')
           .on_click((_e,cx)=>cx.open_url(link.url)))))

@@ -27,6 +27,13 @@ const host={closeOverlay(){},openOverlay(){},nextCommand(){return new Promise(()
 const storage=new Map(),writes=[];
 const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>{storage.set(key,value);writes.push(key);}};
 const text=n=>typeof n==='string'?n:(n?.kids??[]).map(text).join(' ');
+const assertLoading=tree=>{
+ const row=find(tree,'git-task-empty'),label=find(row,'git-task-empty-text');
+ assert.ok(label,'Use the actual shared Loading label');assert.equal(text(label).trim(),'Loading');
+ assert.equal(text(row).trim(),'Loading','Traversal whitespace does not encode the status-dot position');
+ assert.equal(row.kids.length,2);assert.equal(row.kids[0],label,'Loading text precedes the activity slot');
+ const dot=row.kids.at(-1).kids[0];assert.ok(dot.attrs.rounded_full,'The trailing slot retains the real status dot');
+};
 let websocket;
 const modules={
  'label-colors.js':'src/plugins/git/mod/label-colors.js',
@@ -326,7 +333,7 @@ assert.equal(find(tree,'git-task-stale'),undefined,'No replacement header toolti
 const coldState=JSON.parse(JSON.stringify(state));delete coldState[f.FLEET_KEY];
 const cold=await loadMod({host:{...host,shared:k=>coldState[k],setShared:(k,v)=>{assert.equal(rendering,false);coldState[k]=v;}},modules,globals:{URL,localStorage,Date:class extends Date{static now(){return now;}}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export * as r from "./plugins.js";'});
 const coldPanel=new cold.Main();coldPanel.init({},cx);const first=coldPanel.render(cx);
-assert.equal(find(first,'git-task-stale'),undefined);assert.equal(text(find(first,'git-task-empty')),' Loading');assert.equal(find(first,'git-task-empty').kids.length,2,'Use the actual standard bulb + Loading component');assert.equal(coldPanel.aggregate.entries.size,0);assert.equal(cold.r.pluginWorkspaceLinks({presentation:true}).length,1);
+assert.equal(find(first,'git-task-stale'),undefined);assertLoading(first);assert.equal(coldPanel.aggregate.entries.size,0);assert.equal(cold.r.pluginWorkspaceLinks({presentation:true}).length,1);
 await drain();assert.equal(calls.length,staleCalls);coldPanel.close();
 // Cold first failure without display history still routes only waiting feedback,
 // not a guessed pair, folder Git probe, PR inventory or worker authority.
@@ -334,15 +341,15 @@ const candidateState=JSON.parse(JSON.stringify(coldState));delete candidateState
 const candidate=await loadMod({host:{...host,shared:k=>candidateState[k],setShared:(k,v)=>{assert.equal(rendering,false);candidateState[k]=v;}},modules,globals:{URL,localStorage,Date:class extends Date{static now(){return now;}}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export * as r from "./plugins.js";'});
 const candidatePanel=new candidate.Main();candidatePanel.init({},cx);const candidateTree=candidatePanel.render(cx);
 assert.equal(find(candidateTree,'git-task-stale'),undefined);assert.match(find(candidateTree,'git-task-empty').attrs.tooltip[0],/transport-error at/);
-assert.equal(text(find(candidateTree,'git-task-empty')),' Loading');assert.equal(candidatePanel.aggregate.entries.size,0);
+assertLoading(candidateTree);assert.equal(candidatePanel.aggregate.entries.size,0);
 assert.equal(candidate.r.pluginWorkspaceLinks({presentation:true}).length,0);assert.equal(candidate.r.pluginPullContext('coordinator'),null);
 await drain();assert.equal(calls.length,staleCalls);candidatePanel.close();
 // With no history AND no diagnostic, first verification uses the same standard
 // loading component and no extra header text; no role hint grants actions.
 const initialState=JSON.parse(JSON.stringify(candidateState));delete initialState['custom.fleet.diagnostics'];
 const initial=await loadMod({host:{...host,shared:k=>initialState[k],setShared:(k,v)=>initialState[k]=v},modules,globals:{URL,localStorage,Date:class extends Date{static now(){return now;}}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export * as r from "./plugins.js";'});
-const initialPanel=new initial.Main();initialPanel.init({},cx);const initialTree=initialPanel.render(cx),loading=find(initialTree,'git-task-empty');
-assert.equal(text(loading),' Loading');assert.equal(loading.kids.length,2);assert.equal(find(initialTree,'git-task-stale'),undefined);assert.doesNotMatch(text(initialTree),/Not a git repository|Verifying/);assert.equal(initial.r.pluginPullContext('coordinator'),null);
+const initialPanel=new initial.Main();initialPanel.init({},cx);const initialTree=initialPanel.render(cx);
+assertLoading(initialTree);assert.equal(find(initialTree,'git-task-stale'),undefined);assert.doesNotMatch(text(initialTree),/Not a git repository|Verifying/);assert.equal(initial.r.pluginPullContext('coordinator'),null);
 await drain();const initialLocation=selected;selected={...selected,space:'other'};assert.equal(initialPanel.aggregate.sync(cx),false,'Leaving cold waiting without a cached inventory is safe');assert.equal(initialPanel.aggregate.entries.size,0);selected=initialLocation;initialPanel.close();
 // Fresh same-home verification restores reads/robots, not a new folder/pin context.
 failStatus=false;f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();tree=panel.render(cx);await drain();tree=panel.render(cx);
