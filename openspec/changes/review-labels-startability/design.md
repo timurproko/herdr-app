@@ -14,7 +14,7 @@ See proposal.md for motivation. Read-only investigation on 2026-12-03 found:
 
 **Goals:** Catch the observed startup-blocking policy state with a read-only diagnostic and offline contract regression; specify the narrow live repair without authorizing it implicitly.
 
-**Non-Goals:** Changing caller event topology, bypassing policy, altering shared MyWorkflows code, changing App grants or branch protection, dispatching/rerunning workflows, sweeping labels, or modifying other repositories. Static tests must not claim they certify live GitHub settings.
+**Non-Goals:** Changing caller event topology, bypassing policy, altering shared MyWorkflows code, changing App grants or branch protection, dispatching/rerunning workflows, sweeping labels, or editing other repositories' files. The separately authorized crew policy 16675 event-only repair is the sole companion live-setting exception. Static tests must not claim they certify live GitHub settings.
 
 ## Decisions
 
@@ -30,7 +30,7 @@ Rejected: merely changing the static expected YAML (already correct), removing r
 
 Required consent: timurproko/herdr-app, Actions policy 16750, add pull_request_review, workflow_run, check_run, check_suite and status to allowed_events; retain pull_request_target and workflow_dispatch, active enforcement, the two included paths, empty exclusions and all other policy fields. Re-read the full policy immediately before any authorized PUT and stop on unexpected drift. Update only this policy's rules through the policy API, preserving the writable policy payload. Do not use a broad delivery protect apply that could also mutate independent branch-rule drift.
 
-This task currently permits settings reads only. Plan approval permits repository implementation, not this live write unless the maintainer explicitly includes the exact authorization above. Without it, report the operational blocker rather than claiming the repository works. No exact change is needed in MyWorkflows: its template, reusable permissions and rollout instructions are already correct.
+The original task permitted settings reads only; plan approval alone did not authorize writes. The person subsequently explicitly authorized exactly the five event additions in herdr-app policy 16750 and crew policy 16675. Both prepared guarded commands were executed once on 2026-12-03, preserving every other policy field except the server's update timestamp. Herdr-app's GET-only diagnostic returned allowed, and workflow_run run 47197709683 created advisory jobs after repair. Crew had no post-repair activity to observe. No exact change is needed in MyWorkflows: its template, reusable permissions and rollout instructions are already correct.
 
 ### Document no-push recovery without performing it
 

@@ -1125,6 +1125,18 @@ events and `.github/protection.json` were already correct; the missing live gran
 were `pull_request_review`, `workflow_run`, `check_run`, `check_suite` and `status`.
 The diagnostic reports that precise blocking policy until its live drift is repaired.
 
+With separate explicit authorization, the five missing events were added to
+herdr-app policy 16750 at 20:34:15 UTC and crew policy 16675 at 20:34:50 UTC on
+2026-12-03. Re-read-and-compare guards passed before each single-policy write;
+full before/after comparisons preserved all other fields except GitHub's update
+timestamp. The herdr-app diagnostic then reported `allowed` with exit 0.
+[Workflow-run-triggered run 47197709683](https://github.com/timurproko/herdr-app/actions/runs/47197709683)
+created advisory discovery and reconciliation jobs at 20:36 UTC; discovery
+succeeded, proving startup admission beyond the policy comparison. It arose from
+normal Delivery activity, without a dispatch or rerun. No post-repair crew
+activity was available in the snapshot, so its live job-start proof remains
+unobserved rather than manufactured by triggering a workflow.
+
 The caller was identical to xrbuild's and the shared MyWorkflows template; CI and
 Delivery were the real producer names. The reusable workflow inherited the caller's
 read permissions and accepted its two explicitly mapped required secrets; no

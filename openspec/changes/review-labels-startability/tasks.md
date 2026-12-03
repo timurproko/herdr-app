@@ -9,5 +9,5 @@
 
 ## 2. Narrow authorized policy repair and no-push recovery
 
-- [ ] 2.1 Obtain explicit authorization for timurproko/herdr-app policy 16750's five event additions; after fresh drift inspection, preserve the two existing allowed events, workflow paths and every other setting while applying only the authorized policy update; verify the final GET and diagnostic show all subscribed events allowed. Stay blocked if authorization is absent.
+- [x] 2.1 Obtain explicit authorization for timurproko/herdr-app policy 16750's five event additions; after fresh drift inspection, preserve the two existing allowed events, workflow paths and every other setting while applying only the authorized policy update; verify the final GET and diagnostic show all subscribed events allowed. Stay blocked if authorization is absent.
 - [x] 2.2 Document the exact root-cause annotation, unchanged caller/template/reusable workflow, crew/MyConfigs distinction and maintainer-only no-push rerun procedure in docs/TESTING.md; verify the documented recovery selects an existing affected-PR Review labels run with jobs without performing any rerun or PR mutation.
