@@ -6,11 +6,11 @@ A collapsed Agents group currently reduces its members to one highest-ranked sta
 
 ## What Changes
 
-- Show one shared status bulb per distinct recognized state in each collapsed Agents group, ordered Needs you (`blocked`), Working, Done, Idle from left to right; never one bulb per agent.
-- Apply the same rule to Space, Pinned and Priority groups, local/remote merged membership and live nested sub-agents using their existing display normalization. Keep grouping, order, count semantics and sub-agent folds unchanged.
+- Show one indicator per distinct non-idle state in each collapsed Space/Pinned group, ordered Needs you (`blocked`) tile, Working dot, Done dot from left to right; never one indicator per agent.
+- Apply the same rule to Space and Pinned groups, local/remote merged membership and live nested sub-agents using their existing display normalization; Priority headers remain indicator-free. Keep grouping, order, count semantics and sub-agent folds unchanged.
 - Reuse the existing 4px trailing-slot gap and fixed count/chevron columns; additional status slots grow left and the single-line group name truncates earlier.
 - Reuse shared working animation and host reduced-motion handling without new timers. Expanded headers and ordinary agent rows stay unchanged.
-- Explicit compatibility detail: Idle currently has a neutral agent bulb but no collapsed group bulb; Priority currently omits group bulbs. The uniform rule intentionally makes those collapsed headers show their states too. A single recognized status produces exactly one bulb.
+- Preserve Idle-only and Priority headers without indicators. Needs you keeps the existing compact exclamation tile exactly; a single non-idle state retains today's single indicator. This incorporates the coordinator's approved corrections.
 - Keep Spaces unchanged: its separate machine-header connection bulb is not an aggregation of agent states and it does not share the Agents header renderer.
 
 ## Capabilities

@@ -10,7 +10,7 @@ Spaces does not call the Agents group-header renderer. `src/features/spaces/main
 
 ## Goals / Non-Goals
 
-**Goals:** Make all recognized hidden states visible with bounded presentation work (at most four dots), preserving trailing axes and the existing motion path.
+**Goals:** Make all recognized hidden states visible with bounded presentation work (at most three indicators), preserving trailing axes and the existing motion path.
 
 **Non-Goals:** Changing status inference, rank/held-Done semantics, grouping, native selection, count semantics, sub-agent folding, Spaces behavior, shared animation primitives, preferences, services or host binaries. No real terminals, credentials or installed-home deployment are needed.
 
@@ -18,13 +18,13 @@ Spaces does not call the Agents group-header renderer. `src/features/spaces/main
 
 ### 1. Separate summary order from priority ranking
 
-Gather a set of actual member statuses plus existing normalized live descendant statuses. Filter a fixed `blocked, working, done, idle` sequence against that set; unknown values add no new state. Do not reuse or reorder `RANK`: priority ordering and hold behavior are independent. Descendants use `kidStatus` as their own rows do, including Error-to-Blocked and Done-to-Idle; parent folds do not erase hidden running states. Counts continue counting the existing top-level group members.
+Gather a set of actual member statuses plus existing normalized live descendant statuses. Filter a fixed `blocked, working, done` sequence (Idle contributes nothing) against that set; unknown values add no new state. Do not reuse or reorder `RANK`: priority ordering and hold behavior are independent. Descendants use `kidStatus` as their own rows do, including Error-to-Blocked and Done-to-Idle; parent folds do not erase hidden running states. Counts continue counting the existing top-level group members.
 
-Apply the result to every collapsed group, including Pinned and Priority. This intentionally adds neutral dots to Idle-only headers and summaries to Priority headers, whose old suppression would conflict with the requested uniform rule. Actual Idle remains Idle even if existing priority hold keeps its row in Done. Reject keeping one dominant state because that recreates the reported hidden-running problem; reject one dot per agent because it is unbounded and duplicates information.
+Apply the result to collapsed Space/Pinned groups only. Per the approved corrections, keep Priority headers indicator-free and omit Idle entirely, including Idle-only groups. Actual Idle contributes no indicator even if existing priority hold keeps its row in Done. Reject keeping one dominant state because that recreates the reported hidden-running problem; reject one dot per agent because it is unbounded and duplicates information.
 
 ### 2. Reuse shared bulbs in fixed rails
 
-Use `statusBulb` directly for header states, centered in nonshrinking `U.icon`-wide, 20px-high slots. Thus Blocked is an attention-coloured 7px bulb, not the agent-row badge. Leave `status()`/`statusSlot()` and ordinary agent/sub-agent/rail rows unchanged. Reuse the native Working loop rather than copying animation constants, introducing view timers or overriding host motion policy.
+Reuse `statusSlot(t, {status}, true)` for each header state: nonshrinking `U.icon`-wide, 20px-high slots, preserving the existing 14px compact exclamation tile for Blocked and shared 7px Working/Done bulbs. Leave `status()`/`statusSlot()` and ordinary agent/sub-agent/rail rows unchanged. Reuse the native Working loop rather than copying animation constants, introducing view timers or overriding host motion policy.
 
 ### 3. Grow the existing trailing cluster to the left
 
@@ -42,16 +42,16 @@ Select the applicable source/packaged entries from `ciTestPlan('win32')` rather 
 
 Adapt the existing opt-in `tests/features/agents-dot-native.mjs` rather than trusting its current proof: it hardcodes 130%, uses in-checkout output and seeds the retired fold set instead of current `groupFolds`. Add verified executable selection, explicit output/zoom/baseline controls, proper group folds, native measurements and finally-based isolated App/Core shutdown consistent with the newer sidebar native runners. Use production Spaces and Agents side by side or stacked, synthetic local/pc2 topology, no live terminal/workers. Baseline/current use the same synthetic snapshots and fixture logic.
 
-Capture before/after at 100% and 130% for Working+Done, repeated single status, Blocked+Working+Done, four states including Idle, long names, Pinned, Priority, remote merged members and nested children, with expanded/no-summary neighbors and 1/10/100 count columns. Record native count/chevron/status-slot bounds and pulse samples; inspect actual pictures for clipping and earlier name truncation. Preserve host reduced-motion handling through the unchanged shared bulb path and test animation delegation; do not claim a native OS reduced-motion observation unless actually exercised. All pictures, disposable homes, logs and receipts go in `C:/Users/tprokopiev/.crew/tasks/agents-group-status-dots`, outside the checkout. Stop every started App/Core/server before reporting.
+Capture before/after at 100% and 130% for Working+Done, repeated single status, Blocked+Working+Done, ignored Idle, long names, Pinned, Priority, remote merged members and nested children, with expanded/no-summary neighbors and 1/10/100 count columns. Record native count/chevron/status-slot bounds and pulse samples; inspect actual pictures for clipping and earlier name truncation. Preserve host reduced-motion handling through the unchanged shared bulb path and test animation delegation; do not claim a native OS reduced-motion observation unless actually exercised. All pictures, disposable homes, logs and receipts go in `C:/Users/tprokopiev/.crew/tasks/agents-group-status-dots`, outside the checkout. Stop every started App/Core/server before reporting.
 
 ## Risks / Trade-offs
 
-- Four dots shorten long labels by up to 60 additional logical pixels relative to one dot → fixed metadata rails and truncation tests at narrow widths; never shrink or wrap the count/chevron.
-- Idle and Priority headers previously had no dot, and Blocked used an exclamation tile → explicitly documented uniform-dot compatibility choice for plan approval, without changing ordinary rows.
+- Three indicators shorten long labels by up to 40 additional logical pixels relative to one indicator → fixed metadata rails and truncation tests at narrow widths; never shrink or wrap the count/chevron.
+- Idle/Priority suppression and Blocked's tile must not regress → use the unchanged compact status-slot renderer and explicit preservation fixtures, as approved.
 - Descendant status inclusion must not double-count separately listed children or conflate remote addresses → set deduplication and exact-address existing tree/normalization, with nested/remote fixtures.
 - Synthetic render trees cannot prove native placement or pulse visibility → paired disposable-host screenshots and native bounds at both zooms after approval.
 - Legacy native fixture has stale isolation/folding assumptions → repair the proof setup, never production preferences or real sessions.
 
 ## Migration Plan
 
-No stored format or preferences change. Deliver canonical source and its tests/docs through normal customization packaging after approval. Rollback restores the prior customization revision; existing group and sub-agent disclosure choices remain readable. This planning PR contains no implementation and requires approval before those edits or native proof runs.
+No stored format or preferences change. Deliver canonical source and its tests/docs through normal customization packaging after approval. Rollback restores the prior customization revision; existing group and sub-agent disclosure choices remain readable. The coordinator approved implementation with Idle/Priority suppression and the existing Needs you tile preserved.
