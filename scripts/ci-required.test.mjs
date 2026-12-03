@@ -83,18 +83,32 @@ test('aggregate guard skips cancelled runs without hiding real dependency failur
   }
 });
 
-test('review label additions call only the separate advisory workflow', () => {
+test('review and check events call only the separate advisory workflow', () => {
   const workflow = readFileSync(new URL('../.github/workflows/review-labels.yml', import.meta.url), 'utf8');
   assert.equal(workflow.trim(), `# Copy to .github/workflows/review-labels.yml; keep delivery/test callers free of label events.
 name: Review labels
 
 on:
   pull_request_target:
-    types: [labeled]
+    types: [labeled, unlabeled, synchronize, edited, converted_to_draft, ready_for_review, reopened, closed]
+  pull_request_review:
+    types: [submitted, dismissed]
+  workflow_run:
+    # Use this repository's actual CI/delivery workflow names; NEVER include Review labels.
+    workflows: [CI, Delivery]
+    types: [requested, in_progress, completed]
+  check_run:
+    types: [created, completed, rerequested]
+  check_suite:
+    types: [completed, rerequested, requested]
+  status:
 
 permissions:
   contents: read
   pull-requests: read
+  actions: read
+  checks: read
+  statuses: read
 
 jobs:
   review-labels:
@@ -103,6 +117,13 @@ jobs:
       app_id: \${{ vars.DELIVERY_BOT_APP_ID }}
       app_private_key: \${{ secrets.DELIVERY_BOT_PRIVATE_KEY }}`);
   const delivery = readFileSync(new URL('../.github/workflows/delivery.yml', import.meta.url), 'utf8');
+  const ci = readFileSync(new URL('../.github/workflows/tests.yml', import.meta.url), 'utf8');
+  for (const caller of [delivery, ci]) {
+    assert.doesNotMatch(caller, /^  (?:pull_request_review|workflow_run|check_run|check_suite|status):/m);
+  }
+  for (const [caller, name] of [[ci, 'CI'], [delivery, 'Delivery']]) {
+    assert.match(caller, new RegExp(`^name: ${name}$`, 'm'), 'workflow_run names match actual producers');
+  }
   const types = delivery.match(/types: \[([^\]]+)\]/)?.[1].split(',').map(type => type.trim());
   assert.deepEqual(types, ['opened', 'synchronize', 'ready_for_review', 'converted_to_draft', 'reopened', 'edited', 'closed']);
 });
@@ -111,7 +132,7 @@ test('protection adds the advisory caller without changing required checks or ex
   const declarations = JSON.parse(readFileSync(new URL('../.github/protection.json', import.meta.url), 'utf8'));
   assert.deepEqual(declarations, [
     { kind: 'default-branch', checks: ['CI required'], mergeMethods: ['squash'], linearHistory: true },
-    { kind: 'workflow-events', workflows: ['.github/workflows/delivery.yml', '.github/workflows/review-labels.yml'], events: ['pull_request_target', 'workflow_dispatch'] },
+    { kind: 'workflow-events', workflows: ['.github/workflows/delivery.yml', '.github/workflows/review-labels.yml'], events: ['pull_request_target', 'workflow_dispatch', 'pull_request_review', 'workflow_run', 'check_run', 'check_suite', 'status'] },
   ]);
 });
 
