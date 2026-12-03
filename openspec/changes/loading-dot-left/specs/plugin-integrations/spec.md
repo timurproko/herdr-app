@@ -1,3 +1,17 @@
+## ADDED Requirements
+
+### Requirement: Canonical Git repository display casing
+Git SHALL display repository names with canonical casing from existing GitHub repo or PR responses, falling back to remote-URL casing before those facts are available. Open/Closed group headers, tooltips, held-source labels and other repository text SHALL share that display name. Case-insensitive grouping, caches, pins and read routing SHALL retain normalized identities. Display casing SHALL NOT trigger extra requests.
+
+#### Scenario: Mixed casing names one repository
+- **WHEN** remote URLs or task links use different casing for one repository and existing GitHub facts report its canonical name
+- **THEN** Git shows one repository group with that canonical casing in both Open and Closed, ordinary and coordinator views
+- **AND** case-only changes do not split caches, pins or groups or add reads
+
+#### Scenario: Display before canonical facts
+- **WHEN** a repository has a remote or PR URL but no canonical GitHub name yet
+- **THEN** displayed repository text retains the URL's casing, and a later existing response replaces it with canonical casing without changing its internal identity
+
 ## MODIFIED Requirements
 
 ### Requirement: Stable sidebar Loading text anchor
@@ -12,6 +26,7 @@ Shared sidebar loading rows SHALL align the leading status dot's left edge to th
 - **WHEN** Files or another shared sidebar consumer replaces its loading row with content
 - **THEN** the dot's left edge uses the first filename or content text column and the Loading label retains first-row vertical geometry and text size
 - **AND** dot diameter, gap, colour, pulse and vertical centring match Plugins Checking at 100% and 130% zoom
+- **AND** Files Loading matches its real 21px filename line box rather than preserving the old 19.5px Loading box; its loaded filename geometry stays unchanged
 
 ### Requirement: One complete-lifecycle Git loading animation
 Ordinary and coordinator Git SHALL show one loading animation at a time: a cold Loading dot matching Plugins Checking or a stationary full-width 1px accent line immediately below the header for warm work. The line SHALL ease from zero opacity, breathe from zero on a 2400ms ease-in-out cycle, and ease back to zero on completion. The cold dot SHALL retain a nonzero breathing minimum. Reduced motion SHALL stay static. Other loading lifecycles SHALL remain unchanged.

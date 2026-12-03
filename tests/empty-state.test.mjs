@@ -11,8 +11,8 @@ for(const title of ['No results','No results.','No results...','No results. ']){
 assert.equal(context.emptyState(theme,{title:'No folders.',icon:'folder.svg'}).kids[0].style.asset[0],'folder.svg');
 for(const file of ['features/picker/main.js','features/worktree/main.js','features/agents/main.js','features/settings/main.js','features/settings/plugins-ui.js','features/settings/folder-browser.js','features/settings/terminals-ui.js','features/new-menu/shell-switch.js','plugins/usage/mod/main.js'])assert.match(fs.readFileSync(new URL('../src/'+file,import.meta.url),'utf8'),/emptyState\(t/,file+' reuses the shared component');
 for(const file of ['plugins/files/mod/main.js','plugins/git/mod/main.js']){const source=fs.readFileSync(new URL('../src/'+file,import.meta.url),'utf8');assert.doesNotMatch(source,/emptyState\(t/,'Right sidebar status never gains the centered search illustration');if(file.startsWith('plugins/files/'))assert.match(source,/panelMessage\(t/,'Files retains panel-kit text and loading bulb');}
-// Git intentionally uses header-position feedback and a stationary breathing
-// line/dot instead of the Files loading bulb. Exercise its actual builders.
+// Git uses header-position feedback with the shared Checking dot and a separate
+// stationary warm breathing line. Exercise its actual builders.
 const h=await rowHarness();
 for(const zoom of [1,1.3])for(const error of [false,true]){
  const message=h.panel.bodyMessage(t,'feedback','Repository status',{error});
@@ -23,9 +23,10 @@ const loading=h.panel.loadingMessage(t,'loading'),line=h.panel.loadingLine(t);
 assert.equal(words(loading).join(' '),'Loading');assert.equal(nodes(loading).some(n=>n.attrs.asset),false,'Cold Git loading uses a dot, not a bulb/spinner');
 const dot=nodes(loading).find(n=>n.attrs.rounded_full&&n.attrs.size?.[0]===h.U.statusSize);
 assert.ok(dot,'Loading retains its real status dot');
-assert.equal(loading.kids[0].attrs.id[0],'loading-text','Loading text is first, with no leading activity slot');
-assert.ok(nodes(loading.kids.at(-1)).includes(dot),'The animated dot occupies the trailing wrapper');
-assert.equal(dot.attrs.loop[0],'opacity');assert.equal(line.attrs.h[0],1);assert.equal(line.attrs.left[0],0);assert.equal(line.attrs.right[0],0);assert.equal(line.kids[0].attrs.loop[1].period,dot.attrs.loop[1].period,'Stationary line and dot share a breathing cadence');assert.equal(line.kids[0].attrs.loop[1].to,0);assert.equal(dot.attrs.loop[1].from,0.25);
+assert.equal(loading.kids[0],dot,'The real status dot leads the label');
+assert.equal(loading.kids[1].attrs.id[0],'loading-text');assert.equal(loading.kids.length,2,'No trailing wrapper remains');
+assert.equal(loading.attrs.gap[0],4,'Plugins Checking gap');
+assert.equal(dot.attrs.loop[0],'opacity');assert.equal(line.attrs.h[0],1);assert.equal(line.attrs.left[0],0);assert.equal(line.attrs.right[0],0);assert.equal(line.kids[0].attrs.loop[1].period,2400,'Warm line keeps its own cadence');assert.equal(dot.attrs.loop[1].period,1100,'Cold dot matches Plugins Checking');assert.equal(line.kids[0].attrs.loop[1].to,0);assert.equal(dot.attrs.loop[1].from,0.25);assert.equal(dot.attrs.loop[1].to,1);
 {const view=context.emptyState(theme,{title:'Loading…',icon:'refresh.svg',loading:true}),[icon]=view.kids;assert.equal(icon.style.size[0],20,'The loading glyph looks the size of the search glyph');assert.equal(icon.style.m[0],2,'It keeps the 24px footprint');assert.equal(icon.style.spin[0],1000,'It turns while loading');
  assert.equal(context.emptyState(theme,{title:'x'}).kids[0].style.spin,undefined,'Ordinary empty states never spin');}
 console.log('PASS: reusable empty-state component, centered 24px icon/8px gap, muted regular 13px text, no trailing periods and shared list/panel consumers');

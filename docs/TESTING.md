@@ -74,19 +74,22 @@ at 130%. Paired frames and shutdown receipts stay outside the checkout.
 ## Stable sidebar Loading anchors
 
 `node --experimental-vm-modules tests/sidebar-loading-anchor.test.mjs` compares the real
-Git section-header label and shared loading label at two widths and both zooms. Text
-left edge, baseline-producing line box, font size and row height match. Git delegates
-to `panel-kit.panelMessage` while retaining its existing pulse/reduced-motion policy.
-The dot now occupies the shared trailing slot, never prefix space. The `empty-state`
-fixture locates that real dot inside its trailing wrapper and retains its opacity,
-cadence and stationary-line assertions; `fleet-git` checks the label independently of
-traversal whitespace while preserving all lifecycle and authority assertions.
+Git section-header label and shared loading row at two widths and both zooms. The
+leading dot's left edge equals the header text anchor; label baseline-producing line
+box, font size and row height match. Git delegates to `panel-kit.panelMessage`, using
+Plugins Checking's 7px dot, shared 4px gap and 1100ms opacity pulse (0.25 to 1).
+Reduced motion stays static; the separate warm line retains its 2400ms lifecycle.
+The `empty-state`, `fleet-git`, `git-rate-quiet` and `panel-kit` fixtures assert the
+real dot-before-label tree with no trailing slot, preserving lifecycle/authority checks.
 Files describes its unchanged 12px disclosure / 16px icon slots to that same component,
 not the unrelated 28px control slot. Its isolated loaded row retains x52 / width220 at
 280px panel width, with base-relative checks at two widths and both zooms; matching only
 the loading and loaded labels would miss a shared unwanted shift. After a build,
 `node --experimental-vm-modules tests/files-refresh-policy.test.mjs` additionally compares
-its production Loading label with the first filename at both zooms. Existing cold/warm
+its production Loading dot anchor with the first filename at both zooms, keeping
+label y/height and row-height assertions. An independent native 21px filename-line
+oracle catches PR 160's old fixed 19.5px Loading box; Files passes its row's line-height
+token to the generic builder, while Git passes its 19.5px header token. Existing cold/warm
 loading, bootstrap, transient-retention and mounted-row-budget tests remain unchanged.
 
 Native paired Git proof:
@@ -96,8 +99,17 @@ with the verified `HERDR_APP_BIN` used above; repeat at `1.3` and with
 header with real native mouse-bound observations; it asserts identical label x/y/height
 on the changed renderer. At 100%, the old label was 13 window units right and 2 lower;
 at 130%, 17 right and 2.5 lower. Changed label boxes match exactly at both zooms.
-Ordinary/coordinator lifecycle parity and Files geometry are covered separately by
-production-render tests. All runs stop their isolated App and Core in finally.
+That historical proof describes PR 160, before the dot-first correction.
+
+Current paired proof adds `--sidebar` (without `--alignment`) to the native command,
+at zoom 1 and 1.3, with `--baseline 7613d6a` for current-main comparison. It renders
+actual ordinary/coordinator Git, Files and Plugins Checking side by side, measuring
+native label/dot/row boxes through targeted mouse observations. Checking's content
+anchor excludes its production label padding. Dot x equals replacement text x;
+label y/height and row height equal the real loaded row. Files intentionally corrects
+its old native Loading y73/height19.5 to filename y72.5/height21 at 100%; loaded rows
+and Git vertical geometry remain unchanged. Screenshots/crops and coordinate receipts
+stay outside the checkout. All runs stop their isolated App and Core in finally.
 
 CI run `47066628841` exposed the same two failures on Windows and Ubuntu. Packaged
 `feedback.test.mjs`'s strict loader caught a real Feedback dependency-name regression;
@@ -107,7 +119,7 @@ build, run `node --experimental-vm-modules dist/scripts/feedback.test.mjs` and
 `dist/scripts/modal-layout.test.mjs`. `tests/git-rate-quiet.test.mjs` now uses the real
 panel kit instead of a partial mock requiring an explicit label: Loading is the shared
 component's default. Its rate/refusal/backoff, retained-content and recovery assertions
-remain, with additional real-label/trailing-dot checks. Run it with the same VM flag.
+remain, with additional real-label/leading-dot checks. Run it with the same VM flag.
 No assertion was relaxed to hide a product regression.
 
 ## Menu interaction states

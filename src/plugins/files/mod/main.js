@@ -34,6 +34,8 @@ const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", 
 const PER_FOLDER = 500, TOTAL = 5000;
 // The same prefix slots position real filenames and shared Loading text.
 const ROW_LEADING = [U.tinyIcon, U.icon];
+// Native filename line box; Loading stands in for this same first row.
+const ROW_LINE_HEIGHT = '21px';
 // Automatic re-reads skip anything read more recently than this.
 const FRESH_MS = 4000, REREAD_MS = 1000;
 const parentOf = path => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
@@ -565,7 +567,7 @@ export default class Files extends View {
     for (const entry of this.entries.get(prefix) ?? []) {
       if (out.length >= TOTAL) break;
       const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[`${this.root}/${path}`];
-      out.push(h_flex().id(`file-${path}`).h(U.row).flex_none().pl(8 + depth * 16).pr(8).gap(U.gap).items_center().rounded(U.radius).cursor_pointer().hover(s => s.bg(t.hover))
+      out.push(h_flex().id(`file-${path}`).h(U.row).line_height(ROW_LINE_HEIGHT).flex_none().pl(8 + depth * 16).pr(8).gap(U.gap).items_center().rounded(U.radius).cursor_pointer().hover(s => s.bg(t.hover))
         .tooltip(entry.name)
         .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.openFile(path))
         .on_mouse_down('right', (_e, cx) => { cx.stop_propagation(); this.showFileMenu(path, cx, entry.dir); })
@@ -602,7 +604,7 @@ export default class Files extends View {
           .child(panelPin(t,{id:'files-pin',enabled:this.headerHovered}))
           .child(headerTool(t,{id:'files-close',icon:'mods/custom-pane/close.svg',label:'Close file explorer',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}))))
       .when(!this.file, el => el.child(v_flex().id("files-tree").flex_1().min_h(0).gap(U.rowGap).overflow_y_scrollbar().p(4).children(this.rows("", 0, [], t))
-        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(panelMessage(t,'files-empty',{loading:!this.error&&Boolean(this.loading),leading:ROW_LEADING,fontSize:U.font,gutter:4,text:this.error||(this.loading?'Loading…':this.root?'No files':'No folder')})))
+        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(panelMessage(t,'files-empty',{loading:!this.error&&Boolean(this.loading),leading:ROW_LEADING,fontSize:U.font,lineHeight:ROW_LINE_HEIGHT,text:this.error||(this.loading?'Loading…':this.root?'No files':'No folder')})))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
       .when(Boolean(this.file), el => el.child(this.code ? this.previewEditor() : panelMessage(t,'files-file-loading',{loading:!this.fileError,text:this.fileError||'Loading…'})));
   }

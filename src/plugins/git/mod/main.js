@@ -49,6 +49,7 @@ const GIT_VIEWS_HEIGHT = 40;
 const NOTICE_FOOTER_MAX = 120;
 // The panel's 1px border plus this padding matches Spaces' 8px outer gutter.
 const LIST_INSET = 7;
+const REPOSITORY_LINE_HEIGHT = `${U.font*1.5}px`;
 // Halve the complete stage-to-row gap (row inset + old half-slot padding),
 // without moving the row's robot target or any shared header consumer.
 const STAGE_TRAILING_PADDING = (TRAILING.slot/2 - trailingInset(U.insetControl,LIST_INSET))/2;
@@ -1748,14 +1749,9 @@ export default class Changes extends View {
     });
   }
 
-  breathe(element) {
-    return element.opacity(0.35).when(!this.motionReduced,el=>el.loop('opacity',{from:0.25,to:0.65,period:BREATHE_MS,easing:'ease-in-out'}));
-  }
-
   loadingMessage(t,id,animated=true) {
-    const dot=div().size(U.statusSize).flex_none().rounded_full().bg(t.working);
-    return panelKit.panelMessage(t,id,{loading:true,gutter:LIST_INSET,
-      indicator:animated?this.breathe(dot):dot});
+    return panelKit.panelMessage(t,id,{loading:true,lineHeight:REPOSITORY_LINE_HEIGHT,animated:animated&&!this.motionReduced,
+      ...(animated&&this.motionReduced?{indicator:div().size(U.statusSize).flex_none().rounded_full().bg(t.working).opacity(0.35)}:{})});
   }
 
   syncLoadingLine(active,cx,cold=false) {
@@ -1870,7 +1866,7 @@ export default class Changes extends View {
     };
     // A non-shrinking invisible flex child measures the same text's natural width.
     // Its absolute clipped parent cannot reserve width or add a line to the header.
-    return div().id(id).flex_1().min_w(0).relative().overflow_hidden().line_height(`${U.font*1.5}px`)
+    return div().id(id).flex_1().min_w(0).relative().overflow_hidden().line_height(REPOSITORY_LINE_HEIGHT)
       .when(overflowing(),el=>el.tooltip(repo))
       .child(div().id(`${id}-available-${sizes.measurement}`).w_full().truncate().child(repo)
         .on_size_change((size,cx)=>measure('available',size,cx)))
