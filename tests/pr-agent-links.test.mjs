@@ -393,7 +393,7 @@ aggregate.entries.get(stagePr.key).link.targets=[{terminal:'builder'}];
 taskContext={...taskContext,stale:true};const staleChip=find(view.pullRow(colors,{...stagePr,stage:'review'}),'pr-stage-owner/repo#1200');assert.equal(staleChip.attrs.opacity[0],0.45);
 const beforeStaleHome=actions.length;aggregateChip.attrs.on_click[0]({},cx);assert.equal(actions.length,beforeStaleHome);
 taskContext=null;
-// Initial Build uses live role evidence, not GitHub label or review-history presence.
+// Initial work never creates a stage from live role or current-round evidence.
 let initialCases=0;
 for(const mode of ['ordinary','coordinator'])for(const state of ['open','draft'])for(const kind of ['ship','fix'])for(const matching of ['pr','branch']) {
  const number=1900+initialCases++,address=`initial-${number}`,url=`https://github.com/owner/repo/pull/${number}`;
@@ -405,29 +405,35 @@ for(const mode of ['ordinary','coordinator'])for(const state of ['open','draft']
  const context={scope:`initial-${number}`,tasks:[{id:'task',terminal:address}],links:[{url,terminal:address,task:'task'}]};
  taskContext=context;group.context=context;group.entries.set(raw.key,{pr:raw,link:{targets:[{terminal:address}]}});panel.pulls.open=[raw];
  const id=`pr-stage-${raw.key??number}`,render=()=>panel.pullRow(colors,raw),build=()=>find(render(),id);
+ const robot=()=>find(render(),`pr-agent-${raw.key??number}`);
  const reads=calls.length;
  for(const [round,caption]of [[undefined,'Build'],['0','Build'],['invalid','Build'],['1','Build'],['2','Build 2']]) {
   if(round===undefined)delete terminal.labels['crew.round'];else terminal.labels['crew.round']=round;
-  const row=render(),chip=find(row,id);assert.ok(chip);assert.equal(chip.kids[0].kids[0],caption);assert.equal(chip.attrs.tooltip,undefined);
-  assert.equal(find(row,`pr-agent-${raw.key??number}`),undefined);assert.equal(raw.stage,null);assert.deepEqual(raw.labels,[]);
+  const row=render();assert.equal(find(row,id),undefined,`No invented ${caption}`);
+  assert.ok(find(row,`pr-agent-${raw.key??number}`),'No-label rows retain the related-agent robot');assert.equal(raw.stage,null);assert.deepEqual(raw.labels,[]);
  }
  delete terminal.labels['crew.round'];
- const chip=build(),before=actions.length;chip.attrs.on_click[0]({},cx);assert.equal(actions.length,before+1);assert.equal(actions.at(-1)[1].terminal,address);
- chip.attrs.on_key_down[0]({key:'enter'},cx);assert.equal(actions.length,before+2,'Initial Build keeps keyboard focus action');
- const captured=build(),count=actions.length;
- const replace=row=>{panel.pulls.open=[row];group.entries.get(raw.key).pr=row;};
- replace({...raw,state:'closed'});captured.attrs.on_click[0]({},cx);assert.equal(actions.length,count,'Closed replacement rejects a captured inferred Build');
- replace({...raw,stage:'review'});captured.attrs.on_click[0]({},cx);assert.equal(actions.length,count,'Assigned Review supersedes inferred Build');replace(raw);
- terminal.labels['crew.kind']='review';captured.attrs.on_click[0]({},cx);assert.equal(actions.length,count);assert.equal(build(),undefined,'Reviewer is not guessed to be a builder');terminal.labels['crew.kind']=kind;
- terminal.labels['crew.pr']='https://github.com/another/repo/pull/'+number;captured.attrs.on_click[0]({},cx);assert.equal(actions.length,count);assert.equal(build(),undefined,'Exact contradictory identity beats branch');
- if(matching==='pr')terminal.labels['crew.pr']=url;else delete terminal.labels['crew.pr'];
- terminal.state='finished';assert.equal(build(),undefined);captured.attrs.on_click[0]({},cx);assert.equal(actions.length,count);terminal.state='live';
- if(mode==='coordinator') {
-  taskContext={...context,stale:true};assert.equal(build(),undefined);captured.attrs.on_click[0]({},cx);assert.equal(actions.length,count);
-  taskContext=context;group.entries.get(raw.key).link.targets=[{terminal:null,historical:true}];assert.equal(build(),undefined);captured.attrs.on_click[0]({},cx);assert.equal(actions.length,count);
-  group.entries.get(raw.key).link.targets=[{terminal:address}];
+ const button=robot(),before=actions.length;button.attrs.on_click[0]({},cx);assert.equal(actions.length,before+1);assert.equal(actions.at(-1)[1].terminal,address);
+ for(const review of ['approved','changes']){
+  raw.review=review;const row=render(),verdict=find(row,`pr-review-${raw.key??number}`),focuses=actions.length;
+  assert.equal(find(row,id),undefined,'Separate verdict navigation never invents a trailing stage');
+  verdict.attrs.on_key_down[0]({key:'enter'},cx);assert.equal(actions.length,focuses+1);assert.equal(actions.at(-1)[1].terminal,address);
  }
- assert.ok(build());assert.equal(calls.length,reads,'Presentation and activation add no reads');
+ delete raw.review;
+ const count=actions.length;
+ if(mode==='ordinary') {
+  terminal.labels['crew.pr']='https://github.com/another/repo/pull/'+number;
+  button.attrs.on_click[0]({},cx);assert.equal(actions.length,count,'Contradictory identity rejects captured robot focus');
+  if(matching==='pr')terminal.labels['crew.pr']=url;else delete terminal.labels['crew.pr'];
+  terminal.state='finished';assert.equal(robot(),undefined);button.attrs.on_click[0]({},cx);assert.equal(actions.length,count);terminal.state='live';
+ } else {
+  taskContext={...context,stale:true};assert.equal(robot(),undefined);button.attrs.on_click[0]({},cx);assert.equal(actions.length,count);
+  taskContext=context;group.entries.get(raw.key).link.targets=[{terminal:null,historical:true}];
+  assert.equal(build(),undefined,'Historical membership never invents Build');
+  taskContext={...context,links:[]};button.attrs.on_click[0]({},cx);assert.equal(actions.length,count,'Retired link rejects captured robot focus');
+  taskContext=context;group.entries.get(raw.key).link.targets=[{terminal:address}];
+ }
+ assert.equal(build(),undefined);assert.ok(robot());assert.equal(calls.length,reads,'Presentation and activation add no reads');
 }
 taskContext=null;
 // Scope retirement while the repository read is held must not start a footer read.
@@ -502,9 +508,8 @@ for(const mode of ['ordinary','coordinator'])for(const state of ['open','closed'
     const approved=find(panel.pullRow(colors,{...row,stage:'approved'},ghost),`${ghost?'swap-':''}pr-stage-${row.key??number}`);
     assert.equal(approved.kids[0].kids[0],'Approved');assert.equal(approved.attrs.tooltip,undefined);assert.equal(approved.attrs.opacity?.[0],model.related(row,'owner/repo',null,'build')?.availability==='live'?undefined:0.45);assert.equal(Boolean(approved.attrs.on_click),!ghost);
     const fallback=find(panel.pullRow(colors,{...row,stage:null},ghost),`${ghost?'swap-':''}pr-agent-${row.key??number}`);
-    const initialBuild=robot&&state==='open'&&role==='build';
-    assert.equal(Boolean(fallback),robot&&state==='open'&&!initialBuild);
-    if(initialBuild)assert.ok(find(panel.pullRow(colors,{...row,stage:null},ghost),`${ghost?'swap-':''}pr-stage-${row.key??number}`),'Unlabelled live builds use the bottom chip');
+    assert.equal(Boolean(fallback),robot&&state==='open');
+    assert.equal(find(panel.pullRow(colors,{...row,stage:null},ghost),`${ghost?'swap-':''}pr-stage-${row.key??number}`),undefined,'No-label rows never invent a bottom chip');
     if(fallback&&ghost)assert.equal(fallback.attrs.on_click,undefined);
   };
   model.refresh(cx,admit);await tick();const liveChip=chip();assert.equal(liveChip.attrs.opacity,undefined);nonAgentChecks(true);
@@ -578,7 +583,7 @@ for(const mode of ['ordinary','coordinator'])for(const role of ['build','review'
     find(source,'pulls-body').attrs.on_mouse_move[0]({bounds:{x:0,y:100*zoom,width:300*zoom,height:400*zoom}});
   }
   const timers=[],motionCx={...cx,timer:{after:(ms,fn)=>{const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}};
-  const isChip=control==='chip'||role==='build'&&state==='open';
+  const isChip=control==='chip';
   const sourceId=mode==='coordinator'?`owner/repo#${number}`:number,kind=isChip?'stage':'agent',button=find(source,`pr-${kind}-${sourceId}`),before=actions.length,offset=isChip?50:4;
   if(state==='closed'&&control==='robot') {
     assert.equal(button,undefined,'Closed PR has no live-agent fallback action');assert.equal(find(source,`pr-agent-slot-${sourceId}`),undefined);

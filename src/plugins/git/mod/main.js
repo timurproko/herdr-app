@@ -1070,17 +1070,16 @@ export default class Changes extends View {
   }
 
   stageDescriptor(pr,rowContext) {
-    // Initial ship/fix work has no managed GitHub label yet. Resolve the same
-    // build-owner action without writing an inferred stage into cached facts.
-    if(!pr.stage && !['open','draft'].includes(pr.state))return null;
-    const stage=pr.stage??'build';
+    // Only assigned managed labels create a displayed stage. Owner/round
+    // metadata may decorate that stage, never invent one for an unlabelled PR.
+    if(!pr.stage)return null;
+    const stage=pr.stage;
     const frame=rowContext?.frame??this.agentPresentation;
     const role=stage==='review'?'review':'build',repo=pr.repo??rowContext?.repository?.repo?.name??this.repo?.name,context=rowContext?.context??this.context;
     const scope=this.aggregate?.context?.scope;
     const target=role && pr.key?(pr.stage&&this.aggregate?.stagePresentation?this.aggregate.stagePresentation(pr,role,this.agentLinks,frame):this.aggregate?.stageTarget?.(pr,role,this.agentLinks,frame)):null;
     const agent=role?(pr.key?target?.agent:this.agentLinks?.related?.(pr,repo,location(frame).terminal,role,undefined,frame)):null;
     const available=agent?.availability==='live';
-    if(!pr.stage && (!available || !['ship','fix'].includes(agent?.crew?.kind)))return null;
     const round=role==='build'?agent?.crew?.round:null;
     const label=stageLabels({...pr,stage}).find(label=>label.stage);
     if(!label)return null;

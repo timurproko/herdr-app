@@ -27,7 +27,7 @@ const version=execFileSync(appBin,['--version'],{encoding:'utf8'}).trim();assert
 put('settings.json',{core:coreBin,telemetry:false,zoom,...(font?{ui_font:font}:{})});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
 put('shared.json',{layout:'StageProof','frame.welcomed':'skipped','custom.plugins':{git:{enabled:true},files:{enabled:false},usage:{enabled:false},crew:{enabled:false}}});
 put('layouts/StageProof.json',{id:'root',type:'row',theme:'Custom',titlebar:'system',children:[{id:'ordinary',type:'block',content:{mod:'custom-stage-ordinary'}},{id:'coordinator',type:'block',content:{mod:'custom-stage-coordinator'}}]});
-const colors=process.argv.includes('--colors');
+const colors=process.argv.includes('--colors'),noLabel=process.argv.includes('--no-label');
 const disposers=[];
 try {
 for(const mode of ['ordinary','coordinator']) {
@@ -46,13 +46,22 @@ for(const mode of ['ordinary','coordinator']) {
 import {setShared} from './native-host.js';
 export const mode=${JSON.stringify(mode)};
 export const place={cwd:'/fixture',on:null,terminal:'selection',space:'space',tab:'tab',app:'codex'};
-export const specs=${colors}?[
+export const specs=${noLabel}?[
+ {n:58,title:'Build · assigned ochre label',labels:['build'],color:'9a6700',kind:'ship'},
+ {n:161,title:'Approved · assigned lime label',labels:['approved'],color:'7a9a01',kind:'ship'},
+ {n:166,title:'fix(git): show stages only for managed labels',labels:[],kind:'ship',draft:true},
+ {n:167,title:'Review · assigned purple label',labels:['review'],color:'840479',kind:'review'},
+ {n:168,title:'Ready · assigned green label',labels:['ready'],color:'1a7f37',kind:'ship'},
+ {n:169,title:'Ordinary labels only · no stage',labels:['bug','enhancement'],color:'0969da',kind:'ship'},
+ {n:170,title:'No labels and no related agent',labels:[],kind:'ship',noAgent:true},
+ {n:171,title:'Assigned Build with invalid colour stays visible',labels:['build'],color:'invalid',kind:'ship'}
+]:${colors}?[
  {n:1,title:'Build · GitHub ochre 9a6700',labels:['build'],color:'9a6700',kind:'ship'},
  {n:2,title:'Review · GitHub purple 840479',labels:['review'],color:'840479',kind:'review'},
  {n:3,title:'Approved · synthetic lime a3be00',labels:['approved'],color:'a3be00',kind:'ship'},
  {n:4,title:'Ready · GitHub green 1a7f37',labels:['ready'],color:'1a7f37',kind:'ship'}
 ]:${process.argv.includes('--sizing')}?[
- {n:1,title:'Initial build with a deliberately very long pull-request title that must still truncate at the same right edge',labels:[],kind:'ship'},
+ {n:1,title:'Assigned build with a deliberately very long pull-request title that must still truncate at the same right edge',labels:['Build'],kind:'ship'},
  {n:2,title:'Build round two',labels:['Build'],kind:'ship',round:'2'},
  {n:3,title:'Build round ten',labels:['Rework'],kind:'fix',round:'10'},
  {n:4,title:'Build round ninety-nine',labels:['Build'],kind:'fix',round:'99'},
@@ -61,8 +70,8 @@ export const specs=${colors}?[
  {n:7,title:'Changes requested verdict',labels:[],kind:'ship',ended:true,verdict:'CHANGES_REQUESTED',state:'CLOSED'},
  {n:8,title:'Longest supported round keeps every button the same width',labels:['Build'],kind:'ship',round:'8888888888888888'}
 ]:[
- {n:1,title:'Initial build without a managed label',labels:[],kind:'ship'},
- {n:2,title:'Plan only, awaiting approval',labels:[],kind:'ship',draft:true},
+ {n:1,title:'Assigned initial Build',labels:['Build'],kind:'ship'},
+ {n:2,title:'Assigned Build on plan only, awaiting approval',labels:['Build'],kind:'ship',draft:true},
  {n:3,title:'Return from first review',labels:['Rework'],kind:'fix',round:'2'},
  {n:4,title:'Return from second review',labels:['Build'],kind:'fix',round:'3'},
  {n:5,title:'Reviewer stays on the base branch',labels:['🤖 Review'],kind:'review'},
@@ -70,11 +79,11 @@ export const specs=${colors}?[
  {n:7,title:'Ended build cannot navigate',labels:['Build'],kind:'ship',ended:true},
  {n:8,title:'Disconnected reviewer cannot navigate',labels:['Review'],kind:'review',remote:true}
 ];
-export const terminals=()=>specs.map(s=>({address:(s.remote?'offline/':'')+'worker-'+s.n,state:s.ended?'finished':'live',cwd:'/fixture',labels:{'crew.kind':s.kind,'crew.pr':'https://github.com/fixture/repo/pull/'+s.n,...(s.round?{'crew.round':s.round}:{}),'crew.finding':'Synthetic finding'}}));
+export const terminals=()=>specs.filter(s=>!s.noAgent).map(s=>({address:(s.remote?'offline/':'')+'worker-'+s.n,state:s.ended?'finished':'live',cwd:'/fixture',labels:{'crew.kind':s.kind,'crew.pr':'https://github.com/fixture/repo/pull/'+s.n,...(s.round?{'crew.round':s.round}:{}),'crew.finding':'Synthetic finding'}}));
 export const agents=()=>terminals().map(t=>({address:t.address,space:'space',tab:t.address,app:'codex',title:'Synthetic '+t.address}));
 export const panes=()=>terminals().map(t=>({terminal:t.address,pane:t.address,tab:t.address,branch:'main',cwd:'/fixture'}));
 export const spaces=()=>[{id:'space',tabs:terminals().map(t=>({id:t.address}))}];
-export const context={scope:'synthetic-home',tasks:terminals().map(t=>({id:t.address,terminal:t.address})),links:terminals().map((t,i)=>({url:t.labels['crew.pr'],terminal:t.address,task:t.address}))};
+export const context={scope:'synthetic-home',tasks:terminals().map(t=>({id:t.address,terminal:t.address})),links:specs.map(s=>({url:'https://github.com/fixture/repo/pull/'+s.n,terminal:s.noAgent?null:(s.remote?'offline/':'')+'worker-'+s.n,task:(s.remote?'offline/':'')+'worker-'+s.n}))};
 export const run=(command,args)=>{if(command!=='agent.focus')throw Error('No live action permitted');setShared('fixture.stage.click.'+mode,{command,args,at:Date.now()});};
 export const forbidden=()=>{throw Error('No transport permitted in native row proof');};
 `);
@@ -86,7 +95,7 @@ export default class Fixture extends Changes {
  init(p,cx){this.resetRepository();this.repo={name:'fixture/repo'};this.root='/fixture';this.context=mode==='coordinator'?'tasks:synthetic-home':JSON.stringify([place.cwd,place.on]);this.view='open';this.foldedRepositories=new Set();this.agentLinks=new AgentLinks();this.aggregate=new AggregatePulls({shown:()=>true});this.aggregate.context=context;this.rows=specs.map(s=>{const pr=pullRow({number:s.n,title:s.title,url:'https://github.com/fixture/repo/pull/'+s.n,state:s.state??'OPEN',reviewDecision:s.verdict,isDraft:s.draft,labels:s.labels.map(name=>({name,color:s.color??'840479'})),createdAt:'2026-11-26T10:00:00Z',author:{login:'fixture'},body:'- [x] Synthetic proof',statusCheckRollup:[]});pr.checks={state:'pending',label:'2/3'};return mode==='coordinator'?{...pr,key:'fixture/repo#'+s.n,repo:'fixture/repo'}:pr;});
  this.mixedRows=this.rows.filter(pr=>pr.number===5).map(pr=>({...pr,labels:[...pr.labels,...Array.from({length:5},(_,i)=>({name:'Other '+i+' with a long label name',color:'#123456'}))]}));
  for(const pr of this.rows)this.aggregate.entries.set(pr.key,{pr,link:{targets:[{terminal:'worker-'+pr.number}]}});
- this.pulls.open=this.rows;this.pulls.closed=[];cx.timer.every(100,cx=>cx.spawn(async view=>{const phase=await readTextFile(${JSON.stringify(control)});if(this.phase!==phase){this.phase=phase;this.agentPull=phase==='pinned'?1:null;this.visibleRows=phase==='mixed'?this.mixedRows:phase==='unavailable'?this.rows.slice(-2):phase==='recoloured'?this.rows.map(pr=>pr.number===2?{...pr,labels:pr.labels.map(label=>({...label,color:'#0969da'}))}:pr):this.rows;this.pulls.open=this.visibleRows;view.notify();}setShared('fixture.stage.'+mode,{phase:this.phase,rows:this.rows.length,zoom:${zoom},font:settings().ui_font_family});}));}
+ this.pulls.open=this.rows;this.pulls.closed=[];cx.timer.every(100,cx=>cx.spawn(async view=>{const phase=await readTextFile(${JSON.stringify(control)});if(this.phase!==phase){this.phase=phase;this.agentPull=phase==='pinned'?${noLabel?166:1}:null;this.visibleRows=phase==='labelled'?this.rows.map(pr=>{if(pr.number!==166)return pr;const facts=pullRow({number:pr.number,state:'OPEN',labels:[{name:'build',color:'9a6700'}]});return {...pr,stage:facts.stage,labels:facts.labels};}):phase==='mixed'?this.mixedRows:phase==='unavailable'?this.rows.slice(-2):phase==='recoloured'?this.rows.map(pr=>pr.number===2?{...pr,labels:pr.labels.map(label=>({...label,color:'#0969da'}))}:pr):this.rows;this.pulls.open=this.visibleRows;view.notify();}setShared('fixture.stage.'+mode,{phase:this.phase,rows:this.rows.length,stages:(this.visibleRows??this.rows).map(pr=>({number:pr.number,stage:this.stageDescriptor(pr)?.label.name??null})),zoom:${zoom},font:settings().ui_font_family});}));}
  shown(){return true;}
  labelPill(t,label,id){return super.labelPill(t,label,id).on_mouse_move(()=>setShared('fixture.labels.hover.'+mode,label.name));}
  stageChip(t,pr,...args){const node=super.stageChip(t,pr,...args);return node?.on_size_change(size=>setShared('fixture.box.'+mode+'.'+pr.number,{...size,caption:this.stageDescriptor(pr)?.label.name})).on_mouse_move(event=>setShared('fixture.stage.hover.'+mode,{number:pr.number,bounds:event.bounds}));}
@@ -97,11 +106,11 @@ export default class Fixture extends Changes {
 }
 const app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000}),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const log=fs.openSync(path.join(root,'app.log'),'w'),child=spawn(appBin,[],{env,stdio:['ignore',log,log]});
-const receipt={home,version,zoom,font,baseline,colors,inputs:colors?{build:'9a6700',review:'840479',approved:'a3be00 (synthetic lime)',ready:'1a7f37',recolouredReview:'0969da'}:null,pid:child.pid,archiveSha256,executableSha256:digest(archived),synthetic:true,frames:[]};
+const receipt={home,version,zoom,font,baseline,colors,noLabel,inputs:colors?{build:'9a6700',review:'840479',approved:'a3be00 (synthetic lime)',ready:'1a7f37',recolouredReview:'0969da'}:null,pid:child.pid,archiveSha256,executableSha256:digest(archived),synthetic:true,frames:[]};
 const snapshot=()=>{try{return JSON.parse(fs.readFileSync(path.join(home,'shared.json')));}catch{return {};}};
 try {
  for(let n=0;n<100;n++){await sleep(200);assert.equal(child.exitCode,null);if(snapshot()['fixture.stage.coordinator'])break;}
- for(const phase of (colors?['ordinary','pinned','recoloured']:['ordinary','pinned','unavailable','mixed'])){fs.writeFileSync(control,phase);await sleep(750);const file=path.join(root,phase+'.png');app(['shot',file]);receipt.frames.push(file);}
+ for(const phase of (noLabel?['ordinary','pinned','labelled','unavailable']:colors?['ordinary','pinned','recoloured']:['ordinary','pinned','unavailable','mixed'])){fs.writeFileSync(control,phase);await sleep(750);const file=path.join(root,phase+'.png');app(['shot',file]);receipt.frames.push(file);(receipt.presentations??=[]).push({phase,ordinary:snapshot()['fixture.stage.ordinary'],coordinator:snapshot()['fixture.stage.coordinator']});}
  if(process.argv.includes('--pointer')) {
   // Only this PID's disposable window; confirm the actual stage hit before clicking.
   const pointer=path.join(root,'pointer.ps1');
@@ -134,6 +143,15 @@ try {
  if(font)assert.equal(receipt.geometry['fixture.stage.ordinary'].font,font,'Requested interface font is effective, not merely a fixture label');
  receipt.status=JSON.parse(app(['status']));assert.deepEqual(receipt.status.errors,[]);
  assert.doesNotMatch(fs.readFileSync(path.join(root,'app.log'),'utf8'),/render failed|previous render did not complete|FIXTURE_RENDER_ERROR|child\(value\) expects/);
+ if(noLabel)for(const frame of receipt.presentations)for(const mode of ['ordinary','coordinator']){
+  const stage=n=>frame[mode].stages.find(row=>row.number===n)?.stage;
+  if(frame.phase!=='unavailable'){
+   assert.equal(stage(166),baseline||frame.phase==='labelled'?'Build':null,'Only the baseline invents Build before a real label arrives');
+   assert.equal(stage(169),baseline?'Build':null,'Ordinary-only labels do not imply a stage');
+  }
+  assert.equal(stage(170),null,'No label or agent invents no stage');
+  assert.equal(stage(171),'Build','An invalid managed colour never hides its assigned stage');
+ }
  if(colors&&!baseline)for(const mode of ['ordinary','coordinator']){
   const box=n=>receipt.geometry['fixture.box.'+mode+'.'+n];
   for(const n of [1,2,3,4]){assert.ok(Math.abs(box(n).height-18*zoom)<=1);assert.ok(Math.abs(box(n).width-box(1).width)<=1);}
