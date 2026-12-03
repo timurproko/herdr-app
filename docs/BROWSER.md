@@ -101,22 +101,47 @@ owned page's CSS viewport and pixel scale, not app zoom. Quality never changes
 that CSS layout or pointer mapping. Native tests cover 75/100/125/150% page zoom,
 all four qualities and cross-site iframe clicks at 100%/130% app zoom, OS DPI 2.
 
-| Quality | Capture resolution relative to display scale | JPEG quality |
-| --- | ---: | ---: |
-| Low | 0.5 | 60 |
-| Medium | 0.75 | 80 |
-| High (initial default) | 1 | 90 |
-| Max | 1 | 100 |
+| Quality | Physical target | Encoding |
+| --- | --- | --- |
+| Low | 0.5x | JPEG60 |
+| Medium (new default) | 1x, the old Max contract | JPEG100, still 4:2:0 |
+| High | Native physical pixels | Lossless PNG |
+| Max | High-size stream; up to 2x after 150 ms quiet | Lossless PNG |
 
-Windows uses a read-only system-DPI query at worker startup; other platforms or a
-refused query conservatively use 2x. Capture is capped at 4096 pixels per axis and
-8 MiB base64 per frame. Per-monitor DPI moves are not automatically detected;
-restart the Browser companion to recheck system DPI. These bounds can limit the
-largest display's native resolution. Original quarter-intrinsic SVG rasterization
-is removed: intrinsic dimensions now use the JPEG's actual pixel dimensions.
+Windows matches the captured GUI `window.bounds()` to an unambiguous `herdr-app`
+HWND using DWM visible bounds and GetDpiForWindow. The existing safety callback
+coalesces reads when that rectangle changes; another window's DPI cannot overwrite
+this tab. Ambiguous/refused queries retain the last known or startup scale and the
+menu says **DPI unverified**. Other platforms retain the conservative startup 2x.
+Native mixed-DPI moves and physical 125/150% monitors were unavailable on the test
+machine and remain unverified, not silently equated with emulation.
+
+DSF alone does not resize Chromium's screencast. The service uses a supported
+emulated view transform and separately sized surface, then maps CSS pointer
+coordinates into that widget; cursor queries stay in CSS coordinates. Actual
+encoded dimensions and physical display rectangles travel with every frame.
+A native PNG is not fitted to a fractional-size pane a second time; spare
+subpixel edges remain margins. No native renderer/filter changes are required.
+
+Max keeps its bounded larger rendering surface stable even while publishing
+ordinary-size frames. Quiet refinement only changes screencast capture caps;
+it never calls screenshot readback or changes hit-test geometry during input.
+New input/content restores the ordinary caps, with one control flight and one
+latest desired mode. Static pages have no repeating refinement loop. The larger
+rendering surface is a real GPU cost even before an idle refinement is published.
+
+Capture axes are capped at 4096 and base64 at 8 MiB (decoded raster at most
+4096×4096, 64 MiB RGBA); existing file/layer bounds remain. The Max menu reports
+its effective cap, e.g. **1.60x cap** for a 2560-pixel-wide physical pane.
+At full 2x, native fine-line coverage improved in the owned fixture; this is not
+a promise that supersampling makes hinted small text sharper. High matched the
+ordinary headed browser's black/colored text exactly in aligned lossless crops.
+At a fractional 1.6x cap, Max's fine-line error was slightly worse than High;
+choose High for native text and avoid assuming that the Max label wins every
+image. Original quarter-intrinsic SVG rasterization remains removed.
 
 Per-tab choices and the last explicitly selected Quality are stored under
-`custom.browser.display`, version 1, in the Browser mod's localStorage
+`custom.browser.display`, version 2, in the Browser mod's localStorage
 (`<appHome>/data/custom-browser/store.json` or a native props-hashed
 `store-<hash>.json`). The canonical bounded revisioned client-local record in
 `shared('custom.browser.display')` carries choices across those per-props Storage
@@ -124,7 +149,11 @@ namespaces and older context snapshots. Both contain only a
 maximum of 256 pane IDs, Zoom/Quality and the remembered Quality default, never
 URLs/history/tokens; neither key is a portable preference. Restored tabs retain
 their own choices; new tabs start at 100% page Zoom with the remembered Quality.
-Unsupported stored versions are not overwritten.
+The authoritative local/live revision is chosen before one-time migration: old
+Low stays Low; old Medium, High and Max become Medium, preserving page Zoom and
+an explicitly selected Show FPS. Thus old Max does not opt into supersampling.
+New installs use Medium, with FPS hidden. Old Medium increases from 0.75x/JPEG80;
+old High changes JPEG90 to 100. Unknown versions/fields are refused, not overwritten.
 
 ## Page geometry
 
@@ -142,6 +171,30 @@ scale error are corrected; page capture fidelity is a separate concern.
 The small `fps` label is **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. The readout does not prove decode or presentation. Routine blanking was caused by writing frames into the watched mod tree; that cause is fixed by the private data cache described below. A native tab-restoration frame can still be blank, and a popup can hold the last image while publication continues.
 
 One `FRAME_INTERVAL_MS` constant in `src/services/browser/config.cjs` started at upstream's 250 ms. The shipped value is **50 ms**: an unpaced priority-ACK stream outran native image loading, whereas paced publication preserved coherent animation. Consumer acknowledgements and one latest pending frame still bound work. Each connection owns one page and accepts no unbounded frame/event backlog. The original release used three image layers and quarter-size intrinsic SVGs; that intrinsic downsampling is no longer used. The following table describes that prior release, not the new capture tiers.
+
+### Browser round 2 quality baseline (before responsiveness work)
+
+Windows 200%, 130% app zoom, 100% page Zoom, Edge 158, unchanged 50 ms pacing:
+Low/Medium/High/Max showed about **15.8/15.7/15.6/15.6 coherent updates/s** on the
+animation counter, all zero blank/backward samples. Median frame bytes were
+37.5/285.3/160.1/210.6 KB. The native source rates were about 30/s; those are not
+visible FPS. A loaded Wikipedia JavaScript article with matched hover/wheel
+cadence showed 5.4/3.8/3.8/3.8 pixel changes/s and 6.6/4.8/6.2/6.1 publications/s.
+UI mouse RPC p50/p95 were 78/156, 63/141, 63/126 and 63/140 ms respectively;
+these are acknowledgements, **not input-to-visible latency**. PNG can be smaller
+than JPEG100 on text but is not guaranteed cheaper on photographs.
+
+Native 100/130% app-zoom matrices each passed 16 Quality/page-Zoom combinations,
+80 grid clicks and 16 cross-site iframe toggles; the 130% worst coordinate error
+was 0.334 CSS pixels. Lossless host crops used only the foreground owned window;
+ordinary headed reference browsers had new disposable profiles and were stopped.
+A 1600-pixel physical pane produced 3200-pixel Max frames. Against 32×32-sampled
+ideal coverage for the fixture's half-CSS-pixel diagonal lines, full 2x reduced
+absolute coverage error from 206.77 to 65.19; a 2560-pixel pane's capped 1.6x
+instead scored 215.66. Black/colored text at High was pixel-identical to the
+matched ordinary browser crop. Max changes hinting/coverage and is not universally
+sharper. Only actual Windows 200% was available; physical 125/150% and mixed-DPI
+moves are not established by these trials.
 
 ### Historical pre-polish measurements
 

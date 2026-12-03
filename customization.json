@@ -104,6 +104,7 @@
     "lib/browser/frames.cjs": "src/services/browser/frames.cjs",
     "lib/browser/config.cjs": "src/services/browser/config.cjs",
     "lib/browser/capture.cjs": "src/services/browser/capture.cjs",
+    "lib/browser/monitor.cjs": "src/services/browser/monitor.cjs",
     "lib/private-actions/bridge.cjs": "src/services/private-actions/bridge.cjs",
     "lib/private-actions/trello-transport.cjs": "src/services/private-actions/trello-transport.cjs",
     "lib/private-actions/trello-controller.cjs": "src/services/private-actions/trello-controller.cjs",

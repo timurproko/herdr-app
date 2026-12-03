@@ -36,10 +36,11 @@ export default class Browser extends View {
     this.address.set_value(this.url==='about:blank'?'':this.url);
     this.address.on('submit',(_e,cx)=>this.go(this.address.value(),cx));
     if(checking()){this.state='blank';return;}
+    this.preferences.upgrade();this.display=this.preferences.get('');
     syncMotionPreference(this,cx,{explicit:settings()?.reduced_motion??settings()?.reducedMotion,shown:()=>win()?.visible!==false,closed:()=>this.closed,platform:win()?.platform,exec:(command,args,options)=>exec(command,args,{...options,on:null})});
     cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});
       // This existing timer owns disable/focus safety, never a hidden FPS poll.
-      if(this.ws&&this.state==='ready'){if(Date.now()>=(this.titleRenewAt??0))this.publishTitle();this.readTitle();}
+      if(this.ws&&this.state==='ready'){this.syncDisplay();if(Date.now()>=(this.titleRenewAt??0))this.publishTitle();this.readTitle();}
       if(this.preferences.showFps()){const label=this.fps.value().toFixed(1);if(label!==this.fpsLabel){this.fpsLabel=label;cx.notify();}}});
     this.start(cx);
   }
@@ -47,7 +48,7 @@ export default class Browser extends View {
   start(cx) {
     if(!pluginIsEnabled('browser')||this.starting)return;
     this.pluginGeneration=shared('custom.browser.generation');
-    this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;this.pageLoading=false;this.loadEpoch=0;
+    this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
     this.titleStore.remove(this.pane,this.titleToken);
     const gen=++this.gen;this.titleToken=`${gen}-${Date.now()}-${Math.random()}`;this.documentTitle='';this.fps.reset();cx.notify();
     const deadline={gen};this.startDeadline=deadline;
@@ -81,7 +82,7 @@ export default class Browser extends View {
         const result=await this.send('acquire',{pane:this.pane,url:initial});
         if(!this.current(gen))return;
         this.state='ready';if((result.loadEpoch??0)>=(this.loadEpoch??0)){this.loadEpoch=result.loadEpoch??0;this.pageLoading=Boolean(result.loading);}this.documentTitle=cleanTitle(result.title);this.setUrl(result.url);if(result.frame)this.present(result.frame,cx);
-        await this.resize();this.history(cx);
+        await this.syncDisplay(false);await this.resize();this.history(cx);
         if(this.url==='about:blank')this.address.focus();this.publishTitle();this.readTitle(true);
       } catch(error) {
         if(this.current(gen)){this.state='error';this.error=error.message==='Only HTTP and HTTPS addresses are supported.'?error.message:'Local browser unavailable. Check Requirements, then submit an address to retry.';await this.disconnect();}
@@ -96,7 +97,7 @@ export default class Browser extends View {
     // Ack bypasses input FIFO; the authenticated service has a matching one-flight
     // control lane. Slow input cannot hold frame publication hostage.
     const release=releaseSlot&&op==='mouse'&&args.type==='mouseReleased';
-    if((release&&(releaseSlot!==this.pressReleaseToken||releaseSlot.used||(this.releaseQueued??0)>=32))||(!release&&this.queued>=32&&!['frameAck','title'].includes(op)))return Promise.reject(Error('Browser is busy'));
+    if((release&&(releaseSlot!==this.pressReleaseToken||releaseSlot.used||(this.releaseQueued??0)>=32))||(!release&&this.queued>=32&&!['frameAck','title','display'].includes(op)))return Promise.reject(Error('Browser is busy'));
     if(release){releaseSlot.used=true;this.releaseQueued=(this.releaseQueued??0)+1;}
     this.queued++;
     const gen=this.gen;
@@ -109,7 +110,7 @@ export default class Browser extends View {
         ws.write(JSON.stringify({id,op,args})).catch(()=>{const p=this.pending.get(id);if(p){p.timer.cancel();this.pending.delete(id);reject(Error('Browser disconnected'));}});
       });
     };
-    const control=['frameAck','title'].includes(op),job=control?dispatch():this.queue.catch(()=>{}).then(dispatch),settled=job.finally(()=>{this.queued--;if(release)this.releaseQueued--;});
+    const control=['frameAck','title','display'].includes(op),job=control?dispatch():this.queue.catch(()=>{}).then(dispatch),settled=job.finally(()=>{this.queued--;if(release)this.releaseQueued--;});
     if(!control)this.queue=settled;settled.catch(()=>{});return job;
   }
   action(op,args={},cx=this.cx) {
@@ -124,7 +125,7 @@ export default class Browser extends View {
     if(message.error)this.error=message.error;this.publishTitle();if(!this.pageLoading)this.readTitle(true);cx.notify();
   }
   readTitle(force=false){
-    if(this.titleFlight||!this.ws||!this.current()||this.state!=='ready'||this.pageLoading||this.url==='about:blank'||(!force&&Date.now()<(this.titleAt??0)+1000))return;
+    if(this.titleFlight||this.displayFlight||!this.ws||!this.current()||this.state!=='ready'||this.pageLoading||this.url==='about:blank'||(!force&&Date.now()<(this.titleAt??0)+1000))return;
     const gen=this.gen,ws=this.ws,epoch=this.loadEpoch??0;this.titleAt=Date.now();
     const flight=this.titleFlight={};
     this.send('title').then(result=>{if(this.current(gen)&&this.ws===ws&&epoch===(this.loadEpoch??0)&&result.epoch===epoch){this.documentTitle=cleanTitle(result.title);this.publishTitle();}}).catch(()=>{}).finally(()=>{if(this.titleFlight===flight)this.titleFlight=null;});
@@ -200,10 +201,18 @@ export default class Browser extends View {
   size() {return this.pageSize ?? null;}
   scale() {return settings()?.zoom > 0 ? settings().zoom : 1;}
   box() {return fit(this.size(),this.frame);}
+  async syncDisplay(resize=true){
+    if(this.displayFlight||!this.ws||!this.current())return;
+    let bounds;try{const b=globalThis.window.bounds();bounds={x:b.x,y:b.y,width:b.width,height:b.height};}catch{return;}
+    const key=JSON.stringify(bounds);if(key===this.displayKey)return;
+    const gen=this.gen,ws=this.ws,flight={};this.displayFlight=flight;
+    try{const info=await this.send('display',{bounds});if(this.current(gen)&&this.ws===ws){this.displayKey=key;this.monitorInfo=info;if(resize)await this.resize();}}
+    catch{}finally{if(this.displayFlight===flight)this.displayFlight=null;}
+  }
   async resize() {
     const size=this.size();if(!size||!this.ws)return;
-    const width=Math.max(1,Math.min(4096,Math.round(size.width))),height=Math.max(1,Math.min(4096,Math.round(size.height)));
-    const key=`${this.gen}:${width}:${height}:${this.display.zoom}:${this.display.quality}`;if(key===this.sized)return;this.sized=key;
+    const width=Math.max(1,Math.min(4096,size.width)),height=Math.max(1,Math.min(4096,size.height));
+    const key=`${this.gen}:${width}:${height}:${this.display.zoom}:${this.display.quality}:${JSON.stringify(this.monitorInfo??null)}`;if(key===this.sized)return;this.sized=key;
     // Finish the accepted gesture in FIFO order before changing its geometry.
     if(this.pressed)await this.release(this.pressed,{});else if(this.releaseFlight)await this.releaseFlight;
     if(key!==this.sized||!this.current())return;
@@ -223,12 +232,12 @@ export default class Browser extends View {
   }
   displayMenu(t) {
     const pane=this.pane,gen=this.gen,step=(by,cx)=>{const at=ZOOMS.indexOf(this.display.zoom),zoom=ZOOMS[at+by];if(zoom){this.changeDisplay({zoom},cx,pane,gen);this.menuFocus.focus();}};
-    const rows=[...QUALITY.map(quality=>({id:quality,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality,available:this.state==='ready'})),{id:'show-fps',label:'Show FPS',selected:this.preferences.showFps()},{id:'external',label:'Open in system browser',available:Boolean(externalUrl(this.url))}];
+    const rows=[...QUALITY.map(quality=>({id:quality,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality,hint:quality==='max'&&this.capture?.effectiveScale*this.capture?.refinementScale<2?`${(this.capture.effectiveScale*this.capture.refinementScale).toFixed(2)}x cap`:['high','max'].includes(quality)&&this.capture?.monitor?.exact===false?'DPI unverified':null,available:this.state==='ready'})),{id:'show-fps',label:'Show FPS',selected:this.preferences.showFps()},{id:'external',label:'Open in system browser',available:Boolean(externalUrl(this.url))}];
     return optionsPopover(t,{id:'browser-options',triggerId:'browser-more',label:'Browser options',focus:this.menuFocus,triggerFocus:this.menuTriggerFocus,state:this,
       key:`${pane}:${gen}`,currentKey:()=>`${this.pane}:${this.gen}`,canOpen:()=>this.current(gen),capture:()=>{this.menuFocus.focus();return {url:this.url};},rows,zoom:this.scale(),menuHeight:290,
       onChoose:(item,cx,opening)=>{if(item.id==='external')this.openExternal(cx,opening.url,pane,gen);else if(item.id==='show-fps'){this.preferences.setShowFps(!item.selected);this.fpsLabel=null;cx.notify();}else this.changeDisplay({quality:item.id},cx,pane,gen);},
       renderContent:o=>menuSurface(t,v_flex()).id(o.id).w(280).p(4).gap(2).track_focus(o.focus).key_context('CustomBrowserDisplay').on_action('custom-browser.options.choose',(_e,cx)=>o.onKeyDown({key:'enter'},cx)).on_key_down((e,cx)=>this.menuKey(e,cx,o,step,rows)).child(menuHeading(t,'Zoom')).child(zoomRow(t,{id:'browser-zoom',minusIcon:'mods/custom-browser/minus.svg',plusIcon:'mods/custom-workspace-chrome/plus.svg',value:`${Math.round(this.display.zoom*100)}%`,minus:this.state==='ready'&&this.display.zoom>ZOOMS[0],plus:this.state==='ready'&&this.display.zoom<ZOOMS.at(-1),onMinus:cx=>step(-1,cx),onPlus:cx=>step(1,cx)}))
-        .child(menuHeading(t,'Quality')).children(rows.map((item,at)=>menuRow(t,{id:item.id==='external'?'browser-open-external':item.id==='show-fps'?'browser-show-fps':`browser-quality-${item.id}`,label:item.label,enabled:item.available!==false,highlighted:o.index===at,onHover:(over,cx)=>{if(over)o.onHover(at,cx);},
+        .child(menuHeading(t,'Quality')).children(rows.map((item,at)=>menuRow(t,{id:item.id==='external'?'browser-open-external':item.id==='show-fps'?'browser-show-fps':`browser-quality-${item.id}`,label:item.label,hint:item.hint,enabled:item.available!==false,highlighted:o.index===at,onHover:(over,cx)=>{if(over)o.onHover(at,cx);},
           trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon):null,onClick:(_e,cx)=>o.onChoose(item,cx)})))
     });
   }

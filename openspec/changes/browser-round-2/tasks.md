@@ -21,11 +21,11 @@ Approved for all nine outcomes and the flagged defaults/migrations. The coordina
 
 ## 4. Physical-pixel Quality tiers and safe migration
 
-- [ ] 4.1 Add bounded current-host-monitor/DPI resolution using supported host bounds and an unambiguous Windows query, coalesced on existing lifecycle changes; tests and disposable mixed-DPI proof cover moves, multiple windows, ambiguous mapping and generation-safe input.
-- [ ] 4.2 Implement Low 0.5x/JPEG60, Medium old-Max-equivalent 1x/JPEG100 and native lossless High; parse actual encoded dimensions and prove geometry, format, 4096-axis, 8 MiB and decoded-memory bounds in targeted tests.
-- [ ] 4.3 Add one bounded epoch-guarded 2x-physical PNG Max idle refinement without changing CSS layout or blocking input; tests cover renewed motion/navigation/resize, caps and absence of idle screenshot loops, and matched native crops must establish a real High-to-Max improvement.
-- [ ] 4.4 Migrate authoritative v1 per-tab/remembered choices to v2 once, Max-to-Medium, Low-to-Low and Medium/High-to-Medium, preserving Zoom and unsupported schemas; focused persistence tests cover revisions, stale contexts, missing records and unchanged profile data.
-- [ ] 4.5 Document the default/migration cost changes, caps and effective scale; deliver native small-text crops against a real browser at available OS/app scales and per-tier byte/capture/published/visible rates and latency, explicitly labeling unavailable scales and filtering evidence.
+- [x] 4.1 Add bounded current-host-monitor/DPI resolution using supported host bounds and an unambiguous Windows query, coalesced on existing lifecycle changes; tests cover independent windows/moves, ambiguous mapping and generation-safe input. Native proof covers available Windows 200%; physical 125/150% and mixed-DPI moves were unavailable and remain unverified.
+- [x] 4.2 Implement Low 0.5x/JPEG60, Medium old-Max-equivalent 1x/JPEG100 and native lossless High; parse actual encoded dimensions and prove geometry, format, 4096-axis, 8 MiB and decoded-memory bounds in targeted tests.
+- [x] 4.3 Add bounded generation-guarded up-to-2x-physical PNG Max idle refinement using a stable larger view and capture-cap changes, without screenshot readback, CSS-layout changes or blocking input; cover renewed input/navigation/resize, late refinement, caps and no idle restart loop. Native full-2x fine-line coverage improves; document softer hinting and the fractional-cap limitation.
+- [x] 4.4 Migrate authoritative v1 per-tab/remembered choices to v2 once, Max-to-Medium, Low-to-Low and Medium/High-to-Medium, preserving Zoom and unsupported schemas; focused persistence tests cover revisions, stale contexts, missing records and unchanged profile data.
+- [x] 4.5 Document the default/migration cost changes, caps and effective scale; deliver native small-text crops against a real browser at available OS/app scales and per-tier byte/capture/published/visible rates and latency, explicitly labeling unavailable scales and filtering evidence.
 
 ## 5. Bounded lower-latency input and adaptive capture
 
