@@ -33,7 +33,7 @@ function folderName(root, on) {
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
 const PER_FOLDER = 500, TOTAL = 5000;
 // The same prefix slots position real filenames and shared Loading text.
-const ROW_LEADING = [U.tinyIcon, U.control];
+const ROW_LEADING = [U.tinyIcon, U.icon];
 // Automatic re-reads skip anything read more recently than this.
 const FRESH_MS = 4000, REREAD_MS = 1000;
 const parentOf = path => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";

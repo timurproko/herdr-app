@@ -47,8 +47,14 @@ at 130%. Paired frames and shutdown receipts stay outside the checkout.
 Git section-header label and shared loading label at two widths and both zooms. Text
 left edge, baseline-producing line box, font size and row height match. Git delegates
 to `panel-kit.panelMessage` while retaining its existing pulse/reduced-motion policy.
-The dot now occupies the shared trailing slot, never prefix space. Files describes its
-real disclosure/icon prefix slots to that same component; after a build,
+The dot now occupies the shared trailing slot, never prefix space. The `empty-state`
+fixture locates that real dot inside its trailing wrapper and retains its opacity,
+cadence and stationary-line assertions; `fleet-git` checks the label independently of
+traversal whitespace while preserving all lifecycle and authority assertions.
+Files describes its unchanged 12px disclosure / 16px icon slots to that same component,
+not the unrelated 28px control slot. Its isolated loaded row retains x52 / width220 at
+280px panel width, with base-relative checks at two widths and both zooms; matching only
+the loading and loaded labels would miss a shared unwanted shift. After a build,
 `node --experimental-vm-modules tests/files-refresh-policy.test.mjs` additionally compares
 its production Loading label with the first filename at both zooms. Existing cold/warm
 loading, bootstrap, transient-retention and mounted-row-budget tests remain unchanged.

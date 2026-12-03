@@ -52,12 +52,21 @@ assert.ok(text(loadingView).includes('Loading')&&!text(loadingView).includes('Lo
 assert.ok(!text(loadingView).includes('Loading files…'));
 await drain();assert.equal(count(),1);assert.ok(names().includes('snapshot-1.txt'));
 const loadedView=render();
-for(const zoom of [1,1.3]){
- const a=rowGeometry(loadingView,390,zoom,600),b=rowGeometry(loadedView,390,zoom,600);
+// Independent pre-change oracle (8f80ce5): 8px row inset + 12px disclosure +
+// 8px gap + 16px icon + 8px gap = x52; width280 leaves 220px before the 8px end inset.
+// Compare loaded rows to that baseline too: matching Loading to a shifted filename
+// alone would miss widening the icon slot from 16 to 28.
+for(const zoom of [1,1.3])for(const width of [280,390]){
+ const a=rowGeometry(loadingView,width,zoom,600),b=rowGeometry(loadedView,width,zoom,600);
  const loading=find(loadingView,'files-empty-text'),row=find(loadedView,'file-src'),label=row.kids.find(n=>n.kids?.includes('src'));
  const before=a.get(loading),after=b.get(label);
  for(const field of ['x','y','height'])assert.ok(Math.abs(before[field]-after[field])<1e-6,`Files Loading/filename ${field} is stable`);
  assert.equal(a.textLines.find(n=>n.text==='Loading').fontSize,b.textLines.find(n=>n.text==='src').fontSize,'Files Loading uses filename text size');
+ const isolated=rowGeometry(row,width,zoom),nameBox=isolated.get(label),iconBox=isolated.get(row.kids[1]);
+ for(const [actual,expected,message]of [[nameBox.x,52*zoom,'Loaded filename keeps its baseline x52'],
+  [nameBox.width,(width-60)*zoom,'Loaded filename keeps its baseline width220 at 280px'],
+  [iconBox.width,16*zoom,'Loaded icon slot stays 16px, not the 28px control slot']])
+  assert.ok(Math.abs(actual-expected)<1e-6,`${message}: ${actual} != ${expected}`);
 }
 
 // Ordinary snapshots, file changes and agent status updates do not refresh a settled tree.
