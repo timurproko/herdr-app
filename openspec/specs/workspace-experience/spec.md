@@ -1122,32 +1122,32 @@ The new positive preference SHALL preserve existing last-tab behavior: stored cl
 - **THEN** ON serializes as closeOnLastTab false and OFF as true in the existing version-1 format
 - **AND** older customization readers see the same last-tab close behavior, unrelated preference values remain intact, and runtime identities remain excluded
 
-### Requirement: Distinct collapsed Agents group states
-Collapsed Space/Pinned Agents groups SHALL show one indicator per distinct non-idle state among members and live nested sub-agents, ordered Needs you tile, Working dot, Done dot. Repeated states SHALL produce no duplicates. Idle and Priority headers SHALL retain their existing absence of indicators. Working SHALL retain the shared pulse and motion policy. Expanded headers and compact-rail rows SHALL remain unchanged.
+### Requirement: Collapsed Agents group status precedence
+Collapsed Space/Pinned Agents groups SHALL show at most one indicator, chosen from members and normalized live descendants with Needs you above Working above Done. Idle SHALL contribute nothing, and Priority headers SHALL remain indicator-free. Needs you SHALL retain its compact exclamation tile; Working SHALL retain its shared blue bulb and pulse. Expanded headers and compact-rail rows SHALL remain unchanged.
 
 #### Scenario: Working and Done together
-- **WHEN** a collapsed group contains Working and Done agents
-- **THEN** the header shows one blue pulsing Working dot followed by one solid green Done dot
-- **AND** neither agent count nor state ranking suppresses either dot
+- **WHEN** a collapsed group contains Working and Done agents without Needs you
+- **THEN** the header shows exactly one blue pulsing Working bulb and no green Done bulb
+- **AND** Working wins regardless of member order or the number of Done members
 
-#### Scenario: One state or repeated states
-- **WHEN** all members of a collapsed Space/Pinned group have the same non-idle state
-- **THEN** exactly one indicator shows that state with today's size, colour and shape
-- **AND** Idle-only groups show none, Idle never adds an indicator to a mixed group, and unrecognized states do not invent additional status types
+#### Scenario: All Done or mixed Done and Idle
+- **WHEN** a collapsed Space/Pinned group has at least one Done agent and no Working or Needs you agent
+- **THEN** it shows one green Done bulb, including all-Done and Done+Idle groups
+- **AND** Idle-only groups show none and unrecognized states do not invent indicators
 
-#### Scenario: Three distinct active states
-- **WHEN** a collapsed group contains Needs you, Working and Done, optionally with Idle
-- **THEN** its indicators appear in that fixed order with no Idle indicator
-- **AND** Needs you retains its existing compact exclamation tile, size, colour and styling
+#### Scenario: Needs you takes precedence
+- **WHEN** a collapsed group contains Needs you with any combination of Working, Done or Idle
+- **THEN** it shows only the existing Needs you exclamation tile, with unchanged size, colour and styling
+- **AND** neither Working nor Done adds a second indicator
 
 #### Scenario: Pinned and Priority membership
 - **WHEN** a Pinned or Priority group is collapsed
-- **THEN** Pinned uses the same distinct-state rule as a Space group while Priority keeps no summary indicators
+- **THEN** Pinned uses the same single-indicator precedence as a Space group while Priority keeps no summary indicators
 - **AND** group membership, priority ordering, held-Done behavior, counts and saved disclosure remain unchanged
 
 #### Scenario: Nested and remote agents
 - **WHEN** a collapsed group contains local or remote members with live nested sub-agents
-- **THEN** its summary includes those nested displayed states without duplicate non-idle indicators, regardless of individual parent folds
+- **THEN** its single indicator accounts for normalized nested states using the same precedence, regardless of individual parent folds
 - **AND** existing child normalization still treats child Error as Needs you and child Done as Idle, while remote machine labels and group counts retain their current meaning
 
 #### Scenario: Expanded group and reduced motion
@@ -1155,13 +1155,13 @@ Collapsed Space/Pinned Agents groups SHALL show one indicator per distinct non-i
 - **THEN** expanded headers remain dot-free and agents retain their existing individual status presentation
 - **AND** collapsed Working dots use the same animation and motion policy as existing agent Working dots, without extra per-dot scheduling
 
-### Requirement: Stable multi-status group trailing columns
-Collapsed group indicators SHALL occupy the existing trailing cluster before count and chevron, using the existing shared trailing-element gap. Extra indicators SHALL grow left without shifting count or chevron axes relative to neighboring Agents or Spaces rows. Labels SHALL truncate on one line rather than wrap or overlap. Group row height, single-status dot placement and whole-row disclosure semantics SHALL remain unchanged.
+### Requirement: Stable single-status group trailing columns
+Collapsed group headers SHALL retain the original one 16px status slot before the fixed count and chevron slots, with the existing trailing-element gap. State mixtures SHALL NOT add slots or reduce the name width. Count and chevron axes SHALL remain aligned with neighboring Agents and Spaces rows. Truncation, row height and whole-row disclosure semantics SHALL remain unchanged.
 
-#### Scenario: Different summary widths at both zooms
-- **WHEN** neighboring groups show zero, one, two or three status indicators with one-, two- or three-digit counts at 100% or 130% zoom
-- **THEN** count and chevron columns stay aligned across all rows and with the Spaces inner and outer trailing columns
-- **AND** each added status slot extends the cluster left using the same trailing-slot gap as count and chevron
+#### Scenario: Mixed states retain original geometry at both zooms
+- **WHEN** neighboring collapsed groups contain single or mixed states with one-, two- or three-digit counts at 100% or 130% zoom
+- **THEN** at most one 16px status slot appears with the original 4px gap before the count, and count/chevron columns stay aligned with Spaces
+- **AND** the group name retains the same width as the original single-indicator layout
 
 #### Scenario: Long label and no header status
 - **WHEN** a narrow expanded sidebar shows a long group name or an expanded group without summary dots
