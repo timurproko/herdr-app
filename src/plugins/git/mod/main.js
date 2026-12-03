@@ -28,7 +28,7 @@ import { GitNotices } from './notices.js';
 import * as host from './host.js';
 import { EnrollmentPicker } from './enrollment-picker.js';
 import { noticeCard, noticeFooter, isRepositoryEmptyState } from './notice-footer.js';
-import { labelColors } from './label-colors.js';
+import { labelColors, stageColor } from './label-colors.js';
 import { PinSwap, PIN_SWAP_MS } from './pin-swap.js';
 import { panelPin } from './panel-pin.js';
 import { openSettings } from './settings-dialog.js';
@@ -1164,7 +1164,7 @@ export default class Changes extends View {
 
   stageChip(t,pr,interactive=true,probe=false,descriptor=this.stageDescriptor(pr)) {
     if(!descriptor)return null;
-    const color=pr.stage==='approved'?t.ansi2:descriptor.role==='review'?t.ansi5:t.ansi3;
+    const color=stageColor(t,descriptor.label.color);
     const width=this.stageBoxWidth(),caption=descriptor.label.name;
     const text=div().h(18).min_w(0).overflow_hidden().whitespace_nowrap().child(caption);
     const element=div().id(`${probe?'probe-':interactive?'':'swap-'}pr-stage-${pr.key??pr.number}`)

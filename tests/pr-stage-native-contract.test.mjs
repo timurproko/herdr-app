@@ -26,4 +26,11 @@ for(const mode of ['ordinary','coordinator'])for(const zoom of [1,1.3]) {
  assert.throws(()=>validChildren(broken.call(panel,cx)),/rejects null/,'Regression catches the measured second-render failure');
  assert.throws(()=>validChildren(broken.call(baseline,cx)),/rejects undefined/,'Regression catches the absent-helper baseline failure');
 }
+const specsBody=source.match(/export const specs=([\s\S]*?);\nexport const terminals/)?.[1];assert.ok(specsBody);
+const specs=new Function(`return ${specsBody.replace('${colors}','true').replace("${process.argv.includes('--sizing')}",'false')}`)();
+assert.deepEqual(specs.map(s=>s.labels[0]),['build','review','approved','ready']);
+assert.deepEqual(specs.map(s=>s.color),['9a6700','840479','a3be00','1a7f37']);
+assert.ok(source.includes("color:s.color??'840479'"),'Native fixture sends the actual per-label colour into production pullRow');
+assert.ok(source.includes("color:'#0969da'"),'Same-name recolour phase changes label facts, not a stage constant');
+assert.ok(source.includes('`${baseline}:src/plugins/git/mod/pulls.js`'),'Colour-mode before proof includes the old parser as well as renderer');
 console.log('PASS exact native stage fixture cold/cached/baseline child contracts, both views at 100/130%, real width callback and null/undefined mutation guards');

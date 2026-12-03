@@ -5,7 +5,7 @@ const h=await rowHarness({modules:{'panel-kit.js':'src/ui/panel-kit.js'}}),p=h.p
 for(const method of ['syncAgent','loadRelatedPull','syncWebhooks','syncChecksFallback','syncMotionPreference','scheduleDiscovery'])p[method]=no;
 p.pullsDue=()=>false;p.agentLinks.refresh=no;p.notices={sync:no,presentation:no};p.enrollmentPicker={render:no,stop:no};p.enrollmentPresentation=no;p.headerHovered=true;p.sectionEntry=true;
 let comparisons=0;
-for(const width of [280,390,480])for(const zoom of [1,1.3])for(const mode of ['ordinary','coordinator','pinned','ghost'])for(const stage of ['Build','Review','Approved']) {
+for(const width of [280,390,480])for(const zoom of [1,1.3])for(const mode of ['ordinary','coordinator','pinned','ghost'])for(const stage of ['Build','Review','Approved','Ready']) {
  h.setZoom(zoom);p.context=mode==='coordinator'?'tasks:home':JSON.stringify(['/repo',null]);p.foldedRepositories=new Set();p.view='open';
  const pr=h.facts.pullRow({number:1,title:'Stage gap',state:'OPEN',labels:[{name:'keep',color:'aabbcc'},{name:stage,color:'840479'}],headRefName:'feature'}),rows=[pr,{...pr,number:2}];
  if(mode==='coordinator')for(const row of rows)Object.assign(row,{repo:'owner/repo',key:`owner/repo#${row.number}`});
