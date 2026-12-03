@@ -10,7 +10,7 @@ for(const zoom of [1,1.3])for(const coordinator of [false,true])for(const ghost 
  h.setZoom(zoom);panel.context=coordinator?'tasks:home':JSON.stringify(['/repo',null]);measure(panel,h.cx,zoom);
  const common=panel.stageBoxWidth();assert.ok(common>0&&common<100);assert.equal(panel.stageBoxProbe(),null);
  const prefix=ghost?'swap-':'';let widest=0;
- for(const [name,n]of [['Build',1],...Array.from({length:98},(_,i)=>['Build',i+2]),['Review',1],['Approved',1]]){
+ for(const [name,n]of [['Build',1],...Array.from({length:98},(_,i)=>['Build',i+2]),['Review',1],['Approved',1],['Ready',1]]){
   round=n;const pr=facts.pullRow({...source,labels:[{name,color:'840479'}]});if(coordinator)Object.assign(pr,{key:'owner/repo#17',repo:'owner/repo'});
   for(const width of [280,390,700]){
    const {tree,geometry}=h.settle(()=>panel.pullRow(t,pr,ghost),width,zoom),chip=find(tree,`${prefix}pr-stage-${pr.key??17}`),box=geometry.get(chip);

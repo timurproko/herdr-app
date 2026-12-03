@@ -10,11 +10,14 @@ for(const zoom of [1,1.3])for(const width of [280,390]){
  const ga=rowGeometry(a,width,zoom),gb=rowGeometry(b,width,zoom);
  const label=nodes(header).find(n=>n.attrs.id?.[0]?.includes('-available-')),text=find(loading,'loading-text');
  const l=ga.get(text),r=gb.get(label);
- near(l.x,r.x,'Loading and first header have one left edge');near(l.y,r.y,'Identical label line box top');near(l.height,r.height,'Identical baseline-producing line height');
+ near(l.y,r.y,'Identical label line box top');near(l.height,r.height,'Identical baseline-producing line height');
  near(ga.get(loading).height,gb.get(header).height,'Identical row height');
  assert.equal(ga.textLines.find(n=>n.text==='Loading').fontSize,gb.textLines.find(n=>n.text==='owner/repo').fontSize,'Identical text size');
  const dot=nodes(loading).find(n=>n.attrs.rounded_full&&n.attrs.bg?.[0]===t.working);
- assert.ok(ga.get(dot).x>l.x,'Working dot is trailing, never a text prefix');
- assert.equal(loading.kids[0],text);assert.equal(loading.attrs.py[0],0);
+ const d=ga.get(dot);
+ near(d.x,r.x,'Dot left edge equals the first header text anchor');near(d.width,7*zoom,'Checking dot diameter');
+ near(l.x-d.x-d.width,4*zoom,'Checking dot-to-label gap');near(d.y+d.height/2,l.y+l.height/2,'Dot centred on the label');
+ assert.equal(loading.kids.length,2,'No trailing status slot');assert.equal(loading.kids[0],dot);assert.equal(loading.kids[1],text);assert.equal(loading.attrs.py[0],0);
+ assert.equal(dot.attrs.loop[1].period,1100);assert.equal(dot.attrs.loop[1].from,0.25);assert.equal(dot.attrs.loop[1].to,1);
 }
-console.log('PASS: shared Loading and real Git header text/row geometry match at 100/130% and narrow/normal widths; activity is trailing');
+console.log('PASS: leading Loading dot anchors to the real Git header at 100/130% and narrow/normal widths; label vertical geometry and Checking gap/pulse match');

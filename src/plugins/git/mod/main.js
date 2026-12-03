@@ -28,7 +28,7 @@ import { GitNotices } from './notices.js';
 import * as host from './host.js';
 import { EnrollmentPicker } from './enrollment-picker.js';
 import { noticeCard, noticeFooter, isRepositoryEmptyState } from './notice-footer.js';
-import { labelColors } from './label-colors.js';
+import { labelColors, stageColor } from './label-colors.js';
 import { PinSwap, PIN_SWAP_MS } from './pin-swap.js';
 import { panelPin } from './panel-pin.js';
 import { openSettings } from './settings-dialog.js';
@@ -38,7 +38,7 @@ import { changePanel } from './panel-state.js';
 import { sidebarPanelEnabled } from './plugins.js';
 import * as pluginRuntime from './plugins.js';
 import { sidebarTitle } from './sidebar-title.js';
-import { MANAGED_STAGES, stageLabels, countArgs, parseCounts, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
+import { repositoryLabel, MANAGED_STAGES, stageLabels, countArgs, parseCounts, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
 
 const VIEWS = ['open', 'closed'];
 const VIEW_KEY = 'custom.git.view';
@@ -49,6 +49,7 @@ const GIT_VIEWS_HEIGHT = 40;
 const NOTICE_FOOTER_MAX = 120;
 // The panel's 1px border plus this padding matches Spaces' 8px outer gutter.
 const LIST_INSET = 7;
+const REPOSITORY_LINE_HEIGHT = `${U.font*1.5}px`;
 // Halve the complete stage-to-row gap (row inset + old half-slot padding),
 // without moving the row's robot target or any shared header consumer.
 const STAGE_TRAILING_PADDING = (TRAILING.slot/2 - trailingInset(U.insetControl,LIST_INSET))/2;
@@ -1122,7 +1123,7 @@ export default class Changes extends View {
       if(available)this.agentPress={number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()};
     }).on_click(activate);
     if(interactive&&(!role||available))element.role('button').tab_index(0)
-      .accessibility_label(`${descriptor.verdictCaption?`${descriptor.verdictCaption}. `:''}${role?`Open ${role==='review'?'reviewer':'build agent'} for ${repo} #${pr.number}`:`Open pull request #${pr.number}`}`)
+      .accessibility_label(`${descriptor.verdictCaption?`${descriptor.verdictCaption}. `:''}${role?`Open ${role==='review'?'reviewer':'build agent'} for ${this.repositoryDisplayName(repo)} #${pr.number}`:`Open pull request #${pr.number}`}`)
       .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){this.agentPress=null;activate(event,cx);}})
       .cursor_pointer().hover(s=>s.bg(subtleActionFill(t))).focus(s=>s.bg(subtleActionFill(t)));
     return element;
@@ -1163,7 +1164,7 @@ export default class Changes extends View {
 
   stageChip(t,pr,interactive=true,probe=false,descriptor=this.stageDescriptor(pr)) {
     if(!descriptor)return null;
-    const color=pr.stage==='approved'?t.ansi2:descriptor.role==='review'?t.ansi5:t.ansi3;
+    const color=stageColor(t,descriptor.label.color);
     const width=this.stageBoxWidth(),caption=descriptor.label.name;
     const text=div().h(18).min_w(0).overflow_hidden().whitespace_nowrap().child(caption);
     const element=div().id(`${probe?'probe-':interactive?'':'swap-'}pr-stage-${pr.key??pr.number}`)
@@ -1595,7 +1596,7 @@ export default class Changes extends View {
     const lineHeight=U.font*1.5;
     return div().id(id).flex_none().w_full().px(8).py((U.control-lineHeight)/2).min_h(U.control)
       .text_size(U.meta).line_height(`${lineHeight}px`).text_color(error&&text!==GITHUB_RETRYING?t.ansi1:t.dim)
-      .child(div().min_w(0).whitespace_normal().child(text));
+      .child(div().min_w(0).whitespace_normal().child(this.repositoryDisplayText(text)));
   }
 
   noticeFooterLimit() {
@@ -1612,7 +1613,7 @@ export default class Changes extends View {
     if(!applicable.length)return null;
     return noticeFooter(t,'git-read-footer',applicable.map(n=>noticeCard(t,`git-notice-${n.id}`,
       div().id(`git-notice-text-${n.id}`).flex_1().min_w(0).min_h(20).whitespace_normal().text_size(U.meta).font_normal()
-        .child(n.repository&&n.text!==GITHUB_RETRYING&&!n.text.includes(n.repository)?`${n.repository}: ${n.text}`:n.text))
+        .child(this.repositoryDisplayText(n.repository&&n.text!==GITHUB_RETRYING&&!n.text.includes(n.repository)?`${n.repository}: ${n.text}`:n.text)))
       .id(n.id).text_color(n.error&&n.text!==GITHUB_RETRYING?t.ansi1:t.dim)),this.noticeFooterLimit());
   }
   ordinaryReadNotices(f,entry) {
@@ -1670,8 +1671,8 @@ export default class Changes extends View {
       .on_mouse_down('left',(_event,cx)=>cx.stop_propagation()).on_click((_event,cx)=>cx.stop_propagation())
       .children(retained.snapshot.backdrop.map(item=>div().id(`pin-origin-${item.key}`).absolute().left(LIST_INSET).right(LIST_INSET).top(item.top).h(item.height)
         .when(Boolean(swap&&item.key===retained.snapshot.originKey),el=>el.invisible())
-        .child(item.row?this.pullRow(t,item.row,true,rowContext):item.header?sidebarSectionHeader(t,{id:`pin-origin-header-${item.repo}`,label:item.repo,open:!item.folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
-          div().flex_1().min_w(0).truncate().child(item.repo),sidebarNumericSlot(t,`pin-origin-count-${item.repo}`,String(item.count??0),{centered:true}),
+        .child(item.row?this.pullRow(t,item.row,true,rowContext):item.header?sidebarSectionHeader(t,{id:`pin-origin-header-${item.repo}`,label:this.repositoryDisplayName(item.repo),open:!item.folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
+          div().flex_1().min_w(0).truncate().child(this.repositoryDisplayName(item.repo)),sidebarNumericSlot(t,`pin-origin-count-${item.repo}`,String(item.count??0),{centered:true}),
         ]}):div().px(8).py(4).text_size(U.meta).text_color(t.ansi1).child(item.error??''))))
       .when(Boolean(swap),el=>el.child(this.swapOverlay(t,swap)));
     return v_flex().id('pulls-body').relative().flex_1().min_h(0).overflow_hidden()
@@ -1748,14 +1749,9 @@ export default class Changes extends View {
     });
   }
 
-  breathe(element) {
-    return element.opacity(0.35).when(!this.motionReduced,el=>el.loop('opacity',{from:0.25,to:0.65,period:BREATHE_MS,easing:'ease-in-out'}));
-  }
-
   loadingMessage(t,id,animated=true) {
-    const dot=div().size(U.statusSize).flex_none().rounded_full().bg(t.working);
-    return panelKit.panelMessage(t,id,{loading:true,gutter:LIST_INSET,
-      indicator:animated?this.breathe(dot):dot});
+    return panelKit.panelMessage(t,id,{loading:true,lineHeight:REPOSITORY_LINE_HEIGHT,animated:animated&&!this.motionReduced,
+      ...(animated&&this.motionReduced?{indicator:div().size(U.statusSize).flex_none().rounded_full().bg(t.working).opacity(0.35)}:{})});
   }
 
   syncLoadingLine(active,cx,cold=false) {
@@ -1837,9 +1833,31 @@ export default class Changes extends View {
       : this.aggregate?.currentContext({presentation:true})?.scope===scope && this.aggregate.repositories().includes(repo));
   }
 
+  repositoryDisplayNames() {
+    const frame=this.agentPresentation;
+    if(frame?.repositoryDisplayNames)return frame.repositoryDisplayNames;
+    const names=new Map(),put=(key,value,canonical=false)=>{
+      if(typeof key!=='string'||repositoryLabel(value)?.toLowerCase()!==key.toLowerCase())return;
+      const display=repositoryLabel(key,value),id=key.toLowerCase();
+      if(canonical||!names.has(id))names.set(id,display);
+    };
+    const entries=[...(this.aggregate?.sectionEntries?.()?.values?.()??[]),...(this.aggregate?.entries?.values?.()??[])];
+    for(const entry of entries){put(entry.link.repo,entry.link.url);put(entry.link.repo,entry.pr?.url);}
+    for(const repo of [frame?.entryProjection?.repository?.repo,this.repo,this.repositoryOwner().published?.repo])if(repo)put(repo.name,repo.name);
+    for(const entry of entries)if(entry.pr?.repositoryName)put(entry.link.repo,entry.pr.repositoryName,true);
+    for(const row of [...(this.pulls.open??[]),...(this.pulls.closed??[]),this.relatedPull,...(frame?.entryProjection?.rows??[])].filter(Boolean))if(row.repositoryName)put(repositoryLabel(row.url),row.repositoryName,true);
+    for(const repo of [this.repositoryOwner().published?.repo,this.repo,frame?.entryProjection?.repository?.repo])if(repo?.displayName)put(repo.name,repo.displayName,true);
+    for(const [repo,page]of this.aggregate?.pages??[])if(page.repositoryName)put(repo,page.repositoryName,true);
+    if(frame)frame.repositoryDisplayNames=names;
+    return names;
+  }
+
+  repositoryDisplayName(repo) {return this.repositoryDisplayNames().get(repo?.toLowerCase())??repo;}
+  repositoryDisplayText(text) {return text?.replace(/[\w.-]+\/[\w.-]+/g,repo=>this.repositoryDisplayName(repo));}
+
   repositoryHeader(t,repo,scope,count,loading=false) {
     const folded=this.foldedRepositories.has(repo);
-    return sidebarSectionHeader(t,{id:`task-repo-header-${repo}`,label:repo,open:!folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
+    return sidebarSectionHeader(t,{id:`task-repo-header-${repo}`,label:this.repositoryDisplayName(repo),open:!folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
       this.repositoryNameLabel(repo,scope),
       sidebarNumericSlot(t,`task-repo-count-${repo}`,String(count),{centered:true})
         .accessibility_label(`${count} ${this.view} pull requests${loading?' (loading)':''}`)
@@ -1856,9 +1874,10 @@ export default class Changes extends View {
   repositoryNameLabel(repo,scope) {
     this.repositoryNameSizes ??= new Map();
     const id=`task-repo-name-${scope}-${repo}`;
+    const display=this.repositoryDisplayName(repo);
     let sizes=this.repositoryNameSizes.get(id);
-    if(!sizes) {
-      sizes={measurement:this.repositoryNameMeasureSequence=(this.repositoryNameMeasureSequence??0)+1};
+    if(!sizes||sizes.display!==display) {
+      sizes={display,measurement:this.repositoryNameMeasureSequence=(this.repositoryNameMeasureSequence??0)+1};
       this.repositoryNameSizes.set(id,sizes);
     }
     const zoom=this.renderZoom();
@@ -1870,12 +1889,12 @@ export default class Changes extends View {
     };
     // A non-shrinking invisible flex child measures the same text's natural width.
     // Its absolute clipped parent cannot reserve width or add a line to the header.
-    return div().id(id).flex_1().min_w(0).relative().overflow_hidden().line_height(`${U.font*1.5}px`)
-      .when(overflowing(),el=>el.tooltip(repo))
-      .child(div().id(`${id}-available-${sizes.measurement}`).w_full().truncate().child(repo)
+    return div().id(id).flex_1().min_w(0).relative().overflow_hidden().line_height(REPOSITORY_LINE_HEIGHT)
+      .when(overflowing(),el=>el.tooltip(display))
+      .child(div().id(`${id}-available-${sizes.measurement}`).w_full().truncate().child(display)
         .on_size_change((size,cx)=>measure('available',size,cx)))
       .child(div().absolute().left(0).top(0).flex().invisible()
-        .child(div().id(`${id}-probe-${sizes.measurement}`).flex_none().whitespace_nowrap().child(repo)
+        .child(div().id(`${id}-probe-${sizes.measurement}`).flex_none().whitespace_nowrap().child(display)
           .on_size_change((size,cx)=>measure('intrinsic',size,cx))));
   }
 
@@ -2072,7 +2091,7 @@ export default class Changes extends View {
     this.notices ??= new GitNotices();
     const notices=new Map(repositories.map(repo=>[repo,this.notices.sync(cx,{enabled:this.shown() && !aggregate.context.stale,repository:repo})]));
     const setup=repositories.length ? [...notices.values()].includes('setup') : this.notices.sync(cx,{enabled:this.shown() && !aggregate.context.stale,repository:null})==='setup';
-    this.enrollmentPicker ??= new EnrollmentPicker({focus:this.enrollmentFocus,current:()=>this.enrollmentPresentation(),
+    this.enrollmentPicker ??= new EnrollmentPicker({focus:this.enrollmentFocus,current:()=>this.enrollmentPresentation(),displayName:repo=>this.repositoryDisplayName(repo),
       onChoose:repository=>openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository})});
     const enrollment=this.enrollmentPicker.render(t,setup?null:this.enrollmentPresentation(this.agentPresentation));
     this.syncChecksFallback(cx,this.agentPresentation);

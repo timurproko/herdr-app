@@ -112,22 +112,44 @@ background services; preferences/topology are synthetic. Look is scrolled with t
 native wheel input; the disposable window is enlarged so the complete Usage group fits
 at 130%. Paired frames and shutdown receipts stay outside the checkout.
 
+## Canonical Git repository display casing
+
+`node --experimental-vm-modules tests/git-repository-casing.test.mjs` exercises
+canonical `nameWithOwner` from existing targeted/page reads, URL fallback, case-only
+task-link deduplication and shared fact-cache identity. It checks ordinary,
+coordinator and held-source Open/Closed header text, overflow tooltips, plain notices,
+header-only All pages and changed-name measurement invalidation with no extra reads.
+`fleet-enrollment`, `git-entry-cache`, `git-repository-routing`, `pulls-pagination`,
+coordinator-page and mounted-row-budget tests cover the unchanged actions/routes.
+There is no separate repository-name label on the hold button: held content uses the
+same group/header display projection. Enrollment captions and robot accessibility
+text also use display casing, while their captured navigation keys stay unchanged.
+
+Opt-in native `git-loading-native.mjs --run --sidebar --casing --zoom 1.3 --output
+<outside>` captures ordinary/coordinator Open/Closed mixed-case headers with actual
+packaged renderers and synthetic payloads. It adds no live GitHub/terminal reads and
+stops the isolated App/Core in finally. This is native pixel proof, not a live-account
+lookup; casing facts arrive through the same normalization used by production reads.
+
 ## Stable sidebar Loading anchors
 
 `node --experimental-vm-modules tests/sidebar-loading-anchor.test.mjs` compares the real
-Git section-header label and shared loading label at two widths and both zooms. Text
-left edge, baseline-producing line box, font size and row height match. Git delegates
-to `panel-kit.panelMessage` while retaining its existing pulse/reduced-motion policy.
-The dot now occupies the shared trailing slot, never prefix space. The `empty-state`
-fixture locates that real dot inside its trailing wrapper and retains its opacity,
-cadence and stationary-line assertions; `fleet-git` checks the label independently of
-traversal whitespace while preserving all lifecycle and authority assertions.
+Git section-header label and shared loading row at two widths and both zooms. The
+leading dot's left edge equals the header text anchor; label baseline-producing line
+box, font size and row height match. Git delegates to `panel-kit.panelMessage`, using
+Plugins Checking's 7px dot, shared 4px gap and 1100ms opacity pulse (0.25 to 1).
+Reduced motion stays static; the separate warm line retains its 2400ms lifecycle.
+The `empty-state`, `fleet-git`, `git-rate-quiet` and `panel-kit` fixtures assert the
+real dot-before-label tree with no trailing slot, preserving lifecycle/authority checks.
 Files describes its unchanged 12px disclosure / 16px icon slots to that same component,
 not the unrelated 28px control slot. Its isolated loaded row retains x52 / width220 at
 280px panel width, with base-relative checks at two widths and both zooms; matching only
 the loading and loaded labels would miss a shared unwanted shift. After a build,
 `node --experimental-vm-modules tests/files-refresh-policy.test.mjs` additionally compares
-its production Loading label with the first filename at both zooms. Existing cold/warm
+its production Loading dot anchor with the first filename at both zooms, keeping
+label y/height and row-height assertions. An independent native 21px filename-line
+oracle catches PR 160's old fixed 19.5px Loading box; Files passes its row's line-height
+token to the generic builder, while Git passes its 19.5px header token. Existing cold/warm
 loading, bootstrap, transient-retention and mounted-row-budget tests remain unchanged.
 
 Native paired Git proof:
@@ -137,8 +159,17 @@ with the verified `HERDR_APP_BIN` used above; repeat at `1.3` and with
 header with real native mouse-bound observations; it asserts identical label x/y/height
 on the changed renderer. At 100%, the old label was 13 window units right and 2 lower;
 at 130%, 17 right and 2.5 lower. Changed label boxes match exactly at both zooms.
-Ordinary/coordinator lifecycle parity and Files geometry are covered separately by
-production-render tests. All runs stop their isolated App and Core in finally.
+That historical proof describes PR 160, before the dot-first correction.
+
+Current paired proof adds `--sidebar` (without `--alignment`) to the native command,
+at zoom 1 and 1.3, with `--baseline 7613d6a` for current-main comparison. It renders
+actual ordinary/coordinator Git, Files and Plugins Checking side by side, measuring
+native label/dot/row boxes through targeted mouse observations. Checking's content
+anchor excludes its production label padding. Dot x equals replacement text x;
+label y/height and row height equal the real loaded row. Files intentionally corrects
+its old native Loading y73/height19.5 to filename y72.5/height21 at 100%; loaded rows
+and Git vertical geometry remain unchanged. Screenshots/crops and coordinate receipts
+stay outside the checkout. All runs stop their isolated App and Core in finally.
 
 CI run `47066628841` exposed the same two failures on Windows and Ubuntu. Packaged
 `feedback.test.mjs`'s strict loader caught a real Feedback dependency-name regression;
@@ -148,7 +179,7 @@ build, run `node --experimental-vm-modules dist/scripts/feedback.test.mjs` and
 `dist/scripts/modal-layout.test.mjs`. `tests/git-rate-quiet.test.mjs` now uses the real
 panel kit instead of a partial mock requiring an explicit label: Loading is the shared
 component's default. Its rate/refusal/backoff, retained-content and recovery assertions
-remain, with additional real-label/trailing-dot checks. Run it with the same VM flag.
+remain, with additional real-label/leading-dot checks. Run it with the same VM flag.
 No assertion was relaxed to hide a product regression.
 
 ## Menu interaction states
@@ -2259,6 +2290,34 @@ interaction proof are in HERDR-0.1.18-PALETTE-REVIEW.md.
 
 ## Managed Git stages
 
+The four managed stages are Build, Review, Approved and Ready; case-insensitive
+current/legacy aliases and conservative conflict selection use the existing PR
+label payload, never CI/reviewDecision inference. Page/target fixtures additionally
+check colour-only refresh, failed-refresh retention and remote cache isolation.
+
+Disposable native colour proof (released host, no credentials or real transports):
+`HERDR_APP_BIN=<verified-exe> node tests/features/pr-stage-native.mjs --run --colors --zoom 1 --output <crew-task-short-path>`;
+repeat at `--zoom 1.3`, and add `--baseline <pre-change-revision>` for paired before
+pictures. Colour mode uses that revision's parser and renderer together. It shows
+Build `9a6700`, Review `840479`, synthetic lime Approved `a3be00`, Ready `1a7f37`,
+then recolours Review to `0969da` using replacement label facts. Synthetic lime is
+not a claim about a live upstream palette. Ordinary and coordinator rows share the
+same 18px stage box/raised fill; pinned and recoloured frames are retained too.
+Keep output paths short enough for the native socket; its limit also applies to
+the generated disposable-home suffix.
+Receipts record checksum provenance, measured sizes and confirmed App/Core stop;
+proof images and scratch stay outside the source checkout. Stage-colour proofs do
+not mutate live GitHub labels. Four-stage mapping and same-name recolour inputs
+also run in the native fixture contract test without starting an app.
+
+`node --experimental-vm-modules tests/git-stage-colors.test.mjs` checks label-derived
+stage text against independent tint expectations and a WCAG contrast oracle,
+including four workflow hues, arbitrary recolours, black/white extremes, invalid
+colours, light/dark palettes and translucent raised fills. Shared ordinary,
+coordinator and ghost renderers retain the same raised fill and control geometry.
+Enabled text meets 4.5:1 before existing unavailable-target dimming; separate
+verdicts and ordinary label pills keep their existing colours.
+
 `node --experimental-vm-modules tests/git-stages.test.mjs` covers the
 MyWorkflows stable-role compatibility snapshot: Build / Rework / Changes needed,
 Review / Under review, and Approved, with plain and robot-prefixed names. Array
@@ -2275,7 +2334,7 @@ callers retain their no-role behavior. These are synthetic facts and host snapsh
 not live label mutation, remote focus or approval verification.
 
 `tests/pr-agent-links.test.mjs` renders the actual stage controls and checks
-Build/Review focus, Approved opening regardless of CI, visible Build rounds without stage hover,
+Build/Review focus, Approved/Ready build-owner navigation regardless of displayed CI, visible Build rounds without stage hover,
 missing metadata, accessible inert ended/disconnected chips, stale captured roles and scopes,
 and ghost noninteraction. `tests/git-stage-chips.test.mjs` checks all captions and
 plain stage styling with 6px side padding, no tooltip/emoji/outline or title reservation across ordinary, pinned, scrolling, coordinator and
@@ -2309,7 +2368,12 @@ hovering Review with hovering its clipped/omitted unrelated labels, in ordinary 
 coordinator views. It restores the pointer and stops its isolated app/Core in finally,
 then shared `temporaryMod` disposal removes exactly the claimed mod/data paths,
 including partial setup failures. `cleanup.json` records and asserts that removal.
-The temporary-mod entrypoint guard counts this additional adopter (28 total).
+The temporary-mod entrypoint guard counts 29 adopters, including the sidebar
+loading proof helper. That helper claims `custom-proof-note` before copying the
+Settings reference and disposes its mod/data only after the asynchronous App/Core
+run stops, including callback or setup failure. `temporary-mod.test.mjs` exercises
+those paths, existing-mod refusal and preservation of unrelated installed fixtures;
+the guard still covers every mod-copy/facade caller rather than exempting the helper.
 Pixel proof is separate from the existing synthetic pin-motion controller matrix;
 this fixture does not claim live-agent navigation or motion acceptance.
 

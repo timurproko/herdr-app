@@ -52,8 +52,9 @@ assert.ok(words(dialog).includes('a.txt'));
 // Messages: the bulb while loading, a plain muted line otherwise.
 const loading = panelMessage(t, 'p', { loading: true });
 assert.ok(nodes(loading).some(n => n.attrs?.bulb?.[0] === true), 'Loading shows the working bulb'); assert.ok(words(loading).includes('Loading')); assert.ok(!words(loading).includes('…'), 'The bulb says it’s busy: no ellipsis, like the plugins’ Checking');
-assert.equal(loading.kids[0].attrs.id[0],'p-text','Text comes first; the activity dot reserves no leading space');
-assert.equal(loading.kids[0].attrs.line_height[0],'19.5px','Loading matches the first repository label line box');
+assert.equal(loading.kids[1].attrs.id[0],'p-text','Text follows the leading activity dot');assert.equal(loading.kids.length,2);assert.equal(loading.attrs.gap[0],4);
+assert.equal(loading.kids[1].attrs.line_height[0],'19.5px','Loading matches the first repository label line box');
+assert.equal(find(panelMessage(t,'custom-line',{loading:true,lineHeight:'24px'}),'custom-line-text').attrs.line_height[0],'24px','A caller supplies the line box of its replacement row');
 const empty = panelMessage(t, 'p', { text: 'No open pull requests' });
 assert.ok(!nodes(empty).some(n => n.attrs?.bulb), 'Empty has no bulb'); for (const m of [loading, empty]) { assert.equal(m.attrs.px[0], 8); assert.equal(m.attrs.py[0], 0); assert.equal(m.attrs.min_h[0], 28, 'Messages sit where the first list row does'); }
 assert.equal(panelMessage(t, 'p', { text: 'x', rowInset: 2 }).attrs.min_h[0], 32, 'A deeper first line (Git PR rows) lowers the message to match'); assert.equal(empty.attrs.text_color[0], 'dim');

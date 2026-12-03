@@ -3,7 +3,7 @@
 // the whole app uses; Settings has its own kit (settings-kit.js).
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, trailingInset, slot, spinner, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
+import { U, WORKING_STATUS, spinner, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
 export { tag } from './ui.js';
 
 // A hover card's body: rows of cells laid out as left-aligned columns, so separators
@@ -26,15 +26,16 @@ export const headerTool = (t, { id, icon, label, enabled = true, onClick }) => i
 // above and below, for rows whose first line sits lower than a plain list row's (the Git
 // panel's PR rows: a 20px title line 6px down = a 28px row plus 2px).
 export function panelMessage(t, id, { text, loading = false, rowInset = 0, animated = true, indicator = null,
-  leading = [], fontSize = U.meta, gutter = 8 } = {}) {
+  leading = [], fontSize = U.meta, lineHeight = `${U.font * 1.5}px` } = {}) {
   const line = el => el.px(8).py(rowInset).min_h(U.row + 2 * rowInset).items_center();
   // Prefix widths describe the content row's icon/disclosure slots, not the
-  // loading dot. The label keeps that row's anchor, baseline and height.
-  if (loading) return line(h_flex().id(id)).w_full().flex_none()
-    .pl(8 + leading.reduce((sum, width) => sum + width + U.gap, 0)).pr(trailingInset(U.insetControl, gutter))
-    .child(div().id(`${id}-text`).flex_1().min_w(0).text_size(fontSize).line_height(`${U.font * 1.5}px`).text_color(t.working)
-      .child((text ?? 'Loading').replace(/\s*(?:…|\.{3})$/u, '')))
-    .child(slot(indicator ?? (animated ? spinner(t.working) : div().size(U.statusSize).flex_none().rounded_full().bg(t.working)), U.insetControl));
+  // loading dot. The dot starts at that row's text anchor; the label follows
+  // with Plugins Checking's gap, retaining the replacement line box/row height.
+  if (loading) return line(h_flex().id(id)).w_full().flex_none().gap(WORKING_STATUS.gap)
+    .pl(8 + leading.reduce((sum, width) => sum + width + U.gap, 0))
+    .child(indicator ?? (animated ? spinner(t.working) : div().size(U.statusSize).flex_none().rounded_full().bg(t.working)))
+    .child(div().id(`${id}-text`).flex_1().min_w(0).text_size(fontSize).line_height(lineHeight).text_color(t.working)
+      .child((text ?? 'Loading').replace(/\s*(?:…|\.{3})$/u, '')));
   return line(h_flex().id(id)).text_size(U.meta).text_color(t.dim).child(text);
 }
 

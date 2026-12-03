@@ -463,10 +463,20 @@ export function parsePendingChecks(stdout,numbers) {
   }));
 }
 
+// Display only. Never substitute this casing for a repository identity/read key.
+export function repositoryLabel(repository,...candidates) {
+  const name=value=>{
+    const match=/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)(?:\/pull\/\d+)?\/?$/.exec(value??'');
+    const text=match?.[1]??value;
+    return typeof text==='string'&&/^[\w.-]+\/[\w.-]+$/.test(text)&&!text.split('/').some(part=>part==='.'||part==='..')?text:null;
+  };
+  const key=name(repository)?.toLowerCase();
+  return candidates.map(name).find(value=>value?.toLowerCase()===key)??name(repository)??repository;
+}
 export function pullListArgs(state, nameWithOwner, after = null) {
   const [owner, name] = String(nameWithOwner).split('/');
   const states = state === 'closed' ? '[CLOSED,MERGED]' : '[OPEN]';
-  let query = `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){open:pullRequests(states:OPEN){totalCount} closed:pullRequests(states:[CLOSED,MERGED]){totalCount} pullRequests(first:${PR_PAGE_SIZE},after:$after,states:${states},orderBy:{field:CREATED_AT,direction:DESC}){totalCount pageInfo{hasNextPage endCursor} nodes{number title url state isDraft author{login} createdAt mergedAt closedAt body reviewDecision headRefName headRefOid mergeable labels(first:100){nodes{name color}} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}`;
+  let query = `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){nameWithOwner open:pullRequests(states:OPEN){totalCount} closed:pullRequests(states:[CLOSED,MERGED]){totalCount} pullRequests(first:${PR_PAGE_SIZE},after:$after,states:${states},orderBy:{field:CREATED_AT,direction:DESC}){totalCount pageInfo{hasNextPage endCursor} nodes{number title url state isDraft author{login} createdAt mergedAt closedAt body reviewDecision headRefName headRefOid mergeable labels(first:100){nodes{name color}} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}`;
   if(state==='closed')query=query.replace(/nodes\{number title[\s\S]*$/, 'nodes{number}}}}');
   return ['api', 'graphql', '--include', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `name=${name}`,
     ...(after ? ['-f', `after=${after}`] : [])];
@@ -477,7 +487,7 @@ export function parsePullPage(stdout) {
   if (result.errors?.length) throw new Error(result.errors.map(e => e.message).join('; '));
   const repo=result.data?.repository, page=repo?.pullRequests;
   if (!Array.isArray(page?.nodes)) throw new Error('Cannot load pull requests');
-  const pulls = page.nodes.map(pr => ({...pr,
+  const pulls = page.nodes.map(pr => ({...pr,repositoryName:repo.nameWithOwner??pr.repositoryName,
     checkSummary:summaryState(pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state),
     statusCheckRollup: pr.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes?.map(check => ({...check,
       workflowName:check.checkSuite?.workflowRun?.workflow?.name ?? null,
@@ -487,7 +497,7 @@ export function parsePullPage(stdout) {
   if (page.pageInfo?.hasNextPage && !cursor) throw new Error('Missing pull-request page cursor');
   const counts=Number.isSafeInteger(repo.open?.totalCount) && Number.isSafeInteger(repo.closed?.totalCount)
     ? {open:repo.open.totalCount,closed:repo.closed.totalCount} : null;
-  return {pulls, cursor, hasMore:Boolean(page.pageInfo?.hasNextPage), total:page.totalCount ?? null,counts};
+  return {pulls, cursor, hasMore:Boolean(page.pageInfo?.hasNextPage), total:page.totalCount ?? null,counts,repositoryName:repo.nameWithOwner??null};
 }
 const factKey=(session,repo,number,options)=>JSON.stringify([session.route(options),repo.toLowerCase(),number]);
 export function rememberPull(exec,repository,row,options={}) {
@@ -546,7 +556,7 @@ export function targetPullArgs(numbers,repository) {
   if(!numbers.length || numbers.length>20 || numbers.some(n=>!Number.isSafeInteger(n)||n<1))throw Error('Invalid targeted batch');
   const [owner,name]=repository.split('/');
   const fields='number title url state isDraft author{login} createdAt mergedAt closedAt body reviewDecision headRefName headRefOid mergeable labels(first:100){nodes{name color}} commits(last:1){nodes{commit{statusCheckRollup{state}}}}';
-  return ['api','graphql','--include','-f',`query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${numbers.map(n=>`pr${n}:pullRequest(number:${n}){${fields}}`).join(' ')}}}`,'-F',`owner=${owner}`,'-F',`name=${name}`];
+  return ['api','graphql','--include','-f',`query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){nameWithOwner ${numbers.map(n=>`pr${n}:pullRequest(number:${n}){${fields}}`).join(' ')}}}`,'-F',`owner=${owner}`,'-F',`name=${name}`];
 }
 // The target lease lives beyond either view's entries. Raw facts carry no worker
 // identity; every consumer must independently validate its current membership.
@@ -597,7 +607,7 @@ export async function readTargetPulls(exec,numbers,repository,options={}) {
           errors.set(number,{code:1,stderr:'Pull request identity mismatch'});continue;
         }
         try {
-          const candidate={...value,checkSummary:summaryState(value.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state),
+          const candidate={...value,repositoryName:repositoryLabel(repository,repo.nameWithOwner,value.repository?.nameWithOwner,value.baseRepository?.nameWithOwner,value.url),checkSummary:summaryState(value.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state),
             statusCheckRollup:value.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes ?? value.statusCheckRollup};
           // Validate normalization per alias before the shared detail pass. A
           // malformed sibling gains no facts and cannot poison healthy entries.
@@ -716,11 +726,13 @@ export const MANAGED_STAGES = Object.freeze([
   {key:'review-changes-needed', stage:'build', name:'Build', previousNames:['Rework','Changes needed']},
   {key:'under-review', stage:'review', name:'Review', previousNames:['Under review']},
   {key:'review-approved', stage:'approved', name:'Approved', previousNames:[]},
+  {key:'merge-ready', stage:'ready', name:'Ready', previousNames:[]},
 ]);
+const stageName = name => name.trim().replace(/^🤖\s*/u,'').toLowerCase();
 export function pullStage(labels) {
   // Normalize only for matching; stageLabels owns captions and raw labels stay intact.
   const names=new Set((labels??[]).filter(label=>typeof label?.name==='string')
-    .map(label=>label.name.trim().replace(/^🤖\s*/u,'').toLowerCase()));
+    .map(label=>stageName(label.name)));
   return MANAGED_STAGES.find(role=>[role.name,...role.previousNames].some(name=>names.has(name.toLowerCase())))?.stage??null;
 }
 
@@ -728,7 +740,12 @@ export function pullStage(labels) {
 export function stageLabels(pr) {
   const labels=pr.labels??[],role=MANAGED_STAGES.find(role=>role.stage===pr.stage);
   if(!role)return labels;
-  const assigned=labels.find(label=>pullStage([label])===pr.stage);
+  // Choose one exact assignment, not a colour from a competing stage. Current
+  // names beat historical aliases; code-point ties are independent of API order.
+  const compare=(a,b)=>a<b?-1:a>b?1:0;
+  const assigned=labels.filter(label=>pullStage([label])===pr.stage).sort((a,b)=>
+    Number(b.name.trim().toLowerCase()===role.name.toLowerCase())-Number(a.name.trim().toLowerCase()===role.name.toLowerCase()) ||
+    compare(stageName(a.name),stageName(b.name)) || compare(a.name,b.name))[0];
   return [...labels.filter(label=>!pullStage([label])),{
     ...assigned,name:role.name,stage:role.stage,assignedName:assigned?.name??null,
     assignedNames:labels.filter(label=>pullStage([label])).map(label=>label.name),
@@ -743,6 +760,7 @@ export function pullRow(pr, owner, now = Date.now()) {
     : state === 'closed' ? `closed ${ago(pr.closedAt, now)}` : `opened ${ago(pr.createdAt, now)}`;
   return {
     number: pr.number, title: pr.title ?? '', url: pr.url, state, login,
+    repositoryName:repositoryLabel(pr.url,pr.repositoryName,pr.repository?.nameWithOwner,pr.baseRepository?.nameWithOwner,pr.url),
     createdAt:pr.createdAt??null,mergedAt:pr.mergedAt??null,closedAt:pr.closedAt??null,
     headRefName: pr.headRefName ?? null, headRefOid: pr.headRefOid ?? null,
     mergeConflict: ['open','draft'].includes(state) && pr.mergeable === 'CONFLICTING',

@@ -5,7 +5,7 @@ let oldCurrent=true,newCurrent=true,release,held=true;const calls=[];
 const exec=async(command,args,options)=>{
  const call=githubInvocation(command,args,options);args=call.args;const q=args.find(a=>a.startsWith('query=')),detail=q.includes('contexts('),numbers=[...q.matchAll(/pr(\d+):pullRequest/g)].map(m=>+m[1]);calls.push({numbers,detail,on:options.on});
  if(held){held=false;await new Promise(r=>release=r);}
- const repository={};for(const n of numbers)if(n>2)repository[`pr${n}`]={number:n,url:`https://github.com/owner/repo/pull/${n}`,title:'Retained',state:'MERGED',isDraft:false,headRefOid:'head',commits:{nodes:[{commit:{statusCheckRollup:{state:'SUCCESS',...(detail?{contexts:{nodes:[{name:'CI',status:'COMPLETED',conclusion:'SUCCESS'}],pageInfo:{hasNextPage:false}}}:{})}}}]}};
+ const repository={};for(const n of numbers)if(n>2)repository[`pr${n}`]={number:n,url:`https://github.com/owner/repo/pull/${n}`,title:'Retained',state:'MERGED',labels:{nodes:[{name:'ready',color:options.on==='peer'?'0969da':'1a7f37'}]},isDraft:false,headRefOid:'head',commits:{nodes:[{commit:{statusCheckRollup:{state:'SUCCESS',...(detail?{contexts:{nodes:[{name:'CI',status:'COMPLETED',conclusion:'SUCCESS'}],pageInfo:{hasNextPage:false}}}:{})}}}]}};
  const errors=numbers.filter(n=>n<=2).map(n=>({type:n===1?'NOT_FOUND':'FORBIDDEN',path:['repository',`pr${n}`],message:n===1?'Could not resolve to a PullRequest with the number of 1.':'Resource not accessible by integration'}));
  // gh api graphql exits 1 for scoped errors, even with valid sibling data.
  return {code:errors.length?1:0,stderr:errors.map(error=>`gh: ${error.message}`).join('\n'),stdout:JSON.stringify({data:{repository},...(errors.length?{errors}:{})})};
@@ -20,7 +20,10 @@ const cached=await f.readTargetPulls(exec,[3],'owner/repo');assert.equal(cached.
 f.rememberPull(exec,'owner/repo',{...b.get(3).row,key:'owner/repo#3',repo:'owner/repo'});
 const ordinary=(await f.readTargetPulls(exec,[3],'owner/repo')).get(3).row;
 assert.equal(ordinary.key,undefined);assert.equal(ordinary.repo,undefined,'Coordinator projection cannot change ordinary row/pin element IDs');
-await f.readTargetPulls(exec,[3],'owner/repo',{on:'peer'});assert.equal(calls.length,4,'Another machine cannot inherit cached facts');
+const peer=(await f.readTargetPulls(exec,[3],'owner/repo',{on:'peer'})).get(3).row;assert.equal(calls.length,4,'Another machine cannot inherit cached facts');
+assert.equal(ordinary.stage,'ready');assert.equal(ordinary.labels[0].color,'#1a7f37');
+assert.equal(peer.stage,'ready');assert.equal(peer.labels[0].color,'#0969da','Remote routed label colour cannot borrow the local final cache');
+assert.ok(calls.slice(-2).every(call=>call.on==='peer'));
 assert.ok(calls.every(c=>c.numbers.length<=20));
 assert.throws(()=>f.targetPullArgs(Array.from({length:21},(_,i)=>i+1),'owner/repo'),/Invalid targeted batch/);
 let unblock;const selectionCalls=[];

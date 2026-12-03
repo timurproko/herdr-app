@@ -30,7 +30,7 @@ export async function rowBudgetHarness({main='src/plugins/git/mod/main.js',prese
   const render=(count,mode='ordinary',state='open')=>{
     const coordinator=mode==='coordinator',rows=mountedRows(count,coordinator,state),p=h.panel;
     p.resetRepository();p.context=coordinator?'tasks:fixture':'ordinary';p.root='/fixture';p.view=state;p.agentPull=-1;
-    p.aggregate={context:{scope:'fixture'},entries:new Map(rows.map(pr=>[pr.key,{pr}])),
+    p.aggregate={context:{scope:'fixture'},entries:new Map(rows.map(pr=>[pr.key,{pr,link:{repo:pr.repo??'owner/a',key:pr.key,number:pr.number,targets:[]}}])),
       counts:()=>({open:state==='open'?count:0,closed:state==='closed'?count:0}),repositories:()=>['owner/a','owner/b'],
       rows:()=>rows,sections:()=>['owner/a','owner/b'].map(repo=>({repo,rows:rows.filter(pr=>pr.repo===repo)})),currentContext:()=>({scope:'fixture'}),frameContext:()=>({scope:'fixture'}),readNotice:()=>null,target:()=>null};
     p.agentLinks={related:()=>null};p.pulls[state]=rows;
