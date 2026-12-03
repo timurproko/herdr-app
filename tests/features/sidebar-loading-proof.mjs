@@ -4,8 +4,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {temporaryMod} from '../../tools/temporary-mod.mjs';
 
-export function installSidebarProof({home,put,baseline,control}) {
+// Own the diagnostic mod until the caller has stopped its App/Core, including
+// setup failures and rejected runs. Never adopt an existing mod or its data.
+export async function withSidebarProof(options,run) {
+ const {home}=options;
+ const dispose=temporaryMod(home,'custom-proof-note');
+ try {
+  installSidebarProof(options);
+  return await run();
+ } finally { dispose(); }
+}
+
+function installSidebarProof({home,put,baseline,control}) {
  const mod=name=>path.join(home,'mods',name);
  const replace=(name,file,needle,replacement)=>{
   const target=path.join(mod(name),file),source=fs.readFileSync(target,'utf8');

@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {spawn,execFile,execFileSync} from 'node:child_process';
 import {build,project} from '../../tools/build.mjs';
 import {deploy} from '../../tools/deploy.mjs';
-import {installSidebarProof,measureSidebarProof} from './sidebar-loading-proof.mjs';
+import {withSidebarProof,measureSidebarProof} from './sidebar-loading-proof.mjs';
 assert.ok(process.platform==='win32'&&process.argv.includes('--run'));
 const arg=(key,fallback)=>process.argv.includes(key)?process.argv[process.argv.indexOf(key)+1]:fallback;
 const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),baseline=arg('--baseline',null),sidebar=process.argv.includes('--sidebar'),casing=process.argv.includes('--casing'),alignment=process.argv.includes('--alignment'),stress=process.argv.includes('--stress'),feedback=process.argv.includes('--feedback'),lifecycle=process.argv.includes('--lifecycle');
@@ -25,8 +25,10 @@ const version=execFileSync(appBin,['--version'],{encoding:'utf8'}).trim();assert
 put('settings.json',{core,telemetry:false,zoom});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
 put('shared.json',{layout:'GitLoadingFixture','frame.welcomed':'skipped','custom.plugins':{git:{enabled:true},files:{enabled:sidebar},usage:{enabled:false},crew:{enabled:false}}});
 put('layouts/GitLoadingFixture.json',{id:'root',type:'row',theme:'Custom',titlebar:'system',children:[{id:'note',type:'block',content:{mod:'custom-proof-note'}},{id:'sidebar',type:'block',size:{px:460},content:{mod:'custom-changes'}}]});
-put('mods/custom-proof-note/mod.json',{place:'none'});
-put('mods/custom-proof-note/main.js',`import {View,div} from 'gpui-kit';export default class Note extends View{init(p,cx){this.n=0;cx.timer.every(33,cx=>{this.n++;cx.notify();});}render(){return div().p(24).text_size(14).child('Synthetic Git proof · ${zoom*100}% · sibling updates '+this.n+' · no agents or network');}}`);
+if(!sidebar){
+ put('mods/custom-proof-note/mod.json',{place:'none'});
+ put('mods/custom-proof-note/main.js',`import {View,div} from 'gpui-kit';export default class Note extends View{init(p,cx){this.n=0;cx.timer.every(33,cx=>{this.n++;cx.notify();});}render(){return div().p(24).text_size(14).child('Synthetic Git proof · ${zoom*100}% · sibling updates '+this.n+' · no agents or network');}}`);
+}
 for(const file of ['host.js','plugins.js','main.js'])fs.renameSync(path.join(home,'mods/custom-changes',file),path.join(home,'mods/custom-changes','native-'+file));
 // Optional inert baseline source for paired proof, never another live checkout.
 for(const [key,file]of [['GIT_FEEDBACK_MAIN','native-main.js'],['GIT_FEEDBACK_REVEAL','task-reveal.js']])if(process.env[key])fs.copyFileSync(process.env[key],path.join(home,'mods/custom-changes',file));
@@ -72,7 +74,7 @@ if(casing){
   .replace("pullRow({number,title:","pullRow({number,repositoryName:repo==='timurproko/myconfigs'?'timurproko/MyConfigs':repo==='timurproko/myworkflows'?'timurproko/MyWorkflows':repo,title:");
  put('mods/custom-changes/main.js',source);
 }
-if(sidebar)installSidebarProof({home,put,baseline,control});
+async function runProof(){
 fs.writeFileSync(control,'coordinator-cold');const logfile=path.join(root,'app.log'),fd=fs.openSync(logfile,'w'),child=spawn(appBin,[],{env,stdio:['ignore',fd,fd]});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
 const receipt={version,zoom,baseline,alignment,anchors:{},home,pid:child.pid,session:env.HC_SESSION,archiveSha256:expected,executableSha256:sha(original),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),mainSha256:sha(fs.readFileSync(path.join(home,'mods/custom-changes/native-main.js'))),revealSha256:sha(fs.readFileSync(path.join(home,'mods/custom-changes/task-reveal.js'))),synthetic:true,frames:[]};
@@ -122,3 +124,6 @@ try{
  fs.closeSync(fd);fs.writeFileSync(path.join(root,'receipt.json'),JSON.stringify(receipt,null,2));assert.ok(receipt.stopped);assert.equal(JSON.parse(receipt.coreStop).stopped,true);
 }
 console.log(JSON.stringify({root,frames:receipt.frames.length,builds:receipt.builds?.length,stressUpdates:receipt.stressUpdates,stopped:receipt.stopped,coreStop:receipt.coreStop},null,2));
+}
+if(sidebar)await withSidebarProof({home,put,baseline,control},runProof);
+else await runProof();

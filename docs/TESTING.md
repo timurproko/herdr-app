@@ -2299,7 +2299,12 @@ hovering Review with hovering its clipped/omitted unrelated labels, in ordinary 
 coordinator views. It restores the pointer and stops its isolated app/Core in finally,
 then shared `temporaryMod` disposal removes exactly the claimed mod/data paths,
 including partial setup failures. `cleanup.json` records and asserts that removal.
-The temporary-mod entrypoint guard counts this additional adopter (28 total).
+The temporary-mod entrypoint guard counts 29 adopters, including the sidebar
+loading proof helper. That helper claims `custom-proof-note` before copying the
+Settings reference and disposes its mod/data only after the asynchronous App/Core
+run stops, including callback or setup failure. `temporary-mod.test.mjs` exercises
+those paths, existing-mod refusal and preservation of unrelated installed fixtures;
+the guard still covers every mod-copy/facade caller rather than exempting the helper.
 Pixel proof is separate from the existing synthetic pin-motion controller matrix;
 this fixture does not claim live-agent navigation or motion acceptance.
 
