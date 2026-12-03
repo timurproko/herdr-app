@@ -4,9 +4,9 @@ Implementation is blocked on plan approval. Groups match PR Implementation outco
 
 ## 1. Four label-authoritative stages and guarded actions
 
-- [ ] 1.1 Extend the documented stable-role/alias snapshot and canonical captions with Ready, case-insensitive exact matching, conservative Build > Review > Approved > Ready precedence and deterministic same-role colour selection; cover arrays/connections, aliases, conflicts in either order and unrecognised renames in git-stages fixtures.
-- [ ] 1.2 Preserve assigned labels over all CI/reviewDecision combinations and the existing verified no-label Build/current-round fallback; add Ready's existing build-owner action with stale-target, unavailable, keyboard and coordinator-membership cases in stage/agent-link fixtures.
-- [ ] 1.3 Document four stages, alias/rename limits, Approved versus Ready semantics and unchanged no-label fallback in README; run the affected stage, agent-link and stage-chip CI-plan entries with their VM flag before publishing this outcome.
+- [x] 1.1 Extend the documented stable-role/alias snapshot and canonical captions with Ready, case-insensitive exact matching, conservative Build > Review > Approved > Ready precedence and deterministic same-role colour selection; cover arrays/connections, aliases, conflicts in either order and unrecognised renames in git-stages fixtures.
+- [x] 1.2 Preserve assigned labels over all CI/reviewDecision combinations and the existing verified no-label Build/current-round fallback; add Ready's existing build-owner action with stale-target, unavailable, keyboard and coordinator-membership cases in stage/agent-link fixtures.
+- [x] 1.3 Document four stages, alias/rename limits, Approved versus Ready semantics and unchanged no-label fallback in README; run the affected stage, agent-link and stage-chip CI-plan entries with their VM flag before publishing this outcome.
 
 ## 2. Readable GitHub-derived text on the unchanged chip
 

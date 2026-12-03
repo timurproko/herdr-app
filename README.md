@@ -840,7 +840,7 @@ Unknown mergeability and failing/blocked checks are not conflicts. Closed/merged
 PRs keep their usual icons. Push events also refresh facts after base-branch changes.
 
 Managed review labels supply one tight bottom-right plain chip: **Build**,
-**Review** or **Approved**, independently of CI and GitHub's separate review decision.
+**Review**, **Approved** or **Ready**, independently of CI and GitHub's separate review decision.
 It uses stage-coloured text on the existing subtle raised background, 6px side
 padding, no emoji, outline or hover tooltip, and leaves the entire title content width free.
 Stages share one 18px-high fixed box: the widest native-measured Build, Review,
@@ -852,13 +852,21 @@ left metadata run: Changes requested reads **Changes**, with the full verdict in
 tooltip and accessible name; Approved stays unchanged. Verdicts never widen stages. The
 compatibility snapshot follows MyWorkflows `labels/base.json`: stable role
 `review-changes-needed` accepts Build and previous names Rework / Changes needed;
-`under-review` accepts Review / Under review; `review-approved` accepts Approved.
-Each accepts the plain name or its `🤖 ` prefix. Unknown labels are not guessed
+`under-review` accepts Review / Under review; `review-approved` accepts Approved;
+`merge-ready` accepts Ready. Matching is case-insensitive; each accepts the plain name or its `🤖 ` prefix.
+If assignments conflict, Build wins over Review, then Approved, then Ready. Within
+the winning role a current-name assignment wins over aliases, then normalized/exact
+name ordering selects its colour independently of GitHub's result order. Arbitrary
+renames outside the documented names remain ordinary labels until the compatibility
+snapshot is updated; source-repository label IDs do not identify consumer labels. Unknown labels are not guessed
 from colour or substrings. Managed aliases collapse to the canonical name without
 renaming GitHub labels. Stage aliases, agent names and findings do not create chip or
 parent-label hover popups; unrelated labels keep their names and informative hover.
 Approved means the managed review label is assigned, not that CI passed; the
 existing checks item and GitHub's required checks communicate and gate CI.
+Ready reflects the workflow's finished, approved and required-checks-green label;
+the panel never infers it from green checks, verifies merge readiness or merges.
+Ready has Approved's guarded build-owner action, not reviewer navigation.
 Build resolves `crew.kind=ship` or `fix` terminals through their full `crew.pr`
 URL, or the verified repository and head branch when that label is absent.
 Review resolves only `crew.kind=review` plus the matching full `crew.pr` URL,

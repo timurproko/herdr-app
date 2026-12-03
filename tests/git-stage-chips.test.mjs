@@ -7,7 +7,7 @@ p.aggregate.stageTarget=()=>({terminal:'worker',task:'task',agent});
 let count=0;
 for(const width of [280,320,360,390,480])for(const zoom of [.75,1,1.25,1.3,1.5,2])for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(const state of ['OPEN','CLOSED','MERGED']) {
  h.setZoom(zoom);const probe=p.stageBoxProbe();if(probe){const measure=nodes(probe).find(n=>String(n.attrs.id?.[0]).startsWith('pr-stage-box-measure-'));measure.attrs.on_size_change[0](rowGeometry(probe,700,zoom).get(measure),h.cx);}p.view=state==='OPEN'?'open':'closed';let baseline;
- for(const [stage,caption]of [['Rework','Build'],['🤖 Under review','Review'],['Approved','Approved'],[null,null]]) {
+ for(const [stage,caption]of [['Rework','Build'],['🤖 Under review','Review'],['Approved','Approved'],['Ready','Ready'],[null,null]]) {
   const pr=h.facts.pullRow({number:9,state,title:'A long title '.repeat(30),url:'https://github.com/owner/repo/pull/9',labels:stage?[{name:stage,color:'840479'}]:[],author:{login:'fixture'},statusCheckRollup:[]});
   if(mode==='coordinator')Object.assign(pr,{key:'owner/repo#9',repo:'owner/repo'});
   const prefix=mode==='ghost'?'swap-':'',id=pr.key??9;
