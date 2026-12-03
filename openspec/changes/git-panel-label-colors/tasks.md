@@ -1,6 +1,6 @@
 # Tasks
 
-Implementation is blocked on plan approval. Groups match PR Implementation outcomes in order; no checkbox is completed by planning.
+Plan approved by the coordinator. Groups match PR Implementation outcomes in order; completion records implementation and focused validation, not planning.
 
 ## 1. Four label-authoritative stages and guarded actions
 
@@ -16,7 +16,7 @@ Implementation is blocked on plan approval. Groups match PR Implementation outco
 
 ## 3. Existing refresh and row geometry across four stages
 
-- [ ] 3.1 Keep existing list/target gh fields and remote-machine routing, colour-aware presentation invalidation, safety-read preservation and warm/cooldown/fold eligibility; extend relevant page/target/fleet fixtures to verify refreshed recolours, retained colour on failed/stale reads and no extra label request.
-- [ ] 3.2 Include Ready in the finite caption probe set and retain 18px stage height, 6px padding, 74px PR rows and reduced trailing gap; extend stage-box/trailing-gap/row-geometry fixtures at 100% and 130% without added per-row measurement work.
-- [ ] 3.3 Extend the disposable native stage fixture and its contract test for all four assigned colours plus a same-name recolour; document the command/inputs, capture and inspect paired before/after screenshots at both zooms in the crew task folder, assert unchanged dark fill/geometry and record confirmed shutdown of every started disposable process.
-- [ ] 3.4 Run only affected CI-plan entries plus customization build as needed, record exact commands/results and refresh limitations in testing guidance/report, and pass pinned strict OpenSpec plus delivery body validation before publishing the final outcome; do not run the full suite, mark ready or merge.
+- [x] 3.1 Keep existing list/target gh fields and remote-machine routing, colour-aware presentation invalidation, safety-read preservation and warm/cooldown/fold eligibility; extend relevant page/target/fleet fixtures to verify refreshed recolours, retained colour on failed/stale reads and no extra label request.
+- [x] 3.2 Include Ready in the finite caption probe set and retain 18px stage height, 6px padding, 74px PR rows and reduced trailing gap; extend stage-box/trailing-gap/row-geometry fixtures at 100% and 130% without added per-row measurement work.
+- [x] 3.3 Extend the disposable native stage fixture and its contract test for all four assigned colours plus a same-name recolour; document the command/inputs, capture and inspect paired before/after screenshots at both zooms in the crew task folder, assert unchanged dark fill/geometry and record confirmed shutdown of every started disposable process.
+- [x] 3.4 Run only affected CI-plan entries plus customization build as needed, record exact commands/results and refresh limitations in testing guidance/report, and pass pinned strict OpenSpec plus delivery body validation before publishing the final outcome; do not run the full suite, mark ready or merge.

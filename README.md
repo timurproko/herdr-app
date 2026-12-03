@@ -844,7 +844,7 @@ Managed review labels supply one tight bottom-right plain chip: **Build**,
 Its text colour comes from the winning assigned label's GitHub hex, on the unchanged subtle raised background, 6px side
 padding, no emoji, outline or hover tooltip, and leaves the entire title content width free.
 Stages share one 18px-high fixed box: the widest native-measured Build, Review,
-Approved or Build 2–99 caption plus 6px side padding, with shorter captions centred.
+Approved, Ready or Build 2–99 caption plus 6px side padding, with shorter captions centred.
 Its bounded cache follows the current interface font/style and zoom, never available
 space or a historical caption. Larger rounds clip inside that box and expose their
 full wording only on overflow. Separate GitHub verdicts stay natural-width in the
