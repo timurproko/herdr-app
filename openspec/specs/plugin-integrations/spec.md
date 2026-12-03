@@ -1458,7 +1458,7 @@ A combined fleet SHALL accept legacy and supported placement-v1 workers in the s
 - **AND** renaming does not substitute for any missing identity proof
 
 ### Requirement: Four managed pull request stages
-Git SHALL derive Build, Review, Approved or Ready from assigned managed labels and documented aliases using existing reads. Without a managed label, an Open/Draft PR with a verified live ship/fix target SHALL retain Build fallback. One plain bottom-right chip SHALL use assigned-colour-derived text and unchanged raised fill, without title reservation or tooltip. CI and review decisions SHALL NOT determine stage or promote Approved to Ready.
+Git SHALL derive Build, Review, Approved or Ready only from assigned managed labels and documented aliases using existing reads. Without a managed label, Git SHALL show no stage chip. One plain bottom-right chip SHALL use assigned-colour-derived text and unchanged raised fill, without title reservation or tooltip. CI, review decisions and agent metadata SHALL NOT invent stage or promote Approved to Ready.
 
 #### Scenario: Current and historical label names
 - **WHEN** an ordinary or coordinator PR has a managed Build, Review, Approved or Ready label, with or without the managed robot prefix and with any letter case
@@ -1468,7 +1468,7 @@ Git SHALL derive Build, Review, Approved or Ready from assigned managed labels a
 
 #### Scenario: Existing label reads and refresh
 - **WHEN** a list, targeted older-active or coordinator PR read returns label arrays or a connection, including null or empty labels
-- **THEN** stage uses the same normalized labels plus existing verified live build-target evidence without another request
+- **THEN** stage uses only the same normalized assigned labels without another request or inference from a live build target
 - **AND** existing refresh, source-machine routing and stale-reply guards apply to stage updates and removal
 - **AND** narrow check/state safety reads preserve the last authoritative labels and stage colour
 
@@ -1479,14 +1479,14 @@ Git SHALL derive Build, Review, Approved or Ready from assigned managed labels a
 - **AND** required GitHub checks remain the merge gate; the app does not promote or merge the PR
 
 #### Scenario: No managed label
-- **WHEN** an Open/Draft PR has no managed stage label and a verified live ship/fix target exists
-- **THEN** one bottom-right Build chip replaces its title-line robot and retains guarded build-agent focus, using neutral fallback colour in the absence of an assigned managed colour
-- **AND** missing, invalid or first-round metadata produces Build, not Build 1 or Build 2
-- **AND** a row without a managed stage or verified live build target invents no stage; other fallback navigation remains unchanged
+- **WHEN** a PR in any state has no assigned managed stage label, including null or empty labels, only ordinary labels or a repository without the delivery workflow
+- **THEN** no stage chip, stage tooltip, stage accessibility text or empty stage slot is shown, even if a verified live ship/fix owner or current round exists
+- **AND** eligible Open/Draft rows retain existing guarded related-agent robot navigation; absent eligible agents reserve no robot target
+- **AND** the 74px row and metadata lines remain unchanged, ordinary-only label groups retain their shared trailing icon-axis edge, and label-free metadata reserves no right-hand placeholder
 
 #### Scenario: Planning-only build owner
 - **WHEN** a live ship/fix task has only planned its linked PR, including an unapproved draft plan
-- **THEN** it uses the same first-round Build caption and build-owner action as initial implementation
+- **THEN** an assigned managed Build label shows first-round Build and its guarded build-owner action, while an unlabelled plan shows no stage chip
 - **AND** Build asserts neither implementation approval nor completion, and a task without a PR contributes no row or chip
 
 #### Scenario: Multiple labels and unavailable agents
@@ -1506,6 +1506,17 @@ Git SHALL derive Build, Review, Approved or Ready from assigned managed labels a
 - **WHEN** a label is renamed to a documented current name or historical alias
 - **THEN** its managed role still matches case-insensitively and its current assigned colour is used
 - **AND** an arbitrary unrecognised rename remains an unmanaged label until the compatibility mapping is updated, without inference from source-repository ids, colour, substrings or CI
+
+#### Scenario: Missing or invalid managed label colour
+- **WHEN** an assigned managed stage label has a missing or invalid colour
+- **THEN** its stage chip remains visible using neutral theme text with the existing contrast safeguard and unchanged raised fill
+- **AND** the colour fallback does not authorize a chip when the managed label itself is absent
+
+#### Scenario: Cached and held rows lose a managed label
+- **WHEN** an authoritative eligible label-bearing read removes the final managed label from a cached, pinned, held or coordinator row
+- **THEN** the next row projection removes its stage chip without stale stage text, accessibility, tooltip or empty metadata reservation
+- **AND** unrelated labels, row height, source identity, guarded actions and existing refresh eligibility remain intact
+- **AND** motion previews use the same label-only projection and remain noninteractive
 
 ### Requirement: Role-aware stage navigation
 Build, Approved and Ready SHALL target ship or fix terminals by validated full crew.pr identity or matching repository/head branch. Review SHALL target only crew.kind=review terminals whose crew.pr matches the PR, never by branch. Live connected targets SHALL focus their existing machine-qualified terminal without opening GitHub. Separate review-verdict text SHALL use the same guarded build-owner action.
@@ -1536,15 +1547,15 @@ Build, Approved and Ready SHALL target ship or fix terminals by validated full c
 - **AND** unavailable stage and verdict targets remain dim and inert without tooltips
 
 ### Requirement: Optional build review history
-Git SHALL interpret published crew.round as the current build/review round, not a completed-review count. Missing, invalid or first-round metadata SHALL show Build; current round 2 and later SHALL show Build n. Plan reporting and approval SHALL NOT advance the caption. crew.finding and crew.approved SHALL NOT determine stage, invent history or create tooltips.
+Git SHALL interpret published crew.round as the current build/review round, not a completed-review count. For an assigned Build stage, missing, invalid or first-round metadata SHALL show Build; current round 2 and later SHALL show Build n. Plan reporting and approval SHALL NOT advance the caption. crew.round, crew.finding and crew.approved SHALL NOT determine stage, invent history or create tooltips.
 
 #### Scenario: First return from review
-- **WHEN** the Build terminal reports current round 2 after its first actual requested-changes review
+- **WHEN** the Build terminal reports current round 2 after its first actual requested-changes review and the PR carries a managed Build label
 - **THEN** its plain chip reads Build 2 without a finding tooltip
 - **AND** later current rounds advance the same chip's build number without adding another visible stage
 
 #### Scenario: Older Crew has no review metadata
-- **WHEN** terminal labels omit round, finding and approval metadata
+- **WHEN** terminal labels omit round, finding and approval metadata and the PR carries a managed Build label
 - **THEN** the stage remains usable with canonical Build and no round or finding tooltip text
 - **AND** absent findings are not replaced with invented text
 
@@ -1555,8 +1566,8 @@ Git SHALL interpret published crew.round as the current build/review round, not 
 
 #### Scenario: Spawn plan approval and implementation
 - **WHEN** a ship task is spawned with current round 1, reports its plan, receives approval and begins implementation without any requested-changes review
-- **THEN** each lifecycle step shows Build with no number, whether or not a managed Build label is already assigned
-- **AND** only a real requested-changes review advancing the published current round to 2 produces Build 2
+- **THEN** each lifecycle step shows Build with no number only if a managed Build label is assigned, and otherwise shows no stage chip
+- **AND** only a real requested-changes review advancing the published current round to 2 produces Build 2 on an assigned Build stage
 
 ### Requirement: Unavailable stage targets are inert
 Build and Review chips SHALL be dimmed and non-clickable when their target has ended, is absent or is on a disconnected machine. Stage chips SHALL have no hover tooltip; accessible semantics SHALL identify known unavailability without inventing a target or verdict. Availability SHALL be rechecked before focus. Ended-target metadata SHALL grant no navigation authority and SHALL NOT be persisted as portable preferences.
@@ -1859,10 +1870,10 @@ Open and Closed SHALL retain their own actionable page errors. A failure in one 
 - **AND** returning to the failed tab restores its own error rather than inventing a successful load
 
 ### Requirement: Tight bottom-right plain stage projection
-The one stage control SHALL use plain Build, Review, Approved or Ready text on the bottom-right checks line, assigned-colour-derived text, unchanged raised fill and 6px side padding, without emoji, outline or tooltip. Current round 1 SHALL show Build; n >= 2 SHALL retain Build n. Titles SHALL occupy their existing content width except a live fallback robot. Probes SHALL measure the same caption/style without navigation handlers.
+The one assigned managed-stage control SHALL use plain Build, Review, Approved or Ready text on the bottom-right checks line, assigned-colour-derived text, unchanged raised fill and 6px side padding, without emoji, outline or tooltip. Current round 1 SHALL show Build; n >= 2 SHALL retain Build n. Titles SHALL occupy their existing content width except a live fallback robot. Probes SHALL measure the same caption/style without navigation handlers.
 
 #### Scenario: Full-width title and supplied round
-- **WHEN** normal or narrow rows show any managed or initial-build stage, including supplied current Build rounds
+- **WHEN** normal or narrow rows show any assigned managed stage, including supplied current Build rounds
 - **THEN** the title truncates only at the right content edge with no stage reservation
 - **AND** exactly one bottom-right chip is visible, and changing the round invalidates its measured caption
 - **AND** side padding is 6px, row height remains 74px and the metadata-line height and trailing anchor are unchanged
