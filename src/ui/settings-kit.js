@@ -6,7 +6,16 @@ import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex, HoverCard, Popup } from 'gpui-base';
 import { hintTable } from './panel-kit.js';
 import { settings } from './host.js';
-import { U, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover } from './ui.js';
+import { sectionRow } from './modal-layout.js';
+import { U, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover } from './ui.js';
+
+// Keep Settings geometry here: the generic modal helper is also deployed as
+// custom-modal-layout.js in the Feedback frame, without a sibling ui.js.
+export function settingsSectionRow(t, element, options) {
+  return sectionRow(t, element, options).pr(settingsControlInset());
+}
+export const settingsControlSlot = (widget, context = 'card') => div().flex_none().pr(settingsControlInset(context)).child(widget);
+export const settingsCardInset = () => SETTINGS_COLUMN.inset;
 
 // One geometry for every plugin: row buttons, status badges and the Add popups.
 export const KIT = Object.freeze({
@@ -175,8 +184,10 @@ export function disclosure(state, t, id, title, { summary = null, tools = null, 
   return collapsible(t, { id: `st-plugin-${id}`, title, open, on: t.background, tint: 1, bodyPadY: 8, bodyGap: 12, chevron: 'end',
     // The body's right column ends under the header's summary, not under the chevron; a body
     // that reserves its own chevron column passes `endColumn: false`.
-    bodyEnd: endColumn === true ? END_COLUMN : endColumn === false ? 0 : endColumn,
+    bodyEnd: (endColumn === true ? END_COLUMN : endColumn === false ? 0 : endColumn)
+      + (bleed ? 0 : settingsControlInset() - SETTINGS_COLUMN.bleed),
     measured: state.pluginHeights ??= {}, zoom: settings().zoom ?? 1, keyboard, label, bleed,
+    endInset: bleed ? SETTINGS_COLUMN.bleed / 2 : settingsChevronInset(),
     onToggle: (_e, cx) => {
       if (canToggle?.() === false) return;
       state.pluginOpen[id] = !open; if (!open) onOpen?.(cx); cx.notify();
@@ -190,7 +201,7 @@ export function fieldRow(t, { label, about, widget, id = null }) {
     .child(v_flex().flex_1().min_w(0).gap(2)
       .child(div().text_size(U.font).text_color(t.foreground).child(label))
       .when(Boolean(about), el => el.child(description(t, about))))
-    .child(div().flex_none().child(widget));
+    .child(settingsControlSlot(widget));
 }
 // Transient action inputs deliberately have no preference binding or blur/submit handler.
 export function actionInput(t, { id, label, widget, enabled = true }) {

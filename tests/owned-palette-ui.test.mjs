@@ -116,5 +116,19 @@ view.events.on_key_down({key:'escape'},cx);assert.equal(closed.at(-1),'owned-tes
 const unchanged=notices;palette.pendingHead='Closed';timers[0].fn(cx);assert.equal(notices,unchanged);palette.close();assert.equal(timers[0].cancelled,true,'Header synchronization is cancelled on close');assert.equal(closed.at(-1),'owned-test');
 palette.go({name:'app.settings',args:{section:'updates'},id:'settings-updates'});
 assert.equal(calls.at(-1)[0],'overlay');assert.equal(calls.at(-1)[1].mod,'custom-settings');assert.equal(calls.at(-1)[1].props.section,'updates');
+// Capture dismissal prevents the same pointer gesture from reaching the opener.
+for (const nativeFirst of [false,true]) {
+ const fresh=new Palette();fresh.init({},cx);fresh.rows=()=>fixture;
+ let stopped=false,opens=0;const before=closed.length;
+ const nativeDismiss=()=>{ if(!stopped)fresh.close(); };
+ if(nativeFirst)nativeDismiss();
+ fresh.render().events.on_mouse_down_out({button:'left'},{...cx,stop_propagation(){stopped=true;}});
+ if(!nativeFirst)nativeDismiss();
+ if(!stopped)opens++;
+ assert.equal(stopped,true);assert.equal(opens,0,'No opener click/replacement after dismissal');
+ assert.equal(closed.length,before+1,'Close remains single-use across native teardown order');
+ fresh.close();assert.equal(closed.length,before+1);
+}
+const retired=new Palette();retired.init({},cx);api.props=()=>null;retired.close();api.props=()=>({overlay:'owned-test'});
 console.log(`PASS ${entrypoint}: pinned command-group/count headings, scrollbar above sticky headers, native list retention, layout-safe sync, plural counts, clear/stale/empty-key guards and stock scope (synthetic UI)`);
 }

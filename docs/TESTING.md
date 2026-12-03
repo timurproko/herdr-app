@@ -1,5 +1,86 @@
 # Testing the repository split
 
+## Palette and sidebar picker repeat triggers
+
+`node --experimental-vm-modules tests/owned-palette-ui.test.mjs` and, after a
+customization build, `node --experimental-vm-modules dist/scripts/picker-labels.test.mjs`
+cover capture-phase outside dismissal, press consumption and idempotent close across
+native teardown orderings. Both popups consume the outside press before an underlying
+opener can arm its release click; no cross-mod visibility state or debounce is added.
+The picker retains its tab/space/agent destination and native palette fallback is unchanged.
+
+Opt-in Windows proof: set `HERDR_APP_BIN` to a checksum-verified 0.1.18 release and run
+`node tests/features/settings-palette-native.mjs --run --only triggers --zoom 1 --output <outside>`
+(repeat with `--zoom 1.3`; `--baseline 8f80ce5` reproduces the old palette reopening).
+The isolated App/Core home uses production popup and trigger renderers with synthetic
+terminal-free topology. Targeted Win32 press/release events, outside/Escape and native
+shortcut messages exercise both popups. Shortcut injection temporarily attaches only
+the disposable window's input thread and restores its keyboard state in finally; it
+sends no global keys. Receipts capture intermediate press/release screenshots and
+unchanged overlay-init counts after closing, proving no replacement/flicker, then
+confirm App/Core shutdown. No credentials or production deployment are used.
+
+## Shared Settings trailing column
+
+`node --experimental-vm-modules tests/settings-trailing-column.test.mjs` renders the
+production Settings row and shared field/disclosure kit across all eleven section
+contexts, four widget types, narrow/normal widths, 100%/130% and a changed column token.
+`settingsSectionRow` in `settings-kit.js` reserves Plugins' 14px card inset inside the original full-width
+rule. Generic `modal-layout.js` stays independent of `ui.js`: the Feedback frame deploys
+it as `custom-modal-layout.js` beside `custom-ui.js`, with no sibling named `ui.js`. Card fields reuse enclosure padding, never double it. Page chevrons retain the
+Plugins target-to-widget relationship (target edge extends 4px beyond the widget edge).
+Profiles/Terminals lists, Machines and Look's sidebar rows consume that same row helper.
+`usage-settings-layout`, `plugin-section-geometry`, `settings-refresh`, `settings-catalog`,
+`settings-back-button`, `profile-workflow` and `update-markers` retain their existing
+interaction/lifecycle contracts; legacy partial fixtures expose the renamed row import.
+
+The native runner above also accepts `--only settings`, with the same zoom/baseline
+flags. It captures Usage (switches, provider chevrons and Used/Remaining together),
+Plugins > VS Code Remote (enable/nested switches and Reuse/New), Look's font dropdowns
+and Spaces. Production Settings initialization uses an inert task context to prevent
+background services; preferences/topology are synthetic. Look is scrolled with targeted
+native wheel input; the disposable window is enlarged so the complete Usage group fits
+at 130%. Paired frames and shutdown receipts stay outside the checkout.
+
+## Stable sidebar Loading anchors
+
+`node --experimental-vm-modules tests/sidebar-loading-anchor.test.mjs` compares the real
+Git section-header label and shared loading label at two widths and both zooms. Text
+left edge, baseline-producing line box, font size and row height match. Git delegates
+to `panel-kit.panelMessage` while retaining its existing pulse/reduced-motion policy.
+The dot now occupies the shared trailing slot, never prefix space. The `empty-state`
+fixture locates that real dot inside its trailing wrapper and retains its opacity,
+cadence and stationary-line assertions; `fleet-git` checks the label independently of
+traversal whitespace while preserving all lifecycle and authority assertions.
+Files describes its unchanged 12px disclosure / 16px icon slots to that same component,
+not the unrelated 28px control slot. Its isolated loaded row retains x52 / width220 at
+280px panel width, with base-relative checks at two widths and both zooms; matching only
+the loading and loaded labels would miss a shared unwanted shift. After a build,
+`node --experimental-vm-modules tests/files-refresh-policy.test.mjs` additionally compares
+its production Loading label with the first filename at both zooms. Existing cold/warm
+loading, bootstrap, transient-retention and mounted-row-budget tests remain unchanged.
+
+Native paired Git proof:
+`node tests/features/git-loading-native.mjs --run --alignment --zoom 1 --output <outside>`
+with the verified `HERDR_APP_BIN` used above; repeat at `1.3` and with
+`--baseline 8f80ce5`. This targeted mode captures coordinator Loading and its first
+header with real native mouse-bound observations; it asserts identical label x/y/height
+on the changed renderer. At 100%, the old label was 13 window units right and 2 lower;
+at 130%, 17 right and 2.5 lower. Changed label boxes match exactly at both zooms.
+Ordinary/coordinator lifecycle parity and Files geometry are covered separately by
+production-render tests. All runs stop their isolated App and Core in finally.
+
+CI run `47066628841` exposed the same two failures on Windows and Ubuntu. Packaged
+`feedback.test.mjs`'s strict loader caught a real Feedback dependency-name regression;
+keep that loader strict and the generic modal helper independent of Settings UI.
+Settings consumers import their row helper from the Settings kit instead. After a
+build, run `node --experimental-vm-modules dist/scripts/feedback.test.mjs` and
+`dist/scripts/modal-layout.test.mjs`. `tests/git-rate-quiet.test.mjs` now uses the real
+panel kit instead of a partial mock requiring an explicit label: Loading is the shared
+component's default. Its rate/refusal/backoff, retained-content and recovery assertions
+remain, with additional real-label/trailing-dot checks. Run it with the same VM flag.
+No assertion was relaxed to hide a product regression.
+
 ## Menu interaction states
 
 Menus use one `selected` fill for transient pointer/keyboard targets; a saved value

@@ -5,7 +5,8 @@ import { U, slot, control, description, subtleActionFill, iconButton, startRefre
 import { cancelProfileDrag, startProfileDrag, overProfileDrag, finishProfileDrag } from './profile-drag.js';
 import { applyProfileVisibility, cachedProfiles, composeProfiles, loadProfiles, updateProfile, addProfile, removeProfile, moveProfile, validateProfile } from './profiles.js';
 import { showTerminals } from './terminals-ui.js';
-import { M, sectionAction, sectionRow, sectionStack } from './modal-layout.js';
+import { M, sectionAction, sectionStack } from './modal-layout.js';
+import { settingsSectionRow as sectionRow } from './settings-kit.js';
 // Roles (crew coordinator) are not edited here: the plugin that owns a role keeps its list
 // of profiles (Settings › Plugins › Crew › Profiles). Editing a profile keeps its role.
 export function initProfiles(owner,cx) {

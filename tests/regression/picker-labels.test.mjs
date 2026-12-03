@@ -72,6 +72,14 @@ for(const [input,expected] of [['powershell','PowerShell'],['bash','Bash'],['a1'
   assert.equal(context.jumpProgramLabel(input),expected,'Right-side program names use consistent display casing.');
 assert.equal(context.tabProgramNames('fixture',[{program:{name:'a1'}},{program:{name:'claude code'}}],[],[]),'A1 · Claude Code','Every name in a multi-agent label is formatted.');
 assert.equal(context.tabProgramNames('fixture',[],[{tab:'fixture',terminal:'t',program:{name:'powershell'}}],[]),'PowerShell');
+// Independent copies exercise capture ordering without closing the fixture reused below.
+for(const nativeFirst of [false,true]){
+ const popup=new context.Picker();popup.init({},cx);let stopped=false;const before=closed.length;
+ if(nativeFirst)popup.close();
+ popup.render().events.on_mouse_down_out({button:'left'},{...cx,stop_propagation(){stopped=true;}});
+ assert.equal(stopped,true,'Outside press cannot arm the sidebar search click');
+ popup.close();assert.equal(closed.length,before+1,'Native teardown cannot close twice');
+}
 let view=picker.render();
 const list=byId(view,'pk-native-rows'),bar=nodes(view).find(n=>n.kind==='scrollbar');
 const viewport=byId(view,'pk-list');
