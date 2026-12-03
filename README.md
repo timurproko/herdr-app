@@ -524,7 +524,11 @@ Cold Loading starts its leading dot at the first header's text anchor and retain
 The main Git header contains only **Git**, its title chevron, existing refresh/status
 feedback and **Refresh · Pin · Close**. Repository identity lives in the list's
 canonical **owner/repository · count · chevron** section header, not beside the
-tools. The former main-header repository name/URL hover and repository context
+tools. Displayed names retain GitHub's real casing (for example,
+**timurproko/MyConfigs** and **timurproko/MyWorkflows**) in Open and Closed,
+including held sources, overflow tooltips and repository notices. Existing repo/PR
+responses supply the canonical name; remote/PR URL casing is the fallback. Internal
+group, cache, pin and read identities stay case-insensitive, with no extra request. The former main-header repository name/URL hover and repository context
 menu are removed. **Code... / Pull requests... / Actions...** shortcuts are gone
 from this panel, not relocated; individual PR **Open... / Copy path** menus remain.
 Verification diagnostics stay on the existing activity indicator, never a Stale label.

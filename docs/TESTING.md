@@ -71,6 +71,25 @@ background services; preferences/topology are synthetic. Look is scrolled with t
 native wheel input; the disposable window is enlarged so the complete Usage group fits
 at 130%. Paired frames and shutdown receipts stay outside the checkout.
 
+## Canonical Git repository display casing
+
+`node --experimental-vm-modules tests/git-repository-casing.test.mjs` exercises
+canonical `nameWithOwner` from existing targeted/page reads, URL fallback, case-only
+task-link deduplication and shared fact-cache identity. It checks ordinary,
+coordinator and held-source Open/Closed header text, overflow tooltips, plain notices,
+header-only All pages and changed-name measurement invalidation with no extra reads.
+`fleet-enrollment`, `git-entry-cache`, `git-repository-routing`, `pulls-pagination`,
+coordinator-page and mounted-row-budget tests cover the unchanged actions/routes.
+There is no separate repository-name label on the hold button: held content uses the
+same group/header display projection. Enrollment captions and robot accessibility
+text also use display casing, while their captured navigation keys stay unchanged.
+
+Opt-in native `git-loading-native.mjs --run --sidebar --casing --zoom 1.3 --output
+<outside>` captures ordinary/coordinator Open/Closed mixed-case headers with actual
+packaged renderers and synthetic payloads. It adds no live GitHub/terminal reads and
+stops the isolated App/Core in finally. This is native pixel proof, not a live-account
+lookup; casing facts arrive through the same normalization used by production reads.
+
 ## Stable sidebar Loading anchors
 
 `node --experimental-vm-modules tests/sidebar-loading-anchor.test.mjs` compares the real

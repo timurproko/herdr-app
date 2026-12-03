@@ -9,7 +9,7 @@ import {deploy} from '../../tools/deploy.mjs';
 import {installSidebarProof,measureSidebarProof} from './sidebar-loading-proof.mjs';
 assert.ok(process.platform==='win32'&&process.argv.includes('--run'));
 const arg=(key,fallback)=>process.argv.includes(key)?process.argv[process.argv.indexOf(key)+1]:fallback;
-const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),baseline=arg('--baseline',null),sidebar=process.argv.includes('--sidebar'),alignment=process.argv.includes('--alignment'),stress=process.argv.includes('--stress'),feedback=process.argv.includes('--feedback'),lifecycle=process.argv.includes('--lifecycle');
+const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),baseline=arg('--baseline',null),sidebar=process.argv.includes('--sidebar'),casing=process.argv.includes('--casing'),alignment=process.argv.includes('--alignment'),stress=process.argv.includes('--stress'),feedback=process.argv.includes('--feedback'),lifecycle=process.argv.includes('--lifecycle');
 assert.ok(path.relative(project,output).startsWith('..'));assert.ok([1,1.3].includes(zoom));
 const appBin=path.resolve(process.env.HERDR_APP_BIN),core=path.join(process.env.LOCALAPPDATA,'Programs/herdr-core/herdr-core.exe');
 const archive=path.resolve(appBin,'../../app.tar.gz'),sha=x=>createHash('sha256').update(x).digest('hex'),expected='e6e78e1bec1f47bd0d94dbc872a5670f4ac9c8f6740210b62365ab8b28f897c1';
@@ -32,9 +32,9 @@ for(const file of ['host.js','plugins.js','main.js'])fs.renameSync(path.join(hom
 for(const [key,file]of [['GIT_FEEDBACK_MAIN','native-main.js'],['GIT_FEEDBACK_REVEAL','task-reveal.js']])if(process.env[key])fs.copyFileSync(process.env[key],path.join(home,'mods/custom-changes',file));
 if(baseline)for(const [file,source]of [['native-main.js','src/plugins/git/mod/main.js'],['panel-kit.js','src/ui/panel-kit.js']])put('mods/custom-changes/'+file,execFileSync('git',['show',`${baseline}:${source}`],{encoding:'utf8'}));
 if(alignment){
- const observe=(file,needle)=>{const full=path.join(home,'mods/custom-changes',file),source=fs.readFileSync(full,'utf8');assert.ok(source.includes(needle));fs.writeFileSync(full,`import {setShared as __anchor} from './host.js';\n`+source.replace(needle,needle+`.on_mouse_move(e=>__anchor('fixture.loading-label',{...e.bounds,at:Date.now()}))`));};
+ const observe=(file,needle,key='fixture.loading-label')=>{const full=path.join(home,'mods/custom-changes',file),source=fs.readFileSync(full,'utf8');assert.ok(source.includes(needle));fs.writeFileSync(full,`import {setShared as __anchor} from './host.js';\n`+source.replace(needle,needle+`.on_mouse_move(e=>__anchor('${key}',{...e.bounds,at:Date.now()}))`));};
  if(baseline)observe('native-main.js',"div().text_size(U.meta).text_color(t.working).child('Loading')");
- else observe('panel-kit.js','div().id(`${id}-text`)');
+ else {observe('panel-kit.js','div().id(`${id}-text`)');observe('ui.js','.rounded_full().bg(color)','fixture.loading-dot');}
 }
 put('mods/custom-changes/host.js',`export * from './native-host.js';export const spaces=()=>[],panes=()=>[],terminals=()=>[],agents=()=>[],machines=()=>[];export const exec=()=>{throw Error('No live IO');};export const hc=exec;export const run=exec;`);
 put('mods/custom-changes/location.js',`export const location=()=>({cwd:'/fixture',on:null,terminal:'fixture',space:'fixture-space'});export const namedPullNumber=()=>null;`);
@@ -66,6 +66,12 @@ repositoryNameLabel(repo,scope){return super.repositoryNameLabel(repo,scope).on_
 bodyMessage(t,id,text,options){return super.bodyMessage(t,id,text,this.phase==='ordinary-oracle'?{...options,error:false}:options).on_size_change(size=>console.log('GIT_FEEDBACK_BOX '+JSON.stringify({phase:this.phase,kind:id,...size})));}
 render(cx){const start=Date.now(),tree=super.render(cx);console.log('GIT_LOADING_BUILD '+JSON.stringify({phase:this.phase,updates:this.updates,ms:Date.now()-start}));return tree;}}
 `);
+if(casing){
+ const file=path.join(home,'mods/custom-changes/main.js');
+ const source=fs.readFileSync(file,'utf8').replaceAll('fixture/a','timurproko/myconfigs').replaceAll('fixture/b','timurproko/myworkflows')
+  .replace("pullRow({number,title:","pullRow({number,repositoryName:repo==='timurproko/myconfigs'?'timurproko/MyConfigs':repo==='timurproko/myworkflows'?'timurproko/MyWorkflows':repo,title:");
+ put('mods/custom-changes/main.js',source);
+}
 if(sidebar)installSidebarProof({home,put,baseline,control});
 fs.writeFileSync(control,'coordinator-cold');const logfile=path.join(root,'app.log'),fd=fs.openSync(logfile,'w'),child=spawn(appBin,[],{env,stdio:['ignore',fd,fd]});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
@@ -75,7 +81,7 @@ const capture=name=>{const file=path.join(root,name+'.png');app(['shot',file]);r
 const pointer=path.join(root,'pointer.ps1');
 if(alignment||sidebar)fs.writeFileSync(pointer,`param([int]$AppPid,[double]$X,[double]$Y)\nAdd-Type @'\nusing System;using System.Runtime.InteropServices;public class Pointer{[DllImport("user32.dll")]public static extern bool SetProcessDPIAware();[DllImport("user32.dll")]public static extern uint GetDpiForWindow(IntPtr h);[StructLayout(LayoutKind.Sequential)]public struct R{public int L,T,Rt,B;}[DllImport("user32.dll")]public static extern bool GetClientRect(IntPtr h,out R r);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);}\n'@\n[void][Pointer]::SetProcessDPIAware();$w=(Get-Process -Id $AppPid).MainWindowHandle;$r=New-Object Pointer+R;[void][Pointer]::GetClientRect($w,[ref]$r);$scale=[Pointer]::GetDpiForWindow($w)/96.0;$px=[int]($X*$scale);$py=[int]($Y*$scale);[void][Pointer]::PostMessage($w,0x0200,[IntPtr]0,[IntPtr](($py -shl 16) -bor ($px -band 65535)));@{width=$r.Rt/$scale;height=$r.B/$scale;scale=$scale}|ConvertTo-Json -Compress`);
 const point=(x,y)=>JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',pointer,'-AppPid',String(child.pid),'-X',String(x),'-Y',String(y)],{encoding:'utf8',timeout:10000}));
-const observeAnchor=async phase=>{const viewport=point(5,5),key=phase.includes('cold')?'fixture.loading-label':'fixture.header-label',since=Date.now();for(let y=60*zoom;y<125*zoom;y+=4*zoom){point(viewport.width-460*zoom+70*zoom,y);await sleep(100);const b=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))[key];if(b?.at>=since){receipt.anchors[phase]=b;return;}}throw Error('Missing native text bounds '+phase);};
+const observeAnchor=async phase=>{const viewport=point(5,5),key=phase.includes('cold')?'fixture.loading-label':'fixture.header-label',since=Date.now();for(let y=60*zoom;y<125*zoom;y+=4*zoom){point(viewport.width-460*zoom+70*zoom,y);await sleep(100);const b=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))[key];if(b?.at>=since){receipt.anchors[phase]=b;if(phase.includes('cold')&&!baseline){point(b.x-8*zoom,b.y+b.height/2);await sleep(150);receipt.anchors[phase+'-dot']=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))['fixture.loading-dot'];}return;}}throw Error('Missing native text bounds '+phase);};
 const shots=[];
 try{
  for(let i=0;i<150;i++){await sleep(100);assert.equal(child.exitCode,null);if(snapshot())break;}assert.ok(snapshot());
@@ -96,11 +102,16 @@ try{
   }
   capture('lifecycle-settled');
  }
- for(const phase of sidebar?['coordinator-open','coordinator-cold','ordinary-open','ordinary-cold']:alignment?['coordinator-cold','coordinator-open']:lifecycle?[]:feedback?['ordinary-open','ordinary-oracle','ordinary-long-error','ordinary-empty-open','ordinary-empty-closed','ordinary-notice-only','ordinary-info','coordinator-open','coordinator-empty-open','coordinator-empty-closed','coordinator-notice-only','coordinator-notice-only-folded-notice','coordinator-mixed-open','coordinator-mixed-closed','coordinator-cold','ordinary-cold','coordinator-background','ordinary-warm-reduced','coordinator-background-reduced']:['coordinator-cold','ordinary-cold','coordinator-cold-failure','coordinator-open','coordinator-closed','coordinator-warm','coordinator-background','ordinary-open','ordinary-closed','ordinary-warm','ordinary-background','ordinary-failure']){
+ for(const phase of casing?['coordinator-open','coordinator-closed','ordinary-open','ordinary-closed']:sidebar?['coordinator-open','coordinator-cold','ordinary-open','ordinary-cold']:alignment?['coordinator-cold','coordinator-open']:lifecycle?[]:feedback?['ordinary-open','ordinary-oracle','ordinary-long-error','ordinary-empty-open','ordinary-empty-closed','ordinary-notice-only','ordinary-info','coordinator-open','coordinator-empty-open','coordinator-empty-closed','coordinator-notice-only','coordinator-notice-only-folded-notice','coordinator-mixed-open','coordinator-mixed-closed','coordinator-cold','ordinary-cold','coordinator-background','ordinary-warm-reduced','coordinator-background-reduced']:['coordinator-cold','ordinary-cold','coordinator-cold-failure','coordinator-open','coordinator-closed','coordinator-warm','coordinator-background','ordinary-open','ordinary-closed','ordinary-warm','ordinary-background','ordinary-failure']){
  fs.writeFileSync(control,phase);for(let i=0;i<100&&snapshot()?.phase!==phase;i++)await sleep(50);assert.equal(snapshot()?.phase,phase);await sleep(200);capture(phase);if(alignment)await observeAnchor(phase);if(sidebar)await measureSidebarProof({phase,home,zoom,baseline,point,sleep,receipt});
  if(phase.includes('cold')||phase.includes('background')){await sleep(350);capture(phase+'-phase2');}
  }
- if(alignment&&!baseline)for(const mode of ['coordinator'])for(const axis of ['x','y','height'])assert.ok(Math.abs(receipt.anchors[mode+'-cold'][axis]-receipt.anchors[mode+'-open'][axis])<0.6,`${mode} text ${axis} stays fixed`);
+ if(alignment&&!baseline)for(const mode of ['coordinator']){
+  const cold=receipt.anchors[mode+'-cold'],header=receipt.anchors[mode+'-open'],dot=receipt.anchors[mode+'-cold-dot'];
+  for(const axis of ['y','height'])assert.ok(Math.abs(cold[axis]-header[axis])<0.6,`${mode} text ${axis} stays fixed`);
+  assert.ok(dot&&Math.abs(dot.x-header.x)<0.6,`${mode} leading dot shares the header text anchor`);
+  assert.ok(Math.abs(cold.x-header.x-11*zoom)<0.6,`${mode} label follows dot and Checking gap`);
+ }
  if(stress){fs.writeFileSync(control,'stress');for(let i=0;i<400&&snapshot()?.updates<240;i++)await sleep(50);assert.equal(snapshot()?.updates,240);capture('stress-complete');receipt.stressUpdates=240;}
  receipt.status=JSON.parse(app(['status']));receipt.nativeLog=fs.readFileSync(logfile,'utf8');receipt.builds=[...receipt.nativeLog.matchAll(/GIT_LOADING_BUILD (.+)/g)].map(m=>JSON.parse(m[1]));delete receipt.nativeLog;
  assert.deepEqual(receipt.status.errors,[]);assert.doesNotMatch(fs.readFileSync(logfile,'utf8'),/render failed|previous render did not complete|child\(value\) expects|interrupted/,'Native fallback banners must not be hidden by a clean status.errors');

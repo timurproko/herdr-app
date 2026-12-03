@@ -9,5 +9,5 @@
 
 ## 2. Canonically cased repository display
 
-- [ ] 2.1 Preserve canonical display casing from existing GitHub repo/PR responses, with remote-URL casing fallback and normalized internal identities; verify mixed-case names still share one group, cache, pin and read route without extra requests.
-- [ ] 2.2 Apply display names consistently to Open/Closed group headers, tooltips, hold-source text and other printed repository names; cover ordinary/coordinator views with targeted fixtures and a disposable mixed-case header screenshot, update documentation, and stop all started instances before handoff.
+- [x] 2.1 Preserve canonical display casing from existing GitHub repo/PR responses, with remote-URL casing fallback and normalized internal identities; verify mixed-case names still share one group, cache, pin and read route without extra requests.
+- [x] 2.2 Apply display names consistently to Open/Closed group headers, tooltips, hold-source text and other printed repository names; cover ordinary/coordinator views with targeted fixtures and a disposable mixed-case header screenshot, update documentation, and stop all started instances before handoff.
