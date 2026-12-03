@@ -21,3 +21,8 @@ Custom SHALL provide its command palette as owned customization output using pub
 - **WHEN** the person activates any Custom command-palette trigger by pointer or its configured shortcut
 - **THEN** that trigger follows the same open/close contract
 - **AND** the sidebar search icon retains its existing separate tab, space and agent picker destination rather than being silently redirected to commands
+
+#### Scenario: Repeat sidebar search activation
+- **WHEN** the person clicks the sidebar search icon while its picker is open
+- **THEN** the picker closes once without flicker or reopening from the same press
+- **AND** a later independent activation opens that same picker normally

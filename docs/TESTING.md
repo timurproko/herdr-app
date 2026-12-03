@@ -1,5 +1,25 @@
 # Testing the repository split
 
+## Palette and sidebar picker repeat triggers
+
+`node --experimental-vm-modules tests/owned-palette-ui.test.mjs` and, after a
+customization build, `node --experimental-vm-modules dist/scripts/picker-labels.test.mjs`
+cover capture-phase outside dismissal, press consumption and idempotent close across
+native teardown orderings. Both popups consume the outside press before an underlying
+opener can arm its release click; no cross-mod visibility state or debounce is added.
+The picker retains its tab/space/agent destination and native palette fallback is unchanged.
+
+Opt-in Windows proof: set `HERDR_APP_BIN` to a checksum-verified 0.1.18 release and run
+`node tests/features/settings-palette-native.mjs --run --only triggers --zoom 1 --output <outside>`
+(repeat with `--zoom 1.3`; `--baseline 8f80ce5` reproduces the old palette reopening).
+The isolated App/Core home uses production popup and trigger renderers with synthetic
+terminal-free topology. Targeted Win32 press/release events, outside/Escape and native
+shortcut messages exercise both popups. Shortcut injection temporarily attaches only
+the disposable window's input thread and restores its keyboard state in finally; it
+sends no global keys. Receipts capture intermediate press/release screenshots and
+unchanged overlay-init counts after closing, proving no replacement/flicker, then
+confirm App/Core shutdown. No credentials or production deployment are used.
+
 ## Menu interaction states
 
 Menus use one `selected` fill for transient pointer/keyboard targets; a saved value

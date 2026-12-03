@@ -52,7 +52,7 @@ export default class Palette extends View{
     });
   }
   resetScroll(){this.visibleRange=null;this.pinnedHead=null;this.pendingHead=null;this.moreAbove=false;this.moreBelow=true;this.pendingMore=null;}
-  close(){this.closed=true;this.headingSync?.cancel();closeOverlay(props().overlay);}
+  close(){if(this.closed)return;this.closed=true;this.headingSync?.cancel();const id=props()?.overlay;if(id)closeOverlay(id);}
   go(e){
     if(!e)return;this.recent=remember(shared(HISTORY_KEY)??this.recent,e.id);setShared(HISTORY_KEY,this.recent);this.close();
     const target=activation(e,shared('layout'));
@@ -73,7 +73,10 @@ export default class Palette extends View{
     const searching=Boolean(this.query.trim()),items=paletteItems(rows,searching),sizes=items.map(r=>r.head?HEAD_H+r.gap:ROW_H),total=sizes.reduce((s,h)=>s+h,0);
     const overflow=total-(this.listHeight??343)>1,heading=searching?items[0]?.head:this.pinnedHead??paletteHeading(items);
     const key=k=>h_flex().gap(3).children(keyParts(hotkey(k)).map(p=>div().px(5).rounded(4).border_1().border_color(t.border).bg(t.raised).text_size(11).text_color(t.dim).child(p)));
-    return dialogSurface(t,v_flex(),{nativeFrame:true}).id('palette').track_focus(this.handle).relative().w_full().h(408).min_h(0).overflow_hidden()
+    return dialogSurface(t,v_flex(),{nativeFrame:true}).id('palette').track_focus(this.handle)
+      // Dismiss in capture and consume the press. Otherwise the underlying
+      // opener can receive the same gesture's click after native dismissal.
+      .on_mouse_down_out((_e,cx)=>{cx.stop_propagation();this.close();}).relative().w_full().h(408).min_h(0).overflow_hidden()
       .on_key_down((e,cx)=>{
         if(e.key==='escape'){cx.stop_propagation();return this.close();}
         if(!rows.length&&['down','up','pagedown','pageup'].includes(e.key)){cx.stop_propagation();return;}

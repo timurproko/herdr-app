@@ -283,6 +283,9 @@ export default class WorkspaceStatus extends View {
         .role("button").accessibility_label("Open command palette").cursor_pointer().text_color(t.dim)
         .hover(el => el.bg(t.hover))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        // Match the sidebar search trigger: consume the press before the native
+        // outside-dismissal path can also arm a click that reopens the popup.
+        .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => { cx.stop_propagation(); if (shared('custom.palette.status')?.installed === false) run('app.palette'); else run('mod.open', { name: 'custom-palette' }); }).child(this.hint(t)));
     reveal.settle(cx);
     return bar;

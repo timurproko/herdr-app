@@ -21,3 +21,16 @@ Every Settings page SHALL use the Plugins reference right-column rule through sh
 #### Scenario: Zoom and narrow dialog
 - **WHEN** Settings is displayed at 100% or 130% zoom or a supported narrow dialog width
 - **THEN** shared logical spacing scales consistently and labels can yield width without overlapping trailing controls or pushing them beneath the scrollbar
+
+### Requirement: Stable sidebar Loading text anchor
+Shared sidebar loading rows SHALL place Loading text at the same left edge and baseline, with the same row height and text size, as the first header or row replacing it. The status dot SHALL occupy a trailing column without moving text. Git ordinary/coordinator and other shared consumers SHALL follow this rule without changing read admission, loading lifecycle or warm-content retention.
+
+#### Scenario: Loading replaced by repository header
+- **WHEN** a cold Git read finishes and its Loading row is replaced by the first repository header
+- **THEN** the text keeps its horizontal anchor, baseline and row height without a visible jump
+- **AND** the dot sits in the trailing column before completion, not ahead of the text
+
+#### Scenario: Shared consumer parity
+- **WHEN** Files or another shared sidebar consumer replaces its loading row with content
+- **THEN** its Loading text uses the same content text column and first-row vertical geometry
+- **AND** the dot does not reserve leading space at 100% or 130% zoom
