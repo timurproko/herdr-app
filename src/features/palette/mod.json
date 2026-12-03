@@ -3,7 +3,6 @@
   "overlay": {
     "kind": "dialog",
     "frame": "none",
-    "width": 1,
-    "height": 1
+    "width": 620
   }
 }

@@ -51,13 +51,17 @@ text cursor.
 
 ## Palette and sidebar picker backdrop and repeat triggers
 
-The palette uses the native dialog backdrop shared with Usage/Settings. Its
-transparent full-window positioner has no pointer handlers or background; the
-original outside-press capture stays on the inner surface. The picker already used
-that backdrop and is unchanged. `owned-palette-ui` asserts native dialog metadata,
-passive wrappers, the retained top offset/width/height cap and capture dismissal.
+The palette uses the native dialog placement and backdrop shared with Usage/Settings.
+Its metadata specifies width 620 and omits height, so the host fits the fixed
+410px outer surface (408px body) up to its ordinary 85% window-height cap.
+There is no full-window positioner or independent top offset. Filtering keeps that
+full-height surface, including with short or empty results. Outside-press capture
+stays on the surface. Jump already uses a native dialog and definite list viewport;
+its dimensions and separate destination are unchanged. `owned-palette-ui` asserts
+native dialog metadata, stable search sizing, the absent positioner and capture dismissal.
 `owned-palette-review` covers real installation of the new metadata, rejected malformed
-dialogs and guarded inspection of the previous owned popup for upgrades/rollback.
+dialogs and guarded inspection of previous owned popup/full-window-dialog payloads
+for upgrades/rollback.
 
 `node --experimental-vm-modules tests/owned-palette-ui.test.mjs` and, after a
 customization build, `node --experimental-vm-modules dist/scripts/picker-labels.test.mjs`
@@ -68,8 +72,9 @@ The picker retains its tab/space/agent destination and native palette fallback i
 
 Opt-in Windows proof: set `HERDR_APP_BIN` to a checksum-verified 0.1.18 release and run
 `node tests/features/settings-palette-native.mjs --run --only triggers --zoom 1 --output <outside>`
-(repeat with `--zoom 1.3`; `--baseline 8f80ce5` reproduces the old palette reopening).
-The isolated App/Core home uses production popup and trigger renderers with synthetic
+(repeat with `--zoom 1.3` and then with
+`--baseline f082a8efbd8929fcd8298059ba1e0309eaab4f9e` at each zoom for the pre-centering UI).
+The isolated App/Core home uses production dialog and trigger renderers with synthetic
 terminal-free topology. Targeted Win32 press/release events, outside/Escape and native
 shortcut messages exercise both popups. Shortcut injection temporarily attaches only
 the disposable window's input thread and restores its keyboard state in finally; it
@@ -77,17 +82,36 @@ sends no global keys. Receipts capture intermediate press/release screenshots an
 unchanged overlay-init counts after closing, proving no replacement/flicker, then
 confirm App/Core shutdown. No credentials or production deployment are used.
 
-The same trigger run also opens the production Usage dialog with inert collection,
-and captures all three surfaces against a synthetic terminal-like background. It
-records source hashes and native content bounds, checks an inside-search click stays
-open, and checks the palette's unchanged 60px outer top/620px width/410px outer height
-at both zooms. `--baseline a4970c57ffea931c42dd3357c6bcc2109b7a2f2c` reproduces the
-undimmed palette with the already-dimmed picker and Usage; baseline substitution
-includes mod metadata, not only JavaScript. Pair palette/picker/Usage open frames
-before and after at each zoom. Native mouse bounds exclude the 1px shell border.
-The task's pixel proof compares three outside points across the main background,
-sidebar and title bar; all new palette/picker/Usage samples match, while only the
-old palette matches the undimmed background. No additional fade is introduced.
+The same trigger run opens production Settings and Usage with inert background
+work, capturing all four surfaces against a synthetic terminal-like background.
+It records source hashes, OS DPI separately from app zoom, native content bounds,
+reconstructed bordered bounds and surface/window center lines. Native text and
+Backspace messages filter each search to a short list, zero results and a cleared
+query; exact bounds equality is asserted. A smaller window additionally checks the
+native 85% height cap and a nonzero results scroll offset. Baseline substitution
+includes mod metadata, not only JavaScript. The old 60px top assertion applies only
+to the pre-centering palette; all ordinary dialogs assert midpoint centering.
+
+The rule is **exact geometric centering**, not a deliberate upward bias:
+`center = (viewport.width / 2, viewport.height / 2)`. Herdr 0.1.18's
+`src/window.rs::render_overlays` uses `items_center().justify_center()` for dialogs;
+`open_overlay` fits an omitted height up to 0.85 of the viewport. The source was
+read-only evidence, not patched. Jump already uses this mechanism with its own
+fixed viewport and therefore needs no production change.
+
+Measured at OS DPI 200%, client size 1267×993.5 logical pixels, the window midpoint
+was (633.5, 496.75). Before/after palette Y centers were 265 / 496.5 at 100% and
+344.5 / 496.5 at 130%. Settings and Usage stayed at 496.5; Jump stayed at 496.5
+at 100% and 496.25 at 130%. Those subpixel differences are native pixel rounding,
+not a different vertical rule. All X centers were 633.5. Short/empty/cleared searches
+left each search surface's bounds exactly unchanged at both zooms. The small-window
+palette stayed centered with scrolling at both zooms too.
+
+The runner samples three outside pixels across the main background, sidebar and
+title bar. Both baseline and current palette/Jump/Settings/Usage match exactly:
+`#1F242A / #131313 / #131313`, versus unobscured
+`#303840 / #1D1D1D / #1D1D1D`. Native dimming is retained; no additional scrim or
+fade is introduced. Receipts include successful App/Core shutdown.
 
 For this scope, select the existing entries from `ciTestPlan('win32')` rather than
 running the full suite: all six `owned-palette-*` tests; packaged feedback,

@@ -77,12 +77,10 @@ export default class Palette extends View{
     const searching=Boolean(this.query.trim()),items=paletteItems(rows,searching),sizes=items.map(r=>r.head?HEAD_H+r.gap:ROW_H),total=sizes.reduce((s,h)=>s+h,0);
     const overflow=total-(this.listHeight??343)>1,heading=searching?items[0]?.head:this.pinnedHead??paletteHeading(items);
     const key=k=>h_flex().gap(3).children(keyParts(hotkey(k)).map(p=>div().px(5).rounded(4).border_1().border_color(t.border).bg(t.raised).text_size(11).text_color(t.dim).child(p)));
-    // A native dialog owns the same backdrop as Usage/Settings. Its transparent,
-    // window-sized body only positions the old popup; dismissal stays on the
-    // inner surface so capture consumes outside presses before opener clicks.
-    return div().id('palette-positioner').size_full().relative()
-      .child(div().id('palette-bounds').absolute().top(60).left(0).right(0).h('85%').flex().justify_center().items_start()
-        .child(dialogSurface(t,v_flex()).bg(t.popover).id('palette').track_focus(this.handle)
+    // Native dialog placement/backdrop matches Settings and Usage. Omitting the
+    // metadata height lets the host cap this fixed surface at 85% of the window.
+    // Center the full surface, not the result count: filtering never moves it.
+    return dialogSurface(t,v_flex()).bg(t.popover).id('palette').track_focus(this.handle)
       // Dismiss in capture and consume the press. Otherwise the underlying
       // opener can receive the same gesture's click after native dismissal.
       .on_mouse_down_out((_e,cx)=>{cx.stop_propagation();this.close();}).relative().w(620).max_w_full().h(410).max_h_full().min_h(0).overflow_hidden()
@@ -115,6 +113,6 @@ export default class Palette extends View{
             .on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).on_click((_e,cx)=>cx.stop_propagation()))
           .when(overflow&&this.moreAbove,frame=>frame.child(topFade(this,'palette-list',t.popover,{left:0,right:8}).top(HEAD_H)))
           .when(overflow&&this.moreBelow,frame=>frame.child(bottomFade(this,'palette-list',t.popover,{left:0,right:8})))
-          .child(dialogScrollbar(Scrollbar.vertical('palette-native-rows').scroll_size(0,total).viewport_from_layout()))))));
+          .child(dialogScrollbar(Scrollbar.vertical('palette-native-rows').scroll_size(0,total).viewport_from_layout()))));
   }
 }

@@ -89,9 +89,10 @@ try{
   const manifest=JSON.parse(read(manifestFile));manifest.files['mods/custom-palette/mod.json']=createHash('sha256').update(text).digest('hex');put(manifestFile,JSON.stringify(manifest));
  };
  assert.equal(metadata.overlay.kind,'dialog');assert.equal(guardPaletteHome(metadataHome).ok,true);
- for(const overlay of [{...metadata.overlay,modal:true},{...metadata.overlay,frame:'default'},{...metadata.overlay,width:620},{...metadata.overlay,height:0.85},{kind:'window'}]){
+ for(const overlay of [{...metadata.overlay,modal:true},{...metadata.overlay,frame:'default'},{...metadata.overlay,width:621},{...metadata.overlay,height:0.85},{kind:'window'}]){
   setOverlay(overlay);assert.throws(()=>guardPaletteHome(metadataHome),/overlay capability metadata/);
  }
+ setOverlay({kind:'dialog',frame:'none',width:1,height:1});assert.equal(guardPaletteHome(metadataHome).ok,true,'Previous full-window dialog remains upgrade/rollback eligible');
  setOverlay({kind:'popup',at:'top',offset:60,width:620,height:0.85});assert.equal(guardPaletteHome(metadataHome).ok,true,'Previous owned popup remains upgrade/rollback eligible');
  const upgraded=deploy(output,metadataHome);assert.equal(upgraded.palette.ok,true,'Real guarded deploy upgrades the previous owned popup metadata');
  assert.equal(JSON.parse(read(metadataFile)).overlay.kind,'dialog');
