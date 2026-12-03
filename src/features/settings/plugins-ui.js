@@ -569,7 +569,7 @@ function requirements(view, t, plugin) {
   // it). Install all sits beside it; without such a row it stays on the header.
   const where = (plugin.settings ?? []).filter(d => d.type === 'machine' && d.place === 'requirements' && !d.hidden);
   const tools = installAll && !where.length ? h_flex().gap(6).items_center().child(installAll).child(recheck) : recheck;
-  const summary = checking.loading&&checking.target==='requirements'&&!items.every(item=>item.status) ? workingStatus(t)
+  const summary = !pluginEnabled(plugin) ? badge(t, 'disabled') : checking.loading&&checking.target==='requirements'&&!items.every(item=>item.status) ? workingStatus(t)
     : !items.every(item=>item.status) ? null : problems.length ? (problems.some(p => p.status !== 'recommended') ? badge(t, 'missing', `${problems.filter(p => p.status !== 'recommended').length} to fix`) : badge(t, 'recommended', `${problems.length} optional`))
     : badge(t, 'ready', 'All ready');
   // Closed until the person opens it: its header already says what needs fixing.
@@ -1125,6 +1125,7 @@ function card(view, t, plugin) {
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().text_size(14).font_semibold().text_color(t.foreground).child(plugin.name))
         .child(div().id(`st-plugin-version-${plugin.id}`).text_size(12).text_color(t.dim).child(plugin.version)))
+      .when(!on && !plugin.prerequisites?.some(item=>!item.section), el => el.child(badge(t, 'disabled').id(`st-plugin-${plugin.id}-disabled`)))
       .child(view.toggle(t, `st-plugin-${plugin.id}-enabled`, on, (_e, cx) => {
         view.pluginConfirm=null;
         clearPluginForms(view, plugin.id);

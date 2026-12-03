@@ -85,7 +85,7 @@ export default class Tabs extends View {
       label: tooltip ?? (id === 'tab-new' ? 'New tab' : id.startsWith('close-') ? 'Close tab' : id), onClick: drag.guard(action) })
       .on_hover(drag.guard((hovered, cx) => { this.actionHovered = hovered ? id : null; cx.notify(); }));
     const item = (c, i) => {
-      const program = allPanes.find(p => p.tab === c.id && p.program?.agent)?.program ?? allPanes.find(p => p.tab === c.id)?.program;
+      const program = allPanes.find(p => p.tab === c.id && p.program?.agent)?.program ?? (allPanes.some(p => p.tab === c.id && p.mod === 'custom-browser') ? { icon: 'mods/custom-browser/browser.svg', tint: true } : allPanes.find(p => p.tab === c.id)?.program);
       const isFile = allPanes.some(p => p.tab === c.id && p.mod === 'custom-files');
       const directory = !isFile && c.named === false && program?.shell ? tabDirectory(c.id,allPanes) : null;
       const name = tabTitle(c, i, isFile);
@@ -137,7 +137,7 @@ export default class Tabs extends View {
     };
     const dragged = shown.find(c => c.id === drag.view?.id);
     const dragFile = dragged && allPanes.some(p => p.tab === dragged.id && p.mod === 'custom-files');
-    const dragProgram = dragged && allPanes.find(p => p.tab === dragged.id)?.program;
+    const dragProgram = dragged && (allPanes.some(p => p.tab === dragged.id && p.mod === 'custom-browser') ? { icon: 'mods/custom-browser/browser.svg', tint: true } : allPanes.find(p => p.tab === dragged.id)?.program);
     const dragLabel = dragged ? tabTitle(dragged, shown.indexOf(dragged), dragFile) : '';
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.

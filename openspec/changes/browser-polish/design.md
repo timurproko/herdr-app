@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for the requested behavior. All eleven supplied screenshots, including the later grid-offset screenshot, were inspected; terminal prompt text was ignored. The coordinator additionally reported real-page interactive throughput of 1–3 fps. Neither the offset nor the throughput has yet been reproduced in this planning phase.
+See proposal.md for the requested behavior. All eleven supplied screenshots, including the later grid-offset screenshot, were inspected; terminal prompt text was ignored. The coordinator additionally reported real-page interactive throughput of 1–3 fps. Planning initially had no native reproduction. Subsequent isolated App 0.1.18 trials at 100%/130% app zoom and recorded OS DPI 2 reproduce the scaled cropping: a roughly 1280-window-unit frame box is passed back as builder width at 130%, rendering about 1663 window units into a 1280-unit viewport. Received input remains in the uncorrected 1280-coordinate space. The reported real-page 1–3 fps case has not yet been profiled.
 
 Observed source facts:
 
@@ -47,7 +47,7 @@ Choose a sharp High default that captures at the measured physical content resol
 
 Capture caps and device scale follow the measured pane, not a fixed oversized surface. Reducing Quality never changes CSS viewport size or page zoom. At a cap, document the clamp instead of silently claiming full native resolution. Page Zoom is page-scoped CDP control, independent of global `app.zoom_*`; consume actual visual viewport/scale facts in the mapping. Support at least the 75/100/125/150% validation values.
 
-Persist only bounded versioned display choices in the Browser mod's `localStorage`, key `custom.browser.display`, keyed by machine-qualified native pane identity (one page per Browser pane). Keep at most 256 records, validate values and preserve unsupported records without destructive rewriting. New tabs start at 100%/High; restored tabs reuse their record. This local store is not plugin portable settings, contains no URL/history/profile/token data and is not included in preference exports. Compare captured pane/generation before every save/control action.
+Persist only bounded versioned display choices in the Browser mod's `localStorage`, key `custom.browser.display`, keyed by machine-qualified native pane identity (one page per Browser pane). Keep at most 256 records, validate values and preserve unsupported records without destructive rewriting. New tabs start at 100% Zoom and the last Quality explicitly chosen by the person (High only when there is no remembered choice); restored tabs reuse their own record. Store that remembered Quality alongside the versioned per-tab records, never as browsing data. This local store is not plugin portable settings, contains no URL/history/profile/token data and is not included in preference exports. Compare captured pane/generation before every save/control action.
 
 Alternatives rejected: fake sharpness by only raising JPEG quality, a constant click offset, global app zoom for page zoom, or storing per-tab runtime identities in portable plugin preferences.
 
@@ -67,7 +67,7 @@ Inspect the installed read-only SDK image APIs and compare plain JPEG/PNG paths 
 
 Instrument monotonic timestamps/counters for CDP arrival/ack, base64 handling, file creation/hash/manifest, publication, UI receipt, readiness, repaint evidence and publication-ack round trip. Separate queue wait from service time and avoid subtracting unrelated clocks without calibration. Collect counts, byte sizes and latency percentiles, not just averages. No page content, auth data or browsing history enters diagnostics. Audit `everyNthFrame`, capture caps, format/quality, frame interval and the 500ms fps notification timer; keep zero artificial interval unless a measured bound improves observed presentation. Only notify on changed state/readout and keep instrumentation opt-in or bounded.
 
-If the public host offers no reliable readiness/presentation capability, report the exact unsupported operation and residual flicker as a blocking gap rather than claim completion or patch native code. No fixed FPS target is invented before profiling. The deliverable is measured improvement at the dominant costs with explicit remaining ceiling, not the highest publication number at the expense of visible correctness.
+If the public host offers no reliable readiness/presentation capability, report the exact unsupported operation and residual flicker as a blocking gap rather than claim completion or patch native code. Initial inspection of the checksum-verified 0.1.18 host's generated SDK finds only `image(path): NativeElement` (plus AvatarImage), with no exposed image preload/decode-ready callback, decoded image handle or cache-pinning operation. The decoded-ready handoff is therefore an unresolved implementation gate, not a feature certified by the chrome screenshots. Raster/wrapper comparisons and any independently verified equivalent remain unfinished; absence of a documented callback alone does not establish that every alternative is impossible. No fixed FPS target is invented before profiling. The deliverable is measured improvement at the dominant costs with explicit remaining ceiling, not the highest publication number at the expense of visible correctness.
 
 ### 5. Disposable native matrix and affected-scope CI parity
 

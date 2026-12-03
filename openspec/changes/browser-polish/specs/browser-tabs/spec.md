@@ -18,6 +18,11 @@ Browser SHALL place a three-dots button after fps with the Spaces header's glyph
 - **THEN** the choices remain applied to that tab, other tabs and app zoom remain unchanged, and the documented local store contains only bounded display choices and tab identity
 - **AND** the Zoom row matches the supplied reference layout, with circular minus/plus targets and a stable percentage slot
 
+#### Scenario: Remembered Quality for new tabs
+- **WHEN** the person chooses a Quality level and opens another Browser tab
+- **THEN** the new tab starts at that last explicitly chosen Quality and 100% page Zoom
+- **AND** existing tabs keep their own choices; High is used only before any remembered Quality exists
+
 #### Scenario: Menu dismissal and retired page
 - **WHEN** the person clicks the menu trigger again, clicks outside, presses Escape, or activates a callback after its tab is retired
 - **THEN** the menu follows shared dismissal/focus conventions and a retired callback changes no page or saved choice

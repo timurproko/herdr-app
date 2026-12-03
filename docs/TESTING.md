@@ -1,5 +1,26 @@
 # Testing the repository split
 
+## Browser chrome and scaled-page observations
+
+`node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
+blank/error toolbar and + menu, checking the fixed fps slot and the separated final
+plugin group. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
+for Browser, Crew, Files and Usage, including plugins without Requirements; enabled
+requirement counts retain their separate assertions.
+
+The opt-in Windows `tests/features/browser-polish-native.mjs --run --output <outside>
+--zoom 1|1.25|1.3|1.5 [--baseline <commit>]` requires a checksum-verified 0.1.18
+`HERDR_APP_BIN`. It deploys to an isolated home, starts only its own bounded seed,
+App/Core, browser and loopback fixtures, and records native pointer bounds, received
+grid coordinates, screenshots and animation publication/arrival counts. The page
+also contains a cross-site iframe checkbox; its existence alone is not proof of an
+out-of-process target or correct iframe input. Current observation mode does not
+certify coordinate accuracy or decoded-frame presentation. It captures the actual
+production pane/tab/blank chrome, + menu and disabled Browser detail card. Settings
+background tasks are inert. Native pointer messages target only the disposable PID;
+OS DPI is recorded independently from app zoom. Shutdown receipts and all pictures
+stay outside the checkout. This runner is opt-in, not an ordinary CI test.
+
 ## Palette and sidebar picker repeat triggers
 
 `node --experimental-vm-modules tests/owned-palette-ui.test.mjs` and, after a

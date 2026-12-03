@@ -19,6 +19,17 @@ run('tab.new', {
 
 A script-created or restored Browser tab still requires the plugin to be enabled. HTTP and HTTPS are supported; file/data/javascript URLs and embedded credentials are refused. Disconnected actions are never automatically replayed. Submit an address to explicitly reconnect after failure.
 
+## Browser chrome
+
+Open Browser is grouped below both worktree actions in the + menu. Browser tabs
+and pane headers use the same globe glyph and native icon slot as other programs;
+the pane title is Browser, not its internal mod ID. Blank pages leave navigation
+instructions in the address placeholder only. The published-fps readout reserves
+64 logical pixels, so changing digits cannot move the address field.
+
+Disabled plugin cards show the shared muted Disabled badge in their Requirements
+status column (or beside the switch when a plugin has no Requirements).
+
 ## Frame rate and measured performance
 
 The small `fps` label is **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. Native image-cache eviction can still leave the page briefly blank, even while the readout advances. This is a known limitation of this image-based host mechanism, not a native webview.

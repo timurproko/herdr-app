@@ -2,19 +2,19 @@
 
 ## 1. Consistent plugin and Browser chrome
 
-- [ ] 1.1 Capture the untouched shared card, + menu, Browser pane/tab/blank page and fps geometry in a disposable host at 100% and 125–150%; retain baseline pictures and host/DPI receipts outside the checkout.
-- [ ] 1.2 Add Disabled in the shared plugin card with existing status-badge/right-column helpers, including plugins without requirements; pass targeted plugin-status, prerequisite and Settings trailing-grid regressions without changing check/enable behavior.
-- [ ] 1.3 Move Open Browser below both worktree entries into a separated bottom group and update footprint calculation; pass production-menu order/geometry and packaged + menu regressions.
-- [ ] 1.4 Supply Browser name/globe to pane headers, tabs and drag previews using existing icon slots and packaging; pass pane/tab render and dependency-fixture regressions.
-- [ ] 1.5 Remove redundant blank-page copy and fix fps slot width/tabular formatting; pass blank/error/loading and changing-digit layout assertions, then capture paired native pictures for brief items 1–6.
-- [ ] 1.6 Update Browser/testing docs for the delivered chrome, rebuild, search touched-module mocks and run this outcome's affected CI-plan entries with CI VM flags before its push.
+- [x] 1.1 Capture the untouched shared card, + menu, Browser pane/tab/blank page and fps geometry in a disposable host at 100% and 125–150%; retain baseline pictures and host/DPI receipts outside the checkout.
+- [x] 1.2 Add Disabled in the shared plugin card with existing status-badge/right-column helpers, including plugins without requirements; pass targeted plugin-status, prerequisite and Settings trailing-grid regressions without changing check/enable behavior.
+- [x] 1.3 Move Open Browser below both worktree entries into a separated bottom group and update footprint calculation; pass production-menu order/geometry and packaged + menu regressions.
+- [x] 1.4 Supply Browser name/globe to pane headers, tabs and drag previews using existing icon slots and packaging; pass pane/tab render and dependency-fixture regressions.
+- [x] 1.5 Remove redundant blank-page copy and fix fps slot width/tabular formatting; pass blank/error/loading and changing-digit layout assertions, then capture paired native pictures for brief items 1–6.
+- [x] 1.6 Update Browser/testing docs for the delivered chrome, rebuild, search touched-module mocks and run this outcome's affected CI-plan entries with CI VM flags before its push.
 
 ## 2. Per-tab display controls and scale-correct sharp capture
 
 - [ ] 2.1 Add the local labeled grid/crosshair fixture and capture baseline coordinate, crop and text-sharpness evidence at 100/125/130/150% app scale with OS DPI recorded; receipts must distinguish OS display scale from app zoom.
 - [ ] 2.2 Measure native page-region/event units and implement one frame-generation-aware viewport/render/input transform, including content offsets, clipping and letterbox rejection; pass pure mapping tests for corners, centre, resize and stale frames.
 - [ ] 2.3 Add the shared-style three-dots Popover after fps with the reference-matching circular Zoom row and checked Quality choices; pass native pointer/keyboard opening, repeated zoom changes, same-trigger/outside/Escape dismissal and focus-return checks.
-- [ ] 2.4 Persist bounded per-pane Zoom/Quality choices in versioned localStorage custom.browser.display, excluding browsing data and portable export; pass restoration, independent-tab, invalid-data, stale-callback and disable-generation tests and document the exact store.
+- [ ] 2.4 Persist bounded per-pane Zoom/Quality choices plus the last explicitly chosen Quality as the new-tab default in versioned localStorage custom.browser.display, excluding browsing data and portable export; pass restoration, new-tab inheritance, independent-tab, invalid-data, stale-callback and disable-generation tests and document the exact store.
 - [ ] 2.5 Separate viewport CSS size, page zoom and capture raster scale; replace fixed-DPR capture defaults with physical-resolution High and measured Low/Medium/High/Max tradeoffs, preserving layout across tiers; pass service parameter/payload bounds and renderer sharpness/crop tests.
 - [ ] 2.6 Complete native four-corner/centre grid clicks at all four host scales, page zooms 75/100/125/150% and every Quality, including resize/letterboxing/tier changes; record intended/received cells, crosshairs, rounding errors and before/after screenshots for items 7–8 and the scale-offset report.
 - [ ] 2.7 Document geometry, tier mappings/caps and control semantics; rebuild, search import mocks and run affected Browser/menu/Settings CI-plan entries before this outcome's push.

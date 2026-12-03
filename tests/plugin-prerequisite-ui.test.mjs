@@ -17,6 +17,17 @@ const {ui,registry}=await loadMod({host:{shared:k=>state[k],setShared:(k,v)=>sta
  'ui.js':{chevronSlot:realUi(element).chevronSlot,iconButton:(_t,o)=>element().id(o.id).available(o.available??true).on_click(o.onClick),menuRow:realUi(element).menuRow,collapsible:realUi(element).collapsible,settingsRow:realUi(element).settingsRow,SETTINGS_ROW:32,searchField:(_t,state,{id})=>element().id(id).searchComponent(true).state(state),menuSurface:(_t,e)=>e,dropdown:(id,trigger,content,{open,onOpen})=>element().id(id).on_open_change(onOpen).child(trigger).when(open,e=>e.child(content)),U:{control:28,field:32,font:13,meta:12,radius:6,gutter:12,statusSize:7},slot:x=>x,emptyState:(_t,{id,title='No results',icon='search'})=>element().id(id).emptyComponent(true).asset(icon).child(title),description:(_t,text)=>element().child(text),control:(_t,x=element())=>x,itemHover(){},spinner:color=>element().bulb(true).text_color(color),chevron:element,dialogScrollbar:x=>x,
   button:(_t,id,label,click,options={})=>element().id(id).child(label).on_click(click).primary(options.primary??false).disabled(options.enabled===false)},
 },entry:"export * as ui from './plugins-ui.js';export * as registry from './plugins.js';"});
+// Disabled status is enablement, independent of requirements or their retained results.
+for(const id of ['browser','crew','files','usage']){
+  const plugin=registry.pluginById(id);registry.setPluginEnabled(plugin,false);
+  const view={heading:element,toggle:(_t,id,on)=>element().id(id).pressed(on)};
+  ui.initPlugins(view,cx,id);const beforeJobs=jobs.length,tree=ui.pluginsPage(view,palette);
+  const status=find(tree,`st-plugin-${id}-requirements-status-rail`)??find(tree,`st-plugin-${id}-disabled`);
+  assert.ok(status,`${id} has a shared disabled status even without requirements`);
+  assert.ok(words(status).includes('Disabled'));assert.equal(jobs.length,beforeJobs,'Drawing status starts no checks');
+  registry.setPluginEnabled(plugin,true);
+  assert.ok(!words(find(ui.pluginsPage(view,palette),`st-plugin-${id}-requirements-status-rail`)??find(ui.pluginsPage(view,palette),`st-plugin-${id}-disabled`)).includes('Disabled'));
+}
 // Requirement status labels and counts use the same generic renderer in a card and detail page.
 for(const target of [null,'crew']) {
   const notice={heading:element,toggle:(_t,id,on)=>element().id(id).pressed(on)};
