@@ -17,9 +17,9 @@
 
 ## 3. Reliable hover and iframe input
 
-- [ ] 3.1 Coalesce to the latest unpressed movement without reordering button pairs; pass final-position, focus, click-count, outside-release and saturation regressions.
-- [ ] 3.2 Prove local cross-origin iframe checkbox clicks and actual out-of-process target identity, retire stale routes if child routing is necessary; retain native receipts and document honest site limits.
-- [ ] 3.3 Preserve exact-frame acknowledgement retries and progress under move/input storms, run service/view/review tests, document results and push.
+- [x] 3.1 Coalesce to the latest unpressed movement without reordering button pairs; pass final-position, focus, click-count, outside-release and saturation regressions.
+- [x] 3.2 Prove local cross-origin iframe checkbox clicks and actual out-of-process target identity, retire stale routes if child routing is necessary; retain native receipts and document honest site limits.
+- [x] 3.3 Preserve exact-frame acknowledgement retries and progress under move/input storms, run service/view/review tests, document results and push.
 
 ## 4. Per-tab Zoom and Quality controls
 

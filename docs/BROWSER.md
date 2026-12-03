@@ -64,6 +64,21 @@ Native proof covered the actual palette Open Browser entry and native `tab.new`,
 
 ## Input/backpressure regression coverage
 
+Unpressed movement keeps one latest pending position behind the active move,
+including the final hover destination. Pointer/cursor checks are bounded to 5 Hz;
+standard pointer/text/crosshair/grab cursor feedback follows the page. Presses
+focus the owned page; button masks and double-click counts survive release,
+including a release elsewhere in the window or focus loss. The same geometry
+maps hover, wheel and clicks. Native 100%/130% trials toggled a local cross-site
+checkbox with an independently attached out-of-process iframe target. Chromium's
+root input hit testing delivered it: no duplicate child-session dispatch is used.
+Iframe attachment evidence is retired on detach and grants no arbitrary CDP API.
+Cloudflare may still refuse a headless/automated browser despite correct input.
+No fingerprint/user-agent spoofing or automation hiding is added. Honest options
+are an external browser or a separately evaluated headed/off-screen browser mode;
+headed operation is not implemented here.
+
+
 Frame acknowledgements have one reserved, coalesced slot beyond the 32-operation input bound. A rejected or timed-out acknowledgement is retained and safely retried for its exact frame and live connection/generation; user navigation/input actions are never automatically replayed. Disconnect cancels the acknowledgement retry. This prevents a saturated input queue from permanently stopping frame publication.
 
 Cut requires nonempty copied text and successful native clipboard handling first. Its narrow worker operation rechecks the currently selected text and removes only a matching nonempty range in one browser task; it never sends an unconditional Delete key. A collapsed/changed selection or failed clipboard write leaves the page unchanged.

@@ -81,6 +81,8 @@ class BrowserService {
       await tab.frames.init();
       const target = await this.cdp.send('Target.createTarget',{url:'about:blank',newWindow:true}); tab.target = target.targetId;
       const attached = await this.cdp.send('Target.attachToTarget',{targetId:tab.target,flatten:true}); tab.session = attached.sessionId;
+      tab.iframes=new Map();
+      await this.cdp.send('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true},tab.session);
       await this.cdp.send('Page.enable',{},tab.session);
       await this.cdp.send('Page.setInterceptFileChooserDialog',{enabled:true},tab.session);
       await this.cdp.send('Page.startScreencast',{format:'jpeg',quality:80,maxWidth:3840,maxHeight:2400},tab.session);
@@ -128,7 +130,18 @@ class BrowserService {
       const p={type:args.type,x:args.x,y:args.y};
       if (['left','right','none'].includes(args.button)) p.button=args.button;
       for (const k of ['modifiers','buttons','clickCount','deltaX','deltaY']) if (args[k] != null && Number.isFinite(args[k]) && Math.abs(args[k])<=16384) p[k]=args[k];
-      return this.cdp.send('Input.dispatchMouseEvent',p,tab.session);
+      if(p.type==='mousePressed')await this.cdp.send('Page.bringToFront',{},tab.session);
+      // Chromium's root RenderWidget hit testing routes into OOPIFs. Dispatching
+      // again to every child would duplicate clicks; native cross-site proof covers this.
+      await this.cdp.send('Input.dispatchMouseEvent',p,tab.session);
+      if(p.type==='mouseMoved'&&Date.now()-(tab.cursorAt??0)>=200){
+        tab.cursorAt=Date.now();
+        const expression=`(()=>{const e=document.elementFromPoint(${p.x},${p.y});return e?getComputedStyle(e).cursor:'default'})()`;
+        const result=await this.cdp.send('Runtime.evaluate',{expression,returnByValue:true},tab.session);
+        const cursor=result.result?.value;
+        return {cursor:['pointer','text','crosshair','not-allowed','grab','grabbing','default','auto'].includes(cursor)?cursor:'default'};
+      }
+      return {};
     }
     if (op === 'key') {
       if (!['keyDown','rawKeyDown','keyUp','char'].includes(args.type)) throw Error('Invalid key');
@@ -173,6 +186,12 @@ class BrowserService {
     }
     if (!tab || tab.closed) return;
     const p=msg.params ?? {};
+    if(msg.method==='Target.attachedToTarget'&&p.targetInfo?.type==='iframe'){
+      tab.iframes.set(p.sessionId,p.targetInfo.targetId);this.emit(tab,{event:'targets',iframes:tab.iframes.size});return;
+    }
+    if(msg.method==='Target.detachedFromTarget'){
+      tab.iframes?.delete(p.sessionId);this.emit(tab,{event:'targets',iframes:tab.iframes?.size??0});return;
+    }
     if (msg.method==='Page.screencastFrame') {
       tab.received++;
       this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{});

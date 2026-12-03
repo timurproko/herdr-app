@@ -20,7 +20,7 @@ export default class Browser extends View {
     this.address.set_value(this.url==='about:blank'?'':this.url);
     this.address.on('submit',(_e,cx)=>this.go(this.address.value(),cx));
     if(checking()){this.state='blank';return;}
-    cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}cx.notify();});
+    cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});cx.notify();});
     this.start(cx);
   }
   current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser') && shared('custom.browser.generation')===this.pluginGeneration; }
@@ -87,6 +87,7 @@ export default class Browser extends View {
         if(message.event==='frame'){this.received=message.received;this.present(message.frame,cx,gen);}
         else if(message.event==='url'){this.setUrl(message.url);this.history(cx);cx.notify();}
         else if(message.event==='retired'){this.state='gone';break;}
+        else if(message.event==='targets'){this.iframeCount=message.iframes;}
         else if(message.event==='notice'){this.error=message.text;cx.notify();}
       }
     } catch { if(this.current(gen)){this.state='gone';this.error='The browser closed. Submit an address to reopen.';} }
@@ -94,6 +95,7 @@ export default class Browser extends View {
   }
   async disconnect() {
     const ws=this.ws;this.ws=null;
+    this.moveDemand=null;this.pressed=null;
     this.frameAck=null;this.ackRetry?.cancel();this.ackRetry=null;
     for(const p of this.pending.values()){p.timer.cancel();p.reject(Error('Browser disconnected'));}this.pending.clear();
     if(ws)await ws.close().catch(()=>{});
@@ -141,10 +143,33 @@ export default class Browser extends View {
     const at=toPage(e.local_position,this.box());
     if(!at||this.state!=='ready'||(this.frame?.viewport && this.frame.viewport.generation!==this.viewportGeneration))return Promise.resolve();
     const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0);
-    return this.send('mouse',{type,...at,modifiers,...extra}).catch(()=>{});
+    return this.send('mouse',{type,...at,modifiers,...extra}).then(result=>{
+      if(result?.cursor&&this.cursor!==result.cursor){this.cursor=result.cursor;this.cx.notify();}
+    }).catch(()=>{});
   }
-  move(e) {if(this.moving)return;this.moving=true;this.mouse('mouseMoved',e,this.pressed?{button:this.pressed,buttons:this.pressed==='left'?1:2}:{}).finally(()=>{this.moving=false;});}
-  press(button,e) {this.handle.focus();this.pressed=button;this.mouse('mousePressed',e,{button,clickCount:e.click_count||1});}
+  move(e) {
+    if(this.pressed&&e.pressed_button===null)this.release(this.pressed,e);
+    if(!toPage(e.local_position,this.box()))return;
+    this.moveDemand={event:{local_position:{...e.local_position},modifiers:{...e.modifiers},bounds:e.bounds},button:this.pressed};
+    this.flushMove();
+  }
+  flushMove() {
+    if(this.moving||!this.moveDemand)return;
+    const move=this.moveDemand;this.moveDemand=null;this.moving=true;
+    this.mouse('mouseMoved',move.event,move.button?{button:move.button,buttons:move.button==='left'?1:2}:{button:'none',buttons:0}).finally(()=>{this.moving=false;this.flushMove();});
+  }
+  press(button,e) {
+    if(!toPage(e.local_position,this.box()))return;
+    this.moveDemand=null;this.handle.focus();this.pressed=button;this.pressCount=e.click_count||1;
+    this.mouse('mousePressed',e,{button,buttons:button==='left'?1:2,clickCount:this.pressCount});
+  }
+  release(button,e) {
+    if(this.pressed!==button)return;
+    this.pressed=null;this.moveDemand=null;
+    const at=toPage(e.local_position,this.box());
+    if(at)this.mouse('mouseReleased',e,{button,buttons:0,clickCount:this.pressCount||1});
+    else if(this.current()&&this.state==='ready')this.action('mouse',{type:'mouseReleased',x:-1,y:-1,button,buttons:0,clickCount:this.pressCount||1});
+  }
   key(e,cx) {
     const k=keyToCdp(e,this.mac);if(!k||this.state!=='ready')return;cx.stop_propagation();
     if(k.paste){const text=cx.read_from_clipboard();if(text)this.action('paste',{text});}
@@ -179,9 +204,12 @@ export default class Browser extends View {
       .child(div().id('browser-page').flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
         .on_size_change((size,cx)=>{this.pageSize=size;this.resize();cx.notify();})
         .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))
-        .on_mouse_up('left',e=>{this.pressed=null;this.mouse('mouseReleased',e,{button:'left',clickCount:e.click_count||1});})
-        .on_mouse_up('right',e=>{this.pressed=null;this.mouse('mouseReleased',e,{button:'right',clickCount:1});})
-        .on_mouse_move(e=>this.move(e)).on_scroll_wheel(e=>this.mouse('mouseWheel',e,{deltaX:-e.delta.x,deltaY:-e.delta.y}))
+        .on_window_mouse_up('left',e=>this.release('left',e))
+        .on_window_mouse_up('right',e=>this.release('right',e))
+        .on_window_mouse_move(e=>this.move(e))
+        .when(this.cursor==='pointer',el=>el.cursor_pointer()).when(this.cursor==='text',el=>el.cursor_text()).when(this.cursor==='crosshair',el=>el.cursor_crosshair())
+        .when(this.cursor==='not-allowed',el=>el.cursor_not_allowed()).when(this.cursor==='grab',el=>el.cursor_grab()).when(this.cursor==='grabbing',el=>el.cursor_grabbing())
+        .on_scroll_wheel(e=>this.mouse('mouseWheel',e,{deltaX:-e.delta.x,deltaY:-e.delta.y}))
         .on_key_down((e,cx)=>this.key(e,cx))
         .child(message?panelMessage(t,'browser-message',{text:message,loading:enabled&&this.state==='starting'}):box?div().relative().w(box.width/this.scale()).h(box.height/this.scale())
           .children((this.layers??[]).filter((f,i,all)=>f.path!==all[i+1]?.path).map(f=>image(f.path).id(f.path).absolute().inset_0().size_full())):div()));
