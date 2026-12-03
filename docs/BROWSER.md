@@ -12,7 +12,7 @@ A mod script can open a URL with the supported host command (import `run` from i
 
 ```js
 run('tab.new', {
-  space, name: 'Browser', mod: 'custom-browser',
+  space, mod: 'custom-browser',
   props: { url: 'https://example.com' }
 });
 ```
@@ -49,6 +49,33 @@ check continues to handle plugin disablement and lost-focus button cleanup.
 
 Disabled plugin cards show the shared muted Disabled badge in their Requirements
 status column (or beside the switch when a plugin has no Requirements).
+
+## Page titles and names
+
+New unnamed Browser tabs show the main page's title after loading; blank/loading
+pages show Browser, and an untitled loaded page falls back to its hostname. Title
+changes update without selecting or renaming a tab. Existing ellipsis and drag
+preview geometry are unchanged; the pane header stays Browser with its globe.
+
+F2/Rename tab names always win, including a literal Browser name. Older Browser
+tabs were created with an explicit name: they keep it until reopened or until you
+clear that name through Rename tab. Script callers can supply `name` to opt out.
+Mixed-pane tabs do not borrow one Browser pane's title. Remote spaces use the same
+GUI-local projection without changing a remote Core tab name.
+
+Only sanitized plain text (controls/bidi format marks stripped, 256 Unicode
+characters maximum) enters `custom.browser.titles`, a separate bounded client-local
+shared projection. It contains tab/pane identity, title/hostname, instance token and
+a 45-second lease, never page bodies, cookies or URLs. A live pane renews that lease
+through its existing safety callback, and closing removes only its own instance.
+SDK shared backing can retain private title bytes on disk until cleanup; expired
+facts and facts older than the current tab-strip instance never supply a restored
+title. The key is not a portable preference. Target title events invalidate a fixed
+read of `document.title`; headless target metadata sometimes retains a URL instead
+of the real title, so the existing safety callback also checks at most once per
+second. One bounded read-only control flight is separate from input/ACK, has a
+200 ms browser execution budget, and never enables the Runtime domain permanently.
+No favicon fetching or native background tab.rename is installed.
 
 ## Page Zoom and capture Quality
 

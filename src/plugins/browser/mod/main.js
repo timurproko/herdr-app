@@ -12,6 +12,7 @@ import { DisplayPreferences, QUALITY, ZOOMS } from './display.js';
 import { toUrl, keyToCdp, fit, toPage } from './input.js';
 import { FrameRate } from './fps.js';
 import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
+import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
 const BAR = 34;
 // Retained child entities keep unchanged image descriptions/resources alive when
 // the toolbar, a Popover or another frame invalidates the parent Browser view.
@@ -23,6 +24,7 @@ class FrameLayer extends View {
 export default class Browser extends View {
   init(_p, cx) {
     this.pluginGeneration=shared('custom.browser.generation');
+    this.titleStore=new BrowserTitles(()=>shared(BROWSER_TITLES),value=>setShared(BROWSER_TITLES,value));
     this.fps=new FrameRate();this.received=0;
     this.preferences=new DisplayPreferences(globalThis.localStorage,{read:()=>shared('custom.browser.display'),write:value=>setShared('custom.browser.display',value)});this.display=this.preferences.get('');
     this.menuFocus=cx.focus_handle();this.menuTriggerFocus=cx.focus_handle();
@@ -37,6 +39,7 @@ export default class Browser extends View {
     syncMotionPreference(this,cx,{explicit:settings()?.reduced_motion??settings()?.reducedMotion,shown:()=>win()?.visible!==false,closed:()=>this.closed,platform:win()?.platform,exec:(command,args,options)=>exec(command,args,{...options,on:null})});
     cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});
       // This existing timer owns disable/focus safety, never a hidden FPS poll.
+      if(this.ws&&this.state==='ready'){if(Date.now()>=(this.titleRenewAt??0))this.publishTitle();this.readTitle();}
       if(this.preferences.showFps()){const label=this.fps.value().toFixed(1);if(label!==this.fpsLabel){this.fpsLabel=label;cx.notify();}}});
     this.start(cx);
   }
@@ -45,7 +48,8 @@ export default class Browser extends View {
     if(!pluginIsEnabled('browser')||this.starting)return;
     this.pluginGeneration=shared('custom.browser.generation');
     this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;this.pageLoading=false;this.loadEpoch=0;
-    const gen=++this.gen;this.fps.reset();cx.notify();
+    this.titleStore.remove(this.pane,this.titleToken);
+    const gen=++this.gen;this.titleToken=`${gen}-${Date.now()}-${Math.random()}`;this.documentTitle='';this.fps.reset();cx.notify();
     const deadline={gen};this.startDeadline=deadline;
     deadline.timer=cx.timer.after(20000,()=>{
       if(this.startDeadline!==deadline||!this.current(gen)||!this.starting)return;
@@ -76,14 +80,14 @@ export default class Browser extends View {
         if(!initial)throw Error('Only HTTP and HTTPS addresses are supported.');
         const result=await this.send('acquire',{pane:this.pane,url:initial});
         if(!this.current(gen))return;
-        this.state='ready';if((result.loadEpoch??0)>=(this.loadEpoch??0)){this.loadEpoch=result.loadEpoch??0;this.pageLoading=Boolean(result.loading);}this.setUrl(result.url);if(result.frame)this.present(result.frame,cx);
+        this.state='ready';if((result.loadEpoch??0)>=(this.loadEpoch??0)){this.loadEpoch=result.loadEpoch??0;this.pageLoading=Boolean(result.loading);}this.documentTitle=cleanTitle(result.title);this.setUrl(result.url);if(result.frame)this.present(result.frame,cx);
         await this.resize();this.history(cx);
-        if(this.url==='about:blank')this.address.focus();
+        if(this.url==='about:blank')this.address.focus();this.publishTitle();this.readTitle(true);
       } catch(error) {
         if(this.current(gen)){this.state='error';this.error=error.message==='Only HTTP and HTTPS addresses are supported.'?error.message:'Local browser unavailable. Check Requirements, then submit an address to retry.';await this.disconnect();}
       } finally {
         if(this.startDeadline===deadline){deadline.timer.cancel();this.startDeadline=null;}
-        if(gen===this.gen)this.starting=false;cx.notify();
+        if(gen===this.gen){this.starting=false;this.publishTitle();}cx.notify();
       }
     });
   }
@@ -92,7 +96,7 @@ export default class Browser extends View {
     // Ack bypasses input FIFO; the authenticated service has a matching one-flight
     // control lane. Slow input cannot hold frame publication hostage.
     const release=releaseSlot&&op==='mouse'&&args.type==='mouseReleased';
-    if((release&&(releaseSlot!==this.pressReleaseToken||releaseSlot.used||(this.releaseQueued??0)>=32))||(!release&&this.queued>=32&&op!=='frameAck'))return Promise.reject(Error('Browser is busy'));
+    if((release&&(releaseSlot!==this.pressReleaseToken||releaseSlot.used||(this.releaseQueued??0)>=32))||(!release&&this.queued>=32&&!['frameAck','title'].includes(op)))return Promise.reject(Error('Browser is busy'));
     if(release){releaseSlot.used=true;this.releaseQueued=(this.releaseQueued??0)+1;}
     this.queued++;
     const gen=this.gen;
@@ -105,18 +109,32 @@ export default class Browser extends View {
         ws.write(JSON.stringify({id,op,args})).catch(()=>{const p=this.pending.get(id);if(p){p.timer.cancel();this.pending.delete(id);reject(Error('Browser disconnected'));}});
       });
     };
-    const job=op==='frameAck'?dispatch():this.queue.catch(()=>{}).then(dispatch),settled=job.finally(()=>{this.queued--;if(release)this.releaseQueued--;});
-    if(op!=='frameAck')this.queue=settled;settled.catch(()=>{});return job;
+    const control=['frameAck','title'].includes(op),job=control?dispatch():this.queue.catch(()=>{}).then(dispatch),settled=job.finally(()=>{this.queued--;if(release)this.releaseQueued--;});
+    if(!control)this.queue=settled;settled.catch(()=>{});return job;
   }
   action(op,args={},cx=this.cx) {
     const navigation=['navigate','step','reload'].includes(op);
-    if(navigation){this.pageLoading=true;cx.notify();}
+    if(navigation){this.pageLoading=true;this.documentTitle='';this.publishTitle();cx.notify();}
     this.send(op,args).then(()=>{if(navigation)this.history(cx);}).catch(()=>{if(this.current()){if(navigation)this.pageLoading=false;this.error='Browser action did not finish. Try again.';cx.notify();}});
   }
   loadState(message,cx=this.cx) {
     if(!Number.isSafeInteger(message.epoch)||message.epoch<(this.loadEpoch??0))return;
     this.loadEpoch=message.epoch;this.pageLoading=message.loading===true;
-    if(message.error)this.error=message.error;cx.notify();
+    if(message.loading)this.documentTitle='';else if(typeof message.title==='string')this.documentTitle=cleanTitle(message.title);
+    if(message.error)this.error=message.error;this.publishTitle();if(!this.pageLoading)this.readTitle(true);cx.notify();
+  }
+  readTitle(force=false){
+    if(this.titleFlight||!this.ws||!this.current()||this.state!=='ready'||this.pageLoading||this.url==='about:blank'||(!force&&Date.now()<(this.titleAt??0)+1000))return;
+    const gen=this.gen,ws=this.ws,epoch=this.loadEpoch??0;this.titleAt=Date.now();
+    const flight=this.titleFlight={};
+    this.send('title').then(result=>{if(this.current(gen)&&this.ws===ws&&epoch===(this.loadEpoch??0)&&result.epoch===epoch){this.documentTitle=cleanTitle(result.title);this.publishTitle();}}).catch(()=>{}).finally(()=>{if(this.titleFlight===flight)this.titleFlight=null;});
+  }
+  publishTitle(){
+    if(!this.current()||!this.ws||!this.titleToken)return;
+    const pane=panes().find(p=>p.pane===this.pane&&p.mod==='custom-browser');if(!pane?.tab)return;
+    const hostname=pageHostname(this.url);
+    this.titleStore.update(this.pane,pane.tab,this.titleToken,{title:this.documentTitle,hostname,loading:this.starting||this.state!=='ready'||this.pageLoading||this.url==='about:blank'});
+    this.titleRenewAt=Date.now()+15000;
   }
   lineContext(){return {scope:()=>String(this.gen),shown:()=>!this.closed&&win()?.visible!==false,closed:()=>this.closed};}
   async pump(cx,ws,gen) {
@@ -131,12 +149,14 @@ export default class Browser extends View {
         else if(message.event==='targets'){this.iframeCount=message.iframes;}
         else if(message.event==='cursor')this.updateCursor(message);
         else if(message.event==='loading')this.loadState(message,cx);
+        else if(message.event==='title')this.readTitle(true);
         else if(message.event==='notice'){this.frameNotice=message.text;cx.notify();}
       }
     } catch { if(this.current(gen)){this.state='gone';this.error='The browser closed. Submit an address to reopen.';} }
     finally {if(this.ws===ws){await this.disconnect();cx.notify();}}
   }
   async disconnect() {
+    this.titleStore.remove(this.pane,this.titleToken);
     const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;this.pageLoading=false;
     if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
     this.moveDemand=null;this.pressed=null;this.pressReleaseToken=null;this.pointerInside=false;

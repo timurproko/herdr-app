@@ -5,6 +5,7 @@
     "ui.js": "src/ui/ui.js",
     "panel-kit.js": "src/ui/panel-kit.js",
     "loading-line.js": "src/ui/loading-line.js",
+    "browser-title-model.js": "src/ui/browser-title-model.js",
     "space-color-state.js": "src/shared/space-color-state.js"
   }
 }

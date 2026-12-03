@@ -474,6 +474,7 @@
     "mods/custom-tabs/core-rpc.cjs": "src/integration/herdr/documents/core-rpc.cjs",
     "mods/custom-tabs/space-rename.js": "src/ui/space-rename.js",
     "mods/custom-tabs/tab-rename.js": "src/ui/tab-rename.js",
+    "mods/custom-tabs/browser-title-model.js": "src/ui/browser-title-model.js",
     "mods/custom-tabs/ui.js": "src/ui/ui.js",
     "mods/custom-tabs/win-close.svg": "src/features/tabs/win-close.svg",
     "mods/custom-tabs/win-max.svg": "src/features/tabs/win-max.svg",

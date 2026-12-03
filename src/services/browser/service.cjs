@@ -45,7 +45,7 @@ class BrowserService {
     return this.server.address().port;
   }
   connection(socket) {
-    this.sockets.add(socket); let authenticated = false, busy = false, acking = false;
+    this.sockets.add(socket); let authenticated = false, busy = false, acking = false, reading = false;
     const timer = setTimeout(() => { if (!authenticated) socket.terminate(); },2000);
     socket.on('close',() => { clearTimeout(timer); this.sockets.delete(socket); });
     socket.on('error',() => {});
@@ -57,13 +57,13 @@ class BrowserService {
           if (!same(msg.auth,this.capability)) return socket.close(1008);
           authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true})); return;
         }
-        const ack=msg.op==='frameAck';
-        if ((ack?acking:busy) || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
-        lane=ack?'ack':'input';if(ack)acking=true;else busy=true;
+        const ack=msg.op==='frameAck',read=msg.op==='title';
+        if ((ack?acking:read?reading:busy) || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
+        lane=ack?'ack':read?'read':'input';if(ack)acking=true;else if(read)reading=true;else busy=true;
         const result = await this.operation(socket,msg.op,msg.args ?? {});
         if (socket.readyState === 1) socket.send(JSON.stringify({id:msg.id,result}));
       } catch (e) { if (socket.readyState === 1) socket.send(JSON.stringify({id:msg?.id,error: e.message === 'Unsupported address' ? e.message : 'Browser operation did not finish. Try again.'})); }
-      finally { if(lane==='ack')acking=false;else if(lane==='input')busy=false; }
+      finally { if(lane==='ack')acking=false;else if(lane==='read')reading=false;else if(lane==='input')busy=false; }
     });
   }
   async acquire(socket, args) {
@@ -75,7 +75,7 @@ class BrowserService {
       this.clearCursor(tab);
       if (tab.socket && tab.socket !== socket) { tab.socket.tab = null; tab.socket.close(1000); }
       tab.socket = socket; socket.tab = tab;
-      return {ready:true,url:tab.url,frame:tab.frame ?? null,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0};
+      return {ready:true,url:tab.url,frame:tab.frame ?? null,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0,title:tab.title??''};
     }
     if (this.tabs.size >= 8) throw Error('Too many browser tabs');
     tab = {pane:args.pane,socket,url,frames:new Frames(this.home,id()),closed:false,received:0,published:0,lastAck:0};
@@ -93,11 +93,12 @@ class BrowserService {
       await this.cdp.send('Page.setInterceptFileChooserDialog',{enabled:true},tab.session);
       await this.cdp.send('Page.startScreencast',{format:FRAME_FORMAT==='png'?'png':'jpeg',quality:90,maxWidth:3840,maxHeight:2400},tab.session);
       if (url !== 'about:blank') await this.navigate(tab,'Page.navigate',{url});
-      return {ready:true,url,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0};
+      return {ready:true,url,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0,title:tab.title??''};
     } catch (error) { await this.release(tab); throw error; }
   }
   beginLoad(tab,loaderId=null) {
     clearTimeout(tab.loadTimer);
+    tab.title='';
     const loading=tab.loading={epoch:tab.loadEpoch=(tab.loadEpoch??0)+1,loaderId};
     this.emit(tab,{event:'loading',loading:true,epoch:loading.epoch});
     tab.loadTimer=setTimeout(()=>this.endLoad(tab,loading,'Page load timed out. Reload or open in system browser.'),this.options.loadTimeout??30000);tab.loadTimer.unref?.();
@@ -106,7 +107,7 @@ class BrowserService {
   endLoad(tab,loading,error=null) {
     if(tab.closed||tab.loading!==loading)return;
     clearTimeout(tab.loadTimer);tab.loadTimer=null;tab.loading=null;
-    this.emit(tab,{event:'loading',loading:false,epoch:loading.epoch,...(error?{error}:{})});
+    this.emit(tab,{event:'loading',loading:false,epoch:loading.epoch,title:tab.title??'',...(error?{error}:{})});
   }
   async navigate(tab,method,args={}) {
     const loading=this.beginLoad(tab);
@@ -127,6 +128,13 @@ class BrowserService {
     if (op === 'acquire') return this.acquire(socket,args);
     const tab = socket.tab;
     if (!tab || tab.closed || tab.socket !== socket || this.tabs.get(tab.pane) !== tab) throw Error('Page retired');
+    if(op==='title'){
+      const epoch=tab.loadEpoch??0,session=tab.session;
+      const result=await this.cdp.send('Runtime.evaluate',{expression:'String(document.title)',returnByValue:true,timeout:200},session);
+      if(tab.closed||tab.session!==session||(tab.loadEpoch??0)!==epoch)return {stale:true};
+      tab.title=typeof result.result?.value==='string'?result.result.value.slice(0,4096):'';
+      return {title:tab.title,epoch};
+    }
     if (op === 'frameAck') {
       if(args.path===tab.frame?.path){tab.waiting=false;this.publishFrame(tab);}
       return {};
@@ -205,6 +213,12 @@ class BrowserService {
     throw Error('Unsupported browser operation');
   }
   event(msg) {
+    if(msg.method==='Target.targetInfoChanged'){
+      const info=msg.params?.targetInfo,owned=[...this.tabs.values()].find(t=>t.target===info?.targetId);
+      if(owned&&!owned.closed&&info.type==='page'){
+        this.emit(owned,{event:'title'});
+      }return;
+    }
     const tab=[...this.tabs.values()].find(t=>t.session===msg.sessionId);
     if (msg.method==='Target.targetCreated' && msg.params?.targetInfo?.openerId) {
       // Popups are not hidden background browser tabs in this initial version.

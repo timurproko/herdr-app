@@ -54,7 +54,7 @@ Approved for all nine outcomes and the flagged defaults/migrations. The coordina
 
 ## 9. Safe automatic page titles with user-name precedence
 
-- [ ] 9.1 Route owned main-target title changes from existing Target discovery into a sanitized bounded expiring client-local projection; targeted tests cover controls/bidi/length, empty title/hostname, stale sessions and private cleanup/export exclusion.
-- [ ] 9.2 Open new Browser tabs without explicit names and project automatic titles in the Custom tabs and drag labels only for unnamed unambiguous Browser tabs, using existing ellipsis; tab-label/rename tests prove no automatic Core rename, tab selection or focus changes.
-- [ ] 9.3 Preserve F2/native/manual and legacy named Browser titles, with cleared name restoring automatic behavior; focused and disposable native tests cover loading fallback, dynamic titles, restored tabs, remote-qualified identities and mixed panes.
-- [ ] 9.4 Keep the pane header Browser and the globe unchanged; document explicit legacy reset and private shared backing of expiring title facts, with native before/after title proof and no favicon fetch/cache implementation.
+- [x] 9.1 Route owned main-target title changes from existing Target discovery into a sanitized bounded expiring client-local projection; targeted tests cover controls/bidi/length, empty title/hostname, stale sessions and private cleanup/export exclusion.
+- [x] 9.2 Open new Browser tabs without explicit names and project automatic titles in the Custom tabs and drag labels only for unnamed unambiguous Browser tabs, using existing ellipsis; tab-label/rename tests prove no automatic Core rename, tab selection or focus changes.
+- [x] 9.3 Preserve F2/native/manual and legacy named Browser titles, with cleared name restoring automatic behavior; focused and disposable native tests cover loading fallback, dynamic titles, restored tabs, remote-qualified identities and mixed panes.
+- [x] 9.4 Keep the pane header Browser and the globe unchanged; document explicit legacy reset and private shared backing of expiring title facts, with native before/after title proof and no favicon fetch/cache implementation.

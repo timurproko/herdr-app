@@ -5,7 +5,7 @@ export function browserMenu(context = {}) {
   return [{id:'browser.open',label:'Open Browser',group:'Tab',words:'web internet url chrome edge',icon:'mods/custom-browser/browser.svg',
     run() {
       if (shared('custom.browser.generation')!==generation || !space || !spaces().some(s => s.id === space && s.active)) return;
-      run('tab.new',{space,name:'Browser',mod:'custom-browser',props:{key:`browser-${Date.now()}-${Math.random().toString(36).slice(2)}`}});
+      run('tab.new',{space,mod:'custom-browser',props:{key:`browser-${Date.now()}-${Math.random().toString(36).slice(2)}`}});
     }}];
 }
 // Like Files, disablement closes only this plugin's panes, never neighboring work.
