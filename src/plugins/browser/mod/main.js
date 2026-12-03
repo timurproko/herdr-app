@@ -1,12 +1,14 @@
 // Screencast image/input mechanism adapted from herdr-browser, Copyright 2026 Sina Dilek.
 // MIT license and pinned provenance are beside this file in LICENSE.txt and UPSTREAM.txt.
-import { View, div, image } from 'gpui-kit';
+import { View, div, image, svg } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input } from 'gpui-base';
-import { exec, theme, props, appHome, panes, checking, shared, settings, window as win } from './host.js';
+import { exec, theme, props, appHome, panes, checking, shared, setShared, settings, window as win } from './host.js';
 import { pluginIsEnabled } from './plugins.js';
 import { WebSocket } from 'websocket';
-import { iconButton } from './ui.js';
-import { panelMessage } from './panel-kit.js';
+import { iconButton, U, menuRow, menuSurface, menuHeading } from './ui.js';
+import { panelMessage, optionsPopover } from './panel-kit.js';
+import { zoomRow } from './zoom-row.js';
+import { DisplayPreferences, QUALITY, ZOOMS } from './display.js';
 import { toUrl, keyToCdp, fit, toPage } from './input.js';
 import { FrameRate } from './fps.js';
 const BAR = 34;
@@ -14,6 +16,9 @@ export default class Browser extends View {
   init(_p, cx) {
     this.pluginGeneration=shared('custom.browser.generation');
     this.fps=new FrameRate();this.received=0;
+    this.preferences=new DisplayPreferences(globalThis.localStorage,{read:()=>shared('custom.browser.display'),write:value=>setShared('custom.browser.display',value)});this.display=this.preferences.get('');
+    this.menuFocus=cx.focus_handle();this.menuTriggerFocus=cx.focus_handle();
+    cx.bind_keys?.([{keystroke:'enter',action:'custom-browser.options.choose',context:'CustomBrowserDisplay'}]);
     this.cx=cx; this.gen=0; this.seq=0; this.pending=new Map(); this.queue=Promise.resolve();this.queued=0;
     this.url=props()?.url || 'about:blank';this.state='starting';this.nav={};this.mac=win()?.platform==='macos';
     this.handle=cx.focus_handle();this.address=InputState.new({placeholder:'Type a URL or localhost port'});
@@ -34,7 +39,7 @@ export default class Browser extends View {
       try {
         const list=panes(),pane=props()?.pane ? list.find(p=>p.pane===props().pane&&p.mod==='custom-browser') : list.find(p=>p.mod==='custom-browser'&&p.focused);
         if(!pane)throw Error('Open this Browser tab in a space before connecting.');
-        this.pane=pane.pane;
+        this.pane=pane.pane;this.display=this.preferences.get(this.pane);
         const r=await exec('node',[`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`,'start',appHome()],{on:null,timeout:20000});
         if(!this.current(gen))return;
         if(r.code!==0)throw Error('Local browser unavailable. Check Browser Requirements in Settings.');
@@ -135,13 +140,36 @@ export default class Browser extends View {
   async resize() {
     const size=this.size();if(!size||!this.ws)return;
     const width=Math.max(1,Math.min(4096,Math.round(size.width))),height=Math.max(1,Math.min(4096,Math.round(size.height)));
-    const key=`${this.gen}:${width}:${height}`;if(key===this.sized)return;this.sized=key;
+    const key=`${this.gen}:${width}:${height}:${this.display.zoom}:${this.display.quality}`;if(key===this.sized)return;this.sized=key;
     const generation=(this.viewportGeneration??0)+1;this.viewportGeneration=generation;
-    try{await this.send('resize',{width,height,generation});}catch{this.sized=null;}
+    try{this.capture=await this.send('resize',{width,height,generation,zoom:this.display.zoom,quality:this.display.quality});}catch{this.sized=null;}
+  }
+  changeDisplay(patch,cx=this.cx,pane=this.pane,gen=this.gen) {
+    if(pane!==this.pane||!this.current(gen)||this.state!=='ready')return;
+    if(this.pressed)this.release(this.pressed,{});
+    const choice={...this.display,...patch};if(!ZOOMS.includes(choice.zoom)||!QUALITY.includes(choice.quality))return;
+    this.display=choice;this.preferences.set(pane,this.display,Object.hasOwn(patch,'quality'));
+    this.resize();cx.notify();
+  }
+  displayMenu(t) {
+    const pane=this.pane,gen=this.gen,step=(by,cx)=>{const at=ZOOMS.indexOf(this.display.zoom),zoom=ZOOMS[at+by];if(zoom){this.changeDisplay({zoom},cx,pane,gen);this.menuFocus.focus();}};
+    const rows=QUALITY.map(quality=>({id:quality,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality}));
+    return optionsPopover(t,{id:'browser-options',triggerId:'browser-more',label:'Browser options',focus:this.menuFocus,triggerFocus:this.menuTriggerFocus,state:this,
+      key:`${pane}:${gen}`,currentKey:()=>`${this.pane}:${this.gen}`,canOpen:()=>this.current(gen)&&this.state==='ready',capture:()=>{this.menuFocus.focus();return {};},rows,zoom:this.scale(),menuHeight:210,
+      onChoose:(item,cx)=>this.changeDisplay({quality:item.id},cx,pane,gen),
+      renderContent:o=>menuSurface(t,v_flex()).id(o.id).w(280).p(4).gap(2).track_focus(o.focus).key_context('CustomBrowserDisplay').on_action('custom-browser.options.choose',(_e,cx)=>o.onKeyDown({key:'enter'},cx)).on_key_down((e,cx)=>this.menuKey(e,cx,o,step,rows)).child(zoomRow(t,{id:'browser-zoom',icon:'mods/custom-browser/zoom.svg',value:`${Math.round(this.display.zoom*100)}%`,minus:this.display.zoom>ZOOMS[0],plus:this.display.zoom<ZOOMS.at(-1),onMinus:cx=>step(-1,cx),onPlus:cx=>step(1,cx)}))
+        .child(menuHeading(t,'Quality')).children(rows.map((item,at)=>menuRow(t,{id:`browser-quality-${item.id}`,label:item.label,highlighted:o.index===at,onHover:(over,cx)=>{if(over)o.onHover(at,cx);},
+          trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon):null,onClick:(_e,cx)=>o.onChoose(item,cx)})))
+    });
+  }
+  menuKey(e,cx,o,step,rows) {
+    if(['left','-','right','+','='].includes(e.key)){cx.stop_propagation();step(['left','-'].includes(e.key)?-1:1,cx);}
+    else if(['home','end'].includes(e.key)){cx.stop_propagation();this.options.at=e.key==='home'?0:rows.length-1;this.options.keyboard=true;cx.notify();}
+    else o.onKeyDown(e,cx);
   }
   mouse(type,e,extra={}) {
     const at=toPage(e.local_position,this.box());
-    if(!at||this.state!=='ready'||(this.frame?.viewport && this.frame.viewport.generation!==this.viewportGeneration))return Promise.resolve();
+    if(!at||this.state!=='ready'||(this.viewportGeneration>0 && this.frame?.viewport?.generation!==this.viewportGeneration))return Promise.resolve();
     const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0);
     return this.send('mouse',{type,...at,modifiers,...extra}).then(result=>{
       if(result?.cursor&&this.cursor!==result.cursor){this.cursor=result.cursor;this.cx.notify();}
@@ -200,7 +228,8 @@ export default class Browser extends View {
         .child(tool('browser-reload','reload','Reload','reload'))
         .child(h_flex().flex_1().min_w(0).h(24).mx(4).px(8).items_center().rounded(4).bg(t.background).border_1().border_color(t.border)
           .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address')))
-        .child(div().id('browser-fps').flex_none().w(64).px(4).flex().justify_end().text_size(11).text_color(t.dim).accessibility_label('Published frames per second').child(`${ready?this.fps.value().toFixed(1):'0.0'} fps`)))
+        .child(div().id('browser-fps').flex_none().w(64).px(4).flex().justify_end().text_size(11).text_color(t.dim).accessibility_label('Published frames per second').child(`${ready?this.fps.value().toFixed(1):'0.0'} fps`))
+        .child(this.displayMenu(t)))
       .child(div().id('browser-page').flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
         .on_size_change((size,cx)=>{this.pageSize=size;this.resize();cx.notify();})
         .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))

@@ -30,6 +30,39 @@ instructions in the address placeholder only. The published-fps readout reserves
 Disabled plugin cards show the shared muted Disabled badge in their Requirements
 status column (or beside the switch when a plugin has no Requirements).
 
+## Page Zoom and capture Quality
+
+The three-dots button after fps uses the shared Spaces menu trigger. Zoom has
+circular minus/plus controls (50–200% in 25-point steps); Left/Right also step it,
+Home/End select the first/last Quality row and Enter chooses it. Zoom changes the
+owned page's CSS viewport and pixel scale, not app zoom. Quality never changes
+that CSS layout or pointer mapping. Native tests cover 75/100/125/150% page zoom,
+all four qualities and cross-site iframe clicks at 100%/130% app zoom, OS DPI 2.
+
+| Quality | Capture resolution relative to display scale | JPEG quality |
+| --- | ---: | ---: |
+| Low | 0.5 | 60 |
+| Medium | 0.75 | 80 |
+| High (initial default) | 1 | 90 |
+| Max | 1 | 100 |
+
+Windows uses a read-only system-DPI query at worker startup; other platforms or a
+refused query conservatively use 2x. Capture is capped at 4096 pixels per axis and
+8 MiB base64 per frame. Per-monitor DPI moves are not automatically detected;
+restart the Browser companion to recheck system DPI. These bounds can limit the
+largest display's native resolution. Original quarter-intrinsic SVG rasterization
+is removed: intrinsic dimensions now use the JPEG's actual pixel dimensions.
+
+Per-tab choices and the last explicitly selected Quality are stored under
+`custom.browser.display`, version 1, in the Browser mod's localStorage
+(`<appHome>/data/custom-browser/store.json`). A bounded revisioned projection in
+`shared('custom.browser.display')` makes the latest choice visible to new/retained
+mod contexts even when their Storage snapshot is older. Both contain only a
+maximum of 256 pane IDs, Zoom/Quality and the remembered Quality default, never
+URLs/history/tokens; neither key is a portable preference. Restored tabs retain
+their own choices; new tabs start at 100% page Zoom with the remembered Quality.
+Unsupported stored versions are not overwritten.
+
 ## Page geometry
 
 The page region is measured independently from the toolbar. Host event/layout
@@ -45,7 +78,7 @@ scale error are corrected; page capture fidelity is a separate concern.
 
 The small `fps` label is **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. Native image-cache eviction can still leave the page briefly blank, even while the readout advances. This is a known limitation of this image-based host mechanism, not a native webview.
 
-One `FRAME_INTERVAL_MS` constant in `src/services/browser/config.cjs` started at upstream's 250 ms. The shipped value is **0 ms**: consumer acknowledgements and one latest pending frame bound work without adding an artificial gap. Each connection owns one page and accepts no unbounded frame/event backlog. The upstream three-layer image workaround is retained, with smaller quarter-size intrinsic SVG dimensions (JPEG and viewBox remain full-sized).
+One `FRAME_INTERVAL_MS` constant in `src/services/browser/config.cjs` started at upstream's 250 ms. The shipped value is **0 ms**: consumer acknowledgements and one latest pending frame bound work without adding an artificial gap. Each connection owns one page and accepts no unbounded frame/event backlog. The original release used three image layers and quarter-size intrinsic SVGs; that intrinsic downsampling is no longer used. The following table describes that prior release, not the new capture tiers.
 
 Measured in a disposable Windows **App 0.1.18**, SHA-256 `cfea987a8ccffa77fa4e4d463f9a9f13354510eb4e907ca818b5886613e1406c`, **Edge 158.0.4370.45**, 100% app zoom, 1280×758 logical Browser area / 1280×724 page viewport, deterministic CSS animation and input fixture:
 

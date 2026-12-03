@@ -23,10 +23,10 @@
 
 ## 4. Per-tab Zoom and Quality controls
 
-- [ ] 4.1 Add the shared-style three-dots menu and circular Zoom row after fps with stable percentage/Quality choices; pass native pointer/keyboard/dismissal checks.
-- [ ] 4.2 Persist bounded per-tab choices and a remembered new-tab Quality default in localStorage custom.browser.display; pass restoration, inheritance, malformed-store and stale-callback tests.
-- [ ] 4.3 Separate CSS viewport/page zoom from capture scale/quality, implement sharp High plus Low/Medium/Max and verify clicks at several zooms and every Quality in native grid trials.
-- [ ] 4.4 Document exact storage/mappings/caps, rebuild and pass affected source/packaged/mock tests, then push.
+- [x] 4.1 Add the shared-style three-dots menu and circular Zoom row after fps with stable percentage/Quality choices; pass native pointer/keyboard/dismissal checks.
+- [x] 4.2 Persist bounded per-tab choices and a remembered new-tab Quality default in localStorage custom.browser.display; pass restoration, inheritance, malformed-store and stale-callback tests.
+- [x] 4.3 Separate CSS viewport/page zoom from capture scale/quality, implement sharp High plus Low/Medium/Max and verify clicks at several zooms and every Quality in native grid trials.
+- [x] 4.4 Document exact storage/mappings/caps, rebuild and pass affected source/packaged/mock tests, then push.
 
 ## 5. Supported flicker reduction
 

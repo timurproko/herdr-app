@@ -81,7 +81,7 @@ export function optionsMenu(t,{id,focus,rows,index,onKeyDown,onHover,onChoose}) 
 
 // One owner for heading-options presses. Native Popover toggles the pointer;
 // callers capture feature identity and desired actions, never a second click toggle.
-export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,property='options',key,currentKey=()=>key,canOpen=()=>true,capture=()=>({}),rows,onChoose,zoom=1}) {
+export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,property='options',key,currentKey=()=>key,canOpen=()=>true,capture=()=>({}),rows,onChoose,zoom=1,renderContent=null,menuHeight=null}) {
   if(state[property]?.key!==key)state[property]=null;
   const opening=state[property];
   const close=cx=>{
@@ -101,7 +101,7 @@ export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,pr
     else if(canOpen() && currentKey()===key) {
       let placement;
       const children=rows.length+rows.filter(row=>row.heading).length;
-      const height=menuFootprint(rows.length,{headings:rows.filter(row=>row.heading).length,gaps:Math.max(0,children-1)});
+      const height=menuHeight??menuFootprint(rows.length,{headings:rows.filter(row=>row.heading).length,gaps:Math.max(0,children-1)});
       const bounds=state[`${property}Bounds`];
       // A keyboard-first opening has no pointer bounds yet: prefer below,
       // rather than the placement helper's near-bottom unknown-trigger fallback.
@@ -118,14 +118,15 @@ export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,pr
     .on_mouse_down('left',event=>{state[`${property}Bounds`]=event.bounds;triggerFocus?.focus();})
     .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(!state[property])open(true,cx);}})
     .child(svg('mods/custom-workspace-chrome/more.svg').size(U.smallIcon));
-  const menu=opening?optionsMenu(t,{id:`${id}-menu`,focus,rows,index:opening.keyboard?opening.at:null,onChoose:choose,
+  const config={id:`${id}-menu`,focus,rows,index:opening?.keyboard?opening.at:null,onChoose:choose,
     onHover:(at,cx)=>{if(state[property]===opening && (opening.at!==at || opening.keyboard)){opening.at=at;opening.keyboard=false;cx.notify();}},
     onKeyDown:(event,cx)=>{
       if(event.key==='escape')close(cx);
       else if(event.key==='enter'){const item=rows[opening.at??0];if(item)choose(item,cx);}
       else if(event.key==='up'||event.key==='down'){opening.at=((opening.at??0)+(event.key==='up'?rows.length-1:1))%rows.length;opening.keyboard=true;cx.notify();}
       else return;cx.stop_propagation();
-    }}):null;
+    }};
+  const menu=opening?(renderContent?renderContent(config):optionsMenu(t,config)):null;
   return dropdown(`${id}-popup`,trigger,menu,{open:Boolean(opening),focus,align:'right',above:opening?.above,onOpen:open});
 }
 

@@ -14,8 +14,11 @@ The opt-in Windows `tests/features/browser-polish-native.mjs --run --output <out
 App/Core, browser and loopback fixtures, and records native pointer bounds, received
 grid coordinates, screenshots and animation publication/arrival counts. The page
 also contains a cross-site iframe checkbox; its existence alone is not proof of an
-out-of-process target or correct iframe input. Current observation mode does not
-certify coordinate accuracy or decoded-frame presentation. It captures the actual
+out-of-process target or correct iframe input. Current non-baseline mode asserts grid corner/centre coordinates, final hover,
+cursor feedback and checkbox toggles with an attached out-of-process iframe target.
+`--controls` additionally exercises native Zoom/Quality menu keyboard/pointer actions
+and all four Quality levels at page zoom 75/100/125/150%; `--no-matrix` keeps just
+the menu/new-tab inheritance checks. It does not certify decoded-frame presentation. It captures the actual
 production pane/tab/blank chrome, + menu and disabled Browser detail card. Settings
 background tasks are inert. Native pointer messages target only the disposable PID;
 OS DPI is recorded independently from app zoom. Shutdown receipts and all pictures

@@ -6,6 +6,7 @@ const { WebSocketServer } = require('../private-actions/vendor/ws');
 const { Pipe } = require('./transport.cjs');
 const { Frames, directory, recoverFrames } = require('./frames.cjs');
 const { FRAME_INTERVAL_MS } = require('./config.cjs');
+const {capturePlan,displayScale}=require('./capture.cjs');
 const LEASE_MS = 45000;
 const id = () => randomBytes(16).toString('hex');
 const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -120,9 +121,12 @@ class BrowserService {
       if(args.generation!==undefined&&(!Number.isSafeInteger(args.generation)||args.generation<1))throw Error('Invalid viewport generation');
       tab.resizing=true;tab.latest=null;
       try {
-        await this.cdp.send('Emulation.setDeviceMetricsOverride',{width:args.width,height:args.height,deviceScaleFactor:1,mobile:false},tab.session);
-        tab.viewport={width:args.width,height:args.height,generation:args.generation};
-        return {};
+        const plan=capturePlan(args,this.options.displayScale??1);
+        await this.cdp.send('Page.stopScreencast',{},tab.session);
+        await this.cdp.send('Emulation.setDeviceMetricsOverride',{width:plan.width,height:plan.height,deviceScaleFactor:plan.deviceScaleFactor,mobile:false},tab.session);
+        tab.viewport={width:plan.width,height:plan.height,displayWidth:args.width,displayHeight:args.height,generation:args.generation};tab.capture=plan;tab.lastData=null;
+        await this.cdp.send('Page.startScreencast',{format:plan.format,quality:plan.jpegQuality,maxWidth:plan.maxWidth,maxHeight:plan.maxHeight,everyNthFrame:1},tab.session);
+        return plan;
       } finally {tab.resizing=false;}
     }
     if (op === 'mouse') {
@@ -257,7 +261,7 @@ async function worker(home, owner, exe) {
     const version=await pipe.send('Browser.getVersion');
     await pipe.send('Browser.setDownloadBehavior',{behavior:'deny'});
     await pipe.send('Target.setDiscoverTargets',{discover:true});
-    service=new BrowserService(home,pipe,{stop:cleanup}); const port=await service.listen();
+    service=new BrowserService(home,pipe,{stop:cleanup,displayScale:displayScale()}); const port=await service.listen();
     await publish(state,{owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
     for (const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop());
   } catch(error) { if(service)await service.stop();else await cleanup();throw error; }

@@ -57,7 +57,10 @@ export function keyToCdp(e, mac = false) {
 export function fit(pane, frame) {
   if (!pane || !frame?.width || !frame?.height) return null;
   const s = Math.min(pane.width / frame.width, pane.height / frame.height);
-  return { scale: s, width: frame.width * s, height: frame.height * s,
+  // Integer CDP viewport/raster rounding must not introduce a second scale or
+  // a subpixel letterbox when this frame belongs to the current measured pane.
+  const exact=Math.abs(pane.width-frame.viewport?.displayWidth)<=1&&Math.abs(pane.height-frame.viewport?.displayHeight)<=1;
+  return { scale: s, width: exact?pane.width:frame.width * s, height: exact?pane.height:frame.height * s,
     viewportWidth: frame.viewport?.width ?? frame.width, viewportHeight: frame.viewport?.height ?? frame.height, left: 0, top: 0 };
 }
 
