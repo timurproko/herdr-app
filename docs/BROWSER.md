@@ -79,7 +79,9 @@ scale error are corrected; page capture fidelity is a separate concern.
 
 The small `fps` label is **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. The readout does not prove decode or presentation. Routine blanking was caused by writing frames into the watched mod tree; that cause is fixed by the private data cache described below. A native tab-restoration frame can still be blank, and a popup can hold the last image while publication continues.
 
-One `FRAME_INTERVAL_MS` constant in `src/services/browser/config.cjs` started at upstream's 250 ms. The shipped value is **0 ms**: consumer acknowledgements and one latest pending frame bound work without adding an artificial gap. Each connection owns one page and accepts no unbounded frame/event backlog. The original release used three image layers and quarter-size intrinsic SVGs; that intrinsic downsampling is no longer used. The following table describes that prior release, not the new capture tiers.
+One `FRAME_INTERVAL_MS` constant in `src/services/browser/config.cjs` started at upstream's 250 ms. The shipped value is **50 ms**: an unpaced priority-ACK stream outran native image loading, whereas paced publication preserved coherent animation. Consumer acknowledgements and one latest pending frame still bound work. Each connection owns one page and accepts no unbounded frame/event backlog. The original release used three image layers and quarter-size intrinsic SVGs; that intrinsic downsampling is no longer used. The following table describes that prior release, not the new capture tiers.
+
+### Historical pre-polish measurements
 
 Measured in a disposable Windows **App 0.1.18**, SHA-256 `cfea987a8ccffa77fa4e4d463f9a9f13354510eb4e907ca818b5886613e1406c`, **Edge 158.0.4370.45**, 100% app zoom, 1280×758 logical Browser area / 1280×724 page viewport, deterministic CSS animation and input fixture:
 
@@ -96,6 +98,47 @@ The opt-in proof command is `HERDR_APP_BIN=<verified-0.1.18-exe> node tests/feat
 
 Native proof covered the actual palette Open Browser entry and native `tab.new`, blank-tab/address submit through a real native Enter event, URL-prop tabs, CDP pipe, page-key/mouse/wheel handlers through deterministic native command dispatch, resize via app zoom, two independent tabs, hidden-tab survival, last-tab shutdown and plugin disablement. Pointer hit-testing, full clipboard/IME integration, connected-remote behavior, crash/PID and hostile-transport cases remain unit/model evidence rather than real-remote or exhaustive OS-interaction proof. The + menu contribution is covered by targeted tests, not a new native pointer proof.
 
+### Browser-polish measurements
+
+All rows below use disposable App 0.1.18, Windows OS DPI **2**, a 1280-window-unit
+pane, and five-second native samples at ~30 Hz. App zoom is independent of page
+Zoom and capture DPI. Animation includes an eight-bit visual frame counter;
+forward counter changes are a sampled visible-update measure, **not** a decode
+callback or a compositor FPS API. Article patch changes are only a lower bound.
+The real workload is live Wikipedia **JavaScript**, 24,906 CSS pixels tall, with
+continuous hover and ~2.2 wheel inputs/s; CDP scroll offsets reached 720 pixels.
+
+| Workload / app zoom | Before published | Final Low | Medium | High | Max |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Animation / 100% | 11.8 | 16.1 | 16.4 | 16.2 | 16.5 |
+| Animation / 130% | 11.8 | 16.2 | 16.0 | 16.3 | 16.0 |
+| Article scroll + hover / 100% | 5.6 | 8.0 | 6.9 | 7.2 | 7.2 |
+| Article scroll + hover / 130% | 4.6 | 7.4 | 5.0 | 6.4 | 5.8 |
+
+Before animation sampled 3.8/4.6 forward visual updates/s at 100%/130%; final
+High sampled 16.0/16.3, with zero backwards transitions. Each final Quality
+sampled zero blank animation/article samples. Sparse/event-driven article
+painting is not a continuous-render ceiling: its visible patch changes measured
+4.0–6.2/s, and rates vary with content, hover target and scroll position. Those patch-change rates are not uniformly higher than before; the clear real-page wins are zero sampled blanks and faster acknowledgement, not a proven universal compositor-FPS increase.
+
+Median UI frame-ack round trip fell from 78 ms to 16 ms. Frame ACK has one bounded
+authenticated control lane independent of the 32-input FIFO; stale/duplicate ACK,
+retry, teardown and ownership checks remain. CDP ACK medians were ~0.2 ms,
+JSON parsing ~0.03–0.14 ms, base64/header work ~0.2–1.2 ms, and preparation plus
+owned hash/atomic-write/manifest work ~3–6 ms. These measurements do not support
+claiming disk/base64 work was the main bottleneck. Native loading/decode/paint
+cannot be individually timed through the installed SDK.
+
+An unpaced priority-ACK trial published 27–29 fps, but sampled 14–19 backwards
+counter transitions and 1–3 blank samples per five seconds. The selected 50 ms
+pace and aged fallback instead produced coherent ~16 fps without those regressions.
+At 130%, plain PNG was similar to JPEG (~16.5 vs ~16.3 visible updates/s). Full-size
+SVG still showed 37–54 backwards transitions across Quality trials despite ~16
+published fps; it also wraps capture bytes in base64/XML. JPEG keeps the explicit
+Quality compression/size contract without that wrapper. Changing image IDs was
+similar to stable IDs (~16.2/s); overwriting one immutable resource key froze the
+native image and is rejected. No path is claimed faster universally.
+
 ## Frame retention and asset-cache invalidation
 
 Frames now live at `<appHome>/data/browser/frames/<random-owner>/`, not under
@@ -106,7 +149,7 @@ all three still-visible buffers together. `data/` is explicitly excluded by the
 host watcher. No native binary or watcher was changed.
 
 The view uses three retained image entities: latest candidate, immediate previous
-image, and a 500 ms fallback. Only changed image props are updated. Previous
+image, and a 500 ms fallback replaced only with a frame already aged at least 250 ms. Only changed image props are updated. Previous
 layers remain mounted under a loading candidate, including over menus and tab
 switches; warnings no longer replace a good image. Files have unique immutable
 resource paths (overwriting a fixed path froze the native image in the experiment).
@@ -119,9 +162,7 @@ screen samples validated against the disposable PID. Tab return sampled 1/150
 blank at each scale, during native pane restoration. This is sampled evidence,
 not an absolute guarantee for every compositor frame. The pre-fix watched-root
 trial sampled about 45–49/150 blanks; moving the same JPEG writer to private data
-removed that routine eviction. The + popup can hold the last visible frame while
-the published-fps counter continues, so hidden/background throughput is not
-presented as live presentation.
+removed that routine eviction. Popup bounds are explicitly kept outside the sampled page region. Background publication is never presented as proof of decode or presentation.
 
 Read-only source provenance: App `v0.1.18` [watch filtering](https://github.com/herdrdev/herdr-app/blob/v0.1.18/src/files.rs#L122-L142),
 [asset invalidation](https://github.com/herdrdev/herdr-app/blob/v0.1.18/src/window.rs#L5776-L5820).

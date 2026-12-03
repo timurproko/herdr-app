@@ -17,7 +17,7 @@ public class BrowserPixels {
  [DllImport("gdi32.dll")]static extern bool DeleteObject(IntPtr value);
  [DllImport("gdi32.dll")]static extern bool DeleteDC(IntPtr dc);
  [DllImport("gdi32.dll")]static extern bool BitBlt(IntPtr target,int x,int y,int width,int height,IntPtr source,int sx,int sy,uint op);
- public class Sample {public double ms;public bool blank;public int invalid;public int code;public uint[] pixels;}
+ public class Sample {public long at;public double ms;public bool blank;public int invalid;public int code;public uint[] pixels;}
  public static Sample[] Run(int pid,double x,double y,double width,double height,int duration,int rate,double scaleX,double scaleY){
   SetProcessDPIAware();var h=Process.GetProcessById(pid).MainWindowHandle;if(h==IntPtr.Zero)throw new Exception("Disposable window missing");
   double dpi=GetDpiForWindow(h)/96.0;var origin=new Point();ClientToScreen(h,ref origin);origin.X+=(int)Math.Round(x*dpi);origin.Y+=(int)Math.Round(y*dpi);
@@ -25,13 +25,13 @@ public class BrowserPixels {
   var list=new List<Sample>();var watch=Stopwatch.StartNew();double next=0;
   try {while(watch.ElapsedMilliseconds<duration){
    bool copied=BitBlt(memory,0,0,w,ht,dc,origin.X,origin.Y,0x40cc0020);var colors=new List<uint>();int invalid=0,code=0,index=0;bool dark=true,codeValid=true;
-   var points=new List<double[]>();for(int bit=0;bit<8;bit++)points.Add(new double[]{(bit+.5)*.45/8*scaleX,.08*scaleY});foreach(double ry in new double[]{.08,.32,.6})foreach(double rx in new double[]{.06,.2,.4,.6})points.Add(new double[]{rx,ry});
+   var points=new List<double[]>();for(int bit=0;bit<8;bit++)points.Add(new double[]{(bit+.5)*.45/8*scaleX,.08*scaleY});for(int iy=3;iy<=12;iy++)for(int ix=1;ix<=12;ix++)points.Add(new double[]{ix*.05,iy*.05});
    foreach(var point in points){
     int px=(int)Math.Round(point[0]*width*dpi),py=(int)Math.Round(point[1]*height*dpi);uint owner;GetWindowThreadProcessId(WindowFromPoint(new Point{X=origin.X+px,Y=origin.Y+py}),out owner);if(!copied||owner!=(uint)pid)invalid++;
     uint pixel=unchecked((uint)Marshal.ReadInt32(bits,(py*w+px)*4));int r=(int)((pixel>>16)&255),g=(int)((pixel>>8)&255),b=(int)(pixel&255);colors.Add((uint)(r|(g<<8)|(b<<16)));if(r>80||g>80||b>80)dark=false;
     if(index<8){if(r>180&&g>180&&b>180)code|=1<<index;else if(r>80||g>80||b>80)codeValid=false;}index++;
    }
-   list.Add(new Sample{ms=watch.Elapsed.TotalMilliseconds,blank=dark&&invalid==0,invalid=invalid,code=codeValid?code:-1,pixels=colors.ToArray()});
+   list.Add(new Sample{at=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ms=watch.Elapsed.TotalMilliseconds,blank=dark&&invalid==0,invalid=invalid,code=codeValid?code:-1,pixels=colors.ToArray()});
    next+=1000.0/rate;int delay=(int)(next-watch.Elapsed.TotalMilliseconds);if(delay>0)Thread.Sleep(delay);
   }}finally{SelectObject(memory,previous);DeleteObject(bitmap);DeleteDC(memory);ReleaseDC(IntPtr.Zero,dc);}return list.ToArray();
  }

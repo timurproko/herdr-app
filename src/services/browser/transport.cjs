@@ -1,6 +1,7 @@
 // Private Chromium CDP pipe. No DevTools listener, arbitrary CDP relay or agent API.
 const { EventEmitter } = require('node:events');
 const { StringDecoder } = require('node:string_decoder');
+const {performance}=require('node:perf_hooks');
 class Pipe extends EventEmitter {
   constructor(child, timeout = 10000) {
     super(); this.child = child; this.pending = new Map(); this.seq = 0; this.buffer = ''; this.decoder = new StringDecoder('utf8'); this.timeout = timeout;
@@ -11,7 +12,9 @@ class Pipe extends EventEmitter {
       while ((at = this.buffer.indexOf('\0')) >= 0) {
         const line = this.buffer.slice(0, at); this.buffer = this.buffer.slice(at + 1);
         try {
+          const parsedAt=performance.now();
           const msg = JSON.parse(line), call = this.pending.get(msg.id);
+          if(msg.method==='Page.screencastFrame'&&msg.params)msg.params.transportParseMs=performance.now()-parsedAt;
           if (call) { clearTimeout(call.timer); this.pending.delete(msg.id); msg.error ? call.reject(Error('Browser operation refused')) : call.resolve(msg.result); }
           else if (msg.method) this.emit('event', msg);
         } catch { this.close(); }

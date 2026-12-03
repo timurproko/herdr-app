@@ -24,6 +24,23 @@ background tasks are inert. Native pointer messages target only the disposable P
 OS DPI is recorded independently from app zoom. Shutdown receipts and all pictures
 stay outside the checkout. This runner is opt-in, not an ordinary CI test.
 
+`--sample --benchmark` adds ~30 Hz native `BitBlt` sampling, a visual eight-bit
+animation counter, and live Wikipedia article scrolling/hover for every Quality.
+The sampler validates window ownership, uses OS-DPI-adjusted coordinates and keeps
+the explicitly anchored + popup outside its sampled region. The actual OS pointer
+is restored in `finally`. Pixel forward changes and article patch changes are not
+an SDK compositor/decode callback. `--format jpeg|png|svg`, `--identity stable|new`,
+`--interval <ms>` and `--fixed-resource` are disposable comparison variants;
+`--profile-quality high` narrows a profile and `--animation-only` omits the article.
+Read-only page inspection and CDP timing probes are inserted only into that
+isolated deployed worker, never the shipped service. Invalid/offscreen or slow
+GetPixel trials are not performance evidence. See `docs/BROWSER.md` for results.
+
+`tests/browser-buffer.test.mjs`, `tests/browser-ack-lane.test.mjs` and
+`tests/browser-profile.test.mjs` cover unwatched ownership-safe frame storage,
+aged protected fallbacks, retained image entities, bounded authenticated priority
+ACK through held input, paced-resize cancellation, and aligned finite profiling.
+
 ## Palette and sidebar picker backdrop and repeat triggers
 
 The palette uses the native dialog backdrop shared with Usage/Settings. Its

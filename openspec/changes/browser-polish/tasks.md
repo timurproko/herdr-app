@@ -36,6 +36,6 @@
 
 ## 6. Profiled throughput and final integration
 
-- [ ] 6.1 Measure animation and public content-heavy scrolling/hover at available scales for every Quality; report bytes, CDP arrival/ack, base64/file/hash/manifest/publication/ack timings, and unavailable decode/repaint boundaries honestly.
-- [ ] 6.2 Reduce measured dominant costs without losing acknowledgement/input correctness, compare observed/published/received FPS and blank samples, document the remaining host ceiling and push.
-- [ ] 6.3 Complete the item-by-item evidence/report, affected CI-plan tests, acceptance/body/spec validation and shutdown receipts; publish the final head without marking ready or merging.
+- [x] 6.1 Measure animation and public content-heavy scrolling/hover at available scales for every Quality; report bytes, CDP arrival/ack, base64/file/hash/manifest/publication/ack timings, and unavailable decode/repaint boundaries honestly.
+- [x] 6.2 Reduce measured dominant costs without losing acknowledgement/input correctness, compare observed/published/received FPS and blank samples, document the remaining host ceiling and push.
+- [x] 6.3 Complete the item-by-item evidence/report, affected CI-plan tests, acceptance/body/spec validation and shutdown receipts; publish the final head without marking ready or merging.

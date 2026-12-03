@@ -10,4 +10,5 @@ for(const zoom of ZOOMS)for(const quality of QUALITY){const r=capturePlan({width
 assert.equal(capturePlan({width:1280,height:720},2).maxWidth,2560);assert.throws(()=>capturePlan({width:1280,height:720,quality:'__proto__'}));
 const jpg=Buffer.from([255,216,255,192,0,17,8,2,208,5,0,3,1,17,0,2,17,0,3,17,0,255,217]);assert.deepEqual(jpegSize(jpg),{width:1280,height:720});assert.equal(jpegSize(Buffer.from('not jpeg')),null);
 let live;const bridge={read:()=>live,write:r=>live=r},stale={getItem:()=>null,setItem(){}};const first=new DisplayPreferences(stale,bridge);first.set('one',{zoom:1.25,quality:'low'},true);assert.deepEqual(new DisplayPreferences(stale,bridge).get('new'),{zoom:1,quality:'low'},'Shared revision overcomes older per-context Storage snapshot');
+live={version:9,tabs:{}};assert.equal(first.set('future',{zoom:1,quality:'low'},true),false);assert.equal(live.version,9,'A future shared format cannot be downgraded by an older local cache');
 console.log('PASS per-tab display persistence, new-tab remembered Quality, bounds, capture/zoom separation and JPEG dimensions');

@@ -45,24 +45,25 @@ class BrowserService {
     return this.server.address().port;
   }
   connection(socket) {
-    this.sockets.add(socket); let authenticated = false, busy = false;
+    this.sockets.add(socket); let authenticated = false, busy = false, acking = false;
     const timer = setTimeout(() => { if (!authenticated) socket.terminate(); },2000);
     socket.on('close',() => { clearTimeout(timer); this.sockets.delete(socket); });
     socket.on('error',() => {});
     socket.on('message',async bytes => {
-      let msg;
+      let msg, lane;
       try {
         msg = JSON.parse(bytes.toString());
         if (!authenticated) {
           if (!same(msg.auth,this.capability)) return socket.close(1008);
           authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true})); return;
         }
-        if (busy || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
-        busy = true;
+        const ack=msg.op==='frameAck';
+        if ((ack?acking:busy) || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
+        lane=ack?'ack':'input';if(ack)acking=true;else busy=true;
         const result = await this.operation(socket,msg.op,msg.args ?? {});
         if (socket.readyState === 1) socket.send(JSON.stringify({id:msg.id,result}));
       } catch (e) { if (socket.readyState === 1) socket.send(JSON.stringify({id:msg?.id,error: e.message === 'Unsupported address' ? e.message : 'Browser operation did not finish. Try again.'})); }
-      finally { busy = false; }
+      finally { if(lane==='ack')acking=false;else if(lane==='input')busy=false; }
     });
   }
   async acquire(socket, args) {
@@ -131,7 +132,7 @@ class BrowserService {
     }
     if (op === 'mouse') {
       if (!['mouseMoved','mousePressed','mouseReleased','mouseWheel'].includes(args.type) || ![args.x,args.y].every(x=>Number.isFinite(x)&&Math.abs(x)<=8192)) throw Error('Invalid pointer');
-      const p={type:args.type,x:args.x,y:args.y};
+      const p={type:args.type,x:args.x,y:args.y,...(args.type==='mouseWheel'?{deltaX:0,deltaY:0}:{})};
       if (['left','right','none'].includes(args.button)) p.button=args.button;
       for (const k of ['modifiers','buttons','clickCount','deltaX','deltaY']) if (args[k] != null && Number.isFinite(args[k]) && Math.abs(args[k])<=16384) p[k]=args[k];
       if(p.type==='mousePressed')await this.cdp.send('Page.bringToFront',{},tab.session);
@@ -199,24 +200,25 @@ class BrowserService {
     if (msg.method==='Page.screencastFrame') {
       tab.received++;
       this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{});
-      if(!tab.resizing&&(!tab.viewport||(p.metadata?.deviceWidth===tab.viewport.width&&p.metadata?.deviceHeight===tab.viewport.height))&&tab.lastData!==p.data){tab.latest={...p,viewport:tab.viewport?{...tab.viewport}:null};this.publishFrame(tab);}
+      if(!tab.resizing&&(!tab.viewport||(p.metadata?.deviceWidth===tab.viewport.width&&p.metadata?.deviceHeight===tab.viewport.height))&&tab.lastData!==p.data){tab.latest={...p,receivedAt:Date.now(),viewport:tab.viewport?{...tab.viewport}:null};this.publishFrame(tab);}
     } else if (msg.method==='Page.frameNavigated' && !p.frame?.parentId || msg.method==='Page.navigatedWithinDocument') {
       tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
     } else if (msg.method==='Inspector.detached') this.release(tab).catch(()=>{});
   }
   publishFrame(tab) {
-    if(tab.closed||tab.waiting||tab.writing||!tab.latest)return;
+    if(tab.closed||tab.resizing||tab.waiting||tab.writing||!tab.latest)return;
     tab.writing=(async()=>{
       try {
         await delay(Math.max(0,tab.lastAck+FRAME_INTERVAL_MS-Date.now()));
-        if(tab.closed)return;
+        if(tab.closed||tab.resizing||!tab.latest)return;
         const p=tab.latest;tab.latest=null;
         if(tab.lastData===p.data)return;
         const frame=await tab.frames.put(p);
+        if(frame?.timings&&Number.isFinite(p.receivedAt))frame.timings.arrivalToPublishMs=Math.max(0,Date.now()-p.receivedAt);
         if(frame)frame.viewport=p.viewport;
         if(frame&&!tab.closed){tab.lastData=p.data;tab.lastAck=Date.now();tab.frame=frame;tab.published++;tab.waiting=true;this.emit(tab,{event:'frame',frame,received:tab.received,published:tab.published});}
       } catch {this.emit(tab,{event:'notice',text:'A browser frame could not be displayed.'});}
-      finally {tab.writing=null;if(!tab.waiting&&tab.latest)this.publishFrame(tab);}
+      finally {tab.writing=null;if(!tab.resizing&&!tab.waiting&&tab.latest)this.publishFrame(tab);}
     })();
   }
   emit(tab,msg) { if (!tab.closed && tab.socket?.readyState===1) tab.socket.send(JSON.stringify(msg)); }

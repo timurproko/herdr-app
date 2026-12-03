@@ -48,6 +48,11 @@ Browser SHALL forward unpressed pointer movement for page hover, tooltips, menus
 - **THEN** the latest hover target is delivered with bounded work, tooltips and hover menus respond, and frame acknowledgements continue
 - **AND** motion coalescing never reorders or loses a required press/release pair
 
+#### Scenario: Reserved acknowledgement progress
+- **WHEN** an authenticated connection has one slow input operation and a full bounded input queue
+- **THEN** one exact-frame acknowledgement can progress independently without admitting parallel input or losing ownership checks
+- **AND** resize may cancel a paced pending frame safely, and rejected messages cannot unlock a lane owned by another request
+
 #### Scenario: Cross-origin iframe checkbox
 - **WHEN** native clicks target a local cross-origin iframe checkbox, including an independently verified out-of-process iframe, at supported scales and page zooms
 - **THEN** the intended checkbox toggles once with correct received coordinates, focus and down/up pairing
@@ -73,7 +78,7 @@ Browser SHALL minimize visible blanking with bounded stacked image buffers, keep
 - **AND** unavailable decode callbacks are not a completion gate: the implementation uses supported stacked buffers, and reports residual blanking and the conditions that cause it
 
 ### Requirement: Unwatched private frame cache
-Transient frame files SHALL live under private app data, outside watched mod/asset directories, so frame writes do not evict still-visible image resources. Cleanup SHALL remove only manifest/hash-proven owned files, including compatible stale legacy frame caches, and preserve unknown or modified data.
+Transient frame files SHALL live under private app data, outside watched mod/asset directories, so frame writes do not evict still-visible image resources. Crash recovery SHALL remove only manifest/hash-proven owned files, including compatible stale legacy frame caches, and preserve unknown or modified data.
 
 #### Scenario: Publish without asset invalidation
 - **WHEN** Browser repeatedly writes replacement frames and opens a menu over the page

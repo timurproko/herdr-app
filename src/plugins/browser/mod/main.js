@@ -74,11 +74,12 @@ export default class Browser extends View {
   }
   send(op,args={}) {
     // The single coalesced frame-ack flight owns a reserved slot beyond input's bound.
-    // It still shares FIFO transport ordering, so it never races an active service operation.
+    // Ack bypasses input FIFO; the authenticated service has a matching one-flight
+    // control lane. Slow input cannot hold frame publication hostage.
     if(this.queued>=32&&op!=='frameAck')return Promise.reject(Error('Browser is busy'));
     this.queued++;
     const gen=this.gen;
-    const job=this.queue.catch(()=>{}).then(async()=>{
+    const dispatch=async()=>{
       if(!this.ws || gen!==this.gen || (op!=='release'&&!this.current(gen)))throw Error('Browser disconnected');
       const id=++this.seq,ws=this.ws;
       return new Promise((resolve,reject)=>{
@@ -86,8 +87,9 @@ export default class Browser extends View {
         this.pending.set(id,{resolve,reject,timer});
         ws.write(JSON.stringify({id,op,args})).catch(()=>{const p=this.pending.get(id);if(p){p.timer.cancel();this.pending.delete(id);reject(Error('Browser disconnected'));}});
       });
-    });
-    this.queue=job.finally(()=>this.queued--);this.queue.catch(()=>{});return job;
+    };
+    const job=op==='frameAck'?dispatch():this.queue.catch(()=>{}).then(dispatch),settled=job.finally(()=>this.queued--);
+    if(op!=='frameAck')this.queue=settled;settled.catch(()=>{});return job;
   }
   action(op,args={},cx=this.cx) {
     this.send(op,args).then(()=>{if(['navigate','step','reload'].includes(op))this.history(cx);}).catch(()=>{if(this.current()){this.error='Browser action did not finish. Try again.';cx.notify();}});
@@ -102,7 +104,7 @@ export default class Browser extends View {
         else if(message.event==='url'){this.setUrl(message.url);this.history(cx);cx.notify();}
         else if(message.event==='retired'){this.state='gone';break;}
         else if(message.event==='targets'){this.iframeCount=message.iframes;}
-        else if(message.event==='notice'){this.error=message.text;cx.notify();}
+        else if(message.event==='notice'){this.frameNotice=message.text;cx.notify();}
       }
     } catch { if(this.current(gen)){this.state='gone';this.error='The browser closed. Submit an address to reopen.';} }
     finally {if(this.ws===ws){await this.disconnect();cx.notify();}}
@@ -117,7 +119,7 @@ export default class Browser extends View {
   present(frame,cx,gen=this.gen) {
     if(!this.current(gen))return;
     if(this.fps.add(frame.path)){
-      this.frame=frame;this.layers=frame.layers??[frame];
+      this.frame=frame;this.layers=frame.layers??[frame];this.frameNotice=null;
       for(const [index,layer]of this.layers.entries()){const slot=layer.slot??index;if(this.frameViews?.[slot]&&this.layerPaths[slot]!==layer.path){this.layerPaths[slot]=layer.path;this.frameViews[slot].set_props({path:layer.path});}}
       cx.notify();
     }
@@ -233,7 +235,7 @@ export default class Browser extends View {
   render() {
     const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
-    const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??(this.state==='starting'?'Starting the local browser…':this.state==='gone'?'The browser closed. Submit an address to reopen.':this.url==='about:blank'?null:!this.frame?'Loading…':null);
+    const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??this.frameNotice??(this.state==='starting'?'Starting the local browser…':this.state==='gone'?'The browser closed. Submit an address to reopen.':this.url==='about:blank'?null:!this.frame?'Loading…':null);
     return v_flex().id('browser-root').size_full().min_w(0).min_h(0).bg(t.background).text_color(t.foreground)
       .on_size_change((size)=>{this.root=size;})
       .child(h_flex().id('browser-address-bar').flex_none().h(BAR).px(6).gap(2).items_center().bg(t.surface??t.background).border_b_1().border_color(t.border)

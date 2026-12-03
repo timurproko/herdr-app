@@ -33,14 +33,14 @@ async function directory(home, relative) {
 // data/ is intentionally outside Herdr's watched mod tree. A directory event
 // under mods/ expands to all its assets and evicts still-displayed GPU images.
 class Frames {
-  constructor(home, id, format=FRAME_FORMAT) { if (!['svg','jpeg','png'].includes(format))throw Error('Invalid frame format');this.format=format; if (!/^[a-f0-9]{32}$/.test(id)) throw Error('Invalid frame owner'); this.home = home; this.relative = `data/browser/frames/${id}`; this.files = []; this.hashes = {}; this.n = 0; this.layers = []; }
+  constructor(home, id, format=FRAME_FORMAT) { if (!['svg','jpeg','png'].includes(format))throw Error('Invalid frame format');this.format=format; if (!/^[a-f0-9]{32}$/.test(id)) throw Error('Invalid frame owner'); this.home = home; this.relative = `data/browser/frames/${id}`; this.files = []; this.hashes = {}; this.n = 0; this.layers = []; this.recent=[]; }
   async init() { this.dir = await directory(this.home, this.relative); if ((await fs.readdir(this.dir)).length) throw Error('Frame owner already exists'); await this.record(); }
   async record() {
     const file=path.join(this.dir,'owner.json'),temp=file+'.tmp';
     await fs.writeFile(temp,JSON.stringify({version:1,pid:process.pid,files:this.hashes}),{flag:'wx',mode:0o600});await fs.rename(temp,file);
   }
   async put(p) {
-    const started=performance.now();
+    const started=performance.now(),queueMs=Number.isFinite(p.receivedAt)?Math.max(0,Date.now()-p.receivedAt):undefined;
     let { deviceWidth: width, deviceHeight: height } = p.metadata ?? {};
     if (![width,height].every(x => Number.isInteger(x) && x > 0 && x <= 8192) || typeof p.data !== 'string' || p.data.length > MAX_FRAME || !/^[A-Za-z0-9+/]+={0,2}$/.test(p.data)) throw Error('Invalid browser frame');
     const bytes=Buffer.from(p.data,'base64');
@@ -62,15 +62,21 @@ class Frames {
       created = true;
       if (await fs.lstat(file).then(()=>true,e=>{if(e.code==='ENOENT')return false;throw e;})) throw Error('Frame filename conflict');
       await fs.rename(temp,file); this.files.push(name);this.hashes[name]=hash;await this.record();
-      const frame = { path: `${this.relative}/${name}`, width, height, at: Date.now(),slot:(this.n-1)%3,
-        timings:{decodeBase64Ms:decoded-started,prepareMs:prepared-decoded,writeHashManifestMs:performance.now()-prepared,captureBytes:bytes.length,fileBytes:payload.length,format:this.format} };
+      const frame = { path: `${this.relative}/${name}`, width, height, scroll:{x:p.metadata?.scrollOffsetX,y:p.metadata?.scrollOffsetY},at: Date.now(),slot:(this.n-1)%3,
+        timings:{transportParseMs:p.transportParseMs,queueMs,decodeBase64Ms:decoded-started,prepareMs:prepared-decoded,writeHashManifestMs:performance.now()-prepared,captureBytes:bytes.length,fileBytes:payload.length,format:this.format} };
       // Fallbacks remain unchanged long enough to finish the host's asynchronous
       // load. Rotating all three sources on every publication can evict each
       // candidate before decode finishes even though three elements are mounted.
       if(BUFFER_OVERLAP_MS>0){
+        this.recent=[frame,...this.recent].slice(0,KEEP);
         const previous=this.layers[2];this.layers[2]={...frame,slot:2};
         this.layers[1]={...(previous??frame),slot:1};
-        if(!this.layers[0]||frame.at-this.layers[0].at>=BUFFER_OVERLAP_MS)this.layers[0]={...this.layers[1],slot:0};
+        if(!this.layers[0]){this.layers[0]={...frame,slot:0};this.fallbackAt=frame.at;}
+        else if(frame.at-this.fallbackAt>=BUFFER_OVERLAP_MS){
+          // Never swap the long-held fallback to another just-arrived image.
+          const aged=this.recent.find(f=>frame.at-f.at>=Math.min(250,BUFFER_OVERLAP_MS/2));
+          if(aged){this.layers[0]={...aged,slot:0};this.fallbackAt=frame.at;}
+        }
       }else this.layers=[...this.layers.slice(-2),frame];
       const protectedFiles = new Set(this.layers.filter(Boolean).map(f => path.basename(f.path)));
       const recent = new Set(this.files.slice(-KEEP));
