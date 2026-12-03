@@ -3201,6 +3201,19 @@ Drag-scroll spans contain only shown space rows, excluding added plus/loading ro
 connected-space actions and folded-machine feedback coverage. These are targeted
 synthetic tests, not live space creation.
 
+## Distinct collapsed Agents group states
+
+`agents-grouping`, `agents-dot-column` and `header-trailing-column` exercise the
+production header with repeated Working/Done and three-state mixtures, ignored
+Idle/unknown states, Pinned, remote/merged membership and normalized live nested
+children regardless of parent folds. The retained Needs you exclamation tile
+precedes shared Working/Done bulbs. Priority and expanded headers stay without
+indicators. Fixed 16px state slots reuse the trailing 4px gap and grow left;
+count/chevron axes stay aligned with Spaces even under shared inset/gap mutation.
+Long-name/narrow-width, 1/10/100 count and 100%/130% geometry cases reject overlap,
+wrapping or shifted columns. Working's exact native 1100ms opacity loop matches
+the agent row; no dot timers or shared animation/motion-policy changes are added.
+
 ## Agents group dot columns
 
 `node --experimental-vm-modules tests/agents-grouping.test.mjs` exercises each

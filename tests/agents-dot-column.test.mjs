@@ -23,7 +23,7 @@ panel.folded=new Set();panel.groupFolds=new GroupDisclosure(undefined,{key:'fixt
 panel.track=()=>{}; // Changes are controller-owned; no storage/timing IO in geometry.
 const setGroups=(counts,statuses)=>{
   list=counts.flatMap((count,g)=>Array.from({length:count},(_,i)=>({address:`t${g}-${i}`,space:`s${g}`,
-    space_name:`Group ${g}`,title:'Copy toast not showing',status:statuses[g],seq:g*1000+i})));
+    space_name:`Group ${g}`,title:'Copy toast not showing',status:Array.isArray(statuses[g])?statuses[g][i%statuses[g].length]:statuses[g],seq:g*1000+i})));
 };
 const render=(width,zoom)=>{
   sidebarWidth=width;const tree=panel.render(cx);
@@ -75,6 +75,42 @@ for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
     const {tree,boxes}=render(width,zoom),bulbs=[0,1,2].map(g=>nodes(find(tree,`sp-Group ${g}`)).find(n=>n.attrs.size?.[0]===7));
     near(center(boxes,bulbs[0]),center(boxes,bulbs[1]),'9/10 and 99/100 transitions cannot move the dot');
   }
+}
+// Mixed states expand LEFT, preserving one-state slot geometry and trailing axes.
+for(const width of [180,220,268,390])for(const zoom of [1,1.3]) {
+ sort='grouped';setGroups([10,100,1,1],[['done','working','blocked','idle'],'working','done','idle']);
+ const long='A very long group name that must truncate before the status indicators';
+ for(const a of list.filter(a=>a.space==='s0'))a.space_name=long;
+ panel.groupFolds.setAll(true);
+ const {tree,boxes}=render(width,zoom),group=find(tree,`sp-${long}`),status=find(tree,`agent-group-status-sp-${long}`);
+ const rails=status.kids,one=find(tree,'agent-group-status-sp-Group 1-working');
+ assert.deepEqual(rails.map(n=>n.attrs.id[0].split('-').at(-1)),['blocked','working','done']);
+ assert.equal(status.attrs.gap[0],4,'Reuse the trailing gap between state slots');
+ const meta=find(tree,`agent-group-meta-sp-${long}`);assert.equal(meta.attrs.gap[0],status.attrs.gap[0]);
+ for(let i=0;i<rails.length;i++) {
+  const box=boxes.get(rails[i]);near(box.width,16*zoom,'Existing status rail width');near(box.height,20*zoom,'Existing status rail height');
+  if(i)near(box.x-(boxes.get(rails[i-1]).x+boxes.get(rails[i-1]).width),4*zoom,'Slot-to-slot gap equals trailing-token gap');
+ }
+ const tile=rails[0].kids[0];assert.equal(tile.attrs.size[0],14);assert.deepEqual(tile.kids,['!']);assert.equal(tile.attrs.bg[0],t.blocked+'26');
+ assert.equal(tile.attrs.rounded[0],4);assert.equal(tile.attrs.text_size[0],10.5);assert.ok(tile.attrs.font_bold);
+ const working=rails[1].kids[0];assert.equal(working.attrs.size[0],7);
+ assert.deepEqual(structuredClone(working.attrs.loop),['opacity',{from:0.25,to:1,period:1100,easing:'ease-in-out'}],'Shared native pulse cadence unchanged');
+ near(center(boxes,rails.at(-1)),center(boxes,one),'Rightmost indicator retains original single-state column');
+ const count=boxes.get(find(tree,`agent-count-sp-${long}`)),fold=boxes.get(find(tree,`agent-group-fold-sp-${long}`));
+ for(const id of ['Group 1','Group 2','Group 3']) {
+  near(center(boxes,find(tree,`agent-count-sp-${id}`)),count.x+count.width/2,'Zero/one/three indicators keep count column');
+  near(center(boxes,find(tree,`agent-group-fold-sp-${id}`)),fold.x+fold.width/2,'Zero/one/three indicators keep chevron column');
+ }
+ assert.equal(find(tree,'agent-group-status-sp-Group 3'),undefined,'Idle remains silent');
+ assert.ok(group.kids[0].attrs.truncate);assert.equal(group.kids[0].attrs.min_w[0],0);
+ const label=boxes.get(group.kids[0]);assert.ok(label.x+label.width<=boxes.get(meta).x,'Long single-line name cannot overlap cluster');
+ // Removing one state releases exactly one slot plus the shared gap to the name.
+ list.filter(a=>a.space==='s0'&&a.status==='blocked').forEach(a=>a.status='working');
+ const two=render(width,zoom);near(two.boxes.get(find(two.tree,`sp-${long}`).kids[0]).width-label.width,20*zoom,'Extra status slot grows only to the left');
+ panel.groupFolds.setAll(false);const expanded=render(width,zoom);
+ const row=find(expanded.tree,'ag-t0-1'),rowWorking=nodes(row).find(n=>n.attrs.loop);
+ assert.deepEqual(rowWorking.attrs.loop,working.attrs.loop,'Group and agent use the exact same native motion policy');
+ assert.equal(find(expanded.tree,`agent-group-status-sp-${long}`),undefined);
 }
 // Compact indices share the existing two-digit font, never the larger body font.
 // Keep the original 8/12px number slots, 2px gap and 14px status rail unchanged.
