@@ -1,26 +1,40 @@
 // Screencast image/input mechanism adapted from herdr-browser, Copyright 2026 Sina Dilek.
 // MIT license and pinned provenance are beside this file in LICENSE.txt and UPSTREAM.txt.
-import { View, div, image } from 'gpui-kit';
+import { View, div, image, svg } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input } from 'gpui-base';
-import { exec, theme, props, appHome, panes, checking, shared, window as win } from './host.js';
+import { exec, theme, props, appHome, panes, checking, shared, setShared, settings, window as win } from './host.js';
 import { pluginIsEnabled } from './plugins.js';
 import { WebSocket } from 'websocket';
-import { iconButton } from './ui.js';
-import { panelMessage } from './panel-kit.js';
+import { iconButton, U, menuRow, menuSurface, menuHeading } from './ui.js';
+import { panelMessage, optionsPopover } from './panel-kit.js';
+import { zoomRow } from './zoom-row.js';
+import { DisplayPreferences, QUALITY, ZOOMS } from './display.js';
 import { toUrl, keyToCdp, fit, toPage } from './input.js';
 import { FrameRate } from './fps.js';
 const BAR = 34;
+// Retained child entities keep unchanged image descriptions/resources alive when
+// the toolbar, a Popover or another frame invalidates the parent Browser view.
+class FrameLayer extends View {
+  init(p){this.path=p?.path;}
+  update(p){this.path=p?.path;}
+  render(){return this.path?image(this.path).id('browser-layer-image').size_full():div();}
+}
 export default class Browser extends View {
   init(_p, cx) {
     this.pluginGeneration=shared('custom.browser.generation');
     this.fps=new FrameRate();this.received=0;
+    this.preferences=new DisplayPreferences(globalThis.localStorage,{read:()=>shared('custom.browser.display'),write:value=>setShared('custom.browser.display',value)});this.display=this.preferences.get('');
+    this.menuFocus=cx.focus_handle();this.menuTriggerFocus=cx.focus_handle();
+    cx.bind_keys?.([{keystroke:'enter',action:'custom-browser.options.choose',context:'CustomBrowserDisplay'}]);
+    this.frameViews=cx.new?Array.from({length:3},()=>cx.new(FrameLayer,{path:null})):null;this.layerPaths=[];
     this.cx=cx; this.gen=0; this.seq=0; this.pending=new Map(); this.queue=Promise.resolve();this.queued=0;
     this.url=props()?.url || 'about:blank';this.state='starting';this.nav={};this.mac=win()?.platform==='macos';
     this.handle=cx.focus_handle();this.address=InputState.new({placeholder:'Type a URL or localhost port'});
     this.address.set_value(this.url==='about:blank'?'':this.url);
     this.address.on('submit',(_e,cx)=>this.go(this.address.value(),cx));
     if(checking()){this.state='blank';return;}
-    cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}cx.notify();});
+    cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});
+      const label=this.fps.value().toFixed(1);if(label!==this.fpsLabel){this.fpsLabel=label;cx.notify();}});
     this.start(cx);
   }
   current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser') && shared('custom.browser.generation')===this.pluginGeneration; }
@@ -34,7 +48,7 @@ export default class Browser extends View {
       try {
         const list=panes(),pane=props()?.pane ? list.find(p=>p.pane===props().pane&&p.mod==='custom-browser') : list.find(p=>p.mod==='custom-browser'&&p.focused);
         if(!pane)throw Error('Open this Browser tab in a space before connecting.');
-        this.pane=pane.pane;
+        this.pane=pane.pane;this.display=this.preferences.get(this.pane);
         const r=await exec('node',[`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`,'start',appHome()],{on:null,timeout:20000});
         if(!this.current(gen))return;
         if(r.code!==0)throw Error('Local browser unavailable. Check Browser Requirements in Settings.');
@@ -58,13 +72,16 @@ export default class Browser extends View {
       } finally {this.starting=false;cx.notify();}
     });
   }
-  send(op,args={}) {
+  send(op,args={},releaseSlot=null) {
     // The single coalesced frame-ack flight owns a reserved slot beyond input's bound.
-    // It still shares FIFO transport ordering, so it never races an active service operation.
-    if(this.queued>=32&&op!=='frameAck')return Promise.reject(Error('Browser is busy'));
+    // Ack bypasses input FIFO; the authenticated service has a matching one-flight
+    // control lane. Slow input cannot hold frame publication hostage.
+    const release=releaseSlot&&op==='mouse'&&args.type==='mouseReleased';
+    if((release&&(releaseSlot!==this.pressReleaseToken||releaseSlot.used||(this.releaseQueued??0)>=32))||(!release&&this.queued>=32&&op!=='frameAck'))return Promise.reject(Error('Browser is busy'));
+    if(release){releaseSlot.used=true;this.releaseQueued=(this.releaseQueued??0)+1;}
     this.queued++;
     const gen=this.gen;
-    const job=this.queue.catch(()=>{}).then(async()=>{
+    const dispatch=async()=>{
       if(!this.ws || gen!==this.gen || (op!=='release'&&!this.current(gen)))throw Error('Browser disconnected');
       const id=++this.seq,ws=this.ws;
       return new Promise((resolve,reject)=>{
@@ -72,8 +89,9 @@ export default class Browser extends View {
         this.pending.set(id,{resolve,reject,timer});
         ws.write(JSON.stringify({id,op,args})).catch(()=>{const p=this.pending.get(id);if(p){p.timer.cancel();this.pending.delete(id);reject(Error('Browser disconnected'));}});
       });
-    });
-    this.queue=job.finally(()=>this.queued--);this.queue.catch(()=>{});return job;
+    };
+    const job=op==='frameAck'?dispatch():this.queue.catch(()=>{}).then(dispatch),settled=job.finally(()=>{this.queued--;if(release)this.releaseQueued--;});
+    if(op!=='frameAck')this.queue=settled;settled.catch(()=>{});return job;
   }
   action(op,args={},cx=this.cx) {
     this.send(op,args).then(()=>{if(['navigate','step','reload'].includes(op))this.history(cx);}).catch(()=>{if(this.current()){this.error='Browser action did not finish. Try again.';cx.notify();}});
@@ -87,20 +105,27 @@ export default class Browser extends View {
         if(message.event==='frame'){this.received=message.received;this.present(message.frame,cx,gen);}
         else if(message.event==='url'){this.setUrl(message.url);this.history(cx);cx.notify();}
         else if(message.event==='retired'){this.state='gone';break;}
-        else if(message.event==='notice'){this.error=message.text;cx.notify();}
+        else if(message.event==='targets'){this.iframeCount=message.iframes;}
+        else if(message.event==='cursor')this.updateCursor(message);
+        else if(message.event==='notice'){this.frameNotice=message.text;cx.notify();}
       }
     } catch { if(this.current(gen)){this.state='gone';this.error='The browser closed. Submit an address to reopen.';} }
     finally {if(this.ws===ws){await this.disconnect();cx.notify();}}
   }
   async disconnect() {
     const ws=this.ws;this.ws=null;
+    this.moveDemand=null;this.pressed=null;this.pressReleaseToken=null;this.pointerInside=false;
     this.frameAck=null;this.ackRetry?.cancel();this.ackRetry=null;
     for(const p of this.pending.values()){p.timer.cancel();p.reject(Error('Browser disconnected'));}this.pending.clear();
     if(ws)await ws.close().catch(()=>{});
   }
   present(frame,cx,gen=this.gen) {
     if(!this.current(gen))return;
-    if(this.fps.add(frame.path)){this.frame=frame;this.layers=frame.layers??[frame];cx.notify();}
+    if(this.fps.add(frame.path)){
+      this.frame=frame;this.layers=frame.layers??[frame];this.frameNotice=null;
+      for(const [index,layer]of this.layers.entries()){const slot=layer.slot??index;if(this.frameViews?.[slot]&&this.layerPaths[slot]!==layer.path){this.layerPaths[slot]=layer.path;this.frameViews[slot].set_props({path:layer.path});}}
+      cx.notify();
+    }
     if(this.frameAck?.path!==frame.path||this.frameAck?.gen!==gen||this.frameAck?.ws!==this.ws)this.frameAck={path:frame.path,gen,ws:this.ws};
     this.flushFrameAck();
   }
@@ -127,21 +152,82 @@ export default class Browser extends View {
     this.action('navigate',{url},cx);
   }
   history(cx) {this.send('history').then(h=>{this.nav={back:h.currentIndex>0,forward:h.currentIndex<h.entries.length-1};cx.notify();}).catch(()=>{});}
-  size() {return this.root?{width:this.root.width,height:Math.max(1,this.root.height-BAR)}:null;}
+  size() {return this.pageSize ?? null;}
+  scale() {return settings()?.zoom > 0 ? settings().zoom : 1;}
   box() {return fit(this.size(),this.frame);}
   async resize() {
     const size=this.size();if(!size||!this.ws)return;
     const width=Math.max(1,Math.min(4096,Math.round(size.width))),height=Math.max(1,Math.min(4096,Math.round(size.height)));
-    const key=`${this.gen}:${width}:${height}`;if(key===this.sized)return;this.sized=key;
-    try{await this.send('resize',{width,height});}catch{this.sized=null;}
+    const key=`${this.gen}:${width}:${height}:${this.display.zoom}:${this.display.quality}`;if(key===this.sized)return;this.sized=key;
+    // Finish the accepted gesture in FIFO order before changing its geometry.
+    if(this.pressed)await this.release(this.pressed,{});else if(this.releaseFlight)await this.releaseFlight;
+    if(key!==this.sized||!this.current())return;
+    const generation=(this.viewportGeneration??0)+1;this.viewportGeneration=generation;
+    try{this.capture=await this.send('resize',{width,height,generation,zoom:this.display.zoom,quality:this.display.quality});}catch{this.sized=null;}
+  }
+  changeDisplay(patch,cx=this.cx,pane=this.pane,gen=this.gen) {
+    if(pane!==this.pane||!this.current(gen)||this.state!=='ready')return;
+    if(this.pressed)this.release(this.pressed,{});
+    const choice={...this.display,...patch};if(!ZOOMS.includes(choice.zoom)||!QUALITY.includes(choice.quality))return;
+    this.display=choice;this.preferences.set(pane,this.display,Object.hasOwn(patch,'quality'));
+    this.resize();cx.notify();
+  }
+  displayMenu(t) {
+    const pane=this.pane,gen=this.gen,step=(by,cx)=>{const at=ZOOMS.indexOf(this.display.zoom),zoom=ZOOMS[at+by];if(zoom){this.changeDisplay({zoom},cx,pane,gen);this.menuFocus.focus();}};
+    const rows=QUALITY.map(quality=>({id:quality,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality}));
+    return optionsPopover(t,{id:'browser-options',triggerId:'browser-more',label:'Browser options',focus:this.menuFocus,triggerFocus:this.menuTriggerFocus,state:this,
+      key:`${pane}:${gen}`,currentKey:()=>`${this.pane}:${this.gen}`,canOpen:()=>this.current(gen)&&this.state==='ready',capture:()=>{this.menuFocus.focus();return {};},rows,zoom:this.scale(),menuHeight:210,
+      onChoose:(item,cx)=>this.changeDisplay({quality:item.id},cx,pane,gen),
+      renderContent:o=>menuSurface(t,v_flex()).id(o.id).w(280).p(4).gap(2).track_focus(o.focus).key_context('CustomBrowserDisplay').on_action('custom-browser.options.choose',(_e,cx)=>o.onKeyDown({key:'enter'},cx)).on_key_down((e,cx)=>this.menuKey(e,cx,o,step,rows)).child(zoomRow(t,{id:'browser-zoom',icon:'mods/custom-browser/zoom.svg',value:`${Math.round(this.display.zoom*100)}%`,minus:this.display.zoom>ZOOMS[0],plus:this.display.zoom<ZOOMS.at(-1),onMinus:cx=>step(-1,cx),onPlus:cx=>step(1,cx)}))
+        .child(menuHeading(t,'Quality')).children(rows.map((item,at)=>menuRow(t,{id:`browser-quality-${item.id}`,label:item.label,highlighted:o.index===at,onHover:(over,cx)=>{if(over)o.onHover(at,cx);},
+          trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon):null,onClick:(_e,cx)=>o.onChoose(item,cx)})))
+    });
+  }
+  menuKey(e,cx,o,step,rows) {
+    if(['left','-','right','+','='].includes(e.key)){cx.stop_propagation();step(['left','-'].includes(e.key)?-1:1,cx);}
+    else if(['home','end'].includes(e.key)){cx.stop_propagation();this.options.at=e.key==='home'?0:rows.length-1;this.options.keyboard=true;cx.notify();}
+    else o.onKeyDown(e,cx);
+  }
+  inputReady() {return this.state==='ready'&&!(this.viewportGeneration>0&&this.frame?.viewport?.generation!==this.viewportGeneration);}
+  updateCursor(result) {
+    if(result?.cursor&&(result.generation===undefined||result.generation===this.viewportGeneration)&&this.cursor!==result.cursor){this.cursor=result.cursor;this.cx.notify();}
   }
   mouse(type,e,extra={}) {
-    const at=toPage(e.local_position,this.box());if(!at||this.state!=='ready')return Promise.resolve();
+    const outside=type==='mouseMoved'&&e.offContent,at=outside?{x:-1,y:-1}:toPage(e.local_position,this.box());
+    if(!at||this.state!=='ready'||(!outside&&!this.inputReady()))return Promise.resolve();
     const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0);
-    return this.send('mouse',{type,...at,modifiers,...extra}).catch(()=>{});
+    return this.send('mouse',{type,...at,modifiers,...extra}).then(result=>this.updateCursor(result)).catch(()=>{});
   }
-  move(e) {if(this.moving)return;this.moving=true;this.mouse('mouseMoved',e,this.pressed?{button:this.pressed,buttons:this.pressed==='left'?1:2}:{}).finally(()=>{this.moving=false;});}
-  press(button,e) {this.handle.focus();this.pressed=button;this.mouse('mousePressed',e,{button,clickCount:e.click_count||1});}
+  move(e) {
+    if(this.pressed&&e.pressed_button===null)this.release(this.pressed,e);
+    const inside=Boolean(toPage(e.local_position,this.box()));
+    if(!inside&&!this.pointerInside)return;
+    this.pointerInside=inside;
+    this.moveDemand={event:{local_position:{...e.local_position},offContent:!inside,modifiers:{...e.modifiers},bounds:e.bounds},button:this.pressed};
+    this.flushMove();
+  }
+  flushMove() {
+    if(this.moving||!this.moveDemand)return;
+    const move=this.moveDemand;this.moveDemand=null;this.moving=true;
+    this.mouse('mouseMoved',move.event,move.button?{button:move.button,buttons:move.button==='left'?1:2}:{button:'none',buttons:0}).finally(()=>{this.moving=false;this.flushMove();});
+  }
+  press(button,e) {
+    if(!this.inputReady()||this.pressed||this.queued>=32||!toPage(e.local_position,this.box()))return;
+    this.moveDemand=null;this.handle.focus();this.pressed=button;this.pressReleaseToken={used:false};this.pressCount=e.click_count||1;
+    this.mouse('mousePressed',e,{button,buttons:button==='left'?1:2,clickCount:this.pressCount});
+  }
+  release(button,e) {
+    if(this.pressed!==button)return this.releaseFlight??Promise.resolve();
+    this.moveDemand=null;
+    const at=this.inputReady()?toPage(e.local_position,this.box()):null;
+    // One single-use reservation per admitted gesture, still in input FIFO: never overtake its press,
+    // reject it at saturation, or remap it through a replacement viewport.
+    const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0);
+    const job=this.send('mouse',{type:'mouseReleased',...(at??{x:-1,y:-1}),button,buttons:0,clickCount:this.pressCount||1,modifiers},this.pressReleaseToken);
+    this.pressed=null;
+    const flight=job.catch(()=>{if(this.current()){this.error='Pointer release did not finish. Reopen this Browser tab to reset input.';this.cx.notify();}}).finally(()=>{if(this.releaseFlight===flight)this.releaseFlight=null;});
+    this.releaseFlight=flight;return flight;
+  }
   key(e,cx) {
     const k=keyToCdp(e,this.mac);if(!k||this.state!=='ready')return;cx.stop_propagation();
     if(k.paste){const text=cx.read_from_clipboard();if(text)this.action('paste',{text});}
@@ -160,26 +246,34 @@ export default class Browser extends View {
     if(this.ws)await this.send('release').catch(()=>{});
     this.gen++;await this.disconnect();
   }
+  frameIdentity(frame,index) {return `browser-image-${frame.slot??index}`;}
   render() {
     const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
-    const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??(this.state==='starting'?'Starting the local browser…':this.state==='gone'?'The browser closed. Submit an address to reopen.':this.url==='about:blank'?'Type a URL above, or a localhost port such as 3000.':!this.frame?'Loading…':null);
+    const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??this.frameNotice??(this.state==='starting'?'Starting the local browser…':this.state==='gone'?'The browser closed. Submit an address to reopen.':this.url==='about:blank'?null:!this.frame?'Loading…':null);
     return v_flex().id('browser-root').size_full().min_w(0).min_h(0).bg(t.background).text_color(t.foreground)
-      .on_size_change((size,cx)=>{this.root=size;this.resize();cx.notify();})
+      .on_size_change((size)=>{this.root=size;})
       .child(h_flex().id('browser-address-bar').flex_none().h(BAR).px(6).gap(2).items_center().bg(t.surface??t.background).border_b_1().border_color(t.border)
         .child(tool('browser-back','back','Back','step',{by:-1},this.nav.back))
         .child(tool('browser-forward','forward','Forward','step',{by:1},this.nav.forward))
         .child(tool('browser-reload','reload','Reload','reload'))
         .child(h_flex().flex_1().min_w(0).h(24).mx(4).px(8).items_center().rounded(4).bg(t.background).border_1().border_color(t.border)
           .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address')))
-        .child(div().id('browser-fps').flex_none().px(4).text_size(11).text_color(t.dim).accessibility_label('Published frames per second').child(`${ready?this.fps.value().toFixed(1):'0.0'} fps`)))
-      .child(div().id('browser-page').flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
+        .child(div().id('browser-fps').flex_none().w(64).px(4).flex().justify_end().text_size(11).text_color(t.dim).accessibility_label('Published frames per second').child(`${ready?this.fps.value().toFixed(1):'0.0'} fps`))
+        .child(this.displayMenu(t)))
+      .child(div().id('browser-page').relative().flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
+        .on_size_change((size,cx)=>{this.pageSize=size;this.resize();cx.notify();})
         .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))
-        .on_mouse_up('left',e=>{this.pressed=null;this.mouse('mouseReleased',e,{button:'left',clickCount:e.click_count||1});})
-        .on_mouse_up('right',e=>{this.pressed=null;this.mouse('mouseReleased',e,{button:'right',clickCount:1});})
-        .on_mouse_move(e=>this.move(e)).on_scroll_wheel(e=>this.mouse('mouseWheel',e,{deltaX:-e.delta.x,deltaY:-e.delta.y}))
+        .on_window_mouse_up('left',e=>this.release('left',e))
+        .on_window_mouse_up('right',e=>this.release('right',e))
+        .on_window_mouse_move(e=>this.move(e))
+        .when(this.cursor==='pointer',el=>el.cursor_pointer()).when(this.cursor==='text',el=>el.cursor_text()).when(this.cursor==='crosshair',el=>el.cursor_crosshair())
+        .when(this.cursor==='not-allowed',el=>el.cursor_not_allowed()).when(this.cursor==='grab',el=>el.cursor_grab()).when(this.cursor==='grabbing',el=>el.cursor_grabbing())
+        .on_scroll_wheel(e=>this.mouse('mouseWheel',e,{deltaX:-e.delta.x,deltaY:-e.delta.y}))
         .on_key_down((e,cx)=>this.key(e,cx))
-        .child(message?panelMessage(t,'browser-message',{text:message,loading:enabled&&this.state==='starting'}):box?div().relative().w(box.width).h(box.height)
-          .children((this.layers??[]).filter((f,i,all)=>f.path!==all[i+1]?.path).map(f=>image(f.path).id(f.path).absolute().inset_0().size_full())):div()));
+        .child(enabled&&box?div().id('browser-frame-stack').relative().w(box.width/this.scale()).h(box.height/this.scale())
+          .children((this.layers??[this.frame]).filter((f,i,all)=>f.path!==all[i+1]?.path).map((f,i)=>this.frameViews?.[f.slot??i]?div().id(this.frameIdentity(f,i)).absolute().inset_0().size_full().child(this.frameViews[f.slot??i]):image(f.path).id(this.frameIdentity(f,i)).absolute().inset_0().size_full()))
+          :message?panelMessage(t,'browser-message',{text:message,loading:enabled&&this.state==='starting'}):div())
+        .when(Boolean(enabled&&box&&message),el=>el.child(div().absolute().top(4).left(8).right(8).bg(t.surface??t.background).child(panelMessage(t,'browser-notice',{text:message})))));
   }
 }

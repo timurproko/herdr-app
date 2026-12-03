@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {loadMod} from '../../../tools/plugin-harness.mjs';
 import {toUrl,keyToCdp,fit,toPage} from './mod/input.js';
 let enabled=true,active='s1',calls=[],generation=0,paneList=[];
-const host={shared:key=>key==='custom.plugins'?{browser:{enabled}}:key==='custom.browser.generation'?generation:null,setShared:()=>{},spaces:()=>active?[{id:active,active:true}]:[],run:(...args)=>calls.push(args),panes:()=>paneList,checking:()=>true,window:()=>({platform:'windows'}),theme:()=>({background:'#000000',foreground:'#ffffff',dim:'#888888',border:'#222222'}),props:()=>({url:'https://example.com'})};
+const host={shared:key=>key==='custom.plugins'?{browser:{enabled}}:key==='custom.browser.generation'?generation:null,setShared:()=>{},spaces:()=>active?[{id:active,active:true}]:[],run:(...args)=>calls.push(args),panes:()=>paneList,checking:()=>true,settings:()=>({zoom:1}),window:()=>({platform:'windows'}),theme:()=>({background:'#000000',foreground:'#ffffff',dim:'#888888',border:'#222222'}),props:()=>({url:'https://example.com'})};
 const m=await loadMod({host,entry:"export {pluginMenuItems} from './plugins.js';export {closeBrowserTabs} from './plugins/browser/open.js';"});
 const items=m.pluginMenuItems('palette');assert.equal(items.length,1);assert.equal(items[0].label,'Open Browser');items[0].run();items[0].run();
 assert.equal(calls.length,2);assert.equal(calls[0][0],'tab.new');assert.equal(calls[0][1].mod,'custom-browser');assert.equal(calls[0][1].space,'s1');assert.notEqual(calls[0][1].props.key,calls[1][1].props.key);
