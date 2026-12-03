@@ -72,6 +72,17 @@ Browser SHALL minimize visible blanking with bounded stacked image buffers, keep
 - **THEN** continuous or high-cadence timestamped presentation samples report blank intervals and actual visible updates separately from publication counts
 - **AND** unavailable decode callbacks are not a completion gate: the implementation uses supported stacked buffers, and reports residual blanking and the conditions that cause it
 
+### Requirement: Unwatched private frame cache
+Transient frame files SHALL live under private app data, outside watched mod/asset directories, so frame writes do not evict still-visible image resources. Cleanup SHALL remove only manifest/hash-proven owned files, including compatible stale legacy frame caches, and preserve unknown or modified data.
+
+#### Scenario: Publish without asset invalidation
+- **WHEN** Browser repeatedly writes replacement frames and opens a menu over the page
+- **THEN** the writes do not enter the host's watched mod tree or invalidate retained frame images as edited assets
+
+#### Scenario: Legacy cache recovery
+- **WHEN** startup encounters frame caches from the previous watched-mod location
+- **THEN** only unchanged manifest-recorded files of a proven dead owner are retired and unknown, modified or live-owner files remain untouched
+
 ## MODIFIED Requirements
 
 ### Requirement: Measured frame throughput

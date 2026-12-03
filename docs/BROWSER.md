@@ -55,9 +55,10 @@ is removed: intrinsic dimensions now use the JPEG's actual pixel dimensions.
 
 Per-tab choices and the last explicitly selected Quality are stored under
 `custom.browser.display`, version 1, in the Browser mod's localStorage
-(`<appHome>/data/custom-browser/store.json`). A bounded revisioned projection in
-`shared('custom.browser.display')` makes the latest choice visible to new/retained
-mod contexts even when their Storage snapshot is older. Both contain only a
+(`<appHome>/data/custom-browser/store.json` or a native props-hashed
+`store-<hash>.json`). The canonical bounded revisioned client-local record in
+`shared('custom.browser.display')` carries choices across those per-props Storage
+namespaces and older context snapshots. Both contain only a
 maximum of 256 pane IDs, Zoom/Quality and the remembered Quality default, never
 URLs/history/tokens; neither key is a portable preference. Restored tabs retain
 their own choices; new tabs start at 100% page Zoom with the remembered Quality.
@@ -76,7 +77,7 @@ scale error are corrected; page capture fidelity is a separate concern.
 
 ## Frame rate and measured performance
 
-The small `fps` label is **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. Native image-cache eviction can still leave the page briefly blank, even while the readout advances. This is a known limitation of this image-based host mechanism, not a native webview.
+The small `fps` label is **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. The readout does not prove decode or presentation. Routine blanking was caused by writing frames into the watched mod tree; that cause is fixed by the private data cache described below. A native tab-restoration frame can still be blank, and a popup can hold the last image while publication continues.
 
 One `FRAME_INTERVAL_MS` constant in `src/services/browser/config.cjs` started at upstream's 250 ms. The shipped value is **0 ms**: consumer acknowledgements and one latest pending frame bound work without adding an artificial gap. Each connection owns one page and accepts no unbounded frame/event backlog. The original release used three image layers and quarter-size intrinsic SVGs; that intrinsic downsampling is no longer used. The following table describes that prior release, not the new capture tiers.
 
@@ -94,6 +95,36 @@ These are final consumer-backpressure trials, not upstream benchmark claims. Fou
 The opt-in proof command is `HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/browser-native.mjs --run --output <outside-checkout> --interval 0`. Its isolated app/Core home, local HTTP fixture, browser/profile and screenshots never use the person's running sessions or credentials. A bounded disposable Node terminal seeds the native space; the runner kills that exact terminal, stops App/Core, browser and HTTP server, and records shutdown receipts.
 
 Native proof covered the actual palette Open Browser entry and native `tab.new`, blank-tab/address submit through a real native Enter event, URL-prop tabs, CDP pipe, page-key/mouse/wheel handlers through deterministic native command dispatch, resize via app zoom, two independent tabs, hidden-tab survival, last-tab shutdown and plugin disablement. Pointer hit-testing, full clipboard/IME integration, connected-remote behavior, crash/PID and hostile-transport cases remain unit/model evidence rather than real-remote or exhaustive OS-interaction proof. The + menu contribution is covered by targeted tests, not a new native pointer proof.
+
+## Frame retention and asset-cache invalidation
+
+Frames now live at `<appHome>/data/browser/frames/<random-owner>/`, not under
+`mods/`. In App 0.1.18, mod-directory events expand to their contained assets;
+`invalidate_asset` drops decoded GPU images and removes cached image loaders.
+Writing every frame and its manifest into that watched tree could therefore evict
+all three still-visible buffers together. `data/` is explicitly excluded by the
+host watcher. No native binary or watcher was changed.
+
+The view uses three retained image entities: latest candidate, immediate previous
+image, and a 500 ms fallback. Only changed image props are updated. Previous
+layers remain mounted under a loading candidate, including over menus and tab
+switches; warnings no longer replace a good image. Files have unique immutable
+resource paths (overwriting a fixed path froze the native image in the experiment).
+Plain JPEG avoids the SVG wrapper's extra rasterization/base64 parsing; PNG and
+SVG were compared separately. There is no invented decode-ready callback.
+
+At OS DPI 2, the final buffered JPEG trials sampled **0/150 animation blanks and
+0/150 blanks under the + menu** at both 100% and 130% app zoom, using 30 Hz native
+screen samples validated against the disposable PID. Tab return sampled 1/150
+blank at each scale, during native pane restoration. This is sampled evidence,
+not an absolute guarantee for every compositor frame. The pre-fix watched-root
+trial sampled about 45–49/150 blanks; moving the same JPEG writer to private data
+removed that routine eviction. The + popup can hold the last visible frame while
+the published-fps counter continues, so hidden/background throughput is not
+presented as live presentation.
+
+Read-only source provenance: App `v0.1.18` [watch filtering](https://github.com/herdrdev/herdr-app/blob/v0.1.18/src/files.rs#L122-L142),
+[asset invalidation](https://github.com/herdrdev/herdr-app/blob/v0.1.18/src/window.rs#L5776-L5820).
 
 ## Input/backpressure regression coverage
 
@@ -126,6 +157,6 @@ This is a CDP screencast, not a native webview. Standard pointer/wheel, ordinary
 
 The GUI-local Node worker launches a separate headless browser with a private CDP pipe: there is no DevTools TCP port or wildcard origin flag. The UI bridge binds an OS-assigned `127.0.0.1` port, rejects web Origins and authenticates a random capability from private app-home state before accepting bounded, page-scoped operations. It is not a general CDP or evaluation endpoint. The same OS account is trusted; this does not defend against a compromised login account.
 
-Profile and service ownership records live in `<appHome>/data/browser/`. Frame SVGs live in `<appHome>/mods/custom-browser-frames/<random-session>/`, not the source checkout or the Browser mod folder. At most 40 recent files, three protected image layers and one in-progress write per tab are retained, with an 8 MiB base64 payload limit. An additional small ownership manifest records frame hashes for conservative crash recovery: only unchanged recorded files of a dead worker are removed at a later start. Unknown/modified files, interrupted unrecorded writes, reused-live-PID records and symlinked directories are preserved or refused, never recursively deleted. Cookies/history persist in the private profile; frames are transient.
+Profile and service ownership records live in `<appHome>/data/browser/`. Frame JPEGs live in `<appHome>/data/browser/frames/<random-session>/`, not the source checkout, Browser mod or any watched asset folder. Legacy `mods/custom-browser-frames` cleanup is limited to unchanged manifest-proven files of dead owners. At most 40 recent files, three protected image layers and one in-progress write per tab are retained, with an 8 MiB base64 payload limit. An additional small ownership manifest records frame hashes for conservative crash recovery: only unchanged recorded files of a dead worker are removed at a later start. Unknown/modified files, interrupted unrecorded writes, reused-live-PID records and symlinked directories are preserved or refused, never recursively deleted. Cookies/history persist in the private profile; frames are transient.
 
 The mounted workspace chrome renews the exact native Browser pane list every two seconds, including hidden tabs. Closing a tab releases its page; closing the last one stops the owned browser and bridge. Disabling closes only Browser tabs/panes (preserving neighboring work), revokes old enable-generation callbacks and stops the companion. A crash or abandoned lifecycle expires after 45 seconds, followed by bounded owned-child cleanup. Locks and exact session identities guard replacement; uncertain live ownership refuses another browser rather than killing a process by name. Re-enabling permits a fresh explicit open; no uncertain input is replayed. A normal app deployment does not restart the desktop or existing terminals.

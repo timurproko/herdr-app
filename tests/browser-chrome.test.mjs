@@ -10,6 +10,7 @@ const b=new Browser();b.init(null,{focus_handle:()=>({focus(){}})});b.state='rea
 assert.doesNotMatch(text(b.render()),/Type a URL above/);
 for(const fps of [0,.5,9.9,10,99.9,999.9]){b.fps.value=()=>fps;assert.equal(find(b.render(),'browser-fps').attrs.w[0],64);}
 b.error='A real error';assert.match(text(b.render()),/A real error/);
+b.pageSize={width:400,height:300};b.frame={path:'retained.jpg',width:400,height:300};b.layers=[b.frame];const warm=b.render();assert.ok(find(warm,'browser-frame-stack'),'A notice never replaces the last good image');assert.match(text(warm),/A real error/);
 let pluginRows=[{id:'browser',icon:'mods/custom-browser/browser.svg',label:'Open Browser',run(){}}];
 const terminal={key:'terminal',name:'Terminal',available:true};
 const {Menu}=await loadMod({mod:'custom-new-menu',host:{...host,openOverlay(){},closeOverlay(){},keys:()=>[],readTextFile:async()=>null},modules:{...base,

@@ -9,9 +9,11 @@ export class DisplayPreferences {
     try{
       const raw=this.store?.getItem(DISPLAY_KEY);let r=raw?JSON.parse(raw):{version:1,quality:'high',tabs:{}};
       if(r?.version!==1||!r.tabs||typeof r.tabs!=='object'||Array.isArray(r.tabs))return null;
-      // Host mod contexts can expose an older Storage snapshot. The shared
-      // revision projects the latest explicit intent across restored/new views.
-      const live=this.live?.read();if(live?.version===1&&live.tabs&&typeof live.tabs==='object'&&!Array.isArray(live.tabs)&&(live.revision??0)>=(r.revision??0))r=live;
+      // Host Storage is scoped by mod props and contexts can hold older
+      // snapshots. The local shared revision carries intent across those views.
+      const live=this.live?.read();
+      if(live!==null&&live!==undefined&&(live.version!==1||!live.tabs||typeof live.tabs!=='object'||Array.isArray(live.tabs)))return null;
+      if(live&&(live.revision??0)>=(r.revision??0))r=live;
       return r;
     }catch{return null;}
   }

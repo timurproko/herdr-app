@@ -12,6 +12,13 @@ import { DisplayPreferences, QUALITY, ZOOMS } from './display.js';
 import { toUrl, keyToCdp, fit, toPage } from './input.js';
 import { FrameRate } from './fps.js';
 const BAR = 34;
+// Retained child entities keep unchanged image descriptions/resources alive when
+// the toolbar, a Popover or another frame invalidates the parent Browser view.
+class FrameLayer extends View {
+  init(p){this.path=p?.path;}
+  update(p){this.path=p?.path;}
+  render(){return this.path?image(this.path).id('browser-layer-image').size_full():div();}
+}
 export default class Browser extends View {
   init(_p, cx) {
     this.pluginGeneration=shared('custom.browser.generation');
@@ -19,13 +26,15 @@ export default class Browser extends View {
     this.preferences=new DisplayPreferences(globalThis.localStorage,{read:()=>shared('custom.browser.display'),write:value=>setShared('custom.browser.display',value)});this.display=this.preferences.get('');
     this.menuFocus=cx.focus_handle();this.menuTriggerFocus=cx.focus_handle();
     cx.bind_keys?.([{keystroke:'enter',action:'custom-browser.options.choose',context:'CustomBrowserDisplay'}]);
+    this.frameViews=cx.new?Array.from({length:3},()=>cx.new(FrameLayer,{path:null})):null;this.layerPaths=[];
     this.cx=cx; this.gen=0; this.seq=0; this.pending=new Map(); this.queue=Promise.resolve();this.queued=0;
     this.url=props()?.url || 'about:blank';this.state='starting';this.nav={};this.mac=win()?.platform==='macos';
     this.handle=cx.focus_handle();this.address=InputState.new({placeholder:'Type a URL or localhost port'});
     this.address.set_value(this.url==='about:blank'?'':this.url);
     this.address.on('submit',(_e,cx)=>this.go(this.address.value(),cx));
     if(checking()){this.state='blank';return;}
-    cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});cx.notify();});
+    cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});
+      const label=this.fps.value().toFixed(1);if(label!==this.fpsLabel){this.fpsLabel=label;cx.notify();}});
     this.start(cx);
   }
   current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser') && shared('custom.browser.generation')===this.pluginGeneration; }
@@ -107,7 +116,11 @@ export default class Browser extends View {
   }
   present(frame,cx,gen=this.gen) {
     if(!this.current(gen))return;
-    if(this.fps.add(frame.path)){this.frame=frame;this.layers=frame.layers??[frame];cx.notify();}
+    if(this.fps.add(frame.path)){
+      this.frame=frame;this.layers=frame.layers??[frame];
+      for(const [index,layer]of this.layers.entries()){const slot=layer.slot??index;if(this.frameViews?.[slot]&&this.layerPaths[slot]!==layer.path){this.layerPaths[slot]=layer.path;this.frameViews[slot].set_props({path:layer.path});}}
+      cx.notify();
+    }
     if(this.frameAck?.path!==frame.path||this.frameAck?.gen!==gen||this.frameAck?.ws!==this.ws)this.frameAck={path:frame.path,gen,ws:this.ws};
     this.flushFrameAck();
   }
@@ -216,6 +229,7 @@ export default class Browser extends View {
     if(this.ws)await this.send('release').catch(()=>{});
     this.gen++;await this.disconnect();
   }
+  frameIdentity(frame,index) {return `browser-image-${frame.slot??index}`;}
   render() {
     const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
@@ -230,7 +244,7 @@ export default class Browser extends View {
           .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address')))
         .child(div().id('browser-fps').flex_none().w(64).px(4).flex().justify_end().text_size(11).text_color(t.dim).accessibility_label('Published frames per second').child(`${ready?this.fps.value().toFixed(1):'0.0'} fps`))
         .child(this.displayMenu(t)))
-      .child(div().id('browser-page').flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
+      .child(div().id('browser-page').relative().flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
         .on_size_change((size,cx)=>{this.pageSize=size;this.resize();cx.notify();})
         .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))
         .on_window_mouse_up('left',e=>this.release('left',e))
@@ -240,7 +254,9 @@ export default class Browser extends View {
         .when(this.cursor==='not-allowed',el=>el.cursor_not_allowed()).when(this.cursor==='grab',el=>el.cursor_grab()).when(this.cursor==='grabbing',el=>el.cursor_grabbing())
         .on_scroll_wheel(e=>this.mouse('mouseWheel',e,{deltaX:-e.delta.x,deltaY:-e.delta.y}))
         .on_key_down((e,cx)=>this.key(e,cx))
-        .child(message?panelMessage(t,'browser-message',{text:message,loading:enabled&&this.state==='starting'}):box?div().relative().w(box.width/this.scale()).h(box.height/this.scale())
-          .children((this.layers??[]).filter((f,i,all)=>f.path!==all[i+1]?.path).map(f=>image(f.path).id(f.path).absolute().inset_0().size_full())):div()));
+        .child(enabled&&box?div().id('browser-frame-stack').relative().w(box.width/this.scale()).h(box.height/this.scale())
+          .children((this.layers??[this.frame]).filter((f,i,all)=>f.path!==all[i+1]?.path).map((f,i)=>this.frameViews?.[f.slot??i]?div().id(this.frameIdentity(f,i)).absolute().inset_0().size_full().child(this.frameViews[f.slot??i]):image(f.path).id(this.frameIdentity(f,i)).absolute().inset_0().size_full()))
+          :message?panelMessage(t,'browser-message',{text:message,loading:enabled&&this.state==='starting'}):div())
+        .when(Boolean(enabled&&box&&message),el=>el.child(div().absolute().top(4).left(8).right(8).bg(t.surface??t.background).child(panelMessage(t,'browser-notice',{text:message})))));
   }
 }

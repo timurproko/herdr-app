@@ -49,7 +49,7 @@ try {
  await call(c,'resize',{width:640,height:480});assert.equal(cdp.calls.at(-1).session,'s1');
  assert.ok((await call(c,'resize',{width:Infinity,height:480})).error);
  const dir=path.join(root,'frame-home');await fs.mkdir(dir);
- const frames=new Frames(dir,'a'.repeat(32));await frames.init();
+ const frames=new Frames(dir,'a'.repeat(32),'svg');await frames.init();
  for(let n=0;n<KEEP*3;n++)await frames.put({metadata:{deviceWidth:800,deviceHeight:600},data:Buffer.from('frame'+n).toString('base64')});
  assert.ok((await fs.readdir(frames.dir)).length<=KEEP+3);
  assert.ok(frames.layers.filter(Boolean).every(f=>frames.files.includes(path.basename(f.path))));
@@ -58,13 +58,13 @@ try {
  await fs.writeFile(path.join(frames.dir,'unknown.txt'),'keep');await frames.close();assert.deepEqual(await fs.readdir(frames.dir),['unknown.txt']);
  await assert.rejects(directory(dir,'../escape'));
  await fs.symlink(root,path.join(dir,'linked'),process.platform==='win32'?'junction':'dir');await assert.rejects(directory(dir,'linked'),/Unsafe/);
- const conflict=new Frames(dir,'b'.repeat(32));await conflict.init();await fs.writeFile(path.join(conflict.dir,'1.svg.tmp'),'unknown');
+ const conflict=new Frames(dir,'b'.repeat(32),'svg');await conflict.init();await fs.writeFile(path.join(conflict.dir,'1.svg.tmp'),'unknown');
  await assert.rejects(conflict.put({metadata:{deviceWidth:2,deviceHeight:2},data:'YWJj'}),/EEXIST/);
  assert.equal(await fs.readFile(path.join(conflict.dir,'1.svg.tmp'),'utf8'),'unknown');await conflict.close();
- const stale=new Frames(dir,'c'.repeat(32));await stale.init();await stale.put({metadata:{deviceWidth:2,deviceHeight:2},data:'YWJj'});
+ const stale=new Frames(dir,'c'.repeat(32),'svg');await stale.init();await stale.put({metadata:{deviceWidth:2,deviceHeight:2},data:'YWJj'});
  await recoverFrames(dir);assert.ok(await fs.stat(stale.dir),'live cache is untouched');
  const staleOwner=JSON.parse(await fs.readFile(path.join(stale.dir,'owner.json'),'utf8'));staleOwner.pid=2147483647;await fs.writeFile(path.join(stale.dir,'owner.json'),JSON.stringify(staleOwner));await recoverFrames(dir);await assert.rejects(fs.stat(stale.dir),/ENOENT/);
- const modified=new Frames(dir,'d'.repeat(32));await modified.init();await modified.put({metadata:{deviceWidth:2,deviceHeight:2},data:'YWJj'});const modifiedOwner=JSON.parse(await fs.readFile(path.join(modified.dir,'owner.json'),'utf8'));modifiedOwner.pid=2147483647;await fs.writeFile(path.join(modified.dir,'owner.json'),JSON.stringify(modifiedOwner));await fs.writeFile(path.join(modified.dir,'1.svg'),'unknown edit');await recoverFrames(dir);assert.equal(await fs.readFile(path.join(modified.dir,'1.svg'),'utf8'),'unknown edit');
+ const modified=new Frames(dir,'d'.repeat(32),'svg');await modified.init();await modified.put({metadata:{deviceWidth:2,deviceHeight:2},data:'YWJj'});const modifiedOwner=JSON.parse(await fs.readFile(path.join(modified.dir,'owner.json'),'utf8'));modifiedOwner.pid=2147483647;await fs.writeFile(path.join(modified.dir,'owner.json'),JSON.stringify(modifiedOwner));await fs.writeFile(path.join(modified.dir,'1.svg'),'unknown edit');await recoverFrames(dir);assert.equal(await fs.readFile(path.join(modified.dir,'1.svg'),'utf8'),'unknown edit');
  const tab=service.tabs.get('p1');
  const eventFrame=n=>cdp.emit('event',{method:'Page.screencastFrame',sessionId:tab.session,params:{metadata:{deviceWidth:640,deviceHeight:480},data:Buffer.from('backpressure'+n).toString('base64'),sessionId:n}});
  const pushed=once(c,'message');eventFrame(1);await pushed;

@@ -30,9 +30,9 @@
 
 ## 5. Supported flicker reduction
 
-- [ ] 5.1 Compare plain JPEG/PNG and SVG, stable/new image element identity and post-geometry frame size in the native host; retain timing/FPS/high-cadence blank counts.
-- [ ] 5.2 Keep bounded overlapping previous images beneath each candidate, protect frame resources and preserve imagery over menu/tab switches; pass buffer/cleanup regressions and native blank-sample comparisons without claiming decode callbacks.
-- [ ] 5.3 Document measured residual host blanking and the chosen supported approximation, run relevant tests and push.
+- [x] 5.1 Compare plain JPEG/PNG and SVG, stable/new image element identity and post-geometry frame size in the native host; retain timing/FPS/high-cadence blank counts.
+- [x] 5.2 Keep bounded overlapping previous images beneath each candidate, protect frame resources and preserve imagery over menu/tab switches; pass buffer/cleanup regressions and native blank-sample comparisons without claiming decode callbacks.
+- [x] 5.3 Document measured residual host blanking and the chosen supported approximation, run relevant tests and push.
 
 ## 6. Profiled throughput and final integration
 

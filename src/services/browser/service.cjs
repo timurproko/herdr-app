@@ -5,7 +5,7 @@ const { spawn } = require('node:child_process');
 const { WebSocketServer } = require('../private-actions/vendor/ws');
 const { Pipe } = require('./transport.cjs');
 const { Frames, directory, recoverFrames } = require('./frames.cjs');
-const { FRAME_INTERVAL_MS } = require('./config.cjs');
+const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg' } = require('./config.cjs');
 const {capturePlan,displayScale}=require('./capture.cjs');
 const LEASE_MS = 45000;
 const id = () => randomBytes(16).toString('hex');
@@ -86,7 +86,7 @@ class BrowserService {
       await this.cdp.send('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true},tab.session);
       await this.cdp.send('Page.enable',{},tab.session);
       await this.cdp.send('Page.setInterceptFileChooserDialog',{enabled:true},tab.session);
-      await this.cdp.send('Page.startScreencast',{format:'jpeg',quality:80,maxWidth:3840,maxHeight:2400},tab.session);
+      await this.cdp.send('Page.startScreencast',{format:FRAME_FORMAT==='png'?'png':'jpeg',quality:90,maxWidth:3840,maxHeight:2400},tab.session);
       if (url !== 'about:blank') await this.cdp.send('Page.navigate',{url},tab.session);
       return {ready:true,url};
     } catch (error) { await this.release(tab); throw error; }
@@ -121,7 +121,7 @@ class BrowserService {
       if(args.generation!==undefined&&(!Number.isSafeInteger(args.generation)||args.generation<1))throw Error('Invalid viewport generation');
       tab.resizing=true;tab.latest=null;
       try {
-        const plan=capturePlan(args,this.options.displayScale??1);
+        const plan=capturePlan(args,this.options.displayScale??1);if(FRAME_FORMAT==='png')plan.format='png';
         await this.cdp.send('Page.stopScreencast',{},tab.session);
         await this.cdp.send('Emulation.setDeviceMetricsOverride',{width:plan.width,height:plan.height,deviceScaleFactor:plan.deviceScaleFactor,mobile:false},tab.session);
         tab.viewport={width:plan.width,height:plan.height,displayWidth:args.width,displayHeight:args.height,generation:args.generation};tab.capture=plan;tab.lastData=null;
