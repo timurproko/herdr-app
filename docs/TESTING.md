@@ -1087,6 +1087,98 @@ can satisfy GitHub protection, so metadata events must not publish a replacement
 aggregate; the latest non-cancelled ready run must still pass all dependencies.
 These live observations are separate from the local regression matrix.
 
+### Review labels event-policy admission
+
+`node --test scripts/ci-required.test.mjs tests/review-label-policy.test.mjs`
+checks the advisory caller's derived events against its declared policy and
+fixture-backed effective Actions policies. The blocked fixture reproduces policy
+16750's old two-event allowlist: valid caller YAML still cannot start on
+`workflow_run`. Repaired, unrelated-path, excluded-path, non-enforcing, empty,
+multiple-policy and incomplete/paginated-read cases are covered without GitHub
+access. These tests run in hosted CI; they do not certify live settings.
+
+From the checkout, `node scripts/check-review-label-policy.mjs` is an opt-in,
+GET-only diagnostic for `timurproko/herdr-app`. It needs authenticated `gh-axi`
+on PATH with permission to read Actions policies. It reads the local caller and
+protection declaration, lists every live policy page and fetches each detail
+(the list alone omits conditions/rules). It prints the caller events, applicable
+policy IDs and denied events. Exit **0** means no observed applicable policy
+denies these events, **1** means blocked, and **2** means unknown/read failure.
+No applicable policy is distinguished from a matching policy by the ID list.
+Only exact workflow-path selectors are supported; unfamiliar patterns/scopes or
+rules fail closed as unknown rather than guessing GitHub's matching semantics.
+No arguments except `--help` are accepted; there is no apply mode, token minting,
+secret access, workflow rerun or settings/PR write. Passing admission is not
+proof of scheduler execution, valid secrets, App grants or current CI readiness.
+The checked-in declaration can be correct while the diagnostic reports live
+drift; a YAML-only test cannot eliminate that operational distinction.
+
+#### Confirmed startup failure and no-push recovery
+
+On 2026-12-03, [Review labels run 47184765731](https://github.com/timurproko/herdr-app/actions/runs/47184765731)
+failed at startup with no jobs. Its check suite 127610211346 had zero check runs;
+REST therefore supplied no job/check annotation. The public run summary said:
+`Event 'workflow_run' is not allowed to trigger Actions workflows. Workflow file: '.github/workflows/review-labels.yml'.`
+Live Actions policy 16750 covered both delivery and label caller paths but allowed
+only `pull_request_target` and `workflow_dispatch`. The caller's six subscribed
+events and `.github/protection.json` were already correct; the missing live grants
+were `pull_request_review`, `workflow_run`, `check_run`, `check_suite` and `status`.
+The diagnostic reports that precise blocking policy until its live drift is repaired.
+
+With separate explicit authorization, the five missing events were added to
+herdr-app policy 16750 at 20:34:15 UTC and crew policy 16675 at 20:34:50 UTC on
+2026-12-03. Re-read-and-compare guards passed before each single-policy write;
+full before/after comparisons preserved all other fields except GitHub's update
+timestamp. The herdr-app diagnostic then reported `allowed` with exit 0.
+[Workflow-run-triggered run 47197709683](https://github.com/timurproko/herdr-app/actions/runs/47197709683)
+created advisory discovery and reconciliation jobs at 20:36 UTC; discovery
+succeeded, proving startup admission beyond the policy comparison. It arose from
+normal Delivery activity, without a dispatch or rerun. No post-repair crew
+activity was available in the snapshot, so its live job-start proof remains
+unobserved rather than manufactured by triggering a workflow.
+
+The caller was identical to xrbuild's and the shared MyWorkflows template; CI and
+Delivery were the real producer names. The reusable workflow inherited the caller's
+read permissions and accepted its two explicitly mapped required secrets; no
+`secrets: inherit`, elevated token permission or shared workflow edit was needed.
+All inspected repositories allowed all actions/reusable workflows. Xrbuild's
+policy covered only delivery, leaving its label caller unrestricted. Crew's policy
+16675 had the same defect as herdr-app, independently confirmed by the identical
+annotation on [run 47136131678](https://github.com/timurproko/crew/actions/runs/47136131678).
+MyConfigs had no Actions event policies and successful earlier label workflow_run
+runs. Neither crew nor MyConfigs had any Actions activity since 18:30 UTC in that
+snapshot: recent absence alone was inactivity, not proof of failure.
+
+Repair requires an explicitly authorized change to the affected repository's live
+Actions event policy, not another YAML edit. Preserve existing events, caller paths,
+exclusions, enforcement and all unrelated settings while adding the five missing
+events. Freshly inspect and compare the policy before any authorized write; a broad
+protection apply could also change unrelated branch settings. The diagnostic has
+no write path and never performs this repair.
+
+Once live admission is repaired, #166-like open PRs need no new commit to recompute.
+Select an existing **Review labels pull_request_target run for that open PR from
+a body edit (`edited`) or an externally authored label change (`labeled` or
+`unlabeled`)**, with jobs and suitable current-head evidence. In the Actions list,
+select **Review labels**, filter by `pull_request_target`, and locate the affected
+PR's title/link; use the actor filter to find the external label author. Open the
+run to confirm its original action/author and inspect the reconciliation summary
+before choosing **Re-run all jobs**. A green conclusion or the presence of jobs
+alone is not sufficient to choose a recovery run.
+
+**Exclude delivery-App-authored labeled/unlabeled runs**, including those whose
+summary says `Managed readiness: own label write; no new review evidence.` They
+return `own-write` before readiness evaluation: rerunning them succeeds without
+recomputing the stage. A human rerun does not change the original event sender.
+Do not select an unrelated PR or stale approval event. The equivalent explicit CLI
+operation is `gh-axi run rerun RUN_ID -R timurproko/herdr-app`, replacing RUN_ID
+with the eligible run selected above. That event identifies the PR and the
+evaluator rereads current head/check evidence; product CI need not be rerun.
+Zero-job startup-failure suites may not be rerunnable (the observed suite reported
+`rerequestable: false`); prefer an eligible prior run with jobs, never an App label
+churn run. A historic label alone cannot invent head-bound approval. This recovery
+is an explicit live workflow operation, never part of the diagnostic or fixture tests.
+
 `node tests/deploy-all-cleanup.test.mjs` holds a disposable subprocess cwd while
 requesting complete fixture removal. This reproduces Windows' transient `EPERM`
 without native apps or real deployment. Shared deploy-all cleanup uses five bounded
