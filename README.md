@@ -841,7 +841,7 @@ PRs keep their usual icons. Push events also refresh facts after base-branch cha
 
 Managed review labels supply one tight bottom-right plain chip: **Build**,
 **Review**, **Approved** or **Ready**, independently of CI and GitHub's separate review decision.
-It uses stage-coloured text on the existing subtle raised background, 6px side
+Its text colour comes from the winning assigned label's GitHub hex, on the unchanged subtle raised background, 6px side
 padding, no emoji, outline or hover tooltip, and leaves the entire title content width free.
 Stages share one 18px-high fixed box: the widest native-measured Build, Review,
 Approved or Build 2–99 caption plus 6px side padding, with shorter captions centred.
@@ -892,8 +892,17 @@ clicking a dimmed chip does nothing. Coordinator rows retain their last verified
 same-home target only for explanations after membership becomes stale or a task
 finishes. That bounded runtime memory cannot focus an agent, start reads, cross
 homes or restore authority on reconnect; fresh live membership is required.
-The stage chips use the existing amber, purple and green palette text and subtle raised fill;
-there is no duplicate title chip or 80px reservation.
+Stage text starts with GitHub Primer's lightness-adjusted tint (for example,
+`9a6700` becomes about `f6a400` and `1a7f37` about `2ed45d` on dark palettes).
+A bounded, deterministic black/white contrast correction keeps enabled text at
+least 4.5:1 against the unchanged raised fill, including extreme colours. Missing
+or invalid colour and a no-label Build use neutral theme text with that same
+safeguard, never a per-stage colour table. Existing unavailable-target dimming is
+unchanged. Ordinary label pills and separate review-verdict colours are unchanged.
+A recolour appears on the next successful eligible label-bearing PR refresh,
+without restart or release. Folded/final cached groups and cooldowns keep their
+existing eligibility; narrow check reads do not refresh labels and no new polling
+or per-PR label request is added. There is no duplicate title chip or 80px reservation.
 Motion previews never navigate. The no-label robot retains its original 24px hit
 target and immediate pin-navigation behavior.
 

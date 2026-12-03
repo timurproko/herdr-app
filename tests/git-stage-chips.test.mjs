@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {stageColor} from '../src/plugins/git/mod/label-colors.js';
 import {rowHarness,find,words,nodes,t,rowGeometry} from './support/git-row.mjs';
 const h=await rowHarness(),p=h.panel;
 const agent={address:'worker',key:'worker',availability:'live',crew:{round:1,finding:'fix guard'},cwd:'/repo',on:null};
@@ -25,7 +26,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [.75,1,1.25,1.3,1.5,2
    assert.ok(chip);assert.equal(words(chip).join(''),caption);assert.equal(geometry.get(chip).height,18*zoom);
    assert.equal(chip.attrs.bg[0],t.raised);assert.equal(chip.attrs.px[0],6,'Plain stage has comfortable symmetric side padding');
    assert.equal(chip.attrs.tooltip,undefined,'Stage chips never show hover popups');
-   assert.equal(chip.attrs.text_color[0],pr.stage==='approved'?t.ansi2:pr.stage==='review'?t.ansi5:t.ansi3);
+   assert.equal(chip.attrs.text_color[0],stageColor(t,'#840479'));
    assert.equal(chip.attrs.border_1,undefined);assert.equal(chip.attrs.border_color,undefined);assert.equal(chip.attrs.rounded_full,undefined);assert.equal(chip.attrs.w[0],p.stageBoxWidth());
    assert.equal(words(chip).join('').includes('🤖'),false);
    const box=geometry.get(chip);assert.ok(Math.abs(box.x+box.width-(block.x+block.width-6.5*zoom))<1e-6,'Bottom stage uses half its former trailing gap');

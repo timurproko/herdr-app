@@ -10,9 +10,9 @@ Implementation is blocked on plan approval. Groups match PR Implementation outco
 
 ## 2. Readable GitHub-derived text on the unchanged chip
 
-- [ ] 2.1 Add a stage-only foreground transform based on existing attributed Primer HSL/lightness math, clamp extremes and enforce enabled-text 4.5:1 contrast against raised fill with bounded deterministic correction; cover ochre, purple, lime, green, arbitrary recolour, black/white extremes and missing/malformed colour using independent colour fixtures.
-- [ ] 2.2 Render descriptor.label.color through that helper instead of per-stage ANSI colours, preserving raised fill, radius, no outline, existing availability dimming, hover/focus and separate verdict/pill colours; assert identical style across ordinary/coordinator/pinned/ghost/probe rows in shared-renderer fixtures.
-- [ ] 2.3 Document the colour transform and neutral no-colour fallback in README/testing guidance; run affected colour/row-label/stage-chip CI-plan entries and demonstrate a same-name colour-only change updates the chip without a stage-specific lookup.
+- [x] 2.1 Add a stage-only foreground transform based on existing attributed Primer HSL/lightness math, clamp extremes and enforce enabled-text 4.5:1 contrast against raised fill with bounded deterministic correction; cover ochre, purple, lime, green, arbitrary recolour, black/white extremes and missing/malformed colour using independent colour fixtures.
+- [x] 2.2 Render descriptor.label.color through that helper instead of per-stage ANSI colours, preserving raised fill, radius, no outline, existing availability dimming, hover/focus and separate verdict/pill colours; assert identical style across ordinary/coordinator/pinned/ghost/probe rows in shared-renderer fixtures.
+- [x] 2.3 Document the colour transform and neutral no-colour fallback in README/testing guidance; run affected colour/row-label/stage-chip CI-plan entries and demonstrate a same-name colour-only change updates the chip without a stage-specific lookup.
 
 ## 3. Existing refresh and row geometry across four stages
 

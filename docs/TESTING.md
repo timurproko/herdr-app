@@ -2218,6 +2218,14 @@ interaction proof are in HERDR-0.1.18-PALETTE-REVIEW.md.
 
 ## Managed Git stages
 
+`node --experimental-vm-modules tests/git-stage-colors.test.mjs` checks label-derived
+stage text against independent tint expectations and a WCAG contrast oracle,
+including four workflow hues, arbitrary recolours, black/white extremes, invalid
+colours, light/dark palettes and translucent raised fills. Shared ordinary,
+coordinator and ghost renderers retain the same raised fill and control geometry.
+Enabled text meets 4.5:1 before existing unavailable-target dimming; separate
+verdicts and ordinary label pills keep their existing colours.
+
 `node --experimental-vm-modules tests/git-stages.test.mjs` covers the
 MyWorkflows stable-role compatibility snapshot: Build / Rework / Changes needed,
 Review / Under review, and Approved, with plain and robot-prefixed names. Array
