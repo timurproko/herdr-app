@@ -1113,6 +1113,50 @@ proof of scheduler execution, valid secrets, App grants or current CI readiness.
 The checked-in declaration can be correct while the diagnostic reports live
 drift; a YAML-only test cannot eliminate that operational distinction.
 
+#### Confirmed startup failure and no-push recovery
+
+On 2026-12-03, [Review labels run 47184765731](https://github.com/timurproko/herdr-app/actions/runs/47184765731)
+failed at startup with no jobs. Its check suite 127610211346 had zero check runs;
+REST therefore supplied no job/check annotation. The public run summary said:
+`Event 'workflow_run' is not allowed to trigger Actions workflows. Workflow file: '.github/workflows/review-labels.yml'.`
+Live Actions policy 16750 covered both delivery and label caller paths but allowed
+only `pull_request_target` and `workflow_dispatch`. The caller's six subscribed
+events and `.github/protection.json` were already correct; the missing live grants
+were `pull_request_review`, `workflow_run`, `check_run`, `check_suite` and `status`.
+The diagnostic reports that precise blocking policy until its live drift is repaired.
+
+The caller was identical to xrbuild's and the shared MyWorkflows template; CI and
+Delivery were the real producer names. The reusable workflow inherited the caller's
+read permissions and accepted its two explicitly mapped required secrets; no
+`secrets: inherit`, elevated token permission or shared workflow edit was needed.
+All inspected repositories allowed all actions/reusable workflows. Xrbuild's
+policy covered only delivery, leaving its label caller unrestricted. Crew's policy
+16675 had the same defect as herdr-app, independently confirmed by the identical
+annotation on [run 47136131678](https://github.com/timurproko/crew/actions/runs/47136131678).
+MyConfigs had no Actions event policies and successful earlier label workflow_run
+runs. Neither crew nor MyConfigs had any Actions activity since 18:30 UTC in that
+snapshot: recent absence alone was inactivity, not proof of failure.
+
+Repair requires an explicitly authorized change to the affected repository's live
+Actions event policy, not another YAML edit. Preserve existing events, caller paths,
+exclusions, enforcement and all unrelated settings while adding the five missing
+events. Freshly inspect and compare the policy before any authorized write; a broad
+protection apply could also change unrelated branch settings. The diagnostic has
+no write path and never performs this repair.
+
+Once live admission is repaired, #166-like open PRs need no new commit to recompute.
+In Actions, select an existing **successful Review labels pull_request_target run
+with jobs for that PR**, preferably its label/body reconciliation run for the
+current head, and choose **Re-run all jobs**. The equivalent explicit CLI operation
+is `gh-axi run rerun RUN_ID -R timurproko/herdr-app`, replacing RUN_ID with that
+selected run. Do not select an unrelated PR or stale approval event. The existing
+event identifies the PR and the evaluator rereads its current head/check evidence;
+it does not require rerunning product CI. Zero-job startup-failure suites may not
+be rerunnable (the observed suite reported `rerequestable: false`), so prefer a prior
+successful reconciliation run. A historic label alone cannot invent head-bound
+approval. This recovery is an explicit live workflow operation, never part of the
+diagnostic or fixture tests.
+
 `node tests/deploy-all-cleanup.test.mjs` holds a disposable subprocess cwd while
 requesting complete fixture removal. This reproduces Windows' transient `EPERM`
 without native apps or real deployment. Shared deploy-all cleanup uses five bounded
