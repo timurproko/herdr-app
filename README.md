@@ -900,7 +900,7 @@ Stage text starts with GitHub Primer's lightness-adjusted tint (for example,
 `9a6700` becomes about `f6a400` and `1a7f37` about `2ed45d` on dark palettes).
 A bounded, deterministic black/white contrast correction keeps enabled text at
 least 4.5:1 against the unchanged raised fill, including extreme colours. Missing
-or invalid colour and a no-label Build use neutral theme text with that same
+or invalid colour on an assigned managed label uses neutral theme text with that same
 safeguard, never a per-stage colour table. Existing unavailable-target dimming is
 unchanged. Ordinary label pills and separate review-verdict colours are unchanged.
 A recolour appears on the next successful eligible label-bearing PR refresh,
@@ -910,18 +910,16 @@ or per-PR label request is added. There is no duplicate title chip or 80px reser
 Motion previews never navigate. The no-label robot retains its original 24px hit
 target and immediate pin-navigation behavior.
 
-Without a managed stage, an Open/Draft PR with a verified live `crew.kind=ship`
-or `fix` target shows **Build** in that same bottom-right slot, not a title robot.
-This includes a planning-only task with its linked PR: Build identifies its build
-owner, not permission to implement or a claim of progress. No linked PR means no
-row. Missing/invalid or first-round `crew.round` keeps **Build**; current rounds 2 and 3
-produce **Build 2** and **Build 3**. The earlier first-build robot came from requiring an
-assigned managed GitHub label before resolving a stage, not from missing round
-data. Assigned Review/Approved still takes precedence; historical-only or
-unlabelled Closed/Merged rows invent no Build. Existing exact live role/membership
-checks remain necessary for focus.
+Without an assigned managed stage label, a PR shows **no stage chip**, including
+Open/Draft plans with live ship/fix owners and repositories without the delivery
+workflow. Ordinary-only labels remain ordinary pills. Agent identity, rounds, CI
+and review decisions never invent Build; a later eligible label-bearing refresh
+shows the real managed chip once GitHub assigns its label. Missing/invalid colour
+on a real managed label still shows that chip in neutral theme text. No linked PR
+means no row. Build rounds decorate an assigned Build chip only; first-round work
+shows Build, current round 2 shows Build 2, and planning/approval never advance it.
 
-Other PRs without a managed stage may retain the white/foreground related-agent
+Open/Draft PRs without a managed stage may retain the white/foreground related-agent
 navigation robot beside the title, matching the Agents sidebar. The original colored PR icon stays.
 The robot uses the usual rounded inset-icon hover tint, distinct from the
 row's hover, with a tooltip only for a known agent name; clicking opens

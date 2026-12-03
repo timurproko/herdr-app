@@ -2303,11 +2303,18 @@ Spaces-derived trailing anchor and fallback robot's 24px target. The no-label
 main-relative tree/probe budget removes exactly one obsolete absent-control node per row without adding probes. These are render-tree assertions,
 not native pointer dispatch, pixel layout or real-agent focus proof.
 
-Initial-build regressions additionally cover unlabelled Open/Draft and planning-only
-ship/fix owners through exact PR and verified head-branch matching, missing/invalid
-rounds and Build 2/Build 3, action-time label/state/role/PR replacement and stale or
-historical coordinator refusals. GitHub stage facts stay null: this is a row-only
-projection, not an assignment or implementation-phase detector. Stage-only aliases,
+No-label regressions cover unlabelled Open/Draft and planning-only ship/fix owners
+through exact PR and verified head-branch matching: neither missing/invalid rounds
+nor later rounds synthesize a stage. Existing guarded robot navigation remains;
+Build 2/Build 3 require an assigned Build label. `tests/git-no-label-stage.test.mjs`
+exercises 1680 same-object retained-cache transitions (managed label removal and
+re-addition, null/empty labels, ordinary-only labels and invalid/missing managed
+colours), across states, live/no-owner rows, widths, 100%/130% and ordinary,
+pinned, held-context, coordinator and ghost projections. It asserts no stale
+stage semantics, unchanged 74px height, no empty strip and the distinct ordinary
+pill/stage trailing anchors. Agent-link tests retain stale/historical coordinator
+and captured identity refusals. GitHub stage facts stay null without a label;
+this is not an assignment or implementation-phase detector. Stage-only aliases,
 agent names and findings cannot leak through label-strip/metadata hover. Mixed
 stage strips put unrelated-label hints on existing unrelated pills only, not the
 shared strip or metadata parent; hidden-item summaries use a surviving left-run
@@ -2318,7 +2325,7 @@ unrelated clipped-label/title recovery.
 Opt-in `tests/features/pr-stage-native.mjs --run --pointer --output <outside> --zoom 1|1.3`
 verifies the supplied App 0.1.18 archive and executable checksum, then mounts the
 production ordinary/pinned/coordinator row renderers and role resolvers against
-synthetic ship/fix/review identities. It captures initial Build, planning-owner Build,
+synthetic ship/fix/review identities. It captures assigned initial Build, assigned planning-owner Build,
 Build 2/Build 3, Review, Approved and unavailable controls. PID-bound native pointer
 messages hover checked stage hit targets, capture after the hover delay and exercise
 real click handlers with intercepted focus/browser actions; no live agent or terminal
@@ -2327,6 +2334,17 @@ hovering Review with hovering its clipped/omitted unrelated labels, in ordinary 
 coordinator views. It restores the pointer and stops its isolated app/Core in finally,
 then shared `temporaryMod` disposal removes exactly the claimed mod/data paths,
 including partial setup failures. `cleanup.json` records and asserts that removal.
+
+For label-only stage proof use `HERDR_APP_BIN=<verified-exe> node tests/features/pr-stage-native.mjs --run --no-label --zoom 1 --output <outside>`
+and repeat at `--zoom 1.3`, with and without `--baseline <before-revision>`.
+Identical synthetic rows include the person's PR #166 no-label/live-owner case,
+each assigned stage, ordinary-only labels, no labels/no agent and invalid-colour
+assigned Build. Ordinary, pinned and next-label-bearing-refresh phases show no
+invented chip after the fix and the real ochre Build after assignment. Receipts
+assert the before/after stage projections in ordinary/coordinator views and
+confirm app/Core shutdown; screenshots remain synthetic proof, not a live desktop
+update or live GitHub label mutation. The exact generated native fixture contract
+covers these inputs without starting an app.
 The temporary-mod entrypoint guard counts 29 adopters, including the sidebar
 loading proof helper. That helper claims `custom-proof-note` before copying the
 Settings reference and disposes its mod/data only after the asynchronous App/Core

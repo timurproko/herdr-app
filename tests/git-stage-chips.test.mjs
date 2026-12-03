@@ -54,7 +54,7 @@ for(const width of [280,390])for(const zoom of [1,1.3]) {
  assert.ok(!/🤖 Rework|Open agent|back from review|^Review$/m.test(hints));
  assert.match(hints,/Other 4/,'Omitted unrelated label names retain informative hover');
 }
-// A missing GitHub stage must not hide a known build owner, even for a plan.
+// A live build owner or plan never invents a stage; existing robot navigation remains.
 agent.crew.kind='ship';
 for(const zoom of [1,1.3])for(const width of [280,390])for(const state of ['open','draft'])for(const coordinator of [false,true])for(const ghost of [false,true])for(const round of [null,1,2]) {
  h.setZoom(zoom);p.context=coordinator?'tasks:home':'ordinary';agent.crew.round=round;
@@ -62,12 +62,12 @@ for(const zoom of [1,1.3])for(const width of [280,390])for(const state of ['open
  if(coordinator)Object.assign(raw,{key:'owner/repo#11',repo:'owner/repo'});
  const id=raw.key??raw.number,prefix=ghost?'swap-':'';
  const {tree,geometry}=h.settle(()=>p.pullRow(t,raw,ghost),width,zoom),chip=find(tree,`${prefix}pr-stage-${id}`);
- assert.ok(chip,'Live build owner without managed labels has a bottom stage');
- assert.equal(words(chip).join(''),round>1?`Build ${round}`:'Build');
- assert.equal(find(tree,`${prefix}pr-agent-slot-${id}`),undefined);
+ assert.equal(chip,undefined,'Live build owner without managed labels has no stage');
+ const robot=find(tree,`${prefix}pr-agent-${id}`);assert.ok(robot);
+ assert.equal(find(tree,`${prefix}pr-agent-slot-${id}`).attrs.w[0],24);
  assert.equal(geometry.get(find(tree,`${prefix}pr-${id}`)).height,74*zoom);
- assert.equal(chip.attrs.tooltip,undefined);assert.equal(raw.stage,null);assert.deepEqual(raw.labels,[],'Projection never mutates GitHub facts');
- if(ghost)assert.equal(chip.attrs.on_click,undefined);else assert.ok(chip.attrs.on_click);
+ assert.equal(raw.stage,null);assert.deepEqual(raw.labels,[],'Projection never mutates GitHub facts');
+ if(ghost)assert.equal(robot.attrs.on_click,undefined);else assert.ok(robot.attrs.on_click);
  agent.availability='ended';assert.equal(find(p.pullRow(t,raw),`pr-stage-${id}`),undefined,'No inferred Build from an ended owner');agent.availability='live';
 }
 // Exact ship lifecycle: planning is not a review round. The producer's current
@@ -76,6 +76,7 @@ for(const managed of [false,true])for(const phase of ['spawn','plan report','app
  agent.crew.round=phase==='requested rework'?2:1;agent.crew.kind='ship';
  const pr=h.facts.pullRow({number:99,title:phase,state:'OPEN',isDraft:phase!=='requested rework',labels:managed?[{name:'Build'}]:[]});
  p.context='ordinary';const chip=find(p.pullRow(t,pr),'pr-stage-99');
- assert.equal(words(chip).join(''),phase==='requested rework'?'Build 2':'Build',phase);
+ if(managed)assert.equal(words(chip).join(''),phase==='requested rework'?'Build 2':'Build',phase);
+ else assert.equal(chip,undefined,`${phase}: current round does not create a stage`);
 }
 console.log(`PASS ${count} bottom-stage geometry cases: plain tight stage styling, dynamic build rounds, restored title width, unchanged 74px rows, keyboard/pointer/ghost/probe policy and bounded deduplication`);

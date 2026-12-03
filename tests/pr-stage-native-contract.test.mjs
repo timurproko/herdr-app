@@ -27,10 +27,23 @@ for(const mode of ['ordinary','coordinator'])for(const zoom of [1,1.3]) {
  assert.throws(()=>validChildren(broken.call(baseline,cx)),/rejects undefined/,'Regression catches the absent-helper baseline failure');
 }
 const specsBody=source.match(/export const specs=([\s\S]*?);\nexport const terminals/)?.[1];assert.ok(specsBody);
-const specs=new Function(`return ${specsBody.replace('${colors}','true').replace("${process.argv.includes('--sizing')}",'false')}`)();
+const fixtureSpecs=(noLabel,colors)=>new Function(`return ${specsBody.replace('${noLabel}',String(noLabel)).replace('${colors}',String(colors)).replace("${process.argv.includes('--sizing')}",'false')}`)();
+const specs=fixtureSpecs(false,true);
 assert.deepEqual(specs.map(s=>s.labels[0]),['build','review','approved','ready']);
 assert.deepEqual(specs.map(s=>s.color),['9a6700','840479','a3be00','1a7f37']);
 assert.ok(source.includes("color:s.color??'840479'"),'Native fixture sends the actual per-label colour into production pullRow');
 assert.ok(source.includes("color:'#0969da'"),'Same-name recolour phase changes label facts, not a stage constant');
 assert.ok(source.includes('`${baseline}:src/plugins/git/mod/pulls.js`'),'Colour-mode before proof includes the old parser as well as renderer');
-console.log('PASS exact native stage fixture cold/cached/baseline child contracts, both views at 100/130%, real width callback and null/undefined mutation guards');
+const noLabel=fixtureSpecs(true,false);
+assert.deepEqual(noLabel.map(s=>s.labels),[['build'],['approved'],[],['review'],['ready'],['bug','enhancement'],[],['build']]);
+assert.equal(noLabel.find(s=>s.n===166).kind,'ship','Screenshot regression has a live build owner without a managed label');
+assert.equal(noLabel.find(s=>s.n===170).noAgent,true,'Plain repository/no-agent row remains represented');
+assert.equal(noLabel.find(s=>s.n===171).color,'invalid','A real managed stage still covers neutral fallback');
+assert.ok(source.includes("phase==='labelled'"),'Proof includes next label-bearing refresh restoring real Build');
+assert.ok(source.includes('return {...pr,stage:facts.stage,labels:facts.labels}'),'Label assignment preserves existing tasks, checks, title and row identity');
+const contextBody=source.match(/export const context=([^;]+);/)?.[1];assert.ok(contextBody);
+const defaultSpecs=fixtureSpecs(false,false),fixtureTerminals=()=>defaultSpecs.map(s=>({address:(s.remote?'offline/':'')+'worker-'+s.n}));
+const context=new Function('specs','terminals',`return ${contextBody}`)(defaultSpecs,fixtureTerminals);
+assert.equal(context.links.find(link=>link.url.endsWith('/8')).terminal,'offline/worker-8','Disconnected fixture keeps its machine-qualified membership');
+assert.equal(context.links.find(link=>link.url.endsWith('/8')).task,'offline/worker-8');
+console.log('PASS exact native stage fixture cold/cached/baseline child contracts, both views at 100/130%, real width callback, no-label/ordinary-only/assigned-invalid-colour matrix and null/undefined mutation guards');

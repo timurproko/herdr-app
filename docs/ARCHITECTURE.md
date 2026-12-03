@@ -808,9 +808,15 @@ retired-font callbacks are rejected, with no per-row settings reads or new sched
 
 Git's optional `crew.round` is Crew's current work/review round, initialized to
 1 and incremented on actual requested-changes reviews. The stage caption uses
-`Build` for missing/invalid/1 and `Build n` for n >= 2, not n+1. Plan reports and
-approval do not imply rework. Regression fixtures cover spawn, plan report,
-approval, first implementation and the first requested-changes transition.
+`Build` for missing/invalid/1 and `Build n` for n >= 2, not n+1, only when a
+managed Build label is assigned. No managed label means no stage descriptor or
+chip, even with a verified live owner; the existing guarded related-agent robot
+path remains available. Separate verdicts still resolve guarded build-owner
+actions without creating a trailing stage. Real managed labels with missing or
+invalid colours retain neutral fallback text. Plan reports and approval do not
+imply rework. Regression fixtures cover spawn, plan report, approval, first
+implementation and the first requested-changes transition, with and without
+assigned labels and through retained row-presentation caches.
 
 ## Git repository entry presentation
 
