@@ -1499,7 +1499,7 @@ When Agents is set to **Grouped by space**, Custom visually groups agents by
 one native space. Agents in the same full folder on the same machine share a
 heading across tabs/spaces on that machine. Headings with exactly the same name
 (case included) are one group on every machine: its count totals all members,
-its folded status indicators cover all of them, and each remote row keeps its machine label.
+its folded status indicator covers all of them, and each remote row keeps its machine label.
 Windows slash/case variants count as the same folder.
 An actual directory change moves that agent's row; selecting another tab does not
 rename its siblings' headings. Missing directory data falls back to the native
@@ -1517,14 +1517,16 @@ Keyboard navigation follows
 the displayed groups, including folded members. Remote rows still show their machine, pinned agents stay separate, and
 Priority sorting is unchanged. The sort icon has no hover tooltip; its accessible
 label and sort menu remain available. Group counts are right-aligned in a fixed
-three-digit slot, even when expanded. Collapsed Space and Pinned groups show one
-indicator per distinct non-idle state, left to right: the existing **Needs you !**
-tile, blue pulsing **Working** dot, green **Done** dot. Idle contributes nothing;
-Priority headers remain indicator-free. Live nested sub-agents contribute their
-existing displayed states (child Error means Needs you; child Done means Idle),
-without changing the group count or individual parent folds. Extra 16px status
-slots grow left with the same 4px trailing gap, so counts and chevrons stay aligned
-with neighboring rows and Spaces; long names truncate earlier without wrapping.
+three-digit slot, even when expanded. Collapsed Space and Pinned groups show at
+most **one** indicator, selected by **Needs you > Working > Done**: the existing
+Needs you exclamation tile takes precedence; otherwise any Working member shows
+the blue pulsing bulb, even beside Done agents. With no Working or Needs you,
+at least one Done member shows green, including Done+Idle groups. Idle-only
+groups show nothing, and Priority headers remain indicator-free. Live nested
+sub-agents use their existing displayed states (child Error means Needs you;
+child Done means Idle), without changing counts or individual parent folds.
+The original single 16px status slot, 4px trailing gap, count/chevron columns and
+name width stay unchanged; mixtures never add another bulb or shorten the name.
 Expanded headers and agent-row dots keep their separate rightmost rail
 (shared with the group chevrons), without moving the time text. Spaces' separate
 machine-connection indicator is unchanged. Group chevrons

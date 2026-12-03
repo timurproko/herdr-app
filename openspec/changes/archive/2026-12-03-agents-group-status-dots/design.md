@@ -2,56 +2,42 @@
 
 ## Context
 
-See `proposal.md` for motivation. `src/features/agents/main.js` owns its group-header renderer; it currently reduces `g.members` through `RANK` (`blocked > done > working > idle`) to one `top` value. Its `!open && !byPriority && top !== idle` condition suppresses Priority and Idle summaries. Pinned uses this same header; exact-name Space groups combine machines. Live children are displayed through `tree()` and `kidStatus()`; the current header reduction does not consider them.
-
-Observed geometry in `src/ui/ui.js`: `TRAILING.gap = 4`, `U.icon = 16`, `U.statusSize = 7`, centered count width 24, disclosure target width 24. Group metadata is `flex_none` with the shared 4px gap. Header right padding derives from `trailingInset(U.insetControl, 8)`. An existing single dot is centered in a 16px status slot, not placed directly against the count. The current Working bulb is a native 1100ms ease-in-out opacity loop from 0.25 to 1; Done/Idle are static shared bulbs. Blocked currently uses a compact exclamation tile in the group summary.
-
-Spaces does not call the Agents group-header renderer. `src/features/spaces/main.js` uses `sidebarSectionHeader` for machines, with a connection-ready dot and plus/disclosure controls, not agent-state aggregation. Shared trailing tokens align those controls with Agents; their behavior must not change.
+The person withdrew the multi-indicator design in PR 169 and explicitly requested one bulb. Main's header reduces members through `RANK` (`blocked > done > working > idle`), causing Done to conceal Working. Priority sorting legitimately uses that rank and must not change. The earlier implementation's repeated slots and shortened name width are withdrawn too.
 
 ## Goals / Non-Goals
 
-**Goals:** Make all recognized hidden states visible with bounded presentation work (at most three indicators), preserving trailing axes and the existing motion path.
+**Goal:** A single truthful header indicator with Needs you above Working above Done, retaining main's original geometry and all approved Pinned/remote/nested coverage.
 
-**Non-Goals:** Changing status inference, rank/held-Done semantics, grouping, native selection, count semantics, sub-agent folding, Spaces behavior, shared animation primitives, preferences, services or host binaries. No real terminals, credentials or installed-home deployment are needed.
+**Non-goals:** Multiple indicators, a new layout, changing Priority ordering or held-Done behavior, showing Idle, changing the Needs you tile, native/session operations, new timers or shared UI changes.
 
 ## Decisions
 
-### 1. Separate summary order from priority ranking
+### Separate header precedence from Priority rank
 
-Gather a set of actual member statuses plus existing normalized live descendant statuses. Filter a fixed `blocked, working, done` sequence (Idle contributes nothing) against that set; unknown values add no new state. Do not reuse or reorder `RANK`: priority ordering and hold behavior are independent. Descendants use `kidStatus` as their own rows do, including Error-to-Blocked and Done-to-Idle; parent folds do not erase hidden running states. Counts continue counting the existing top-level group members.
+Collect actual member states and existing normalized live descendant states into a set. Find the first present value in `blocked, working, done`; never use this sequence to sort agent rows. Thus Blocked always selects the existing attention tile; otherwise any Working selects one blue bulb; otherwise at least one Done selects green. Done+Idle remains green, Idle-only and unknown-only groups remain silent. Children keep `kidStatus` normalization: Error becomes Blocked; child Done becomes Idle. Parent folds do not erase hidden running states, and counts retain their original root-member meaning.
 
-Apply the result to collapsed Space/Pinned groups only. Per the approved corrections, keep Priority headers indicator-free and omit Idle entirely, including Idle-only groups. Actual Idle contributes no indicator even if existing priority hold keeps its row in Done. Reject keeping one dominant state because that recreates the reported hidden-running problem; reject one dot per agent because it is unbounded and duplicates information.
+This applies only to collapsed Space/Pinned headers. Keep the existing Priority-header and expanded-header suppression. Exact-name groups combine machines as before, and remote rows retain their existing machine labels.
 
-### 2. Reuse shared bulbs in fixed rails
+### Restore the exact one-slot renderer
 
-Reuse `statusSlot(t, {status}, true)` for each header state: nonshrinking `U.icon`-wide, 20px-high slots, preserving the existing 14px compact exclamation tile for Blocked and shared 7px Working/Done bulbs. Leave `status()`/`statusSlot()` and ordinary agent/sub-agent/rail rows unchanged. Reuse the native Working loop rather than copying animation constants, introducing view timers or overriding host motion policy.
+Render `statusSlot(t, {status: top}, true)` once with the original `agent-group-status-<group>` identity. Remove the multi-slot wrapper and status-qualified slot IDs. This retains the 14px Needs you tile or shared 7px bulb centered in one 16px by 20px nonshrinking rail. The existing metadata row has exactly status/count/chevron, with shared `TRAILING.gap = 4`; count/chevron each remain 24px. Name width, truncation, inset, hover, whole-row activation and 28px height return to main's geometry. No slot growth or additional reservation remains.
 
-### 3. Grow the existing trailing cluster to the left
+Working still delegates through the unchanged shared bulb: native 1100ms ease-in-out opacity 0.25 to 1, without new timers or motion-policy overrides. Spaces uses a separate machine-connection renderer and remains untouched.
 
-Append the ordered status slots before the existing 24px count and 24px passive chevron in the same `flex_none` metadata row using `TRAILING.gap`. Each additional slot consumes `16 + 4 = 20` logical pixels to the left (26 at 130%); the slot-to-slot edge gap stays 4px (5.2 at 130%), matching existing trailing layout. Painted 7px bulbs remain centered in their original 16px rails, so the visual bulb-to-bulb edge gap is 13px at 100%; do not confuse it with the 4px slot gap. Preserve count/chevron end anchoring, right inset, 28px row height and label `flex_1/min_w(0)/truncate`. No variable-width badge, wrapping cluster or absolute positioning.
+### Regressions and native proof
 
-Keep the current status-container identity where useful and give individual state slots stable status-qualified IDs. Avoid changing shared UI exports so strict mock fixtures do not acquire a new unrelated dependency.
+Update `agents-grouping` to cover permutations and repeated states for Working+Done, all Done, Done+Idle, Blocked with Working/Done, Idle-only/unknown, Pinned, remote/merged membership and normalized descendants under parent folds. `agents-dot-column` asserts one indicator only, exact original 16px slot and name width, no wrapper expansion, original count/chevron rails, retained tile styling and native pulse at 100%/130%. `header-trailing-column` retains whole-renderer comparison with Spaces and shared-inset/gap mutation.
 
-### 4. Extend the existing render and native fixtures
+Re-run the same ten affected source entries from `ciTestPlan('win32')` with CI VM flags and isolated home/temp: agent-rename, agents-dot-column, agents-grouping, empty-state, git-tab-typography, header-trailing-column, plugin-ui-contract, sidebar-compact-items, sidebar-options and spaces-worktree-layout. The searched Agents mock/import inventory remains applicable; no new shared exports are introduced.
 
-Production-render-tree coverage belongs in `agents-grouping` (membership, state dedup/order, folds, modes, nested/remote) and `agents-dot-column` (geometry at both zooms, zero/one/many dots, long labels, digit transitions, unchanged single-dot and compact paths). Add shared-token mutation assertions so a hardcoded 4px implementation cannot pass. Compare complete Agents and Spaces trailing axes through `header-trailing-column`, retaining its panel-gutter compensation.
-
-Fixtures referencing Agents found during planning: `tests/agents-grouping.test.mjs`, `agents-dot-column`, `agent-rename`, `empty-state`, `git-tab-typography`, `header-trailing-column`, `plugin-ui-contract`, `sidebar-compact-items`, `sidebar-options`, and `tests/regression/test.mjs`. The grouping fixture partially mocks `ui.js`; check all these loaders before finalizing runtime edits, updating only necessary mocks without weakening assertions.
-
-Select the applicable source/packaged entries from `ciTestPlan('win32')` rather than running the full suite. Planned slice: agents-grouping, agents-dot-column, agent-rename, empty-state, git-tab-typography, header-trailing-column, plugin-ui-contract, sidebar-compact-items, sidebar-options, spaces-worktree-layout, plus the mapped packaged regression entry if its Agents contract is affected. Execute using CI's VM flag, correct packaged/source cwd, rebuild before packaged tests, disposable home/temp isolation and `.artifacts/` prelude. No shared `ui.js` change is intended; if needed, re-evaluate its direct consumer/mock inventory before expanding scope.
-
-Adapt the existing opt-in `tests/features/agents-dot-native.mjs` rather than trusting its current proof: it hardcodes 130%, uses in-checkout output and seeds the retired fold set instead of current `groupFolds`. Add verified executable selection, explicit output/zoom/baseline controls, proper group folds, native measurements and finally-based isolated App/Core shutdown consistent with the newer sidebar native runners. Use production Spaces and Agents side by side or stacked, synthetic local/pc2 topology, no live terminal/workers. Baseline/current use the same synthetic snapshots and fixture logic.
-
-Capture before/after at 100% and 130% for Working+Done, repeated single status, Blocked+Working+Done, ignored Idle, long names, Pinned, Priority, remote merged members and nested children, with expanded/no-summary neighbors and 1/10/100 count columns. Record native count/chevron/status-slot bounds and pulse samples; inspect actual pictures for clipping and earlier name truncation. Preserve host reduced-motion handling through the unchanged shared bulb path and test animation delegation; do not claim a native OS reduced-motion observation unless actually exercised. All pictures, disposable homes, logs and receipts go in `C:/Users/tprokopiev/.crew/tasks/agents-group-status-dots`, outside the checkout. Stop every started App/Core/server before reporting.
+Update `tests/features/agents-dot-native.mjs` so baseline and current render the same snapshots and both assert the original one-slot geometry. Add explicit all-Done and Done+Idle groups and a nested Working phase. Capture before/after at 100%/130% for Working+Done (green before, one pulsing blue bulb after), all Done, Needs you cases, Idle-only, long names, Pinned, remote/merged members, nested children and expanded neighbors. Observe native slot/count/chevron bounds and screenshots; compare long-name width with main's layout. Retain all pictures, pixel samples, logs and receipts in the crew task folder outside the checkout. Verify App/Core shutdown for every run. Do not claim an OS reduced-motion-setting test unless actually exercised.
 
 ## Risks / Trade-offs
 
-- Three indicators shorten long labels by up to 40 additional logical pixels relative to one indicator → fixed metadata rails and truncation tests at narrow widths; never shrink or wrap the count/chevron.
-- Idle/Priority suppression and Blocked's tile must not regress → use the unchanged compact status-slot renderer and explicit preservation fixtures, as approved.
-- Descendant status inclusion must not double-count separately listed children or conflate remote addresses → set deduplication and exact-address existing tree/normalization, with nested/remote fixtures.
-- Synthetic render trees cannot prove native placement or pulse visibility → paired disposable-host screenshots and native bounds at both zooms after approval.
-- Legacy native fixture has stale isolation/folding assumptions → repair the proof setup, never production preferences or real sessions.
+- Reusing `RANK` would move Done back above Working or change Priority sorting → a separate header-only priority sequence and state-order permutations.
+- Remaining multi-slot nodes could steal name width even with one visible bulb → exact child-count, 16px slot and equal-name-width assertions plus before/after native bounds.
+- Existing archived acceptance still describes the withdrawn design → leave its digests bot-owned, validate re-finalization through the trusted read-only path and let delivery regenerate acceptance/canonical specs after the single publication push.
 
 ## Migration Plan
 
-No stored format or preferences change. Deliver canonical source and its tests/docs through normal customization packaging after approval. Rollback restores the prior customization revision; existing group and sub-agent disclosure choices remain readable. The coordinator approved implementation with Idle/Priority suppression and the existing Needs you tile preserved.
+No preference or data migration. Publish the correction on top of the existing finalization commit, not by reverting it. The delivery bot re-finalizes the updated archive and regenerates canonical specs/acceptance. Keep the earlier multi-indicator proof as superseded history; the new report points only to current single-indicator proof. Never merge as part of this task.

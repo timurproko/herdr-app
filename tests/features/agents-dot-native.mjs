@@ -40,6 +40,8 @@ const groups=[
  {name:'Merged local and pc2',states:['working','done'],count:2,remote:true},
  {name:'Nested on pc2',states:['idle','done'],count:2,nested:true},
  {name:'Expanded neighbor',states:['working','done'],count:2,expanded:true},
+ {name:'All Done',states:['done'],count:10},
+ {name:'Done and Idle',states:['done','idle'],count:2},
 ];
 const fixture=`export const groups=${JSON.stringify(groups)};export let mode='grouped';export const setMode=m=>mode=m;
 export const all=groups.flatMap((g,index)=>Array.from({length:g.count},(_,i)=>({address:(g.nested||g.remote&&i===1?'pc2/':'')+'fixture-'+index+'-'+i,space:'g'+index,space_name:g.name,pane:'p'+index+'-'+i,title:g.name==='xrbuild'?(i?'Host launch lock':'Native first run'):'Synthetic agent '+i,program:{key:'a1',name:'A1'},status:g.states[i%g.states.length],pinned:!!g.pinned,seq:index*1000+i})));
@@ -51,7 +53,7 @@ for(const mod of ['custom-agents','custom-spaces']){
 }
 put('mods/custom-agents/host.js',`export * from './native-host.js';import {all,groupSpaces,children,mode} from './fixture.js';export const agents=()=>all;export const spaces=groupSpaces;export const terminals=()=>children;export const panes=()=>[];export const focused=()=>null;export const props=()=>({});export const layout=()=>({id:'sidebar',size:{px:${width}}});export const shared=k=>k==='agents.sort'?mode:null;export const setShared=()=>{};export const setAgentOrder=()=>{};export const exec=()=>{throw Error('No live IO');};export const hc=exec;export const run=exec;`);
 fs.renameSync(path.join(home,'mods/custom-agents/main.js'),path.join(home,'mods/custom-agents/agents-production.js'));
-put('mods/custom-agents/main.js',`import Agents from './agents-production.js';import {all,groups,setMode} from './fixture.js';import {readTextFile,setShared} from './native-host.js';export default class Fixture extends Agents{init(p,cx){super.init(p,cx);this.groupFolds.setAll(true);this.groupFolds.delete('sp-Expanded neighbor');for(const a of all)this.changed[a.address]={s:a.status,at:Date.now()-19*60000};cx.timer.every(100,cx=>cx.spawn(async view=>{const mode=await readTextFile(${JSON.stringify(control)});if(this.mode===mode)return;this.mode=mode;setMode(mode);view.notify();setShared('fixture.mode',mode);}));}}`);
+put('mods/custom-agents/main.js',`import Agents from './agents-production.js';import {all,groups,children,setMode} from './fixture.js';import {readTextFile,setShared} from './native-host.js';export default class Fixture extends Agents{init(p,cx){super.init(p,cx);this.groupFolds.setAll(true);this.groupFolds.delete('sp-Expanded neighbor');for(const a of all)this.changed[a.address]={s:a.status,at:Date.now()-19*60000};cx.timer.every(100,cx=>cx.spawn(async view=>{const mode=await readTextFile(${JSON.stringify(control)});if(this.mode===mode)return;this.mode=mode;setMode(mode==='nested-working'?'grouped':mode);if(mode==='nested-working')children.find(k=>k.address==='pc2/live-grandchild').status='done';view.notify();setShared('fixture.mode',mode);}));}}`);
 // Spaces has its own machine-ready dot and separate disclosures; render it unchanged.
 put('mods/custom-spaces/host.js',`export * from './native-host.js';export const spaces=()=>[{id:'parent',name:'Coordinator',named:true,machine:null,active:true},{id:'child',name:'Project child',named:true,machine:null},{id:'remote',name:'Remote project',named:true,machine:'pc2'}];export const panes=()=>[];export const machines=()=>[{name:null,layout:'ready'},{name:'pc2',layout:'ready'}];export const shared=()=>null;export const layout=()=>({id:'sidebar',size:{px:${width}}});export const exec=()=>{throw Error('No live IO');};export const hc=exec;export const run=exec;`);
 fs.renameSync(path.join(home,'mods/custom-spaces/plugins.js'),path.join(home,'mods/custom-spaces/native-plugins.js'));
@@ -65,7 +67,7 @@ for(const [mod,file]of [['custom-agents','agents-production.js'],['custom-agents
  fs.writeFileSync(full,text);
 }
 put('mods/custom-group-note/mod.json',{place:'none'});
-put('mods/custom-group-note/main.js',`import {View,div} from 'gpui-kit';export default class Note extends View{render(){return div().size_full().p(24).text_size(16).child('Collapsed Agents status summaries · ${baseline?'before':'after'} · ${zoom*100}% · synthetic local / pc2 agents, no terminals');}}`);
+put('mods/custom-group-note/main.js',`import {View,div} from 'gpui-kit';export default class Note extends View{render(){return div().size_full().p(24).text_size(16).child('Single-indicator Agents precedence · ${baseline?'before':'after'} · ${zoom*100}% · synthetic local / pc2 agents, no terminals');}}`);
 const pointer=path.join(root,'bounds.ps1');
 fs.writeFileSync(pointer,`param([int]$AppPid,[double]$Zoom,[int]$Resize)
 Add-Type @'
@@ -88,17 +90,18 @@ try{
  const count=center(bounds('agent-count-sp-xrbuild')),chevron=center(bounds('agent-group-fold-sp-xrbuild'));
  for(const g of groups){const id=g.pinned?'pinned':'sp-'+g.name;near(center(bounds('agent-count-'+id)),count,'Counts align across zero/one/many indicators');near(center(bounds('agent-group-fold-'+id)),chevron,'Chevrons align across groups');}
  near(center(bounds('machine-add-local')),count,'Spaces machine plus aligns with count');near(center(bounds('machine-fold-local')),chevron,'Spaces disclosure aligns with Agents');
- if(!baseline){
-  for(const name of ['Three states',groups[4].name,'Nested on pc2']){
-   const id='sp-'+name,rails=['blocked','working','done'].map(s=>bounds('agent-group-status-'+id+'-'+s));
-   for(const rail of rails)near(rail.width,16*zoom,'Existing status slot width');
-   for(let i=1;i<rails.length;i++)near(rails[i].x-rails[i-1].x-rails[i-1].width,4*zoom,'Same native 4px trailing gap');
-   near(center(rails[2]),center(bounds('agent-group-status-sp-Single Done-done')),'Extra indicators grow left');
-  }
-  assert.ok(!receipt.bounds['agent-group-status-sp-Idle only']);assert.ok(!receipt.bounds['agent-group-status-sp-Expanded neighbor']);
+ // Exactly the original single slot, for every mixture and on the baseline too.
+ for(const g of groups.filter(g=>!g.expanded&&g.name!=='Idle only')){
+  const id=g.pinned?'pinned':'sp-'+g.name,slot=bounds('agent-group-status-'+id);
+  near(slot.width,16*zoom,'One original status slot, never multiple slots');
+  near(center(slot),center(bounds('agent-group-status-sp-Single Done')),'Mixtures keep single-state column');
+  near(bounds('agent-count-'+id).x-slot.x-slot.width,4*zoom,'Original 4px status-to-count gap');
  }
+ assert.ok(!receipt.bounds['agent-group-status-sp-Idle only']);assert.ok(!receipt.bounds['agent-group-status-sp-Expanded neighbor']);
  // Phase-separated native pixels retain the shared blue pulse; no JS frame loop.
  await sleep(180);capture('pulse-1');await sleep(350);capture('pulse-2');
+ fs.writeFileSync(control,'nested-working');for(let n=0;n<100&&snapshot()['fixture.mode']!=='nested-working';n++)await sleep(100);
+ assert.equal(snapshot()['fixture.mode'],'nested-working');await sleep(300);capture('nested-working');
  fs.writeFileSync(control,'priority');for(let n=0;n<100&&snapshot()['fixture.mode']!=='priority';n++)await sleep(100);
  assert.equal(snapshot()['fixture.mode'],'priority');await sleep(300);capture('priority');
  receipt.status=JSON.parse(app(['status']));assert.deepEqual(receipt.status.errors,[]);

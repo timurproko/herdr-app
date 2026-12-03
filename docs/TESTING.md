@@ -3201,18 +3201,20 @@ Drag-scroll spans contain only shown space rows, excluding added plus/loading ro
 connected-space actions and folded-machine feedback coverage. These are targeted
 synthetic tests, not live space creation.
 
-## Distinct collapsed Agents group states
+## Single collapsed Agents group status precedence
 
-`agents-grouping`, `agents-dot-column` and `header-trailing-column` exercise the
-production header with repeated Working/Done and three-state mixtures, ignored
-Idle/unknown states, Pinned, remote/merged membership and normalized live nested
-children regardless of parent folds. The retained Needs you exclamation tile
-precedes shared Working/Done bulbs. Priority and expanded headers stay without
-indicators. Fixed 16px state slots reuse the trailing 4px gap and grow left;
-count/chevron axes stay aligned with Spaces even under shared inset/gap mutation.
-Long-name/narrow-width, 1/10/100 count and 100%/130% geometry cases reject overlap,
-wrapping or shifted columns. Working's exact native 1100ms opacity loop matches
-the agent row; no dot timers or shared animation/motion-policy changes are added.
+The earlier multi-indicator approach in PR 169 was withdrawn at the person's
+request. A collapsed Space/Pinned group keeps exactly one indicator with
+**Needs you > Working > Done** precedence. Working beats Done, but the existing
+Needs you tile still wins over both. All Done and Done+Idle remain green;
+Idle-only stays empty. Priority and expanded headers remain indicator-free.
+`agents-grouping`, `agents-dot-column` and `header-trailing-column` exercise
+permutations, repeated states, unknown/Idle, Pinned, remote/merged membership and
+normalized live descendants under parent folds. The original single 16px slot,
+4px gap, count/chevron axes and name width remain unchanged even under shared
+inset/gap mutation at 100%/130%, long/narrow names and 1/10/100 counts. The tests
+reject multi-slot wrappers or a second bulb. Working uses the exact shared native
+1100ms opacity loop; no new timers or motion-policy changes are introduced.
 
 ## Agents group dot columns
 
@@ -3248,18 +3250,21 @@ Repeat with `--zoom 1.3` and with `--baseline 4b5082819f9ca7b613efed4a422dac57f1
 for the old one-indicator renderer. Current GroupDisclosure seeding folds the actual
 production groups. Production Spaces remains above Agents, with synthetic local/pc2
 membership, Pinned, Working+Done, repeated single states, three states, ignored Idle,
-long names, live normalized nested children and expanded neighbors. No real terminals,
+long names, explicit All Done and Done+Idle groups, live normalized nested children
+and expanded neighbors. A separate nested-working phase acknowledges the blocked
+child, exposing its remaining live Working descendant as a single blue header bulb. No real terminals,
 credentials, live SSH or installed-home preferences are used.
 
 The four paired runs passed at 100%/130%. Native observed count/chevron centres remain
 220/248 at 100% and 286.5/322.5 at 130% (host raster rounding), matching Spaces' plus and
-disclosure columns. Extra 16px slots extend left with 4px gaps (20.8px/5.2px before
-raster rounding at 130%). Pictures show earlier single-line name truncation without
-wrapping or overlap. Pixel comparisons of Single Done, Single Needs you, Idle-only,
-expanded headers, Spaces machine rows and its child count have zero changed pixels
-at both zooms. Three screenshot samples of the added Working dot vary in blue
-intensity at both zooms, observing the native pulse; deterministic tests assert its
-unchanged 1100ms loop. The OS reduced-motion setting was not toggled: delegation to
+disclosure columns. Both baseline and current keep one 16px status slot and 4px gap (raster-rounded
+21px/5px at 130%). Working+Done changes from one green bulb to one pulsing blue
+bulb. Pixel comparisons of All Done, Done+Idle, single Done, Needs you-only and
+Needs you mixtures, Idle-only, the long-name row, expanded headers, Spaces machine
+rows and its child count have zero changed pixels at both zooms. In particular,
+the original name width/truncation is restored; nothing grows left. Three Working
+blue-channel samples vary 243/93/202 at 100% and 91/238/119 at 130%, observing the
+native pulse; deterministic tests assert its unchanged 1100ms loop. The OS reduced-motion setting was not toggled: delegation to
 the unchanged shared bulb/motion path is covered, not a separate native accessibility
 acceptance claim. Screenshots, native bounds, hashes, pulse samples and App/Core
 shutdown receipts stay outside the checkout; every disposable process was stopped.
