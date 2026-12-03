@@ -72,6 +72,7 @@ class BrowserService {
     if (socket.tab && socket.tab.pane !== args.pane) throw Error('Connection already owns a page');
     let tab = this.tabs.get(args.pane);
     if (tab) {
+      this.clearCursor(tab);
       if (tab.socket && tab.socket !== socket) { tab.socket.tab = null; tab.socket.close(1000); }
       tab.socket = socket; socket.tab = tab;
       return {ready:true,url:tab.url,frame:tab.frame ?? null};
@@ -120,7 +121,7 @@ class BrowserService {
     if (op === 'resize') {
       if (![args.width,args.height].every(x=>Number.isInteger(x)&&x>=1&&x<=4096)) throw Error('Invalid viewport');
       if(args.generation!==undefined&&(!Number.isSafeInteger(args.generation)||args.generation<1))throw Error('Invalid viewport generation');
-      tab.resizing=true;tab.latest=null;
+      tab.resizing=true;tab.latest=null;this.clearCursor(tab);
       try {
         const plan=capturePlan(args,this.options.displayScale??1);if(FRAME_FORMAT==='png')plan.format='png';
         await this.cdp.send('Page.stopScreencast',{},tab.session);
@@ -139,12 +140,10 @@ class BrowserService {
       // Chromium's root RenderWidget hit testing routes into OOPIFs. Dispatching
       // again to every child would duplicate clicks; native cross-site proof covers this.
       await this.cdp.send('Input.dispatchMouseEvent',p,tab.session);
-      if(p.type==='mouseMoved'&&Date.now()-(tab.cursorAt??0)>=200){
-        tab.cursorAt=Date.now();
-        const expression=`(()=>{const e=document.elementFromPoint(${p.x},${p.y});return e?getComputedStyle(e).cursor:'default'})()`;
-        const result=await this.cdp.send('Runtime.evaluate',{expression,returnByValue:true},tab.session);
-        const cursor=result.result?.value;
-        return {cursor:['pointer','text','crosshair','not-allowed','grab','grabbing','default','auto'].includes(cursor)?cursor:'default'};
+      if(p.type==='mouseMoved'){
+        tab.cursorDemand={x:p.x,y:p.y,session:tab.session,socket:tab.socket,generation:tab.viewport?.generation,epoch:tab.cursorEpoch};
+        if(!tab.cursorFlight&&Date.now()-(tab.cursorAt??0)>=200)return this.flushCursor(tab);
+        this.scheduleCursor(tab);
       }
       return {};
     }
@@ -202,7 +201,7 @@ class BrowserService {
       this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{});
       if(!tab.resizing&&(!tab.viewport||(p.metadata?.deviceWidth===tab.viewport.width&&p.metadata?.deviceHeight===tab.viewport.height))&&tab.lastData!==p.data){tab.latest={...p,receivedAt:Date.now(),viewport:tab.viewport?{...tab.viewport}:null};this.publishFrame(tab);}
     } else if (msg.method==='Page.frameNavigated' && !p.frame?.parentId || msg.method==='Page.navigatedWithinDocument') {
-      tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
+      this.clearCursor(tab);tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
     } else if (msg.method==='Inspector.detached') this.release(tab).catch(()=>{});
   }
   publishFrame(tab) {
@@ -221,9 +220,28 @@ class BrowserService {
       finally {tab.writing=null;if(!tab.resizing&&!tab.waiting&&tab.latest)this.publishFrame(tab);}
     })();
   }
+  clearCursor(tab) {
+    clearTimeout(tab.cursorTimer);tab.cursorTimer=null;tab.cursorDemand=null;tab.cursorAt=0;tab.cursorEpoch=(tab.cursorEpoch??0)+1;
+  }
+  scheduleCursor(tab) {
+    if(tab.closed||tab.resizing||tab.cursorTimer||tab.cursorFlight||!tab.cursorDemand)return;
+    tab.cursorTimer=setTimeout(()=>{tab.cursorTimer=null;this.flushCursor(tab,true).catch(()=>{});},Math.max(0,200-(Date.now()-(tab.cursorAt??0))));
+    tab.cursorTimer.unref?.();
+  }
+  async flushCursor(tab,push=false) {
+    if(tab.closed||tab.resizing||tab.cursorFlight||!tab.cursorDemand)return {};
+    const demand=tab.cursorDemand;tab.cursorDemand=null;tab.cursorFlight=true;tab.cursorAt=Date.now();
+    try {
+      const expression=`(()=>{const e=document.elementFromPoint(${demand.x},${demand.y});return e?getComputedStyle(e).cursor:'default'})()`;
+      const result=await this.cdp.send('Runtime.evaluate',{expression,returnByValue:true},demand.session);
+      if(tab.closed||tab.resizing||tab.cursorDemand||tab.session!==demand.session||tab.socket!==demand.socket||tab.viewport?.generation!==demand.generation||tab.cursorEpoch!==demand.epoch)return {};
+      const value=result.result?.value,cursor=['pointer','text','crosshair','not-allowed','grab','grabbing','default','auto'].includes(value)?value:'default';
+      const update={cursor,generation:demand.generation};if(push)this.emit(tab,{event:'cursor',...update});return update;
+    } finally {tab.cursorFlight=false;this.scheduleCursor(tab);}
+  }
   emit(tab,msg) { if (!tab.closed && tab.socket?.readyState===1) tab.socket.send(JSON.stringify(msg)); }
   async release(tab) {
-    if (tab.closed) return; tab.closed=true; this.tabs.delete(tab.pane);
+    if (tab.closed) return; tab.closed=true;this.clearCursor(tab); this.tabs.delete(tab.pane);
     if (tab.socket) { tab.socket.tab=null; if(tab.socket.readyState===1)tab.socket.send(JSON.stringify({event:'retired'})); }
     await tab.writing;
     if (tab.target && !this.stopping) await this.cdp.send('Target.closeTarget',{targetId:tab.target}).catch(()=>{});

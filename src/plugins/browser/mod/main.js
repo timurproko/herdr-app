@@ -72,11 +72,13 @@ export default class Browser extends View {
       } finally {this.starting=false;cx.notify();}
     });
   }
-  send(op,args={}) {
+  send(op,args={},releaseSlot=null) {
     // The single coalesced frame-ack flight owns a reserved slot beyond input's bound.
     // Ack bypasses input FIFO; the authenticated service has a matching one-flight
     // control lane. Slow input cannot hold frame publication hostage.
-    if(this.queued>=32&&op!=='frameAck')return Promise.reject(Error('Browser is busy'));
+    const release=releaseSlot&&op==='mouse'&&args.type==='mouseReleased';
+    if((release&&(releaseSlot!==this.pressReleaseToken||releaseSlot.used||(this.releaseQueued??0)>=32))||(!release&&this.queued>=32&&op!=='frameAck'))return Promise.reject(Error('Browser is busy'));
+    if(release){releaseSlot.used=true;this.releaseQueued=(this.releaseQueued??0)+1;}
     this.queued++;
     const gen=this.gen;
     const dispatch=async()=>{
@@ -88,7 +90,7 @@ export default class Browser extends View {
         ws.write(JSON.stringify({id,op,args})).catch(()=>{const p=this.pending.get(id);if(p){p.timer.cancel();this.pending.delete(id);reject(Error('Browser disconnected'));}});
       });
     };
-    const job=op==='frameAck'?dispatch():this.queue.catch(()=>{}).then(dispatch),settled=job.finally(()=>this.queued--);
+    const job=op==='frameAck'?dispatch():this.queue.catch(()=>{}).then(dispatch),settled=job.finally(()=>{this.queued--;if(release)this.releaseQueued--;});
     if(op!=='frameAck')this.queue=settled;settled.catch(()=>{});return job;
   }
   action(op,args={},cx=this.cx) {
@@ -104,6 +106,7 @@ export default class Browser extends View {
         else if(message.event==='url'){this.setUrl(message.url);this.history(cx);cx.notify();}
         else if(message.event==='retired'){this.state='gone';break;}
         else if(message.event==='targets'){this.iframeCount=message.iframes;}
+        else if(message.event==='cursor')this.updateCursor(message);
         else if(message.event==='notice'){this.frameNotice=message.text;cx.notify();}
       }
     } catch { if(this.current(gen)){this.state='gone';this.error='The browser closed. Submit an address to reopen.';} }
@@ -111,7 +114,7 @@ export default class Browser extends View {
   }
   async disconnect() {
     const ws=this.ws;this.ws=null;
-    this.moveDemand=null;this.pressed=null;
+    this.moveDemand=null;this.pressed=null;this.pressReleaseToken=null;this.pointerInside=false;
     this.frameAck=null;this.ackRetry?.cancel();this.ackRetry=null;
     for(const p of this.pending.values()){p.timer.cancel();p.reject(Error('Browser disconnected'));}this.pending.clear();
     if(ws)await ws.close().catch(()=>{});
@@ -156,6 +159,9 @@ export default class Browser extends View {
     const size=this.size();if(!size||!this.ws)return;
     const width=Math.max(1,Math.min(4096,Math.round(size.width))),height=Math.max(1,Math.min(4096,Math.round(size.height)));
     const key=`${this.gen}:${width}:${height}:${this.display.zoom}:${this.display.quality}`;if(key===this.sized)return;this.sized=key;
+    // Finish the accepted gesture in FIFO order before changing its geometry.
+    if(this.pressed)await this.release(this.pressed,{});else if(this.releaseFlight)await this.releaseFlight;
+    if(key!==this.sized||!this.current())return;
     const generation=(this.viewportGeneration??0)+1;this.viewportGeneration=generation;
     try{this.capture=await this.send('resize',{width,height,generation,zoom:this.display.zoom,quality:this.display.quality});}catch{this.sized=null;}
   }
@@ -182,18 +188,22 @@ export default class Browser extends View {
     else if(['home','end'].includes(e.key)){cx.stop_propagation();this.options.at=e.key==='home'?0:rows.length-1;this.options.keyboard=true;cx.notify();}
     else o.onKeyDown(e,cx);
   }
+  inputReady() {return this.state==='ready'&&!(this.viewportGeneration>0&&this.frame?.viewport?.generation!==this.viewportGeneration);}
+  updateCursor(result) {
+    if(result?.cursor&&(result.generation===undefined||result.generation===this.viewportGeneration)&&this.cursor!==result.cursor){this.cursor=result.cursor;this.cx.notify();}
+  }
   mouse(type,e,extra={}) {
-    const at=toPage(e.local_position,this.box());
-    if(!at||this.state!=='ready'||(this.viewportGeneration>0 && this.frame?.viewport?.generation!==this.viewportGeneration))return Promise.resolve();
+    const outside=type==='mouseMoved'&&e.offContent,at=outside?{x:-1,y:-1}:toPage(e.local_position,this.box());
+    if(!at||this.state!=='ready'||(!outside&&!this.inputReady()))return Promise.resolve();
     const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0);
-    return this.send('mouse',{type,...at,modifiers,...extra}).then(result=>{
-      if(result?.cursor&&this.cursor!==result.cursor){this.cursor=result.cursor;this.cx.notify();}
-    }).catch(()=>{});
+    return this.send('mouse',{type,...at,modifiers,...extra}).then(result=>this.updateCursor(result)).catch(()=>{});
   }
   move(e) {
     if(this.pressed&&e.pressed_button===null)this.release(this.pressed,e);
-    if(!toPage(e.local_position,this.box()))return;
-    this.moveDemand={event:{local_position:{...e.local_position},modifiers:{...e.modifiers},bounds:e.bounds},button:this.pressed};
+    const inside=Boolean(toPage(e.local_position,this.box()));
+    if(!inside&&!this.pointerInside)return;
+    this.pointerInside=inside;
+    this.moveDemand={event:{local_position:{...e.local_position},offContent:!inside,modifiers:{...e.modifiers},bounds:e.bounds},button:this.pressed};
     this.flushMove();
   }
   flushMove() {
@@ -202,16 +212,21 @@ export default class Browser extends View {
     this.mouse('mouseMoved',move.event,move.button?{button:move.button,buttons:move.button==='left'?1:2}:{button:'none',buttons:0}).finally(()=>{this.moving=false;this.flushMove();});
   }
   press(button,e) {
-    if(!toPage(e.local_position,this.box()))return;
-    this.moveDemand=null;this.handle.focus();this.pressed=button;this.pressCount=e.click_count||1;
+    if(!this.inputReady()||this.pressed||this.queued>=32||!toPage(e.local_position,this.box()))return;
+    this.moveDemand=null;this.handle.focus();this.pressed=button;this.pressReleaseToken={used:false};this.pressCount=e.click_count||1;
     this.mouse('mousePressed',e,{button,buttons:button==='left'?1:2,clickCount:this.pressCount});
   }
   release(button,e) {
-    if(this.pressed!==button)return;
-    this.pressed=null;this.moveDemand=null;
-    const at=toPage(e.local_position,this.box());
-    if(at)this.mouse('mouseReleased',e,{button,buttons:0,clickCount:this.pressCount||1});
-    else if(this.current()&&this.state==='ready')this.action('mouse',{type:'mouseReleased',x:-1,y:-1,button,buttons:0,clickCount:this.pressCount||1});
+    if(this.pressed!==button)return this.releaseFlight??Promise.resolve();
+    this.moveDemand=null;
+    const at=this.inputReady()?toPage(e.local_position,this.box()):null;
+    // One single-use reservation per admitted gesture, still in input FIFO: never overtake its press,
+    // reject it at saturation, or remap it through a replacement viewport.
+    const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0);
+    const job=this.send('mouse',{type:'mouseReleased',...(at??{x:-1,y:-1}),button,buttons:0,clickCount:this.pressCount||1,modifiers},this.pressReleaseToken);
+    this.pressed=null;
+    const flight=job.catch(()=>{if(this.current()){this.error='Pointer release did not finish. Reopen this Browser tab to reset input.';this.cx.notify();}}).finally(()=>{if(this.releaseFlight===flight)this.releaseFlight=null;});
+    this.releaseFlight=flight;return flight;
   }
   key(e,cx) {
     const k=keyToCdp(e,this.mac);if(!k||this.state!=='ready')return;cx.stop_propagation();

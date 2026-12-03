@@ -53,6 +53,20 @@ Browser SHALL forward unpressed pointer movement for page hover, tooltips, menus
 - **THEN** one exact-frame acknowledgement can progress independently without admitting parallel input or losing ownership checks
 - **AND** resize may cancel a paced pending frame safely, and rejected messages cannot unlock a lane owned by another request
 
+#### Scenario: Accepted press reaches release under saturation
+- **WHEN** an accepted press is awaiting its response and the ordinary input queue fills before mouse-up
+- **THEN** a bounded single-use release reservation admits exactly one matching up in FIFO order after its down
+- **AND** rapid successive gestures retain separate reservations without replaying uncertain actions
+
+#### Scenario: Resize before replacement frame
+- **WHEN** a viewport resize begins during an accepted press and mouse-up occurs before the replacement frame arrives
+- **THEN** off-content release cleanup completes before the viewport generation advances, with no stuck button or outside click
+
+#### Scenario: Leave hover and stop on a new cursor
+- **WHEN** the pointer leaves a hovered page for Browser chrome, or stops on a new cursor target within the cursor-query throttle
+- **THEN** one latest off-content move clears hover without outside-click admission, and one trailing query delivers the final cursor
+- **AND** cursor work from retired tabs, replaced sockets/sessions, navigation epochs or older viewport generations cannot update the view
+
 #### Scenario: Cross-origin iframe checkbox
 - **WHEN** native clicks target a local cross-origin iframe checkbox, including an independently verified out-of-process iframe, at supported scales and page zooms
 - **THEN** the intended checkbox toggles once with correct received coordinates, focus and down/up pairing

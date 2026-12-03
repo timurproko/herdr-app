@@ -40,6 +40,14 @@ GetPixel trials are not performance evidence. See `docs/BROWSER.md` for results.
 `tests/browser-profile.test.mjs` cover unwatched ownership-safe frame storage,
 aged protected fallbacks, retained image entities, bounded authenticated priority
 ACK through held input, paced-resize cancellation, and aligned finite profiling.
+`tests/browser-input-cleanup.test.mjs` and `tests/browser-cursor.test.mjs` cover
+accepted down/up at saturation, release before viewport replacement, hover leave,
+latest trailing cursor queries and stale resize/retirement rejection. Opt-in
+`node --experimental-vm-modules tests/features/browser-input-native.mjs --run
+--output <outside-checkout>` repeats saturated and old-frame resize pairing in a
+real disposable Chromium profile, asserting one down/up and no stuck drag. The
+130% polish runner additionally observes hover leaving into chrome and a final
+text cursor.
 
 ## Palette and sidebar picker backdrop and repeat triggers
 

@@ -170,7 +170,7 @@ Read-only source provenance: App `v0.1.18` [watch filtering](https://github.com/
 ## Input/backpressure regression coverage
 
 Unpressed movement keeps one latest pending position behind the active move,
-including the final hover destination. Pointer/cursor checks are bounded to 5 Hz;
+including the final hover destination. Leaving the page coalesces one off-content move to clear CSS hover without accepting outside clicks. Pointer/cursor checks are bounded to 5 Hz with one latest trailing query;
 standard pointer/text/crosshair/grab cursor feedback follows the page. Presses
 focus the owned page; button masks and double-click counts survive release,
 including a release elsewhere in the window or focus loss. The same geometry
@@ -183,12 +183,20 @@ No fingerprint/user-agent spoofing or automation hiding is added. Honest options
 are an external browser or a separately evaluated headed/off-screen browser mode;
 headed operation is not implemented here.
 
+Every admitted press has a single-use release reservation. Releases stay in the
+input FIFO behind their press even at saturation; rapid successive gestures keep
+separate reservations. Ordinary input admission remains capped at 32, with bounded
+cleanup/ACK headroom. Resize waits for an off-content release before advancing
+viewport generation, so an old displayed frame cannot lose the button pair.
+Uncertain actions are never retried. Trailing cursor updates are guarded by tab,
+session, socket, navigation epoch and viewport generation, and cancelled on resize
+or retirement.
 
 Frame acknowledgements have one reserved, coalesced slot beyond the 32-operation input bound. A rejected or timed-out acknowledgement is retained and safely retried for its exact frame and live connection/generation; user navigation/input actions are never automatically replayed. Disconnect cancels the acknowledgement retry. This prevents a saturated input queue from permanently stopping frame publication.
 
 Cut requires nonempty copied text and successful native clipboard handling first. Its narrow worker operation rechecks the currently selected text and removes only a matching nonempty range in one browser task; it never sends an unconditional Delete key. A collapsed/changed selection or failed clipboard write leaves the page unchanged.
 
-`tests/browser-review.test.mjs` couples the real packaged view and service to cover saturation, failed-ack recovery, continued publications, stale/duplicate acknowledgements, disconnect and Ctrl/Cmd+X guards. The opt-in `tests/features/browser-review-native.mjs --run --output <outside>` additionally proved in Edge 158.0.4370.45 that caret-only Cut keeps `abcd`, selecting `bc` produces `ad` and copies `bc`, and clipboard failure or a selection collapsed after copying leaves `abcd`. Its Herdr clipboard sink is in memory; this is real browser/CDP editing proof, not a new GPUI/OS-clipboard or macOS proof. The measured FPS table above predates this review-fix delta; the zero interval and normal publication mechanism are unchanged, and throughput was not re-benchmarked for these fixes.
+`tests/browser-review.test.mjs` couples the real packaged view and service to cover saturation, failed-ack recovery, continued publications, stale/duplicate acknowledgements, disconnect and Ctrl/Cmd+X guards. The opt-in `tests/features/browser-review-native.mjs --run --output <outside>` additionally proved in Edge 158.0.4370.45 that caret-only Cut keeps `abcd`, selecting `bc` produces `ad` and copies `bc`, and clipboard failure or a selection collapsed after copying leaves `abcd`. Its Herdr clipboard sink is in memory; this is real browser/CDP editing proof, not a new GPUI/OS-clipboard or macOS proof. The all-Quality FPS table above predates the final pairing/cursor review corrections; the selected 50 ms interval is unchanged. The post-review 130% native grid/hover proof observed ~16.3 forward animation updates/s, zero animation/menu blanks and 1/150 native tab-return blanks. It additionally verified page hover leaving into the toolbar, a final text cursor and the OOPIF checkbox. `browser-input-cleanup.test.mjs` and `browser-cursor.test.mjs` cover saturation, resize, leave and trailing-query races; opt-in `tests/features/browser-input-native.mjs` confirms actual Edge down/up pairing and no stuck drag under saturation and old-frame resize.
 
 ## Limits
 

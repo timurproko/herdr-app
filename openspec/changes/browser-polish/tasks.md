@@ -21,6 +21,9 @@
 - [x] 3.2 Prove local cross-origin iframe checkbox clicks and actual out-of-process target identity, retire stale routes if child routing is necessary; retain native receipts and document honest site limits.
 - [x] 3.3 Preserve exact-frame acknowledgement retries and progress under move/input storms, run service/view/review tests, document results and push.
 
+- [x] 3.4 Reserve ordered single-use release capacity for accepted presses, finish cleanup before viewport changes, and cover saturation/old-frame resize in regressions and real Chromium.
+- [x] 3.5 Clear hover once on page exit and deliver the latest trailing cursor with stale-tab/generation guards; rerun native grid/hover/OOPIF proof at 130% and affected CI-plan entries.
+
 ## 4. Per-tab Zoom and Quality controls
 
 - [x] 4.1 Add the shared-style three-dots menu and circular Zoom row after fps with stable percentage/Quality choices; pass native pointer/keyboard/dismissal checks.
