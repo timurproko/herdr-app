@@ -46,6 +46,29 @@ function hslHex(h, s, l) {
   }));
 }
 
+// WCAG luminance is linear RGB (unlike Primer's encoded perceived lightness).
+const luminance = channels => channels.map(v => {
+  const s=v/255;return s<=0.04045?s/12.92:((s+0.055)/1.055)**2.4;
+}).reduce((sum,v,i)=>sum+v*[0.2126,0.7152,0.0722][i],0);
+const contrast = (a,b) => (Math.max(luminance(a),luminance(b))+0.05)/(Math.min(luminance(a),luminance(b))+0.05);
+
+// Stage-only foreground: ordinary pills retain the byte-faithful Primer policy.
+// Keep the existing raised fill; correct just the text, never a per-role palette.
+export function stageColor(t, color) {
+  const base=rgb(t.background)??[25,29,40];
+  const raised=typeof t.raised==='string' && /^#[a-f\d]{8}$/i.test(t.raised)
+    ? (()=>{const a=parseInt(t.raised.slice(7),16)/255;return rgb(t.raised.slice(0,7)).map((v,i)=>v*a+base[i]*(1-a));})()
+    : rgb(t.raised)??base;
+  const candidate=rgb(labelColors(t,color).foreground)??rgb(t.foreground)??[238,238,238];
+  if(contrast(candidate,raised)>=4.5)return hex(candidate);
+  const endpoint=contrast([0,0,0],raised)>contrast([255,255,255],raised)?[0,0,0]:[255,255,255];
+  let low=0,high=1;
+  const mix=amount=>candidate.map((v,i)=>Math.round(v+(endpoint[i]-v)*amount));
+  // Test quantized colours too, so rounding cannot undo the contrast safeguard.
+  for(let i=0;i<16;i++){const mid=(low+high)/2;if(contrast(mix(mid),raised)>=4.5)high=mid;else low=mid;}
+  return hex(mix(high));
+}
+
 export function labelColors(t, color) {
   const channels = rgb(color);
   if (!channels) return {background:t.raised,foreground:t.foreground,border:'#00000000'};

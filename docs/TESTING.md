@@ -2218,6 +2218,34 @@ interaction proof are in HERDR-0.1.18-PALETTE-REVIEW.md.
 
 ## Managed Git stages
 
+The four managed stages are Build, Review, Approved and Ready; case-insensitive
+current/legacy aliases and conservative conflict selection use the existing PR
+label payload, never CI/reviewDecision inference. Page/target fixtures additionally
+check colour-only refresh, failed-refresh retention and remote cache isolation.
+
+Disposable native colour proof (released host, no credentials or real transports):
+`HERDR_APP_BIN=<verified-exe> node tests/features/pr-stage-native.mjs --run --colors --zoom 1 --output <crew-task-short-path>`;
+repeat at `--zoom 1.3`, and add `--baseline <pre-change-revision>` for paired before
+pictures. Colour mode uses that revision's parser and renderer together. It shows
+Build `9a6700`, Review `840479`, synthetic lime Approved `a3be00`, Ready `1a7f37`,
+then recolours Review to `0969da` using replacement label facts. Synthetic lime is
+not a claim about a live upstream palette. Ordinary and coordinator rows share the
+same 18px stage box/raised fill; pinned and recoloured frames are retained too.
+Keep output paths short enough for the native socket; its limit also applies to
+the generated disposable-home suffix.
+Receipts record checksum provenance, measured sizes and confirmed App/Core stop;
+proof images and scratch stay outside the source checkout. Stage-colour proofs do
+not mutate live GitHub labels. Four-stage mapping and same-name recolour inputs
+also run in the native fixture contract test without starting an app.
+
+`node --experimental-vm-modules tests/git-stage-colors.test.mjs` checks label-derived
+stage text against independent tint expectations and a WCAG contrast oracle,
+including four workflow hues, arbitrary recolours, black/white extremes, invalid
+colours, light/dark palettes and translucent raised fills. Shared ordinary,
+coordinator and ghost renderers retain the same raised fill and control geometry.
+Enabled text meets 4.5:1 before existing unavailable-target dimming; separate
+verdicts and ordinary label pills keep their existing colours.
+
 `node --experimental-vm-modules tests/git-stages.test.mjs` covers the
 MyWorkflows stable-role compatibility snapshot: Build / Rework / Changes needed,
 Review / Under review, and Approved, with plain and robot-prefixed names. Array
@@ -2234,7 +2262,7 @@ callers retain their no-role behavior. These are synthetic facts and host snapsh
 not live label mutation, remote focus or approval verification.
 
 `tests/pr-agent-links.test.mjs` renders the actual stage controls and checks
-Build/Review focus, Approved opening regardless of CI, visible Build rounds without stage hover,
+Build/Review focus, Approved/Ready build-owner navigation regardless of displayed CI, visible Build rounds without stage hover,
 missing metadata, accessible inert ended/disconnected chips, stale captured roles and scopes,
 and ghost noninteraction. `tests/git-stage-chips.test.mjs` checks all captions and
 plain stage styling with 6px side padding, no tooltip/emoji/outline or title reservation across ordinary, pinned, scrolling, coordinator and

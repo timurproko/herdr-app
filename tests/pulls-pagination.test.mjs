@@ -46,6 +46,20 @@ for(const state of ['open','closed']) {
  if(state==='closed') {assert.equal(v.pages[state].hasMore,false);const done=h.calls.length;v.morePulls(state,h.cx);await h.drain();assert.equal(h.calls.length,done);}
  assert.ok(h.calls.every(args=>!args.some(a=>a.startsWith('query=')&&a.includes('totalCount')&&!a.includes('pullRequests(first:'))),'Complete page totals do not start separate count reads');
 }
+// A label recolour uses the existing page read, not a per-PR label request.
+{
+ const h=await harness(),v=h.panel;
+ h.data.get(1).labels={nodes:[{name:'ready',color:'1a7f37'}]};
+ v.loadPulls('open',h.cx,true);await h.drain();assert.equal(v.pulls.open[0].stage,'ready');
+ const before=h.calls.length;h.data.get(1).labels={nodes:[{name:'ready',color:'0969da'}]};
+ v.loadPulls('open',h.cx,true);await h.drain();
+ assert.equal(h.calls.length-before,1,'Colour-only refresh reuses checks and one existing page read');
+ assert.equal(v.pulls.open[0].labels[0].color,'#0969da');
+ const rows=v.pulls.open;h.fail(true);v.loadPulls('open',h.cx,true);await h.drain();
+ assert.equal(v.pulls.open,rows,'Failed recolour reads retain the exact last-good snapshot');
+ assert.equal(v.pulls.open[0].labels[0].color,'#0969da');
+ assert.ok(h.calls.filter(args=>args.some(a=>a.includes('pullRequests(first:'))).every(args=>args.some(a=>a.includes('labels(first:100){nodes{name color}}'))));
+}
 // A transient append retains the exact page and retries silently at its deadline.
 for(const state of ['open','closed']) {
  const h=await harness(),v=h.panel;v.view=state;v.loadPulls(state,h.cx,true);await h.drain();
