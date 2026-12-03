@@ -19,6 +19,15 @@ run('tab.new', {
 
 A script-created or restored Browser tab still requires the plugin to be enabled. HTTP and HTTPS are supported; file/data/javascript URLs and embedded credentials are refused. Disconnected actions are never automatically replayed. Submit an address to explicitly reconnect after failure.
 
+## Startup feedback
+
+Opening Browser leaves the page area blank until content arrives: there is no blue
+Starting the local browser dot/text or redundant body Loading placeholder, even on
+a slow start. A good frame stays visible during navigation. A 20-second overall
+startup deadline retires stale connection attempts and offers Requirements/retry
+feedback; old attempts cannot replace a newer explicit retry. Genuine errors stay
+visible. Progress uses the shared under-toolbar loading line when available.
+
 ## Browser chrome
 
 Open Browser is grouped below both worktree actions in the + menu. Browser tabs

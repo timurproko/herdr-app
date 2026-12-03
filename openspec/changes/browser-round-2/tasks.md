@@ -1,6 +1,6 @@
 # Tasks
 
-Approved for all nine outcomes, including the flagged defaults and migrations. Execution order is 1, 3, 6, 7, 8, 9, 2, 4, 5; group numbers and PR outcome identities stay stable. No favicon or tiled-image implementation is included. Outcome 1 is blocked at the hard Windows containment gate documented in design.md: a real taskbar entry appears before post-creation styling, pre-running polling is racy, and protocol-hidden targets do not render. No production changes have shipped and no box is complete; resolve this pause before continuing.
+Approved for all nine outcomes and the flagged defaults/migrations. The coordinator explicitly unblocked the independent headless outcomes: execution order is now 3, 6, 7, 8, 9, 2, 4, 5, then outcome 1 experiments/decision. Group numbers and PR outcome identities remain stable. Outcome 1 stays open: separately evaluate an owned Win32 desktop and measure taskbar exposure over 20 create-then-style starts; do not ship a headed mode without the person's decision. No favicon or tiled-image implementation is included.
 
 ## 1. Ordinary headed browser with contained owned windows
 
@@ -16,8 +16,8 @@ Approved for all nine outcomes, including the flagged defaults and migrations. E
 
 ## 3. Quiet startup without loading prose
 
-- [ ] 3.1 Remove blue-dot startup text and generic body Loading placeholders at every duration while retaining frames and genuine errors; chrome tests cover blank, fast, slow, failed and retired starts.
-- [ ] 3.2 Bound startup to the documented deadline with reconnect/requirements feedback; record before/after native startup images and update Browser guidance, with no delayed startup-text threshold.
+- [x] 3.1 Remove blue-dot startup text and generic body Loading placeholders at every duration while retaining frames and genuine errors; chrome tests cover blank, fast, slow, failed and retired starts.
+- [x] 3.2 Bound startup to the documented deadline with reconnect/requirements feedback; record before/after native startup images and update Browser guidance, with no delayed startup-text threshold.
 
 ## 4. Physical-pixel Quality tiers and safe migration
 

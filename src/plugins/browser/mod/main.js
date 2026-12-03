@@ -43,6 +43,13 @@ export default class Browser extends View {
     this.pluginGeneration=shared('custom.browser.generation');
     this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;
     const gen=++this.gen;this.fps.reset();cx.notify();
+    const deadline={gen};this.startDeadline=deadline;
+    deadline.timer=cx.timer.after(20000,()=>{
+      if(this.startDeadline!==deadline||!this.current(gen)||this.state!=='starting')return;
+      this.startDeadline=null;this.gen++;this.starting=false;this.state='error';
+      this.error='Local browser startup timed out. Check Requirements, then submit an address to retry.';
+      this.disconnect();cx.notify();
+    });
     cx.spawn(async cx=>{
       await cx.sleep(0);
       try {
@@ -56,9 +63,11 @@ export default class Browser extends View {
         if(!Number.isInteger(info.port)||info.port<1||info.port>65535||!/^[a-f0-9]{64}$/.test(info.capability))throw Error('Invalid local browser response.');
         const ws=await WebSocket.connect(`ws://127.0.0.1:${info.port}/`);
         if(!this.current(gen)){await ws.close();return;}
+        this.connecting=ws;
         await ws.write(JSON.stringify({auth:info.capability}));
         if(!JSON.parse(await ws.read()).authenticated)throw Error('Browser connection refused.');
-        this.ws=ws;
+        if(!this.current(gen)){await ws.close();return;}
+        this.connecting=null;this.ws=ws;
         cx.spawn(async cx=>this.pump(cx,ws,gen));
         const initial=toUrl(this.url);
         if(!initial)throw Error('Only HTTP and HTTPS addresses are supported.');
@@ -69,7 +78,10 @@ export default class Browser extends View {
         if(this.url==='about:blank')this.address.focus();
       } catch(error) {
         if(this.current(gen)){this.state='error';this.error=error.message==='Only HTTP and HTTPS addresses are supported.'?error.message:'Local browser unavailable. Check Requirements, then submit an address to retry.';await this.disconnect();}
-      } finally {this.starting=false;cx.notify();}
+      } finally {
+        if(this.startDeadline===deadline){deadline.timer.cancel();this.startDeadline=null;}
+        if(gen===this.gen)this.starting=false;cx.notify();
+      }
     });
   }
   send(op,args={},releaseSlot=null) {
@@ -113,7 +125,8 @@ export default class Browser extends View {
     finally {if(this.ws===ws){await this.disconnect();cx.notify();}}
   }
   async disconnect() {
-    const ws=this.ws;this.ws=null;
+    const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;
+    if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
     this.moveDemand=null;this.pressed=null;this.pressReleaseToken=null;this.pointerInside=false;
     this.frameAck=null;this.ackRetry?.cancel();this.ackRetry=null;
     for(const p of this.pending.values()){p.timer.cancel();p.reject(Error('Browser disconnected'));}this.pending.clear();
@@ -243,6 +256,7 @@ export default class Browser extends View {
   }
   async close() {
     if(this.closed)return;this.closed=true;
+    this.startDeadline?.timer.cancel();this.startDeadline=null;
     if(this.ws)await this.send('release').catch(()=>{});
     this.gen++;await this.disconnect();
   }
@@ -250,7 +264,7 @@ export default class Browser extends View {
   render() {
     const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
-    const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??this.frameNotice??(this.state==='starting'?'Starting the local browser…':this.state==='gone'?'The browser closed. Submit an address to reopen.':this.url==='about:blank'?null:!this.frame?'Loading…':null);
+    const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??this.frameNotice??(this.state==='gone'?'The browser closed. Submit an address to reopen.':null);
     return v_flex().id('browser-root').size_full().min_w(0).min_h(0).bg(t.background).text_color(t.foreground)
       .on_size_change((size)=>{this.root=size;})
       .child(h_flex().id('browser-address-bar').flex_none().h(BAR).px(6).gap(2).items_center().bg(t.surface??t.background).border_b_1().border_color(t.border)
@@ -273,7 +287,7 @@ export default class Browser extends View {
         .on_key_down((e,cx)=>this.key(e,cx))
         .child(enabled&&box?div().id('browser-frame-stack').relative().w(box.width/this.scale()).h(box.height/this.scale())
           .children((this.layers??[this.frame]).filter((f,i,all)=>f.path!==all[i+1]?.path).map((f,i)=>this.frameViews?.[f.slot??i]?div().id(this.frameIdentity(f,i)).absolute().inset_0().size_full().child(this.frameViews[f.slot??i]):image(f.path).id(this.frameIdentity(f,i)).absolute().inset_0().size_full()))
-          :message?panelMessage(t,'browser-message',{text:message,loading:enabled&&this.state==='starting'}):div())
+          :message?panelMessage(t,'browser-message',{text:message}):div())
         .when(Boolean(enabled&&box&&message),el=>el.child(div().absolute().top(4).left(8).right(8).bg(t.surface??t.background).child(panelMessage(t,'browser-notice',{text:message})))));
   }
 }
