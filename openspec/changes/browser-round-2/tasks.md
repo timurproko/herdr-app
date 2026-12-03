@@ -42,9 +42,9 @@ Approved for all nine outcomes and the flagged defaults/migrations. The coordina
 
 ## 7. Default-off client-wide Show FPS
 
-- [ ] 7.1 Add the checked Show FPS row after Quality and v2 global client-local false-by-default preference; persistence tests cover old records, two live tabs, new tabs, restart and cross-view revision races without changing portable preferences.
-- [ ] 7.2 Remove the slot/spacer entirely when off, restore fixed width when on and stop FPS-only timers when hidden or settled at zero; chrome/timer tests and native captures prove address expansion, right-anchored menu and unchanged digit geometry.
-- [ ] 7.3 Document the intentional upgrade disappearance and cheap internal per-arrival-only counting; native two-tab/restart proof distinguishes retained safety timers from forbidden hidden-FPS refresh work.
+- [x] 7.1 Add the checked Show FPS row after Quality and v2 global client-local false-by-default preference; persistence tests cover old records, two live tabs, new tabs, restart and cross-view revision races without changing portable preferences.
+- [x] 7.2 Remove the slot/spacer entirely when off, restore fixed width when on and stop FPS-only timers when hidden or settled at zero; chrome/timer tests and native captures prove address expansion, right-anchored menu and unchanged digit geometry.
+- [x] 7.3 Document the intentional upgrade disappearance and cheap internal per-arrival-only counting; native two-tab/restart proof distinguishes retained safety timers from forbidden hidden-FPS refresh work.
 
 ## 8. Shared Git and Browser loading line
 

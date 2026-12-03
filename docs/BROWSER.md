@@ -33,8 +33,13 @@ visible. Progress uses the shared under-toolbar loading line when available.
 Open Browser is grouped below both worktree actions in the + menu. Browser tabs
 and pane headers use the same globe glyph and native icon slot as other programs;
 the pane title is Browser, not its internal mod ID. Blank pages leave navigation
-instructions in the address placeholder only. The published-fps readout reserves
-64 logical pixels, so changing digits cannot move the address field.
+instructions in the address placeholder only. **Show FPS**, after Quality in the
+menu, is off by default, including on upgrade. Off removes the readout and its slot
+entirely so the address expands; on restores a fixed 64-unit slot, so changing
+digits cannot move the address field. The boolean is client-local, shared by all
+Browser tabs and remembered across restart; it is not portable. Hidden FPS adds no
+refresh timer: only cheap per-frame accounting remains, and the existing safety
+check continues to handle plugin disablement and lost-focus button cleanup.
 
 Disabled plugin cards show the shared muted Disabled badge in their Requirements
 status column (or beside the switch when a plugin has no Requirements).

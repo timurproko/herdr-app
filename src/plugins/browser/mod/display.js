@@ -18,11 +18,17 @@ export class DisplayPreferences {
     }catch{return null;}
   }
   get(key){const r=this.read();return valid(r?.tabs?.[key])?{zoom:r.tabs[key].zoom,quality:r.tabs[key].quality}:{zoom:1,quality:QUALITY.includes(r?.quality)?r.quality:'high'};}
+  showFps(){return this.read()?.showFps===true;}
+  setShowFps(value){
+    const r=this.read();if(!r||typeof value!=='boolean')return false;
+    return this.save({...r,showFps:value,revision:Math.max(Date.now(),(r.revision??0)+1)});
+  }
+  save(next){try{this.live?.write(next);this.store?.setItem(DISPLAY_KEY,JSON.stringify(next));return Boolean(this.store||this.live);}catch{return false;}}
   set(key,choice,rememberQuality=false){
     if(typeof key!=='string'||!key||key.length>256||!valid(choice))return false;
     const r=this.read();if(!r)return false;
     const entries=Object.entries(r.tabs).filter(([k,v])=>k!==key&&k.length<=256&&valid(v)).slice(-255);
-    const next={version:1,revision:Math.max(Date.now(),(r.revision??0)+1),quality:rememberQuality?choice.quality:QUALITY.includes(r.quality)?r.quality:'high',tabs:Object.fromEntries([...entries,[key,{zoom:choice.zoom,quality:choice.quality}]])};
-    try{this.live?.write(next);this.store?.setItem(DISPLAY_KEY,JSON.stringify(next));return Boolean(this.store||this.live);}catch{return false;}
+    const next={version:1,showFps:r.showFps===true,revision:Math.max(Date.now(),(r.revision??0)+1),quality:rememberQuality?choice.quality:QUALITY.includes(r.quality)?r.quality:'high',tabs:Object.fromEntries([...entries,[key,{zoom:choice.zoom,quality:choice.quality}]])};
+    return this.save(next);
   }
 }
