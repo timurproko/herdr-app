@@ -30,6 +30,17 @@ instructions in the address placeholder only. The published-fps readout reserves
 Disabled plugin cards show the shared muted Disabled badge in their Requirements
 status column (or beside the switch when a plugin has no Requirements).
 
+## Page geometry
+
+The page region is measured independently from the toolbar. Host event/layout
+measurements are window units; explicit builder dimensions divide by app zoom
+once. Pointer coordinates map the fitted content rectangle to the frame's CSS
+viewport, reject letterbox margins and wait for the matching resize generation.
+A native grid proves corner/centre delivery at 100% and 130% app zoom on the
+available Windows display (OS DPI scale 2). Other physical display scales are
+not established by those trials. The 130% right/bottom crop and growing pointer
+scale error are corrected; page capture fidelity is a separate concern.
+
 ## Frame rate and measured performance
 
 The small `fps` label is **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. Native image-cache eviction can still leave the page briefly blank, even while the readout advances. This is a known limitation of this image-based host mechanism, not a native webview.

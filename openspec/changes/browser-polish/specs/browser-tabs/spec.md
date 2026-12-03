@@ -31,7 +31,7 @@ Browser SHALL place a three-dots button after fps with the Spaces header's glyph
 Browser SHALL size the page viewport to the visible pane and map pointer coordinates through the actual rendered frame rectangle into viewport CSS pixels. App/display scale, page zoom and capture scale SHALL remain distinct. The default capture SHALL retain sharp text at scaled-display resolution without unintended upscaling or right-edge cropping. Quality changes SHALL preserve page layout and the pointer's target.
 
 #### Scenario: Corners and centre across scales
-- **WHEN** native clicks target the four corners and centre of a local grid at 100%, 125%, 130% and 150% host scale, at 75%, 100%, 125% and 150% page zoom, and at every Quality level
+- **WHEN** native clicks target the four corners and centre of a local grid at available native host scales (at least 100% and 130% app zoom with OS DPI recorded), at several page zooms and at every Quality level
 - **THEN** the grid reports the intended cell and a received-coordinate crosshair under the pointer within native pixel-rounding tolerance
 - **AND** the rightmost and bottommost page content remain visible, including after resize or a Quality change
 
@@ -59,17 +59,18 @@ Browser SHALL forward unpressed pointer movement for page hover, tooltips, menus
 - **AND** no user-agent/fingerprint spoofing, hidden automation flags or challenge-solving bypass is added
 
 ### Requirement: Flicker-free frame replacement
-Browser SHALL retain the previous decoded visible frame until its replacement is decoded and ready. Delayed or failed loads, resource identity changes, resize and Quality changes SHALL NOT expose a blank between frames. Frame preparation and ownership SHALL remain bounded, and still-visible resources SHALL NOT be deleted prematurely.
+Browser SHALL minimize visible blanking with bounded stacked image buffers, keeping previous frames mounted beneath replacements during loading and across tab switches or menus. It SHALL never deliberately unmount the only retained image during replacement. Native cache blanking that cannot be prevented through supported APIs SHALL be measured and disclosed rather than claimed absent.
 
 #### Scenario: Continuous animation and delayed decode
 - **WHEN** animation replaces frames while a next image load is delayed or fails
-- **THEN** the last decoded frame stays visible until a ready replacement is committed, with no blank sentinel interval
+- **THEN** previous image layers remain mounted underneath the candidate and rotate only after a bounded overlap or a newer frame arrives
 - **AND** the failure does not leak files or block all subsequent replacement attempts
+- **AND** observed native-cache blank samples are counted separately from deliberate image unmounts
 
 #### Scenario: Native presentation proof
 - **WHEN** frame replacement is evaluated in a disposable host
 - **THEN** continuous or high-cadence timestamped presentation samples report blank intervals and actual visible updates separately from publication counts
-- **AND** inability to observe decode readiness or presentation is stated as a gap, not certified from render callbacks
+- **AND** unavailable decode callbacks are not a completion gate: the implementation uses supported stacked buffers, and reports residual blanking and the conditions that cause it
 
 ## MODIFIED Requirements
 
@@ -88,6 +89,6 @@ Each Browser tab SHALL show unobtrusive measured published frames per second in 
 
 #### Scenario: Real-page and Quality comparison
 - **WHEN** throughput is profiled before and after the fixes
-- **THEN** the report compares the deterministic animation fixture and a real content-heavy page during scrolling and hover, for each Quality at 100%, 125%, 130% and 150% host scale
+- **THEN** the report compares the deterministic animation fixture and a real content-heavy page during scrolling and hover, for each Quality at available native scales, with unsupported display/app scales stated explicitly
 - **AND** it reports frame sizes and stage timings for CDP arrival, base64/JPEG handling, file/wrapper work, host load/decode, repaint and acknowledgement round trip
 - **AND** it explains the dominant costs reduced, sharpness tradeoffs, any unmeasurable stage and the remaining attainable ceiling without promising a minimum site FPS

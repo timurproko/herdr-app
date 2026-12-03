@@ -54,7 +54,9 @@ try{
  app(['do','custom-browser.navigate:'+url]);await wait(()=>sample()?.frames>=5);owner=JSON.parse(fs.readFileSync(path.join(home,'data/browser/owner.json')));
  receipt.nativePointer=await point(200,250);const bounds=await wait(()=>shared()['fixture.pointer']?.bounds);receipt.pageBounds=bounds;receipt.first=sample();shot('grid-before-clicks');
  for(const [name,rx,ry]of [['top-left',.06,.08],['top-right',.94,.08],['centre',.5,.5],['bottom-left',.06,.92],['bottom-right',.94,.8]]){
-  const before=events.length;await point(bounds.x+bounds.width*rx,bounds.y+bounds.height*ry,'click');await sleep(300);const received=events.slice(before);receipt.clicks.push({name,rx,ry,received,pointer:shared()['fixture.pointer']});shot('click-'+name);
+  const before=events.length;await point(bounds.x+bounds.width*rx,bounds.y+bounds.height*ry,'click');await sleep(300);const received=events.slice(before);receipt.clicks.push({name,rx,ry,received,pointer:shared()['fixture.pointer']});
+  if(!baseline){const event=received.find(e=>!e.iframe);assert.ok(event,'Native grid received '+name);assert.equal(Number(event.cell),Math.floor(ry*3)*3+Math.floor(rx*3));assert.ok(Math.abs(Number(event.x)-rx*Number(event.width))<=1&&Math.abs(Number(event.y)-ry*Number(event.height))<=1,'Pointer/received crosshair agree '+name);}
+  shot('click-'+name);
  }
  const start=sample();await sleep(8000);const end=sample();receipt.animation={milliseconds:end.at-start.at,publishedFps:(end.frames-start.frames)*1000/(end.at-start.at),receivedFps:(end.received-start.received)*1000/(end.at-start.at)};shot('animation');receipt.events=events;
  app(['do','custom-workspace-chrome.proof-menu']);await sleep(1000);shot('plus-menu');app(['do','overlay.close']);

@@ -57,7 +57,8 @@ export function keyToCdp(e, mac = false) {
 export function fit(pane, frame) {
   if (!pane || !frame?.width || !frame?.height) return null;
   const s = Math.min(pane.width / frame.width, pane.height / frame.height);
-  return { scale: s, width: frame.width * s, height: frame.height * s };
+  return { scale: s, width: frame.width * s, height: frame.height * s,
+    viewportWidth: frame.viewport?.width ?? frame.width, viewportHeight: frame.viewport?.height ?? frame.height, left: 0, top: 0 };
 }
 
 // The pane's tab strip: the pages in its window, kept in the order they first appeared (CDP lists them most recently
@@ -70,6 +71,7 @@ export function strip(prev, pages) {
 
 export function toPage(point, box) {
   if (!point || !box) return null;
-  const x = point.x / box.scale, y = point.y / box.scale;
-  return { x: Math.round(x), y: Math.round(y) };
+  const x = point.x - (box.left ?? 0), y = point.y - (box.top ?? 0);
+  if (![x,y].every(Number.isFinite) || x < 0 || y < 0 || x >= box.width || y >= box.height) return null;
+  return { x: x * box.viewportWidth / box.width, y: y * box.viewportHeight / box.height };
 }

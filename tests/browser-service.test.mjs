@@ -66,7 +66,7 @@ try {
  const staleOwner=JSON.parse(await fs.readFile(path.join(stale.dir,'owner.json'),'utf8'));staleOwner.pid=2147483647;await fs.writeFile(path.join(stale.dir,'owner.json'),JSON.stringify(staleOwner));await recoverFrames(dir);await assert.rejects(fs.stat(stale.dir),/ENOENT/);
  const modified=new Frames(dir,'d'.repeat(32));await modified.init();await modified.put({metadata:{deviceWidth:2,deviceHeight:2},data:'YWJj'});const modifiedOwner=JSON.parse(await fs.readFile(path.join(modified.dir,'owner.json'),'utf8'));modifiedOwner.pid=2147483647;await fs.writeFile(path.join(modified.dir,'owner.json'),JSON.stringify(modifiedOwner));await fs.writeFile(path.join(modified.dir,'1.svg'),'unknown edit');await recoverFrames(dir);assert.equal(await fs.readFile(path.join(modified.dir,'1.svg'),'utf8'),'unknown edit');
  const tab=service.tabs.get('p1');
- const eventFrame=n=>cdp.emit('event',{method:'Page.screencastFrame',sessionId:tab.session,params:{metadata:{deviceWidth:2,deviceHeight:2},data:Buffer.from('backpressure'+n).toString('base64'),sessionId:n}});
+ const eventFrame=n=>cdp.emit('event',{method:'Page.screencastFrame',sessionId:tab.session,params:{metadata:{deviceWidth:640,deviceHeight:480},data:Buffer.from('backpressure'+n).toString('base64'),sessionId:n}});
  const pushed=once(c,'message');eventFrame(1);await pushed;
  for(let n=2;n<100;n++)eventFrame(n);await new Promise(r=>setTimeout(r,20));assert.equal(tab.published,1,'no native receive backlog');assert.ok(tab.latest,'only newest pending frame retained');
  const pushedAgain=once(c,'message');await service.operation(c.tab?.socket??tab.socket,'frameAck',{path:tab.frame.path});await pushedAgain;assert.equal(tab.published,2);

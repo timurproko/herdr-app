@@ -2,7 +2,7 @@
 // MIT license and pinned provenance are beside this file in LICENSE.txt and UPSTREAM.txt.
 import { View, div, image } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input } from 'gpui-base';
-import { exec, theme, props, appHome, panes, checking, shared, window as win } from './host.js';
+import { exec, theme, props, appHome, panes, checking, shared, settings, window as win } from './host.js';
 import { pluginIsEnabled } from './plugins.js';
 import { WebSocket } from 'websocket';
 import { iconButton } from './ui.js';
@@ -127,16 +127,19 @@ export default class Browser extends View {
     this.action('navigate',{url},cx);
   }
   history(cx) {this.send('history').then(h=>{this.nav={back:h.currentIndex>0,forward:h.currentIndex<h.entries.length-1};cx.notify();}).catch(()=>{});}
-  size() {return this.root?{width:this.root.width,height:Math.max(1,this.root.height-BAR)}:null;}
+  size() {return this.pageSize ?? null;}
+  scale() {return settings()?.zoom > 0 ? settings().zoom : 1;}
   box() {return fit(this.size(),this.frame);}
   async resize() {
     const size=this.size();if(!size||!this.ws)return;
     const width=Math.max(1,Math.min(4096,Math.round(size.width))),height=Math.max(1,Math.min(4096,Math.round(size.height)));
     const key=`${this.gen}:${width}:${height}`;if(key===this.sized)return;this.sized=key;
-    try{await this.send('resize',{width,height});}catch{this.sized=null;}
+    const generation=(this.viewportGeneration??0)+1;this.viewportGeneration=generation;
+    try{await this.send('resize',{width,height,generation});}catch{this.sized=null;}
   }
   mouse(type,e,extra={}) {
-    const at=toPage(e.local_position,this.box());if(!at||this.state!=='ready')return Promise.resolve();
+    const at=toPage(e.local_position,this.box());
+    if(!at||this.state!=='ready'||(this.frame?.viewport && this.frame.viewport.generation!==this.viewportGeneration))return Promise.resolve();
     const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0);
     return this.send('mouse',{type,...at,modifiers,...extra}).catch(()=>{});
   }
@@ -165,7 +168,7 @@ export default class Browser extends View {
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
     const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??(this.state==='starting'?'Starting the local browser…':this.state==='gone'?'The browser closed. Submit an address to reopen.':this.url==='about:blank'?null:!this.frame?'Loading…':null);
     return v_flex().id('browser-root').size_full().min_w(0).min_h(0).bg(t.background).text_color(t.foreground)
-      .on_size_change((size,cx)=>{this.root=size;this.resize();cx.notify();})
+      .on_size_change((size)=>{this.root=size;})
       .child(h_flex().id('browser-address-bar').flex_none().h(BAR).px(6).gap(2).items_center().bg(t.surface??t.background).border_b_1().border_color(t.border)
         .child(tool('browser-back','back','Back','step',{by:-1},this.nav.back))
         .child(tool('browser-forward','forward','Forward','step',{by:1},this.nav.forward))
@@ -174,12 +177,13 @@ export default class Browser extends View {
           .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address')))
         .child(div().id('browser-fps').flex_none().w(64).px(4).flex().justify_end().text_size(11).text_color(t.dim).accessibility_label('Published frames per second').child(`${ready?this.fps.value().toFixed(1):'0.0'} fps`)))
       .child(div().id('browser-page').flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
+        .on_size_change((size,cx)=>{this.pageSize=size;this.resize();cx.notify();})
         .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))
         .on_mouse_up('left',e=>{this.pressed=null;this.mouse('mouseReleased',e,{button:'left',clickCount:e.click_count||1});})
         .on_mouse_up('right',e=>{this.pressed=null;this.mouse('mouseReleased',e,{button:'right',clickCount:1});})
         .on_mouse_move(e=>this.move(e)).on_scroll_wheel(e=>this.mouse('mouseWheel',e,{deltaX:-e.delta.x,deltaY:-e.delta.y}))
         .on_key_down((e,cx)=>this.key(e,cx))
-        .child(message?panelMessage(t,'browser-message',{text:message,loading:enabled&&this.state==='starting'}):box?div().relative().w(box.width).h(box.height)
+        .child(message?panelMessage(t,'browser-message',{text:message,loading:enabled&&this.state==='starting'}):box?div().relative().w(box.width/this.scale()).h(box.height/this.scale())
           .children((this.layers??[]).filter((f,i,all)=>f.path!==all[i+1]?.path).map(f=>image(f.path).id(f.path).absolute().inset_0().size_full())):div()));
   }
 }

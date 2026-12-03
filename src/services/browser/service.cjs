@@ -115,7 +115,13 @@ class BrowserService {
     }
     if (op === 'resize') {
       if (![args.width,args.height].every(x=>Number.isInteger(x)&&x>=1&&x<=4096)) throw Error('Invalid viewport');
-      return this.cdp.send('Emulation.setDeviceMetricsOverride',{width:args.width,height:args.height,deviceScaleFactor:1,mobile:false},tab.session);
+      if(args.generation!==undefined&&(!Number.isSafeInteger(args.generation)||args.generation<1))throw Error('Invalid viewport generation');
+      tab.resizing=true;tab.latest=null;
+      try {
+        await this.cdp.send('Emulation.setDeviceMetricsOverride',{width:args.width,height:args.height,deviceScaleFactor:1,mobile:false},tab.session);
+        tab.viewport={width:args.width,height:args.height,generation:args.generation};
+        return {};
+      } finally {tab.resizing=false;}
     }
     if (op === 'mouse') {
       if (!['mouseMoved','mousePressed','mouseReleased','mouseWheel'].includes(args.type) || ![args.x,args.y].every(x=>Number.isFinite(x)&&Math.abs(x)<=8192)) throw Error('Invalid pointer');
@@ -170,7 +176,7 @@ class BrowserService {
     if (msg.method==='Page.screencastFrame') {
       tab.received++;
       this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{});
-      if(tab.lastData!==p.data){tab.latest=p;this.publishFrame(tab);}
+      if(!tab.resizing&&(!tab.viewport||(p.metadata?.deviceWidth===tab.viewport.width&&p.metadata?.deviceHeight===tab.viewport.height))&&tab.lastData!==p.data){tab.latest={...p,viewport:tab.viewport?{...tab.viewport}:null};this.publishFrame(tab);}
     } else if (msg.method==='Page.frameNavigated' && !p.frame?.parentId || msg.method==='Page.navigatedWithinDocument') {
       tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
     } else if (msg.method==='Inspector.detached') this.release(tab).catch(()=>{});
@@ -184,6 +190,7 @@ class BrowserService {
         const p=tab.latest;tab.latest=null;
         if(tab.lastData===p.data)return;
         const frame=await tab.frames.put(p);
+        if(frame)frame.viewport=p.viewport;
         if(frame&&!tab.closed){tab.lastData=p.data;tab.lastAck=Date.now();tab.frame=frame;tab.published++;tab.waiting=true;this.emit(tab,{event:'frame',frame,received:tab.received,published:tab.published});}
       } catch {this.emit(tab,{event:'notice',text:'A browser frame could not be displayed.'});}
       finally {tab.writing=null;if(!tab.waiting&&tab.latest)this.publishFrame(tab);}
