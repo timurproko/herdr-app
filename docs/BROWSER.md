@@ -196,6 +196,47 @@ matched ordinary browser crop. Max changes hinting/coverage and is not universal
 sharper. Only actual Windows 200% was available; physical 125/150% and mixed-DPI
 moves are not established by these trials.
 
+### Round 2 responsiveness results
+
+Cursor lookup now has its own one-flight/latest-point trailing slot, at most
+5 Hz with a 100 ms execution budget. A held query cannot hold the mouse RPC or
+reserved release/ACK lanes. Navigation and viewport epochs reject old cursor
+results. Wheel bursts sum one bounded pending value behind an active gesture,
+flush after an 8 ms turn, and seal before direction/modifier/position changes,
+presses, keys or navigation. Generation replacement/disconnect discard pending
+old gestures; saturation never displaces a reserved release or final barrier slot.
+
+Wheel/drag temporarily capture Medium/High/Max at 0.75x/JPEG80, restoring the
+chosen tier 150 ms after the last input, even during continuous animation. CSS
+layout, emulated view geometry, pointer mapping and saved Quality do not change.
+Low remains Low. Native saturation/resize pairing still delivered one down/up and
+no stuck drag; full Quality/OOPIF matrices still passed.
+
+The shipped publication interval stays **50 ms**. Matched Medium trials at
+50/33/25 ms sampled about 15.5/20.5/25.8 forward animation updates/s. The 33 ms
+trial had 4/24 backward hover-marker transitions; 25 ms had 6/24 and one animation
+rewind. Neither faster value ships. The retained-50 ms trial had zero animation
+blanks/rewinds and zero backward transitions in 24 hover plus 24 scroll markers.
+The old-50 ms baseline also showed an occasional marker rewind, an existing
+image-streaming limitation rather than proof of perfect baseline coherence.
+
+On the matched loaded article at Medium, transient capture reduced median bytes
+from 887.9 to 241.5 KB (~73%); native sampled changes rose from 4.6 to 8.2/s and
+publications to 9.5/s in the single-tier trial. Mouse RPC p50/p95 changed from
+64–78/156–158 to 48/126 ms; the later all-tier pass measured Medium 62/126 ms.
+These are variable per-trial acknowledgements, not physical latency guarantees.
+
+A separate native OS-message/marker probe measured first changed host pixels.
+Observed upper-end p50/p95 at retained 50 ms were **200/233 ms hover** and
+**302/367 ms scroll**, versus baseline trials of 200–267/236–301 ms hover and
+300/336 ms scroll. Thus there is **no demonstrated physical-latency win**, and
+the exploratory 60/110 ms hover and 70/130 ms scroll goals were **not met**.
+The GDI sampler requested 8 ms spacing but actual readback gaps reached 59–64 ms;
+those sample uncertainty bounds and one marker-animation tick must accompany
+these numbers. Host decode/upload is not individually exposed by the SDK.
+Full-frame image streaming is not native-browser 60/120 Hz scrolling. Tiles,
+video transport and native decode/sampling changes remain outside this change.
+
 ### Historical pre-polish measurements
 
 Measured in a disposable Windows **App 0.1.18**, SHA-256 `cfea987a8ccffa77fa4e4d463f9a9f13354510eb4e907ca818b5886613e1406c`, **Edge 158.0.4370.45**, 100% app zoom, 1280×758 logical Browser area / 1280×724 page viewport, deterministic CSS animation and input fixture:

@@ -29,11 +29,11 @@ Approved for all nine outcomes and the flagged defaults/migrations. The coordina
 
 ## 5. Bounded lower-latency input and adaptive capture
 
-- [ ] 5.1 Decouple bounded trailing cursor queries from input replies and keep input/ACK independent of frame preparation/refinement; run affected cursor/cleanup/ACK saturation tests, including reserved releases, OOPIFs and viewport transitions.
-- [ ] 5.2 Coalesce wheel bursts within gesture/modifier/generation barriers into one active and one bounded pending sum; targeted tests cover directions, caps, press/key/navigation ordering and retired gestures.
-- [ ] 5.3 Add transient 0.75x/JPEG80 wheel/drag capture and 150 ms quiet restoration without changing saved Quality or input geometry; tests cover stale sharpening, continuous animation and capture/backlog bounds.
-- [ ] 5.4 Compare 50/33/25 ms publication in disposable native animation/article scroll/hover proof; select only a coherent lower cadence, report p50/p95 input-to-visible with sampling uncertainty, blanks/backwards frames and per-stage costs, and retain 50 ms if lowering fails coherence.
-- [ ] 5.5 Update Browser performance documentation with measured results versus targets and the image-streaming ceiling; explicitly leave tiles/video/native sampling work out of this implementation.
+- [x] 5.1 Decouple bounded trailing cursor queries from input replies and keep input/ACK independent of frame preparation/refinement; run affected cursor/cleanup/ACK saturation tests, including reserved releases, OOPIFs and viewport transitions.
+- [x] 5.2 Coalesce wheel bursts within gesture/modifier/generation barriers into one active and one bounded pending sum; targeted tests cover directions, caps, press/key/navigation ordering and retired gestures.
+- [x] 5.3 Add transient 0.75x/JPEG80 wheel/drag capture and 150 ms quiet restoration without changing saved Quality or input geometry; tests cover stale sharpening, continuous animation and capture/backlog bounds.
+- [x] 5.4 Compare 50/33/25 ms publication in disposable native animation/article scroll/hover proof; select only a coherent lower cadence, report p50/p95 input-to-visible with sampling uncertainty, blanks/backwards frames and per-stage costs, and retain 50 ms if lowering fails coherence.
+- [x] 5.5 Update Browser performance documentation with measured results versus targets and the image-streaming ceiling; explicitly leave tiles/video/native sampling work out of this implementation.
 
 ## 6. Standard left-aligned Zoom section
 

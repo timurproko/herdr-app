@@ -96,6 +96,7 @@ export default class Browser extends View {
     // The single coalesced frame-ack flight owns a reserved slot beyond input's bound.
     // Ack bypasses input FIFO; the authenticated service has a matching one-flight
     // control lane. Slow input cannot hold frame publication hostage.
+    if(!['frameAck','title','display'].includes(op)&&!(op==='mouse'&&args.type==='mouseWheel'))this.flushWheel(true,1);
     const release=releaseSlot&&op==='mouse'&&args.type==='mouseReleased';
     if((release&&(releaseSlot!==this.pressReleaseToken||releaseSlot.used||(this.releaseQueued??0)>=32))||(!release&&this.queued>=32&&!['frameAck','title','display'].includes(op)))return Promise.reject(Error('Browser is busy'));
     if(release){releaseSlot.used=true;this.releaseQueued=(this.releaseQueued??0)+1;}
@@ -160,6 +161,7 @@ export default class Browser extends View {
     this.titleStore.remove(this.pane,this.titleToken);
     const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;this.pageLoading=false;
     if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
+    this.wheelTimer?.cancel();this.wheelTimer=null;this.wheelPending=null;this.wheelFlight=null;
     this.moveDemand=null;this.pressed=null;this.pressReleaseToken=null;this.pointerInside=false;
     this.frameAck=null;this.ackRetry?.cancel();this.ackRetry=null;
     for(const p of this.pending.values()){p.timer.cancel();p.reject(Error('Browser disconnected'));}this.pending.clear();
@@ -213,6 +215,7 @@ export default class Browser extends View {
     const size=this.size();if(!size||!this.ws)return;
     const width=Math.max(1,Math.min(4096,size.width)),height=Math.max(1,Math.min(4096,size.height));
     const key=`${this.gen}:${width}:${height}:${this.display.zoom}:${this.display.quality}:${JSON.stringify(this.monitorInfo??null)}`;if(key===this.sized)return;this.sized=key;
+    this.flushWheel(true);
     // Finish the accepted gesture in FIFO order before changing its geometry.
     if(this.pressed)await this.release(this.pressed,{});else if(this.releaseFlight)await this.releaseFlight;
     if(key!==this.sized||!this.current())return;
@@ -254,7 +257,29 @@ export default class Browser extends View {
     const outside=type==='mouseMoved'&&e.offContent,at=outside?{x:-1,y:-1}:toPage(e.local_position,this.box());
     if(!at||this.state!=='ready'||(!outside&&!this.inputReady()))return Promise.resolve();
     const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0);
+    if(type==='mouseWheel'){this.wheel({type,...at,modifiers,...extra});return Promise.resolve();}
     return this.send('mouse',{type,...at,modifiers,...extra}).then(result=>this.updateCursor(result)).catch(()=>{});
+  }
+  wheel(args){
+    const scope={gen:this.gen,viewport:this.viewportGeneration,ws:this.ws},pending=this.wheelPending;
+    const reverse=(a,b)=>a&&b&&Math.sign(a)!==Math.sign(b);
+    if(pending&&(pending.gen!==scope.gen||pending.viewport!==scope.viewport||pending.ws!==scope.ws||pending.args.modifiers!==args.modifiers||Math.abs(pending.args.x-args.x)>1||Math.abs(pending.args.y-args.y)>1||reverse(pending.args.deltaX,args.deltaX)||reverse(pending.args.deltaY,args.deltaY)))this.flushWheel(true);
+    const sum=(a,b)=>Math.max(-16384,Math.min(16384,(a??0)+(b??0)));
+    const previous=this.wheelPending?.args;
+    this.wheelPending={...scope,args:{...args,deltaX:sum(previous?.deltaX,args.deltaX),deltaY:sum(previous?.deltaY,args.deltaY)}};
+    this.scheduleWheel();
+  }
+  scheduleWheel(){
+    if(this.wheelTimer||this.wheelFlight||!this.wheelPending)return;
+    this.wheelTimer=this.cx.timer.after(8,()=>{this.wheelTimer=null;this.flushWheel();});
+  }
+  flushWheel(force=false,reserve=0){
+    if(!this.wheelPending||this.wheelFlight&&!force)return;
+    this.wheelTimer?.cancel();this.wheelTimer=null;
+    const pending=this.wheelPending;this.wheelPending=null;
+    if(!this.current(pending.gen)||this.ws!==pending.ws||this.viewportGeneration!==pending.viewport||this.queued>=32-reserve)return;
+    const flight={};this.wheelFlight=flight;
+    this.send('mouse',pending.args).catch(()=>{}).finally(()=>{if(this.wheelFlight===flight){this.wheelFlight=null;this.scheduleWheel();}});
   }
   move(e) {
     if(this.pressed&&e.pressed_button===null)this.release(this.pressed,e);
