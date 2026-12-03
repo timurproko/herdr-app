@@ -102,17 +102,34 @@ results=[row('only')];palette.input.events.change({},cx);view=palette.render();a
 list.events.on_item_click('result-11',cx);assert.equal(calls.length,0,'Queued stale command keys are ignored after filtering');
 // Empty queries have no count heading; existing No results presentation stays terse.
 results=[];palette.input.events.change({},cx);view=palette.render();assert.equal(text(byId(view,'palette-empty')),'No results');assert.equal(byId(view,'palette-pinned-heading'),undefined);
-for(const key of ['up','down','pageup','pagedown'])view.events.on_key_down({key},cx);assert.equal(palette.at,0,'Empty keyboard navigation never produces -1/NaN');
+for(const key of ['up','down','pageup','pagedown'])byId(view,'palette').events.on_key_down({key},cx);assert.equal(palette.at,0,'Empty keyboard navigation never produces -1/NaN');
 // Clear returns to grouped entries and resets both native scrolling and header state.
 palette.rows=()=>fixture;view=palette.render();byId(view,'palette-search-clear').events.on_click({},cx);view=palette.render();assert.equal(palette.query,'');assert.equal(text(byId(view,'palette-pinned-heading')),'Tab');assert.equal(scrollCalls.at(-1)[0],0);assert.equal(byId(view,'palette-list-more-above'),undefined,'Clear retires the old top edge');
 // Normal non-Custom openers remain native; this mod is never registered as app.palette.
 const metadata=JSON.parse(fs.readFileSync(path.join(root,'mods/custom-palette/mod.json')));
-assert.deepEqual(metadata.overlay,{kind:'popup',at:'top',offset:60,width:620,height:0.85});
+assert.deepEqual(metadata.overlay,{kind:'dialog',frame:'none',width:1,height:1},'Reuse the native Usage/Settings backdrop, never a painted custom scrim');
+for(const name of ['custom-picker','custom-usage','custom-settings']){
+ const regular=JSON.parse(fs.readFileSync(path.join(root,`mods/${name}/mod.json`)));
+ assert.equal(metadata.overlay.kind,regular.overlay.kind,`${name} uses the same native backdrop kind`);
+ assert.notEqual(regular.overlay.modal,true,'Ordinary outside dismissal stays enabled');
+}
+assert.deepEqual(Object.keys(byId(view,'palette-positioner').events),[],'The transparent positioner never handles/reorders pointer events');
+assert.deepEqual(Object.keys(byId(view,'palette-bounds').events),[]);
+assert.ok(byId(view,'palette-positioner').style.size_full);
+assert.equal(byId(view,'palette-bounds').style.top[0],60);
+assert.equal(byId(view,'palette-bounds').style.h[0],'85%');
+assert.equal(byId(view,'palette').style.w[0],620);
+assert.equal(byId(view,'palette').style.h[0],410,'Retain the 408px body plus the formerly native 1px borders');
+assert.ok(byId(view,'palette').style.max_w_full);
+assert.ok(byId(view,'palette').style.max_h_full);
+assert.equal(byId(view,'palette').style.bg[0],t.popover,'Only the inner palette draws its own surface');
+assert.equal(byId(view,'palette-positioner').style.bg,undefined);
+assert.equal(byId(view,'palette-bounds').style.bg,undefined);
 assert.equal(metadata.place,'none');
 for(const zoom of [1,1.3]){assert.equal(32*zoom,zoom===1?32:41.6);assert.equal(408*zoom,zoom===1?408:530.4);}
-view=palette.render();view.events.on_key_down({key:'pagedown'},cx);assert.equal(palette.at,fixture.length-1);
-view.events.on_key_down({key:'pageup'},cx);assert.equal(palette.at,0);
-view.events.on_key_down({key:'escape'},cx);assert.equal(closed.at(-1),'owned-test');
+view=palette.render();byId(view,'palette').events.on_key_down({key:'pagedown'},cx);assert.equal(palette.at,fixture.length-1);
+byId(view,'palette').events.on_key_down({key:'pageup'},cx);assert.equal(palette.at,0);
+byId(view,'palette').events.on_key_down({key:'escape'},cx);assert.equal(closed.at(-1),'owned-test');
 const unchanged=notices;palette.pendingHead='Closed';timers[0].fn(cx);assert.equal(notices,unchanged);palette.close();assert.equal(timers[0].cancelled,true,'Header synchronization is cancelled on close');assert.equal(closed.at(-1),'owned-test');
 palette.go({name:'app.settings',args:{section:'updates'},id:'settings-updates'});
 assert.equal(calls.at(-1)[0],'overlay');assert.equal(calls.at(-1)[1].mod,'custom-settings');assert.equal(calls.at(-1)[1].props.section,'updates');
@@ -122,7 +139,7 @@ for (const nativeFirst of [false,true]) {
  let stopped=false,opens=0;const before=closed.length;
  const nativeDismiss=()=>{ if(!stopped)fresh.close(); };
  if(nativeFirst)nativeDismiss();
- fresh.render().events.on_mouse_down_out({button:'left'},{...cx,stop_propagation(){stopped=true;}});
+ byId(fresh.render(),'palette').events.on_mouse_down_out({button:'left'},{...cx,stop_propagation(){stopped=true;}});
  if(!nativeFirst)nativeDismiss();
  if(!stopped)opens++;
  assert.equal(stopped,true);assert.equal(opens,0,'No opener click/replacement after dismissal');

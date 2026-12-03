@@ -20,9 +20,19 @@ It is local desktop runtime history, never a portable preference.
 with the owned model; those fixtures certify behavior, not native patch permission
 or real GPU timing/pixels. No native installation or restart is part of these tests.
 
-The owned `mod.json` uses the host's popup metadata (top anchor, 60px offset,
-620px width, 85% window height cap). `mod.open` gives one toggled overlay; its
-input takes focus. The 408px shared skin retains the old Custom virtual-list,
+The owned `mod.json` uses the same native dialog backdrop as Usage and Settings,
+not a separately painted scrim. This inherits the host's colour, opacity and fade
+policy (black at 35%, with no backdrop animation on reviewed 0.1.18). A transparent
+window-sized positioner retains the top anchor, 60px offset, 620px width and 85%
+window height cap. The surface owns the former native border; its 408px body and
+410px outer height are unchanged. The sidebar search picker already uses this
+native dialog backdrop and needs no rendering change.
+
+`mod.open` gives one toggled overlay; its input takes focus. Outside-press capture
+remains on the inner surface, not the transparent positioner: it consumes the press
+before an underlying opener can arm its release click. Repeat opener/shortcut,
+outside click and Escape still close once without a close-then-reopen flash.
+The shared skin retains the old Custom virtual-list,
 pinned heading/result count, fades, scrollbar ordering and clear behavior.
 The shared passive 40px top fade starts below the crisp pinned heading only when
 content is scrolled above; its state shares the existing heading synchronization,

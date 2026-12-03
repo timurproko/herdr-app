@@ -1,6 +1,14 @@
 # Testing the repository split
 
-## Palette and sidebar picker repeat triggers
+## Palette and sidebar picker backdrop and repeat triggers
+
+The palette uses the native dialog backdrop shared with Usage/Settings. Its
+transparent full-window positioner has no pointer handlers or background; the
+original outside-press capture stays on the inner surface. The picker already used
+that backdrop and is unchanged. `owned-palette-ui` asserts native dialog metadata,
+passive wrappers, the retained top offset/width/height cap and capture dismissal.
+`owned-palette-review` covers real installation of the new metadata, rejected malformed
+dialogs and guarded inspection of the previous owned popup for upgrades/rollback.
 
 `node --experimental-vm-modules tests/owned-palette-ui.test.mjs` and, after a
 customization build, `node --experimental-vm-modules dist/scripts/picker-labels.test.mjs`
@@ -19,6 +27,27 @@ the disposable window's input thread and restores its keyboard state in finally;
 sends no global keys. Receipts capture intermediate press/release screenshots and
 unchanged overlay-init counts after closing, proving no replacement/flicker, then
 confirm App/Core shutdown. No credentials or production deployment are used.
+
+The same trigger run also opens the production Usage dialog with inert collection,
+and captures all three surfaces against a synthetic terminal-like background. It
+records source hashes and native content bounds, checks an inside-search click stays
+open, and checks the palette's unchanged 60px outer top/620px width/410px outer height
+at both zooms. `--baseline a4970c57ffea931c42dd3357c6bcc2109b7a2f2c` reproduces the
+undimmed palette with the already-dimmed picker and Usage; baseline substitution
+includes mod metadata, not only JavaScript. Pair palette/picker/Usage open frames
+before and after at each zoom. Native mouse bounds exclude the 1px shell border.
+The task's pixel proof compares three outside points across the main background,
+sidebar and title bar; all new palette/picker/Usage samples match, while only the
+old palette matches the undimmed background. No additional fade is introduced.
+
+For this scope, select the existing entries from `ciTestPlan('win32')` rather than
+running the full suite: all six `owned-palette-*` tests; packaged feedback,
+frame-palette, modal-layout, palette-ui, palette, picker-labels and startup-frames;
+source architecture, deployment, feedback-native-stock, palette-native-stock,
+runtime-contract, scaffold, scoped-deployment and startup-frames-busy. Use CI's
+VM flag, packaged/source cwd, disposable home/temp isolation and `.artifacts/`
+prelude. This 21-entry slice includes the strict Feedback/modal fixtures as well as
+installation/rollback checks, without changing or relaxing their loaders.
 
 ## Shared Settings trailing column
 
