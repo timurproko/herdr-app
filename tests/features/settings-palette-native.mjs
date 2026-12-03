@@ -21,7 +21,7 @@ for(const k of ['HC_TERMINAL_ID','HC_PARENT','HC_ADDRESS','HC_TERMINAL_SOCKET','
 fs.mkdirSync(home,{recursive:true});fs.mkdirSync(env.LOCALAPPDATA,{recursive:true});
 const put=(f,v)=>{f=path.join(home,f);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,typeof v==='string'?v:JSON.stringify(v));};
 deploy(build().output,home,{repair:false});
-if(baseline){const files=JSON.parse(execFileSync('git',['show',`${baseline}:customization.json`],{encoding:'utf8'})).files;for(const [dest,source]of Object.entries(files))if(dest.startsWith('mods/')&&source.endsWith('.js')&&fs.existsSync(path.join(home,dest)))put(dest,execFileSync('git',['show',`${baseline}:${source}`],{encoding:'utf8'}));}
+if(baseline){const files=JSON.parse(execFileSync('git',['show',`${baseline}:customization.json`],{encoding:'utf8'})).files;for(const [dest,source]of Object.entries(files))if(dest.startsWith('mods/')&&(source.endsWith('.js')||dest.endsWith('/mod.json'))&&fs.existsSync(path.join(home,dest)))put(dest,execFileSync('git',['show',`${baseline}:${source}`],{encoding:'utf8'}));}
 put('settings.json',{core,telemetry:false,zoom});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
 const layout=JSON.parse(fs.readFileSync(path.join(home,'layouts/Custom.json'),'utf8'));
 const walk=(n,f)=>{f(n);for(const c of n.children??[])walk(c,f);};
@@ -30,7 +30,7 @@ put('layouts/Custom.json',layout);
 put('shared.json',{layout:'Custom','frame.welcomed':'skipped','sidebar.width':248,'custom.plugins':{git:{enabled:false},files:{enabled:false},usage:{enabled:true},crew:{enabled:false},'vscode-remote':{enabled:true}}});
 put('keys.json',{'global':{'ctrl-shift-p':'mod.open:custom-palette','ctrl-shift-k':'mod.open:custom-picker'}});
 put('mods/custom-proof-note/mod.json',{place:'none'});
-put('mods/custom-proof-note/main.js',`import {View,div} from 'gpui-kit';export default class Note extends View{render(){return div().size_full().p(24).child('Disposable Settings / palette proof · synthetic data · ${zoom*100}%');}}`);
+put('mods/custom-proof-note/main.js',`import {View,div} from 'gpui-kit';export default class Note extends View{render(){return div().size_full().p(24).bg('#303840').text_color('#eeeeee').child('Disposable Settings / palette proof · synthetic data · ${zoom*100}%').child(div().mt(16).text_color('#72d69c').child('Synthetic terminal · no process or live session')).child(div().mt(12).child('> command output remains behind the dialog'));}}`);
 const fixture=`export const spaces=()=>[{id:'s1',name:'herdr-app',named:true,machine:null,active:true,color:'teal',tabs:[{id:'tab',name:'New tab',named:true,active:true}]}];
 export const panes=()=>[];export const terminals=()=>[];export const focused=()=>null;export const agents=()=>[];export const machines=()=>[];
 export const checking=()=>true;export async function exec(){throw Error('No live IO in native proof');}export const hc=exec;`;
@@ -43,7 +43,11 @@ for(const [mod,body]of [['workspace-chrome',`init(p,cx){this.sidebarClosed=false
  const dir=`mods/custom-${mod}/`;put(dir+'production.js',fs.readFileSync(path.join(home,dir+'main.js'),'utf8'));
  put(dir+'main.js',`import Production from './production.js';export default class Fixture extends Production{${body}}`);
 }
-for(const mod of ['palette','picker']){const dir=`mods/custom-${mod}/`;put(dir+'production.js',fs.readFileSync(path.join(home,dir+'main.js'),'utf8'));
+const proofSources={};
+for(const mod of ['palette','picker']){const dir=`mods/custom-${mod}/`,source=fs.readFileSync(path.join(home,dir+'main.js'),'utf8');
+ proofSources[mod]={main:sha(source),metadata:sha(fs.readFileSync(path.join(home,dir+'mod.json')))};
+ const needle=mod==='palette'?".id('palette')":'.id("picker")';assert.ok(source.includes(needle));
+ put(dir+'production.js',`import {setShared as proofSetShared} from './host.js';\n`+source.replace(needle,needle+`.on_mouse_move(e=>proofSetShared('fixture.surface.${mod}',e.bounds))`));
  put(dir+'main.js',`import Production from './production.js';import {setShared,shared} from './host.js';export default class Fixture extends Production{init(p,cx){setShared('fixture.${mod}.opens',(shared('fixture.${mod}.opens')??0)+1);super.init(p,cx);}render(cx){return super.render(cx);}}`);
 }
 // Observe production trigger bounds without replacing handlers.
@@ -51,6 +55,9 @@ for(const [mod,needle,id]of [['workspace-status','.id("palette")','palette'],['w
  const file=path.join(home,`mods/custom-${mod}/production.js`),source=fs.readFileSync(file,'utf8');assert.ok(source.includes(needle));
  fs.writeFileSync(file,source.replace(needle,needle+`.on_mouse_move(e=>setShared('fixture.trigger.${id}',e.bounds))`));
 }
+// Use the real Usage renderer/backdrop, but never start its collector or timers.
+const usageDir='mods/custom-usage/';put(usageDir+'production.js',fs.readFileSync(path.join(home,usageDir+'main.js'),'utf8'));
+put(usageDir+'main.js',`import Production from './production.js';export default class Fixture extends Production{init(p,cx){super.init(p,{focus_handle:()=>cx.focus_handle(),notify:()=>cx.notify(),spawn(){},timer:{every(){return{cancel(){}}}}});}}`);
 const settingsDir='mods/custom-settings/';
 if(only==='settings'){
  put(settingsDir+'production.js',fs.readFileSync(path.join(home,settingsDir+'main.js'),'utf8'));
@@ -65,7 +72,7 @@ using System;using System.Runtime.InteropServices;public class Pointer{[DllImpor
 [void][Pointer]::SetProcessDPIAware();$w=(Get-Process -Id $AppPid).MainWindowHandle;if(!$w){throw 'Disposable window missing'};$r=New-Object Pointer+R;[void][Pointer]::GetClientRect($w,[ref]$r);$scale=[Pointer]::GetDpiForWindow($w)/96.0;$px=[int]($X*$scale);$py=[int]($Y*$scale);$lp=[IntPtr](($py -shl 16) -bor ($px -band 65535));[void][Pointer]::PostMessage($w,0x0200,[IntPtr]0,$lp);if($Action -eq 'click' -or $Action -eq 'down'){[void][Pointer]::PostMessage($w,0x0201,[IntPtr]1,$lp)};if($Action -eq 'click'){Start-Sleep -Milliseconds 40};if($Action -eq 'click' -or $Action -eq 'up'){[void][Pointer]::PostMessage($w,0x0202,[IntPtr]0,$lp)};if($Action -eq 'key'){[void][Pointer]::PostMessage($w,0x0100,[IntPtr]$Key,[IntPtr]0);[void][Pointer]::PostMessage($w,0x0101,[IntPtr]$Key,[IntPtr]0)};if($Action -eq 'resize'){[void][Pointer]::SetWindowPos($w,[IntPtr]::Zero,0,0,[int](1280*$scale),[int](1000*$scale),6)};if($Action -eq 'wheel'){$p=New-Object Pointer+P;$p.X=$px;$p.Y=$py;[void][Pointer]::ClientToScreen($w,[ref]$p);$wl=[IntPtr](($p.Y -shl 16) -bor ($p.X -band 65535));[void][Pointer]::PostMessage($w,0x020A,[IntPtr]($Key -shl 16),$wl)};if($Action -eq 'chord'){$at=[Pointer]::GetWindowThreadProcessId($w,[IntPtr]::Zero);$ct=[Pointer]::GetCurrentThreadId();if(![Pointer]::AttachThreadInput($ct,$at,$true)){throw 'Cannot attach disposable input thread'};$saved=New-Object byte[] 256;[void][Pointer]::GetKeyboardState($saved);$state=$saved.Clone();try{$state[17]=128;$state[16]=128;[void][Pointer]::SetKeyboardState($state);[void][Pointer]::PostMessage($w,0x0100,[IntPtr]$Key,[IntPtr]0);Start-Sleep -Milliseconds 200}finally{[void][Pointer]::SetKeyboardState($saved);[void][Pointer]::PostMessage($w,0x0101,[IntPtr]$Key,[IntPtr]0);[void][Pointer]::AttachThreadInput($ct,$at,$false)}};@{width=$r.Rt/$scale;height=$r.B/$scale;scale=$scale}|ConvertTo-Json -Compress`);
 const fd=fs.openSync(path.join(root,'app.log'),'w'),child=spawn(appBin,[],{env,stdio:['ignore',fd,fd]});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
-const receipt={zoom,baseline,only,root,home,pid:child.pid,executableSha256:sha(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),frames:[],results:{}};
+const receipt={zoom,baseline,only,root,home,pid:child.pid,executableSha256:sha(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),proofSources,frames:[],results:{}};
 const snapshot=()=>{try{return JSON.parse(fs.readFileSync(path.join(home,'shared.json')));}catch{return {};}};
 const capture=name=>{app(['shot',path.join(root,name+'.png')]);receipt.frames.push(name);};
 const point=async(x,y,action='hover',key=0)=>{const r=execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',pointer,'-AppPid',String(child.pid),'-X',String(x),'-Y',String(y),'-Action',action,'-Key',String(key)],{encoding:'utf8',timeout:10000});await sleep(200);return JSON.parse(r);};
@@ -74,9 +81,16 @@ try{
  await sleep(3500);if(only==='settings'){await point(5,5,'resize');await sleep(300);}const viewport=await point(5,5);receipt.viewport=viewport;capture('initial');
  if(only==='triggers')for(const [mod,x,y]of [['palette',viewport.width-40*zoom,viewport.height-18*zoom],['picker',198*zoom,20*zoom]]){
   const id=mod==='palette'?'palette':'search';await point(x,y);const b=snapshot()['fixture.trigger.'+id];assert.ok(b,'Trigger bounds '+id);const click=action=>point(b.x+b.width/2,b.y+b.height/2,action);
-  await click('click');await sleep(500);capture(mod+'-open');const opened=status();
+  await click('click');await sleep(500);const opened=status();assert.ok(opened.overlays.includes('custom-'+mod));
+  // The actual search field must remain clickable inside the transparent host.
+  const insideY=mod==='palette'?80*zoom:(viewport.height-443*zoom)/2+72*zoom;
+  await point(viewport.width/2,insideY,'click');const surface=snapshot()['fixture.surface.'+mod];
+  assert.ok(surface,'Native surface bounds '+mod);assert.ok(status().overlays.includes('custom-'+mod),'Inside click retains '+mod);
+  // Mouse bounds are the content box, inside the unchanged 1px shell border.
+  if(mod==='palette'){assert.ok(Math.abs(surface.y-61*zoom)<1);assert.ok(Math.abs(surface.width-618*zoom)<1);assert.ok(Math.abs(surface.height-408*zoom)<1);}
+  capture(mod+'-open');
   await click('down');capture(mod+'-repeat-down');const afterDown=status();await click('up');await sleep(400);capture(mod+'-repeat-up');const afterUp=status();
-  receipt.results[mod]={trigger:b,opened:opened.overlays,afterDown:afterDown.overlays,afterUp:afterUp.overlays,observed:snapshot()};
+  receipt.results[mod]={trigger:b,surface,opened:opened.overlays,afterDown:afterDown.overlays,afterUp:afterUp.overlays,observed:snapshot()};
   if(!baseline)assert.ok(!afterUp.overlays.includes('custom-'+mod),'Second click closes '+mod);
   app(['do','overlay.close']);
   const checks=receipt.results[mod].checks={};
@@ -95,6 +109,11 @@ try{
  }
  if(only==='settings')for(const section of ['usage','plugins','look','spaces']){
   settingsSection(section);await sleep(300);app(['do','mod.open','--name','custom-settings']);await sleep(1000);if(section==='look'){await point(viewport.width*.65,viewport.height*.55,'wheel',-1200);await sleep(500);}capture(section);const s=status();assert.ok(s.overlays.includes('custom-settings'));assert.deepEqual(s.errors,[],'Native Settings '+section);receipt.results[section]=s;app(['do','overlay.close']);await sleep(300);
+ }
+ if(only==='triggers'){
+  app(['do','mod.open','--name','custom-usage']);await sleep(600);capture('usage-open');
+  receipt.results.usage=status();assert.ok(receipt.results.usage.overlays.includes('custom-usage'));assert.deepEqual(receipt.results.usage.errors,[]);
+  app(['do','overlay.close']);await sleep(250);
  }
  receipt.status=status();receipt.passed=!receipt.status.errors?.length;
 }catch(e){receipt.error=String(e.stack??e);}

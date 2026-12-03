@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {build} from '../tools/build.mjs';
 import {deploy} from '../tools/deploy.mjs';
 import {framePatch} from '../tools/runtime/frame-patch.mjs';
@@ -79,5 +80,21 @@ try{
  // A directory/unreadable log must also bypass logging's guard/read failures.
  const directory=staged('log-directory');fs.mkdirSync(path.join(directory,'.customizations/palette.log'));
  const logged=await installPalettePolicy(directory);assert.equal(logged.ok,true);assert.equal(logged.logUnavailable,true);assert.equal(guardPaletteHome(directory).ok,true);assert.equal(guardPaletteHome(directory).logUnavailable,true,'Unsafe/unusable logs do not become routing failures');
- console.log('PASS palette review: real install/retirement capability gates, uninitialized deferral, equivalent key spellings/alias rollback, nonfatal logs and actual merged stop-gap Update migration');
+ // Backdrop metadata is checked after ownership, including the previous owned
+ // popup needed to preflight an upgrade and to inspect a rollback payload.
+ const metadataHome=staged('backdrop-metadata'),metadataFile=path.join(metadataHome,'mods/custom-palette/mod.json');
+ const metadata=JSON.parse(read(metadataFile)),manifestFile=path.join(metadataHome,'.customizations/manifest.json');
+ const setOverlay=overlay=>{
+  const text=JSON.stringify({...metadata,overlay});put(metadataFile,text);
+  const manifest=JSON.parse(read(manifestFile));manifest.files['mods/custom-palette/mod.json']=createHash('sha256').update(text).digest('hex');put(manifestFile,JSON.stringify(manifest));
+ };
+ assert.equal(metadata.overlay.kind,'dialog');assert.equal(guardPaletteHome(metadataHome).ok,true);
+ for(const overlay of [{...metadata.overlay,modal:true},{...metadata.overlay,frame:'default'},{...metadata.overlay,width:620},{...metadata.overlay,height:0.85},{kind:'window'}]){
+  setOverlay(overlay);assert.throws(()=>guardPaletteHome(metadataHome),/overlay capability metadata/);
+ }
+ setOverlay({kind:'popup',at:'top',offset:60,width:620,height:0.85});assert.equal(guardPaletteHome(metadataHome).ok,true,'Previous owned popup remains upgrade/rollback eligible');
+ const upgraded=deploy(output,metadataHome);assert.equal(upgraded.palette.ok,true,'Real guarded deploy upgrades the previous owned popup metadata');
+ assert.equal(JSON.parse(read(metadataFile)).overlay.kind,'dialog');
+ assert.equal((await installPalettePolicy(metadataHome)).ok,true,'The real installer accepts the native dialog backdrop');
+ console.log('PASS palette review: real install/retirement capability gates, uninitialized deferral, equivalent key spellings/alias rollback, nonfatal logs, native backdrop metadata/legacy upgrade and actual merged stop-gap Update migration');
 }finally{restoreHost();fs.rmSync(temp,{recursive:true,force:true});}
