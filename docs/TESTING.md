@@ -41,6 +41,28 @@ background services; preferences/topology are synthetic. Look is scrolled with t
 native wheel input; the disposable window is enlarged so the complete Usage group fits
 at 130%. Paired frames and shutdown receipts stay outside the checkout.
 
+## Stable sidebar Loading anchors
+
+`node --experimental-vm-modules tests/sidebar-loading-anchor.test.mjs` compares the real
+Git section-header label and shared loading label at two widths and both zooms. Text
+left edge, baseline-producing line box, font size and row height match. Git delegates
+to `panel-kit.panelMessage` while retaining its existing pulse/reduced-motion policy.
+The dot now occupies the shared trailing slot, never prefix space. Files describes its
+real disclosure/icon prefix slots to that same component; after a build,
+`node --experimental-vm-modules tests/files-refresh-policy.test.mjs` additionally compares
+its production Loading label with the first filename at both zooms. Existing cold/warm
+loading, bootstrap, transient-retention and mounted-row-budget tests remain unchanged.
+
+Native paired Git proof:
+`node tests/features/git-loading-native.mjs --run --alignment --zoom 1 --output <outside>`
+with the verified `HERDR_APP_BIN` used above; repeat at `1.3` and with
+`--baseline 8f80ce5`. This targeted mode captures coordinator Loading and its first
+header with real native mouse-bound observations; it asserts identical label x/y/height
+on the changed renderer. At 100%, the old label was 13 window units right and 2 lower;
+at 130%, 17 right and 2.5 lower. Changed label boxes match exactly at both zooms.
+Ordinary/coordinator lifecycle parity and Files geometry are covered separately by
+production-render tests. All runs stop their isolated App and Core in finally.
+
 ## Menu interaction states
 
 Menus use one `selected` fill for transient pointer/keyboard targets; a saved value

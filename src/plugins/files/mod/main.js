@@ -32,6 +32,8 @@ function folderName(root, on) {
 }
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
 const PER_FOLDER = 500, TOTAL = 5000;
+// The same prefix slots position real filenames and shared Loading text.
+const ROW_LEADING = [U.tinyIcon, U.control];
 // Automatic re-reads skip anything read more recently than this.
 const FRESH_MS = 4000, REREAD_MS = 1000;
 const parentOf = path => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
@@ -567,9 +569,9 @@ export default class Files extends View {
         .tooltip(entry.name)
         .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.openFile(path))
         .on_mouse_down('right', (_e, cx) => { cx.stop_propagation(); this.showFileMenu(path, cx, entry.dir); })
-        .child(entry.dir ? svg(`mods/custom-files/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim) : div().w(12).flex_none())
+        .child(entry.dir ? svg(`mods/custom-files/chevron-${open ? "down" : "right"}.svg`).size(ROW_LEADING[0]).flex_none().text_color(t.dim) : div().w(ROW_LEADING[0]).flex_none())
         .child(slot(entry.dir ? svg(`mods/custom-files/${entry.hasContent === true ? 'folder-filled' : 'folder'}.svg`).size(U.smallIcon).text_color(t.muted)
-          : image(fileIconAsset(entry.name)).size(U.icon)))
+          : image(fileIconAsset(entry.name)).size(U.icon), ROW_LEADING[1]))
         .child(div().flex_1().min_w(0).truncate().child(entry.name))
         .when(Boolean(mark), el => el.child(div().text_size(11).text_color(mark === "A" ? t.ansi2 : mark === "D" || mark === "U" ? t.ansi1 : t.blocked).child(mark))));
       if (entry.dir && open) this.rows(path, depth + 1, out, t);
@@ -600,7 +602,7 @@ export default class Files extends View {
           .child(panelPin(t,{id:'files-pin',enabled:this.headerHovered}))
           .child(headerTool(t,{id:'files-close',icon:'mods/custom-pane/close.svg',label:'Close file explorer',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}))))
       .when(!this.file, el => el.child(v_flex().id("files-tree").flex_1().min_h(0).gap(U.rowGap).overflow_y_scrollbar().p(4).children(this.rows("", 0, [], t))
-        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(panelMessage(t,'files-empty',{loading:!this.error&&Boolean(this.loading),text:this.error||(this.loading?'Loading…':this.root?'No files':'No folder')})))
+        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(panelMessage(t,'files-empty',{loading:!this.error&&Boolean(this.loading),leading:ROW_LEADING,fontSize:U.font,gutter:4,text:this.error||(this.loading?'Loading…':this.root?'No files':'No folder')})))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
       .when(Boolean(this.file), el => el.child(this.code ? this.previewEditor() : panelMessage(t,'files-file-loading',{loading:!this.fileError,text:this.fileError||'Loading…'})));
   }

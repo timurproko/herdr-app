@@ -16,8 +16,8 @@
 
 ## 3. Shared sidebar Loading text keeps the first-header anchor
 
-- [ ] 3.1 Align the shared loading row's text anchor, baseline, row height and text size with its first header/content row; put the dot in the trailing column and prove Git ordinary/coordinator and Files geometry with targeted production-render tests at 100%/130%.
-- [ ] 3.2 Extend disposable native proof and testing documentation with Git loading/loaded before/after screenshots, side-by-side or overlaid text-bound evidence, and confirmed App/Core/server shutdown; preserve existing cold/warm loading lifecycle tests.
+- [x] 3.1 Align the shared loading row's text anchor, baseline, row height and text size with its first header/content row; put the dot in the trailing column and prove Git ordinary/coordinator and Files geometry with targeted production-render tests at 100%/130%.
+- [x] 3.2 Extend disposable native proof and testing documentation with Git loading/loaded before/after screenshots, side-by-side or overlaid text-bound evidence, and confirmed App/Core/server shutdown; preserve existing cold/warm loading lifecycle tests.
 
 ## Workflow follow-up
 

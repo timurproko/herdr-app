@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import {rowGeometry} from './support/git-row.mjs';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../dist/mods/custom-files');
 function element(asset){const node={asset,attrs:{},kids:[]};let el;el=new Proxy(node,{get:(o,k)=>k in o?o[k]:k==='when'?(yes,fn)=>yes?fn(el):el:k==='child'?v=>{o.kids.push(v);return el;}:k==='children'?v=>{o.kids.push(...v);return el;}:(...args)=>{o.attrs[k]=args;return el;}});return el;}
@@ -33,7 +34,7 @@ const context=vm.createContext({}),cache=new Map();
 function synthetic(values){return new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context});}
 function moduleFor(file){if(!cache.has(file))cache.set(file,new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file}));return cache.get(file);}
 const main=moduleFor(path.join(root,'main.js'));
-await main.link((name,ref)=>name==='websocket'?synthetic({WebSocket:{connect:()=>assert.fail('Files cannot open relay transport')}}):name==='herdr'?synthetic(native):name==='gpui-kit'?synthetic({View:class{},div:()=>element(),svg:asset=>element(asset),image:asset=>element(asset)}):name==='gpui-base'?synthetic({h_flex:()=>element(),v_flex:()=>element(),Editor:{},EditorState:{},Popover:{new:id=>element().id(id)},Input:{},Toggle:{new:id=>element('toggle').id(id)}}):moduleFor(path.resolve(path.dirname(ref.identifier),name)));
+await main.link((name,ref)=>name==='websocket'?synthetic({WebSocket:{connect:()=>assert.fail('Files cannot open relay transport')}}):name==='herdr'?synthetic(native):name==='gpui-kit'?synthetic({View:class{},div:()=>element(),svg:asset=>element(asset),image:asset=>element(asset)}):name==='gpui-base'?synthetic({h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Editor:{},EditorState:{},Popover:{new:id=>element().id(id)},Input:{},Toggle:{new:id=>element('toggle').id(id)}}):moduleFor(path.resolve(path.dirname(ref.identifier),name)));
 await main.evaluate();
 const view=new main.namespace.default();
 const cx={spawn:fn=>jobs.push(fn(cx)),stop_propagation(){},notify:()=>assert.equal(rendering,false,'Render must not notify synchronously'),
@@ -50,6 +51,14 @@ const loadingView=render(),text=node=>node&&typeof node==='object'?(node.kids??[
 assert.ok(text(loadingView).includes('Loading')&&!text(loadingView).includes('Loading…'),'Files matches the Git loading label: no ellipsis');
 assert.ok(!text(loadingView).includes('Loading files…'));
 await drain();assert.equal(count(),1);assert.ok(names().includes('snapshot-1.txt'));
+const loadedView=render();
+for(const zoom of [1,1.3]){
+ const a=rowGeometry(loadingView,390,zoom,600),b=rowGeometry(loadedView,390,zoom,600);
+ const loading=find(loadingView,'files-empty-text'),row=find(loadedView,'file-src'),label=row.kids.find(n=>n.kids?.includes('src'));
+ const before=a.get(loading),after=b.get(label);
+ for(const field of ['x','y','height'])assert.ok(Math.abs(before[field]-after[field])<1e-6,`Files Loading/filename ${field} is stable`);
+ assert.equal(a.textLines.find(n=>n.text==='Loading').fontSize,b.textLines.find(n=>n.text==='src').fontSize,'Files Loading uses filename text size');
+}
 
 // Ordinary snapshots, file changes and agent status updates do not refresh a settled tree.
 const settled=calls.length;revision=2;

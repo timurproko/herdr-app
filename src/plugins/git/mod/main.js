@@ -1753,9 +1753,9 @@ export default class Changes extends View {
   }
 
   loadingMessage(t,id,animated=true) {
-    return h_flex().id(id).px(8).py(2).min_h(U.row+4).items_center().gap(6)
-      .child(animated?this.breathe(div().size(U.statusSize).flex_none().rounded_full().bg(t.working)):div().size(U.statusSize).flex_none().rounded_full().bg(t.working))
-      .child(div().text_size(U.meta).text_color(t.working).child('Loading'));
+    const dot=div().size(U.statusSize).flex_none().rounded_full().bg(t.working);
+    return panelKit.panelMessage(t,id,{loading:true,gutter:LIST_INSET,
+      indicator:animated?this.breathe(dot):dot});
   }
 
   syncLoadingLine(active,cx,cold=false) {
