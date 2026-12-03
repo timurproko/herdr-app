@@ -1,0 +1,88 @@
+# Browser tabs delta
+
+## ADDED Requirements
+
+### Requirement: Consistent Browser chrome
+Browser SHALL display its globe icon and the name Browser in pane headers and its globe icon in tabs using existing header/tab geometry. Open Browser SHALL occupy a separate final group below both worktree actions in the + menu. Blank Browser pages SHALL omit redundant address instructions. The fps slot SHALL have fixed width so changing digits cannot shift neighboring controls.
+
+#### Scenario: Open and inspect Browser
+- **WHEN** the person opens + and then a blank Browser tab
+- **THEN** Open Browser follows New worktree and Open worktree after a separator, the pane header reads Browser with its globe, and the tab has the same globe
+- **AND** the page has no duplicate Type a URL instruction and fps changes do not move the address field or menu button
+
+### Requirement: Per-tab Browser display controls
+Browser SHALL place a three-dots button after fps with the Spaces header's glyph, size, hover and menu dismissal behavior. Its menu SHALL offer a Zoom icon/label with minus, percentage and plus controls, and Low, Medium, High and Max Quality choices. Zoom SHALL affect only the current page; Quality SHALL affect capture fidelity, not layout or input coordinates. Choices SHALL persist locally per tab without storing browsing data in portable preferences.
+
+#### Scenario: Change controls and reopen
+- **WHEN** the person changes Zoom and Quality, dismisses the menu, and recreates the same Browser tab view or restarts the app with that tab restored
+- **THEN** the choices remain applied to that tab, other tabs and app zoom remain unchanged, and the documented local store contains only bounded display choices and tab identity
+- **AND** the Zoom row matches the supplied reference layout, with circular minus/plus targets and a stable percentage slot
+
+#### Scenario: Menu dismissal and retired page
+- **WHEN** the person clicks the menu trigger again, clicks outside, presses Escape, or activates a callback after its tab is retired
+- **THEN** the menu follows shared dismissal/focus conventions and a retired callback changes no page or saved choice
+
+### Requirement: Scale-correct page geometry and sharp capture
+Browser SHALL size the page viewport to the visible pane and map pointer coordinates through the actual rendered frame rectangle into viewport CSS pixels. App/display scale, page zoom and capture scale SHALL remain distinct. The default capture SHALL retain sharp text at scaled-display resolution without unintended upscaling or right-edge cropping. Quality changes SHALL preserve page layout and the pointer's target.
+
+#### Scenario: Corners and centre across scales
+- **WHEN** native clicks target the four corners and centre of a local grid at 100%, 125%, 130% and 150% host scale, at 75%, 100%, 125% and 150% page zoom, and at every Quality level
+- **THEN** the grid reports the intended cell and a received-coordinate crosshair under the pointer within native pixel-rounding tolerance
+- **AND** the rightmost and bottommost page content remain visible, including after resize or a Quality change
+
+#### Scenario: Letterboxing or pending resize
+- **WHEN** the displayed frame is letterboxed or a replacement for a changed viewport is not ready
+- **THEN** clicks and hover use the displayed frame's own geometry and generation, never a mismatched new viewport
+- **AND** pointer events outside its content rectangle do not target the page
+
+### Requirement: Reliable hover and iframe pointer input
+Browser SHALL forward unpressed pointer movement for page hover, tooltips, menus and supported cursor feedback using the same geometry as clicks. Movement SHALL be coalesced without an unbounded queue or starving frame acknowledgements. Press/release pairing, focus, button state and click count SHALL remain correct, including cross-origin out-of-process iframe targets.
+
+#### Scenario: Hover and input saturation
+- **WHEN** the pointer moves rapidly without a pressed button over a hover-responsive page while frames and other input are active
+- **THEN** the latest hover target is delivered with bounded work, tooltips and hover menus respond, and frame acknowledgements continue
+- **AND** motion coalescing never reorders or loses a required press/release pair
+
+#### Scenario: Cross-origin iframe checkbox
+- **WHEN** native clicks target a local cross-origin iframe checkbox, including an independently verified out-of-process iframe, at supported scales and page zooms
+- **THEN** the intended checkbox toggles once with correct received coordinates, focus and down/up pairing
+- **AND** retiring or navigating that iframe invalidates stale target/session routing
+
+#### Scenario: Automated browser refused by a site
+- **WHEN** a site still refuses the headless/automated browser after correct input is demonstrated
+- **THEN** documentation states that limit plainly and describes honest alternatives such as an external browser or separately evaluated headed off-screen operation
+- **AND** no user-agent/fingerprint spoofing, hidden automation flags or challenge-solving bypass is added
+
+### Requirement: Flicker-free frame replacement
+Browser SHALL retain the previous decoded visible frame until its replacement is decoded and ready. Delayed or failed loads, resource identity changes, resize and Quality changes SHALL NOT expose a blank between frames. Frame preparation and ownership SHALL remain bounded, and still-visible resources SHALL NOT be deleted prematurely.
+
+#### Scenario: Continuous animation and delayed decode
+- **WHEN** animation replaces frames while a next image load is delayed or fails
+- **THEN** the last decoded frame stays visible until a ready replacement is committed, with no blank sentinel interval
+- **AND** the failure does not leak files or block all subsequent replacement attempts
+
+#### Scenario: Native presentation proof
+- **WHEN** frame replacement is evaluated in a disposable host
+- **THEN** continuous or high-cadence timestamped presentation samples report blank intervals and actual visible updates separately from publication counts
+- **AND** inability to observe decode readiness or presentation is stated as a gap, not certified from render callbacks
+
+## MODIFIED Requirements
+
+### Requirement: Measured frame throughput
+Each Browser tab SHALL show unobtrusive measured published frames per second in a fixed slot, not a configured target or proof of presentation. Capture and publication work SHALL stay bounded without dropped acknowledgements. Default capture and pacing SHALL follow measured sharpness and interactive throughput; documentation SHALL distinguish capture, publication, decode and observed presentation and explain the remaining host ceiling.
+
+#### Scenario: Animated and idle pages
+- **WHEN** frames arrive during animation and then stop on a static page
+- **THEN** the readout reflects accepted distinct frames over elapsed time and decays to zero while idle
+- **AND** it does not report the configured maximum as measured throughput
+
+#### Scenario: Performance handoff
+- **WHEN** the implementation is reported
+- **THEN** evidence identifies host version, workload, viewport, interval, duration and measured FPS for the baseline and lower-interval trials
+- **AND** it distinguishes received, published and actually observed host behavior, reporting any unavailable measurement honestly
+
+#### Scenario: Real-page and Quality comparison
+- **WHEN** throughput is profiled before and after the fixes
+- **THEN** the report compares the deterministic animation fixture and a real content-heavy page during scrolling and hover, for each Quality at 100%, 125%, 130% and 150% host scale
+- **AND** it reports frame sizes and stage timings for CDP arrival, base64/JPEG handling, file/wrapper work, host load/decode, repaint and acknowledgement round trip
+- **AND** it explains the dominant costs reduced, sharpness tradeoffs, any unmeasurable stage and the remaining attainable ceiling without promising a minimum site FPS
