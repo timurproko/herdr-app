@@ -1,5 +1,54 @@
 # Testing the repository split
 
+## Browser chrome and scaled-page observations
+
+`node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
+blank/error toolbar and + menu, checking the fixed fps slot and the separated final
+plugin group. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
+for Browser, Crew, Files and Usage, including plugins without Requirements; enabled
+requirement counts retain their separate assertions.
+
+The opt-in Windows `tests/features/browser-polish-native.mjs --run --output <outside>
+--zoom 1|1.25|1.3|1.5 [--baseline <commit>]` requires a checksum-verified 0.1.18
+`HERDR_APP_BIN`. It deploys to an isolated home, starts only its own bounded seed,
+App/Core, browser and loopback fixtures, and records native pointer bounds, received
+grid coordinates, screenshots and animation publication/arrival counts. The page
+also contains a cross-site iframe checkbox; its existence alone is not proof of an
+out-of-process target or correct iframe input. Current non-baseline mode asserts grid corner/centre coordinates, final hover,
+cursor feedback and checkbox toggles with an attached out-of-process iframe target.
+`--controls` additionally exercises native Zoom/Quality menu keyboard/pointer actions
+and all four Quality levels at page zoom 75/100/125/150%; `--no-matrix` keeps just
+the menu/new-tab inheritance checks. It does not certify decoded-frame presentation. It captures the actual
+production pane/tab/blank chrome, + menu and disabled Browser detail card. Settings
+background tasks are inert. Native pointer messages target only the disposable PID;
+OS DPI is recorded independently from app zoom. Shutdown receipts and all pictures
+stay outside the checkout. This runner is opt-in, not an ordinary CI test.
+
+`--sample --benchmark` adds ~30 Hz native `BitBlt` sampling, a visual eight-bit
+animation counter, and live Wikipedia article scrolling/hover for every Quality.
+The sampler validates window ownership, uses OS-DPI-adjusted coordinates and keeps
+the explicitly anchored + popup outside its sampled region. The actual OS pointer
+is restored in `finally`. Pixel forward changes and article patch changes are not
+an SDK compositor/decode callback. `--format jpeg|png|svg`, `--identity stable|new`,
+`--interval <ms>` and `--fixed-resource` are disposable comparison variants;
+`--profile-quality high` narrows a profile and `--animation-only` omits the article.
+Read-only page inspection and CDP timing probes are inserted only into that
+isolated deployed worker, never the shipped service. Invalid/offscreen or slow
+GetPixel trials are not performance evidence. See `docs/BROWSER.md` for results.
+
+`tests/browser-buffer.test.mjs`, `tests/browser-ack-lane.test.mjs` and
+`tests/browser-profile.test.mjs` cover unwatched ownership-safe frame storage,
+aged protected fallbacks, retained image entities, bounded authenticated priority
+ACK through held input, paced-resize cancellation, and aligned finite profiling.
+`tests/browser-input-cleanup.test.mjs` and `tests/browser-cursor.test.mjs` cover
+accepted down/up at saturation, release before viewport replacement, hover leave,
+latest trailing cursor queries and stale resize/retirement rejection. Opt-in
+`node --experimental-vm-modules tests/features/browser-input-native.mjs --run
+--output <outside-checkout>` repeats saturated and old-frame resize pairing in a
+real disposable Chromium profile, asserting one down/up and no stuck drag. The
+130% polish runner additionally observes hover leaving into chrome and a final
+text cursor.
+
 ## Palette and sidebar picker backdrop and repeat triggers
 
 The palette uses the native dialog backdrop shared with Usage/Settings. Its

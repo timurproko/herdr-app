@@ -1,0 +1,7 @@
+// Offline summaries only: native decode-ready/compositor timings are unavailable.
+export function distribution(values){const a=values.filter(Number.isFinite).sort((a,b)=>a-b);return a.length?{n:a.length,p50:a[Math.ceil(a.length*.5)-1],p95:a[Math.ceil(a.length*.95)-1],max:a.at(-1)}:null;}
+export function profileSummary(pixels,metrics){
+ const within=x=>x.at>=pixels.sampleStartAt&&x.at<=pixels.sampleEndAt,frames=(metrics.frames??[]).filter(within),acks=(metrics.acks??[]).filter(within),inputs=(metrics.inputs??[]).filter(within),cdp=(metrics.stats?.cdp??[]).filter(within),seconds=(pixels.sampleEndAt-pixels.sampleStartAt)/1000;
+ const frameStages=Object.fromEntries(['transportParseMs','queueMs','decodeBase64Ms','prepareMs','writeHashManifestMs','totalMs','arrivalToPublishMs','uiReceiptMs','captureBytes','fileBytes'].map(k=>[k,distribution(frames.map(f=>f[k]))]));
+ return {seconds,publishedFps:frames.length/seconds,cdpArrivalFps:cdp.filter(c=>c.method==='Page.screencastFrameAck').length/seconds,blank:pixels.blank,samples:pixels.samples,nativeCounterForwardFps:pixels.counterForwardFps,nativePixelChangeFps:pixels.observedChangeFps,backwards:pixels.backward,frameStages,uiAckMs:distribution(acks.map(a=>a.ms)),uiInputMs:distribution(inputs.map(a=>a.ms)),cdpAckMs:distribution(cdp.filter(c=>c.method==='Page.screencastFrameAck').map(c=>c.ms)),cdpInputMs:distribution(cdp.filter(c=>c.method==='Input.dispatchMouseEvent').map(c=>c.ms)),scrollY:distribution(frames.map(f=>f.scrollY)),page:metrics.page,after:metrics.after};
+}

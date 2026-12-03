@@ -5,7 +5,8 @@ const { spawn } = require('node:child_process');
 const { WebSocketServer } = require('../private-actions/vendor/ws');
 const { Pipe } = require('./transport.cjs');
 const { Frames, directory, recoverFrames } = require('./frames.cjs');
-const { FRAME_INTERVAL_MS } = require('./config.cjs');
+const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg' } = require('./config.cjs');
+const {capturePlan,displayScale}=require('./capture.cjs');
 const LEASE_MS = 45000;
 const id = () => randomBytes(16).toString('hex');
 const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -44,24 +45,25 @@ class BrowserService {
     return this.server.address().port;
   }
   connection(socket) {
-    this.sockets.add(socket); let authenticated = false, busy = false;
+    this.sockets.add(socket); let authenticated = false, busy = false, acking = false;
     const timer = setTimeout(() => { if (!authenticated) socket.terminate(); },2000);
     socket.on('close',() => { clearTimeout(timer); this.sockets.delete(socket); });
     socket.on('error',() => {});
     socket.on('message',async bytes => {
-      let msg;
+      let msg, lane;
       try {
         msg = JSON.parse(bytes.toString());
         if (!authenticated) {
           if (!same(msg.auth,this.capability)) return socket.close(1008);
           authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true})); return;
         }
-        if (busy || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
-        busy = true;
+        const ack=msg.op==='frameAck';
+        if ((ack?acking:busy) || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
+        lane=ack?'ack':'input';if(ack)acking=true;else busy=true;
         const result = await this.operation(socket,msg.op,msg.args ?? {});
         if (socket.readyState === 1) socket.send(JSON.stringify({id:msg.id,result}));
       } catch (e) { if (socket.readyState === 1) socket.send(JSON.stringify({id:msg?.id,error: e.message === 'Unsupported address' ? e.message : 'Browser operation did not finish. Try again.'})); }
-      finally { busy = false; }
+      finally { if(lane==='ack')acking=false;else if(lane==='input')busy=false; }
     });
   }
   async acquire(socket, args) {
@@ -70,6 +72,7 @@ class BrowserService {
     if (socket.tab && socket.tab.pane !== args.pane) throw Error('Connection already owns a page');
     let tab = this.tabs.get(args.pane);
     if (tab) {
+      this.clearCursor(tab);
       if (tab.socket && tab.socket !== socket) { tab.socket.tab = null; tab.socket.close(1000); }
       tab.socket = socket; socket.tab = tab;
       return {ready:true,url:tab.url,frame:tab.frame ?? null};
@@ -81,9 +84,11 @@ class BrowserService {
       await tab.frames.init();
       const target = await this.cdp.send('Target.createTarget',{url:'about:blank',newWindow:true}); tab.target = target.targetId;
       const attached = await this.cdp.send('Target.attachToTarget',{targetId:tab.target,flatten:true}); tab.session = attached.sessionId;
+      tab.iframes=new Map();
+      await this.cdp.send('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true},tab.session);
       await this.cdp.send('Page.enable',{},tab.session);
       await this.cdp.send('Page.setInterceptFileChooserDialog',{enabled:true},tab.session);
-      await this.cdp.send('Page.startScreencast',{format:'jpeg',quality:80,maxWidth:3840,maxHeight:2400},tab.session);
+      await this.cdp.send('Page.startScreencast',{format:FRAME_FORMAT==='png'?'png':'jpeg',quality:90,maxWidth:3840,maxHeight:2400},tab.session);
       if (url !== 'about:blank') await this.cdp.send('Page.navigate',{url},tab.session);
       return {ready:true,url};
     } catch (error) { await this.release(tab); throw error; }
@@ -115,14 +120,32 @@ class BrowserService {
     }
     if (op === 'resize') {
       if (![args.width,args.height].every(x=>Number.isInteger(x)&&x>=1&&x<=4096)) throw Error('Invalid viewport');
-      return this.cdp.send('Emulation.setDeviceMetricsOverride',{width:args.width,height:args.height,deviceScaleFactor:1,mobile:false},tab.session);
+      if(args.generation!==undefined&&(!Number.isSafeInteger(args.generation)||args.generation<1))throw Error('Invalid viewport generation');
+      tab.resizing=true;tab.latest=null;this.clearCursor(tab);
+      try {
+        const plan=capturePlan(args,this.options.displayScale??1);if(FRAME_FORMAT==='png')plan.format='png';
+        await this.cdp.send('Page.stopScreencast',{},tab.session);
+        await this.cdp.send('Emulation.setDeviceMetricsOverride',{width:plan.width,height:plan.height,deviceScaleFactor:plan.deviceScaleFactor,mobile:false},tab.session);
+        tab.viewport={width:plan.width,height:plan.height,displayWidth:args.width,displayHeight:args.height,generation:args.generation};tab.capture=plan;tab.lastData=null;
+        await this.cdp.send('Page.startScreencast',{format:plan.format,quality:plan.jpegQuality,maxWidth:plan.maxWidth,maxHeight:plan.maxHeight,everyNthFrame:1},tab.session);
+        return plan;
+      } finally {tab.resizing=false;}
     }
     if (op === 'mouse') {
       if (!['mouseMoved','mousePressed','mouseReleased','mouseWheel'].includes(args.type) || ![args.x,args.y].every(x=>Number.isFinite(x)&&Math.abs(x)<=8192)) throw Error('Invalid pointer');
-      const p={type:args.type,x:args.x,y:args.y};
+      const p={type:args.type,x:args.x,y:args.y,...(args.type==='mouseWheel'?{deltaX:0,deltaY:0}:{})};
       if (['left','right','none'].includes(args.button)) p.button=args.button;
       for (const k of ['modifiers','buttons','clickCount','deltaX','deltaY']) if (args[k] != null && Number.isFinite(args[k]) && Math.abs(args[k])<=16384) p[k]=args[k];
-      return this.cdp.send('Input.dispatchMouseEvent',p,tab.session);
+      if(p.type==='mousePressed')await this.cdp.send('Page.bringToFront',{},tab.session);
+      // Chromium's root RenderWidget hit testing routes into OOPIFs. Dispatching
+      // again to every child would duplicate clicks; native cross-site proof covers this.
+      await this.cdp.send('Input.dispatchMouseEvent',p,tab.session);
+      if(p.type==='mouseMoved'){
+        tab.cursorDemand={x:p.x,y:p.y,session:tab.session,socket:tab.socket,generation:tab.viewport?.generation,epoch:tab.cursorEpoch};
+        if(!tab.cursorFlight&&Date.now()-(tab.cursorAt??0)>=200)return this.flushCursor(tab);
+        this.scheduleCursor(tab);
+      }
+      return {};
     }
     if (op === 'key') {
       if (!['keyDown','rawKeyDown','keyUp','char'].includes(args.type)) throw Error('Invalid key');
@@ -167,31 +190,58 @@ class BrowserService {
     }
     if (!tab || tab.closed) return;
     const p=msg.params ?? {};
+    if(msg.method==='Target.attachedToTarget'&&p.targetInfo?.type==='iframe'){
+      tab.iframes.set(p.sessionId,p.targetInfo.targetId);this.emit(tab,{event:'targets',iframes:tab.iframes.size});return;
+    }
+    if(msg.method==='Target.detachedFromTarget'){
+      tab.iframes?.delete(p.sessionId);this.emit(tab,{event:'targets',iframes:tab.iframes?.size??0});return;
+    }
     if (msg.method==='Page.screencastFrame') {
       tab.received++;
       this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{});
-      if(tab.lastData!==p.data){tab.latest=p;this.publishFrame(tab);}
+      if(!tab.resizing&&(!tab.viewport||(p.metadata?.deviceWidth===tab.viewport.width&&p.metadata?.deviceHeight===tab.viewport.height))&&tab.lastData!==p.data){tab.latest={...p,receivedAt:Date.now(),viewport:tab.viewport?{...tab.viewport}:null};this.publishFrame(tab);}
     } else if (msg.method==='Page.frameNavigated' && !p.frame?.parentId || msg.method==='Page.navigatedWithinDocument') {
-      tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
+      this.clearCursor(tab);tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
     } else if (msg.method==='Inspector.detached') this.release(tab).catch(()=>{});
   }
   publishFrame(tab) {
-    if(tab.closed||tab.waiting||tab.writing||!tab.latest)return;
+    if(tab.closed||tab.resizing||tab.waiting||tab.writing||!tab.latest)return;
     tab.writing=(async()=>{
       try {
         await delay(Math.max(0,tab.lastAck+FRAME_INTERVAL_MS-Date.now()));
-        if(tab.closed)return;
+        if(tab.closed||tab.resizing||!tab.latest)return;
         const p=tab.latest;tab.latest=null;
         if(tab.lastData===p.data)return;
         const frame=await tab.frames.put(p);
+        if(frame?.timings&&Number.isFinite(p.receivedAt))frame.timings.arrivalToPublishMs=Math.max(0,Date.now()-p.receivedAt);
+        if(frame)frame.viewport=p.viewport;
         if(frame&&!tab.closed){tab.lastData=p.data;tab.lastAck=Date.now();tab.frame=frame;tab.published++;tab.waiting=true;this.emit(tab,{event:'frame',frame,received:tab.received,published:tab.published});}
       } catch {this.emit(tab,{event:'notice',text:'A browser frame could not be displayed.'});}
-      finally {tab.writing=null;if(!tab.waiting&&tab.latest)this.publishFrame(tab);}
+      finally {tab.writing=null;if(!tab.resizing&&!tab.waiting&&tab.latest)this.publishFrame(tab);}
     })();
+  }
+  clearCursor(tab) {
+    clearTimeout(tab.cursorTimer);tab.cursorTimer=null;tab.cursorDemand=null;tab.cursorAt=0;tab.cursorEpoch=(tab.cursorEpoch??0)+1;
+  }
+  scheduleCursor(tab) {
+    if(tab.closed||tab.resizing||tab.cursorTimer||tab.cursorFlight||!tab.cursorDemand)return;
+    tab.cursorTimer=setTimeout(()=>{tab.cursorTimer=null;this.flushCursor(tab,true).catch(()=>{});},Math.max(0,200-(Date.now()-(tab.cursorAt??0))));
+    tab.cursorTimer.unref?.();
+  }
+  async flushCursor(tab,push=false) {
+    if(tab.closed||tab.resizing||tab.cursorFlight||!tab.cursorDemand)return {};
+    const demand=tab.cursorDemand;tab.cursorDemand=null;tab.cursorFlight=true;tab.cursorAt=Date.now();
+    try {
+      const expression=`(()=>{const e=document.elementFromPoint(${demand.x},${demand.y});return e?getComputedStyle(e).cursor:'default'})()`;
+      const result=await this.cdp.send('Runtime.evaluate',{expression,returnByValue:true},demand.session);
+      if(tab.closed||tab.resizing||tab.cursorDemand||tab.session!==demand.session||tab.socket!==demand.socket||tab.viewport?.generation!==demand.generation||tab.cursorEpoch!==demand.epoch)return {};
+      const value=result.result?.value,cursor=['pointer','text','crosshair','not-allowed','grab','grabbing','default','auto'].includes(value)?value:'default';
+      const update={cursor,generation:demand.generation};if(push)this.emit(tab,{event:'cursor',...update});return update;
+    } finally {tab.cursorFlight=false;this.scheduleCursor(tab);}
   }
   emit(tab,msg) { if (!tab.closed && tab.socket?.readyState===1) tab.socket.send(JSON.stringify(msg)); }
   async release(tab) {
-    if (tab.closed) return; tab.closed=true; this.tabs.delete(tab.pane);
+    if (tab.closed) return; tab.closed=true;this.clearCursor(tab); this.tabs.delete(tab.pane);
     if (tab.socket) { tab.socket.tab=null; if(tab.socket.readyState===1)tab.socket.send(JSON.stringify({event:'retired'})); }
     await tab.writing;
     if (tab.target && !this.stopping) await this.cdp.send('Target.closeTarget',{targetId:tab.target}).catch(()=>{});
@@ -231,7 +281,7 @@ async function worker(home, owner, exe) {
     const version=await pipe.send('Browser.getVersion');
     await pipe.send('Browser.setDownloadBehavior',{behavior:'deny'});
     await pipe.send('Target.setDiscoverTargets',{discover:true});
-    service=new BrowserService(home,pipe,{stop:cleanup}); const port=await service.listen();
+    service=new BrowserService(home,pipe,{stop:cleanup,displayScale:displayScale()}); const port=await service.listen();
     await publish(state,{owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
     for (const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop());
   } catch(error) { if(service)await service.stop();else await cleanup();throw error; }

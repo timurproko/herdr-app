@@ -54,9 +54,9 @@ export function descriptionHint(t, id, hint, focus) {
     .trigger(trigger).content(body());
 }
 
-const STATUS = { ready: 'Ready', missing: 'Missing', recommended: 'Optional', error: 'Error' };
+const STATUS = { ready: 'Ready', missing: 'Missing', recommended: 'Optional', error: 'Error', disabled: 'Disabled' };
 export function badge(t, status, label = STATUS[status] ?? status) {
-  const color = status === 'ready' ? t.ansi2 : status === 'recommended' ? t.muted : t.blocked;
+  const color = status === 'ready' ? t.ansi2 : status === 'recommended' || status === 'disabled' ? t.muted : t.blocked;
   return div().flex_none().w(KIT.badge).min_w(KIT.badge).max_w(KIT.badge).h(20).px(8).rounded(10).flex().items_center().justify_center().bg(t.hover)
     .text_size(11.5).font_medium().text_color(color).child(label);
 }

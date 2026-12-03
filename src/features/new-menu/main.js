@@ -30,7 +30,7 @@ export default class NewMenu extends View {
   // Fixed parts: shared frame and heading, two 17px compact dividers, Edit profiles + 3 action rows,
   // and U.rowGap between every child; the profile list holds at least one row (its placeholder).
   const rows=visible.length+(visible.some(p=>p.key!=='terminal')?0:1);
-  this.menuHeight=this.loading?356:Math.min(512,menuFootprint(4+rows+this.pluginRows.length,{headings:1,gaps:6+rows+this.pluginRows.length})+2*17);
+  this.menuHeight=this.loading?356:Math.min(512,menuFootprint(4+rows+this.pluginRows.length,{headings:1,gaps:6+rows+this.pluginRows.length})+2*17+(this.pluginRows.length?17+U.rowGap:0));
   this.handle=cx.focus_handle();this.handle.focus();
   if(!this.loading)return;
   // First installation only: retain a fixed viewport while the initial catalog loads.
@@ -71,7 +71,8 @@ export default class NewMenu extends View {
    .child(divider(t,{compact:true,inset:4}))
    .child(this.row('space',svg('mods/custom-workspace-chrome/plus.svg').size(U.smallIcon),'New space',()=>{if(this.scopeValid())requestSpaceStart({machine:this.machine??''});},shortcut('space.new')))
    .child(this.row('worktree',svg('mods/custom-workspace-chrome/branch.svg').size(U.smallIcon),'New worktree…',()=>{if(this.activeSpace())openOverlay({mod:'custom-worktree',kind:'dialog',frame:'none',width:460,height:300,props:{space:this.space,folder:spaceDirectory(this.activeSpace()).cwd,action:'new'}});},'',Boolean(space)))
-   .children((this.pluginRows??[]).filter(item=>currentPluginRows.has(item.id)).map(item=>this.row(`plugin-${item.id}`,svg(item.icon).size(U.smallIcon),item.label,()=>item.run(),'',this.scopeValid())))
-   .child(this.row('worktree-open',svg('mods/custom-workspace-chrome/branch.svg').size(U.smallIcon),'Open worktree…',()=>{if(this.activeSpace())openOverlay({mod:'custom-worktree',kind:'dialog',frame:'none',width:560,height:480,props:{space:this.space,folder:spaceDirectory(this.activeSpace()).cwd,action:'open'}});},'',Boolean(space)));
+   .child(this.row('worktree-open',svg('mods/custom-workspace-chrome/branch.svg').size(U.smallIcon),'Open worktree…',()=>{if(this.activeSpace())openOverlay({mod:'custom-worktree',kind:'dialog',frame:'none',width:560,height:480,props:{space:this.space,folder:spaceDirectory(this.activeSpace()).cwd,action:'open'}});},'',Boolean(space)))
+   .when((this.pluginRows??[]).some(item=>currentPluginRows.has(item.id)), el=>el.child(divider(t,{compact:true,inset:4})))
+   .children((this.pluginRows??[]).filter(item=>currentPluginRows.has(item.id)).map(item=>this.row(`plugin-${item.id}`,svg(item.icon).size(U.smallIcon),item.label,()=>item.run(),'',this.scopeValid())));
  }
 }

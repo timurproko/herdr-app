@@ -1,6 +1,7 @@
 {
   "mod": "custom-browser",
   "shared": {
+    "zoom-row.js": "src/ui/zoom-row.js",
     "ui.js": "src/ui/ui.js",
     "panel-kit.js": "src/ui/panel-kit.js",
     "space-color-state.js": "src/shared/space-color-state.js"
