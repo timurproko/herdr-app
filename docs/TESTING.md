@@ -1145,17 +1145,27 @@ protection apply could also change unrelated branch settings. The diagnostic has
 no write path and never performs this repair.
 
 Once live admission is repaired, #166-like open PRs need no new commit to recompute.
-In Actions, select an existing **successful Review labels pull_request_target run
-with jobs for that PR**, preferably its label/body reconciliation run for the
-current head, and choose **Re-run all jobs**. The equivalent explicit CLI operation
-is `gh-axi run rerun RUN_ID -R timurproko/herdr-app`, replacing RUN_ID with that
-selected run. Do not select an unrelated PR or stale approval event. The existing
-event identifies the PR and the evaluator rereads its current head/check evidence;
-it does not require rerunning product CI. Zero-job startup-failure suites may not
-be rerunnable (the observed suite reported `rerequestable: false`), so prefer a prior
-successful reconciliation run. A historic label alone cannot invent head-bound
-approval. This recovery is an explicit live workflow operation, never part of the
-diagnostic or fixture tests.
+Select an existing **Review labels pull_request_target run for that open PR from
+a body edit (`edited`) or an externally authored label change (`labeled` or
+`unlabeled`)**, with jobs and suitable current-head evidence. In the Actions list,
+select **Review labels**, filter by `pull_request_target`, and locate the affected
+PR's title/link; use the actor filter to find the external label author. Open the
+run to confirm its original action/author and inspect the reconciliation summary
+before choosing **Re-run all jobs**. A green conclusion or the presence of jobs
+alone is not sufficient to choose a recovery run.
+
+**Exclude delivery-App-authored labeled/unlabeled runs**, including those whose
+summary says `Managed readiness: own label write; no new review evidence.` They
+return `own-write` before readiness evaluation: rerunning them succeeds without
+recomputing the stage. A human rerun does not change the original event sender.
+Do not select an unrelated PR or stale approval event. The equivalent explicit CLI
+operation is `gh-axi run rerun RUN_ID -R timurproko/herdr-app`, replacing RUN_ID
+with the eligible run selected above. That event identifies the PR and the
+evaluator rereads current head/check evidence; product CI need not be rerun.
+Zero-job startup-failure suites may not be rerunnable (the observed suite reported
+`rerequestable: false`); prefer an eligible prior run with jobs, never an App label
+churn run. A historic label alone cannot invent head-bound approval. This recovery
+is an explicit live workflow operation, never part of the diagnostic or fixture tests.
 
 `node tests/deploy-all-cleanup.test.mjs` holds a disposable subprocess cwd while
 requesting complete fixture removal. This reproduces Windows' transient `EPERM`
