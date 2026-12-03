@@ -5,6 +5,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { requiredProblems } from './ci-required.mjs';
+import { compareEventPolicies, declaredEvents, workflowEvents } from './check-review-label-policy.mjs';
 
 const successful = () => ({ readiness: { result: 'success', outputs: { ready: 'true' } }, openspec: { result: 'success' }, tests: { result: 'success' } });
 
@@ -134,6 +135,20 @@ test('protection adds the advisory caller without changing required checks or ex
     { kind: 'default-branch', checks: ['CI required'], mergeMethods: ['squash'], linearHistory: true },
     { kind: 'workflow-events', workflows: ['.github/workflows/delivery.yml', '.github/workflows/review-labels.yml'], events: ['pull_request_target', 'workflow_dispatch', 'pull_request_review', 'workflow_run', 'check_run', 'check_suite', 'status'] },
   ]);
+});
+
+test('advisory caller events must be admitted by declared policy and the live-policy regression', () => {
+  const caller = readFileSync(new URL('../.github/workflows/review-labels.yml', import.meta.url), 'utf8');
+  const events = workflowEvents(caller);
+  const declarations = JSON.parse(readFileSync(new URL('../.github/protection.json', import.meta.url), 'utf8'));
+  const allowed = declaredEvents(declarations);
+  assert.deepEqual(events.filter(event => !allowed.includes(event)), [], 'every subscribed event is declared');
+  const blocked = JSON.parse(readFileSync(new URL('../tests/fixtures/review-label-policy-blocked.json', import.meta.url), 'utf8'));
+  const diagnosis = compareEventPolicies({ events, policies: [blocked] });
+  assert.equal(diagnosis.status, 'blocked', 'valid YAML alone cannot certify live policy admission');
+  assert.ok(diagnosis.denials[0].missingEvents.includes('workflow_run'), 'reproduce the zero-job startup failure');
+  blocked.rules[0].parameters.allowed_events = allowed;
+  assert.equal(compareEventPolicies({ events, policies: [blocked] }).status, 'allowed');
 });
 
 test('workflow keeps draft suites and aggregate disabled and checks both platforms', () => {

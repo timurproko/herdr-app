@@ -1087,6 +1087,32 @@ can satisfy GitHub protection, so metadata events must not publish a replacement
 aggregate; the latest non-cancelled ready run must still pass all dependencies.
 These live observations are separate from the local regression matrix.
 
+### Review labels event-policy admission
+
+`node --test scripts/ci-required.test.mjs tests/review-label-policy.test.mjs`
+checks the advisory caller's derived events against its declared policy and
+fixture-backed effective Actions policies. The blocked fixture reproduces policy
+16750's old two-event allowlist: valid caller YAML still cannot start on
+`workflow_run`. Repaired, unrelated-path, excluded-path, non-enforcing, empty,
+multiple-policy and incomplete/paginated-read cases are covered without GitHub
+access. These tests run in hosted CI; they do not certify live settings.
+
+From the checkout, `node scripts/check-review-label-policy.mjs` is an opt-in,
+GET-only diagnostic for `timurproko/herdr-app`. It needs authenticated `gh-axi`
+on PATH with permission to read Actions policies. It reads the local caller and
+protection declaration, lists every live policy page and fetches each detail
+(the list alone omits conditions/rules). It prints the caller events, applicable
+policy IDs and denied events. Exit **0** means no observed applicable policy
+denies these events, **1** means blocked, and **2** means unknown/read failure.
+No applicable policy is distinguished from a matching policy by the ID list.
+Only exact workflow-path selectors are supported; unfamiliar patterns/scopes or
+rules fail closed as unknown rather than guessing GitHub's matching semantics.
+No arguments except `--help` are accepted; there is no apply mode, token minting,
+secret access, workflow rerun or settings/PR write. Passing admission is not
+proof of scheduler execution, valid secrets, App grants or current CI readiness.
+The checked-in declaration can be correct while the diagnostic reports live
+drift; a YAML-only test cannot eliminate that operational distinction.
+
 `node tests/deploy-all-cleanup.test.mjs` holds a disposable subprocess cwd while
 requesting complete fixture removal. This reproduces Windows' transient `EPERM`
 without native apps or real deployment. Shared deploy-all cleanup uses five bounded
