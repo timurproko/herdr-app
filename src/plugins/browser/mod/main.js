@@ -5,11 +5,11 @@ import { v_flex, h_flex, InputState, Input } from 'gpui-base';
 import { exec, theme, props, appHome, panes, checking, shared, setShared, settings, window as win } from './host.js';
 import { pluginIsEnabled } from './plugins.js';
 import { WebSocket } from 'websocket';
-import { iconButton, U, menuRow, menuSurface, menuHeading } from './ui.js';
+import { iconButton, button, U, menuRow, menuSurface, menuHeading } from './ui.js';
 import { panelMessage, optionsPopover } from './panel-kit.js';
 import { zoomRow } from './zoom-row.js';
 import { DisplayPreferences, QUALITY, ZOOMS } from './display.js';
-import { toUrl, keyToCdp, fit, toPage } from './input.js';
+import { toUrl, externalUrl, keyToCdp, fit, toPage } from './input.js';
 import { FrameRate } from './fps.js';
 import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
 import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
@@ -217,14 +217,18 @@ export default class Browser extends View {
     this.display=choice;this.preferences.set(pane,this.display,Object.hasOwn(patch,'quality'));
     this.resize();cx.notify();
   }
+  openExternal(cx,url=this.url,pane=this.pane,gen=this.gen){
+    if(!this.current(gen)||pane!==this.pane||url!==this.url)return false;
+    const valid=externalUrl(url);if(!valid)return false;cx.open_url(valid);return true;
+  }
   displayMenu(t) {
     const pane=this.pane,gen=this.gen,step=(by,cx)=>{const at=ZOOMS.indexOf(this.display.zoom),zoom=ZOOMS[at+by];if(zoom){this.changeDisplay({zoom},cx,pane,gen);this.menuFocus.focus();}};
-    const rows=[...QUALITY.map(quality=>({id:quality,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality})),{id:'show-fps',label:'Show FPS',selected:this.preferences.showFps()}];
+    const rows=[...QUALITY.map(quality=>({id:quality,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality,available:this.state==='ready'})),{id:'show-fps',label:'Show FPS',selected:this.preferences.showFps()},{id:'external',label:'Open in system browser',available:Boolean(externalUrl(this.url))}];
     return optionsPopover(t,{id:'browser-options',triggerId:'browser-more',label:'Browser options',focus:this.menuFocus,triggerFocus:this.menuTriggerFocus,state:this,
-      key:`${pane}:${gen}`,currentKey:()=>`${this.pane}:${this.gen}`,canOpen:()=>this.current(gen)&&this.state==='ready',capture:()=>{this.menuFocus.focus();return {};},rows,zoom:this.scale(),menuHeight:260,
-      onChoose:(item,cx)=>{if(item.id==='show-fps'){this.preferences.setShowFps(!item.selected);this.fpsLabel=null;cx.notify();}else this.changeDisplay({quality:item.id},cx,pane,gen);},
-      renderContent:o=>menuSurface(t,v_flex()).id(o.id).w(280).p(4).gap(2).track_focus(o.focus).key_context('CustomBrowserDisplay').on_action('custom-browser.options.choose',(_e,cx)=>o.onKeyDown({key:'enter'},cx)).on_key_down((e,cx)=>this.menuKey(e,cx,o,step,rows)).child(menuHeading(t,'Zoom')).child(zoomRow(t,{id:'browser-zoom',minusIcon:'mods/custom-browser/minus.svg',plusIcon:'mods/custom-workspace-chrome/plus.svg',value:`${Math.round(this.display.zoom*100)}%`,minus:this.display.zoom>ZOOMS[0],plus:this.display.zoom<ZOOMS.at(-1),onMinus:cx=>step(-1,cx),onPlus:cx=>step(1,cx)}))
-        .child(menuHeading(t,'Quality')).children(rows.map((item,at)=>menuRow(t,{id:item.id==='show-fps'?'browser-show-fps':`browser-quality-${item.id}`,label:item.label,highlighted:o.index===at,onHover:(over,cx)=>{if(over)o.onHover(at,cx);},
+      key:`${pane}:${gen}`,currentKey:()=>`${this.pane}:${this.gen}`,canOpen:()=>this.current(gen),capture:()=>{this.menuFocus.focus();return {url:this.url};},rows,zoom:this.scale(),menuHeight:290,
+      onChoose:(item,cx,opening)=>{if(item.id==='external')this.openExternal(cx,opening.url,pane,gen);else if(item.id==='show-fps'){this.preferences.setShowFps(!item.selected);this.fpsLabel=null;cx.notify();}else this.changeDisplay({quality:item.id},cx,pane,gen);},
+      renderContent:o=>menuSurface(t,v_flex()).id(o.id).w(280).p(4).gap(2).track_focus(o.focus).key_context('CustomBrowserDisplay').on_action('custom-browser.options.choose',(_e,cx)=>o.onKeyDown({key:'enter'},cx)).on_key_down((e,cx)=>this.menuKey(e,cx,o,step,rows)).child(menuHeading(t,'Zoom')).child(zoomRow(t,{id:'browser-zoom',minusIcon:'mods/custom-browser/minus.svg',plusIcon:'mods/custom-workspace-chrome/plus.svg',value:`${Math.round(this.display.zoom*100)}%`,minus:this.state==='ready'&&this.display.zoom>ZOOMS[0],plus:this.state==='ready'&&this.display.zoom<ZOOMS.at(-1),onMinus:cx=>step(-1,cx),onPlus:cx=>step(1,cx)}))
+        .child(menuHeading(t,'Quality')).children(rows.map((item,at)=>menuRow(t,{id:item.id==='external'?'browser-open-external':item.id==='show-fps'?'browser-show-fps':`browser-quality-${item.id}`,label:item.label,enabled:item.available!==false,highlighted:o.index===at,onHover:(over,cx)=>{if(over)o.onHover(at,cx);},
           trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon):null,onClick:(_e,cx)=>o.onChoose(item,cx)})))
     });
   }
@@ -321,6 +325,7 @@ export default class Browser extends View {
           .children((this.layers??[this.frame]).filter((f,i,all)=>f.path!==all[i+1]?.path).map((f,i)=>this.frameViews?.[f.slot??i]?div().id(this.frameIdentity(f,i)).absolute().inset_0().size_full().child(this.frameViews[f.slot??i]):image(f.path).id(this.frameIdentity(f,i)).absolute().inset_0().size_full()))
           :message?panelMessage(t,'browser-message',{text:message}):div())
         .when(syncLoadingLine(this,enabled&&(this.starting||this.state==='starting'||this.pageLoading),cx,this.lineContext()),el=>el.child(loadingLine(this,t,cx,{...this.lineContext(),id:'browser-loading-track',pulseId:'browser-loading-line',label:'Loading Browser'})))
+        .when(Boolean(enabled&&this.error&&externalUrl(this.url)),el=>el.child(button(t,'browser-error-external','Open in system browser',(_e,cx)=>this.openExternal(cx)).absolute().bottom(8).right(8)))
         .when(Boolean(enabled&&box&&message),el=>el.child(div().absolute().top(4).left(8).right(8).bg(t.surface??t.background).child(panelMessage(t,'browser-notice',{text:message})))));
   }
 }

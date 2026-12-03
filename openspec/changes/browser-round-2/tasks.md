@@ -11,8 +11,8 @@ Approved for all nine outcomes and the flagged defaults/migrations. The coordina
 
 ## 2. One-click honest system-browser alternative
 
-- [ ] 2.1 Add the supported external-open menu/error action with current owned HTTP(S) URL validation and no automatic opening; focused tests cover unsupported schemes, credentials, retired pages and GUI-local remote-space routing.
-- [ ] 2.2 Document separate cookies/login state and continuing site-refusal limits; capture an actual native explicit external-open action without challenge solving or personal-profile access.
+- [x] 2.1 Add the supported external-open menu/error action with current owned HTTP(S) URL validation and no automatic opening; focused tests cover unsupported schemes, credentials, retired pages and GUI-local remote-space routing.
+- [x] 2.2 Document separate cookies/login state and continuing site-refusal limits; capture an actual native explicit external-open action without challenge solving or personal-profile access.
 
 ## 3. Quiet startup without loading prose
 

@@ -19,6 +19,18 @@ run('tab.new', {
 
 A script-created or restored Browser tab still requires the plugin to be enabled. HTTP and HTTPS are supported; file/data/javascript URLs and embedded credentials are refused. Disconnected actions are never automatically replayed. Submit an address to explicitly reconnect after failure.
 
+## Open a refused page externally
+
+Choose **Open in system browser** after Show FPS in the three-dots menu. Genuine
+browser errors also offer that button. It works even when the companion is not
+connected, provided the current address is a valid credential-free HTTP(S) URL.
+This explicit click uses the GUI client's normal external-open action; a remote
+space does not launch a browser remotely. It never opens automatically, transfers
+cookies/clearances or retries uncertain navigation. File/data/javascript URLs,
+embedded credentials, stale menu URLs and retired tab callbacks are refused.
+A site can still refuse the headless stream; this is an honest alternative, not a
+challenge bypass or a promise of shared login state.
+
 ## Startup feedback
 
 Opening Browser leaves the page area blank until content arrives: there is no blue

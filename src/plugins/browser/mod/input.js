@@ -12,6 +12,13 @@ export function toUrl(text) {
   return `https://duckduckgo.com/?q=${encodeURIComponent(s)}`;
 }
 
+// Native external-open is an explicit action, not URL normalization or a shell command.
+export function externalUrl(value){
+  if(typeof value!=='string'||value.length>8192||/[\x00-\x20\x7f\\]/.test(value))return null;
+  const match=/^https?:\/\/(\[[0-9a-f:.]+\]|[a-z0-9._~-]+)(?::(\d{1,5}))?(?:[/?#]|$)/i.exec(value);
+  return match&&(!match[2]||(Number(match[2])>0&&Number(match[2])<=65535))?value:null;
+}
+
 const SPECIAL = {
   enter: ["Enter", "Enter", 13, "\r"], backspace: ["Backspace", "Backspace", 8], tab: ["Tab", "Tab", 9],
   escape: ["Escape", "Escape", 27], delete: ["Delete", "Delete", 46], home: ["Home", "Home", 36], end: ["End", "End", 35],
