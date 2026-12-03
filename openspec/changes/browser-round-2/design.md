@@ -2,13 +2,13 @@
 
 ## Context
 
-See [proposal.md](proposal.md) for the nine separately selectable outcomes and sizes. This is planning, not implementation. Source baseline is merged PR 161 (`3753b6c`); the Git line is still implemented inside `src/plugins/git/mod/main.js`, not already a reusable shared export.
+See [proposal.md](proposal.md) for the nine separately selectable outcomes and sizes. The planning baseline was merged PR 161 (`3753b6c`), where Git's loading line was still inline. Eight approved outcomes are now implemented independently on headless; the line is shared and the current implementation/evidence is recorded below. Headed launch is not enabled.
 
-Current Browser uses `--headless=new`, a private debugging pipe, its own durable profile, Page screencast images, a 50 ms publication interval and retained immutable images in unwatched app data. It already has separate input and exact-frame ACK lanes. The Windows worker reads **system** DPI once. The public native image API accepts immutable image paths; it exposes no decoded-ready callback, subimage upload, sampling-filter selector or dirty-rectangle image update.
+Current Browser uses `--headless=new`, a private debugging pipe, its own durable profile, Page screencast images, a 50 ms publication interval and retained immutable images in unwatched app data. It already has separate input and exact-frame ACK lanes. The Windows worker now supplements its startup scale with bounded unambiguous per-window DPI resolution. The public native image API accepts immutable image paths; it exposes no decoded-ready callback, subimage upload, sampling-filter selector or dirty-rectangle image update.
 
-## Approved implementation gate: blocked before outcome 1
+## Outcome 1: historical blocker and current decision
 
-The maintainer approved all nine outcomes and the flagged migrations, with execution order 1, 3, 6, 7, 8, 9, 2, 4, 5. The first implementation attempt stopped at the hard Windows containment gate; no production launch change or later outcome has been shipped. All tasks remain open.
+The maintainer approved all nine outcomes and the flagged migrations, with execution order 1, 3, 6, 7, 8, 9, 2, 4, 5. The first implementation attempt stopped at the hard Windows containment gate. The coordinator then authorized the other eight outcomes in order 3, 6, 7, 8, 9, 2, 4, 5; those are now delivered on headless. Production launch remains unchanged and outcome 1 stays unchecked for the person's decision.
 
 New owned-profile probes on Edge 158.0.4370.45 and Chrome 158.0.8127.107 confirmed that off-screen positioning and ordinary background-throttling switches preserve two capture streams at about 28–30 frames/s. However, **post-creation tool-window styling is too late**: Windows taskbar UI Automation actually returned a visible button named `Google Chrome - 1 running window` before the style change, and no such button after it. This is an observed shell entry, not an inference from capture FPS or a claim that the final window state was wrong.
 
@@ -18,7 +18,29 @@ Two protocol-hidden targets, including focus emulation, avoided visible windows 
 
 No profile policies, automation-hiding switches, script patches, native host changes, privileged hooks or challenge solving were used. All disposable browsers, observers and fixture servers were stopped. Private receipts and scripts are retained outside the checkout and indexed by the handoff report.
 
-**Required next decision:** provide or approve a revised containment approach that can set shell/focus behavior before a browser window is exposed, or explicitly revise the hard containment requirement. Neither a raced polling helper nor the failed hidden target is being enabled as a fallback. This is a blocker in the tested approach, not a claim that every possible Windows embedding design is impossible. Outcome 1 remains open. The coordinator subsequently authorized the other eight outcomes to proceed independently on headless, in order 3, 6, 7, 8, 9, 2, 4, 5. Afterward, evaluate a separate owned Win32 desktop and measure create-then-style taskbar exposure across 20 starts; present those options for the person's decision before shipping outcome 1.
+### Separate owned Win32 desktop: viable prototype, not enabled
+
+An external disposable launcher created a named `DESKTOP` and supplied `STARTUPINFO.lpDesktop` to suspended `CreateProcess` before resuming the stock browser. It never switched the input desktop. A restricted inherited-handle list forwarded the existing private CDP CRT descriptors 3/4; a kill-on-close Job Object owned the browser tree. No debugger port, personal profile, stealth flag, injection, privileged hook or Herdr/Core patch was used.
+
+Chrome 158.0.8127.107 and Edge 158.0.4370.45 both rendered real fixture pixels with GPU compositing/WebGL enabled and two streams at about 27–29 raw frames/s. Both delivered move/down/up/key, inserted `a`, and scrolled 200 CSS pixels. Alert handling, popup targets, two separate page windows, intercepted file choosers and a 401-auth navigation were exercised. New Chrome-class top-level HWNDs on the person's desktop were also watched, not only the browser root PID: none appeared. Taskbar UIA snapshots stayed empty. Sampling gaps reached 32–37 ms; actual Alt-Tab UI and every possible native/broker dialog were not exhaustively exercised.
+
+Normal browser exit and forced launcher termination were tested for both engines. Job cleanup left no browser processes; the owned desktop objects were independently confirmed gone. The initial prototype had a native-marshalling bug and crashed before browser creation; that was corrected, and its desktop was also confirmed gone. This is prototype evidence, not production launcher qualification. Integrated Browser geometry/OOPIF, lifecycle/restart, packaging and cross-platform fallback still need implementation and review after a decision.
+
+Fresh, passive visits loaded both Pravda and DuckDuckGo content in both engines with `navigator.webdriver === true`; no challenge was solved. These sequential trials do not establish causality or future site acceptance.
+
+### Twenty create-then-style starts: actual taskbar exposure
+
+Twenty fresh Chrome processes each opened a first window, a same-window tab, and a second window. Styling was requested immediately after each window's CDP creation response. **40 actual UIA taskbar peer intervals** were observed: 21.49–131.06 ms, median 57.96 ms, p95 89.25 ms. The peer was `Google Chrome - 1 running window`, `ControlType.Button`, `Taskbar.TaskListButtonAutomationPeer`, `offscreen:false`. Native shell-eligible-before-styling intervals were 1.84–49.12 ms, median 9.85 ms, p95 24.88 ms.
+
+These are observed UIA/provider intervals, not exact pixel-presentation durations. Maximum UIA gap was 82.38 ms and native-observer gap 63.56 ms. No foreground takeover or on-screen browser HWND was sampled in this Chrome run. Same-window tabs reused the styled HWND and produced no new peer interval; a second window did. Thus exposure is **per top-level browser window**, not merely once per process; the current `newWindow:true` per-pane policy would expose it for each headed pane. All 20 browsers and the observer exited normally.
+
+### Required person decision
+
+1. **Approve a separate-desktop implementation:** viable Windows prototype; retains the hard containment intent but requires an owned launcher/helper and full integration qualification. Recommended direction if headed compatibility is wanted without the observed taskbar blip.
+2. **Explicitly accept a brief taskbar blip:** use create-then-style only after revising the current no-entry requirement. It fails that requirement as written; do not silently enable it.
+3. **Keep headless plus explicit external-open:** already implemented, preserving the existing containment and private profile, with honest site-refusal limits.
+
+No option has been selected on the person's behalf. No headed launch default or prototype binary is included in production; outcome 1 remains open and the PR remains draft.
 
 ## Goals / Non-Goals
 

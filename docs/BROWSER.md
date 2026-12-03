@@ -4,6 +4,21 @@ Browser is optional and **off by default**. Install this customization normally,
 
 This adapts [noxire-dev/herdr-browser](https://github.com/noxire-dev/herdr-browser) at `2d7e2471f9c23985c097078543b9f5510addcc76`, Copyright (c) 2026 Sina Dilek, MIT. The original license and attribution ship beside the adapted code in `custom-browser`. It retains CDP screencast image rendering, not a native webview. No upstream installer, MCP/agent tools or Claude configuration changes are included.
 
+## Headed launch status
+
+Production still uses the contained **headless** companion. The eight other round-2
+improvements are implemented independently; no experimental headed launcher ships.
+An owned Win32 separate-desktop prototype worked with stock Chrome and Edge:
+GPU rendering, two capture streams, input, popup/dialog handling and normal/crash
+cleanup passed, with no new browser HWND or taskbar peer observed on the person's
+desktop. It never switches desktops and retains truthful automation reporting.
+Passive Pravda and DuckDuckGo visits loaded in those trials, not as a guarantee.
+A separate 20-start create-then-style test exposed 40 real taskbar peers for about
+21–131 ms (median 58, p95 89; UIA sampling gap up to 82 ms). The exposure is per
+new window, not per same-window tab. That approach fails the no-blip requirement.
+The person must choose separate-desktop integration, explicitly accept the blip,
+or retain headless plus **Open in system browser**. Until then, headless remains.
+
 ## Open a tab
 
 With a space open, choose **Open Browser** in the command palette or the **+** menu. Each invocation opens a new central tab. Type an HTTP(S) URL, a bare domain, a search, or a localhost port such as `3000` into the address bar and press Enter. Back, Forward and Reload affect only that tab. Browsing is always on the GUI client: a remote space does not turn localhost into the remote machine, and no existing preview/Lavish route is changed.

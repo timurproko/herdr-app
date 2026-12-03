@@ -4,6 +4,8 @@ Approved for all nine outcomes and the flagged defaults/migrations. The coordina
 
 ## 1. Ordinary headed browser with contained owned windows
 
+Experiment work is complete, not shipped: separate-desktop Chrome/Edge prototypes rendered and passed normal/forced-launcher cleanup; 20 create-then-style starts exposed real 21–131 ms taskbar peers. Eight independent outcomes are delivered. The person's three-way decision and full headed integration/qualification remain pending; every production task below stays open.
+
 - [ ] 1.1 Replace headless launch with ordinary installed headed Edge/Chrome, persistent private profile and pipe; add focused launch/domain tests proving no identity/automation suppression or unnecessary permanent CDP enables.
 - [ ] 1.2 Package an exact-owner Windows window helper and no-startup-window/initial off-screen target placement with measured scheduling switches; prove two page streams/input, work-area containment and safe creation readiness using disposable native receipts.
 - [ ] 1.3 Add ownership/focus/taskbar/Alt-Tab/first-run/sleep/last-tab/crash and GUI-local remote-route regressions; require startup/new-window and full-input native no-flash/no-focus-steal recording before selecting this default.
