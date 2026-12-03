@@ -2,3 +2,5 @@
 # Reviewed stock is raw provenance, including explicitly captured CRLF variants.
 src/integration/native-patches/**/original*.js -text whitespace=cr-at-eol
 tests/fixtures/palette/stock-*.js -text whitespace=cr-at-eol
+# Third-party license is preserved byte-for-byte, including CRLF.
+src/plugins/browser/mod/LICENSE.txt -text whitespace=cr-at-eol

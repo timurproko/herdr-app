@@ -1,0 +1,185 @@
+// Screencast image/input mechanism adapted from herdr-browser, Copyright 2026 Sina Dilek.
+// MIT license and pinned provenance are beside this file in LICENSE.txt and UPSTREAM.txt.
+import { View, div, image } from 'gpui-kit';
+import { v_flex, h_flex, InputState, Input } from 'gpui-base';
+import { exec, theme, props, appHome, panes, checking, shared, window as win } from './host.js';
+import { pluginIsEnabled } from './plugins.js';
+import { WebSocket } from 'websocket';
+import { iconButton } from './ui.js';
+import { panelMessage } from './panel-kit.js';
+import { toUrl, keyToCdp, fit, toPage } from './input.js';
+import { FrameRate } from './fps.js';
+const BAR = 34;
+export default class Browser extends View {
+  init(_p, cx) {
+    this.pluginGeneration=shared('custom.browser.generation');
+    this.fps=new FrameRate();this.received=0;
+    this.cx=cx; this.gen=0; this.seq=0; this.pending=new Map(); this.queue=Promise.resolve();this.queued=0;
+    this.url=props()?.url || 'about:blank';this.state='starting';this.nav={};this.mac=win()?.platform==='macos';
+    this.handle=cx.focus_handle();this.address=InputState.new({placeholder:'Type a URL or localhost port'});
+    this.address.set_value(this.url==='about:blank'?'':this.url);
+    this.address.on('submit',(_e,cx)=>this.go(this.address.value(),cx));
+    if(checking()){this.state='blank';return;}
+    cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}cx.notify();});
+    this.start(cx);
+  }
+  current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser') && shared('custom.browser.generation')===this.pluginGeneration; }
+  start(cx) {
+    if(!pluginIsEnabled('browser')||this.starting)return;
+    this.pluginGeneration=shared('custom.browser.generation');
+    this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;
+    const gen=++this.gen;this.fps.reset();cx.notify();
+    cx.spawn(async cx=>{
+      await cx.sleep(0);
+      try {
+        const list=panes(),pane=props()?.pane ? list.find(p=>p.pane===props().pane&&p.mod==='custom-browser') : list.find(p=>p.mod==='custom-browser'&&p.focused);
+        if(!pane)throw Error('Open this Browser tab in a space before connecting.');
+        this.pane=pane.pane;
+        const r=await exec('node',[`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`,'start',appHome()],{on:null,timeout:20000});
+        if(!this.current(gen))return;
+        if(r.code!==0)throw Error('Local browser unavailable. Check Browser Requirements in Settings.');
+        const info=JSON.parse(r.stdout);
+        if(!Number.isInteger(info.port)||info.port<1||info.port>65535||!/^[a-f0-9]{64}$/.test(info.capability))throw Error('Invalid local browser response.');
+        const ws=await WebSocket.connect(`ws://127.0.0.1:${info.port}/`);
+        if(!this.current(gen)){await ws.close();return;}
+        await ws.write(JSON.stringify({auth:info.capability}));
+        if(!JSON.parse(await ws.read()).authenticated)throw Error('Browser connection refused.');
+        this.ws=ws;
+        cx.spawn(async cx=>this.pump(cx,ws,gen));
+        const initial=toUrl(this.url);
+        if(!initial)throw Error('Only HTTP and HTTPS addresses are supported.');
+        const result=await this.send('acquire',{pane:this.pane,url:initial});
+        if(!this.current(gen))return;
+        this.state='ready';this.setUrl(result.url);if(result.frame)this.present(result.frame,cx);
+        await this.resize();this.history(cx);
+        if(this.url==='about:blank')this.address.focus();
+      } catch(error) {
+        if(this.current(gen)){this.state='error';this.error=error.message==='Only HTTP and HTTPS addresses are supported.'?error.message:'Local browser unavailable. Check Requirements, then submit an address to retry.';await this.disconnect();}
+      } finally {this.starting=false;cx.notify();}
+    });
+  }
+  send(op,args={}) {
+    // The single coalesced frame-ack flight owns a reserved slot beyond input's bound.
+    // It still shares FIFO transport ordering, so it never races an active service operation.
+    if(this.queued>=32&&op!=='frameAck')return Promise.reject(Error('Browser is busy'));
+    this.queued++;
+    const gen=this.gen;
+    const job=this.queue.catch(()=>{}).then(async()=>{
+      if(!this.ws || gen!==this.gen || (op!=='release'&&!this.current(gen)))throw Error('Browser disconnected');
+      const id=++this.seq,ws=this.ws;
+      return new Promise((resolve,reject)=>{
+        const timer=this.cx.timer.after(10000,()=>{this.pending.delete(id);reject(Error('Browser request timed out'));});
+        this.pending.set(id,{resolve,reject,timer});
+        ws.write(JSON.stringify({id,op,args})).catch(()=>{const p=this.pending.get(id);if(p){p.timer.cancel();this.pending.delete(id);reject(Error('Browser disconnected'));}});
+      });
+    });
+    this.queue=job.finally(()=>this.queued--);this.queue.catch(()=>{});return job;
+  }
+  action(op,args={},cx=this.cx) {
+    this.send(op,args).then(()=>{if(['navigate','step','reload'].includes(op))this.history(cx);}).catch(()=>{if(this.current()){this.error='Browser action did not finish. Try again.';cx.notify();}});
+  }
+  async pump(cx,ws,gen) {
+    try {
+      while(this.current(gen)&&this.ws===ws){
+        const message=JSON.parse(await ws.read());
+        if(!this.current(gen))break;
+        if(message.id){const p=this.pending.get(message.id);if(p){this.pending.delete(message.id);p.timer.cancel();message.error?p.reject(Error(message.error)):p.resolve(message.result);}continue;}
+        if(message.event==='frame'){this.received=message.received;this.present(message.frame,cx,gen);}
+        else if(message.event==='url'){this.setUrl(message.url);this.history(cx);cx.notify();}
+        else if(message.event==='retired'){this.state='gone';break;}
+        else if(message.event==='notice'){this.error=message.text;cx.notify();}
+      }
+    } catch { if(this.current(gen)){this.state='gone';this.error='The browser closed. Submit an address to reopen.';} }
+    finally {if(this.ws===ws){await this.disconnect();cx.notify();}}
+  }
+  async disconnect() {
+    const ws=this.ws;this.ws=null;
+    this.frameAck=null;this.ackRetry?.cancel();this.ackRetry=null;
+    for(const p of this.pending.values()){p.timer.cancel();p.reject(Error('Browser disconnected'));}this.pending.clear();
+    if(ws)await ws.close().catch(()=>{});
+  }
+  present(frame,cx,gen=this.gen) {
+    if(!this.current(gen))return;
+    if(this.fps.add(frame.path)){this.frame=frame;this.layers=frame.layers??[frame];cx.notify();}
+    if(this.frameAck?.path!==frame.path||this.frameAck?.gen!==gen||this.frameAck?.ws!==this.ws)this.frameAck={path:frame.path,gen,ws:this.ws};
+    this.flushFrameAck();
+  }
+  flushFrameAck() {
+    const ack=this.frameAck;
+    if(!ack||this.ackFlight||this.ackRetry||!this.current(ack.gen)||this.ws!==ack.ws)return;
+    this.ackFlight=ack;
+    this.send('frameAck',{path:ack.path}).then(()=>{
+      if(this.frameAck===ack)this.frameAck=null;
+    },()=>{
+      // Only this idempotent, exact-frame acknowledgement retries, never user actions.
+      if(this.frameAck===ack&&this.current(ack.gen)&&this.ws===ack.ws)
+        this.ackRetry=this.cx.timer.after(250,()=>{this.ackRetry=null;this.flushFrameAck();});
+    }).finally(()=>{
+      if(this.ackFlight===ack)this.ackFlight=null;
+      if(this.frameAck&&this.frameAck!==ack)this.flushFrameAck();
+    });
+  }
+  setUrl(url) {if(this.url!==url)this.fps.reset();this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
+  go(text,cx) {
+    const url=toUrl(text);if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
+    this.error=null;this.fps.reset();this.handle.focus();
+    if(this.state!=='ready'){this.url=url;return this.start(cx);}
+    this.action('navigate',{url},cx);
+  }
+  history(cx) {this.send('history').then(h=>{this.nav={back:h.currentIndex>0,forward:h.currentIndex<h.entries.length-1};cx.notify();}).catch(()=>{});}
+  size() {return this.root?{width:this.root.width,height:Math.max(1,this.root.height-BAR)}:null;}
+  box() {return fit(this.size(),this.frame);}
+  async resize() {
+    const size=this.size();if(!size||!this.ws)return;
+    const width=Math.max(1,Math.min(4096,Math.round(size.width))),height=Math.max(1,Math.min(4096,Math.round(size.height)));
+    const key=`${this.gen}:${width}:${height}`;if(key===this.sized)return;this.sized=key;
+    try{await this.send('resize',{width,height});}catch{this.sized=null;}
+  }
+  mouse(type,e,extra={}) {
+    const at=toPage(e.local_position,this.box());if(!at||this.state!=='ready')return Promise.resolve();
+    const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0);
+    return this.send('mouse',{type,...at,modifiers,...extra}).catch(()=>{});
+  }
+  move(e) {if(this.moving)return;this.moving=true;this.mouse('mouseMoved',e,this.pressed?{button:this.pressed,buttons:this.pressed==='left'?1:2}:{}).finally(()=>{this.moving=false;});}
+  press(button,e) {this.handle.focus();this.pressed=button;this.mouse('mousePressed',e,{button,clickCount:e.click_count||1});}
+  key(e,cx) {
+    const k=keyToCdp(e,this.mac);if(!k||this.state!=='ready')return;cx.stop_propagation();
+    if(k.paste){const text=cx.read_from_clipboard();if(text)this.action('paste',{text});}
+    else if(k.copy||k.cut){
+      const gen=this.gen,ws=this.ws;
+      this.send('copy').then(r=>{
+        if(!this.current(gen)||this.ws!==ws||!r.text)return;
+        cx.write_to_clipboard(r.text); // A failed clipboard write must never remove text.
+        if(k.cut)this.action('cut',{text:r.text}); // The worker rechecks the selected range atomically.
+      }).catch(()=>{});
+    }
+    else for(const event of k.send)this.action('key',event);
+  }
+  async close() {
+    if(this.closed)return;this.closed=true;
+    if(this.ws)await this.send('release').catch(()=>{});
+    this.gen++;await this.disconnect();
+  }
+  render() {
+    const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
+    const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
+    const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??(this.state==='starting'?'Starting the local browser…':this.state==='gone'?'The browser closed. Submit an address to reopen.':this.url==='about:blank'?'Type a URL above, or a localhost port such as 3000.':!this.frame?'Loading…':null);
+    return v_flex().id('browser-root').size_full().min_w(0).min_h(0).bg(t.background).text_color(t.foreground)
+      .on_size_change((size,cx)=>{this.root=size;this.resize();cx.notify();})
+      .child(h_flex().id('browser-address-bar').flex_none().h(BAR).px(6).gap(2).items_center().bg(t.surface??t.background).border_b_1().border_color(t.border)
+        .child(tool('browser-back','back','Back','step',{by:-1},this.nav.back))
+        .child(tool('browser-forward','forward','Forward','step',{by:1},this.nav.forward))
+        .child(tool('browser-reload','reload','Reload','reload'))
+        .child(h_flex().flex_1().min_w(0).h(24).mx(4).px(8).items_center().rounded(4).bg(t.background).border_1().border_color(t.border)
+          .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address')))
+        .child(div().id('browser-fps').flex_none().px(4).text_size(11).text_color(t.dim).accessibility_label('Published frames per second').child(`${ready?this.fps.value().toFixed(1):'0.0'} fps`)))
+      .child(div().id('browser-page').flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
+        .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))
+        .on_mouse_up('left',e=>{this.pressed=null;this.mouse('mouseReleased',e,{button:'left',clickCount:e.click_count||1});})
+        .on_mouse_up('right',e=>{this.pressed=null;this.mouse('mouseReleased',e,{button:'right',clickCount:1});})
+        .on_mouse_move(e=>this.move(e)).on_scroll_wheel(e=>this.mouse('mouseWheel',e,{deltaX:-e.delta.x,deltaY:-e.delta.y}))
+        .on_key_down((e,cx)=>this.key(e,cx))
+        .child(message?panelMessage(t,'browser-message',{text:message,loading:enabled&&this.state==='starting'}):box?div().relative().w(box.width).h(box.height)
+          .children((this.layers??[]).filter((f,i,all)=>f.path!==all[i+1]?.path).map(f=>image(f.path).id(f.path).absolute().inset_0().size_full())):div()));
+  }
+}
