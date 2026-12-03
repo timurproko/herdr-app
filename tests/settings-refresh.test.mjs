@@ -21,7 +21,8 @@ const mocks={
   './profiles.js':profiles,
   './profile-drag.js':Object.fromEntries(['cancelProfileDrag','startProfileDrag','overProfileDrag','finishProfileDrag'].map(name=>[name,noop])),
   './terminal-drag.js':Object.fromEntries(['cancelTerminalDrag','terminalDragValid','startTerminalDrag','overTerminalDrag','finishTerminalDrag'].map(name=>[name,noop])),
-  './modal-layout.js':{M:{bodyInset:16},...Object.fromEntries(['sectionAction','sectionRow','settingsSectionRow','sectionStack','editorActionButton'].map(name=>[name,noop]))},
+  './modal-layout.js':{M:{bodyInset:16},...Object.fromEntries(['sectionAction','sectionRow','sectionStack','editorActionButton'].map(name=>[name,noop]))},
+  './settings-kit.js':{settingsSectionRow:(_t,el)=>el.pr(14)},
   './plugins.js':{pluginById:()=>null,pluginIsEnabled:()=>false,pluginSetting:()=>null},
 };
 function moduleFor(file){if(!cache.has(file))cache.set(file,new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file}));return cache.get(file);}

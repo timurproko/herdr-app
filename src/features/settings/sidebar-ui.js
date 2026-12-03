@@ -2,7 +2,7 @@ import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { window } from './host.js';
 import { U, slot, settingsRow, chevronSlot } from './ui.js';
-import { settingsSectionRow as sectionRow } from './modal-layout.js';
+import { settingsSectionRow as sectionRow } from './settings-kit.js';
 import { settingsSections } from './settings-sections.js';
 import { pluginIsEnabled } from './plugins.js';
 import { footerVisible, toggleFooter } from './sidebar-footer.js';

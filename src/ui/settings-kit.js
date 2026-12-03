@@ -6,8 +6,14 @@ import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex, HoverCard, Popup } from 'gpui-base';
 import { hintTable } from './panel-kit.js';
 import { settings } from './host.js';
+import { sectionRow } from './modal-layout.js';
 import { U, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover } from './ui.js';
 
+// Keep Settings geometry here: the generic modal helper is also deployed as
+// custom-modal-layout.js in the Feedback frame, without a sibling ui.js.
+export function settingsSectionRow(t, element, options) {
+  return sectionRow(t, element, options).pr(settingsControlInset());
+}
 export const settingsControlSlot = (widget, context = 'card') => div().flex_none().pr(settingsControlInset(context)).child(widget);
 export const settingsCardInset = () => SETTINGS_COLUMN.inset;
 

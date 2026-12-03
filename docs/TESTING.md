@@ -25,8 +25,9 @@ confirm App/Core shutdown. No credentials or production deployment are used.
 `node --experimental-vm-modules tests/settings-trailing-column.test.mjs` renders the
 production Settings row and shared field/disclosure kit across all eleven section
 contexts, four widget types, narrow/normal widths, 100%/130% and a changed column token.
-`settingsSectionRow` reserves Plugins' 14px card inset inside the original full-width
-rule. Card fields reuse enclosure padding, never double it. Page chevrons retain the
+`settingsSectionRow` in `settings-kit.js` reserves Plugins' 14px card inset inside the original full-width
+rule. Generic `modal-layout.js` stays independent of `ui.js`: the Feedback frame deploys
+it as `custom-modal-layout.js` beside `custom-ui.js`, with no sibling named `ui.js`. Card fields reuse enclosure padding, never double it. Page chevrons retain the
 Plugins target-to-widget relationship (target edge extends 4px beyond the widget edge).
 Profiles/Terminals lists, Machines and Look's sidebar rows consume that same row helper.
 `usage-settings-layout`, `plugin-section-geometry`, `settings-refresh`, `settings-catalog`,
@@ -68,6 +69,17 @@ on the changed renderer. At 100%, the old label was 13 window units right and 2 
 at 130%, 17 right and 2.5 lower. Changed label boxes match exactly at both zooms.
 Ordinary/coordinator lifecycle parity and Files geometry are covered separately by
 production-render tests. All runs stop their isolated App and Core in finally.
+
+CI run `47066628841` exposed the same two failures on Windows and Ubuntu. Packaged
+`feedback.test.mjs`'s strict loader caught a real Feedback dependency-name regression;
+keep that loader strict and the generic modal helper independent of Settings UI.
+Settings consumers import their row helper from the Settings kit instead. After a
+build, run `node --experimental-vm-modules dist/scripts/feedback.test.mjs` and
+`dist/scripts/modal-layout.test.mjs`. `tests/git-rate-quiet.test.mjs` now uses the real
+panel kit instead of a partial mock requiring an explicit label: Loading is the shared
+component's default. Its rate/refusal/backoff, retained-content and recovery assertions
+remain, with additional real-label/trailing-dot checks. Run it with the same VM flag.
+No assertion was relaxed to hide a product regression.
 
 ## Menu interaction states
 

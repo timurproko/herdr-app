@@ -13,9 +13,9 @@ const sections=['look','machines','core','spaces','profiles','terminals','usage'
 const uiSource=fs.readFileSync(new URL('../src/ui/ui.js',import.meta.url),'utf8');
 for(const delta of [0,3]){
  const ui=realUi(element,uiSource.replace('inset: U.control / 2, bleed: U.gap',`inset: U.control / 2 + ${delta}, bleed: U.gap`));
- const {kit,modal}=await loadMod({host:{settings:()=>({zoom:1})},modules:{'settings-kit.js':'src/ui/settings-kit.js','modal-layout.js':'src/ui/modal-layout.js','ui.js':ui,'gpui-kit':{div:element,svg:element},'gpui-base':{h_flex:h,v_flex:v,Popup:{},HoverCard:{}}},entry:"export * as kit from './settings-kit.js';export * as modal from './modal-layout.js';"});
+ const {kit}=await loadMod({host:{settings:()=>({zoom:1})},modules:{'settings-kit.js':'src/ui/settings-kit.js','modal-layout.js':'src/ui/modal-layout.js','ui.js':ui,'gpui-kit':{div:element,svg:element},'gpui-base':{h_flex:h,v_flex:v,Popup:{},HoverCard:{}}},entry:"export * as kit from './settings-kit.js';export * as modal from './modal-layout.js';"});
  const main=fs.readFileSync(new URL('../src/features/settings/main.js',import.meta.url),'utf8').replace(/^import .*\r?\n/gm,'').replace('export default class Settings','class Settings');
- const context={...ui,View:class{},div:element,svg:element,h_flex:h,v_flex:v,sectionRow:modal.settingsSectionRow,settingsSections:()=>[],window:()=>({platform:'windows'}),pluginIsEnabled:()=>true};
+ const context={...ui,View:class{},div:element,svg:element,h_flex:h,v_flex:v,sectionRow:kit.settingsSectionRow,settingsSections:()=>[],window:()=>({platform:'windows'}),pluginIsEnabled:()=>true};
  const Settings=vm.runInNewContext(main+'\nSettings',context),owner=new Settings();
  for(const zoom of [1,1.3])for(const width of [400,740]){
   const inset=(14+delta)*zoom;
