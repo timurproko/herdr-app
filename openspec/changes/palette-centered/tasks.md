@@ -10,7 +10,7 @@
 
 ## 2. Disposable native fixture records four-surface placement and filter stability across zooms
 
-- [ ] 2.1 Extend the existing settings-palette native runner to capture palette, Jump, Settings and Usage plus short/empty/cleared searches, center lines, native surface/client bounds and separate app zoom/OS DPI; verify the focused fixture's geometry assertions distinguish a host bias from midpoint centering.
-- [ ] 2.2 Run before/after disposable-host captures at 100% and 130% against the pre-change baseline; verify and report the exact native vertical rule, palette/Jump agreement using their own dimensions, stable filtering bounds, retained native dimming and trigger/outside/Escape behavior.
-- [ ] 2.3 Exercise a constrained-height window and verify the 85% palette cap, accessible search header and scrollable results; keep screenshots/receipts under the crew task folder and verify shutdown receipts show every started app/server stopped.
-- [ ] 2.4 Document the measured vertical rule, actual Jump findings and reproducible native commands in docs/TESTING.md; verify the revised native runner's affected CI-plan entries locally and record all results and any remaining gaps in the task report.
+- [x] 2.1 Extend the existing settings-palette native runner to capture palette, Jump, Settings and Usage plus short/empty/cleared searches, center lines, native surface/client bounds and separate app zoom/OS DPI; verify the focused fixture's geometry assertions distinguish a host bias from midpoint centering.
+- [x] 2.2 Run before/after disposable-host captures at 100% and 130% against the pre-change baseline; verify and report the exact native vertical rule, palette/Jump agreement using their own dimensions, stable filtering bounds, retained native dimming and trigger/outside/Escape behavior.
+- [x] 2.3 Exercise a constrained-height window and verify the 85% palette cap, accessible search header and scrollable results; keep screenshots/receipts under the crew task folder and verify shutdown receipts show every started app/server stopped.
+- [x] 2.4 Document the measured vertical rule, actual Jump findings and reproducible native commands in docs/TESTING.md; verify the revised native runner's affected CI-plan entries locally and record all results and any remaining gaps in the task report.
