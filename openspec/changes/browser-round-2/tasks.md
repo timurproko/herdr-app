@@ -37,8 +37,8 @@ Approved for all nine outcomes and the flagged defaults/migrations. The coordina
 
 ## 6. Standard left-aligned Zoom section
 
-- [ ] 6.1 Compose the shared Zoom heading and left-aligned ui.js iconButton controls with insetActionChrome/subtleActionFill and a fixed 44-unit percent slot; chrome/keyboard tests cover alignment, glyphs, hover, boundaries, focus and repeated zoom without dismissal.
-- [ ] 6.2 Deliver matched before/after native menu captures against the supplied menu and Spaces buttons at several percentages/app zooms; document the non-circular no-magnifier layout and preserve shared menu dismissal behavior.
+- [x] 6.1 Compose the shared Zoom heading and left-aligned ui.js iconButton controls with insetActionChrome/subtleActionFill and a fixed 44-unit percent slot; chrome/keyboard tests cover alignment, glyphs, hover, boundaries, focus and repeated zoom without dismissal.
+- [x] 6.2 Deliver matched before/after native menu captures against the supplied menu and Spaces buttons at several percentages/app zooms; document the non-circular no-magnifier layout and preserve shared menu dismissal behavior.
 
 ## 7. Default-off client-wide Show FPS
 

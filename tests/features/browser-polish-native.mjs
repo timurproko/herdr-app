@@ -101,7 +101,7 @@ try{
  if(!baseline&&process.argv.includes('--controls')){
   await point(bounds.x+bounds.width-14*zoom,bounds.y-17*zoom);const more=await wait(()=>sample()?.menuBounds);const right=more.x+more.width,top=more.y+more.height+2*zoom;
   await point(more.x+more.width/2,more.y+more.height/2,'click');await wait(()=>sample()?.optionsOpen);shot('browser-options');
-  await point(right-24*zoom,top+22*zoom,'click');await wait(()=>sample()?.display?.zoom===1.25);assert.equal(sample().optionsOpen,true,'Zoom step keeps menu open');shot('browser-zoom-125');
+  await point(right-180*zoom,top+38*zoom,'click');await wait(()=>sample()?.display?.zoom===1.25);assert.equal(sample().optionsOpen,true,'Zoom step keeps menu open');shot('browser-zoom-125');
   await point(0,0,'key',37);await wait(()=>sample()?.display?.zoom===1);await point(0,0,'key',36);await point(0,0,'key',13);await wait(()=>sample()?.display?.quality==='low'&&!sample()?.optionsOpen);receipt.nativeOptions=true;
   app(['do','tab.new',JSON.stringify({name:'Quality inheritance',mod:'custom-browser',props:{url}})]);const newPane=JSON.parse(app(['status'])).focused_pane;
   const inherited=await wait(()=>{const s=readObserver(newPane);return s?.state==='ready'?s:false;});assert.deepEqual(inherited.display,{zoom:1,quality:'low'});receipt.inheritedDisplay=inherited.display;shot('new-tab-remembers-quality');app(['do','tab.close']);await sleep(500);

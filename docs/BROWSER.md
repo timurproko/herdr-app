@@ -41,8 +41,11 @@ status column (or beside the switch when a plugin has no Requirements).
 
 ## Page Zoom and capture Quality
 
-The three-dots button after fps uses the shared Spaces menu trigger. Zoom has
-circular minus/plus controls (50–200% in 25-point steps); Left/Right also step it,
+The three-dots button after fps uses the shared Spaces menu trigger. A muted Zoom
+section label matches Quality. Below it, left-aligned standard 24-unit icon buttons
+surround a fixed 44-unit percentage slot: no magnifier, circular fill or moving plus.
+They reuse `iconButton`, `insetActionChrome` and `subtleActionFill` from `src/ui/ui.js`.
+Zoom spans 50–200% in 25-point steps; Tab/Enter and Left/Right also operate it,
 Home/End select the first/last Quality row and Enter chooses it. Zoom changes the
 owned page's CSS viewport and pixel scale, not app zoom. Quality never changes
 that CSS layout or pointer mapping. Native tests cover 75/100/125/150% page zoom,
