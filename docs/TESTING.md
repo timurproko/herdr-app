@@ -3201,6 +3201,21 @@ Drag-scroll spans contain only shown space rows, excluding added plus/loading ro
 connected-space actions and folded-machine feedback coverage. These are targeted
 synthetic tests, not live space creation.
 
+## Single collapsed Agents group status precedence
+
+The earlier multi-indicator approach in PR 169 was withdrawn at the person's
+request. A collapsed Space/Pinned group keeps exactly one indicator with
+**Needs you > Working > Done** precedence. Working beats Done, but the existing
+Needs you tile still wins over both. All Done and Done+Idle remain green;
+Idle-only stays empty. Priority and expanded headers remain indicator-free.
+`agents-grouping`, `agents-dot-column` and `header-trailing-column` exercise
+permutations, repeated states, unknown/Idle, Pinned, remote/merged membership and
+normalized live descendants under parent folds. The original single 16px slot,
+4px gap, count/chevron axes and name width remain unchanged even under shared
+inset/gap mutation at 100%/130%, long/narrow names and 1/10/100 counts. The tests
+reject multi-slot wrappers or a second bulb. Working uses the exact shared native
+1100ms opacity loop; no new timers or motion-policy changes are introduced.
+
 ## Agents group dot columns
 
 `node --experimental-vm-modules tests/agents-grouping.test.mjs` exercises each
@@ -3228,15 +3243,32 @@ actual compact Spaces badges 1/9/10/11/12: they already share a fixed 10px font 
 16px centred badge; compact row placement follows the shared inner-edge axis.
 These are synthetic box assertions, not native pixels.
 
-The explicitly opt-in Windows command
-`node tests/features/agents-dot-native.mjs --run` builds into a disposable app home
-under this checkout's `.artifacts/`, with synthetic agents and no terminals or
-Core reads. It captures 130% native rendering with collapsed and expanded 1/10/100
-counts, measures painted dot centres and count glyph bounds, and asserts aligned
-group dots and count right edges (within one pixel of glyph raster rounding).
-Its screenshot, status and measurements remain in the printed artifact directory.
-Only its own app and isolated Core session are shut down; the running personal app,
-installed customizations and preferences are untouched.
+The opt-in Windows command requires `HERDR_APP_BIN` pointing to the checksum-verified
+0.1.18 executable and its release archive:
+`node tests/features/agents-dot-native.mjs --run --zoom 1 --output <outside-checkout>`.
+Repeat with `--zoom 1.3` and with `--baseline 4b5082819f9ca7b613efed4a422dac57f143937d`
+for the old one-indicator renderer. Current GroupDisclosure seeding folds the actual
+production groups. Production Spaces remains above Agents, with synthetic local/pc2
+membership, Pinned, Working+Done, repeated single states, three states, ignored Idle,
+long names, explicit All Done and Done+Idle groups, live normalized nested children
+and expanded neighbors. A separate nested-working phase acknowledges the blocked
+child, exposing its remaining live Working descendant as a single blue header bulb. No real terminals,
+credentials, live SSH or installed-home preferences are used.
+
+The four paired runs passed at 100%/130%. Native observed count/chevron centres remain
+220/248 at 100% and 286.5/322.5 at 130% (host raster rounding), matching Spaces' plus and
+disclosure columns. Both baseline and current keep one 16px status slot and 4px gap (raster-rounded
+21px/5px at 130%). Working+Done changes from one green bulb to one pulsing blue
+bulb. Pixel comparisons of All Done, Done+Idle, single Done, Needs you-only and
+Needs you mixtures, Idle-only, the long-name row, expanded headers, Spaces machine
+rows and its child count have zero changed pixels at both zooms. In particular,
+the original name width/truncation is restored; nothing grows left. Three Working
+blue-channel samples vary 243/93/202 at 100% and 91/238/119 at 130%, observing the
+native pulse; deterministic tests assert its unchanged 1100ms loop. The OS reduced-motion setting was not toggled: delegation to
+the unchanged shared bulb/motion path is covered, not a separate native accessibility
+acceptance claim. Screenshots, native bounds, hashes, pulse samples and App/Core
+shutdown receipts stay outside the checkout; every disposable process was stopped.
+The personal app, installed customizations and preferences remain untouched.
 
 ## Tab-move compatibility and menu regressions
 

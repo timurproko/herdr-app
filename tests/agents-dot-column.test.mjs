@@ -23,7 +23,7 @@ panel.folded=new Set();panel.groupFolds=new GroupDisclosure(undefined,{key:'fixt
 panel.track=()=>{}; // Changes are controller-owned; no storage/timing IO in geometry.
 const setGroups=(counts,statuses)=>{
   list=counts.flatMap((count,g)=>Array.from({length:count},(_,i)=>({address:`t${g}-${i}`,space:`s${g}`,
-    space_name:`Group ${g}`,title:'Copy toast not showing',status:statuses[g],seq:g*1000+i})));
+    space_name:`Group ${g}`,title:'Copy toast not showing',status:Array.isArray(statuses[g])?statuses[g][i%statuses[g].length]:statuses[g],seq:g*1000+i})));
 };
 const render=(width,zoom)=>{
   sidebarWidth=width;const tree=panel.render(cx);
@@ -75,6 +75,40 @@ for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
     const {tree,boxes}=render(width,zoom),bulbs=[0,1,2].map(g=>nodes(find(tree,`sp-Group ${g}`)).find(n=>n.attrs.size?.[0]===7));
     near(center(boxes,bulbs[0]),center(boxes,bulbs[1]),'9/10 and 99/100 transitions cannot move the dot');
   }
+}
+// Every mixture keeps exactly the original ONE status slot and name width.
+for(const width of [180,220,268,390])for(const zoom of [1,1.3]) {
+ sort='grouped';setGroups([10,100,1,1],[['done','working','blocked','idle'],'working','done','idle']);
+ const long='A very long group name that must truncate before its single status slot';
+ for(const a of list.filter(a=>a.space==='s0'))a.space_name=long;
+ panel.groupFolds.setAll(true);
+ const {tree,boxes}=render(width,zoom),group=find(tree,`sp-${long}`),status=find(tree,`agent-group-status-sp-${long}`);
+ const meta=find(tree,`agent-group-meta-sp-${long}`);assert.equal(meta.kids.length,3,'Only status, count and chevron');assert.equal(meta.attrs.gap[0],4);
+ near(boxes.get(status).width,16*zoom,'Original single 16px status slot');near(boxes.get(status).height,20*zoom,'Original status height');
+ assert.equal(status.kids.length,1,'Never two indicators');
+ const tile=status.kids[0];assert.equal(tile.attrs.size[0],14);assert.deepEqual(tile.kids,['!']);assert.equal(tile.attrs.bg[0],t.blocked+'26');
+ assert.equal(tile.attrs.rounded[0],4);assert.equal(tile.attrs.text_size[0],10.5);assert.ok(tile.attrs.font_bold);
+ const working=find(tree,'agent-group-status-sp-Group 1').kids[0];assert.equal(working.attrs.size[0],7);
+ assert.deepEqual(structuredClone(working.attrs.loop),['opacity',{from:0.25,to:1,period:1100,easing:'ease-in-out'}],'Shared native pulse cadence unchanged');
+ near(center(boxes,status),center(boxes,find(tree,'agent-group-status-sp-Group 1')),'Every state occupies the original column');
+ const count=boxes.get(find(tree,`agent-count-sp-${long}`)),fold=boxes.get(find(tree,`agent-group-fold-sp-${long}`));
+ for(const id of ['Group 1','Group 2','Group 3']) {
+  near(center(boxes,find(tree,`agent-count-sp-${id}`)),count.x+count.width/2,'Zero/one indicators keep count column');
+  near(center(boxes,find(tree,`agent-group-fold-sp-${id}`)),fold.x+fold.width/2,'Zero/one indicators keep chevron column');
+ }
+ assert.equal(find(tree,'agent-group-status-sp-Group 3'),undefined,'Idle remains silent');
+ assert.ok(group.kids[0].attrs.truncate);assert.equal(group.kids[0].attrs.min_w[0],0);
+ const label=boxes.get(group.kids[0]);assert.ok(label.x+label.width<=boxes.get(meta).x,'Long single-line name cannot overlap cluster');
+ list.filter(a=>a.space==='s0'&&a.status==='blocked').forEach(a=>a.status='working');
+ const mixed=render(width,zoom),mixedStatus=find(mixed.tree,`agent-group-status-sp-${long}`);
+ assert.equal(mixedStatus.kids.length,1);assert.deepEqual(mixedStatus.kids[0].attrs.loop,working.attrs.loop,'Working beats Done in one shared pulsing bulb');
+ near(mixed.boxes.get(find(mixed.tree,`sp-${long}`).kids[0]).width,label.width,'Mixture changes never take extra name width');
+ list.filter(a=>a.space==='s0'&&a.status==='working').forEach(a=>a.status='idle');
+ const doneIdle=render(width,zoom),doneStatus=find(doneIdle.tree,`agent-group-status-sp-${long}`);
+ assert.equal(doneStatus.kids.length,1);assert.equal(doneStatus.kids[0].attrs.bg[0],t.done,'Done+Idle keeps the green dot');
+ near(doneIdle.boxes.get(find(doneIdle.tree,`sp-${long}`).kids[0]).width,label.width,'Done+Idle retains original name width');
+ panel.groupFolds.setAll(false);const expanded=render(width,zoom);
+ assert.equal(find(expanded.tree,`agent-group-status-sp-${long}`),undefined);
 }
 // Compact indices share the existing two-digit font, never the larger body font.
 // Keep the original 8/12px number slots, 2px gap and 14px status rail unchanged.

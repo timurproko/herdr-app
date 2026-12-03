@@ -45,6 +45,8 @@ function title(agent) {
   return telling ? live : prog || "";
 }
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
+// Header precedence is independent of Priority sorting: working beats done.
+const GROUP_PRIORITY = ["blocked", "working", "done"];
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
 const kidStatus = (k, listed) => {
@@ -370,10 +372,12 @@ export default class Agents extends View {
           .child(this.statusSlot(t, a, byPriority && !isPinned)));
     };
 
-    // A group's header; it folds the group. Folded, it says how many and the most urgent state.
+    // A folded group's count and one state: Needs you > Working > Done.
     const header = (g) => {
       const open = !this.groupFolds.has(g.id);
-      const top = g.members.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
+      const present = new Set(!open && !byPriority ? g.members.flatMap(a =>
+        [a.status, ...this.tree(all, a.address).map(s => kidStatus(s.t, this.listed))]) : []);
+      const top = GROUP_PRIORITY.find(status => present.has(status));
       const toggle = (_e, cx) => {
         this.groupFolds.toggle(g.id);
         cx.notify();
@@ -396,9 +400,8 @@ export default class Agents extends View {
         .on_click(toggle)
         .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(g.label))
         .child(h_flex().id(`agent-group-meta-${g.id}`).flex_none().gap(TRAILING.gap).items_center()
-          // Status styles have different margins (Done versus Working). Centre
-          // them in one fixed rail before the three-digit count slot.
-          .when(!open && !byPriority && top && top !== "idle", el => el.child(this.statusSlot(t, { status: top }, true).id(`agent-group-status-${g.id}`)))
+          // Retain the original single fixed rail and each state's compact style.
+          .when(Boolean(top), el => el.child(this.statusSlot(t, { status: top }, true).id(`agent-group-status-${g.id}`)))
           .child(sidebarNumericSlot(t, `agent-count-${g.id}`, String(g.members.length), {centered:true}))
           .child(slot(chevron(t,open),U.insetControl).id(`agent-group-fold-${g.id}`)));
     };

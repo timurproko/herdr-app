@@ -1,128 +1,114 @@
-// Opt-in, terminal-free native rendering evidence. Only a disposable app home
-// and synthetic agents are used; the person's app/Core/preferences are untouched.
+// Opt-in Windows proof: production Agents/Spaces, synthetic topology, no terminals.
+// HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/agents-dot-native.mjs
+//   --run --zoom 1|1.3 --output <outside-checkout> [--baseline <commit>]
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {spawn, execFileSync} from 'node:child_process';
-import {build} from '../../tools/build.mjs';
+import {createHash} from 'node:crypto';
+import {spawn,execFileSync} from 'node:child_process';
+import {build,project} from '../../tools/build.mjs';
 import {deploy} from '../../tools/deploy.mjs';
-if (!process.argv.includes('--run') || process.platform !== 'win32') throw Error('Explicit Windows opt-in required: --run');
-const appBin = path.join(process.env.LOCALAPPDATA, 'Programs/herdr-app/herdr-app.exe');
-const coreBin = path.join(process.env.LOCALAPPDATA, 'Programs/herdr-core/herdr-core.exe');
-fs.mkdirSync('.artifacts', {recursive:true});
-const root = fs.mkdtempSync(path.resolve('.artifacts/ad-')), home = path.join(root, 'a');
-assert.ok(Buffer.byteLength(path.join(home, 'herdr-app.sock')) < 104);
-const env = {...process.env, USERPROFILE:home, HERDR_APP_HOME:home,
-  LOCALAPPDATA:path.join(root,'local'), APPDATA:path.join(root,'roaming'),
-  XDG_STATE_HOME:path.join(root,'state'), XDG_CONFIG_HOME:path.join(root,'config'),
-  HC_SESSION:`test-agents-dot-${Date.now()}`, HERDR_APP_ID:'herdr-disposable-agents-dot',
-  HERDR_RELEASES_URL:'http://127.0.0.1:1'};
-for (const key of ['HC_TERMINAL_ID','HC_PARENT','HC_ADDRESS','HC_TERMINAL_SOCKET','HC_SCOPE']) delete env[key];
-fs.mkdirSync(home, {recursive:true}); fs.mkdirSync(env.LOCALAPPDATA, {recursive:true});
-const {output} = build(); deploy(output, home, {repair:false});
-const put = (rel, value) => {const file=path.join(home,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==='string'?value:JSON.stringify(value,null,2));};
-put('settings.json', {core:coreBin,telemetry:false,zoom:1.3});
-const version = execFileSync(appBin,['--version'],{encoding:'utf8'}).match(/\d+\.\d+\.\d+/)[0];
-put('update-notes.json',{last_run:version,presented:[version]});
-put('shared.json', {layout:'AgentsFixture','frame.welcomed':'skipped'});
-put('layouts/AgentsFixture.json',{id:'root',type:'row',theme:'Custom',titlebar:'system',children:[
-  {id:'sidebar',type:'block',size:{px:220},content:{mod:'custom-agents'}},
-  {id:'body',type:'block',content:{mod:'custom-agents-note'}}]});
-const dir = path.join(home,'mods/custom-agents');
-fs.renameSync(path.join(dir,'host.js'),path.join(dir,'native-host.js'));
-put('mods/custom-agents/host.js',`export * from './native-host.js';
-const counts=[1,10,100,1,10,100];
-export const agents=()=>counts.flatMap((count,g)=>Array.from({length:count},(_,i)=>({address:'fixture-'+g+'-'+i,space:'s'+g,space_name:(g<3?'Folded ':'Expanded ')+count,pane:'p'+g+'-'+i,title:'Copy toast not showing',program:{key:'a1',name:'A1'},seq:g*100+i,status:g===1?'working':'done'})));
-export const spaces=()=>counts.map((count,g)=>({id:'s'+g,name:(g<3?'Folded ':'Expanded ')+count,named:true}));
-export const terminals=()=>[];export const panes=()=>[];export const focused=()=>null;
-export const props=()=>({});export const layout=()=>({id:'sidebar',size:{px:220}});
-export const shared=key=>key==='agents.sort'?'grouped':null;
-export const setShared=()=>{throw Error('Fixture cannot write shared preferences');};
-export const setAgentOrder=()=>{};export const run=()=>{throw Error('Fixture cannot navigate');};
-export const hc=()=>{throw Error('Fixture cannot contact Core');};
-export const exec=()=>{throw Error('Fixture cannot execute workers');};
-`);
-fs.renameSync(path.join(dir,'main.js'),path.join(dir,'agents-view.js'));
-put('mods/custom-agents/main.js',`import Agents from './agents-view.js';import {agents} from './host.js';
-export default class Fixture extends Agents {
- init(p,cx){super.init(p,cx);this.folded=new Set([1,10,100].map(n=>'sp-Folded '+n));for(const a of agents())this.changed[a.address]={s:'idle',at:Date.now()-19*60000};}
+assert.ok(process.platform==='win32'&&process.argv.includes('--run'),'Explicit Windows --run required');
+const arg=(k,d)=>process.argv.includes(k)?process.argv[process.argv.indexOf(k)+1]:d;
+const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),baseline=arg('--baseline',null),width=268;
+assert.ok(path.relative(project,output).startsWith('..'),'Output must be outside checkout');assert.ok([1,1.3].includes(zoom));
+const appBin=path.resolve(process.env.HERDR_APP_BIN),core=path.join(process.env.LOCALAPPDATA,'Programs/herdr-core/herdr-core.exe');
+const hash=b=>createHash('sha256').update(b).digest('hex'),archive=path.resolve(appBin,'../../app.tar.gz');
+const archiveSha256=hash(fs.readFileSync(archive));
+assert.equal(archiveSha256,'e6e78e1bec1f47bd0d94dbc872a5670f4ac9c8f6740210b62365ab8b28f897c1');
+assert.equal(hash(execFileSync(path.join(process.env.SystemRoot,'System32/tar.exe'),['-xOf',archive,'herdr-app/herdr-app.exe'],{maxBuffer:100*1024*1024})),hash(fs.readFileSync(appBin)),'Executable equals verified release');
+fs.mkdirSync(output,{recursive:true});const root=fs.mkdtempSync(path.join(output,`${baseline?'before':'after'}-${zoom}-`)),home=path.join(root,'h'),control=path.join(root,'phase');
+const env={...process.env,HERDR_APP_HOME:home,USERPROFILE:home,LOCALAPPDATA:path.join(root,'local'),APPDATA:path.join(root,'roam'),XDG_STATE_HOME:path.join(root,'state'),XDG_CONFIG_HOME:path.join(root,'config'),HC_SESSION:`test-group-states-${Date.now()}`,HERDR_APP_ID:'herdr-disposable-group-states',HERDR_RELEASES_URL:'http://127.0.0.1:1'};
+for(const k of ['HC_TERMINAL_ID','HC_PARENT','HC_ADDRESS','HC_TERMINAL_SOCKET','HC_SCOPE','GH_TOKEN','GITHUB_TOKEN'])delete env[k];
+fs.mkdirSync(home,{recursive:true});fs.mkdirSync(env.LOCALAPPDATA,{recursive:true});fs.writeFileSync(control,'grouped');
+const put=(rel,v)=>{const file=path.join(home,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof v==='string'?v:JSON.stringify(v));};
+deploy(build().output,home,{repair:false});
+if(baseline)put('mods/custom-agents/main.js',execFileSync('git',['show',`${baseline}:src/features/agents/main.js`],{encoding:'utf8'}));
+const version=execFileSync(appBin,['--version'],{encoding:'utf8'}).trim();assert.match(version,/0\.1\.18/);
+put('settings.json',{core,telemetry:false,zoom});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
+put('shared.json',{layout:'GroupStatesProof','frame.welcomed':'skipped','custom.plugins':{git:{enabled:false},files:{enabled:false},usage:{enabled:false},crew:{enabled:false}}});
+put('layouts/GroupStatesProof.json',{id:'root',type:'row',theme:'Custom',titlebar:'system',children:[{id:'sidebar',type:'column',size:{px:width},children:[{id:'spaces',type:'block',size:{px:180},content:{mod:'custom-spaces'}},{id:'agents',type:'block',content:{mod:'custom-agents'}}]},{id:'note',type:'block',content:{mod:'custom-group-note'}}]});
+const groups=[
+ {name:'Pinned source',states:['working','done'],count:2,pinned:true},
+ {name:'xrbuild',states:['working','done'],count:2},
+ {name:'Single Done',states:['done'],count:1},
+ {name:'Three states',states:['done','working','blocked'],count:3},
+ {name:'A very long group name that truncates before its indicators',states:['working','done','blocked','idle'],count:100},
+ {name:'Idle only',states:['idle'],count:10},
+ {name:'Single Working',states:['working'],count:1},
+ {name:'Single Needs you',states:['blocked'],count:1},
+ {name:'Merged local and pc2',states:['working','done'],count:2,remote:true},
+ {name:'Nested on pc2',states:['idle','done'],count:2,nested:true},
+ {name:'Expanded neighbor',states:['working','done'],count:2,expanded:true},
+ {name:'All Done',states:['done'],count:10},
+ {name:'Done and Idle',states:['done','idle'],count:2},
+];
+const fixture=`export const groups=${JSON.stringify(groups)};export let mode='grouped';export const setMode=m=>mode=m;
+export const all=groups.flatMap((g,index)=>Array.from({length:g.count},(_,i)=>({address:(g.nested||g.remote&&i===1?'pc2/':'')+'fixture-'+index+'-'+i,space:'g'+index,space_name:g.name,pane:'p'+index+'-'+i,title:g.name==='xrbuild'?(i?'Host launch lock':'Native first run'):'Synthetic agent '+i,program:{key:'a1',name:'A1'},status:g.states[i%g.states.length],pinned:!!g.pinned,seq:index*1000+i})));
+export const groupSpaces=()=>groups.map((g,i)=>({id:'g'+i,name:g.name,named:true,machine:g.nested?'pc2':null}));
+export const children=[{address:'pc2/live-child',parent:'pc2/fixture-9-0',state:'live',status:'working',name:'Nested working'},{address:'pc2/live-grandchild',parent:'pc2/live-child',state:'live',status:'error',name:'Nested needs you'},{address:'pc2/finished-child',parent:'pc2/fixture-9-1',state:'live',status:'done',name:'Acknowledged child'}];`;
+for(const mod of ['custom-agents','custom-spaces']){
+ fs.renameSync(path.join(home,'mods',mod,'host.js'),path.join(home,'mods',mod,'native-host.js'));
+ put(`mods/${mod}/fixture.js`,fixture);
 }
-`);
-// Keep production grouping/counts/row rendering and the native scroll surface.
-// Retain one representative row per expanded group so every header is visible.
-fs.renameSync(path.join(dir,'sidebar-scroll.js'),path.join(dir,'native-sidebar-scroll.js'));
-put('mods/custom-agents/sidebar-scroll.js',`import {sidebarScroll as scroll} from './native-sidebar-scroll.js';
-export function sidebarScroll(view,id,t,rows){return scroll(view,id,t,rows.filter((_row,i)=>[0,1,2,3,4,5,6,16,17].includes(i)));}
-`);
-put('mods/custom-agents-note/mod.json',{place:'none'});
-put('mods/custom-agents-note/main.js',`import {View,div} from 'gpui-kit';export default class Note extends View {render(){return div().size_full().p(24).text_size(16).child('Disposable Agents fixture · 130% zoom · synthetic counts 1 / 10 / 100');}}`);
-const log = fs.openSync(path.join(root,'app.log'),'w');
-const child = spawn(appBin,[],{env,stdio:['ignore',log,log]});
-const sleep = ms => new Promise(r=>setTimeout(r,ms));
-const app = args => execFileSync(appBin,args,{env,encoding:'utf8',timeout:15000});
-try {
-  let status;
-  for(let i=0;i<80;i++){await sleep(250);assert.equal(child.exitCode,null);try{status=JSON.parse(app(['status']));if(status.zoom===1.3)break;}catch{}}
-  assert.equal(status?.zoom,1.3);assert.deepEqual(status.errors,[]);
-  await sleep(1200);
-  const shot=path.join(root,'agents-130.png');app(['shot',shot]);
-  fs.writeFileSync(path.join(root,'status.json'),JSON.stringify(status,null,2));
-  // Measure actual painted pixels, not a guessed character width or mock layout.
-  // Neutral count glyphs sit between the coloured group bulb and the chevron.
-  const measure=String.raw`
-$ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.Drawing
-$b=[System.Drawing.Bitmap]::FromFile('${shot.replaceAll("'","''")}')
-try {
- $pixels=[System.Collections.Generic.HashSet[int]]::new()
- for($y=80;$y -lt [Math]::Min(900,$b.Height);$y++) {
-  for($x=0;$x -lt [Math]::Min(430,$b.Width);$x++) {
-   $c=$b.GetPixel($x,$y)
-   if(($c.G -gt $c.R*1.3 -and $c.G -gt $c.B*1.1) -or ($c.B -gt $c.R*1.3 -and $c.B -gt $c.G*1.1)) {[void]$pixels.Add($y*$b.Width+$x)}
-  }
- }
- # Connected components reject coloured ClearType fringes on neutral text.
- $bands=@()
- while($pixels.Count) {
-  $seed=($pixels | Select-Object -First 1);[void]$pixels.Remove($seed)
-  $queue=[System.Collections.Generic.Queue[int]]::new();$queue.Enqueue($seed)
-  $left=99999;$right=0;$top=99999;$bottom=0;$area=0
-  while($queue.Count) {
-   $p=$queue.Dequeue();$x=$p%$b.Width;$y=[Math]::Floor($p/$b.Width);$area++
-   $left=[Math]::Min($left,$x);$right=[Math]::Max($right,$x);$top=[Math]::Min($top,$y);$bottom=[Math]::Max($bottom,$y)
-   foreach($q in @(($p-1),($p+1),($p-$b.Width),($p+$b.Width))){if($pixels.Remove($q)){$queue.Enqueue($q)}}
-  }
-  if($area -ge 60 -and $right-$left -le 18 -and $bottom-$top -le 18){$bands+= @{left=$left;right=$right;top=$top;bottom=$bottom}}
- }
- $bands=@($bands | Sort-Object { $_.top })
- if($bands.Count -ne 6){throw ('Expected six painted dots; got '+($bands | ConvertTo-Json -Compress))}
- $rowDotLeft=$bands[3].left
- $counts=@(1,10,100);$result=@();$step=(($bands[2].top+$bands[2].bottom)-($bands[0].top+$bands[0].bottom))/4
- for($i=0;$i -lt 6;$i++) {
-  $dot=$bands[$i];$cy=($dot.top+$dot.bottom)/2
-  if($i -ge 3){$cy-= $step}
-  $left=99999;$right=-1
-  for($y=[int]($cy-17);$y -le [int]($cy+17);$y++) {
-   for($x=$bands[0].right+8;$x -lt $rowDotLeft-15;$x++) {
-    $c=$b.GetPixel($x,$y)
-    if($c.R -gt 90 -and [Math]::Abs([int]$c.R-$c.G) -lt 15 -and [Math]::Abs([int]$c.R-$c.B) -lt 15){$left=[Math]::Min($left,$x);$right=[Math]::Max($right,$x)}
-   }
-  }
-  if($right -lt $left){throw ('Count glyphs not found at index '+$i+'; dots '+($bands | ConvertTo-Json -Compress))}
-  $result+= @{count=$counts[$i%3];expanded=($i -ge 3);dotX=($dot.left+$dot.right)/2;dotY=($dot.top+$dot.bottom)/2;countLeft=$left;countRight=$right}
- }
- $result | ConvertTo-Json -Compress
-} finally {$b.Dispose()}
-`;
-  const measurements=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',measure],{encoding:'utf8',timeout:30000}));
-  fs.writeFileSync(path.join(root,'measurements.json'),JSON.stringify(measurements,null,2));
-  for(const row of measurements.slice(0,3))assert.equal(row.dotX,measurements[0].dotX,'Native mixed-state 1/2/3-digit group dots align');
-  for(const row of measurements)assert.ok(Math.abs(row.countRight-measurements[0].countRight)<=1,'Native count glyphs share the right edge within raster rounding');
-  console.log(JSON.stringify({shot,home,pid:child.pid,status,measurements},null,2));
-} finally {
-  try{app(['do','app.quit']);}catch{}
-  await sleep(600);if(child.exitCode===null)child.kill();
-  assert.ok(env.HC_SESSION.startsWith('test-agents-dot-'));
-  try{execFileSync(coreBin,['server','stop'],{env,timeout:10000,stdio:'pipe'});}catch{}
-  fs.closeSync(log);
+put('mods/custom-agents/host.js',`export * from './native-host.js';import {all,groupSpaces,children,mode} from './fixture.js';export const agents=()=>all;export const spaces=groupSpaces;export const terminals=()=>children;export const panes=()=>[];export const focused=()=>null;export const props=()=>({});export const layout=()=>({id:'sidebar',size:{px:${width}}});export const shared=k=>k==='agents.sort'?mode:null;export const setShared=()=>{};export const setAgentOrder=()=>{};export const exec=()=>{throw Error('No live IO');};export const hc=exec;export const run=exec;`);
+fs.renameSync(path.join(home,'mods/custom-agents/main.js'),path.join(home,'mods/custom-agents/agents-production.js'));
+put('mods/custom-agents/main.js',`import Agents from './agents-production.js';import {all,groups,children,setMode} from './fixture.js';import {readTextFile,setShared} from './native-host.js';export default class Fixture extends Agents{init(p,cx){super.init(p,cx);this.groupFolds.setAll(true);this.groupFolds.delete('sp-Expanded neighbor');for(const a of all)this.changed[a.address]={s:a.status,at:Date.now()-19*60000};cx.timer.every(100,cx=>cx.spawn(async view=>{const mode=await readTextFile(${JSON.stringify(control)});if(this.mode===mode)return;this.mode=mode;setMode(mode==='nested-working'?'grouped':mode);if(mode==='nested-working')children.find(k=>k.address==='pc2/live-grandchild').status='done';view.notify();setShared('fixture.mode',mode);}));}}`);
+// Spaces has its own machine-ready dot and separate disclosures; render it unchanged.
+put('mods/custom-spaces/host.js',`export * from './native-host.js';export const spaces=()=>[{id:'parent',name:'Coordinator',named:true,machine:null,active:true},{id:'child',name:'Project child',named:true,machine:null},{id:'remote',name:'Remote project',named:true,machine:'pc2'}];export const panes=()=>[];export const machines=()=>[{name:null,layout:'ready'},{name:'pc2',layout:'ready'}];export const shared=()=>null;export const layout=()=>({id:'sidebar',size:{px:${width}}});export const exec=()=>{throw Error('No live IO');};export const hc=exec;export const run=exec;`);
+fs.renameSync(path.join(home,'mods/custom-spaces/plugins.js'),path.join(home,'mods/custom-spaces/native-plugins.js'));
+put('mods/custom-spaces/plugins.js',`export * from './native-plugins.js';export const pluginWorkspaceLinks=()=>[{parent:'parent',child:'child',binding:'proof'}];export const pluginSpaceTags=()=>[];export const pluginEvent=()=>{};`);
+fs.renameSync(path.join(home,'mods/custom-spaces/main.js'),path.join(home,'mods/custom-spaces/spaces-production.js'));
+put('mods/custom-spaces/main.js',`import Spaces from './spaces-production.js';import {ScrollHandle} from 'gpui-base';import {spaces} from './host.js';export default class Fixture extends Spaces{init(p,cx){this.optionsFocus=cx.focus_handle();this.optionsTriggerFocus=cx.focus_handle();this.git={};this.shown=new Set(spaces().map(s=>s.id));this.born={};this.folded=new Set();this.machines=[{name:'pc2',state:'connected'}];this.reconnecting={};this.rebuilt=()=>false;this.rename=null;this.spaceRenameLabel=()=> 'Automatic space';this.listScroll=ScrollHandle.new();this.connectedSelection='parent';}}`);
+// Add only passive observation callbacks to disposable copies, never production sources.
+for(const [mod,file]of [['custom-agents','agents-production.js'],['custom-agents','ui.js'],['custom-spaces','spaces-production.js'],['custom-spaces','ui.js']]){
+ const full=path.join(home,'mods',mod,file);let text=fs.readFileSync(full,'utf8');
+ text=`import {setShared as __bounds} from './native-host.js';\n`+text.replace(/\.id\((`[^`]*`|"[^"]*"|'[^']*'|[\w.$]+)\)/g,(_match,id)=>`.id(${id}).on_mouse_move(e=>__bounds('fixture.bounds.'+${id},e.bounds))`);
+ fs.writeFileSync(full,text);
 }
+put('mods/custom-group-note/mod.json',{place:'none'});
+put('mods/custom-group-note/main.js',`import {View,div} from 'gpui-kit';export default class Note extends View{render(){return div().size_full().p(24).text_size(16).child('Single-indicator Agents precedence · ${baseline?'before':'after'} · ${zoom*100}% · synthetic local / pc2 agents, no terminals');}}`);
+const pointer=path.join(root,'bounds.ps1');
+fs.writeFileSync(pointer,`param([int]$AppPid,[double]$Zoom,[int]$Resize)
+Add-Type @'
+using System;using System.Runtime.InteropServices;public class GroupPointer{[DllImport("user32.dll")]public static extern bool SetProcessDPIAware();[DllImport("user32.dll")]public static extern uint GetDpiForWindow(IntPtr h);[StructLayout(LayoutKind.Sequential)]public struct R{public int L,T,Rt,B;}[DllImport("user32.dll")]public static extern bool GetClientRect(IntPtr h,out R r);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);[DllImport("user32.dll")]public static extern bool MoveWindow(IntPtr h,int x,int y,int w,int ht,bool paint);}
+'@
+[void][GroupPointer]::SetProcessDPIAware();$w=(Get-Process -Id $AppPid).MainWindowHandle;if(!$w){throw 'Disposable window missing'};$scale=[GroupPointer]::GetDpiForWindow($w)/96.0;if($Resize){[void][GroupPointer]::MoveWindow($w,0,0,[int](1000*$scale),[int](950*$scale),$true);Start-Sleep -Milliseconds 600};$r=New-Object GroupPointer+R;[void][GroupPointer]::GetClientRect($w,[ref]$r);$height=$r.B/$scale
+for($y=0;$y -lt $height;$y+=6*$Zoom){foreach($x in @(20,80,156,176,196,220,248)){ $px=[int]($x*$Zoom*$scale);$py=[int]($y*$scale);$lp=[IntPtr](($py -shl 16) -bor ($px -band 65535));[void][GroupPointer]::PostMessage($w,0x0200,[IntPtr]0,$lp);Start-Sleep -Milliseconds 8 }}
+[void][GroupPointer]::PostMessage($w,0x0200,[IntPtr]0,[IntPtr]([int](500*$scale) -bor ([int](80*$scale) -shl 16)));@{scale=$scale;width=$r.Rt/$scale;height=$height}|ConvertTo-Json -Compress`);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
+const log=fs.openSync(path.join(root,'app.log'),'w'),child=spawn(appBin,[],{env,stdio:['ignore',log,log]});
+const receipt={zoom,baseline,home,pid:child.pid,version,archiveSha256,executableSha256:hash(fs.readFileSync(appBin)),sourceHead:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),frames:[],synthetic:true,observations:'Native bounds via PID-addressed mouse moves; no terminal creation, live SSH, clicks or keys'};
+const snapshot=()=>{try{return JSON.parse(fs.readFileSync(path.join(home,'shared.json')));}catch{return {};}};
+const capture=name=>{const file=path.join(root,name+'.png');app(['shot',file]);receipt.frames.push(file);return file;};
+try{
+ for(let n=0;n<150&&snapshot()['fixture.mode']!=='grouped';n++){await sleep(200);assert.equal(child.exitCode,null);}
+ assert.equal(snapshot()['fixture.mode'],'grouped');
+ receipt.viewport=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',pointer,'-AppPid',String(child.pid),'-Zoom',String(zoom),'-Resize','1'],{encoding:'utf8',timeout:60000}));
+ await sleep(600);capture('grouped');receipt.bounds=Object.fromEntries(Object.entries(snapshot()).filter(([k])=>k.startsWith('fixture.bounds.')).map(([k,v])=>[k.slice('fixture.bounds.'.length),v]));
+ const near=(a,b,m)=>assert.ok(Math.abs(a-b)<=0.6,`${m}: ${a} vs ${b}`),center=b=>b.x+b.width/2,bounds=id=>{assert.ok(receipt.bounds[id],`Native bounds found: ${id}`);return receipt.bounds[id];};
+ const count=center(bounds('agent-count-sp-xrbuild')),chevron=center(bounds('agent-group-fold-sp-xrbuild'));
+ for(const g of groups){const id=g.pinned?'pinned':'sp-'+g.name;near(center(bounds('agent-count-'+id)),count,'Counts align across zero/one/many indicators');near(center(bounds('agent-group-fold-'+id)),chevron,'Chevrons align across groups');}
+ near(center(bounds('machine-add-local')),count,'Spaces machine plus aligns with count');near(center(bounds('machine-fold-local')),chevron,'Spaces disclosure aligns with Agents');
+ // Exactly the original single slot, for every mixture and on the baseline too.
+ for(const g of groups.filter(g=>!g.expanded&&g.name!=='Idle only')){
+  const id=g.pinned?'pinned':'sp-'+g.name,slot=bounds('agent-group-status-'+id);
+  near(slot.width,16*zoom,'One original status slot, never multiple slots');
+  near(center(slot),center(bounds('agent-group-status-sp-Single Done')),'Mixtures keep single-state column');
+  near(bounds('agent-count-'+id).x-slot.x-slot.width,4*zoom,'Original 4px status-to-count gap');
+ }
+ assert.ok(!receipt.bounds['agent-group-status-sp-Idle only']);assert.ok(!receipt.bounds['agent-group-status-sp-Expanded neighbor']);
+ // Phase-separated native pixels retain the shared blue pulse; no JS frame loop.
+ await sleep(180);capture('pulse-1');await sleep(350);capture('pulse-2');
+ fs.writeFileSync(control,'nested-working');for(let n=0;n<100&&snapshot()['fixture.mode']!=='nested-working';n++)await sleep(100);
+ assert.equal(snapshot()['fixture.mode'],'nested-working');await sleep(300);capture('nested-working');
+ fs.writeFileSync(control,'priority');for(let n=0;n<100&&snapshot()['fixture.mode']!=='priority';n++)await sleep(100);
+ assert.equal(snapshot()['fixture.mode'],'priority');await sleep(300);capture('priority');
+ receipt.status=JSON.parse(app(['status']));assert.deepEqual(receipt.status.errors,[]);
+ assert.doesNotMatch(fs.readFileSync(path.join(root,'app.log'),'utf8'),/render failed|previous render did not complete|child\(value\) expects|ReferenceError|TypeError/,'No native rendering errors');
+}finally{
+ try{app(['do','app.quit']);}catch{}await sleep(600);if(child.exitCode===null){child.kill();await sleep(500);}receipt.stopped=child.exitCode!==null||child.signalCode!==null;
+ try{receipt.coreStop=execFileSync(core,['server','stop'],{env,encoding:'utf8',timeout:10000}).trim();}catch(e){receipt.coreStop=e.stdout?.toString()||String(e.status);}
+ fs.closeSync(log);fs.writeFileSync(path.join(root,'receipt.json'),JSON.stringify(receipt,null,2));assert.ok(receipt.stopped,'Disposable app stopped');assert.equal(JSON.parse(receipt.coreStop).stopped,true,'Disposable Core stopped');
+}
+console.log(JSON.stringify({root,frames:receipt.frames,viewport:receipt.viewport,stopped:receipt.stopped,coreStop:receipt.coreStop},null,2));
