@@ -6,18 +6,17 @@ This adapts [noxire-dev/herdr-browser](https://github.com/noxire-dev/herdr-brows
 
 ## Headed launch status
 
-Production still uses the contained **headless** companion. The eight other round-2
-improvements are implemented independently; no experimental headed launcher ships.
-An owned Win32 separate-desktop prototype worked with stock Chrome and Edge:
-GPU rendering, two capture streams, input, popup/dialog handling and normal/crash
-cleanup passed, with no new browser HWND or taskbar peer observed on the person's
-desktop. It never switches desktops and retains truthful automation reporting.
-Passive Pravda and DuckDuckGo visits loaded in those trials, not as a guarantee.
-A separate 20-start create-then-style test exposed 40 real taskbar peers for about
-21–131 ms (median 58, p95 89; UIA sampling gap up to 82 ms). The exposure is per
-new window, not per same-window tab. That approach fails the no-blip requirement.
-The person must choose separate-desktop integration, explicitly accept the blip,
-or retain headless plus **Open in system browser**. Until then, headless remains.
+Production retains the contained **headless** companion and explicit **Open in
+system browser** action. PR 167 ships the eight capture/input/chrome improvements;
+headed launch is deferred to a separate follow-up pending the person's choice,
+not an unfinished outcome or merge dependency of that pull request. No experimental
+headed launcher ships.
+
+The [headed Browser follow-up](planning/browser-headed-follow-up.md) preserves the
+viable separate-desktop Chrome/Edge prototype, normal/crash cleanup evidence,
+20-start taskbar measurements (40 peers, about 21–131 ms), the three choices and
+remaining production qualification. Prototype success is not a site-acceptance or
+blanket containment guarantee; create-then-style still fails the no-blip requirement.
 
 ## Open a tab
 

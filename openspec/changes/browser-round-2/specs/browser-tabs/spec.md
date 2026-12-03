@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Screencast and direct input forwarding
-Browser tabs SHALL use ordinary headed Edge/Chrome CDP screencast-to-image rendering and forward pointer, wheel, key and clipboard actions to their owned page. Resizing SHALL preserve correct image-to-page input coordinates. A disconnected or retired page SHALL accept no further input and SHALL expose concise recovery feedback rather than a false working state.
+Browser tabs SHALL retain headless Edge/Chrome CDP screencast-to-image rendering and forward pointer, wheel, key and clipboard actions to their owned page. Resizing SHALL preserve correct image-to-page input coordinates. A disconnected or retired page SHALL accept no further input and SHALL expose concise recovery feedback rather than a false working state.
 
 #### Scenario: Resize and interact
 - **WHEN** a page is resized, clicked, scrolled and typed into
@@ -114,25 +114,11 @@ Browser SHALL forward unpressed pointer movement for page hover, tooltips, menus
 - **AND** retiring or navigating that iframe invalidates stale target/session routing
 
 #### Scenario: Automated browser refused by a site
-- **WHEN** a site still refuses the ordinary headed browser after correct input is demonstrated
+- **WHEN** a site still refuses the headless/automated browser after correct input is demonstrated
 - **THEN** documentation states the observed refusal plainly and offers the system-browser alternative without guaranteeing site acceptance
 - **AND** no user-agent/fingerprint spoofing, hidden automation flags or challenge-solving bypass is added
 
 ## ADDED Requirements
-
-### Requirement: Ordinary headed browser window containment
-Supported embedded browsing SHALL use the normal headed browser build, ordinary GPU selection, its persistent private profile and guarded private transport. Browser windows SHALL stay outside visible work areas without flashing, shell task entries or focus stealing. Unsupported containment SHALL fail explicitly rather than silently launch visible windows or disguise automation.
-
-#### Scenario: Start and interact with several pages
-- **WHEN** the person starts Browser and opens or interacts with two independent Browser tabs
-- **THEN** each owned page continues screencasting and receiving input without displaying a browser window, appearing in taskbar or Alt-Tab, or stealing Herdr focus
-- **AND** ordinary scheduling switches preserve rendering without hiding/minimizing a surface that stalls capture
-- **AND** the existing last-tab shutdown, expiring leases, exact owner cleanup and GUI-local remote-space behavior remain intact
-
-#### Scenario: Honest site compatibility and persistent state
-- **WHEN** headless/headed, automation/domain, rendering or profile variants are evaluated
-- **THEN** measured observations and unverified assumptions are distinguished for both requested sites without challenge interaction
-- **AND** cookies persist normally in the plugin profile; no clearance, identity or automation signal is fabricated
 
 ### Requirement: Explicit system-browser alternative
 Browser SHALL offer one-click Open in system browser for the current supported HTTP(S) page through the host's normal external-open action. It SHALL not transfer cookies, open automatically or forward unsupported/credential-bearing URLs.
