@@ -726,11 +726,13 @@ export const MANAGED_STAGES = Object.freeze([
   {key:'review-changes-needed', stage:'build', name:'Build', previousNames:['Rework','Changes needed']},
   {key:'under-review', stage:'review', name:'Review', previousNames:['Under review']},
   {key:'review-approved', stage:'approved', name:'Approved', previousNames:[]},
+  {key:'merge-ready', stage:'ready', name:'Ready', previousNames:[]},
 ]);
+const stageName = name => name.trim().replace(/^🤖\s*/u,'').toLowerCase();
 export function pullStage(labels) {
   // Normalize only for matching; stageLabels owns captions and raw labels stay intact.
   const names=new Set((labels??[]).filter(label=>typeof label?.name==='string')
-    .map(label=>label.name.trim().replace(/^🤖\s*/u,'').toLowerCase()));
+    .map(label=>stageName(label.name)));
   return MANAGED_STAGES.find(role=>[role.name,...role.previousNames].some(name=>names.has(name.toLowerCase())))?.stage??null;
 }
 
@@ -738,7 +740,12 @@ export function pullStage(labels) {
 export function stageLabels(pr) {
   const labels=pr.labels??[],role=MANAGED_STAGES.find(role=>role.stage===pr.stage);
   if(!role)return labels;
-  const assigned=labels.find(label=>pullStage([label])===pr.stage);
+  // Choose one exact assignment, not a colour from a competing stage. Current
+  // names beat historical aliases; code-point ties are independent of API order.
+  const compare=(a,b)=>a<b?-1:a>b?1:0;
+  const assigned=labels.filter(label=>pullStage([label])===pr.stage).sort((a,b)=>
+    Number(b.name.trim().toLowerCase()===role.name.toLowerCase())-Number(a.name.trim().toLowerCase()===role.name.toLowerCase()) ||
+    compare(stageName(a.name),stageName(b.name)) || compare(a.name,b.name))[0];
   return [...labels.filter(label=>!pullStage([label])),{
     ...assigned,name:role.name,stage:role.stage,assignedName:assigned?.name??null,
     assignedNames:labels.filter(label=>pullStage([label])).map(label=>label.name),

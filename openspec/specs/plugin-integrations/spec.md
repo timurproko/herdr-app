@@ -288,13 +288,13 @@ Git SHALL share natural-width metadata across all row variants, without Owner ba
 - **AND** clipping stays within the fixed-height line with no overlap or lone ellipsis; full task progress, labels and review values remain available in tooltips
 
 ### Requirement: GitHub label presentation
-Unmanaged labels SHALL retain exact names/emoji and rounded 18px GitHub-colour pills: dark palettes use 18% tint, readable text and 30% text-colour border; light palettes use solid fill and contrast text. Managed aliases SHALL instead use one bottom-right plain stage chip with palette text, subtle raised fill, 6px side padding and no emoji/outline or tooltip. The group SHALL stay ordered, bounded and right-aligned with informative unmanaged-label hover and no extra row height.
+Unmanaged labels SHALL retain exact names/emoji and rounded 18px GitHub-colour pills: dark palettes use 18% tint, readable text and a 30% border; light palettes use solid fill and contrast text. Managed aliases SHALL use one bottom-right plain chip with assigned-colour-derived text, unchanged raised fill, 6px side padding and no emoji/outline or tooltip. The group SHALL remain ordered, bounded and right-aligned without extra row height.
 
 #### Scenario: Under review label
 - **WHEN** a PR has the label named `🤖 Under review` with GitHub colour `840479`
 - **THEN** the row displays one plain `Review` chip at the bottom-right content edge, without an emoji, outline or separator dot before the group
 - **AND** no duplicate title-line stage or stage tooltip appears
-- **AND** it uses the stage's palette purple text and existing subtle raised fill with 6px side padding rather than a GitHub-colour pill
+- **AND** its readable purple text derives from that assigned hex while the existing subtle raised fill and 6px side padding remain unchanged, rather than becoming an ordinary GitHub-colour pill
 
 #### Scenario: Several labels in a narrow panel
 - **WHEN** assigned labels do not all fit beside the preceding metadata
@@ -304,24 +304,26 @@ Unmanaged labels SHALL retain exact names/emoji and rounded 18px GitHub-colour p
 
 #### Scenario: Different hues and extreme colours on dark palettes
 - **WHEN** green, amber, purple, red, blue, near-black or near-white labels appear on a dark panel palette
-- **THEN** each uses GitHub's perceived-lightness and HSL adjustment formula, an 18% original-colour background and a 30% adjusted-text-colour border
+- **THEN** unmanaged pills use GitHub's perceived-lightness and HSL adjustment formula, an 18% original-colour background and a 30% adjusted-text-colour border
 - **AND** very dark labels acquire readable lighter text while already light labels are not unnecessarily lightened
+- **AND** managed stages derive their text from the same assigned hex with an enabled-text contrast safeguard, while retaining their unchanged raised fill and no outline
 
 #### Scenario: Light palette and palette changes
 - **WHEN** the effective panel palette is light or changes between light and dark
-- **THEN** labels follow that palette without a restart, using solid original colours and GitHub's contrast-selected black/white foreground on light palettes
+- **THEN** unmanaged pills follow that palette without a restart, using solid original colours and GitHub's contrast-selected black/white foreground on light palettes
 - **AND** near-white light-mode pills receive GitHub's darkened translucent border so they remain distinguishable from their surroundings
+- **AND** managed-stage text remains readable against its existing raised chip fill without changing that fill
 
 #### Scenario: Shared rendering and invalid colour
 - **WHEN** labels appear in ordinary or coordinator views, in either tab, or in pinned and motion-preview rows
-- **THEN** all use the same palette-dependent right-aligned pill presentation without changing left-run spacing or row geometry
-- **AND** an invalid or missing colour uses the existing neutral theme fallback rather than producing invalid colours or hiding its label
-- **AND** native measurement probes and motion-preview pills are noninteractive
+- **THEN** all use the same palette-dependent right-aligned presentation without changing left-run spacing or row geometry
+- **AND** an invalid or missing colour uses a neutral theme fallback rather than producing invalid colours or hiding its label
+- **AND** native measurement probes and motion-preview controls remain noninteractive
 
 #### Scenario: Stable right content anchor
 - **WHEN** rows with different task progress, check widths, absent checks or absent tasks display assigned labels at the same panel width and zoom
-- **THEN** each label group's rightmost visible pill ends at the same right content edge whether or not a title-line fallback robot is present
-- **AND** the anchor uses the content edge, not an inset SVG glyph or the panel border
+- **THEN** each label group's rightmost visible control ends at its established right content edge whether or not a title-line fallback robot is present
+- **AND** unmanaged pills retain their existing content edge and stages retain their existing reduced trailing gap, not the panel border
 - **AND** adding or removing the final label adds no separator and does not alter line geometry or row height
 
 ### Requirement: Labels share PR data refresh
@@ -1455,29 +1457,30 @@ A combined fleet SHALL accept legacy and supported placement-v1 workers in the s
 - **THEN** the fleet relationship and coordinator task-PR scope remain unchanged
 - **AND** renaming does not substitute for any missing identity proof
 
-### Requirement: Three managed pull request stages
-Git SHALL derive Build, Review or Approved from assigned managed labels and aliases using existing reads. Without a managed label, an Open/Draft PR with a verified live ship/fix target SHALL show Build instead of a robot. Each stage SHALL appear once on the bottom-right checks line with existing stage colours and raised fill, no emoji, outline, title reservation or tooltip. Assigned labels SHALL win; CI and GitHub review decisions SHALL NOT determine stage.
+### Requirement: Four managed pull request stages
+Git SHALL derive Build, Review, Approved or Ready from assigned managed labels and documented aliases using existing reads. Without a managed label, an Open/Draft PR with a verified live ship/fix target SHALL retain Build fallback. One plain bottom-right chip SHALL use assigned-colour-derived text and unchanged raised fill, without title reservation or tooltip. CI and review decisions SHALL NOT determine stage or promote Approved to Ready.
 
 #### Scenario: Current and historical label names
-- **WHEN** an ordinary or coordinator PR has a managed Build, Review or Approved label, with or without the managed robot prefix
-- **THEN** its single bottom-right plain chip shows Build, Review or Approved, using the published current round for Build
+- **WHEN** an ordinary or coordinator PR has a managed Build, Review, Approved or Ready label, with or without the managed robot prefix and with any letter case
+- **THEN** its single bottom-right plain chip shows canonical Build, Review, Approved or Ready, retaining the published current round for Build
 - **AND** Rework and Changes needed map to Build, and Under review maps to Review, including previous robot-prefixed names
 - **AND** unrelated labels remain unchanged and managed aliases collapse without duplicate stage pills or tooltips
 
 #### Scenario: Existing label reads and refresh
 - **WHEN** a list, targeted older-active or coordinator PR read returns label arrays or a connection, including null or empty labels
 - **THEN** stage uses the same normalized labels plus existing verified live build-target evidence without another request
-- **AND** existing refresh and stale-reply guards apply to stage updates and removal
+- **AND** existing refresh, source-machine routing and stale-reply guards apply to stage updates and removal
+- **AND** narrow check/state safety reads preserve the last authoritative labels and stage colour
 
 #### Scenario: Approved while checks are pending or failed
 - **WHEN** the assigned managed label is Approved and checks are pending, failed or successful
-- **THEN** Approved retains its green caption and uses the same guarded build-owner navigation as Build, dim and inert if unavailable
+- **THEN** Approved retains its label-derived caption colour and uses the same guarded build-owner navigation as Build, dim and inert if unavailable
 - **AND** CI remains exclusively in the checks item, with no approved-CI-running or Review check CI chip
 - **AND** required GitHub checks remain the merge gate; the app does not promote or merge the PR
 
 #### Scenario: No managed label
 - **WHEN** an Open/Draft PR has no managed stage label and a verified live ship/fix target exists
-- **THEN** one bottom-right Build chip replaces its title-line robot and retains guarded build-agent focus
+- **THEN** one bottom-right Build chip replaces its title-line robot and retains guarded build-agent focus, using neutral fallback colour in the absence of an assigned managed colour
 - **AND** missing, invalid or first-round metadata produces Build, not Build 1 or Build 2
 - **AND** a row without a managed stage or verified live build target invents no stage; other fallback navigation remains unchanged
 
@@ -1488,21 +1491,33 @@ Git SHALL derive Build, Review or Approved from assigned managed labels and alia
 
 #### Scenario: Multiple labels and unavailable agents
 - **WHEN** several managed aliases coexist or the selected stage has no live connected role target
-- **THEN** existing deterministic precedence produces one bottom-right plain chip with no separate robot or top chip
+- **THEN** deterministic precedence Build before Review before Approved before Ready produces one bottom-right plain chip with no separate robot or top chip
+- **AND** within the winning role the current-name assignment wins over aliases, followed by normalized-name and exact-name ordering, so colour selection is independent of API order
 - **AND** stage remains in the bounded coordinator group even when unrelated labels precede it
-- **AND** unavailable Build, Review and Approved remain dim and inert without a tooltip or fallback PR action
+- **AND** unavailable Build, Review, Approved and Ready remain dim and inert without a tooltip or fallback PR action
+
+#### Scenario: Assigned Ready is not computed readiness
+- **WHEN** the PR carries Ready, including when its displayed checks or separate review decision disagree
+- **THEN** its managed chip reads Ready with that label's derived text colour and guarded build-owner navigation
+- **AND** green checks or an approved review without that assignment never synthesize Ready
+- **AND** the app does not claim to have evaluated required checks, complete delivery or permission to merge
+
+#### Scenario: Renamed managed label
+- **WHEN** a label is renamed to a documented current name or historical alias
+- **THEN** its managed role still matches case-insensitively and its current assigned colour is used
+- **AND** an arbitrary unrecognised rename remains an unmanaged label until the compatibility mapping is updated, without inference from source-repository ids, colour, substrings or CI
 
 ### Requirement: Role-aware stage navigation
-Build and Approved SHALL target ship or fix terminals by validated full crew.pr identity or matching repository/head branch. Review SHALL target only crew.kind=review terminals whose crew.pr matches the PR, never by branch. Live connected targets SHALL focus their existing machine-qualified terminal without opening GitHub. Separate review-verdict text SHALL use the same guarded build-owner action.
+Build, Approved and Ready SHALL target ship or fix terminals by validated full crew.pr identity or matching repository/head branch. Review SHALL target only crew.kind=review terminals whose crew.pr matches the PR, never by branch. Live connected targets SHALL focus their existing machine-qualified terminal without opening GitHub. Separate review-verdict text SHALL use the same guarded build-owner action.
 
 #### Scenario: Worker and reviewer share a PR
 - **WHEN** ship and review terminals share the same full crew.pr URL while the reviewer sits on the base branch
-- **THEN** Build, Approved and review-verdict text focus the ship terminal and Review focuses the reviewer
+- **THEN** Build, Approved, Ready and review-verdict text focus the ship terminal and Review focuses the reviewer
 - **AND** an identically numbered PR in another repository never matches
 
 #### Scenario: Branch fallback is build-only
 - **WHEN** a ship or fix terminal lacks crew.pr but has the verified repository and PR head branch
-- **THEN** it can be the build-owner target for Build or a verdict
+- **THEN** it can be the build-owner target for Build, Approved, Ready or a verdict
 - **AND** a review terminal without matching crew.pr cannot become a target through branch, footer or tab-name inference
 
 #### Scenario: Exact identity outranks branch
@@ -1511,7 +1526,7 @@ Build and Approved SHALL target ship or fix terminals by validated full crew.pr 
 - **AND** multiple eligible matches prefer exact PR identity, then the selected terminal, then stable model order
 
 #### Scenario: Captured action becomes stale
-- **WHEN** a target ends, moves, changes role or PR, disconnects, or the panel's captured context or verdict becomes invalid before a click
+- **WHEN** a target ends, moves, changes role or PR, disconnects, or the panel's captured context, stage or verdict becomes invalid before a click
 - **THEN** the click does not focus a replacement terminal or open GitHub accidentally
 - **AND** coordinator navigation still requires fresh verified same-home membership and exact captured task identity
 
@@ -1844,7 +1859,7 @@ Open and Closed SHALL retain their own actionable page errors. A failure in one 
 - **AND** returning to the failed tab restores its own error rather than inventing a successful load
 
 ### Requirement: Tight bottom-right plain stage projection
-The one stage control SHALL use plain Build, Review or Approved text on the bottom-right checks line, stage-palette colour, subtle raised fill and 6px side padding, without robot emoji, outline or tooltip. Published current round 1 SHALL show Build; current n >= 2 SHALL show Build n. Titles SHALL occupy the entire row content width except an unrelated live fallback robot. Probes SHALL measure the same caption/style without navigation handlers.
+The one stage control SHALL use plain Build, Review, Approved or Ready text on the bottom-right checks line, assigned-colour-derived text, unchanged raised fill and 6px side padding, without emoji, outline or tooltip. Current round 1 SHALL show Build; n >= 2 SHALL retain Build n. Titles SHALL occupy their existing content width except a live fallback robot. Probes SHALL measure the same caption/style without navigation handlers.
 
 #### Scenario: Full-width title and supplied round
 - **WHEN** normal or narrow rows show any managed or initial-build stage, including supplied current Build rounds
@@ -1854,7 +1869,7 @@ The one stage control SHALL use plain Build, Review or Approved text on the bott
 
 #### Scenario: Preserved role actions
 - **WHEN** the visible stage is activated
-- **THEN** fresh guarded Build/Approved targets focus their build owner and Review focuses its reviewer
+- **THEN** fresh guarded Build, Approved and Ready targets focus their build owner and Review focuses its reviewer
 - **AND** unavailable targets remain dimmed/inert with accessible semantics, while probes and ghosts cannot navigate
 
 ### Requirement: Selected-agent pin and remaining-section projection
@@ -2118,10 +2133,10 @@ Ordinary and coordinator Git SHALL omit a repository's header, count and chevron
 - **AND** omitted empty sections retain their saved fold keys for later reappearance
 
 ### Requirement: Consistent Git stage and verdict boxes
-Git stage controls SHALL share one fixed width equal to the widest natural caption in the finite stage set plus 6px padding on each side. The set SHALL include Build, Review, Approved and Build 2–99, not GitHub verdicts or larger rounds. Width SHALL follow the current interface font/style and zoom, never available space or historical labels. Stage and verdict controls SHALL retain 18px height, centred text and their guarded interactions.
+Git stage controls SHALL share one fixed width from the widest natural caption in Build, Review, Approved, Ready and Build 2–99 plus 6px padding per side. Verdicts and larger rounds SHALL NOT widen that set. Width SHALL follow the interface font/style and zoom, never available space or historical labels. Stage and verdict controls SHALL retain 18px height, centred text and guarded interactions.
 
 #### Scenario: Common geometry across captions
-- **WHEN** ordinary or coordinator rows show Build, Build 2 through Build 99, Review or Approved at 100% or 130% zoom
+- **WHEN** ordinary or coordinator rows show Build, Build 2 through Build 99, Review, Approved or Ready at 100% or 130% zoom
 - **THEN** all stage controls use the same width, with the widest finite-set caption retaining exactly 6 logical pixels on either side and shorter captions centred
 - **AND** the size accounts for the entire finite set even when captions are absent, without extra allowance or fill-width growth
 - **AND** hover, focus and click share that box without a repeat-only tooltip or a changed title reservation or block height
@@ -3014,3 +3029,22 @@ Git SHALL display repository names with canonical casing from existing GitHub re
 #### Scenario: Display before canonical facts
 - **WHEN** a repository has a remote or PR URL but no canonical GitHub name yet
 - **THEN** displayed repository text retains the URL's casing, and a later existing response replaces it with canonical casing without changing its internal identity
+
+### Requirement: Managed stage text follows assigned label colour
+Managed stage text SHALL derive deterministically from the winning assigned label's valid six-digit GitHub colour, not a per-stage palette. Dark-theme text SHALL be lightness-adjusted and contrast-corrected to at least 4.5:1 against the unchanged raised chip fill before existing unavailable-target dimming. Extreme colours SHALL remain bounded. Missing or invalid colour SHALL use one neutral theme fallback without changing caption, fill or geometry.
+
+#### Scenario: Four workflow colours and arbitrary recolour
+- **WHEN** Build, Review, Approved and Ready have ochre, purple, lime and green GitHub colours, or any of those assignments is recoloured to another valid hex
+- **THEN** each chip's enabled text is a deterministic readable tint of its own assigned colour, without a hard-coded stage colour table
+- **AND** the same transform applies to an arbitrary recolour while the quiet dark fill, outline-free style and existing geometry remain unchanged
+
+#### Scenario: Black white malformed and missing colours
+- **WHEN** an assigned managed colour is near-black, near-white, missing or malformed
+- **THEN** valid colours are clamped and contrast-corrected while invalid or missing colours use neutral theme text with the same readability safeguard
+- **AND** no invalid native colour, raw-dark illegible text, new border or stage-specific fallback is produced
+
+#### Scenario: Recolour refresh retains last-good presentation
+- **WHEN** the next eligible existing label-bearing PR read succeeds after a repository label recolour
+- **THEN** its caption and derived text colour update together without a release, restart or extra per-PR label request
+- **AND** failed, deferred or superseded reads retain the last-good caption and colour under the existing cooldown, cache, source-machine and warm-retention rules
+- **AND** collapsed or session-final cached groups retain their existing read eligibility; no new colour polling is introduced and check-only reads do not refresh labels

@@ -347,9 +347,9 @@ ship.labels['crew.round']='1';ship.labels['crew.finding']='fix the guard';ship.l
 let stageChip=find(chipRow('build'),'pr-stage-1200');assert.equal(stageChip.kids[0].kids[0],'Build');assert.equal(stageChip.attrs.tooltip,undefined,'Supplied round/finding adds no hover popup');
 ship.labels['crew.round']='2';assert.equal(find(chipRow('build'),'pr-stage-1200').kids[0].kids[0],'Build 2');assert.equal(find(chipRow('build'),'pr-stage-1200').attrs.tooltip,undefined);
 delete ship.labels['crew.round'];stageChip=find(chipRow('build'),'pr-stage-1200');assert.equal(stageChip.kids[0].kids[0],'Build');assert.equal(stageChip.attrs.tooltip,undefined);
-for(const state of ['pending','success','failure']) {
-  const row=chipRow('approved',{checks:{state,label:'1/2'}}),chip=find(row,'pr-stage-1200');
-  assert.equal(chip.kids[0].kids[0],'Approved');assert.ok(chip.attrs.on_click);assert.equal(chip.attrs.role[0],'button');assert.equal(chip.attrs.opacity,undefined);
+for(const stage of ['approved','ready'])for(const state of ['pending','success','failure']) {
+  const row=chipRow(stage,{checks:{state,label:'1/2'}}),chip=find(row,'pr-stage-1200');
+  assert.equal(chip.kids[0].kids[0],stage==='ready'?'Ready':'Approved');assert.ok(chip.attrs.on_click);assert.equal(chip.attrs.role[0],'button');assert.equal(chip.attrs.opacity,undefined);
   const before=actions.length;chip.attrs.on_click[0]({},cx);assert.equal(chipOpened,null);assert.equal(actions.length,before+1,'Approved navigates like Build, never opens GitHub');assert.equal(actions.at(-1)[1].terminal,'builder');
   assert.ok(!descendants(row).some(n=>typeof n==='string'&&/CI running|Review.*CI/.test(n)));
 }
@@ -363,7 +363,7 @@ for(const review of ['approved','changes'])for(const ghost of [false,true]) {
  for(const key of ['enter','space']){const before=actions.length;chip.attrs.on_key_down[0]({key},cx);assert.equal(actions.length,before+1);assert.equal(actions.at(-1)[1].terminal,'builder');assert.equal(chipOpened,null);}
  ship.state='finished';const ended=find(chipRow('build',{review}),id);assert.equal(ended.attrs.opacity[0],0.45);const before=actions.length;ended.attrs.on_click[0]({},cx);assert.equal(actions.length,before);assert.equal(chipOpened,null);ship.state='live';
 }
-for(const [stage,terminal,reason]of [['build',ship,'build agent ended - CI failure'],['review',reviewer,'reviewer ended without a verdict']]) {
+for(const [stage,terminal,reason]of [['build',ship,'build agent ended - CI failure'],['ready',ship,'build agent ended - CI failure'],['review',reviewer,'reviewer ended without a verdict']]) {
   terminal.state='finished';const chip=find(chipRow(stage,{checks:{state:'failure',label:'0/1'}}),'pr-stage-1200');
   assert.equal(chip.attrs.opacity[0],0.45);assert.equal(chip.attrs.tooltip,undefined);assert.equal(chip.attrs.accessibility_label[0],reason);assert.equal(chip.attrs.role,undefined);assert.equal(chip.attrs.cursor_pointer,undefined);
   const before=actions.length;chip.attrs.on_click[0]({},cx);assert.equal(actions.length,before);assert.equal(chipOpened,null);terminal.state='live';
@@ -377,8 +377,8 @@ taskContext={scope:'role-home',tasks:[{id:'ship',terminal:'builder'},{id:'review
 aggregate.context=taskContext;view.aggregate=aggregate;aggregate.entries.get(stagePr.key).pr={...stagePr,stage:'review'};
 const aggregateChip=find(view.pullRow(colors,{...stagePr,stage:'review'}),'pr-stage-owner/repo#1200');assert.equal(aggregateChip.kids[0].kids[0],'Review');
 aggregateChip.attrs.on_click[0]({},cx);assert.equal(actions.at(-1)[1].terminal,'pc2/reviewer');
-for(const review of ['approved','changes']) {
- const pr={...stagePr,stage:'approved',review};aggregate.entries.get(pr.key).pr=pr;
+for(const stage of ['approved','ready'])for(const review of ['approved','changes']) {
+ const pr={...stagePr,stage,review};aggregate.entries.get(pr.key).pr=pr;
  for(const id of ['pr-stage-owner/repo#1200','pr-review-owner/repo#1200']) {
   const chip=find(view.pullRow(colors,pr),id),before=actions.length;
   if(review==='changes'&&id.includes('pr-review-'))assert.equal(chip.attrs.tooltip[0],'Changes requested');else assert.equal(chip.attrs.tooltip,undefined);

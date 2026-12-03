@@ -844,11 +844,11 @@ Unknown mergeability and failing/blocked checks are not conflicts. Closed/merged
 PRs keep their usual icons. Push events also refresh facts after base-branch changes.
 
 Managed review labels supply one tight bottom-right plain chip: **Build**,
-**Review** or **Approved**, independently of CI and GitHub's separate review decision.
-It uses stage-coloured text on the existing subtle raised background, 6px side
+**Review**, **Approved** or **Ready**, independently of CI and GitHub's separate review decision.
+Its text colour comes from the winning assigned label's GitHub hex, on the unchanged subtle raised background, 6px side
 padding, no emoji, outline or hover tooltip, and leaves the entire title content width free.
 Stages share one 18px-high fixed box: the widest native-measured Build, Review,
-Approved or Build 2–99 caption plus 6px side padding, with shorter captions centred.
+Approved, Ready or Build 2–99 caption plus 6px side padding, with shorter captions centred.
 Its bounded cache follows the current interface font/style and zoom, never available
 space or a historical caption. Larger rounds clip inside that box and expose their
 full wording only on overflow. Separate GitHub verdicts stay natural-width in the
@@ -856,13 +856,21 @@ left metadata run: Changes requested reads **Changes**, with the full verdict in
 tooltip and accessible name; Approved stays unchanged. Verdicts never widen stages. The
 compatibility snapshot follows MyWorkflows `labels/base.json`: stable role
 `review-changes-needed` accepts Build and previous names Rework / Changes needed;
-`under-review` accepts Review / Under review; `review-approved` accepts Approved.
-Each accepts the plain name or its `🤖 ` prefix. Unknown labels are not guessed
+`under-review` accepts Review / Under review; `review-approved` accepts Approved;
+`merge-ready` accepts Ready. Matching is case-insensitive; each accepts the plain name or its `🤖 ` prefix.
+If assignments conflict, Build wins over Review, then Approved, then Ready. Within
+the winning role a current-name assignment wins over aliases, then normalized/exact
+name ordering selects its colour independently of GitHub's result order. Arbitrary
+renames outside the documented names remain ordinary labels until the compatibility
+snapshot is updated; source-repository label IDs do not identify consumer labels. Unknown labels are not guessed
 from colour or substrings. Managed aliases collapse to the canonical name without
 renaming GitHub labels. Stage aliases, agent names and findings do not create chip or
 parent-label hover popups; unrelated labels keep their names and informative hover.
 Approved means the managed review label is assigned, not that CI passed; the
 existing checks item and GitHub's required checks communicate and gate CI.
+Ready reflects the workflow's finished, approved and required-checks-green label;
+the panel never infers it from green checks, verifies merge readiness or merges.
+Ready has Approved's guarded build-owner action, not reviewer navigation.
 Build resolves `crew.kind=ship` or `fix` terminals through their full `crew.pr`
 URL, or the verified repository and head branch when that label is absent.
 Review resolves only `crew.kind=review` plus the matching full `crew.pr` URL,
@@ -888,8 +896,17 @@ clicking a dimmed chip does nothing. Coordinator rows retain their last verified
 same-home target only for explanations after membership becomes stale or a task
 finishes. That bounded runtime memory cannot focus an agent, start reads, cross
 homes or restore authority on reconnect; fresh live membership is required.
-The stage chips use the existing amber, purple and green palette text and subtle raised fill;
-there is no duplicate title chip or 80px reservation.
+Stage text starts with GitHub Primer's lightness-adjusted tint (for example,
+`9a6700` becomes about `f6a400` and `1a7f37` about `2ed45d` on dark palettes).
+A bounded, deterministic black/white contrast correction keeps enabled text at
+least 4.5:1 against the unchanged raised fill, including extreme colours. Missing
+or invalid colour and a no-label Build use neutral theme text with that same
+safeguard, never a per-stage colour table. Existing unavailable-target dimming is
+unchanged. Ordinary label pills and separate review-verdict colours are unchanged.
+A recolour appears on the next successful eligible label-bearing PR refresh,
+without restart or release. Folded/final cached groups and cooldowns keep their
+existing eligibility; narrow check reads do not refresh labels and no new polling
+or per-PR label request is added. There is no duplicate title chip or 80px reservation.
 Motion previews never navigate. The no-label robot retains its original 24px hit
 target and immediate pin-navigation behavior.
 
