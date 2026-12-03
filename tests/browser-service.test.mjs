@@ -21,7 +21,7 @@ const connect=async(auth=service.capability)=>{
  const reply=once(socket,'message');socket.send(JSON.stringify({auth}));await reply;return socket;
 };
 let seq=0;
-const call=async(socket,op,args={})=>{const reply=once(socket,'message');socket.send(JSON.stringify({id:++seq,op,args}));return JSON.parse((await reply)[0]);};
+const call=(socket,op,args={})=>new Promise(resolve=>{const id=++seq;const receive=bytes=>{const reply=JSON.parse(bytes);if(reply.id===id){socket.off('message',receive);resolve(reply);}};socket.on('message',receive);socket.send(JSON.stringify({id,op,args}));});
 let port;
 try {
  assert.ok(browserArgs('/private').includes('--remote-debugging-pipe'));

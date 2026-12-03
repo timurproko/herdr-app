@@ -18,7 +18,7 @@ Two protocol-hidden targets, including focus emulation, avoided visible windows 
 
 No profile policies, automation-hiding switches, script patches, native host changes, privileged hooks or challenge solving were used. All disposable browsers, observers and fixture servers were stopped. Private receipts and scripts are retained outside the checkout and indexed by the handoff report.
 
-**Required next decision:** provide or approve a revised containment approach that can set shell/focus behavior before a browser window is exposed, or explicitly revise the hard containment requirement. Neither a raced polling helper nor the failed hidden target is being enabled as a fallback. This is a blocker in the tested approach, not a claim that every possible Windows embedding design is impossible. Do not mark outcome 1 complete or continue the other outcomes without resolving this pause.
+**Required next decision:** provide or approve a revised containment approach that can set shell/focus behavior before a browser window is exposed, or explicitly revise the hard containment requirement. Neither a raced polling helper nor the failed hidden target is being enabled as a fallback. This is a blocker in the tested approach, not a claim that every possible Windows embedding design is impossible. Outcome 1 remains open. The coordinator subsequently authorized the other eight outcomes to proceed independently on headless, in order 3, 6, 7, 8, 9, 2, 4, 5. Afterward, evaluate a separate owned Win32 desktop and measure create-then-style taskbar exposure across 20 starts; present those options for the person's decision before shipping outcome 1.
 
 ## Goals / Non-Goals
 

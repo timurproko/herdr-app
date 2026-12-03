@@ -75,7 +75,7 @@ class BrowserService {
       this.clearCursor(tab);
       if (tab.socket && tab.socket !== socket) { tab.socket.tab = null; tab.socket.close(1000); }
       tab.socket = socket; socket.tab = tab;
-      return {ready:true,url:tab.url,frame:tab.frame ?? null};
+      return {ready:true,url:tab.url,frame:tab.frame ?? null,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0};
     }
     if (this.tabs.size >= 8) throw Error('Too many browser tabs');
     tab = {pane:args.pane,socket,url,frames:new Frames(this.home,id()),closed:false,received:0,published:0,lastAck:0};
@@ -87,11 +87,33 @@ class BrowserService {
       tab.iframes=new Map();
       await this.cdp.send('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true},tab.session);
       await this.cdp.send('Page.enable',{},tab.session);
+      await this.cdp.send('Page.setLifecycleEventsEnabled',{enabled:true},tab.session);
+      const tree=await this.cdp.send('Page.getFrameTree',{},tab.session);
+      tab.mainFrame=tree.frameTree?.frame?.id;tab.mainLoader=tree.frameTree?.frame?.loaderId;
       await this.cdp.send('Page.setInterceptFileChooserDialog',{enabled:true},tab.session);
       await this.cdp.send('Page.startScreencast',{format:FRAME_FORMAT==='png'?'png':'jpeg',quality:90,maxWidth:3840,maxHeight:2400},tab.session);
-      if (url !== 'about:blank') await this.cdp.send('Page.navigate',{url},tab.session);
-      return {ready:true,url};
+      if (url !== 'about:blank') await this.navigate(tab,'Page.navigate',{url});
+      return {ready:true,url,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0};
     } catch (error) { await this.release(tab); throw error; }
+  }
+  beginLoad(tab,loaderId=null) {
+    clearTimeout(tab.loadTimer);
+    const loading=tab.loading={epoch:tab.loadEpoch=(tab.loadEpoch??0)+1,loaderId};
+    this.emit(tab,{event:'loading',loading:true,epoch:loading.epoch});
+    tab.loadTimer=setTimeout(()=>this.endLoad(tab,loading,'Page load timed out. Reload or open in system browser.'),this.options.loadTimeout??30000);tab.loadTimer.unref?.();
+    return loading;
+  }
+  endLoad(tab,loading,error=null) {
+    if(tab.closed||tab.loading!==loading)return;
+    clearTimeout(tab.loadTimer);tab.loadTimer=null;tab.loading=null;
+    this.emit(tab,{event:'loading',loading:false,epoch:loading.epoch,...(error?{error}:{})});
+  }
+  async navigate(tab,method,args={}) {
+    const loading=this.beginLoad(tab);
+    try{const result=await this.cdp.send(method,args,tab.session);
+      if(tab.loading===loading){if(result.errorText)this.endLoad(tab,loading,'Page could not load. Check the address, then reload or open in system browser.');else if(result.loaderId)loading.loaderId=result.loaderId;}
+      return result;
+    }catch(error){this.endLoad(tab,loading,'Page could not load. Reload or open in system browser.');throw error;}
   }
   async operation(socket, op, args) {
     if (op === 'sync') {
@@ -110,13 +132,13 @@ class BrowserService {
       return {};
     }
     if (op === 'release') { await this.release(tab); if (!this.tabs.size) setImmediate(() => this.stop()); return {}; }
-    if (op === 'navigate') { const url=pageURL(args.url); return this.cdp.send('Page.navigate',{url},tab.session); }
-    if (op === 'reload') return this.cdp.send('Page.reload',{},tab.session);
+    if (op === 'navigate') { const url=pageURL(args.url); return this.navigate(tab,'Page.navigate',{url}); }
+    if (op === 'reload') return this.navigate(tab,'Page.reload');
     if (op === 'history') return this.cdp.send('Page.getNavigationHistory',{},tab.session);
     if (op === 'step') {
       const history=await this.cdp.send('Page.getNavigationHistory',{},tab.session);
       const entry=history.entries[history.currentIndex + (args.by === -1 ? -1 : 1)];
-      return entry ? this.cdp.send('Page.navigateToHistoryEntry',{entryId:entry.id},tab.session) : {};
+      return entry ? this.navigate(tab,'Page.navigateToHistoryEntry',{entryId:entry.id}) : {};
     }
     if (op === 'resize') {
       if (![args.width,args.height].every(x=>Number.isInteger(x)&&x>=1&&x<=4096)) throw Error('Invalid viewport');
@@ -196,11 +218,21 @@ class BrowserService {
     if(msg.method==='Target.detachedFromTarget'){
       tab.iframes?.delete(p.sessionId);this.emit(tab,{event:'targets',iframes:tab.iframes?.size??0});return;
     }
+    if(msg.method==='Page.frameStartedNavigating'&&p.frameId===tab.mainFrame){
+      if(!tab.loading||tab.loading.loaderId!==p.loaderId)this.beginLoad(tab,p.loaderId);return;
+    }
+    if(msg.method==='Page.frameStartedLoading'&&p.frameId===tab.mainFrame){if(!tab.loading)this.beginLoad(tab);return;}
+    if(msg.method==='Page.lifecycleEvent'&&p.frameId===tab.mainFrame){
+      if(p.name==='init'&&p.loaderId!==tab.mainLoader&&(!tab.loading||tab.loading.loaderId!==p.loaderId))this.beginLoad(tab,p.loaderId);
+      if(p.name==='load'&&tab.loading?.loaderId===p.loaderId)this.endLoad(tab,tab.loading);
+      return;
+    }
     if (msg.method==='Page.screencastFrame') {
       tab.received++;
       this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{});
       if(!tab.resizing&&(!tab.viewport||(p.metadata?.deviceWidth===tab.viewport.width&&p.metadata?.deviceHeight===tab.viewport.height))&&tab.lastData!==p.data){tab.latest={...p,receivedAt:Date.now(),viewport:tab.viewport?{...tab.viewport}:null};this.publishFrame(tab);}
     } else if (msg.method==='Page.frameNavigated' && !p.frame?.parentId || msg.method==='Page.navigatedWithinDocument') {
+      if(p.frame){tab.mainFrame=p.frame.id;tab.mainLoader=p.frame.loaderId;if(tab.loading&&!tab.loading.loaderId)tab.loading.loaderId=p.frame.loaderId;}
       this.clearCursor(tab);tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
     } else if (msg.method==='Inspector.detached') this.release(tab).catch(()=>{});
   }
@@ -241,7 +273,7 @@ class BrowserService {
   }
   emit(tab,msg) { if (!tab.closed && tab.socket?.readyState===1) tab.socket.send(JSON.stringify(msg)); }
   async release(tab) {
-    if (tab.closed) return; tab.closed=true;this.clearCursor(tab); this.tabs.delete(tab.pane);
+    if (tab.closed) return; tab.closed=true;clearTimeout(tab.loadTimer);tab.loading=null;this.clearCursor(tab); this.tabs.delete(tab.pane);
     if (tab.socket) { tab.socket.tab=null; if(tab.socket.readyState===1)tab.socket.send(JSON.stringify({event:'retired'})); }
     await tab.writing;
     if (tab.target && !this.stopping) await this.cdp.send('Target.closeTarget',{targetId:tab.target}).catch(()=>{});

@@ -11,6 +11,7 @@ import { zoomRow } from './zoom-row.js';
 import { DisplayPreferences, QUALITY, ZOOMS } from './display.js';
 import { toUrl, keyToCdp, fit, toPage } from './input.js';
 import { FrameRate } from './fps.js';
+import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
 const BAR = 34;
 // Retained child entities keep unchanged image descriptions/resources alive when
 // the toolbar, a Popover or another frame invalidates the parent Browser view.
@@ -33,6 +34,7 @@ export default class Browser extends View {
     this.address.set_value(this.url==='about:blank'?'':this.url);
     this.address.on('submit',(_e,cx)=>this.go(this.address.value(),cx));
     if(checking()){this.state='blank';return;}
+    syncMotionPreference(this,cx,{explicit:settings()?.reduced_motion??settings()?.reducedMotion,shown:()=>win()?.visible!==false,closed:()=>this.closed,platform:win()?.platform,exec:(command,args,options)=>exec(command,args,{...options,on:null})});
     cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});
       // This existing timer owns disable/focus safety, never a hidden FPS poll.
       if(this.preferences.showFps()){const label=this.fps.value().toFixed(1);if(label!==this.fpsLabel){this.fpsLabel=label;cx.notify();}}});
@@ -42,11 +44,11 @@ export default class Browser extends View {
   start(cx) {
     if(!pluginIsEnabled('browser')||this.starting)return;
     this.pluginGeneration=shared('custom.browser.generation');
-    this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;
+    this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;this.pageLoading=false;this.loadEpoch=0;
     const gen=++this.gen;this.fps.reset();cx.notify();
     const deadline={gen};this.startDeadline=deadline;
     deadline.timer=cx.timer.after(20000,()=>{
-      if(this.startDeadline!==deadline||!this.current(gen)||this.state!=='starting')return;
+      if(this.startDeadline!==deadline||!this.current(gen)||!this.starting)return;
       this.startDeadline=null;this.gen++;this.starting=false;this.state='error';
       this.error='Local browser startup timed out. Check Requirements, then submit an address to retry.';
       this.disconnect();cx.notify();
@@ -74,7 +76,7 @@ export default class Browser extends View {
         if(!initial)throw Error('Only HTTP and HTTPS addresses are supported.');
         const result=await this.send('acquire',{pane:this.pane,url:initial});
         if(!this.current(gen))return;
-        this.state='ready';this.setUrl(result.url);if(result.frame)this.present(result.frame,cx);
+        this.state='ready';if((result.loadEpoch??0)>=(this.loadEpoch??0)){this.loadEpoch=result.loadEpoch??0;this.pageLoading=Boolean(result.loading);}this.setUrl(result.url);if(result.frame)this.present(result.frame,cx);
         await this.resize();this.history(cx);
         if(this.url==='about:blank')this.address.focus();
       } catch(error) {
@@ -107,8 +109,16 @@ export default class Browser extends View {
     if(op!=='frameAck')this.queue=settled;settled.catch(()=>{});return job;
   }
   action(op,args={},cx=this.cx) {
-    this.send(op,args).then(()=>{if(['navigate','step','reload'].includes(op))this.history(cx);}).catch(()=>{if(this.current()){this.error='Browser action did not finish. Try again.';cx.notify();}});
+    const navigation=['navigate','step','reload'].includes(op);
+    if(navigation){this.pageLoading=true;cx.notify();}
+    this.send(op,args).then(()=>{if(navigation)this.history(cx);}).catch(()=>{if(this.current()){if(navigation)this.pageLoading=false;this.error='Browser action did not finish. Try again.';cx.notify();}});
   }
+  loadState(message,cx=this.cx) {
+    if(!Number.isSafeInteger(message.epoch)||message.epoch<(this.loadEpoch??0))return;
+    this.loadEpoch=message.epoch;this.pageLoading=message.loading===true;
+    if(message.error)this.error=message.error;cx.notify();
+  }
+  lineContext(){return {scope:()=>String(this.gen),shown:()=>!this.closed&&win()?.visible!==false,closed:()=>this.closed};}
   async pump(cx,ws,gen) {
     try {
       while(this.current(gen)&&this.ws===ws){
@@ -120,13 +130,14 @@ export default class Browser extends View {
         else if(message.event==='retired'){this.state='gone';break;}
         else if(message.event==='targets'){this.iframeCount=message.iframes;}
         else if(message.event==='cursor')this.updateCursor(message);
+        else if(message.event==='loading')this.loadState(message,cx);
         else if(message.event==='notice'){this.frameNotice=message.text;cx.notify();}
       }
     } catch { if(this.current(gen)){this.state='gone';this.error='The browser closed. Submit an address to reopen.';} }
     finally {if(this.ws===ws){await this.disconnect();cx.notify();}}
   }
   async disconnect() {
-    const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;
+    const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;this.pageLoading=false;
     if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
     this.moveDemand=null;this.pressed=null;this.pressReleaseToken=null;this.pointerInside=false;
     this.frameAck=null;this.ackRetry?.cancel();this.ackRetry=null;
@@ -262,7 +273,7 @@ export default class Browser extends View {
     this.gen++;await this.disconnect();
   }
   frameIdentity(frame,index) {return `browser-image-${frame.slot??index}`;}
-  render() {
+  render(cx=this.cx) {
     const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
     const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??this.frameNotice??(this.state==='gone'?'The browser closed. Submit an address to reopen.':null);
@@ -289,6 +300,7 @@ export default class Browser extends View {
         .child(enabled&&box?div().id('browser-frame-stack').relative().w(box.width/this.scale()).h(box.height/this.scale())
           .children((this.layers??[this.frame]).filter((f,i,all)=>f.path!==all[i+1]?.path).map((f,i)=>this.frameViews?.[f.slot??i]?div().id(this.frameIdentity(f,i)).absolute().inset_0().size_full().child(this.frameViews[f.slot??i]):image(f.path).id(this.frameIdentity(f,i)).absolute().inset_0().size_full()))
           :message?panelMessage(t,'browser-message',{text:message}):div())
+        .when(syncLoadingLine(this,enabled&&(this.starting||this.state==='starting'||this.pageLoading),cx,this.lineContext()),el=>el.child(loadingLine(this,t,cx,{...this.lineContext(),id:'browser-loading-track',pulseId:'browser-loading-line',label:'Loading Browser'})))
         .when(Boolean(enabled&&box&&message),el=>el.child(div().absolute().top(4).left(8).right(8).bg(t.surface??t.background).child(panelMessage(t,'browser-notice',{text:message})))));
   }
 }

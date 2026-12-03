@@ -19,6 +19,7 @@ const files={
  './row-presentation.js':'../../src/plugins/git/mod/row-presentation.js',
  './sidebar-scroll.js':'../../src/ui/sidebar-scroll.js',
  './scroll-fade.js':'../../src/ui/scroll-fade.js',
+ './loading-line.js':'../../src/ui/loading-line.js',
 };
 const contexts=new WeakMap();
 export function scrollModule(context,name,{ordinaryOnly=false}={}) {

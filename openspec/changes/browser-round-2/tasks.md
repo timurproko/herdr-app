@@ -48,9 +48,9 @@ Approved for all nine outcomes and the flagged defaults/migrations. The coordina
 
 ## 8. Shared Git and Browser loading line
 
-- [ ] 8.1 Extract Git's current renderer/controller/motion handling into shared packaged UI without copying visuals; targeted Git loading and motion tests plus matched native captures preserve cold feedback, 1-unit track, accent gradients, 2400 ms cadence and fade/arm behavior.
-- [ ] 8.2 Connect Browser startup and loader-guarded main-frame Page load/stop/failure events to the shared overlay, with a 30-second navigation deadline and no network-idle dependency; service/view tests cover redirects, old events, same-document/subframe activity, long polling, errors and retirement.
-- [ ] 8.3 Deliver before/during/after startup and navigation native captures with reduced motion and error recovery; tests prove no idle animation/timer or toolbar/page layout shift, and docs explain the no-text progress contract.
+- [x] 8.1 Extract Git's current renderer/controller/motion handling into shared packaged UI without copying visuals; targeted Git loading and motion tests plus matched native captures preserve cold feedback, 1-unit track, accent gradients, 2400 ms cadence and fade/arm behavior.
+- [x] 8.2 Connect Browser startup and loader-guarded main-frame Page load/stop/failure events to the shared overlay, with a 30-second navigation deadline and no network-idle dependency; service/view tests cover redirects, old events, same-document/subframe activity, long polling, errors and retirement.
+- [x] 8.3 Deliver before/during/after startup and navigation native captures with reduced motion and error recovery; tests prove no idle animation/timer or toolbar/page layout shift, and docs explain the no-text progress contract.
 
 ## 9. Safe automatic page titles with user-name precedence
 

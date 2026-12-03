@@ -26,7 +26,13 @@ Starting the local browser dot/text or redundant body Loading placeholder, even 
 a slow start. A good frame stays visible during navigation. A 20-second overall
 startup deadline retires stale connection attempts and offers Requirements/retry
 feedback; old attempts cannot replace a newer explicit retry. Genuine errors stay
-visible. Progress uses the shared under-toolbar loading line when available.
+visible. Startup, navigation and reload use Git's exact shared 1-unit accent
+breathing line under the toolbar (2400 ms cadence, static with reduced motion).
+It overlays the page edge without changing geometry. Main-frame loader-bound Page
+load events stop it; subframes, same-document changes and long-lived network
+connections do not keep it alive. A 30-second load deadline ends an abandoned
+navigation with actionable Reload/Open in system browser feedback. No Network
+domain, network-idle watcher or idle animation poll is enabled.
 
 ## Browser chrome
 
