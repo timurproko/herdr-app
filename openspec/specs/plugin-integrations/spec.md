@@ -3018,18 +3018,6 @@ Shared sidebar loading rows SHALL align the leading status dot's left edge to th
 - **AND** dot diameter, gap, colour, pulse and vertical centring match Plugins Checking at 100% and 130% zoom
 - **AND** Files Loading matches its real 21px filename line box rather than preserving the old 19.5px Loading box; its loaded filename geometry stays unchanged
 
-### Requirement: Canonical Git repository display casing
-Git SHALL display repository names with canonical casing from existing GitHub repo or PR responses, falling back to remote-URL casing before those facts are available. Open/Closed group headers, tooltips, held-source labels and other repository text SHALL share that display name. Case-insensitive grouping, caches, pins and read routing SHALL retain normalized identities. Display casing SHALL NOT trigger extra requests.
-
-#### Scenario: Mixed casing names one repository
-- **WHEN** remote URLs or task links use different casing for one repository and existing GitHub facts report its canonical name
-- **THEN** Git shows one repository group with that canonical casing in both Open and Closed, ordinary and coordinator views
-- **AND** case-only changes do not split caches, pins or groups or add reads
-
-#### Scenario: Display before canonical facts
-- **WHEN** a repository has a remote or PR URL but no canonical GitHub name yet
-- **THEN** displayed repository text retains the URL's casing, and a later existing response replaces it with canonical casing without changing its internal identity
-
 ### Requirement: Managed stage text follows assigned label colour
 Managed stage text SHALL derive deterministically from the winning assigned label's valid six-digit GitHub colour, not a per-stage palette. Dark-theme text SHALL be lightness-adjusted and contrast-corrected to at least 4.5:1 against the unchanged raised chip fill before existing unavailable-target dimming. Extreme colours SHALL remain bounded. Missing or invalid colour SHALL use one neutral theme fallback without changing caption, fill or geometry.
 
@@ -3048,3 +3036,15 @@ Managed stage text SHALL derive deterministically from the winning assigned labe
 - **THEN** its caption and derived text colour update together without a release, restart or extra per-PR label request
 - **AND** failed, deferred or superseded reads retain the last-good caption and colour under the existing cooldown, cache, source-machine and warm-retention rules
 - **AND** collapsed or session-final cached groups retain their existing read eligibility; no new colour polling is introduced and check-only reads do not refresh labels
+
+### Requirement: Canonical Git repository display casing
+Git SHALL display repository names with canonical casing from existing GitHub repo or PR responses, falling back to remote-URL casing before those facts are available. Open/Closed group headers, tooltips, held-source labels and other repository text SHALL share that display name. Case-insensitive grouping, caches, pins and read routing SHALL retain normalized identities. Display casing SHALL NOT trigger extra requests.
+
+#### Scenario: Mixed casing names one repository
+- **WHEN** remote URLs or task links use different casing for one repository and existing GitHub facts report its canonical name
+- **THEN** Git shows one repository group with that canonical casing in both Open and Closed, ordinary and coordinator views
+- **AND** case-only changes do not split caches, pins or groups or add reads
+
+#### Scenario: Display before canonical facts
+- **WHEN** a repository has a remote or PR URL but no canonical GitHub name yet
+- **THEN** displayed repository text retains the URL's casing, and a later existing response replaces it with canonical casing without changing its internal identity

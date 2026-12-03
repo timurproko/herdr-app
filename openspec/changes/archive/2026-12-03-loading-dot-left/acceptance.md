@@ -17,7 +17,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-12-03-loading-dot-left/",
   "acceptanceManifest": "openspec/changes/archive/2026-12-03-loading-dot-left/acceptance.md",
   "finalizedDate": "2026-12-03",
-  "specBaseSha": "7613d6a342e8b56b948c1d0cc56440e2db21f219",
+  "specBaseSha": "44a0cfb654ebbf58212444c39c04181b1fdfd9b2",
   "acceptanceScenarios": [
     "Loading dots align to replacement header or filename text anchors, with Plugins Checking size, gap, colour and pulse.",
     "Git label vertical geometry is unchanged; Files Loading matches its real filename line box at both supported zooms.",
@@ -25,7 +25,7 @@ The maintainer integration decision accepts these scenarios:
     "Existing repository reads supply display names without additional requests or changes to held-source routing."
   ],
   "archiveDigest": "66b089f480a04d55df5cf7db4d8c672f434245b436705b181d5baba0064df424",
-  "specDigest": "bed7abd221cbb7219b8100c00073805db6cba34dd06b294bea64b2cee9eee23d",
+  "specDigest": "f71c0e1d7bb6d718d79a5b4e9c96a941b82cac35b9716a490010ff0d2d3aedaa",
   "tasksDigest": "de0011e5aea9044aeca7f21831dce309846d8709e618af0df09ce80ee5e6f115",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
