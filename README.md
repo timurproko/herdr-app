@@ -2233,6 +2233,11 @@ implicit pane-close requests retain native validation. Direct native/CLI command
 outside these Custom entry points still use Herdr's stock confirmation; no
 supported global confirmation override exists, and the shipped Confirm mod is
 never patched.
+The owned palette uses Settings and Usage's native centered dialog placement and
+backdrop. Its 620px-wide, 410px-high outer surface (408px body) stays full-height
+while filtering, so short or empty results do not move it; the host caps it at
+85% of the window height. Jump already uses the same native dialog positioning
+with its own fixed-height viewport and separate tab/space/agent destination.
 The owned palette preserves Custom styling, fixed headings, fades, keyboard
 navigation, enabled Usage and safe Custom command routing, plus native dynamic
 theme filtering and 0.1.18 manifest palette entries. Its user binding is scoped to

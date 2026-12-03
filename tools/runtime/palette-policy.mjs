@@ -37,10 +37,12 @@ export function guardPaletteHome(home,{startup=false,...options}={}){
   if(!files.some(([rel])=>rel==='mods/custom-palette/main.js')||!files.some(([rel])=>rel==='mods/custom-palette/mod.json'))throw Error('Owned palette payload is missing');
   for(const [rel,digest]of files){const file=safePalettePath(home,rel);if(!fs.existsSync(file)||hash(fs.readFileSync(file))!==digest)throw Error('Owned palette payload was changed or removed');}
   const meta=JSON.parse(read(path.join(home,'mods/custom-palette/mod.json')));
-  // Accept the prior owned popup during guarded upgrades/rollback as well as
-  // the dialog whose native backdrop surrounds the transparent positioner.
+  // Keep prior owned popup/full-window-dialog payloads upgrade/rollback eligible.
+  // The current native-sized dialog omits height: content fits up to the host's 85% cap.
   const overlay=meta.overlay,legacy=overlay?.kind==='popup'&&overlay.at==='top'&&overlay.offset===60;
-  const dialog=overlay?.kind==='dialog'&&overlay.frame==='none'&&overlay.width===1&&overlay.height===1&&overlay.modal!==true;
+  const sized=overlay?.width===620&&overlay.height===undefined;
+  const positioner=overlay?.width===1&&overlay.height===1;
+  const dialog=overlay?.kind==='dialog'&&overlay.frame==='none'&&(sized||positioner)&&overlay.modal!==true;
   if(meta.place!=='none'||(!legacy&&!dialog))throw Error('Owned palette overlay capability metadata changed');
   const capabilities=paletteCapabilities(home,options);let logUnavailable=false;
   try{const file=safePalettePath(home,'.customizations/palette.log');if(fs.existsSync(file)&&!fs.lstatSync(file).isFile())logUnavailable=true;}catch{logUnavailable=true;}

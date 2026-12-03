@@ -107,24 +107,28 @@ for(const key of ['up','down','pageup','pagedown'])byId(view,'palette').events.o
 palette.rows=()=>fixture;view=palette.render();byId(view,'palette-search-clear').events.on_click({},cx);view=palette.render();assert.equal(palette.query,'');assert.equal(text(byId(view,'palette-pinned-heading')),'Tab');assert.equal(scrollCalls.at(-1)[0],0);assert.equal(byId(view,'palette-list-more-above'),undefined,'Clear retires the old top edge');
 // Normal non-Custom openers remain native; this mod is never registered as app.palette.
 const metadata=JSON.parse(fs.readFileSync(path.join(root,'mods/custom-palette/mod.json')));
-assert.deepEqual(metadata.overlay,{kind:'dialog',frame:'none',width:1,height:1},'Reuse the native Usage/Settings backdrop, never a painted custom scrim');
+assert.deepEqual(metadata.overlay,{kind:'dialog',frame:'none',width:620},'Native placement and backdrop match Settings; omitted height fits content up to the host 85% cap');
 for(const name of ['custom-picker','custom-usage','custom-settings']){
  const regular=JSON.parse(fs.readFileSync(path.join(root,`mods/${name}/mod.json`)));
  assert.equal(metadata.overlay.kind,regular.overlay.kind,`${name} uses the same native backdrop kind`);
  assert.notEqual(regular.overlay.modal,true,'Ordinary outside dismissal stays enabled');
 }
-assert.deepEqual(Object.keys(byId(view,'palette-positioner').events),[],'The transparent positioner never handles/reorders pointer events');
-assert.deepEqual(Object.keys(byId(view,'palette-bounds').events),[]);
-assert.ok(byId(view,'palette-positioner').style.size_full);
-assert.equal(byId(view,'palette-bounds').style.top[0],60);
-assert.equal(byId(view,'palette-bounds').style.h[0],'85%');
+assert.equal(view,byId(view,'palette'),'The actual surface is the native dialog content, not a full-window positioner');
+assert.equal(byId(view,'palette-positioner'),undefined);
+assert.equal(byId(view,'palette-bounds'),undefined);
+assert.equal(view.style.top,undefined,'No independent top offset or centering calculation');
 assert.equal(byId(view,'palette').style.w[0],620);
 assert.equal(byId(view,'palette').style.h[0],410,'Retain the 408px body plus the formerly native 1px borders');
 assert.ok(byId(view,'palette').style.max_w_full);
 assert.ok(byId(view,'palette').style.max_h_full);
 assert.equal(byId(view,'palette').style.bg[0],t.popover,'Only the inner palette draws its own surface');
-assert.equal(byId(view,'palette-positioner').style.bg,undefined);
-assert.equal(byId(view,'palette-bounds').style.bg,undefined);
+// Full, short, empty and cleared searches all retain the same definite surface.
+for(const [query,result] of [['match',Array.from({length:20},(_,i)=>row(`many-${i}`))],['only',[row('only')]],['missing',[]],['',fixture]]){
+ palette.rows=()=>result;palette.input.set_value(query);palette.input.events.change({},cx);
+ const surface=palette.render();assert.equal(surface.style.w[0],620);assert.equal(surface.style.h[0],410);
+ assert.ok(surface.style.min_h);assert.ok(surface.style.max_h_full);assert.equal(surface.style.top,undefined);
+}
+palette.rows=()=>fixture;
 assert.equal(metadata.place,'none');
 for(const zoom of [1,1.3]){assert.equal(32*zoom,zoom===1?32:41.6);assert.equal(408*zoom,zoom===1?408:530.4);}
 view=palette.render();byId(view,'palette').events.on_key_down({key:'pagedown'},cx);assert.equal(palette.at,fixture.length-1);

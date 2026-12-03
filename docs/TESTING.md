@@ -51,11 +51,14 @@ text cursor.
 
 ## Palette and sidebar picker backdrop and repeat triggers
 
-The palette uses the native dialog backdrop shared with Usage/Settings. Its
-transparent full-window positioner has no pointer handlers or background; the
-original outside-press capture stays on the inner surface. The picker already used
-that backdrop and is unchanged. `owned-palette-ui` asserts native dialog metadata,
-passive wrappers, the retained top offset/width/height cap and capture dismissal.
+The palette uses the native dialog placement and backdrop shared with Usage/Settings.
+Its metadata specifies width 620 and omits height, so the host fits the fixed
+410px outer surface (408px body) up to its ordinary 85% window-height cap.
+There is no full-window positioner or independent top offset. Filtering keeps that
+full-height surface, including with short or empty results. Outside-press capture
+stays on the surface. Jump already uses a native dialog and definite list viewport;
+its dimensions and separate destination are unchanged. `owned-palette-ui` asserts
+native dialog metadata, stable search sizing, the absent positioner and capture dismissal.
 `owned-palette-review` covers real installation of the new metadata, rejected malformed
 dialogs and guarded inspection of the previous owned popup for upgrades/rollback.
 
@@ -80,8 +83,8 @@ confirm App/Core shutdown. No credentials or production deployment are used.
 The same trigger run also opens the production Usage dialog with inert collection,
 and captures all three surfaces against a synthetic terminal-like background. It
 records source hashes and native content bounds, checks an inside-search click stays
-open, and checks the palette's unchanged 60px outer top/620px width/410px outer height
-at both zooms. `--baseline a4970c57ffea931c42dd3357c6bcc2109b7a2f2c` reproduces the
+open, and checks the palette's 620px width/410px outer height at both zooms.
+The old 60px outer-top assertion belongs only to pre-centering baselines. `--baseline a4970c57ffea931c42dd3357c6bcc2109b7a2f2c` reproduces the
 undimmed palette with the already-dimmed picker and Usage; baseline substitution
 includes mod metadata, not only JavaScript. Pair palette/picker/Usage open frames
 before and after at each zoom. Native mouse bounds exclude the 1px shell border.
