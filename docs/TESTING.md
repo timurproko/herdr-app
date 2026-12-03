@@ -3241,15 +3241,29 @@ actual compact Spaces badges 1/9/10/11/12: they already share a fixed 10px font 
 16px centred badge; compact row placement follows the shared inner-edge axis.
 These are synthetic box assertions, not native pixels.
 
-The explicitly opt-in Windows command
-`node tests/features/agents-dot-native.mjs --run` builds into a disposable app home
-under this checkout's `.artifacts/`, with synthetic agents and no terminals or
-Core reads. It captures 130% native rendering with collapsed and expanded 1/10/100
-counts, measures painted dot centres and count glyph bounds, and asserts aligned
-group dots and count right edges (within one pixel of glyph raster rounding).
-Its screenshot, status and measurements remain in the printed artifact directory.
-Only its own app and isolated Core session are shut down; the running personal app,
-installed customizations and preferences are untouched.
+The opt-in Windows command requires `HERDR_APP_BIN` pointing to the checksum-verified
+0.1.18 executable and its release archive:
+`node tests/features/agents-dot-native.mjs --run --zoom 1 --output <outside-checkout>`.
+Repeat with `--zoom 1.3` and with `--baseline 4b5082819f9ca7b613efed4a422dac57f143937d`
+for the old one-indicator renderer. Current GroupDisclosure seeding folds the actual
+production groups. Production Spaces remains above Agents, with synthetic local/pc2
+membership, Pinned, Working+Done, repeated single states, three states, ignored Idle,
+long names, live normalized nested children and expanded neighbors. No real terminals,
+credentials, live SSH or installed-home preferences are used.
+
+The four paired runs passed at 100%/130%. Native observed count/chevron centres remain
+220/248 at 100% and 286.5/322.5 at 130% (host raster rounding), matching Spaces' plus and
+disclosure columns. Extra 16px slots extend left with 4px gaps (20.8px/5.2px before
+raster rounding at 130%). Pictures show earlier single-line name truncation without
+wrapping or overlap. Pixel comparisons of Single Done, Single Needs you, Idle-only,
+expanded headers, Spaces machine rows and its child count have zero changed pixels
+at both zooms. Three screenshot samples of the added Working dot vary in blue
+intensity at both zooms, observing the native pulse; deterministic tests assert its
+unchanged 1100ms loop. The OS reduced-motion setting was not toggled: delegation to
+the unchanged shared bulb/motion path is covered, not a separate native accessibility
+acceptance claim. Screenshots, native bounds, hashes, pulse samples and App/Core
+shutdown receipts stay outside the checkout; every disposable process was stopped.
+The personal app, installed customizations and preferences remain untouched.
 
 ## Tab-move compatibility and menu regressions
 

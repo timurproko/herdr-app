@@ -10,6 +10,6 @@
 
 ## 2. Disposable native fixture covers mixed group summaries at both zooms
 
-- [ ] 2.1 Update agents-dot-native with explicit output, zoom and baseline controls, verified executable use, current GroupDisclosure seeding and synthetic local/pc2/nested/Pinned/Priority snapshots; verify fixture setup never uses real terminals or installed-home preferences and all output is outside the checkout.
-- [ ] 2.2 Capture baseline/current production Agents and Spaces at 100% and 130% for Working+Done, one repeated state, three states plus ignored Idle, long names and expanded/no-summary neighbors; record native count/chevron/status-slot bounds and pulse samples and inspect pictures for fixed columns, no wrap/overlap and leftward growth.
-- [ ] 2.3 Document actual native observations and any motion-policy verification limits in testing guidance; verify finally-based shutdown receipts for every disposable App/Core/server and retain proof pictures, logs and measurements in the crew task folder before implementation handoff.
+- [x] 2.1 Update agents-dot-native with explicit output, zoom and baseline controls, verified executable use, current GroupDisclosure seeding and synthetic local/pc2/nested/Pinned/Priority snapshots; verify fixture setup never uses real terminals or installed-home preferences and all output is outside the checkout.
+- [x] 2.2 Capture baseline/current production Agents and Spaces at 100% and 130% for Working+Done, one repeated state, three states plus ignored Idle, long names and expanded/no-summary neighbors; record native count/chevron/status-slot bounds and pulse samples and inspect pictures for fixed columns, no wrap/overlap and leftward growth.
+- [x] 2.3 Document actual native observations and any motion-policy verification limits in testing guidance; verify finally-based shutdown receipts for every disposable App/Core/server and retain proof pictures, logs and measurements in the crew task folder before implementation handoff.
