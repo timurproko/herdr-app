@@ -1,6 +1,6 @@
 # Tasks
 
-Plan only. Every box stays open until approval and implementation. Groups match the draft PR outcomes and proposal table in order; no favicon or tiled-image implementation is included.
+Approved for all nine outcomes, including the flagged defaults and migrations. Execution order is 1, 3, 6, 7, 8, 9, 2, 4, 5; group numbers and PR outcome identities stay stable. No favicon or tiled-image implementation is included. Outcome 1 is blocked at the hard Windows containment gate documented in design.md: a real taskbar entry appears before post-creation styling, pre-running polling is racy, and protocol-hidden targets do not render. No production changes have shipped and no box is complete; resolve this pause before continuing.
 
 ## 1. Ordinary headed browser with contained owned windows
 

@@ -6,6 +6,20 @@ See [proposal.md](proposal.md) for the nine separately selectable outcomes and s
 
 Current Browser uses `--headless=new`, a private debugging pipe, its own durable profile, Page screencast images, a 50 ms publication interval and retained immutable images in unwatched app data. It already has separate input and exact-frame ACK lanes. The Windows worker reads **system** DPI once. The public native image API accepts immutable image paths; it exposes no decoded-ready callback, subimage upload, sampling-filter selector or dirty-rectangle image update.
 
+## Approved implementation gate: blocked before outcome 1
+
+The maintainer approved all nine outcomes and the flagged migrations, with execution order 1, 3, 6, 7, 8, 9, 2, 4, 5. The first implementation attempt stopped at the hard Windows containment gate; no production launch change or later outcome has been shipped. All tasks remain open.
+
+New owned-profile probes on Edge 158.0.4370.45 and Chrome 158.0.8127.107 confirmed that off-screen positioning and ordinary background-throttling switches preserve two capture streams at about 28–30 frames/s. However, **post-creation tool-window styling is too late**: Windows taskbar UI Automation actually returned a visible button named `Google Chrome - 1 running window` before the style change, and no such button after it. This is an observed shell entry, not an inference from capture FPS or a claim that the final window state was wrong.
+
+A guard started before target creation removed the entry in one fast polling trial, but a 125 ms scheduling-delay trial observed both page windows visible, uncloaked, ownerless and shell-eligible before the guard reached them. Polling is not atomic with Chromium's window creation/show and cannot certify the hard no-taskbar/no-Alt-Tab-entry requirement. The protocol does not accept a native tool-window/no-activate style at target creation; a helper applying styles later leaves that race. No OS foreground takeover was observed at sampled checkpoints, but full focus and Alt-Tab presentation proof is not claimed.
+
+Two protocol-hidden targets, including focus emulation, avoided visible windows but produced **zero frames in three seconds** and timed out on input. That is not a working alternative. An Edge-owned, uncloaked, visible-style auxiliary HWND also appeared at physical bounds `(0,0)-(1048,728)` despite off-screen page placement; the pixel sample showed only the underlying desktop, so it is **not evidence of an actual painted Edge flash**. This distinction corrects any temptation to equate IsWindowVisible with presented browser pixels.
+
+No profile policies, automation-hiding switches, script patches, native host changes, privileged hooks or challenge solving were used. All disposable browsers, observers and fixture servers were stopped. Private receipts and scripts are retained outside the checkout and indexed by the handoff report.
+
+**Required next decision:** provide or approve a revised containment approach that can set shell/focus behavior before a browser window is exposed, or explicitly revise the hard containment requirement. Neither a raced polling helper nor the failed hidden target is being enabled as a fallback. This is a blocker in the tested approach, not a claim that every possible Windows embedding design is impossible. Do not mark outcome 1 complete or continue the other outcomes without resolving this pause.
+
 ## Goals / Non-Goals
 
 **Goals:** ordinary human-driven browsing with truthful site-compatibility limits; no browser chrome appearing on the person's desktop; readable physical-pixel text; faster measured input-to-visible response; shared, quieter UI; safe local display preferences and user names.
