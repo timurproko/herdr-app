@@ -39,7 +39,7 @@ export function loadRepositoryPage(owner,state,cx,force=false,notify=true,append
           owner.pages={open:{cursor:null,hasMore:false},closed:{cursor:null,hasMore:false}};owner.pullDepth={open:0,closed:0};
           owner.clearPublication();owner.entrySeed=false;
         }
-        repo=owner.repo={name:value.nameWithOwner,owner:value.owner?.login??value.nameWithOwner.split('/')[0],url:value.url??`https://github.com/${value.nameWithOwner}`};
+        repo=owner.repo={name:value.nameWithOwner,displayName:value.nameWithOwner,owner:value.owner?.login??value.nameWithOwner.split('/')[0],url:value.url??`https://github.com/${value.nameWithOwner}`};
         if(!owner.repositoryPublication.value)owner.restore(location(),repo.name);
         repo=owner.repo;owner.root=root;owner.entryVerify=false;
         api.presentationSource().memory?.rememberFolder?.(location().cwd,on,repo.name);

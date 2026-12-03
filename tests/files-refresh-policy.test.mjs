@@ -60,7 +60,16 @@ for(const zoom of [1,1.3])for(const width of [280,390]){
  const a=rowGeometry(loadingView,width,zoom,600),b=rowGeometry(loadedView,width,zoom,600);
  const loading=find(loadingView,'files-empty-text'),row=find(loadedView,'file-src'),label=row.kids.find(n=>n.kids?.includes('src'));
  const before=a.get(loading),after=b.get(label);
- for(const field of ['x','y','height'])assert.ok(Math.abs(before[field]-after[field])<1e-6,`Files Loading/filename ${field} is stable`);
+ assert.equal(after.height,21*zoom,'Independent native filename oracle: 21px, not the old synthetic 19.5px default');
+ assert.equal(before.height,21*zoom,'Loading uses the replacement filename line box');
+ assert.equal(row.attrs.line_height[0],'21px','Filename line box is explicit, rather than a synthetic inherited default');
+ for(const field of ['y','height'])assert.ok(Math.abs(before[field]-after[field])<1e-6,`Files Loading/filename ${field} is stable`);
+ const message=find(loadingView,'files-empty'),dot=message.kids[0],dotBox=a.get(dot);
+ assert.ok(dot.attrs.rounded_full);assert.equal(message.kids[1],loading);assert.equal(message.kids.length,2,'No trailing dot');
+ assert.ok(Math.abs(dotBox.x-after.x)<1e-6,'Files dot starts at the first filename anchor');
+ assert.ok(Math.abs(before.x-dotBox.x-dotBox.width-4*zoom)<1e-6,'Checking gap before Loading');
+ assert.ok(Math.abs(dotBox.y+dotBox.height/2-before.y-before.height/2)<1e-6,'Dot is vertically centred');
+ assert.ok(Math.abs(a.get(message).height-b.get(row).height)<1e-6,'Loading and filename row heights match');
  assert.equal(a.textLines.find(n=>n.text==='Loading').fontSize,b.textLines.find(n=>n.text==='src').fontSize,'Files Loading uses filename text size');
  const isolated=rowGeometry(row,width,zoom),nameBox=isolated.get(label),iconBox=isolated.get(row.kids[1]);
  for(const [actual,expected,message]of [[nameBox.x,52*zoom,'Loaded filename keeps its baseline x52'],

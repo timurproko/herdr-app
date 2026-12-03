@@ -391,14 +391,14 @@ pin measurements while a same-context refresh runs or a Git-root/branch probe
 fails inconclusively. An older active PR also stays pinned during its targeted
 reread after page-one refresh. Only an authoritative replacement, proven
 non-repository or actual context change clears incompatible facts. Ordinary and coordinator Git tabs read only **Open** and **Closed**, without count bubbles, badge space or count tooltips. Each label retains equal 8px side padding and its accessible name. Repository section counts remain, including the count of unpinned rows beneath an ordinary section header. Internal scoped totals and their uncertainty remain separate from the label-only tabs. On a cold coordinator visit, unresolved first reads (including quiet deferrals)
-share one standard **Loading** row directly below Open/Closed, with its dot in the trailing column; partial
+share one standard **Loading** row directly below Open/Closed, with its dot before the label; partial
 successful sections stay hidden until the admitted first reads settle. Actionable
 repository notices remain visible immediately, without section headers while Loading is shown. Neither Git view shows a repository header or count beside cold Loading; headers and rows replace it together. Returning to a previously shown
 coordinator, or any background refresh, retains the previous list with no body
 Loading: only the moving line below Git's header animates during the update,
 stops when work finishes or fails, and replacement sections update in place.
 Git has no header activity bulb or tooltip. Cold Loading retains the existing
-blue text at the first repository header's text anchor and baseline in both views, with the shared pulsing dot trailing rather than shifting the text, without the moving line; Git Refresh stays static and usable
+shared pulsing dot at the first repository header's text anchor in both views, followed by a 4px gap and blue text on the header's baseline, without the moving line; Git Refresh stays static and usable
 during background work; only an accepted manual click rotates and briefly disables
 it through the shared 600 ms feedback timer. Other panels are unchanged. No Stale
 label appears. Unknown-only repositories never flash empty headers. Cooldown expiry
@@ -519,12 +519,16 @@ visible without a header and cannot be hidden by a saved fold; a settled tab
 without rows or failures shows one empty message, not one per repository, even
 when a fold was saved or the final PR just left that tab.
 Nonempty sections retain their existing folds and connected-child order.
-Cold Loading shares the first header's text anchor, baseline and 28px row; its dot sits in the trailing column. Files uses the same component with its filename-prefix slots and text size.
+Cold Loading starts its leading dot at the first header's text anchor and retains the header's baseline and 28px row. Its 7px dot, 4px gap, working colour and pulse match Plugins Checking; the label intentionally follows the dot. Files uses the same component with its filename-prefix slots, text size and real 21px filename line box, eliminating the old Loading/filename vertical mismatch.
 
 The main Git header contains only **Git**, its title chevron, existing refresh/status
 feedback and **Refresh · Pin · Close**. Repository identity lives in the list's
 canonical **owner/repository · count · chevron** section header, not beside the
-tools. The former main-header repository name/URL hover and repository context
+tools. Displayed names retain GitHub's real casing (for example,
+**timurproko/MyConfigs** and **timurproko/MyWorkflows**) in Open and Closed,
+including held sources, overflow tooltips and repository notices. Existing repo/PR
+responses supply the canonical name; remote/PR URL casing is the fallback. Internal
+group, cache, pin and read identities stay case-insensitive, with no extra request. The former main-header repository name/URL hover and repository context
 menu are removed. **Code... / Pull requests... / Actions...** shortcuts are gone
 from this panel, not relocated; individual PR **Open... / Copy path** menus remain.
 Verification diagnostics stay on the existing activity indicator, never a Stale label.

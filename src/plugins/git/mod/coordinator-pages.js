@@ -173,6 +173,7 @@ export class CoordinatorPages extends AggregatePulls {
           if(!current())return;
           const keys=[];
           for(const row of rows){const key=`${repo}#${row.number}`,link=this.links.get(key)??{repo,key,number:row.number,targets:[]};keys.push(key);this.entries.set(key,{link,pr:{...row,repo,key},knownState:stateOf(row)});}
+          if(last.repositoryName?.toLowerCase()===repo)record.repositoryName=last.repositoryName;
           page.keys=[...new Set([...(append?page.keys??[]:[]),...keys])];page.cursor=last.cursor;page.hasMore=last.hasMore;page.append=false;if(append)page.depth++;
           if(last.counts)for(const s of states)record[s].count=last.counts[s];else page.count=last.total;
           page.error=null;page.deferred=null;page.retryAt=null;token.succeeded=true;this.progressRevision=(this.progressRevision??0)+1;

@@ -31,8 +31,8 @@ const assertLoading=tree=>{
  const row=find(tree,'git-task-empty'),label=find(row,'git-task-empty-text');
  assert.ok(label,'Use the actual shared Loading label');assert.equal(text(label).trim(),'Loading');
  assert.equal(text(row).trim(),'Loading','Traversal whitespace does not encode the status-dot position');
- assert.equal(row.kids.length,2);assert.equal(row.kids[0],label,'Loading text precedes the activity slot');
- const dot=row.kids.at(-1).kids[0];assert.ok(dot.attrs.rounded_full,'The trailing slot retains the real status dot');
+ assert.equal(row.kids.length,2);assert.equal(row.kids[1],label,'Loading text follows the activity dot');
+ const dot=row.kids[0];assert.ok(dot.attrs.rounded_full,'The leading child is the real status dot');assert.equal(row.attrs.gap[0],4);
 };
 let websocket;
 const modules={

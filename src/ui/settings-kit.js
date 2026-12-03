@@ -7,7 +7,7 @@ import { h_flex, v_flex, HoverCard, Popup } from 'gpui-base';
 import { hintTable } from './panel-kit.js';
 import { settings } from './host.js';
 import { sectionRow } from './modal-layout.js';
-import { U, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover } from './ui.js';
+import { U, WORKING_STATUS, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover } from './ui.js';
 
 // Keep Settings geometry here: the generic modal helper is also deployed as
 // custom-modal-layout.js in the Feedback frame, without a sibling ui.js.
@@ -67,7 +67,7 @@ export const statusText = text => typeof text === 'string' ? text.trimEnd().repl
 export function workingStatus(t, text = 'Checking') {
   return div().relative().w(KIT.badge).h(20).flex().items_center().text_color(t.working)
     .child(div().absolute().left(0).top((20 - U.statusSize) / 2).child(spinner(t.working)))
-    .when(text !== null, el => el.child(div().flex_1().min_w(0).pl(U.statusSize + 4).whitespace_nowrap().text_size(11.5).child(text)));
+    .when(text !== null, el => el.child(div().flex_1().min_w(0).pl(U.statusSize + WORKING_STATUS.gap).whitespace_nowrap().text_size(11.5).child(text)));
 }
 // Loading inside a popup or a list: the bulb, then the word, at the start of a row.
 export function loadingStatus(t, id, text = 'Loading') {

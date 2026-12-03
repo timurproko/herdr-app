@@ -10,7 +10,7 @@ p.pullsDue=()=>false;p.agentLinks.refresh=()=>{};p.syncAggregate=()=>false;
 const animations=tree=>nodes(tree).filter(n=>n.attrs.loop||n.attrs.spin);
 const track=tree=>find(tree,'git-loading-track');
 const noBulbs=tree=>{assert.equal(find(tree,'git-task-activity'),undefined);assert.equal(find(tree,'git-task-stale'),undefined);};
-const pulse=tree=>{const animation=animations(tree);assert.equal(animation.length,1);assert.equal(animation[0].attrs.loop[0],'opacity');assert.equal(track(tree),undefined);noBulbs(tree);};
+const pulse=tree=>{const animation=animations(tree);assert.equal(animation.length,1);const dot=animation[0];assert.equal(dot.attrs.loop[0],'opacity');assert.deepEqual({...dot.attrs.loop[1]},{from:0.25,to:1,period:1100,easing:'ease-in-out'},'Cold pulse matches Plugins Checking, independently of the warm line');assert.equal(dot.attrs.size[0],7);assert.equal(track(tree),undefined);noBulbs(tree);};
 // Warm authoritative empty results keep their empty presentation and only the line.
 p.pulls.open=[];p.commitRepository();p.agentResolved=JSON.stringify(h.place);p.selectionOwner().commit(p.selectionInput());p.publishedEntryIdentity=p.captureInput().entryIdentity;
 for(const flag of ['loading','pullLoading','relatedRequest','fallbackRequest']) {
@@ -74,7 +74,7 @@ const changed=p.loadingLine({...t,accent:'#bbaa44'});assert.notEqual(p.loadingLi
 assert.equal(find(changed,'git-ci-line').kids[0].attrs.background[0].to,'#bbaa44');
 p.loadingLine(t);
 p.motionReduced=true;assert.equal(animations(p.loadingLine(t)).length,0);assert.equal(animations(p.loadingMessage(t,'reduced')).length,0);
-p.motionReduced=false;const dot=animations(p.loadingMessage(t,'normal'))[0],line=animations(p.loadingLine(t))[0];assert.equal(dot.attrs.loop[1].period,line.attrs.loop[1].period,'Cold dot and warm line retain the same cadence');assert.equal(dot.attrs.loop[1].from,0.25);assert.equal(line.attrs.loop[1].to,0,'Native loop starts at its to endpoint');
+p.motionReduced=false;const dot=animations(p.loadingMessage(t,'normal'))[0],line=animations(p.loadingLine(t))[0];assert.equal(dot.attrs.loop[1].period,1100,'Cold dot matches Plugins Checking');assert.equal(line.attrs.loop[1].period,2400,'Warm line retains its cadence');assert.equal(dot.attrs.loop[1].from,0.25);assert.equal(line.attrs.loop[1].to,0,'Native loop starts at its to endpoint');
 // Finite lifecycle callbacks, never a JavaScript animation frame loop. Native
 // transitions must be declared at zero in a prior frame before revealing.
 {

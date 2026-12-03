@@ -92,8 +92,8 @@ for(const initial of [true,false]) {
   assert.match(text,/Loading/);
   const row=find(tree,'git-empty'),label=find(row,'git-empty-text');
   assert.equal(words(label).join(' '),'Loading','Cold refusal uses the real shared default label');
-  assert.equal(row.kids[0],label,'Working feedback is trailing, not a leading text spacer');
-  assert.ok(row.kids.at(-1).kids[0].attrs.rounded_full,'The real trailing status dot remains present');
+  assert.equal(row.kids[1],label,'Working feedback precedes the label');
+  assert.ok(row.kids[0].attrs.rounded_full,'The real leading status dot remains present');assert.equal(row.kids.length,2);
  }else assert.deepEqual(panel.counts,{open:5,closed:30});
  assert.ok(panel.readWake,'Cold refusal retains retry demand without known rows');
 }

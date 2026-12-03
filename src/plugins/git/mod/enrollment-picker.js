@@ -5,7 +5,7 @@ import { U } from './ui.js';
 import { choiceDropdown } from './choice-menu.js';
 
 export class EnrollmentPicker {
-  constructor({focus,current,onChoose}) {this.focus=focus;this.current=current;this.onChoose=onChoose;this.index=0;}
+  constructor({focus,current,onChoose,displayName=repo=>repo}) {this.focus=focus;this.current=current;this.onChoose=onChoose;this.displayName=displayName;this.index=0;}
   stop() {this.opening=null;}
   valid(opening) {return Boolean(opening && this.current()?.key===opening.key);}
   choose(opening,repository,cx) {
@@ -39,7 +39,7 @@ export class EnrollmentPicker {
               else return;
               cx.stop_propagation();cx.notify();
             },
-            rows:rows.map((repository,index)=>({id:`git-enrollment-choice-${index}`,label:repository,accessibility:`Open Git settings for ${repository}`,
+            rows:rows.map((repository,index)=>({id:`git-enrollment-choice-${index}`,label:this.displayName(repository),accessibility:`Open Git settings for ${this.displayName(repository)}`,
               onHover:(over,cx)=>{if(over&&this.opening===opening&&this.valid(opening)){this.index=index;this.keyboard=false;cx.notify();}},
               onClick:(_e,cx)=>this.choose(opening,repository,cx)})),
           }))).accessibility_label('Add this repo in Settings')]);
