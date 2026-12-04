@@ -1,5 +1,6 @@
 // Actual Crew reader/provider + Git controller/aggregate; synthetic home/Core/GitHub only.
 import assert from 'node:assert/strict';
+import {agentAction} from './support/git-agent-action.mjs';
 import {legacyTargetResponses} from './support/github-read.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
 const element=()=>{const o={kids:[],attrs:{}};let p;return p=new Proxy(o,{get(t,k){if(k in t)return t[k];if(k==='then')return undefined;if(k==='when')return(yes,fn)=>yes?fn(p):p;if(k==='child')return c=>{o.kids.push(c);return p;};if(k==='children')return cs=>{o.kids.push(...cs);return p;};return(...args)=>{o.attrs[k]=args;return p;};}});};
@@ -35,7 +36,7 @@ panel.aggregate.invalidate=(repository=null)=>{for(const key of gitReads(host.ex
 assert.equal(calls.length,10,'One data supplier call per full PR identity, not per task');assert.ok(peak<=3,'History preserves the three-request concurrency bound');
 assert.equal(panel.aggregate.counts().open,3);assert.equal(panel.aggregate.counts().closed,2,'Only recent closed/merged history contributes');
 for(const number of [1,2,3])assert.ok(find(tree,`pr-example/repo#${number}`));
-assert.ok(find(tree,'pr-agent-example/repo#1'),'Live source wins over historical duplicates');
+assert.equal(find(tree,'pr-agent-example/repo#1'),undefined,'Live sources no longer paint robots');assert.ok(agentAction(panel,panel.aggregate.rows('open').find(pr=>pr.number===1)),'Live source wins menu navigation over historical duplicates');
 for(const number of [2,3]){
  assert.equal(find(tree,`pr-agent-example/repo#${number}`),undefined,'Historical-only rows have no robot');
  assert.ok(find(tree,`pr-labels-example/repo#${number}`),'Finished-task rows use the new shared label-pill row');
@@ -59,7 +60,7 @@ await refreshStatus();panel.setView('closed',cx);tree=panel.render(cx);await dra
 // Live-task closed PRs are not subjected to the historical cutoff.
 fact(1,'CLOSED',iso(now-10*DAY));socket.onChange({repository:'example/repo'},cx);await drain();tree=panel.render(cx);assert.ok(find(tree,'pr-example/repo#1'));assert.equal(panel.aggregate.counts().closed,3);assert.equal(find(tree,'pr-agent-example/repo#1'),undefined,'Completed PR has no robot even with a live task');
 fact(1,'OPEN');socket.onChange({repository:'example/repo'},cx);await drain();panel.setView('open',cx);tree=panel.render(cx);
-const oldRobot=find(tree,'pr-agent-example/repo#1'),scope=panel.aggregate.context.scope,beforeFinish=calls.length;
+const oldRobot=agentAction(panel,panel.aggregate.rows('open').find(pr=>pr.number===1)),scope=panel.aggregate.context.scope,beforeFinish=calls.length;
 // Herdr removes the empty fleet before the final-worker status read completes.
 // Sidebar attachment ends, but the same live owner/home keeps read-only Git scope.
 const retainedEntry=panel.aggregate.entries.get('example/repo#1');

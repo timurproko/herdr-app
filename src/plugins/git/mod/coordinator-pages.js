@@ -167,7 +167,7 @@ export class CoordinatorPages extends AggregatePulls {
           await Promise.resolve();if(!current())return;view.notify();
           let cursor=append?page.cursor:null,rows=[],last;
           for(let index=0;index<depth;index++){
-            last=await readPullPage(exec,state,repo,cursor,{on:this.context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
+            last=await readPullPage(exec,state,repo,cursor,{on:this.context.machine,labelEpoch:this.labelEpoch(),timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
             if(!current())return;rows.push(...last.rows);cursor=last.cursor;if(!last.hasMore)break;
           }
           if(!current())return;

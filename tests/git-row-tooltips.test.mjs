@@ -73,7 +73,8 @@ assert.equal(tip(fixture({mergeable:'CONFLICTING'}).get('state-slot').kids[0]),'
 panel.agentLinks={related:()=>({key:'live',address:'t2',displayName:'Build worker'}),displayName:()=> 'Build worker'};
 for(const coordinator of [false,true])for(const ghost of [false,true]) {
   panel.aggregate.target=()=>({terminal:'t2'});const f=fixture({},480,1.3,coordinator,ghost),button=f.get('agent');
-  assert.equal(tip(button),'Open agent: Build worker');assert.equal(Boolean(button.attrs.on_click),!ghost);
+  assert.equal(button,undefined,'Agent identity adds neither a robot nor its tooltip to any row');
+  assert.equal(nodes(f.tree).some(node=>node.attrs.asset?.[0]==='icons/agent.svg'),false);
 }
 // Cached tooltip facts invalidate with mutable fixtures, without caching native nodes.
 const pr={...facts.pullRow(source,'owner',now)},build=()=>panel.pullRow(t,pr);
