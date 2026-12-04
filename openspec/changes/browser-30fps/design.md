@@ -1,0 +1,83 @@
+# Design
+
+## Context
+
+See proposal.md for motivation. This checkout already has physical-resolution PNG High, input-triggered 0.75x/JPEG80 motion capture, bounded Max refinement, an independent exact-frame ACK lane and three retained native image entities. `service.cjs::publishFrame` waits until 50 ms after its last publication, then performs file preparation; a UI receipt ACK unlocks the next publication. It is not a displayed-frame acknowledgement. `main.js::present` increments `FrameRate` before native decode or paint.
+
+`frames.cjs` already times parsing/base64/preparation/hash/write/manifest and protects retained immutable paths under private data. `transport.cjs` times JSON parsing but not full pipe transfer or browser encoding. Existing native proof tooling samples a visual counter and records ACK/file metrics. It lacks a complete controlled-video workload and independently exposed host decode/paint timings.
+
+Historical evidence in docs/BROWSER.md is not a new baseline: around 15.5 visible updates/s at 50 ms, 20.5 at 33 ms and 25.8 at 25 ms on one Medium animation trial; faster trials had backwards markers. Earlier JSON/base64/file medians were small relative to frame time. The screenshots show 10.5 and 14.5 publication fps, not independently measured presentation. The Google screenshot is a challenge page, not proof of a motionless compositor.
+
+The repository currently defaults fresh installs to Medium. The requested High default means changing only the no-choice fallback, not overriding remembered or migrated choices. browser-menu-polish owns menu/empty-page/status-bar layout. browser-headed owns launch/containment. Neither is changed here.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Establish a stage budget against 33.33 ms per changing-content update before choosing optimizations.
+- Reach coherent sustained 30 displayed updates/s at High when supported, otherwise deliver the best demonstrated safe improvement and quantified limiting budget.
+- Keep settled High text lossless and native-resolution; preserve input geometry, ACK independence, file ownership and memory bounds.
+- Make any numeric display-FPS claim correspond to confirmed visible presentation, not receipt/render intent.
+
+**Non-Goals:**
+- Native binary, renderer, GPU filtering, SDK or Core modifications; native changes can only be recommended with measurements.
+- Video transport/webviews, generic CDP access, browser launch changes, stealth, challenge solving or personal-profile access.
+- Menu/readout relocation, blank-tab messaging, loading/title redesign or broad refactoring.
+- Artificially repainting static pages just to show 30 fps.
+
+## Decisions
+
+### 1. Measure before optimizing, with stage identities and honest boundaries
+
+After plan approval, add opt-in bounded diagnostics/proof code first. Use a frame identity across browser metadata, pipe arrival, complete message parse, pending/latest selection, file completion, UI receipt, ACK and independent foreground screen observations. Use monotonic clocks for same-process durations; explicitly calibrate cross-process timestamps and report uncertainty rather than subtracting unrelated clocks. Keep production logging off and payloads/content/URLs out of exported diagnostics.
+
+Baseline matrix: four Quality levels by static text, controlled article scrolling and real video playback. Add a deterministic animation/counter fixture and a reproducible local HTML video fixture with documented codec, dimensions and source rate; replay a public page where available without login/DRM or challenge bypass. Do not equate an inaccessible Prime page with a successful video trial. Record raster/pane dimensions, cap, browser/App versions, physical OS DPI, app zoom, page Zoom, power/hardware context, capture and publication settings. Repeat sustained changing trials at least three times for at least 15 seconds after warm-up; report median and p95 intervals, 1-second-window rate distribution, worst gaps, blank/backwards samples and actual sampler gaps. Sample above the target rate where possible; expose undersampling instead of calling a 30 Hz sampler proof of steady 30 fps.
+
+| Stage | Planned observation | Interpretation |
+| --- | --- | --- |
+| Browser capture/encode | Browser trace capture/encode spans correlated with screencast metadata when available | Direct duration only if actual spans exist; otherwise bracketed source-side bound |
+| CDP pipe | First byte to complete message, message size and parse duration; calibrated capture timestamp to arrival | Transfer includes buffering; do not relabel an encode-plus-transfer residual as pipe-only time |
+| Queue/pacing | Arrival to selected frame and intentional wait | Split intentional delay from dropped/coalesced demand |
+| Storage | Base64/header, hashing, atomic file write/rename and ownership manifest separately | Direct local timers, include protected-file pruning |
+| Bridge/UI | File completion to UI receipt and exact-path ACK round trip | Receipt/admission only, not decode/presentation |
+| Host image load/decode/upload | Supported frame-correlated host tracing/API if available | Otherwise publish a combined file-ready-to-first-visible bound, not fabricated component timings |
+| Paint/display | Foreground-PID-validated timestamped visual counter/marker sampling | Visible-update lower bound with readback cadence/uncertainty; hidden/covered windows do not count |
+
+Do not sum overlapping stages as serial costs; report critical-path latency separately from throughput bottlenecks. Preserve raw receipts privately in the crew task folder; commit only nonprivate tooling/tests and aggregate budgets/docs.
+
+### 2. Optimize only demonstrated costs and coherence failures
+
+Use measured baseline to compare a bounded candidate matrix: current 50 ms against 33/25/0 ms pacing; existing retained-layer policy against safer ordered candidate promotion using only supported host image mechanisms; native PNG against native-resolution high-quality JPEG during sustained motion and the current smaller motion capture. Prefer eliminating idle wait/redundant work without reducing text resolution if the numbers support it. Never ship a faster publication counter with more backwards/blank samples.
+
+Extend transient capture demand to sustained autonomous page changes as well as input. Maintain one capture-control flight plus one latest desired mode, current viewport/navigation/capture epochs and bounded latest-frame demand. Motion onset/quiet hysteresis must use observations that distinguish mode-switch frames from page changes, avoiding self-triggered oscillation. Debounce a single settle to lossless native High after quiet; Max can then use its existing bounded refinement. New motion invalidates stale settling. No polling screenshot loop, saved transient Quality, unbounded encodes/writes or capture restart on every static frame.
+
+Choose exact thresholds/encoding from the baseline/candidate measurements within this policy; document chosen values and rejected alternatives. High's fresh fallback changes in the display model without rewriting known/unknown records. Existing explicit Low/Medium/High/Max behavior and migration remain. Register any new emitted helper in customization mappings.
+
+If no supported coherent-image policy sustains 30, retain the best measured policy rather than stopping the delivery. Demonstrate the residual with controlled, repeated trials and read-only host API/source evidence where available. Recommend a specific missing facility, such as bounded decoded-image handles with ordered atomic promotion and frame-correlated presentation feedback, only if the findings support it. Do not claim a universal hardware ceiling from one site/trial or silently patch the host.
+
+### 3. Treat displayed FPS as a capability, not a renamed counter
+
+Separate receipt/publication statistics from optional `displayed` statistics in `fps.js` and the frame handler. Audit the installed supported image/host API during instrumentation. A numeric displayed FPS requires frame-correlated presentation confirmation; an image-load callback alone is insufficient. Render invocations, layout callbacks, elapsed timers, UI ACKs and layer assignment cannot synthesize that confirmation.
+
+Where supported, count a distinct current-generation visible frame once, excluding hidden tabs, stale events, covered/fallback re-paints and duplicates; reset on connection/generation replacement and decay after idle. If no such API exists, expose an explicit unavailable value/accessible description through the existing optional FPS output. Keep Show FPS preferences and placement under the concurrent task's ownership: only change the data source and the minimum unavailable/semantic binding, not toolbar/status-bar structure. No production screen-capture service or extra hidden-FPS timer is introduced.
+
+This fallback is an explicit product limitation, not fulfillment of exact numeric displayed FPS. Independent disposable proof sampling supplies measured visible rates in the report while the host feature request identifies what is needed for an exact in-app number.
+
+## Risks / Trade-offs
+
+- [Faster asynchronous image loads expose older layers] → Require zero new blank/backwards regressions in matched repeated counter and hover/scroll trials; keep immutable paths and protected retained images.
+- [JPEG motion can soften colored text] → Compare motion crops, favor native resolution when practical, and require settled PNG crops to match the lossless High baseline without visible text loss.
+- [Mode switches look like page motion] → Capture epoch checks, hysteresis and static no-loop tests; settle exactly once per quiet episode.
+- [No presentation callback or separate decode/paint timing] → Explicit unavailable readout plus sampled native proof and combined stage bounds; report the gap, never manufacture precision.
+- [OS scale unavailable] → Attempt actual 100% and 200% in disposable environments only; do not change the person's global display setting. Emulated DSF is a separate supplementary experiment, not physical-scale proof.
+- [Task overlap] → Restrict service edits to frame event/capture/publication sections, main.js to frame/FPS handling, and display.js to fresh fallback. Coordinate any irreducible semantic binding with menu-polish; avoid launch code entirely.
+- [High fallback costs more than Medium] → Apply only to genuinely unsaved intent; document it and prove bounded capture at available pane sizes.
+
+## Migration Plan
+
+Preserve current per-tab/remembered Quality and unknown-schema refusal; only absent-choice fallback becomes High. Frame diagnostics are opt-in and bounded. Existing companion ownership/update refusal stays; any necessary changed wire contract must use explicit compatibility checking, never adopt an old worker or replay input. Exercise build packaging only when implementation changes mappings.
+
+Use the normal publication path for implementation, not live deployment into the person's app. Native experiments use isolated App/Core homes, private browser profiles and owned fixture servers. Every started process/server must have a bounded shutdown path and receipt, including failing trials. Rollback uses the prior source/deployment revision; no personal-profile or global-display reset is needed.
+
+## Measurement-dependent details
+
+Exact encoding, hysteresis and publication interval remain measurement outputs inside the approved approach, not promised wins. Host presentation feedback and true 100% monitor availability are unestablished; the defined unavailable/scale-disclosure branches cover both without expanding scope. New runtime measurements have not been performed in this planning-only change.
