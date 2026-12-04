@@ -194,6 +194,14 @@ background tasks are inert. Native pointer messages target only the disposable P
 OS DPI is recorded independently from app zoom. Shutdown receipts and all pictures
 stay outside the checkout. This runner is opt-in, not an ordinary CI test.
 
+`--fps-source` (also accepted as legacy `--fps-unavailable`) checks numeric
+post-coalescing view delivery on an active page, `0.0 fps` after a static page
+settles, and `— fps` only after navigating to an empty/no-source page. Missing
+compositor feedback does not make an active source unavailable. The shared
+assertions run against the production model/publisher in the CI-safe
+`tests/browser-polish-fps.test.mjs`; publication counts remain diagnostics and the
+menu width probe varies delivery values rather than that private counter.
+
 `--sample --benchmark` adds ~30 Hz native `BitBlt` sampling, a visual eight-bit
 animation counter, and live Wikipedia article scrolling/hover for every Quality.
 The sampler validates window ownership, uses OS-DPI-adjusted coordinates and keeps
