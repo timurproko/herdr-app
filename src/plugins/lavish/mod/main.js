@@ -1,8 +1,8 @@
 import {View,div} from 'gpui-kit';
 import {v_flex,h_flex,TextareaState,Textarea} from 'gpui-base';
-import {theme,shared,setShared,layout,checking} from './host.js';
+import {theme,shared,setShared,layout,checking,exec,appHome,readTextFile} from './host.js';
 import {pluginIsEnabled} from './plugins.js';
-import {U,field,button,textButton,headerTools,reveal} from './ui.js';
+import {U,field,button,textButton,headerTools,reveal,switchControl} from './ui.js';
 import {sidebarTitle} from './sidebar-title.js';
 import {panelMessage,headerTool} from './panel-kit.js';
 import {changePanel,activePanelContext,panelTab} from './panel-state.js';
@@ -38,7 +38,7 @@ export default class Conversation extends View{
   tick(cx=this.cx){
     if(this.closed||!this.shown())return;
     const record=selectedReview();this.bind(record);
-    if(!record||this.busy||Date.now()<(this.retryAt??0))return;
+    if(!record||this.busy||this.controlBusy||Date.now()<(this.retryAt??0))return;
     this.exchange(this.dirty?'draft':'read',cx);
   }
   exchange(action,cx=this.cx,capturedText=null){
@@ -77,8 +77,36 @@ export default class Conversation extends View{
       }
     });
   }
+  async control(work,cx=this.cx){
+    if(!this.current()||this.controlBusy||this.queuedSend||!this.snapshot||this.snapshot.busy||this.snapshot.ended||this.snapshot.terminal||this.snapshot.takeover||this.snapshot.outdated)return false;
+    const token=this.record.token,record=this.record;this.controlBusy=true;this.error=null;cx.notify();
+    try{
+      while(this.busy){if(!['read','draft'].includes(this.inFlightAction))throw Error('Wait for the current operation');await cx.sleep(25);if(!this.current(token))throw Error('Review changed');}
+      const connection=this.connection??=new ReviewConnection(record,cx,()=>this.current(token));
+      const ask=async(action,data={})=>{if(!this.current(token))throw Error('Review changed');const result=await connection.request(action,JSON.stringify(data));if(!this.current(token)||result.key!==record.key)throw Error('Review changed');return result;};
+      await work(ask,token);return true;
+    }catch{if(this.current(token))this.error='The action did not finish. Check the current review before an explicit retry.';return false;}
+    finally{this.controlBusy=false;if(this.current(token))this.tick(cx);cx.notify();}
+  }
+  action(action,data,cx=this.cx){cx.spawn(async cx=>{await this.control(async ask=>{await ask(action,data);},cx);});}
+  attachImages(cx=this.cx){
+    cx.spawn(async cx=>{await this.control(async(ask,token)=>{
+      let selection;
+      const command=(name,value)=>exec('node',[`${appHome()}/.customizations/runtime/lib/lavish/files.cjs`,name,appHome(),value],{on:null,timeout:name==='pick'?150000:10000,current:()=>this.current(token)});
+      try{
+        const result=await command('pick',JSON.stringify(this.snapshot.caps??{}));if(result.code!==0)throw Error('Selection failed');selection=JSON.parse(result.stdout);
+        if(selection.cancelled)return;if(!/^[a-f0-9]{32}$/.test(selection.id)||!Array.isArray(selection.files)||selection.files.length>4)throw Error('Invalid selection');
+        for(const [index,file]of selection.files.entries()){
+          if(file.id!==selection.id+'-'+index||!Number.isSafeInteger(file.chunks)||file.chunks<1||file.chunks>512)throw Error('Invalid selection');
+          await ask('uploadBegin',file);
+          try{for(let n=0;n<file.chunks;n++){if(!this.current(token))throw Error('Review changed');const raw=await readTextFile(`${appHome()}/data/lavish/selections/${selection.id}/${index}-${n}.json`);if(typeof raw!=='string'||raw.length>30000)throw Error('Invalid image chunk');await ask('uploadChunk',JSON.parse(raw));}await ask('uploadCommit',{id:file.id});}
+          catch(error){if(this.current(token))await ask('uploadAbort',{id:file.id}).catch(()=>{});throw error;}
+        }
+      }finally{if(selection?.id&&/^[a-f0-9]{32}$/.test(selection.id))await exec('node',[`${appHome()}/.customizations/runtime/lib/lavish/files.cjs`,'cleanup',appHome(),selection.id],{on:null,timeout:10000}).catch(()=>{});}
+    },cx);});
+  }
   send(end,cx=this.cx){
-    if(!this.snapshot||this.snapshot.ended||this.snapshot.takeover||this.snapshot.outdated||this.snapshot.busy||!this.current())return;
+    if(this.controlBusy||!this.snapshot||this.snapshot.ended||this.snapshot.takeover||this.snapshot.outdated||this.snapshot.busy||!this.current())return;
     if(this.busy){
       // Admit one explicit gesture behind an existing read/draft flight, never replay a send.
       if(['read','draft'].includes(this.inFlightAction)&&!this.queuedSend){this.queuedSend={end,token:this.record.token,text:this.input.value()};cx.notify();}
@@ -97,7 +125,7 @@ export default class Conversation extends View{
   }
   async close(){this.closed=true;await this.connection?.close();}
   render(cx){
-    const t=theme(),s=this.snapshot,valid=this.current(),ready=valid&&s&&!s.ended&&!s.takeover&&!s.outdated&&!s.busy&&!this.queuedSend&&(!this.busy||['read','draft'].includes(this.inFlightAction));
+    const t=theme(),s=this.snapshot,valid=this.current(),ready=valid&&!this.controlBusy&&s&&!s.ended&&!s.takeover&&!s.outdated&&!s.busy&&!this.queuedSend&&(!this.busy||['read','draft'].includes(this.inFlightAction));
     const rows=s?.chat??[],queue=s?.queued??[],token=this.record?.token,source=panelTab(),recovery=this.recoveryDraft;
     const captured=()=>this.current(token)&&this.record?.token===token;
     return v_flex().id('lavish-conversation').size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
@@ -105,6 +133,9 @@ export default class Conversation extends View{
         .on_hover((over,cx)=>{this.hovered=over;cx.notify();})
         .child(sidebarTitle(t,'conversation','conversation-title',this)).child(div().flex_1())
         .child(headerTools(h_flex()).child(reveal(headerTool(t,{id:'conversation-close',icon:'mods/custom-pane/close.svg',label:'Close Conversation',enabled:this.hovered,onClick:()=>changePanel({open:false},source)}),this.hovered))))
+      .child(h_flex().id('conversation-mode-row').h(40).flex_none().px(8).gap(8).items_center().border_b(1).border_color(t.border)
+        .child(div().text_size(U.meta).child('Annotate')).child(div().flex_1())
+        .child(switchControl(t,'conversation-annotate',Boolean(s?.annotation),(_e,cx)=>{if(captured())this.action('annotation',{enabled:!s.annotation},cx);},{enabled:ready&&!s?.terminal&&!this.busy,label:'Annotate'})))
       .child(v_flex().id('conversation-scroll').flex_1().min_h(0).overflow_y_scrollbar().p(8).gap(8)
         .when(!s,el=>el.child(panelMessage(t,'conversation-loading',{loading:valid,text:valid?'Loading':'Select an available Lavish review'})))
         .when(Boolean(s?.offset>0),el=>el.child(textButton(t,'conversation-earlier','Earlier messages',null,(_e,cx)=>{if(!captured())return;this.offset=Math.max(0,s.offset-20);this.pages={};this.tick(cx);})))
@@ -114,7 +145,8 @@ export default class Conversation extends View{
         .when(Boolean(s&&s.offset+rows.length<s.total),el=>el.child(textButton(t,'conversation-later','Later messages',null,(_e,cx)=>{if(!captured())return;this.offset=s.offset+20;this.pages={};this.tick(cx);})))
         .when(Boolean(s&&s.total===0&&queue.length===0),el=>el.child(panelMessage(t,'conversation-empty',{text:'Agent has not sent a message yet. Write below to start.'})))
         .children(queue.map((row,index)=>v_flex().id(`conversation-queued-${index}`).flex_none().p(8).gap(4).rounded(U.radius).bg(t.surface)
-          .child(div().text_size(U.meta).text_color(t.dim).child('Queued · '+(row.target||row.tag||'Message'))).child(div().text_size(U.meta).child(row.text)).child(this.textPages(t,row,'q'+index))))
+          .child(div().text_size(U.meta).text_color(t.dim).child('Queued · '+(row.target||row.tag||'Message')+(row.images?' · '+row.images+' image(s)':''))).child(div().text_size(U.meta).child(row.text)).child(this.textPages(t,row,'q'+index))
+          .child(textButton(t,`conversation-remove-note-${index}`,'Remove',null,(_e,cx)=>{if(captured())this.action('queueRemove',{id:row.id},cx);},{enabled:ready&&!this.busy}))))
         .when(Boolean(s?.queueTotal>queue.length),el=>el.child(panelMessage(t,'conversation-queue-cap',{text:'More queued feedback is available in the full editor.'}))))
       .child(v_flex().id('conversation-composer').flex_none().p(8).gap(8).border_t(1).border_color(t.border)
         .when(Boolean(this.error||s?.notice||s?.ended),el=>el.child(div().text_size(U.meta).text_color(t.muted).child(this.error||(s.ended?'Session ended':s.notice))))
@@ -123,7 +155,12 @@ export default class Conversation extends View{
           .child(div().text_size(U.meta).text_color(t.muted).child('Unconfirmed text: '+this.recoveryDraft))
           .child(textButton(t,'conversation-restore-draft','Restore this draft',null,(_e,cx)=>{if(!captured()||this.recoveryDraft!==recovery)return;this.applyDraft(recovery);this.recoveryDraft=null;this.recoveries.delete(this.record.token);this.dirty=true;this.tick(cx);}))))
         .child(field(t,Textarea.new(this.input).id('conversation-message').w_full().disabled(Boolean(!valid||s?.ended||s?.terminal||s?.takeover||s?.outdated)).accessibility_label('Message for the agent')).w_full().h(104).flex_none())
-        .child(h_flex().gap(8).justify_end()
+        .children((s?.attachments??[]).map(item=>h_flex().gap(8).items_center()
+          .child(div().flex_1().text_size(U.meta).child(item.name+' · '+(item.error||item.status)))
+          .when(item.status==='error',el=>el.child(textButton(t,`conversation-retry-${item.id}`,'Retry',null,(_e,cx)=>{if(captured())this.action('attachmentRetry',{id:item.id},cx);},{enabled:ready&&!this.busy})))
+          .child(textButton(t,`conversation-remove-${item.id}`,'Remove',null,(_e,cx)=>{if(captured())this.action('attachmentRemove',{id:item.id},cx);},{enabled:ready&&!this.busy}))))
+        .when(Boolean(s?.attachmentNotice),el=>el.child(div().text_size(U.meta).text_color(t.muted).child(s.attachmentNotice)))
+        .child(h_flex().gap(8).items_center().child(textButton(t,'conversation-attach','Attach images',null,(_e,cx)=>{if(captured())this.attachImages(cx);},{enabled:ready&&!s?.terminal&&!this.busy})).child(div().flex_1())
           .child(button(t,'conversation-send-end','Send & End',(_e,cx)=>{if(captured())this.send(true,cx);},{enabled:ready,danger:true}))
           .child(button(t,'conversation-send','Send to Agent',(_e,cx)=>{if(captured())this.send(false,cx);},{enabled:ready&&!s?.terminal,primary:true}))));
   }

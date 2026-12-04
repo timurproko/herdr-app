@@ -5,7 +5,7 @@ Lavish never enables or installs Browser for you. The reviewed integration curre
 supports **lavish-axi 0.1.96**. An unrecognized editor remains a full editor rather
 than receiving native mutation controls.
 
-## First delivered slice
+## Delivered review and annotation controls
 
 Inside Herdr, `crew show page.html` already publishes a preview label without opening
 a system browser. With both plugins enabled, its exact loopback
@@ -22,6 +22,8 @@ Conversation column. Herdr's right sidebar temporarily shows **Conversation**:
 - Agent/person history, with Earlier/Later controls and More/Previous text for long messages, keeping each read and native render bounded.
 - A native message field (16,000 characters per draft) and the first 20 queued items, with an explicit full-editor notice for larger queues. The complete vendor queue, not only its displayed subset, is sent.
 - Agent presence, vendor failure/takeover notices, **Send to Agent** and **Send & End**.
+- **Annotate** immediately below the header, in Git's tab-row position. Its desired state and the page's Ctrl/Cmd+I shortcut stay synchronized. Click an element or select text in the streamed artifact; Lavish's inline card queues the original target context into Conversation. Queued notes can be removed explicitly.
+- **Attach images** uses a GUI-local OS chooser, never the selected agent machine or Feedback's global image state. Native readiness/error/removal/explicit-retry rows reflect the retained editor's controller. PNG/JPEG/WebP signatures, regular-file reads, advertised caps (at most four images and 10 MiB each), and ordered 20 KiB chunks are checked before vendor upload. Cancellation/stale context cannot send; temporary private chunks are removed after the action.
 - An uncertain operation preserves unconfirmed text separately. Read the resulting
   queue/history before deliberately restoring or resending it; Herdr never retries
   a send automatically.
@@ -67,11 +69,13 @@ client, iframe sandbox and safety overlays. It does not patch the installed Lavi
 package, strip security headers or create a second reviewer. An external review
 window can take over artifact tokens; drafts are not shared across windows.
 
-The native **Annotate switch**, **Attach images**, and **Conversation header menu**
-are later, still-open outcomes in PR 177. Inline vendor annotation cards/default
-mode and the page's Ctrl/Cmd+I shortcut can still operate through Browser, but no
-native switch or image picker is claimed in this first slice. Use the full editor
-for advanced Layout issues/Revisions/whiteboard drawers and image attachment.
+The **Conversation header menu** remains the next open outcome in PR 177.
+The native image chooser uses Windows Forms, macOS's standard chooser, or Linux's
+`zenity` (single selection per opening on Linux; repeat to add more). Missing OS
+support reports a refusal; use the full editor instead. Windows native proof
+substitutes the chooser only, exercising actual validation/chunks/upload/send;
+physical chooser interaction and other-platform dialogs are not runtime-proven.
+Use the full editor for advanced Layout issues/Revisions/whiteboard drawers.
 Browser's general file-picker/download restrictions, pixel-stream accessibility,
 IME and latency limits still apply. No launch, frame-pipeline or Browser-menu
 changes are included.

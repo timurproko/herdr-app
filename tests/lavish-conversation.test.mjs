@@ -14,7 +14,7 @@ const records=Object.fromEntries(Object.keys(tokens).map(p=>[p,{pane:p,tab:p,key
 const api=await loadMod({mod:'custom-lavish',globals:{sessionStorage:storage},host:{theme:()=>({}),shared:key=>key==='custom.lavish.tabs'?records:0,setShared(){},layout:()=>({children:[{id:'panel',hidden:!shown},{id:'panel-body',active:'conversation'}]})},modules:{
  'gpui-kit':{View:class{},div:element},'gpui-base':{v_flex:element,h_flex:element,TextareaState:input,Textarea:{new:element}},
  'plugins.js':{pluginIsEnabled:()=>true},'sidebar-title.js':{sidebarTitle:element},'panel-state.js':{changePanel(){},panelTab:()=>({}),activePanelContext:()=>({pane:{mod:'custom-browser',pane}})},
- 'panel-kit.js':{panelMessage:element,headerTool:element},'ui.js':{U:{},field:element,button:(t,id,label,onClick)=>{buttons.set(id,onClick);return element();},textButton:element,headerTools:element,reveal:element},'connection.js':{ReviewConnection:Connection},
+ 'panel-kit.js':{panelMessage:element,headerTool:element},'ui.js':{U:{},field:element,button:(t,id,label,onClick)=>{buttons.set(id,onClick);return element();},textButton:element,headerTools:element,reveal:element,switchControl:element},'connection.js':{ReviewConnection:Connection},
 },entry:"export {default as Conversation} from './main.js';"});
 const cx={notify(){},spawn(fn){jobs.push(fn(cx));}},c=new api.Conversation();c.init(null,cx);
 const snapshot=(draft='',revision=1)=>({key:'0123456789abcdef',revision,chat:[],queued:[],total:0,offset:0,draft,ended:false,busy:false,terminal:false,presence:'waiting'});

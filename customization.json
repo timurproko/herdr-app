@@ -105,6 +105,8 @@
   },
   "files": {
     "lib/lavish/adapter.cjs": "src/services/lavish/adapter.cjs",
+    "lib/lavish/files.cjs": "src/services/lavish/files.cjs",
+    "lib/lavish/picker.cjs": "src/services/lavish/picker.cjs",
     "lib/previews/previews.cjs": "src/services/previews/previews.cjs",
     "mods/custom-workspace-status/space-color-state.js": "src/shared/space-color-state.js",
     "mods/custom-pane/space-color-state.js": "src/shared/space-color-state.js",

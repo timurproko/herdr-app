@@ -112,6 +112,12 @@ export function headerTools(element = div()) {
 // A header title that opens a menu: the right panel's (Files / Git switcher) and a
 // terminal pane's (its shell menu). `icon` is an asset path or a ready element (a
 // program icon); `shrink` lets a long label truncate inside a narrow header.
+export function switchControl(t,id,on,onClick,{enabled=true,label=id}={}) {
+  return div().id(id).w(36).h(20).rounded(10).relative().flex_none().role('button').tab_index(0)
+    .accessibility_label(`${label}: ${on?'on':'off'}`).disabled(!enabled).when(enabled,e=>e.cursor_pointer()).when(!enabled,e=>e.opacity(0.4))
+    .bg(on?t.accent:t.hover).on_click(onClick).on_key_down((event,cx)=>{if(enabled&&['enter','space',' '].includes(event.key)){cx.stop_propagation();onClick(event,cx);}})
+    .child(div().id(`${id}-thumb`).absolute().left(on?18:2).top(2).size(16).rounded(8).bg(on?t.accent_foreground:t.muted).transition('left',{duration:140,easing:'ease-out'}));
+}
 export function panelTitle(t, { id, icon, label, labelId = null, labelColor = t.foreground, medium = true, shrink = false, menuLabel = 'Switch panel', iconFirst = true, nativeMenu = false }, onOpen) {
   return insetActionChrome(t, div().id(id), Boolean(onOpen)).px(8).gap(U.gap).flex().items_center()
     .when(!shrink, el => el.flex_none()).when(shrink, el => el.min_w(0).flex_shrink(1))

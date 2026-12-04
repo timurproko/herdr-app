@@ -11,9 +11,9 @@
 
 ## 2. Native Annotate and Attach images share the retained Lavish review queue
 
-- [ ] 2.1 Place the native Annotate switch in the Git-tab-row position and synchronize desired mode/hotkey changes through the guarded vendor adapter; verify element-click and selected-text annotation cards queue into Conversation and reach real disposable CLI poll with original target context.
-- [ ] 2.2 Implement explicit GUI-local image selection, bounded chunk transfer and native readiness/removal/error chips using the retained chrome's attachment API; pass supported-MIME, signature/count/size, cancellation, stale-session and failed-upload tests without modifying general Browser file/download policy or Feedback global state.
-- [ ] 2.3 Preserve queued note identities, draft/terminal reservations and artifact-load tokens through reload and send; pass targeted queue/attachment races, update docs with pixel/IME/whiteboard-drawer limits, and capture coordinated disposable native annotate/upload evidence with owned-process cleanup receipts.
+- [x] 2.1 Place the native Annotate switch in the Git-tab-row position and synchronize desired mode/hotkey changes through the guarded vendor adapter; verify element-click and selected-text annotation cards queue into Conversation and reach real disposable CLI poll with original target context.
+- [x] 2.2 Implement explicit GUI-local image selection, bounded chunk transfer and native readiness/removal/error chips using the retained chrome's attachment API; pass supported-MIME, signature/count/size, cancellation, stale-session and failed-upload tests without modifying general Browser file/download policy or Feedback global state.
+- [x] 2.3 Preserve queued note identities, draft/terminal reservations and artifact-load tokens through reload and send; pass targeted queue/attachment races, update docs with pixel/IME/whiteboard-drawer limits, and capture coordinated disposable native annotate/upload evidence with owned-process cleanup receipts.
 
 ## 3. Conversation exposes the standard Lavish session menu with guarded export and explicit publishing
 

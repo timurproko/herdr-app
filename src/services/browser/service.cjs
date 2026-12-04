@@ -173,7 +173,7 @@ class BrowserService {
   async reviewOperation(socket,op,args){
     const tab=socket.review,adapter=tab?.review;
     if(!adapter?.current()||tab.socket?.readyState!==1||tab.reviewSocket!==socket||op!=='lavish'||args.token!==adapter.token)throw Error('Lavish review retired');
-    if(!['read','draft','send','sendEnd'].includes(args.action))throw Error('Unsupported Lavish action');
+    if(!['read','draft','send','sendEnd','annotation','uploadBegin','uploadChunk','uploadCommit','uploadAbort','attachmentRemove','attachmentRetry','queueRemove'].includes(args.action))throw Error('Unsupported Lavish action');
     return adapter.call(args.action,args.text??'',args.offset?? -1,args.pages??{});
   }
   async operation(socket, op, args) {

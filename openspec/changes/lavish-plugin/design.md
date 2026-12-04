@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for motivation and specs/lavish-review/spec.md for the observable contract. This is planning only: no runtime implementation or native trial has been performed for this change.
+See proposal.md for motivation and specs/lavish-review/spec.md for the observable contract. The first review slice and native Annotate/image controls are implemented. Disposable real-protocol and native evidence is recorded in the task report; the Conversation header menu is the remaining outcome.
 
 ### Inspected evidence
 
@@ -23,7 +23,7 @@ Reference images: the two provided screenshots show a full Lavish editor and the
 
 Existing Herdr hook: `src/features/workspace-status/main.js` reads `custom.preview.url/label/open`, resolves local/SSH transport in `openPreview`, then calls `cx.open_url` in **both cached and newly resolved paths**. Automatic `crew show` requests and status-link clicks reach this method; Reconnect calls it too. `preview-link.js` accepts loopback HTTP(S) and validates stamps. Crew already runs Lavish with `--no-open` inside Herdr and sets these labels. A direct `lavish-axi file.html` without `--no-open` launches externally in Lavish itself and cannot be intercepted here.
 
-Browser owns one GUI-local page per pane in `src/services/browser/service.cjs`, with authenticated bounded operations, separate read/input/ACK handling, private CDP pipe, hidden-pane leases and ordinary file-picker/download restrictions. Its current protocol is 2. Integration changes require compatible negotiation, not adoption of an unknown old companion.
+Browser owns one GUI-local page per pane in `src/services/browser/service.cjs`, with authenticated bounded operations, separate read/input/ACK handling, private CDP pipe, hidden-pane leases and ordinary file-picker/download restrictions. The integration negotiates protocol 3; pre-integration companions used protocol 2. Integration changes require compatible negotiation, not adoption of an unknown old companion.
 
 ## Goals / Non-Goals
 
