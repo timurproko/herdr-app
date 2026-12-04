@@ -27,5 +27,9 @@ try{
  release=null;tab.frames.put=async p=>{await new Promise(r=>release=r);return original(p);};const before=tab.published;event(Buffer.from('held-old-document').toString('base64'),180,80);await until(()=>release);const old=tab.writing;
  await service.operation(socket,'navigate',{url:'https://example.test/'});release();await old;assert.equal(tab.published,before);tab.frames.put=original;
  assert.ok(cdp.calls.some(c=>c.method==='Page.screencastFrameAck'),'Dropped old epochs still acknowledge CDP');
- console.log('PASS autonomous motion, geometry-preserving JPEG80, quiet PNG settle, no static restart, capture-time/mode/viewport/navigation fences and independent ACK');
+ // Privacy retirement must retain its notification AND cancel autonomous settle.
+ service.endLoad(tab,tab.loading);const now=Date.now();tab.contentSamples=[now-80,now-40];service.observeContentMotion(tab);await until(()=>tab.contentMotion&&!tab.captureFlight);assert.ok(tab.contentTimer);
+ service.privacyStop=true;await service.stop();assert.equal(tab.contentTimer,null);assert.equal(tab.contentMotion,false);assert.equal(messages.findLast(m=>m.event==='retired')?.privacy,true,'Privacy clear must reach the view to discard retained imagery');
+ const stoppedStarts=cdp.calls.filter(c=>c.method==='Page.startScreencast').length;await sleep(300);assert.equal(cdp.calls.filter(c=>c.method==='Page.startScreencast').length,stoppedStarts,'Retired content motion cannot restart capture');
+ console.log('PASS autonomous motion, geometry-preserving JPEG80, quiet PNG settle, no static restart, capture-time/mode/viewport/navigation fences, independent ACK and privacy retirement cleanup');
 }finally{await service.stop();await fs.rm(root,{recursive:true,force:true});}

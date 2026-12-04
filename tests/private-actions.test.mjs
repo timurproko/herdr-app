@@ -24,6 +24,15 @@ try {
     assert.equal(JSON.parse((await reply)[0]).data.configured,true);await server.closed;assert.equal(calls,1);
     const replay=new WebSocket(`ws://127.0.0.1:${server.address.port}/`);await assert.rejects(once(replay,'open'));assert.equal(calls,1);
   } finally {await server.stop();}
+  assert.ok(server.address.expires<=Date.now()+60000,'Credential handoffs retain their original lifetime');
+  for(const payload of [{action:'save',token:secret},{action:'runtime.install',token:secret}]){
+   const bound=await serve({home:root,target:'trello',operation:'runtime.install',lifetime:330000,dispatch:()=>assert.fail('Long install handoff cannot carry credentials')});
+   try{assert.ok(bound.address.expires>Date.now()+300000);const socket=await connect(bound.address);socket.send(JSON.stringify({session:bound.address.session,payload}));await once(socket,'close');}finally{await bound.stop();}
+  }
+  const install=await serve({home:root,target:'trello',operation:'runtime.install',lifetime:330000,dispatch:async(_h,_t,p,_r,_d,options)=>{assert.deepEqual(p,{action:'runtime.install'});assert.ok(options.deadline-performance.now()>300000);return {version:1,ok:true,data:{runtime:'ready'}};}});
+  try{const socket=await connect(install.address),reply=once(socket,'message');socket.send(JSON.stringify({session:install.address.session,payload:{action:'runtime.install'}}));assert.equal(JSON.parse((await reply)[0]).data.runtime,'ready');await install.closed;}finally{await install.stop();}
+  let timedInstallKilled=false;const timedInstall=await serve({home:root,target:'trello',operation:'runtime.install',lifetime:80,dispatch:async(_h,_t,_p,register)=>{register({kill(){timedInstallKilled=true;}});return new Promise(()=>{});}});
+  try{const socket=await connect(timedInstall.address),reply=once(socket,'message');socket.send(JSON.stringify({session:timedInstall.address.session,payload:{action:'runtime.install'}}));assert.deepEqual(JSON.parse((await reply)[0]).error,{code:'RUNTIME_TIMEOUT',outcome:'unknown'});await timedInstall.closed;assert.equal(timedInstallKilled,true);}finally{await timedInstall.stop();}
   const timeout=await serve({home:root,target:'trello',lifetime:30,dispatch:async()=>{assert.fail('No abandoned dispatch');}});await timeout.closed;
   const abandoned=await serve({home:root,target:'trello',dispatch:async()=>{assert.fail('No cancelled dispatch');}});await abandoned.stop();
   await assert.rejects(serve({home:root,target:'../../arbitrary'}));

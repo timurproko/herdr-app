@@ -53,6 +53,10 @@ hand-built menu rows elsewhere in Agents or nested inside the group header.
 The contract test checks that the Files, Git and Usage panels import the kit and don't
 rebuild these parts. Add a part here when a second panel needs something a first one built.
 
+Footer fill belongs only to pointer hover or an open menu, never to retained keyboard
+focus. Closing a menu and moving the pointer away must clear the fill even when
+focus correctly returns to its trigger; this rule also applies to Usage.
+
 Git enrollment uses the same unfilled footer row as Usage, with the Spaces plus glyph
 and **Add this repo**. Only coordinator Git has a functional repository-choice chevron;
 ordinary Git has none. Setup/read feedback remains a separate raised notice card.
@@ -81,6 +85,18 @@ in this order, as declared:
 | `settings` (not `hidden`, not `place: 'requirements'`) | **Settings**: one row per field |
 
 `advancedSettings: true` starts Settings collapsed.
+
+A plugin may also declare `settingsActions: [{id, label, buttonLabel?, about?, available?(cx),
+snapshot?(cx), confirm?, run(cx, snapshot)}]`. These are operational buttons **inside
+Settings**, after the saved fields, not saved setting values or Requirements fixes.
+Use a short `buttonLabel` (for example Clear) when the full row label would not fit
+the kit's standard 80-unit action slot.
+They use the standard field row, action button, confirmation and shared busy guards.
+`confirm` is `{title, detail, label}`. An optional bounded snapshot is captured when
+the control is rendered and passed unchanged to the action, so a worker can refuse
+stale revision confirmations. Callbacks retire on view/machine/session changes;
+automatic checks never invoke an action. Completion rechecks the plugin. An action
+with no settings fields still gets a Settings disclosure.
 
 ## Settings fields
 
@@ -111,7 +127,9 @@ additional public preference explicitly after private acknowledgement. `state(cx
 what the plugin's last check saw, `{ shown, value, available?, statusLabel?, detail?, retry? }`, or null before the first check, and the row
 is drawn only while `shown`. Flipping the switch runs `set` like a requirement's fix and then
 re-checks the plugin, so the switch shows what is really set; a refusal is said on the row.
-`available: false` blocks editing, `statusLabel` uses the existing unmet badge and
+`live.confirm` may be `{title, detail, label}` or `(nextValue, snapshot) => spec`;
+it uses the same explicit confirmation before calling the setter, with no optimistic
+switch commit. Cancel/Escape does not call the setter. `available: false` blocks editing, `statusLabel` uses the existing unmet badge and
 `retry: true` adds the standard Retry action for an explicit same-value application.
 These are generic declaration capabilities, not plugin-specific render branches.
 
@@ -163,6 +181,12 @@ pending state; no check, reconnect or abandoned Task automatically replays a wri
 - `fix: { label, busyLabel?, statusLabel?, primary?, manual?, requiresEnabled?, confirm?, run(cx) }`:
   the row's button. `manual` fixes are left out of Install all; `confirm: { title, detail, label }`
   asks first.
+All shared requirement actions labelled **Install** keep that exact label while
+busy and disabled, including their settling recheck. Their status rail uses the
+same blue working bulb as **Checking**, labelled **Installing**. The common kit
+owns this feedback even for older Install declarations with `busyLabel`; plugins
+must not draw their own install spinner or label. Other action labels and transient
+form feedback (such as Saving) retain their declared behavior.
 A check may return `unavailable: {detail}` for a fixed, whole-setup connection
 refusal. The renderer shows that detail once in an always-visible Requirements
 block with Check and Unavailable, without a numeric fix count, dependent rows,
@@ -252,8 +276,11 @@ Plugin API `privateAction(target, payload, cx)` starts the installed allowlisted
 Node bridge and uses native WebSocket frames to hand the value to the worker's
 stdin. The reviewed host `exec` API has no stdin option: never invent one, encode
 secrets in argv, or substitute temporary input files. The bridge uses only
-127.0.0.1, a random single-use session, a 60-second hard lifetime and 256 KiB input;
-it rejects browser Origin requests and replays. Its vendored ws dependency and
+127.0.0.1, a random single-use session, a 60-second ordinary hard lifetime and 256 KiB input;
+only the exact public runtime.install action uses an operation-bound 330-second
+handoff, rejecting other actions and extra fields. Its worker allows 180 seconds
+plus 120 seconds of owned cleanup; credential actions keep their 55-second limit. The bridge
+rejects browser Origin requests and replays. Its vendored ws dependency and
 license are installed with the runtime. Only fixed owner workers are allowed;
 there is no arbitrary command facility. Native checking refuses private actions. The fixed Trello route prefers captured
 normal-user Core execution/stdin through the local bridge. Public preflight checks

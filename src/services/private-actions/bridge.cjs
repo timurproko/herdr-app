@@ -33,12 +33,14 @@ function worker(home, target, payload, register, destination = {machine: null}, 
     child.stdin.end(JSON.stringify(payload));
   });
 }
-async function serve({home, target, destination = {machine: null}, lifetime = 60000, dispatch = worker} = {}) {
+async function serve({home, target, destination = {machine: null}, operation = null, lifetime = 60000, dispatch = worker} = {}) {
   if (!Object.hasOwn(TARGETS, target)) throw Error('Unsupported private action');
   const session = crypto.randomBytes(32).toString('hex');
   const server = http.createServer((_req, res) => { res.writeHead(403); res.end(); });
   const ws = new WebSocketServer({noServer: true, perMessageDeflate: false, maxPayload: LIMIT});
-  const deadline = performance.now() + Math.min(lifetime, 60000);
+  if(operation!==null&&(operation!=='runtime.install'||target!=='trello'))throw Error('Unsupported private operation');
+  const maximum=operation==='runtime.install'?require('./trello-install.cjs').INSTALL_HANDOFF:60000;
+  const duration=Math.min(lifetime,maximum),deadline = performance.now() + duration;
   const sockets = new Set(); let consumed = false, stopped = false, child = null;
   let resolveClosed; const closed = new Promise(resolve => { resolveClosed = resolve; });
   const stop = () => {
@@ -49,7 +51,12 @@ async function serve({home, target, destination = {machine: null}, lifetime = 60
     ws.close(); server.close(() => resolveClosed()); server.closeAllConnections();
     return closed;
   };
-  const timer = setTimeout(stop, Math.min(Math.max(lifetime, 1), 60000));
+  const timer = setTimeout(() => {
+    const socket=operation==='runtime.install'&&consumed?[...sockets].find(s=>s.readyState===1):null;
+    if(!socket)return stop();
+    socket.send(JSON.stringify({version:1,ok:false,error:{code:'RUNTIME_TIMEOUT',outcome:'unknown'}}),()=>stop());
+    setTimeout(stop,500).unref();
+  }, Math.max(duration,1));
   server.on('upgrade', (req, socket, head) => {
     if (stopped || consumed || sockets.size >= 4 || req.url !== '/' || req.headers.origin || req.headers['sec-websocket-protocol'] || !['127.0.0.1', '::ffff:127.0.0.1'].includes(socket.remoteAddress)) { socket.destroy(); return; }
     ws.handleUpgrade(req, socket, head, client => ws.emit('connection', client));
@@ -64,6 +71,7 @@ async function serve({home, target, destination = {machine: null}, lifetime = 60
       try {
         if (binary || bytes.length > LIMIT || consumed || stopped) throw Error();
         request = JSON.parse(bytes.toString('utf8'));
+        if(operation==='runtime.install'&&(request.payload?.action!=='runtime.install'||Object.keys(request.payload).length!==1))throw Error();
         if (request.session !== session || !request.payload || typeof request.payload !== 'object' || Array.isArray(request.payload) || Object.keys(request).some(k => !['session', 'payload'].includes(k))) throw Error();
       } catch { socket.terminate(); return; }
       consumed = true; authenticated = true; clearTimeout(idle);
@@ -79,17 +87,18 @@ async function serve({home, target, destination = {machine: null}, lifetime = 60
   });
   try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); }); }
   catch { clearTimeout(timer); throw Error('Private action unavailable'); }
-  return {address: {port: server.address().port, session, expires: Date.now() + Math.min(lifetime, 60000)}, stop, closed};
+  return {address: {port: server.address().port, session, expires: Date.now() + duration}, stop, closed};
 }
 if (require.main === module) {
-  const [mode, home, target, route] = process.argv.slice(2);
+  const [mode, home, target, ...args] = process.argv.slice(2),install=args[0]==='--runtime-install',route=args[install?1:0];
+  const operation=install?'runtime.install':null,lifetime=install?require('./trello-install.cjs').INSTALL_HANDOFF:60000;
   let destination; try { destination = route === undefined ? {machine: null} : JSON.parse(route); } catch {}
-  if (!destination || destination.machine !== null && typeof destination.machine !== 'string') process.exit(2);
+  if (args.length>(install?2:1)||install&&args.length!==2||!destination || destination.machine !== null && typeof destination.machine !== 'string') process.exit(2);
   if (!Object.hasOwn(TARGETS, target) || !path.isAbsolute(home || '') || !['--start', '--serve'].includes(mode)) process.exitCode = 2;
   else if (mode === '--serve') {
-    serve({home, target, destination}).then(server => { process.send?.(server.address); process.disconnect?.(); }).catch(() => { process.exitCode = 1; process.disconnect?.(); });
+    serve({home, target, destination, operation, lifetime}).then(server => { process.send?.(server.address); process.disconnect?.(); }).catch(() => { process.exitCode = 1; process.disconnect?.(); });
   } else {
-    const child = fork(__filename, ['--serve', home, target, JSON.stringify(destination)], {detached: true, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc']});
+    const child = fork(__filename, ['--serve', home, target, ...(install?['--runtime-install']:[]), JSON.stringify(destination)], {detached: true, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc']});
     const timer = setTimeout(() => { child.kill(); process.exitCode = 1; }, 5000);
     child.once('error', () => { clearTimeout(timer); process.exitCode = 1; });
     child.once('message', address => { clearTimeout(timer); process.stdout.write(JSON.stringify(address) + '\n'); child.unref(); });

@@ -25,13 +25,21 @@ try{
  const announcement=path.join(outdated,'.customizations/trello-announcement.json');fs.writeFileSync(announcement,'owned cleanup required');assert.equal((await noteBoot(false,201,outdated)).error.code,'RUNTIME_OUTDATED');assert.equal(fs.readFileSync(announcement,'utf8'),'owned cleanup required');
  // Exercise the production bootstrap with only identity/Core/IO injected, never real SSH.
  const source=fs.readFileSync(new URL('../src/services/private-actions/trello-install.cjs',import.meta.url),'utf8');
- async function boot(kind,identity={core:{id:machine.id},generation:1}){
+ async function boot(kind,identity={core:{id:machine.id},generation:1},remaining){
   const input=new PassThrough(),out=new PassThrough();let text='',ready;
-  out.on('data',chunk=>{text+=chunk;for(const line of text.trim().split('\n')){try{const r=JSON.parse(line);if(r.phase==='ready'&&!ready){ready=r;input.write(JSON.stringify({version:1,kind,payload:{action:'status'}})+'\n');}}catch{}}});
+  out.on('data',chunk=>{text+=chunk;for(const line of text.trim().split('\n')){try{const r=JSON.parse(line);if(r.phase==='ready'&&!ready){ready=r;input.write(JSON.stringify({version:1,kind,...(remaining?{remaining}:{}),payload:{action:'status'}})+'\n');}}catch{}}});
   await bootstrap.main({version:1,machine,expected},source,{input,output:out,getHello:async()=>{if(identity==='unavailable')throw Object.assign(Error(),{code:'MACHINE_UNAVAILABLE'});return identity;},executionHome:()=>({home:noteHome,user:'fake-user',uid:1000,userHome:root}),checkWindows:()=>{}});
   return text.trim().split('\n').map(line=>JSON.parse(line));
  }
  for(const [exit,code] of [[31,'MACHINE_ELEVATED'],[32,'MACHINE_IDENTITY'],[33,'MACHINE_IDENTITY']])assert.throws(()=>bootstrap.windowsUser('test',{env:{SystemRoot:'C:/Windows',LOCALAPPDATA:'C:/fake'},execute(){throw Object.assign(Error('hostile'),{status:exit});}}),{code});
  const frames=await boot('probe');assert.equal(frames[0].phase,'ready');assert.equal(frames.at(-1).result.data.runtime,'ready');assert.equal((await boot('probe',{core:{id:'wrong-core'},generation:1}))[0].result.error.code,'MACHINE_CHANGED');assert.equal((await boot('probe','unavailable'))[0].result.error.code,'MACHINE_UNAVAILABLE');
+ assert.equal((await boot('owner',undefined,180000)).at(-1).result.error.code,'STALE','SSH credentials cannot receive install time');
+ assert.equal((await boot('install',undefined,180000)).at(-1).result.error.code,'RUNTIME_INVALID','Long install admission never invokes a private owner payload');
+ {
+  const input=new PassThrough(),out=new PassThrough();let text='',sent=false;
+  out.on('data',chunk=>{text+=chunk;if(!sent&&text.includes('"phase":"ready"')){sent=true;input.write(JSON.stringify({version:1,kind:'install',remaining:180000,payload:p,installer:'throw Error("UNTRUSTED_SOURCE_SENTINEL")'})+'\n');}});
+  await bootstrap.main({version:1,machine,expected,installerHash:installer.hash(Buffer.from(source))},installer.probeSource(),{input,output:out,getHello:async()=>({core:{id:machine.id},generation:1}),executionHome:()=>({home:noteHome,user:'fake-user',uid:1000,userHome:root}),checkWindows:()=>{}});
+  assert.equal(JSON.parse(text.trim().split('\n').at(-1)).result.error.code,'RUNTIME_INVALID');assert.ok(!text.includes('UNTRUSTED_SOURCE_SENTINEL'));
+ }
  console.log('PASS: real bootstrap/owner discovery, stale generations, disabled-outdated cleanup rules, READY/probe and pre-secret identity/elevation refusal');
 }finally{fs.rmSync(root,{recursive:true,force:true});}

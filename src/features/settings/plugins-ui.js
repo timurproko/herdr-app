@@ -5,7 +5,7 @@
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
 import { U, slot, description, button, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
-import { KIT, descriptionHint, badge, statusText, workingStatus, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
+import { KIT, descriptionHint, badge, statusText, workingStatus, requirementFeedback, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
   disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
@@ -457,7 +457,7 @@ export function reloadPlugins(view, cx, only = null, checkingTarget = null, {rea
         for(const pre of selected)delete view.pluginSettling?.[`${plugin.id}:${pre.id}`];
         for(const item of items)if(item.updates)recordPluginUpdate(machine,plugin,item);
         if (group === 'requirements') for (const key of Object.keys(view.pluginSettling ?? {}))
-          if (key.startsWith(`${plugin.id}:live-`)) delete view.pluginSettling[key];
+          if (key.startsWith(`${plugin.id}:live-`) || key.startsWith(`${plugin.id}:settings-`)) delete view.pluginSettling[key];
         for (const item of items) prepareRowChoices(view, cx, plugin, item);
         const current=view.pluginChecks[plugin.id],byId=new Map([...current.items,...items].map(item=>[item.id,item]));
         const groups={...current.groups,[group]:{...round,loading:false,checked:true}};
@@ -507,6 +507,7 @@ function runFixes(view, cx, plugin, items, confirmed = false) {
       for (const item of items) delete view.pluginSettling?.[`${plugin.id}:${item.id}`];
       if (!view.pluginClosed) cx.notify(); return;
     }
+    if(!plugin.prerequisites?.length)for(const item of items)if(item.id.startsWith('settings-')||item.id.startsWith('live-'))delete view.pluginSettling?.[`${plugin.id}:${item.id}`];
     for(const def of plugin.settings??[])if(def.type==='text'){
       const input=view.pluginInputs[`${plugin.id}-${def.key}`];if(input&&!input.focused)input.state.set_value(pluginSetting(plugin,def.key));
     }
@@ -540,6 +541,8 @@ function selectionDropdown(view, t, plugin, item, { loading = false, only = null
 }
 
 function requirements(view, t, plugin) {
+  const machine=view.settingsMachine??null,session=view.pluginSessions?.[plugin.id];
+  const current=()=>!view.pluginClosed&&(view.settingsMachine??null)===machine&&view.pluginSessions?.[plugin.id]===session;
   const check = view.pluginChecks[plugin.id],checking=groupState(check,'requirements');
   const unavailable = setupUnavailable(view,plugin), checkBusy = unavailable ? Boolean(check?.loading) : Boolean(checking.loading);
   const items = (check?.items ?? plugin.prerequisites.map(p => ({ ...p, status: null }))).filter(item=>!item.section);
@@ -562,7 +565,7 @@ function requirements(view, t, plugin) {
       .child(statusRail(badge(t,'error','Unavailable'),recheck)))
     .child(description(t,unavailable.detail));
   const installAll = fixable.length > 1
-    ? actionButton(t, `st-plugin-${plugin.id}-fix-all`, 'Install all', (_e, cx) => runFixes(view, cx, plugin, fixable), { enabled: !view.pluginFixing })
+    ? actionButton(t, `st-plugin-${plugin.id}-fix-all`, 'Install all', (_e, cx) => {if(current())runFixes(view, cx, plugin, fixable);}, { enabled: !view.pluginFixing })
     : null;
   // A machine setting placed here (`place: 'requirements'`) heads the list: it names where
   // everything below is checked and installed (the Settings header's machine, which changes
@@ -582,9 +585,10 @@ function requirements(view, t, plugin) {
     .children(items.map(item => {
       // A row whose action ended stays busy until its re-check answers (pluginSettling).
       const key = `${plugin.id}:${item.id}`, fixing = view.pluginFixing === key || view.pluginSettling?.[key] === true;
+      const feedback = requirementFeedback(item.fix, fixing);
       const fix = item.fix && item.status && item.status !== 'ready'
-        ? actionButton(t, `st-plugin-fix-${plugin.id}-${item.id}`, fixing ? (item.fix.busyLabel ?? `${item.fix.label}…`) : item.fix.label,
-          (_e, cx) => runFixes(view, cx, plugin, [item]), { enabled: !view.pluginFixing&&!fixing&&(!item.fix.requiresEnabled||pluginEnabled(plugin)), primary: item.fix.primary ?? !item.fix.manual }) : null;
+        ? actionButton(t, `st-plugin-fix-${plugin.id}-${item.id}`, feedback.label,
+          (_e, cx) => {if(current())runFixes(view, cx, plugin, [item]);}, { enabled: !view.pluginFixing&&!fixing&&(!item.fix.requiresEnabled||pluginEnabled(plugin)), primary: item.fix.primary ?? !item.fix.manual }) : null;
       const detail = statusText(view.pluginFixError[key] ?? item.detail ?? item.about);
       const row = h_flex().id(`st-plugin-req-${plugin.id}-${item.id}`).w_full().gap(10).items_center()
         // Name and detail wrap inside their own column, clear of the status and button columns.
@@ -596,9 +600,9 @@ function requirements(view, t, plugin) {
         .when(Boolean(item.selection?.options?.length), el => el.child(div().flex_none().child(selectionDropdown(view, t, plugin, item))))
         // The row's button, then its status at the far right. The button column keeps
         // its width when a row has none, so buttons and badges each line up.
-        // While a row's own action runs, its spinner carries the action's word ("Updating")
-        // when the plugin names one; a re-check keeps the bare spinner.
-        .child(statusRail(fixing||(checking.loading&&checking.target===item.id&&!item.status)?workingStatus(t,fixing&&typeof item.fix?.statusLabel==='string'?item.fix.statusLabel:null):item.status ? badge(t, item.status, item.statusLabel ?? undefined).w_full().justify_center() : null,
+        // Install always names its activity; other fixes retain their declared
+        // status word. Cold row checks keep the existing bare spinner.
+        .child(statusRail(fixing||(checking.loading&&checking.target===item.id&&!item.status)?workingStatus(t,fixing ? feedback.status : null):item.status ? badge(t, item.status, item.statusLabel ?? undefined).w_full().justify_center() : null,
           div().flex_none().w(KIT.action).flex().justify_end().when(Boolean(fix), el => el.child(fix)),`st-plugin-${plugin.id}-${item.id}-status-rail`));
       const saved = item.saved?.row?.(item), savedContext = viewContext(view,plugin);
       const replace = Boolean(saved) && pluginEnabled(plugin) && item.saved.replace === true;
@@ -963,14 +967,14 @@ const shownSettings = (view, plugin) => (plugin.settings ?? []).filter(d => !d.h
 function settingField(view, t, plugin, def) {
   const value = pluginSetting(plugin, def.key), id = `st-plugin-${plugin.id}-${def.key}`;
   if (def.live && ['toggle', 'choice'].includes(def.type)) {
-    const state = liveState(view, plugin, def), machine = view.settingsMachine ?? null;
-    const current = () => !view.pluginClosed && pluginEnabled(plugin) && state?.available !== false && (view.settingsMachine ?? null) === machine;
+    const state = liveState(view, plugin, def), machine = view.settingsMachine ?? null, session=view.pluginSessions?.[plugin.id];
+    const current = () => !view.pluginClosed && pluginEnabled(plugin) && !view.pluginSettling?.[`${plugin.id}:live-${def.key}`] && state?.available !== false && (view.settingsMachine ?? null) === machine && view.pluginSessions?.[plugin.id]===session;
     const apply = (next, cx) => {
       if (!current()) return;
-      runFixes(view, cx, plugin, [{ id: `live-${def.key}`, fix: { requiresEnabled: true, run: context => def.live.set(context, next, state) } }]);
+      runFixes(view, cx, plugin, [{ id: `live-${def.key}`, fix: { requiresEnabled: true, confirm: typeof def.live.confirm==='function'?def.live.confirm(next,state):def.live.confirm, run: context => def.live.set(context, next, state) } }]);
     };
     const refused = view.pluginFixError[`${plugin.id}:live-${def.key}`];
-    const widget = def.type === 'toggle' ? view.toggle(t, id, state?.value === true, (_e, cx) => apply(!state?.value, cx))
+    const widget = def.type === 'toggle' ? view.toggle(t, id, state?.value === true, (_e, cx) => apply(!state?.value, cx)).disabled(!current()||Boolean(view.pluginFixing))
       : choice(t, id, def.options, state?.value, apply, current() && !view.pluginFixing);
     return fieldRow(t, { label: def.label, about: refused ?? state?.detail ?? def.about,
       widget: h_flex().gap(8).items_center().child(widget)
@@ -1022,10 +1026,20 @@ function settingField(view, t, plugin, def) {
     : choice(t, id, def.options, value, (v, cx) => { setPluginSetting(plugin, def.key, v); cx.notify(); });
   return fieldRow(t, { label: def.label, about: def.about, widget });
 }
+function settingsAction(view,t,plugin,action) {
+  const context=viewContext(view,plugin),snapshot=action.snapshot?.(context),key=`settings-${action.id}`,machine=view.settingsMachine??null,session=view.pluginSessions?.[plugin.id];
+  const available=()=>!view.pluginClosed&&(view.settingsMachine??null)===machine&&view.pluginSessions?.[plugin.id]===session&&pluginEnabled(plugin)&&!view.pluginFixing&&!view.pluginSettling?.[`${plugin.id}:${key}`]&&action.available?.(viewContext(view,plugin))!==false;
+  const error=view.pluginFixError[`${plugin.id}:${key}`];
+  return fieldRow(t,{label:action.label,about:error??action.about,widget:actionButton(t,`st-plugin-${plugin.id}-${action.id}`,action.buttonLabel??action.label,(_e,cx)=>{
+    if(!available())return;
+    runFixes(view,cx,plugin,[{id:key,fix:{label:action.label,requiresEnabled:true,confirm:action.confirm,run:context=>action.run(context,snapshot)}}]);
+  },{enabled:available()})});
+}
 function settingsBlock(view, t, plugin) {
   // Settings has no header summary: its switches end at the card edge, under the plugin's own switch.
   return disclosure(view, t, `${plugin.id}-settings`, 'Settings', { endColumn: false }, () => v_flex().w_full().gap(10)
-    .children(shownSettings(view, plugin).map(def => settingField(view, t, plugin, def))));
+    .children(shownSettings(view, plugin).map(def => settingField(view, t, plugin, def)))
+    .children((plugin.settingsActions??[]).map(action=>settingsAction(view,t,plugin,action))));
 }
 
 // --- Plugin pages ----------------------------------------------------------------------
@@ -1147,7 +1161,7 @@ function card(view, t, plugin) {
           .on_click((_e,cx)=>cx.open_url(link.url)))))
     .when(Boolean(plugin.prerequisites?.some(item=>!item.section)), el => el.child(requirements(view, t, plugin)))
     .when(on,el=>el.children(prerequisiteSections(view,t,plugin)))
-    .when(on && !setupUnavailable(view,plugin) && shownSettings(view, plugin).length > 0, el => el.child(settingsBlock(view, t, plugin)));
+    .when(on && !setupUnavailable(view,plugin) && (shownSettings(view, plugin).length > 0 || plugin.settingsActions?.length > 0), el => el.child(settingsBlock(view, t, plugin)));
 }
 
 // Cards are reordered the way Usage's are (reorder.js `card`): press a card and drag it.

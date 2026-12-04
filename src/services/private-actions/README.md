@@ -3,8 +3,10 @@
 An explicit Settings action starts one loopback-only, single-use WebSocket bridge.
 Its payload stays in memory and reaches the fixed owner worker through stdin.
 There is no permanent service, temporary secret file, argv/environment payload or
-shared-state rendezvous. Sessions expire within 60 seconds, reject browser Origin
-requests, disable compression and cap input at 256 KiB. Closing an authenticated
+shared-state rendezvous. Ordinary sessions expire within 60 seconds. Only the
+operation-bound public `runtime.install` handoff may last 330 seconds; it rejects
+other actions and extra payload fields, so no credential operation gains time.
+Sessions reject browser Origin requests, disable compression and cap input at 256 KiB. Closing an authenticated
 socket terminates the bridge and any still-running worker; a possibly completed
 setup must be reconciled from destination status, never replayed automatically.
 
@@ -28,7 +30,24 @@ Temporary/custom-via/unverifiable/elevated identities refuse rather than falling
 back to local setup. Only a fixed owner worker or public Trello-only runtime
 installer is reachable, never a caller-supplied command/path/script. Runtime
 installation reuses the owned launcher module, refuses conflicts, preserves
-private files and keeps a public rollback snapshot. Tests inject SSH/identities.
+private files and keeps a public rollback snapshot. Its soft execution bound is
+180 seconds plus 120 seconds of cleanup; Core/SSH transport allows 310 seconds
+and its local handoff 330 seconds. Probe/credential workers remain at 55 seconds.
+A real uncached direct fresh install measured 57.011 seconds; the final disposable
+native selected-Core worker took 117.145 seconds with real output ACLs (including
+a fixture-only 2.5-second observation delay). The 180-second soft bound leaves
+62.855 seconds of headroom over the slower observed path, about 54 percent.
+These are bounded allowances, not a hard real-time performance promise.
+
+A protected pending record binds the rollback journal/digest, execution PID and
+exact bin-lock identity to the home/bin before runtime writes. Normal timeout
+rolls back under cleanup headroom. A later explicit Install may recover a dead
+writer's transaction only while output hashes and lock identity still match;
+live/unprovable writers, changed locks, unsafe ACLs and later edits refuse.
+Status never replays a transaction or reports a pending installation Ready.
+Compatibility SSH sends its compact fixed probe first, then the hash-bound exact
+installer source over stdin after READY, within the unchanged 256 KiB limit.
+No UI-supplied script or arbitrary command is accepted. Tests inject SSH/identities.
 
 `vendor/ws/` is the unmodified npm `ws@8.23.0` package (MIT):
 
