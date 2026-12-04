@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {realUi} from './support/panel-kit.mjs';
 function element(){const node={attrs:{},kids:[]};let p;p=new Proxy(node,{get:(o,k)=>k in o?o[k]:k==='then'?undefined:k==='when'?(yes,fn)=>yes?fn(p):p:k==='child'?v=>{node.kids.push(v);return p;}:k==='children'?v=>{node.kids.push(...v);return p;}:(...v)=>{node.attrs[k]=v;return p;}});return p;}
 const find=(node,id)=>Array.isArray(node)?node.map(n=>find(n,id)).find(Boolean):node?.attrs?.id?.[0]===id?node:node?.kids?.map(n=>find(n,id)).find(Boolean);
 const requests=[],runs=[],landings=[];let machine=null,options={},world=[],showStartPage=false;
 const drag={active:false,guard:fn=>fn,control:e=>e};
-const defaults={iconActionChrome:realUi(element).iconActionChrome,View:class{},div:element,svg:element,image:element,h_flex:element,v_flex:element,
+const defaults={View:class{},div:element,svg:element,image:element,h_flex:element,v_flex:element,
  U:{row:28,rowGap:2,control:28,insetControl:24,smallIcon:14,icon:16},INLINE_RENAME:{actionGap:2},
  theme:()=>({}),liveTheme:()=>({}),shared:()=>undefined,setShared(){},settings:()=>({zoom:1}),spaces:()=>world,panes:()=>[],
  machines:()=>[{name:null,layout:'ready'},{name:'pc2',layout:'ready'}],keys:()=>[],props:()=>options,

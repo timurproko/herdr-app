@@ -33,13 +33,13 @@ function find(node, id) {
 }
 function state(node, busy, spinning = busy) {
   assert.equal(node.attrs.size[0],24,'Files and Git refresh keep a 24px click target');
-  assert.equal(node.kids.at(-1).attrs.size[0],12,'Files and Git refresh use the same 12px glyph, idle or spinning');
+  assert.equal(node.kids[0].attrs.size[0],12,'Files and Git refresh use the same 12px glyph, idle or spinning');
   assert.equal(node.attrs.tooltip, undefined, 'Refresh has no hover tooltip');
   assert.ok(node.attrs.accessibility_label[0], 'Refresh retains its accessibility label');
   const disabled=busy;
   assert.equal(node.attrs.disabled[0], disabled);
   assert.equal(node.attrs.opacity?.[0], disabled ? 0.4 : node.attrs.id[0]==='git-refresh'?1:undefined);
-  assert.equal(node.kids.at(-1).attrs.spin?.[0], spinning ? 900 : undefined,'Manual feedback shares native rotation; background Git stays static');
+  assert.equal(node.kids[0].attrs.spin?.[0], spinning ? 900 : undefined,'Manual feedback shares native rotation; background Git stays static');
   assert.equal(Boolean(node.attrs.cursor_pointer), !disabled);
   assert.equal(Boolean(node.attrs.hover), !disabled);
 }
@@ -250,7 +250,7 @@ for (const hovered of [true,false]) {
   for (const id of ['git-pin','git-refresh','git-close']) {
     const tool = find(group,id);
     assert.equal(tool.attrs.size[0],24,'All header tools have identical targets');
-    assert.equal(tool.kids.at(-1).attrs.size[0],id === 'git-refresh' ? 12 : 14,'Refresh matches Files; Pin and Close retain their glyph sizes');
+    assert.equal(tool.kids[0].attrs.size[0],id === 'git-refresh' ? 12 : 14,'Refresh matches Files; Pin and Close retain their glyph sizes');
     assert.equal(tool.attrs.opacity[0],hovered?1:0,'All header glyphs share hover reveal');
     assert.equal(tool.attrs.disabled[0],id==='git-refresh'?false:!hovered,'Refresh retains an independent keyboard target');
   }

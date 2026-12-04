@@ -20,7 +20,7 @@ const crew=r.pluginById('crew'),other=r.pluginById('files');
 crew.workspaceLinks=()=>links;other.spaceTags=()=>[{label:'Other',tooltip:'Other role'}];r.setPluginEnabled(other,true);
 const panel=new Main();Object.assign(panel,{shown:new Set(),born:{},git:{},folded:new Set(),machines:[],reconnecting:{},rebuilt:()=>false});
 let notifications=0;const cx={stop_propagation(){},notify(){notifications++;}};
-const menu=(owner=panel)=>{let tree=owner.optionsButton(t);if(!owner.iconOptions){nodes(tree).find(node=>node.attrs.on_open_change).attrs.on_open_change[0](true,cx);tree=owner.optionsButton(t);}return tree;};
+const menu=(owner=panel)=>{let tree=owner.optionsButton(t);if(!owner.iconOptions){tree.attrs.on_open_change[0](true,cx);tree=owner.optionsButton(t);}return tree;};
 const option=()=>find(menu(),'spaces-options-crew-label');
 const tag=(tree,id)=>nodes(tree).find(n=>n.attrs.id?.[0]?.startsWith(`space-tag-${id}-crew-`));
 const row=(space,attached)=>panel.row({w:space,i:all.indexOf(space),...(attached?{block:all.map(s=>s.id),binding:'fixture',linked:space!==all[0]}:{})},t);

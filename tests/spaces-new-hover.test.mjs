@@ -76,19 +76,14 @@ function check(compact, main = source) {
   for (const id of ids) {
     const row = find(tree, id);
     assert.ok(row, `${id} is rendered by the actual Custom sidebar`);
-    assert.equal(row.kids.find(node=>node.attrs.asset).attrs.asset[0], 'mods/custom-workspace-chrome/plus.svg');
+    assert.equal(row.kids[0].attrs.asset[0], 'mods/custom-workspace-chrome/plus.svg');
     assert.equal(row.kids.includes('New space'), !compact);
     // These plain div controls have no tracked keyboard focus or focus/pressed
     // foreground overrides. Pressing while hovered must retain the same colour.
     assert.equal(row.attrs.track_focus, undefined);
     for (const states of [[], ['hover'], ['focus'], ['active'], ['hover', 'focus'], ['hover', 'active']]) {
       assertMuted(row, states);
-      if(compact){
-        const paint=find(row,`${id}-hover`);
-        assert.equal(style(row,states).bg,undefined,'Compact action target stays transparent');
-        assert.equal(paint.attrs.size[0],24,'Compact paint follows the shared reduced square');
-        assert.equal(style(paint,states).bg,states.includes('hover')?`${theme.foreground}0a`:'#00000000','Only the shared compact square lights up; focus/press alone adds no fill');
-      }else assert.equal(style(row, states).bg, style(ordinary, states).bg, 'Labeled New space keeps ordinary inactive-row background treatment');
+      assert.equal(style(row, states).bg, style(ordinary, states).bg, 'New space uses ordinary inactive-row background treatment');
     }
     if (!compact) {
       const title = find(ordinary, 'space-content-ordinary').kids[1];
@@ -116,12 +111,12 @@ check(false);
 check(true);
 // The existing per-machine creation row keeps its dim foreground in both modes.
 assert.throws(() => check(false, source.replace(
-  '.text_size(12).text_color(t.dim), {hover: collapsed ? null : s => s.bg(t.hover),',
-  '.text_size(12).text_color(t.dim), {hover: collapsed ? null : s => s.bg(t.hover).text_color(t.foreground),'
+  '.text_size(12).text_color(t.dim), {hover: s => s.bg(t.hover),',
+  '.text_size(12).text_color(t.dim), {hover: s => s.bg(t.hover).text_color(t.foreground),'
 )), /resting dim token/);
 assert.throws(() => check(true, source.replace(
-  '.hover(s => s.text_color(t.dim))',
-  '.hover(s => s.text_color(t.foreground))'
+  '.text_size(12).text_color(t.dim), {hover: s => s.bg(t.hover),',
+  '.text_size(12).text_color(t.dim), {hover: s => s.bg(t.hover).text_color(t.foreground),'
 )), /resting dim token/);
 // Machine-bound controls persist through the states that formerly hid them.
 for(const populated of [false,true])for(const folded of [false,true])for(const loading of [false,true])for(const state of ['local-only','connected','disconnected','rebuilt']) {
@@ -137,7 +132,7 @@ for(const populated of [false,true])for(const folded of [false,true])for(const l
   if(plus) {
    const at=list.kids.indexOf(head);assert.equal(list.kids[at+1],plus,'One plus sits immediately below its own machine icon');
    assert.equal(list.kids.filter(n=>n.attrs.id?.[0]===`machine-new-${key}`).length,1,'Empty machines never duplicate the plus');
-   assert.equal(plus.attrs.w[0],28);assert.equal(plus.attrs.h[0],28);assert.equal(plus.kids.find(node=>node.attrs.asset).attrs.size[0],12);
+   assert.equal(plus.attrs.w[0],28);assert.equal(plus.attrs.h[0],28);assert.equal(plus.kids[0].attrs.size[0],12);
    assert.equal(plus.attrs.tooltip[0],`New space on ${machine??'this computer'}`);
    plus.attrs.on_click[0]();assert.deepEqual(JSON.parse(JSON.stringify(fixtureState.calls.at(-1))),['request-space-start',{machine:machine??''}]);
   }

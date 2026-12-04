@@ -8,7 +8,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, iconActionChrome, headerPaintContainer, menuFootprint, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
+import { U, TRAILING, menuFootprint, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
 import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
@@ -994,7 +994,7 @@ export default class Changes extends View {
 
   refreshTool(t,options) {
     const dim=!options.enabled || options.busy || refreshFeedbackActive(this,options.id,options.scope);
-    return reveal(refreshButton(t,{...options,edge:'panel',pointerEnabled:Boolean(this.headerHovered)}),this.headerHovered)
+    return reveal(refreshButton(t,{...options,pointerEnabled:Boolean(this.headerHovered)}),this.headerHovered)
       .when(Boolean(this.headerHovered&&dim),el=>el.opacity(0.4))
       .focus(s=>s.opacity(dim?0.4:1));
   }
@@ -1009,15 +1009,7 @@ export default class Changes extends View {
   }
   disclosureCold(frame) {return this.context?.startsWith('tasks:')?this.aggregateCold():this.pullFeedback([],frame).cold;}
 
-  viewsBar(t,f=this.agentPresentation) {
-    const bar=h_flex().id('git-views').h(GIT_VIEWS_HEIGHT).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
-      .child(this.segment(t,'git-view-open','Open',this.view==='open',cx=>this.setView('open',cx)))
-      .child(this.segment(t,'git-view-closed','Closed',this.view==='closed',cx=>this.setView('closed',cx)))
-      .child(div().flex_1());
-    return bar.child(this.disclosureButton(t,f,headerPaintContainer(bar,{panel:true,height:GIT_VIEWS_HEIGHT})));
-  }
-
-  disclosureButton(t,f,paintContainer) {
+  disclosureButton(t,f) {
     const key=this.optionsKey(f);
     const collapsed=Boolean(this.foldedRepositories?.collapsed);
     const available=!this.disclosureCold(f);
@@ -1038,9 +1030,9 @@ export default class Changes extends View {
         {id:'all',label:'All scopes',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
       ]:[])];
     return div().id('git-options-slot').size(U.control).flex_none().mr(trailingInset(U.control)-trailingInset())
-      .child(panelKit.optionsPopover(t,{panel:true,id:'git-options',triggerId:'git-disclosure',label:'Git options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,
+      .child(panelKit.optionsPopover(t,{id:'git-options',triggerId:'git-disclosure',label:'Git options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,
         state:this,property:'gitOptions',key,currentKey:()=>this.optionsKey(),canOpen:()=>this.shown(),
-        capture:()=>({collapsed:!collapsed}),rows,onChoose:choose,zoom:settingsOf(f).zoom,paintContainer}));
+        capture:()=>({collapsed:!collapsed}),rows,onChoose:choose,zoom:settingsOf(f).zoom}));
   }
 
   pullIcon(t, pr) {
@@ -1212,11 +1204,10 @@ export default class Changes extends View {
     if(pr.key) {
       const target=this.aggregate?.target(pr,this.agentPresentation),scope=this.aggregate?.context?.scope;
       const name=target?this.agentLinks?.displayName?.(target.terminal,this.agentPresentation):null;
-      return target ? iconActionChrome(t, div().id(`${interactive ? '' : 'swap-'}pr-agent-${pr.key}`).absolute().left(0).top((20-U.insetControl)/2)
-        .size(U.insetControl).flex_none().flex().items_center().justify_center().text_color(t.foreground),
-        {id:`${interactive ? '' : 'swap-'}pr-agent-${pr.key}`,target:U.insetControl,enabled:interactive,absolute:true})
+      return target ? div().id(`${interactive ? '' : 'swap-'}pr-agent-${pr.key}`).absolute().left(0).top((20-U.insetControl)/2)
+        .size(U.insetControl).flex_none().flex().items_center().justify_center().rounded(U.insetRadius).text_color(t.foreground)
         .when(interactive, el=>el.cursor_pointer().role('button').accessibility_label(`Open related agent for ${pr.repo} #${pr.number}`)
-          .on_mouse_down('left',(event,cx)=>{
+          .hover(s=>s.bg(subtleActionFill(t))).on_mouse_down('left',(event,cx)=>{
             cx.stop_propagation();this.agentPress={number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()};
           })
           .on_click((_e,cx)=>{
@@ -1232,10 +1223,11 @@ export default class Changes extends View {
     // A separate foreground robot, like the Agents sidebar. Its usual 24px
     // target fits around the title line without changing the PR icon or height.
     return div().w(U.insetControl).h(20).flex_none().relative()
-      .child(iconActionChrome(t, div().id(`${interactive ? '' : 'swap-'}pr-agent-${pr.number}`).absolute().left(0).top((20 - U.insetControl) / 2)
-        .size(U.insetControl).flex().items_center().justify_center().text_color(t.foreground),
-        {id:`${interactive ? '' : 'swap-'}pr-agent-${pr.number}`,target:U.insetControl,enabled:interactive,absolute:true})
+      .child(div().id(`${interactive ? '' : 'swap-'}pr-agent-${pr.number}`).absolute().left(0).top((20 - U.insetControl) / 2)
+        .size(U.insetControl).flex().items_center().justify_center().rounded(U.insetRadius)
+        .text_color(t.foreground)
         .when(interactive, el => el.role('button').accessibility_label(`Open related agent for pull request #${pr.number}`).cursor_pointer()
+          .hover(s => s.bg(subtleActionFill(t)))
           .on_mouse_down('left', (event, cx) => {
             cx.stop_propagation(); this.agentPress = {number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()};
           })
@@ -2032,7 +2024,10 @@ export default class Changes extends View {
             onClick:(_e,view)=>{if(aggregate.context?.scope===scope)this.requestRefresh(view);}}))
           .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
           .child(reveal(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}),this.headerHovered))))
-      .child(this.viewsBar(t))
+      .child(h_flex().id('git-views').h(GIT_VIEWS_HEIGHT).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
+        .child(this.segment(t,'git-view-open','Open',this.view==='open',view=>this.setView('open',view)))
+        .child(this.segment(t,'git-view-closed','Closed',this.view==='closed',view=>this.setView('closed',view)))
+        .child(div().flex_1()).child(this.disclosureButton(t,this.agentPresentation)))
       .when(cold,el=>el.child(div().id('git-task-waiting').flex_none().pt(4).px(LIST_INSET)
         .child(this.loadingMessage(t,sections.length?'git-task-loading':'git-task-empty')
           .when(aggregate.context.stale,message=>message.tooltip(verificationHint)))))
@@ -2164,7 +2159,10 @@ export default class Changes extends View {
           .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
           .child(reveal(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: this.headerHovered, onClick: () => changePanel({open:false}) }),this.headerHovered))))
       .child(v_flex().id('git-panel-body').relative().flex_1().min_h(0)
-      .child(this.viewsBar(t,f))
+      .child(h_flex().id('git-views').h(GIT_VIEWS_HEIGHT).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
+        .child(this.segment(t, 'git-view-open', 'Open', this.view === 'open', cx => this.setView('open', cx)))
+        .child(this.segment(t, 'git-view-closed', 'Closed', this.view === 'closed', cx => this.setView('closed', cx)))
+        .child(div().flex_1()).child(this.disclosureButton(t,f)))
       .child(this.renderPulls(t,f,entry,notice))
       .when(this.syncLoadingLine(loading,cx,cold), el => el.child(this.loadingLine(t,cx))));
   }
