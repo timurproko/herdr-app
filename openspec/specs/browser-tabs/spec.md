@@ -653,6 +653,14 @@ Browser Settings SHALL offer Clear browsing data with confirmation explaining si
 - **THEN** new profile use is blocked during maintenance and uncertain/failed clear is not reported as success or automatically replayed
 - **AND** only this app home's dedicated browsing data is eligible for deletion, never personal-browser or unrelated app files
 
+### Requirement: Sharp settled High capture
+High SHALL restore native-resolution lossless capture after transient cheaper input or content motion without changing display defaults, saved Quality, Zoom, geometry or migration. Settling SHALL remain bounded and reject obsolete viewport or navigation work.
+
+#### Scenario: Sharp settled text after cheaper motion
+- **WHEN** changing content or scrolling stops after transient cheaper capture at High
+- **THEN** a bounded settle restores the current viewport's native-resolution lossless text without further user input or an endless refinement loop
+- **AND** aligned settled text crops show no visible quality loss against the lossless High baseline, including colored text
+
 ### Requirement: Safe automatic Browser startup recovery
 Browser SHALL automatically recover recognized stale Herdr-owned startup state within a bounded startup attempt. Recovery SHALL preserve the saved profile and bookmarks, use positive ownership evidence for process termination or lock removal, and refuse ambiguous or foreign state. Recovery SHALL NOT touch personal browser profiles/processes, weaken browsing-data clear safeguards or replay uncertain navigation/input.
 
@@ -689,11 +697,3 @@ Browser SHALL automatically recover recognized stale Herdr-owned startup state w
 #### Scenario: Dependency availability is not launch readiness
 - **WHEN** Node and Edge or Chrome are found but no matching successful launch has been verified
 - **THEN** launch status remains unknown or reports its actual failure rather than claiming successful readiness from executable presence alone
-
-### Requirement: Sharp settled High capture
-High SHALL restore native-resolution lossless capture after transient cheaper input or content motion without changing display defaults, saved Quality, Zoom, geometry or migration. Settling SHALL remain bounded and reject obsolete viewport or navigation work.
-
-#### Scenario: Sharp settled text after cheaper motion
-- **WHEN** changing content or scrolling stops after transient cheaper capture at High
-- **THEN** a bounded settle restores the current viewport's native-resolution lossless text without further user input or an endless refinement loop
-- **AND** aligned settled text crops show no visible quality loss against the lossless High baseline, including colored text

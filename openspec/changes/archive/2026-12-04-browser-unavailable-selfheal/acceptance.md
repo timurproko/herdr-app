@@ -19,7 +19,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-12-04-browser-unavailable-selfheal/",
   "acceptanceManifest": "openspec/changes/archive/2026-12-04-browser-unavailable-selfheal/acceptance.md",
   "finalizedDate": "2026-12-04",
-  "specBaseSha": "ed719466e3ebb7588e7b421e173b8a525728f33c",
+  "specBaseSha": "72cdfbf5eb5f29e7d5a7f73950f699fd3ef08362",
   "acceptanceScenarios": [
     "Cold blank-tab failures and explicit retries show one sanitized cause with Retry and a copyable reason-code and step diagnostic.",
     "Proven stale startup controls and private locks recover without deleting bookmarks, saved cookies, foreign files or interrupted privacy controls.",
@@ -29,7 +29,7 @@ The maintainer integration decision accepts these scenarios:
     "Disposable Windows live-app upgrade and native Retry retained bookmarks without restarting the App; the original personal-machine exception remains unknown."
   ],
   "archiveDigest": "4eb08e610672c01d9a8f13124d64c0a7b086f6c5305e566eb3f970ddffedb557",
-  "specDigest": "97e85fc8dc0af4fa1c049a324dac4bb7e6ef1f64493534e93994b4f6c701b4fb",
+  "specDigest": "1fd0e9533b05cfcd8c323eddda4d002be7752107132ed504796b56cdc91e4cb0",
   "tasksDigest": "cc16e73682189c15988dd2507d647b786687d2db65972cdf166dcd7329606f27",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
