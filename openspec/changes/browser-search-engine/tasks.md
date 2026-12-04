@@ -2,9 +2,9 @@
 
 ## 1. Browser Settings saves a standard default-engine choice
 
-- [ ] 1.1 Declare the collapsed Browser Settings section and `searchEngine` select with Google, DuckDuckGo, Bing, Brave and Startpage; cover field label, default and options in the Browser plugin tests.
-- [ ] 1.2 Cover registry persistence, disable/re-enable retention and machine independence with focused plugin tests, preserving other settings and display choices.
-- [ ] 1.3 Cover the production Settings disclosure/dropdown and shared right-aligned control column using focused Settings/UI-contract tests; document the setting location, options and changed default in `docs/BROWSER.md`.
+- [x] 1.1 Declare the collapsed Browser Settings section and `searchEngine` select with Google, DuckDuckGo, Bing, Brave and Startpage; cover field label, default and options in the Browser plugin tests.
+- [x] 1.2 Cover registry persistence, disable/re-enable retention and machine independence with focused plugin tests, preserving other settings and display choices.
+- [x] 1.3 Cover the production Settings disclosure/dropdown and shared right-aligned control column using focused Settings/UI-contract tests; document the setting location, options and changed default in `docs/BROWSER.md`.
 
 ## 2. Address searches use the latest engine while direct navigation stays unchanged
 
