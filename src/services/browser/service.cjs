@@ -9,6 +9,7 @@ const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg' } = require('./config.cjs');
 const {capturePlan,displayScale}=require('./capture.cjs');
 const {monitor}=require('./monitor.cjs');
 const profiles=require('./profile.cjs');
+const ownership=require('./ownership.cjs');
 // Bump with incompatible resize/quality/event/operation contracts; negotiate before acquire.
 const BROWSER_PROTOCOL = 2;
 const LEASE_MS = 45000;
@@ -435,6 +436,7 @@ class BrowserService {
 }
 async function worker(home, owner, exe) {
   const {fromError}=await import('./failure.mjs');let step='ownership';
+  if(!/^[a-f0-9]{32}$/.test(owner))throw Error('Invalid browser profile owner');
   try {return await workerLaunch(home,owner,exe,value=>{step=value;});}
   catch(error){
     const detail=fromError(error,step);
@@ -445,14 +447,16 @@ async function worker(home, owner, exe) {
 async function workerLaunch(home, owner, exe,stage=()=>{}) {
   const dir=await directory(home,'data/browser'), lock=path.join(dir,'owner.json'), state=path.join(dir,'service.json');
   const record=await read(lock); if(record?.owner!==owner)throw Error('Browser owner changed');
-  await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid}),{mode:0o600});
+  const workerIdentity=ownership.receipt(await ownership.inspect(process.pid));
+  await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,...(workerIdentity?{workerIdentity}:{})}),{mode:0o600});
   stage('profile');
   const policy=await profiles.policy(home),profile=await profiles.profile(home,owner,policy.keep);
   const scale=displayScale();
   stage('spawn');
   const child=spawn(exe,browserArgs(profile,scale,policy.keep),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
   const pipe=new Pipe(child);
-  await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,browserPid:child.pid,keep:policy.keep}),{mode:0o600});
+  const browserIdentity=ownership.receipt(await ownership.inspect(child.pid));
+  await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,browserPid:child.pid,keep:policy.keep,...(workerIdentity?{workerIdentity}:{}),...(browserIdentity?{browserIdentity}:{})}),{mode:0o600});
   let service;
   const cleanup=async()=>{
     await pipe.send('Browser.close').catch(()=>{});
@@ -478,15 +482,16 @@ async function workerLaunch(home, owner, exe,stage=()=>{}) {
   } catch(error) { if(service)await service.stop();else await cleanup();throw error; }
 }
 async function start(home,exe,options={}) {
-  try{return await profiles.withControl(home,'start',()=>startUnlocked(home,exe,options));}
+  try{return await profiles.withControl(home,'start',()=>startUnlocked(home,exe,options),options.control);} 
   catch(error){const {fromError}=await import('./failure.mjs');throw Object.assign(Error('Browser startup failed'),{browserFailure:fromError(error,'control')});}
 }
-async function startUnlocked(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
+async function startUnlocked(home,exe,{launch=spawn,pause=delay,attempts=240,recovery={}}={}) {
   const dir=await directory(home,'data/browser'),lock=path.join(dir,'owner.json'),state=path.join(dir,'service.json');
-  const existing=await read(state),previous=await read(lock);
-  if(existing&&previous&&existing.owner===previous.owner&&Number.isSafeInteger(existing.pid)&&existing.pid>0&&existing.pid===previous.pid&&alive(existing.pid))return existing.protocol===BROWSER_PROTOCOL&&existing.profileVersion===1?existing:{upgradeRequired:true,protocol:existing.protocol??0};
-  // Refuse ambiguous ownership. Only a recorded dead PID proves a stale worker.
-  if(previous){if(!Number.isInteger(previous.pid)||alive(previous.pid)||(previous.browserPid&&alive(previous.browserPid)))throw Error('Browser is starting or already owned');await fs.rm(lock);await fs.rm(state,{force:true});}
+  const recovered=await ownership.recover(home,exe,recovery),existing=recovered.info;
+  if(recovered.live){
+    if(existing)return existing.protocol===BROWSER_PROTOCOL&&existing.profileVersion===1?existing:{upgradeRequired:true,protocol:existing.protocol??0};
+    const {exception}=await import('./failure.mjs');throw exception('CONTROL_BUSY','ownership');
+  }
   const owner=id(); const handle=await fs.open(lock,'wx',0o600); await handle.writeFile(JSON.stringify({owner,pid:process.pid}));await handle.close();
   await recoverFrames(home);
   await profiles.policy(home);await profiles.cleanSessions(home);

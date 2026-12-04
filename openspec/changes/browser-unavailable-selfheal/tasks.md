@@ -10,9 +10,9 @@ Coordinator approval reprioritizes diagnostics first and explicitly waives real-
 
 ## 2. Safe ownership and stale-state recovery
 
-- [ ] 2.1 Implement serialized legacy ownership adoption and recognized stale-start/profile-lock recovery; fixture tests preserve profile/bookmark bytes and unknown paths/privacy transactions.
-- [ ] 2.2 Implement provenance-checked orphan retirement with confirmed exit; targeted tests cover PID reuse, inaccessible identity, foreign profiles and concurrent replacement without terminating unrelated processes.
-- [ ] 2.3 Document recovery boundaries in docs/BROWSER.md and demonstrate them using disposable fixtures only.
+- [x] 2.1 Implement serialized legacy ownership adoption and recognized stale-start/profile-lock recovery; fixture tests preserve profile/bookmark bytes and unknown paths/privacy transactions.
+- [x] 2.2 Implement provenance-checked orphan retirement with confirmed exit; targeted tests cover PID reuse, inaccessible identity, foreign profiles and concurrent replacement without terminating unrelated processes.
+- [x] 2.3 Document recovery boundaries in docs/BROWSER.md and demonstrate them using disposable fixtures only.
 
 ## 3. Bounded launch and update recovery
 

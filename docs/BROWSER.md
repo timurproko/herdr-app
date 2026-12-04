@@ -137,8 +137,9 @@ A stale revision, unknown policy, redirected directory or uncertain owner refuse
 without deleting data or automatically retrying. Clear requires a valid owner token
 and both worker/browser PIDs when an ownership record exists: a dead worker plus
 missing browser PID is still uncertain, because startup may already have spawned
-Chromium before recording that PID. An interrupted control transaction
-is conservatively retained for inspection rather than forcibly adopting ownership.
+Chromium before recording that PID. An interrupted privacy transaction remains conservatively retained for inspection.
+Startup-only controls can be retired automatically when their process is proven gone
+or their recorded executable/creation identity no longer matches a reused PID.
 An old companion must first be closed through all Browser tabs and allowed up to
 45 seconds to stop. Clearing is ordinary deletion, not forensic secure erase.
 
@@ -637,5 +638,14 @@ This is a CDP screencast, not a native webview. Standard pointer/wheel, ordinary
 The GUI-local Node worker launches a separate headless browser with a private CDP pipe: there is no DevTools TCP port or wildcard origin flag. The UI bridge binds an OS-assigned `127.0.0.1` port, rejects web Origins and authenticates a random capability from private app-home state before accepting bounded, page-scoped operations. It is not a general CDP or evaluation endpoint. The same OS account is trusted; this does not defend against a compromised login account.
 
 Profile and service ownership records live in `<appHome>/data/browser/`. Frame JPEGs live in `<appHome>/data/browser/frames/<random-session>/`, not the source checkout, Browser mod or any watched asset folder. Legacy `mods/custom-browser-frames` cleanup is limited to unchanged manifest-proven files of dead owners. At most 40 recent files, three protected image layers and one in-progress write per tab are retained, with an 8 MiB base64 payload limit. An additional small ownership manifest records frame hashes for conservative crash recovery: only unchanged recorded files of a dead worker are removed at a later start. Unknown/modified files, interrupted unrecorded writes, reused-live-PID records and symlinked directories are preserved or refused, never recursively deleted. Cookies/history persist in the private profile; frames are transient.
+
+Startup now records executable and process-creation identities for its own worker
+and browser. It may retire a dead startup control, adopt the legacy private profile
+in place, remove recognized provably stale singleton locks, or terminate a proven
+orphan only after rechecking that exact process identity, dedicated profile and
+headless/debugging-pipe flags. Unknown/inaccessible owners, personal profiles,
+modified lock files, directory redirections and interrupted privacy controls remain
+untouched. PID reuse alone never grants termination permission. Destructive Clear
+browsing data keeps its stricter ownership requirements.
 
 The mounted workspace chrome renews the exact native Browser pane list every two seconds, including hidden tabs. Closing a tab releases its page; closing the last one stops the owned browser and bridge. Disabling closes only Browser tabs/panes (preserving neighboring work), revokes old enable-generation callbacks and stops the companion. A crash or abandoned lifecycle expires after 45 seconds, followed by bounded owned-child cleanup. Locks and exact session identities guard replacement; uncertain live ownership refuses another browser rather than killing a process by name. Re-enabling permits a fresh explicit open; no uncertain input is replayed. A normal app deployment does not restart the desktop or existing terminals.

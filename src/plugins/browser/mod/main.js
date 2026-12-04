@@ -52,7 +52,7 @@ export default class Browser extends View {
     cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});
       // This existing timer owns disable/focus safety, never a hidden FPS poll.
       if(this.ws&&this.state==='ready'){this.syncDisplay();if(Date.now()>=(this.titleRenewAt??0))this.publishTitle();this.readTitle();}
-      this.publishFps();});
+      this.publishBookmarkIdentity();this.publishFps();});
     this.start(cx);
   }
   current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser') && shared('custom.browser.generation')===this.pluginGeneration; }
@@ -69,7 +69,7 @@ export default class Browser extends View {
       if(this.startDeadline!==deadline||!this.current(gen)||!this.starting)return;
       this.startDeadline=null;this.gen++;this.starting=false;this.state='error';
       this.startFailure=failure('START_TIMEOUT','ready');this.error=this.startFailure.message;
-      this.disconnect();cx.notify();
+      this.disconnect().finally(()=>this.publishBookmarkIdentity());cx.notify();
     });
     cx.spawn(async cx=>{
       await cx.sleep(0);
@@ -105,9 +105,14 @@ export default class Browser extends View {
         if(this.current(gen)){this.state='error';this.startFailure=fromError(error,step);this.error=this.startFailure.message;await this.disconnect();}
       } finally {
         if(this.startDeadline===deadline){deadline.timer.cancel();this.startDeadline=null;}
-        if(gen===this.gen){this.starting=false;this.publishTitle();this.publishFps();}cx.notify();
+        if(gen===this.gen){this.starting=false;this.publishBookmarkIdentity();this.publishTitle();this.publishFps();}cx.notify();
       }
     });
+  }
+  publishBookmarkIdentity() {
+    if(!this.current()||!this.titleToken||!this.pane)return;
+    const pane=panes().find(row=>row.pane===this.pane&&row.mod==='custom-browser');
+    if(pane?.tab)this.bookmarkBridge.publish({pane:this.pane,tab:pane.tab,instance:this.titleToken,generation:this.pluginGeneration,ready:this.state==='ready'});
   }
   retry(cx=this.cx,gen=this.gen) {
     if(!this.current(gen)||this.starting||!this.startFailure)return false;

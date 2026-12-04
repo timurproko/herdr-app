@@ -30,7 +30,7 @@ try{
  await assert.rejects(manage(root,{action:'clear',revision:0}),/ownership is uncertain/);assert.equal(await fs.readFile(path.join(saved,'marker'),'utf8'),'saved login');assert.equal((await policy(root)).revision,0);await fs.rm(lock);await fs.rm(serviceState);
  let value=await manage(root,{action:'keep',keep:false,revision:0});assert.equal(value.keep,false);assert.equal(await fs.readFile(path.join(saved,'marker'),'utf8'),'saved login');
  await assert.rejects(manage(root,{action:'clear',revision:0}),/changed/);assert.equal(await fs.readFile(path.join(saved,'marker'),'utf8'),'saved login');
- await withControl(root,'privacy',async()=>{assert.equal(await maintenance(root),true);await assert.rejects(withControl(root,'start',async()=>{}),/EEXIST/);
+ await withControl(root,'privacy',async()=>{assert.equal(await maintenance(root),true);await assert.rejects(withControl(root,'start',async()=>{}),error=>error.browserFailure?.code==='PRIVACY_BUSY');
   const {BrowserService}=require('../src/services/browser/service.cjs'),cdp=new EventEmitter();cdp.send=()=>{throw Error('Must not dispatch');};const service=new BrowserService(root,cdp,{maintenance:()=>maintenance(root)});
   await assert.rejects(service.acquire({},{pane:'blocked'}),/changing/);assert.equal(service.tabs.size,0);
  });assert.equal(await maintenance(root),false);

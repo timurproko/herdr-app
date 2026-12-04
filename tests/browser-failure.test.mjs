@@ -19,15 +19,15 @@ try {
  assert.equal(fromError(Error('Browser request timed out'),'pipe').code,'PIPE_TIMEOUT');
  await fs.mkdir(home+'/data/browser',{recursive:true});await fs.writeFile(home+'/data/browser/control.json',JSON.stringify({pid:process.pid,action:'privacy'}));
  const cli=spawnSync(process.execPath,['src/services/browser/browser.cjs','start',home],{encoding:'utf8',timeout:10000});
- assert.equal(cli.status,1);const detail=JSON.parse(cli.stdout).failure;assert.equal(detail.code,'CONTROL_BUSY');assert.doesNotMatch(cli.stdout,/Check Requirements|Users|capability|cookie|history/);
- let result={code:1,stdout:JSON.stringify({failure:safe})},calls=0,clipboard='',jobs=[];
+ assert.equal(cli.status,1);const detail=JSON.parse(cli.stdout).failure;assert.equal(detail.code,'PRIVACY_BUSY');assert.doesNotMatch(cli.stdout,/Check Requirements|Users|capability|cookie|history/);
+ let result={code:1,stdout:JSON.stringify({failure:safe})},calls=0,clipboard='',jobs=[],published=[];
  const cx={notify(){},sleep:async()=>{},timer:{after(ms,fn){const t=setTimeout(fn,ms);return {cancel:()=>clearTimeout(t)};}},spawn(fn){const job=fn(cx);jobs.push(job);return job;}};
- const {browser:b}=await browserView({setShared(){},appHome:()=>home,panes:()=>[{pane:'p',tab:'t',mod:'custom-browser',focused:true}],exec:async()=>{calls++;return result;}},cx,{websocket:{WebSocket:{async connect(){return {write:async()=>{},read:async()=>JSON.stringify({authenticated:true,protocol:2}),close:async()=>{}}}}}});
- b.start(cx);await jobs[0];assert.equal(b.state,'error');assert.equal(b.startFailure.code,'ACCESS_DENIED');assert.equal(b.error,MESSAGES.ACCESS_DENIED);assert.equal(calls,1);
+ const {browser:b}=await browserView({setShared(key,value){if(key==='custom.browser.bookmarks.pages')published.push(value);},appHome:()=>home,panes:()=>[{pane:'p',tab:'t',mod:'custom-browser',focused:true}],exec:async()=>{calls++;return result;}},cx,{websocket:{WebSocket:{async connect(){return {write:async()=>{},read:async()=>JSON.stringify({authenticated:true,protocol:2}),close:async()=>{}}}}}});
+ b.start(cx);await jobs[0];assert.equal(b.state,'error');assert.equal(b.startFailure.code,'ACCESS_DENIED');assert.equal(b.error,MESSAGES.ACCESS_DENIED);assert.equal(calls,1);assert.equal(published.at(-1).p.ready,false,'Failed start retains live nonready identity for bookmarks');
  assert.equal(b.copyDiagnostic({write_to_clipboard:value=>{clipboard=value;}}),true);assert.equal(clipboard,safe.diagnostic);
  const old=b.gen;result={code:0,stdout:JSON.stringify({protocol:2,port:12345,capability:'a'.repeat(64)})};
  b.pump=async()=>{};b.send=async()=>({url:'about:blank'});b.syncDisplay=async()=>{};b.resize=async()=>{};b.history=()=>{};
  assert.equal(b.retry(cx),true);await jobs[1];assert.equal(b.state,'ready');assert.equal(calls,2);assert.equal(b.startFailure,null);
- assert.equal(b.retry(cx,old),false);assert.equal(b.copyDiagnostic(cx,old),false);await b.close();assert.equal(b.retry(cx),false);
+ assert.equal(b.retry(cx,old),false);assert.equal(b.copyDiagnostic(cx,old),false);await b.close();assert.equal(b.retry(cx),false);const count=published.length;b.publishBookmarkIdentity();assert.equal(published.length,count,'Retired pane cannot republish identity');
  console.log('PASS sanitized service/CLI/pane failure, copy diagnostic, successful explicit Retry and retired callback guards');
 } finally {await fs.rm(home,{recursive:true,force:true});}
