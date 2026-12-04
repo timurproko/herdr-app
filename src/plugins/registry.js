@@ -51,6 +51,15 @@ export function contextualSidebarPanel(context) {
 }
 export const sidebarPanelEnabled = id => sidebarPanels({scope:'all'}).some(panel => panel.id === id);
 
+// Presentation only: one enabled integration may label a mod pane using the shared role pill.
+export function pluginPaneRole(context) {
+  const roles=PLUGINS.flatMap(plugin=>{
+    if(!pluginEnabled(plugin)||typeof plugin.paneRole!=='function')return [];
+    try{const role=plugin.paneRole(context);return typeof role==='string'&&/^[A-Za-z][A-Za-z ]{0,23}$/.test(role)?[role]:[];}catch{return [];}
+  });
+  return roles.length===1?roles[0]:null;
+}
+
 // A plugin may keep its on/off state elsewhere (an older preference it took over).
 export function pluginEnabled(plugin) {
   if (plugin.state) return plugin.state.get() === true;

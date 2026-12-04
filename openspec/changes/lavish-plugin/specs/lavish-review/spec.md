@@ -50,6 +50,13 @@ A verified active Lavish Browser pane SHALL select a native Conversation sidebar
 - **THEN** the sidebar follows only the unambiguous active pane and ordinary contextual fallback
 - **AND** a cached title, URL string or remembered sidebar state cannot authorize a session operation
 
+### Requirement: Lavish pane role chip
+A verified Lavish Browser pane SHALL display a Lavish chip through the same role-pill component and centered header placement used by agent roles. Ordinary Browser panes SHALL display no Lavish chip. Missing, stale or disabled integration identity SHALL NOT label an unrelated pane.
+
+#### Scenario: Review and ordinary Browser headers
+- **WHEN** a compatible Lavish review is active and the person then opens an ordinary Browser page
+- **THEN** the review's Browser pane header shows Lavish in the shared role-pill style and the ordinary Browser header has no such chip
+
 ### Requirement: Native feedback with unchanged agent delivery
 Conversation SHALL show the session's agent/person history, draft field, queued feedback, presence and delivery failures, with Send to Agent and Send & End. Feedback SHALL use Lavish's ordinary session API and acknowledgement identities. Herdr SHALL NOT consume the agent poll endpoint, replay uncertain sends automatically or equate dispatch with acceptance.
 

@@ -1382,6 +1382,33 @@ usable independently of the browser sidebar, and explicitly confirmed in-flight
 recycle operations may finish. Disabled/re-enabled panels reuse their normal
 refresh lifecycle. Panel switching and stale popups recheck current availability.
 
+### Lavish Browser integration
+
+The optional `src/plugins/lavish/` provider claims the existing `previews.open`
+hook for exact loopback Lavish session URLs, contributing a higher-priority
+contextual Conversation panel and a pure `paneRole` label rendered through the
+existing role pill. `browser.acquire`, `browser.acquired` and yielded `browser.tick`
+carry the captured route and witnessed Browser identity; no feature imports the
+plugin's implementation. Sidebar arbitration remains in the generic panel-state
+reconciler and does not change Files/Git defaults or their hold.
+
+Browser's existing worker owns the only page, profile and CDP pipe. Its protocol-3
+Lavish adapter supports the reviewed 0.1.96 frontend, hides only the editor chrome,
+and retains the vendor's sandbox, draft/queue owner and WebSocket. A restricted
+observer socket authenticates a random page capability and cannot acquire a page,
+navigate or supply evaluation code. Its bounded reads and explicit draft/send
+operations reach only that retained chrome. Transcripts and drafts stay out of
+shared.json and portable preferences. Native sessionStorage is mod-isolated;
+`custom.lavish.tabs` therefore projects only expiring non-secret pane/session/
+instance identities across mods. Credentials remain in the existing private
+Browser service record and in-memory delegated handshake, which verifies the
+live owning socket, pane, instance and epoch before narrowing permissions. Original machine/session identity is distinct from a resolved SSH
+origin, with a review-owned preview lease renewed even while hidden. Navigation,
+source changes, plugin generations and retirement revoke obsolete controls.
+Unknown frontend contracts remain usable as full editors. See [the delivered
+subset and recovery limits](LAVISH.md); native Annotate/images/menu parity are
+later outcomes, not an implicit general browser-automation API.
+
 ## Git webhook updates
 
 `src/plugins/git/` owns public relay/repository settings, setup prerequisites and

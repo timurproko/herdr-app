@@ -7,7 +7,7 @@ Lavish reviews currently leave Herdr for the system browser, separating the arti
 ## What Changes
 
 - Add an initially disabled Lavish plugin in Settings → Plugins, requiring Browser to be enabled explicitly; never auto-enable another plugin.
-- First deliverable slice: route existing Lavish preview requests/status-link clicks into one reused Browser tab per source machine/session, display artifact content through a compatibility-checked chrome-hiding adapter, and provide native conversation history, message input, Send to Agent and Send & End.
+- First deliverable slice: route existing Lavish preview requests/status-link clicks into one reused Browser tab per source machine/session, display artifact content through a compatibility-checked chrome-hiding adapter, and provide native conversation history, message input, Send to Agent and Send & End, with Lavish identified by the existing pane role-pill component.
 - Subsequent outcomes in this change: image attachments and native Annotate switch in the row occupied by Git's Open/Closed controls; then the Conversation header's standard three-dots menu with Editing path/Copy, Reload artifact, Copy DOM snapshot, Export standalone HTML, Publish link and destructive End session.
 - Reuse the browser-bookmarks contextual-sidebar mechanism with higher priority for a verified Lavish Browser pane; preserve ordinary Bookmarks and Files/Git defaults/pins.
 - Keep one retained Lavish reviewer chrome as the protocol/draft owner. Hide its header and Conversation visually, not its safety overlays or iframe sandbox. No supported standalone artifact-only review URL exists in inspected Lavish 0.1.96.

@@ -233,6 +233,16 @@ profile and CDP screencast images, not a native webview. Node.js 20+ and a local
 browser are required. No MCP, agent tools or Claude config changes are installed.
 See [Browser setup, security and limits](docs/BROWSER.md).
 
+## Optional Lavish review plugin
+
+Enable **Settings → Plugins → Browser**, then **Lavish** to open existing
+`crew show` loopback session links in reused Browser tabs with a native
+**Conversation** sidebar and a **Lavish** pane role chip. The first slice supports
+history, messages, Send to Agent and Send & End with the ordinary Lavish poll/reply
+protocol; native Annotate, Attach images and the header menu are subsequent outcomes.
+The reviewed adapter supports Lavish 0.1.96 and retains one editor/queue owner;
+unknown versions keep the full editor. See [setup, recovery and limits](docs/LAVISH.md).
+
 ## Optional sidebar plugins
 
 Plugins declare their Settings UI (requirements, settings, list sections, pages) and one

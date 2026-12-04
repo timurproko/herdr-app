@@ -4,9 +4,9 @@ import { settings } from './host.js';
 import { panelTitle, menuPopover, subtleActionFill } from './ui.js';
 import { PanelSwitch, PANEL_MENU_HEIGHT } from './panel-switch.js';
 export function sidebarTitle(t, panelId, id, owner) {
-  const panels = sidebarPanels(), panel = panels.find(p => p.id === panelId);
+  const panels = sidebarPanels(), panel = sidebarPanels({scope:'all'}).find(p => p.id === panelId);
   if (!panel) return null;
-  const multiple = panels.length > 1;
+  const multiple = !panel.context && panels.length > 1;
   const trigger = panelTitle(t, { id, icon:panel.icon, label:panel.name, nativeMenu:true }, multiple ? () => {} : null);
   if (!multiple) return trigger;
   return menuPopover(t, { id:`${id}-choices`, owner, key:JSON.stringify([panelId,panels.map(p=>p.id)]), trigger,
