@@ -69,6 +69,14 @@ for(const sidebar of [248,44])for(const host of [null,'pc2']){
   view=viewInstance.render();assert.equal(byId(view,'usage-refresh-required-report'),undefined,'A successful provider fetch clears the stale state');
   summaryMode=true;view=viewInstance.render();assert.equal(hasRefresh(view),false);if(sidebar===248)assert.match(text(view),/82%/);assert.equal(JSON.stringify(storage.get(key(host,'preferences')).pins),JSON.stringify([quota]));
 }
+// Production Usage consumes the shared footer row unchanged at both UI zooms.
+for(const zoom of [1,1.3]) {
+ uiZoom=zoom;const tree=setup({reports:[available]}),row=byId(tree,'usage-summary-open'),surface=byId(tree,'usage-summary-footer');
+ assert.equal(surface.style.px[0]*zoom,8*zoom);assert.equal(row.style.h[0]*zoom,28*zoom);
+ assert.equal(row.style.pl[0],6);assert.equal(row.style.pr[0],7);assert.equal(row.style.gap[0],6);assert.equal(row.style.rounded[0],6);
+ assert.equal(row.style.bg,undefined);assert.equal(row.hoverStyle.style.bg[0],'#333');
+}
+uiZoom=1;
 // Mixed pins retain live numbers; stale leaves are plain placeholders, not actions.
 let view=setup({reports:[available],prefs:{pins:[quota,missing]}});
 assert.match(text(view),/82%/);assert.equal(text(byId(view,`usage-summary-value-${missing}`)),'---');assert.equal(byId(view,`usage-summary-value-${missing}`).events.on_click,undefined);assert.equal(hasRefresh(view),false);

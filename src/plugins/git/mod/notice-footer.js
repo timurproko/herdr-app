@@ -1,4 +1,4 @@
-// One content-sized bottom card for setup, enrollment and read feedback.
+// One content-sized bottom card for setup and read feedback; enrollment uses the quiet shared footer row.
 import * as kit from 'gpui-kit';
 import { U } from './ui.js';
 

@@ -146,7 +146,7 @@ export function menuItemChrome(t, element, { highlighted = false, pointer = true
   return element.cursor_pointer().hover(s => pointer ? s.bg(t.selected) : s)
     .focus(s => s.bg(t.selected)).when(highlighted, el => el.bg(t.selected));
 }
-export function menuRow(t, { id, icon = null, label, hint = null, trailing = null, highlighted = false, enabled = true, dim = true, pointer = true, onClick, onHover = null, accessibility = label }) {
+export function menuRow(t, { id, icon = null, label, hint = null, detail = null, trailing = null, reserveCheck = false, highlighted = false, enabled = true, dim = true, pointer = true, onClick, onHover = null, accessibility = label }) {
   return div().id(id).flex().h(U.row).flex_none().px(8).gap(U.gap).items_center().rounded(U.radius)
     .role('button').accessibility_label(accessibility)
     .when(!enabled && dim, el => el.disabled(true).opacity(0.4))
@@ -154,8 +154,16 @@ export function menuRow(t, { id, icon = null, label, hint = null, trailing = nul
     .when(Boolean(onHover), el => el.on_hover((over, cx) => onHover(over, cx)))
     .on_click((e, cx) => { cx?.stop_propagation(); if (enabled) onClick(e, cx); })
     .when(icon !== null, el => el.child(slot(typeof icon === 'string' ? svg(icon).size(U.smallIcon).text_color(t.muted) : icon)))
-    .child(div().flex_1().min_w(0).truncate().child(label))
-    .when(Boolean(trailing), el => el.child(trailing))
+    // A shaped, invisible reservation keeps bounded live details from changing
+    // intrinsic menu width. Other rows keep their existing label/shortcut tree.
+    .child(detail ? div().flex_1().min_w(0).flex().gap(U.gap).items_center()
+      .child(div().flex_none().child(label))
+      .child(div().relative().flex_none().text_size(11).text_color(t.dim)
+        .child(div().opacity(0).child(detail.reserve ?? detail.text ?? ''))
+        .child(div().absolute().inset_0().child(detail.text ?? '')))
+      : div().flex_1().min_w(0).truncate().child(label))
+    .when(reserveCheck, el => el.child(slot(trailing ?? div(), U.smallIcon)))
+    .when(!reserveCheck && Boolean(trailing), el => el.child(trailing))
     // A minimum width, right-aligned like every shortcut: one-digit hints (1, 2…) take the same
     // room, so whatever sits before them (a role pill) lines up from row to row, and every hint
     // (1, ctrl-shift-t) ends on the same edge.

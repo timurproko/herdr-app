@@ -525,7 +525,7 @@ The coordinator Git overview SHALL render at most one actionable PR-read failure
 - **AND** repeated missing confirmations still emit only the first sanitized customization-log line for that exact repository and number in the session; finishing the task restores session-long historical suppression
 
 ### Requirement: Single coordinator enrollment footer
-The coordinator Git panel SHALL show at most one non-shrinking enrollment card below its scrolling repository sections, preserving the info icon, message and card surface. Choices SHALL be confirmed unenrolled canonical owner/name values, deduplicated in rendered section order, including folded sections. Unknown membership SHALL stay quiet; zero choices SHALL remove the card. Global missing setup SHALL take precedence. Ordinary Git notices SHALL remain unchanged.
+The coordinator Git panel SHALL show at most one non-shrinking **Add this repo** footer below its scrolling repository sections, using the shared quiet sidebar action row. Choices SHALL be confirmed unenrolled canonical owner/name values, deduplicated in rendered section order, including folded sections. Unknown membership SHALL stay quiet; zero choices SHALL remove the row. Global missing setup SHALL take precedence. Ordinary Git SHALL use the same action-row appearance without a choice menu.
 
 #### Scenario: Zero, one or several unenrolled repositories
 - **WHEN** existing membership facts confirm zero, one or several rendered repositories as unenrolled
@@ -548,19 +548,19 @@ The coordinator Git panel SHALL show at most one non-shrinking enrollment card b
 - **AND** missing global setup replaces enrollment presentation with the existing one global setup notice
 
 ### Requirement: Shared account-style choice presentation
-Enrollment and status-bar accounts SHALL share the muted 12px chevron, text-relative gap, upward popup anchor, menu shift and menu surface, bounds, rows and highlights. Accounts SHALL retain their existing pill geometry. The enrollment card SHALL match ordinary Git's height, padding, icon size, gaps and single-line vertical centres, adding only a trailing chevron without extra trigger height or padding. Account operations SHALL remain independent.
+Enrollment and status-bar accounts SHALL share the muted 12px chevron, text-relative gap, upward popup anchor, menu shift and menu surface, bounds, rows and highlights. Accounts SHALL retain their existing pill geometry. Enrollment SHALL instead use the shared quiet sidebar footer row, with its plus glyph, message and functional chevron on one vertical centre. Account operations SHALL remain independent.
 
 #### Scenario: Actual caller presentation parity
 - **WHEN** both callers render their interactive triggers and choice menus
 - **THEN** their shared choice presentation uses the same chevron glyph, 12px size, inherited muted colour and 6px text-to-chevron gap
 - **AND** both use an upward popup with matching 180px minimum width, 360px maximum width, 280px maximum height, row height, insets, hover/highlight and selected-slot geometry
-- **AND** the enrollment trigger is on the card's text side without replacing the existing info icon or message
+- **AND** the complete enrollment row is the trigger, with the shared plus glyph rather than a separate info icon
 
 #### Scenario: Compact enrollment card matches ordinary Git
-- **WHEN** the ordinary repository enrollment notice and coordinator enrollment footer render with the same theme, zoom and sufficient width
-- **THEN** their card height, horizontal and vertical padding, icon size and icon-to-message gap match
-- **AND** the coordinator icon, text, Settings link and trailing chevron have one common vertical centre without a taller wrapper
-- **AND** ordinary Git's card and the status-bar account control retain their existing appearance
+- **WHEN** the ordinary repository enrollment action and coordinator enrollment footer render with the same theme, zoom and sufficient width
+- **THEN** their row height, horizontal insets, icon size and icon-to-message gap match the shared sidebar footer treatment
+- **AND** the coordinator plus, Add this repo text and trailing chevron have one common vertical centre without a taller wrapper
+- **AND** ordinary Git has no inert chevron and the status-bar account control retains its existing appearance
 
 #### Scenario: Native opener and dismissal
 - **WHEN** the user presses the enrollment trigger with the left mouse button or dismisses its open menu
@@ -573,7 +573,7 @@ Enrollment and status-bar accounts SHALL share the muted 12px chevron, text-rela
 - **AND** intentional keyboard navigation supplies a transient highlight independently of saved account selection, without a new account operation
 
 ### Requirement: Captured enrollment Settings navigation
-Opening the coordinator enrollment picker SHALL capture its choices and coordinator/home/view scope without membership or GitHub reads or enrollment. Entries SHALL remain stable while open, with local keyboard index and focus. Choosing SHALL close the menu and open Git repository Settings only after revalidating captured presentation scope and choice eligibility. Obsolete menus SHALL close rather than retarget or shift entries under the pointer.
+The coordinator enrollment picker SHALL capture choices and coordinator/home/view scope without membership or GitHub reads or enrollment. Entries SHALL stay stable while open, with local keyboard index and focus. Choosing SHALL close the menu and open Git repository Settings after revalidating captured scope and eligibility. Render/event validation SHALL agree despite irrelevant coordinator cwd; obsolete menus SHALL close rather than retarget or shift entries under the pointer.
 
 #### Scenario: Keyboard and pointer choices
 - **WHEN** the menu is opened and the user hovers a row, presses Up/Down or presses Enter
@@ -586,6 +586,12 @@ Opening the coordinator enrollment picker SHALL capture its choices and coordina
 - **THEN** obsolete callbacks cannot open Settings for another repository or coordinator
 - **AND** invalidated menus close and require reopening instead of changing their entries under the pointer
 - **AND** a repository choice must still belong to the captured presentation and be confirmed unenrolled before navigation
+
+#### Scenario: Native coordinator render and click agree
+- **WHEN** a coordinator row is rendered without its shell cwd and clicked while the live resolver includes that cwd for the same selected source
+- **THEN** the whole row opens its captured repository-choice menu and choosing reaches the filtered Repositories destination
+- **AND** Tab followed by Enter or Space opens the same menu, while Escape or outside dismissal opens no Settings
+- **AND** coordinator identity normalization does not relax ordinary repository-directory or held-source validation
 
 ### Requirement: Validated task PR discovery results
 The app SHALL accept discovery only for top-level version 1 with valid per-task status, URL, source and reason combinations. Known results SHALL provide canonical HTTPS GitHub PR links. None SHALL mean no PR on that read; unavailable SHALL mean unknown. Malformed task PR facts SHALL become unavailable for that task without blocking healthy tasks, never evidence of absent tasks, ownership or PRs. Identity validation SHALL remain strict.
@@ -3090,3 +3096,27 @@ Every plugin requirement Install action SHALL keep its button label Install, dis
 - **WHEN** installation finishes, fails or becomes obsolete because the selected machine, plugin enablement or view changes
 - **THEN** only current captured results restore the ordinary requirement status and action availability
 - **AND** an obsolete operation cannot change the replacement machine's status or authorize another install
+
+### Requirement: Quiet shared sidebar enrollment action
+Ordinary and coordinator Git enrollment footers SHALL show the Spaces machine-row plus glyph and text **Add this repo**, without an info icon, permanent background card or separate Settings link. Their row SHALL share Usage's footer hover background, height, radius and insets at 100% and 130% zoom. The entire row SHALL be keyboard and pointer accessible. Setup and read notices SHALL retain their separate feedback treatment.
+
+#### Scenario: Idle and hovered sidebar footers
+- **WHEN** an unenrolled repository footer and expanded-sidebar Usage summary are displayed at 100% or 130% zoom
+- **THEN** both have no permanent row background and use the same hover background, radius, row height and horizontal insets
+- **AND** Git shows the shared plus glyph followed by Add this repo, with a chevron only for its working coordinator choice menu
+- **AND** Usage retains its quota content, tooltip, activation and compact-sidebar behavior
+
+#### Scenario: Ordinary full-row activation
+- **WHEN** a confirmed unenrolled ordinary repository is shown and the user clicks any part of its add row or focuses it with Tab and presses Enter or Space
+- **THEN** Settings opens on Plugins → Git with Repositories expanded and its Add picker filtered to that captured canonical repository
+- **AND** no repository-choice chevron is shown in ordinary Git and no webhook or settings mutation occurs merely from opening Settings
+
+#### Scenario: Ordinary stale callback
+- **WHEN** Git is hidden or disabled, the source repository changes, or enrollment/configuration invalidates a previously rendered ordinary add row
+- **THEN** its retained callback cannot open Settings for a replacement repository
+- **AND** the current eligible context must render a new action before navigation
+
+#### Scenario: Feedback and other panels stay independent
+- **WHEN** setup or read notices are shown, or Files has no applicable footer action
+- **THEN** their existing feedback, scrolling and space reclamation remain unchanged
+- **AND** no enrollment footer is added to Files or an absent Bookmarks panel

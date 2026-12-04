@@ -1,7 +1,14 @@
 // What the Browser pane sends Chromium: the address bar's text as a URL, and herdr key events as CDP input.
 
 // "3000" and "localhost:3000" are dev servers (http); "example.com" gets https; anything else is a search.
-export function toUrl(text) {
+const SEARCH = Object.freeze({
+  google: 'https://www.google.com/search?q=',
+  duckduckgo: 'https://duckduckgo.com/?q=',
+  bing: 'https://www.bing.com/search?q=',
+  brave: 'https://search.brave.com/search?q=',
+  startpage: 'https://www.startpage.com/sp/search?query=',
+});
+export function toUrl(text, engine = 'google') {
   const s = String(text ?? "").trim();
   if (!s) return null;
   if (/^\d{1,5}$/.test(s)) return Number(s)>0 && Number(s)<=65535 ? `http://localhost:${s}` : null;
@@ -9,7 +16,8 @@ export function toUrl(text) {
   if (/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?([/?#]|$)/i.test(s)) return `http://${s}`;
   if (/^https?:\/\//i.test(s) || s==='about:blank') return s;
   if (!/\s/.test(s) && /^[^/]+\.[a-z]{2,}(:\d+)?([/?#]|$)/i.test(s)) return `https://${s}`;
-  return `https://duckduckgo.com/?q=${encodeURIComponent(s)}`;
+  const prefix = typeof engine === 'string' && Object.hasOwn(SEARCH, engine) ? SEARCH[engine] : SEARCH.google;
+  return prefix + encodeURIComponent(s);
 }
 
 // Native external-open is an explicit action, not URL normalization or a shell command.
@@ -84,9 +92,14 @@ export function strip(prev, pages) {
   return { tabs, front: pages[0]?.id ?? null };
 }
 
-export function toPage(point, box) {
+// Only an already-admitted gesture may continue beyond the fitted image.
+// CDP selection hit-testing loses its range beyond the widget. Clamp each axis
+// to the interior edge, preserving travel along that edge, not hover's (-1,-1).
+export function toPage(point, box, captured = false) {
   if (!point || !box) return null;
   const x = point.x - (box.left ?? 0), y = point.y - (box.top ?? 0);
-  if (![x,y].every(Number.isFinite) || x < 0 || y < 0 || x >= box.width || y >= box.height) return null;
-  return { x: x * box.viewportWidth / box.width, y: y * box.viewportHeight / box.height };
+  if (![x,y].every(Number.isFinite) || !(box.width>0&&box.height>0) || !captured&&(x < 0 || y < 0 || x >= box.width || y >= box.height)) return null;
+  const at={x:x * box.viewportWidth / box.width,y:y * box.viewportHeight / box.height};
+  if(![at.x,at.y].every(Number.isFinite))return null;
+  return captured?{x:Math.max(0,Math.min(8192,box.viewportWidth-1,at.x)),y:Math.max(0,Math.min(8192,box.viewportHeight-1,at.y))}:at;
 }
