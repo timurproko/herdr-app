@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {agentAction} from './support/git-agent-action.mjs';
 import {rowHarness,rowGeometry,find,t} from './support/git-row.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
 
@@ -84,7 +85,7 @@ const cases=[
     assert.equal(p.entryVerify,false);assert.equal(p.entryRefreshing,false);assert.equal(p.pullError,null);
   }],
   ['click-footer-mismatch',async()=>{
-    for(const control of ['chip','robot']) {
+    for(const control of ['chip','menu']) {
       let releaseFooter;
       const h=await rowHarness({host:{hc:args=>{
         assert.deepEqual(Array.from(args).slice(0,2),['read','b']);
@@ -100,10 +101,10 @@ const cases=[
       let tree=h.render(()=>p.renderPulls(t));const geometry=rowGeometry(tree,320,1,500),bodyNode=find(tree,'pulls-body'),body=geometry.get(bodyNode);
       bodyNode.attrs.on_size_change[0]({width:body.width,height:body.height},h.cx);
       for(const n of [1,2]){const node=find(tree,`pr-${n}`),box=geometry.get(node);node.attrs.on_size_change[0]({width:box.width,height:box.height},h.cx);}
-      const row=find(tree,'pr-2'),box=geometry.get(row),button=find(tree,control==='chip'?'pr-stage-2':'pr-agent-2'),bounds=geometry.get(button);
+      const row=find(tree,'pr-2'),box=geometry.get(row),button=control==='chip'?find(tree,'pr-stage-2'):agentAction(p,p.pulls.open[1]),bounds=control==='chip'?geometry.get(button):{...box,y:box.y+4};
       const event={bounds,position:{x:bounds.x+2,y:bounds.y+2}};
       bodyNode.attrs.on_mouse_move[0]({bounds:body,position:event.position});row.attrs.on_mouse_move[0]({bounds:box,position:event.position});
-      button.mouse.left(event,h.cx);button.attrs.on_click[0]({},h.cx);await tick();
+      if(control==='chip')button.mouse.left(event,h.cx);else button.attrs.on_mouse_down[1](event,h.cx);button.attrs.on_click[0]({},h.cx);await tick();
       assert.equal(p.pinMotion.current.phase,'waiting');assert.equal(h.focus.length,1);
       Object.assign(h.place,{space:'worker-b',terminal:'b'});p.syncAgent(h.cx);await tick();
       h.render(()=>p.renderPulls(t));assert.equal(p.pinMotion.current.phase,'waiting','unresolved footer keeps waiting');

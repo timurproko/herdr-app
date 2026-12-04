@@ -90,8 +90,8 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       near(geometry.get(find(block,`${prefix}pr-state-slot-${id}`)).x-geometry.get(block).x,
         spacesMeasurements.get(`${width}/${zoom}`).leading,'Git state slot matches actual Spaces highlight-to-badge inset');
       const title=geometry.get(find(block,`${prefix}pr-title-${id}`)),titleKey=`${state}-${mode}-${id}`;
-      near(right(title),robot?robot.x-4*zoom:right(geometry.get(block))-zoom,'Title uses all width except a present fallback robot');
-      if(agent)near(right(title)+(state==='OPEN'?28*zoom:0),titles.get(titleKey),'Only an open live robot and gap consume title width');
+      near(right(title),right(geometry.get(block))-zoom,'Title uses all content width with no robot reservation');
+      if(agent)near(right(title),titles.get(titleKey),'Live agent presence does not consume title width');
       else titles.set(titleKey,right(title));
       if(robot)near(robot.width,24*zoom,'Fallback robot keeps its original target, not an 80px stage reservation');near(geometry.get(block).height,74*zoom,'PR vertical geometry stays fixed');
       near(geometry.get(find(block,`${prefix}pr-title-${id}`)).x,geometry.get(block).x+32*zoom,'Left inset is unchanged');
@@ -100,15 +100,8 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
         near(line.height,height*zoom,'Line height is unchanged');near(line.y,geometry.get(block).y+offset*zoom,'Line vertical anchor is unchanged');
       }
       const button=find(block,`${prefix}pr-agent-${id}`);
-      assert.equal(Boolean(button),agent&&state==='OPEN');
-      if(button) {
-        const box=geometry.get(button);near(box.width,24*zoom,'Robot hit width');near(box.height,24*zoom,'Robot hit height');
-        near(right(geometry.get(block))-right(box),expectedInset,'Robot hover box shares the Spaces highlight-relative inset');assert.equal(Boolean(button.attrs.on_click),mode!=='ghost');
-        assert.equal(button.attrs.tooltip,undefined,'Robot remains without a tooltip');
-        const glyph=nodes(button).find(node=>node.attrs.asset?.[0]==='icons/agent.svg');
-        near(centre(geometry.get(glyph)),centre(box),'Robot glyph is centred in its 24px target at the trailing edge');
-        near(geometry.get(glyph).width,16*zoom,'Robot glyph retains its existing size');
-      } else assert.equal(slot,undefined,'No absent-control title placeholder');
+      assert.equal(button,undefined,'No robot action is mounted in a PR row');
+      assert.equal(slot,undefined,'No absent-control title placeholder');
       comparisons++;
     }
     if(mode==='coordinator') {
@@ -120,11 +113,6 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       near(geometry.get(header).height,28*zoom,'Header vertical geometry is unchanged');
       near(centre(geometry.get(glyph)),centre(box),'Chevron glyph is centred in the robot column');
       assert.equal(glyph.attrs.size[0],14,'Chevron keeps its existing glyph size');assert.ok(header.attrs.on_click,'Full header retains its fold target');
-      if(agent&&state==='OPEN') {
-        const robot=nodes(find(tree,'pr-agent-owner/repo#17')).find(node=>node.attrs.asset?.[0]==='icons/agent.svg');
-        near(centre(geometry.get(glyph)),centre(geometry.get(robot)),'Chevron and robot glyph centre lines align');
-        near(right(geometry.get(robot))-right(geometry.get(glyph)),zoom,'Different SVG sizes retain the accepted 1px edge difference');
-      }
       for(const folded of [true,false]) {
         panel.foldedRepositories=folded?new Set(['owner/repo']):new Set();
         const foldedTree=h.render(()=>panel.render(h.cx)),foldedBoxes=rowGeometry(foldedTree,width,zoom,600),foldedHeader=find(foldedTree,'task-repo-header-owner/repo');
@@ -137,7 +125,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
     if(mode==='coordinator' && agent && state==='OPEN') {
       const row=find(tree,'pr-owner/repo#17'),header=find(tree,'task-repo-header-owner/repo');
       row.pr(6);
-      assert.notEqual(inset(rowGeometry(tree,width,zoom,600),row,find(row,'pr-agent-slot-owner/repo#17')),expectedInset);row.pr(1);
+      assert.notEqual(inset(rowGeometry(tree,width,zoom,600),row,find(row,'pr-title-owner/repo#17')),zoom);row.pr(1);
       header.pr(6);
       assert.notEqual(inset(rowGeometry(tree,width,zoom,600),header,header.kids.at(-1)),expectedInset);header.pr(1);
       header.kids.at(-1).size(16);
@@ -145,7 +133,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       assert.notEqual(rowGeometry(tree,width,zoom,600).get(header.kids.at(-1)).width,24*zoom);header.kids.at(-1).size(24);
       find(tree,'task-pulls-scroll').border_1();
       const changed=rowGeometry(tree,width,zoom,600);
-      near(inset(changed,row,find(row,'pr-agent-slot-owner/repo#17')),expectedInset,'Inset alone cannot detect a shifted highlight');
+      near(inset(changed,row,find(row,'pr-title-owner/repo#17')),zoom,'Inset alone cannot detect a shifted highlight');
       assert.throws(()=>gitHighlight(changed,row,width,zoom),/Git highlight matches/);
       delete find(tree,'task-pulls-scroll').attrs.border_1;
       const viewport=nodes(tree).find(node=>String(node.attrs.id?.[0]).startsWith('task-pulls-content-'));
@@ -188,10 +176,8 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
     for(const row of visible) {
       const id=row.attrs.id[0].slice(3);seen.add(id);
       gitHighlight(geometry,row,width,zoom);
-      if(view==='open') {
-        near(inset(geometry,row,find(row,`pr-agent-slot-${id}`)),expectedInset,'Paged robot slot shares the Spaces highlight-relative inset');
-        near(inset(geometry,row,find(row,`pr-agent-${id}`)),expectedInset,'Paged robot hover box shares the Spaces highlight-relative inset');
-      } else assert.equal(find(row,`pr-agent-slot-${id}`),undefined,'Completed paged rows have no robot slot');
+      assert.equal(find(row,`pr-agent-slot-${id}`),undefined,'Paged rows have no robot slot');
+      assert.equal(find(row,`pr-agent-${id}`),undefined,'Paged rows have no robot target');
       near(inset(geometry,row,find(row,`pr-labels-${id}`).kids.at(-1)),expectedInset+12*zoom,'Paged pill edge shares the icon centre');
       near(geometry.get(row).height,74*zoom,'Paged rows preserve their vertical geometry');pagedComparisons++;
     }

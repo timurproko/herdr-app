@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import {agentAction} from './support/git-agent-action.mjs';
 import {rowHarness,rowGeometry,find,t} from './support/git-row.mjs';
-for(const control of ['chip','robot'])for(const zoom of [1,1.3])for(const initiallyPinned of [false,true]){
+for(const control of ['chip','menu'])for(const zoom of [1,1.3])for(const initiallyPinned of [false,true]){
  const h=await rowHarness(),p=h.panel,timers=[];h.setZoom(zoom);
  h.cx.timer={after(ms,fn){const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}};
  Object.assign(h.place,{space:'worker-a',terminal:'a',app:'codex'});p.sectionEntry=true;p.on=null;
@@ -13,9 +14,9 @@ for(const control of ['chip','robot'])for(const zoom of [1,1.3])for(const initia
  const geometry=rowGeometry(tree,320,zoom,500),bodyNode=find(tree,'pulls-body'),body=geometry.get(bodyNode);
  bodyNode.attrs.on_size_change[0]({width:body.width,height:body.height},h.cx);
  for(const n of [1,2]){const node=find(tree,`pr-${n}`),box=geometry.get(node);node.attrs.on_size_change[0]({width:box.width,height:box.height},h.cx);}
- const row=find(tree,'pr-2'),box=geometry.get(row),button=find(tree,control==='chip'?'pr-stage-2':'pr-agent-2'),bounds=geometry.get(button),event={bounds,position:{x:bounds.x+2,y:bounds.y+2}};
+ const row=find(tree,'pr-2'),box=geometry.get(row),button=control==='chip'?find(tree,'pr-stage-2'):agentAction(p,p.pulls.open[1]),bounds=control==='chip'?geometry.get(button):{...box,y:box.y+4*zoom},event={bounds,position:{x:bounds.x+2,y:bounds.y+2}};
  bodyNode.attrs.on_mouse_move[0]({bounds:body,position:event.position});row.attrs.on_mouse_move[0]({bounds:box,position:event.position});
- button.mouse.left(event,h.cx);button.attrs.on_click[0]({},h.cx);for(let i=0;i<20;i++)await Promise.resolve();
+ if(control==='chip')button.mouse.left(event,h.cx);else button.attrs.on_mouse_down[1](event,h.cx);button.attrs.on_click[0]({},h.cx);for(let i=0;i<20;i++)await Promise.resolve();
  const swap=p.pinMotion.current;assert.ok(swap,'click from unpinned cached list uses #87 controller');assert.equal(swap.snapshot.pinned?.number??null,initiallyPinned?1:null);assert.equal(swap.phase,'waiting');
  assert.equal(h.focus.length,1);assert.equal(h.focus[0][0],'agent.focus');assert.equal(h.focus[0][1].terminal,'b','navigation is immediate');
  assert.ok(Math.abs(swap.cards[0].from-box.y/zoom)<0.1,'motion starts at actual row, including section header');
@@ -37,4 +38,4 @@ for(const control of ['chip','robot'])for(const zoom of [1,1.3])for(const initia
  assert.equal(p.pinMotion.current,null);assert.equal(h.focus.length,1,'fresh identity change starts no motion or second focus');
 }
 for(const terminal of [null,undefined]){const h=await rowHarness();h.panel.sectionEntry=true;h.place.terminal=terminal;h.panel.agentResolved=JSON.stringify(h.place);assert.doesNotThrow(()=>h.render(()=>h.panel.renderPulls(t)),'a space without a terminal cannot dereference a missing click');}
-console.log('PASS enter worker unpinned -> chip/robot click -> existing native pin motion, actual section geometry, one focus, retained acknowledgement and exact settled positions at 100/130%');
+console.log('PASS enter worker unpinned -> chip/menu activation -> existing native pin motion, actual section geometry, one focus, retained acknowledgement and exact settled positions at 100/130%');

@@ -2,11 +2,11 @@
 
 ## 1. Robot-free PR rows retain guarded non-icon agent navigation
 
-- [ ] 1.1 Remove fallback robot glyphs, hover/accessibility targets and title reservations from ordinary, pinned, held, coordinator and ghost PR rows; verify no-label and agent-linked/no-label fixtures have neither chip nor icon while 74px geometry and title tooltips remain intact.
-- [ ] 1.2 Add the text-only Open related agent action to the existing PR menu using current ordinary/coordinator target guards and focus/pin-motion paths; verify valid jumps, no-target/stale-target refusals, held source behavior and noninteractive ghosts/probes without changing ordinary PR opening.
-- [ ] 1.3 Migrate robot-dependent geometry, native-scroll and entry-motion fixtures to preserve their navigation assertions through the remaining chip/menu actions; verify unchanged gutters, full-width titles, pagination, focus acknowledgement and cancellation at 100% and 130% zoom.
-- [ ] 1.4 Update README and relevant testing guidance to describe label-only chips, no fallback icon and PR-menu agent navigation; check documentation against the rendered menu and row fixture outputs.
-- [ ] 1.5 Enumerate both platform CI plans and run the complete affected Git/shared-panel subset with fresh build output and CI VM flags before publishing this outcome; record every selected source/packaged entry and result without running the unrelated full suite.
+- [x] 1.1 Remove fallback robot glyphs, hover/accessibility targets and title reservations from ordinary, pinned, held, coordinator and ghost PR rows; verify no-label and agent-linked/no-label fixtures have neither chip nor icon while 74px geometry and title tooltips remain intact.
+- [x] 1.2 Add the text-only Open related agent action to the existing PR menu using current ordinary/coordinator target guards and focus/pin-motion paths; verify valid jumps, no-target/stale-target refusals, held source behavior and noninteractive ghosts/probes without changing ordinary PR opening.
+- [x] 1.3 Migrate robot-dependent geometry, native-scroll and entry-motion fixtures to preserve their navigation assertions through the remaining chip/menu actions; verify unchanged gutters, full-width titles, pagination, focus acknowledgement and cancellation at 100% and 130% zoom.
+- [x] 1.4 Update README and relevant testing guidance to describe label-only chips, no fallback icon and PR-menu agent navigation; check documentation against the rendered menu and row fixture outputs.
+- [x] 1.5 Enumerate both platform CI plans and run the complete affected Git/shared-panel subset with fresh build output and CI VM flags before publishing this outcome; record every selected source/packaged entry and result without running the unrelated full suite.
 
 ## 2. List and pinned cards share authoritative assigned-label facts
 

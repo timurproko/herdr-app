@@ -8,7 +8,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, iconActionChrome, headerPaintContainer, menuFootprint, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
+import { U, TRAILING, headerPaintContainer, menuFootprint, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
 import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
@@ -50,7 +50,7 @@ const NOTICE_FOOTER_MAX = 120;
 const LIST_INSET = 7;
 const REPOSITORY_LINE_HEIGHT = `${U.font*1.5}px`;
 // Halve the complete stage-to-row gap (row inset + old half-slot padding),
-// without moving the row's robot target or any shared header consumer.
+// without moving any shared header consumer.
 const STAGE_TRAILING_PADDING = (TRAILING.slot/2 - trailingInset(U.insetControl,LIST_INSET))/2;
 const TEXT_CACHE_LIMIT = 512;
 const STAGE_CONTROL_OFFSET = 50; // 6px inset + title/byline and their gaps.
@@ -899,16 +899,21 @@ export default class Changes extends View {
   }
   openPull(pr) { this.openUrl(pr?.url); }
 
-  showPullMenu(pr, cx) {
+  showPullMenu(pr, cx, event, rowContext) {
     if (!pr?.url) return;
-    const menu = {url:pr.url};
-    // The panel owns browser work: closing the popup ends its async tasks.
-    this.menuTarget = {open:menu.url};
+    const press=event?{number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()}:null;
+    const agent=this.relatedAgentAction(pr,rowContext,press);
+    const menu = {url:pr.url,agent:Boolean(agent)};
+    // The panel owns actions: closing the popup ends its async tasks.
+    this.menuTarget = {open:menu.url,agent};
     if (!this.listening) {
       this.listening = true;
       cx.spawn(async () => {
         for (;;) {
           const command = await nextCommand(), targets = this.menuTarget;
+          if(command==='open-related-agent' && targets?.agent) {
+            this.menuTarget=null;targets.agent(cx);continue;
+          }
           const url = command === 'open-external' ? targets?.open : null;
           if (!url) continue;
           this.menuTarget = null;
@@ -917,7 +922,7 @@ export default class Changes extends View {
       });
     }
     // Capture the clicked PR, never a later selection.
-    openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 180, height: menuFootprint(2, { separators: 1 }),
+    openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 200, height: menuFootprint(agent?3:2, { separators: 1 }),
       props: { pullMenu: menu } });
   }
 
@@ -925,13 +930,14 @@ export default class Changes extends View {
     const overlay = props()?.overlay, url = this.pullMenu.url;
     const items = [
       { id: 'open', label: 'Open...', icon: 'arrow-up-right', run: () => run('custom-changes.open-external') },
+      ...(this.pullMenu.agent?[{id:'related-agent',label:'Open related agent',run:()=>run('custom-changes.open-related-agent')}]:[]),
       { id: 'copy-path', label: 'Copy path', icon: 'copy', run: cx => {
         cx.write_to_clipboard(url);
         notify({ title: 'Path copied', body: url, level: 'success', timeout: 3000 });
       } }];
     const choose = (item, cx) => { item.run(cx); closeOverlay(overlay); };
     return contextMenu(t, { id: 'git-context-menu', prefix: 'git-context', focus: this.menuHandle, state: this,
-      items: items.map(item => ({ ...item, icon: `mods/custom-changes/${item.icon}.svg`, separator: item.id === 'copy-path' })),
+      items: items.map(item => ({ ...item, icon: item.icon?`mods/custom-changes/${item.icon}.svg`:undefined, separator: item.id === 'copy-path' })),
       onChoose: choose, onClose: () => closeOverlay(overlay) });
   }
 
@@ -1207,51 +1213,30 @@ export default class Changes extends View {
     return this.stageInteraction(element,t,pr,interactive,probe,{...descriptor,verdict:pr.review,verdictCaption:short?caption:null});
   }
 
-  agentButton(t, pr, interactive = true,rowContext) {
+  relatedAgentAction(pr,rowContext,press=null) {
     if(!['open','draft'].includes(pr.state))return null;
+    const context=rowContext?.context??this.context,view=this.view;
     if(pr.key) {
       const target=this.aggregate?.target(pr,this.agentPresentation),scope=this.aggregate?.context?.scope;
-      const name=target?this.agentLinks?.displayName?.(target.terminal,this.agentPresentation):null;
-      return target ? iconActionChrome(t, div().id(`${interactive ? '' : 'swap-'}pr-agent-${pr.key}`).absolute().left(0).top((20-U.insetControl)/2)
-        .size(U.insetControl).flex_none().flex().items_center().justify_center().text_color(t.foreground),
-        {id:`${interactive ? '' : 'swap-'}pr-agent-${pr.key}`,target:U.insetControl,enabled:interactive,absolute:true})
-        .when(interactive, el=>el.cursor_pointer().role('button').accessibility_label(`Open related agent for ${pr.repo} #${pr.number}`)
-          .on_mouse_down('left',(event,cx)=>{
-            cx.stop_propagation();this.agentPress={number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()};
-          })
-          .on_click((_e,cx)=>{
-            cx.stop_propagation();const press=this.agentPress;this.agentPress=null;
-            this.aggregate.focus(pr,target,scope,undefined,current=>this.beginAgentMotion(pr,press,this.agentLinks?.liveTarget?.(current.terminal),cx,4));
-          }))
-        .when(Boolean(name),el=>el.tooltip(`Open agent: ${name}`))
-        .child(svg('icons/agent.svg').size(U.icon)) : null;
+      return target?cx=>{
+        if(this.context!==context || this.view!==view)return;
+        const latest=this.aggregate?.entries?.get(pr.key)?.pr;
+        if(latest && !['open','draft'].includes(latest.state))return;
+        this.aggregate.focus(pr,target,scope,undefined,current=>this.beginAgentMotion(pr,press,this.agentLinks?.liveTarget?.(current.terminal),cx,0));
+      }:null;
     }
-    const frame=rowContext?.frame??this.agentPresentation,repo=rowContext?.repository?.repo?.name??this.repo?.name,context=rowContext?.context??this.context;
-    const agent = this.agentLinks?.related(pr,repo,location(frame).terminal,null,undefined,frame);
-    if (!agent) return null;
-    // A separate foreground robot, like the Agents sidebar. Its usual 24px
-    // target fits around the title line without changing the PR icon or height.
-    return div().w(U.insetControl).h(20).flex_none().relative()
-      .child(iconActionChrome(t, div().id(`${interactive ? '' : 'swap-'}pr-agent-${pr.number}`).absolute().left(0).top((20 - U.insetControl) / 2)
-        .size(U.insetControl).flex().items_center().justify_center().text_color(t.foreground),
-        {id:`${interactive ? '' : 'swap-'}pr-agent-${pr.number}`,target:U.insetControl,enabled:interactive,absolute:true})
-        .when(interactive, el => el.role('button').accessibility_label(`Open related agent for pull request #${pr.number}`).cursor_pointer()
-          .on_mouse_down('left', (event, cx) => {
-            cx.stop_propagation(); this.agentPress = {number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()};
-          })
-          .on_click((_e, cx) => {
-            cx.stop_propagation();
-            const press = this.agentPress; this.agentPress = null;
-            if (this.context !== context || key() !== context || this.repo?.name !== repo) return;
-            const current = this.agentLinks.related(pr, repo, location().terminal);
-            if (current?.key !== agent.key) return;
-            // Capture presentation only. Focus changes immediately; the new
-            // footer/selection must resolve before any row starts moving.
-            this.beginAgentMotion(pr,press,current,cx,4);
-            run('agent.focus', {terminal:current.address});
-          }))
-        .when(Boolean(agent.displayName),el=>el.tooltip(`Open agent: ${agent.displayName}`))
-        .child(svg('icons/agent.svg').size(U.icon).flex_none().text_color(t.foreground)));
+    const frame=rowContext?.frame??this.agentPresentation,repo=rowContext?.repository?.repo?.name??this.repo?.name;
+    const agent=this.agentLinks?.related(pr,repo,location(frame).terminal,null,undefined,frame);
+    if(!agent)return null;
+    return cx=>{
+      if(this.context!==context || key()!==context || this.repo?.name!==repo || this.view!==view)return;
+      const latest=[...(this.pulls.open??[]),...(this.pulls.closed??[]),this.relatedPull].find(row=>row?.number===pr.number);
+      if(latest && !['open','draft'].includes(latest.state))return;
+      const current=this.agentLinks.related(pr,repo,location().terminal);
+      if(current?.key!==agent.key)return;
+      this.beginAgentMotion(pr,press,current,cx,0);
+      run('agent.focus',{terminal:current.address});
+    };
   }
 
   taskRing(t, done, total) {
@@ -1391,7 +1376,6 @@ export default class Changes extends View {
   renderPullRow(t, pr, ghost = false,rowContext) {
     const prefix = ghost ? 'swap-' : '', rowId = pr.key ?? pr.number;
     const stage=this.stageDescriptor(pr,rowContext);
-    const agentButton = stage?null:this.agentButton(t, pr, !ghost,rowContext);
     // Cache presentation by immutable fact identity; never retain native rows:
     // their event callbacks belong to the current native snapshot build.
     this.rowPresentations ??= new RowPresentations();
@@ -1428,14 +1412,13 @@ export default class Changes extends View {
     return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(trailingInset(U.insetControl,LIST_INSET)).py(6).gap(U.gap).items_start().rounded(U.radius)
       .when(!ghost, el => el.cursor_pointer().role('button').accessibility_label(presentation.accessibility)
         .hover(s => s.bg(t.hover)).on_click(() => this.openPull(pr))
-        .on_mouse_down('right', (_event, cx) => { cx.stop_propagation(); this.showPullMenu(pr, cx); })
+        .on_mouse_down('right', (event, cx) => { cx.stop_propagation(); this.showPullMenu(pr, cx, event, rowContext); })
         .when(!pr.key, el=>el.on_size_change(size => this.pinMotion?.measureRow(pr.number,size,settings().zoom))
           .on_mouse_move(event => this.pinMotion?.rowPointer(pr.number,event))))
       .child(div().id(`${prefix}pr-state-slot-${rowId}`).w(U.icon).h(20).flex_none().flex().items_center().child(this.pullIcon(t, pr)))
       .child(v_flex().flex_1().min_w(0).gap(3)
         .child(h_flex().id(`${prefix}pr-title-line-${rowId}`).w_full().min_w(0).h(20).flex_none().gap(4).items_center().line_height('20px')
-          .child(div().id(`${prefix}pr-title-${rowId}`).flex_1().min_w(0).h(20).truncate().text_size(U.font).font_semibold().text_color(t.foreground).tooltip(pr.title).child(pr.title))
-          .when(Boolean(agentButton),el=>el.child(div().id(`${prefix}pr-agent-slot-${rowId}`).w(U.insetControl).h(20).flex_none().relative().child(agentButton))))
+          .child(div().id(`${prefix}pr-title-${rowId}`).flex_1().min_w(0).h(20).truncate().text_size(U.font).font_semibold().text_color(t.foreground).tooltip(pr.title).child(pr.title)))
         .child(byline.line).child(meta.line))
       .when(Boolean(byline.probes),el=>el.child(byline.probes))
       .when(Boolean(meta.probes),el=>el.child(meta.probes));

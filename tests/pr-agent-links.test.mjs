@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {agentAction} from './support/git-agent-action.mjs';
 import {scrollModule,Background} from './support/git-scroll-modules.mjs';
 import {withKitUi} from './support/panel-kit.mjs';
 import fs from 'node:fs';
@@ -164,23 +165,17 @@ view.repo={name:'owner/repo'};view.root='/repo';view.context=JSON.stringify([pla
 view.view='open';view.pulls={open:[],closed:[]};view.pullsAt={open:Date.now(),closed:Date.now()};
 place.terminal='pc2/t6';
 for(const [state,color] of [['open','green'],['draft','dim'],['closed','red'],['merged','purple']]) {
-  const row=view.pullRow(colors,{...pr,state}),button=find(row,'pr-agent-922');
+  const row=view.pullRow(colors,{...pr,state}),button=agentAction(view,{...pr,state});
+  assert.equal(find(row,'pr-agent-922'),undefined,'No robot in any PR state');
   if(['closed','merged'].includes(state)) {
     assert.equal(button,undefined,'Completed PR omits the live-agent robot');assert.equal(find(row,'pr-agent-slot-922'),undefined);
     const icon=descendants(row).find(n=>n?.asset?.startsWith('mods/custom-changes/git-'));assert.equal(icon.attrs.text_color[0],color);continue;
   }
-  assert.ok(button);assert.equal(button.attrs.size[0],24);assert.equal(button.attrs.rounded[0],4);
-  const glyph=button.kids.find(node=>node.asset==='icons/agent.svg');
-  assert.equal(button.attrs.text_color[0],'white');assert.ok(glyph,'The separate robot glyph stays present after shared paint');
-  assert.equal(glyph.attrs.text_color[0],'white');
+  assert.ok(button,'Open/Draft retains the real captured menu callback');
+  assert.equal(find(row,'pr-agent-slot-922'),undefined,'No former icon reservation');
+  assert.equal(descendants(row).some(node=>node?.asset==='icons/agent.svg'),false);
   const original=descendants(row).find(n=>n?.asset?.startsWith('mods/custom-changes/git-'));
-  assert.ok(original,'Original PR icon stays beside the separate robot');assert.equal(original.attrs.text_color[0],color);
-  assert.ok([...pathTo(row,button),...descendants(button)].every(n=>n?.attrs?.tooltip===undefined),'No tooltip on the robot, its glyph or any ancestor; metadata tooltips stay in sibling rows');
-  const targetHover=element();button.attrs.hover[0](targetHover);assert.equal(targetHover.attrs.bg,undefined,'The action target does not regain a private fill');
-  const hover=element();find(button,'pr-agent-922-hover').attrs.hover[0](hover);
-  assert.equal(hover.attrs.bg[0],'#ffffff0a','Shared paint uses its white fallback for the fixture\'s non-hex foreground');
-  assert.notEqual(hover.attrs.bg[0],colors.hover,'Inset icon highlight stays distinct from the parent row hover');
-  assert.equal(glyph.attrs.text_color[0],'white','Explicit glyph color survives inherited target hover');
+  assert.ok(original,'Original PR state icon is unchanged');assert.equal(original.attrs.text_color[0],color);
   let stopped=0;const eventCx={stop_propagation(){stopped++;}};
   button.attrs.on_mouse_down[1]({},eventCx);button.attrs.on_click[0]({},eventCx);
   assert.equal(stopped,2);assert.equal(actions.at(-1)[0],'agent.focus');assert.equal(actions.at(-1)[1].terminal,'pc2/t6');
@@ -198,7 +193,7 @@ find(laidOut,'pr-922').attrs.on_mouse_move[0]({position,bounds:{x:4,y:173,width:
 find(laidOut,'pulls-body').attrs.on_mouse_move[0]({position,bounds:bodyBounds});
 const swapTimers=[],swapCx={notify(){},stop_propagation(){},timer:{after:(ms,fn)=>{const timer={ms,fn,cancel(){this.cancelled=true;}};swapTimers.push(timer);return timer;}}};
 const beforeSwapNavigation=actions.length;
-const click=find(laidOut,'pr-agent-922');click.attrs.on_mouse_down[1]({position,bounds:{x:268,y:177,width:24,height:24}},swapCx);click.attrs.on_click[0]({},swapCx);
+const click=agentAction(view,pr);click.attrs.on_mouse_down[1]({position,bounds:{x:268,y:177,width:24,height:24}},swapCx);click.attrs.on_click[0]({},swapCx);
 assert.equal(actions.length,beforeSwapNavigation+1,'Agent navigation is immediate, never delayed for animation');
 assert.equal(view.agentPull,923,'Clicking must not optimistically change the selected PR');
 const swap=view.pinMotion.current;assert.ok(swap);assert.equal(swap.phase,'waiting');
@@ -216,7 +211,7 @@ let swapping=view.renderPulls(colors),overlay=find(swapping,`pin-swap-${swap.id}
 assert.ok(find(find(swapping,'active-pull'),'pr-923'),'Even after resolution, actual rows retain their old parents until motion settles');
 assert.equal(find(swapping,'pr-922').attrs.invisible.length,0);assert.equal(find(swapping,'pr-923').attrs.invisible.length,0);
 const ghost=find(overlay,'swap-pr-922');assert.equal(ghost.attrs.on_click,undefined,'Traveling cards cannot open GitHub');
-assert.equal(find(ghost,'swap-pr-agent-922').attrs.on_click,undefined,'Traveling robots cannot navigate');
+assert.equal(find(ghost,'swap-pr-agent-922'),undefined,'Traveling cards have no robot control');
 assert.equal(find(overlay,`pin-swap-${swap.id}-922`).attrs.top[0],73);
 assert.equal(find(overlay,`pin-swap-${swap.id}-923`).attrs.top[0],4);
 overlay.attrs.on_size_change[0]({},swapCx);assert.equal(swapTimers.length,2);
@@ -231,7 +226,7 @@ assert.ok(find(find(view.renderPulls(colors),'active-pull'),'pr-922'),'Final lay
 assert.equal(find(view.renderPulls(colors),'pr-title-922').kids[0],'Refreshed PR 922','Commit uses the latest refreshed facts, not stale snapshot data');
 assert.equal(actions.at(-1)[1].terminal,'pc2/t6');
 assert.equal(find(view.renderPulls(colors),'pr-922').attrs.invisible,undefined,'Real rows become interactive again after settling');
-const row=view.pullRow(colors,pr),button=find(row,'pr-agent-922');
+const row=view.pullRow(colors,pr),button=agentAction(view,pr);
 let opened=null;view.openPull=p=>{opened=p;};row.attrs.on_click[0]();assert.equal(opened,pr,'The rest of the row keeps opening GitHub');
 assert.equal(find(view.pullRow(colors,{...pr,number:999,headRefName:'unknown'}),'pr-agent-999'),undefined);
 const count=actions.length;
@@ -260,7 +255,7 @@ view.syncAgent(cx);await tick();
 assert.equal(view.agentPull,933,'Selected Claude resolves its own PR');
 let claudeRow=find(view.renderPulls(colors),'active-pull');
 assert.ok(find(claudeRow,'pr-933'),'Claude PR is pinned/highlighted');
-assert.ok(find(claudeRow,'pr-agent-933'),'Claude PR has the same robot control');
+assert.equal(find(claudeRow,'pr-agent-933'),undefined,'Claude PR has no robot');assert.ok(agentAction(view,claudePr),'Claude retains its guarded menu jump');
 // Same-terminal refresh picks up changed footers; late reads cannot follow focus.
 screens.set('pc2/claude',claudeFooter(934));view.syncAgent(cx,true);await tick();assert.equal(view.agentPull,934);
 let releaseClaude;screens.set('pc2/claude',new Promise(resolve=>{releaseClaude=resolve;}));
@@ -407,12 +402,12 @@ for(const mode of ['ordinary','coordinator'])for(const state of ['open','draft']
  const context={scope:`initial-${number}`,tasks:[{id:'task',terminal:address}],links:[{url,terminal:address,task:'task'}]};
  taskContext=context;group.context=context;group.entries.set(raw.key,{pr:raw,link:{targets:[{terminal:address}]}});panel.pulls.open=[raw];
  const id=`pr-stage-${raw.key??number}`,render=()=>panel.pullRow(colors,raw),build=()=>find(render(),id);
- const robot=()=>find(render(),`pr-agent-${raw.key??number}`);
+ const robot=()=>agentAction(panel,raw);
  const reads=calls.length;
  for(const [round,caption]of [[undefined,'Build'],['0','Build'],['invalid','Build'],['1','Build'],['2','Build 2']]) {
   if(round===undefined)delete terminal.labels['crew.round'];else terminal.labels['crew.round']=round;
   const row=render();assert.equal(find(row,id),undefined,`No invented ${caption}`);
-  assert.ok(find(row,`pr-agent-${raw.key??number}`),'No-label rows retain the related-agent robot');assert.equal(raw.stage,null);assert.deepEqual(raw.labels,[]);
+  assert.equal(find(row,`pr-agent-${raw.key??number}`),undefined,'No-label rows have no robot');assert.ok(robot(),'No-label rows retain the menu action');assert.equal(raw.stage,null);assert.deepEqual(raw.labels,[]);
  }
  delete terminal.labels['crew.round'];
  const button=robot(),before=actions.length;button.attrs.on_click[0]({},cx);assert.equal(actions.length,before+1);assert.equal(actions.at(-1)[1].terminal,address);
@@ -510,7 +505,7 @@ for(const mode of ['ordinary','coordinator'])for(const state of ['open','closed'
     const approved=find(panel.pullRow(colors,{...row,stage:'approved'},ghost),`${ghost?'swap-':''}pr-stage-${row.key??number}`);
     assert.equal(approved.kids[0].kids[0],'Approved');assert.equal(approved.attrs.tooltip,undefined);assert.equal(approved.attrs.opacity?.[0],model.related(row,'owner/repo',null,'build')?.availability==='live'?undefined:0.45);assert.equal(Boolean(approved.attrs.on_click),!ghost);
     const fallback=find(panel.pullRow(colors,{...row,stage:null},ghost),`${ghost?'swap-':''}pr-agent-${row.key??number}`);
-    assert.equal(Boolean(fallback),robot&&state==='open');
+    assert.equal(fallback,undefined,'No fallback icon in any availability state');
     assert.equal(find(panel.pullRow(colors,{...row,stage:null},ghost),`${ghost?'swap-':''}pr-stage-${row.key??number}`),undefined,'No-label rows never invent a bottom chip');
     if(fallback&&ghost)assert.equal(fallback.attrs.on_click,undefined);
   };
@@ -554,7 +549,7 @@ taskContext=null;
 // A reviewer's base branch/footer must not prevent the destination crew.pr pin.
 Object.assign(modules['./ui.js'].U,{control:28,rowGap:2,gap:8,meta:12,font:13,radius:6});
 const savedPlace={...place};let animationCases=0;
-for(const mode of ['ordinary','coordinator'])for(const role of ['build','review'])for(const state of ['open','closed'])for(const remote of [false,true])for(const zoom of [1,1.3])for(const control of ['chip','robot'])for(const initiallyPinned of mode==='ordinary'?[true,false]:[false]) {
+for(const mode of ['ordinary','coordinator'])for(const role of ['build','review'])for(const state of ['open','closed'])for(const remote of [false,true])for(const zoom of [1,1.3])for(const control of ['chip','menu'])for(const initiallyPinned of mode==='ordinary'?[true,false]:[false]) {
   currentZoom=zoom;
   const number=4000+animationCases++,other=number+100,url=`https://github.com/owner/repo/pull/${number}`;
   const address=`${remote?'pc2/':''}motion-${number}`,terminal=roleAgent(address,role==='review'?'review':'ship',url);
@@ -586,8 +581,8 @@ for(const mode of ['ordinary','coordinator'])for(const role of ['build','review'
   }
   const timers=[],motionCx={...cx,timer:{after:(ms,fn)=>{const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}};
   const isChip=control==='chip';
-  const sourceId=mode==='coordinator'?`owner/repo#${number}`:number,kind=isChip?'stage':'agent',button=find(source,`pr-${kind}-${sourceId}`),before=actions.length,offset=isChip?50:4;
-  if(state==='closed'&&control==='robot') {
+  const sourceId=mode==='coordinator'?`owner/repo#${number}`:number,kind=isChip?'stage':'agent',button=isChip?find(source,`pr-stage-${sourceId}`):agentAction(panel,mode==='coordinator'?panel.aggregate.entries.get(`owner/repo#${number}`).pr:plain),before=actions.length,offset=isChip?50:4;
+  if(state==='closed'&&control==='menu') {
     assert.equal(button,undefined,'Closed PR has no live-agent fallback action');assert.equal(find(source,`pr-agent-slot-${sourceId}`),undefined);
     assert.equal(actions.length,before);assert.equal(panel.pinMotion?.current??null,null,'Absent closed robot cannot arm pin motion');continue;
   }
@@ -604,7 +599,7 @@ for(const mode of ['ordinary','coordinator'])for(const role of ['build','review'
   if(mode==='coordinator')assert.ok(find(waiting,`pin-origin-owner/repo#${number}`),'Coordinator body is retained as inert presentation');
   await tick();assert.equal(panel.branch,role==='review'?'main':'stage-head');assert.equal(panel.agentPull,number,'crew.pr pins the reviewer even on its base branch without a footer');
   let moving=panel.renderPulls(colors),overlay=find(moving,`pin-swap-${swap.id}`);assert.ok(overlay);
-  const ghost=find(overlay,`swap-pr-${kind}-${number}`);assert.ok(ghost);assert.equal(ghost.attrs.on_click,undefined,'Moving chips cannot navigate');
+  const ghost=find(overlay,`swap-pr-${kind}-${number}`);if(isChip){assert.ok(ghost);assert.equal(ghost.attrs.on_click,undefined,'Moving chips cannot navigate');}else assert.equal(ghost,undefined,'Moving rows have no robot or menu action');
   assert.ok(Math.abs(find(overlay,`pin-swap-${swap.id}-${number}`).attrs.top[0]-from)<1e-6);
   overlay.attrs.on_size_change[0]({},motionCx);assert.equal(timers.find(t=>t.ms===3000).cancelled,true);
   timers.find(t=>t.ms===16).fn(motionCx);moving=panel.renderPulls(colors);overlay=find(moving,`pin-swap-${swap.id}`);

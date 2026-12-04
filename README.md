@@ -523,7 +523,7 @@ missing or offline source never substitutes the current agent. The hold also fix
 folder/coordinator mode and exact coordinator provider, owner and home identity:
 a replacement coordinator in the same space cannot take over its overview.
 While coordinator identity is still being verified, Pin remains unpressed; once
-verification finishes, an explicit press can hold its established scope. Stage/robot
+verification finishes, an explicit press can hold its established scope. Stage/menu
 navigation may select an agent without moving the held sidebar into its context.
 The following agent-entry and selected-PR behavior applies when the header is unpinned.
 
@@ -645,7 +645,7 @@ entry restores that section with the selected agent's matching PR pinned above i
 When only a coordinator task subset is cached, its internal Open/Closed values retain incomplete-count metadata until full repository totals arrive; task counts are never asserted to be whole-repository totals. Tabs remain label-only. Existing click-origin
 pins and footer confirmation keep their normal lifecycle (managed Crew terminals
 use full `crew.pr` identity; A1 and Claude Code otherwise use their session footer).
-Clicking a list PR's Build/Review chip or fallback robot opens the agent tab
+Activating a list PR's Build/Review chip or **Open related agent** menu action opens the agent tab
 **immediately**. The panel retains
 the original row slots while the destination footer/selection resolves, including
 when a repository refresh replaces the underlying rows. Once confirmed, native
@@ -665,7 +665,7 @@ rows even when its worktree/folder needs a fresh Git-root lookup; old-folder
 requests are invalidated first. Unrelated machine/folder or Open/Closed changes,
 scrolling, a mismatching destination or a newer selection cancel retention/motion
 without undoing navigation. Unmeasured rows and cross-repository switches safely
-use the normal pin reveal. A verified coordinator chip or robot click carries
+use the normal pin reveal. A verified coordinator chip or related-agent menu action carries
 a bounded inert snapshot of its grouped list into the destination while the
 clicked row rises to the ordinary pinned slot; coordinator views themselves
 still have no permanent active pin. This uses the same `PinSwap.start()` and
@@ -688,13 +688,13 @@ titles, without width measurement or a resize gate. Every PR block uses the
 same three fixed lines: a 20px title, an
 18px number/author/time line and an 18px metadata line, for a 74px block including
 spacing. Managed stages use one tight plain-text chip on the bottom-right checks line, not title space.
-Only a live unlabelled agent reserves a 24px title-line robot target; absent agents
-reserve nothing. Git header Close, bulk disclosure, repository chevrons and
-fallback robot glyphs share one centre line, 20 logical pixels from the panel's
+No PR row shows a fallback robot or reserves its title space, even with a live
+unlabelled agent. Git header Close, bulk disclosure and repository chevrons
+share one centre line, 20 logical pixels from the panel's
 inner right edge. Unmanaged-only label groups end on that same axis. Stage-bearing
 strips instead use half their previous row-edge gap: 6.5 logical pixels instead of
 13, including the unchanged 1px row inset. Chip width is unchanged. This Git-row-only
-exception does not move header icons or fallback robots. One shared definition
+exception does not move header icons. One shared definition
 owns the 24px trailing slot, 8px slot-right inset and 4px adjacent-tool gap; the
 panel border and nested list gutters are compensated, not copied per row.
 Git and Spaces highlights still sit 8 logical pixels inside their panel/sidebar
@@ -709,7 +709,7 @@ decision** naturally on the left, while assigned GitHub label pills form one
 right-aligned group in their existing order, with no dot before it. The trailing
 pill ends on the shared trailing icon-centre axis for unmanaged-only strips;
 a stage-bearing strip uses the reduced row-edge gap instead, independently of the
-title's fallback-robot reservation. Free space is between the left run and pills,
+title's full content width. Free space is between the left run and pills,
 so changing or missing task/check values never move that right edge. Without labels,
 there is no right-hand placeholder or reservation. Full task and time wording
 stays visible while its whole line fits, including around 390px panel width. Only
@@ -723,7 +723,7 @@ when they add information: a clipped author/label, compact task/time value or
 hidden review/label value exposes its full original. Fully visible lower-line
 text has no repeat-only tooltip; titles keep their existing full-title hover. Time may add its exact UTC timestamp,
 checks may name failing/pending jobs, the state icon explains an unstated state or
-conflict, and a related robot can identify its known agent. Parent lines do not
+conflict. Parent lines do not
 repeat complete visible items. Missing facts are never invented and hover starts
 no reads. Tooltip policy reads the existing renderer's full/compact/clipped
 choices; it adds **no intrinsic probes, native elements, width cache or measurement
@@ -731,7 +731,7 @@ scheduler**. Main's renderer, mounted reveal/caps, fades and geometry stay intac
 Clipped/omitted label names are recovered by their group without individual pill
 measurement. See the main-relative mounted-row guards in [testing guidance](docs/TESTING.md).
 Late facts may move left-run neighbors, but never the pill group's right anchor,
-three line positions, 74px block height or title/robot reservation. Native post-layout measurements of
+three line positions, 74px block height or title boundaries. Native post-layout measurements of
 clipped invisible probes choose shortening; there is no guessed character budget,
 percentage allocation, render-time notification or extra visible line.
 Unmanaged labels keep their exact GitHub names (including emoji) in fully rounded 18px pills; managed labels use the single plain stage chip described below.
@@ -751,7 +751,7 @@ Git follows the selected terminal's live shell-reported directory (including rem
 Bash and PowerShell), not its launch folder. Changing locations removes incompatible
 repository data; a compatible destination cache restores immediately while it is
 revalidated. Late Git/GitHub replies cannot restore another context. A
-non-repository home folder shows **Not a git repository**. Panel-origin chip/robot
+non-repository home folder shows **Not a git repository**. Panel-origin chip/menu
 navigation pins its PR above the scrollable rows with a
 divider underneath and a 2px theme-accent rail on the left, even when it is the only
 PR. The rail overlays the outer gutter without shifting content or the hover
@@ -760,7 +760,7 @@ normal neutral hover. The selected row stays above the repository section and
 remains visible when that section is collapsed. Its header counts only the other
 rows beneath it and disappears when there are none; the Open/Closed tabs stay label-only.
 Tab, sidebar and keyboard selection pin the resolved agent PR without motion;
-only label/robot clicks animate. Switching agents follows the selected PR and a
+only label/menu agent actions animate. Switching agents follows the selected PR and a
 resolved no-PR terminal clears the pin. Other rows keep their relative order. Empty, zero-count or unverified coordinator seeds never
 replace the worker's own canonical repository and page reads.
 For A1 and Claude Code, the panel
@@ -938,8 +938,8 @@ A recolour appears on the next successful eligible label-bearing PR refresh,
 without restart or release. Folded/final cached groups and cooldowns keep their
 existing eligibility; narrow check reads do not refresh labels and no new polling
 or per-PR label request is added. There is no duplicate title chip or 80px reservation.
-Motion previews never navigate. The no-label robot retains its original 24px hit
-target and immediate pin-navigation behavior.
+Motion previews never navigate. No-label agent jumps remain in the existing PR
+menu, without a robot icon, hidden target or title reservation.
 
 Without an assigned managed stage label, a PR shows **no stage chip**, including
 Open/Draft plans with live ship/fix owners and repositories without the delivery
@@ -950,13 +950,14 @@ on a real managed label still shows that chip in neutral theme text. No linked P
 means no row. Build rounds decorate an assigned Build chip only; first-round work
 shows Build, current round 2 shows Build 2, and planning/approval never advance it.
 
-Open/Draft PRs without a managed stage may retain the white/foreground related-agent
-navigation robot beside the title, matching the Agents sidebar. The original colored PR icon stays.
-The robot uses the usual rounded inset-icon hover tint, distinct from the
-row's hover, with a tooltip only for a known agent name; clicking opens
-the agent's existing tab without opening GitHub.
-The rest of the row still opens GitHub. Right-click any PR (pinned or scrolling,
-Open or Closed) for the same menu as Files: **Open...**, a divider, then **Copy path**.
+Open/Draft PRs with a verified related live agent offer a text-only **Open related
+agent** action in the existing PR context menu, whether or not a managed stage
+exists. It focuses the captured agent's existing tab without opening GitHub and
+rechecks current identity before acting. The original coloured PR icon stays;
+there is no fallback robot, blank hover square or title reservation.
+The row itself still opens GitHub. Right-click any PR (pinned or scrolling,
+Open or Closed) for **Open...**, an eligible **Open related agent**, a divider,
+then **Copy path**.
 Open launches that PR in this computer's browser; Copy path copies its full GitHub
 URL and shows the standard **Path copied** success toast. Escape dismisses, Enter
 opens, and switching selection never retargets the clicked PR.
@@ -969,16 +970,12 @@ list order. Removed/moved agents lose their links; hidden Git panels do no scans
 The shown panel refreshes these read-only links at most every ten seconds per
 agent/folder, plus membership/location changes. No terminal input or history is read.
 
-For an explicitly authorized real-agent animation check, first inspect a fresh
-`herdr-app shot` and identify the robot coordinates. Then run
-`tools/capture-pr-motion-live.ps1 -ExpectedAgent <source> -ExpectedTarget <target>
--X <robot-x> -Y <robot-y> -Prefix <absolute-output-prefix>` from PowerShell.
-It checks the selected agent, overlays and tested window dimensions, clicks only
-inside the PR robot column, and captures timestamped frames plus a panel contact
-sheet. Inspect intermediate positions in **both directions**; a successful tab
-switch or dummy-fixture pass alone does not prove motion. Restore the original
-agent afterward. This opt-in tool sends no keyboard/terminal input and is never
-part of automated test/deploy runs.
+For an explicitly authorized real-agent animation check, coordinate screen time
+with other workers and inspect intermediate positions in **both directions** using
+an actual stage chip or the PR-menu action. A successful tab switch or dummy-fixture
+pass alone does not prove motion. The old robot-coordinate capture recipe no longer
+applies: no robot target exists. Restore the original agent afterward; never send
+keyboard/terminal input or include live interaction in automated test/deploy runs.
 
 ## Ask the PR’s agent to fix failed CI
 
@@ -1315,7 +1312,7 @@ Still-working tasks and live reported terminals retain exact membership checks. 
 in Closed for only **24 hours after GitHub's merge/close timestamp**; older or
 undated historical closed PRs are excluded. Live-task PRs keep normal eligibility
 regardless of age. Shared PRs are fetched/displayed/counted once, and a live task
-wins the robot. No-PR reviewer/scout tasks add nothing. Finishing the last worker
+wins related-agent menu navigation. No-PR reviewer/scout tasks add nothing. Finishing the last worker
 does not discard the verified coordinator home's PR facts.
 A recorded task PR that GitHub confirms does not exist contributes nothing to
 Open or Closed, even for a live task: no row, notice, neutral hint or tooltip.
@@ -1380,8 +1377,8 @@ Discovery is a bounded snapshot, not a completeness promise or a persistent PR
 record. Older Crew without discovery, or an unknown discovery version, keeps the
 recorded-only list and may omit PRs until tasks report. No generic incomplete-list
 notice is added.
-Stage pills focus the exact live same-home build/review task; without a managed
-stage, robots keep the exact live worker action. Historical-only and stale rows
+Stage chips focus the exact live same-home build/review task; the PR menu retains
+the exact live worker action without a robot, including when no managed stage exists. Historical-only and stale rows
 gain no worker navigation from a stage label. PR menus retain their captured URL.
 Malformed task discovery or targeted PR entries cannot poison healthy siblings;
 owner/native identity and per-PR URL checks still fail closed. Caught row failures

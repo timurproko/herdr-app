@@ -1,5 +1,29 @@
 # Testing the repository split
 
+## Robot-free Git PR rows and retained agent jumps
+
+Current behavior supersedes historical robot/slot evidence below: no Git PR row
+or ghost renders a fallback robot, blank target or title reservation. Managed
+labels alone create stage chips. `tests/git-no-label-stage.test.mjs` exercises
+1,680 label/cache transitions across ordinary, pinned, held, coordinator and ghost
+rows, states, live owners, widths and 100%/130% zoom.
+
+`node --experimental-vm-modules tests/git-agent-menu.test.mjs` drives the actual
+PR popup and panel command bridge: the text-only **Open related agent** item,
+immediate guarded focus, stale-target refusal and unchanged row/Open/Copy behavior.
+Entry-motion, entry-review, native-scroll and `pr-agent-links` fixtures retain
+chip and menu callback coverage through the same production navigation controller,
+including held sources, coordinator handoff and cross-worktree geometry. Their
+`support/git-agent-action.mjs` adapter invokes the real captured callback; it does
+not add a rendered fallback control. Ghost/probe rows remain noninteractive.
+
+Before publication, enumerate both `node scripts/test-ci.mjs --list --windows`
+and `--linux`, build fresh packages and run the complete affected Git/shared-panel
+plan subset (including packaged consumers), not only changed tests. Live screen
+proof is separate and requires direct worker coordination; stop all disposable
+instances/servers before reporting. No live desktop check is implied by these
+synthetic fixtures.
+
 ## Browser cookie/session persistence
 
 `node tests/browser-service.test.mjs` covers ordinary restore/private-pipe/cache

@@ -384,7 +384,7 @@
       }
     },
     "src/plugins/git/mod/main.js": {
-      "classification": "Shared icon actions; remaining hover is text chips, metadata or whole rows",
+      "classification": "Shared header icon actions; fallback PR robot targets removed, remaining hover is text chips, metadata or whole rows",
       "hovers": [
         ".hover(s => s.bg(t.hover))",
         ".hover(s => s.bg(t.hover))",
@@ -397,10 +397,10 @@
         "hover:subtleActionFill(t)"
       ],
       "activations": {
-        "on_click": 14,
+        "on_click": 12,
         "on_change": 0,
         "on_mouse_up": 0,
-        "on_mouse_down": 7,
+        "on_mouse_down": 5,
         "on_key_down": 3
       }
     },
