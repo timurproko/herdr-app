@@ -164,7 +164,13 @@ native pictures plus an invariant light/dark render test, not continuous composi
 frame certification. The full `--menu-polish` path captures the real status renderer,
 active/second-Browser/off/non-Browser states and fixed-width numeric changes;
 the following branch item is a synthetic inert layout sentinel. No live branch read,
-account or production deployment is needed.
+account or production deployment is needed. Native FPS/Quality keyboard choices
+resolve the current production row IDs after Home, not fixed Down counts; pointer
+checks include the measured leading bookmark row/divider and production gaps.
+`tests/browser-menu-proof.test.mjs` exercises the generated native observer against
+the real menu, reproduces the former Max-instead-of-FPS selection, checks both FPS
+toggles and Low, and compiles the actual in-memory geometry injections. It launches
+no native window; foreground input/compositor proof remains opt-in.
 
 `node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
 blank/error toolbar and + menu, checking the absent toolbar FPS slot and the

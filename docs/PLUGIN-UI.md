@@ -139,7 +139,9 @@ An optional `requirementsNote` string adds one muted location/scope note above t
 list, using the existing machine-row divider; it adds no check or control. Browser
 uses it for its GUI-local route rather than repeating that location in every row.
 The shared `plugins/node-requirement.js` factory owns Node.js20+ identity/minimum
-and missing-install wording; callers supply their route and may preserve an existing
+and missing-install wording. Plugins import its `nodeRequirement` export only through
+`../api.js`, never by reaching outside their own folder; the helper itself has no
+host or plugin imports. Callers supply their route and may preserve an existing
 version formatter or connection gate, as Crew does.
 
 `prerequisites: [{ id, label, about, check(cx), fix? }]`. `check` returns

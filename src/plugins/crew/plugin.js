@@ -6,8 +6,7 @@
 // `hc exec`. The launch gate prepares the coordinator (crew home as cwd, `crew` on PATH,
 // identity labels) or refuses with the reason; the only thing it ever writes is the crew
 // home itself, the first time.
-import { hc, shared, setShared, panes, terminals, pluginMod } from '../api.js';
-import {nodeRequirement} from '../node-requirement.js';
+import { hc, shared, setShared, panes, terminals, pluginMod, nodeRequirement } from '../api.js';
 import { refreshFleets, fleetContexts, fleetWitnessMachines, fleetPullContext, fleetPullPresentations, fleetColorAllowed, fleetLinks, fleetPendingLinks, invalidateFleet, knownFleetHomes } from './fleet.js';
 import { fleetError, fleetGeneration } from './fleet-diagnostics.js';
 import { fleetStatusScript } from './fleet-command.js';

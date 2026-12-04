@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {realUi} from './support/panel-kit.mjs';
 import {fixture,raw} from './git-panel-progress.test.mjs';
-import {find,nodes,rowGeometry,words,t} from './support/git-row.mjs';
+import {rowHarness,element,find,nodes,rowGeometry,words,t} from './support/git-row.mjs';
 const near=(a,b,m)=>assert.ok(Math.abs(a-b)<.001,`${m}: ${a} != ${b}`);
+// The footer and visible strip must consume the same token, not a removed
+// private height constant or an independent hard-coded copy.
+const changedUi=realUi(element,fs.readFileSync(new URL('../src/ui/ui.js',import.meta.url),'utf8').replace('height:40, inset:4','height:56, inset:4'));
+assert.equal(changedUi.PANEL_STRIP.height,56);
+for(const zoom of [1,1.3]){
+ const {panel:p}=await rowHarness({modules:{'ui.js':changedUi}});p.noticePanelHeight=250*zoom;p.renderZoom=()=>zoom;
+ near(p.noticeFooterLimit(),(250-changedUi.U.section-changedUi.PANEL_STRIP.height-2)/3,'Footer budget follows the shared strip height at both zooms');
+}
 for(const coordinator of [false,true])for(const long of [false,true])for(const zoom of [1,1.3]) {
  const f=await fixture({coordinator}),{p}=f;f.setZoom(zoom);p.measureNoticePanel({height:500*zoom},f.cx);
  if(long){for(let n=2;n<=22;n++)f.data.set(n,raw(n));f.links();}

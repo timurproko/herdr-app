@@ -1,8 +1,7 @@
-import { appHome, exec, shared, setShared } from '../api.js';
+import { appHome, exec, shared, setShared, nodeRequirement } from '../api.js';
 import { updateBrowserLifecycle } from './lifecycle.js';
 import { browserMenu, closeBrowserTabs } from './open.js';
 import {retentionState,changeBrowsingData} from './privacy.js';
-import {nodeRequirement} from '../node-requirement.js';
 
 export default {
   id: 'browser', name: 'Browser', category: 'Tools', version: '1.0.0',

@@ -1599,7 +1599,7 @@ export default class Changes extends View {
   }
 
   noticeFooterLimit() {
-    const available=this.noticePanelHeight==null?U.row*6:Math.max(0,this.noticePanelHeight/this.renderZoom()-U.section-GIT_VIEWS_HEIGHT-2);
+    const available=this.noticePanelHeight==null?U.row*6:Math.max(0,this.noticePanelHeight/this.renderZoom()-U.section-PANEL_STRIP.height-2);
     return Math.min(NOTICE_FOOTER_MAX,available/3);
   }
   measureNoticePanel(size,cx) {

@@ -8,6 +8,9 @@ import { MOD } from './where.js';
 import { WebSocket } from 'websocket';
 export const pluginMod = MOD;
 
+// Pure shared declaration logic stays behind the plugin API boundary too.
+export {nodeRequirement} from './node-requirement.js';
+
 // Herdr, through the one facade every mod uses.
 export { exec, hc, window, spaces, panes, terminals, machines, shared, setShared, appHome, readTextFile, writeTextFile, notify, layout, run, checking } from '../host.js';
 
