@@ -14,7 +14,10 @@ module.exports = { candidates, executable };
 if (require.main === module) (async () => {
   if(Number(process.versions.node.split('.')[0])<20)throw Error('Node.js 20+ required');
   const exe = executable();
-  if (process.argv[2] === 'check') return { browser: exe || null };
+  if (process.argv[2] === 'check') {
+    try{return {browser:exe||null,...await require('./launch.cjs').modeInfo(process.argv[3])};}
+    catch{return {browser:exe||null,launcherError:true};}
+  }
   if (process.argv[2] !== 'start' || !exe) throw Error('Install Node.js 20+ and Edge or Chrome on this computer.');
   return require('./service.cjs').start(process.argv[3], exe);
 })().then(value => console.log(JSON.stringify(value))).catch(() => { console.error('Local browser unavailable. Check Requirements and try again.'); process.exitCode = 1; });

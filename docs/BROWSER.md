@@ -51,6 +51,30 @@ Prototype success is not human challenge-completion or universal containment pro
 create-then-style still fails the no-blip requirement. Qualification limits and
 human site checks are reported separately below.
 
+## Platform fallback and human site checks
+
+Where a separate desktop is unavailable (non-Windows, non-x64, or an explicit
+pre-creation desktop/job capability refusal), Browser keeps headless operation.
+The existing Browser Requirements detail says **Headless fallback; some sites may
+refuse Browser.** Check reads the active owned worker's effective mode when one
+exists; a readiness check alone does not certify desktop containment. A missing
+or changed packaged helper requires rebuild/deploy, not a silent downgrade.
+Ambiguous owners, uncertain cleanup and failures after navigation require explicit
+recovery; no input or navigation is automatically replayed. No new menu entry,
+empty-tab message, badge or banner is added.
+
+Headed mode is a compatibility attempt, **not a promise that CAPTCHA is fixed**.
+The private pipe honestly retains `navigator.webdriver`; there are no UA/client-hint
+changes, fingerprint patches, automation-hiding scripts or challenge answers.
+Only the person solves checks through the streamed tab. Qualification uses benign
+Google and DuckDuckGo searches plus result navigation, and a currently
+Cloudflare-protected page plus protected content/link/reload, separately for both
+engines and fresh/reused private profiles. No challenge means content success,
+not proof of challenge completion. A refusal stays a refusal. Ordinary saved
+cookies may persist; clearance is neither manufactured nor copied from another
+profile. Human challenge-solving proof remains pending until a person performs
+that session; automated local fixture success cannot replace it.
+
 ## Open a tab
 
 With a space open, choose **Open Browser** in the command palette or the **+** menu. Each invocation opens a new central tab. Type an HTTP(S) URL, a bare domain, a search, or a localhost port such as `3000` into the address bar and press Enter. Back, Forward and Reload affect only that tab. Browsing is always on the GUI client: a remote space does not turn localhost into the remote machine, and no existing preview/Lavish route is changed.
@@ -75,7 +99,7 @@ This explicit click uses the GUI client's normal external-open action; a remote
 space does not launch a browser remotely. It never opens automatically, transfers
 cookies/clearances or retries uncertain navigation. File/data/javascript URLs,
 embedded credentials, stale menu URLs and retired tab callbacks are refused.
-A site can still refuse the headless stream; this is an honest alternative, not a
+A site can still refuse either headed or headless streaming; this is an honest alternative, not a
 challenge bypass or a promise of shared login state.
 
 ## Startup feedback
@@ -395,10 +419,10 @@ maps hover, wheel and clicks. Native 100%/130% trials toggled a local cross-site
 checkbox with an independently attached out-of-process iframe target. Chromium's
 root input hit testing delivered it: no duplicate child-session dispatch is used.
 Iframe attachment evidence is retired on detach and grants no arbitrary CDP API.
-Cloudflare may still refuse a headless/automated browser despite correct input.
-No fingerprint/user-agent spoofing or automation hiding is added. Honest options
-are an external browser or a separately evaluated headed/off-screen browser mode;
-headed operation is not implemented here.
+Cloudflare may still refuse an honest automated browser despite correct input.
+No fingerprint/user-agent/client-hint spoofing or automation hiding is added.
+Windows headed operation uses the isolated desktop above; the existing explicit
+external-browser action remains an alternative, not a challenge bypass.
 
 Every admitted press has a single-use release reservation. Releases stay in the
 input FIFO behind their press even at saturation; rapid successive gestures keep
@@ -421,7 +445,7 @@ This is a CDP screencast, not a native webview. Standard pointer/wheel, ordinary
 
 ## Ownership and security
 
-The GUI-local Node worker launches a separate headless browser with a private CDP pipe: there is no DevTools TCP port or wildcard origin flag. The UI bridge binds an OS-assigned `127.0.0.1` port, rejects web Origins and authenticates a random capability from private app-home state before accepting bounded, page-scoped operations. It is not a general CDP or evaluation endpoint. The same OS account is trusted; this does not defend against a compromised login account.
+The GUI-local Node worker launches a separate owned browser with a private CDP pipe: there is no DevTools TCP port or wildcard origin flag. The UI bridge binds an OS-assigned `127.0.0.1` port, rejects web Origins and authenticates a random capability from private app-home state before accepting bounded, page-scoped operations. It is not a general CDP or evaluation endpoint. The same OS account is trusted; this does not defend against a compromised login account.
 
 Profile and service ownership records live in `<appHome>/data/browser/`. Frame JPEGs live in `<appHome>/data/browser/frames/<random-session>/`, not the source checkout, Browser mod or any watched asset folder. Legacy `mods/custom-browser-frames` cleanup is limited to unchanged manifest-proven files of dead owners. At most 40 recent files, three protected image layers and one in-progress write per tab are retained, with an 8 MiB base64 payload limit. An additional small ownership manifest records frame hashes for conservative crash recovery: only unchanged recorded files of a dead worker are removed at a later start. Unknown/modified files, interrupted unrecorded writes, reused-live-PID records and symlinked directories are preserved or refused, never recursively deleted. Cookies/history persist in the private profile; frames are transient.
 

@@ -18,9 +18,9 @@ Each numbered group maps to the same-position PR Implementation outcome. All tas
 
 ## 3. Honest headless fallback through existing feedback only
 
-- [ ] 3.1 Select headless on non-Windows/unsupported separate-desktop capability before launch, allowing Windows fallback only after proven safe pre-navigation cleanup; verify unsupported platform/architecture, atomic-job capability refusal, missing/tampered helper, unsafe ownership and post-navigation failure classifications with focused tests.
-- [ ] 3.2 Carry authenticated effective mode and bounded fallback reason through startup and existing Requirements/notice/error surfaces, including GUI-local checks from remote spaces; verify concise fallback feedback without menu, empty-tab message, toolbar, layout or new banner changes.
-- [ ] 3.3 Update Browser setup/security/platform guidance and the deferred note to distinguish implemented behavior, historical prototype evidence and continuing site refusals; verify profile/pipe preservation, explicit retry/external-open behavior and no automatic navigation/input replay in targeted fallback regressions.
+- [x] 3.1 Select headless on non-Windows/unsupported separate-desktop capability before launch, allowing Windows fallback only after proven safe pre-navigation cleanup; verify unsupported platform/architecture, atomic-job capability refusal, missing/tampered helper, unsafe ownership and post-navigation failure classifications with focused tests.
+- [x] 3.2 Carry authenticated effective mode and bounded fallback reason through startup and existing Requirements/notice/error surfaces, including GUI-local checks from remote spaces; verify concise fallback feedback without menu, empty-tab message, toolbar, layout or new banner changes.
+- [x] 3.3 Update Browser setup/security/platform guidance and the deferred note to distinguish implemented behavior, historical prototype evidence and continuing site refusals; verify profile/pipe preservation, explicit retry/external-open behavior and no automatic navigation/input replay in targeted fallback regressions.
 
 ## 4. Integrated headed streaming and dialog restrictions retain native coverage
 

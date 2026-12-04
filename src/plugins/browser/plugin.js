@@ -12,10 +12,15 @@ export default {
   prerequisites: [{ id: 'browser', label: 'Local Node and Edge / Chrome',
     about: 'Runs on this computer, including when a remote space is selected. No browser is installed automatically.',
     async check(cx) {
-      const r = await exec('node', [`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`, 'check'],
+      const r = await exec('node', [`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`, 'check', appHome()],
         { on: null, timeout: 10000, read: true, current: () => cx.isCurrent?.() !== false });
       if (r.code !== 0) return { status: 'missing', detail: 'Install Node.js 20+ and Edge or Chrome on this computer.' };
-      try { return JSON.parse(r.stdout).browser ? { status: 'ready' } : { status: 'missing', detail: 'Install Edge or Chrome on this computer.' }; }
+      try {
+        const info=JSON.parse(r.stdout);
+        if(info.launcherError)return {status:'error',detail:'Browser launcher unavailable. Rebuild and deploy the customization.'};
+        if(!info.browser)return {status:'missing',detail:'Install Edge or Chrome on this computer.'};
+        return info.mode==='headless'?{status:'ready',detail:'Headless fallback; some sites may refuse Browser.'}:{status:'ready'};
+      }
       catch { return { status: 'error', detail: 'Could not check the local browser.' }; }
     } }],
 };

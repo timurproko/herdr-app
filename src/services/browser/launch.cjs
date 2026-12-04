@@ -25,9 +25,9 @@ function browserArgs(profile,scale=2){
   if(!Number.isFinite(scale)||scale<1||scale>4)throw Error('Invalid capture display scale');
   return ['--headless=new',`--force-device-scale-factor=${scale}`,'--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-extensions','--disable-background-networking','--disable-component-update','about:blank'];
 }
-async function startBrowser(exe,profile,scale,owner,onIdentity=async()=>{},{platform=process.platform,arch=process.arch,base=__dirname}={}){
-  if(!supported(platform,arch))return headless(exe,profile,scale,onIdentity);
-  const helper=await verifiedHelper(base),child=spawn(helper,[],{windowsHide:true,stdio:['pipe','pipe','ignore','pipe','pipe']});
+async function startBrowser(exe,profile,scale,owner,onIdentity=async()=>{},{platform=process.platform,arch=process.arch,base=__dirname,launch=spawn,inspect=desktopGone}={}){
+  if(!supported(platform,arch))return headless(exe,profile,scale,onIdentity,'platform',launch);
+  const helper=await verifiedHelper(base),child=launch(helper,[],{windowsHide:true,stdio:['pipe','pipe','ignore','pipe','pipe']});
   child.stdin.on('error',()=>{});
   const pipe=new Pipe(child),identity={helperPid:child.pid},exited=new Promise(resolve=>{child.once('exit',(code,signal)=>resolve({code,signal}));child.once('error',()=>resolve({code:-1}));});
   let buffer='',phase=0,chain=Promise.resolve(),terminal=null,readyResolve,readyReject;
@@ -63,19 +63,19 @@ async function startBrowser(exe,profile,scale,owner,onIdentity=async()=>{},{plat
     pipe.close();await chain;
     if(child.exitCode===null&&child.signalCode===null)return false;
     for(let n=0;n<10;n++){
-      if((!identity.browserPid||!alive(identity.browserPid))&&(!identity.desktop||await desktopGone(identity.desktop,base)))return true;
+      if((!identity.browserPid||!alive(identity.browserPid))&&(!identity.desktop||await inspect(identity.desktop,base)))return true;
       await delay(100);
     }return false;
   }
   try{await ready;clearTimeout(timer);return {child,pipe,identity,mode:'headed-desktop',stop};}
   catch(e){clearTimeout(timer);const clean=await stop();
     // Only the helper's explicit pre-creation capability refusal permits fallback.
-    if(e.unavailable&&terminal==='unavailable'&&!identity.browserPid&&clean)return headless(exe,profile,scale,onIdentity,'desktop-unavailable');
+    if(e.unavailable&&terminal==='unavailable'&&!identity.browserPid&&clean)return headless(exe,profile,scale,onIdentity,'desktop-unavailable',launch);
     throw e;
   }
 }
-async function headless(exe,profile,scale,onIdentity,reason='platform'){
-  const child=spawn(exe,browserArgs(profile,scale),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
+async function headless(exe,profile,scale,onIdentity,reason='platform',launch=spawn){
+  const child=launch(exe,browserArgs(profile,scale),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
   const pipe=new Pipe(child),identity={browserPid:child.pid};await onIdentity(identity);
   return {child,pipe,identity,mode:'headless',fallbackReason:reason,async stop(){
     if(child.exitCode===null&&child.signalCode===null)child.kill();
@@ -83,4 +83,13 @@ async function headless(exe,profile,scale,onIdentity,reason='platform'){
     pipe.close();return !child.pid||!alive(child.pid);
   }};
 }
-module.exports={browserArgs,startBrowser,verifiedHelper,desktopGone,supported};
+async function modeInfo(home,{platform=process.platform,arch=process.arch,base=__dirname}={}){
+  const mode=supported(platform,arch)?'headed-desktop':'headless';
+  if(mode==='headed-desktop')await verifiedHelper(base);
+  if(home)try{
+    const [state,owner]=await Promise.all(['service.json','owner.json'].map(name=>fs.readFile(path.join(home,'data/browser',name),'utf8').then(JSON.parse)));
+    if(state.owner===owner.owner&&state.pid===owner.pid&&alive(owner.pid)&&state.protocol===3&&['headless','headed-desktop'].includes(state.mode))return {mode:state.mode,fallbackReason:state.fallbackReason??null};
+  }catch{}
+  return {mode,fallbackReason:mode==='headless'?'platform':null};
+}
+module.exports={browserArgs,startBrowser,verifiedHelper,desktopGone,supported,modeInfo};

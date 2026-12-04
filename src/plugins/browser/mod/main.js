@@ -71,6 +71,7 @@ export default class Browser extends View {
         if(r.code!==0)throw Error('Local browser unavailable. Check Browser Requirements in Settings.');
         const info=JSON.parse(r.stdout);
         if(info.upgradeRequired||info.protocol!==BROWSER_PROTOCOL)throw Error(WORKER_UPDATE);
+        if(!['headed-desktop','headless'].includes(info.mode))throw Error(WORKER_UPDATE);
         if(!Number.isInteger(info.port)||info.port<1||info.port>65535||!/^[a-f0-9]{64}$/.test(info.capability))throw Error('Invalid local browser response.');
         const ws=await WebSocket.connect(`ws://127.0.0.1:${info.port}/`);
         if(!this.current(gen)){await ws.close();return;}
@@ -78,7 +79,7 @@ export default class Browser extends View {
         await ws.write(JSON.stringify({auth:info.capability}));
         const authenticated=JSON.parse(await ws.read());
         if(!authenticated.authenticated)throw Error('Browser connection refused.');
-        if(authenticated.protocol!==BROWSER_PROTOCOL)throw Error(WORKER_UPDATE);
+        if(authenticated.protocol!==BROWSER_PROTOCOL||authenticated.mode!==info.mode||authenticated.fallbackReason!==(info.fallbackReason??null))throw Error(WORKER_UPDATE);
         if(!this.current(gen)){await ws.close();return;}
         this.connecting=null;this.ws=ws;
         cx.spawn(async cx=>this.pump(cx,ws,gen));

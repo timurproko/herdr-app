@@ -1,6 +1,22 @@
-# Headed Browser follow-up — pending the person's choice
+# Headed Browser follow-up — implementation and historical evidence
 
-## Status and boundary
+## Current follow-up
+
+The person selected option 1 and approved the `browser-headed` plan (PR 172).
+The follow-up integrates a source-built Windows x64 separate-desktop launcher,
+private CDP pipe, atomic job membership at process creation, restricted handle
+inheritance and parent-death cleanup. Unsupported desktop environments retain
+headless fallback, disclosed through existing Requirements feedback only. No
+stealth, identity spoofing or challenge solving is introduced. See
+[Browser guidance](../BROWSER.md) for current behavior and qualification limits.
+Human Google/reCAPTCHA, Cloudflare and DuckDuckGo challenge completion still needs
+the person; historical passive visits below do not prove it. The original task
+and PR 167 remain historical evidence, not the follow-up's implementation proof.
+
+The remainder of this note is the preserved **pre-follow-up decision record**:
+its deferred/unimplemented wording describes PR 167, not the current follow-up.
+
+## Historical status and boundary
 
 Headed launch is **deferred out of PR 167 and the `browser-round-2` OpenSpec change**. The coordinator approved shipping the eight completed capture/input/chrome outcomes independently. Production retains `--headless=new`, its private persistent profile, private CDP pipe and explicit **Open in system browser** action. This note preserves the removed outcome, evidence and integration work; it is not an active implementation change or permission to enable headed launch.
 
