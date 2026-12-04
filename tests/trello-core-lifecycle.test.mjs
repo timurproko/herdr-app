@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {EventEmitter} from 'node:events';import {PassThrough} from 'node:stream';
 import {createHash} from 'node:crypto';import {mock} from 'node:test';import {build} from '../tools/build.mjs';
-import {protectFixtureDirectories,inspect,powershell,restoreDacl} from './support/trello-windows-acl.mjs';
+import {protectFixtureDirectories,ownFixturePaths,inspect,powershell,restoreDacl} from './support/trello-windows-acl.mjs';
 const require=createRequire(import.meta.url),service=require('../src/services/private-actions/trello-transport.cjs'),worker=require('../src/services/private-actions/trello-core-bootstrap.cjs'),installer=require('../src/services/private-actions/trello-install.cjs');
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-core-lifecycle-')),home=path.join(root,'desktop'),remote=path.join(root,'remote'),userHome=path.join(root,'remote-user'),bin=path.join(root,'bin');
 const {Store,security}=require('../src/plugins/trello/credentials.cjs'),storeOptions={security(file,create,directory,options){if(create)security(file,true,directory,options);}}, store=new Store(remote,storeOptions);
@@ -34,6 +34,9 @@ try{
  let r=await call({action:'runtime.probe'});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.data.runtime,'missing');
  fs.mkdirSync(bin);protectFixtureDirectories(root,bin);
  const personal=path.join(bin,'herdr-trello');fs.writeFileSync(personal,'OTHER_MANAGER_PRIVATE_SENTINEL');
+ // Elevated Windows runners create Administrators-owned files by default.
+ // This fixture tests launcher content ownership, not a foreign filesystem owner.
+ ownFixturePaths(root,personal);
  r=await call({action:'runtime.install'});assert.equal(r.ok,false);
  assert.equal(r.error.code,'RUNTIME_CONFLICT');assert.equal(r.error.reason,'launcher');assert.equal(r.error.outcome,'refused','A proven preflight refusal is not an unknown write');
  assert.ok(!JSON.stringify(r).includes('PRIVATE_SENTINEL'));assert.equal(fs.readFileSync(personal,'utf8'),'OTHER_MANAGER_PRIVATE_SENTINEL');

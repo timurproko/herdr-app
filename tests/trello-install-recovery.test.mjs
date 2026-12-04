@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import cp from 'node:child_process';import {createRequire} from 'node:module';
 import {build} from '../tools/build.mjs';
-import {protectFixtureDirectories} from './support/trello-windows-acl.mjs';
+import {protectFixtureDirectories,ownFixturePaths} from './support/trello-windows-acl.mjs';
 const require=createRequire(import.meta.url),installer=require('../src/services/private-actions/trello-install.cjs');
 const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-recovery-'));
 const previous=process.env.TRELLO_TEST_ROOT;
@@ -43,6 +43,9 @@ try{
  await assert.rejects(installer.install(home,p,{bin}),e=>e.reason==='runtime','Missing ownership never permits byte adoption');
  assert.deepEqual(snapshot(),before);
  fs.writeFileSync(record,'not JSON PRIVATE_SECRET_SENTINEL');
+ // Re-creation under an elevated Windows token otherwise changes the owner
+ // to Administrators and masks the malformed-metadata case with permissions.
+ ownFixturePaths(root,record);
  await assert.rejects(installer.install(home,p,{bin}),e=>e.reason==='metadata');
  for(const code of ['PRIVATE_SECRET_SENTINEL','__proto__','constructor'])assert.equal(installer.installReason({code,reason:'PRIVATE_SECRET_SENTINEL'}),undefined);
  assert.equal(installer.installReason({code:'STORE_PERMISSIONS'}),'permissions');
