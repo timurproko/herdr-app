@@ -6,6 +6,7 @@ import {spawn,execFileSync} from 'node:child_process';
 import {build,project} from '../../tools/build.mjs';import {deploy} from '../../tools/deploy.mjs';import {temporaryMod} from '../../tools/temporary-mod.mjs';
 if(process.platform!=='win32'||!process.argv.includes('--run'))throw Error('Explicit Windows opt-in required: --run --output <outside-checkout-directory>');
 const at=process.argv.indexOf('--output');assert.ok(at>=0);const output=path.resolve(process.argv[at+1]);assert.ok(path.relative(project,output).startsWith('..'));fs.mkdirSync(output,{recursive:true});
+const baselineAt=process.argv.indexOf('--baseline'),baseline=baselineAt>=0?process.argv[baselineAt+1]:null;
 const root=fs.mkdtempSync(path.join(output,'n-')),home=path.join(root,'a'),control=path.join(root,'phase'),bin=path.join(root,'bin'),remoteHome=path.join(root,'r'),remoteBin=path.join(root,'rbin');
 const appBin=process.env.HERDR_APP_BIN??path.join(process.env.LOCALAPPDATA,'Programs/herdr-app/herdr-app.exe'),coreBin=path.join(process.env.LOCALAPPDATA,'Programs/herdr-core/herdr-core.exe');
 assert.ok(fs.existsSync(appBin)&&fs.existsSync(coreBin),'Supply an existing reviewed app binary; no native install/build');assert.ok(Buffer.byteLength(path.join(home,'herdr-app.sock'))<104);
@@ -13,13 +14,19 @@ const session=`test-trello-${crypto.randomBytes(6).toString('hex')}`;
 const env={...process.env,USERPROFILE:home,HOME:home,HERDR_APP_HOME:home,LOCALAPPDATA:path.join(root,'local'),APPDATA:path.join(root,'roaming'),XDG_STATE_HOME:path.join(root,'state'),XDG_CONFIG_HOME:path.join(root,'config'),HERDR_APP_ID:'herdr-disposable-trello',HERDR_RELEASES_URL:'http://127.0.0.1:1',PATH:bin+path.delimiter+process.env.PATH};
 for(const key of Object.keys(env))if(key.startsWith('HC_')||['GH_TOKEN','GITHUB_TOKEN','NODE_OPTIONS'].includes(key))delete env[key];env.HC_SESSION=session;
 for(const dir of [home,bin,remoteHome,remoteBin,env.LOCALAPPDATA,env.APPDATA])fs.mkdirSync(dir,{recursive:true});
-const oldPath=process.env.PATH;process.env.PATH=env.PATH;try{deploy(build().output,home,{repair:false,trelloBin:bin});}finally{process.env.PATH=oldPath;}
+const oldPath=process.env.PATH;process.env.PATH=env.PATH;try{const deployed=deploy(build().output,home,{repair:false,trelloBin:bin});assert.equal(deployed.trelloCLI?.installed,true,'Disposable Trello deployment must not silently skip its runtime');}finally{process.env.PATH=oldPath;}
 const put=(rel,value)=>{const file=path.join(home,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==='string'?value:JSON.stringify(value,null,2));};
 const version=execFileSync(appBin,['--version'],{encoding:'utf8'}).match(/\d+\.\d+\.\d+/)[0];
 put('settings.json',{core:coreBin,telemetry:false,zoom:1});put('update-notes.json',{last_run:version,presented:[version]});
 put('shared.json',{layout:'TrelloFixture','frame.welcomed':'skipped','custom.plugins':{trello:{enabled:true,settings:{access:'read-only'}}}});
 put('layouts/TrelloFixture.json',{id:'root',type:'row',theme:'Custom',titlebar:'system',children:[{id:'body',type:'block',content:{mod:'custom-trello-proof'}}]});
 const dispose=temporaryMod(home,'custom-trello-proof'),dir=path.join(home,'mods/custom-trello-proof');fs.cpSync(path.join(home,'mods/custom-settings'),dir,{recursive:true});put('mods/custom-trello-proof/mod.json',{place:'none'});
+if(baseline){
+ for(const source of ['trello-install','trello-bootstrap','trello-core-bootstrap','trello-transport'])put('.customizations/runtime/lib/private-actions/'+source+'.cjs',execFileSync('git',['show',baseline+':src/services/private-actions/'+source+'.cjs'],{encoding:'utf8'}));
+ put('.customizations/runtime/scripts/trello-launchers.mjs',execFileSync('git',['show',baseline+':tools/trello-launchers.mjs'],{encoding:'utf8'}).replace("'../src/plugins/trello/credentials.cjs'","'../lib/trello/credentials.cjs'"));
+ put('mods/custom-trello-proof/plugins/trello/actions.js',execFileSync('git',['show',baseline+':src/plugins/trello/actions.js'],{encoding:'utf8'}));
+ put('mods/custom-trello-proof/plugins-ui.js',execFileSync('git',['show',baseline+':src/features/settings/plugins-ui.js'],{encoding:'utf8'}));
+}
 fs.renameSync(path.join(dir,'host.js'),path.join(dir,'native-host.js'));fs.renameSync(path.join(dir,'main.js'),path.join(dir,'settings-view.js'));
 const runtime=path.join(home,'.customizations/runtime'),owner=path.join(runtime,'lib/trello/owner.cjs');
 fs.writeFileSync(owner,`globalThis.fetch=async(url,options)=>{if(require('node:fs').readFileSync(${JSON.stringify(control)},'utf8').trim()==='saving')await new Promise(r=>setTimeout(r,3500));if(options.method!=='GET'||new URL(url).origin!=='https://api.trello.com')throw Error('Fixture forbids real network');const u=new URL(url),route=u.pathname;
@@ -41,6 +48,7 @@ const options={runtime,spawnSync:(_p,args)=>({status:0,stdout:JSON.stringify(arg
  if(!/hc(?:\\.exe)?$/.test(program))throw Error('Fixture forbids non-Core spawn');
  const child=new EventEmitter();let alive=true,text='';child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();child.stdout.on('error',()=>{});child.kill=()=>{alive=false;};
  child.stdin.on('data',bytes=>text+=bytes);child.stdin.on('end',async()=>{let result;try{const request=JSON.parse(text),execution={home:remoteHome,user:require('node:os').userInfo().username,uid:require('node:os').userInfo().uid,userHome:require('node:os').homedir()};
+ if(request.kind==='install')await new Promise(resolve=>setTimeout(resolve,2500));
  const sources={bootstrap:fs.readFileSync(path.join(runtime,'lib/private-actions/trello-bootstrap.cjs'),'utf8')+'\\nmodule.exports.privateHome=()=>('+JSON.stringify(execution)+');',installer:fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs'),'utf8')};
  if(fs.readFileSync(phaseFile,'utf8').trim()==='remote-unknown'&&request.payload?.action==='save')result={version:1,ok:false,error:{code:'CONFIG_UNKNOWN',outcome:'unknown'}};
  else result=await worker.run({version:1,machine,binding:request.kind==='probe'?null:binding(),expected:installer.payload(runtime).revision},request,sources,{attest:async()=>({execution,binding:binding(),proof:'d'.repeat(64)}),installOptions:{bin:remoteBin},ownerOptions:{userHome:path.join(remoteHome,'skills-user')},isCurrent:()=>alive});
@@ -80,19 +88,20 @@ export default class Fixture extends Settings {
  if(command==='allowed'||command==='remote-allowed'){const picker=this.listPicker;this.listPicker=null;runListAction(this,cx,plugin,item('boards'),context=>picker.add(context,['${'a'.repeat(24)}']));}
  if(command==='writable'||command==='remote-writable'){const def=plugin.settings[0],snapshot=access();runFixes(this,cx,plugin,[{id:'live-access',fix:{requiresEnabled:true,run:context=>def.live.set(context,'read-write',snapshot)}}]);}
  if(command==='remote-missing'){this.settingsMachine='fixture-ssh';followSettingsMachine(this);reloadPlugins(this,cx,'trello');}
- if(command==='remote-installed')runFixes(this,cx,plugin,[item('runtime')]);
+ if(command==='remote-installed'||command==='remote-conflict')runFixes(this,cx,plugin,[item('runtime')]);
  if(command==='remote-unknown'){const s=this.pluginForms['trello:local-setup'];s.fields.apiKey.set_value('FAKE_UNKNOWN_KEY');s.fields.token.set_value('FAKE_UNKNOWN_TOKEN');const i=item('local-setup');submitActionForm(this,cx,plugin,i,i.form.actions.find(a=>a.id==='save'));}
  if(command==='core-elevated'||command==='core-offline'){this.pluginConfirm=null;reloadPlugins(this,cx,'trello');}
  if(command==='remove-confirm'){const i=item('local-setup'),context=viewContext(this,plugin);runFixes(this,cx,plugin,[{...i,fix:{requiresEnabled:true,confirm:i.saved.confirm(context,i),run:context=>i.saved.remove(context,i)}}]);this.phase=command;}
  if(command==='elevated'){this.pluginConfirm=null;this.settingsMachine='fixture-ssh';followSettingsMachine(this);reloadPlugins(this,cx,'trello');}
  if(command==='storage-error'){this.pluginConfirm=null;this.settingsMachine=null;followSettingsMachine(this);reloadPlugins(this,cx,'trello');}}
- const s=item('local-setup');if(this.command==='saving'&&this.pluginForms['trello:local-setup']?.busy)this.phase='saving';if(!busy()){
+ const s=item('local-setup');if(this.command==='remote-installed'&&this.pluginFixing==='trello:runtime')this.phase='remote-installing';if(this.command==='saving'&&this.pluginForms['trello:local-setup']?.busy)this.phase='saving';if(!busy()){
  if(this.command==='elevated'&&(s?.problem==='MACHINE_ELEVATED'||item('runtime')?.problem==='MACHINE_ELEVATED'))this.phase=this.command;
  if((this.command==='saved'||this.command==='remote-saved')&&s?.configured){this.pluginRowHover='st-plugin-saved-trello-local-setup-row-0';this.phase=this.command;}
  if((this.command==='picker-active'||this.command==='remote-picker')&&this.listPicker&&!this.listPicker.loading)this.phase=this.command;
  if((this.command==='allowed'||this.command==='remote-allowed')&&s?.allowedBoards===1){this.pluginRowHover='st-plugin-list-trello-boards-row-0';this.phase=this.command;}
  if((this.command==='writable'||this.command==='remote-writable')&&s?.localWrites)this.phase=this.command;
  if(this.command==='remote-missing'&&this.settingsMachine==='fixture-ssh'&&item('runtime')?.statusLabel==='Missing')this.phase=this.command;
+ if(this.command==='remote-conflict'&&this.pluginFixError['trello:runtime'])this.phase=this.command;
  if(this.command==='remote-installed'&&item('runtime')?.status==='ready'&&s?.configured===false)this.phase=this.command;
  if(this.command==='remote-unknown'&&this.pluginForms['trello:local-setup']?.result?.detail?.includes('outcome unknown'))this.phase=this.command;
  if(this.command==='core-elevated'&&item('runtime')?.problem==='CORE_ELEVATED')this.phase=this.command;
@@ -107,12 +116,15 @@ for(const file of [path.join(dir,'host.js'),path.join(dir,'main.js')]){
 }
 const log=fs.openSync(path.join(root,'app.log'),'w'),child=spawn(appBin,[],{env,stdio:['ignore',log,log]});
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
-const result={home,remoteHome,session,pid:child.pid,version,synthetic:true,interaction:'Production native controls/handlers and Core worker; injected provider, Core IO/identity, inventory and fixture-only ACL-read memo; not a mouse hit-test or real remote acceptance',pictures:[]};
+const result={home,remoteHome,session,baseline,pid:child.pid,version,synthetic:true,interaction:'Production native controls/handlers and Core worker; injected provider, Core IO/identity, inventory and fixture-only ACL-read memo; not a mouse hit-test or real remote acceptance',pictures:[]};
 const wait=async phase=>{for(let i=0;i<480;i++){await sleep(250);assert.equal(child.exitCode,null,'Disposable app exited');try{const data=JSON.parse(fs.readFileSync(path.join(home,'shared.json'),'utf8'))['proof.snapshot'];if(data?.phase===phase)return data;}catch{}}throw Error('Timed out waiting for '+phase);};
 try{
  const phaseArg=process.argv.indexOf('--phases');
  for(const phase of (phaseArg>=0?process.argv[phaseArg+1].split(','):['missing','entered','saving','saved','saved-rest','picker-active','picker-inactive','picker-search','allowed','writable','remote-missing','remote-installed','remote-unknown','remote-entered','remote-saved','remote-picker','remote-allowed','remote-writable','remove-confirm','core-offline','core-elevated','elevated','storage-error'])){
-  if(phase!=='missing')fs.writeFileSync(control,phase);const state=await wait(phase);await sleep(500);const picture=path.join(output,phase+'.png');app(['shot',picture]);result.pictures.push({phase,picture,state});const status=JSON.parse(app(['status']));assert.deepEqual(status.errors,[],JSON.stringify(status.errors));
+  const conflict=path.join(remoteBin,'herdr-trello');
+  if(phase==='remote-conflict')fs.writeFileSync(conflict,'Fixture other-manager launcher; never adopt');
+  if(phase==='remote-installing'||phase==='remote-installed'){if(fs.existsSync(conflict))fs.unlinkSync(conflict);}
+  if(phase!=='missing')fs.writeFileSync(control,phase==='remote-installing'?'remote-installed':phase);const state=await wait(phase);await sleep(500);const picture=path.join(output,phase+'.png');app(['shot',picture]);result.pictures.push({phase,picture,state});const status=JSON.parse(app(['status']));assert.deepEqual(status.errors,[],JSON.stringify(status.errors));
  }
  result.status=JSON.parse(app(['status']));
 }finally{

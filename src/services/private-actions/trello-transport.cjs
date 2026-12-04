@@ -7,9 +7,9 @@ const core=require('./trello-core.cjs');
 const defaults=()=>path.resolve(__dirname,'../..');
 // CMD accepts 8,191 characters, not Windows CreateProcess's 32K. Reserve shell overhead.
 const COMMAND_LIMIT=7600;
-const safeMessages={SSH_UNAVAILABLE:'SSH or Node unavailable. Check host trust and prerequisites.',MACHINE_UNAVAILABLE:'The configured Core session is unavailable.',MACHINE_CHANGED:'Machine changed. Check again.',MACHINE_IDENTITY:'Execution user or home could not be verified.',MACHINE_ELEVATED:'Elevated SSH logins are unsupported. Use the Core user without elevation.',MACHINE_UNSUPPORTED:'Temporary or custom-via machines are unsupported.',RUNTIME_PREREQUISITE:'Node 20+ and the configured Core session are required.',RUNTIME_MISSING:'Install Trello on this machine.',RUNTIME_OUTDATED:'Update Trello on this machine.',RUNTIME_CONFLICT:'Trello runtime ownership conflict.',RUNTIME_BUSY:'Trello installer is busy.',RUNTIME_INVALID:'Trello runtime payload is invalid.',RUNTIME_PATH:'Add the user bin to PATH first.',CORE_STDIN_UNSUPPORTED:'This Core does not support protected stdin setup.',CORE_ELEVATED:'This Core runs elevated. Use the normal user Core.',CONFIG_UNKNOWN:'Setup outcome unknown. Check this machine before retrying.'};
+const safeMessages={SSH_UNAVAILABLE:'SSH or Node unavailable. Check host trust and prerequisites.',MACHINE_UNAVAILABLE:'The configured Core session is unavailable.',MACHINE_CHANGED:'Machine changed. Check again.',MACHINE_IDENTITY:'Execution user or home could not be verified.',MACHINE_ELEVATED:'Elevated SSH logins are unsupported. Use the Core user without elevation.',MACHINE_UNSUPPORTED:'Temporary or custom-via machines are unsupported.',RUNTIME_PREREQUISITE:'Node 20+ and the configured Core session are required.',RUNTIME_MISSING:'Install Trello on this machine.',RUNTIME_OUTDATED:'Update Trello on this machine.',RUNTIME_CONFLICT:'Trello installation files could not be verified. Inspect the existing installation and storage permissions on this machine before retrying.',RUNTIME_BUSY:'Another Trello installer is running. Wait for it to finish, then Check this machine.',RUNTIME_INVALID:'Trello runtime payload is invalid.',RUNTIME_PATH:'Add the user bin to PATH first.',CORE_STDIN_UNSUPPORTED:'This Core does not support protected stdin setup.',CORE_ELEVATED:'This Core runs elevated. Use the normal user Core.',CONFIG_UNKNOWN:'Setup outcome unknown. Check this machine before retrying.'};
 const fail=code=>{throw Object.assign(Error(code),{code});};
-function error(code,runtime){let messages={};try{messages=require(path.join(runtime,'lib/trello/errors.cjs')).messages;}catch{}const known=Object.hasOwn(safeMessages,code)||Object.hasOwn(messages,code);code=known?code:'INTERNAL';return {version:1,ok:false,error:{code,message:safeMessages[code]??messages[code]??'Setup failed. No retry was started.',outcome:code==='CONFIG_UNKNOWN'?'unknown':code==='WRITE_CHANGED'?'applied':code==='UNKNOWN_WRITE'?'unknown':'refused'}};}
+function error(code,runtime,source){let messages={};try{messages=require(path.join(runtime,'lib/trello/errors.cjs')).messages;}catch{}const known=Object.hasOwn(safeMessages,code)||Object.hasOwn(messages,code);code=known?code:'INTERNAL';return {version:1,ok:false,error:{code,message:safeMessages[code]??messages[code]??'Setup failed. No retry was started.',outcome:source?.outcome==='unknown'||code==='CONFIG_UNKNOWN'?'unknown':code==='WRITE_CHANGED'?'applied':code==='UNKNOWN_WRITE'?'unknown':'refused',...(code==='RUNTIME_CONFLICT'&&installer.installReason(source)?{reason:installer.installReason(source)}:{})}};}
 function bindingFor(home){return {id:'local',session:'local',principal:installer.hash(Buffer.from(JSON.stringify([os.userInfo().username,os.userInfo().uid,os.homedir()]))),home:installer.hash(Buffer.from(JSON.stringify(path.resolve(home)))) };}
 function sshTarget(target){
  if(typeof target!=='string'||!target||target.startsWith('-')||/[\s\0\r\n]/.test(target))fail('MACHINE_UNSUPPORTED');
@@ -80,7 +80,7 @@ async function remote(home,destination,payload,register,{runtime=defaults(),spaw
       const encoded=JSON.stringify(result);if([payload.apiKey,payload.token].some(s=>typeof s==='string'&&s&&encoded.includes(s)))return failed();
       if(ready){try{machineAt(destination.machine,readyBinding,spawnSync);}catch{return finish(error(kind!=='probe'&&payload.action!=='status'?'CONFIG_UNKNOWN':'MACHINE_CHANGED',runtime));}}
       if(!current())return finish(error(sent&&kind!=='probe'&&payload.action!=='status'?'CONFIG_UNKNOWN':'STALE',runtime));
-      if(!result.ok){const safe=error(result.error?.code,runtime);if(result.error?.outcome==='unknown')safe.error.outcome='unknown';if(Number.isSafeInteger(result.error?.retryAt))safe.error.retryAt=result.error.retryAt;return finish(safe);}
+      if(!result.ok){const safe=error(result.error?.code,runtime,result.error);if(result.error?.outcome==='unknown')safe.error.outcome='unknown';if(Number.isSafeInteger(result.error?.retryAt))safe.error.retryAt=result.error.retryAt;return finish(safe);}
       if(!validBinding(result.data?.destination)||!['id','session','principal','home'].every(k=>result.data.destination[k]===readyBinding[k]))return failed();
       return finish(result);
      }else return failed();
@@ -117,7 +117,7 @@ async function dispatch(home,destination,payload,register=()=>{},options={}){
    if(supported){
     result=await core.remote(home,destination,payload,track,{...options,...settings,isCurrent,machineAt,error,validBinding});
     if(result.unsupported===true)result=await remote(home,destination,payload,track,{...options,...settings,isCurrent});
-    else if(!result.ok){const safe=error(result.error?.code==='MACHINE_ELEVATED'?'CORE_ELEVATED':result.error?.code,runtime);if(result.error?.outcome==='unknown')safe.error.outcome='unknown';if(Number.isSafeInteger(result.error?.retryAt))safe.error.retryAt=result.error.retryAt;result=safe;}
+    else if(!result.ok){const safe=error(result.error?.code==='MACHINE_ELEVATED'?'CORE_ELEVATED':result.error?.code,runtime,result.error);if(result.error?.outcome==='unknown')safe.error.outcome='unknown';if(Number.isSafeInteger(result.error?.retryAt))safe.error.retryAt=result.error.retryAt;result=safe;}
    }else result=await remote(home,destination,payload,track,{...options,...settings,isCurrent});
   }
   else{
@@ -139,7 +139,7 @@ async function dispatch(home,destination,payload,register=()=>{},options={}){
   if(result.ok&&payload.action==='save'){
    try{controller.register(home,destination.machine,result.data.destination,result.data.control,settings);}catch{result=error('CONFIG_UNKNOWN',runtime);}
   }
- }catch(e){result=error(e.code,runtime);if(globalAttempted)result.error.outcome='unknown';}
+ }catch(e){result=error(e.code,runtime,e);if(globalAttempted)result.error.outcome='unknown';}
  try{
   result.global=controller.status(home,settings);
   if(payload?.action==='status'&&result.ok&&result.data.configured&&(!result.data.managed||result.data.control?.access!==result.global.access||result.data.localWrites!==(result.global.access==='read-write')))

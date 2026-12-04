@@ -1959,6 +1959,24 @@ inventory and owned-child cleanup; no existing Core is stopped. Omit `--lifecycl
 for a public stdin/identity probe only. Genuine remote acceptance requires an
 available configured remote machine and must be recorded separately.
 
+`tests/trello-install-recovery.test.mjs` reproduces native launcher compilation
+with a Windows DOS 8.3 temporary-folder alias inside a disposable root. It also
+checks linked scratch refusal, other-home launcher and relocated-bin conflicts,
+modified/untracked runtime and malformed ownership records, unchanged launcher
+hashes/journals, and allowlisted diagnostics. The compiler expands only a checked
+non-linked scratch parent; no installation path or ownership guard is relaxed.
+`trello-core-lifecycle.test.mjs` also sends an other-manager launcher conflict
+through the selected-remote production worker and checks definite refusal versus
+unknown outcome; `trello-remote-settings.test.mjs` checks every fixed recovery
+message and hostile-reason suppression through the actual shared card.
+
+The native Settings fixture additionally accepts `--baseline COMMIT` to load the
+older installer, transport, actions and requirement renderer in disposable output.
+Its `--phases missing,remote-missing,remote-conflict,remote-installing,remote-installed`
+sequence captures a preserved other-manager launcher refusal, in-flight activity
+and successful install after fixture-owned conflict removal. A fixture-only 2.5s
+install delay makes activity observable; all production install checks remain.
+
 `tests/trello-remote.test.mjs` explicitly selects legacy compatibility SSH and
 exercises pre-secret READY/identity refusal, distinct homes, lost replies and
 deadlines with the built owner module. Its former real installer/bootstrap cases

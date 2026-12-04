@@ -94,7 +94,7 @@ const recordPath = home => contained(home, '.customizations/trello-launchers.jso
 const bytesAt = file => { try { return fs.readFileSync(file); } catch(e) { if(e.code==='ENOENT')return null;throw e; } };
 function safe(file) {
   for(let p=path.resolve(file);;p=path.dirname(p)) {
-    try { if(fs.lstatSync(p).isSymbolicLink())throw Error('Linked Trello launcher path refused.'); } catch(e) { if(e.code!=='ENOENT')throw e; }
+    try { if(fs.lstatSync(p).isSymbolicLink())throw Object.assign(Error('Linked Trello launcher path refused.'),{reason:'path'}); } catch(e) { if(e.code!=='ENOENT')throw e; }
     if(path.dirname(p)===p)break;
   }
   return path.resolve(file);
@@ -103,7 +103,7 @@ function record(home) {
   const file=safe(recordPath(home)),raw=bytesAt(file); if(raw===null)return null;
   const r=JSON.parse(raw);
   if(!r||![1,2,3].includes(r.version)||r.home!==path.resolve(home)||typeof r.bin!=='string'||path.resolve(r.bin)!==r.bin||!r.files||
-    Object.keys(r.files).sort().join()!==[...(r.version===3?launcherNames:legacyNames)].sort().join()||Object.entries(r.files).some(([name,h])=>!(r.version>=2&&name==='herdr-trello.ps1'&&h===null)&&!(r.version===3&&name==='herdr-trello.exe'&&h===null)&&!/^[a-f0-9]{64}$/.test(h))||r.version>=2&&r.files['herdr-trello.ps1']!==null||r.version===3&&!/^[a-f0-9]{64}$/.test(r.recipe??''))throw Error('Invalid Trello launcher ownership.');
+    Object.keys(r.files).sort().join()!==[...(r.version===3?launcherNames:legacyNames)].sort().join()||Object.entries(r.files).some(([name,h])=>!(r.version>=2&&name==='herdr-trello.ps1'&&h===null)&&!(r.version===3&&name==='herdr-trello.exe'&&h===null)&&!/^[a-f0-9]{64}$/.test(h))||r.version>=2&&r.files['herdr-trello.ps1']!==null||r.version===3&&!/^[a-f0-9]{64}$/.test(r.recipe??''))throw Object.assign(Error('Invalid Trello launcher ownership.'),{reason:'metadata'});
   return {...r,files:{'herdr-trello.exe':null,...r.files}};
 }
 // In-box .NET Framework builds this tiny owned console launcher at installation.
@@ -142,14 +142,18 @@ internal static class TrelloLauncher {
 function compileNative(source) {
   const system=process.env.SystemRoot||'C:\\Windows';
   const compiler=['Framework64','Framework'].map(dir=>path.join(system,'Microsoft.NET',dir,'v4.0.30319/csc.exe')).find(file=>fs.existsSync(file));
-  if(!compiler)throw Error('The Windows Trello launcher requires the in-box .NET Framework compiler.');
-  const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-native-'));
+  if(!compiler)throw Object.assign(Error('The Windows Trello launcher requires the in-box .NET Framework compiler.'),{reason:'compiler'});
+  // Windows TEMP commonly contains a DOS 8.3 profile alias. Expand only this
+  // existing scratch parent, after rejecting links in its original path chain.
+  // Output ownership/path checks still run against the canonical new directory.
+  const parent=safe(path.resolve(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir()));
+  const root=fs.mkdtempSync(path.join(process.platform==='win32'?fs.realpathSync.native(parent):parent,'trello-native-'));
   try {
     const input=path.join(root,'launcher.cs'),output=path.join(root,'herdr-trello.exe');
     if(process.platform==='win32')credentials.security(root,true,true);
     writeTrelloOutput(input,Buffer.from(source),digest(null),()=>{},{root,sharedParents:[]});
     try { execFileSync(compiler,['/nologo','/target:exe','/optimize+','/out:'+output,input],{timeout:20000,windowsHide:true,stdio:'pipe',env:{...process.env,TEMP:root,TMP:root}}); }
-    catch { throw Error('Could not build the Windows Trello launcher with the in-box .NET Framework compiler.'); }
+    catch { throw Object.assign(Error('Could not build the Windows Trello launcher with the in-box .NET Framework compiler.'),{reason:'compiler'}); }
     credentials.security(output,true);
     return fs.readFileSync(output);
   } finally { fs.rmSync(root,{recursive:true,force:true}); }
@@ -173,9 +177,9 @@ function content(home) {
 export function planLaunchers(home,bin=defaultTrelloBin(),envPath=process.env.PATH||'') {
   bin=safe(bin);home=path.resolve(home);safe(home);
   preflightLaunchers(home,bin);
-  const old=record(home);if(old&&old.bin!==bin)throw Error('Trello launcher bin changed; remove the owned launchers before relocating.');
+  const old=record(home);if(old&&old.bin!==bin)throw Object.assign(Error('Trello launcher bin changed; remove the owned launchers before relocating.'),{reason:'bin'});
   const texts=content(home),recipe=digest(texts.nativeSource),jobs=[];
-  const current=Object.fromEntries(launcherNames.map(name=>{const before=bytesAt(safe(path.join(bin,name)));if(old?digest(before)!==old.files[name]:before!==null)throw Error(`Personal or other-home Trello launcher conflict: ${name}`);return [name,before];}));
+  const current=Object.fromEntries(launcherNames.map(name=>{const before=bytesAt(safe(path.join(bin,name)));if(old?digest(before)!==old.files[name]:before!==null)throw Object.assign(Error(`Personal or other-home Trello launcher conflict: ${name}`),{reason:'launcher'});return [name,before];}));
   if(process.platform==='win32')texts['herdr-trello.exe']=old?.recipe===recipe&&current['herdr-trello.exe']?current['herdr-trello.exe']:compileNative(texts.nativeSource);
   for(const name of launcherNames) {
     const file=path.join(bin,name),before=current[name],after=texts[name]===null?null:Buffer.from(texts[name]);

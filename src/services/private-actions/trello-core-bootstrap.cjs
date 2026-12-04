@@ -45,7 +45,7 @@ async function run(config,request,sources,options={}){
  else if(request.kind==='install'){
   installer.validate(request.payload);if(request.payload.revision!==config.expected)fail('RUNTIME_INVALID');check();
   try{result={version:1,ok:true,data:await installer.install(execution.home,request.payload,{...options.installOptions,beforeCommit:check})};}
-  catch(e){return {version:1,ok:false,error:{code:['RUNTIME_CONFLICT','RUNTIME_BUSY','RUNTIME_INVALID','STORE_PERMISSIONS','STORE_PERMISSION_CHECK'].includes(e.code)?e.code:'CONFIG_UNKNOWN',outcome:'unknown'}};}
+  catch(e){return {version:1,ok:false,error:installer.installationError(e)};}
  }else{
   if(state.runtime!=='ready'&&request.payload?.action==='discovery.prepare'&&request.payload.enabled===false&&!fs.existsSync(path.join(execution.home,'.customizations/trello-announcement.json'))&&!fs.existsSync(path.join(execution.home,'.customizations/trello-announcement.pending.json')))result={version:1,ok:true,data:{announced:false}};
   else{

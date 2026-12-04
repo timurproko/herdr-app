@@ -90,6 +90,28 @@ Existing sessions keep their inherited environment until a new launch; deploymen
 never restarts them or injects input. The command is installed while the plugin
 is off, but no credentials, boards or write permission are provisioned.
 
+On Windows, launcher compilation expands a verified non-linked temporary folder's
+DOS short-name alias before applying strict output checks. This avoids mistaking
+ordinary `TEMP` aliases for linked installation paths; runtime/bin paths still use
+the existing strict ownership and link checks.
+
+If Requirements Install refuses, its note identifies the safe next step on the
+**selected machine**:
+
+- A modified or other-install `herdr-trello` launcher must be inspected and removed
+  or relocated by the installation/manager that owns it before retrying. Do not
+  force-delete an unknown launcher or adopt it by filename.
+- Modified/untracked runtime files or invalid ownership records need inspection
+  and restoration/repair through the original installation. Private credentials
+  and policy are not repair payloads; do not copy this computer's account.
+- Unsafe ownership/permissions or unverifiable ACL tooling need local inspection
+  as that machine's normal user. Linked installation/bin paths remain refused.
+- A different owned bin requires normal removal of the original owned launchers
+  before relocation. An active installer must finish first; never delete its lock
+  to force another install.
+- An unknown installation outcome needs a fresh selected-machine Check before an
+  explicit retry. No transport change or automatic installation replay occurs.
+
 User-bin launchers have exact-name, home-bound ownership under
 `.customizations/trello-launchers.json`. Modified/unknown launchers and a launcher
 belonging to another Herdr home refuse before unrelated installation writes.

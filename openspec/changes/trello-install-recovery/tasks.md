@@ -2,10 +2,10 @@
 
 ## 1. Trello runtime installation succeeds for verified ownership and explains genuine blockers
 
-- [ ] 1.1 Add disposable fresh, repeated-owned, full-manifest, modified/untracked-runtime and other-home/manager launcher reproductions through installer and simulated selected-remote Core paths; record the exact rejecting guard and assert sentinel/private bytes and unrelated journals remain unchanged.
-- [ ] 1.2 Correct any demonstrated false refusal for supported verified ownership without weakening hash, ACL, lock, identity or rollback checks; verify install/update/rollback and full-manifest coexistence with the affected CI-plan installer entries.
-- [ ] 1.3 Carry fixed allowlisted blocker reasons through Core/SSH transport to actionable Settings guidance, preserving unknown-outcome and no-replay semantics; verify hostile diagnostic sentinels, transport budgets and captured-machine guards in affected transport/Settings entries.
-- [ ] 1.4 Update docs/TRELLO.md with safe selected-machine conflict recovery; verify each instruction against disposable conflict cases without deleting locks, adopting another install or copying credentials.
+- [x] 1.1 Add disposable fresh, repeated-owned, full-manifest, modified/untracked-runtime and other-home/manager launcher reproductions through installer and simulated selected-remote Core paths; record the exact rejecting guard and assert sentinel/private bytes and unrelated journals remain unchanged.
+- [x] 1.2 Correct any demonstrated false refusal for supported verified ownership without weakening hash, ACL, lock, identity or rollback checks; verify install/update/rollback and full-manifest coexistence with the affected CI-plan installer entries.
+- [x] 1.3 Carry fixed allowlisted blocker reasons through Core/SSH transport to actionable Settings guidance, preserving unknown-outcome and no-replay semantics; verify hostile diagnostic sentinels, transport budgets and captured-machine guards in affected transport/Settings entries.
+- [x] 1.4 Update docs/TRELLO.md with safe selected-machine conflict recovery; verify each instruction against disposable conflict cases without deleting locks, adopting another install or copying credentials.
 - [ ] 1.5 Capture native before/after selected-remote install success and genuine conflict guidance using the existing disposable native Settings fixture, saving evidence outside the checkout and recording stopped fixture-owned app/Core/server processes.
 
 ## 2. Shared plugin Install rows retain their label and show standard Installing feedback

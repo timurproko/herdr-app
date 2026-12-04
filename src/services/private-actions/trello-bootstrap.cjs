@@ -68,7 +68,8 @@ async function main(config,installerSource,{getHello=hello,executionHome=private
   else if(request.kind==='install'){
    installer.validate(request.payload);
    if(typeof config.expected==='string'?request.payload.revision!==config.expected:Object.entries(config.expected).some(([name,digest])=>installer.hash(Buffer.from(request.payload.files[name]??'','base64'))!==digest))refused('RUNTIME_INVALID');
-   result={version:1,ok:true,data:{...await installer.install(execution.home,request.payload,{beforeCommit(){if(!current())refused('STALE');}}),destination:binding}};
+   try{result={version:1,ok:true,data:{...await installer.install(execution.home,request.payload,{beforeCommit(){if(!current())refused('STALE');}}),destination:binding}};}
+   catch(e){result={version:1,ok:false,error:installer.installationError(e)};}
   }
   else if(state.runtime!=='ready'&&request.payload?.action==='discovery.prepare'&&request.payload.enabled===false&&!fs.existsSync(path.join(execution.home,'.customizations/trello-announcement.json'))&&!fs.existsSync(path.join(execution.home,'.customizations/trello-announcement.pending.json')))result={version:1,ok:true,data:{announced:false,destination:binding}};
   else{

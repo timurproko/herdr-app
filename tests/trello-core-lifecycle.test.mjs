@@ -32,6 +32,12 @@ try{
  };
  const options={runtime,spawn,spawnSync,storeOptions},call=payload=>service.dispatch(home,{machine:'pc2'},payload,()=>{},options);
  let r=await call({action:'runtime.probe'});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.data.runtime,'missing');
+ fs.mkdirSync(bin);protectFixtureDirectories(root,bin);
+ const personal=path.join(bin,'herdr-trello');fs.writeFileSync(personal,'OTHER_MANAGER_PRIVATE_SENTINEL');
+ r=await call({action:'runtime.install'});assert.equal(r.ok,false);
+ assert.equal(r.error.code,'RUNTIME_CONFLICT');assert.equal(r.error.reason,'launcher');assert.equal(r.error.outcome,'refused','A proven preflight refusal is not an unknown write');
+ assert.ok(!JSON.stringify(r).includes('PRIVATE_SENTINEL'));assert.equal(fs.readFileSync(personal,'utf8'),'OTHER_MANAGER_PRIVATE_SENTINEL');
+ assert.equal(fs.existsSync(path.join(remote,'.customizations/trello-runtime-backups')),false);fs.unlinkSync(personal);
  r=await call({action:'runtime.install'});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.data.runtime,'ready');
  // Core must consume the hardened installer, not bypass its ancestor refusals.
  if(process.platform==='win32'){
@@ -40,7 +46,7 @@ try{
   try{
    powershell("$a=[Security.AccessControl.DirectorySecurity]::new();$a.SetSecurityDescriptorSddlForm((Get-Acl -LiteralPath $env:TRELLO_PRIVATE_PATH).Sddl,[Security.AccessControl.AccessControlSections]::Access);$a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new('S-1-1-0'),'WriteData','Deny'));[IO.Directory]::SetAccessControl($env:TRELLO_PRIVATE_PATH,$a)",dir);
    const unsafe=inspect(dir).sddl,refused=await call({action:'runtime.install'});
-   assert.equal(refused.ok,false);assert.equal(refused.error.code,'RUNTIME_CONFLICT');
+   assert.equal(refused.ok,false);assert.equal(refused.error.code,'RUNTIME_CONFLICT');assert.equal(refused.error.reason,'permissions');assert.equal(refused.error.outcome,'refused');
    assert.equal(inspect(dir).sddl,unsafe);assert.deepEqual(fs.readdirSync(journals),before);
   }finally{restoreDacl(dir,original);}
  }
