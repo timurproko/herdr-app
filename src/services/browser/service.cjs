@@ -23,7 +23,14 @@ function pageURL(value) {
 }
 function browserArgs(profile,scale=2) {
   if(!Number.isFinite(scale)||scale<1||scale>4)throw Error('Invalid capture display scale');
-  return ['--headless=new',`--force-device-scale-factor=${scale}`,'--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-extensions','--disable-background-networking','--disable-component-update','about:blank'];
+  return ['--headless=new',`--force-device-scale-factor=${scale}`,'--remote-debugging-pipe',`--user-data-dir=${profile}`,'--restore-last-session','--disk-cache-size=134217728','--media-cache-size=33554432','--no-first-run','--no-default-browser-check','--disable-extensions','--disable-background-networking','--disable-component-update','about:blank'];
+}
+async function restoreSession(cdp) {
+  // Retain one inert window so closing restored pages does not end the session.
+  const {targetInfos=[]}=await cdp.send('Target.getTargets');
+  const blank=targetInfos.find(t=>t.type==='page'&&t.url==='about:blank');
+  const sentinel=blank?.targetId??(await cdp.send('Target.createTarget',{url:'about:blank'})).targetId;
+  for(const target of targetInfos)if(target.type==='page'&&target.targetId!==sentinel)await cdp.send('Target.closeTarget',{targetId:target.targetId});
 }
 const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 async function read(file) { try { return JSON.parse(await fs.readFile(file,'utf8')); } catch { return null; } }
@@ -443,6 +450,9 @@ async function worker(home, owner, exe) {
   try {
     const version=await pipe.send('Browser.getVersion');
     await pipe.send('Browser.setDownloadBehavior',{behavior:'deny'});
+    // Restore ordinary session cookies, not old Herdr pages. A crash-restored page
+    // can briefly load in Chromium before this bounded startup cleanup runs.
+    await restoreSession(pipe);
     await pipe.send('Target.setDiscoverTargets',{discover:true});
     service=new BrowserService(home,pipe,{stop:cleanup,displayScale:scale}); const port=await service.listen();
     await publish(state,{protocol:BROWSER_PROTOCOL,owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
@@ -466,5 +476,5 @@ async function start(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
   }
   throw Error('Local browser did not start. Check Edge or Chrome supports the debugging pipe.');
 }
-module.exports={BrowserService,browserArgs,pageURL,start,worker,BROWSER_PROTOCOL,LEASE_MS,validPane};
+module.exports={BrowserService,browserArgs,restoreSession,pageURL,start,worker,BROWSER_PROTOCOL,LEASE_MS,validPane};
 if(require.main===module)worker(...process.argv.slice(3)).catch(()=>{process.exitCode=1;});

@@ -25,6 +25,9 @@ const call=(socket,op,args={})=>new Promise(resolve=>{const id=++seq;const recei
 let port;
 try {
  assert.ok(browserArgs('/private').includes('--remote-debugging-pipe'));
+ assert.ok(browserArgs('/private').includes('--restore-last-session'),'Normal session restore retains session cookies');
+ assert.ok(browserArgs('/private').includes('--disk-cache-size=134217728'));
+ assert.ok(browserArgs('/private').includes('--media-cache-size=33554432'));
  assert.ok(!browserArgs('/private').some(x=>x.includes('remote-allow-origins')||x.includes('remote-debugging-port')));
  for(const value of ['file:///private','javascript:alert(1)','data:text/html,test','https://user:pass@example.com'])assert.throws(()=>pageURL(value));
  assert.equal(pageURL('https://example.com'),'https://example.com/');

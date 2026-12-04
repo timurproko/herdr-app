@@ -48,6 +48,45 @@ recognized as a URL, domain or localhost port becomes a search. URL/port detecti
 and unsupported-address refusals are unchanged. The complete trimmed query is encoded
 for the chosen engine; missing or unrecognized saved engine values fall back to Google.
 
+## Cookies, site data and ordinary session restore
+
+Browser already used **one shared persistent profile**, not an incognito or per-tab
+profile: `<appHome>/data/browser/profile`. Closing pages never deleted it. However,
+closing the final Browser tab stops Chromium; previously that normal browser restart
+lost **session cookies** (cookies without Expires/Max-Age), even though persistent
+cookies and localStorage survived. Browser now uses Chromium's normal session restore
+to retain unexpired session cookies too. It does not keep an idle browser process
+alive. One inert startup blank window preserves the restored session until acquisition;
+other restored page targets are closed before they are exposed as Browser pages.
+Crash-restored pages may briefly load inside Chromium before that cleanup.
+
+Disposable Edge 158.0.4370.45, loopback-only evidence (no personal app home or Google):
+
+| Transition | Persistent cookie | Session cookie | localStorage |
+| --- | --- | --- | --- |
+| New tab while another remains | retained before/after | retained before/after | retained before/after |
+| Final tab closed; exact browser/worker exit and restart | retained before/after | lost before, retained now | retained before/after |
+| App lifecycle shutdown/service restart | retained before/after | lost before, retained now | retained before/after |
+| All four Quality tiers and 75–150% page zoom | retained | retained | retained |
+
+The restart row tests the actual companion, not a new real desktop instance. The
+update/revision claim is a source audit: deployment permits only generated runtime,
+mod, layout/theme and scripts outputs, not `data/browser/`; Quality/zoom change
+capture/emulation and display preferences, not profile selection. No native desktop
+update/restart is implied by that audit. Updates preserve the existing profile path.
+
+Ordinary **128 MiB disk cache / 32 MiB media cache** budgets are requested from
+Chromium. These are not a hard whole-profile limit: site storage, offline data and
+implementation caches can grow. Cookie expiry, a site's own invalidation and forced
+crash data loss remain normal browser limits. No personal-browser cookies are imported.
+
+This does **not** guarantee verification disappears. No storage loss was reproduced
+for a new tab while another tab remains. Sites can still challenge based on cookie
+expiry, network/IP reputation, headless/automation detection or other site policy;
+retaining storage cannot fix those signals. Google's particular abuse-exemption cookie,
+its lifetime/session status and the cause of the person's challenge were not inspected
+or established. No challenge was solved and no Google request was automated.
+
 ## Open a refused page externally
 
 Choose **Open in system browser** after Show FPS in the three-dots menu. Genuine

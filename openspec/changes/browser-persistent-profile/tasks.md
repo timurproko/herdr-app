@@ -2,9 +2,9 @@
 
 ## 1. Ordinary session-cookie continuity in the existing profile
 
-- [ ] 1.1 Add normal session restore in retained mode, discard startup-restored targets before acquisition, preserve existing last-tab shutdown and apply bounded disk/media cache arguments; targeted launch/service tests cover these exact semantics without touching frame publication.
-- [ ] 1.2 Add a disposable actual-companion local-server regression for persistent/session HttpOnly cookies and localStorage across new tabs, last-tab close/browser restart, lifecycle restart and Quality/zoom changes; record exact PIDs/version and stop every fixture process/server.
-- [ ] 1.3 Document baseline versus final evidence, existing profile placement, update/revision source audit, cache limits and inability to guarantee site acceptance; targeted test command and no-personal-home/no-Google boundary appear in docs/BROWSER.md and docs/TESTING.md.
+- [x] 1.1 Add normal session restore in retained mode, discard startup-restored targets before acquisition, preserve existing last-tab shutdown and apply bounded disk/media cache arguments; targeted launch/service tests cover these exact semantics without touching frame publication.
+- [x] 1.2 Add a disposable actual-companion local-server regression for persistent/session HttpOnly cookies and localStorage across new tabs, last-tab close/browser restart, lifecycle restart and Quality/zoom changes; record exact PIDs/version and stop every fixture process/server.
+- [x] 1.3 Document baseline versus final evidence, existing profile placement, update/revision source audit, cache limits and inability to guarantee site acceptance; targeted test command and no-personal-home/no-Google boundary appear in docs/BROWSER.md and docs/TESTING.md.
 
 ## 2. Local Settings retention and confirmed clear
 

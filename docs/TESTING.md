@@ -1,5 +1,23 @@
 # Testing the repository split
 
+## Browser cookie/session persistence
+
+`node tests/browser-service.test.mjs` covers ordinary restore/private-pipe/cache
+arguments and existing service boundaries. The opt-in real-browser proof is:
+
+```bash
+node tests/features/browser-session-native.mjs --run --output /absolute/private/output
+```
+
+Use a directory outside the checkout. It creates a new disposable app home and a
+loopback HTTP server, never uses personal browser/app data, and never contacts Google.
+The server sets persistent and session HttpOnly cookies; a local page sets localStorage.
+The runner checks another tab, last-tab/actual worker-browser exit and restart,
+app-lifecycle shutdown/service restart and all Quality tiers/page zoom changes.
+`session-evidence.json` records browser version, distinct exact PIDs, each state and
+all browser/worker/server shutdown receipts. It is not a native desktop restart or
+proof of any site's clearance. See `BROWSER.md` for baseline versus final results.
+
 ## Browser chrome and scaled-page observations
 
 `tests/browser-empty.test.mjs` verifies that blank acquisition and fractional/Max
