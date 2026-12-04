@@ -18,7 +18,7 @@ import { FrameRate } from './fps.js';
 import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
 import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
 import {BrowserFps,BROWSER_FPS} from './browser-fps-model.js';
-import {failure,fromError,parseFailure,exception} from './browser-failure.js';
+import {failure,fromError,cliFailure,exception} from './browser-failure.js';
 const BAR = 34;
 const BROWSER_PROTOCOL = 2;
 // Retained child entities keep unchanged image descriptions/resources alive when
@@ -56,7 +56,7 @@ export default class Browser extends View {
     this.start(cx);
   }
   current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser') && shared('custom.browser.generation')===this.pluginGeneration; }
-  start(cx) {
+  start(cx,recoveryAttempt=0,until=Date.now()+50000) {
     if(!pluginIsEnabled('browser')||this.starting)return;
     this.pluginGeneration=shared('custom.browser.generation');
     this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;this.startFailure=null;this.bookmarkError=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
@@ -65,7 +65,7 @@ export default class Browser extends View {
     const initialPane=props()?.pane?panes().find(p=>p.pane===props().pane&&p.mod==='custom-browser'):panes().find(p=>p.mod==='custom-browser'&&p.focused);
     if(initialPane?.tab){this.pane=initialPane.pane;this.bookmarkBridge.publish({pane:this.pane,tab:initialPane.tab,instance:this.titleToken,generation:this.pluginGeneration,ready:false});}
     const deadline={gen};this.startDeadline=deadline;
-    deadline.timer=cx.timer.after(20000,()=>{
+    deadline.timer=cx.timer.after(Math.max(1,until-Date.now()),()=>{
       if(this.startDeadline!==deadline||!this.current(gen)||!this.starting)return;
       this.startDeadline=null;this.gen++;this.starting=false;this.state='error';
       this.startFailure=failure('START_TIMEOUT','ready');this.error=this.startFailure.message;
@@ -73,15 +73,15 @@ export default class Browser extends View {
     });
     cx.spawn(async cx=>{
       await cx.sleep(0);
-      let step='control';
+      let step='control',restart=false;
       try {
         const list=panes(),pane=props()?.pane ? list.find(p=>p.pane===props().pane&&p.mod==='custom-browser') : list.find(p=>p.mod==='custom-browser'&&p.focused);
-        if(!pane)throw Error('Open this Browser tab in a space before connecting.');
+        if(!pane)throw exception('PANE_MISSING','acquire');
         this.pane=pane.pane;this.display=this.preferences.get(this.pane);
-        const r=await exec('node',[`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`,'start',appHome()],{on:null,timeout:20000});
+        step='requirements';const r=await exec('node',[`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`,'start',appHome()],{on:null,timeout:45000});
         if(!this.current(gen))return;
-        if(r.code!==0)throw Object.assign(Error('Browser startup failed'),{browserFailure:parseFailure(r.stdout,'control')});
-        const info=JSON.parse(r.stdout);
+        if(r.code!==0)throw Object.assign(Error('Browser startup failed'),{browserFailure:cliFailure(r)});
+        step='control';const info=JSON.parse(r.stdout);
         if(info.upgradeRequired||info.protocol!==BROWSER_PROTOCOL)throw exception('UPDATE_REQUIRED','ready');
         if(!Number.isInteger(info.port)||info.port<1||info.port>65535||!/^[a-f0-9]{64}$/.test(info.capability))throw Error('Invalid local browser response.');
         step='connect';const ws=await WebSocket.connect(`ws://127.0.0.1:${info.port}/`);
@@ -90,7 +90,7 @@ export default class Browser extends View {
         step='authenticate';await ws.write(JSON.stringify({auth:info.capability}));
         const authenticated=JSON.parse(await ws.read());
         if(!authenticated.authenticated)throw Error('Browser connection refused.');
-        if(authenticated.protocol!==BROWSER_PROTOCOL)throw exception('UPDATE_REQUIRED','authenticate');
+        if(authenticated.protocol!==BROWSER_PROTOCOL||info.revision&&authenticated.revision!==info.revision)throw exception('UPDATE_REQUIRED','authenticate');
         if(!this.current(gen)){await ws.close();return;}
         this.connecting=null;this.ws=ws;
         cx.spawn(async cx=>this.pump(cx,ws,gen));
@@ -102,10 +102,11 @@ export default class Browser extends View {
         step='viewport';await this.syncDisplay(false);await this.resize();this.history(cx);
         if(this.url==='about:blank')this.address.focus();this.publishTitle();this.readTitle(true);
       } catch(error) {
-        if(this.current(gen)){this.state='error';this.startFailure=fromError(error,step);this.error=this.startFailure.message;await this.disconnect();}
+        if(this.current(gen)){this.startFailure=fromError(error,step);restart=recoveryAttempt===0&&Date.now()<until&&(this.startFailure.code==='APP_BUSY'||['connect','authenticate'].includes(step)&&['UPDATE_REQUIRED','CONNECTION_FAILED'].includes(this.startFailure.code));this.state=restart?'starting':'error';this.error=restart?null:this.startFailure.message;if(restart)this.startFailure=null;await this.disconnect();}
       } finally {
         if(this.startDeadline===deadline){deadline.timer.cancel();this.startDeadline=null;}
         if(gen===this.gen){this.starting=false;this.publishBookmarkIdentity();this.publishTitle();this.publishFps();}cx.notify();
+        if(restart&&this.current(gen)&&Date.now()<until){await cx.sleep(250);if(this.current(gen))this.start(cx,recoveryAttempt+1,until);}
       }
     });
   }
@@ -220,7 +221,7 @@ export default class Browser extends View {
       while(this.current(gen)&&this.ws===ws){
         const message=JSON.parse(await ws.read());
         if(!this.current(gen))break;
-        if(message.id){const p=this.pending.get(message.id);if(p){this.pending.delete(message.id);p.timer.cancel();message.error?p.reject(Error(message.error)):p.resolve(message.result);}continue;}
+        if(message.id){const p=this.pending.get(message.id);if(p){this.pending.delete(message.id);p.timer.cancel();message.error?p.reject(Object.assign(Error(message.error),message.failure?{browserFailure:failure(message.failure.code,message.failure.step,message.failure)}:{})):p.resolve(message.result);}continue;}
         if(message.event==='frame'){this.received=message.received;this.present(message.frame,cx,gen);}
         else if(message.event==='url'){this.setUrl(message.url);this.history(cx);cx.notify();}
         else if(message.event==='retired'){
@@ -244,11 +245,13 @@ export default class Browser extends View {
     this.bookmarkBridge.drop(this.pane,this.titleToken);
     this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
     const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;this.pageLoading=false;
-    if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
     this.wheelTimer?.cancel();this.wheelTimer=null;this.wheelPending=null;this.wheelFlight=null;
     this.moveDemand=null;this.pressed=null;this.pressReleaseToken=null;this.pointerInside=false;
     this.frameAck=null;this.ackRetry?.cancel();this.ackRetry=null;
     for(const p of this.pending.values()){p.timer.cancel();p.reject(Error('Browser disconnected'));}this.pending.clear();
+    // Clear old queues before yielding: a slow socket close must not erase a
+    // newer Retry's pending operations or leave its startup latch stuck.
+    if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
     if(ws)await ws.close().catch(()=>{});
   }
   present(frame,cx,gen=this.gen) {
@@ -475,11 +478,13 @@ export default class Browser extends View {
           .children((this.layers??[this.frame]).filter((f,i,all)=>f.path!==all[i+1]?.path).map((f,i)=>this.frameViews?.[f.slot??i]?div().id(this.frameIdentity(f,i)).absolute().inset_0().size_full().child(this.frameViews[f.slot??i]):image(f.path).id(this.frameIdentity(f,i)).absolute().inset_0().size_full()))
           :message?panelMessage(t,'browser-message',{text:message}):div())
         .when(syncLoadingLine(this,enabled&&(this.starting||this.state==='starting'||this.pageLoading),cx,this.lineContext()),el=>el.child(loadingLine(this,t,cx,{...this.lineContext(),id:'browser-loading-track',pulseId:'browser-loading-line',label:'Loading Browser'})))
-        .when(Boolean(enabled&&this.startFailure),el=>{const gen=this.gen;return el.child(h_flex().absolute().bottom(8).left(8).gap(8).items_center()
+        .when(Boolean(enabled&&this.startFailure),el=>{const gen=this.gen;return el.child(v_flex().absolute().bottom(8).left(8).right(8).gap(4).bg(t.surface??t.background).p(8).rounded(4)
           .child(div().text_size(11).child(this.startFailure.diagnostic))
-          .child(button(t,'browser-error-copy','Copy diagnostic',(_e,cx)=>this.copyDiagnostic(cx,gen)))
-          .child(button(t,'browser-error-retry','Retry',(_e,cx)=>this.retry(cx,gen))));})
-        .when(Boolean(enabled&&this.error&&externalUrl(this.url)),el=>el.child(button(t,'browser-error-external','Open in system browser',(_e,cx)=>this.openExternal(cx)).absolute().bottom(this.startFailure?44:8).right(8)))
+          .child(h_flex().flex_wrap().gap(8).items_center()
+            .child(button(t,'browser-error-retry','Retry',(_e,cx)=>this.retry(cx,gen)))
+            .child(button(t,'browser-error-copy','Copy diagnostic',(_e,cx)=>this.copyDiagnostic(cx,gen)))
+            .when(Boolean(externalUrl(this.url)),row=>row.child(button(t,'browser-error-external','Open in system browser',(_e,cx)=>this.openExternal(cx))))));})
+        .when(Boolean(enabled&&this.error&&!this.startFailure&&externalUrl(this.url)),el=>el.child(button(t,'browser-error-external','Open in system browser',(_e,cx)=>this.openExternal(cx)).absolute().bottom(8).right(8)))
         .when(Boolean(enabled&&box&&message),el=>el.child(div().absolute().top(4).left(8).right(8).bg(t.surface??t.background).child(panelMessage(t,'browser-notice',{text:message})))));
   }
 }

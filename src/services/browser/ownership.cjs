@@ -38,6 +38,12 @@ async function inspect(pid){
    const fields=stat.slice(stat.lastIndexOf(')')+2).split(' ');
    return {state:'live',pid,exe,started:fields[19],parent:Number(fields[1]),argv:command.split('\0').filter(Boolean)};
   }
+  if(process.platform==='darwin'){
+   const query=field=>run('/bin/ps',['-ww','-p',String(pid),'-o',field+'='],{timeout:3000,maxBuffer:65536}).then(result=>result.stdout.trim());
+   const [exe,started,command]=await Promise.all([query('comm'),query('lstart'),query('args')]);
+   if(!path.isAbsolute(exe)||!started||!command)return {state:'unknown',pid};
+   return {state:'live',pid,exe,started,command};
+  }
   // Missing trustworthy executable/start evidence never authorizes termination.
   return {state:'unknown',pid};
  }catch{return alive(pid)?{state:'unknown',pid}:{state:'gone',pid};}
@@ -45,15 +51,32 @@ async function inspect(pid){
 function receipt(value){return value?.state==='live'?{pid:value.pid,exe:value.exe,started:value.started}:null;}
 function validReceipt(record,pid){return Boolean(record&&record.pid===pid&&typeof record.exe==='string'&&path.isAbsolute(record.exe)&&typeof record.started==='string'&&record.started.length>0&&record.started.length<=96);}
 function matches(record,value){return Boolean(record&&value?.state==='live'&&record.pid===value.pid&&record.started===value.started&&canonical(record.exe)===canonical(value.exe));}
-function hasProfile(value,profile){return value?.state==='live'&&value.argv?.some(arg=>arg.startsWith('--user-data-dir=')&&canonical(arg.slice(16))===canonical(profile));}
-function browser(value,profile,exe){return hasProfile(value,profile)&&canonical(value.exe)===canonical(exe)&&value.argv.includes('--remote-debugging-pipe')&&value.argv.includes('--headless=new');}
-function worker(value,home,owner,serviceFile){return value?.state==='live'&&canonical(value.exe)===canonical(process.execPath)&&canonical(value.argv?.[1])===canonical(serviceFile)&&value.argv[2]==='worker'&&canonical(value.argv[3])===canonical(home)&&value.argv[4]===owner;}
+function hasProfile(value,profile){
+ if(value?.state!=='live')return false;
+ if(value.argv)return value.argv.some(arg=>arg.startsWith('--user-data-dir=')&&canonical(arg.slice(16))===canonical(profile));
+ const arg='--user-data-dir='+profile;return typeof value.command==='string'&&(value.command.endsWith(' '+arg)||value.command.includes(' '+arg+' '));
+}
+function browser(value,profile,exe){
+ // ps flattens argument boundaries on macOS: useful for conservative discovery,
+ // never sufficient authority to terminate a surviving orphan.
+ return Boolean(value?.argv&&hasProfile(value,profile)&&canonical(value.exe)===canonical(exe)&&value.argv.includes('--remote-debugging-pipe')&&value.argv.includes('--headless=new'));
+}
+function worker(value,home,owner,serviceFile){
+ if(value?.state!=='live'||canonical(value.exe)!==canonical(process.execPath))return false;
+ return value.argv?canonical(value.argv[1])===canonical(serviceFile)&&value.argv[2]==='worker'&&canonical(value.argv[3])===canonical(home)&&value.argv[4]===owner:
+   typeof value.command==='string'&&value.command.startsWith(`${process.execPath} ${serviceFile} worker ${home} ${owner} `);
+}
 async function profileProcesses(profile){
  try {
   if(process.platform==='win32'){
    const {stdout}=await run('powershell.exe',['-NoProfile','-NonInteractive','-Command',"@(Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' OR Name='chrome.exe'\" | Select-Object ProcessId,CommandLine)|ConvertTo-Json -Compress"],{windowsHide:true,timeout:4000,maxBuffer:4*1024*1024});
    const rows=JSON.parse(stdout||'[]'),list=Array.isArray(rows)?rows:[rows];
    return {complete:list.every(row=>typeof row.CommandLine==='string'&&row.CommandLine.length>0),pids:list.filter(row=>hasProfile({state:'live',argv:argv(row.CommandLine??'')},profile)).map(row=>row.ProcessId)};
+  }
+  if(process.platform==='darwin'){
+   const {stdout}=await run('/bin/ps',['-axww','-o','pid=,args='],{timeout:4000,maxBuffer:4*1024*1024});
+   const pids=[];for(const line of stdout.split('\n')){const match=line.match(/^\s*(\d+)\s+(.*)$/);if(match&&hasProfile({state:'live',command:match[2]},profile))pids.push(Number(match[1]));}
+   return {complete:true,pids};
   }
   if(process.platform==='linux'){
    const pids=[];let complete=true;
@@ -91,11 +114,14 @@ async function recover(home,exe,{inspectProcess=inspect,scan=profileProcesses,te
  const {record,policy}=require('./profile.cjs'),{directory}=require('./frames.cjs'),{exception}=await import('./failure.mjs');
  const dir=await directory(home,'data/browser');
  const lock=path.join(dir,'owner.json'),state=path.join(dir,'service.json'),old=await record(lock),info=await record(state);
- if(old&&(typeof old.owner!=='string'||!/^[a-f0-9]{32}$/.test(old.owner)||!Number.isSafeInteger(old.pid)||old.pid<1||info&&(info.owner!==old.owner||info.pid!==old.pid)))throw exception('OWNER_UNCERTAIN','ownership');
+ if(old&&(typeof old.owner!=='string'||!/^[a-f0-9]{32}$/.test(old.owner)||!Number.isSafeInteger(old.pid)||old.pid<1||
+  old.browserPid!==undefined&&(!Number.isSafeInteger(old.browserPid)||old.browserPid<1||old.browserPid===old.pid)||
+  old.keep!==undefined&&typeof old.keep!=='boolean'||old.workerIdentity&&!validReceipt(old.workerIdentity,old.pid)||old.browserIdentity&&!validReceipt(old.browserIdentity,old.browserPid)||
+  Object.keys(old).some(key=>!['owner','pid','browserPid','keep','workerIdentity','browserIdentity'].includes(key))||info&&(info.owner!==old.owner||info.pid!==old.pid)))throw exception('OWNER_UNCERTAIN','ownership');
  const keep=old?.keep??(await policy(home)).keep;
  if(!old&&!keep){if(info)throw exception('OWNER_UNCERTAIN','ownership');return {live:false};}
  const profile=await directory(home,keep?'data/browser/profile':`data/browser/sessions/${old.owner}`);
- if(!old){if(info)throw exception('OWNER_UNCERTAIN','ownership');if(!await clearLocks(profile,{inspectProcess,scan}))throw exception('PROFILE_BUSY','profile');return {live:false};}
+ if(!old){if(info)throw exception('OWNER_UNCERTAIN','ownership');if(!await clearLocks(profile,{inspectProcess,scan}))throw exception('LOCK_UNCERTAIN','profile');return {live:false};}
  const parent=await inspectProcess(old.pid);
  const realWorker=worker(parent,home,old.owner,serviceFile)&&(!old.workerIdentity||matches(old.workerIdentity,parent));
  if(realWorker)return {live:true,owner:old,info};
@@ -114,8 +140,9 @@ async function recover(home,exe,{inspectProcess=inspect,scan=profileProcesses,te
   }else knownStopped=true;
  }
  const inventory=await scan(profile);
- if(!inventory.complete||inventory.pids.length)throw exception('PROFILE_BUSY','profile');
- if(!await clearLocks(profile,{inspectProcess,scan,knownStopped}))throw exception('PROFILE_BUSY','profile');
+ if(!inventory.complete)throw exception('OWNER_UNCERTAIN','profile');
+ if(inventory.pids.length)throw exception('PROFILE_BUSY','profile');
+ if(!await clearLocks(profile,{inspectProcess,scan,knownStopped}))throw exception('LOCK_UNCERTAIN','profile');
  if(JSON.stringify(await record(lock))!==JSON.stringify(old))throw exception('OWNER_UNCERTAIN','ownership');
  await fs.rm(state,{force:true});await fs.unlink(lock);return {live:false};
 }

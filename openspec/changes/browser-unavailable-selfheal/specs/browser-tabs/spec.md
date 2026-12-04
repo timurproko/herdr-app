@@ -8,12 +8,18 @@ Browser SHALL omit startup text and redundant body Loading placeholders. Empty c
 - **THEN** no Starting the local browser message or delayed replacement text appears; the loading line provides progress instead
 - **AND** recovery exhaustion provides one plain actual-cause message and a working Retry action, not generic Check Requirements text when dependencies are available
 
+#### Scenario: Copy startup diagnostics
+- **WHEN** a cold blank tab or explicit reconnect fails before acquiring a page
+- **THEN** the pane offers Copy diagnostic for a short allowlisted reason-code and step line, alongside working Retry
+- **AND** that line contains no personal paths, transport credentials, cookie contents or browsing history
+
 #### Scenario: New view encounters an old companion
 - **WHEN** startup metadata or the authenticated worker reply has a missing or incompatible protocol or source revision
 - **THEN** the view acquires no page and declares no readiness until safe retirement and replacement of the proven owned companion complete
 - **AND** it preserves the private profile without killing a foreign or unproven worker, restarting the desktop or replaying input
 - **AND** a compatible recovered worker accepts fractional viewports and the physical Quality/display/title contract before input readiness
-- **AND** uncertain ownership produces one specific refusal with Retry instead of requiring a desktop restart
+- **AND** uncertain ownership produces one specific refusal with Retry rather than an unsafe process action
+- **AND** a replacement that cannot safely load compatible code explicitly asks to restart Herdr, preserving bookmarks and the saved profile
 
 #### Scenario: Empty-tab frame lifecycle
 - **WHEN** a new tab has no requested page and its initial capture or viewport setup runs

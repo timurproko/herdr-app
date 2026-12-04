@@ -26,9 +26,10 @@ try {
  for(const value of [live(205,exe,'reused',[exe,'--headless=new','--remote-debugging-pipe',`--user-data-dir=${profile}`]),live(205,exe,'old',[exe,'--headless=new','--remote-debugging-pipe','--user-data-dir=C:/personal']),{state:'unknown',pid:205}]){
   states.set(205,value);await record({owner,pid:202,browserPid:205,browserIdentity:{pid:205,exe,started:'old'}});const bytes=await fs.readFile(dir+'/owner.json','utf8');await assert.rejects(own.recover(home,exe,options),e=>e.browserFailure.code==='OWNER_UNCERTAIN');assert.equal(await fs.readFile(dir+'/owner.json','utf8'),bytes);assert.deepEqual(killed,[204]);
  }
- await record({owner,pid:202,browserPid:203});await assert.rejects(own.recover(home,exe,{...options,scan:async()=>({complete:false,pids:[]})}),e=>e.browserFailure.code==='PROFILE_BUSY');
- await fs.writeFile(profile+'/lockfile','unknown bytes');await assert.rejects(own.recover(home,exe,options),e=>e.browserFailure.code==='PROFILE_BUSY');assert.equal(await fs.readFile(profile+'/lockfile','utf8'),'unknown bytes');await fs.unlink(profile+'/lockfile');
- states.delete(205);await own.recover(home,exe,options);
+ await record({owner,pid:202,browserPid:203});await assert.rejects(own.recover(home,exe,{...options,scan:async()=>({complete:false,pids:[]})}),e=>e.browserFailure.code==='OWNER_UNCERTAIN');
+ await fs.writeFile(profile+'/lockfile','unknown bytes');await assert.rejects(own.recover(home,exe,options),e=>e.browserFailure.code==='LOCK_UNCERTAIN');assert.equal(await fs.readFile(profile+'/lockfile','utf8'),'unknown bytes');await fs.unlink(profile+'/lockfile');
+ for(const extra of [{workerIdentity:{exe:'bad'}},{futureWriter:true},{browserPid:0}]){await record({owner,pid:202,browserPid:203,...extra});await assert.rejects(own.recover(home,exe,options),e=>e.browserFailure.code==='OWNER_UNCERTAIN');}
+ await record({owner,pid:202,browserPid:203});states.delete(205);await own.recover(home,exe,options);
  const worker=live(206,process.execPath,'worker',[process.execPath,serviceFile,'worker',home,owner,exe]);states.set(206,worker);await record({owner,pid:206,workerIdentity:own.receipt(worker)});assert.equal((await own.recover(home,exe,options)).live,true);assert.deepEqual(killed,[204]);await fs.unlink(dir+'/owner.json');
  if(process.platform!=='win32'){
   await fs.symlink(os.hostname()+'-207',profile+'/SingletonLock');assert.equal(await own.clearLocks(profile,{inspectProcess,scan}),true);await assert.rejects(fs.lstat(profile+'/SingletonLock'),/ENOENT/);

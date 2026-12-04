@@ -15,7 +15,7 @@ if (require.main === module) (async () => {
   const {exception}=await import('./failure.mjs');
   if(Number(process.versions.node.split('.')[0])<20)throw exception('NODE_MISSING','requirements');
   const exe = executable();
-  if (process.argv[2] === 'check') return { browser: exe || null, ...(process.argv[3]?{profile:await require('./profile.cjs').policy(process.argv[3])}:{}) };
+  if (process.argv[2] === 'check') return { browser: exe || null, ...(process.argv[3]?{profile:await require('./profile.cjs').policy(process.argv[3])}:{}),launch:await require('./probe.cjs').probe(exe,process.argv[3]) };
   if (process.argv[2] === 'privacy') return require('./profile.cjs').manage(process.argv[3],{action:process.argv[4],revision:Number(process.argv[5]),keep:process.argv[6]==='true'});
   if (process.argv[2] !== 'start' || !exe) throw exception('BROWSER_MISSING','requirements');
   return require('./service.cjs').start(process.argv[3], exe);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {failure,fromError,parseFailure,MESSAGES} from '../src/services/browser/failure.mjs';
+import {failure,fromError,parseFailure,cliFailure,MESSAGES} from '../src/services/browser/failure.mjs';
 import {browserView} from './support/browser-view.mjs';
 const out=path.resolve(process.env.BROWSER_TEST_OUTPUT??'.artifacts');await fs.mkdir(out,{recursive:true});
 const home=await fs.mkdtemp(path.join(out,'failure-'));
@@ -15,6 +15,9 @@ try {
  const poisoned={code:'ACCESS_DENIED',step:'control',message:'cookie secret C:/Users/Person/history',diagnostic:'secret',osCode:'C:/Users/Person',exitCode:'secret'};
  const safe=parseFailure(JSON.stringify({failure:{...poisoned,version:1}}));assert.equal(safe.message,MESSAGES.ACCESS_DENIED);assert.doesNotMatch(JSON.stringify(safe),/Person|history|secret/);
  assert.equal(fromError(Object.assign(Error('raw /private/profile'),{code:'EACCES'}),'profile').code,'ACCESS_DENIED');
+ assert.equal(cliFailure({code:127,stdout:'',stderr:'private details'}).code,'NODE_MISSING');
+ const missing=cliFailure({code:1,stdout:'',stderr:'Cannot find module C:/Users/Secret/runtime'});assert.equal(missing.code,'RUNTIME_MISSING');assert.doesNotMatch(JSON.stringify(missing),/Secret|Users/);
+ assert.equal(fromError(Object.assign(Error('raw'),{code:'ENOSPC'}),'profile').code,'DISK_FULL');
  assert.equal(fromError(Object.assign(Error('raw'),{code:'EEXIST'}),'control').code,'CONTROL_BUSY');
  assert.equal(fromError(Error('Browser request timed out'),'pipe').code,'PIPE_TIMEOUT');
  await fs.mkdir(home+'/data/browser',{recursive:true});await fs.writeFile(home+'/data/browser/control.json',JSON.stringify({pid:process.pid,action:'privacy'}));
@@ -28,6 +31,9 @@ try {
  const old=b.gen;result={code:0,stdout:JSON.stringify({protocol:2,port:12345,capability:'a'.repeat(64)})};
  b.pump=async()=>{};b.send=async()=>({url:'about:blank'});b.syncDisplay=async()=>{};b.resize=async()=>{};b.history=()=>{};
  assert.equal(b.retry(cx),true);await jobs[1];assert.equal(b.state,'ready');assert.equal(calls,2);assert.equal(b.startFailure,null);
- assert.equal(b.retry(cx,old),false);assert.equal(b.copyDiagnostic(cx,old),false);await b.close();assert.equal(b.retry(cx),false);const count=published.length;b.publishBookmarkIdentity();assert.equal(published.length,count,'Retired pane cannot republish identity');
+ assert.equal(b.retry(cx,old),false);assert.equal(b.copyDiagnostic(cx,old),false);
+ let finishClose;b.connecting={close:()=>new Promise(resolve=>{finishClose=resolve;})};const closing=b.disconnect();
+ const newer={timer:{cancel(){}},reject(){assert.fail('Old disconnect retired newer Retry operation');}};b.pending.set(999,newer);finishClose();await closing;assert.equal(b.pending.get(999),newer);b.pending.delete(999);
+ await b.close();assert.equal(b.retry(cx),false);const count=published.length;b.publishBookmarkIdentity();assert.equal(published.length,count,'Retired pane cannot republish identity');
  console.log('PASS sanitized service/CLI/pane failure, copy diagnostic, successful explicit Retry and retired callback guards');
 } finally {await fs.rm(home,{recursive:true,force:true});}

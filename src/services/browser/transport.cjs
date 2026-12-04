@@ -15,7 +15,7 @@ class Pipe extends EventEmitter {
           const parsedAt=performance.now();
           const msg = JSON.parse(line), call = this.pending.get(msg.id);
           if(msg.method==='Page.screencastFrame'&&msg.params)msg.params.transportParseMs=performance.now()-parsedAt;
-          if (call) { clearTimeout(call.timer); this.pending.delete(msg.id); msg.error ? call.reject(Error('Browser operation refused')) : call.resolve(msg.result); }
+          if (call) { clearTimeout(call.timer); this.pending.delete(msg.id); msg.error ? call.reject(Object.assign(Error('Browser operation refused'),{code:'CDP_REFUSED'})) : call.resolve(msg.result); }
           else if (msg.method) this.emit('event', msg);
         } catch { this.close(); }
       }
@@ -24,10 +24,10 @@ class Pipe extends EventEmitter {
     child.stdio[3].on('error', () => this.close()); child.stdio[4].on('error', () => this.close());
   }
   send(method, params = {}, sessionId) {
-    if (this.closed || this.pending.size >= 64) return Promise.reject(Error('Browser is unavailable'));
+    if (this.closed || this.pending.size >= 64) return Promise.reject(Object.assign(Error('Browser is unavailable'),{code:'BROWSER_CLOSED'}));
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.pending.delete(id); reject(Error('Browser request timed out')); }, this.timeout);
+      const timer = setTimeout(() => { this.pending.delete(id); reject(Object.assign(Error('Browser request timed out'),{code:'BROWSER_TIMEOUT'})); }, this.timeout);
       this.pending.set(id, { resolve, reject, timer });
       this.child.stdio[3].write(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0', error => {
         if (error) this.close();
@@ -36,7 +36,7 @@ class Pipe extends EventEmitter {
   }
   close() {
     if (this.closed) return; this.closed = true;
-    for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(Error('Browser closed')); }
+    for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(Object.assign(Error('Browser closed'),{code:'BROWSER_CLOSED'})); }
     this.pending.clear(); this.emit('closed');
   }
 }

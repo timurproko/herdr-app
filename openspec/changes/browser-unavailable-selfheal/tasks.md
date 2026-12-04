@@ -16,7 +16,7 @@ Coordinator approval reprioritizes diagnostics first and explicitly waives real-
 
 ## 3. Bounded launch and update recovery
 
-- [ ] 3.1 Add bounded backoff and one same-profile normal-start fallback after proven restore-child exit; targeted tests cover transient failure, timeout, fallback, concurrent tabs and persistent cookie/bookmark preservation.
-- [ ] 3.2 Negotiate source revision and authenticate retirement of outdated owned services; targeted tests prove replacement without desktop restart, unsafe process cleanup or action replay.
-- [ ] 3.3 Return bounded allowlisted launch status and cause facts; tests distinguish dependency presence from actual launch and coordinate the additive payload with PR 184.
-- [ ] 3.4 Align service/view budgets and document session-only-cookie limits; disposable actual-browser proof stops all owned processes before reporting.
+- [x] 3.1 Add bounded backoff and one same-profile normal-start fallback after proven restore-child exit; targeted tests cover transient failure, timeout, fallback, concurrent tabs and persistent cookie/bookmark preservation.
+- [x] 3.2 Negotiate source revision and authenticate retirement of outdated owned services; targeted tests prove replacement without desktop restart, unsafe process cleanup or action replay.
+- [x] 3.3 Return bounded allowlisted launch status and cause facts; tests distinguish dependency presence from actual launch and coordinate the additive payload with PR 184.
+- [x] 3.4 Align service/view budgets and document session-only-cookie limits; disposable actual-browser proof stops all owned processes before reporting.

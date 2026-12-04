@@ -1,15 +1,17 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { randomBytes, timingSafeEqual } = require('node:crypto');
+const { randomBytes, timingSafeEqual, createHash } = require('node:crypto');
 const { spawn } = require('node:child_process');
-const { WebSocketServer } = require('../private-actions/vendor/ws');
-const { Pipe } = require('./transport.cjs');
+const { WebSocketServer, WebSocket } = require('../private-actions/vendor/ws');
 const { Frames, directory, recoverFrames } = require('./frames.cjs');
 const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg' } = require('./config.cjs');
 const {capturePlan,displayScale}=require('./capture.cjs');
 const {monitor}=require('./monitor.cjs');
 const profiles=require('./profile.cjs');
 const ownership=require('./ownership.cjs');
+const {boot}=require('./launch.cjs');
+// Captured once, before a deployment can replace files beneath a live worker.
+const BROWSER_REVISION=createHash('sha256').update(Buffer.concat(['service.cjs','browser.cjs','profile.cjs','ownership.cjs','launch.cjs','failure.mjs','transport.cjs','capture.cjs','frames.cjs','config.cjs','monitor.cjs'].map(file=>require('node:fs').readFileSync(path.join(__dirname,file))))).digest('hex');
 // Bump with incompatible resize/quality/event/operation contracts; negotiate before acquire.
 const BROWSER_PROTOCOL = 2;
 const LEASE_MS = 45000;
@@ -36,8 +38,7 @@ async function restoreSession(cdp) {
 }
 const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 async function read(file) { try { return JSON.parse(await fs.readFile(file,'utf8')); } catch { return null; } }
-async function publish(file,data) { const temp = `${file}.tmp`; await fs.writeFile(temp,JSON.stringify(data),{mode:0o600,flag:'wx'}); await fs.rename(temp,file); }
-const alive = pid => { try { process.kill(pid,0); return true; } catch { return false; } };
+async function publish(file,data) { const temp = `${file}.${id()}.tmp`; await fs.writeFile(temp,JSON.stringify(data),{mode:0o600,flag:'wx'}); await fs.rename(temp,file); }
 
 class BrowserService {
   constructor(home, cdp, options = {}) {
@@ -68,14 +69,14 @@ class BrowserService {
         msg = JSON.parse(bytes.toString());
         if (!authenticated) {
           if (!same(msg.auth,this.capability)) return socket.close(1008);
-          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true,protocol:BROWSER_PROTOCOL})); return;
+          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true,protocol:BROWSER_PROTOCOL,revision:BROWSER_REVISION})); return;
         }
         const ack=msg.op==='frameAck',read=['title','display'].includes(msg.op);
         if ((ack?acking:read?reading:busy) || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
         lane=ack?'ack':read?'read':'input';if(ack)acking=true;else if(read)reading=true;else busy=true;
         const result = await this.operation(socket,msg.op,msg.args ?? {});
         if (socket.readyState === 1) socket.send(JSON.stringify({id:msg.id,result}));
-      } catch (e) { if (socket.readyState === 1) socket.send(JSON.stringify({id:msg?.id,error: e.message === 'Unsupported address' ? e.message : 'Browser operation did not finish. Try again.'})); }
+      } catch (e) { if (socket.readyState === 1) {const detail=msg?.op==='acquire'?(await import('./failure.mjs')).fromError(e,'acquire'):null;socket.send(JSON.stringify({id:msg?.id,error:detail?.message??(e.message === 'Unsupported address' ? e.message : 'Browser operation did not finish. Try again.'),...(detail?{failure:detail}:{})}));} }
       finally { if(lane==='ack')acking=false;else if(lane==='read')reading=false;else if(lane==='input')busy=false; }
     });
   }
@@ -109,7 +110,12 @@ class BrowserService {
       // until navigation requests content (including after a resize of the empty pane).
       if (url !== 'about:blank') await this.navigate(tab,'Page.navigate',{url});
       return {ready:true,url,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0,title:tab.title??''};
-    } catch (error) { await this.release(tab); throw error; }
+    } catch (error) {
+      // A failed cold acquisition has not exposed a page. Do not send retired
+      // ahead of its cause reply: that made the view close before reading it.
+      tab.socket=null;if(socket.tab===tab)socket.tab=null;
+      await this.release(tab);throw error;
+    }
   }
   beginLoad(tab,loaderId=null,details={}) {
     clearTimeout(tab.loadTimer);this.clearMotion(tab);this.clearCursor(tab);this.invalidateRefinement(tab);this.setCapture(tab,false).catch(()=>{});
@@ -434,79 +440,96 @@ class BrowserService {
     return this.stopped;
   }
 }
-async function worker(home, owner, exe) {
+async function worker(home, owner, exe,deadlineValue) {
   const {fromError}=await import('./failure.mjs');let step='ownership';
   if(!/^[a-f0-9]{32}$/.test(owner))throw Error('Invalid browser profile owner');
-  try {return await workerLaunch(home,owner,exe,value=>{step=value;});}
+  try {return await workerLaunch(home,owner,exe,value=>{step=value;},Number(deadlineValue)||Date.now()+30000);}
   catch(error){
     const detail=fromError(error,step);
-    try{const dir=await directory(home,'data/browser');await publish(path.join(dir,`failure-${owner}.json`),{owner,failure:detail});}catch{}
+    try{const dir=await directory(home,'data/browser');await publish(path.join(dir,`failure-${owner}.json`),{owner,pid:process.pid,failure:detail});}catch{}
     throw Object.assign(Error(detail.message),{browserFailure:detail});
   }
 }
-async function workerLaunch(home, owner, exe,stage=()=>{}) {
-  const dir=await directory(home,'data/browser'), lock=path.join(dir,'owner.json'), state=path.join(dir,'service.json');
-  const record=await read(lock); if(record?.owner!==owner)throw Error('Browser owner changed');
+async function launchWithRecovery(exe,profile,keep,{launchBoot=boot,onChild=async()=>{},pause=delay,deadline=Date.now()+30000}={}){
+  const {exception}=await import('./failure.mjs');let last,normal=false;
+  for(let attempt=0;attempt<3;attempt++){
+    const timeout=Math.min(5000,deadline-Date.now()-4000);if(timeout<=0)throw last??exception('START_TIMEOUT','ready');
+    try{return await launchBoot(exe,browserArgs(profile,displayScale(),keep&&!normal),{onChild,restore:restoreSession,timeout});}
+    catch(error){last=error;if(normal||!['PIPE_TIMEOUT','BROWSER_EXIT','RESTORE_FAILED','WORKER_LAUNCH'].includes(error.browserFailure?.code)||attempt===2)throw error;normal=keep&&error.browserFailure.code!=='WORKER_LAUNCH';await pause([250,750][attempt]);}
+  }
+}
+async function workerLaunch(home, owner, exe,stage=()=>{},deadline=Date.now()+30000) {
+  const dir=await directory(home,'data/browser'),lock=path.join(dir,'owner.json'),state=path.join(dir,'service.json');
+  const record=await profiles.record(lock);if(record?.owner!==owner)throw Error('Browser owner changed');
   const workerIdentity=ownership.receipt(await ownership.inspect(process.pid));
   await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,...(workerIdentity?{workerIdentity}:{})}),{mode:0o600});
-  stage('profile');
-  const policy=await profiles.policy(home),profile=await profiles.profile(home,owner,policy.keep);
-  const scale=displayScale();
-  stage('spawn');
-  const child=spawn(exe,browserArgs(profile,scale,policy.keep),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
-  const pipe=new Pipe(child);
-  const browserIdentity=ownership.receipt(await ownership.inspect(child.pid));
-  await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,browserPid:child.pid,keep:policy.keep,...(workerIdentity?{workerIdentity}:{}),...(browserIdentity?{browserIdentity}:{})}),{mode:0o600});
-  let service;
-  const cleanup=async()=>{
-    await pipe.send('Browser.close').catch(()=>{});
-    if (child.exitCode===null) {
-      await Promise.race([new Promise(r=>child.once('exit',r)),delay(2000)]);
-      if(child.exitCode===null){child.kill();await Promise.race([new Promise(r=>child.once('exit',r)),delay(2000)]);}
-    }
-    pipe.close();
-    if(child.pid && alive(child.pid)) return; // Keep ownership evidence if termination is uncertain.
-    if(!policy.keep)await profiles.removeProfile(home,`data/browser/sessions/${owner}`);
-    if((await read(lock))?.owner===owner){await fs.rm(state,{force:true});await fs.rm(lock,{force:true});}
-  };
+  stage('profile');const policy=await profiles.policy(home),profile=await profiles.profile(home,owner,policy.keep);
+  let running,service;
+  const removeOwner=async()=>{if(!policy.keep)await profiles.removeProfile(home,`data/browser/sessions/${owner}`);if((await profiles.record(lock))?.owner===owner){await fs.rm(state,{force:true});await fs.rm(lock,{force:true});}};
+  const cleanup=async()=>{if(await running.stop())await removeOwner();};
   try {
-    stage('pipe');const version=await pipe.send('Browser.getVersion');
-    await pipe.send('Browser.setDownloadBehavior',{behavior:'deny'});
-    // Restore ordinary session cookies, not old Herdr pages. A crash-restored page
-    // can briefly load in Chromium before this bounded startup cleanup runs.
-    stage('restore');await restoreSession(pipe);
-    await pipe.send('Target.setDiscoverTargets',{discover:true});
-    stage('listen');service=new BrowserService(home,pipe,{stop:cleanup,displayScale:scale,maintenance:()=>profiles.maintenance(home)}); const port=await service.listen();
-    await publish(state,{protocol:BROWSER_PROTOCOL,profileVersion:1,owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
-    for (const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop());
-  } catch(error) { if(service)await service.stop();else await cleanup();throw error; }
+    stage('spawn');running=await launchWithRecovery(exe,profile,policy.keep,{deadline,onChild:async child=>{
+      const browserIdentity=ownership.receipt(await ownership.inspect(child.pid));
+      if((await profiles.record(lock))?.owner!==owner)throw Error('Browser owner changed');
+      await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,browserPid:child.pid,keep:policy.keep,...(workerIdentity?{workerIdentity}:{}),...(browserIdentity?{browserIdentity}:{})}),{mode:0o600});
+    }});
+    stage('listen');service=new BrowserService(home,running.pipe,{stop:cleanup,displayScale:displayScale(),maintenance:()=>profiles.maintenance(home)});const port=await service.listen();
+    await publish(state,{protocol:BROWSER_PROTOCOL,profileVersion:1,revision:BROWSER_REVISION,owner,pid:process.pid,port,capability:service.capability,browserVersion:running.version.product,userAgent:running.version.userAgent});
+    for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop());
+  }catch(error){if(service)await service.stop();else if(running)await cleanup();else if(error.browserFailure?.code!=='PROFILE_BUSY')await removeOwner();throw error;}
+}
+async function stopService(info){
+  const {exception}=await import('./failure.mjs');
+  if(!info||!Number.isInteger(info.port)||info.port<1||info.port>65535||!/^[a-f0-9]{64}$/.test(info.capability))throw exception('UPDATE_REQUIRED','ownership');
+  const ws=new WebSocket(`ws://127.0.0.1:${info.port}`);let timer;
+  try{await Promise.race([new Promise((resolve,reject)=>{
+    ws.once('error',reject);ws.once('close',()=>reject(exception('UPDATE_REQUIRED','connect')));
+    ws.once('open',()=>ws.send(JSON.stringify({auth:info.capability})));
+    let authenticated=false;ws.on('message',bytes=>{try{const reply=JSON.parse(bytes);if(!authenticated){if(!reply.authenticated)throw exception('AUTH_FAILED','authenticate');authenticated=true;ws.send(JSON.stringify({id:1,op:'sync',args:{enabled:false,panes:[]}}));}else if(reply.id===1){if(reply.error)throw exception('UPDATE_REQUIRED','ownership');resolve();}}catch(error){reject(error);}});
+  }),new Promise((_,reject)=>{timer=setTimeout(()=>reject(exception('UPDATE_REQUIRED','connect')),3000);})]);}
+  finally{clearTimeout(timer);ws.terminate();}
 }
 async function start(home,exe,options={}) {
-  try{return await profiles.withControl(home,'start',()=>startUnlocked(home,exe,options),options.control);} 
+  const deadline=Date.now()+40000;
+  try{return await profiles.withControl(home,'start',()=>startUnlocked(home,exe,{...options,deadline}),options.control);}
   catch(error){const {fromError}=await import('./failure.mjs');throw Object.assign(Error('Browser startup failed'),{browserFailure:fromError(error,'control')});}
 }
-async function startUnlocked(home,exe,{launch=spawn,pause=delay,attempts=240,recovery={}}={}) {
+async function startUnlocked(home,exe,{launch=spawn,pause=delay,attempts=800,recovery={},retire=stopService,deadline=Date.now()+40000}={}) {
   const dir=await directory(home,'data/browser'),lock=path.join(dir,'owner.json'),state=path.join(dir,'service.json');
   const recovered=await ownership.recover(home,exe,recovery),existing=recovered.info;
   if(recovered.live){
-    if(existing)return existing.protocol===BROWSER_PROTOCOL&&existing.profileVersion===1?existing:{upgradeRequired:true,protocol:existing.protocol??0};
-    const {exception}=await import('./failure.mjs');throw exception('CONTROL_BUSY','ownership');
+    const {exception}=await import('./failure.mjs');
+    if(!existing)throw exception('CONTROL_BUSY','ownership');
+    if(existing.protocol===BROWSER_PROTOCOL&&existing.profileVersion===1&&existing.revision===BROWSER_REVISION)return existing;
+    if(existing.protocol>BROWSER_PROTOCOL||existing.profileVersion>1)throw exception('UPDATE_REQUIRED','ready');
+    await retire(existing);
+    for(let n=0;n<160&&Date.now()<deadline;n++){if(!ownership.alive(recovered.owner.pid)&&(!recovered.owner.browserPid||!ownership.alive(recovered.owner.browserPid)))break;await pause(50);}
+    const again=await ownership.recover(home,exe,recovery);if(again.live)throw exception('UPDATE_REQUIRED','ownership');
   }
-  const owner=id(); const handle=await fs.open(lock,'wx',0o600); await handle.writeFile(JSON.stringify({owner,pid:process.pid}));await handle.close();
-  await recoverFrames(home);
-  await profiles.policy(home);await profiles.cleanSessions(home);
-  let failed;
-  const child=launch(process.execPath,[__filename,'worker',home,owner,exe],{detached:true,windowsHide:true,stdio:'ignore'});child.on('error',error=>{failed=error;});child.unref();
-  for(let n=0;n<attempts;n++){
+  await recoverFrames(home);await profiles.policy(home);await profiles.cleanSessions(home);
+  // Retire only recognized diagnostics from proven-dead attempts. Unknown or
+  // redirected files remain untouched; normal failed retries cannot accumulate.
+  const {failure:publicFailure}=await import('./failure.mjs');
+  for(const name of await fs.readdir(dir))if(/^failure-[a-f0-9]{32}\.json$/.test(name)){
+    const file=path.join(dir,name);let old;try{old=await profiles.record(file);}catch{continue;}
+    if(old?.owner===name.slice(8,-5)&&Number.isSafeInteger(old.pid)&&old.pid>0&&!ownership.alive(old.pid)&&old.failure?.version===1&&JSON.stringify(old.failure)===JSON.stringify(publicFailure(old.failure.code,old.failure.step,old.failure))&&Object.keys(old).every(key=>['owner','pid','failure'].includes(key))){
+      if(JSON.stringify(await profiles.record(file))===JSON.stringify(old))await fs.unlink(file);
+    }
+  }
+  const owner=id();const handle=await fs.open(lock,'wx',0o600);await handle.writeFile(JSON.stringify({owner,pid:process.pid}));await handle.close();
+  let failed,child;
+  try{child=launch(process.execPath,[__filename,'worker',home,owner,exe,String(Math.min(Date.now()+30000,deadline-7000))],{detached:true,windowsHide:true,stdio:'ignore'});child.on('error',error=>{failed=error;});child.unref();}
+  catch(error){if((await profiles.record(lock))?.owner===owner)await fs.unlink(lock);const {fromError}=await import('./failure.mjs');throw Object.assign(Error('Browser process did not launch'),{browserFailure:fromError(error,'spawn')});}
+  for(let n=0;n<attempts&&Date.now()<deadline;n++){
     await pause(50); const result=await read(state);
     if(result?.owner===owner)return result.protocol===BROWSER_PROTOCOL?result:{upgradeRequired:true,protocol:result.protocol??0};
     const failureFile=path.join(dir,`failure-${owner}.json`),detail=await read(failureFile);
     if(detail?.owner===owner&&detail.failure){await fs.rm(failureFile,{force:true});throw Object.assign(Error('Browser startup failed'),{browserFailure:detail.failure});}
-    if(failed){const {fromError}=await import('./failure.mjs');throw Object.assign(Error('Browser process did not launch'),{browserFailure:fromError(failed,'spawn')});}
+    if(failed){if(!child.pid&&(await profiles.record(lock))?.owner===owner)await fs.unlink(lock);const {fromError}=await import('./failure.mjs');throw Object.assign(Error('Browser process did not launch'),{browserFailure:fromError(failed,'spawn')});}
     // Worker publishes its diagnostic after cleanup removes the owner lock.
     if(child.exitCode!==null&&child.exitCode!==undefined){const {exception}=await import('./failure.mjs');throw exception('WORKER_EXIT','ready',{exitCode:child.exitCode});}
   }
   const {exception}=await import('./failure.mjs');throw exception('START_TIMEOUT','ready');
 }
-module.exports={BrowserService,browserArgs,restoreSession,pageURL,start,worker,BROWSER_PROTOCOL,LEASE_MS,validPane};
+module.exports={BrowserService,browserArgs,restoreSession,pageURL,start,worker,launchWithRecovery,stopService,BROWSER_PROTOCOL,BROWSER_REVISION,LEASE_MS,validPane};
 if(require.main===module)worker(...process.argv.slice(3)).catch(()=>{process.exitCode=1;});

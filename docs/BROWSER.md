@@ -1,6 +1,11 @@
 # Browser plugin
 
-Browser is optional and **off by default**. Install this customization normally, then enable **Settings → Plugins → Browser**. Node.js 20+ and a local Edge or Chrome are required; Requirements Check always checks the GUI computer, not the Settings machine selection. No browser is installed automatically.
+Browser is optional and **off by default**. Install this customization normally, then enable **Settings → Plugins → Browser**. Node.js 20+ and a local Edge or Chrome are required; Requirements Check always checks the GUI computer, not the Settings machine selection. No browser is installed automatically. Requirements Check now actually launches a
+new disposable profile, verifies the private debugging connection, and confirms
+that exact child stopped before reporting launch-ready. It never opens the saved
+profile or replaces an existing companion. Finding the executable without a
+successful probe is not launch-ready; older payloads without launch evidence remain
+Not checked.
 
 This adapts [noxire-dev/herdr-browser](https://github.com/noxire-dev/herdr-browser) at `2d7e2471f9c23985c097078543b9f5510addcc76`, Copyright (c) 2026 Sina Dilek, MIT. The original license and attribution ship beside the adapted code in `custom-browser`. It retains CDP screencast image rendering, not a native webview. No upstream installer, MCP/agent tools or Claude configuration changes are included.
 
@@ -130,7 +135,8 @@ Under **Settings → Plugins → Browser → Settings**, beside Default search e
   changes nothing. It preserves the keep-data mode, search engine, display choices
   and plugin enablement. Personal Edge/Chrome profiles and unrelated files are untouched.
 
-Neither policy Check nor an inactive clear starts a browser. Operations always run on
+Neither a retention-policy read nor an inactive clear starts a browser. The separate
+Requirements Check uses only its new disposable launch-probe profile. Operations always run on
 this computer, even when Settings shows a remote machine. Only one privacy/start
 transaction can run at once; new page acquisition is refused during clear/change.
 A stale revision, unknown policy, redirected directory or uncertain owner refuses
@@ -238,21 +244,41 @@ domain, network-idle watcher or idle animation poll is enabled.
 
 ### Companion update recovery
 
-The view checks companion protocol compatibility both at guarded startup and in
-the authenticated reply, before acquiring a page or declaring readiness. An old or
-unknown worker is not reused with new resize, title, display or Quality semantics.
-If **Browser companion update required** appears, close **all Browser tabs in this
-app**, wait up to **45 seconds** for the owned old companion's lease to end, then
-reopen Browser. No desktop restart is required. The private profile is retained;
-current page memory is not promised across closing tabs. No live process is killed,
-profile deleted, foreign worker adopted or uncertain input automatically replayed.
+The running companion captures a source-revision fingerprint as well as protocol
+and profile versions. On a new startup, the current CLI verifies the recorded
+worker's executable, exact app-home/owner arguments and creation identity when
+available. A proven old worker, including pre-180 workers without profile-version
+metadata, is retired through its authenticated lifecycle channel and replaced.
+The App need not restart; existing pages disconnect, and uncertain input is never
+replayed. A future protocol/profile version is not silently downgraded. The view
+also compares the authenticated revision with its startup reply, allowing one
+bounded pre-acquire reconnect for a replacement race.
+
+Startup uses a 40-second service budget inside the view's 50-second deadline.
+Owned browser launch has at most three attempts with 250/750 ms backoff and a
+30-second worker budget. Restore/pipe startup failures fall back to a normal start
+only after the preceding child is proven stopped, using the **same profile**.
+Persistent cookies/site data and bookmarks remain; session-only cookies may be
+lost during this exceptional normal-start fallback. Routine clean session restore
+still retains them. No profile reset, cookie injection or personal-browser access
+is involved.
+
+If safe replacement is impossible or the desktop is still running incompatible
+cached mod code, the message explicitly asks to **restart Herdr**, not to check
+already-satisfied requirements. The supported host exposes no reviewed safe restart
+action here, so no guessed restart command or forced desktop termination is added.
+A restart keeps bookmarks and saved cookies; unsaved page memory is not promised.
 
 ### Immediate nondestructive workaround
 
 Close every Browser tab/pane in every window of this app, wait **45 seconds**, then
 open Browser and submit the address once. This preserves bookmarks and the saved
-profile/cookies (normal cookie expiry still applies). It may release an old companion;
-it cannot guarantee repair of an unidentified ownership or startup-control problem.
+profile/cookies (normal cookie expiry still applies). It may release an old companion,
+but it did **not** solve the reported failure. The person confirmed that quitting and
+relaunching **Herdr itself** immediately restored Browser and kept the bookmark.
+Use that verified workaround if cached pre-fix code is still running; it does not
+require Clear browsing data or deleting any files. Saved cookies are kept, but
+session-only cookies/site expiry are not guaranteed during an exceptional restart.
 Do not delete locks/profile files, use Clear browsing data, or kill Edge/Chrome by
 name. If still blocked, copy the diagnostic. Open in system browser offers immediate
 external browsing with that browser's separate cookies, without deleting bookmarks.
@@ -645,7 +671,10 @@ in place, remove recognized provably stale singleton locks, or terminate a prove
 orphan only after rechecking that exact process identity, dedicated profile and
 headless/debugging-pipe flags. Unknown/inaccessible owners, personal profiles,
 modified lock files, directory redirections and interrupted privacy controls remain
-untouched. PID reuse alone never grants termination permission. Destructive Clear
+untouched. Native recovery proof is Windows-only; Linux/macOS process readers have
+not had native validation here. macOS flattened process arguments do not authorize
+orphan termination, so an unprovable surviving orphan is preserved with a specific
+ownership refusal rather than risking a personal browser. PID reuse alone never grants termination permission. Destructive Clear
 browsing data keeps its stricter ownership requirements.
 
 The mounted workspace chrome renews the exact native Browser pane list every two seconds, including hidden tabs. Closing a tab releases its page; closing the last one stops the owned browser and bridge. Disabling closes only Browser tabs/panes (preserving neighboring work), revokes old enable-generation callbacks and stops the companion. A crash or abandoned lifecycle expires after 45 seconds, followed by bounded owned-child cleanup. Locks and exact session identities guard replacement; uncertain live ownership refuses another browser rather than killing a process by name. Re-enabling permits a fresh explicit open; no uncertain input is replayed. A normal app deployment does not restart the desktop or existing terminals.
