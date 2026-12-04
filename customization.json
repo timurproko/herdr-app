@@ -543,6 +543,8 @@
     "mods/custom-workspace-status/check.svg": "src/features/workspace-chrome/check.svg",
     "mods/custom-workspace-status/directory.js": "src/ui/directory.js",
     "mods/custom-workspace-status/location.js": "src/features/workspace-status/location.js",
+    "mods/custom-workspace-status/browser-fps-model.js": "src/ui/browser-fps-model.js",
+    "mods/custom-workspace-status/activity.svg": "src/shared/activity.svg",
     "mods/custom-workspace-status/main.js": "src/features/workspace-status/main.js",
     "mods/custom-workspace-status/mod.json": "src/features/workspace-status/mod.json",
     "mods/custom-workspace-status/preview-link.js": "src/features/workspace-status/preview-link.js",
