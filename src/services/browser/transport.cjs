@@ -2,10 +2,12 @@
 const { EventEmitter } = require('node:events');
 const { StringDecoder } = require('node:string_decoder');
 const {performance}=require('node:perf_hooks');
+const {FRAME_DIAGNOSTICS=false}=require('./config.cjs');
 class Pipe extends EventEmitter {
   constructor(child, timeout = 10000) {
     super(); this.child = child; this.pending = new Map(); this.seq = 0; this.buffer = ''; this.decoder = new StringDecoder('utf8'); this.timeout = timeout;
     child.stdio[4].on('data', data => {
+      if(FRAME_DIAGNOSTICS&&!this.buffer.length)this.messageStarted=performance.now();
       this.buffer += this.decoder.write(data);
       if (this.buffer.length > 12 * 1024 * 1024) return this.close();
       let at;
@@ -14,7 +16,17 @@ class Pipe extends EventEmitter {
         try {
           const parsedAt=performance.now();
           const msg = JSON.parse(line), call = this.pending.get(msg.id);
-          if(msg.method==='Page.screencastFrame'&&msg.params)msg.params.transportParseMs=performance.now()-parsedAt;
+          if(msg.method==='Page.screencastFrame'&&msg.params){
+            msg.params.transportParseMs=performance.now()-parsedAt;
+            if(FRAME_DIAGNOSTICS){
+              msg.params.pipeReadMs=Math.max(0,parsedAt-this.messageStarted);
+              const timestamp=msg.params.metadata?.timestamp;
+              // CDP TimeSinceEpoch precedes encode/pipe delivery, not encode-only.
+              const age=Date.now()-timestamp*1000;
+              if(Number.isFinite(age)&&age>=0&&age<60000)msg.params.captureToArrivalMs=age;
+            }
+          }
+          if(FRAME_DIAGNOSTICS)this.messageStarted=performance.now();
           if (call) { clearTimeout(call.timer); this.pending.delete(msg.id); msg.error ? call.reject(Error('Browser operation refused')) : call.resolve(msg.result); }
           else if (msg.method) this.emit('event', msg);
         } catch { this.close(); }

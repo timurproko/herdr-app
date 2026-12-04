@@ -8,7 +8,7 @@ See proposal.md for motivation. This checkout already has physical-resolution PN
 
 Historical evidence in docs/BROWSER.md is not a new baseline: around 15.5 visible updates/s at 50 ms, 20.5 at 33 ms and 25.8 at 25 ms on one Medium animation trial; faster trials had backwards markers. Earlier JSON/base64/file medians were small relative to frame time. The screenshots show 10.5 and 14.5 publication fps, not independently measured presentation. The Google screenshot is a challenge page, not proof of a motionless compositor.
 
-The repository currently defaults fresh installs to Medium. The requested High default means changing only the no-choice fallback, not overriding remembered or migrated choices. browser-menu-polish owns menu/empty-page/status-bar layout. browser-headed owns launch/containment. Neither is changed here.
+The approved correction assigns the High fresh-install fallback exclusively to browser-menu-polish (PR 171). This change explicitly measures High and leaves display defaults and all saved choices unchanged. browser-menu-polish owns menu/empty-page/status-bar layout. browser-headed owns launch/containment. Neither is changed here.
 
 ## Goals / Non-Goals
 
@@ -50,7 +50,7 @@ Use measured baseline to compare a bounded candidate matrix: current 50 ms again
 
 Extend transient capture demand to sustained autonomous page changes as well as input. Maintain one capture-control flight plus one latest desired mode, current viewport/navigation/capture epochs and bounded latest-frame demand. Motion onset/quiet hysteresis must use observations that distinguish mode-switch frames from page changes, avoiding self-triggered oscillation. Debounce a single settle to lossless native High after quiet; Max can then use its existing bounded refinement. New motion invalidates stale settling. No polling screenshot loop, saved transient Quality, unbounded encodes/writes or capture restart on every static frame.
 
-Choose exact thresholds/encoding from the baseline/candidate measurements within this policy; document chosen values and rejected alternatives. High's fresh fallback changes in the display model without rewriting known/unknown records. Existing explicit Low/Medium/High/Max behavior and migration remain. Register any new emitted helper in customization mappings.
+Choose exact thresholds/encoding from the baseline/candidate measurements within this policy; document chosen values and rejected alternatives. Do not edit the display model/default; PR 171 owns that independently. Existing explicit Low/Medium/High/Max behavior and migration remain. Register any new emitted helper in customization mappings.
 
 If no supported coherent-image policy sustains 30, retain the best measured policy rather than stopping the delivery. Demonstrate the residual with controlled, repeated trials and read-only host API/source evidence where available. Recommend a specific missing facility, such as bounded decoded-image handles with ordered atomic promotion and frame-correlated presentation feedback, only if the findings support it. Do not claim a universal hardware ceiling from one site/trial or silently patch the host.
 
@@ -69,15 +69,14 @@ This fallback is an explicit product limitation, not fulfillment of exact numeri
 - [Mode switches look like page motion] → Capture epoch checks, hysteresis and static no-loop tests; settle exactly once per quiet episode.
 - [No presentation callback or separate decode/paint timing] → Explicit unavailable readout plus sampled native proof and combined stage bounds; report the gap, never manufacture precision.
 - [OS scale unavailable] → Attempt actual 100% and 200% in disposable environments only; do not change the person's global display setting. Emulated DSF is a separate supplementary experiment, not physical-scale proof.
-- [Task overlap] → Restrict service edits to frame event/capture/publication sections, main.js to frame/FPS handling, and display.js to fresh fallback. Coordinate any irreducible semantic binding with menu-polish; avoid launch code entirely.
-- [High fallback costs more than Medium] → Apply only to genuinely unsaved intent; document it and prove bounded capture at available pane sizes.
+- [Task overlap] → Restrict service edits to frame event/capture/publication sections, main.js to frame/FPS handling; do not edit display.js or its defaults. Coordinate any irreducible semantic binding with menu-polish; avoid launch code entirely.
 
 ## Migration Plan
 
-Preserve current per-tab/remembered Quality and unknown-schema refusal; only absent-choice fallback becomes High. Frame diagnostics are opt-in and bounded. Existing companion ownership/update refusal stays; any necessary changed wire contract must use explicit compatibility checking, never adopt an old worker or replay input. Exercise build packaging only when implementation changes mappings.
+Preserve current per-tab/remembered Quality, unknown-schema refusal and the default owned by PR 171. Frame diagnostics are opt-in and bounded. Existing companion ownership/update refusal stays; any necessary changed wire contract must use explicit compatibility checking, never adopt an old worker or replay input. Exercise build packaging only when implementation changes mappings.
 
 Use the normal publication path for implementation, not live deployment into the person's app. Native experiments use isolated App/Core homes, private browser profiles and owned fixture servers. Every started process/server must have a bounded shutdown path and receipt, including failing trials. Rollback uses the prior source/deployment revision; no personal-profile or global-display reset is needed.
 
 ## Measurement-dependent details
 
-Exact encoding, hysteresis and publication interval remain measurement outputs inside the approved approach, not promised wins. Host presentation feedback and true 100% monitor availability are unestablished; the defined unavailable/scale-disclosure branches cover both without expanding scope. New runtime measurements have not been performed in this planning-only change.
+Exact encoding, hysteresis and publication interval remain measurement outputs inside the approved approach, not promised wins. Host presentation feedback and true 100% monitor availability are unestablished; the defined unavailable/scale-disclosure branches cover both without expanding scope. Runtime measurements are the first approved implementation work, before pipeline optimization.

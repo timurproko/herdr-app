@@ -5,7 +5,8 @@ const { spawn } = require('node:child_process');
 const { WebSocketServer } = require('../private-actions/vendor/ws');
 const { Pipe } = require('./transport.cjs');
 const { Frames, directory, recoverFrames } = require('./frames.cjs');
-const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg' } = require('./config.cjs');
+const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg', FRAME_DIAGNOSTICS=false } = require('./config.cjs');
+const {performance}=require('node:perf_hooks');
 const {capturePlan,displayScale}=require('./capture.cjs');
 const {monitor}=require('./monitor.cjs');
 // Bump with incompatible resize/quality/event/operation contracts; negotiate before acquire.
@@ -339,12 +340,15 @@ class BrowserService {
     if(tab.closed||tab.resizing||tab.waiting||tab.writing||!tab.latest)return;
     tab.writing=(async()=>{
       try {
+        const pacingStarted=performance.now();
         await delay(Math.max(0,tab.lastAck+FRAME_INTERVAL_MS-Date.now()));
+        const pacingMs=performance.now()-pacingStarted;
         if(tab.closed||tab.resizing||!tab.latest)return;
         const p=tab.latest;tab.latest=null;
         if(tab.lastData===p.data)return;
         const frame=await tab.frames.put(p);
         if(frame?.timings&&Number.isFinite(p.receivedAt))frame.timings.arrivalToPublishMs=Math.max(0,Date.now()-p.receivedAt);
+        if(frame?.timings&&FRAME_DIAGNOSTICS)frame.timings.pacingMs=pacingMs;
         if(frame)frame.viewport=p.viewport;
         if(frame&&!tab.closed){tab.lastData=p.data;tab.lastAck=Date.now();tab.frame=frame;tab.published++;tab.waiting=true;this.emit(tab,{event:'frame',frame,received:tab.received,published:tab.published});}
       } catch {this.emit(tab,{event:'notice',text:'A browser frame could not be displayed.'});}

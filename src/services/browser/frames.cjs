@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {performance}=require('node:perf_hooks');
-const {FRAME_FORMAT='svg',BUFFER_OVERLAP_MS=500}=require('./config.cjs');
+const {FRAME_FORMAT='svg',BUFFER_OVERLAP_MS=500,FRAME_DIAGNOSTICS=false}=require('./config.cjs');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const alive = pid => {try{process.kill(pid,0);return true;}catch{return false;}};
 const KEEP = 40, MAX_FRAME = 8 * 1024 * 1024;
@@ -58,13 +58,15 @@ class Frames {
       // Intrinsic dimensions must match raster pixels: quarter-size SVGs rasterized
       // the capture down before the host enlarged it, destroying high-DPI text.
       const payload=this.format==='svg'?Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image width="${width}" height="${height}" xlink:href="data:image/jpeg;base64,${p.data}"/></svg>`):bytes;
-      const prepared=performance.now(),hash=digest(payload);
+      const prepared=performance.now(),hash=digest(payload),hashed=performance.now();
       await fs.writeFile(temp,payload,{flag:'wx',mode:0o600});
+      const written=performance.now();
       created = true;
       if (await fs.lstat(file).then(()=>true,e=>{if(e.code==='ENOENT')return false;throw e;})) throw Error('Frame filename conflict');
-      await fs.rename(temp,file); this.files.push(name);this.hashes[name]=hash;await this.record();
+      await fs.rename(temp,file);const renamed=performance.now();this.files.push(name);this.hashes[name]=hash;await this.record();
+      const recorded=performance.now();
       const frame = { path: `${this.relative}/${name}`, width, height, scroll:{x:p.metadata?.scrollOffsetX,y:p.metadata?.scrollOffsetY},at: Date.now(),slot:(this.n-1)%3,
-        timings:{transportParseMs:p.transportParseMs,queueMs,decodeBase64Ms:decoded-started,prepareMs:prepared-decoded,writeHashManifestMs:performance.now()-prepared,captureBytes:bytes.length,fileBytes:payload.length,format},effectiveScale:p.physicalWidth>0&&p.physicalHeight>0?Math.min(width/p.physicalWidth,height/p.physicalHeight):p.effectiveScale??1,...(p.displayScale>=1&&p.physicalWidth>0?{display:{width:p.physicalWidth,height:p.physicalHeight,scale:p.displayScale}}:{}) };
+        timings:{transportParseMs:p.transportParseMs,queueMs,decodeBase64Ms:decoded-started,prepareMs:prepared-decoded,writeHashManifestMs:recorded-prepared,...(FRAME_DIAGNOSTICS?{pipeReadMs:p.pipeReadMs,captureToArrivalMs:p.captureToArrivalMs,hashMs:hashed-prepared,writeMs:written-hashed,renameMs:renamed-written,manifestMs:recorded-renamed}:{}),captureBytes:bytes.length,fileBytes:payload.length,format},effectiveScale:p.physicalWidth>0&&p.physicalHeight>0?Math.min(width/p.physicalWidth,height/p.physicalHeight):p.effectiveScale??1,...(p.displayScale>=1&&p.physicalWidth>0?{display:{width:p.physicalWidth,height:p.physicalHeight,scale:p.displayScale}}:{}) };
       // Fallbacks remain unchanged long enough to finish the host's asynchronous
       // load. Rotating all three sources on every publication can evict each
       // candidate before decode finishes even though three elements are mounted.
@@ -85,6 +87,7 @@ class Frames {
         await fs.unlink(path.join(this.dir,old)); this.files.splice(this.files.indexOf(old),1);delete this.hashes[old];
       }
       frame.timings.totalMs=performance.now()-started;
+      if(FRAME_DIAGNOSTICS)frame.timings.retentionMs=performance.now()-recorded;
       return { ...frame, layers: this.layers.filter(Boolean) };
     } finally { this.busy = false; if(created) await fs.rm(temp,{force:true}); }
   }
