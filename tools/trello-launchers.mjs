@@ -54,6 +54,11 @@ export function trelloOutputChecks(files,scope,directories=[]){
   }
   return [...checks.values()];
 }
+export function verifyTrelloOutputs(files,scope,directories=[]){
+  const checks=trelloOutputChecks(files,scope,directories);
+  if(process.platform==='win32'&&checks.length)credentials.windowsSecurity(checks[0].file,false,false,{checks});
+  else for(const check of checks){const s=fs.lstatSync(check.file);if(s.uid!==process.getuid()||(s.mode&(check.allowInherited?0o022:0o077))!==0)throw Object.assign(Error('Unsafe Trello recovery permissions.'),{code:'STORE_PERMISSIONS'});}
+}
 export function checkTrelloOutputs(files,scope,directories=[]){
   const checks=trelloOutputChecks(files,scope,directories);
   if(process.platform==='win32'&&checks.length)credentials.windowsSecurity(checks[0].file,false,false,{checks,migrate:true});
@@ -238,6 +243,27 @@ export function acquireLauncherLock(home,plan,restore=false) {
     };
     return {apply,rollback:()=>apply(true),release(){if(active){active=false;fs.closeSync(fd);fs.unlinkSync(lock);}}};
   }catch(error){active=false;if(fd!==undefined){fs.closeSync(fd);fs.unlinkSync(lock);}throw error;}
+}
+export function verifyLauncherRecovery(home,plan) {
+  validPlan(home,plan);
+  verifyTrelloOutputs(plan.jobs.slice(0,-1).map(j=>j.file),binOutputScope(plan.bin));
+  verifyTrelloOutputs([plan.jobs.at(-1).file],homeOutputScope(home));
+  for(const j of plan.jobs)if(![j.before,j.after].includes(bytesAt(safe(j.file))?.toString('base64')??null))throw Object.assign(Error('Trello recovery launcher changed.'),{reason:'launcher'});
+}
+export function launcherLockIdentity(home,plan) {
+  validPlan(home,plan);const file=safe(path.join(plan.bin,'.herdr-trello.lock'));
+  verifyTrelloOutputs([file],binOutputScope(plan.bin));
+  if(!fs.existsSync(file))return null;
+  const s=fs.lstatSync(file,{bigint:true});if(s.nlink!==1n||!s.isFile()||s.size!==0n)throw Error('Unknown Trello installer lock.');
+  return [s.dev,s.ino,s.birthtimeNs].map(String);
+}
+// Only the fixed runtime installer calls this after proving a protected journal,
+// dead writer and unchanged before/after hashes. Unknown locks never qualify.
+export function recoverLauncherLock(home,plan,identity) {
+  const actual=launcherLockIdentity(home,plan);if(actual===null)return;
+  if(!Array.isArray(identity)||JSON.stringify(actual)!==JSON.stringify(identity))throw Error('Trello installer lock changed.');
+  // Identity was read after the ACL/path checks, immediately before unlink.
+  fs.unlinkSync(path.join(plan.bin,'.herdr-trello.lock'));
 }
 export function withLauncherLock(home,plan,restore,fn) {
   const lock=acquireLauncherLock(home,plan,restore);

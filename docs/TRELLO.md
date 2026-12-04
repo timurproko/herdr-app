@@ -118,9 +118,32 @@ belonging to another Herdr home refuse before unrelated installation writes.
 Version-3 ownership journals include the native executable and retired script's
 null slot. Versions 1 and 2 upgrade with rollback to their earlier owned launcher
 set, with later-edit protection.
+Explicit runtime Install/Update has a **180-second** soft execution allowance and
+**120 seconds** of protected cleanup headroom, with a 310-second Core/SSH transport
+and a 330-second operation-bound local handoff. Ordinary credential actions still
+use the existing 55-second worker / 60-second handoff limits; the longer handoff
+refuses other operations and extra fields. A real uncached fresh install on this
+computer measured **57.011 seconds** directly. The disposable native selected-Core
+worker took **117.145 seconds** with real output ACLs, including its 2.5-second
+fixture observation delay. The 180-second soft bound leaves **62.855 seconds** of
+headroom over that slower observed path (about 54 percent); heavy machines can
+still time out safely.
+An Install row keeps **Install** disabled and the standard blue **Installing** status for
+its whole operation and settling check.
+
+A timeout says to Check the selected machine and explicitly click Install again.
+The installer restores verified before-images or retains a protected pending
+transaction and public rollback journal. An explicit retry can recover a positively
+dead writer only when that journal, home/bin, original lock identity and all
+before/after hashes still match. Live/unprovable writers, later edits, unsafe
+permissions and unknown/changed locks refuse without takeover; inspect them
+locally rather than force-deleting files. Checks and reconnects never replay an
+install. Pending output keeps Install available rather than falsely reporting
+Ready. No private account or policy is a recovery target.
+
 Full deployment acquires the user-bin lock before journals or application payload
 writes and holds it through ownership publication, even if launcher bytes are
-unchanged. An existing bin lock refuses without installing or replacing payload;
+unchanged. An unrelated or unverified bin lock refuses without installing or replacing payload;
 inspect the active installer before considering manual lock recovery.
 Normal backup rollback/removal checks their hashes and preserves later edits.
 Credentials and local policy are never deployment payloads or cleanup targets.

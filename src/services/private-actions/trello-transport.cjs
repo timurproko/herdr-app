@@ -7,7 +7,7 @@ const core=require('./trello-core.cjs');
 const defaults=()=>path.resolve(__dirname,'../..');
 // CMD accepts 8,191 characters, not Windows CreateProcess's 32K. Reserve shell overhead.
 const COMMAND_LIMIT=7600;
-const safeMessages={SSH_UNAVAILABLE:'SSH or Node unavailable. Check host trust and prerequisites.',MACHINE_UNAVAILABLE:'The configured Core session is unavailable.',MACHINE_CHANGED:'Machine changed. Check again.',MACHINE_IDENTITY:'Execution user or home could not be verified.',MACHINE_ELEVATED:'Elevated SSH logins are unsupported. Use the Core user without elevation.',MACHINE_UNSUPPORTED:'Temporary or custom-via machines are unsupported.',RUNTIME_PREREQUISITE:'Node 20+ and the configured Core session are required.',RUNTIME_MISSING:'Install Trello on this machine.',RUNTIME_OUTDATED:'Update Trello on this machine.',RUNTIME_CONFLICT:'Trello installation files could not be verified. Inspect the existing installation and storage permissions on this machine before retrying.',RUNTIME_BUSY:'Another Trello installer is running. Wait for it to finish, then Check this machine.',RUNTIME_INVALID:'Trello runtime payload is invalid.',RUNTIME_PATH:'Add the user bin to PATH first.',CORE_STDIN_UNSUPPORTED:'This Core does not support protected stdin setup.',CORE_ELEVATED:'This Core runs elevated. Use the normal user Core.',CONFIG_UNKNOWN:'Setup outcome unknown. Check this machine before retrying.'};
+const safeMessages={SSH_UNAVAILABLE:'SSH or Node unavailable. Check host trust and prerequisites.',MACHINE_UNAVAILABLE:'The configured Core session is unavailable.',MACHINE_CHANGED:'Machine changed. Check again.',MACHINE_IDENTITY:'Execution user or home could not be verified.',MACHINE_ELEVATED:'Elevated SSH logins are unsupported. Use the Core user without elevation.',MACHINE_UNSUPPORTED:'Temporary or custom-via machines are unsupported.',RUNTIME_PREREQUISITE:'Node 20+ and the configured Core session are required.',RUNTIME_MISSING:'Install Trello on this machine.',RUNTIME_OUTDATED:'Update Trello on this machine.',RUNTIME_CONFLICT:'Trello installation files could not be verified. Inspect the existing installation and storage permissions on this machine before retrying.',RUNTIME_TIMEOUT:'Trello installation took too long. Check this machine, then click Install again to recover or restart it.',RUNTIME_BUSY:'Another Trello install may still be running. Wait for it to finish, or inspect its installer lock on this machine before retrying.',RUNTIME_INVALID:'Trello runtime payload is invalid.',RUNTIME_PATH:'Add the user bin to PATH first.',CORE_STDIN_UNSUPPORTED:'This Core does not support protected stdin setup.',CORE_ELEVATED:'This Core runs elevated. Use the normal user Core.',CONFIG_UNKNOWN:'Setup outcome unknown. Check this machine before retrying.'};
 const fail=code=>{throw Object.assign(Error(code),{code});};
 function error(code,runtime,source){let messages={};try{messages=require(path.join(runtime,'lib/trello/errors.cjs')).messages;}catch{}const known=Object.hasOwn(safeMessages,code)||Object.hasOwn(messages,code);code=known?code:'INTERNAL';return {version:1,ok:false,error:{code,message:safeMessages[code]??messages[code]??'Setup failed. No retry was started.',outcome:source?.outcome==='unknown'||code==='CONFIG_UNKNOWN'?'unknown':code==='WRITE_CHANGED'?'applied':code==='UNKNOWN_WRITE'?'unknown':'refused',...(code==='RUNTIME_CONFLICT'&&installer.installReason(source)?{reason:installer.installReason(source)}:{})}};}
 function bindingFor(home){return {id:'local',session:'local',principal:installer.hash(Buffer.from(JSON.stringify([os.userInfo().username,os.userInfo().uid,os.homedir()]))),home:installer.hash(Buffer.from(JSON.stringify(path.resolve(home)))) };}
@@ -34,9 +34,9 @@ function machineAt(name,expected,spawnSync=cp.spawnSync){
 }
 function commandFor(machine,binding,expected,runtime){
  const revision=installer.hash(Buffer.from(JSON.stringify(Object.entries(expected).sort(([a],[b])=>a.localeCompare(b)))));
- const config={version:1,machine:{id:machine.id,session:machine.session},binding:binding??null,expected:revision};
+ const config={version:1,machine:{id:machine.id,session:machine.session},binding:binding??null,expected:revision,installerHash:installer.hash(fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs')))};
  const source=fs.readFileSync(path.join(runtime,'lib/private-actions/trello-bootstrap.cjs'),'utf8');
- const installSource=fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs'),'utf8');
+ const installSource=installer.probeSource();
  const script=`const m={exports:{}};new Function('require','module','exports',${JSON.stringify(source)})(require,m,m.exports);m.exports.main(${JSON.stringify(config)},${JSON.stringify(installSource)});`;
  const encoded=zlib.brotliCompressSync(Buffer.from(script),{params:{[zlib.constants.BROTLI_PARAM_QUALITY]:11}}).toString('base64');
  const command=`node -e "eval(require('node:zlib').brotliDecompressSync(Buffer.from('${encoded}','base64')).toString())"`;
@@ -44,7 +44,7 @@ function commandFor(machine,binding,expected,runtime){
  return command;
 }
 function validBinding(b){return b&&typeof b.id==='string'&&/^[a-zA-Z0-9._:-]{1,256}$/.test(b.id)&&typeof b.session==='string'&&/^[a-zA-Z0-9_-]{1,64}$/.test(b.session)&&/^[a-f0-9]{64}$/.test(b.principal)&&/^[a-f0-9]{64}$/.test(b.home)&&Object.keys(b).sort().join()==='home,id,principal,session';}
-async function remote(home,destination,payload,register,{runtime=defaults(),spawn=cp.spawn,spawnSync=cp.spawnSync,timeout=55000,storeOptions,deadline=Infinity,isCurrent=()=>true}={}){
+async function remote(home,destination,payload,register,{runtime=defaults(),spawn=cp.spawn,spawnSync=cp.spawnSync,timeout,storeOptions,deadline=Infinity,isCurrent=()=>true}={}){
  const current=()=>performance.now()<deadline&&isCurrent();
  if(!current())fail('STALE');
  const machine=machineAt(destination.machine,destination.binding,spawnSync),p=installer.payload(runtime),expected=Object.fromEntries(Object.entries(p.files).map(([n,b])=>[n,installer.hash(Buffer.from(b,'base64'))]));
@@ -55,8 +55,9 @@ async function remote(home,destination,payload,register,{runtime=defaults(),spaw
  return new Promise(resolve=>{
   let child,buffer='',size=0,ready=false,sent=false,finished=false,readyBinding;
   const finish=result=>{if(finished)return;finished=true;clearTimeout(timer);child?.stdin.end();child?.kill();resolve(result);};
-  const failed=()=>finish(error(sent&&kind!=='probe'&&payload.action!=='status'?'CONFIG_UNKNOWN':'SSH_UNAVAILABLE',runtime));
-  const timer=setTimeout(failed,Math.max(1,Math.min(timeout,55000,deadline-performance.now())));
+  const failed=(expired=false)=>{const r=error(expired===true&&sent&&kind==='install'?'RUNTIME_TIMEOUT':sent&&kind!=='probe'&&payload.action!=='status'?'CONFIG_UNKNOWN':'SSH_UNAVAILABLE',runtime);if(sent&&kind==='install')r.error.outcome='unknown';finish(r);};
+  const maximum=kind==='install'?installer.INSTALL_TRANSPORT:55000;
+  const timer=setTimeout(()=>failed(true),Math.max(1,Math.min(timeout??maximum,maximum,deadline-performance.now())));
   try{
    child=spawn('ssh',['-T','-o','BatchMode=yes','-o','StrictHostKeyChecking=yes','-o','ConnectTimeout=8','-o','ClearAllForwardings=yes','-o','ForwardAgent=no','-o','UpdateHostKeys=no','-o','PermitLocalCommand=no','-o','ControlMaster=no','-o','ControlPath=none','-o','ServerAliveInterval=5','-o','ServerAliveCountMax=2',...sshTarget(machine.target),command],{windowsHide:true,stdio:['pipe','pipe','pipe']});register(child);
    child.on('error',failed);child.on('close',failed);child.stdin.on('error',failed);child.stderr.resume();child.stdout.setEncoding('utf8');
@@ -71,9 +72,9 @@ async function remote(home,destination,payload,register,{runtime=defaults(),spaw
       try { if(kind==='owner'&&payload.action==='save')initialControl=controller.initial(home,frame.binding,{runtime,storeOptions}); }
       catch(e){return finish(error(e.code,runtime));}
       if(!current())return finish(error('STALE',runtime));
-      const remaining=Math.floor(Math.min(55000,deadline-performance.now()));if(remaining<1)return finish(error('STALE',runtime));
+      const remaining=Math.floor(Math.min(kind==='install'?installer.INSTALL_EXECUTION:55000,deadline-performance.now()-(kind==='install'?installer.INSTALL_CLEANUP+10000:0)));if(remaining<1)return finish(error('STALE',runtime));
       ready=true;sent=true;readyBinding=frame.binding;
-      child.stdin.write(JSON.stringify({version:1,kind,remaining,payload:kind==='install'?p:payload,...(initialControl?{initialControl}:{})})+'\n');
+      child.stdin.write(JSON.stringify({version:1,kind,remaining,payload:kind==='install'?p:payload,...(kind==='install'?{installer:fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs'),'utf8')} : {}),...(initialControl?{initialControl}:{})})+'\n');
      }else if(frame.phase==='result'){
       const result=frame.result;
       if(!result||result.version!==1||typeof result.ok!=='boolean'||result.ok&&!ready)return failed();
@@ -128,7 +129,11 @@ async function dispatch(home,destination,payload,register=()=>{},options={}){
     return {version:1,ok:true,data:{...await require(path.join(runtime,'lib/trello/discovery.cjs')).prepareAgent(home,{enabled:payload.enabled,generation:payload.generation,isCurrent,...options.discoveryOptions}),destination:binding}};
    }
    if(payload.action==='runtime.probe')result={version:1,ok:true,data:{runtime:'ready',destination:binding}};
-   else if(payload.action==='runtime.install')result={version:1,ok:true,data:{...await installer.install(home,installer.payload(runtime),{beforeCommit(){if(!isCurrent())fail('STALE');}}),destination:binding}};
+   else if(payload.action==='runtime.install'){
+    if(Object.keys(payload).some(k=>k!=='action'))fail('INPUT');
+    const installDeadline=Math.min(performance.now()+installer.INSTALL_EXECUTION,(options.deadline??Infinity)-installer.INSTALL_CLEANUP-10000);
+    result={version:1,ok:true,data:{...await installer.install(home,installer.payload(runtime),{beforeCommit(){if(performance.now()>=installDeadline)fail('RUNTIME_TIMEOUT');if(!isCurrent())fail('STALE');}}),destination:binding}};
+   }
    else{
     const initialControl=payload.action==='save'?controller.initial(home,binding,settings):undefined;
     result=await require(path.join(runtime,'lib/trello/owner.cjs')).execute(payload,{home,...options.ownerOptions,binding,initialControl,isCurrent});

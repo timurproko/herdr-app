@@ -3,10 +3,11 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const hash=bytes=>bytes===null?null:crypto.createHash('sha256').update(bytes).digest('hex');
 const reject=(code,reason)=>{throw Object.assign(Error(code),{code,reason,outcome:'refused'});};
-const reasons=['runtime','metadata','launcher','bin','permissions','permission-check','path','compiler'];
-function installReason(error){return reasons.includes(error?.reason)?error.reason:({'STORE_PERMISSIONS':'permissions','STORE_PERMISSION_CHECK':'permission-check','STORE_UNSAFE_PATH':'path','STORE_IN_CHECKOUT':'path'})[error?.code];}
+const INSTALL_EXECUTION=180000,INSTALL_CLEANUP=120000,INSTALL_TRANSPORT=310000,INSTALL_HANDOFF=330000;
+const reasons=['runtime','metadata','launcher','bin','permissions','permission-check','path','compiler','recovery'];
+function installReason(error){return reasons.includes(error?.reason)?error.reason:({__proto__:null,'STORE_PERMISSIONS':'permissions','STORE_PERMISSION_CHECK':'permission-check','STORE_UNSAFE_PATH':'path','STORE_IN_CHECKOUT':'path'})[error?.code];}
 function installationError(error){
- const code=['RUNTIME_CONFLICT','RUNTIME_BUSY','RUNTIME_INVALID','RUNTIME_PATH','STALE','MACHINE_CHANGED'].includes(error?.code)?error.code:'CONFIG_UNKNOWN';
+ const code=['RUNTIME_CONFLICT','RUNTIME_BUSY','RUNTIME_INVALID','RUNTIME_PATH','RUNTIME_TIMEOUT','STALE','MACHINE_CHANGED'].includes(error?.code)?error.code:'CONFIG_UNKNOWN';
  const reason=code==='RUNTIME_CONFLICT'?installReason(error):undefined;
  return {code,...(reason?{reason}:{}),outcome:error?.outcome==='refused'?'refused':'unknown'};
 }
@@ -27,11 +28,46 @@ function validate(p){
 }
 function probe(runtime,expected){
  try{
+  if(fs.existsSync(path.join(runtime,'../trello-runtime-pending.json')))return {runtime:'missing'};
   const hashes=Object.fromEntries(paths.map(rel=>[rel,hash(bytes(path.join(runtime,rel)))]));
   const matches=typeof expected==='string'?hash(Buffer.from(JSON.stringify(Object.entries(hashes).sort(([a],[b])=>a.localeCompare(b)))))===expected:paths.every(rel=>hashes[rel]===expected[rel]);
   return {runtime:matches?'ready':bytes(path.join(runtime,'lib/trello/cli.cjs'))?'outdated':'missing'};
  }
  catch{return {runtime:'blocked'};}
+}
+// SSH sends only this fixed probe in its CMD-limited public command. The exact
+// authenticated installer source is hash-bound and follows READY over stdin.
+function probeSource(){return `const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');const hash=${hash.toString()},reject=${reject.toString()},paths=${JSON.stringify(paths)},INSTALL_EXECUTION=${INSTALL_EXECUTION},INSTALL_CLEANUP=${INSTALL_CLEANUP},INSTALL_TRANSPORT=${INSTALL_TRANSPORT};${safe.toString()}${bytes.toString()}${probe.toString()}module.exports={hash,probe,INSTALL_EXECUTION,INSTALL_CLEANUP,INSTALL_TRANSPORT};`;}
+function transactionTargets(home){return [...paths.map(rel=>path.join(home,'.customizations/runtime',rel)),path.join(home,'.customizations/trello-runtime.json'),path.join(home,'.customizations/manifest.json')];}
+function validateBackup(home,saved,bin){
+ const targets=transactionTargets(home);
+ if(saved?.version!==1||saved.home!==home||saved.launchers?.home!==home||saved.launchers?.bin!==bin||!Array.isArray(saved.files)||saved.files.length>targets.length||new Set(saved.files.map(j=>j?.file)).size!==saved.files.length||saved.files.some(j=>!j||!targets.includes(j.file)||j.before!==null&&(typeof j.before!=='string'||j.before.length>2796204||Buffer.from(j.before,'base64').toString('base64')!==j.before)||!/^[a-f0-9]{64}$/.test(j.after)))reject('RUNTIME_CONFLICT','metadata');
+}
+function restoreJobs(jobs,launchers,scope){
+ for(const j of [...jobs].reverse()){
+  const before=j.before===null?null:Buffer.from(j.before,'base64'),actual=hash(bytes(j.file));
+  if(actual===hash(before))continue;if(actual!==j.after)reject('RUNTIME_CONFLICT','runtime');
+  if(before===null)launchers.removeTrelloOutput(j.file,scope,j.after);else launchers.writeTrelloOutput(j.file,before,j.after,()=>{},scope);
+ }
+}
+function recoverPending(home,bin,pending,launchers,scope){
+ if(!fs.existsSync(pending))return false;
+ try{launchers.verifyTrelloOutputs([pending],scope);}catch(e){reject('RUNTIME_CONFLICT',installReason(e)??'metadata');}
+ const raw=bytes(pending);
+ let tx;try{tx=JSON.parse(raw);}catch{reject('RUNTIME_CONFLICT','metadata');}
+ if(tx?.version!==1||tx.home!==home||tx.bin!==bin||!Number.isSafeInteger(tx.pid)||tx.pid<1||!/^[a-f0-9]{24}\.json$/.test(tx.backup??'')||!/^[a-f0-9]{64}$/.test(tx.digest??'')||!Array.isArray(tx.lock)||tx.lock.length!==3||tx.lock.some(s=>typeof s!=='string'||!/^\d+$/.test(s)))reject('RUNTIME_CONFLICT','metadata');
+ // EPERM and reused PIDs are not proof of death. Never unlock a live writer.
+ try{process.kill(tx.pid,0);reject('RUNTIME_BUSY');}catch(e){if(e.code==='RUNTIME_BUSY')throw e;if(e.code!=='ESRCH')reject('RUNTIME_CONFLICT','recovery');}
+ const journal=path.join(home,'.customizations/trello-runtime-backups',tx.backup);
+ launchers.prepareTrello(home,bin,[pending,journal,...transactionTargets(home)],[],{migrate:false});
+ try{launchers.verifyTrelloOutputs([journal],scope);}catch(e){reject('RUNTIME_CONFLICT',installReason(e)??'metadata');}
+ const journalRaw=bytes(journal);if(hash(journalRaw)!==tx.digest)reject('RUNTIME_CONFLICT','metadata');
+ let saved;try{saved=JSON.parse(journalRaw);}catch{reject('RUNTIME_CONFLICT','metadata');}validateBackup(home,saved,bin);
+ // Validate every target before recovering any output, including the lock.
+ for(const j of saved.files)if(![j.after,hash(j.before===null?null:Buffer.from(j.before,'base64'))].includes(hash(bytes(j.file))))reject('RUNTIME_CONFLICT','runtime');
+ try{launchers.verifyLauncherRecovery(home,saved.launchers);launchers.recoverLauncherLock(home,saved.launchers,tx.lock);}catch(e){reject('RUNTIME_CONFLICT',installReason(e)??'recovery');}
+ try{launchers.withLauncherLock(home,saved.launchers,true,apply=>{restoreJobs(saved.files,launchers,scope);apply(true);launchers.removeTrelloOutput(pending,scope,hash(raw));launchers.removeTrelloOutput(journal,scope,tx.digest);});}catch(e){throw Object.assign(e,{outcome:'unknown'});}
+ return true;
 }
 async function launcherModule(p){
  // Reuse owned installer without staging.
@@ -43,13 +79,15 @@ async function launcherModule(p){
  return import(url(source));
 }
 async function install(home,p,{bin=process.env.HERDR_TRELLO_BIN||path.join(require('node:os').homedir(),'.local/bin'),envPath=process.env.PATH||'',beforeCommit=()=>{}}={}){
- validate(p);home=path.resolve(home);safe(home);const launchers=await launcherModule(p);
+ validate(p);home=path.resolve(home);bin=path.resolve(bin);safe(home);const launchers=await launcherModule(p);
  const scope=launchers.homeOutputScope(home);
  const runtime=path.join(home,'.customizations/runtime'),record=path.join(home,'.customizations/trello-runtime.json');
  const backupName=crypto.randomBytes(12).toString('hex')+'.json',journal=path.join(home,'.customizations/trello-runtime-backups',backupName);
  const fullFile=path.join(home,'.customizations/manifest.json');
- const targets=[...paths.map(rel=>path.join(runtime,rel)),record,fullFile,journal];
+ const pending=path.join(home,'.customizations/trello-runtime-pending.json');
+ const targets=[...paths.map(rel=>path.join(runtime,rel)),record,fullFile,journal,pending];
  try{launchers.prepareTrello(home,bin,targets,[],{migrate:false});}catch(e){reject('RUNTIME_CONFLICT',installReason(e)??'path');}
+ const recovered=recoverPending(home,bin,pending,launchers,scope);
  let oldRecord,fullRaw,full;
  try{oldRecord=json(record);fullRaw=bytes(fullFile);full=fullRaw?JSON.parse(fullRaw):null;}catch{reject('RUNTIME_CONFLICT','metadata');}
  if(oldRecord&&(oldRecord.version!==1||oldRecord.home!==home||!oldRecord.files)||full&&(full.version!==2||full.id!=='custom'||!full.files))reject('RUNTIME_CONFLICT','metadata');
@@ -65,26 +103,29 @@ async function install(home,p,{bin=process.env.HERDR_TRELLO_BIN||path.join(requi
  jobs.push({file:record,before:bytes(record),after:Buffer.from(JSON.stringify({version:1,home,revision:p.revision,files:nextHashes,backup:backupName})+'\n')});
  if(full)jobs.push({file:fullFile,before:fullRaw,after:Buffer.from(JSON.stringify({...full,files:{...full.files,...nextHashes}},null,2)+'\n')});
  const backup={version:1,home,files:jobs.map(j=>({file:j.file,before:j.before?.toString('base64')??null,after:hash(j.after)})),launchers:plan};
- const commit=()=>{
-  beforeCommit();launchers.checkTrelloOutputs([...jobs.map(j=>j.file),journal],scope);safe(journal);launchers.writeTrelloOutput(journal,Buffer.from(JSON.stringify(backup)+'\n'),null,beforeCommit,scope);
-  const written=[];
-  try{
-   beforeCommit();
-   for(const j of jobs){beforeCommit();if(hash(bytes(j.file))!==hash(j.before))reject('RUNTIME_CONFLICT');if(hash(j.before)===hash(j.after))continue;written.push(j);launchers.writeTrelloOutput(j.file,j.after,hash(j.before),beforeCommit,scope);}
-   return written;
-  }catch(e){
-   for(const j of written.reverse())if(hash(bytes(j.file))===hash(j.after)){if(j.before===null)launchers.removeTrelloOutput(j.file,scope,hash(j.after));else launchers.writeTrelloOutput(j.file,j.before,hash(j.after),()=>{},scope);}
-   launchers.removeTrelloOutput(journal,scope);
-   throw e;
-  }
- };
- let written;
- try{launchers.prepareTrello(home,bin,targets);launchers.withLauncherLock(home,plan,false,apply=>{written=commit();try{beforeCommit();apply();}catch(e){for(const j of written.reverse())if(hash(bytes(j.file))===hash(j.after)){if(j.before===null)launchers.removeTrelloOutput(j.file,scope,hash(j.after));else launchers.writeTrelloOutput(j.file,j.before,hash(j.after),()=>{},scope);}throw e;}});}
- catch(e){if(e.code==='EEXIST')reject('RUNTIME_BUSY');throw Object.assign(Error('RUNTIME_CONFLICT'),{code:e.code==='STALE'||e.code?.startsWith('RUNTIME_')?e.code:'RUNTIME_CONFLICT',reason:installReason(e),outcome:'unknown'});}
- return {runtime:'ready',installed:true,revision:p.revision};
+ const journalRaw=Buffer.from(JSON.stringify(backup)+'\n');let pendingRaw;
+ try{
+  launchers.prepareTrello(home,bin,targets);
+  launchers.withLauncherLock(home,plan,false,apply=>{
+   try{
+    beforeCommit();launchers.writeTrelloOutput(journal,journalRaw,null,beforeCommit,scope);
+    pendingRaw=Buffer.from(JSON.stringify({version:1,home,bin,pid:process.pid,backup:backupName,digest:hash(journalRaw),lock:launchers.launcherLockIdentity(home,plan)})+'\n');
+    launchers.writeTrelloOutput(pending,pendingRaw,null,beforeCommit,scope);
+    for(const j of jobs){beforeCommit();if(hash(bytes(j.file))!==hash(j.before))reject('RUNTIME_CONFLICT','runtime');if(hash(j.before)!==hash(j.after))launchers.writeTrelloOutput(j.file,j.after,hash(j.before),beforeCommit,scope);}
+    beforeCommit();apply();beforeCommit();launchers.removeTrelloOutput(pending,scope,hash(pendingRaw));
+   }catch(error){
+    // Cleanup has a separate worker/transport grace; never call an expired
+    // admission guard during owned rollback, or discard a recovery journal.
+    try{restoreJobs(backup.files,launchers,scope);apply(true);if(pendingRaw&&bytes(pending)!==null)launchers.removeTrelloOutput(pending,scope,hash(pendingRaw));if(bytes(journal)!==null)launchers.removeTrelloOutput(journal,scope,hash(journalRaw));}
+    catch{throw Object.assign(error,{outcome:'unknown'});}
+    throw Object.assign(error,{outcome:'refused'});
+   }
+  });
+ }catch(e){if(e.code==='EEXIST')reject('RUNTIME_BUSY');throw Object.assign(Error('RUNTIME_CONFLICT'),{code:e.code==='STALE'||e.code?.startsWith('RUNTIME_')?e.code:'RUNTIME_CONFLICT',reason:installReason(e),outcome:e.outcome==='refused'?'refused':'unknown'});}
+ return {runtime:'ready',installed:true,revision:p.revision,...(recovered?{recovered:true}:{})};
 }
 async function rollback(home) {
- home=path.resolve(home);const record=json(path.join(home,'.customizations/trello-runtime.json'));
+ home=path.resolve(home);if(fs.existsSync(path.join(home,'.customizations/trello-runtime-pending.json')))reject('RUNTIME_BUSY');const record=json(path.join(home,'.customizations/trello-runtime.json'));
  if(!record||!/^[a-f0-9]{24}\.json$/.test(record.backup??''))reject('RUNTIME_CONFLICT');
  const journal=path.join(home,'.customizations/trello-runtime-backups',record.backup),saved=json(journal);
  const targets=[...paths.map(rel=>path.join(home,'.customizations/runtime',rel)),path.join(home,'.customizations/trello-runtime.json'),path.join(home,'.customizations/manifest.json')];
@@ -99,4 +140,4 @@ async function rollback(home) {
  });
  return {rolledBack:true};
 }
-module.exports={paths,hash,payload,validate,revision,probe,install,rollback,installReason,installationError};
+module.exports={paths,hash,payload,validate,revision,probe,probeSource,install,rollback,installReason,installationError,INSTALL_EXECUTION,INSTALL_CLEANUP,INSTALL_TRANSPORT,INSTALL_HANDOFF};

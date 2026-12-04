@@ -27,6 +27,7 @@ try{
   const child=new EventEmitter();child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
   let bytes='';child.stdin.on('data',b=>bytes+=b);child.stdin.on('end',()=>{
    const request=JSON.parse(bytes);requests.push(request);
+   assert.equal(request.remaining,request.kind==='install'?180000:55000);assert.equal(args[args.indexOf('--timeout')+1],request.kind==='install'?'310':'55','Core hard timeout reserves install cleanup without extending credentials');
    if(mode==='lost'&&request.kind!=='probe'){queueMicrotask(()=>child.emit('close',1));return;}
    let result={version:1,ok:true,data:{runtime:'ready',destination:mode==='wrong'?{...binding,id:'wrong-core'}:binding,proof}};
    if(mode==='identity')result={version:1,ok:false,error:{code:'MACHINE_IDENTITY',message:token}};

@@ -44,7 +44,7 @@ try{
  assert.deepEqual(snapshot(),before);
  fs.writeFileSync(record,'not JSON PRIVATE_SECRET_SENTINEL');
  await assert.rejects(installer.install(home,p,{bin}),e=>e.reason==='metadata');
- assert.equal(installer.installReason({reason:'PRIVATE_SECRET_SENTINEL'}),undefined);
+ for(const code of ['PRIVATE_SECRET_SENTINEL','__proto__','constructor'])assert.equal(installer.installReason({code,reason:'PRIVATE_SECRET_SENTINEL'}),undefined);
  assert.equal(installer.installReason({code:'STORE_PERMISSIONS'}),'permissions');
  assert.equal(installer.installReason({code:'STORE_PERMISSION_CHECK'}),'permission-check');
  assert.equal(installer.installReason({code:'STORE_UNSAFE_PATH'}),'path');

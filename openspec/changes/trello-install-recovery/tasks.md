@@ -6,11 +6,11 @@
 - [x] 1.2 Correct any demonstrated false refusal for supported verified ownership without weakening hash, ACL, lock, identity or rollback checks; verify install/update/rollback and full-manifest coexistence with the affected CI-plan installer entries.
 - [x] 1.3 Carry fixed allowlisted blocker reasons through Core/SSH transport to actionable Settings guidance, preserving unknown-outcome and no-replay semantics; verify hostile diagnostic sentinels, transport budgets and captured-machine guards in affected transport/Settings entries.
 - [x] 1.4 Update docs/TRELLO.md with safe selected-machine conflict recovery; verify each instruction against disposable conflict cases without deleting locks, adopting another install or copying credentials.
-- [ ] 1.5 Capture native before/after selected-remote install success and genuine conflict guidance using the existing disposable native Settings fixture, saving evidence outside the checkout and recording stopped fixture-owned app/Core/server processes.
+- [x] 1.5 Capture native before/after selected-remote install success and genuine conflict guidance using the existing disposable native Settings fixture, saving evidence outside the checkout and recording stopped fixture-owned app/Core/server processes.
 
-- [ ] 1.6 Measure a real uncached fresh install on this computer and document elapsed time and chosen install/cleanup headroom; verify only exact public runtime.install receives the longer bridge, transport and worker allowance while credential actions retain existing deadlines.
-- [ ] 1.7 Add protected transaction-specific interruption recovery without relaxing ACL/hash/lock ownership; verify soft timeout and a killed disposable writer both permit a later explicit Install, while live/foreign/modified recovery cases refuse without mutation.
-- [ ] 1.8 Add targeted Core/SSH/bridge timeout, operation-binding, plain-message and no-replay regressions; verify Installing persists through cleanup and the final native selected-remote fresh install reaches Ready with real output ACL checks.
+- [x] 1.6 Measure a real uncached fresh install on this computer and document elapsed time and chosen install/cleanup headroom; verify only exact public runtime.install receives the longer bridge, transport and worker allowance while credential actions retain existing deadlines.
+- [x] 1.7 Add protected transaction-specific interruption recovery without relaxing ACL/hash/lock ownership; verify soft timeout and a killed disposable writer both permit a later explicit Install, while live/foreign/modified recovery cases refuse without mutation.
+- [x] 1.8 Add targeted Core/SSH/bridge timeout, operation-binding, plain-message and no-replay regressions; verify Installing persists through cleanup and the final native selected-remote fresh install reaches Ready with real output ACL checks.
 
 ## 2. Shared plugin Install rows retain their label and show standard Installing feedback
 

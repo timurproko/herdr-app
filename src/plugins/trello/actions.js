@@ -42,7 +42,8 @@ const safeErrors = {
   RUNTIME_MISSING: 'Install Trello on this machine.',
   RUNTIME_OUTDATED: 'Update Trello on this machine.',
   RUNTIME_CONFLICT: 'Trello installation files could not be verified. Inspect the existing installation and storage permissions on this machine before retrying.',
-  RUNTIME_BUSY: 'Another Trello installer is running. Wait for it to finish, then Check this machine.',
+  RUNTIME_TIMEOUT: 'Trello installation took too long. Check this machine, then click Install again to recover or restart it.',
+  RUNTIME_BUSY: 'Another Trello install may still be running. Wait for it to finish, or inspect its installer lock on this machine before retrying.',
   RUNTIME_INVALID: 'Trello runtime payload is invalid.',
   RUNTIME_PATH: 'Add the user bin to PATH first.',
   CONFIG_UNKNOWN: 'Setup outcome unknown. Check before retrying.',
@@ -57,10 +58,13 @@ const installMessages = {
   permissions: 'Trello storage ownership or permissions are unsafe. Correct them as the normal user on this machine, then Check again.',
   'permission-check': 'Trello storage permissions could not be checked. Check Windows ACL tooling on this machine, then retry.',
   path: 'Trello installation uses an unsafe or linked path. Choose an unlinked installation and bin folder on this machine, then retry.',
+  recovery: 'Interrupted Trello installation could not be safely recovered. Inspect its rollback records and installer lock on this machine; do not overwrite modified files.',
   compiler: 'The Windows Trello launcher could not be built. Check the in-box .NET Framework compiler on this machine, then retry.',
 };
 function installMessage(error) {
-  const message = error?.code === 'RUNTIME_CONFLICT' && Object.hasOwn(installMessages,error?.reason) ? installMessages[error.reason] : safeErrors[error?.code] ?? 'Installation failed. Check this machine before retrying.';
+  if (error?.code === 'CONFIG_UNKNOWN') return 'Installation outcome unknown. Check this machine before retrying.';
+  const message = error?.code === 'RUNTIME_CONFLICT' && Object.hasOwn(installMessages,error?.reason) ? installMessages[error.reason]
+    : Object.hasOwn(safeErrors,error?.code) ? safeErrors[error.code] : 'Installation failed. Check this machine before retrying.';
   return error?.outcome === 'unknown' ? `${message} Installation outcome unknown. Check this machine before retrying.` : message;
 }
 const unsupported = {
