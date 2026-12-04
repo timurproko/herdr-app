@@ -72,6 +72,32 @@ real disposable Chromium profile, asserting one down/up and no stuck drag. The
 130% polish runner additionally observes hover leaving into chrome and a final
 text cursor.
 
+Drag-specific affected CI-plan entries are `tests/browser-pointer.test.mjs`,
+`tests/browser-geometry.test.mjs`, `tests/browser-input-cleanup.test.mjs` and
+`tests/browser-responsiveness.test.mjs`, each run with `node --experimental-vm-modules`.
+They cover edge-clamped held exit/re-entry for both supported buttons, omitted
+no-button state, press-bound coordinate mapping, one active/latest pending move,
+monotonic coalescing, a final-move/up barrier at saturation, admission wake and
+stale gesture rejection. Service tests distinguish CSS content and scrollbar edges
+with one metrics read per press, preserving off-content cleanup and ACK independence.
+
+The opt-in input runner also checks real Edge sliders, selection across the page
+edge and native scrollbar movement under a held dispatch. It records page scroll
+separately from wire order, allows a compositor turn after CDP ACK, asserts settling
+without a continuing backlog, and removes its owned profile/browser/frames. This
+is headless Chromium evidence, not GPUI or OS-global capture proof.
+
+`HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/browser-drag-native.mjs --run
+--output <outside-checkout> --zoom 1|1.3` adds an owned disposable GPUI window with
+an adjacent Herdr element. Native OS pointer movement and button presses
+exercise the actual page handlers, cross the image edge, and release over that
+neighbor for slider, text-selection and scrollbar gestures. The runner records
+actual CDP input, page selection/scroll, host event observations, screenshots, DPI
+and shutdown receipts; finally releases the trial button and restores the pointer.
+It is an opt-in interaction proof, not a continuous
+presentation/FPS measurement or exclusive/global pointer-capture guarantee. Coordinate
+foreground ownership with other native workers before running it.
+
 ## Browser default search engine
 
 Run `tests/browser-search-settings.test.mjs`, `tests/browser-search.test.mjs` and
@@ -3371,12 +3397,14 @@ synthetic tests, not live space creation.
 
 The earlier multi-indicator approach in PR 169 was withdrawn at the person's
 request. A collapsed Space/Pinned group keeps exactly one indicator with
-**Needs you > Working > Done** precedence. Working beats Done, but the existing
+**Needs you > Working > Done > Idle** precedence. Working beats Done, but the existing
 Needs you tile still wins over both. All Done and Done+Idle remain green;
-Idle-only stays empty. Priority and expanded headers remain indicator-free.
+Idle-only and Idle+unknown show the same static grey dot as agent rows. Empty and
+unknown-only groups stay silent. Priority and expanded headers remain indicator-free.
 `agents-grouping`, `agents-dot-column` and `header-trailing-column` exercise
-permutations, repeated states, unknown/Idle, Pinned, remote/merged membership and
-normalized live descendants under parent folds. The original single 16px slot,
+all 125 three-member permutations of the four states plus unknown, Pinned,
+remote/merged membership, empty membership and normalized live descendants under
+parent folds (including child Done-to-Idle fallback). The original single 16px slot,
 4px gap, count/chevron axes and name width remain unchanged even under shared
 inset/gap mutation at 100%/130%, long/narrow names and 1/10/100 counts. The tests
 reject multi-slot wrappers or a second bulb. Working uses the exact shared native
@@ -3397,7 +3425,7 @@ selection route at 100%/130%, with machine headers deliberately unchanged.
 
 `node --experimental-vm-modules tests/agents-dot-column.test.mjs` resolves the real
 Agents renderer and shared status helpers at 220–390px widths and 75–200% zoom,
-including 130%. Mixed Working/Done states and 1/10/100 counts share a dot column;
+including 130%. Mixed Working/Done/Idle states and 1/10/100 counts share a dot column;
 9/10 and 99/100 transitions retain it. Expanded and folded header counts keep the
 same centred 24px slot on the shared adjacent-control column; non-header time and
 status rails stay unchanged. Resolving Done's horizontal
@@ -3407,21 +3435,26 @@ with the existing 8px/12px number slots, 2px gap and 14px status rail unchanged 
 both sorting modes and 44px/76px sidebars. `spaces-worktree-layout.test.mjs` checks
 actual compact Spaces badges 1/9/10/11/12: they already share a fixed 10px font and
 16px centred badge; compact row placement follows the shared inner-edge axis.
-These are synthetic box assertions, not native pixels.
+Idle header/row dot attributes match exactly, including the neutral colour token,
+7px size, margins, rounding and absence of an animation loop. Unknown-only headers
+remain slot-free without shifting counts or chevrons. These are synthetic box
+assertions, not native pixels.
 
 The opt-in Windows command requires `HERDR_APP_BIN` pointing to the checksum-verified
 0.1.18 executable and its release archive:
 `node tests/features/agents-dot-native.mjs --run --zoom 1 --output <outside-checkout>`.
-Repeat with `--zoom 1.3` and with `--baseline 4b5082819f9ca7b613efed4a422dac57f143937d`
-for the old one-indicator renderer. Current GroupDisclosure seeding folds the actual
+Repeat with `--zoom 1.3` and with `--baseline d4f46729ddc90aa2f91916c3e0332141cc140b55`
+for the preceding renderer without the Idle fallback. Current GroupDisclosure seeding folds the actual
 production groups. Production Spaces remains above Agents, with synthetic local/pc2
-membership, Pinned, Working+Done, repeated single states, three states, ignored Idle,
-long names, explicit All Done and Done+Idle groups, live normalized nested children
+membership, Pinned, Working+Done, repeated single states, three states, a single
+Idle agent and an unknown-only group, long names, explicit All Done and Done+Idle
+groups, live normalized nested children
 and expanded neighbors. A separate nested-working phase acknowledges the blocked
 child, exposing its remaining live Working descendant as a single blue header bulb. No real terminals,
 credentials, live SSH or installed-home preferences are used.
 
-The four paired runs passed at 100%/130%. Native observed count/chevron centres remain
+Historical PR 169 proof (before the Idle fallback): four paired runs passed at
+100%/130%. Native observed count/chevron centres remain
 220/248 at 100% and 286.5/322.5 at 130% (host raster rounding), matching Spaces' plus and
 disclosure columns. Both baseline and current keep one 16px status slot and 4px gap (raster-rounded
 21px/5px at 130%). Working+Done changes from one green bulb to one pulsing blue
@@ -3435,6 +3468,16 @@ the unchanged shared bulb/motion path is covered, not a separate native accessib
 acceptance claim. Screenshots, native bounds, hashes, pulse samples and App/Core
 shutdown receipts stay outside the checkout; every disposable process was stopped.
 The personal app, installed customizations and preferences remain untouched.
+
+Idle-fallback proof: current and parent-baseline disposable runs passed at both
+100% and 130%. The single Idle agent now has one grey dot; three separated native
+frames retain exactly RGB 163/163/163 (the shared `dim` token). Done+Idle stays
+RGB 53/194/100 green. Working blue samples vary across the same frames, retaining
+its existing native pulse. Unknown-only and expanded headers stay dot-free.
+Idle's single status slot measures 16px at 100% and raster-rounded 21px at 130%;
+count/chevron bounds match the parent baseline exactly at both zooms. All four
+App/Core shutdown receipts report stopped. Proof stays in the crew task folder,
+not the checkout; reduced-motion settings and the personal desktop were not changed.
 
 ## Tab-move compatibility and menu regressions
 

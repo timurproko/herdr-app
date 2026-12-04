@@ -95,17 +95,18 @@ assert.equal(view.byId('agent-count-sp-a1').kids[0].kids[0], '3', 'Merged count 
 assert.ok(!nodes(view.byId('ag-t1')).some(node => node.kids.includes('pc2')), 'Local rows keep no machine label');
 agents.groupFolds.setAll(false); agents.groupFolds.add('sp-a1').add('sp-A1');
 assert.ok(render().byId('agent-group-status-sp-a1'), 'A folded merged group shows its remote blocked member\'s status');
-assert.equal(render().byId('agent-group-status-sp-A1'), undefined, 'An idle-only folded group still shows no dot');
+assert.ok(render().byId('agent-group-status-sp-A1'), 'An idle-only folded group shows its Idle dot');
 agents.groupFolds.setAll(false);
-// One summary, independent of member order: Needs you > Working > Done.
+// One summary, independent of member order: Needs you > Working > Done > Idle.
 {
   const saved=list.map(a=>({...a})),changed=structuredClone(agents.changed),held=agents.held,statusSlot=agents.statusSlot;
   agents.statusSlot=function(t,a,compact){return statusSlot.call(this,t,a,compact).fixture_status(a.status);};
   const indicator=(id,v=render())=>v.byId(`agent-group-status-${id}`)?.attrs.fixture_status?.[0];
-  for(const states of [['working','done','working'],['done','working','idle'],['done','blocked','working'],['working','blocked','done'],['done','idle','idle'],['idle','working','idle'],['done','done','done'],['blocked','idle','done'],['idle','idle','idle'],['unknown','idle','unknown']]) {
+  const statuses=['blocked','working','done','idle','unknown'];
+  for(const states of statuses.flatMap(a=>statuses.flatMap(b=>statuses.map(c=>[a,b,c])))) {
     for(const [i,address] of ['t1','pc2/t3','t4'].entries())list.find(a=>a.address===address).status=states[i];
     agents.groupFolds.add('sp-a1');
-    const expected=['blocked','working','done'].find(s=>states.includes(s));
+    const expected=['blocked','working','done','idle'].find(s=>states.includes(s));
     assert.equal(indicator('sp-a1'),expected);
     assert.equal(render().byId('agent-count-sp-a1').kids[0].kids[0],'3');
     agents.groupFolds.delete('sp-a1');assert.equal(indicator('sp-a1'),undefined,'Expanded header remains unchanged');
@@ -118,16 +119,27 @@ agents.groupFolds.setAll(false);
   agents.folded.add('pc2/t3');agents.groupFolds.add('sp-a1');
   assert.equal(indicator('sp-a1'),'blocked','Nested Error keeps attention precedence under parent folds');
   terminalList.find(t=>t.address==='pc2/grandkid').status='done';
-  assert.equal(indicator('sp-a1'),'working','Nested Working beats Done; child Done becomes silent Idle');
+  assert.equal(indicator('sp-a1'),'working','Nested Working beats Done; child Done normalizes to Idle');
+  for(const address of ['t1','pc2/t3','t4'])list.find(a=>a.address===address).status='unknown';
+  terminalList.find(t=>t.address==='pc2/kid').status='done';
+  assert.equal(indicator('sp-a1'),'idle','Normalized live child Done supplies Idle even under a folded remote parent');
   terminalList.splice(-4);agents.folded.delete('pc2/t3');
+  assert.equal(indicator('sp-a1'),undefined,'Unknown-only members invent no status after live descendants disappear');
+  list.find(a=>a.address==='t1').status='idle';list.find(a=>a.address==='pc2/t3').status='done';list.find(a=>a.address==='t4').status='idle';
   for(const address of ['t1','pc2/t3','t4'])list.find(a=>a.address===address).pinned=true;
   agents.groupFolds.add('pinned');
   assert.equal(indicator('pinned'),'done','Pinned Done+Idle remains green');
   list.find(a=>a.address==='t1').status='working';
   assert.equal(indicator('pinned'),'working','Pinned Working beats Done');
+  for(const a of list.filter(a=>a.pinned))a.status='idle';
+  assert.equal(indicator('pinned'),'idle','Pinned idle-only membership shows the same fallback');
   sort='priority';agents.groupFolds.setAll(true);
   assert.equal(render().all.filter(n=>String(n.attrs.id?.[0]).startsWith('agent-group-status-')).length,0,'Priority keeps no header indicators, including Pinned');
-  sort='grouped';agents.groupFolds.setAll(false);list.splice(0,list.length,...saved);agents.changed=changed;agents.held=held;agents.statusSlot=statusSlot;
+  sort='grouped';list.splice(0,list.length);
+  assert.equal(render().all.filter(n=>String(n.attrs.id?.[0]).startsWith('agent-group-status-')).length,0,'An empty agent list has no summary indicators');
+  assert.equal(render().byId('pinned'),undefined,'No empty Pinned group is fabricated');
+  assert.equal(render().byId('sp-a1'),undefined,'No empty Space group is fabricated');
+  agents.groupFolds.setAll(false);list.splice(0,list.length,...saved);agents.changed=changed;agents.held=held;agents.statusSlot=statusSlot;
 }
 assert.ok(nodes(view.byId('ag-pc2/t3')).some(node => node.kids.includes('pc2')));
 view.byId('ag-pc2/t3').attrs.on_click[0]();
