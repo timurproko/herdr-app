@@ -9,6 +9,7 @@ function requestedRoute(value){
   return url&&([null,undefined].includes(value.machine)||typeof value.machine==='string'&&/^[^\s/\x00-\x1f]{1,256}$/.test(value.machine))?{url,machine:value.machine??null}:null;
 }
 function provisional(owner,route){
+  owner.reviewActive=false;owner.reviewNeedsDetach=false;owner.reviewBinding=null;owner.reviewAttempt=0;
   owner.reviewRoute=route;owner.reviewNonce=`${Date.now()}-${Math.random()}`;owner.reviewURL=owner.url??route.url;
   rememberReview({pane:owner.pane,nonce:owner.reviewNonce,...route,generation:generation(),ready:false});
   acknowledgeReviewOpen(routeKey(route));
@@ -27,6 +28,13 @@ function open(context){
   if(!sessionURL(context.link?.url)||!browserEnabled())return false;
   try{return openReview(context);}catch{notify({title:'Could not open Lavish review',body:'The source space is unavailable or the tab could not be created. Try the link again.',level:'error'});return true;}
 }
+async function restoreReview(b){
+  const ws=b.ws,gen=b.gen,epoch=b.loadEpoch,nonce=b.reviewNonce;
+  const same=()=>b.ws===ws&&b.gen===gen&&b.loadEpoch===epoch&&b.reviewNonce===nonce;
+  b.reviewNeedsDetach=true;
+  try{await b.send('lavishDetach');if(same()){b.reviewActive=false;b.reviewNeedsDetach=false;b.reviewBinding=null;b.reviewError=null;}}
+  catch{if(same())b.reviewError='Could not restore the full Lavish editor. Reload the page to recover.';}
+}
 function browserTick({owner:b,cx,enabled}){
   if(checking()||!b.reviewRoute||!b.pane)return;
   const owned=enabled&&browserEnabled()&&b.current()&&b.ws&&b.state==='ready'&&b.url===b.reviewURL;
@@ -34,11 +42,11 @@ function browserTick({owner:b,cx,enabled}){
   const active=owned&&!b.reviewFullEditor;
   const bound=active&&!b.pageLoading&&b.reviewBinding?.epoch===b.loadEpoch&&b.reviewBinding?.generation===generation();
   if(routed)rememberReview(bound?{...b.reviewBinding,ready:true}:{pane:b.pane,tab:panes().find(p=>p.pane===b.pane)?.tab,nonce:b.reviewNonce,...b.reviewRoute,generation:generation(),ready:false});
-  if(!active||b.pageLoading){
+  if(!active||b.pageLoading||b.reviewNeedsDetach){
     if(!routed)forgetReview(b.pane,b.reviewNonce);
     if(b.url!==b.reviewURL){b.reviewActive=false;b.reviewError=null;b.reviewBinding=null;}
-    if(b.reviewActive&&(!enabled||b.reviewFullEditor)&&!b.reviewFlight){
-      b.reviewFlight=true;b.send('lavishDetach').then(()=>{b.reviewActive=false;b.reviewError=null;}).catch(()=>{b.reviewError='Could not restore the full Lavish editor. Reload the page to recover.';}).finally(()=>{b.reviewFlight=false;cx.notify();});
+    if(b.reviewActive&&(b.reviewNeedsDetach||!enabled||b.reviewFullEditor)&&!b.reviewFlight){
+      b.reviewFlight=true;restoreReview(b).finally(()=>{b.reviewFlight=false;cx.notify();});
     }
     return;
   }
@@ -47,8 +55,14 @@ function browserTick({owner:b,cx,enabled}){
   // Compatibility probes are reads, but never start unbounded rapid retries on an unknown page.
   if((b.reviewAttempt??0)>Date.now())return;b.reviewAttempt=Date.now()+5000;
   const epoch=b.loadEpoch,gen=b.gen,g=generation(),ws=b.ws;b.reviewFlight=true;
-  b.send('lavishAttach',{nonce:b.reviewNonce}).then(result=>{
-    if(!b.current(gen)||b.ws!==ws||b.state!=='ready'||b.pageLoading||b.loadEpoch!==epoch||generation()!==g||!enabled||!browserEnabled()||b.reviewFullEditor)return;
+  b.send('lavishAttach',{nonce:b.reviewNonce}).then(async result=>{
+    // A successful attach has already hidden the vendor UI. A superseded lease
+    // must restore that exact retained document, never a replacement socket/page.
+    if(b.gen!==gen||b.ws!==ws||b.loadEpoch!==epoch||b.url!==b.reviewURL)return;
+    b.reviewActive=true;
+    if(!b.current(gen)||b.state!=='ready'||b.pageLoading||generation()!==g||!enabled||!browserEnabled()||shared('custom.plugins')?.lavish?.enabled!==true||b.reviewFullEditor){
+      forgetReview(b.pane,b.reviewNonce);await restoreReview(b);return;
+    }
     if(result.key!==b.reviewRoute.url.match(/\/session\/([a-f0-9]+)/)?.[1])throw Error('Wrong review');
     b.reviewActive=true;b.reviewError=null;
     b.reviewBinding={pane:b.pane,tab:panes().find(p=>p.pane===b.pane)?.tab,nonce:b.reviewNonce,url:b.reviewRoute.url,machine:b.reviewRoute.machine,generation:g,epoch,key:result.key};
