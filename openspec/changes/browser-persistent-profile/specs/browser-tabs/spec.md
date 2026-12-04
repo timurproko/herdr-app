@@ -1,99 +1,53 @@
-# Browser profile policy delta
+# Browser session persistence delta
 
 ## ADDED Requirements
 
-### Requirement: Shared persistent Browser site data
-Browser SHALL default to one Herdr-owned persistent browser profile per GUI app home, shared by every Browser tab and window. Persistent cookies and site storage SHALL survive tab closure, clean companion/app restart and customization updates. The profile SHALL remain separate from personal browsers, remote machines, portable preferences and deployment payloads.
+### Requirement: Ordinary retained Browser sessions
+Browser SHALL retain the existing GUI-local private profile by default and use normal browser session restore so persistent cookies, unexpired session cookies and site storage survive clean last-tab/companion restart. It SHALL preserve bounded last-tab shutdown and cache budgets rather than keep an idle browser alive. No profile migration, personal-cookie import or browsing-data transfer to remote spaces SHALL occur.
 
-#### Scenario: Another tab and clean restart
-- **WHEN** a local site sets a persistent cookie and local storage in one Browser tab and another tab opens that site
-- **THEN** the other tab sees the same ordinary profile state
-- **AND** closing all Browser tabs and starting a new companion with the same app home retains both values after clean shutdown
+#### Scenario: Tabs and clean restarts
+- **WHEN** a loopback site sets persistent and session cookies and localStorage in A, then B opens, all Browser tabs close and a new companion starts with the same app home
+- **THEN** all three values remain available after the clean restart without cookie injection
+- **AND** the old companion/browser really exit, startup-restored pages are discarded before page acquisition, and user input is not replayed
 
-#### Scenario: Existing layout and update
-- **WHEN** an installation using the recognized existing private profile upgrades without an explicit clear
-- **THEN** its profile remains in place and the missing keep-data policy defaults to on
-- **AND** deployment does not overwrite or migrate its cookie databases, history or site storage
+#### Scenario: Updates and display changes
+- **WHEN** customization revision changes or Browser Quality/page zoom changes without explicit data clear
+- **THEN** the same private profile remains in place and cookie/site data is not deleted or recreated as a display/deployment artifact
+- **AND** browser cache budgets are distinguished from potentially growing durable site storage
 
-#### Scenario: Remote space and separate app home
-- **WHEN** Browser opens in a remote-machine space or Settings selects a remote machine
-- **THEN** Browser uses only the GUI computer's dedicated profile and localhost remains GUI-local
-- **AND** no cookies are copied from a personal browser or synchronized to a remote machine or different app home
+#### Scenario: Verification repeats
+- **WHEN** a site still challenges despite retained cookie/site data
+- **THEN** documentation states ordinary persistence does not guarantee acceptance and session-cookie evidence does not establish Google's cookie type or its decision signals
+- **AND** no site challenge automation, UA/client-hint/fingerprint changes, automation-hiding scripts or cookie transfer are introduced
 
-#### Scenario: Browser engine becomes unavailable
-- **WHEN** the recorded browser engine cannot safely reopen the existing profile
-- **THEN** Browser refuses with actionable feedback rather than silently substituting an incompatible engine, copying personal data or resetting the profile
-
-### Requirement: Multi-window Browser profile lifetime
-Browser SHALL enforce one owned companion/profile writer per app home, with independently renewed window memberships. A window SHALL release only its own pages; hidden tabs in another live window SHALL survive. Only global last-page closure, explicit global privacy operations, disablement or expired ownership SHALL stop the shared browser. Ambiguous ownership SHALL refuse replacement without deleting profile locks or killing foreign processes.
-
-#### Scenario: Two windows share browsing
-- **WHEN** two Herdr windows have Browser tabs and one window closes its tab or reports a smaller pane list
-- **THEN** the other window's pages remain connected using the same profile and browser process
-- **AND** the process stops only after the remaining pages are released or their own leases expire
-
-#### Scenario: One window crashes
-- **WHEN** a window stops renewing while another window keeps renewing
-- **THEN** only the abandoned window's pages expire within the documented lease
-- **AND** the live window retains its pages and stored site data
-
-#### Scenario: Startup race and uncertain owner
-- **WHEN** two clients start concurrently or a recorded worker/browser identity is live or cannot be proven dead
-- **THEN** no second browser opens the same profile and uncertain ownership is preserved with concise recovery feedback
-- **AND** cleanup never kills by executable name or removes Chromium singleton locks to force access
-
-#### Scenario: Proven-dead owner and clean flush
-- **WHEN** ownership is proven dead and Browser starts again
-- **THEN** persistent profile data is retained for ordinary browser crash recovery while only proven-owned disposable remnants are eligible for cleanup
-- **AND** normal shutdown grants a bounded graceful browser-exit interval before exact-owner escalation without promising last-write durability after forced termination
-
-### Requirement: Keep cookies and site data control
-Browser Settings SHALL place a default-on Keep cookies and site data switch alongside Default search engine. Its acknowledged value SHALL persist locally and apply to all Browser tabs independently of the Settings machine. Changing it SHALL require confirmation that all Browser tabs across windows close; cancellation SHALL change nothing. Off SHALL use a separate disposable profile shared only for the current companion session.
+### Requirement: Local Browser retention control
+Browser Settings SHALL offer default-on Keep cookies and site data beside Default search engine. The acknowledged local policy SHALL apply to all Browser pages independently of Settings machine selection. A confirmed change SHALL retire owned Browser work before commit; cancellation SHALL change nothing. Off SHALL use a separate disposable session-shared profile, removed only after proven shutdown, without opening the saved persistent profile.
 
 #### Scenario: Off and next session
-- **WHEN** the person confirms turning Keep cookies and site data off
-- **THEN** all Browser pages retire before the off policy is committed, and the next explicit open uses a fresh disposable profile
-- **AND** tabs share cookies/site storage within that session but a subsequent companion session has neither, after proven shutdown and owned cleanup
+- **WHEN** off is confirmed and the person explicitly opens Browser
+- **THEN** tabs share cookies/site data within that companion session, but after all tabs close the next session starts without either cookie kind or localStorage
+- **AND** off does not read or modify the dormant saved profile
 
-#### Scenario: Dormant saved profile
-- **WHEN** off mode is used and the person later confirms turning the switch on
-- **THEN** off-mode browsing has neither opened nor modified the saved persistent profile, and the next explicit open uses its retained state
-- **AND** the switch explanation states that off does not erase previously saved browsing data and points to Clear browsing data
+#### Scenario: Return on and local routing
+- **WHEN** on is confirmed after off browsing without an explicit clear, including with a remote machine selected in Settings
+- **THEN** the next Browser open uses its unchanged saved GUI-local data and no remote worker/profile is accessed
+- **AND** the control explanation says off does not erase previously saved data and names Clear browsing data
 
-#### Scenario: Cancel or uncertain mode change
-- **WHEN** the person cancels confirmation or a policy update cannot be confirmed
-- **THEN** cancellation preserves pages and policy, while uncertainty does not display an unacknowledged value as committed
-- **AND** stale callbacks cannot reopen a retired profile or automatically replay an uncertain update, navigation or input
+#### Scenario: Cancel or uncertain update
+- **WHEN** mode confirmation is cancelled or a stale/uncertain policy write cannot be acknowledged
+- **THEN** cancellation preserves browsing and policy while uncertainty is not displayed as committed
+- **AND** stale callbacks or new acquisitions cannot race into the retiring profile or replay an uncertain write
 
-### Requirement: Confirmed Browser browsing-data clear
-Browser Settings SHALL offer Clear browsing data with confirmation explaining sign-out and closure of all Browser tabs across this app home. Accepted clear SHALL stop owned use before removing dedicated cookies, site storage, history and cache in persistent and active disposable profiles. It SHALL preserve plugin enablement, keep-data policy, search engine and display choices and SHALL NOT affect personal-browser or unrelated app data.
+### Requirement: Confirmed local Browser clear
+Browser Settings SHALL offer Clear browsing data with confirmation explaining sign-out and interruption of Browser pages across this app home. Accepted clear SHALL stop proven-owned browser use before deleting the dedicated persistent and disposable browsing data. It SHALL preserve mode, search/display preferences, plugin enablement, personal-browser data and unrelated files. No browser SHALL start merely to clear or read policy.
 
 #### Scenario: Cancel and accept
 - **WHEN** the person cancels Clear browsing data
-- **THEN** browsing state and tabs remain unchanged
-- **WHEN** the person confirms clear and the operation succeeds
-- **THEN** all Browser pages are retired and the next explicitly opened local fixture sees no prior cookie or local storage in either mode
-- **AND** search, display and keep-data preferences are unchanged
+- **THEN** cookies, storage and pages remain unchanged
+- **WHEN** clear is confirmed and succeeds
+- **THEN** the next explicit Browser open has neither previous cookie kind nor localStorage, while mode/search/display preferences remain unchanged
 
-#### Scenario: Clear while another window opens
-- **WHEN** clear overlaps a new acquisition or stale callback from another window
-- **THEN** no page can use or repopulate the retiring profile and stale operations are refused without replay
-- **AND** a later explicit open uses the acknowledged post-clear policy epoch
-
-#### Scenario: Inactive companion and unsafe cleanup
-- **WHEN** clear is requested without a running companion or encounters an unsafe path, unknown layout, live owner or interrupted deletion
-- **THEN** it does not start a browser solely to clear, follow profile links, delete foreign files or claim successful removal before completion
-- **AND** an incomplete or uncertain result requires fresh status and an explicit retry rather than automatic destructive replay
-
-### Requirement: Bounded cache and honest persistence limits
-Browser SHALL configure bounded ordinary disk/media cache budgets and remove only proven-owned disposable profiles after shutdown. Documentation SHALL distinguish cache budgets from potentially growing site storage and name Clear browsing data as the explicit reset. It SHALL explain normal cookie expiry and site refusal without claiming persistence solves verification challenges or introducing identity spoofing, challenge solving or cookie injection.
-
-#### Scenario: Long-running browsing
-- **WHEN** Browser launches and accumulates site data
-- **THEN** the documented disk/media cache budgets are applied without silently evicting logins or promising a strict whole-profile quota
-- **AND** persistent storage is retained until normal site/browser expiry or an explicit clear
-
-#### Scenario: Site still challenges
-- **WHEN** a site requests verification despite retained cookies
-- **THEN** documentation states that ordinary profile persistence does not guarantee acceptance and the system-browser alternative has separate cookies
-- **AND** no user-agent, client-hint, fingerprint or automation-hiding changes, challenge answers or transferred cookies are introduced
+#### Scenario: Race and unsafe ownership
+- **WHEN** clear overlaps a new acquisition or encounters stale revision, uncertain live ownership, an unsafe redirected path or failed deletion
+- **THEN** new profile use is blocked during maintenance and uncertain/failed clear is not reported as success or automatically replayed
+- **AND** only this app home's dedicated browsing data is eligible for deletion, never personal-browser or unrelated app files
