@@ -1015,9 +1015,13 @@ Conversation/data-read authority and unknown ownership must not match.
 `shared/panel-state.js` remains the only layout projection owner, called by
 mounted Tabs. It resolves the exact focused native pane, or a remembered exact
 pane in that active tab when sidebar chrome has focus (sole panes are unambiguous).
-Focus memory and per-context visibility are bounded/session-only; writes occur
-in the existing yielded reconciliation turn or explicit control handlers, never
-render. Bookmarks starts open and can close independently. Projection preserves
+App 0.1.18 isolates sessionStorage between mod contexts. The new focus and
+contextual-visibility caches therefore share only bounded passive native metadata,
+qualified by the provider's optional `context.session(context)` discriminator.
+Browser supplies its current live view instance; old instance records cannot
+restore visibility or focus for a replacement. No URL, capability or captured
+source is stored in these new caches. Writes occur in the existing yielded
+reconciliation turn or explicit control handlers, never render. Bookmarks starts open and can close independently. Projection preserves
 the durable ordinary choice and session source hold, restoring both on terminal
 entry. Contextual panels never enter ordinary default/pin records or the Files/Git
 switcher. Browser-only availability, mixed panes and no-space suspension use the

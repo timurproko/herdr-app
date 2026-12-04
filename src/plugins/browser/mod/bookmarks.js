@@ -2,11 +2,11 @@
 // this view owns only bookmark presentation and explicit collection actions.
 import {View,div,svg} from 'gpui-kit';
 import {v_flex,h_flex,InputState,Input} from 'gpui-base';
-import {theme,props,shared,checking,openOverlay,closeOverlay,settings,commands,run} from './host.js';
+import {theme,props,shared,checking,openOverlay,closeOverlay,settings,commands,run,setShared} from './host.js';
 import {pluginIsEnabled} from './plugins.js';
 import {activePanelContext,contextualPanel,panelSnapshot,panelTab,changePanel} from './panel-state.js';
 import {bookmarkStore} from './plugins/browser/bookmark-store.js';
-import {BookmarkBridge} from './plugins/browser/bookmark-bridge.js';
+import {BookmarkBridge,BOOKMARK_PAGES} from './plugins/browser/bookmark-bridge.js';
 import {bookmarkSections,bookmarkTitle,bookmarkUrl} from './plugins/browser/bookmark-model.js';
 import {U,panelTitle,headerTools,sidebarSectionHeader,sidebarNumericSlot,emptyState,button,refreshButton,dialogSurface,dialogHeader,dialogBody,menuFootprint} from './ui.js';
 import {headerTool,optionsPopover,contextMenu,panelMessage} from './panel-kit.js';
@@ -24,7 +24,7 @@ export default class Bookmarks extends View {
     if(this.popup)this.focus.focus();
     if(this.form){this.name.set_value(this.form.title??'');cx.timer.after(0,()=>this.name.focus());}
     this.client=bookmarkStore(()=>this.live());
-    this.bridge=new BookmarkBridge(globalThis.sessionStorage,{wake:()=>globalThis.window?.refresh?.()});
+    this.bridge=new BookmarkBridge({read:()=>shared(BOOKMARK_PAGES),write:value=>setShared(BOOKMARK_PAGES,value),send:command=>run('custom-browser.'+command)});
   }
   scope(){return {tab:panelTab(),generation:shared('custom.browser.generation')};}
   live(scope=this.popup?.scope??this.form?.scope){
@@ -86,7 +86,7 @@ export default class Bookmarks extends View {
     const target=activePanelContext(),url=bookmarkUrl(row.url);
     if(!url||!target.pane||target.pane.mod!=='custom-browser')return false;
     if(mode==='current'){
-      const accepted=this.bridge.request({pane:target.pane.pane,tab:target.tab.id,generation:scope.generation,url});
+      const accepted=this.bridge.request({pane:target.pane.pane,tab:target.tab.id,generation:scope.generation,id:row.id});
       this.error=accepted?null:'Browser is not ready. Select its address bar to reconnect, then try again.';
       cx.notify();return accepted;
     }

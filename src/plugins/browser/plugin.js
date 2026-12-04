@@ -8,7 +8,7 @@ export default {
   description: 'Browse in central tabs using a separate local Edge or Chrome. Screencast performance is shown in fps.',
   onEnabledChange(next) { setShared('custom.browser.generation',(Number(shared('custom.browser.generation'))||0)+1);if(!next)closeBrowserTabs(); },
   sidebar: {id:'bookmarks',name:'Bookmarks',mod:'custom-browser-bookmarks',icon:'mods/custom-browser/browser.svg',
-    context:{priority:0,matches:({pane})=>pane?.mod==='custom-browser'}},
+    context:{priority:0,matches:({pane})=>pane?.mod==='custom-browser',session:({pane})=>{const page=shared('custom.browser.bookmarks.pages')?.[pane?.pane];return page?.pane===pane?.pane&&page?.tab===pane?.tab&&page?.generation===shared('custom.browser.generation')&&page?.expires>Date.now()?page.instance:null;}}},
   advancedSettings: true,
   settings: [{ key: 'searchEngine', type: 'select', label: 'Default search engine', default: 'google',
     options: [['google', 'Google'], ['duckduckgo', 'DuckDuckGo'], ['bing', 'Bing'], ['brave', 'Brave'], ['startpage', 'Startpage']] }],

@@ -23,7 +23,7 @@
 
 ## 4. Current-page toggles and native Browser navigation
 
-- [ ] 4.1 Integrate PR 171's approved menu structure and add Add bookmark / Remove bookmark under Other without reverting its polish/FPS/default changes; Browser chrome tests cover valid current-page state, all-folder URL identity, blank/unsupported URLs and superseded menu callbacks.
+- [x] 4.1 Integrate PR 171's approved menu structure and add Add bookmark / Remove bookmark under Other without reverting its polish/FPS/default changes; Browser chrome tests cover valid current-page state, all-folder URL identity, blank/unsupported URLs and superseded menu callbacks.
 - [x] 4.2 Add bounded single-use ephemeral pane metadata/navigation receipts and a yielded Browser consumer using its existing navigate action; bridge/navigation tests cover current-pane clicks, split-pane disambiguation, generation/instance expiry, consumption before dispatch and no automatic replay.
 - [x] 4.3 Implement Open in new tab and Open in split view with captured space/pane, URL/key props and native tab.new/pane.split-right; targeted host-command tests cover independent page creation, explicit targets, unsupported-capability refusal and preservation of existing work.
 - [ ] 4.4 Update docs/BROWSER.md/README.md for the final menu actions and known limits; build, inspect ciTestPlan inventories for Windows/Linux and run only changed/new entries plus affected Browser/sidebar dependencies listed in design.md, recording exact commands and results.

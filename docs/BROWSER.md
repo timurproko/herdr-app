@@ -31,6 +31,12 @@ retains that exact pane instead of arbitrarily picking a neighbor.
 
 ### Finding and organizing bookmarks
 
+The Browser three-dots menu's **Other** section offers **Add bookmark** for the
+current supported page and **Remove bookmark** when that URL exists in any folder.
+Blank/unsupported pages are disabled; a stale page/menu cannot toggle a newer URL.
+Clicking a bookmark navigates the exact current Browser pane. New-tab and split
+choices create independent Browser pages using Herdr's normal native commands.
+
 The Bookmarks header has a **New folder** options action, Refresh and Close. The
 search strip matches title or URL case-insensitively across every folder, including
 folded ones; matching sections temporarily expand and clearing search restores
@@ -44,6 +50,16 @@ creating a folder while moving commits both together. Folder menus offer **Renam
 · Delete**. **Deleting a folder preserves all its bookmarks at top level**. Cancel,
 Escape and invalid blank names do not save changes; stale targets cannot edit a
 newer pane's collection. The shared menus retain keyboard navigation/dismissal.
+
+Current-pane navigation uses a transient native mod command containing only a
+bookmark ID and exact live pane/instance identity; the Browser resolves its URL
+privately from the collection. Commands expire, consume once and never replay.
+Passive shared readiness and invalidation records contain only bounded native
+identity, expiry/revision and visibility facts, not URLs, page titles or transport
+capabilities. App 0.1.18 isolates mod sessionStorage; it is not used as a cross-mod
+navigation bus. Contextual focus/Close caches are qualified by the current Browser
+instance so old instance choices cannot authorize its replacement. No browser
+companion startup, frame protocol, publication cadence or headed launch is changed.
 
 ## Bookmark data
 

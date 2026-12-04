@@ -1,33 +1,32 @@
-import {bookmarkUrl,bookmarkTitle} from './bookmark-model.js';
-const PAGE='custom.browser.bookmarks.page:',NAV='custom.browser.bookmarks.navigate:';
-// Exact-pane session-only facts and single-use requests. No durable shared URL
-// projection, polling, shell transport, fallback target or action replay.
+// Public passive identity only. URLs stay in the private collection/Browser view;
+// transient native mod commands carry bookmark IDs, never URLs or capabilities.
+export const BOOKMARK_PAGES='custom.browser.bookmarks.pages';
+const PREFIX='bookmark-open:';
 export class BookmarkBridge {
-  constructor(storage,{now=()=>Date.now(),wake=()=>{}}={}){Object.assign(this,{storage,now,wake});}
-  read(key){try{return JSON.parse(this.storage?.getItem(key)??'null');}catch{return null;}}
-  write(key,value){try{this.storage?.setItem(key,JSON.stringify(value));return Boolean(this.storage);}catch{return false;}}
-  pending(pane){return Boolean(this.read(NAV+pane));}
-  drop(pane,instance){try{const page=this.read(PAGE+pane);if(page?.instance===instance){this.storage?.removeItem(PAGE+pane);this.storage?.removeItem(NAV+pane);}}catch{}}
-  publish({pane,tab,instance,generation,url,title,ready}){
-    const value={pane,tab,instance,generation,url:bookmarkUrl(url),title:bookmarkTitle(title),ready:ready===true};
-    const old=this.read(PAGE+pane);
-    if(old&&old.expires>this.now()+30000&&Object.keys(value).every(key=>old[key]===value[key]))return true;
-    return this.write(PAGE+pane,{...value,expires:this.now()+45000});
+  constructor({read=()=>null,write=()=>{},send=()=>{},now=()=>Date.now()}={}){Object.assign(this,{read,write,send,now});this.seen=new Map();}
+  records(){const value=this.read();return value&&typeof value==='object'&&!Array.isArray(value)?value:{};}
+  publish({pane,tab,instance,generation,ready}){
+    if(!pane||!tab||!instance)return;
+    const old=this.records(),value={pane,tab,instance,generation,ready:ready===true};
+    if(old[pane]?.expires>this.now()+30000&&Object.keys(value).every(key=>old[pane][key]===value[key]))return;
+    const live=Object.entries(old).filter(([id,p])=>id!==pane&&p?.expires>this.now()).slice(-255);
+    this.write(Object.fromEntries([...live,[pane,{...value,expires:this.now()+45000}]]));
   }
-  page(pane,tab,generation){const page=this.read(PAGE+pane);return page&&page.pane===pane&&page.tab===tab&&page.generation===generation&&typeof page.instance==='string'&&page.expires>this.now()&&page.expires<=this.now()+45000?page:null;}
-  request({pane,tab,generation,url}){
-    const page=this.page(pane,tab,generation),address=bookmarkUrl(url);
-    if(!address||!page?.ready)return false;
-    if(this.read(NAV+pane)?.expires>this.now())return false;
-    const written=this.write(NAV+pane,{pane,tab,generation,instance:page.instance,url:address,expires:this.now()+3000});
-    if(written)this.wake();return written;
+  drop(pane,instance){const records=this.records();if(pane&&typeof instance==='string'&&records[pane]?.instance===instance){const next={...records};delete next[pane];this.write(next);}}
+  page(pane,tab,generation){const page=this.records()[pane];return page&&page.pane===pane&&page.tab===tab&&page.generation===generation&&typeof page.instance==='string'&&page.expires>this.now()&&page.expires<=this.now()+45000?page:null;}
+  request({pane,tab,generation,id}){
+    const page=this.page(pane,tab,generation);if(!page?.ready||!/^[a-zA-Z0-9_-]{1,96}$/.test(id??''))return false;
+    const request={pane,tab,generation,instance:page.instance,id,nonce:`${this.now()}-${Math.random()}`,expires:this.now()+3000};
+    this.send(PREFIX+encodeURIComponent(JSON.stringify(request)));return true;
   }
-  consume({pane,tab,generation,instance,active},navigate){
-    const request=this.read(NAV+pane);if(!request)return false;
-    // Retire before dispatch, including rejected stale requests. An uncertain
-    // navigate cannot be silently retried by another render or safety tick.
-    try{this.storage.removeItem(NAV+pane);}catch{return false;}
-    if(!active||request.pane!==pane||request.tab!==tab||request.generation!==generation||request.instance!==instance||!(request.expires>this.now()&&request.expires<=this.now()+3000)||bookmarkUrl(request.url)!==request.url)return false;
-    navigate(request.url);return true;
+  consume(command,{pane,tab,generation,instance,active},accept){
+    if(typeof command==='string'&&command.startsWith('custom-browser.'))command=command.slice('custom-browser.'.length);
+    if(typeof command!=='string'||!command.startsWith(PREFIX)||command.length>4096)return false;
+    let request;try{request=JSON.parse(decodeURIComponent(command.slice(PREFIX.length)));}catch{return false;}
+    if(!active||request?.pane!==pane||request.tab!==tab||request.generation!==generation||request.instance!==instance||!(request.expires>this.now()&&request.expires<=this.now()+3000)||!/^[a-zA-Z0-9_-]{1,96}$/.test(request.id??'')||typeof request.nonce!=='string'||request.nonce.length>128)return false;
+    for(const [nonce,expires]of this.seen)if(expires<=this.now())this.seen.delete(nonce);
+    if(this.seen.has(request.nonce)||this.seen.size>=256)return false;
+    this.seen.set(request.nonce,request.expires); // consumed before any read or dispatch
+    accept(request.id);return true;
   }
 }
