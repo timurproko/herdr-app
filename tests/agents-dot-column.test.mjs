@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {GroupDisclosure} from '../src/shared/group-disclosure.js';
 import {Popover} from './support/choice-menu.mjs';
-import {element,svg,nodes,find,t,rowGeometry} from './support/git-row.mjs';
+import {element,svg,nodes,find,t as fixtureTheme,rowGeometry} from './support/git-row.mjs';
+const t={...fixtureTheme,done:'#44bb66',working:'#5599ff'};
 let list=[],sort='grouped',sidebarWidth=268;
 const fail=()=>{throw Error('Geometry rendering must not perform host actions');};
 const {Main}=await loadMod({mod:'custom-agents',
@@ -38,7 +39,7 @@ let comparisons=0;
 for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
   // Count length AND status vary independently: the screenshot mixes green Done
   // (with margins) and blue Working (without), not merely different counts.
-  for(const statuses of [['done','working','done'],['working','done','working'],['done','done','done']]) {
+  for(const statuses of [['done','working','done'],['working','done','working'],['done','done','done'],['idle','done','working'],['idle','idle','idle']]) {
     setGroups([1,10,100],statuses);panel.groupFolds.setAll(true);
     const {tree,boxes}=render(width,zoom);let dotX,countRight,chevronX;
     for(let g=0;g<3;g++) {
@@ -78,7 +79,7 @@ for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
 }
 // Every mixture keeps exactly the original ONE status slot and name width.
 for(const width of [180,220,268,390])for(const zoom of [1,1.3]) {
- sort='grouped';setGroups([10,100,1,1],[['done','working','blocked','idle'],'working','done','idle']);
+ sort='grouped';setGroups([10,100,1,1,1],[['done','working','blocked','idle'],'working','done','idle','unknown']);
  const long='A very long group name that must truncate before its single status slot';
  for(const a of list.filter(a=>a.space==='s0'))a.space_name=long;
  panel.groupFolds.setAll(true);
@@ -92,11 +93,21 @@ for(const width of [180,220,268,390])for(const zoom of [1,1.3]) {
  assert.deepEqual(structuredClone(working.attrs.loop),['opacity',{from:0.25,to:1,period:1100,easing:'ease-in-out'}],'Shared native pulse cadence unchanged');
  near(center(boxes,status),center(boxes,find(tree,'agent-group-status-sp-Group 1')),'Every state occupies the original column');
  const count=boxes.get(find(tree,`agent-count-sp-${long}`)),fold=boxes.get(find(tree,`agent-group-fold-sp-${long}`));
- for(const id of ['Group 1','Group 2','Group 3']) {
+ for(const id of ['Group 1','Group 2','Group 3','Group 4']) {
   near(center(boxes,find(tree,`agent-count-sp-${id}`)),count.x+count.width/2,'Zero/one indicators keep count column');
   near(center(boxes,find(tree,`agent-group-fold-sp-${id}`)),fold.x+fold.width/2,'Zero/one indicators keep chevron column');
  }
- assert.equal(find(tree,'agent-group-status-sp-Group 3'),undefined,'Idle remains silent');
+ const idleSlot=find(tree,'agent-group-status-sp-Group 3'),idle=idleSlot.kids[0];
+ assert.equal(idleSlot.kids.length,1,'Idle contributes exactly one dot');
+ assert.equal(find(tree,'agent-group-meta-sp-Group 3').kids.length,3,'Idle uses status, count and chevron only');
+ near(boxes.get(idleSlot).width,16*zoom,'Idle uses the original 16px slot');
+ near(boxes.get(idleSlot).height,20*zoom,'Idle keeps the original status height');
+ near(center(boxes,idleSlot),center(boxes,status),'Idle shares the single status column');
+ near(center(boxes,idle),center(boxes,idleSlot),'Idle dot is centred in its slot');
+ near(boxes.get(idle).width,7*zoom,'Idle keeps the shared 7px dot size');
+ assert.equal(idle.attrs.bg[0],t.dim,'Idle uses the neutral row token, never Done green');
+ assert.equal(idle.attrs.loop,undefined,'Idle remains static, unlike Working');
+ assert.equal(find(tree,'agent-group-status-sp-Group 4'),undefined,'Unknown-only groups remain silent');
  assert.ok(group.kids[0].attrs.truncate);assert.equal(group.kids[0].attrs.min_w[0],0);
  const label=boxes.get(group.kids[0]);assert.ok(label.x+label.width<=boxes.get(meta).x,'Long single-line name cannot overlap cluster');
  list.filter(a=>a.space==='s0'&&a.status==='blocked').forEach(a=>a.status='working');
@@ -109,6 +120,10 @@ for(const width of [180,220,268,390])for(const zoom of [1,1.3]) {
  near(doneIdle.boxes.get(find(doneIdle.tree,`sp-${long}`).kids[0]).width,label.width,'Done+Idle retains original name width');
  panel.groupFolds.setAll(false);const expanded=render(width,zoom);
  assert.equal(find(expanded.tree,`agent-group-status-sp-${long}`),undefined);
+ assert.equal(find(expanded.tree,'agent-group-status-sp-Group 3'),undefined,'Expanded Idle header stays dot-free');
+ const idleRow=find(expanded.tree,'ag-t3-0'),rowDot=nodes(idleRow).find(n=>n.attrs.size?.[0]===7);
+ assert.deepEqual(idle.attrs,rowDot.attrs,'Header Idle exactly reuses row dot size, margins, rounding, colour and static styling');
+ near(center(expanded.boxes,rowDot),center(expanded.boxes,find(expanded.tree,'agent-group-fold-sp-Group 3')),'Idle row retains its ordinary status/chevron axis');
 }
 // Compact indices share the existing two-digit font, never the larger body font.
 // Keep the original 8/12px number slots, 2px gap and 14px status rail unchanged.
