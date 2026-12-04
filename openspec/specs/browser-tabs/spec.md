@@ -136,7 +136,7 @@ Browser SHALL display its globe icon and the name Browser in pane headers and it
 - **AND** the page has no duplicate Type a URL instruction and FPS toggles or changing digits cannot move the address field or menu button
 
 ### Requirement: Per-tab Browser display controls
-Browser SHALL reuse Spaces' shared menu styling with stable content-fit width. Zoom SHALL precede four Quality choices, then Other with Show FPS, the current-page bookmark toggle and Open in system browser. Quality rows SHALL show only Low, Medium, High or Max and a reserved trailing check; unavailable choices SHALL be disabled without hint text. Zoom SHALL affect only the page; Quality SHALL affect capture, not layout/input. Choices SHALL persist locally without portable browsing data.
+Browser SHALL reuse Spaces' shared menu rows, divider and stable content-fit width, with the bookmark action first, then Zoom, Quality and Other. Quality SHALL show only Low, Medium, High or Max with a reserved check; unavailable choices SHALL disable without hints. Zoom SHALL affect only the page and Quality only capture, not layout/input. Choices SHALL persist locally without portable browsing data.
 
 #### Scenario: Change controls and reopen
 - **WHEN** the person changes Zoom and Quality, dismisses the menu, and recreates the same Browser tab view or restarts the app with that tab restored
@@ -162,7 +162,7 @@ Browser SHALL reuse Spaces' shared menu styling with stable content-fit width. Z
 - **WHEN** Browser options opens at 100% or 130% app zoom and live DPI/cap values, selected Quality or Zoom change
 - **THEN** Zoom, Quality and Other use Spaces' shared section-header geometry, with identical row/surface padding and inter-row gaps
 - **AND** the menu fits its labels within shared menu limits, without a fixed oversized Browser width or width changes during that opening
-- **AND** Other contains Show FPS, Add bookmark or Remove bookmark, then Open in system browser, retaining their current enablement and actions
+- **AND** the first row is Add bookmark or Remove bookmark with an outline or filled shared star, followed by the Spaces divider, Zoom, Quality, and Other containing Show FPS then Open in system browser, retaining their current enablement and actions
 
 ### Requirement: Scale-correct page geometry and sharp capture
 Browser SHALL size the page viewport to the visible pane and map input through the actual frame rectangle into CSS pixels. App/display scale, page zoom and capture scale SHALL remain distinct. Capture SHALL account for the current host monitor and actual encoded pixels, avoiding unintended upscaling or cropping. Unknown monitor mappings and capped output SHALL be disclosed rather than called exact physical capture. Quality SHALL preserve layout and input targets.
@@ -354,7 +354,7 @@ Browser SHALL reuse Git's shared thin under-header breathing-line visuals and re
 - **AND** a committed SPA changing URL during a full document load retains that loader's completion; unqualified stops require current complete-document verification
 
 ### Requirement: Safe automatic Browser tab titles
-Unnamed, unambiguous Browser tabs SHALL display the loaded main document's title, updating on title changes. Blank/loading tabs SHALL display Browser and loaded untitled pages SHALL use hostname fallback. Explicit native names SHALL win, including legacy Browser names. Page text SHALL be bounded, sanitized plain text using existing ellipsis; automatic labels SHALL not rename Core tabs or steal focus.
+Unnamed, unambiguous Browser tabs SHALL display the loaded main document's title, updating on title changes. Empty tabs SHALL display Browser; loading navigations SHALL retain the established title until a new title arrives or a committed untitled page supplies its hostname. Explicit native names SHALL win, including legacy Browser names. Page text SHALL be bounded, sanitized plain text using existing ellipsis; automatic labels SHALL not rename Core tabs or steal focus.
 
 #### Scenario: Navigation and changing page title
 - **WHEN** an unnamed Browser tab loads, changes main-frame document.title or navigates to a blank/untitled page
@@ -365,6 +365,11 @@ Unnamed, unambiguous Browser tabs SHALL display the loaded main document's title
 - **WHEN** F2, Rename tab or another client sets an explicit name, or a legacy named Browser tab is restored
 - **THEN** that name is preserved without inferring who originally set Browser; clearing the explicit name restores automatic titles
 - **AND** new/restored unnamed tabs use GUI-local session metadata even in remote spaces, without tab selection, remote browser startup or Core name mutation
+
+#### Scenario: Navigation title continuity
+- **WHEN** bookmark, address, link, Back/Forward or reload navigation starts on a titled page
+- **THEN** the old title remains through loading, the confirmed new title or committed untitled-page hostname replaces it, and Browser never flashes between loaded pages
+- **AND** a superseded title read cannot overwrite the current navigation
 
 ### Requirement: Persistent default Browser search engine
 Browser SHALL offer a collapsible Settings section in its Plugins card with one standard right-aligned dropdown labelled Default search engine. Choices SHALL be Google, DuckDuckGo, Bing, Brave and Startpage, initially Google. The choice SHALL persist as a plugin preference across app restarts and plugin disable/re-enable, apply across Browser tabs and remain independent of the selected Settings machine.
@@ -508,11 +513,17 @@ Bookmarks SHALL use Herdr's shared panel, section-header, row and empty-state st
 - **THEN** the panel uses the standard empty-state presentation with appropriate concise wording
 - **AND** header New folder and applicable Browser Add bookmark remain available
 
+#### Scenario: Aligned search and panel options
+- **WHEN** the Bookmarks panel is shown at 100% or 130% zoom
+- **THEN** search text and caret share Git Open label's left edge and the shared strip height and bottom divider
+- **AND** the options trigger sits at Git's strip trailing axis, search takes the remaining width, and the header retains Refresh and Close
+- **AND** the panel title and picker use the shared outline star while bookmark site fallback icons remain globes
+
 ### Requirement: Current-page bookmark toggle in Other
-Browser's three-dots menu SHALL place Add bookmark or Remove bookmark for the current page in Other, following the shared polished menu structure. The action SHALL operate on the captured supported HTTP(S) URL and confirmed title, with hostname fallback, and reject blank, credential-bearing, unsupported or superseded page targets.
+Browser's three-dots menu SHALL place Add bookmark or Remove bookmark for the current page as its first row, with the shared outline/filled star icon and Spaces divider below it. The action SHALL operate on the captured supported HTTP(S) URL and confirmed title, with hostname fallback, and reject blank, credential-bearing, unsupported or superseded page targets.
 
 #### Scenario: Add and remove current page
-- **WHEN** the person opens Other on an unbookmarked valid current page and chooses Add bookmark
+- **WHEN** the person opens Browser options on an unbookmarked valid current page and chooses Add bookmark
 - **THEN** one entry for the canonical URL is saved at top level with the page title or hostname fallback
 - **AND** the same URL in any Browser pane shows Remove bookmark and that action removes the matching entry without creating duplicates
 
@@ -526,6 +537,7 @@ Clicking a bookmark SHALL navigate the current Browser pane. Its shared context 
 #### Scenario: Open in current Browser
 - **WHEN** the person clicks a bookmark in an active Browser context
 - **THEN** the captured current Browser pane navigates once to its saved URL, without creating or changing another tab
+- **AND** an empty or nonready live Browser uses its normal address-navigation startup route, without a duplicate sidebar readiness notice; genuine launch errors remain in the Browser pane
 
 #### Scenario: Open in new tab
 - **WHEN** the person chooses Open in new tab for a bookmark
@@ -540,6 +552,10 @@ Clicking a bookmark SHALL navigate the current Browser pane. Its shared context 
 - **WHEN** a menu is operated by keyboard, dismissed, superseded by navigation or used on a host missing the required action
 - **THEN** shared focus/dismissal conventions apply, retired callbacks do nothing and unsupported actions report concise refusal
 - **AND** no uncertain navigation is retried and no different destination is substituted
+
+#### Scenario: Consistent leading action icons
+- **WHEN** a bookmark context menu opens at 100% or 130% app zoom
+- **THEN** its rows use shared leading slots with tab-plus, exact terminal split-right, pencil, folder and trash glyphs, with standard neutral shared-menu Delete styling
 
 ### Requirement: Non-destructive folder management
 The panel header SHALL offer New folder. Bookmark Rename, Move to folder and Delete SHALL change only the captured entry; Move SHALL offer existing folders, Top level and New folder. Folder context menus SHALL offer Rename and Delete. Deleting a folder SHALL move all its bookmarks to top level, never delete them.
@@ -561,6 +577,10 @@ The panel header SHALL offer New folder. Bookmark Rename, Move to folder and Del
 - **WHEN** Delete is chosen from a populated folder's Rename/Delete context menu
 - **THEN** the folder disappears and every bookmark it contained appears at top level with its identity, title and URL preserved
 - **AND** no bookmark or page is silently deleted or closed
+
+#### Scenario: Folder action icons
+- **WHEN** folder actions or the panel options menu opens
+- **THEN** Rename and Delete use the same pencil/trash glyphs as bookmark actions and New folder uses the existing folder-plus glyph
 
 ### Requirement: Ordinary retained Browser sessions
 Browser SHALL retain the existing GUI-local private profile by default and use normal browser session restore so persistent cookies, unexpired session cookies and site storage survive clean last-tab/companion restart. It SHALL preserve bounded last-tab shutdown and cache budgets rather than keep an idle browser alive. No profile migration, personal-cookie import or browsing-data transfer to remote spaces SHALL occur.
@@ -611,3 +631,16 @@ Browser Settings SHALL offer Clear browsing data with confirmation explaining si
 - **WHEN** clear overlaps a new acquisition or encounters stale revision, uncertain live ownership, an unsafe redirected path or failed deletion
 - **THEN** new profile use is blocked during maintenance and uncertain/failed clear is not reported as success or automatically replayed
 - **AND** only this app home's dedicated browsing data is eligible for deletion, never personal-browser or unrelated app files
+
+### Requirement: Separate local Browser Requirements
+Browser Requirements SHALL show one local-computer note and separate Node.js and Edge or Chrome status rows with standard name/description styling. Node SHALL reuse Crew's shared Node.js20+ requirement contract on the GUI-local route. Edge or Chrome SHALL require a found executable and positive launch evidence from the shared disposable-profile probe. Absent or unknown launch evidence SHALL remain Not checked. All ready SHALL require both rows ready.
+
+#### Scenario: Explicitly local independent checks
+- **WHEN** Requirements is checked while any local or remote Settings machine is selected
+- **THEN** both checks target this computer, Node.js uses the shared minimum-version logic and Edge or Chrome consumes the shared probe without a second launch
+- **AND** one short location note precedes the two name/description rows
+
+#### Scenario: Executable present but launch unavailable or unknown
+- **WHEN** a browser executable exists but verified launch evidence is unavailable or absent
+- **THEN** its row says Unavailable or Not checked and the summary never says All ready
+- **AND** the existing profile-retention result remains available independently of launch readiness
