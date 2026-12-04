@@ -25,7 +25,7 @@ const panel=new Main(),build=panel.render.bind(panel);panel.render=(...args)=>{c
 const render=tab=>{panel.setView(tab,cx);return panel.render(cx);};
 const checkRows=(tree,ns,r=repo)=>{for(const n of ns)assert.ok(find(tree,`pr-${key(n,r)}`));};
 const checkCounts=()=>{assert.equal(panel.aggregate.counts().open,1);assert.equal(panel.aggregate.counts().closed,3);};
-checkCounts();checkRows(tree,[8]);for(const n of [5,6,7])assert.equal(find(tree,`pr-${key(n)}`),undefined);assert.ok(find(tree,`pr-agent-${key(8)}`));assert.equal(errors(tree).length,0);
+checkCounts();checkRows(tree,[8]);for(const n of [5,6,7])assert.equal(find(tree,`pr-${key(n)}`),undefined);assert.equal(find(tree,`pr-agent-${key(8)}`),undefined);assert.equal(typeof panel.relatedAgentAction(panel.aggregate.rows('open').find(pr=>pr.number===8)),'function');assert.equal(errors(tree).length,0);
 tree=render('closed');checkRows(tree,[5,6,7]);for(const n of [5,6,7])assert.equal(find(tree,`pr-agent-${key(n)}`),undefined);assert.equal(errors(tree).length,0);
 assert.ok(find(tree,'git-enrollment-footer'),'Unenrolled repository still reads PR history normally, with one fixed footer');
 const refresh=async()=>{

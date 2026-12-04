@@ -42,7 +42,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [.75,1,1.25,1.3,1.5,2
 }
 h.setAgent(true);p.agentLinks={related:()=>agent};
 let pr=h.facts.pullRow({number:10,title:'Fallback',labels:[]});
-let row=p.pullRow(t,pr);assert.equal(find(row,'pr-agent-slot-10').attrs.w[0],24);assert.ok(find(row,'pr-agent-10'));
+let row=p.pullRow(t,pr);assert.equal(find(row,'pr-agent-slot-10'),undefined);assert.equal(find(row,'pr-agent-10'),undefined);assert.equal(typeof p.relatedAgentAction(pr),'function');
 p.context='tasks:home';pr={...pr,key:'owner/repo#10',repo:'owner/repo',stage:'build',labels:[...Array.from({length:5},(_,i)=>({name:'Other '+i,color:'#123456'})),{name:'🤖 Rework',color:'#9a6700'},{name:'Review',color:'#840479'}]};
 row=p.pullRow(t,pr);assert.equal(find(row,'pr-agent-slot-owner/repo#10'),undefined);assert.equal(nodes(row).filter(n=>String(n.attrs?.id?.[0]).startsWith('pr-stage-')).length,1);
 assert.equal(words(find(row,'pr-stage-owner/repo#10')).join(''),'Build','Stage survives bounded labels and conflicting managed aliases without duplication');
@@ -54,7 +54,7 @@ for(const width of [280,390])for(const zoom of [1,1.3]) {
  assert.ok(!/🤖 Rework|Open agent|back from review|^Review$/m.test(hints));
  assert.match(hints,/Other 4/,'Omitted unrelated label names retain informative hover');
 }
-// A live build owner or plan never invents a stage; existing robot navigation remains.
+// A live build owner or plan never invents a stage or fallback icon.
 agent.crew.kind='ship';
 for(const zoom of [1,1.3])for(const width of [280,390])for(const state of ['open','draft'])for(const coordinator of [false,true])for(const ghost of [false,true])for(const round of [null,1,2]) {
  h.setZoom(zoom);p.context=coordinator?'tasks:home':'ordinary';agent.crew.round=round;
@@ -63,11 +63,11 @@ for(const zoom of [1,1.3])for(const width of [280,390])for(const state of ['open
  const id=raw.key??raw.number,prefix=ghost?'swap-':'';
  const {tree,geometry}=h.settle(()=>p.pullRow(t,raw,ghost),width,zoom),chip=find(tree,`${prefix}pr-stage-${id}`);
  assert.equal(chip,undefined,'Live build owner without managed labels has no stage');
- const robot=find(tree,`${prefix}pr-agent-${id}`);assert.ok(robot);
- assert.equal(find(tree,`${prefix}pr-agent-slot-${id}`).attrs.w[0],24);
+ const robot=find(tree,`${prefix}pr-agent-${id}`);assert.equal(robot,undefined);
+ assert.equal(find(tree,`${prefix}pr-agent-slot-${id}`),undefined);
  assert.equal(geometry.get(find(tree,`${prefix}pr-${id}`)).height,74*zoom);
  assert.equal(raw.stage,null);assert.deepEqual(raw.labels,[],'Projection never mutates GitHub facts');
- if(ghost)assert.equal(robot.attrs.on_click,undefined);else assert.ok(robot.attrs.on_click);
+ assert.equal(nodes(tree).some(node=>node.attrs.asset?.[0]==='icons/agent.svg'),false,'Neither live nor ghost rows paint robots');
  agent.availability='ended';assert.equal(find(p.pullRow(t,raw),`pr-stage-${id}`),undefined,'No inferred Build from an ended owner');agent.availability='live';
 }
 // Exact ship lifecycle: planning is not a review round. The producer's current

@@ -28,7 +28,7 @@ function budget(result,mode,count) {
   if(footerShell){assert.equal(shellOperations,9,'Footer shell is exactly nine fixed builder operations');assert.equal(footerShell.kids.length,1);assert.equal(footerShell.kids[0].attrs.id[0],'pulls-body');}
   const refresh=find(result.tree,'git-refresh'),refreshRevealOperations=refresh?4:0;
   if(refresh)assert.equal(refresh.builderOperations,22,'Refresh adds exactly opacity, transition, dim gate and focus reveal operations');
-  assert.ok(result.operations-chromeOperations-attachments-shellOperations-refreshRevealOperations<=before.operations+2*result.mounted,`${mode}/${count}: tooltip policy adds only bounded decoration, not measurement subtrees`);
+  assert.ok(result.operations-chromeOperations-attachments-shellOperations-refreshRevealOperations<=before.operations+result.mounted,`${mode}/${count}: tooltip policy adds bounded decoration minus the removed robot conditional, not measurement subtrees`);
   assert.equal(result.elements-chrome.length-shellElements,before.elements-result.mounted-(mode==='coordinator'?6:0),'PR-row element budget is unchanged after removing obsolete placeholders/tab badges and separately accounting for fixed disclosure/footer chrome');
   assert.equal(result.probes,before.probes,'No intrinsic probe is added to main\'s fit computation');
 }
@@ -51,4 +51,4 @@ const extraAttachment=h.renderMounted(60,'coordinator');find(extraAttachment.tre
 assert.throws(()=>budget({...extraAttachment,operations:extraAttachment.operations+1},'coordinator',60),/Disclosure strip.*operations/,'Extra parent-strip operations cannot be charged as fixed attachments');
 find(result.tree,'git-disclosure').child(element());
 assert.throws(()=>budget({...result,elements:result.elements+1},'coordinator',60),/Disclosure chrome/,'Extra chrome subtrees cannot hide in the fixed-cost accounting');
-console.log(`PASS ${comparisons} cold mounted ordinary/coordinator Open/Closed tree budgets against main ${baseline.revision}, real #56 reveal/caps, no new PR elements or probes (four intentional header-count nodes and fixed options chrome: five elements, 36 subtree operations plus two attachments), unchanged <=2 decorator operations/row and row/chrome/footer-shell/probe/operation mutations; native 30/60 timing gate: tools/measure-git-row-budget.mjs --run`);
+console.log(`PASS ${comparisons} cold mounted ordinary/coordinator Open/Closed tree budgets against main ${baseline.revision}, real #56 reveal/caps, no new PR elements or probes (four intentional header-count nodes and fixed options chrome: five elements, 36 subtree operations plus two attachments), tightened <=1 decorator operation/row after removing the robot conditional and row/chrome/footer-shell/probe/operation mutations; native 30/60 timing gate: tools/measure-git-row-budget.mjs --run`);

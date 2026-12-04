@@ -96,7 +96,7 @@ for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(co
     h.setAgent(agent);
     const pr=facts.pullRow({...source,state,...overrides},'owner',now);if(mode==='coordinator')Object.assign(pr,{key:'owner/repo#17',repo:'owner/repo'});
     const next={...pr,number:18,key:pr.key?'owner/repo#18':undefined};
-    const prefix=mode==='ghost'?'swap-':'',id=pr.key??pr.number,robot=agent&&!pr.stage&&state==='OPEN';
+    const prefix=mode==='ghost'?'swap-':'',id=pr.key??pr.number,robot=false;
     const {tree,geometry}=h.settle(()=>{
       if(mode==='pinned'||mode==='scrolling'){
         panel.pulls[panel.view]=[pr,next];panel.agentPull=mode==='pinned'?17:null;return panel.renderPulls(t);
@@ -119,8 +119,8 @@ for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(co
     }));
     snapshot.row=plain(box);snapshot.next=plain(geometry.get(find(tree,`${prefix}pr-${pr.key?'owner/repo#18':18}`)));
     near(box.height,74*zoom,'Block height');near(snapshot['title-line'].height,20*zoom,'Title height');near(snapshot.byline.height,18*zoom,'Byline height');near(snapshot.meta.height,18*zoom,'Metadata height');
-    near(snapshot.title.x,(box.x/zoom+32)*zoom,'Title left reservation');near(snapshot.title.width,(box.width/zoom-33-(robot?28:0))*zoom,'Only a live fallback robot reserves title width');
-    near(snapshot.title.x+snapshot.title.width,box.x+box.width-zoom-(robot?28*zoom:0),'Default/narrow title ends only at the row content edge or live fallback robot');
+    near(snapshot.title.x,(box.x/zoom+32)*zoom,'Title left reservation');near(snapshot.title.width,(box.width/zoom-33-(robot?28:0))*zoom,'No related-agent title reservation');
+    near(snapshot.title.x+snapshot.title.width,box.x+box.width-zoom-(robot?28*zoom:0),'Default/narrow title ends at the row content edge');
     const labelStrip=find(row,`${prefix}pr-labels-${id}`);
     if(labelStrip) {
       const pill=geometry.get(labelStrip.kids.at(-1));

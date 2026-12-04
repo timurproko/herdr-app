@@ -39,7 +39,7 @@ import { changePanel } from './panel-state.js';
 import { sidebarPanelEnabled } from './plugins.js';
 import * as pluginRuntime from './plugins.js';
 import { sidebarTitle } from './sidebar-title.js';
-import { repositoryLabel, MANAGED_STAGES, stageLabels, countArgs, parseCounts, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
+import { repositoryLabel, MANAGED_STAGES, stageLabels, countArgs, parseCounts, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, pullLabelSnapshot, projectPullLabels, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
 
 const VIEWS = ['open', 'closed'];
 const VIEW_KEY = 'custom.git.view';
@@ -49,7 +49,7 @@ const NOTICE_FOOTER_MAX = 120;
 const LIST_INSET = 7;
 const REPOSITORY_LINE_HEIGHT = `${U.font*1.5}px`;
 // Halve the complete stage-to-row gap (row inset + old half-slot padding),
-// without moving the row's robot target or any shared header consumer.
+// without moving any shared header consumer.
 const STAGE_TRAILING_PADDING = (TRAILING.slot/2 - trailingInset(U.insetControl,LIST_INSET))/2;
 const TEXT_CACHE_LIMIT = 512;
 const STAGE_CONTROL_OFFSET = 50; // 6px inset + title/byline and their gaps.
@@ -232,6 +232,7 @@ export default class Changes extends View {
     const frame={...(this.agentLinks?.presentationSnapshot?.()??{})};
     frame.settings=settings();frame.epoch=this.readEpoch();frame.providerEpoch=this.readEpoch(false);frame.noticeScope=this.notices?.configuration?.().scope;
     frame.providerRevisions=pluginRuntime.pluginPullRevisions?.()??null;
+    frame.labelFacts=pullLabelSnapshot(exec,frame.providerEpoch);
     const hint=placeModel.entryLocation?.(frame)??location(frame);
     const parents=new Set([hint.space,this.repositoryOwner().published?.source?.parent,this.aggregate?.context?.parent]);
     for(const saved of this.aggregate?.presentations?.values?.()??[]){parents.add(saved.parent);parents.add(saved.snapshot?.source?.parent);}
@@ -453,7 +454,7 @@ export default class Changes extends View {
       previous.stop();this.aggregate=null;this.gitOptions=null;
     }
     const Controller=mode==='all'?CoordinatorPages:AggregatePulls;
-    this.aggregate ??= new Controller({shown:()=>this.shown(),view:()=>this.view,seed,readToken:(repo,sync)=>this.groupReadToken(repo,sync),presentationEpoch:()=>mode==='all'?`${host.shared('custom.git.presentation-generation')??0}:all`:host.shared('custom.git.presentation-generation')??0,
+    this.aggregate ??= new Controller({shown:()=>this.shown(),view:()=>this.view,seed,labelEpoch:()=>this.readEpoch(false),readToken:(repo,sync)=>this.groupReadToken(repo,sync),presentationEpoch:()=>mode==='all'?`${host.shared('custom.git.presentation-generation')??0}:all`:host.shared('custom.git.presentation-generation')??0,
       presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
         || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
     if(!this.aggregate.sync(cx,snapshot)) return false;
@@ -542,7 +543,7 @@ export default class Changes extends View {
       try {
         await Promise.resolve();if(!current())return;
         cx.notify();
-        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh)})).get(number);
+        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh)})).get(number);
         if (!current())return;
         if(result.error)throw Object.assign(new Error(result.error.stderr??result.error.message),result.error);
         this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;this.relatedReadDeferral=null;
@@ -663,7 +664,7 @@ export default class Changes extends View {
     try {
       if(!current())return;
       if(pin!=null) {
-        const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,timeout:30000,current,skipList:true,fresh:repo.fresh})).get(pin);
+        const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,skipList:true,fresh:repo.fresh})).get(pin);
         if(!current())return;
         if(value.error)throw Object.assign(new Error(),value.error);
         this.relatedPull=this.publishPull(value.row,read,repo.name).value;
@@ -716,7 +717,7 @@ export default class Changes extends View {
         if(!updates.has(pr?.number))return pr;
         const published=order.publish(read,`${repo.name.toLowerCase()}#${pr.number}`,previous=>refreshPullFacts(previous??pr,updates.get(pr.number)));
         accepted=accepted && published.accepted;
-        if(published.accepted)rememberPull(exec,repo.name,published.value,{on});
+        if(published.accepted)rememberPull(exec,repo.name,published.value,{on,labelEpoch:this.readEpoch(false)});
         return published.value??pr;
       };
       if(aggregate) {
@@ -809,7 +810,7 @@ export default class Changes extends View {
           const depth=Math.max(1,this.pullDepth[state]??0,Math.ceil(this.pulls[state].length/PR_PAGE_SIZE));
           let after=null,page,rows=[];
           for(let i=0;i<depth;i++) {
-            page=await readPullPage(exec,state,repo.name,after,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
+            page=await readPullPage(exec,state,repo.name,after,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
             rows.push(...page.rows);
             if(!page.hasMore || page.cursor===after)break;
             after=page.cursor;
@@ -818,13 +819,13 @@ export default class Changes extends View {
           updates[state]={rows,page};
         }
         const missing=previousRows.filter(pr=>['open','draft'].includes(pr.state) && updates.open && !updates.open.rows.some(row=>row.number===pr.number));
-        const transitions=missing.length?await readTargetPulls(exec,missing.map(pr=>pr.number),repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)}):new Map();
+        const transitions=missing.length?await readTargetPulls(exec,missing.map(pr=>pr.number),repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)}):new Map();
         for(const value of transitions.values())if(value.error)throw Object.assign(new Error(),value.error);
         const number=this.agentPull ?? location().pullNumber;
         let related=number?transitions.get(number)?.row:null;
         related??=number ? Object.values(updates).flatMap(u=>u.rows).find(pr=>pr.number===number) : null;
         if(number && !related) {
-          const value=(await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)})).get(number);
+          const value=(await readTargetPulls(exec,[number],repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)})).get(number);
           if(value.error)throw Object.assign(new Error(),value.error);
           related=value.row;
         }
@@ -898,16 +899,21 @@ export default class Changes extends View {
   }
   openPull(pr) { this.openUrl(pr?.url); }
 
-  showPullMenu(pr, cx) {
+  showPullMenu(pr, cx, event, rowContext) {
     if (!pr?.url) return;
-    const menu = {url:pr.url};
-    // The panel owns browser work: closing the popup ends its async tasks.
-    this.menuTarget = {open:menu.url};
+    const press=event?{number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()}:null;
+    const agent=this.relatedAgentAction(pr,rowContext,press);
+    const menu = {url:pr.url,agent:Boolean(agent)};
+    // The panel owns actions: closing the popup ends its async tasks.
+    this.menuTarget = {open:menu.url,agent};
     if (!this.listening) {
       this.listening = true;
       cx.spawn(async () => {
         for (;;) {
           const command = await nextCommand(), targets = this.menuTarget;
+          if(command==='open-related-agent' && targets?.agent) {
+            this.menuTarget=null;targets.agent(cx);continue;
+          }
           const url = command === 'open-external' ? targets?.open : null;
           if (!url) continue;
           this.menuTarget = null;
@@ -916,7 +922,7 @@ export default class Changes extends View {
       });
     }
     // Capture the clicked PR, never a later selection.
-    openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 180, height: menuFootprint(2, { separators: 1 }),
+    openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 200, height: menuFootprint(agent?3:2, { separators: 1 }),
       props: { pullMenu: menu } });
   }
 
@@ -924,13 +930,14 @@ export default class Changes extends View {
     const overlay = props()?.overlay, url = this.pullMenu.url;
     const items = [
       { id: 'open', label: 'Open...', icon: 'arrow-up-right', run: () => run('custom-changes.open-external') },
+      ...(this.pullMenu.agent?[{id:'related-agent',label:'Open related agent',run:()=>run('custom-changes.open-related-agent')}]:[]),
       { id: 'copy-path', label: 'Copy path', icon: 'copy', run: cx => {
         cx.write_to_clipboard(url);
         notify({ title: 'Path copied', body: url, level: 'success', timeout: 3000 });
       } }];
     const choose = (item, cx) => { item.run(cx); closeOverlay(overlay); };
     return contextMenu(t, { id: 'git-context-menu', prefix: 'git-context', focus: this.menuHandle, state: this,
-      items: items.map(item => ({ ...item, icon: `mods/custom-changes/${item.icon}.svg`, separator: item.id === 'copy-path' })),
+      items: items.map(item => ({ ...item, icon: item.icon?`mods/custom-changes/${item.icon}.svg`:undefined, separator: item.id === 'copy-path' })),
       onChoose: choose, onClose: () => closeOverlay(overlay) });
   }
 
@@ -1110,7 +1117,8 @@ export default class Changes extends View {
       if(current?.key!==agent.key || current.availability!=='live')return;
       const latest=[...(this.pulls?.open??[]),...(this.pulls?.closed??[]),this.relatedPull].find(row=>row?.number===pr.number);
       if(!pr.stage && (!latest || !['open','draft'].includes(latest.state)))return;
-      if(latest && (latest.stage!==pr.stage || descriptor.verdict && latest.review!==descriptor.verdict))return;
+      const accepted=projectPullLabels(latest,repo,pullLabelSnapshot(exec,this.readEpoch(false)),{on:this.on});
+      if(accepted && (accepted.stage!==pr.stage || descriptor.verdict && accepted.review!==descriptor.verdict))return;
       this.beginAgentMotion(pr,press,current,cx,STAGE_CONTROL_OFFSET);
       run('agent.focus',{terminal:current.address});
     };
@@ -1198,51 +1206,30 @@ export default class Changes extends View {
     return this.stageInteraction(element,t,pr,interactive,probe,{...descriptor,verdict:pr.review,verdictCaption:short?caption:null});
   }
 
-  agentButton(t, pr, interactive = true,rowContext) {
+  relatedAgentAction(pr,rowContext,press=null) {
     if(!['open','draft'].includes(pr.state))return null;
+    const context=rowContext?.context??this.context,view=this.view;
     if(pr.key) {
       const target=this.aggregate?.target(pr,this.agentPresentation),scope=this.aggregate?.context?.scope;
-      const name=target?this.agentLinks?.displayName?.(target.terminal,this.agentPresentation):null;
-      return target ? div().id(`${interactive ? '' : 'swap-'}pr-agent-${pr.key}`).absolute().left(0).top((20-U.insetControl)/2)
-        .size(U.insetControl).flex_none().flex().items_center().justify_center().rounded(U.insetRadius).text_color(t.foreground)
-        .when(interactive, el=>el.cursor_pointer().role('button').accessibility_label(`Open related agent for ${pr.repo} #${pr.number}`)
-          .hover(s=>s.bg(subtleActionFill(t))).on_mouse_down('left',(event,cx)=>{
-            cx.stop_propagation();this.agentPress={number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()};
-          })
-          .on_click((_e,cx)=>{
-            cx.stop_propagation();const press=this.agentPress;this.agentPress=null;
-            this.aggregate.focus(pr,target,scope,undefined,current=>this.beginAgentMotion(pr,press,this.agentLinks?.liveTarget?.(current.terminal),cx,4));
-          }))
-        .when(Boolean(name),el=>el.tooltip(`Open agent: ${name}`))
-        .child(svg('icons/agent.svg').size(U.icon)) : null;
+      return target?cx=>{
+        if(this.context!==context || this.view!==view)return;
+        const latest=this.aggregate?.entries?.get(pr.key)?.pr;
+        if(latest && !['open','draft'].includes(latest.state))return;
+        this.aggregate.focus(pr,target,scope,undefined,current=>this.beginAgentMotion(pr,press,this.agentLinks?.liveTarget?.(current.terminal),cx,0));
+      }:null;
     }
-    const frame=rowContext?.frame??this.agentPresentation,repo=rowContext?.repository?.repo?.name??this.repo?.name,context=rowContext?.context??this.context;
-    const agent = this.agentLinks?.related(pr,repo,location(frame).terminal,null,undefined,frame);
-    if (!agent) return null;
-    // A separate foreground robot, like the Agents sidebar. Its usual 24px
-    // target fits around the title line without changing the PR icon or height.
-    return div().w(U.insetControl).h(20).flex_none().relative()
-      .child(div().id(`${interactive ? '' : 'swap-'}pr-agent-${pr.number}`).absolute().left(0).top((20 - U.insetControl) / 2)
-        .size(U.insetControl).flex().items_center().justify_center().rounded(U.insetRadius)
-        .text_color(t.foreground)
-        .when(interactive, el => el.role('button').accessibility_label(`Open related agent for pull request #${pr.number}`).cursor_pointer()
-          .hover(s => s.bg(subtleActionFill(t)))
-          .on_mouse_down('left', (event, cx) => {
-            cx.stop_propagation(); this.agentPress = {number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()};
-          })
-          .on_click((_e, cx) => {
-            cx.stop_propagation();
-            const press = this.agentPress; this.agentPress = null;
-            if (this.context !== context || key() !== context || this.repo?.name !== repo) return;
-            const current = this.agentLinks.related(pr, repo, location().terminal);
-            if (current?.key !== agent.key) return;
-            // Capture presentation only. Focus changes immediately; the new
-            // footer/selection must resolve before any row starts moving.
-            this.beginAgentMotion(pr,press,current,cx,4);
-            run('agent.focus', {terminal:current.address});
-          }))
-        .when(Boolean(agent.displayName),el=>el.tooltip(`Open agent: ${agent.displayName}`))
-        .child(svg('icons/agent.svg').size(U.icon).flex_none().text_color(t.foreground)));
+    const frame=rowContext?.frame??this.agentPresentation,repo=rowContext?.repository?.repo?.name??this.repo?.name;
+    const agent=this.agentLinks?.related(pr,repo,location(frame).terminal,null,undefined,frame);
+    if(!agent)return null;
+    return cx=>{
+      if(this.context!==context || key()!==context || this.repo?.name!==repo || this.view!==view)return;
+      const latest=[...(this.pulls.open??[]),...(this.pulls.closed??[]),this.relatedPull].find(row=>row?.number===pr.number);
+      if(latest && !['open','draft'].includes(latest.state))return;
+      const current=this.agentLinks.related(pr,repo,location().terminal);
+      if(current?.key!==agent.key)return;
+      this.beginAgentMotion(pr,press,current,cx,0);
+      run('agent.focus',{terminal:current.address});
+    };
   }
 
   taskRing(t, done, total) {
@@ -1380,9 +1367,10 @@ export default class Changes extends View {
   }
 
   renderPullRow(t, pr, ghost = false,rowContext) {
+    const frame=rowContext?.frame??this.agentPresentation;
+    pr=projectPullLabels(pr,pr.repo??rowContext?.repository?.repo?.name??this.repo?.name,frame?.labelFacts,{on:rowContext?.repository?(rowContext.repository.on??null):(pr.key?this.aggregate?.context?.machine:this.on)});
     const prefix = ghost ? 'swap-' : '', rowId = pr.key ?? pr.number;
     const stage=this.stageDescriptor(pr,rowContext);
-    const agentButton = stage?null:this.agentButton(t, pr, !ghost,rowContext);
     // Cache presentation by immutable fact identity; never retain native rows:
     // their event callbacks belong to the current native snapshot build.
     this.rowPresentations ??= new RowPresentations();
@@ -1419,14 +1407,13 @@ export default class Changes extends View {
     return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(trailingInset(U.insetControl,LIST_INSET)).py(6).gap(U.gap).items_start().rounded(U.radius)
       .when(!ghost, el => el.cursor_pointer().role('button').accessibility_label(presentation.accessibility)
         .hover(s => s.bg(t.hover)).on_click(() => this.openPull(pr))
-        .on_mouse_down('right', (_event, cx) => { cx.stop_propagation(); this.showPullMenu(pr, cx); })
+        .on_mouse_down('right', (event, cx) => { cx.stop_propagation(); this.showPullMenu(pr, cx, event, rowContext); })
         .when(!pr.key, el=>el.on_size_change(size => this.pinMotion?.measureRow(pr.number,size,settings().zoom))
           .on_mouse_move(event => this.pinMotion?.rowPointer(pr.number,event))))
       .child(div().id(`${prefix}pr-state-slot-${rowId}`).w(U.icon).h(20).flex_none().flex().items_center().child(this.pullIcon(t, pr)))
       .child(v_flex().flex_1().min_w(0).gap(3)
         .child(h_flex().id(`${prefix}pr-title-line-${rowId}`).w_full().min_w(0).h(20).flex_none().gap(4).items_center().line_height('20px')
-          .child(div().id(`${prefix}pr-title-${rowId}`).flex_1().min_w(0).h(20).truncate().text_size(U.font).font_semibold().text_color(t.foreground).tooltip(pr.title).child(pr.title))
-          .when(Boolean(agentButton),el=>el.child(div().id(`${prefix}pr-agent-slot-${rowId}`).w(U.insetControl).h(20).flex_none().relative().child(agentButton))))
+          .child(div().id(`${prefix}pr-title-${rowId}`).flex_1().min_w(0).h(20).truncate().text_size(U.font).font_semibold().text_color(t.foreground).tooltip(pr.title).child(pr.title)))
         .child(byline.line).child(meta.line))
       .when(Boolean(byline.probes),el=>el.child(byline.probes))
       .when(Boolean(meta.probes),el=>el.child(meta.probes));

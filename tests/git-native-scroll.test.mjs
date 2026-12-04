@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {agentAction} from './support/git-agent-action.mjs';
 import {rowHarness,element,find,nodes,t} from './support/git-row.mjs';
 import {taskWindow,taskContent,ordinaryContent} from './support/git-scroll.mjs';
 class NativeHandle {
@@ -109,7 +110,7 @@ for(const ordinary of [true,false]) {
  }
  assert.equal(f.handles.length,1);assert.equal(handle.released,undefined,'Zoom retains the native scroll handle');
 }
-// A robot's already-verified same-repository destination can live in another
+// A menu action's already-verified same-repository destination can live in another
 // worktree. Exercise the real click -> retained refresh -> root reply path,
 // rather than assigning a new context or manufacturing a pin-swap snapshot.
 {
@@ -136,8 +137,8 @@ for(const ordinary of [true,false]) {
  const body=find(tree,'pulls-body'),bounds={x:0,y:100,width:390,height:400};
  body.attrs.on_size_change[0]({width:390,height:400},cx);body.attrs.on_mouse_move[0]({bounds});
  for(const pr of rows)panel.pinMotion.measureRow(pr.number,{width:374,height:74},1);
- const robot=find(tree,'pr-agent-12'),from=74+13+10*76-700,position={x:370,y:100+from+10};
- robot.mouse.left({position,bounds:{x:358,y:100+from+4,width:24,height:24}},cx);robot.attrs.on_click[0]({},cx);
+ const robot=agentAction(panel,rows.find(pr=>pr.number===12)),from=74+13+10*76-700,position={x:370,y:100+from+10};
+ robot.attrs.on_mouse_down[1]({position,bounds:{x:7,y:100+from+4,width:374,height:74}},cx);robot.attrs.on_click[0]({},cx);
  const swap=panel.pinMotion.current;assert.ok(swap);assert.equal(swap.phase,'waiting');assert.equal(swap.cards[0].from,from);
  assert.equal(h.focus.at(-1)[1].terminal,'t2','Robot navigation is immediate');
  Object.assign(h.place,{cwd:'/worktree',terminal:'t2'});panel.refresh(cx,false);
@@ -160,4 +161,4 @@ for(const ordinary of [true,false]) {
  const replacement=panel.ordinaryScroll.get('open');assert.notEqual(replacement,metrics);assert.notEqual(replacement.handle,handle);
  assert.equal(handle.released,true);assert.equal(replacement.offset,0);assert.equal(replacement.handle.y,0);
 }
-console.log('PASS real-handle-only scrolling, mounted reveal/fades/anchors and retained cross-worktree robot navigation at offset 700 with unchanged native sizes');
+console.log('PASS real-handle-only scrolling, mounted reveal/fades/anchors and retained cross-worktree menu navigation at offset 700 with unchanged native sizes');

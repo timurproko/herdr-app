@@ -1,7 +1,7 @@
 // Actual packaged location/state adapters plus coordinator context selection.
 import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
-const {gitReads}=await loadMod({host:{},modules:{'pulls.js':'src/plugins/git/mod/pulls.js'},entry:'export {gitReads} from "./pulls.js";'});
+const {gitReads,pullLabelSnapshot,projectPullLabels}=await loadMod({host:{},modules:{'pulls.js':'src/plugins/git/mod/pulls.js'},entry:'export {gitReads,pullLabelSnapshot,projectPullLabels} from "./pulls.js";'});
 const plain=value=>JSON.parse(JSON.stringify(value));
 for(const initial of ['files','changes']) {
  const values=new Map([['layout','Custom']]),memory=new Map(),disabled=new Set(),commands=[];
@@ -19,7 +19,7 @@ for(const initial of ['files','changes']) {
   'directory.js':{paneDirectory:(p,_list,f)=>({cwd:p?.cwd??f?.cwd??null})},
   'plugins.js':{sidebarPanels:({enabled=true}={})=>['files','changes'].filter(id=>!enabled||!disabled.has(id)).map(id=>({id})),sidebarPanelEnabled:id=>!disabled.has(id),
    pluginPullContext:(space,{presentation}={})=>space===provider?.parent && (presentation||!provider?.stale)?provider:null,pluginEvent(){}},
-  'pulls.js':{gitReads,PullFactsOrder:class{reset(){}}, pullFailure(){},repositoryFailure(){},readTargetPulls(){assert.fail('No inventory reads from retained identity');},finalPull(){},retimePull:v=>v,quietRead(){},retryRead(){},actionableRead:()=>false,READ_RECHECK_INTERVAL:10000,readOutage:()=>null},
+  'pulls.js':{gitReads,pullLabelSnapshot,projectPullLabels,PullFactsOrder:class{reset(){}}, pullFailure(){},repositoryFailure(){},readTargetPulls(){assert.fail('No inventory reads from retained identity');},finalPull(){},retimePull:v=>v,quietRead(){},retryRead(){},actionableRead:()=>false,READ_RECHECK_INTERVAL:10000,readOutage:()=>null},
  };
  const globals=storage=>({sessionStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},window:{refresh(){}}});
  const load=storage=>loadMod({mod:'custom-changes',host,modules,globals:globals(storage),entry:'export {location as git} from "./location.js"; export {location as files} from "./files-location.js"; export * from "./panel-state.js"; export {AggregatePulls} from "./aggregate.js";'});
