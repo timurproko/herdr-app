@@ -9,9 +9,11 @@ const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg', FRAME_DIAGNOSTICS=false, LEGACY_F
 const {performance}=require('node:perf_hooks');
 const {capturePlan,displayScale}=require('./capture.cjs');
 const {monitor}=require('./monitor.cjs');
+const {LavishAdapter,route:lavishRoute}=require('../lavish/adapter.cjs');
+const previews=require('../previews/previews.cjs');
 const profiles=require('./profile.cjs');
 // Bump with incompatible resize/quality/event/operation contracts; negotiate before acquire.
-const BROWSER_PROTOCOL = 2;
+const BROWSER_PROTOCOL = 3;
 const LEASE_MS = 45000;
 const id = () => randomBytes(16).toString('hex');
 const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -43,7 +45,7 @@ const alive = pid => { try { process.kill(pid,0); return true; } catch { return 
 class BrowserService {
   constructor(home, cdp, options = {}) {
     this.home = home; this.cdp = cdp; this.tabs = new Map(); this.sockets = new Set(); this.capability = randomBytes(32).toString('hex');
-    this.lastSync = Date.now(); this.created = Date.now(); this.stopping = false; this.options = options;
+    this.lastSync = Date.now(); this.created = Date.now(); this.stopping = false; this.options = options;this.previews=options.previews??previews;
     cdp.on('event', message => this.event(message));
     cdp.on('closed', () => this.stop());
   }
@@ -54,6 +56,9 @@ class BrowserService {
     this.server.on('connection', socket => this.connection(socket));
     this.timer = setInterval(() => {
       const now = Date.now();
+      for(const tab of this.tabs.values())if(tab.reviewLease&&!tab.reviewKeepFlight&&now>(tab.reviewKeepAt??0)){
+        tab.reviewKeepAt=now+15000;tab.reviewKeepFlight=this.previews.heartbeat(this.home,tab.reviewLease).catch(()=>{}).finally(()=>{tab.reviewKeepFlight=null;});
+      }
       if (now - this.lastSync > LEASE_MS || (!this.tabs.size && now - this.created > 15000)) this.stop();
     },1000);
     return this.server.address().port;
@@ -68,13 +73,20 @@ class BrowserService {
       try {
         msg = JSON.parse(bytes.toString());
         if (!authenticated) {
-          if (!same(msg.auth,this.capability)) return socket.close(1008);
-          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true,protocol:BROWSER_PROTOCOL})); return;
+          let review=typeof msg.review==='string'?[...this.tabs.values()].find(tab=>tab.review?.current()&&tab.socket?.readyState===1&&same(msg.review,tab.review.token)):null;
+          if(msg.reviewPane!=null){
+            const tab=this.tabs.get(msg.reviewPane);
+            if(!same(msg.auth,this.capability)||!tab?.review?.current()||tab.socket?.readyState!==1||tab.review.hostNonce!==msg.reviewNonce||tab.review.binding.epoch!==msg.epoch)return socket.close(1008);
+            review=tab;
+          }
+          if(review){socket.review=review;review.reviewSocket?.close(1000);review.reviewSocket=socket;}
+          else if (!same(msg.auth,this.capability)) return socket.close(1008);
+          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true,protocol:BROWSER_PROTOCOL,...(review?{reviewToken:review.review.token}:{})})); return;
         }
         const ack=msg.op==='frameAck',read=['title','display'].includes(msg.op);
         if ((ack?acking:read?reading:busy) || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
         lane=ack?'ack':read?'read':'input';if(ack)acking=true;else if(read)reading=true;else busy=true;
-        const result = await this.operation(socket,msg.op,msg.args ?? {});
+        const result = socket.review ? await this.reviewOperation(socket,msg.op,msg.args??{}) : await this.operation(socket,msg.op,msg.args ?? {});
         if (socket.readyState === 1) socket.send(JSON.stringify({id:msg.id,result}));
       } catch (e) { if (socket.readyState === 1) socket.send(JSON.stringify({id:msg?.id,error: e.message === 'Unsupported address' ? e.message : 'Browser operation did not finish. Try again.'})); }
       finally { if(lane==='ack')acking=false;else if(lane==='read')reading=false;else if(lane==='input')busy=false; }
@@ -83,10 +95,14 @@ class BrowserService {
   async acquire(socket, args) {
     if(this.options.maintenance&&await this.options.maintenance())throw Error('Browsing data is changing');
     if (!validPane(args.pane)) throw Error('Invalid pane');
-    const url = pageURL(args.url || 'about:blank');
+    let url = pageURL(args.url || 'about:blank');
+    const reviewRoute=args.lavish?lavishRoute(args.lavish,this.options.reviewPort??4387):null;
+    if(args.lavish&&!reviewRoute)throw Error('Invalid Lavish route');
     if (socket.tab && socket.tab.pane !== args.pane) throw Error('Connection already owns a page');
     let tab = this.tabs.get(args.pane);
     if (tab) {
+      if(tab.reviewRoute&&tab.acquiring)throw Error('Lavish page is still starting');
+      if(reviewRoute&&(!tab.reviewRoute||reviewRoute.key!==tab.reviewRoute.key||reviewRoute.machine!==tab.reviewRoute.machine))throw Error('Lavish source changed');
       this.clearCursor(tab);
       if (tab.socket && tab.socket !== socket) { tab.socket.tab = null; tab.socket.close(1000); }
       tab.socket = socket; socket.tab = tab;
@@ -96,6 +112,12 @@ class BrowserService {
     tab = {pane:args.pane,socket,url,captureRequested:false,frames:new Frames(this.home,id()),closed:false,received:0,published:0,lastAck:0};
     this.tabs.set(tab.pane,tab); socket.tab = tab;
     try {
+      if(reviewRoute){
+        tab.reviewRoute=reviewRoute;tab.acquiring=true;tab.reviewLease=`lavish-${id()}`;
+        const resolved=await this.previews.openPreview(this.home,tab.reviewLease,reviewRoute.machine,reviewRoute.url);
+        if(tab.closed||this.stopping||socket.tab!==tab||socket.readyState!==1)throw Error('Lavish opening retired');
+        url=tab.url=pageURL(resolved.url);tab.reviewURL=url;
+      }
       await tab.frames.init();
       const target = await this.cdp.send('Target.createTarget',{url:'about:blank',newWindow:true}); tab.target = target.targetId;
       const attached = await this.cdp.send('Target.attachToTarget',{targetId:tab.target,flatten:true}); tab.session = attached.sessionId;
@@ -109,6 +131,7 @@ class BrowserService {
       // An empty tab has no document to present. Do not start a frame producer
       // until navigation requests content (including after a resize of the empty pane).
       if (url !== 'about:blank') await this.navigate(tab,'Page.navigate',{url});
+      tab.acquiring=false;
       return {ready:true,url,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0,title:tab.title??''};
     } catch (error) { await this.release(tab); throw error; }
   }
@@ -152,6 +175,18 @@ class BrowserService {
       return result;
     }catch(error){this.endLoad(tab,loading,'Page could not load. Reload or open in system browser.');throw error;}
   }
+  async retireReview(tab){
+    const lease=tab.reviewLease,adapter=tab.review;tab.reviewLease=null;tab.review=null;tab.reviewRoute=null;
+    tab.reviewSocket?.close(1000);tab.reviewSocket=null;
+    await adapter?.restore().catch(()=>{});
+    if(lease)await this.previews.heartbeat(this.home,lease,true);
+  }
+  async reviewOperation(socket,op,args){
+    const tab=socket.review,adapter=tab?.review;
+    if(!adapter?.current()||tab.socket?.readyState!==1||tab.reviewSocket!==socket||op!=='lavish'||args.token!==adapter.token)throw Error('Lavish review retired');
+    if(!['read','draft','send','sendEnd','annotation','uploadBegin','uploadChunk','uploadCommit','uploadAbort','attachmentRemove','attachmentRetry','queueRemove','reload','snapshot','end','exportBegin','exportChunk','exportRelease','publish','publishStatus'].includes(args.action))throw Error('Unsupported Lavish action');
+    return adapter.call(args.action,args.text??'',args.offset?? -1,args.pages??{});
+  }
   async operation(socket, op, args) {
     if(op==='shutdown'){
       if(!this.options.maintenance||!await this.options.maintenance())throw Error('No privacy operation');
@@ -168,6 +203,21 @@ class BrowserService {
     if (op === 'acquire') return this.acquire(socket,args);
     const tab = socket.tab;
     if (!tab || tab.closed || tab.socket !== socket || this.tabs.get(tab.pane) !== tab) throw Error('Page retired');
+    if(op==='lavishAttach'){
+      if(typeof args.nonce!=='string'||args.nonce.length<1||args.nonce.length>128)throw Error('Missing review instance');
+      if(!tab.reviewRoute||tab.url!==tab.reviewURL||tab.loading)throw Error('Not a ready Lavish page');
+      if(!tab.review?.current()){
+        tab.reviewSocket?.close(1000);tab.reviewSocket=null;
+        const adapter=new LavishAdapter(this.cdp,tab);
+        await adapter.attach(tab.url,tab.reviewRoute.key);tab.review=adapter;tab.reviewInitialized=true;
+      }
+      if(tab.review.hostNonce!==args.nonce){tab.reviewSocket?.close(1000);tab.reviewSocket=null;tab.review.hostNonce=args.nonce;tab.review.token=randomBytes(32).toString('hex');}
+      return {port:this.server.address().port,token:tab.review.token,key:tab.reviewRoute.key};
+    }
+    if(op==='lavishDetach'){
+      if(tab.review?.current())await tab.review.call('detach');
+      tab.reviewSocket?.close(1000);tab.reviewSocket=null;tab.review=null;return {};
+    }
     if(op==='display'){
       const value=await (this.options.monitor??monitor)(args.bounds);
       if(tab.closed)return {exact:false};
@@ -357,12 +407,12 @@ class BrowserService {
         // Track that URL, but only its loader/qualified stop can finish the full load.
         loading.url=p.url;
       }else if(loading&&(loading.url&&loading.url!==p.url||loading.documentLoader!==tab.mainLoader))return;
-      this.clearCursor(tab);tab.url=p.url;this.emit(tab,{event:'url',url:tab.url});
+      this.clearCursor(tab);tab.url=p.url;if(tab.reviewInitialized&&tab.reviewURL&&tab.url!==tab.reviewURL)this.retireReview(tab).catch(()=>{});this.emit(tab,{event:'url',url:tab.url});
       if(loading&&loading.kind!=='document')this.endLoad(tab,loading);else this.emit(tab,{event:'title'});
     } else if(msg.method==='Page.frameNavigated'&&p.frame&&!p.frame.parentId){
       tab.mainFrame=p.frame.id;tab.mainLoader=p.frame.loaderId;
       if(tab.loading&&(!tab.loading.loaderId||tab.loading.loaderId===p.frame.loaderId))Object.assign(tab.loading,{loaderId:p.frame.loaderId,kind:'document',committed:true,url:p.frame.url});
-      this.clearCursor(tab);tab.url=p.frame.url;this.emit(tab,{event:'url',url:tab.url});
+      this.clearCursor(tab);tab.url=p.frame.url;if(tab.reviewInitialized&&tab.reviewURL&&tab.url!==tab.reviewURL)this.retireReview(tab).catch(()=>{});this.emit(tab,{event:'url',url:tab.url});
     } else if (msg.method==='Inspector.detached') this.release(tab).catch(()=>{});
   }
   invalidateRefinement(tab){clearTimeout(tab.refineTimer);tab.refineTimer=null;tab.refineEpoch=(tab.refineEpoch??0)+1;}
@@ -449,6 +499,7 @@ class BrowserService {
   emit(tab,msg) { if (!tab.closed && tab.socket?.readyState===1) tab.socket.send(JSON.stringify(msg)); }
   async release(tab) {
     if (tab.closed) return; tab.closed=true;this.clearMotion(tab);this.clearContentMotion(tab);this.invalidateRefinement(tab);clearTimeout(tab.loadTimer);tab.loading=null;this.clearCursor(tab); this.tabs.delete(tab.pane);
+    await this.retireReview(tab).catch(()=>{});
     if (tab.socket) { tab.socket.tab=null; if(tab.socket.readyState===1)tab.socket.send(JSON.stringify({event:'retired',privacy:this.privacyStop===true})); }
     await tab.writing;
     if (tab.target && !this.stopping) await this.cdp.send('Target.closeTarget',{targetId:tab.target}).catch(()=>{});

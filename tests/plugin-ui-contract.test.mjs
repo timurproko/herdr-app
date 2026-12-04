@@ -66,12 +66,16 @@ function hasInlineMenuRow(text, rel) {
   const group = rel === agentsRel ? /const header = \(g\) => \{[\s\S]*?\n    \};/.exec(text) : null;
   const root = group && /return h_flex\(\)\s*\.id\(g\.id\)[^;]*?\.h\(U\.row\)/.exec(group[0]);
   const groupHeight = root ? group.index + root.index + root[0].lastIndexOf('h(U.row)') : -1;
-  return [...text.matchAll(/h\(U\.row\)[^;]{0,300}?role\(['"]button['"]\)/g)]
+  return [...text.matchAll(/\bh\(U\.row\)[^;]{0,300}?role\(['"]button['"]\)/g)]
     .some(match => match.index !== groupHeight);
 }
 const agentsText = code(read(agentsRel));
 assert.ok(!hasInlineMenuRow(agentsText, agentsRel), 'Agents group disclosure is not a popup-menu row');
+const listRow = "h_flex().min_h(U.row).role('button').child('Bookmark list row')";
+assert.ok(!hasInlineMenuRow(listRow, 'src/plugins/browser/mod/bookmarks.js'), 'Minimum-height list rows are not fixed-height popup menu rows');
 const manualMenu = "h_flex().h(U.row).role('button').child('Hand-built menu')";
+assert.ok(hasInlineMenuRow(listRow + ';' + manualMenu, 'src/plugins/browser/mod/bookmarks.js'), 'Actual popup rows alongside a minimum-height list remain rejected');
+assert.ok(hasInlineMenuRow(listRow.replace(".child('Bookmark list row')", `.child(${manualMenu})`), 'src/plugins/browser/mod/bookmarks.js'), 'Actual popup rows nested inside a minimum-height list remain rejected');
 assert.ok(hasInlineMenuRow(manualMenu, agentsRel), 'Hand-built menu rows in Agents remain rejected');
 assert.ok(hasInlineMenuRow(agentsText.replace('.on_click(toggle)', `.on_click(toggle).child(${manualMenu})`), agentsRel),
   'A hand-built menu row inside the group header remains rejected');

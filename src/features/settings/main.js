@@ -3,7 +3,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, InputState, Input } from "gpui-base";
-import { U, DIALOG_SCROLL, control, slot, itemHover, spinner, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState, menuItemChrome } from "./ui.js";
+import { U, switchControl, DIALOG_SCROLL, control, slot, itemHover, spinner, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState, menuItemChrome } from "./ui.js";
 import { initDesign, accentControl } from "./design.js";
 import { isCustom, refreshLook, watchSettingsLayout, liveTheme as theme } from "./look.js";
 import { hc, run, themes, fonts, updates, telemetry, settings, layouts, shared, setShared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, window, spaces, machines } from "./host.js";
@@ -282,17 +282,7 @@ export default class Settings extends View {
   }
 
   toggle(t, id, on, onClick) {
-    return h_flex().h(U.field).items_center().child(div()
-      .id(id)
-      .w(36)
-      .h(20)
-      .rounded(10)
-      .relative()
-      .cursor_pointer()
-      .bg(on ? t.accent : t.hover)
-      .on_click(onClick)
-      .child(div().id(`${id}-thumb`).absolute().left(on ? 18 : 2).top(2).size(16).rounded(8)
-        .bg(on ? t.accent_foreground : t.muted).transition("left", { duration: 140, easing: "ease-out" })));
+    return h_flex().h(U.field).items_center().child(switchControl(t,id,on,onClick));
   }
 
   // Look -----------------------------------------------------------------
