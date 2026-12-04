@@ -9,7 +9,7 @@ const socket=new Socket();service.connection(socket);socket.emit('message',Buffe
 const frame=n=>cdp.emit('event',{method:'Page.screencastFrame',sessionId:'s1',params:{metadata:{deviceWidth:2,deviceHeight:2},data:Buffer.from('frame'+n).toString('base64'),sessionId:n}});
 let jobs;
 try{
- await b.send('acquire',{pane:'p1'});const tab=service.tabs.get('p1');frame(1);await until(()=>tab.published===1&&!tab.waiting&&!b.ackFlight);
+ await b.send('acquire',{pane:'p1',url:'https://example.com/'});const tab=service.tabs.get('p1');frame(1);await until(()=>tab.published===1&&!tab.waiting&&!b.ackFlight);
  hold=true;jobs=Promise.all(Array.from({length:32},()=>b.send('mouse',{type:'mouseWheel',x:1,y:1,deltaY:10})));jobs.catch(()=>{});await until(()=>cdp.calls.some(c=>c.method==='Input.dispatchMouseEvent'));assert.equal(b.queued,32);await assert.rejects(b.send('mouse',{type:'mouseWheel',x:1,y:1}),/busy/);
  frame(2);await until(()=>tab.published===2&&!tab.waiting&&!b.ackFlight);assert.equal(cdp.calls.filter(c=>c.method==='Input.dispatchMouseEvent').length,1,'Frame ack bypasses a genuinely held input operation, not merely a full queue');assert.equal(b.queued,32);
  for(const id of [0,1001,1002])socket.emit('message',Buffer.from(JSON.stringify({id,op:'mouse',args:{type:'mouseWheel',x:1,y:1,deltaY:10}})));await until(()=>responses.some(r=>r.id===1002));assert.ok(responses.find(r=>r.id===1001)?.error);assert.ok(responses.find(r=>r.id===1002)?.error);assert.equal(cdp.calls.filter(c=>c.method==='Input.dispatchMouseEvent').length,1,'Rejected/invalid requests cannot unlock an occupied input lane');

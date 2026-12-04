@@ -65,6 +65,7 @@ try {
  await recoverFrames(dir);assert.ok(await fs.stat(stale.dir),'live cache is untouched');
  const staleOwner=JSON.parse(await fs.readFile(path.join(stale.dir,'owner.json'),'utf8'));staleOwner.pid=2147483647;await fs.writeFile(path.join(stale.dir,'owner.json'),JSON.stringify(staleOwner));await recoverFrames(dir);await assert.rejects(fs.stat(stale.dir),/ENOENT/);
  const modified=new Frames(dir,'d'.repeat(32),'svg');await modified.init();await modified.put({metadata:{deviceWidth:2,deviceHeight:2},data:'YWJj'});const modifiedOwner=JSON.parse(await fs.readFile(path.join(modified.dir,'owner.json'),'utf8'));modifiedOwner.pid=2147483647;await fs.writeFile(path.join(modified.dir,'owner.json'),JSON.stringify(modifiedOwner));await fs.writeFile(path.join(modified.dir,'1.svg'),'unknown edit');await recoverFrames(dir);assert.equal(await fs.readFile(path.join(modified.dir,'1.svg'),'utf8'),'unknown edit');
+ await call(c,'navigate',{url:'https://example.com/'});
  const tab=service.tabs.get('p1');
  const eventFrame=n=>cdp.emit('event',{method:'Page.screencastFrame',sessionId:tab.session,params:{metadata:{deviceWidth:640,deviceHeight:480},data:Buffer.from('backpressure'+n).toString('base64'),sessionId:n}});
  const pushed=once(c,'message');eventFrame(1);await pushed;

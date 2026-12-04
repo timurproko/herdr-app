@@ -8,6 +8,9 @@ const calls=[];let checkInfo={browser:'edge'};
 const m=await loadMod({host:{appHome:()=>'/private',exec:async(...a)=>{calls.push(a);return {code:0,stdout:JSON.stringify(checkInfo)};}},entry:"export {default as plugin} from './plugins/browser/plugin.js';"});
 assert.equal(m.plugin.defaultEnabled,false);
 assert.equal(m.plugin.sidebar,undefined);
+assert.equal(m.plugin.advancedSettings,true);
+assert.equal(JSON.stringify(m.plugin.settings),JSON.stringify([{key:'searchEngine',type:'select',label:'Default search engine',default:'google',
+  options:[['google','Google'],['duckduckgo','DuckDuckGo'],['bing','Bing'],['brave','Brave'],['startpage','Startpage']]}]));
 assert.equal((await m.plugin.prerequisites[0].check({machine:'remote'})).status,'ready');
 assert.equal(calls[0][2].on,null);
 assert.equal(calls[0][2].read,true);
