@@ -18,6 +18,70 @@ viable separate-desktop Chrome/Edge prototype, normal/crash cleanup evidence,
 remaining production qualification. Prototype success is not a site-acceptance or
 blanket containment guarantee; create-then-style still fails the no-blip requirement.
 
+## Contextual Bookmarks sidebar
+
+An active Browser pane selects **Bookmarks** in the right sidebar through the
+normal plugin registry and layout reconciler. Returning to terminal work restores
+the prior Files/Git view, visibility and exact held source; opening Browser does
+not release a terminal sidebar pin. Bookmarks starts open and remembers its own
+Close/toggle choice for this app session. Its visibility is independent of Files
+and Git being enabled. No space or Browser disabled means no bookmark actions.
+In mixed/split tabs the active Browser pane is the target; focusing the sidebar
+retains that exact pane instead of arbitrarily picking a neighbor. A cold collection
+read canceled by leaving its context retries automatically on return; an actual
+current read failure stays visible until Refresh instead of repeatedly retrying.
+
+### Finding and organizing bookmarks
+
+The Browser three-dots menu's **Other** section offers **Add bookmark** for the
+current supported page and **Remove bookmark** when that URL exists in any folder.
+Blank/unsupported pages are disabled; a stale page/menu cannot toggle a newer URL.
+Clicking a bookmark navigates the exact current Browser pane. New-tab and split
+choices create independent Browser pages using Herdr's normal native commands.
+
+The Bookmarks header has a **New folder** options action, Refresh and Close. The
+search strip matches title or URL case-insensitively across every folder, including
+folded ones; matching sections temporarily expand and clearing search restores
+folds. Unfiled bookmarks appear first. Folder headers show name, count and the
+standard disclosure chevron. Rows use the standard globe without favicon requests.
+Empty and no-match collections use Herdr's shared empty-state presentation.
+
+Right-click a bookmark for **Open in new tab · Open in split view · Rename · Move
+to folder · Delete**. Move lists existing folders, **Top level** and **New folder**;
+creating a folder while moving commits both together. Folder menus offer **Rename
+· Delete**. **Deleting a folder preserves all its bookmarks at top level**. Cancel,
+Escape and invalid blank names do not save changes; stale captured contexts
+refuse actions instead of retargeting another pane. The shared menus retain keyboard navigation/dismissal.
+
+Current-pane navigation uses a transient native mod command containing only a
+bookmark ID and exact live space/tab/pane/instance identity; the Browser resolves
+its URL privately from the collection. Commands expire, consume once and never
+replay. A delayed private read cannot override a newer toolbar action, page-link
+navigation, reload or same-document URL change, even if the URL changes back
+before the read finishes.
+Passive shared readiness and invalidation records contain only bounded native
+identity, expiry/revision and visibility facts, not URLs, page titles or transport
+capabilities. App 0.1.18 isolates mod sessionStorage; it is not used as a cross-mod
+navigation bus. Contextual focus/Close caches are qualified by the current Browser
+instance so old instance choices cannot authorize its replacement. No browser
+companion startup, frame protocol, publication cadence or headed launch is changed.
+
+## Bookmark data
+
+Bookmarks use one GUI-local `<appHome>/data/browser/bookmarks.json`, shared by all
+Browser tabs, not the mod's props-specific storage or your real browser profile.
+The versioned collection contains folders and title/URL entries; it is private
+runtime data, not a portable preference or deployment output. Updates, restarts
+and disabling Browser do not delete it. No browser-profile import occurs.
+
+Writes take an exclusive lock, check the last-read revision and atomically replace
+the file. A conflict, unsafe linked file, unknown schema or uncertain write keeps
+last-good content and requires a fresh read before an explicit retry; mutations
+never replay automatically. An unproven leftover lock is not deleted automatically.
+Limits are 4096 bookmarks, 256 one-level folders, 256-character names, 8192-character
+credential-free HTTP(S) URLs and a 1 MiB collection. The same OS account is trusted;
+this is not encryption or a sandbox against same-user programs.
+
 ## Open a tab
 
 With a space open, choose **Open Browser** in the command palette or the **+** menu. Each invocation opens a new central tab. Type an HTTP(S) URL, a bare domain, a search, or a localhost port such as `3000` into the address bar and press Enter. Back, Forward and Reload affect only that tab. Browsing is always on the GUI client: a remote space does not turn localhost into the remote machine, and no existing preview/Lavish route is changed.
@@ -47,6 +111,83 @@ changing it does not navigate or reload existing pages. Only text that is not al
 recognized as a URL, domain or localhost port becomes a search. URL/port detection
 and unsupported-address refusals are unchanged. The complete trimmed query is encoded
 for the chosen engine; missing or unrecognized saved engine values fall back to Google.
+
+## Browsing-data controls
+
+Under **Settings → Plugins → Browser → Settings**, beside Default search engine:
+
+- **Keep cookies and site data** defaults to **on**. It is an acknowledged,
+  computer-local policy, not portable browsing data or a per-remote-machine choice.
+  Changing it asks first and disconnects all Browser pages in this app home, including
+  other windows. Submit an address explicitly to reconnect; input is never replayed.
+- **Off** uses one new disposable profile for the current companion session. Tabs
+  share its data while that session runs, but final-tab shutdown removes it after
+  Chromium is proven stopped. The next session starts empty. Previously saved data
+  remains dormant: off does not open or modify it, and on uses it again.
+- **Clear browsing data** asks for confirmation, disconnects Browser pages, waits
+  for the exact companion/browser to stop, and removes Browser cookies, logins,
+  site storage, history and cache from its saved/disposable profiles. Cancel or Escape
+  changes nothing. It preserves the keep-data mode, search engine, display choices
+  and plugin enablement. Personal Edge/Chrome profiles and unrelated files are untouched.
+
+Neither policy Check nor an inactive clear starts a browser. Operations always run on
+this computer, even when Settings shows a remote machine. Only one privacy/start
+transaction can run at once; new page acquisition is refused during clear/change.
+A stale revision, unknown policy, redirected directory or uncertain owner refuses
+without deleting data or automatically retrying. Clear requires a valid owner token
+and both worker/browser PIDs when an ownership record exists: a dead worker plus
+missing browser PID is still uncertain, because startup may already have spawned
+Chromium before recording that PID. An interrupted control transaction
+is conservatively retained for inspection rather than forcibly adopting ownership.
+An old companion must first be closed through all Browser tabs and allowed up to
+45 seconds to stop. Clearing is ordinary deletion, not forensic secure erase.
+
+The local policy is `<appHome>/data/browser/profile-settings.json`; disposable profiles
+are `data/browser/sessions/<owned-session>/`. No cookies, URLs, history or browsing
+data enter plugin preferences, logs or exports. Proven-dead disposable remnants are
+cleaned conservatively; unknown files/ownership are preserved or refused.
+
+## Cookies, site data and ordinary session restore
+
+Browser already used **one shared persistent profile**, not an incognito or per-tab
+profile: `<appHome>/data/browser/profile`. Closing pages never deleted it. However,
+closing the final Browser tab stops Chromium; previously that normal browser restart
+lost **session cookies** (cookies without Expires/Max-Age), even though persistent
+cookies and localStorage survived. Browser now uses Chromium's normal session restore
+to retain unexpired session cookies too. It does not keep an idle browser process
+alive. One inert startup blank window preserves the restored session until acquisition;
+other restored page targets are closed before they are exposed as Browser pages.
+Crash-restored pages may briefly load inside Chromium before that cleanup.
+
+Disposable Edge 158.0.4370.45, loopback-only evidence (no personal app home or Google):
+
+| Transition | Persistent cookie | Session cookie | localStorage |
+| --- | --- | --- | --- |
+| New tab while another remains | retained before/after | retained before/after | retained before/after |
+| Final tab closed; exact browser/worker exit and restart | retained before/after | lost before, retained now | retained before/after |
+| App lifecycle shutdown/service restart | retained before/after | lost before, retained now | retained before/after |
+| All four Quality tiers and 75–150% page zoom | retained | retained | retained |
+| Off, next companion session | absent | absent | absent |
+| On again, without clear | saved data retained | saved data retained | saved data retained |
+| Confirmed clear, next explicit open | absent | absent | absent |
+
+The restart row tests the actual companion, not a new real desktop instance. The
+update/revision claim is a source audit: deployment permits only generated runtime,
+mod, layout/theme and scripts outputs, not `data/browser/`; Quality/zoom change
+capture/emulation and display preferences, not profile selection. No native desktop
+update/restart is implied by that audit. Updates preserve the existing profile path.
+
+Ordinary **128 MiB disk cache / 32 MiB media cache** budgets are requested from
+Chromium. These are not a hard whole-profile limit: site storage, offline data and
+implementation caches can grow. Cookie expiry, a site's own invalidation and forced
+crash data loss remain normal browser limits. No personal-browser cookies are imported.
+
+This does **not** guarantee verification disappears. No storage loss was reproduced
+for a new tab while another tab remains. Sites can still challenge based on cookie
+expiry, network/IP reputation, headless/automation detection or other site policy;
+retaining storage cannot fix those signals. Google's particular abuse-exemption cookie,
+its lifetime/session status and the cause of the person's challenge were not inspected
+or established. No challenge was solved and no Google request was automated.
 
 ## Open a refused page externally
 
@@ -163,10 +304,12 @@ No favicon fetching or native background tab.rename is installed.
 
 The three-dots button uses Spaces' shared menu trigger, surface, content-fit width,
 section-heading insets, rows, gaps and padding. Zoom, Quality and Other share that
-heading style; Other contains Show FPS then Open in system browser. Quality's
-muted DPI/cap detail follows its label, with a reserved check column at the right
-edge. An invisible shaped longest-detail reservation keeps the intrinsic width
-stable while Zoom/DPI/cap values change; there is no Browser-specific fixed width. Below it, left-aligned standard 24-unit icon buttons
+heading style; Other contains Show FPS, Add bookmark / Remove bookmark, then
+Open in system browser. Quality rows read only **Low, Medium, High, Max**, with
+the shared reserved check column at the right edge. There is no DPI/cap hint text
+or hidden hint-width reservation. Unavailable controls remain disabled; usable
+capped tiers and conservative DPI fallbacks retain their existing behavior.
+Menu width stays content-fit without a Browser-specific fixed width. Below it, left-aligned standard 24-unit icon buttons
 surround a fixed 44-unit percentage slot: no magnifier, circular fill or moving plus.
 They reuse `iconButton`, `insetActionChrome` and `subtleActionFill` from `src/ui/ui.js`.
 Zoom spans 50–200% in 25-point steps; Tab/Enter and Left/Right also operate it,
@@ -186,7 +329,7 @@ Windows matches the captured GUI `window.bounds()` to an unambiguous `herdr-app`
 HWND using DWM visible bounds and GetDpiForWindow. The existing safety callback
 coalesces reads when that rectangle changes; another window's DPI cannot overwrite
 this tab. Ambiguous/refused queries retain the last known or startup scale and the
-menu says **DPI unverified**. Other platforms retain the conservative startup 2x.
+Quality menu adds no hint text. Other platforms retain the conservative startup 2x.
 Native mixed-DPI moves and physical 125/150% monitors were unavailable on the test
 machine and remain unverified, not silently equated with emulation.
 
@@ -205,8 +348,9 @@ latest desired mode. Static pages have no repeating refinement loop. The larger
 rendering surface is a real GPU cost even before an idle refinement is published.
 
 Capture axes are capped at 4096 and base64 at 8 MiB (decoded raster at most
-4096×4096, 64 MiB RGBA); existing file/layer bounds remain. The Max menu reports
-its effective cap, e.g. **1.60x cap** for a 2560-pixel-wide physical pane.
+4096×4096, 64 MiB RGBA); existing file/layer bounds remain. Those limits can
+reduce Max's effective refinement, for example to 1.60x for a 2560-pixel physical
+pane; the Quality row intentionally contains no cap text. Enforcement is unchanged.
 At full 2x, native fine-line coverage improved in the owned fixture; this is not
 a promise that supersampling makes hinted small text sharper. High matched the
 ordinary headed browser's black/colored text exactly in aligned lossless crops.

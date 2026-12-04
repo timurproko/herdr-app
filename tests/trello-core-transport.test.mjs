@@ -27,11 +27,13 @@ try{
   const child=new EventEmitter();child.stdin=new PassThrough();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
   let bytes='';child.stdin.on('data',b=>bytes+=b);child.stdin.on('end',()=>{
    const request=JSON.parse(bytes);requests.push(request);
+   assert.equal(request.remaining,request.kind==='install'?180000:55000);assert.equal(args[args.indexOf('--timeout')+1],request.kind==='install'?'310':'55','Core hard timeout reserves install cleanup without extending credentials');
    if(mode==='lost'&&request.kind!=='probe'){queueMicrotask(()=>child.emit('close',1));return;}
    let result={version:1,ok:true,data:{runtime:'ready',destination:mode==='wrong'?{...binding,id:'wrong-core'}:binding,proof}};
    if(mode==='identity')result={version:1,ok:false,error:{code:'MACHINE_IDENTITY',message:token}};
    if(mode==='echo'&&request.kind!=='probe')result.data.account={name:token};
    if(mode==='remote-unsupported'||mode==='action-unsupported'&&request.kind!=='probe')result={version:1,ok:false,error:{code:'CORE_STDIN_UNSUPPORTED'}};
+   if(request.kind==='install'&&mode.startsWith('conflict'))result={version:1,ok:false,error:{code:'RUNTIME_CONFLICT',reason:mode==='conflict-safe'?'launcher':token,outcome:mode==='conflict-unknown'?'unknown':'refused',message:token}};
    if(request.kind!=='probe')result.data={...result.data,configured:false,revision:'d'.repeat(64),boards:[],allowedBoards:0,localWrites:false};
    child.stdout.end(JSON.stringify({code:0,stdout:Buffer.from(JSON.stringify(result)).toString('base64'),timed_out:false,truncated:false}));queueMicrotask(()=>child.emit('close',0));
   });return child;
@@ -53,6 +55,11 @@ try{
  const unsupported=await run({action:'save',apiKey:key,token},{spawn:(program,...args)=>{if(program==='ssh'){ssh++;throw Error('injected SSH unavailable');}return spawn(program,...args);}});assert.equal(unsupported.error.code,'SSH_UNAVAILABLE');assert.equal(ssh,1);assert.equal(requests.at(-1).kind,'probe');
  mode='action-unsupported';ssh=0;
  const noReplay=await run({action:'save',apiKey:key,token},{spawn:(program,...args)=>{if(program==='ssh'){ssh++;throw Error('Must not fall back after owner dispatch');}return spawn(program,...args);}});assert.equal(noReplay.error.code,'CORE_STDIN_UNSUPPORTED');assert.equal(ssh,0);
+ for(const conflict of ['conflict-safe','conflict-hostile','conflict-unknown']){
+  mode=conflict;const r=await run({action:'runtime.install'});
+  assert.equal(r.ok,false);assert.equal(r.error.code,'RUNTIME_CONFLICT');assert.equal(r.error.reason,conflict==='conflict-safe'?'launcher':undefined);
+  assert.equal(r.error.outcome,conflict==='conflict-unknown'?'unknown':'refused');assert.ok(!JSON.stringify(r).includes(token));
+ }
  mode='normal';
  // A positively unsupported schema takes the strict SSH path, not an arbitrary fallback.
  const fallback=await run({action:'runtime.probe'},{coreCapability:()=>false,spawn(program){assert.equal(program,'ssh');throw Error('injected SSH unavailable');}});assert.equal(fallback.error.code,'SSH_UNAVAILABLE');

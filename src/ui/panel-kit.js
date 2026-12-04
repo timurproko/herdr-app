@@ -17,7 +17,8 @@ export function sidebarFooterRow(t, { id, label, open = false, width = null }) {
   return div().id(id).flex().w_full().h(U.control).pl(SIDEBAR_FOOTER.left).pr(SIDEBAR_FOOTER.right)
     .when(Number.isFinite(width) && width > 0, el => el.w(width))
     .gap(SIDEBAR_FOOTER.gap).items_center().rounded(U.radius).text_size(U.meta).text_color(t.muted)
-    .cursor_pointer().hover(el => el.bg(t.hover)).focus(el => el.bg(t.hover)).when(open, el => el.bg(t.hover))
+    // Focus survives menu dismissal; it must not masquerade as pointer hover.
+    .cursor_pointer().hover(el => el.bg(t.hover)).when(open, el => el.bg(t.hover))
     .role('button').accessibility_label(label);
 }
 

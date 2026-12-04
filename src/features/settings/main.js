@@ -1079,7 +1079,8 @@ export default class Settings extends View {
           return;
         }
         if (k === "escape") {
-          if (this.picking) this.picking = null;
+          if (this.pluginConfirm) this.pluginConfirm = null;
+          else if (this.picking) this.picking = null;
           else if (this.section === 'plugins' && pluginTextOpen(this)) this.closePluginPage(cx);
           else if (this.section === 'look' && this.lookPage) this.lookPage = null;
           else if (this.section === 'plugins' && this.pluginTarget) this.backToPlugins(cx);

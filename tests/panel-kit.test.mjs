@@ -27,6 +27,17 @@ for(const zoom of [1,1.3]) {
   assert.equal(surface.attrs.px[0]*zoom,8*zoom);assert.equal(sidebarFooterSurface('panel',{panel:true}).attrs.px[0],SIDEBAR_FOOTER.inset-1,'Panel border is compensated exactly once');
   assert.equal(row.attrs.pl[0],6);assert.equal(row.attrs.pr[0],7);assert.equal(row.attrs.gap[0],6);
   assert.equal(row.attrs.bg,undefined);assert.equal(row.attrs.hover[0](element()).attrs.bg[0],t.hover);
+  assert.equal(row.attrs.focus,undefined,'Retained keyboard focus must never latch a hover fill');
+  const paint=(open,hovered,focused)=>{
+    const trigger=sidebarFooterRow(t,{id:'footer',label:'Add this repo',open}),style=element();
+    if(trigger.attrs.bg)style.bg(...trigger.attrs.bg);
+    if(hovered)trigger.attrs.hover[0](style);
+    if(focused)trigger.attrs.focus?.[0](style);
+    return style.attrs.bg?.[0]??null;
+  };
+  assert.equal(paint(false,true,true),t.hover,'A focused row still highlights during pointer hover');
+  assert.equal(paint(true,false,false),t.hover,'An open menu keeps its anchor filled');
+  for(const route of ['second click','Escape','outside click','choosing'])assert.equal(paint(false,false,true),null,`${route}: closed + pointer away clears even when trigger focus remains`);
 }
 const oldControl=ui.U.control,oldRadius=ui.U.radius;ui.U.control=34;ui.U.radius=9;
 const mutated=sidebarFooterRow(t,{id:'mutated',label:'Shared geometry'});assert.equal(mutated.attrs.h[0],34);assert.equal(mutated.attrs.rounded[0],9);

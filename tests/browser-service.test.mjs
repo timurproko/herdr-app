@@ -25,6 +25,9 @@ const call=(socket,op,args={})=>new Promise(resolve=>{const id=++seq;const recei
 let port;
 try {
  assert.ok(browserArgs('/private').includes('--remote-debugging-pipe'));
+ assert.ok(browserArgs('/private').includes('--restore-last-session'),'Normal session restore retains session cookies');
+ assert.ok(browserArgs('/private').includes('--disk-cache-size=134217728'));
+ assert.ok(browserArgs('/private').includes('--media-cache-size=33554432'));
  assert.ok(!browserArgs('/private').some(x=>x.includes('remote-allow-origins')||x.includes('remote-debugging-port')));
  for(const value of ['file:///private','javascript:alert(1)','data:text/html,test','https://user:pass@example.com'])assert.throws(()=>pageURL(value));
  assert.equal(pageURL('https://example.com'),'https://example.com/');
@@ -79,7 +82,7 @@ try {
  const startup=path.join(root,'startup');await fs.mkdir(startup);
  let releaseFake,launched;const launchReady=new Promise(r=>launched=r);
  const launch=(_node,args)=>{const child=new EventEmitter();child.unref=()=>{};
-   releaseFake=()=>fs.writeFile(path.join(startup,'data/browser/service.json'),JSON.stringify({protocol:BROWSER_PROTOCOL,owner:args[3],pid:process.pid,port:1234,capability:'a'.repeat(64)}));launched();return child;};
+   releaseFake=()=>fs.writeFile(path.join(startup,'data/browser/service.json'),JSON.stringify({protocol:BROWSER_PROTOCOL,profileVersion:1,owner:args[3],pid:process.pid,port:1234,capability:'a'.repeat(64)}));launched();return child;};
  const begun=start(startup,'fake',{launch});await launchReady;
  await assert.rejects(start(startup,'fake',{launch}),/starting|owned|EEXIST/);await releaseFake();
  const ready=await begun;assert.equal(ready.port,1234);assert.deepEqual(await start(startup,'fake',{launch:()=>{throw Error('must not launch twice');}}),ready);

@@ -1014,6 +1014,34 @@ section header. The main header's repository label and repository-page popup
 (including keyboard actions) are removed; diagnostics remain on existing native
 activity/count feedback and PR row menus are unchanged.
 
+## Contextual sidebar contributions
+
+`sidebarPanels({enabled:true,scope:'default'})` retains ordinary Files/Git lists;
+`scope:'contextual'` selects contextual descriptors and `scope:'all'` inventories
+all registered stack children. A plugin may declare
+`sidebar.context: {priority, matches({space,tab,pane})}`. The synchronous predicate
+uses only captured native identity and already-verified cached facts, never IO.
+`contextualSidebarPanel(context)` selects the unique highest-priority enabled
+match; exceptions/ties refuse contextual selection. Browser's priority-0
+`custom-browser` match supplies Bookmarks. A future verified integration may
+supply a higher-priority panel for that same mod, but presentation grants no
+Conversation/data-read authority and unknown ownership must not match.
+
+`shared/panel-state.js` remains the only layout projection owner, called by
+mounted Tabs. It resolves the exact focused native pane, or a remembered exact
+pane in that active tab when sidebar chrome has focus (sole panes are unambiguous).
+App 0.1.18 isolates sessionStorage between mod contexts. The new focus and
+contextual-visibility caches therefore share only bounded passive native metadata,
+qualified by the provider's optional `context.session(context)` discriminator.
+Browser supplies its current live view instance; old instance records cannot
+restore visibility or focus for a replacement. No URL, capability or captured
+source is stored in these new caches. Writes occur in the existing yielded
+reconciliation turn or explicit control handlers, never render. Bookmarks starts open and can close independently. Projection preserves
+the durable ordinary choice and session source hold, restoring both on terminal
+entry. Contextual panels never enter ordinary default/pin records or the Files/Git
+switcher. Browser-only availability, mixed panes and no-space suspension use the
+same guarded native acknowledgement path, not a second feature layout writer.
+
 ## Right-sidebar context pin
 
 `shared/panel-state.js` owns one sidebar hold for the running app session.

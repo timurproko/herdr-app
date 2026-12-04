@@ -9,7 +9,7 @@ import {build,project} from '../../tools/build.mjs';
 import {deploy} from '../../tools/deploy.mjs';
 assert.ok(process.platform==='win32'&&process.argv.includes('--run'));
 const arg=(k,d)=>process.argv.includes(k)?process.argv[process.argv.indexOf(k)+1]:d;
-const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),baseline=arg('--baseline',null);
+const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),baseline=arg('--baseline',null),hoverRelease=process.argv.includes('--hover-release');
 assert.ok(path.relative(project,output).startsWith('..'));assert.ok([1,1.3].includes(zoom));
 const appBin=path.resolve(process.env.HERDR_APP_BIN),core=path.join(process.env.LOCALAPPDATA,'Programs/herdr-core/herdr-core.exe');
 const sha=x=>createHash('sha256').update(x).digest('hex'),archive=path.resolve(appBin,'../../app.tar.gz');
@@ -47,8 +47,10 @@ for(const mod of ['custom-changes','custom-usage']){
 let usage=fs.readFileSync(path.join(home,'mods/custom-usage/production.js'),'utf8');
 usage=usage.replaceAll(".id('usage-summary-open')",".id('usage-summary-open').on_size_change(size=>proofSet('fixture.row.usage-summary-open',size)).on_mouse_move(e=>proofSet('fixture.bounds.usage-summary-open',e.bounds))");
 usage=usage.replace('.on_size_change((size,cx)=>{const width=size.width/zoom;if(Number.isFinite(width)&&Math.abs(width-(this.summaryWidth',".on_size_change((size,cx)=>{proofSet('fixture.row.usage-summary-open',size);const width=size.width/zoom;if(Number.isFinite(width)&&Math.abs(width-(this.summaryWidth");
+if(hoverRelease)usage=usage.replace("sidebarFooterRow(t,{id:'usage-summary-open',label})","sidebarFooterRow(t,{id:'usage-summary-open',label}).track_focus(this.footerProofFocus).tab_index(0)")
+  .replaceAll(".on_mouse_down('left',(_e,cx)=>cx.stop_propagation())",".on_mouse_down('left',(_e,cx)=>{cx.stop_propagation();this.footerProofFocus.focus();})");
 put('mods/custom-usage/production.js',`import {setShared as proofSet} from './host.js';\n`+usage);
-put('mods/custom-usage/main.js',`import Production from './production.js';import {div} from 'gpui-kit';import {theme} from './host.js';export default class Fixture extends Production{init(){}close(){}render(){const t=theme();return div().size_full().flex().flex_col().bg(t.surface).text_color(t.foreground).child(div().p(14).child('Spaces')).child(div().p(14).child('This computer')).child(div().flex_1()).child(div().h(36).flex_none().child(this.summary(t)));}}`);
+put('mods/custom-usage/main.js',`import Production from './production.js';import {div} from 'gpui-kit';import {theme} from './host.js';export default class Fixture extends Production{init(p,cx){this.footerProofFocus=cx.focus_handle();}close(){}render(){const t=theme();return div().size_full().flex().flex_col().bg(t.surface).text_color(t.foreground).child(div().p(14).child('Spaces')).child(div().p(14).child('This computer')).child(div().flex_1()).child(div().h(36).flex_none().child(this.summary(t)));}}`);
 fs.renameSync(path.join(home,'mods/custom-changes/host.js'),path.join(home,'mods/custom-changes/native-host.js'));
 put('mods/custom-changes/fixture.js',`import {setShared,openOverlay as nativeOpen} from './native-host.js';export const state={mode:'ordinary',revision:0};export const context={kind:'tasks',scope:'fixture-home',parent:'coordinator',stale:false,links:[]};export const spaces=()=>[{id:state.mode,machine:null,active:true,tabs:[{id:'tab',active:true}]}];export const panes=()=>[{pane:'pane',tab:'tab',terminal:'owner',cwd:'/fixture',app:'shell'}];export const terminals=()=>[{address:'owner',state:'live',labels:{}}];export const focused=()=>({space:state.mode,tab:'tab',terminal:'owner',pane:'pane',cwd:'/fixture'});export const openOverlay=spec=>{setShared('fixture.opened',spec);return nativeOpen(spec);};`);
 put('mods/custom-changes/host.js',`export * from './native-host.js';export {spaces,panes,terminals,focused,openOverlay} from './fixture.js';export const agents=()=>[];export const machines=()=>[];export const exec=()=>{throw Error('No live IO');};export const run=exec;export const props=()=>({});export const layout=()=>({id:'panel',children:[{id:'panel-body',active:'changes'}]});`);
@@ -70,13 +72,18 @@ using System;using System.Runtime.InteropServices;public class Pointer{[DllImpor
 fs.writeFileSync(control,JSON.stringify({mode:'ordinary',revision:1}));const logfile=path.join(root,'app.log'),fd=fs.openSync(logfile,'w'),child=spawn(appBin,[],{env,stdio:['ignore',fd,fd]});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000});
 const snapshot=()=>{try{return JSON.parse(fs.readFileSync(path.join(home,'shared.json')));}catch{return {};}};
-const receipt={zoom,baseline,home,pid:child.pid,executableSha256:sha(fs.readFileSync(appBin)),sourceHashes,frames:[],inputs:[],synthetic:true,interaction:'Actual OS pointer hover plus targeted Win32 click/Tab/Enter/Space messages; no live IO'};
+const receipt={zoom,baseline,hoverRelease,home,pid:child.pid,executableSha256:sha(fs.readFileSync(appBin)),sourceHashes,frames:[],inputs:[],synthetic:true,interaction:'Actual OS pointer hover plus targeted Win32 click/Tab/Enter/Space messages; no live IO'};
 let original,viewport,revision=1;
 const point=async(x,y,action='hover',key=0)=>{const r=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',pointer,'-AppPid',String(child.pid),'-X',String(x),'-Y',String(y),'-Action',action,'-Key',String(key)],{encoding:'utf8',timeout:10000}));original??=r;receipt.inputs.push({x,y,action,key,...r});await sleep(250);return r;};
 const wait=async(fn,label)=>{for(let n=0;n<150;n++){await sleep(100);assert.equal(child.exitCode,null);if(fn())return;}throw Error('Timed out '+label+' '+JSON.stringify(snapshot()['fixture.state']));};
 const capture=name=>{app(['shot',path.join(root,name+'.png')]);receipt.frames.push({name,state:snapshot()['fixture.state'],footer:snapshot()['fixture.footer'],rows:Object.fromEntries(Object.entries(snapshot()).filter(([k])=>k.startsWith('fixture.row.'))),bounds:Object.fromEntries(Object.entries(snapshot()).filter(([k])=>k.startsWith('fixture.bounds.'))),settings:snapshot()['fixture.settings']});};
 const mode=async value=>{fs.writeFileSync(control,JSON.stringify({mode:value,revision:++revision}));await wait(()=>snapshot()['fixture.state']?.revision===revision,'mode '+value);};
 const close=async()=>{for(let n=0;n<4;n++){try{app(['do','overlay.close']);}catch{}await sleep(350);if(!JSON.parse(app(['status'])).overlays.includes('custom-settings'))return;}throw Error('Settings did not close');};
+const pixel=(name,box)=>{
+ const script=path.join(root,'pixel.ps1');
+ if(!fs.existsSync(script))fs.writeFileSync(script,`param([string]$File,[int]$X,[int]$Y)\nAdd-Type -AssemblyName System.Drawing\n$i=[Drawing.Bitmap]::FromFile($File);try{$p=$i.GetPixel($X,$Y);@($p.R,$p.G,$p.B)|ConvertTo-Json -Compress}finally{$i.Dispose()}`);
+ return JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',script,'-File',path.join(root,name+'.png'),'-X',String(Math.round((box.x+box.width-24*zoom)*viewport.scale)),'-Y',String(Math.round((box.y+box.height/2)*viewport.scale))],{encoding:'utf8',timeout:10000}));
+};
 try{
  await wait(()=>snapshot()['fixture.state']?.revision===1,'startup');await point(1280,820,'resize');viewport=await point(400,200);receipt.viewport=viewport;
  for(const value of ['ordinary','coordinator']){
@@ -84,6 +91,30 @@ try{
   const x=viewport.width-120*zoom,y=viewport.height-18*zoom;
   await point(100*zoom,y);capture(value+'-usage-hover');await point(x,y);capture(value+'-hover');
   assert.ok(snapshot()['fixture.footerBounds'],'Pointer reached the footer');
+  if(hoverRelease){
+   const bounds=snapshot()[`fixture.bounds.${value==='coordinator'?'git-enrollment':'git-live-ci-title'}`],idle=pixel(value+'-idle',bounds),hover=pixel(value+'-hover',bounds);
+   receipt.hoverCases??=[];
+   if(value==='ordinary'){
+    const usageBounds=snapshot()['fixture.bounds.usage-summary-open'];
+    await point(100*zoom,y,'click');await sleep(300);capture('usage-clicked');await close();await point(viewport.width*.5,200);capture('usage-closed-away');
+    const rgb=pixel('usage-closed-away',usageBounds),rest=pixel(value+'-idle',usageBounds);receipt.hoverCases.push({row:'usage',route:'click/close/pointer-away',idle:rest,closed:rgb});
+    if(!baseline)assert.deepEqual(rgb,rest,'Usage focus must not persist as background after click/close/leave');
+    continue;
+   }
+   for(const route of ['toggle','escape','outside','choose']){
+    await point(x,y,'click');await wait(()=>snapshot()['fixture.state']?.open,'hover-release open '+route);await point(viewport.width*.5,200);capture('coordinator-'+route+'-open-away');
+    assert.deepEqual(pixel('coordinator-'+route+'-open-away',bounds),hover,'Open anchor stays highlighted while pointer is away');
+    if(route==='toggle')await point(x,y,'click');
+    else if(route==='escape')await point(viewport.width*.5,200,'key',27);
+    else if(route==='outside')await point(viewport.width*.5,200,'click');
+    else{await point(viewport.width-350*zoom,viewport.height-82*zoom,'click');await wait(()=>JSON.parse(app(['status'])).overlays.includes('custom-settings'),'choose opens Settings');await close();}
+    await wait(()=>!snapshot()['fixture.state']?.open,'hover-release closed '+route);await point(viewport.width*.5,200);capture('coordinator-'+route+'-closed-away');
+    const rgb=pixel('coordinator-'+route+'-closed-away',bounds),state=snapshot()['fixture.state'];receipt.hoverCases.push({row:'coordinator',route,idle,hover,closed:rgb,triggerFocused:state.triggerFocused});
+    if(!baseline)assert.deepEqual(rgb,idle,'Closed anchor immediately clears after '+route+' despite retained focus');
+    else if(route==='toggle')assert.notDeepEqual(rgb,idle,'Reproduce focus-only hover after toggle close and pointer leave');
+   }
+   continue;
+  }
   await point(x,y,'click');await sleep(400);capture(value+'-clicked');
   if(baseline){if(value==='coordinator'){const state=snapshot()['fixture.state'];assert.notEqual(state.frameKey,state.liveKey,'Reproduce pre-fix coordinator identity mismatch');assert.equal(state.open,false,'Old coordinator rejects its own opener');}await close();continue;}
   if(value==='coordinator'){
