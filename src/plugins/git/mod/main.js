@@ -2057,7 +2057,15 @@ export default class Changes extends View {
   }
 
   liveCIInfo(t,kind='setup',capturedRepository=null) {
-    const text=kind==='repository'?'Add this repo in':'Set up Git in';
+    if(kind==='repository') {
+      const repository=capturedRepository ?? this.repo?.name ?? null,id=capturedRepository ? `git-live-ci-${capturedRepository}` : 'git-live-ci';
+      return panelKit.sidebarFooterSurface(`${id}-footer`,{panel:true}).border_t(1).border_color(t.border)
+        .child(panelKit.sidebarFooterRow(t,{id:`${id}-title`,label:'Add this repo'})
+          .on_click((_event,cx)=>{cx.stop_propagation();if(sidebarPanelEnabled('changes'))openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository});})
+          .child(svg('mods/custom-workspace-chrome/plus.svg').id(`${id}-icon`).size(U.smallIcon).flex_none())
+          .child(div().min_w(0).whitespace_nowrap().child('Add this repo')));
+    }
+    const text='Set up Git in';
     const repository=kind==='repository' ? capturedRepository ?? this.repo?.name ?? null : null;
     const id=capturedRepository ? `git-live-ci-${capturedRepository}` : 'git-live-ci';
     return noticeFooter(t,`${id}-footer`,[noticeCard(t,id,

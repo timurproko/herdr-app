@@ -2,10 +2,10 @@
 
 ## 1. Shared quiet sidebar add-row appearance
 
-- [ ] 1.1 Extract Usage's existing expanded footer-row chrome and geometry into the shared panel kit, then migrate Usage without changing its quota layout, tooltip or compact branch; panel-kit, sidebar-footer and packaged scripts/usage-summary.test.mjs cover unchanged behavior.
-- [ ] 1.2 Render ordinary and coordinator Git enrollment as the shared unfilled footer row with the Spaces plus SVG and Add this repo text; keep the coordinator choice chevron only, and assert geometry/hover parity at 100%/130% plus shared-token mutation coverage.
-- [ ] 1.3 Preserve setup/read cards and non-shrinking bottom placement, record Files/absent Bookmarks inventory in the relevant documentation, and pass Git notice-footer/right-edge/render-budget and plugin-ui-contract CI-plan entries.
-- [ ] 1.4 Document the shared footer primitive in docs/PLUGIN-UI.md and replace README's enrollment-card appearance wording; check that no caller-specific duplicated footer metrics remain.
+- [x] 1.1 Extract Usage's existing expanded footer-row chrome and geometry into the shared panel kit, then migrate Usage without changing its quota layout, tooltip or compact branch; panel-kit, sidebar-footer and packaged scripts/usage-summary.test.mjs cover unchanged behavior.
+- [x] 1.2 Render ordinary and coordinator Git enrollment as the shared unfilled footer row with the Spaces plus SVG and Add this repo text; keep the coordinator choice chevron only, and assert geometry/hover parity at 100%/130% plus shared-token mutation coverage.
+- [x] 1.3 Preserve setup/read cards and non-shrinking bottom placement, record Files/absent Bookmarks inventory in the relevant documentation, and pass Git notice-footer/right-edge/render-budget and plugin-ui-contract CI-plan entries.
+- [x] 1.4 Document the shared footer primitive in docs/PLUGIN-UI.md and replace README's enrollment-card appearance wording; check that no caller-specific duplicated footer metrics remain.
 
 ## 2. Working full-row enrollment navigation
 

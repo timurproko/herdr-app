@@ -6,6 +6,19 @@ import { h_flex, v_flex } from 'gpui-base';
 import { U, WORKING_STATUS, spinner, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
 export { tag } from './ui.js';
 
+// Usage and sidebar add actions share the same quiet row, not card styling.
+export const SIDEBAR_FOOTER = Object.freeze({ inset: 8, left: 6, right: 7, gap: 6 });
+export function sidebarFooterSurface(id, { panel = false } = {}) {
+  return div().id(id).w_full().flex().items_center().px(SIDEBAR_FOOTER.inset - (panel ? 1 : 0))
+    .when(panel, el => el.flex_none().py(4));
+}
+export function sidebarFooterRow(t, { id, label, open = false }) {
+  return div().id(id).flex().w_full().h(U.control).pl(SIDEBAR_FOOTER.left).pr(SIDEBAR_FOOTER.right)
+    .gap(SIDEBAR_FOOTER.gap).items_center().rounded(U.radius).text_size(U.meta).text_color(t.muted)
+    .cursor_pointer().hover(el => el.bg(t.hover)).when(open, el => el.bg(t.hover))
+    .role('button').accessibility_label(label);
+}
+
 // A hover card's body: rows of cells laid out as left-aligned columns, so separators
 // line up. Odd columns (separators, trailing notes) are dimmed.
 export function hintTable(t, rows) {

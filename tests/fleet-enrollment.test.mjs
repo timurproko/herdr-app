@@ -38,7 +38,7 @@ const popup=()=>{const node=find(tree,'git-enrollment-popup');if(node)assert.equ
 const open=()=>{render();assert.ok(popup(),JSON.stringify({setup:panel.notices.setup,active:panel.notices.active,members:[...panel.notices.members],context,selected,raw,account,notice:panel.enrollmentPresentation()}));popup().attrs.on_open_change[0](true,cx);render();assert.ok(panel.enrollmentPicker.opening);};
 const key=value=>{find(tree,'git-enrollment-choice-0');popup().attrs.content[0].kids[0].attrs.on_key_down[0]({key:value},cx);render();};
 change({'owner/a':true,'owner/b':false,'owner/c':true});await drain();render();
-assert.ok(find(tree,'git-enrollment-icon'));assert.match(text(find(tree,'git-enrollment-info')),/Add this repo in Settings/);
+assert.match(find(tree,'git-enrollment-icon').attrs.asset[0],/custom-workspace-chrome\/plus.svg$/);assert.match(text(find(tree,'git-enrollment')),/Add this repo/);assert.equal(find(tree,'git-enrollment-info'),undefined,'No raised info card');
 const before=reads.length;open();assert.equal(reads.length,before,'Opening uses cached membership only');
 assert.equal(find(tree,'git-enrollment-choice-1'),undefined,'One repo still uses a menu');
 find(tree,'git-enrollment-choice-0').attrs.on_click[0]({},cx);assert.equal(panel.enrollmentPicker.opening,null);

@@ -1,7 +1,7 @@
 // Coordinator-only navigation. Notice checks and enrollment remain elsewhere.
-import { div } from 'gpui-kit';
-import { noticeCard, noticeFooter } from './notice-footer.js';
-import { U } from './ui.js';
+import { div, svg } from 'gpui-kit';
+import { sidebarFooterSurface, sidebarFooterRow } from './panel-kit.js';
+import { U, pillChevron } from './ui.js';
 import { choiceDropdown } from './choice-menu.js';
 
 export class EnrollmentPicker {
@@ -18,11 +18,11 @@ export class EnrollmentPicker {
     if(this.opening && !this.valid(this.opening))this.stop();
     if(!presentation?.choices.length)return null;
     const opening=this.opening,rows=opening?.choices??presentation.choices;
-    return noticeFooter(t,'git-enrollment-footer',[noticeCard(t,'git-enrollment',
-      div().flex_1().min_w(0).text_size(U.meta).font_normal()
-          .child(choiceDropdown(t,{id:'git-enrollment',label:'Add this repo in Settings',open:Boolean(opening),focus:this.focus,compact:true,
-            content:[div().min_w(0).flex().whitespace_nowrap().items_center().gap_x(3).text_color(t.dim)
-              .child(div().child('Add this repo in')).child(div().text_color(t.accent).underline().child('Settings'))],
+    const trigger=sidebarFooterRow(t,{id:'git-enrollment',label:'Add this repo',open:Boolean(opening)})
+      .child(svg('mods/custom-workspace-chrome/plus.svg').id('git-enrollment-icon').size(U.smallIcon).flex_none())
+      .child(div().min_w(0).whitespace_nowrap().child('Add this repo')).child(pillChevron(Boolean(opening),12));
+    return sidebarFooterSurface('git-enrollment-footer',{panel:true}).border_t(1).border_color(t.border)
+          .child(choiceDropdown(t,{id:'git-enrollment',label:'Add this repo',open:Boolean(opening),focus:this.focus,trigger,
             onOpen:(open,cx)=>{
               if(!open){if(this.opening===opening)this.stop();}
               else if(!this.opening && this.valid(presentation)){
@@ -42,6 +42,6 @@ export class EnrollmentPicker {
             rows:rows.map((repository,index)=>({id:`git-enrollment-choice-${index}`,label:this.displayName(repository),accessibility:`Open Git settings for ${this.displayName(repository)}`,
               onHover:(over,cx)=>{if(over&&this.opening===opening&&this.valid(opening)){this.index=index;this.keyboard=false;cx.notify();}},
               onClick:(_e,cx)=>this.choose(opening,repository,cx)})),
-          }))).accessibility_label('Add this repo in Settings')]);
+          })).accessibility_label('Add this repo');
   }
 }

@@ -39,8 +39,10 @@ const snapshot={key:'scope',choices:['owner/repo','owner/second']},picker=new En
 let footer=render(()=>picker.render(t,snapshot));find(footer,'git-enrollment-popup').attrs.on_open_change[0](true,cx);footer=render(()=>picker.render(t,snapshot));
 const enrollment=find(footer,'git-enrollment-popup'),enrollmentTrigger=enrollment.attrs.trigger[0],enrollmentMenu=enrollment.attrs.content[0].kids[0];
 for(const key of ['anchor','overlay_closable'])assert.deepEqual(enrollment.attrs[key],actual.attrs[key]);
-for(const key of ['gap','text_color','px','ml','rounded'])assert.deepEqual(enrollmentTrigger.attrs[key],trigger.attrs[key]);
-assert.equal(trigger.attrs.h[0],28,'Account pill height remains unchanged');assert.equal(enrollmentTrigger.attrs.h[0],20,'Enrollment uses the ordinary notice line height');
+for(const key of ['gap','text_color','rounded'])assert.deepEqual(enrollmentTrigger.attrs[key],trigger.attrs[key]);
+assert.equal(enrollmentTrigger.attrs.px,undefined,'Footer uses its own shared balanced content insets, not hanging account padding');
+assert.equal(enrollmentTrigger.attrs.ml,undefined,'The whole footer row is the trigger');
+assert.equal(trigger.attrs.h[0],28,'Account pill height remains unchanged');assert.equal(enrollmentTrigger.attrs.h[0],28,'Enrollment shares Usage footer height');
 assert.deepEqual(enrollmentTrigger.kids.at(-1).attrs,trigger.kids.at(-1).attrs,'Both actual callers emit the identical chevron');assert.equal(enrollmentTrigger.mouse.left,undefined);
 for(const key of ['min_w','max_w','max_h','p','pt','pb','rounded','ml','bg','border_color','shadow_md','overflow_y_scroll'])assert.deepEqual(enrollmentMenu.attrs[key],menu.attrs[key]);
 for(let i=0;i<2;i++){
@@ -58,23 +60,27 @@ const {Main}=await loadMod({mod:'custom-changes',host:{...host,props(){},setting
  'main.js':'src/plugins/git/mod/main.js','enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js','pulls.js':'src/plugins/git/mod/pulls.js','label-colors.js':'src/plugins/git/mod/label-colors.js',
  'location.js':{location:()=>({})},'plugins.js':{sidebarPanelEnabled:()=>true},'agent-links.js':{AgentLinks:class{}},'aggregate.js':{AggregatePulls:class{}},'coordinator-pages.js':{CoordinatorPages:class {constructor(){throw Error('All scope is covered by the coordinator-scope fixture');}}},'webhooks.js':{GitWebhooks:class{}},'notices.js':{GitNotices:class{}},
  'pin-swap.js':{PinSwap:class{},PIN_SWAP_MS:320},'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},'panel-state.js':{changePanel(){}},'settings-dialog.js':{openSettings(){}},'space-color-state.js':{currentSpaceColor:()=>null},
- 'panel-kit.js':{headerTool:element,contextMenu:element,panelMessage:element}},entry:'export {default as Main} from "./main.js";'});
+ 'panel-kit.js':'src/ui/panel-kit.js'},entry:'export {default as Main} from "./main.js";'});
 const ordinary=render(()=>new Main().liveCIInfo(t,'repository','owner/repo'));
-const ordinaryCard=find(ordinary,'git-live-ci-owner/repo-info'),coordinatorCard=find(footer,'git-enrollment-info');
-for(const key of ['px','py','gap','rounded','bg','w_full'])assert.deepEqual(coordinatorCard.attrs[key],ordinaryCard.attrs[key],`Card ${key}`);
+const ordinaryCard=find(ordinary,'git-live-ci-owner/repo-title'),coordinatorCard=enrollmentTrigger;
+for(const key of ['pl','pr','gap','rounded','w_full','h'])assert.deepEqual(coordinatorCard.attrs[key],ordinaryCard.attrs[key],`Shared row ${key}`);
+assert.equal(ordinaryCard.attrs.bg,undefined,'No permanent ordinary card');
+for(const row of [ordinaryCard,coordinatorCard])assert.equal(row.attrs.hover[0](element()).attrs.bg[0],t.hover,'Same Usage hover token');
+assert.match(find(ordinary,'git-live-ci-owner/repo-icon').attrs.asset[0],/custom-workspace-chrome\/plus.svg$/);
+assert.equal(ordinaryCard.kids.length,2,'Ordinary has only plus and label, no inert chevron or Settings link');
+assert.equal(find(footer,'git-enrollment-info'),undefined,'No permanent coordinator card');
 assert.deepEqual(find(footer,'git-enrollment-icon').attrs.size,find(ordinary,'git-live-ci-owner/repo-icon').attrs.size);
 const ordinaryTitle=find(ordinary,'git-live-ci-owner/repo-title');
-const coordinatorTitle=enrollmentTrigger.kids[0];
-assert.equal(coordinatorTitle.attrs.flex_wrap,undefined,'The compact message stays on one line');assert.ok(coordinatorTitle.attrs.whitespace_nowrap);
+const coordinatorTitle=enrollmentTrigger;
+assert.equal(coordinatorTitle.attrs.flex_wrap,undefined,'The compact message stays on one line');assert.ok(coordinatorTitle.kids[1].attrs.whitespace_nowrap);
 for(const zoom of [0.75,1,1.25,1.5,2]){
  const a=inlineGeometry(ordinary,zoom),b=inlineGeometry(footer,zoom),iconA=a.get(find(ordinary,'git-live-ci-owner/repo-icon')),iconB=b.get(find(footer,'git-enrollment-icon'));
- assert.equal(a.get(ordinaryCard).height,32*zoom,'Ordinary card retains its compact height');assert.equal(b.get(coordinatorCard).height,a.get(ordinaryCard).height,'Coordinator card matches ordinary height');
+ assert.equal(a.get(ordinaryCard).height,28*zoom,'Ordinary row matches Usage control height');assert.equal(b.get(coordinatorCard).height,a.get(ordinaryCard).height,'Coordinator card matches ordinary height');
  assert.equal(b.get(footer).height,a.get(ordinary).height,'No outer wrapper adds height');assert.equal(iconB.height,iconA.height);
- const lineA=a.get(ordinaryTitle.kids[0]),lineB=b.get(coordinatorTitle.kids[0]);
+ const lineA=a.get(ordinaryTitle.kids[1]),lineB=b.get(coordinatorTitle.kids[1]);
  assert.equal(iconB.cy,iconA.cy);assert.equal(lineB.cy,lineA.cy,'Text vertical centre matches ordinary');
- for(const node of [coordinatorTitle.kids[0],coordinatorTitle.kids[1],enrollmentTrigger.kids.at(-1)])assert.equal(b.get(node).cy,iconB.cy,'Icon, text, Settings and chevron share one centre');
+ for(const node of [coordinatorTitle.kids[1],enrollmentTrigger.kids.at(-1)])assert.equal(b.get(node).cy,iconB.cy,'Plus, text and chevron share one centre');
  assert.equal(lineB.x-iconB.x-iconB.width,lineA.x-iconA.x-iconA.width,'Icon-to-message gap matches ordinary');
- assert.equal(b.get(coordinatorTitle.kids[1]).x-(lineB.x+lineB.width),a.get(ordinaryTitle.kids[1]).x-(lineA.x+lineA.width),'Settings gap matches ordinary');
- const label=b.get(coordinatorTitle),chevron=b.get(enrollmentTrigger.kids.at(-1));assert.equal(chevron.x-label.x-label.width,6*zoom,'Only the trailing chevron is added');
+ const chevron=b.get(enrollmentTrigger.kids.at(-1));assert.equal(chevron.x-lineB.x-lineB.width,6*zoom,'Only the functional trailing chevron is added');
 }
 console.log('PASS actual account/enrollment choice presentation, ordinary/coordinator card height and vertical centres at 75–200% zoom, unchanged account, upward native anchor and row states');

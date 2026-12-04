@@ -16,7 +16,8 @@ export const nodes=n=>n&&typeof n==='object'?[n,...[...(n.kids??[]),...(n.attrs?
 export const find=(n,id)=>nodes(n).find(e=>e.attrs.id?.[0]===id);
 export const words=n=>typeof n==='string'?[n]:(n?.kids??[]).flatMap(words);
 export const choiceModules={
-  'gpui-kit':{div:element,svg},'gpui-base':{Popover,Input:{}},
+  'gpui-kit':{div:element,svg},'gpui-base':{Popover,Input:{},h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col()},
+  'panel-kit.js':'src/ui/panel-kit.js',
   'ui.js':'src/ui/ui.js','choice-menu.js':'src/ui/choice-menu.js',
   'claude-account.js':'src/features/workspace-status/claude-account.js','claude-context.js':'src/shared/claude-context.js',
 };

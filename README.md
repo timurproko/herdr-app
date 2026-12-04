@@ -507,9 +507,12 @@ Git's empty and non-read informational body feedback uses the repository header'
 28px row and text anchor, not PR-title padding. Plain read notices (Retrying,
 sign-in, missing gh, access and interrupted reads) instead sit in a footer pinned
 to the panel's bottom, below its independently scrolling list. Short lists leave
-the notice at the bottom too; it never overlaps rows or scrolls away. Setup,
-add-repository and read notices share the same content-height info card and padding;
-a short message never reserves the footer's maximum height. Long notice text wraps.
+the notice at the bottom too; it never overlaps rows or scrolls away. Setup and read notices share the same content-height info card and padding;
+a short message never reserves the footer's maximum height. Add-repository enrollment
+instead uses Usage's shared quiet footer row: the Spaces plus glyph and **Add this repo**,
+with no permanent background or info icon. Its height, radius, insets and hover fill match
+the left-sidebar Usage summary at 100% and 130%. Only coordinator Git has the working
+repository-choice chevron; ordinary Git has none. Long notice text wraps.
 The footer has its own scrollbar and is bounded to 120 logical pixels
 and one third of the panel body, so many repository failures cannot displace the
 whole PR viewport. Every repository-specific message remains reachable. No
