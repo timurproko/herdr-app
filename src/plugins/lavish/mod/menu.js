@@ -6,7 +6,7 @@ import {optionsPopover} from './panel-kit.js';
 export function initializeMenu(v,cx){v.menuFocus=cx.focus_handle?.();v.menuTriggerFocus=cx.focus_handle?.();}
 export function copyReview(v,text,cx,token=v.record?.token){
  if(!v.current(token)||typeof text!=='string'||!text)return false;
- try{cx.write_to_clipboard(text);v.menuNotice='Copied';cx.notify();return true;}catch{v.error='Could not write to the GUI clipboard.';cx.notify();return false;}
+ try{v.error=null;cx.write_to_clipboard(text);v.menuNotice='Copied';cx.notify();return true;}catch{v.error='Could not write to the GUI clipboard.';cx.notify();return false;}
 }
 export function menuRows(v){const editable=!v.snapshot?.ended&&!v.snapshot?.terminal&&!v.snapshot?.takeover&&!v.snapshot?.outdated;return [
  {id:'reload',label:'Reload artifact',available:editable},

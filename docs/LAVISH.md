@@ -26,7 +26,9 @@ Conversation column. Herdr's right sidebar temporarily shows **Conversation**:
 - **Attach images** uses a GUI-local OS chooser, never the selected agent machine or Feedback's global image state. Native readiness/error/removal/explicit-retry rows reflect the retained editor's controller. PNG/JPEG/WebP signatures, regular-file reads, advertised caps (at most four images and 10 MiB each), and ordered 20 KiB chunks are checked before vendor upload. Cancellation/stale context cannot send; temporary private chunks are removed after the action.
 - An uncertain operation preserves unconfirmed text separately. Read the resulting
   queue/history before deliberately restoring or resending it; Herdr never retries
-  a send automatically.
+  a send automatically. Failed picker/save/control/clipboard actions stay visible
+  through background reads until **Dismiss error** or an explicit action retry;
+  reconnecting read errors are tracked separately.
 
 Sending uses the same server and queue as the editor. The agent continues using
 `lavish-axi poll` and `reply`; Herdr does not consume the agent's poll endpoint.
@@ -74,6 +76,9 @@ Conversation's own three-dots header menu (not Browser's) offers:
 Confirmation sheets use shared native dialog controls inside Conversation: Herdr's
 window root is not GPUI ShellRoot, so standalone `window.open_dialog` is unavailable.
 All handlers recheck the captured review, including after selection/save/network waits.
+Publish/export evaluations carry bounded per-call pipe allowances (50/20 seconds),
+inside their longer socket deadlines; ordinary Browser pipe calls retain 10 seconds.
+A timeout never replays publishing; explicit Refresh result remains the recovery path.
 
 ## Honest limits
 

@@ -32,5 +32,14 @@ shown=false;const count=requests.length;c.tick();c.send(true);assert.equal(reque
 shown=true;c.tick();await finish(snapshot());
 const control=c.control(async ask=>{await ask('annotation',{enabled:true});});assert.equal(requests.at(-1).action,'annotation');assert.equal(JSON.parse(requests.at(-1).text).enabled,true);
 const duringControl=requests.length;c.send(false);assert.equal(requests.length,duringControl,'a menu/upload action excludes sends');pane='q';requests.at(-1).resolve(snapshot());assert.equal(await control,false,'a late control result cannot publish to another session');assert.equal(c.controlBusy,false);
+pane='p';c.tick();await finish(snapshot());
+assert.equal(await c.control(async()=>{throw Error('Local picker/save refused before RPC');}),false);
+const actionFailure=c.error;assert.match(actionFailure,/action did not finish/);assert.equal(requests.at(-1).action,'read','Action failure starts safe read recovery, never a write retry');
+await finish(snapshot());assert.equal(c.error,actionFailure,'A successful background read must not erase the action failure');assert.equal(c.readError,null);
+c.tick();requests.at(-1).reject(Error('Read failed'));await Promise.all(jobs.splice(0));assert.equal(c.error,actionFailure,'Read failure cannot overwrite the action failure');assert.match(c.readError,/read/);
+c.retryAt=0;c.tick();await finish(snapshot());assert.equal(c.readError,null);assert.equal(c.error,actionFailure,'Read reconnect clears only its own error');
+c.dismissError(tokens.q);assert.equal(c.error,actionFailure,'A stale dismissal cannot clear the current session error');c.dismissError(tokens.p);assert.equal(c.error,null);
+assert.equal(await c.control(async()=>{throw Error('Refused again');}),false);await finish(snapshot());assert.ok(c.error);
+const retried=c.control(async ask=>{await ask('annotation',{enabled:false});});assert.equal(c.error,null,'Only explicit retry or dismissal clears action failure');requests.at(-1).resolve(snapshot());assert.equal(await retried,true);await finish(snapshot());
 await c.close();assert.equal(c.closed,true);
 console.log('PASS native Conversation read/edit races, uncertain send recovery, no action replay, session isolation and hidden-panel admission');

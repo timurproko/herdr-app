@@ -31,7 +31,7 @@ export default class Conversation extends View{
     if(this.record?.token===record?.token)return;
     const previous=this.record,recovery=this.recoveryDraft??(this.dirty?this.input.value():null);
     if(record&&previous&&recovery&&record.pane===previous.pane&&record.key===previous.key&&record.machine===previous.machine)this.recoveries.set(record.token,recovery);
-    this.connection?.close();this.connection=null;this.options=null;this.publishResult=null;this.menuNotice=null;this.record=record;this.queuedSend=null;this.snapshot=null;this.error=null;this.recoveryDraft=record?this.recoveries.get(record.token):null;this.offset=-1;this.pages={};this.dirty=false;
+    this.connection?.close();this.connection=null;this.options=null;this.publishResult=null;this.menuNotice=null;this.record=record;this.queuedSend=null;this.snapshot=null;this.error=null;this.readError=null;this.recoveryDraft=record?this.recoveries.get(record.token):null;this.offset=-1;this.pages={};this.dirty=false;
     this.applyDraft(record?(this.drafts.get(record.token)??''):'');
     this.dirty=Boolean(record&&this.drafts.has(record.token));
     while(this.drafts.size>8)this.drafts.delete(this.drafts.keys().next().value);
@@ -57,14 +57,16 @@ export default class Conversation extends View{
         if(!this.current(token))return;
         if(result.key!==record.key)throw Error('Wrong review');
         if(this.snapshot&&result.revision<this.snapshot.revision)return;
-        this.snapshot=result;this.error=null;this.retryAt=0;
+        // Read recovery must not dismiss an explicit action's failure.
+        this.snapshot=result;this.readError=null;this.retryAt=0;
         if(this.recoveryDraft&&result.draft===this.recoveryDraft){this.recoveryDraft=null;this.recoveries.delete(token);}
         // Never let an older read/write receipt replace text typed while it was in flight.
         if(draft&&this.input.value()===text){this.dirty=false;this.drafts.delete(token);}
         if(!this.dirty){this.applyDraft(result.draft);if(!this.recoveryDraft)this.drafts.delete(token);}completed=true;
       }catch{
         if(this.current(token)){
-          this.error=draft?'The operation did not finish. Feedback may already be queued or sent. Check the queue/history before an explicit retry.':'Could not read this review. Keep the tab open; reconnecting.';
+          if(draft)this.error??='The operation did not finish. Feedback may already be queued or sent. Check the queue/history before an explicit retry.';
+          else this.readError='Could not read this review. Keep the tab open; reconnecting.';
           if(draft&&this.input.value()===text){this.recoveryDraft=text;this.recoveries.set(token,text);this.drafts.delete(token);this.dirty=false;}
           this.retryAt=Date.now()+2000;this.connection=null;
         }
@@ -107,14 +109,15 @@ export default class Conversation extends View{
       }finally{if(selection?.id&&/^[a-f0-9]{32}$/.test(selection.id))await exec('node',[`${appHome()}/.customizations/runtime/lib/lavish/files.cjs`,'cleanup',appHome(),selection.id],{on:null,timeout:10000}).catch(()=>{});}
     },cx);});
   }
+  dismissError(token=this.record?.token){if(this.current(token)){this.error=null;this.cx.notify();}}
   send(end,cx=this.cx){
     if(this.controlBusy||!this.snapshot||this.snapshot.ended||this.snapshot.takeover||this.snapshot.outdated||this.snapshot.busy||!this.current())return;
     if(this.busy){
       // Admit one explicit gesture behind an existing read/draft flight, never replay a send.
-      if(['read','draft'].includes(this.inFlightAction)&&!this.queuedSend){this.queuedSend={end,token:this.record.token,text:this.input.value()};cx.notify();}
+      if(['read','draft'].includes(this.inFlightAction)&&!this.queuedSend){this.error=null;this.queuedSend={end,token:this.record.token,text:this.input.value()};cx.notify();}
       return;
     }
-    this.exchange(end?'sendEnd':'send',cx);
+    this.error=null;this.exchange(end?'sendEnd':'send',cx);
   }
   textPages(t,row,id){
     const start=row.textStart??0,length=row.textLength??row.text.length;
@@ -151,7 +154,8 @@ export default class Conversation extends View{
           .child(textButton(t,`conversation-remove-note-${index}`,'Remove',null,(_e,cx)=>{if(captured())this.action('queueRemove',{id:row.id},cx);},{enabled:ready&&!this.busy}))))
         .when(Boolean(s?.queueTotal>queue.length),el=>el.child(panelMessage(t,'conversation-queue-cap',{text:'More queued feedback is available in the full editor.'}))))
       .child(v_flex().id('conversation-composer').flex_none().p(8).gap(8).border_t(1).border_color(t.border)
-        .when(Boolean(this.error||this.menuNotice||s?.notice||s?.ended),el=>el.child(div().text_size(U.meta).text_color(t.muted).child(this.error||this.menuNotice||(s.ended?'Session ended':s.notice))))
+        .when(Boolean(this.error||this.readError||this.menuNotice||s?.notice||s?.ended),el=>el.child(div().text_size(U.meta).text_color(t.muted).child(this.error||this.readError||this.menuNotice||(s.ended?'Session ended':s.notice))))
+        .when(Boolean(this.error),el=>el.child(textButton(t,'conversation-dismiss-error','Dismiss error',null,()=>this.dismissError(token))))
         .when(Boolean(s&&!s.notice&&!s.ended),el=>el.child(div().text_size(U.meta).text_color(t.dim).child(({working:'Agent is working…',listening:'Agent listening',external:'External listener active',waiting:'No agent is listening'})[s.presence]??'')))
         .when(Boolean(this.recoveryDraft),el=>el.child(v_flex().gap(4)
           .child(div().text_size(U.meta).text_color(t.muted).child('Unconfirmed text: '+this.recoveryDraft))

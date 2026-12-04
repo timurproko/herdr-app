@@ -119,8 +119,9 @@ class LavishAdapter{
   async call(action,text='',offset=-1,pages={}){
     if(!this.current()||!['attach','read','draft','send','sendEnd','detach','annotation','uploadBegin','uploadChunk','uploadCommit','uploadAbort','attachmentRemove','attachmentRetry','queueRemove','reload','snapshot','end','exportBegin','exportChunk','exportRelease','publish','publishStatus'].includes(action)||typeof text!=='string'||text.length>32768||!Number.isSafeInteger(offset)||offset< -1||offset>100000)throw Error('Lavish review retired');
     if(!pages||typeof pages!=='object'||Array.isArray(pages)||Object.keys(pages).length>40||Object.entries(pages).some(([k,v])=>!/^(?:q)?[0-9]{1,6}$/.test(k)||!Number.isSafeInteger(v)||v<0||v>5242880))throw Error('Invalid message page');
-    const b=this.binding;
-    const result=await this.cdp.send('Runtime.evaluate',{expression:`(${pageAction.toString()})(${JSON.stringify({action,text,offset,pages,url:b.url,key:b.key})})`,returnByValue:true,awaitPromise:true,timeout:action==='publish'?48000:action==='exportBegin'?18000:action==='snapshot'?3000:5000},b.session);
+    const b=this.binding,timeout=action==='publish'?48000:action==='exportBegin'?18000:action==='snapshot'?3000:5000;
+    const allowance=['publish','exportBegin'].includes(action)?{timeout:timeout+2000}:undefined;
+    const result=await this.cdp.send('Runtime.evaluate',{expression:`(${pageAction.toString()})(${JSON.stringify({action,text,offset,pages,url:b.url,key:b.key})})`,returnByValue:true,awaitPromise:true,timeout},b.session,allowance);
     if(!this.current()||this.binding!==b)throw Error('Lavish review retired');
     if(result.exceptionDetails||!result.result?.value)throw Error('Lavish review unavailable; use full editor');
     return result.result.value;
