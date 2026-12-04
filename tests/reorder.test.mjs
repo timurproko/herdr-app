@@ -117,7 +117,7 @@ const host = {spaces:()=>[space],panes:()=>space.tabs.map(tab=>({tab:tab.id,prog
 const newMenus=[];class NewMenu{constructor(){newMenus.push(this);}init(){}render(){return element();}}
 Object.assign(values,{
   './host.js':host,'./new-tab-menu.js':{default:NewMenu},'./file-icons.js':{fileIconAsset:x=>x},'./program-icon.js':{programIcon:element},'./directory.js':{tabDirectory:()=>({cwd:'/fixture'})},
-  './panel-state.js':{changePanel(){},syncPanelState(){},panelAvailable:()=>true,panelSnapshot:()=>({open:true}),panelTab:()=>null},
+  './panel-state.js':{contextualPanel:()=>null,changePanel(){},syncPanelState(){},panelAvailable:()=>true,panelSnapshot:()=>({open:true}),panelTab:()=>null},
   './plugins.js':{sidebarPanels:()=>sidebarEntries},
   './space-creation.js':{startSpaceCreations(){}},'./profile-warm.js':{startProfileWarm(){}},'./profile-launches.js':{startProfileLaunches(){}},'./rename-keys.js':{startRenameKeys(){}},
   './tab-rename.js':{tabTitle:c=>c.name,beginTabRename(){},cancelTabRename(){},saveTabRename(){},syncTabRename(){}},

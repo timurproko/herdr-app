@@ -1,5 +1,33 @@
 # Testing the repository split
 
+## Browser Bookmarks
+
+`tests/browser-bookmarks-{storage,context,panel,bridge,toggle}.test.mjs` run with
+`node --experimental-vm-modules`. They cover atomic private storage/conflicts,
+non-destructive folder deletion, title/URL filtering, actual shared panel/menu/form
+rendering, stale scope/generation guards, native new-tab/split capability arguments,
+Other Add/Remove. `browser-menu.test.mjs` covers label-only Quality and unchanged
+readiness/cap facts. Independent mod contexts have isolated
+session stores: only passive identity/revision metadata is shared, and current-pane
+navigation carries a one-shot bookmark ID through native mod commands before the
+Browser privately resolves its URL. Popup-local layouts and reordered serialized
+scope keys cannot falsely reject a still-current menu; root visibility remains guarded.
+Scoped native Enter actions and a stable first-frame menu focus root preserve actual
+keyboard selection. The panel test also exercises the real load/client lifecycle:
+a cold read canceled before admission or during completion retries on return, while
+a visible read failure waits for explicit Refresh rather than spinning. Pending
+navigation reads retire on deadline, space, toolbar intent or observed page identity.
+The bridge suite pumps actual loading/URL events during the read, covering links,
+same-URL reloads, same-document URL round trips and unchanged/stale-event controls.
+
+Opt-in `tests/features/browser-bookmarks-native.mjs --run --output <outside>
+--zoom 1|1.3` uses a checksum-verified App 0.1.18 executable from `HERDR_APP_BIN`.
+It opens only isolated App/Core/browser profiles and local pages, observes actual
+scope/row geometry, sends native input to windows belonging to that disposable PID,
+and records screenshots, source hashes and exact shutdown receipts. Obtain an
+explicit foreground slot from browser-30fps/t1vc and the current worker before
+each trial; no screen-sampling matrix may overlap. The helper is not part of CI.
+
 ## Quiet Git add-repository footer
 
 `tests/git-enrollment-identity.test.mjs` uses the real directory/location adapter to
@@ -57,7 +85,9 @@ account or production deployment is needed.
 `node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
 blank/error toolbar and + menu, checking the absent toolbar FPS slot and the
 separated final plugin group. `browser-menu.test.mjs` compares real shared sections,
-row/check slots and the bounded shaped hint reservation. `browser-fps-status.test.mjs`
+row/check slots and label-only Low/Medium/High/Max under changed DPI/cap facts,
+including disabled readiness without any visible or hidden hint text.
+`browser-fps-status.test.mjs`
 covers active-tab projection, stale/pre-mount/generation/owner guards and idle decay;
 packaged `scripts/workspace-status.test.mjs` checks actual status composition,
 machine-before-FPS order, fixed numeric width and stable reveal identity on ticks. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
