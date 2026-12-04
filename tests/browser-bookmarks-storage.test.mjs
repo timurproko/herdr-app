@@ -41,6 +41,7 @@ try{
   const memory=new Map(),storage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};let calls=0,live=true;
   const request=async r=>{calls++;return {ok:true,collection:await bookmarks(home,r)};};
   const a=new BookmarkClient({storage,request,current:()=>live}),b=new BookmarkClient({storage,request});await a.read();await b.read();await a.mutate({op:'new-folder',title:'Client'});assert.notEqual(a.stamp(),b.seen);await b.read();assert.equal(b.collection.revision,a.collection.revision);
+  a.wake=()=>{throw Error('fixture refresh hint unavailable');};await a.mutate({op:'new-folder',title:'Wake is advisory'});assert.equal(a.uncertain,false,'A committed write is not reported failed when a refresh hint throws');
   const broken=new BookmarkClient({storage,request:async r=>r.op==='read'?request(r):Promise.reject(Error('uncertain'))});await broken.read();await assert.rejects(broken.mutate({op:'new-folder',title:'No'}),/uncertain/);await assert.rejects(broken.mutate({op:'new-folder',title:'No'}),/Refresh/);await broken.read();assert.equal(broken.uncertain,false);
   let release;const retired=new BookmarkClient({storage,request:()=>new Promise(r=>release=r),current:()=>live});const read=retired.read();live=false;release({ok:true,collection:saved});await assert.rejects(read,/no longer/);assert.equal(retired.collection,undefined);
   const encoded={op:'rename',title:'Привет & "é"'};assert.deepEqual(JSON.parse(Buffer.from(bookmarkPayload(encoded),'base64').toString('utf8')),encoded);assert.ok(calls>0);

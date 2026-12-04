@@ -1,5 +1,66 @@
 # Testing the repository split
 
+## Browser Bookmarks
+
+`tests/browser-bookmarks-{storage,context,panel,bridge,toggle}.test.mjs` run with
+`node --experimental-vm-modules`. They cover atomic private storage/conflicts,
+non-destructive folder deletion, title/URL filtering, actual shared panel/menu/form
+rendering, stale scope/generation guards, native new-tab/split capability arguments,
+Other Add/Remove. `browser-menu.test.mjs` covers label-only Quality and unchanged
+readiness/cap facts. Independent mod contexts have isolated
+session stores: only passive identity/revision metadata is shared, and current-pane
+navigation carries a one-shot bookmark ID through native mod commands before the
+Browser privately resolves its URL. Popup-local layouts and reordered serialized
+scope keys cannot falsely reject a still-current menu; root visibility remains guarded.
+Scoped native Enter actions and a stable first-frame menu focus root preserve actual
+keyboard selection. The panel test also exercises the real load/client lifecycle:
+a cold read canceled before admission or during completion retries on return, while
+a visible read failure waits for explicit Refresh rather than spinning. Pending
+navigation reads retire on deadline, space, toolbar intent or observed page identity.
+The bridge suite pumps actual loading/URL events during the read, covering links,
+same-URL reloads, same-document URL round trips and unchanged/stale-event controls.
+
+Opt-in `tests/features/browser-bookmarks-native.mjs --run --output <outside>
+--zoom 1|1.3` uses a checksum-verified App 0.1.18 executable from `HERDR_APP_BIN`.
+It opens only isolated App/Core/browser profiles and local pages, observes actual
+scope/row geometry, sends native input to windows belonging to that disposable PID,
+and records screenshots, source hashes and exact shutdown receipts. Obtain an
+explicit foreground slot from browser-30fps/t1vc and the current worker before
+each trial; no screen-sampling matrix may overlap. The helper is not part of CI.
+
+## Quiet Git add-repository footer
+
+`tests/git-enrollment-identity.test.mjs` uses the real directory/location adapter to
+reproduce the coordinator's directory-free render versus cwd-bearing click. It
+covers whole-row pointer/Tab targets, Enter/Space, one/many choices, canonical
+Settings props and stale source, membership, configuration, visibility and provider
+generation guards, scoped native action bindings and consumed-action replay rejection.
+`fleet-enrollment`, `choice-menu`, `panel-kit`, `git-right-edge`
+and packaged `scripts/usage-summary.test.mjs` cover the shared unfilled Usage/add
+row, plus asset, functional-only chevron, hover token, insets and 28px height at
+100%/130%, including shared-token mutation. `plugin-prerequisite-ui` exercises the
+real expanded Repositories section and filtered Add picker without hook mutation.
+
+Opt-in Windows proof: set `HERDR_APP_BIN` to the checksum-verified 0.1.18 executable
+and run `node tests/features/git-notice-native.mjs --run --enrollment --zoom 1
+--output <outside-checkout>`; repeat with `--zoom 1.3` and with
+`--baseline 0350fe348b1587c648dab1459ceaf15689572aa4` for both zooms. The enrollment
+mode delegates to `git-enrollment-native.mjs`. It renders production Usage summary,
+ordinary/coordinator enrollment and Settings in a disposable App/Core home with
+synthetic topology and enrollment facts. Settings background work is inert. Real OS
+pointer hover and owned-window Win32 clicks/Tab/Enter/Space exercise complete-row
+activation and the actual filtered Settings destination; baseline captures the old
+boxed notice and coordinator render/event key mismatch. Receipts record native
+row sizes, input, hashes and App/Core shutdown. Coordinate foreground time directly
+with other workers; all pictures and disposable output belong outside the checkout.
+No production deployment, real terminals, live accounts or webhook changes occur.
+Final paired captures measured identical Usage/Git row heights of 28 native window
+units at 100% and 36.5 at 130% (the latter includes host rounding), and identical
+ordinary/coordinator Git widths of 374 and 487. Uniform hovered-background samples
+from both footers were exactly RGB 46/46/46 at both zooms. The current runs passed
+native Tab, Enter/Space, Up/Down and filtered Settings selection; the baseline
+reproduced the boxed notice and coordinator render/event key mismatch.
+
 ## Browser chrome and scaled-page observations
 
 `tests/browser-empty.test.mjs` verifies that blank acquisition and fractional/Max
@@ -24,7 +85,9 @@ account or production deployment is needed.
 `node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
 blank/error toolbar and + menu, checking the absent toolbar FPS slot and the
 separated final plugin group. `browser-menu.test.mjs` compares real shared sections,
-row/check slots and the bounded shaped hint reservation. `browser-fps-status.test.mjs`
+row/check slots and label-only Low/Medium/High/Max under changed DPI/cap facts,
+including disabled readiness without any visible or hidden hint text.
+`browser-fps-status.test.mjs`
 covers active-tab projection, stale/pre-mount/generation/owner guards and idle decay;
 packaged `scripts/workspace-status.test.mjs` checks actual status composition,
 machine-before-FPS order, fixed numeric width and stable reveal identity on ticks. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
@@ -634,7 +697,7 @@ ordinary/coordinator panel shells with short and overflowing lists at 100%/130%.
 It proves bottom-edge footer placement, a smaller independent list viewport,
 no inline duplicate or overlap, stationary footer geometry after list scroll-state
 changes, native wrapping enabled without truncation, and full space reclamation
-when the final notice clears. This reuses the existing Git setup/enrollment footer
+when the final notice clears. This reuses the existing Git setup footer
 pattern: a non-shrinking flex sibling after the list, not an absolute overlay.
 A mixed-success regression adds 23 failing sibling repositories beside healthy
 rows at 250px/500px panel heights and 280px/390px widths. The footer is capped at
@@ -659,8 +722,9 @@ caps at 120/156 pixels. The old read footer stayed at 120/156 for every case.
 These are zoom-scaled native layout units, before the Windows screenshot's device
 scale. The fixture captures proof pictures, asserts equal native heights and
 stops its own app and isolated Core server in finally; it never uses live accounts.
-Setup, enrollment and read feedback share `notice-footer.js`'s existing raised
-info card, outer gutter and padding. Settings text is bounded for wrapping too.
+Setup and read feedback share `notice-footer.js`'s existing raised
+info card, outer gutter and padding. Enrollment instead uses the quiet shared
+Usage footer row described above. Settings text is bounded for wrapping too.
 The legacy hand-linked VMs load this real helper through `git-scroll-modules`;
 choice-menu's Settings-mod fixture maps it explicitly. The row harness supplies a
 paired native scrollbar stand-in, so inventory/reveal tests assert both the real
@@ -679,7 +743,7 @@ check rejecting growth; its per-row element, probe and operation limits remain
 unchanged. Legacy import-stripping harnesses receive the real shared compact-item
 helper rather than introducing another implementation. Notice-only
 repositories no longer consume scrolling reveal slots. Empty/non-repository body
-messages, Loading and existing setup/enrollment cards retain their own presentation.
+messages, Loading, the setup card and the quiet enrollment row retain their own presentation.
 
 ## Compact sidebar parity and machine folds
 

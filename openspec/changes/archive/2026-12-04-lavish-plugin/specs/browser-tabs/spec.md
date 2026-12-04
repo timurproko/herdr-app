@@ -9,5 +9,5 @@ Adapted upstream code SHALL retain its complete MIT license and attribution besi
 - **WHEN** Browser is built and its documentation is read
 - **THEN** attribution identifies the upstream repository and pinned revision with its original license
 - **AND** no MCP server, agent automation tools, Claude configuration edit or native Herdr change is installed
-- **AND** Browser alone installs no Lavish reroute or sidebar contribution; separately enabled plugins may contribute through shared integration contracts
+- **AND** Browser alone installs no Lavish reroute or sidebar contribution beyond optional Browser bookmarks; separately enabled plugins may contribute through shared integration contracts
 - **AND** the person can find Settings → Plugins → Browser and Open Browser instructions plus the script URL-prop example and known input/download limits

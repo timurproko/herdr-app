@@ -157,6 +157,6 @@ try {
   assert.match(source,/temporaryMod\(home,/,file);assert.match(source,/finally\s*\{\s*dispose\(\)/,file);
   assert.doesNotMatch(source,/fs\.rmSync\(dir\s*[,)]/,file);adopted++;
  }
- assert.equal(adopted,30);
+ assert.equal(adopted,30,'The Bookmarks proof adds one owned temporary-mod caller');
  console.log('PASS: 10 caller functions clean synthetic mod/data on completion and checker/setup failure; 30 entrypoints/helpers use shared disposal');
 } finally { fs.rmSync(home,{recursive:true,force:true}); }

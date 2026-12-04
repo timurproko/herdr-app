@@ -315,7 +315,9 @@ export default class Changes extends View {
     }
     this.entryAdapter.start();this.enableReadDiagnostics();
     // Focus outlives render; the host forbids allocating handles in renderAggregate.
+    EnrollmentPicker.bindKeys?.(cx);
     this.enrollmentFocus = cx.focus_handle();
+    this.enrollmentTriggerFocus = cx.focus_handle();
     this.optionsFocus = cx.focus_handle();
     this.optionsTriggerFocus = cx.focus_handle();
     this.headerHovered = false;
@@ -1740,7 +1742,7 @@ export default class Changes extends View {
     if(!this.shown() || !context || context.stale || context.scope!==aggregate.context?.scope)return null;
     const notice=this.notices?.presentation(aggregate.repositories(snapshot));
     if(!notice)return null;
-    return {choices:notice.choices,key:JSON.stringify([context.scope,location(snapshot),this.view,notice.key])};
+    return {choices:notice.choices,key:JSON.stringify([context.scope,{...location(snapshot),cwd:null},this.view,this.readEpoch(false),notice.key])};
   }
 
   repositoryScopeCurrent(repo,scope) {
@@ -2007,9 +2009,9 @@ export default class Changes extends View {
     this.notices ??= new GitNotices();
     const notices=new Map(repositories.map(repo=>[repo,this.notices.sync(cx,{enabled:this.shown() && !aggregate.context.stale,repository:repo})]));
     const setup=repositories.length ? [...notices.values()].includes('setup') : this.notices.sync(cx,{enabled:this.shown() && !aggregate.context.stale,repository:null})==='setup';
-    this.enrollmentPicker ??= new EnrollmentPicker({focus:this.enrollmentFocus,current:()=>this.enrollmentPresentation(),displayName:repo=>this.repositoryDisplayName(repo),
+    this.enrollmentPicker ??= new EnrollmentPicker({focus:this.enrollmentFocus,triggerFocus:this.enrollmentTriggerFocus,current:()=>this.enrollmentPresentation(),displayName:repo=>this.repositoryDisplayName(repo),
       onChoose:repository=>openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository})});
-    const enrollment=this.enrollmentPicker.render(t,setup?null:this.enrollmentPresentation(this.agentPresentation));
+    const enrollment=this.enrollmentPicker.render(t,setup?null:this.enrollmentPresentation(this.agentPresentation),settingsOf(this.agentPresentation).zoom);
     this.syncChecksFallback(cx,this.agentPresentation);
     const loading=this.panelLoading();
     return v_flex().id('changes').relative().size_full().min_h(0).on_size_change((size,view)=>this.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
@@ -2056,9 +2058,30 @@ export default class Changes extends View {
       .when(this.syncLoadingLine(loading && !cold,cx,cold),el=>el.child(this.loadingLine(t,cx).top(U.section)));
   }
 
+  ordinaryEnrollmentKey(repository,snapshot) {
+    if(!repository || !this.shown() || !sidebarPanelEnabled('changes') || this.context?.startsWith('tasks:') || this.repo?.name?.toLowerCase()!==repository.toLowerCase())return null;
+    const notice=this.notices?.presentation?.([repository]);
+    if(!notice?.choices.includes(repository.toLowerCase()))return null;
+    return JSON.stringify([this.context,location(snapshot),this.readEpoch(false),notice.key]);
+  }
+
   liveCIInfo(t,kind='setup',capturedRepository=null) {
-    const text=kind==='repository'?'Add this repo in':'Set up Git in';
-    const repository=kind==='repository' ? capturedRepository ?? this.repo?.name ?? null : null;
+    if(kind==='repository') {
+      const repository=capturedRepository ?? this.repo?.name ?? null,id=capturedRepository ? `git-live-ci-${capturedRepository}` : 'git-live-ci';
+      const key=this.ordinaryEnrollmentKey(repository,this.agentPresentation);
+      const activate=(_event,cx)=>{
+        cx.stop_propagation();
+        if(key && this.ordinaryEnrollmentKey(repository)===key)openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository});
+      };
+      return panelKit.sidebarFooterSurface(`${id}-footer`,{panel:true}).border_t(1).border_color(t.border)
+        .child(panelKit.sidebarFooterRow(t,{id:`${id}-title`,label:'Add this repo'})
+          .tab_index(0).when(Boolean(this.enrollmentTriggerFocus),el=>el.track_focus(this.enrollmentTriggerFocus))
+          .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key))activate(event,cx);})
+          .on_click(activate)
+          .child(svg('mods/custom-workspace-chrome/plus.svg').id(`${id}-icon`).size(U.smallIcon).flex_none())
+          .child(div().min_w(0).whitespace_nowrap().child('Add this repo')));
+    }
+    const text='Set up Git in';
     const id=capturedRepository ? `git-live-ci-${capturedRepository}` : 'git-live-ci';
     return noticeFooter(t,`${id}-footer`,[noticeCard(t,id,
       h_flex().id(`${id}-title`).flex_1().min_w(0).flex_wrap().items_center().gap_x(3).text_size(U.meta).font_normal().text_color(t.dim)
@@ -2068,8 +2091,7 @@ export default class Changes extends View {
               .on_click((_event, cx) => {
                 cx.stop_propagation();
                 if (!sidebarPanelEnabled('changes')) return;
-                openSettings({section:'plugins',plugin:'git',
-                  ...(repository?{pluginSection:'repository',pluginSearch:repository}:{})});
+                openSettings({section:'plugins',plugin:'git'});
               }).child('Settings'))).accessibility_label(`${text} Settings`)]);
   }
 

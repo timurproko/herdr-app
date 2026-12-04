@@ -12,4 +12,6 @@ assert.equal(await b.toggleBookmark(opening(),{bookmarkId:null},cx),false,'A sta
 assert.equal(await b.toggleBookmark(opening(),{bookmarkId:id},cx),true);assert.equal(collection.bookmarks.length,0);
 for(const url of ['about:blank','file:///private','https://user:pass@example.com/']){b.url=url;assert.equal(await b.toggleBookmark(opening(),{},cx),false);}
 b.url='https://example.com/';b.pageLoading=true;assert.equal(await b.toggleBookmark(opening(),{},cx),false);b.pageLoading=false;
+const jobs=[];cx.spawn=fn=>jobs.push(fn({...cx,sleep:async()=>{}}));b.error='Genuine page failure';b.bookmarkError='Old bookmark notice';
+find(render(),'browser-bookmark').attrs.on_click[0]({},cx);assert.equal(jobs.length,1,'Async bookmark mutation has an owned native task');await Promise.all(jobs);assert.equal(collection.bookmarks.length,1);assert.equal(b.error,'Genuine page failure','Bookmark success does not erase real page failure');assert.equal(b.bookmarkError,null);
 console.log('PASS Other Add/Remove bookmark, all-folder identity, plain titles, stale URL/pane/epoch/generation/choice refusal and unsupported/loading guards');
