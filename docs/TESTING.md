@@ -72,6 +72,32 @@ real disposable Chromium profile, asserting one down/up and no stuck drag. The
 130% polish runner additionally observes hover leaving into chrome and a final
 text cursor.
 
+Drag-specific affected CI-plan entries are `tests/browser-pointer.test.mjs`,
+`tests/browser-geometry.test.mjs`, `tests/browser-input-cleanup.test.mjs` and
+`tests/browser-responsiveness.test.mjs`, each run with `node --experimental-vm-modules`.
+They cover edge-clamped held exit/re-entry for both supported buttons, omitted
+no-button state, press-bound coordinate mapping, one active/latest pending move,
+monotonic coalescing, a final-move/up barrier at saturation, admission wake and
+stale gesture rejection. Service tests distinguish CSS content and scrollbar edges
+with one metrics read per press, preserving off-content cleanup and ACK independence.
+
+The opt-in input runner also checks real Edge sliders, selection across the page
+edge and native scrollbar movement under a held dispatch. It records page scroll
+separately from wire order, allows a compositor turn after CDP ACK, asserts settling
+without a continuing backlog, and removes its owned profile/browser/frames. This
+is headless Chromium evidence, not GPUI or OS-global capture proof.
+
+`HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/browser-drag-native.mjs --run
+--output <outside-checkout> --zoom 1|1.3` adds an owned disposable GPUI window with
+an adjacent Herdr element. Native OS pointer movement and button presses
+exercise the actual page handlers, cross the image edge, and release over that
+neighbor for slider, text-selection and scrollbar gestures. The runner records
+actual CDP input, page selection/scroll, host event observations, screenshots, DPI
+and shutdown receipts; finally releases the trial button and restores the pointer.
+It is an opt-in interaction proof, not a continuous
+presentation/FPS measurement or exclusive/global pointer-capture guarantee. Coordinate
+foreground ownership with other native workers before running it.
+
 ## Browser default search engine
 
 Run `tests/browser-search-settings.test.mjs`, `tests/browser-search.test.mjs` and

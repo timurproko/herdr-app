@@ -182,6 +182,7 @@ class BrowserService {
     if (op === 'resize') {
       if (![args.width,args.height].every(x=>Number.isFinite(x)&&x>=1&&x<=4096)) throw Error('Invalid viewport');
       if(args.generation!==undefined&&(!Number.isSafeInteger(args.generation)||args.generation<1))throw Error('Invalid viewport generation');
+      tab.dragBounds=null;
       tab.resizing=true;tab.latest=null;this.clearMotion(tab);this.invalidateRefinement(tab);this.clearCursor(tab);
       try {
         await tab.captureFlight;
@@ -201,12 +202,35 @@ class BrowserService {
       for (const k of ['modifiers','buttons','clickCount','deltaX','deltaY']) if (args[k] != null && Number.isFinite(args[k]) && Math.abs(args[k])<=16384) p[k]=args[k];
       if(p.type==='mouseWheel'||p.type==='mouseMoved'&&p.buttons>0)this.markMotion(tab);
       this.invalidateRefinement(tab);this.setCapture(tab,false).catch(()=>{});this.queueRefinement(tab);
-      if(p.type==='mousePressed')await this.cdp.send('Page.bringToFront',{},tab.session);
+      if(p.type==='mousePressed'){
+        await this.cdp.send('Page.bringToFront',{},tab.session);
+        tab.dragBounds=null;
+        // A text drag clamped onto the scrollbar still loses Chromium's
+        // selection hit-test. Read CSS content bounds once per press, not per
+        // move. A press IN a scrollbar instead keeps the full widget bounds.
+        const v=tab.viewport;let metrics=null,timer;
+        if(v&&!tab.dragMetricsFlight){
+          const flight=this.cdp.send('Page.getLayoutMetrics',{},tab.session).catch(()=>null);tab.dragMetricsFlight=flight;
+          flight.then(()=>{if(tab.dragMetricsFlight===flight)tab.dragMetricsFlight=null;});
+          try{metrics=await Promise.race([flight,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),200);})]);}
+          finally{clearTimeout(timer);}
+        }
+        const c=metrics?.cssLayoutViewport;
+        if(v&&c&&[c.clientWidth,c.clientHeight].every(n=>Number.isFinite(n)&&n>0)&&c.clientWidth<=v.width&&c.clientHeight<=v.height){
+          const scrollbar=args.x>=c.clientWidth||args.y>=c.clientHeight;
+          tab.dragBounds=scrollbar?{width:v.width,height:v.height}:{width:c.clientWidth,height:c.clientHeight};
+        }
+      }
+      const bounds=tab.dragBounds;
+      if(bounds&&(p.type==='mouseReleased'||p.type==='mouseMoved'&&p.buttons>0)&&args.x>=0&&args.y>=0){
+        p.x=Math.max(0,Math.min(p.x,(bounds.width-1)*viewScale));p.y=Math.max(0,Math.min(p.y,(bounds.height-1)*viewScale));
+      }
+      if(p.type==='mouseReleased')tab.dragBounds=null;
       // Chromium's root RenderWidget hit testing routes into OOPIFs. Dispatching
       // again to every child would duplicate clicks; native cross-site proof covers this.
       await this.cdp.send('Input.dispatchMouseEvent',p,tab.session);
       if(p.type==='mouseMoved'){
-        tab.cursorDemand={x:args.x,y:args.y,session:tab.session,socket:tab.socket,generation:tab.viewport?.generation,epoch:tab.cursorEpoch};
+        tab.cursorDemand={x:p.x/viewScale,y:p.y/viewScale,session:tab.session,socket:tab.socket,generation:tab.viewport?.generation,epoch:tab.cursorEpoch};
         this.scheduleCursor(tab);
       }
       return {};
