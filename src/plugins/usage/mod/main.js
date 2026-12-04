@@ -2,7 +2,7 @@
 import { View, div, svg } from 'gpui-kit';
 import { h_flex, v_flex, Toggle, Scrollbar, HoverCard } from 'gpui-base';
 import { props, closeOverlay, openOverlay, spaces, machines, layout, settings, window as appWindow } from './host.js';
-import { U, TRAILING, DIALOG_SCROLL, slot, control, button as uiButton, dialogHeader, dialogSurface, dropdown, menuSurface, itemHover, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, startRefreshFeedback, emptyState, collapsible, collapsiblePanel, raisedHover } from './ui.js';
+import { U, TRAILING, DIALOG_SCROLL, iconActionChrome, slot, control, button as uiButton, dialogHeader, dialogSurface, dropdown, menuSurface, itemHover, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, startRefreshFeedback, emptyState, collapsible, collapsiblePanel, raisedHover } from './ui.js';
 import { machinePicker } from './machine-picker.js';
 import { tag, inlineDropdown, hintTable, sidebarFooterSurface, sidebarFooterRow } from './panel-kit.js';
 import { liveTheme as theme } from './look.js';
@@ -126,8 +126,8 @@ export default class Usage extends View {
     const label=rows.map(row=>row.filter(Boolean).join(' ')).join('\n');
     const selected=selections[0];
     if((sidebarWidth()??248)<160) return h_flex().size_full().items_center().justify_center()
-      .child(h_flex().id('usage-summary-open').size(U.control).items_center().justify_center().rounded(U.radius).text_size(U.meta).text_color(t.muted)
-        .cursor_pointer().hover(e=>e.bg(t.hover)).role('button').accessibility_label(label)
+      .child(iconActionChrome(t, h_flex().id('usage-summary-open').size(U.control).items_center().justify_center().text_size(U.meta).text_color(t.muted), {id:'usage-summary-open',target:U.control})
+        .role('button').accessibility_label(label)
         .on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).on_click(open)
         .child(this.summaryHint(t,h_flex().size_full().items_center().justify_center()
           .child(selections.some(choice=>!choice.available)?'---':svg(I(selections.length===1?selected.icon:'gauge')).size(U.smallIcon)),rows)));
@@ -343,11 +343,10 @@ export default class Usage extends View {
         return v_flex().id(`usage-window-${key}`).gap(5)
           .child(h_flex().items_center().gap(8).child(div().flex_1().font_medium().child(window.label))
             .child(value===null?'Not reported':`${Math.round(value)}% ${p.remaining?'left':'used'}`)
-            .child(Toggle.new(`usage-pin-${key}`).id(`usage-pin-${key}`).pressed(pinned)
-              .size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).cursor_pointer()
-              .border_1().border_color(pinned?t.input:'#00000000').bg(pinned?t.selected:'#00000000').text_color(pinned?t.foreground:t.dim)
+            .child(iconActionChrome(t, Toggle.new(`usage-pin-${key}`).id(`usage-pin-${key}`).pressed(pinned)
+              .size(U.control).flex_none().flex().items_center().justify_center(), {id:`usage-pin-${key}`,target:U.control,edge:'content',pressed:pinned})
+              .bg('#00000000').text_color(pinned?t.foreground:t.dim)
               .tooltip(pinned?'Unpin from sidebar':'Show this quota in sidebar').accessibility_label(`${pinned?'Unpin':'Pin'} ${entry.sourceLabel} ${window.label}`)
-              .hover(e=>e.bg(pinned?itemHover(t,true):cardHover(t)))
               .on_change((on,cx)=>{updatePreferences(this.machine,{pins:togglePin(preferences(this.machine),key,on)});cx.notify();})
               .child(svg(I('pin')).size(U.smallIcon))))
           .child(this.progress(t,window,p.remaining,key))

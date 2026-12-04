@@ -17,7 +17,7 @@ function spacesInset(width,zoom) {
     near(metrics.leading,8*zoom,'Spaces badge starts 8px inside its highlight');
     near(metrics.trailing,zoom,'Git shared target inset compensates its existing list gutter');
     near(metrics.radius,6,'Spaces radius remains 6 logical pixels');
-    const disclosure=find(tree,'space-fold-coordinator'),glyph=disclosure.kids[0];
+    const disclosure=find(tree,'space-fold-coordinator'),glyph=disclosure.kids.at(-1);
     near(right(geometry.get(pill)),right(geometry.get(glyph)),'Childless Crew right edge aligns with the machine chevron');
     near(width*zoom-right(geometry.get(find(tree,'space-tag-coordinator-crew-0'))),81*zoom,'Connected Crew retains its label before shared count/disclosure columns');
     const metadata=find(tree,`space-meta-${id}`);

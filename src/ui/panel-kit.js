@@ -3,7 +3,7 @@
 // the whole app uses; Settings has its own kit (settings-kit.js).
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, WORKING_STATUS, spinner, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
+import { U, WORKING_STATUS, spinner, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, iconActionChrome, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
 export { tag } from './ui.js';
 
 // Usage and sidebar add actions share the same quiet row, not card styling.
@@ -30,7 +30,7 @@ export function hintTable(t, rows) {
 }
 
 // A panel header's icon button: ui.js's iconButton, inert until the header is hovered.
-export const headerTool = (t, { id, icon, label, enabled = true, onClick }) => iconButton(t, { id, icon, label, enabled, onClick: (_e, cx) => onClick(cx) });
+export const headerTool = (t, { id, icon, label, enabled = true, onClick }) => iconButton(t, { id, icon, label, enabled, edge:'panel', onClick: (_e, cx) => onClick(cx) });
 
 // What a panel shows instead of its content: the working bulb with "Loading" while it
 // reads, otherwise a short muted line ("No open pull requests", an error). The bulb already
@@ -99,7 +99,7 @@ export function optionsMenu(t,{id,focus,rows,index,onKeyDown,onHover,onChoose,co
 
 // One owner for heading-options presses. Native Popover toggles the pointer;
 // callers capture feature identity and desired actions, never a second click toggle.
-export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,property='options',key,currentKey=()=>key,canOpen=()=>true,capture=()=>({}),rows,onChoose,zoom=1,renderContent=null,menuHeight=null,controls=[]}) {
+export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,property='options',key,currentKey=()=>key,canOpen=()=>true,capture=()=>({}),rows,onChoose,zoom=1,renderContent=null,menuHeight=null,controls=[],panel=false}) {
   if(state[property]?.key!==key)state[property]=null;
   const opening=state[property];
   const close=cx=>{
@@ -128,11 +128,10 @@ export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,pr
       state[property]={key,...capture(),above:placement?.above??false};cx.notify();
     }
   };
-  const trigger=div().id(triggerId).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+  const trigger=iconActionChrome(t, div().id(triggerId).size(U.control).flex_none().flex().items_center().justify_center(),
+    {id:triggerId,target:U.control,edge:panel?'panel':'centre',open:Boolean(opening)})
     .text_color(t.dim).cursor_pointer().role('button').accessibility_label(label).tab_index(0)
     .when(Boolean(triggerFocus),el=>el.track_focus(triggerFocus))
-    .hover(s=>s.bg(t.hover).text_color(t.foreground))
-    .when(Boolean(opening),el=>el.bg(t.hover))
     .on_mouse_move(event=>{state[`${property}Bounds`]=event.bounds;})
     .on_mouse_down('left',event=>{state[`${property}Bounds`]=event.bounds;triggerFocus?.focus();})
     .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(!state[property])open(true,cx);}})

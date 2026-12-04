@@ -21,7 +21,7 @@ const cx={stop_propagation(){},notify:()=>notifications++,timer:{after:(ms,fn)=>
 const advance=ms=>{clock+=ms;for(let i=0;i<timers.length;){if(timers[i].at<=clock)timers.splice(i,1)[0].fn(cx);else i++;}};
 const button=(extra={})=>refreshButton({}, {id:'refresh',icon:'refresh.svg',owner,scope,busy,onClick:()=>{calls++;result=fail?'error':'fresh';},...extra});
 const click=node=>node.attrs.on_click[0]({},cx);
-const spinning=node=>node.kids[0].attrs.spin?.[0];
+const spinning=node=>node.kids.at(-1).attrs.spin?.[0];
 
 // A fast real result is immediate; only presentation stays busy until 600ms.
 const original=button();assert.equal(original.attrs.tooltip,undefined);assert.equal(original.attrs.accessibility_label[0],'Refresh');click(original);

@@ -60,13 +60,13 @@ const cx = { focus_handle: () => ({ focus() {} }), notify() {}, stop_propagation
 const tick = ms => { const at = timers.findIndex(timer => timer.ms === ms); assert.ok(at >= 0); timers.splice(at, 1)[0].fn(cx); };
 const view = new mod.namespace.default(); view.init({}, cx);
 for (const id of ['usage', 'machine', 'plugins', 'settings']) assert.ok(find(view.render(cx), id));
-assert.equal(find(view.render(cx), 'settings').kids.length, 2, 'Native readiness retains its dot');
+assert.equal(find(view.render(cx), 'settings').kids.filter(n=>n.attrs?.size?.[0]===6).length, 1, 'Native readiness retains its dot');
 nativeReady = false;
-assert.equal(find(view.render(cx), 'settings').kids.length, 1);
+assert.equal(find(view.render(cx), 'settings').kids.filter(n=>n.attrs?.size?.[0]===6).length, 0);
 customReady = true;
-assert.equal(find(view.render(cx), 'settings').kids.length, 2, 'Confirmed Custom availability adds the same expanded dot');
-width = 44; assert.equal(find(view.render(cx), 'footer-menu').kids.length, 2, 'Custom availability also lights compact More');
-customReady = false; assert.equal(find(view.render(cx), 'footer-menu').kids.length, 1);
+assert.equal(find(view.render(cx), 'settings').kids.filter(n=>n.attrs?.size?.[0]===6).length, 1, 'Confirmed Custom availability adds the same expanded dot');
+width = 44; assert.equal(find(view.render(cx), 'footer-menu').kids.filter(n=>n.attrs?.size?.[0]===6).length, 1, 'Custom availability also lights compact More');
+customReady = false; assert.equal(find(view.render(cx), 'footer-menu').kids.filter(n=>n.attrs?.size?.[0]===6).length, 0);
 { // The collapsed rail's three dots: shared anchored toggle, opened beside the rail, content-sized.
   const walkPopover = x => x && typeof x === 'object' ? (x.attrs?.on_open_change ? x : (x.kids ?? []).map(walkPopover).find(Boolean)) : null;
   const popover = walkPopover(view.render(cx));

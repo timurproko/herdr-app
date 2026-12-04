@@ -58,7 +58,7 @@ for(const id of ['spaces-options','agents-options','git-options']) {
   assert.equal(menu.attrs.rounded[0],8);assert.ok(menu.attrs.font_normal,'Menu never inherits a bold header');assert.equal(menu.attrs.text_color[0],t.foreground);assert.equal(row.attrs.h[0],28);
   assert.equal(row.attrs.px[0],8);assert.equal(row.attrs.rounded[0],6);
   assert.equal(row.attrs.hover[0](element()).attrs.bg[0],t.selected,'Standard native menu selection token, not faint chrome hover');
-  assert.equal(find(tree,id+'-trigger').attrs.bg[0],t.hover,'Open menu keeps its trigger pressed');
+  const paint=find(tree,id+'-trigger-hover');assert.equal(paint.attrs.bg[0],paint.attrs.hover[0](element()).attrs.bg[0],'Open menu keeps only its shared inset paint pressed');assert.equal(find(tree,id+'-trigger').attrs.bg,undefined,'Open state cannot restore the larger target fill');
   assert.equal(find(tree,id+'-trigger').attrs.focus,undefined,'Returned keyboard focus must not leave a pressed fill');
   row.attrs.on_hover[0](true,eventCx);tree=build();assert.equal(find(tree,id+'-choice').attrs.bg,undefined,'Pointer selection uses native hover, not a sticky keyboard fill');
   find(tree,id+'-menu').attrs.on_key_down[0]({key:'down'},eventCx);tree=build();assert.equal(find(tree,id+'-choice').attrs.bg[0],t.selected,'Keyboard and pointer use the same menu fill');

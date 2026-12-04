@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {realUi} from './support/panel-kit.mjs';
 function element(asset) {
   const node={asset,attrs:{},kids:[]};let proxy;
   return proxy=new Proxy(node,{get:(n,key)=>key in n?n[key]:key==='when'?(yes,fn)=>yes?fn(proxy):proxy
@@ -9,7 +10,7 @@ function element(asset) {
 let tab={id:'pc2/tab',space:'pc2/space'},pinned=false,refuse=false;
 const toggles=[],modules={
   'gpui-kit':{svg:element},'gpui-base':{Toggle:{new:id=>element('toggle').id(id)}},
-  './ui.js':{U:{insetControl:24,insetRadius:4,smallIcon:14},subtleActionFill:()=> 'hover',itemHover:()=> 'pressed-hover'},
+  './ui.js':realUi(element),
   './panel-state.js':{panelTab:()=>tab,panelPinned:()=>pinned,togglePanelPin:(target,on)=>{if(refuse)return false;toggles.push({target,on});return true;}},
 };
 const context=vm.createContext({}),module=new vm.SourceTextModule(fs.readFileSync(new URL('../src/ui/panel-pin.js',import.meta.url),'utf8'),{context});
@@ -20,11 +21,11 @@ const cx={stop_propagation:()=>{stops++;},notify:()=>notifications++};
 for(const enabled of [false,true])for(const value of [false,true]) {
   pinned=value;const button=panelPin(t,{id:'files-pin',enabled});
   assert.equal(button.asset,'toggle');assert.equal(button.attrs.pressed[0],pinned);
-  assert.equal(button.attrs.id[0],'files-pin');assert.equal(button.attrs.size[0],24);assert.equal(button.kids[0].attrs.size[0],14);
+  assert.equal(button.attrs.id[0],'files-pin');assert.equal(button.attrs.size[0],24);assert.equal(button.kids.at(-1).attrs.size[0],14);
   assert.equal(button.attrs.disabled[0],!enabled);assert.equal(button.attrs.text_color[0],pinned?'foreground':'dim');
-  assert.equal(button.attrs.bg[0],pinned?'selected':'#00000000');assert.equal(button.attrs.border_color[0],pinned?'border':'#00000000');
+  assert.equal(button.attrs.bg[0],'#00000000');assert.equal(button.kids[0].attrs.bg[0],pinned?'selected':'#00000000');assert.equal(button.kids[0].attrs.border_color[0],pinned?'border':'#00000000');
   assert.equal(button.attrs.accessibility_label[0],`${pinned?'Unpin':'Pin'} right sidebar`);
-  assert.equal(button.kids[0].asset,'mods/custom-workspace-chrome/panel-pin.svg','Both states use the same Usage pin icon');
+  assert.equal(button.kids.at(-1).asset,'mods/custom-workspace-chrome/panel-pin.svg','Both states use the same Usage pin icon');
   assert.equal(button.attrs.tooltip,undefined,'No hover tooltip; keep an accessible label');
   const before=toggles.length;button.attrs.on_change[0](!pinned,cx);
   assert.equal(toggles.length,before+Number(enabled),'Hidden tools cannot change a pin');

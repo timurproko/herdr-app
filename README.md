@@ -475,8 +475,13 @@ terminal pane headers, share the inset tools' 24px height, 4px corners and subtl
 foreground-tinted hover through one component, without caller opt-ins. Title
 padding and inline widths stay unchanged. A lone enabled sidebar panel keeps a
 static title without hover; existing static agent/program titles stay static.
-The pin's persistent pressed treatment stays pin-specific. No native header patch
-is involved; see the [header ownership inventory](docs/HEADER-TITLES.md). Pin holds **the current machine, folder and agent context**, plus **Files or
+Every customization-owned icon tool now shares one 24px hover square and 4px
+corners, independently of its retained click target and glyph axis. The same rule
+covers Usage pins/refresh/Resets, Settings, pane tools and menu trailing actions;
+painted trailing edges follow their container's row or content inset. The pin's
+persistent pressed treatment stays pin-specific. No new native header patch
+is involved; see the [header ownership inventory](docs/HEADER-TITLES.md) and
+[icon-button contract and complete source inventory](docs/ICON-BUTTONS.md). Pin holds **the current machine, folder and agent context**, plus **Files or
 Git and open/closed state**, across agent, tab and space navigation. Changing
 Files/Git by hand keeps that same source pinned; closing and reopening keeps the
 hold too. The held folder does not follow later cwd changes. Refresh continues

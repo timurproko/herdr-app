@@ -1,7 +1,7 @@
 // Custom skin: presentation-only clone of Herdr App 0.1.13's workspace-chrome.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { U, TRAILING, trailingInset, slot, interactionFill, menuSurface, menuItemChrome, menuFootprint, menuRow, menuPopover, MENU } from "./ui.js";
+import { U, iconActionChrome, TRAILING, trailingInset, slot, interactionFill, menuSurface, menuItemChrome, menuFootprint, menuRow, menuPopover, MENU } from "./ui.js";
 import { openSettings } from './settings-dialog.js';
 import { FOOTER_ITEMS, footerItems, footerVisible, moveFooter } from './sidebar-footer.js';
 import { enterCustom } from "./look.js";
@@ -86,7 +86,7 @@ export default class WorkspaceChrome extends View {
   }
   button(id, label, action) {
     const t = theme();
-    return div().id(id).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).text_color(t.muted).hover(s => s.bg(interactionFill(t)).text_color(t.foreground))
+    return iconActionChrome(t, div().id(id).size(U.control).flex_none().flex().items_center().justify_center().text_color(t.muted), {id,target:U.control})
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(label);
   }
   footerEntries() {
@@ -147,9 +147,9 @@ export default class WorkspaceChrome extends View {
   cancelFooterDrag(cx) { this.drag.cancel(cx); }
   footerIcon(item, t) {
     const drag = this.drag, unit = this.footerUnit();
-    return drag.item(div().id(item.id === 'machines' ? 'machine' : item.id).size(U.control).w(unit).flex_none().relative()
-      .flex().items_center().justify_center().rounded(U.radius).text_color(t.muted), item.id,
-      {hover: s => s.bg(interactionFill(t)).text_color(t.foreground), cursor: true, tooltip: item.label})
+    return drag.item(iconActionChrome(t, div().id(item.id === 'machines' ? 'machine' : item.id).size(U.control).w(unit).flex_none().relative()
+      .flex().items_center().justify_center().text_color(t.muted), {id:item.id === 'machines' ? 'machine' : item.id,target:U.control,width:unit,enabled:!drag.active}), item.id,
+      {cursor: true, tooltip: item.label})
       .role('button').accessibility_label(item.label)
       .on_mouse_down('left', (e, cx) => {
         cx.stop_propagation();
@@ -198,8 +198,8 @@ export default class WorkspaceChrome extends View {
       const updateDot = () => footerVisible('settings') && Boolean(updates().app.ready || customizationUpdateAvailable() || pluginUpdateAvailable());
       if (collapsed) return this.footerSurface(t).justify_center()
         .when(FOOTER_ITEMS.some(item => footerVisible(item.id)), el => el.child(menuPopover(t, { id:'footer-menu', owner:this, key:footerItems().map(item => item.id).join(','),
-          trigger: div().id('footer-menu').size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).text_color(t.muted)
-            .role('button').accessibility_label('Sidebar shortcuts').cursor_pointer().hover(s => s.bg(interactionFill(t)).text_color(t.foreground))
+          trigger: iconActionChrome(t, div().id('footer-menu').size(U.control).flex_none().flex().items_center().justify_center().text_color(t.muted), {id:'footer-menu',target:U.control})
+            .role('button').accessibility_label('Sidebar shortcuts')
             .child(svg("mods/custom-workspace-chrome/more.svg").size(U.smallIcon)).relative()
             .when(updateDot(), el => el.child(div().absolute().top(2).right(2).size(6).rounded_full().bg(t.accent))),
           create: () => new RailFooterMenu(), props: { choose: id => this.openFooter(id), updateDot },

@@ -2,7 +2,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, Toggle } from "gpui-base";
 import { theme, props, closeOverlay, feedbackPreview, feedbackPasteImage, feedbackPickImages, feedbackAttachImages, feedbackClearImages, sendFeedback, appHome, readTextFile, writeTextFile } from "./host.js";
 
-import { U, dialogHeader, field as uiField, button as uiButton, textButton, chevron, dialogScrollArea, dialogScrollBody } from "./custom-ui.js";
+import { U, iconActionChrome, dialogHeader, field as uiField, button as uiButton, textButton, chevron, dialogScrollArea, dialogScrollBody } from "./custom-ui.js";
 import { isCustom, liveTheme, ensureNativeSelection } from "./custom-look.js";
 
 import { modalFooter } from './custom-modal-layout.js';
@@ -112,7 +112,7 @@ export default class Feedback extends View {
       .child(image(path).h(72))
       .child(div().id(`shot-x-${i}`).absolute().top(4).right(4).size(20).rounded(10).bg(t.raised).text_color(t.foreground)
         .flex().items_center().justify_center().text_size(12).cursor_pointer()
-        .when(skin, e => e.size(U.insetControl).rounded(U.insetRadius).bg(t.surface).hover(s => s.bg(t.hover)))
+        .when(skin, e => iconActionChrome(t, e.size(U.insetControl).bg(t.surface), {id:`shot-x-${i}`,target:U.insetControl,absolute:true}))
         .on_click((_e, cx) => { cx.stop_propagation(); this.shots.splice(i, 1); this.viewing = null; this.error = null; cx.notify(); })
         .child(skin ? svg("mods/custom-pane/close.svg").size(U.smallIcon) : "×"));
     return h_flex().w_full().gap(8).items_center()

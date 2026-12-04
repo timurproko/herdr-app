@@ -2,7 +2,7 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
-import { U, menuFootprint, trailingWidth, trailingInset, slot, headerTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
+import { U, iconActionChrome, menuFootprint, trailingWidth, trailingInset, slot, headerTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
 import { spaces, panes, terminals, focused, home, exec, readTextFile, writeTextFile, notify, theme, window, run, props, openOverlay, closeOverlay, nextCommand, layout } from "./host.js";
 import { fileIconAsset } from './file-icons.js';
 import { fullFilePath, fileHeader, publishFileHeader, fileViewerRoute, beginFileViewerOpen, cancelFileViewerOpen, acknowledgeFileViewers, fileReloadStamp, finishFileReload } from './file-header.js';
@@ -593,12 +593,12 @@ export default class Files extends View {
       .child(h_flex().id('files-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered,cx)=>{this.headerHovered=hovered;cx.notify();})
         .child(sidebarTitle(t, 'files', 'files-title',this))
-        .when(Boolean(this.file), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
+        .when(Boolean(this.file), el => el.child(iconActionChrome(t, div().id("files-back").w(U.insetControl).mx(-2).h(U.control).flex().items_center().justify_center().text_color(t.muted), {id:'files-back',target:U.control,width:U.insetControl}).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
         .child(h_flex().id('files-folder-slot').flex_1().min_w(0).pr(trailingWidth(3) + trailingInset() + U.gap - U.gutter).items_center()
           .child(div().id('files-folder').min_w(0).max_w_full().flex_shrink(1).truncate().text_size(U.meta).text_color(t.dim)
             .tooltip(this.root??'No folder').child(this.file ?? folderName(this.root, this.on))))
         .child(reveal(headerTools(h_flex()).id('files-actions').bg(t.surface),this.headerHovered)
-          .child(refreshButton(t, { id: 'files-refresh', icon: 'mods/custom-files/refresh.svg', label: 'Refresh files', owner: this, scope: this.context?.key,
+          .child(refreshButton(t, { id: 'files-refresh', edge:'panel', icon: 'mods/custom-files/refresh.svg', label: 'Refresh files', owner: this, scope: this.context?.key,
             busy: Boolean(this.loading), spinning: Boolean(this.refreshing), enabled: this.headerHovered, size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius,
             color: t.dim, hover: subtleActionFill(t), onClick: (_e,cx) => this.refresh(cx, true, true) }))
           .child(panelPin(t,{id:'files-pin',enabled:this.headerHovered}))
