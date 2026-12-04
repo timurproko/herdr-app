@@ -8,8 +8,9 @@ const { Frames, directory, recoverFrames } = require('./frames.cjs');
 const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg' } = require('./config.cjs');
 const {capturePlan,displayScale}=require('./capture.cjs');
 const {monitor}=require('./monitor.cjs');
+const {browserArgs,startBrowser,desktopGone}=require('./launch.cjs');
 // Bump with incompatible resize/quality/event/operation contracts; negotiate before acquire.
-const BROWSER_PROTOCOL = 2;
+const BROWSER_PROTOCOL = 3;
 const LEASE_MS = 45000;
 const id = () => randomBytes(16).toString('hex');
 const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -20,10 +21,6 @@ function pageURL(value) {
   const url = new URL(value);
   if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw Error('Only HTTP and HTTPS addresses are supported');
   return url.href;
-}
-function browserArgs(profile,scale=2) {
-  if(!Number.isFinite(scale)||scale<1||scale>4)throw Error('Invalid capture display scale');
-  return ['--headless=new',`--force-device-scale-factor=${scale}`,'--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-extensions','--disable-background-networking','--disable-component-update','about:blank'];
 }
 const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 async function read(file) { try { return JSON.parse(await fs.readFile(file,'utf8')); } catch { return null; } }
@@ -59,7 +56,7 @@ class BrowserService {
         msg = JSON.parse(bytes.toString());
         if (!authenticated) {
           if (!same(msg.auth,this.capability)) return socket.close(1008);
-          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true,protocol:BROWSER_PROTOCOL})); return;
+          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true,protocol:BROWSER_PROTOCOL,mode:this.options.mode??'headless',fallbackReason:this.options.fallbackReason??null})); return;
         }
         const ack=msg.op==='frameAck',read=['title','display'].includes(msg.op);
         if ((ack?acking:read?reading:busy) || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
@@ -395,26 +392,23 @@ async function worker(home, owner, exe) {
   await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid}),{mode:0o600});
   const profile=await directory(home,'data/browser/profile');
   const scale=displayScale();
-  const child=spawn(exe,browserArgs(profile,scale),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
-  const pipe=new Pipe(child);
-  await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,browserPid:child.pid}),{mode:0o600});
+  const launched=await startBrowser(exe,profile,scale,owner,async identity=>{
+    if((await read(lock))?.owner!==owner)throw Error('Browser owner changed');
+    await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,...identity}),{mode:0o600});
+  });
+  const {pipe}=launched;
   let service;
   const cleanup=async()=>{
     await pipe.send('Browser.close').catch(()=>{});
-    if (child.exitCode===null) {
-      await Promise.race([new Promise(r=>child.once('exit',r)),delay(2000)]);
-      if(child.exitCode===null){child.kill();await Promise.race([new Promise(r=>child.once('exit',r)),delay(2000)]);}
-    }
-    pipe.close();
-    if(child.pid && alive(child.pid)) return; // Keep ownership evidence if termination is uncertain.
+    if(!await launched.stop())return; // Preserve ownership if any process/desktop is uncertain.
     if((await read(lock))?.owner===owner){await fs.rm(state,{force:true});await fs.rm(lock,{force:true});}
   };
   try {
     const version=await pipe.send('Browser.getVersion');
     await pipe.send('Browser.setDownloadBehavior',{behavior:'deny'});
     await pipe.send('Target.setDiscoverTargets',{discover:true});
-    service=new BrowserService(home,pipe,{stop:cleanup,displayScale:scale}); const port=await service.listen();
-    await publish(state,{protocol:BROWSER_PROTOCOL,owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
+    service=new BrowserService(home,pipe,{stop:cleanup,displayScale:scale,mode:launched.mode,fallbackReason:launched.fallbackReason}); const port=await service.listen();
+    await publish(state,{protocol:BROWSER_PROTOCOL,owner,pid:process.pid,port,capability:service.capability,mode:launched.mode,fallbackReason:launched.fallbackReason??null,browserVersion:version.product,userAgent:version.userAgent});
     for (const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop());
   } catch(error) { if(service)await service.stop();else await cleanup();throw error; }
 }
@@ -423,7 +417,10 @@ async function start(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
   const existing=await read(state),previous=await read(lock);
   if(existing&&previous&&existing.owner===previous.owner&&Number.isSafeInteger(existing.pid)&&existing.pid>0&&existing.pid===previous.pid&&alive(existing.pid))return existing.protocol===BROWSER_PROTOCOL?existing:{upgradeRequired:true,protocol:existing.protocol??0};
   // Refuse ambiguous ownership. Only a recorded dead PID proves a stale worker.
-  if(previous){if(!Number.isInteger(previous.pid)||alive(previous.pid)||(previous.browserPid&&alive(previous.browserPid)))throw Error('Browser is starting or already owned');await fs.rm(lock);await fs.rm(state,{force:true});}
+  if(previous){
+    if(!Number.isInteger(previous.pid)||alive(previous.pid)||(previous.browserPid&&alive(previous.browserPid))||(previous.helperPid&&alive(previous.helperPid))||(previous.desktop&&!await desktopGone(previous.desktop)))throw Error('Browser is starting or already owned');
+    await fs.rm(lock);await fs.rm(state,{force:true});
+  }
   const owner=id(); const handle=await fs.open(lock,'wx',0o600); await handle.writeFile(JSON.stringify({owner,pid:process.pid}));await handle.close();
   await recoverFrames(home);
   let failed;

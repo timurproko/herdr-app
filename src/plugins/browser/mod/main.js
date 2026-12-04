@@ -14,7 +14,7 @@ import { FrameRate } from './fps.js';
 import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
 import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
 const BAR = 34;
-const BROWSER_PROTOCOL = 2;
+const BROWSER_PROTOCOL = 3;
 const WORKER_UPDATE = 'Browser companion update required. Close all Browser tabs in this app, wait up to 45 seconds, then reopen. Your private profile is retained.';
 // Retained child entities keep unchanged image descriptions/resources alive when
 // the toolbar, a Popover or another frame invalidates the parent Browser view.

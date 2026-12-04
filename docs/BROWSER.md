@@ -28,17 +28,28 @@ The same OS account remains trusted; a separate desktop is not an account sandbo
 
 ## Headed launch status
 
-Production retains the contained **headless** companion and explicit **Open in
-system browser** action. PR 167 ships the eight capture/input/chrome improvements;
-headed launch is deferred to a separate follow-up pending the person's choice,
-not an unfinished outcome or merge dependency of that pull request. No experimental
-headed launcher ships.
+Windows x64 uses installed **headed** Edge/Chrome on a separate owned Windows
+desktop, selected before browser execution. Its normal windows are not placed on
+the person's input desktop. Streaming, input, Quality/Zoom, eight-page ownership,
+hidden-tab lifetime and the 45-second app lease remain unchanged. Other platforms
+retain the private **headless** companion. Neither mode hides automation reporting;
+CDP stays a private pipe and ordinary GPU selection remains unchanged. The headed
+launcher uses ordinary anti-background-throttling scheduling switches so the
+separate-desktop pages continue rendering; no fingerprint or renderer spoofing.
 
-The [headed Browser follow-up](planning/browser-headed-follow-up.md) preserves the
-viable separate-desktop Chrome/Edge prototype, normal/crash cleanup evidence,
-20-start taskbar measurements (40 peers, about 21–131 ms), the three choices and
-remaining production qualification. Prototype success is not a site-acceptance or
-blanket containment guarantee; create-then-style still fails the no-blip requirement.
+Worker protocol 3 distinguishes helper and browser process identities. A worker
+crash closes the helper's private parent channel; helper crash closes its sole
+kill-on-close job. Normal last-tab/disable shutdown attempts Browser.close, then
+bounded owned-job cleanup. Unknown/live/PID-reused owners remain a refusal, never
+a kill-by-name operation or profile reset. Startup persists the suspended child's
+identity before resume. Replacement also requires the recorded desktop gone.
+
+The [headed Browser follow-up](planning/browser-headed-follow-up.md) preserves
+historical prototype evidence. Production uses a separately reviewed source-built
+helper, not that prototype binary or its non-atomic create-then-assign ordering.
+Prototype success is not human challenge-completion or universal containment proof;
+create-then-style still fails the no-blip requirement. Qualification limits and
+human site checks are reported separately below.
 
 ## Open a tab
 

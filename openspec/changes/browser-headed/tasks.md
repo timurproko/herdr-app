@@ -11,10 +11,10 @@ Each numbered group maps to the same-position PR Implementation outcome. All tas
 
 ## 2. Windows service owns headed browser through the private pipe
 
-- [ ] 2.1 Integrate packaged-helper startup on supported Windows with separate helper/browser identities, atomic readiness and private CDP 3/4; verify genuine headed arguments, no debugger listener or identity overrides, bounded startup and no arbitrary helper/CDP endpoint using targeted service/transport tests.
-- [ ] 2.2 Extend guarded ownership and mode/lifecycle handshake, bumping the companion protocol for incompatible metadata, and preserve explicit old-worker recovery; verify old live workers refuse acquisition without replacement and compatible workers preserve the private profile.
-- [ ] 2.3 Preserve eight-page ownership, hidden-tab leases, 45-second app abandonment and last-tab/disable shutdown with bounded job teardown; verify worker/helper/browser/app failures and uncertain/PID-reused ownership retain evidence rather than killing foreign processes or deleting profiles.
-- [ ] 2.4 Document actual launch flags, ordinary GPU/background scheduling behavior and updated owner recovery as this integration lands; verify both installed engines render two local fixture streams and forward input through the real packaged service, with normal/forced cleanup receipts.
+- [x] 2.1 Integrate packaged-helper startup on supported Windows with separate helper/browser identities, atomic readiness and private CDP 3/4; verify genuine headed arguments, no debugger listener or identity overrides, bounded startup and no arbitrary helper/CDP endpoint using targeted service/transport tests.
+- [x] 2.2 Extend guarded ownership and mode/lifecycle handshake, bumping the companion protocol for incompatible metadata, and preserve explicit old-worker recovery; verify old live workers refuse acquisition without replacement and compatible workers preserve the private profile.
+- [x] 2.3 Preserve eight-page ownership, hidden-tab leases, 45-second app abandonment and last-tab/disable shutdown with bounded job teardown; verify worker/helper/browser/app failures and uncertain/PID-reused ownership retain evidence rather than killing foreign processes or deleting profiles.
+- [x] 2.4 Document actual launch flags, ordinary GPU/background scheduling behavior and updated owner recovery as this integration lands; verify both installed engines render two local fixture streams and forward input through the real packaged service, with normal/forced cleanup receipts.
 
 ## 3. Honest headless fallback through existing feedback only
 

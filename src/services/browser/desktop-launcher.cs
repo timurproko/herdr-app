@@ -28,6 +28,7 @@ internal static class DesktopLauncher {
     [StructLayout(LayoutKind.Sequential)] struct Accounting { public long user,kernel,periodUser,periodKernel; public uint faults,total,active,terminated; }
     [StructLayout(LayoutKind.Sequential)] struct FileTime { public uint low,high; }
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr CreateDesktop(string name,IntPtr device,IntPtr mode,int flags,uint access,ref Security security);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr OpenDesktop(string name,int flags,bool inherit,uint access);
     [DllImport("user32.dll",SetLastError=true)] static extern bool CloseDesktop(IntPtr desktop);
     [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string s,int revision,out IntPtr descriptor,IntPtr size);
     [DllImport("advapi32.dll",SetLastError=true)] static extern bool GetTokenInformation(IntPtr token,int info,IntPtr data,int length,out int needed);
@@ -65,6 +66,7 @@ internal static class DesktopLauncher {
     }
     static void Emit(string phase) {
         var data=new Dictionary<string,object>{{"version",1},{"owner",owner},{"phase",phase},{"desktop",desktopName},{"helperPid",System.Diagnostics.Process.GetCurrentProcess().Id}};
+        FileTime hc,he,hk,hu;Check(GetProcessTimes(new IntPtr(-1),out hc,out he,out hk,out hu));data["helperCreated"]=(((ulong)hc.high<<32)|hc.low).ToString(CultureInfo.InvariantCulture);
         if(created) { FileTime c,e,k,u; Check(GetProcessTimes(browser.process,out c,out e,out k,out u)); data["browserPid"]=browser.pid; data["browserCreated"]=(((ulong)c.high<<32)|c.low).ToString(CultureInfo.InvariantCulture); }
         Console.WriteLine(json.Serialize(data)); Console.Out.Flush();
     }
@@ -156,6 +158,11 @@ internal static class DesktopLauncher {
         return clean;
     }
     public static int Main(string[] args) {
+        if(args.Length==2&&args[0]=="--inspect"&&System.Text.RegularExpressions.Regex.IsMatch(args[1],"\\AHerdrBrowser-[a-f0-9]{32}\\z")) {
+            IntPtr d=OpenDesktop(args[1],0,false,1);int error=Marshal.GetLastWin32Error();
+            if(d!=IntPtr.Zero){CloseDesktop(d);Console.WriteLine("{\"present\":true}");return 0;}
+            if(error==2){Console.WriteLine("{\"present\":false}");return 0;}return 1;
+        }
         bool unsupported=false,success=false;
         // If parent fails to send config/phase permits, kernel handle cleanup is still guaranteed.
         var startupTimer=new Timer(delegate{Environment.Exit(3);},null,15000,Timeout.Infinite);
