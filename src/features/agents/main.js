@@ -46,7 +46,7 @@ function title(agent) {
 }
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 // Header precedence is independent of Priority sorting: working beats done.
-const GROUP_PRIORITY = ["blocked", "working", "done"];
+const GROUP_PRIORITY = ["blocked", "working", "done", "idle"];
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
 const kidStatus = (k, listed) => {
@@ -372,7 +372,7 @@ export default class Agents extends View {
           .child(this.statusSlot(t, a, byPriority && !isPinned)));
     };
 
-    // A folded group's count and one state: Needs you > Working > Done.
+    // A folded group's count and one state: Needs you > Working > Done > Idle.
     const header = (g) => {
       const open = !this.groupFolds.has(g.id);
       const present = new Set(!open && !byPriority ? g.members.flatMap(a =>
