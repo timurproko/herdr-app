@@ -6,7 +6,7 @@ See proposal.md for motivation. `main.js` already registers `on_window_mouse_mov
 
 `flushMove()` has one active promise and one latest pending event, but maps the event only at dispatch using the then-current frame. `release()` discards pending motion. There is no gesture identity on pending movement. The FIFO already reserves a single-use release slot and keeps ACK/title/display control independent. The service dispatches one root-widget mouse event, scales through `viewScale`, validates coordinates to +/-8192 and does not synthesize wheel events for a drag. Cursor reads and capture-mode updates are asynchronous rather than awaited prerequisites of mouse dispatch. No duplicate child-iframe dispatch or explicit frame-publication wait was found in the inspected mouse operation.
 
-Host audit: the generated App 0.1.18 SDK describes window moves/up as passive observers; `with_window_mouse` in the read-only host materialization source uses `window.observe_mouse_event` and element-relative positions from painted bounds. No public exclusive capture/release API is exposed. Calling `stop_propagation()` from a passive observer cannot be treated as exclusive capture. The SDK's `pressed_button` is optional, so absent/null state needs checking against actual host serialization before relying on re-entry cleanup.
+Host audit: the generated App 0.1.18 SDK describes window moves/up as passive observers; `with_window_mouse` in the read-only host materialization source uses `window.observe_mouse_event` and element-relative positions from painted bounds. No public exclusive capture/release API is exposed. Calling `stop_propagation()` from a passive observer cannot be treated as exclusive capture. The host's QuickJS `dispatch_mouse_move` omits `pressed_button` when none is held; both omission and null must trigger re-entry cleanup.
 
 ## Goals / Non-Goals
 
@@ -24,9 +24,9 @@ Exclusive hover/click suppression is an unmet part of the desired native-browser
 
 ### Bind coordinates and pending motion to the admitted gesture
 
-Keep ordinary `toPage` rejection for hover, wheel and presses. Add a dedicated held-coordinate path using a copy of the press's mapping and viewport generation. Snapshot CSS positions on event receipt instead of retaining a raw event for remapping through a later frame. Continue coordinates beyond all four image edges, bounded by the existing service limit; do not clamp both axes to the corner or use hover's sentinel. Resize already releases before changing generation and remains authoritative.
+Keep ordinary `toPage` rejection for hover, wheel and presses. Add a dedicated held-coordinate path using a copy of the press's mapping and viewport generation. Snapshot CSS positions on event receipt instead of retaining a raw event for remapping through a later frame. Clamp each axis independently to the page's interior edge (zero through viewport dimension minus one CSS pixel). This retains movement along an edge without changing both axes to a synthetic corner or hover's sentinel. Apply the same mapping to the matching physical release; keep the off-content sentinel only for explicit cleanup without a usable point. Resize already releases before changing generation and remains authoritative.
 
-Unbounded coordinates risk transport refusal; edge clamping can destroy horizontal/vertical selection distance and should not be chosen without evidence. A bounded continuation preserves natural scrollbar and selection behavior without enlarging the service API.
+The service additionally reads `Page.getLayoutMetrics` once per press to distinguish the CSS content edge from the native scrollbar gutter. Text/slider gestures clamp before that gutter, while presses in a scrollbar retain the full widget bounds. This internal page-scoped read changes no protocol, starts no per-move query and allows only one unresolved query per page with a 200 ms budget before falling back to widget clamping if metrics are unavailable or slow; explicit off-content cleanup remains off-content. The initial raw beyond-widget approach was rejected after real Edge CDP proof: leaving the widget cleared the selected text even though input ordering was correct. The coordinator approved edge-clamping instead. This preserves selection and monotonic scrollbar tracking without enlarging the service API; distance beyond an edge is intentionally not represented.
 
 ### One active plus one latest, with a final ordered barrier
 
@@ -41,7 +41,7 @@ Extend existing CI-plan entries: `browser-pointer`, `browser-input-cleanup`, `br
 ## Risks / Trade-offs
 
 - Passive observers cannot prevent other Herdr hover/click handlers or guarantee OS-global delivery -> expose this limitation in docs/report; no unsupported capture claim.
-- Optional button state can be absent, null or serialized differently -> inspect host serialization and test actual no-button re-entry; do not release on an ambiguous omission.
+- No-button state is omitted in the audited host serialization -> treat omission/null as release cleanup and explicitly label held synthetic test events.
 - Slow move responses and release saturation can lose the final point -> retain one scoped pending point and an ordered bounded final barrier, preserving release admission.
 - Page geometry can change during a gesture -> snapshot press mapping and retire on resize/generation changes; never remap old motion through a replacement frame.
 - The observed inside-image jump may also contain presentation reordering -> establish page scroll/input monotonicity and separately report native sample ordering with browser-30fps.
@@ -49,4 +49,4 @@ Extend existing CI-plan entries: `browser-pointer`, `browser-input-cleanup`, `br
 
 ## Migration Plan
 
-No durable data migration or companion protocol change. After approval, implement through the existing guarded customization build/deploy path. Run only affected CI-plan entries and opt-in disposable input proof; stop every owned app/browser/server before reporting. Reverting the narrow input changes restores the previous behavior without changing private browser profiles or other tasks' output.
+No durable data migration or companion protocol change. A compatible already-running worker is not forcibly replaced: after deployment, close all Browser tabs, allow up to 45 seconds for owned cleanup, and reopen to load the new companion content-edge clamp. Document this without a desktop restart or profile deletion. After approval, implement through the existing guarded customization build/deploy path. Run only affected CI-plan entries and opt-in disposable input proof; stop every owned app/browser/server before reporting. Reverting the narrow input changes restores the previous behavior without changing private browser profiles or other tasks' output.

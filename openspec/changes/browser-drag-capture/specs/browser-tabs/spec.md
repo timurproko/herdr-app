@@ -21,11 +21,11 @@ Browser SHALL size the page viewport to the visible pane and map input through t
 ## ADDED Requirements
 
 ### Requirement: Window-observed Browser drag continuity
-An admitted page press SHALL retain its gesture across image exit and re-entry until matching release or explicit cleanup. Window-delivered held movement SHALL use bounded CSS coordinates continuing beyond the image, not hover-leave sentinels. Matching release SHALL remain single-use and ordered after the press and final retained move. Outside presses SHALL NOT start page gestures.
+An admitted page press SHALL retain its gesture across image exit and re-entry until matching release or explicit cleanup. Window-delivered held movement and physical release SHALL use gesture-scoped CSS coordinates clamped independently at each page edge, not hover-leave sentinels. Matching release SHALL remain single-use and ordered after the press and final retained move. Outside presses SHALL NOT start page gestures.
 
 #### Scenario: Scrollbar or selection leaves the image
 - **WHEN** a person presses a scrollbar thumb, slider or selection inside the page and drags outside the image while the host delivers window movement
-- **THEN** each retained movement continues the same held gesture through the original page coordinate mapping, including repeated outside positions and re-entry
+- **THEN** each retained movement continues the same held gesture through the original page coordinate mapping, including repeated outside positions and re-entry, with each axis clamped independently to the interior page edge
 - **AND** image exit alone does not release the button, jump to a synthetic hover-leave point or stop forwarding movement
 
 #### Scenario: Release over another element

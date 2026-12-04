@@ -84,9 +84,14 @@ export function strip(prev, pages) {
   return { tabs, front: pages[0]?.id ?? null };
 }
 
-export function toPage(point, box) {
+// Only an already-admitted gesture may continue beyond the fitted image.
+// CDP selection hit-testing loses its range beyond the widget. Clamp each axis
+// to the interior edge, preserving travel along that edge, not hover's (-1,-1).
+export function toPage(point, box, captured = false) {
   if (!point || !box) return null;
   const x = point.x - (box.left ?? 0), y = point.y - (box.top ?? 0);
-  if (![x,y].every(Number.isFinite) || x < 0 || y < 0 || x >= box.width || y >= box.height) return null;
-  return { x: x * box.viewportWidth / box.width, y: y * box.viewportHeight / box.height };
+  if (![x,y].every(Number.isFinite) || !(box.width>0&&box.height>0) || !captured&&(x < 0 || y < 0 || x >= box.width || y >= box.height)) return null;
+  const at={x:x * box.viewportWidth / box.width,y:y * box.viewportHeight / box.height};
+  if(![at.x,at.y].every(Number.isFinite))return null;
+  return captured?{x:Math.max(0,Math.min(8192,box.viewportWidth-1,at.x)),y:Math.max(0,Math.min(8192,box.viewportHeight-1,at.y))}:at;
 }
