@@ -8,31 +8,8 @@ export const TRAILING = Object.freeze({slot:24, inset:8, gap:4});
 export const trailingCentre = () => TRAILING.inset + TRAILING.slot / 2;
 export const trailingInset = (target=TRAILING.slot, gutter=0) => trailingCentre() - target / 2 - gutter;
 export const trailingWidth = count => count * TRAILING.slot + Math.max(0,count-1) * TRAILING.gap;
-// One painted square, independent of the retained 24/28/30px hit/layout boxes.
-export const ICON_HOVER = Object.freeze({ size: TRAILING.slot, radius: 4, panelBorder: 1 });
-const iconPaints = new WeakMap();
-// Position shared header paint in the same full-width native column as rows,
-// rather than through an independently rounded trailing slot/Popover subtree.
-export const headerPaintContainer = (element, {panel=false,height=U.section}={}) =>
-  ({element,height,inset:TRAILING.inset-(panel?ICON_HOVER.panelBorder:0)});
-export function iconActionChrome(t, element, { id, target = U.control, width = target, enabled = true, edge = 'centre', contentInset = 0, pressed = false, open = false, hover = subtleActionFill(t), absolute = false, container = null, hovered = false } = {}) {
-  const offset = edge === 'content' ? (width - ICON_HOVER.size) / 2 - contentInset : edge === 'panel' ? ICON_HOVER.panelBorder : 0;
-  const inset = (target - ICON_HOVER.size) / 2;
-  // Paint in the container's coordinate space when a native trigger or a
-  // hanging disclosure introduces an independently rounded child layout.
-  // The target/glyph remain in place; only the shared paint's owner changes.
-  const paint = div().id(`${id}-hover`).absolute().right(container?.inset ?? (width - ICON_HOVER.size) / 2 - offset)
-    .top(container?.height == null ? inset : (container.height - ICON_HOVER.size) / 2).size(ICON_HOVER.size).max_w_full().rounded(ICON_HOVER.radius)
-    .border_1().border_color(pressed ? t.input : '#00000000')
-    .bg(pressed ? t.selected : enabled && (open || hovered) ? hover : '#00000000')
-    .when(enabled, el => el.hover(s => s.bg(pressed ? itemHover(t,true) : hover)));
-  iconPaints.set(element, {paint,hover,enabled,pressed});
-  if (container) container.element.relative().child(paint);
-  return element.rounded(ICON_HOVER.radius).when(!absolute, el => el.relative()).when(enabled, el => el.cursor_pointer().hover(s => s.text_color(t.foreground)))
-    .when(!container, el => el.child(paint));
-}
 export const U = Object.freeze({
-  row: 28, rowGap: 2, subrow: 26, section: 32, control: 28, insetControl: TRAILING.slot, insetRadius: ICON_HOVER.radius, field: 32,
+  row: 28, rowGap: 2, subrow: 26, section: 32, control: 28, insetControl: TRAILING.slot, insetRadius: 4, field: 32,
   icon: 16, smallIcon: 14, tinyIcon: 12, statusSize: 7,
   font: 13, meta: 12, radius: 6, dialogRadius: 8, gap: 8, gutter: 12, descriptionGap: 4,
 });
@@ -111,7 +88,7 @@ export function startRefreshFeedback(owner, id, scope, cx, restart = false) {
 }
 // Refresh actions share one busy treatment, including compact panel headers.
 export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, spinning = busy, enabled = true, onClick, owner, scope,
-  size = U.control, iconSize = U.smallIcon, radius = U.radius, color = t.muted, hover = t.hover, edge = 'content', animate = true, interruptible = false, keyboard = interruptible, pointerEnabled = true }) {
+  size = U.control, iconSize = U.smallIcon, radius = U.radius, color = t.muted, hover = t.hover, animate = true, interruptible = false, keyboard = interruptible, pointerEnabled = true }) {
   const feedback = Boolean(owner && refreshFeedbackActive(owner, id, scope));
   const active = enabled && (interruptible || !busy && !feedback);
   const activate=(e,cx)=>{
@@ -119,13 +96,12 @@ export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, sp
     if (!active || (!pointerEnabled && !e?.key) || (owner && !startRefreshFeedback(owner, id, scope, cx) && !interruptible)) return;
     onClick(e,cx);
   };
-  const button=iconActionChrome(t, div().id(id).size(size).flex_none().flex().items_center().justify_center().text_color(color),
-    {id,target:size,enabled:active,edge,hover})
+  const button=div().id(id).size(size).flex_none().flex().items_center().justify_center().rounded(radius).text_color(color)
     .role('button').accessibility_label(label).disabled(!active)
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
     .on_click(activate)
     .child(svg(icon).size(iconSize).when(Boolean(animate && ((busy && spinning) || feedback)), e => e.spin(900)));
-  if(!active)button.opacity(0.4);
+  if(active)button.cursor_pointer().hover(s=>s.bg(hover));else button.opacity(0.4);
   if(keyboard)button.tab_index(active?0:-1).on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key))activate(event,cx);});
   return button;
 }
@@ -156,11 +132,13 @@ export function panelTitle(t, { id, icon, label, labelId = null, labelColor = t.
 // buttons, row tools. `enabled` false makes it inert (a tool hidden until its header is
 // hovered); `available` false also dims it (an action that can't apply now).
 // `large` is the top-level size (28px, a bar's own button rather than one inset in a row).
-export function iconButton(t, { id, icon, label, enabled = true, available = true, onClick, iconSize = U.smallIcon, tooltip = null, color = t.dim, large = false, edge = 'centre' }) {
-  const live = enabled && available, target = large ? U.control : U.insetControl;
-  return iconActionChrome(t, div().id(id).size(target).flex_none().flex().items_center().justify_center(), {id,target,enabled:live,edge})
+export function iconButton(t, { id, icon, label, enabled = true, available = true, onClick, iconSize = U.smallIcon, tooltip = null, color = t.dim, large = false }) {
+  const live = enabled && available;
+  return div().id(id).size(large ? U.control : U.insetControl).flex_none().flex().items_center().justify_center().rounded(large ? U.radius : U.insetRadius)
     .role('button').accessibility_label(label).disabled(!live).text_color(color)
     .when(Boolean(tooltip), el => el.tooltip(tooltip))
+    .when(!large, el => insetActionChrome(t, el, live))
+    .when(large && live, el => el.cursor_pointer().hover(s => s.bg(interactionFill(t)).text_color(t.foreground)))
     .when(!available, el => el.opacity(0.35))
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
     .on_click((e, cx) => { cx?.stop_propagation(); if (live) onClick(e, cx); })
@@ -282,9 +260,7 @@ export function dropdown(id, trigger, content, { open, focus, onOpen, above = fa
     : div().flex().flex_col()
       .when(!above, e => e.pt(MENU.gap)).child(content)
       .when(above, e => e.child(div().h(MENU.gap).flex_none()));
-  const icon = iconPaints.get(trigger);
-  if (icon) { if (icon.enabled && open && !icon.pressed) icon.paint.bg(icon.hover); }
-  else trigger.when(Boolean(openFill), el => el.when(!ownHover, el => el.hover(s => s.bg(openFill))).when(open, el => el.bg(openFill)));
+  trigger.when(Boolean(openFill), el => el.when(!ownHover, el => el.hover(s => s.bg(openFill))).when(open, el => el.bg(openFill)));
   return Popover.new(id).open(open).overlay_closable(true).anchor(`${above ? "bottom" : "top"}_${align === 'right' ? 'right' : 'left'}`)
     .when(Boolean(focus), el => el.track_focus(focus)).on_open_change(onOpen).trigger(trigger)
     .when(open, e => e.content(surface));
@@ -402,8 +378,9 @@ export function dialogHeader(t, title, close, tools) {
   return div().id("dialog-header").relative().w_full().h(48).flex_none().pl(16).pr((48 - U.control) / 2).flex().items_center().gap(TRAILING.gap).border_b(1).border_color(t.border)
     .child(div().id("dialog-title").flex_1().text_size(16).font_semibold().text_color(t.foreground).child(title))
     .when(Boolean(tools), e => e.child(tools))
-    .child(iconActionChrome(t, div().id("dialog-close").size(U.control).flex_none().flex().items_center().justify_center(), {id:'dialog-close',target:U.control,edge:'content',contentInset:2*DIALOG_SCROLL.gutter-(48-U.control)/2})
+    .child(div().id("dialog-close").size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
       .role("button").accessibility_label("Close").text_color(t.muted)
+      .hover(e => e.bg(interactionFill(t)).text_color(t.foreground))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(close)
       .child(svg("mods/custom-pane/close.svg").size(U.smallIcon)));
 }
@@ -455,11 +432,11 @@ export function sidebarDisclosure(t, { id, open, label, onClick, enabled = true 
 }
 // Machine and repository sections share the same shell and trailing chevron.
 // Callers own click/hover guards and persistence; compact machines retain their icon.
-export function sidebarSectionHeader(t, { id, label, open, compact = false, children = [], trailingSize = TRAILING.slot, gutter = 8, disclosure = null, gap = TRAILING.gap, enabled = true }) {
+export function sidebarSectionHeader(t, { id, label, open, compact = false, children = [], trailingSize = TRAILING.slot, gutter = 8, disclosure = null, gap = TRAILING.gap }) {
   return div().id(id).h(U.control).flex_none().flex().pl(compact ? 0 : 8).pr(compact ? 0 : trailingInset(trailingSize,gutter))
     .gap(gap).items_center().rounded(U.radius).text_size(U.meta).text_color(t.muted)
     .role('button').accessibility_label(`${open ? 'Collapse' : 'Expand'} ${label}`)
-    .when(compact, el => iconActionChrome(t, railCentre(el).justify_center(), {id,target:U.control,enabled}))
+    .when(compact, el => railCentre(el).justify_center())
     .children(children)
     .when(!compact, el => el.child(disclosure ?? slot(chevron(t, open), trailingSize)));
 }
@@ -514,9 +491,8 @@ export function settingsRow(t, id, { label, tall = false, context = 'page' } = {
 }
 // The chevron at the right edge of a row: a collapsible section's (up/down) and a row that opens
 // a page (right) share it, so every one in a column sits on the same centre at the same size.
-export function chevronSlot(t, direction, id = null, action = null) {
+export function chevronSlot(t, direction, id = null) {
   return div().when(Boolean(id), el => el.id(id)).size(U.control).flex_none().flex().items_center().justify_center().text_color(t.muted)
-    .when(action, el => iconActionChrome(t, el, {id,target:U.control,edge:'content',contentInset:action.contentInset}))
     .child(svg(`mods/custom-workspace-chrome/chevron-${direction}.svg`).size(U.smallIcon));
 }
 // `keyboard` opts a header into Tab/Enter/Space; interactive trailing controls must consume their own events.
@@ -530,11 +506,9 @@ export function collapsible(t, { id, title, open, onToggle, chevron: side = "sta
   const bodyHeight = givenHeight ?? (measuring ? measured[id] ?? 0 : null);
   const arrow = side === "end"
     // Its own hover square, like a space row's chevron in the sidebar.
-    ? chevronSlot(t, open ? "up" : "down", `${id}-chevron`)
+    ? chevronSlot(t, open ? "up" : "down", `${id}-chevron`).rounded(U.radius).hover(s => s.bg(t.hover).text_color(t.foreground))
     : svg(`mods/custom-workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(U.smallIcon).flex_none().text_color(t.muted);
-  const header = div().id(`${id}-toggle`).flex().items_center().w_full().h(height).gap(side === "end" ? U.gap : 6);
-  if (side === 'end') iconActionChrome(t, arrow, {id:`${id}-chevron`,target:U.control,container:{element:header,inset,height}});
-  header
+  const header = div().id(`${id}-toggle`).flex().items_center().w_full().h(height).gap(side === "end" ? U.gap : 6)
     // An end chevron sits near the edge, like a space row's: half the inset on the right.
     .px(inset).when(side === "end", el => el.pr(endInset)).rounded(U.radius).cursor_pointer()
     .hover(e => e.bg(raisedHover(t, open ? panel : on)))

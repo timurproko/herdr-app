@@ -161,7 +161,7 @@ for(const machine of [null,'pc2'])for(const width of [160,180,220,268,360])for(c
   links=[];all=mode==='childless'?savedSpaces.slice(0,2):savedSpaces;
   const detached=row('parent'),boxes=rowGeometry(detached,width,zoom),crew=boxes.get(find(detached,'space-tag-parent-crew-0'));
   const grouped=element().flex().flex_col().children(view.grouped(t,false)),gb=rowGeometry(grouped,width,zoom);
-  const disclosure=find(grouped,`machine-fold-${machine??'local'}`),glyph=gb.get(disclosure.kids.find(node=>node.attrs.asset));
+  const disclosure=find(grouped,`machine-fold-${machine??'local'}`),glyph=gb.get(disclosure.kids[0]);
   near(crew.x+crew.width,glyph.x+glyph.width,'Childless Crew ends on the machine chevron edge in '+mode);near(crew.width,crewAnchor.width,'Crew font/width survives '+mode);
   assert.equal(find(detached,'space-count-parent'),undefined,'No fabricated count');assert.equal(find(detached,'space-fold-parent'),undefined,'No fabricated disclosure');
   const meta=find(detached,'space-meta-parent');assert.equal(meta.kids.length,1,'Childless rows reserve no empty count/disclosure rails');

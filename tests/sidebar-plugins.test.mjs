@@ -26,7 +26,7 @@ const title=new vm.SourceTextModule(fs.readFileSync(new URL('../src/ui/sidebar-t
 await title.link(name=>name==='./plugins.js'?synthetic({sidebarPanels:()=>injectedPanels??r.sidebarPanels()}):name==='./host.js'?synthetic(host):name==='./ui.js'?ui:name==='gpui-kit'?synthetic({div:element,svg:element}):name==='./panel-switch.js'?synthetic({PanelSwitch:class{init(props){this.props=props;}render(){return element();}},PANEL_MENU_HEIGHT:96}):synthetic({Popover:{new:()=>element()},Input:{}}));
 await title.evaluate();
 const pin=new vm.SourceTextModule(fs.readFileSync(new URL('../src/ui/panel-pin.js',import.meta.url),'utf8'),{context});
-await pin.link(name=>name==='./ui.js'?ui:name==='gpui-kit'?synthetic({svg:element}):name==='gpui-base'?synthetic({Toggle:{new:id=>element().id(id)}}):synthetic({panelTab:()=>({tab:'tab'}),panelPinned:()=>false,togglePanelPin(){throw Error('Rendering cannot change pins');}}));
+await pin.link(name=>name==='./ui.js'?ui:name==='gpui-kit'?synthetic({svg:element}):name==='gpui-base'?synthetic({Toggle:{new:element}}):synthetic({panelTab:()=>({tab:'tab'}),panelPinned:()=>false,togglePanelPin(){throw Error('Rendering cannot change pins');}}));
 await pin.evaluate();
 const paneModule=new vm.SourceTextModule(fs.readFileSync(new URL('../src/features/pane/main.js',import.meta.url),'utf8'),{context});
 await paneModule.link(name=>name==='./plugins.js'?synthetic({pluginPaneRole:r.pluginPaneRole}):name==='./ui.js'?ui:name==='./host.js'?synthetic(host):name==='gpui-kit'?synthetic({View:class{},div:element,svg:element,image:element}):name==='gpui-base'?synthetic({h_flex:element}):name==='./shell-switch.js'?synthetic({ShellSwitch:class{init(props){this.props=props;}render(){return element();}}}):synthetic({
@@ -55,9 +55,7 @@ for(const [fileOn,gitOn,expected]of [[true,true,['files','changes']],[true,false
  }
 }
 r.setPluginEnabled(files,true);r.setPluginEnabled(git,true);
-// Compare effective title/tool chrome, composing the icon target's foreground
-// with its separately owned paint fill rather than requiring fill on the target.
-const hoverStyle=node=>{const style=element();node.attrs.hover[0](style);const paint=nodes(node).find(n=>n.attrs.id?.[0]===`${node.attrs.id?.[0]}-hover`);if(paint)paint.attrs.hover[0](style);return plain(style.attrs);};
+const hoverStyle=node=>{const style=element();node.attrs.hover[0](style);return plain(style.attrs);};
 for(const foreground of ['#ffffff','#111111','#81c2e3',null]) {
  const t={foreground,hover:'#334455',dim:'#8899aa',muted:'#667788',input:'#556677',selected:'#223344'};
  const icon=ui.namespace.iconButton(t,{id:'close',icon:'close.svg',label:'Close',onClick(){}});
