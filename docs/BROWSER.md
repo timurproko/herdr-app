@@ -47,6 +47,14 @@ challenge bypass or a promise of shared login state.
 
 ## Startup feedback
 
+An empty tab does not start CDP screencast capture: acquisition and empty-pane
+resizes only prepare its viewport. The first requested page starts capture with
+that viewport's current Quality. Previously acquisition unconditionally captured
+`about:blank`, allowing an irrelevant initial frame to enter the validating/writing
+pipeline and report a frame failure with no requested page. Late blank frames are
+acknowledged without publication. Real requested-page frame errors and recovery
+are unchanged; this is producer lifecycle gating, not hidden error text.
+
 Opening Browser leaves the page area blank until content arrives: there is no blue
 Starting the local browser dot/text or redundant body Loading placeholder, even on
 a slow start. A good frame stays visible during navigation. A 20-second overall

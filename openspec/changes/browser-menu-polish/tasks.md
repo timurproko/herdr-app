@@ -3,8 +3,8 @@
 ## 1. Empty Browser tabs stay blank without masking genuine failures
 
 - [ ] 1.1 Reproduce no-URL acquisition/initial resize in a disposable native host, record the exact publication exception and bounded metadata privately, and add a failing service/storage regression for that sequence.
-- [ ] 1.2 Fix the observed capture/viewport/frame-production precondition rather than hiding its notice; verify empty-tab-to-real-page navigation, frame ACK progress, retained buffers and genuine failure/recovery with affected CI-plan Browser service/buffer/start/loading/ack-lane/review entries.
-- [ ] 1.3 Document the root cause and unchanged error semantics in Browser/testing docs, and capture native baseline/changed empty-tab pictures at 100% and 130% outside the checkout with shutdown receipts.
+- [x] 1.2 Fix the observed capture/viewport/frame-production precondition rather than hiding its notice; verify empty-tab-to-real-page navigation, frame ACK progress, retained buffers and genuine failure/recovery with affected CI-plan Browser service/buffer/start/loading/ack-lane/review entries.
+- [x] 1.3 Document the root cause and unchanged error semantics in Browser/testing docs, and capture native baseline/changed empty-tab pictures at 100% and 130% outside the checkout with shutdown receipts.
 
 ## 2. Browser options use compact shared sections and trailing checks
 

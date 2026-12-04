@@ -2,6 +2,15 @@
 
 ## Browser chrome and scaled-page observations
 
+`tests/browser-empty.test.mjs` verifies that blank acquisition and fractional/Max
+resize start no frame producer, late blank events still receive CDP ACKs, and an
+injected writer failure remains visible after explicit navigation, followed by
+successful frame/ACK recovery. Native `browser-polish-native.mjs --menu-polish`
+captures empty tab and options at `--zoom 1` / `1.3`, with optional `--baseline`
+and isolated ownership/shutdown receipts. The observed native baseline did not
+reproduce the person's intermittent writer exception; controlled failure coverage
+establishes the admission/error distinction, not the original OS exception.
+
 `node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
 blank/error toolbar and + menu, checking the fixed fps slot and the separated final
 plugin group. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
