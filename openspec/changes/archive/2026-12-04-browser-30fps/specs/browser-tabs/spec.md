@@ -3,12 +3,17 @@
 ## MODIFIED Requirements
 
 ### Requirement: Measured frame throughput
-Each Browser tab SHALL offer initially hidden displayed-frame FPS, counting only distinct frames confirmed presented by the host. Unavailable presentation feedback SHALL produce an explicit unavailable state, never publication FPS disguised as display FPS. Capture, publication and acknowledgement work SHALL remain bounded. Performance reports SHALL distinguish capture, transfer, storage and observed presentation, including uncertainty and host limits.
+Each Browser tab SHALL offer initially hidden FPS of distinct current frames delivered to the view after coalescing, not publication counts. Rates SHALL decay to zero while idle; only no Browser frame source SHALL show unavailable. The description SHALL warn that on-screen rate may be lower. Capture, publication and acknowledgement work SHALL remain bounded. Reports SHALL distinguish pipeline stages from observed presentation, with uncertainty and host limits.
 
 #### Scenario: Animated and idle pages
 - **WHEN** the person enables Show FPS and frames arrive during animation and then stop on a static page
-- **THEN** a supported readout reflects distinct confirmed displayed frames over elapsed time and decays to zero while idle
-- **AND** it does not report the configured maximum or accepted publication count as displayed throughput
+- **THEN** the numeric readout reflects distinct current frames handed to the view after coalescing over elapsed time and decays to zero while idle
+- **AND** it does not report the configured maximum, received files, preloads or publication count as view delivery
+
+#### Scenario: Coalesced and retained image snapshots
+- **WHEN** several frames arrive or decode before the host requests the next current-image view snapshot
+- **THEN** only distinct current images included in returned snapshots count, not overwritten promotions, retained fallback layers, duplicate renders, ACKs or layout callbacks
+- **AND** stale viewport/generation work and navigation's retained old image cannot inflate the new source's rate
 
 #### Scenario: Performance handoff
 - **WHEN** the implementation is reported
@@ -28,7 +33,8 @@ Each Browser tab SHALL offer initially hidden displayed-frame FPS, counting only
 
 #### Scenario: Presentation cannot be observed by the mod
 - **WHEN** the installed host exposes no supported frame-correlated presentation feedback
-- **THEN** the optional readout shows an unavailable state rather than a numeric displayed FPS inferred from receipt, render invocation, ACK or a timer
+- **THEN** Show FPS retains a numeric view-delivery readout with tooltip and accessible wording “Frames delivered to the view; on-screen rate may be lower.”, without claiming compositor presentation
+- **AND** only when no Browser frame source exists does the fixed-width slot show `— fps`; an available but idle source shows `0.0 fps`
 - **AND** private proof reports still provide independently sampled visible updates and separate publication diagnostics without enabling production screen capture
 
 #### Scenario: Static scroll and video budget
@@ -42,6 +48,24 @@ Each Browser tab SHALL offer initially hidden displayed-frame FPS, counting only
 - **THEN** the candidate targets sustained 30 coherent displayed updates per second without treating static repeated paints as new displayed frames
 - **AND** if supported host images cannot sustain that rate, the delivered best measured improvement includes repeated baseline/candidate trials, the measured limiting budget and the host change needed to lift it
 - **AND** 30 fps is not claimed from publication counts, undersampled screen observations or a single peak
+
+### Requirement: Client-wide optional FPS presentation
+Show FPS SHALL be a standard checked option under Other, initially off including after upgrade, remembered client-wide and excluded from portable preferences. When on and a Browser tab is active, its measured value SHALL appear only in a fixed-width bottom-status-bar item immediately after machine, with a small fitting icon and ordinary status-item styling. Hidden or non-Browser contexts SHALL reserve no FPS space or FPS-only repeating timer. The Browser toolbar SHALL contain no FPS readout.
+
+#### Scenario: Toggle across tabs and restart
+- **WHEN** the person toggles Show FPS, visits another Browser tab and restarts the app
+- **THEN** the client-wide choice remains, off removes the status item and its gap, and the three-dots button stays at the toolbar's right edge
+- **AND** enabling shows the active Browser's fixed status slot while hidden readout work cannot keep an otherwise unnecessary timer alive
+
+#### Scenario: Switch between Browser and another program
+- **WHEN** Show FPS is enabled and the person switches between Browser tabs with different frame rates, then to a non-Browser tab
+- **THEN** the item uses only the active Browser's current measured rate, immediately following machine, and disappears on the non-Browser tab
+- **AND** closing/disabling Browser or retiring its instance cannot leave a stale value or substitute another tab's rate
+
+#### Scenario: Stable status geometry and idle value
+- **WHEN** the active Browser's value changes between zero, one-digit and multiple-digit rates or becomes idle
+- **THEN** the icon/value slot keeps a fixed width and neighboring status items do not jitter or repeatedly hide/reveal on numeric updates
+- **AND** the measured value decays to `0.0 fps` while its frame source exists, retaining the meaning distinct current frames delivered to the view after coalescing rather than compositor FPS
 
 ### Requirement: Motion-adaptive bounded input and capture
 Browser SHALL keep input and exact-frame acknowledgements progressing independently of frame preparation and idle refinement. It SHALL coalesce wheel bursts within gesture/generation barriers and restore chosen settled fidelity after transient input or content motion without saving the transient tier. Lower pacing and cheaper handoff SHALL preserve coherent replacement, bounded work and current-viewport geometry.

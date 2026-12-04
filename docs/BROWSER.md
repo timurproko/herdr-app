@@ -249,7 +249,7 @@ and pane headers use the same globe glyph and native icon slot as other programs
 the pane title is Browser, not its internal mod ID. Blank pages leave navigation
 instructions in the address placeholder only. **Show FPS**, under Other in the
 menu, is off by default, including on upgrade. When on, the active Browser's
-displayed-frame readout appears in the bottom status bar **immediately after the
+view-delivery readout appears in the bottom status bar **immediately after the
 machine item**, with a small outline activity icon and the bar's normal muted
 metadata styling. The numeric/suffix slot is fixed at 64 units; numeric ticks do
 not reset status reveal animations or move neighboring items. Switching Browser
@@ -264,15 +264,18 @@ The existing 500 ms Browser safety callback handles changed values/idle decay an
 one-second lease renewal; there is no per-frame cross-mod write or new repeating
 FPS timer. One replaceable status expiry wake removes an abandoned fact after
 2.5 seconds. Hidden FPS does no rate-refresh work; cheap frame accounting and the
-existing disable/focus safety callback remain. If the throughput policy supplies
-`displayText()` / `displayLabel()`, the status binding prefers that bounded visible
-presentation and accessibility meaning, including an unavailable `— fps`, without
-substituting private publication diagnostics. The current policy supplies both
-methods and shows **`— fps`**: the host has no frame-correlated presentation API.
-Its accessible description explains that limitation. Publication/receipt, decoded
-geometry, layout admission and timers never become a numeric displayed FPS.
-The generic adapter retains a labelled published-rate fallback only for older
-policy models without these methods.
+existing disable/focus safety callback remain. The current policy counts distinct
+current images in returned Herdr view snapshots **after coalescing**, not received
+files, decode-ready preloads, overwritten promotions, retained fallback layers,
+repeated renders, ACKs or layout callbacks. A separate bounded two-second window
+supplies the numeric readout (for example **`11.3 fps`**), decaying to **`0.0 fps`**
+while the source is idle. Only absence of a Browser frame source shows **`— fps`**.
+The tooltip and accessible label say **“Frames delivered to the view; on-screen
+rate may be lower.”** This is not compositor FPS: the host still has no supported
+frame-correlated presentation API. `displayText()` / `displayLabel()` carry these
+semantics through the existing status adapter; numeric `rate` is view delivery,
+while publication diagnostics remain private. Older policy models without these
+methods retain an explicitly labelled published-rate fallback.
 
 Disabled plugin cards show the shared muted Disabled badge in their Requirements
 status column (or beside the switch when a plugin has no Requirements).
@@ -405,7 +408,8 @@ choices/defaults and pointer geometry are unchanged by this policy.
 
 New readiness-negotiated consumers use 0 ms intentional publication wait, while
 legacy consumers remain at 50 ms. Readiness/layout are not presentation: the
-optional displayed-FPS readout is unavailable rather than a publication counter.
+optional FPS readout counts post-coalescing frames delivered to the view, with an
+explicit warning that the on-screen rate may be lower, not a publication counter.
 No production screen capture is used. Below are **historical** release notes and
 measurements; their 50 ms settings and numeric readout descriptions are not current
 pipeline defaults.

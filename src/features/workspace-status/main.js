@@ -265,7 +265,7 @@ export default class WorkspaceStatus extends View {
     // only what changed or moved hides, then reveals in order, softly, once settled.
     const items = [
       { id: "machine", value: machine ?? null, element: label(machine ? "server" : "monitor", machine ?? "This computer") },
-      fps && { id:'browser-fps',value:JSON.stringify([fps.pane,fps.token]),element:h_flex().id('status-browser-fps').flex_none().gap(4).items_center().accessibility_label(fps.accessibility)
+      fps && { id:'browser-fps',value:JSON.stringify([fps.pane,fps.token]),element:h_flex().id('status-browser-fps').flex_none().gap(4).items_center().accessibility_label(fps.accessibility).tooltip(fps.accessibility)
         .child(slot(svg('mods/custom-workspace-status/activity.svg').size(U.smallIcon)))
         .child(div().id('status-browser-fps-value').w(64).flex_none().child(fps.label)) },
       branchReading ? { id: "branch", loading: true } : branch && { id: "branch", value: branch, element: label("branch", branch) },

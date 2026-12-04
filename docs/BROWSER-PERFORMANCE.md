@@ -288,21 +288,32 @@ corner/centre grid targets and the cross-origin checkbox, with pointer restorati
 and complete App/Core/browser/server cleanup. An earlier 130% fixture defaulted
 to Medium; it is not mislabeled as High.
 
-## Displayed-FPS capability and final integration
+## FPS semantics and integration
 
-`FrameRate.value()`/`total` remain private distinct-publication diagnostics.
-`displayText()` returns **`— fps`** and `displayLabel()` explains that the host
-provides no presentation feedback. The existing status projection prefers those
-methods, stores `rate:null`, and never substitutes numeric publication activity.
-Hidden FPS still creates no repeating timer or rate-refresh work; enabled output
-uses the existing safety/lease callback. Duplicate, stale, hidden, fallback,
-idle and generation changes cannot turn missing feedback into a numeric value.
-This is the approved explicit limitation, not fulfillment of exact numeric FPS.
+The approved review revision retains a **numeric view-delivery FPS** when Show
+FPS is enabled. `FrameRate.value()`/`total` remain private distinct-publication
+diagnostics. A separate bounded window counts only distinct current images in
+returned Herdr view snapshots after coalescing. Receipts, decode-ready preloads,
+overwritten promotions, retained fallback images, repeated renders, ACKs and
+layout callbacks do not add samples. Navigation retains an exclusion for the old
+image; stale viewport/generation work cannot inflate the new window.
+
+`displayText()` returns a numeric value such as **`11.3 fps`**, decaying to
+**`0.0 fps`** while idle with a source. **`— fps`** / `rate:null` is reserved for
+no Browser frame source. The tooltip/accessibility wording is **“Frames delivered
+to the view; on-screen rate may be lower.”** Numeric `rate` in the status projection
+now means view delivery, never actual presentation. The fixed 64-unit slot,
+placement and default-off preference are unchanged. Hidden FPS still creates no
+repeating timer or rate-refresh work; enabled output uses the existing
+safety/lease callback. No new native trial was run for this semantic revision:
+the original independent visible-rate matrix above remains the performance proof.
+Exact compositor FPS still requires host presentation feedback.
 
 Actual main conflicts were resolved with the merged menu/status/default, search
 and drag changes preserved. A fresh disposable native run after integration
-showed the actual status strip's `— fps`, correct accessible meaning and null
-numeric rate while 13 publications had already arrived. Its short High animation
+showed the **earlier, now superseded unavailable policy** in the actual status
+strip (`— fps`, missing-presentation explanation and null rate) while 13
+publications had already arrived. It does not validate the revised numeric UI. Its short High animation
 observed 28.70 OS-composed forward updates/s, zero blanks/rewinds/missed desktop
 updates, and complete shutdown. It is an integration smoke result, not a
 replacement for the sustained video matrix. Two earlier attempts were rejected

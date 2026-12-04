@@ -60,7 +60,7 @@ export default class Browser extends View {
     this.pluginGeneration=shared('custom.browser.generation');
     this.closed=false;this.disabled=false;this.preloadDisabled=false;this.starting=true;this.state='starting';this.error=null;this.bookmarkError=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
     this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
-    const gen=++this.gen;this.titleToken=`${gen}-${Date.now()}-${Math.random()}`;this.documentTitle='';this.fps.reset();cx.notify();
+    const gen=++this.gen;this.titleToken=`${gen}-${Date.now()}-${Math.random()}`;this.documentTitle='';this.fps.reset(Date.now(),this.frame?.path);cx.notify();
     const initialPane=props()?.pane?panes().find(p=>p.pane===props().pane&&p.mod==='custom-browser'):panes().find(p=>p.mod==='custom-browser'&&p.focused);
     if(initialPane?.tab){this.pane=initialPane.pane;this.bookmarkBridge.publish({pane:this.pane,tab:initialPane.tab,instance:this.titleToken,generation:this.pluginGeneration,ready:false});}
     const deadline={gen};this.startDeadline=deadline;
@@ -192,10 +192,10 @@ export default class Browser extends View {
   }
   publishFps(){
     if(!this.current()||!this.preferences.showFps()){this.fpsStore.remove(this.pane,this.titleToken);this.fpsLabel=null;this.fpsAt=0;return;}
-    // A newer throughput policy can report unavailable presentation feedback.
-    // Keep publication diagnostics private when it supplies visible text/semantics.
+    this.fps.setSource?.(this.state==='ready'&&!!this.ws&&this.url!=='about:blank');
     const presentation=typeof this.fps.displayText==='function'&&typeof this.fps.displayLabel==='function'?{text:this.fps.displayText(),label:this.fps.displayLabel()}:null;
-    const rate=presentation?null:this.state==='ready'?this.fps.value():0,label=JSON.stringify(presentation??rate.toFixed(1)),now=Date.now();
+    // Older policy models keep their explicitly labelled publication fallback.
+    const rate=presentation?(this.fps.deliveryValue?.()??null):this.state==='ready'?this.fps.value():0,label=JSON.stringify(presentation??rate.toFixed(1)),now=Date.now();
     if(label===this.fpsLabel&&now<(this.fpsAt??0)+1000)return;
     const pane=panes().find(p=>p.pane===this.pane&&p.mod==='custom-browser');if(!pane?.tab||!this.titleToken)return;
     this.fpsStore.update(this.pane,pane.tab,this.titleToken,this.pluginGeneration,rate,presentation);this.fpsLabel=label;this.fpsAt=now;
@@ -296,13 +296,14 @@ export default class Browser extends View {
     gate.timer.cancel();this.frameGate=null;this.handoff.applied(gate.frame.path,gate.frame.serial);this.syncHandoff();this.cx.notify();
   }
   frameElements(){
-    return (this.layers??[this.frame]).filter(Boolean).filter((f,i,all)=>f.path!==all[i+1]?.path).map((f,i)=>{
+    const layers=(this.layers??[this.frame]).filter(Boolean).filter((f,i,all)=>f.path!==all[i+1]?.path);
+    const elements=layers.map((f,i)=>{
       if(!this.consumerFrames&&this.frameViews?.[f.slot??i])return div().id(this.frameIdentity(f,i)).absolute().inset_0().size_full().child(this.frameViews[f.slot??i]);
       const c=f.preload?this.frameCandidates.get(f.serial):null;
       if(!c){
         const node=image(f.path).id(this.frameIdentity(f,i)).absolute().inset_0().size_full(),gate=this.frameGate;
         // Layout admission paces ready promotions across native snapshots, not
-        // timer ticks. This is deliberately NOT a presentation/FPS signal.
+        // timer ticks. This is deliberately NOT a presentation or delivery-rate signal.
         return gate?.frame===f?div().id(`browser-visible-${f.serial}`).absolute().inset_0().size_full().child(node).on_size_change(size=>{if(size.width>0&&size.height>0)this.frameApplied(gate);}):node;
       }
       // Image itself ignores size observers in this host. Its intrinsic Div is
@@ -311,6 +312,14 @@ export default class Browser extends View {
         .child(image(f.path).id(`browser-preload-${f.slot}`).w(16).h_auto().self_start().flex_none());
       return c.observing?probe.on_size_change(size=>{this.probeSize={...size,ratio:f.height/f.width};if(size.width>0&&size.height>0&&Math.abs(size.height/size.width-f.height/f.width)<.03)this.framePrepared(c);}):probe;
     });
+    const current=this.consumerFrames?this.handoff.current:this.frame;
+    // The returned current-image description is the post-coalescing handoff to
+    // the view, NOT presentation. Never count retained/preload layers or a
+    // promotion overwritten before this snapshot was requested by the host.
+    if(this.current()&&this.state==='ready'&&this.ws&&win()?.visible!==false&&current&&
+      !(this.viewportGeneration>0&&current.viewport?.generation!==undefined&&current.viewport.generation!==this.viewportGeneration)&&
+      layers.some(f=>!f.preload&&f.path===current.path))this.fps.deliver?.(current.path);
+    return elements;
   }
   flushFrameAck() {
     const ack=this.frameAck;
@@ -327,10 +336,10 @@ export default class Browser extends View {
       if(this.frameAck&&this.frameAck!==ack)this.flushFrameAck();
     });
   }
-  setUrl(url) {if(this.url!==url){this.fps.reset();this.urlRevision=(this.urlRevision??0)+1;}this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
+  setUrl(url) {if(this.url!==url){this.fps.reset(Date.now(),this.frame?.path);this.urlRevision=(this.urlRevision??0)+1;}this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
   go(text,cx) {
     const url=toUrl(text,pluginSetting(pluginById('browser'),'searchEngine'));if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
-    this.error=null;this.bookmarkError=null;this.fps.reset();this.handle.focus();
+    this.error=null;this.bookmarkError=null;this.fps.reset(Date.now(),this.frame?.path);this.handle.focus();
     if(this.state!=='ready'){this.url=url;return this.start(cx);}
     this.action('navigate',{url},cx);
   }

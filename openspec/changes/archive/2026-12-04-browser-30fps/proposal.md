@@ -9,7 +9,7 @@ The person reports 10.5 fps on a video-heavy Prime Video page and 14.5 fps on a 
 - Add bounded, opt-in frame diagnostics and a reproducible native static/scroll/video matrix at Low, Medium, High and Max before optimizing; separate directly measured stages from residual or unavailable timings.
 - Optimize capture, pacing and retained-image handoff using that baseline, including autonomous content motion, not only wheel/drag. Target 30 coherent displayed updates/s at High and deliver the best measured improvement if supported host images cannot reach it.
 - Restore native-resolution lossless High text after motion and retain bounded Max refinement while preserving explicit saved Quality choices and Zoom. Treat High as the default assumption; PR 171 alone owns the fresh-install default change.
-- Replace publication-based FPS semantics with confirmed displayed-frame accounting where supported. If the host cannot expose presentation, show an unavailable state rather than a misleading numeric display FPS; retain separate diagnostic publication counts.
+- Per the approved review revision, retain numeric FPS for distinct current frames delivered to the view after coalescing, with the tooltip/accessibility caveat that on-screen rate may be lower. Show unavailable only without a Browser frame source; retain separate private publication diagnostics and do not claim compositor FPS.
 - Document baseline/candidate budgets, sampling uncertainty, text fidelity, ceilings and the specific host API improvement needed if presentation throughput or observation remains limited.
 
 ## Capabilities

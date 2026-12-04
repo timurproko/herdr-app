@@ -15,8 +15,9 @@
 - [x] 2.4 Repeat the all-quality native matrix and High sustained trials, compare aligned settled black/colored text crops and hover/scroll coherence/latency; deliver the best measured improvement with zero new blank/backwards regressions, or retain the safe policy and document a quantified ceiling and the specific host change needed for 30 fps.
 - [x] 2.5 Run only affected capture/frame/input/ACK/display/ownership tests and any required packaging build; record results and ensure no browser-launch, menu, empty-tab or readout-placement changes are included.
 
-## 3. Honest displayed-frame FPS accounting
+## 3. Honest numeric view-delivery FPS accounting
 
-- [x] 3.1 Separate publication diagnostics from presentation accounting; use supported frame-correlated presented events when available, otherwise expose an explicit unavailable value, with targeted tests for duplicate/stale/hidden frames, fallback re-paints, idle decay, generation replacement and missing capability.
-- [x] 3.2 Bind the FPS semantic value and accessible description without relocating or redesigning the concurrent task's optional readout; verify hidden FPS adds no timer, enabled numeric values cannot count UI receipts, and publication-only activity cannot inflate displayed FPS.
+- [x] 3.1 Per approved review, separate publication diagnostics from numeric distinct current-image handoffs in returned view snapshots after coalescing; targeted tests cover preloads, overwritten promotions, duplicate/stale/hidden frames, fallback re-paints, idle decay, generation replacement and no-source fallback.
+- [x] 3.2 Bind numeric delivery rate and the tooltip/accessibility caveat that on-screen rate may be lower, without relocating or resizing the optional readout; hidden FPS adds no timer or rate-refresh work and publication-only activity cannot inflate view-delivery FPS.
 - [x] 3.3 Complete focused FPS/view regressions and disposable native visible-rate comparison, document exact gaps and any required host API, and preserve shutdown receipts for every started App/Core/browser/server before reporting.
+- [x] 3.4 Run the affected CI-plan entries for the approved numeric revision, preserve the fixed-width status slot and merged main behavior, and explicitly distinguish these regressions from the earlier native performance evidence.
