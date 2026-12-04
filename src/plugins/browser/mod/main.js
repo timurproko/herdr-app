@@ -9,7 +9,8 @@ import {BookmarkBridge,BOOKMARK_PAGES} from './plugins/browser/bookmark-bridge.j
 import {bookmarkStore} from './plugins/browser/bookmark-store.js';
 import {bookmarkUrl} from './plugins/browser/bookmark-model.js';
 import { WebSocket } from 'websocket';
-import { iconButton, button } from './ui.js';
+import { iconButton, button, menuFootprint } from './ui.js';
+import { divider, dividerHeight } from './modal-layout.js';
 import { panelMessage, optionsPopover, optionsMenu } from './panel-kit.js';
 import { zoomRow } from './zoom-row.js';
 import { DisplayPreferences, QUALITY, ZOOMS } from './display.js';
@@ -159,21 +160,21 @@ export default class Browser extends View {
   }
   action(op,args={},cx=this.cx) {
     const navigation=['navigate','step','reload'].includes(op);
-    if(navigation){this.navigationIntent=(this.navigationIntent??0)+1;this.pageLoading=true;this.documentTitle='';this.publishTitle();cx.notify();}
+    if(navigation){this.navigationIntent=(this.navigationIntent??0)+1;this.pageLoading=true;this.publishTitle();cx.notify();}
     this.send(op,args).then(()=>{if(navigation)this.history(cx);}).catch(()=>{if(this.current()){if(navigation)this.pageLoading=false;this.error='Browser action did not finish. Try again.';cx.notify();}});
   }
   loadState(message,cx=this.cx) {
     if(!Number.isSafeInteger(message.epoch)||message.epoch<(this.loadEpoch??0))return;
     if(message.loading&&message.epoch>(this.loadEpoch??0)){this.clearFrameCandidate();this.handoff.cancel();if(this.consumerFrames)this.layers=this.handoff.layers();}
     this.loadEpoch=message.epoch;this.pageLoading=message.loading===true;
-    if(message.loading)this.documentTitle='';else if(typeof message.title==='string')this.documentTitle=cleanTitle(message.title);
+    if(!message.loading&&typeof message.title==='string')this.documentTitle=cleanTitle(message.title);
     if(message.error)this.error=message.error;this.publishTitle();if(!this.pageLoading)this.readTitle(true);cx.notify();
   }
   readTitle(force=false){
     if(this.titleFlight||this.displayFlight||!this.ws||!this.current()||this.state!=='ready'||this.pageLoading||this.url==='about:blank'||(!force&&Date.now()<(this.titleAt??0)+1000))return;
-    const gen=this.gen,ws=this.ws,epoch=this.loadEpoch??0;this.titleAt=Date.now();
+    const gen=this.gen,ws=this.ws,epoch=this.loadEpoch??0,intent=this.navigationIntent??0;this.titleAt=Date.now();
     const flight=this.titleFlight={};
-    this.send('title').then(result=>{if(this.current(gen)&&this.ws===ws&&epoch===(this.loadEpoch??0)&&result.epoch===epoch){this.documentTitle=cleanTitle(result.title);this.publishTitle();}}).catch(()=>{}).finally(()=>{if(this.titleFlight===flight)this.titleFlight=null;});
+    this.send('title').then(result=>{if(this.current(gen)&&this.ws===ws&&!this.pageLoading&&intent===(this.navigationIntent??0)&&epoch===(this.loadEpoch??0)&&result.epoch===epoch){this.documentTitle=cleanTitle(result.title);this.publishTitle();}}).catch(()=>{}).finally(()=>{if(this.titleFlight===flight)this.titleFlight=null;});
   }
   publishTitle(){
     if(!this.current()||!this.ws||!this.titleToken)return;
@@ -184,7 +185,7 @@ export default class Browser extends View {
     this.titleRenewAt=Date.now()+15000;
   }
   async navigateBookmark(command,cx=this.cx){
-    if(!this.current()||!this.ws||this.state!=='ready')return false;
+    if(!this.current())return false;
     const target=activePanelContext(),gen=this.gen,instance=this.titleToken,ws=this.ws,space=target.space?.id,tab=target.tab?.id;
     // Native links/reloads bypass toolbar intent; URL revisions also catch A-B-A.
     let id,expires;const intent=this.navigationIntent??0,epoch=this.loadEpoch??0,url=this.url,urlRevision=this.urlRevision??0;
@@ -360,7 +361,7 @@ export default class Browser extends View {
       if(this.frameAck&&this.frameAck!==ack)this.flushFrameAck();
     });
   }
-  setUrl(url) {if(this.url!==url){this.fps.reset(Date.now(),this.frame?.path);this.urlRevision=(this.urlRevision??0)+1;}this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
+  setUrl(url) {if(this.url!==url){this.fps.reset(Date.now(),this.frame?.path);this.urlRevision=(this.urlRevision??0)+1;}this.url=url||'about:blank';if(this.url==='about:blank')this.documentTitle='';this.address.set_value(this.url==='about:blank'?'':this.url);}
   go(text,cx) {
     const url=toUrl(text,pluginSetting(pluginById('browser'),'searchEngine'));if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
     this.error=null;this.bookmarkError=null;this.fps.reset(Date.now(),this.frame?.path);this.handle.focus();
@@ -406,15 +407,16 @@ export default class Browser extends View {
     const pane=this.pane,gen=this.gen,step=(by,cx)=>{const at=ZOOMS.indexOf(this.display.zoom),zoom=ZOOMS[at+by];if(zoom){this.changeDisplay({zoom},cx,pane,gen);this.menuFocus.focus();}};
     const controls=[{heading:'Zoom',render:()=>zoomRow(t,{id:'browser-zoom',minusIcon:'mods/custom-browser/minus.svg',plusIcon:'mods/custom-workspace-chrome/plus.svg',value:`${Math.round(this.display.zoom*100)}%`,minus:this.state==='ready'&&this.display.zoom>ZOOMS[0],plus:this.state==='ready'&&this.display.zoom<ZOOMS.at(-1),onMinus:cx=>step(-1,cx),onPlus:cx=>step(1,cx)})}];
     const saved=this.bookmarks.collection?.bookmarks.find(row=>row.url===bookmarkUrl(this.url));
-    const rows=[...QUALITY.map((quality,index)=>({id:quality,rowId:`browser-quality-${quality}`,heading:index===0?'Quality':null,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality,checked:true,
+    const rows=[{id:'bookmark',rowId:'browser-bookmark',icon:`mods/custom-workspace-chrome/star${saved?'-filled':''}.svg`,label:saved?'Remove bookmark':'Add bookmark',bookmarkId:saved?.id??null,available:Boolean(this.bookmarks.collection&&!this.bookmarks.busy&&!this.bookmarks.uncertain&&bookmarkUrl(this.url)&&!this.pageLoading)},
+      ...QUALITY.map((quality,index)=>({id:quality,rowId:`browser-quality-${quality}`,heading:index===0?'Quality':null,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality,checked:true,
       available:this.state==='ready'})),
       {id:'show-fps',rowId:'browser-show-fps',heading:'Other',label:'Show FPS',checked:true,selected:this.preferences.showFps()},
-      {id:'bookmark',rowId:'browser-bookmark',label:saved?'Remove bookmark':'Add bookmark',bookmarkId:saved?.id??null,available:Boolean(this.bookmarks.collection&&!this.bookmarks.busy&&!this.bookmarks.uncertain&&bookmarkUrl(this.url)&&!this.pageLoading)},
       {id:'external',rowId:'browser-open-external',label:'Open in system browser',available:Boolean(externalUrl(this.url))}];
     return optionsPopover(t,{id:'browser-options',triggerId:'browser-more',label:'Browser options',focus:this.menuFocus,triggerFocus:this.menuTriggerFocus,state:this,
       key:`${pane}:${gen}`,currentKey:()=>`${this.pane}:${this.gen}`,canOpen:()=>this.current(gen),capture:()=>{this.menuFocus.focus();this.loadBookmarks(this.cx,true);return {url:this.url,pane,gen,epoch:this.loadEpoch??0};},rows,controls,zoom:this.scale(),
       onChoose:(item,cx,opening)=>{if(item.id==='bookmark')cx.spawn(async task=>{await task.sleep(0);await this.toggleBookmark(opening,item,task);});else if(item.id==='external')this.openExternal(cx,opening.url,pane,gen);else if(item.id==='show-fps'){this.preferences.setShowFps(!item.selected);this.fpsLabel=null;this.publishFps();cx.notify();}else this.changeDisplay({quality:item.id},cx,pane,gen);},
-      renderContent:o=>optionsMenu(t,{...o,onKeyDown:(e,cx)=>this.menuKey(e,cx,o,step,rows)})
+      menuHeight:menuFootprint(rows.length+controls.length,{headings:3,gaps:rows.length+controls.length+3})+dividerHeight(true),
+      renderContent:o=>optionsMenu(t,{...o,primaryRows:1,separator:divider(t,{id:'browser-bookmark-separator',compact:true,inset:8}),onKeyDown:(e,cx)=>this.menuKey(e,cx,o,step,rows)})
         .key_context('CustomBrowserDisplay').on_action('custom-browser.options.choose',(_e,cx)=>o.onKeyDown({key:'enter'},cx))
     });
   }

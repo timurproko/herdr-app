@@ -217,7 +217,7 @@ for (const feature of ['files','changes']) {
 }
 // Non-click opening/context reads remain visually quiet.
 const files=await harness('files');
-assert.deepEqual(find(files.render(),'files-actions').kids.map(node=>node.attrs.id[0]),['files-refresh','files-pin','files-close'],'Files matches Git header tool order');
+assert.deepEqual(find(files.render(),'files-actions').kids.map(node=>node.attrs.id[0]),['files-pin','files-refresh','files-close'],'Files matches Git header tool order');
 for(let i=0;i<3;i++) {
   const pending=files.hold('sh');files.view.refresh(files.cx);
   state(files.button(),true,false);
@@ -244,7 +244,7 @@ tools.view.repo = {name:'owner/repo',url:'https://github.com/owner/repo'};
 for (const hovered of [true,false]) {
   tools.view.headerHovered = hovered;
   const tree = tools.render(), group = find(tree,'git-actions');
-  assert.deepEqual(group.kids.map(node=>node.attrs.id[0]),['git-refresh','git-pin','git-close']);
+  assert.deepEqual(group.kids.map(node=>node.attrs.id[0]),['git-pin','git-refresh','git-close']);
   assert.equal(group.attrs.opacity,undefined,'Keyed tools reveal independently to retain keyboard focus reveal');
   assert.equal(group.attrs.right[0],8);
   for (const id of ['git-pin','git-refresh','git-close']) {
@@ -256,7 +256,7 @@ for (const hovered of [true,false]) {
   }
 }
 tools.view.headerHovered = true; tools.view.repo = null;
-assert.deepEqual(find(tools.render(),'git-actions').kids.map(node=>node.attrs.id[0]),['git-refresh','git-pin','git-close'],'Git without GitHub retains Refresh, Pin and Close');
+assert.deepEqual(find(tools.render(),'git-actions').kids.map(node=>node.attrs.id[0]),['git-pin','git-refresh','git-close'],'Git without GitHub retains Refresh, Pin and Close');
 tools.view.root = null;
 assert.deepEqual(find(tools.render(),'git-actions').kids.map(node=>node.attrs.id[0]),['git-pin','git-close'],'Pin and Close remain outside repositories');
 // Body task progress is independent of CI checks. Untouched lists use a muted

@@ -2,7 +2,7 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
-import { U, menuFootprint, trailingWidth, trailingInset, slot, headerTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
+import { U, menuFootprint, trailingWidth, trailingInset, slot, panelHeaderTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
 import { spaces, panes, terminals, focused, home, exec, readTextFile, writeTextFile, notify, theme, window, run, props, openOverlay, closeOverlay, nextCommand, layout } from "./host.js";
 import { fileIconAsset } from './file-icons.js';
 import { fullFilePath, fileHeader, publishFileHeader, fileViewerRoute, beginFileViewerOpen, cancelFileViewerOpen, acknowledgeFileViewers, fileReloadStamp, finishFileReload } from './file-header.js';
@@ -597,12 +597,12 @@ export default class Files extends View {
         .child(h_flex().id('files-folder-slot').flex_1().min_w(0).pr(trailingWidth(3) + trailingInset() + U.gap - U.gutter).items_center()
           .child(div().id('files-folder').min_w(0).max_w_full().flex_shrink(1).truncate().text_size(U.meta).text_color(t.dim)
             .tooltip(this.root??'No folder').child(this.file ?? folderName(this.root, this.on))))
-        .child(reveal(headerTools(h_flex()).id('files-actions').bg(t.surface),this.headerHovered)
-          .child(refreshButton(t, { id: 'files-refresh', icon: 'mods/custom-files/refresh.svg', label: 'Refresh files', owner: this, scope: this.context?.key,
+        .child(reveal(panelHeaderTools(h_flex().id('files-actions').bg(t.surface),{
+          refresh:refreshButton(t, { id: 'files-refresh', icon: 'mods/custom-files/refresh.svg', label: 'Refresh files', owner: this, scope: this.context?.key,
             busy: Boolean(this.loading), spinning: Boolean(this.refreshing), enabled: this.headerHovered, size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius,
-            color: t.dim, hover: subtleActionFill(t), onClick: (_e,cx) => this.refresh(cx, true, true) }))
-          .child(panelPin(t,{id:'files-pin',enabled:this.headerHovered}))
-          .child(headerTool(t,{id:'files-close',icon:'mods/custom-pane/close.svg',label:'Close file explorer',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}))))
+            color: t.dim, hover: subtleActionFill(t), onClick: (_e,cx) => this.refresh(cx, true, true) }),
+          pin:panelPin(t,{id:'files-pin',enabled:this.headerHovered}),
+          close:headerTool(t,{id:'files-close',icon:'mods/custom-pane/close.svg',label:'Close file explorer',enabled:this.headerHovered,onClick:()=>changePanel({open:false})})}),this.headerHovered)))
       .when(!this.file, el => el.child(v_flex().id("files-tree").flex_1().min_h(0).gap(U.rowGap).overflow_y_scrollbar().p(4).children(this.rows("", 0, [], t))
         .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(panelMessage(t,'files-empty',{loading:!this.error&&Boolean(this.loading),leading:ROW_LEADING,fontSize:U.font,lineHeight:ROW_LINE_HEIGHT,text:this.error||(this.loading?'Loading…':this.root?'No files':'No folder')})))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))

@@ -30,6 +30,7 @@ try{
  b.setUrl('https://new.test/');b.frameElements();assert.equal(b.fps.handed.total,0,'Navigation cannot recount the retained current');
  b.present(frame(102),cx);b.frameElements();assert.equal(b.fps.handed.total,1);
  b.viewportGeneration=2;b.present(frame(103),cx);b.frameElements();assert.equal(b.fps.handed.total,1,'Stale viewport receipt cannot count');
- await b.disconnect();b.frameElements();assert.equal(b.fps.handed.total,1,'Disconnected retained snapshot does not count');
+ b.documentTitle='Loaded page';b.setUrl('about:blank');assert.equal(b.documentTitle,'','Empty navigation clears the document title');b.frameElements();assert.equal(b.fps.handed.total,0,'Empty navigation also excludes the retained current snapshot');
+ await b.disconnect();b.frameElements();assert.equal(b.fps.handed.total,0,'Disconnected retained snapshot does not count');
 }finally{await b.close();}
 console.log('PASS numeric post-coalescing FPS, honest accessibility/no-source fallback, active routing, legacy coalescing, idle/hidden/generation guards, lease bounds and data minimization');

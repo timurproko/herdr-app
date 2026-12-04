@@ -1,11 +1,17 @@
 # Browser plugin
 
-Browser is optional and **off by default**. Install this customization normally, then enable **Settings → Plugins → Browser**. Node.js 20+ and a local Edge or Chrome are required; Requirements Check always checks the GUI computer, not the Settings machine selection. No browser is installed automatically. Requirements Check now actually launches a
-new disposable profile, verifies the private debugging connection, and confirms
-that exact child stopped before reporting launch-ready. It never opens the saved
-profile or replaces an existing companion. Finding the executable without a
-successful probe is not launch-ready; older payloads without launch evidence remain
-Not checked.
+Browser is optional and **off by default**. Install this customization normally,
+then enable **Settings → Plugins → Browser**. Node.js 20+ and a local Edge or Chrome
+are required. No browser is installed automatically.
+
+Requirements lists **Node.js** and **Edge or Chrome** separately under one
+local-computer note, always checking the GUI computer rather than the Settings
+machine selection. Both rows must be ready for **All ready**. The browser check
+launches a new disposable profile, verifies the private debugging connection, and
+confirms that exact child stopped before reporting launch-ready. It never opens
+the saved profile or replaces an existing companion. Finding the executable
+without a successful probe is not launch-ready; older payloads without launch
+evidence remain **Not checked**.
 
 This adapts [noxire-dev/herdr-browser](https://github.com/noxire-dev/herdr-browser) at `2d7e2471f9c23985c097078543b9f5510addcc76`, Copyright (c) 2026 Sina Dilek, MIT. The original license and attribution ship beside the adapted code in `custom-browser`. It retains CDP screencast image rendering, not a native webview. No upstream installer, MCP/agent tools or Claude configuration changes are included.
 
@@ -38,7 +44,7 @@ current read failure stays visible until Refresh instead of repeatedly retrying.
 
 ### Finding and organizing bookmarks
 
-The Browser three-dots menu's **Other** section offers **Add bookmark** for the
+The first row of the Browser three-dots menu offers **Add bookmark** for the
 current supported page and **Remove bookmark** when that URL exists in any folder.
 Blank/unsupported pages are disabled; a stale page/menu cannot toggle a newer URL.
 Clicking a bookmark navigates the exact current Browser pane. New-tab and split
@@ -56,7 +62,19 @@ to folder · Delete**. Move lists existing folders, **Top level** and **New fold
 creating a folder while moving commits both together. Folder menus offer **Rename
 · Delete**. **Deleting a folder preserves all its bookmarks at top level**. Cancel,
 Escape and invalid blank names do not save changes; stale captured contexts
-refuse actions instead of retargeting another pane. The shared menus retain keyboard navigation/dismissal.
+refuse actions instead of retargeting another pane. The shared menus retain keyboard navigation/dismissal. A bookmark request to a
+live empty/nonready Browser uses the same address-navigation route; the Browser
+pane owns launch failures, not a second sidebar readiness notice. Failed startup
+republishes the live nonready identity, and Browser's existing 500ms safety lifecycle
+renews it even after disconnect or lease expiry. Leading action icons reuse
+the exact terminal split-right, pencil, folder and trash glyphs; New folder uses
+folder-plus. Delete keeps Files' standard neutral context-menu styling.
+
+Bookmarks uses a star for its panel identity, while site fallback icons remain globes.
+Its search text and caret share Git's Open label column; the options button occupies
+the same strip's trailing axis. Header tools reveal on hover as in Files/Git and use
+the shared two-arrow refresh glyph. Panel tool order is Pin, Refresh, Close; Bookmarks
+deliberately omits Pin because a contextual Browser view has no terminal source to hold.
 
 Current-pane navigation uses a transient native mod command containing only a
 bookmark ID and exact live space/tab/pane/instance identity; the Browser resolves
@@ -326,8 +344,12 @@ status column (or beside the switch when a plugin has no Requirements).
 
 ## Page titles and names
 
-New unnamed Browser tabs show the main page's title after loading; blank/loading
-pages show Browser, and an untitled loaded page falls back to its hostname. Title
+New unnamed Browser tabs show the main page's title; only genuinely empty pages
+show Browser. Bookmark/address/link/history/reload navigation retains the established
+title while loading, until a confirmed new title or committed untitled page's hostname
+replaces it. An untitled source keeps its established hostname through pending
+cross-host URLs and redirects, rather than adopting the destination host early.
+A superseded title read cannot overwrite the new navigation. Title
 changes update without selecting or renaming a tab. Existing ellipsis and drag
 preview geometry are unchanged; the pane header stays Browser with its globe.
 
@@ -355,7 +377,8 @@ No favicon fetching or native background tab.rename is installed.
 
 The three-dots button uses Spaces' shared menu trigger, surface, content-fit width,
 section-heading insets, rows, gaps and padding. Zoom, Quality and Other share that
-heading style; Other contains Show FPS, Add bookmark / Remove bookmark, then
+heading style; the leading star-marked Add bookmark / Remove bookmark row uses
+Spaces' shared row and divider, then Zoom, Quality and Other with Show FPS and
 Open in system browser. Quality rows read only **Low, Medium, High, Max**, with
 the shared reserved check column at the right edge. There is no DPI/cap hint text
 or hidden hint-width reservation. Unavailable controls remain disabled; usable

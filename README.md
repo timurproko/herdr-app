@@ -233,8 +233,8 @@ profile and CDP screencast images, not a native webview. Node.js 20+ and a local
 browser are required. No MCP, agent tools or Claude config changes are installed.
 An active Browser pane selects **Bookmarks** in the right sidebar; returning to a
 terminal restores its Files/Git view, visibility and held source. Search titles or
-URLs across folders; **Other → Add bookmark / Remove bookmark** toggles the current
-page. Click a bookmark to navigate the current pane, or use its shared context menu
+URLs across folders; the first star-marked **Add bookmark / Remove bookmark** row
+in Browser options toggles the current page. Click a bookmark to navigate the current pane, or use its shared context menu
 to open a new Browser tab/split, rename, move or **Delete** entries.
 Deleting a folder preserves its bookmarks at top level. The header offers **New
 folder**; one atomic GUI-local `data/browser/bookmarks.json` survives updates and
@@ -487,7 +487,7 @@ A confirmation expires after five minutes or if another context menu
 replaces its target; reopen the menu to try again. No terminal input, native
 change, remote companion or persistent deletion queue is involved.
 
-Files and Git headers have **Refresh · Pin · Close** tools in that order, using
+Files and Git headers have **Pin · Refresh · Close** tools in that order, using
 24px targets, matching 12px Refresh glyphs, 14px Pin/Close glyphs and the existing hover reveal.
 All customization-owned title dropdowns (icon, label and chevron), including
 terminal pane headers, share the inset tools' 24px height, 4px corners and subtle
@@ -548,7 +548,7 @@ Nonempty sections retain their existing folds and connected-child order.
 Cold Loading starts its leading dot at the first header's text anchor and retains the header's baseline and 28px row. Its 7px dot, 4px gap, working colour and pulse match Plugins Checking; the label intentionally follows the dot. Files uses the same component with its filename-prefix slots, text size and real 21px filename line box, eliminating the old Loading/filename vertical mismatch.
 
 The main Git header contains only **Git**, its title chevron, existing refresh/status
-feedback and **Refresh · Pin · Close**. Repository identity lives in the list's
+feedback and **Pin · Refresh · Close**. Repository identity lives in the list's
 canonical **owner/repository · count · chevron** section header, not beside the
 tools. Displayed names retain GitHub's real casing (for example,
 **timurproko/MyConfigs** and **timurproko/MyWorkflows**) in Open and Closed,

@@ -6,7 +6,7 @@
 // `hc exec`. The launch gate prepares the coordinator (crew home as cwd, `crew` on PATH,
 // identity labels) or refuses with the reason; the only thing it ever writes is the crew
 // home itself, the first time.
-import { hc, shared, setShared, panes, terminals, pluginMod } from '../api.js';
+import { hc, shared, setShared, panes, terminals, pluginMod, nodeRequirement } from '../api.js';
 import { refreshFleets, fleetContexts, fleetWitnessMachines, fleetPullContext, fleetPullPresentations, fleetColorAllowed, fleetLinks, fleetPendingLinks, invalidateFleet, knownFleetHomes } from './fleet.js';
 import { fleetError, fleetGeneration } from './fleet-diagnostics.js';
 import { fleetStatusScript } from './fleet-command.js';
@@ -1055,11 +1055,8 @@ export default {
         const r = await checkedTool(cx, 'git');
         return r.missing ? { status: 'missing', detail: 'Install Git for Windows.' } : toolStatus(r);
       }) },
-    { id: 'node', versionTool:'node', label: 'Node.js', about: 'node on the core’s PATH; the crew tool is a Node program.',
-      check: reachable(async cx => {
-        const r = await checkedTool(cx, 'node');
-        return r.missing ? { status: 'missing', detail: 'Install Node.js 20 or newer.' } : toolStatus(r, { min: '20.0.0' });
-      }) },
+    nodeRequirement({about:'node on the core’s PATH; the crew tool is a Node program.',
+      probe:cx=>checkedTool(cx,'node'),wrap:reachable,status:toolStatus}),
     { id: 'hc', versionTool:'hc', label: 'herdr-core', about: '`hc` 0.1.14 or newer on that machine.',
       check: reachable(async cx => toolStatus(await checkedTool(cx, 'hc'), { min: '0.1.14' })) },
     { id: 'crew', updates: true, label: 'Crew tool', about: `A clone of ${CREW_SOURCE.url} in ~/.crew/core on that machine.`,

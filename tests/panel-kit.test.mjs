@@ -64,6 +64,25 @@ find(menu(), 'm-item-open').attrs.on_hover[0](true, cx); assert.equal(state.menu
 key('escape'); assert.equal(closed, 1);
 assert.ok(words(contextMenu(t, { id: 'h', prefix: 'h', items, heading: 'owner/repo', headingId: 'h-title', state: {}, onChoose() {}, onClose() {} })).includes('owner/repo'), 'An optional heading names what the menu is for');
 
+// Primary rows keep their ordering without losing destructive styling from
+// ordinary options menus (for example Lavish's End session action).
+{
+  const palette={...t,ansi1:'danger'},hovered=[],selected=[];
+  const rows=[{id:'primary',label:'Primary',danger:true},{id:'neutral',label:'Neutral'},{id:'end',label:'End session',danger:true}];
+  for(const primaryRows of [0,1]){
+    const tree=kit.namespace.optionsMenu(palette,{id:'options-menu',rows,primaryRows,index:2,
+      separator:ui.menuSeparator(palette,'options-separator'),controls:[{heading:'Controls',render:()=>element().id('options-control')}],
+      onKeyDown(){},onHover:at=>hovered.push(at),onChoose:item=>selected.push(item.id)});
+    assert.equal(find(tree,'options-primary').attrs.text_color[0],'danger');
+    assert.equal(find(tree,'options-end').attrs.text_color[0],'danger');
+    assert.equal(find(tree,'options-neutral').attrs.text_color,undefined);
+    assert.equal(find(tree,'options-end').attrs.bg[0],t.selected);
+    find(tree,'options-end').attrs.on_hover[0](true,cx);assert.equal(hovered.at(-1),2);
+    find(tree,'options-end').attrs.on_click[0]({},cx);assert.equal(selected.at(-1),'end');
+    if(primaryRows){assert.equal(tree.kids[0],find(tree,'options-primary'));assert.equal(tree.kids[1],find(tree,'options-separator'));assert.ok(tree.kids.indexOf(find(tree,'options-control'))<tree.kids.indexOf(find(tree,'options-neutral')));}
+  }
+}
+
 // Confirmation: Escape cancels, Enter confirms, both buttons 80 wide.
 const asked = [];
 const dialog = confirmDialog(t, { id: 'd', title: 'Delete file?', body: 'It goes to the recycle bin.', subject: 'a.txt', confirm: 'Delete', onCancel: () => asked.push('cancel'), onConfirm: () => asked.push('confirm') });

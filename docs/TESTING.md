@@ -112,8 +112,13 @@ keyboard routing, 130% native UI, other physical DPI, macOS/Linux or Chrome runt
 `node --experimental-vm-modules`. They cover atomic private storage/conflicts,
 non-destructive folder deletion, title/URL filtering, actual shared panel/menu/form
 rendering, stale scope/generation guards, native new-tab/split capability arguments,
-Other Add/Remove. `browser-menu.test.mjs` covers label-only Quality and unchanged
-readiness/cap facts. Independent mod contexts have isolated
+Primary Add/Remove with outline/filled stars. `browser-menu.test.mjs` covers the
+first icon row, exact Spaces divider, keyboard order, label-only Quality and unchanged
+readiness/cap facts. `browser-bookmarks-panel.test.mjs` also checks shared search/Git
+strip anchors at 100%/130%, moved options, header tools and context glyph identities.
+`browser-title-navigation.test.mjs` covers bookmark/address/link/history/reload title
+sequences and stale title-read races. `browser-requirements.test.mjs` covers both local
+requirement rows, the shared Node contract and refusal to infer launch readiness. Independent mod contexts have isolated
 session stores: only passive identity/revision metadata is shared, and current-pane
 navigation carries a one-shot bookmark ID through native mod commands before the
 Browser privately resolves its URL. Popup-local layouts and reordered serialized
@@ -201,7 +206,18 @@ native pictures plus an invariant light/dark render test, not continuous composi
 frame certification. The full `--menu-polish` path captures the real status renderer,
 active/second-Browser/off/non-Browser states and fixed-width numeric changes;
 the following branch item is a synthetic inert layout sentinel. No live branch read,
-account or production deployment is needed.
+account or production deployment is needed. Native FPS/Quality keyboard choices
+resolve the current production row IDs after Home, not fixed Down counts; pointer
+checks include the measured leading bookmark row/divider and production gaps.
+`tests/browser-menu-proof.test.mjs` exercises the generated native observer against
+the real menu, reproduces the former Max-instead-of-FPS selection, checks both FPS
+toggles and Low, and compiles the actual in-memory geometry injections. It launches
+no native window; foreground input/compositor proof remains opt-in.
+`tests/browser-menu-single-use.test.mjs` additionally models the SDK's element
+ownership rule, rejecting reparenting, post-parent mutation and root reuse. It
+cycles real Browser and Bookmarks options through repeated open, rerender,
+keyboard and dismissal frames with fresh elements. This is stronger ownership
+coverage than the permissive geometry mocks, not a foreground-native claim.
 
 `node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
 blank/error toolbar and + menu, checking the absent toolbar FPS slot and the
@@ -230,6 +246,14 @@ production pane/tab/blank chrome, + menu and disabled Browser detail card. Setti
 background tasks are inert. Native pointer messages target only the disposable PID;
 OS DPI is recorded independently from app zoom. Shutdown receipts and all pictures
 stay outside the checkout. This runner is opt-in, not an ordinary CI test.
+
+`--fps-source` (also accepted as legacy `--fps-unavailable`) checks numeric
+post-coalescing view delivery on an active page, `0.0 fps` after a static page
+settles, and `— fps` only after navigating to an empty/no-source page. Missing
+compositor feedback does not make an active source unavailable. The shared
+assertions run against the production model/publisher in the CI-safe
+`tests/browser-polish-fps.test.mjs`; publication counts remain diagnostics and the
+menu width probe varies delivery values rather than that private counter.
 
 `--sample --benchmark` adds ~30 Hz native `BitBlt` sampling, a visual eight-bit
 animation counter, and live Wikipedia article scrolling/hover for every Quality.

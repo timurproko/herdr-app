@@ -12,6 +12,7 @@
     "zoom-row.js": "src/ui/zoom-row.js",
     "ui.js": "src/ui/ui.js",
     "panel-kit.js": "src/ui/panel-kit.js",
+    "modal-layout.js": "src/ui/modal-layout.js",
     "loading-line.js": "src/ui/loading-line.js",
     "browser-title-model.js": "src/ui/browser-title-model.js",
     "browser-fps-model.js": "src/ui/browser-fps-model.js",

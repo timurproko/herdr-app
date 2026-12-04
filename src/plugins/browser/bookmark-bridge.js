@@ -15,7 +15,7 @@ export class BookmarkBridge {
   drop(pane,instance){const records=this.records();if(pane&&typeof instance==='string'&&records[pane]?.instance===instance){const next={...records};delete next[pane];this.write(next);}}
   page(pane,tab,generation){const page=this.records()[pane];return page&&page.pane===pane&&page.tab===tab&&page.generation===generation&&typeof page.instance==='string'&&page.expires>this.now()&&page.expires<=this.now()+45000?page:null;}
   request({pane,tab,space,generation,id}){
-    const page=this.page(pane,tab,generation);if(!page?.ready||typeof space!=='string'||!space||!/^[a-zA-Z0-9_-]{1,96}$/.test(id??''))return false;
+    const page=this.page(pane,tab,generation);if(!page||typeof space!=='string'||!space||!/^[a-zA-Z0-9_-]{1,96}$/.test(id??''))return false;
     const request={pane,tab,space,generation,instance:page.instance,id,nonce:`${this.now()}-${Math.random()}`,expires:this.now()+3000};
     this.send(PREFIX+encodeURIComponent(JSON.stringify(request)));return true;
   }

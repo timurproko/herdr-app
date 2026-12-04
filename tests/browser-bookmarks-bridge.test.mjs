@@ -50,5 +50,9 @@ for(const [name,events,accepted] of [
   }finally{live.ws=null;live.closed=true;finish?.({bookmarks:[]});receive?.(JSON.stringify({event:'notice',text:'fixture complete'}));await pumping;await pending;}
 }
 now=1000;spaces[0].id='s';sender.request(target);spaces[0].tabs[0].active=false;assert.equal(await b.navigateBookmark(commands.at(-1),cx),false);
+spaces[0].tabs[0].active=true;b.ws=null;b.url='about:blank';b.titleToken='one';b.go=Object.getPrototypeOf(b).go;b.bookmarks={read:async()=>({bookmarks:[{id:'bookmark-id',url:'https://example.com/'}]})};
+const starts=[];b.start=()=>{starts.push(b.url);b.state='error';b.error='Genuine launch failure';};
+for(const state of ['blank','error','gone']){b.state=state;b.url='about:blank';receiver.publish({...page,ready:false});assert.equal(sender.request(target),true,'Live nonready identity admits explicit navigation');assert.equal(await b.navigateBookmark(commands.at(-1),cx),true);assert.equal(starts.at(-1),'https://example.com/');assert.equal(b.error,'Genuine launch failure','Real launch failure belongs to the Browser pane');assert.equal(b.bookmarkError,null);}
+assert.equal(starts.length,3,'Every explicit cold click uses the address-bar go/start route once');
 b.ws=null;b.closed=true;
 console.log('PASS isolated-mod passive identity sharing, private ID-only native transport, expiry/dedup/instance/tab guards, private collection resolution and real Browser navigation');

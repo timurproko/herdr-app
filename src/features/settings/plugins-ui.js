@@ -582,6 +582,7 @@ function requirements(view, t, plugin) {
         .child(div().id(`st-plugin-${plugin.id}-${def.key}`).text_size(U.font).text_color(t.foreground).child(machineName(pluginSetting(plugin, def.key))))
         .when(Boolean(def.about), el => el.child(description(t, def.about))))
       .when(index === 0 && Boolean(installAll), el => el.child(div().flex_none().child(installAll)))))
+    .when(Boolean(plugin.requirementsNote),el=>el.child(endRule(description(t,plugin.requirementsNote).id(`st-plugin-${plugin.id}-requirements-note`).pb(10),t)))
     .children(items.map(item => {
       // A row whose action ended stays busy until its re-check answers (pluginSettling).
       const key = `${plugin.id}:${item.id}`, fixing = view.pluginFixing === key || view.pluginSettling?.[key] === true;

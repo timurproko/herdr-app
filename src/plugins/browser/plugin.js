@@ -1,4 +1,4 @@
-import { appHome, exec, shared, setShared } from '../api.js';
+import { appHome, exec, shared, setShared, nodeRequirement } from '../api.js';
 import { updateBrowserLifecycle } from './lifecycle.js';
 import { browserMenu, closeBrowserTabs } from './open.js';
 import {retentionState,changeBrowsingData} from './privacy.js';
@@ -8,7 +8,7 @@ export default {
   icon: 'mods/custom-browser/browser.svg', defaultEnabled: false,
   description: 'Browse in central tabs using a separate local Edge or Chrome. Screencast performance is shown in fps.',
   onEnabledChange(next) { setShared('custom.browser.generation',(Number(shared('custom.browser.generation'))||0)+1);if(!next)closeBrowserTabs(); },
-  sidebar: {id:'bookmarks',name:'Bookmarks',mod:'custom-browser-bookmarks',icon:'mods/custom-browser/browser.svg',
+  sidebar: {id:'bookmarks',name:'Bookmarks',mod:'custom-browser-bookmarks',icon:'mods/custom-workspace-chrome/star.svg',
     context:{priority:0,matches:({pane})=>pane?.mod==='custom-browser',session:({pane})=>{const page=shared('custom.browser.bookmarks.pages')?.[pane?.pane];return page?.pane===pane?.pane&&page?.tab===pane?.tab&&page?.generation===shared('custom.browser.generation')&&page?.expires>Date.now()?page.instance:null;}}},
   advancedSettings: true,
   settings: [{ key: 'searchEngine', type: 'select', label: 'Default search engine', default: 'google',
@@ -23,13 +23,22 @@ export default {
     run:(context,state)=>changeBrowsingData(context,'clear',state)}],
   menus: { palette: browserMenu, 'new-tab': browserMenu },
   lifecycle: { 'sidebar.sync': ({owner,cx,enabled}) => updateBrowserLifecycle(owner,cx,enabled) },
-  prerequisites: [{ id: 'browser', label: 'Local Node and Edge / Chrome',
-    about: 'Runs on this computer, including when a remote space is selected. No browser is installed automatically.',
+  requirementsNote:'Runs on this computer, including when a remote space is selected.',
+  prerequisites: [nodeRequirement({describeReady:true,about:'node on PATH; the Browser companion is a Node program.',
+    probe:async cx=>{try{return await exec('node',['--version'],{on:null,timeout:10000,read:true,current:()=>cx.isCurrent?.()!==false});}catch{return {missing:true};}}}),
+    { id: 'browser', label: 'Edge or Chrome',
+    about: 'Microsoft Edge or Google Chrome installed; Herdr uses a separate profile and never installs a browser.',
     async check(cx) {
       const r = await exec('node', [`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`, 'check', appHome()],
-        { on: null, timeout: 10000, read: true, current: () => cx.isCurrent?.() !== false });
-      if (r.code !== 0) return { status: 'missing', detail: 'Install Node.js 20+ and Edge or Chrome on this computer.' };
-      try { const data=JSON.parse(r.stdout);return data.browser ? { status: 'ready', profile:data.profile } : { status: 'missing', profile:data.profile, detail: 'Install Edge or Chrome on this computer.' }; }
+        { on: null, timeout: 20000, read: true, current: () => cx.isCurrent?.() !== false });
+      if (r.code !== 0) return { status: 'error', detail: 'Check Node.js before checking the local browser.' };
+      try {
+        const data=JSON.parse(r.stdout);
+        if(!data.browser)return {status:'missing',profile:data.profile,detail:'Install Microsoft Edge or Google Chrome.'};
+        if(data.launch?.status==='ready')return {status:'ready',profile:data.profile};
+        return {status:'error',statusLabel:data.launch?.status==='unavailable'?'Unavailable':'Not checked',profile:data.profile,
+          detail:data.launch?.status==='unavailable'?'The local browser could not start. Open Browser to see the recovery action.':'Browser launch has not been verified. Update Custom, then check again.'};
+      }
       catch { return { status: 'error', detail: 'Could not check the local browser.' }; }
     } }],
 };
