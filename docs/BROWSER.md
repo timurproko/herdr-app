@@ -33,6 +33,21 @@ run('tab.new', {
 
 A script-created or restored Browser tab still requires the plugin to be enabled. HTTP and HTTPS are supported; file/data/javascript URLs and embedded credentials are refused. Disconnected actions are never automatically replayed. Submit an address to explicitly reconnect after failure.
 
+## Default search engine
+
+In **Settings → Plugins → Browser**, expand **Settings** and choose **Default search
+engine**. The standard dropdown offers **Google** (default), **DuckDuckGo**, **Bing**,
+**Brave** and **Startpage**. The choice is saved with Browser's plugin preferences,
+survives app restart and plugin disable/re-enable, and is independent of the Settings
+machine picker. Previously, Browser always searched DuckDuckGo; choose it explicitly
+to keep that behavior.
+
+Every already-open Browser tab uses the latest choice for its **next search**;
+changing it does not navigate or reload existing pages. Only text that is not already
+recognized as a URL, domain or localhost port becomes a search. URL/port detection
+and unsupported-address refusals are unchanged. The complete trimmed query is encoded
+for the chosen engine; missing or unrecognized saved engine values fall back to Google.
+
 ## Open a refused page externally
 
 Choose **Open in system browser** after Show FPS in the three-dots menu. Genuine
