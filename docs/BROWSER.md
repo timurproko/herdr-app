@@ -293,7 +293,7 @@ and pane headers use the same globe glyph and native icon slot as other programs
 the pane title is Browser, not its internal mod ID. Blank pages leave navigation
 instructions in the address placeholder only. **Show FPS**, under Other in the
 menu, is off by default, including on upgrade. When on, the active Browser's
-published-frame rate appears in the bottom status bar **immediately after the
+view-delivery readout appears in the bottom status bar **immediately after the
 machine item**, with a small outline activity icon and the bar's normal muted
 metadata styling. The numeric/suffix slot is fixed at 64 units; numeric ticks do
 not reset status reveal animations or move neighboring items. Switching Browser
@@ -302,17 +302,24 @@ the entire status item/gap. The toolbar never reserves FPS space.
 
 The boolean remains client-local, shared across Browser tabs and remembered across
 restart; it is not portable. A bounded `custom.browser.fps` presentation projection
-contains only pane/tab/instance/generation, rate and freshness, never browsing data.
+contains only pane/tab/instance/generation, rate or unavailable text/meaning, and freshness, never browsing data.
 A new status instance rejects pre-mount facts until a live Browser renews them.
 The existing 500 ms Browser safety callback handles changed values/idle decay and
 one-second lease renewal; there is no per-frame cross-mod write or new repeating
 FPS timer. One replaceable status expiry wake removes an abandoned fact after
 2.5 seconds. Hidden FPS does no rate-refresh work; cheap frame accounting and the
-existing disable/focus safety callback remain. If the throughput policy supplies
-`displayText()` / `displayLabel()`, the status binding prefers that bounded visible
-presentation and accessibility meaning, including an unavailable `— fps`, without
-substituting private publication diagnostics. Otherwise it retains this release's
-published-rate fallback.
+existing disable/focus safety callback remain. The current policy counts distinct
+current images in returned Herdr view snapshots **after coalescing**, not received
+files, decode-ready preloads, overwritten promotions, retained fallback layers,
+repeated renders, ACKs or layout callbacks. A separate bounded two-second window
+supplies the numeric readout (for example **`11.3 fps`**), decaying to **`0.0 fps`**
+while the source is idle. Only absence of a Browser frame source shows **`— fps`**.
+The tooltip and accessible label say **“Frames delivered to the view; on-screen
+rate may be lower.”** This is not compositor FPS: the host still has no supported
+frame-correlated presentation API. `displayText()` / `displayLabel()` carry these
+semantics through the existing status adapter; numeric `rate` is view delivery,
+while publication diagnostics remain private. Older policy models without these
+methods retain an explicitly labelled published-rate fallback.
 
 Disabled plugin cards show the shared muted Disabled badge in their Requirements
 status column (or beside the switch when a plugin has no Requirements).
@@ -434,9 +441,28 @@ scale error are corrected; page capture fidelity is a separate concern.
 
 ## Frame rate and measured performance
 
-The small `fps` label is **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. The readout does not prove decode or presentation. Routine blanking was caused by writing frames into the watched mod tree; that cause is fixed by the private data cache described below. A native tab-restoration frame can still be blank, and a popup can hold the last image while publication continues.
+Current frame-stage budgets, all-quality native matrices, rejected candidates and
+limits are in [Browser pipeline performance](BROWSER-PERFORMANCE.md). The selected
+bounded atomic/ordered handoff measured **26.20–27.55 coherent visible updates/s
+at High on the owned noisy video**, versus 2.73–3.01 before; sustained 30 was not
+reached. High restores lossless native PNG after cheaper autonomous/input motion;
+aligned settled colored/black text crops matched every pixel. Scroll throughput
+and median-input-latency trade-offs are disclosed, not claimed as wins. Display
+choices/defaults and pointer geometry are unchanged by this policy.
 
-One `FRAME_INTERVAL_MS` constant in `src/services/browser/config.cjs` started at upstream's 250 ms. The shipped value is **50 ms**: an unpaced priority-ACK stream outran native image loading, whereas paced publication preserved coherent animation. Consumer acknowledgements and one latest pending frame still bound work. Each connection owns one page and accepts no unbounded frame/event backlog. The original release used three image layers and quarter-size intrinsic SVGs; that intrinsic downsampling is no longer used. The following table describes that prior release, not the new capture tiers.
+New readiness-negotiated consumers use 0 ms intentional publication wait, while
+legacy consumers remain at 50 ms. Readiness/layout are not presentation: the
+optional FPS readout counts post-coalescing frames delivered to the view, with an
+explicit warning that the on-screen rate may be lower, not a publication counter.
+No production screen capture is used. Below are **historical** release notes and
+measurements; their 50 ms settings and numeric readout descriptions are not current
+pipeline defaults.
+
+### Historical published-frame measurements
+
+The earlier small `fps` label was **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. The readout does not prove decode or presentation. Routine blanking was caused by writing frames into the watched mod tree; that cause is fixed by the private data cache described below. A native tab-restoration frame can still be blank, and a popup can hold the last image while publication continues.
+
+One `FRAME_INTERVAL_MS` constant in `src/services/browser/config.cjs` started at upstream's 250 ms. That release shipped **50 ms**: an unpaced priority-ACK stream outran native image loading, whereas paced publication preserved coherent animation. Consumer acknowledgements and one latest pending frame still bound work. Each connection owns one page and accepts no unbounded frame/event backlog. The original release used three image layers and quarter-size intrinsic SVGs; that intrinsic downsampling is no longer used. The following table describes that prior release, not the new capture tiers.
 
 ### Browser round 2 quality baseline (before responsiveness work)
 

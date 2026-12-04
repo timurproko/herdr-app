@@ -18,8 +18,8 @@ try{
  assert.equal(packets[0].params.timeout,48000);assert.equal(packets[1].params.timeout,18000);
  assert.deepEqual([...timers.values()].map(timer=>timer.delay),[50000,20000,10000]);assert.equal(packets[0].timeout,undefined,'Transport allowance is not forwarded as a CDP field');
  advance(11000);await assert.rejects(ordinary,/timed out/);assert.equal(pipe.pending.size,2,'Only the ordinary 10s request expires');
- const reply=(packet,value)=>child.stdio[4].emit('data',Buffer.from(JSON.stringify({id:packet.id,result:{result:{value}}})+'\0'));
- reply(packets[1],{key:'0123456789abcdef',size:10});assert.equal((await exported).size,10);
+ const reply=(packet,value)=>{const wire=Buffer.from(JSON.stringify({id:packet.id,result:{result:{value}}})+'\0');for(const byte of wire)child.stdio[4].emit('data',Buffer.from([byte]));};
+ reply(packets[1],{key:'0123456789abcdef',size:10,name:'résumé 😀'});const exportResult=await exported;assert.equal(exportResult.size,10);assert.equal(exportResult.name,'résumé 😀','Extended deadlines preserve fragmented UTF-8 reply framing');
  advance(45000);assert.equal(pipe.pending.size,1,'A healthy slow publish retains its own finite budget');reply(packets[0],{key:'0123456789abcdef',result:{outcome:'published'}});assert.equal((await publish).result.outcome,'published');
  const before=packets.length;for(const timeout of [0,-1,60001,Infinity,1.5])await assert.rejects(pipe.send('Runtime.evaluate',{},'session',{timeout}),/Invalid/);assert.equal(packets.length,before);
  const expires=adapter.call('publish','{}');const rejection=assert.rejects(expires,/timed out/);advance(95001);await rejection;assert.equal(packets.length,before+1,'Timeout never retries publishing');assert.equal(pipe.pending.size,0);

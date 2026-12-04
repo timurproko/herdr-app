@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {performance}=require('node:perf_hooks');
-const {FRAME_FORMAT='svg',BUFFER_OVERLAP_MS=500}=require('./config.cjs');
+const {FRAME_FORMAT='svg',BUFFER_OVERLAP_MS=500,FRAME_DIAGNOSTICS=false}=require('./config.cjs');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const alive = pid => {try{process.kill(pid,0);return true;}catch{return false;}};
 const KEEP = 40, MAX_FRAME = 8 * 1024 * 1024;
@@ -49,7 +49,7 @@ class Frames {
     if (![width,height].every(x=>Number.isInteger(x)&&x>0&&x<=4096))throw Error('Invalid raster size');
     const format=this.format==='svg'?'svg':bytes.length>=24&&bytes.readUInt32BE(0)===0x89504e47?'png':this.format;
     if (this.closed || this.busy) return null;
-    if(this.files.length>=KEEP+3)throw Error('Frame cache unavailable');
+    if(this.files.length>=KEEP+4)throw Error('Frame cache unavailable');
     this.busy = true;
     const name = `${++this.n}.${format==='jpeg'?'jpg':format}`, file = path.join(this.dir,name), temp = file + '.tmp';
     let created = false;
@@ -58,13 +58,15 @@ class Frames {
       // Intrinsic dimensions must match raster pixels: quarter-size SVGs rasterized
       // the capture down before the host enlarged it, destroying high-DPI text.
       const payload=this.format==='svg'?Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><image width="${width}" height="${height}" xlink:href="data:image/jpeg;base64,${p.data}"/></svg>`):bytes;
-      const prepared=performance.now(),hash=digest(payload);
+      const prepared=performance.now(),hash=digest(payload),hashed=performance.now();
       await fs.writeFile(temp,payload,{flag:'wx',mode:0o600});
+      const written=performance.now();
       created = true;
       if (await fs.lstat(file).then(()=>true,e=>{if(e.code==='ENOENT')return false;throw e;})) throw Error('Frame filename conflict');
-      await fs.rename(temp,file); this.files.push(name);this.hashes[name]=hash;await this.record();
+      await fs.rename(temp,file);const renamed=performance.now();this.files.push(name);this.hashes[name]=hash;await this.record();
+      const recorded=performance.now();
       const frame = { path: `${this.relative}/${name}`, width, height, scroll:{x:p.metadata?.scrollOffsetX,y:p.metadata?.scrollOffsetY},at: Date.now(),slot:(this.n-1)%3,
-        timings:{transportParseMs:p.transportParseMs,queueMs,decodeBase64Ms:decoded-started,prepareMs:prepared-decoded,writeHashManifestMs:performance.now()-prepared,captureBytes:bytes.length,fileBytes:payload.length,format},effectiveScale:p.physicalWidth>0&&p.physicalHeight>0?Math.min(width/p.physicalWidth,height/p.physicalHeight):p.effectiveScale??1,...(p.displayScale>=1&&p.physicalWidth>0?{display:{width:p.physicalWidth,height:p.physicalHeight,scale:p.displayScale}}:{}) };
+        timings:{transportParseMs:p.transportParseMs,queueMs,decodeBase64Ms:decoded-started,prepareMs:prepared-decoded,writeHashManifestMs:recorded-prepared,...(FRAME_DIAGNOSTICS?{pipeReadMs:p.pipeReadMs,captureToArrivalMs:p.captureToArrivalMs,captureClockResidualMs:p.captureClockResidualMs,hashMs:hashed-prepared,writeMs:written-hashed,renameMs:renamed-written,manifestMs:recorded-renamed}:{}),captureBytes:bytes.length,fileBytes:payload.length,format},effectiveScale:p.physicalWidth>0&&p.physicalHeight>0?Math.min(width/p.physicalWidth,height/p.physicalHeight):p.effectiveScale??1,...(p.displayScale>=1&&p.physicalWidth>0?{display:{width:p.physicalWidth,height:p.physicalHeight,scale:p.displayScale}}:{}) };
       // Fallbacks remain unchanged long enough to finish the host's asynchronous
       // load. Rotating all three sources on every publication can evict each
       // candidate before decode finishes even though three elements are mounted.
@@ -79,12 +81,16 @@ class Frames {
           if(aged){this.layers[0]={...aged,slot:0};this.fallbackAt=frame.at;}
         }
       }else this.layers=[...this.layers.slice(-2),frame];
-      const protectedFiles = new Set(this.layers.filter(Boolean).map(f => path.basename(f.path)));
-      const recent = new Set(this.files.slice(-KEEP));
-      for (const old of [...this.files]) if (!recent.has(old) && !protectedFiles.has(old)) {
+      const protectedFiles = this.retained??new Set(this.layers.filter(Boolean).map(f => path.basename(f.path)));
+      // Four cheaper UI images may hide decode latency without increasing the
+      // original KEEP+3 live-file bound or KEEP+4 in-progress ownership ledger.
+      const retained=new Set(protectedFiles);
+      for(const name of this.files.slice(-KEEP).reverse())if(retained.size<KEEP+3)retained.add(name);
+      for (const old of [...this.files]) if (!retained.has(old)) {
         await fs.unlink(path.join(this.dir,old)); this.files.splice(this.files.indexOf(old),1);delete this.hashes[old];
       }
       frame.timings.totalMs=performance.now()-started;
+      if(FRAME_DIAGNOSTICS)frame.timings.retentionMs=performance.now()-recorded;
       return { ...frame, layers: this.layers.filter(Boolean) };
     } finally { this.busy = false; if(created) await fs.rm(temp,{force:true}); }
   }

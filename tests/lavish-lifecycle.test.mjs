@@ -22,8 +22,13 @@ try{
   const events=[],releaseSocket={readyState:1,send(text){events.push(JSON.parse(text));},close(){}};
   await service.operation(releaseSocket,'acquire',{pane:'release-'+privacy,url,lavish:{url,machine:'ssh-a'}});
   const retiring=releaseSocket.tab,releaseLease=retiring.reviewLease;events.length=0;
-  retiring.review={async restore(){events.push('restored');}};retiring.reviewSocket={close(){events.push('observer-closed');}};
+  await service.operation(releaseSocket,'resize',{width:200,height:100,quality:'high',generation:1});service.endLoad(retiring,retiring.loading);
+  const now=Date.now();retiring.contentSamples=[now-80,now-40];service.observeContentMotion(retiring);await retiring.captureFlight;
+  assert.equal(retiring.contentMotion,true);assert.ok(retiring.contentTimer,'Retire a review while autonomous capture is active');events.length=0;
+  let captureAtRestore;retiring.review={async restore(){captureAtRestore={motion:retiring.contentMotion,timer:retiring.contentTimer};events.push('restored');}};retiring.reviewSocket={close(){events.push('observer-closed');}};
   service.privacyStop=privacy;await service.release(retiring);
+  assert.deepEqual(captureAtRestore,{motion:false,timer:null},'Autonomous settle is cancelled before awaited review retirement');
+  assert.equal(retiring.contentMotion,false);assert.equal(retiring.contentTimer,null);
   assert.equal(retiring.review,null);assert.equal(retiring.reviewSocket,null);assert.equal(retiring.reviewLease,null);
   assert.equal(releaseSocket.tab,null);assert.equal(service.tabs.has(retiring.pane),false);
   assert.ok(calls.some(c=>c.heartbeat&&c.owner===releaseLease&&c.remove),'Release removes the review-owned tunnel lease');
