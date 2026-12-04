@@ -6,8 +6,9 @@ import {theme,props,shared,checking,openOverlay,closeOverlay,settings,commands,r
 import {pluginIsEnabled} from './plugins.js';
 import {activePanelContext,contextualPanel,panelSnapshot,panelTab,changePanel} from './panel-state.js';
 import {bookmarkStore} from './plugins/browser/bookmark-store.js';
+import {BookmarkBridge} from './plugins/browser/bookmark-bridge.js';
 import {bookmarkSections,bookmarkTitle,bookmarkUrl} from './plugins/browser/bookmark-model.js';
-import {U,panelTitle,headerTools,sidebarSectionHeader,sidebarNumericSlot,emptyState,button,dialogSurface,dialogHeader,dialogBody,menuFootprint} from './ui.js';
+import {U,panelTitle,headerTools,sidebarSectionHeader,sidebarNumericSlot,emptyState,button,refreshButton,dialogSurface,dialogHeader,dialogBody,menuFootprint} from './ui.js';
 import {headerTool,optionsPopover,contextMenu,panelMessage} from './panel-kit.js';
 const MOD='custom-browser-bookmarks',GLOBE='mods/custom-browser/browser.svg';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -23,6 +24,7 @@ export default class Bookmarks extends View {
     if(this.popup)this.focus.focus();
     if(this.form){this.name.set_value(this.form.title??'');cx.timer.after(0,()=>this.name.focus());}
     this.client=bookmarkStore(()=>this.live());
+    this.bridge=new BookmarkBridge(globalThis.sessionStorage,{wake:()=>globalThis.window?.refresh?.()});
   }
   scope(){return {tab:panelTab(),generation:shared('custom.browser.generation')};}
   live(scope=this.popup?.scope??this.form?.scope){
@@ -43,8 +45,8 @@ export default class Bookmarks extends View {
     try{await this.client.mutate(change);this.error=null;cx.notify();return true;}catch(error){this.error=error.message;cx.notify();return false;}
   }
   target(){return {scope:this.scope()};}
-  showMenu(kind,id,cx){
-    if(!this.live()||!this.client.collection)return;
+  showMenu(kind,id,cx,scope=this.scope()){
+    if(!this.live(scope)||!this.client.collection)return;
     const menu={...this.target(),kind,id};
     openOverlay({mod:MOD,kind:'popup',frame:'none',width:240,height:menuFootprint(kind==='folder'?2:5),props:{bookmarkMenu:menu}});
     cx.stop_propagation();
@@ -70,7 +72,7 @@ export default class Bookmarks extends View {
       this.close();openOverlay({mod:MOD,kind:'popup',frame:'none',width:240,height:Math.min(440,menuFootprint(collection.folders.length+2)),props:{bookmarkMenu:{...target,kind:'move'}}});return;
     }
     if(item.id==='new-folder'){this.showForm('move-new',{id:row.id},cx);return;}
-    if(item.id==='tab'||item.id==='split'){this.navigate(item.id,row,cx);this.close();return;}
+    if(item.id==='tab'||item.id==='split'){if(this.navigate(item.id,row,cx)!==false)this.close();return;}
     const change=item.id==='top'?{op:'move',id:row.id,folderId:null}:item.folderId?{op:'move',id:row.id,folderId:item.folderId}:{op:item.id,id:row.id};
     if(await this.edit(change,cx))this.close();
   }
@@ -79,17 +81,19 @@ export default class Bookmarks extends View {
     const title=bookmarkTitle(this.name.value());if(!title){this.error='Enter a name.';cx.notify();return;}
     if(await this.edit({op:this.form.op,id:this.form.id,title},cx))this.close();
   }
-  navigate(mode,row,cx){
-    // Current-pane transport is supplied by the Browser integration outcome;
-    // no fallback creates a terminal or selects an unrelated pane.
-    if(!this.live())return;
+  navigate(mode,row,cx,scope=this.popup?.scope??this.scope()){
+    if(!this.live(scope))return false;
     const target=activePanelContext(),url=bookmarkUrl(row.url);
-    if(!url||!target.pane||target.pane.mod!=='custom-browser')return;
-    if(mode==='current'){this.error='Browser navigation is not yet available.';cx.notify();return;}
+    if(!url||!target.pane||target.pane.mod!=='custom-browser')return false;
+    if(mode==='current'){
+      const accepted=this.bridge.request({pane:target.pane.pane,tab:target.tab.id,generation:scope.generation,url});
+      this.error=accepted?null:'Browser is not ready. Select its address bar to reconnect, then try again.';
+      cx.notify();return accepted;
+    }
     const command=mode==='split'?'pane.split':'tab.new';
-    if(!commands().some(c=>(typeof c==='string'?c:c.name??c.id)===command)){this.error='This Herdr version cannot open the requested Browser view.';cx.notify();return;}
+    if(!commands().some(c=>(typeof c==='string'?c:c.name??c.id)===command)){this.error='This Herdr version cannot open the requested Browser view.';cx.notify();return false;}
     const page={mod:'custom-browser',props:{url,key:`bookmark-${Date.now()}-${Math.random()}`}};
-    run(command,mode==='split'?{...page,pane:target.pane.pane,direction:'right'}:{...page,space:target.space.id});
+    run(command,mode==='split'?{...page,pane:target.pane.pane,direction:'right'}:{...page,space:target.space.id});return true;
   }
   renderForm(t,cx){
     const title=this.form.op==='new-folder'||this.form.op==='move-new'?'New folder':'Rename';
@@ -102,18 +106,18 @@ export default class Bookmarks extends View {
         .child(button(t,'bookmark-cancel','Cancel',()=>this.close()).w(80))
         .child(button(t,'bookmark-save',this.form.op==='new-folder'||this.form.op==='move-new'?'Create':'Save',(_e,cx)=>this.submit(cx),{primary:true,enabled:!this.loading&&!this.client.busy&&Boolean(this.client.collection)}).w(80)));
   }
-  row(t,row){return h_flex().id(`bookmark-${row.id}`).min_h(U.row).px(8).gap(U.gap).rounded(U.radius).items_center().cursor_pointer().role('button').accessibility_label(row.title).tab_index(0).hover(s=>s.bg(t.hover))
-    .tooltip(`${row.title}\n${row.url}`).on_click((_e,cx)=>this.navigate('current',row,cx))
-    .on_key_down((e,cx)=>{if(e.key==='enter'||e.key===' '){cx.stop_propagation();this.navigate('current',row,cx);}})
-    .on_mouse_down('right',(_e,cx)=>this.showMenu('bookmark',row.id,cx))
+  row(t,row){const scope=this.scope();return h_flex().id(`bookmark-${row.id}`).min_h(U.row).px(8).gap(U.gap).rounded(U.radius).items_center().cursor_pointer().role('button').accessibility_label(row.title).tab_index(0).hover(s=>s.bg(t.hover))
+    .tooltip(`${row.title}\n${row.url}`).on_click((_e,cx)=>this.navigate('current',row,cx,scope))
+    .on_key_down((e,cx)=>{if(e.key==='enter'||e.key===' '){cx.stop_propagation();this.navigate('current',row,cx,scope);}})
+    .on_mouse_down('right',(_e,cx)=>this.showMenu('bookmark',row.id,cx,scope))
     .child(svg(GLOBE).size(U.icon).flex_none().text_color(t.dim)).child(div().min_w(0).flex_1().truncate().child(row.title));}
   section(t,section){
     if(section.id===null)return section.rows.map(row=>this.row(t,row));
-    const toggle=cx=>{if(!this.live())return;if(this.folds.has(section.id))this.folds.delete(section.id);else this.folds.add(section.id);cx.notify();};
+    const scope=this.scope(),toggle=cx=>{if(!this.live(scope))return;if(this.folds.has(section.id))this.folds.delete(section.id);else this.folds.add(section.id);cx.notify();};
     return [sidebarSectionHeader(t,{id:`bookmark-folder-${section.id}`,label:section.title,open:!section.collapsed,gutter:7,children:[div().flex_1().min_w(0).truncate().child(section.title),sidebarNumericSlot(t,`bookmark-count-${section.id}`,section.count,{centered:true})]})
       .cursor_pointer().tab_index(0).hover(s=>s.bg(t.hover)).on_click((_e,cx)=>toggle(cx))
       .on_key_down((e,cx)=>{if(e.key==='enter'||e.key===' '){cx.stop_propagation();toggle(cx);}})
-      .on_mouse_down('right',(_e,cx)=>this.showMenu('folder',section.id,cx)),...(!section.collapsed?section.rows.map(row=>this.row(t,row)):[])];
+      .on_mouse_down('right',(_e,cx)=>this.showMenu('folder',section.id,cx,scope)),...(!section.collapsed?section.rows.map(row=>this.row(t,row)):[])];
   }
   render(cx){
     const t=theme();this.load(cx);
@@ -129,7 +133,7 @@ export default class Bookmarks extends View {
     return v_flex().id('bookmarks-panel').size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
       .child(h_flex().id('bookmarks-header').bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .child(panelTitle(t,{id:'bookmarks-title',icon:GLOBE,label:'Bookmarks'}))
-        .child(headerTools(h_flex()).child(headerTool(t,{id:'bookmarks-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh bookmarks',enabled:!this.loading&&!this.client.busy,onClick:cx=>{if(same(scope,this.scope())){this.error=null;this.load(cx,true);}}}))
+        .child(headerTools(h_flex()).child(refreshButton(t,{id:'bookmarks-refresh',icon:'mods/custom-browser/reload.svg',label:'Refresh bookmarks',busy:this.loading||this.client.busy,owner:this,scope:JSON.stringify(scope),size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,onClick:(_e,cx)=>{if(same(scope,this.scope())){this.error=null;this.load(cx,true);}}}))
           .child(optionsPopover(t,{id:'bookmarks-options',triggerId:'bookmarks-more',label:'Bookmark options',focus:this.focus,triggerFocus:this.triggerFocus,state:this,key:JSON.stringify(scope),currentKey:()=>JSON.stringify(this.scope()),canOpen:()=>this.live(),rows:[{id:'new-folder',label:'New folder',icon:'mods/custom-workspace-chrome/plus.svg'}],onChoose:(_item,cx)=>this.showForm('new-folder',{},cx),zoom:settings().zoom}))
           .child(headerTool(t,{id:'bookmarks-close',icon:'mods/custom-pane/close.svg',label:'Close Bookmarks panel',onClick:()=>changePanel({open:false},scope.tab)}))))
       .child(h_flex().id('bookmarks-search-strip').h(40).flex_none().px(8).items_center().border_b(1).border_color(t.border).child(Input.new(this.search).id('bookmarks-search').w_full().h(U.field).accessibility_label('Search bookmarks')))

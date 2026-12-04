@@ -18,10 +18,12 @@ export function bookmarkUrl(value) {
 export const emptyBookmarks = () => ({version:1,revision:0,folders:[],bookmarks:[]});
 export function validateBookmarks(value) {
   if(!object(value)||value.version!==1||!Number.isSafeInteger(value.revision)||value.revision<0||!Array.isArray(value.folders)||!Array.isArray(value.bookmarks)||value.folders.length>BOOKMARK_LIMITS.folders||value.bookmarks.length>BOOKMARK_LIMITS.bookmarks)fail('Bookmark data unavailable. Unsupported or invalid collection.');
+  const fields=(row,allowed)=>Object.keys(row).every(key=>allowed.includes(key));
+  if(!fields(value,['version','revision','folders','bookmarks']))fail('Bookmark data unavailable. Unsupported collection fields.');
   const ids=new Set(),folders=new Set(),urls=new Set();
   const check=row=>{if(!object(row)||!idValid(row.id)||ids.has(row.id)||!row.title||bookmarkTitle(row.title)!==row.title)fail('Bookmark data unavailable. Invalid entry.');ids.add(row.id);};
-  for(const row of value.folders){check(row);folders.add(row.id);}
-  for(const row of value.bookmarks){check(row);if(bookmarkUrl(row.url)!==row.url||urls.has(row.url)||(row.folderId!==null&&!folders.has(row.folderId)))fail('Bookmark data unavailable. Invalid address or folder.');urls.add(row.url);}
+  for(const row of value.folders){check(row);if(!fields(row,['id','title']))fail('Bookmark data unavailable. Unsupported folder fields.');folders.add(row.id);}
+  for(const row of value.bookmarks){check(row);if(!fields(row,['id','title','url','folderId']))fail('Bookmark data unavailable. Unsupported entry fields.');if(bookmarkUrl(row.url)!==row.url||urls.has(row.url)||(row.folderId!==null&&!folders.has(row.folderId)))fail('Bookmark data unavailable. Invalid address or folder.');urls.add(row.url);}
   // Project only known fields after full validation; never silently repair disk data.
   return {version:1,revision:value.revision,folders:value.folders.map(({id,title})=>({id,title})),bookmarks:value.bookmarks.map(({id,title,url,folderId})=>({id,title,url,folderId}))};
 }

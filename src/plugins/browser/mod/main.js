@@ -4,6 +4,8 @@ import { View, div, image, svg } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input } from 'gpui-base';
 import { exec, theme, props, appHome, panes, checking, shared, setShared, settings, window as win } from './host.js';
 import { pluginIsEnabled } from './plugins.js';
+import {activePanelContext} from './panel-state.js';
+import {BookmarkBridge} from './plugins/browser/bookmark-bridge.js';
 import { WebSocket } from 'websocket';
 import { iconButton, button, U, menuRow, menuSurface, menuHeading } from './ui.js';
 import { panelMessage, optionsPopover } from './panel-kit.js';
@@ -26,6 +28,7 @@ class FrameLayer extends View {
 export default class Browser extends View {
   init(_p, cx) {
     this.pluginGeneration=shared('custom.browser.generation');
+    this.bookmarkBridge=new BookmarkBridge(globalThis.sessionStorage);
     this.titleStore=new BrowserTitles(()=>shared(BROWSER_TITLES),value=>setShared(BROWSER_TITLES,value));
     this.fps=new FrameRate();this.received=0;
     this.preferences=new DisplayPreferences(globalThis.localStorage,{read:()=>shared('custom.browser.display'),write:value=>setShared('custom.browser.display',value)});this.display=this.preferences.get('');
@@ -42,7 +45,7 @@ export default class Browser extends View {
     syncMotionPreference(this,cx,{explicit:settings()?.reduced_motion??settings()?.reducedMotion,shown:()=>win()?.visible!==false,closed:()=>this.closed,platform:win()?.platform,exec:(command,args,options)=>exec(command,args,{...options,on:null})});
     cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});
       // This existing timer owns disable/focus safety, never a hidden FPS poll.
-      if(this.ws&&this.state==='ready'){this.syncDisplay();if(Date.now()>=(this.titleRenewAt??0))this.publishTitle();this.readTitle();}
+      if(this.ws&&this.state==='ready'){this.serviceBookmarks(cx);this.syncDisplay();if(Date.now()>=(this.titleRenewAt??0))this.publishTitle();this.readTitle();}
       if(this.preferences.showFps()){const label=this.fps.value().toFixed(1);if(label!==this.fpsLabel){this.fpsLabel=label;cx.notify();}}});
     this.start(cx);
   }
@@ -141,7 +144,17 @@ export default class Browser extends View {
     const pane=panes().find(p=>p.pane===this.pane&&p.mod==='custom-browser');if(!pane?.tab)return;
     const hostname=pageHostname(this.url);
     this.titleStore.update(this.pane,pane.tab,this.titleToken,{title:this.documentTitle,hostname,loading:this.starting||this.state!=='ready'||this.pageLoading||this.url==='about:blank'});
+    this.bookmarkBridge.publish({pane:this.pane,tab:pane.tab,instance:this.titleToken,generation:this.pluginGeneration,url:this.url,title:this.documentTitle,ready:this.state==='ready'&&!this.starting});
     this.titleRenewAt=Date.now()+15000;
+  }
+  serviceBookmarks(cx=this.cx){
+    if(this.bookmarkTask||!this.current()||!this.ws||this.state!=='ready'||!this.bookmarkBridge.pending(this.pane))return;
+    const gen=this.gen,instance=this.titleToken,ws=this.ws;this.bookmarkTask=true;
+    cx.spawn(async cx=>{await cx.sleep(0);try{
+      if(!this.current(gen)||this.ws!==ws||this.titleToken!==instance)return;
+      const target=activePanelContext();
+      this.bookmarkBridge.consume({pane:this.pane,tab:target.tab?.id,generation:this.pluginGeneration,instance,active:target.pane?.pane===this.pane},url=>this.go(url,cx));
+    }finally{this.bookmarkTask=false;}});
   }
   lineContext(){return {scope:()=>String(this.gen),shown:()=>!this.closed&&win()?.visible!==false,closed:()=>this.closed};}
   async pump(cx,ws,gen) {
@@ -163,6 +176,7 @@ export default class Browser extends View {
     finally {if(this.ws===ws){await this.disconnect();cx.notify();}}
   }
   async disconnect() {
+    this.bookmarkBridge.drop(this.pane,this.titleToken);
     this.titleStore.remove(this.pane,this.titleToken);
     const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;this.pageLoading=false;
     if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
@@ -337,6 +351,7 @@ export default class Browser extends View {
   }
   frameIdentity(frame,index) {return `browser-image-${frame.slot??index}`;}
   render(cx=this.cx) {
+    this.serviceBookmarks(cx);
     const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
     const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??this.frameNotice??(this.state==='gone'?'The browser closed. Submit an address to reopen.':null);
