@@ -627,19 +627,34 @@ Coordinator enrollment uses one non-shrinking footer after `task-pulls-scroll`.
 `GitNotices.presentation` is a pure cached snapshot of confirmed unenrolled
 canonical names, deduplicated in full repository inventory order, including sections
 hidden in the selected tab; pending/unknown is quiet.
-`EnrollmentPicker` uses the shared `ui/choice-menu.js` presentation even for one
-choice, with its explicit compact trigger height of 20px instead of the account
-pill's default 28px. That matches ordinary Git's 20px icon/inline row inside the
-same 8px horizontal / 6px vertical card padding: icon, message, Settings and the
-added 12px chevron share one vertical centre, without a taller nested pill. The
-message remains single-line. Account pill dimensions, gaps and popup geometry
-remain unchanged; the native popup still receives the opener press. It captures choices plus coordinator/home, selected location, view and
+`EnrollmentPicker` uses the shared `ui/choice-menu.js` menu even for one choice,
+with the panel kit's quiet `sidebarFooterRow` as its full-width trigger. Ordinary
+Git and Usage consume that same 28px row, 6px radius, 6/7px inner padding and hover
+token; the shared 8px outer inset compensates Git's panel border once. Git shows
+the Spaces plus glyph and **Add this repo**, without a raised card or info icon.
+Only coordinator Git adds the functional 12px chevron. Account pill geometry
+stays unchanged. Native Popover has no style box and sizes its trigger intrinsically,
+so one changed-only footer-size observer supplies its content width through the
+shared inset calculation; no PR-row measurement or polling is added. The native
+popup receives the opener press. Separate retained trigger/content handles provide
+Tab/Enter/Space access. Each captured menu opening has a stable content ID and
+requests focus once from its first native layout callback, not before Popover
+content is mounted; repeated layout cannot create a focus loop.
+The shared choice renderer accepts caller-declared native action/key context; Git
+registers scoped Enter/Up/Down/Escape bindings during init because popup Enter can
+be dispatched as an action instead of reaching raw `on_key_down`. It captures choices plus coordinator/home, selected location, view and
 notice configuration/refresh generation. Opening starts no read. Revalidation
 uses current cached facts before passing the captured repository to Settings;
 configuration, membership or scope changes close an obsolete menu rather than
-moving entries under the pointer. Escape/backdrop dismiss; local hover and arrow
-navigation share menu-row highlighting. Global missing setup takes precedence;
-ordinary Git's card is unchanged. No picker action enrolls or changes account.
+moving entries under the pointer. Coordinator render/event keys both omit the
+irrelevant shell cwd, while retaining selected machine/space/tab/terminal, verified
+home, view, provider generation and notice scope. Ordinary full-row navigation
+keeps the exact live directory and confirmed unenrolled membership guard. Both
+routes open expanded Git Repositories Settings with Add filtered to the captured
+repository; they never bypass Settings' account/admin/relay checks or mutate webhooks.
+Escape/backdrop dismiss; local hover and arrow navigation share menu-row highlighting.
+Global missing setup takes precedence and retains its separate feedback card.
+No picker action enrolls or changes account.
 
 Coordinator task and All owners share `AggregatePulls.syncLoading`'s runtime-only
 60-second no-progress deadline. An owned one-shot wake is also serviced by
@@ -662,8 +677,8 @@ scoped totals and warm rows remain; ordinary quiet policy is unchanged. No deadl
 
 Plain read-status/actionable feedback is projected into `git-read-footer` in both
 Git views using `notice-footer.js`, the same content-sized raised info card and
-footer shell as setup/enrollment: a non-shrinking flex sibling after the
-independently scrolling list (and setup/enrollment cards), not an absolute overlay.
+footer shell as setup: a non-shrinking flex sibling after the
+independently scrolling list and the setup card or quiet enrollment action, not an absolute overlay.
 Native `overflow_y_scrollbar()` inserts a size-full wrapper that fills the cap even
 for one line; this shell instead uses intrinsic `overflow_y_scroll()` and a paired
 absolute scrollbar decoration, which contributes no layout height. With no applicable notice the element is absent. Long text uses native

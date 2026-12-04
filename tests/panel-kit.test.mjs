@@ -16,9 +16,21 @@ const synthetic = values => new vm.SyntheticModule(Object.keys(values), function
 const kit = kitModule(context);
 await kit.link(name => name === './ui.js' ? synthetic(ui) : name === 'gpui-kit' ? synthetic({ div: element, svg: element }) : synthetic({ h_flex: element, v_flex: element }));
 await kit.evaluate();
-const { headerTool, contextMenu, confirmDialog, panelMessage, tag, inlineDropdown } = kit.namespace;
+const { headerTool, contextMenu, confirmDialog, panelMessage, tag, inlineDropdown, sidebarFooterRow, sidebarFooterSurface, SIDEBAR_FOOTER } = kit.namespace;
 const t = { dim: 'dim', foreground: 'fg', muted: 'muted', working: 'blue', hover: 'hover', selected: 'selected', border: 'border' };
 const cx = { notify() { this.notified = (this.notified ?? 0) + 1; }, stop_propagation() {} };
+
+// Shared Usage/add-row chrome. Mutating shared control tokens must reach callers.
+for(const zoom of [1,1.3]) {
+  const row=sidebarFooterRow(t,{id:'footer',label:'Add this repo'}),surface=sidebarFooterSurface('surface');
+  assert.equal(row.attrs.h[0]*zoom,28*zoom);assert.equal(row.attrs.rounded[0]*zoom,6*zoom);
+  assert.equal(surface.attrs.px[0]*zoom,8*zoom);assert.equal(sidebarFooterSurface('panel',{panel:true}).attrs.px[0],SIDEBAR_FOOTER.inset-1,'Panel border is compensated exactly once');
+  assert.equal(row.attrs.pl[0],6);assert.equal(row.attrs.pr[0],7);assert.equal(row.attrs.gap[0],6);
+  assert.equal(row.attrs.bg,undefined);assert.equal(row.attrs.hover[0](element()).attrs.bg[0],t.hover);
+}
+const oldControl=ui.U.control,oldRadius=ui.U.radius;ui.U.control=34;ui.U.radius=9;
+const mutated=sidebarFooterRow(t,{id:'mutated',label:'Shared geometry'});assert.equal(mutated.attrs.h[0],34);assert.equal(mutated.attrs.rounded[0],9);
+ui.U.control=oldControl;ui.U.radius=oldRadius;
 
 // Header tool: inert until its header is hovered.
 let clicks = 0;

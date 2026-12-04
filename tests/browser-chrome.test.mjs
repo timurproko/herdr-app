@@ -11,7 +11,12 @@ assert.doesNotMatch(text(b.render()),/Type a URL above/);
 for(const state of ['starting','ready']){b.state=state;b.url='https://example.com';assert.equal(find(b.render(),'browser-message'),undefined,'No startup or navigation body placeholder');assert.doesNotMatch(text(b.render()),/Starting|Loading/);}b.state='ready';
 assert.equal(find(b.render(),'browser-fps'),undefined,'Default and upgraded clients reserve no FPS slot');
 b.preferences.showFps=()=>true;
-for(const fps of [0,.5,9.9,10,99.9,999.9]){b.fps.value=()=>fps;assert.equal(find(b.render(),'browser-fps').attrs.w[0],64);}
+for(const fps of [0,.5,9.9,10,99.9,999.9]){b.fps.value=()=>fps;assert.equal(find(b.render(),'browser-fps'),undefined,'Enabled FPS lives in the status bar, never the toolbar');}
+for(const background of ['#222222','#f5f5f5']){
+ const {Browser:Themed}=await loadMod({mod:'custom-browser',host:{...host,theme:()=>({background,foreground:background==='#222222'?'#fff':'#111',dim:'#888',border:'#777'})},modules:base,entry:'export {default as Browser} from "./main.js";'});
+ const view=new Themed();view.init(null,{focus_handle:()=>({focus(){}})});view.url='about:blank';
+ for(const state of ['starting','blank','ready']){view.state=state;const tree=view.render();assert.equal(find(tree,'browser-root').attrs.bg[0],background);assert.equal(find(tree,'browser-page').attrs.bg[0],background,'First paint/start/empty page share the live theme content token');assert.equal(find(tree,'browser-frame-stack'),undefined);}
+}
 b.error='A real error';assert.match(text(b.render()),/A real error/);
 b.pageSize={width:400,height:300};b.frame={path:'retained.jpg',width:400,height:300};b.layers=[b.frame];const warm=b.render();assert.ok(find(warm,'browser-frame-stack'),'A notice never replaces the last good image');assert.match(text(warm),/A real error/);
 let pluginRows=[{id:'browser',icon:'mods/custom-browser/browser.svg',label:'Open Browser',run(){}}];
@@ -25,4 +30,4 @@ const m=new Menu();m.init(null,{focus_handle:()=>({focus(){}})});const tree=m.re
 assert.ok(order.indexOf('worktree-open')>order.indexOf('worktree'));
 assert.equal(order.at(-1),'plugin-browser');assert.ok(order.indexOf('plugin-browser')>order.indexOf('worktree-open')+1,'A separate final group follows both worktree actions');
 pluginRows=[];const off=new Menu();off.init(null,{focus_handle:()=>({focus(){}})});assert.equal(find(off.render(),'plugin-browser'),undefined);assert.ok(off.menuHeight<m.menuHeight,'No empty plugin separator/footprint when disabled');
-console.log('PASS Browser blank/error/fixed-fps chrome and separated bottom + menu plugin group');
+console.log('PASS Browser blank/error/toolbar-without-fps chrome and separated bottom + menu plugin group');

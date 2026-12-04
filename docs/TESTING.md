@@ -1,10 +1,66 @@
 # Testing the repository split
 
+## Quiet Git add-repository footer
+
+`tests/git-enrollment-identity.test.mjs` uses the real directory/location adapter to
+reproduce the coordinator's directory-free render versus cwd-bearing click. It
+covers whole-row pointer/Tab targets, Enter/Space, one/many choices, canonical
+Settings props and stale source, membership, configuration, visibility and provider
+generation guards, scoped native action bindings and consumed-action replay rejection.
+`fleet-enrollment`, `choice-menu`, `panel-kit`, `git-right-edge`
+and packaged `scripts/usage-summary.test.mjs` cover the shared unfilled Usage/add
+row, plus asset, functional-only chevron, hover token, insets and 28px height at
+100%/130%, including shared-token mutation. `plugin-prerequisite-ui` exercises the
+real expanded Repositories section and filtered Add picker without hook mutation.
+
+Opt-in Windows proof: set `HERDR_APP_BIN` to the checksum-verified 0.1.18 executable
+and run `node tests/features/git-notice-native.mjs --run --enrollment --zoom 1
+--output <outside-checkout>`; repeat with `--zoom 1.3` and with
+`--baseline 0350fe348b1587c648dab1459ceaf15689572aa4` for both zooms. The enrollment
+mode delegates to `git-enrollment-native.mjs`. It renders production Usage summary,
+ordinary/coordinator enrollment and Settings in a disposable App/Core home with
+synthetic topology and enrollment facts. Settings background work is inert. Real OS
+pointer hover and owned-window Win32 clicks/Tab/Enter/Space exercise complete-row
+activation and the actual filtered Settings destination; baseline captures the old
+boxed notice and coordinator render/event key mismatch. Receipts record native
+row sizes, input, hashes and App/Core shutdown. Coordinate foreground time directly
+with other workers; all pictures and disposable output belong outside the checkout.
+No production deployment, real terminals, live accounts or webhook changes occur.
+Final paired captures measured identical Usage/Git row heights of 28 native window
+units at 100% and 36.5 at 130% (the latter includes host rounding), and identical
+ordinary/coordinator Git widths of 374 and 487. Uniform hovered-background samples
+from both footers were exactly RGB 46/46/46 at both zooms. The current runs passed
+native Tab, Enter/Space, Up/Down and filtered Settings selection; the baseline
+reproduced the boxed notice and coordinator render/event key mismatch.
+
 ## Browser chrome and scaled-page observations
 
+`tests/browser-empty.test.mjs` verifies that blank acquisition and fractional/Max
+resize start no frame producer, late blank events still receive CDP ACKs, and an
+injected writer failure remains visible after explicit navigation, followed by
+successful frame/ACK recovery. Native `browser-polish-native.mjs --menu-polish`
+captures empty tab and options at `--zoom 1` / `1.3`, with optional `--baseline`
+and isolated ownership/shutdown receipts. The observed native baseline did not
+reproduce the person's intermittent writer exception; controlled failure coverage
+establishes the admission/error distinction, not the original OS exception.
+The focused native path additionally accepts `--empty-only --light` for an
+isolated light-theme fixture and `--saved-quality medium` to check preservation.
+`tests/support/browser-background.ps1` samples startup/ready-empty screenshots;
+at both 100% and 130% the changed renderer retains its live theme token exactly
+(dark `#222222` on the tested host, light fixture `#f5f5f5`). These are sampled
+native pictures plus an invariant light/dark render test, not continuous compositor
+frame certification. The full `--menu-polish` path captures the real status renderer,
+active/second-Browser/off/non-Browser states and fixed-width numeric changes;
+the following branch item is a synthetic inert layout sentinel. No live branch read,
+account or production deployment is needed.
+
 `node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
-blank/error toolbar and + menu, checking the fixed fps slot and the separated final
-plugin group. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
+blank/error toolbar and + menu, checking the absent toolbar FPS slot and the
+separated final plugin group. `browser-menu.test.mjs` compares real shared sections,
+row/check slots and the bounded shaped hint reservation. `browser-fps-status.test.mjs`
+covers active-tab projection, stale/pre-mount/generation/owner guards and idle decay;
+packaged `scripts/workspace-status.test.mjs` checks actual status composition,
+machine-before-FPS order, fixed numeric width and stable reveal identity on ticks. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
 for Browser, Crew, Files and Usage, including plugins without Requirements; enabled
 requirement counts retain their separate assertions.
 
@@ -48,6 +104,59 @@ latest trailing cursor queries and stale resize/retirement rejection. Opt-in
 real disposable Chromium profile, asserting one down/up and no stuck drag. The
 130% polish runner additionally observes hover leaving into chrome and a final
 text cursor.
+
+Drag-specific affected CI-plan entries are `tests/browser-pointer.test.mjs`,
+`tests/browser-geometry.test.mjs`, `tests/browser-input-cleanup.test.mjs` and
+`tests/browser-responsiveness.test.mjs`, each run with `node --experimental-vm-modules`.
+They cover edge-clamped held exit/re-entry for both supported buttons, omitted
+no-button state, press-bound coordinate mapping, one active/latest pending move,
+monotonic coalescing, a final-move/up barrier at saturation, admission wake and
+stale gesture rejection. Service tests distinguish CSS content and scrollbar edges
+with one metrics read per press, preserving off-content cleanup and ACK independence.
+
+The opt-in input runner also checks real Edge sliders, selection across the page
+edge and native scrollbar movement under a held dispatch. It records page scroll
+separately from wire order, allows a compositor turn after CDP ACK, asserts settling
+without a continuing backlog, and removes its owned profile/browser/frames. This
+is headless Chromium evidence, not GPUI or OS-global capture proof.
+
+`HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/browser-drag-native.mjs --run
+--output <outside-checkout> --zoom 1|1.3` adds an owned disposable GPUI window with
+an adjacent Herdr element. Native OS pointer movement and button presses
+exercise the actual page handlers, cross the image edge, and release over that
+neighbor for slider, text-selection and scrollbar gestures. The runner records
+actual CDP input, page selection/scroll, host event observations, screenshots, DPI
+and shutdown receipts; finally releases the trial button and restores the pointer.
+It is an opt-in interaction proof, not a continuous
+presentation/FPS measurement or exclusive/global pointer-capture guarantee. Coordinate
+foreground ownership with other native workers before running it.
+
+## Browser default search engine
+
+Run `tests/browser-search-settings.test.mjs`, `tests/browser-search.test.mjs` and
+`tests/browser-search-live.test.mjs` with `node --experimental-vm-modules`. They cover
+production Settings/registry persistence, standard trailing control placement,
+engine templates and query encoding, unchanged URL/port refusals, and current
+selection reads by independently loaded already-open Browser views.
+
+The opt-in Windows `tests/features/browser-search-native.mjs --run
+--foreground-approved --output <outside>` requires the checksum-verified 0.1.18
+`HERDR_APP_BIN` and an explicitly coordinated exclusive foreground turn. It mounts
+two production address views before the Settings choice, suppresses companion startup
+and records navigation destinations rather than requesting public provider pages.
+Settings background tasks are inert; its disclosure and dropdown are real controls.
+`active-proof.json` in the output folder identifies the owned root/PID. Send one
+`request.json` at a time to that root, waiting for `state.json` to be rewritten after each request:
+`{"click":[800,400],"expect":{"open":true},"shot":"settings-google"}`, then
+`{"click":[970,440],"expect":{"dropdown":true},"shot":"settings-dropdown"}`, then
+`{"click":[950,533],"expect":{"engine":"bing","dropdown":false},"expectNoNavigation":true,"shot":"settings-bing"}`.
+These client-unit coordinates apply to the default 1280×820 window; inspect the
+initial screenshot before using them on another window size. Then send
+`{"command":"search","extra":{"text":"native search & test"}}` and finally
+`{"done":true}`. The runner asserts both recorded Bing destinations, restarts its
+app, captures the restored selection and stops its isolated App/Core in `finally`.
+It creates no terminal, companion, browser or server. This proves native control
+selection and persistence, not public provider content acceptance.
 
 ## Palette and sidebar picker backdrop and repeat triggers
 
@@ -558,7 +667,7 @@ ordinary/coordinator panel shells with short and overflowing lists at 100%/130%.
 It proves bottom-edge footer placement, a smaller independent list viewport,
 no inline duplicate or overlap, stationary footer geometry after list scroll-state
 changes, native wrapping enabled without truncation, and full space reclamation
-when the final notice clears. This reuses the existing Git setup/enrollment footer
+when the final notice clears. This reuses the existing Git setup footer
 pattern: a non-shrinking flex sibling after the list, not an absolute overlay.
 A mixed-success regression adds 23 failing sibling repositories beside healthy
 rows at 250px/500px panel heights and 280px/390px widths. The footer is capped at
@@ -583,8 +692,9 @@ caps at 120/156 pixels. The old read footer stayed at 120/156 for every case.
 These are zoom-scaled native layout units, before the Windows screenshot's device
 scale. The fixture captures proof pictures, asserts equal native heights and
 stops its own app and isolated Core server in finally; it never uses live accounts.
-Setup, enrollment and read feedback share `notice-footer.js`'s existing raised
-info card, outer gutter and padding. Settings text is bounded for wrapping too.
+Setup and read feedback share `notice-footer.js`'s existing raised
+info card, outer gutter and padding. Enrollment instead uses the quiet shared
+Usage footer row described above. Settings text is bounded for wrapping too.
 The legacy hand-linked VMs load this real helper through `git-scroll-modules`;
 choice-menu's Settings-mod fixture maps it explicitly. The row harness supplies a
 paired native scrollbar stand-in, so inventory/reveal tests assert both the real
@@ -603,7 +713,7 @@ check rejecting growth; its per-row element, probe and operation limits remain
 unchanged. Legacy import-stripping harnesses receive the real shared compact-item
 helper rather than introducing another implementation. Notice-only
 repositories no longer consume scrolling reveal slots. Empty/non-repository body
-messages, Loading and existing setup/enrollment cards retain their own presentation.
+messages, Loading, the setup card and the quiet enrollment row retain their own presentation.
 
 ## Compact sidebar parity and machine folds
 
@@ -3321,12 +3431,14 @@ synthetic tests, not live space creation.
 
 The earlier multi-indicator approach in PR 169 was withdrawn at the person's
 request. A collapsed Space/Pinned group keeps exactly one indicator with
-**Needs you > Working > Done** precedence. Working beats Done, but the existing
+**Needs you > Working > Done > Idle** precedence. Working beats Done, but the existing
 Needs you tile still wins over both. All Done and Done+Idle remain green;
-Idle-only stays empty. Priority and expanded headers remain indicator-free.
+Idle-only and Idle+unknown show the same static grey dot as agent rows. Empty and
+unknown-only groups stay silent. Priority and expanded headers remain indicator-free.
 `agents-grouping`, `agents-dot-column` and `header-trailing-column` exercise
-permutations, repeated states, unknown/Idle, Pinned, remote/merged membership and
-normalized live descendants under parent folds. The original single 16px slot,
+all 125 three-member permutations of the four states plus unknown, Pinned,
+remote/merged membership, empty membership and normalized live descendants under
+parent folds (including child Done-to-Idle fallback). The original single 16px slot,
 4px gap, count/chevron axes and name width remain unchanged even under shared
 inset/gap mutation at 100%/130%, long/narrow names and 1/10/100 counts. The tests
 reject multi-slot wrappers or a second bulb. Working uses the exact shared native
@@ -3347,7 +3459,7 @@ selection route at 100%/130%, with machine headers deliberately unchanged.
 
 `node --experimental-vm-modules tests/agents-dot-column.test.mjs` resolves the real
 Agents renderer and shared status helpers at 220–390px widths and 75–200% zoom,
-including 130%. Mixed Working/Done states and 1/10/100 counts share a dot column;
+including 130%. Mixed Working/Done/Idle states and 1/10/100 counts share a dot column;
 9/10 and 99/100 transitions retain it. Expanded and folded header counts keep the
 same centred 24px slot on the shared adjacent-control column; non-header time and
 status rails stay unchanged. Resolving Done's horizontal
@@ -3357,21 +3469,26 @@ with the existing 8px/12px number slots, 2px gap and 14px status rail unchanged 
 both sorting modes and 44px/76px sidebars. `spaces-worktree-layout.test.mjs` checks
 actual compact Spaces badges 1/9/10/11/12: they already share a fixed 10px font and
 16px centred badge; compact row placement follows the shared inner-edge axis.
-These are synthetic box assertions, not native pixels.
+Idle header/row dot attributes match exactly, including the neutral colour token,
+7px size, margins, rounding and absence of an animation loop. Unknown-only headers
+remain slot-free without shifting counts or chevrons. These are synthetic box
+assertions, not native pixels.
 
 The opt-in Windows command requires `HERDR_APP_BIN` pointing to the checksum-verified
 0.1.18 executable and its release archive:
 `node tests/features/agents-dot-native.mjs --run --zoom 1 --output <outside-checkout>`.
-Repeat with `--zoom 1.3` and with `--baseline 4b5082819f9ca7b613efed4a422dac57f143937d`
-for the old one-indicator renderer. Current GroupDisclosure seeding folds the actual
+Repeat with `--zoom 1.3` and with `--baseline d4f46729ddc90aa2f91916c3e0332141cc140b55`
+for the preceding renderer without the Idle fallback. Current GroupDisclosure seeding folds the actual
 production groups. Production Spaces remains above Agents, with synthetic local/pc2
-membership, Pinned, Working+Done, repeated single states, three states, ignored Idle,
-long names, explicit All Done and Done+Idle groups, live normalized nested children
+membership, Pinned, Working+Done, repeated single states, three states, a single
+Idle agent and an unknown-only group, long names, explicit All Done and Done+Idle
+groups, live normalized nested children
 and expanded neighbors. A separate nested-working phase acknowledges the blocked
 child, exposing its remaining live Working descendant as a single blue header bulb. No real terminals,
 credentials, live SSH or installed-home preferences are used.
 
-The four paired runs passed at 100%/130%. Native observed count/chevron centres remain
+Historical PR 169 proof (before the Idle fallback): four paired runs passed at
+100%/130%. Native observed count/chevron centres remain
 220/248 at 100% and 286.5/322.5 at 130% (host raster rounding), matching Spaces' plus and
 disclosure columns. Both baseline and current keep one 16px status slot and 4px gap (raster-rounded
 21px/5px at 130%). Working+Done changes from one green bulb to one pulsing blue
@@ -3385,6 +3502,16 @@ the unchanged shared bulb/motion path is covered, not a separate native accessib
 acceptance claim. Screenshots, native bounds, hashes, pulse samples and App/Core
 shutdown receipts stay outside the checkout; every disposable process was stopped.
 The personal app, installed customizations and preferences remain untouched.
+
+Idle-fallback proof: current and parent-baseline disposable runs passed at both
+100% and 130%. The single Idle agent now has one grey dot; three separated native
+frames retain exactly RGB 163/163/163 (the shared `dim` token). Done+Idle stays
+RGB 53/194/100 green. Working blue samples vary across the same frames, retaining
+its existing native pulse. Unknown-only and expanded headers stay dot-free.
+Idle's single status slot measures 16px at 100% and raster-rounded 21px at 130%;
+count/chevron bounds match the parent baseline exactly at both zooms. All four
+App/Core shutdown receipts report stopped. Proof stays in the crew task folder,
+not the checkout; reduced-motion settings and the personal desktop were not changed.
 
 ## Tab-move compatibility and menu regressions
 

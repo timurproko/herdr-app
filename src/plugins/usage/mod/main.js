@@ -4,7 +4,7 @@ import { h_flex, v_flex, Toggle, Scrollbar, HoverCard } from 'gpui-base';
 import { props, closeOverlay, openOverlay, spaces, machines, layout, settings, window as appWindow } from './host.js';
 import { U, TRAILING, DIALOG_SCROLL, slot, control, button as uiButton, dialogHeader, dialogSurface, dropdown, menuSurface, itemHover, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, startRefreshFeedback, emptyState, collapsible, collapsiblePanel, raisedHover } from './ui.js';
 import { machinePicker } from './machine-picker.js';
-import { tag, inlineDropdown, hintTable } from './panel-kit.js';
+import { tag, inlineDropdown, hintTable, sidebarFooterSurface, sidebarFooterRow } from './panel-kit.js';
 import { liveTheme as theme } from './look.js';
 import { preferences, updatePreferences, cache, refresh, signIn, claimReset, refreshAfterReset, openPrivate } from './store.js';
 import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports } from './model.js';
@@ -131,16 +131,14 @@ export default class Usage extends View {
         .on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).on_click(open)
         .child(this.summaryHint(t,h_flex().size_full().items_center().justify_center()
           .child(selections.some(choice=>!choice.available)?'---':svg(I(selections.length===1?selected.icon:'gauge')).size(U.smallIcon)),rows)));
-    const surface=h_flex().size_full().px(8).items_center();
+    const surface=sidebarFooterSurface('usage-summary-footer').size_full();
     // pr 7 = pl 6 + the icon slot's 1px inset: the last value ends where the
     // status bar's right icon does, mirroring the first icon on the left.
     const zoom=settings()?.zoom>0?settings().zoom:1;
-    const trigger=h_flex().id('usage-summary-open').w_full().h(U.control).pl(6).pr(7).gap(6).items_center().rounded(U.radius)
+    const trigger=sidebarFooterRow(t,{id:'usage-summary-open',label})
       // The hover card does not hand its width to the row inside, so measure the
       // trigger and size the pins row from it: it follows the sidebar's width.
       .on_size_change((size,cx)=>{const width=size.width/zoom;if(Number.isFinite(width)&&Math.abs(width-(this.summaryWidth??0))>0.5){this.summaryWidth=width;cx?.notify();}})
-      .text_size(U.meta).text_color(t.muted).cursor_pointer().hover(e=>e.bg(t.hover))
-      .role('button').accessibility_label(label)
       .on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).on_click(open);
     if(selections.length>1) {
       // Spread across the row (four pins fit a default-width sidebar), the last

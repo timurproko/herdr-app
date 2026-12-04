@@ -6,7 +6,7 @@ const root=await fs.mkdtemp(path.join(path.resolve(process.env.BROWSER_TEST_OUTP
 const png=(w,h)=>{const b=Buffer.alloc(32);b.writeUInt32BE(0x89504e47);b.writeUInt32BE(w,16);b.writeUInt32BE(h,20);return b.toString('base64');};
 const event=(data,w=200,h=100,timestamp)=>cdp.emit('event',{method:'Page.screencastFrame',sessionId:'s',params:{data,sessionId:1,metadata:{deviceWidth:w,deviceHeight:h,timestamp}}});
 try{
- await service.acquire(socket,{pane:'p'});const tab=socket.tab;await service.operation(socket,'resize',{width:200,height:100,quality:'high',generation:1});const plan=tab.capture,viewport=tab.viewport;
+ await service.acquire(socket,{pane:'p',url:'https://example.test/'});const tab=socket.tab;await service.operation(socket,'resize',{width:200,height:100,quality:'high',generation:1});const plan=tab.capture,viewport=tab.viewport;service.endLoad(tab,tab.loading);
  for(let n=0;n<4;n++){event(Buffer.from('autonomous-'+n).toString('base64'));await sleep(50);}
  await until(()=>tab.contentMotion&&tab.captureMode==='motion'&&!tab.captureFlight);
  const motion=cdp.calls.filter(c=>c.method==='Page.startScreencast').at(-1).params;assert.deepEqual([motion.format,motion.quality,motion.maxWidth,motion.maxHeight],['jpeg',80,150,75]);assert.equal(tab.motion,false,'No input is necessary');assert.equal(tab.capture,plan);assert.equal(tab.viewport,viewport);

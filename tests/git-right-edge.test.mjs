@@ -237,7 +237,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
   panel.pullError=null;panel.pageError=null;
   for(const notice of ['setup','repository']) {
     panel.notices.sync=()=>notice;panel.panelNotice=notice;
-    const {tree,geometry}=render();check(tree,geometry,'git-live-ci-info',{leading:true,radius:true});
+    const {tree,geometry}=render();check(tree,geometry,notice==='repository'?'git-live-ci-title':'git-live-ci-info',{leading:notice!=='repository',radius:true});
   }
   panel.notices.sync=()=>null;panel.panelNotice=null;panel.syncAggregate=()=>true;
   const aggregate=panel.aggregate;
@@ -269,7 +269,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
   }
   aggregate.rows=()=>[];aggregate.readNotice=()=>null;panel.enrollmentPresentation=()=>({choices:['owner/repo'],key:'fixture'});
   {
-    const {tree,geometry}=render();check(tree,geometry,'git-enrollment-info',{leading:true,radius:true});
+    const {tree,geometry}=render();check(tree,geometry,'git-enrollment',{radius:true});
     assert.ok(!nodes(find(tree,'task-pulls-scroll')).includes(find(tree,'git-enrollment-footer')),'Enrollment remains outside scrolling');
   }
   panel.enrollmentPresentation=()=>null;panel.notices.sync=()=> 'setup';

@@ -6,6 +6,21 @@ import { h_flex, v_flex } from 'gpui-base';
 import { U, WORKING_STATUS, spinner, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
 export { tag } from './ui.js';
 
+// Usage and sidebar add actions share the same quiet row, not card styling.
+export const SIDEBAR_FOOTER = Object.freeze({ inset: 8, left: 6, right: 7, gap: 6 });
+export function sidebarFooterSurface(id, { panel = false } = {}) {
+  return div().id(id).w_full().flex().items_center().px(SIDEBAR_FOOTER.inset - (panel ? 1 : 0))
+    .when(panel, el => el.flex_none().py(4));
+}
+export const sidebarFooterContentWidth = (size, zoom = 1, panel = false) => size.width / (zoom > 0 ? zoom : 1) - 2 * (SIDEBAR_FOOTER.inset - (panel ? 1 : 0));
+export function sidebarFooterRow(t, { id, label, open = false, width = null }) {
+  return div().id(id).flex().w_full().h(U.control).pl(SIDEBAR_FOOTER.left).pr(SIDEBAR_FOOTER.right)
+    .when(Number.isFinite(width) && width > 0, el => el.w(width))
+    .gap(SIDEBAR_FOOTER.gap).items_center().rounded(U.radius).text_size(U.meta).text_color(t.muted)
+    .cursor_pointer().hover(el => el.bg(t.hover)).focus(el => el.bg(t.hover)).when(open, el => el.bg(t.hover))
+    .role('button').accessibility_label(label);
+}
+
 // A hover card's body: rows of cells laid out as left-aligned columns, so separators
 // line up. Odd columns (separators, trailing notes) are dimmed.
 export function hintTable(t, rows) {
@@ -71,18 +86,20 @@ export function contextMenu(t, { id, prefix, items, heading = null, headingId = 
 
 // Sidebar-heading options share one surface and icon/label/check row pattern.
 // Callers own captured scope and keyboard selection, never menu styling.
-export function optionsMenu(t,{id,focus,rows,index,onKeyDown,onHover,onChoose}) {
-  return menuWidth(menuSurface(t,v_flex())).id(id).p(4).gap(U.rowGap).font_normal().text_color(t.foreground).track_focus(focus).on_key_down(onKeyDown)
+export const optionsHeading = (t,text) => menuHeading(t,text).h(MENU.heading).flex_none().px(8).pt(8).pb(4);
+export function optionsMenu(t,{id,focus,rows,index,onKeyDown,onHover,onChoose,controls=[]}) {
+  return menuWidth(menuSurface(t,v_flex())).id(id).p(MENU.inset).gap(U.rowGap).font_normal().text_color(t.foreground).track_focus(focus).on_key_down(onKeyDown)
+    .children(controls.flatMap(item=>[optionsHeading(t,item.heading),item.render()]))
     .children(rows.flatMap((item,at)=>[
-      ...(item.heading?[menuHeading(t,item.heading).h(MENU.heading).flex_none().px(8).pt(8).pb(4)]:[]),
-      menuRow(t,{id:`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,enabled:item.available,
+      ...(item.heading?[optionsHeading(t,item.heading)]:[]),
+      menuRow(t,{id:item.rowId??`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,detail:item.detail,reserveCheck:item.checked===true,enabled:item.available,
         trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
         highlighted:index===at,onHover:(over,cx)=>{if(over)onHover(at,cx);},onClick:(_event,cx)=>onChoose(item,cx)})]));
 }
 
 // One owner for heading-options presses. Native Popover toggles the pointer;
 // callers capture feature identity and desired actions, never a second click toggle.
-export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,property='options',key,currentKey=()=>key,canOpen=()=>true,capture=()=>({}),rows,onChoose,zoom=1,renderContent=null,menuHeight=null}) {
+export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,property='options',key,currentKey=()=>key,canOpen=()=>true,capture=()=>({}),rows,onChoose,zoom=1,renderContent=null,menuHeight=null,controls=[]}) {
   if(state[property]?.key!==key)state[property]=null;
   const opening=state[property];
   const close=cx=>{
@@ -101,8 +118,9 @@ export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,pr
     if(!shown)close(cx);
     else if(canOpen() && currentKey()===key) {
       let placement;
-      const children=rows.length+rows.filter(row=>row.heading).length;
-      const height=menuHeight??menuFootprint(rows.length,{headings:rows.filter(row=>row.heading).length,gaps:Math.max(0,children-1)});
+      const headings=rows.filter(row=>row.heading).length+controls.length;
+      const children=rows.length+headings+controls.length;
+      const height=menuHeight??menuFootprint(rows.length+controls.length,{headings,gaps:Math.max(0,children-1)});
       const bounds=state[`${property}Bounds`];
       // A keyboard-first opening has no pointer bounds yet: prefer below,
       // rather than the placement helper's near-bottom unknown-trigger fallback.
@@ -119,7 +137,7 @@ export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,pr
     .on_mouse_down('left',event=>{state[`${property}Bounds`]=event.bounds;triggerFocus?.focus();})
     .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(!state[property])open(true,cx);}})
     .child(svg('mods/custom-workspace-chrome/more.svg').size(U.smallIcon));
-  const config={id:`${id}-menu`,focus,rows,index:opening?.keyboard?opening.at:null,onChoose:choose,
+  const config={id:`${id}-menu`,focus,rows,controls,index:opening?.keyboard?opening.at:null,onChoose:choose,
     onHover:(at,cx)=>{if(state[property]===opening && (opening.at!==at || opening.keyboard)){opening.at=at;opening.keyboard=false;cx.notify();}},
     onKeyDown:(event,cx)=>{
       if(event.key==='escape')close(cx);

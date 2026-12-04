@@ -27,7 +27,7 @@ try{
  await fs.writeFile(dir+'/owner.json',JSON.stringify({...owner,pid:2147483647}));await fs.writeFile(dir+'/service.json',JSON.stringify({...legacy,pid:2147483647}));
  const fresh=await start(home,'fake',{launch(_node,args){launches++;const child=new EventEmitter();child.unref=()=>{};setImmediate(()=>fs.writeFile(dir+'/service.json',JSON.stringify({owner:args[3],pid:process.pid,protocol:BROWSER_PROTOCOL,port:23456,capability:'b'.repeat(64)})));return child;}});assert.equal(fresh.protocol,BROWSER_PROTOCOL);assert.equal(launches,1);assert.equal(await fs.readFile(dir+'/profile/keep','utf8'),'private durable state');
  const upgraded=await view(fresh,undefined,service);assert.equal(upgraded.b.state,'ready',JSON.stringify({error:upgraded.b.error,operations:upgraded.operations}));assert.equal(upgraded.operations.find(m=>m.op==='resize').args.height,299.5,'Fractional viewport reaches the compatible worker unchanged');assert.equal(upgraded.socket.tab.capture.format,'png');assert.equal(upgraded.socket.tab.capture.quality,'high');
- const tab=upgraded.socket.tab;
+ const tab=upgraded.socket.tab;upgraded.b.go('https://example.com/',upgraded.b.cx);await until(()=>tab.captureRequested);
  const frame=()=>{const p=tab.capture;let bytes;
   if(p.format==='png'){bytes=Buffer.alloc(24);bytes.writeUInt32BE(0x89504e47);bytes.writeUInt32BE(p.maxWidth,16);bytes.writeUInt32BE(p.maxHeight,20);}
   else {bytes=Buffer.from([255,216,255,192,0,17,8,0,0,0,0,3,1,17,0,2,17,0,3,17,0,255,217]);bytes.writeUInt16BE(p.maxHeight,7);bytes.writeUInt16BE(p.maxWidth,9);}
