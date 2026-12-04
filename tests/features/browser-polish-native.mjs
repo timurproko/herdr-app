@@ -6,6 +6,7 @@ import path from 'node:path';
 import http from 'node:http';
 import {createHash} from 'node:crypto';
 import {spawn,execFileSync} from 'node:child_process';
+import {createRequire} from 'node:module';
 import {build,project} from '../../tools/build.mjs';
 import {deploy} from '../../tools/deploy.mjs';
 import {profileSummary} from '../support/browser-profile.mjs';
@@ -86,7 +87,8 @@ const phase=async(name,mode='animation',onReady=()=>{})=>{
 try{
  await wait(()=>{app(['status']);return true;});if(arg('--window-width'))await point(Number(arg('--window-width')),0,'resize');app(['do','space.new',JSON.stringify({name:'Disposable Browser',argv:[process.execPath,'-e','setTimeout(()=>{},120000)']})]);seed=JSON.parse(app(['ls']));
  app(['do','tab.new',JSON.stringify({mod:'custom-browser'})]);await sleep(250);shot('starting-no-text');await wait(()=>sample()?.state==='ready');currentPane=sample().pane;shot('blank-pane-tab-fps');
- app(['do','custom-browser.navigate:'+url]);await wait(()=>sample()?.frames>=(fixedResource?1:5));owner=JSON.parse(fs.readFileSync(path.join(home,'data/browser/owner.json')));
+ app(['do','custom-browser.navigate:'+url]);await wait(()=>sample()?.frames>=(fixedResource?1:5));owner=JSON.parse(fs.readFileSync(path.join(home,'data/browser/owner.json')));receipt.browserOwner={...owner};receipt.browserMode=JSON.parse(fs.readFileSync(path.join(home,'data/browser/service.json'))).mode;
+ if(process.argv.includes('--shell-proof')){receipt.shellPointerOriginal=(await point(200,250)).original;await sleep(250);receipt.shellProof=JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',path.join(project,'tests/support/browser-shell-proof.ps1'),'-Root',root],{encoding:'utf8',timeout:15000}));}
  shot('before-navigation');app(['do','custom-browser.navigate:'+url+'slow']);await wait(()=>sample()?.pageLoading===true);shot('navigation-loading-line');await wait(()=>sample()?.pageLoading===false&&sample()?.frames>=5);shot('navigation-loaded');await wait(()=>shared()['custom.browser.titles']?.entries?.[currentPane]?.title==='Browser geometry proof');receipt.titleFacts=shared()['custom.browser.titles'];shot('automatic-page-title');
  const titleEntry=()=>shared()['custom.browser.titles']?.entries?.[currentPane];const beforeFocus=JSON.parse(app(['status'])).focused_pane;app(['do','custom-browser.proof-title']);await wait(()=>titleEntry()?.title==='Dynamic title 1');shot('dynamic-page-title');app(['do','tab.rename',JSON.stringify({name:'Browser'})]);app(['do','custom-browser.proof-title']);await wait(()=>titleEntry()?.title==='Dynamic title 2');shot('manual-browser-name-preserved');assert.equal(JSON.parse(app(['status'])).focused_pane,beforeFocus);app(['do','tab.rename',JSON.stringify({name:''})]);shot('cleared-name-resumes-title');receipt.nativeTitles=true;
  receipt.nativePointer=await point(200,250);const bounds=await wait(()=>sample()?.pointer?.bounds);receipt.pageBounds=bounds;receipt.first=sample();shot('grid-before-clicks');
@@ -171,7 +173,8 @@ try{
 }catch(e){receipt.error=String(e.stack??e);try{receipt.startError=shared()['fixture.startError'];receipt.rpcError=shared()['fixture.rpcError'];receipt.last=sample();receipt.menuKeys=shared()['fixture.menuKeys'];receipt.displayAction=shared()['fixture.displayAction'];}catch{}}
 finally{
  try{shot('final');}catch{}
- if(receipt.nativePointer?.original){try{await point(receipt.nativePointer.original.x,receipt.nativePointer.original.y,'restore');receipt.pointerRestored=true;}catch(e){receipt.pointerRestoreError=String(e);}}
+ const originalPointer=receipt.shellPointerOriginal??receipt.nativePointer?.original;
+ if(originalPointer){try{await point(originalPointer.x,originalPointer.y,'restore');receipt.pointerRestored=true;}catch(e){receipt.pointerRestoreError=String(e);}}
  try{app(['do','app.quit']);}catch{}await sleep(1000);if(child.exitCode===null){child.kill();await sleep(500);}receipt.appStopped=child.exitCode!==null||child.signalCode!==null;
  const alive=pid=>{try{process.kill(pid,0);return true;}catch{return false;}};
  if(!owner){try{owner=JSON.parse(fs.readFileSync(path.join(home,'data/browser/owner.json')));}catch{}}
@@ -180,8 +183,14 @@ finally{
  receipt.serviceStopped=!owner||!alive(owner.pid);receipt.browserStopped=!owner?.browserPid||!alive(owner.browserPid);
  if(owner&&!receipt.serviceStopped){process.kill(owner.pid);receipt.forcedServiceStop=true;}
  if(owner?.browserPid&&!receipt.browserStopped){process.kill(owner.browserPid);receipt.forcedBrowserStop=true;}
+ for(let n=0;n<50&&owner?.helperPid&&alive(owner.helperPid);n++)await sleep(100);
+ receipt.helperStopped=!owner?.helperPid||!alive(owner.helperPid);receipt.desktopGone=!owner?.desktop;
+ if(owner?.desktop)try{
+  const {desktopGone}=createRequire(import.meta.url)(path.join(home,'.customizations/runtime/lib/browser/launch.cjs'));
+  for(let n=0;n<10;n++){if(await desktopGone(owner.desktop)){receipt.desktopGone=true;break;}await sleep(100);}
+ }catch(e){receipt.desktopCheckError=String(e);}
  try{for(const space of seed?.spaces??[])for(const tab of space.tabs??[])for(const t of tab.terminals??[])execFileSync(core,['kill',t.terminal],{env,timeout:10000});}catch{}
  try{receipt.coreStop=JSON.parse(execFileSync(core,['server','stop'],{env,encoding:'utf8',timeout:10000}));}catch(e){receipt.coreStop={code:e.status};}
  await Promise.all([new Promise(r=>server.close(r)),new Promise(r=>iframe.close(r))]);receipt.serversStopped=true;fs.closeSync(fd);fs.writeFileSync(path.join(root,'receipt.json'),JSON.stringify(receipt,null,2));
 }
-console.log(JSON.stringify(receipt,null,2));if(receipt.error||!receipt.passed||receipt.forcedServiceStop||receipt.forcedBrowserStop)process.exitCode=1;
+console.log(JSON.stringify(receipt,null,2));if(receipt.error||!receipt.passed||receipt.forcedServiceStop||receipt.forcedBrowserStop||!receipt.helperStopped||!receipt.desktopGone)process.exitCode=1;

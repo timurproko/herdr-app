@@ -1,6 +1,6 @@
 # Tasks
 
-Each numbered group maps to the same-position PR Implementation outcome. All tasks remain open until implementation is approved and delivered; this document is not a prototype-completion claim.
+Each numbered group maps to the same-position PR Implementation outcome. Groups 1–3 are delivered. Group 4 retains explicit qualification gaps; native hardware/dialog and human-site proof are not inferred from code completion or prototype results.
 
 ## 1. Minimal isolated launcher built and packaged by existing CI
 
@@ -27,4 +27,4 @@ Each numbered group maps to the same-position PR Implementation outcome. All tas
 - [ ] 4.1 Add an opt-in integrated headed Browser native runner using disposable App/Core and both engines, with default-desktop HWND/taskbar/foreground observers and actual shell/Alt-Tab recordings from before launch through teardown; verify two panes, startup/promotion, hidden-tab switching, reload/restart, sleep/resume and crash paths with zero observed browser exposure or focus theft and disclosed observer gaps.
 - [ ] 4.2 Keep capture/focus/input correct on the owned desktop and cancel/refuse unsupported native-dialog paths without exposure; verify every Quality and 75/100/125/150% page Zoom at available 100/130% app zoom, actual rasters, OOPIFs, hover/edit/wheel/drag, saturated release/ACK, old-frame resize, popup/alert/auth/print/chooser/download paths and coherent visible frame replacement using targeted existing/new fixtures.
 - [ ] 4.3 Carry out the design's human-only Google search, currently Cloudflare-protected page and DuckDuckGo session in the actual streamed tab for each engine with fresh and reused owned profiles; record content/result navigation, human-completed checks when presented, honest webdriver/flags and exact refusals or missing proof privately, never automate challenge choices or claim passive visits prove completion.
-- [ ] 4.4 Update testing guidance and qualification limits with actual results and unavailable hardware/site/dialog proof, and verify all started App/Core/browser/helper/observer/server instances are stopped with independent zero-owned-process/desktop receipts before handoff; report unresolved human/site gaps without ticking unfinished work or weakening containment/no-stealth requirements.
+- [x] 4.4 Update testing guidance and qualification limits with actual results and unavailable hardware/site/dialog proof, and verify all started App/Core/browser/helper/observer/server instances are stopped with independent zero-owned-process/desktop receipts before handoff; report unresolved human/site gaps without ticking unfinished work or weakening containment/no-stealth requirements.

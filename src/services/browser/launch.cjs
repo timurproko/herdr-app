@@ -29,7 +29,7 @@ async function startBrowser(exe,profile,scale,owner,onIdentity=async()=>{},{plat
   if(!supported(platform,arch))return headless(exe,profile,scale,onIdentity,'platform',launch);
   const helper=await verifiedHelper(base),child=launch(helper,[],{windowsHide:true,stdio:['pipe','pipe','ignore','pipe','pipe']});
   child.stdin.on('error',()=>{});
-  const pipe=new Pipe(child),identity={helperPid:child.pid},exited=new Promise(resolve=>{child.once('exit',(code,signal)=>resolve({code,signal}));child.once('error',()=>resolve({code:-1}));});
+  const pipe=new Pipe(child),identity={helperPid:child.pid},exited=new Promise(resolve=>{child.once('close',(code,signal)=>resolve({code,signal}));child.once('error',()=>resolve({code:-1}));});
   let buffer='',phase=0,chain=Promise.resolve(),terminal=null,readyResolve,readyReject;
   const ready=new Promise((r,j)=>{readyResolve=r;readyReject=j;});
   const timer=setTimeout(()=>readyReject(Error('Browser launcher startup timed out.')),12000);
@@ -57,8 +57,11 @@ async function startBrowser(exe,profile,scale,owner,onIdentity=async()=>{},{plat
   child.once('error',readyReject);
   child.stdin.write(JSON.stringify({version:1,owner,exe,profile,scale})+'\n');
   async function stop(){
-    child.stdin.end();
-    await Promise.race([exited,delay(2500)]);
+    // Browser.close ACK precedes profile flush/process exit. Give normal close a
+    // grace period before parent EOF tears down the job; crashes still get EOF immediately.
+    await Promise.race([exited,delay(2000)]);
+    if(child.exitCode===null&&child.signalCode===null)child.stdin.end();
+    await Promise.race([exited,delay(1500)]);
     if(child.exitCode===null&&child.signalCode===null){child.kill();await Promise.race([exited,delay(2500)]);}
     pipe.close();await chain;
     if(child.exitCode===null&&child.signalCode===null)return false;
@@ -78,14 +81,20 @@ async function headless(exe,profile,scale,onIdentity,reason='platform',launch=sp
   const child=launch(exe,browserArgs(profile,scale),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
   const pipe=new Pipe(child),identity={browserPid:child.pid};await onIdentity(identity);
   return {child,pipe,identity,mode:'headless',fallbackReason:reason,async stop(){
+    for(let n=0;n<40&&child.exitCode===null&&child.signalCode===null;n++)await delay(50);
     if(child.exitCode===null&&child.signalCode===null)child.kill();
     for(let n=0;n<40&&child.exitCode===null&&child.signalCode===null;n++)await delay(50);
     pipe.close();return !child.pid||!alive(child.pid);
   }};
 }
-async function modeInfo(home,{platform=process.platform,arch=process.arch,base=__dirname}={}){
+async function tokenInfo(exe){return JSON.parse((await run(exe,['--check'],{windowsHide:true,timeout:5000,maxBuffer:4096})).stdout);}
+async function modeInfo(home,{platform=process.platform,arch=process.arch,base=__dirname,probe=tokenInfo}={}){
   const mode=supported(platform,arch)?'headed-desktop':'headless';
-  if(mode==='headed-desktop')await verifiedHelper(base);
+  if(mode==='headed-desktop'){
+    const token=await probe(await verifiedHelper(base));
+    if(token.elevated===true)throw Object.assign(Error('Run Browser as the normal user, not as administrator.'),{recovery:'normal-user'});
+    if(token.elevated!==false)throw helperError();
+  }
   if(home)try{
     const [state,owner]=await Promise.all(['service.json','owner.json'].map(name=>fs.readFile(path.join(home,'data/browser',name),'utf8').then(JSON.parse)));
     if(state.owner===owner.owner&&state.pid===owner.pid&&alive(owner.pid)&&state.protocol===3&&['headless','headed-desktop'].includes(state.mode))return {mode:state.mode,fallbackReason:state.fallbackReason??null};

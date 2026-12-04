@@ -16,7 +16,7 @@ if (require.main === module) (async () => {
   const exe = executable();
   if (process.argv[2] === 'check') {
     try{return {browser:exe||null,...await require('./launch.cjs').modeInfo(process.argv[3])};}
-    catch{return {browser:exe||null,launcherError:true};}
+    catch(error){return {browser:exe||null,launcherError:true,launcherReason:error.recovery==='normal-user'?'normal-user':undefined};}
   }
   if (process.argv[2] !== 'start' || !exe) throw Error('Install Node.js 20+ and Edge or Chrome on this computer.');
   return require('./service.cjs').start(process.argv[3], exe);

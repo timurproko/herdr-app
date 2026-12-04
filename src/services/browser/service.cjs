@@ -3,7 +3,6 @@ const path = require('node:path');
 const { randomBytes, timingSafeEqual } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { WebSocketServer } = require('../private-actions/vendor/ws');
-const { Pipe } = require('./transport.cjs');
 const { Frames, directory, recoverFrames } = require('./frames.cjs');
 const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg' } = require('./config.cjs');
 const {capturePlan,displayScale}=require('./capture.cjs');
@@ -24,8 +23,25 @@ function pageURL(value) {
 }
 const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 async function read(file) { try { return JSON.parse(await fs.readFile(file,'utf8')); } catch { return null; } }
-async function publish(file,data) { const temp = `${file}.tmp`; await fs.writeFile(temp,JSON.stringify(data),{mode:0o600,flag:'wx'}); await fs.rename(temp,file); }
+async function publish(file,data,{rename=fs.rename,pause=delay}={}) {
+  const temp=`${file}.tmp`,bytes=JSON.stringify(data);
+  await fs.writeFile(temp,bytes,{mode:0o600,flag:'wx'});
+  try{
+    // Windows scanners/readers can briefly deny replace. Retry only this owned
+    // metadata rename, never browser creation, navigation or input.
+    for(let attempt=0;;attempt++)try{await rename(temp,file);return;}catch(error){
+      if(attempt>=7||!['EPERM','EACCES','EBUSY'].includes(error.code))throw error;
+      await pause(25*(attempt+1));
+    }
+  }catch(error){
+    // Remove only this flight's unchanged wx-created temp, not unknown remnants.
+    const stat=await fs.lstat(temp).catch(()=>null);
+    if(stat?.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1&&await fs.readFile(temp,'utf8').catch(()=>null)===bytes)await fs.unlink(temp).catch(()=>{});
+    throw error;
+  }
+}
 const alive = pid => { try { process.kill(pid,0); return true; } catch { return false; } };
+const validPid = pid => Number.isSafeInteger(pid)&&pid>0;
 
 class BrowserService {
   constructor(home, cdp, options = {}) {
@@ -238,6 +254,9 @@ class BrowserService {
     throw Error('Unsupported browser operation');
   }
   event(msg) {
+    if(['Target.targetCreated','Target.targetInfoChanged'].includes(msg.method)&&/^(?:chrome|edge):\/\/print(?:\/|$)/.test(msg.params?.targetInfo?.url??'')){
+      this.cdp.send('Target.closeTarget',{targetId:msg.params.targetInfo.targetId}).catch(()=>{});return;
+    }
     if(msg.method==='Target.targetInfoChanged'){
       const info=msg.params?.targetInfo,owned=[...this.tabs.values()].find(t=>t.target===info?.targetId);
       if(owned&&!owned.closed&&info.type==='page'){
@@ -251,6 +270,14 @@ class BrowserService {
     }
     if (!tab || tab.closed) return;
     const p=msg.params ?? {};
+    if(msg.method==='Page.javascriptDialogOpening'){
+      // No invisible modal can hold the stream indefinitely. Never a site challenge solver.
+      this.cdp.send('Page.handleJavaScriptDialog',{accept:false},tab.session).catch(()=>{});
+      this.emit(tab,{event:'notice',text:'Browser dialogs are unavailable here. Open this page in your system browser.'});return;
+    }
+    if(msg.method==='Page.fileChooserOpened'){
+      this.emit(tab,{event:'notice',text:'File selection is unavailable in Browser.'});return;
+    }
     if(msg.method==='Target.attachedToTarget'&&p.targetInfo?.type==='iframe'){
       tab.iframes.set(p.sessionId,p.targetInfo.targetId);this.emit(tab,{event:'targets',iframes:tab.iframes.size});return;
     }
@@ -389,12 +416,12 @@ class BrowserService {
 async function worker(home, owner, exe) {
   const dir=await directory(home,'data/browser'), lock=path.join(dir,'owner.json'), state=path.join(dir,'service.json');
   const record=await read(lock); if(record?.owner!==owner)throw Error('Browser owner changed');
-  await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid}),{mode:0o600});
+  await publish(lock,{owner,pid:process.pid});
   const profile=await directory(home,'data/browser/profile');
   const scale=displayScale();
   const launched=await startBrowser(exe,profile,scale,owner,async identity=>{
     if((await read(lock))?.owner!==owner)throw Error('Browser owner changed');
-    await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,...identity}),{mode:0o600});
+    await publish(lock,{owner,pid:process.pid,...identity});
   });
   const {pipe}=launched;
   let service;
@@ -418,7 +445,7 @@ async function start(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
   if(existing&&previous&&existing.owner===previous.owner&&Number.isSafeInteger(existing.pid)&&existing.pid>0&&existing.pid===previous.pid&&alive(existing.pid))return existing.protocol===BROWSER_PROTOCOL?existing:{upgradeRequired:true,protocol:existing.protocol??0};
   // Refuse ambiguous ownership. Only a recorded dead PID proves a stale worker.
   if(previous){
-    if(!Number.isInteger(previous.pid)||alive(previous.pid)||(previous.browserPid&&alive(previous.browserPid))||(previous.helperPid&&alive(previous.helperPid))||(previous.desktop&&!await desktopGone(previous.desktop)))throw Error('Browser is starting or already owned');
+    if(!validPid(previous.pid)||[previous.pid,previous.browserPid,previous.helperPid].some(pid=>pid!==undefined&&(!validPid(pid)||alive(pid)))||(previous.desktop&&!await desktopGone(previous.desktop)))throw Error('Browser is starting or already owned');
     await fs.rm(lock);await fs.rm(state,{force:true});
   }
   const owner=id(); const handle=await fs.open(lock,'wx',0o600); await handle.writeFile(JSON.stringify({owner,pid:process.pid}));await handle.close();
@@ -432,5 +459,5 @@ async function start(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
   }
   throw Error('Local browser did not start. Check Edge or Chrome supports the debugging pipe.');
 }
-module.exports={BrowserService,browserArgs,pageURL,start,worker,BROWSER_PROTOCOL,LEASE_MS,validPane};
+module.exports={BrowserService,browserArgs,pageURL,start,worker,BROWSER_PROTOCOL,LEASE_MS,validPane,publish};
 if(require.main===module)worker(...process.argv.slice(3)).catch(()=>{process.exitCode=1;});

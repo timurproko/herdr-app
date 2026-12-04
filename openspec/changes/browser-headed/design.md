@@ -90,6 +90,27 @@ If no challenge is presented, report **content/search works; human challenge com
 - [Packaging/migration runs stale helpers or workers] → Source-built hashed deployment, paired versioned handshake, explicit incompatible-worker recovery, no replacement over uncertain live ownership.
 - [Finite observer cadence misses a flash; hardware unavailable] → Desktop-before-execution is the architectural gate, recordings/sampling are supporting evidence with gaps disclosed; state untested hardware/dialog cases rather than certify them.
 
+## Implementation qualification notes
+
+The implementation also refuses elevated Windows tokens before desktop/browser
+creation: Chromium may otherwise de-elevate through Explorer outside the owned
+job/desktop. A read-only token preflight feeds the existing Requirements surface.
+Elevated CI runners compile/package and test that refusal, explicitly not certifying
+normal-user native isolation there; local normal-user native qualification remains
+separate. No permissions, account or service configuration is changed.
+
+Normal stop includes bounded browser/process grace before job teardown for ordinary
+profile flushes. Local site-set cookies (not clearance) are tested across normal
+restart. Windows metadata publication retries only its unchanged owned atomic rename,
+never browser creation, navigation or input; malformed process identities and
+unknown temporary files remain refusals.
+
+Human Google/Cloudflare/DuckDuckGo challenge completion remains pending as directed
+by the coordinator; its absence does not stop implementing/reporting the other work.
+Physical sleep/resume and unexercised OS/broker/promotion dialogs remain unverified.
+Strict native image-coherence samples are reported even when they fail; this change
+must not hide image-stream rewinds by changing the existing pacing or test results.
+
 ## Migration Plan
 
 Publish the complete plan first and stop for approval. After approval, deliver the four outcome groups in order, landing each group's tests/docs with it. Build/deploy only through existing customization tooling; do not restart the person's desktop or install a browser. Existing old live companions keep the explicit compatibility recovery, and durable private profiles/display choices remain untouched.

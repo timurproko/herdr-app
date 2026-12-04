@@ -10,7 +10,9 @@ The Windows x64 launcher is compiled from `src/services/browser/desktop-launcher
 by the normal customization build using the in-box .NET Framework compiler. CI's
 existing Windows build tests the packaged executable; Ubuntu/other architectures
 need no Windows compiler. The owned runtime contains the executable and a
-source/binary hash receipt. No experimental binary, first-use compilation,
+source/recipe/binary hash receipt. It is built as a GUI-subsystem executable, so
+it does not allocate a console window; configuration/status still use private pipes.
+No experimental binary, first-use compilation,
 separate installer, elevation or Herdr/Core patch is involved.
 
 The helper has a fixed bounded launch protocol, not a shell or CDP API. It creates
@@ -22,9 +24,14 @@ CRT table and restricted OS handle list pass only NUL standard handles and CDP
 job membership closes the prototype's create-then-assign crash gap. The sole,
 non-inheritable kill-on-close job handle contains descendants with no breakaway;
 parent pipe EOF kills abandoned work even if JavaScript cleanup cannot run.
-Normal cleanup waits for the job to empty and closes the desktop. Independent
+Normal cleanup gives Browser.close/process exit a bounded grace period for profile
+flushes, then ends remaining owned work, waits for the job to empty and closes the desktop. Independent
 native regressions check desktop/process disappearance at each launch phase.
 The same OS account remains trusted; a separate desktop is not an account sandbox.
+Elevated launch tokens are refused before desktop/browser creation: Chromium can
+otherwise de-elevate through Explorer outside the owned job/desktop. Run the GUI
+and its local execution context as the normal user; no sandbox/de-elevation bypass
+or permission change is applied automatically.
 
 ## Headed launch status
 
@@ -51,6 +58,10 @@ Prototype success is not human challenge-completion or universal containment pro
 create-then-style still fails the no-blip requirement. Qualification limits and
 human site checks are reported separately below.
 
+If Windows refuses replacement of an in-use launcher during an update, explicitly
+close Browser tabs and retry deployment. Deployment never kills live browsers or
+restarts the desktop to replace a binary.
+
 ## Platform fallback and human site checks
 
 Where a separate desktop is unavailable (non-Windows, non-x64, or an explicit
@@ -74,6 +85,32 @@ not proof of challenge completion. A refusal stays a refusal. Ordinary saved
 cookies may persist; clearance is neither manufactured nor copied from another
 profile. Human challenge-solving proof remains pending until a person performs
 that session; automated local fixture success cannot replace it.
+
+## Current qualification and remaining limits
+
+Normal-user Windows x64 checks used App 0.1.18, OS DPI 2, Edge
+158.0.4370.45 and Chrome 158.0.8127.108. Packaged-helper crash/parent-loss stages,
+two-page service/input, ordinary site-set cookie restart persistence, and saturated
+and old-frame-resize down/up pairing passed. All four engine/app-zoom combinations
+(100/130%) completed 16 Quality/page-Zoom cases each: 320 matrix grid clicks and
+64 cross-origin iframe toggles, worst coordinate error about 0.334 CSS pixels.
+
+No visible/foreground browser window or new browser taskbar peer was observed on
+the input desktop in those trials. Real taskbar/Alt-Tab pictures are private proof,
+not a universal no-flash guarantee. The final independent HWND sampler had 32–34 ms
+maximum gaps; slower taskbar UIA sampling had gaps up to about one second. Earlier
+single-threaded observer trials had gaps up to about two seconds and are not
+represented as continuous exposure proof. Hidden message HWNDs from other browser
+work were recorded, not called visible flashes.
+
+Animation/menu samples had no blanks, but the strict 130% menu samples each saw
+one backwards image-counter update. Native tab return sampled 1–7 blank images
+and occasional rewinds. These remain image-stream limitations, not a headed FPS
+improvement or a reason to weaken the checks; the publication interval is unchanged.
+Physical sleep/resume, physical 125/150% and mixed-DPI monitors, all first-run/
+promotion/OS/broker dialogs and human Google/reCAPTCHA, Cloudflare and DuckDuckGo
+challenge completion remain unverified. Local dialogs and 401 attempts do not
+certify every native flow or future browser version.
 
 ## Open a tab
 
@@ -440,6 +477,16 @@ Cut requires nonempty copied text and successful native clipboard handling first
 `tests/browser-review.test.mjs` couples the real packaged view and service to cover saturation, failed-ack recovery, continued publications, stale/duplicate acknowledgements, disconnect and Ctrl/Cmd+X guards. The opt-in `tests/features/browser-review-native.mjs --run --output <outside>` additionally proved in Edge 158.0.4370.45 that caret-only Cut keeps `abcd`, selecting `bc` produces `ad` and copies `bc`, and clipboard failure or a selection collapsed after copying leaves `abcd`. Its Herdr clipboard sink is in memory; this is real browser/CDP editing proof, not a new GPUI/OS-clipboard or macOS proof. The all-Quality FPS table above predates the final pairing/cursor review corrections; the selected 50 ms interval is unchanged. The post-review 130% native grid/hover proof observed ~16.3 forward animation updates/s, zero animation/menu blanks and 1/150 native tab-return blanks. It additionally verified page hover leaving into the toolbar, a final text cursor and the OOPIF checkbox. `browser-input-cleanup.test.mjs` and `browser-cursor.test.mjs` cover saturation, resize, leave and trailing-query races; opt-in `tests/features/browser-input-native.mjs` confirms actual Edge down/up pairing and no stuck drag under saturation and old-frame resize.
 
 ## Limits
+
+JavaScript alert/confirm/prompt dialogs are dismissed, with existing notice
+feedback rather than an invisible modal holding the page. Print-preview targets
+are closed when exposed by CDP; printing is not supported. Native Windows print
+can block page JavaScript without exposing a CDP print target. Use the existing
+explicit **Reload** action to recover, or close the tab/open externally; no reload
+or navigation replay is performed automatically. A local fixture verified Reload
+restores page input in both engines. An attempted 401 flow is not exhaustive
+proof of every browser/broker/OS authentication dialog. Unsupported native flows
+must remain contained or be refused; use explicit system-browser open when needed.
 
 This is a CDP screencast, not a native webview. Standard pointer/wheel, ordinary key editing and explicit clipboard shortcuts are forwarded. IME composition is not equivalent to a native browser input and is not guaranteed. File-picker/uploads and browser popups are unsupported; popup targets are closed and downloads are blocked. There is no download manager, browser extension integration or access to the person's normal browser logins. The dedicated profile can retain logins made inside Browser.
 

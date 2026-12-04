@@ -1,5 +1,65 @@
 # Testing the repository split
 
+## Headed Browser launch qualification
+
+`tests/browser-launcher.test.mjs` checks the normal build's source/recipe/binary
+hashes and GUI PE subsystem, compiler refusal, extra inherited descriptors, malformed
+configuration and real Windows launcher death at desktop/job/suspended-child/ready
+phases, parent EOF and normal close. It uses Unicode/space profile paths, installed
+Edge/Chrome and independent desktop/process disappearance checks. The non-Windows
+branch tests the platform boundary without a Windows compiler. Existing Windows CI
+builds the same packaged helper; no experimental executable or runtime compiler.
+Elevated Windows runners verify the pre-creation security refusal instead of
+launching Chromium elevated; their logs explicitly do not certify normal-user
+native isolation. The helper's read-only token check creates no desktop/browser.
+`tests/browser-headed-service.test.mjs` exercises the packaged service with both
+installed engines, two streams, editing/wheel input, last-pane survival, normal and
+forced-worker cleanup and preserved profiles. These are local fixtures, never live
+site challenges. `BROWSER_TEST_OUTPUT` and `BROWSER_BUILD_OUTPUT` select private
+outside-checkout proof/scratch folders for these tests.
+
+`tests/browser-fallback.test.mjs`, `tests/browser-upgrade.test.mjs`,
+`src/plugins/browser/browser.test.mjs` and `tests/browser-owner-publish.test.mjs`
+cover platform/capability fallback, integrity/uncertain-owner refusal, authenticated
+mode agreement, existing Requirements feedback, explicit old-worker recovery and
+bounded Windows atomic-rename retries. Retries concern owned metadata publication,
+not browser launch or user navigation/input. `tests/browser-dialogs.test.mjs`
+covers modal cancellation, chooser notices, print-preview and popup closure.
+`tests/browser-observer.test.mjs` compiles and exercises only the read-only sampler,
+without starting a browser/window or sending input.
+
+The opt-in `tests/features/browser-headed-native.mjs --run --output <fresh-outside>`
+uses checksum-verified App 0.1.18 (`HERDR_APP_BIN`), both installed engines and
+100/130% app zoom by default. `--engine edge|chrome`, `--zoom 1|1.3` and
+`--no-matrix` narrow a run. It wraps the existing real Browser matrix with an
+independent default-desktop observer, taskbar UIA sampling and real taskbar/Alt-Tab
+pictures. The fixture is focused before opening/cancelling Alt-Tab. The read-only
+native HWND sampler runs independently of slower WMI/UIA work; receipts distinguish
+both sampling gaps, unknown/hidden windows and actual visible/foreground browser
+windows. Hidden message HWNDs are not claimed to be visible browser flashes.
+An observed exposed browser HWND/taskbar entry is always a failure. The runner also
+retains strict animation/menu zero-blank/zero-backwards assertions: a failed sample
+is reported, not silently turned into a passing coherence claim. Native tab-return
+blanking and occasional retained image-stream rewinds remain measured limitations;
+this launch change does not change pacing or promise universal coherent FPS.
+
+`tests/features/browser-input-native.mjs --run --headed --output <outside>` tests
+saturated and old-frame-resize down/up pairing through the packaged launcher.
+`tests/features/browser-dialogs-native.mjs --run --observe --output <outside>` tests
+local alert/confirm/prompt cancellation, chooser interception, popup/print closure
+and a bounded 401 attempt with independent window/taskbar observation. A 401 attempt
+is not proof of every OS/broker credential dialog. All runners stop their exact
+owned app/Core/browser/helper/observer/server instances; uncertain profiles remain
+preserved. Coordinate exclusive foreground trials with other native workers.
+
+Human Google/reCAPTCHA, Cloudflare and DuckDuckGo completion remains a separate
+person-operated session using the actual streamed tab, fresh and reused owned
+profiles, and content/result/link navigation. No script chooses challenge answers,
+fakes identity or copies clearance. Record no-challenge visits as content success
+only and unavailable human/site proof explicitly. Physical sleep/resume, unavailable
+DPI hardware and unexercised native/broker/promotion dialogs are not certified by
+local mocked time jumps or passive prototype site visits.
+
 ## Browser chrome and scaled-page observations
 
 `node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production

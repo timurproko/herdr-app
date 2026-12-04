@@ -17,6 +17,7 @@ export default {
       if (r.code !== 0) return { status: 'missing', detail: 'Install Node.js 20+ and Edge or Chrome on this computer.' };
       try {
         const info=JSON.parse(r.stdout);
+        if(info.launcherReason==='normal-user')return {status:'error',detail:'Run this app and its local execution context as the normal user, not as administrator.'};
         if(info.launcherError)return {status:'error',detail:'Browser launcher unavailable. Rebuild and deploy the customization.'};
         if(!info.browser)return {status:'missing',detail:'Install Edge or Chrome on this computer.'};
         return info.mode==='headless'?{status:'ready',detail:'Headless fallback; some sites may refuse Browser.'}:{status:'ready'};

@@ -28,6 +28,8 @@ internal static class DesktopLauncher {
     [StructLayout(LayoutKind.Sequential)] struct Accounting { public long user,kernel,periodUser,periodKernel; public uint faults,total,active,terminated; }
     [StructLayout(LayoutKind.Sequential)] struct FileTime { public uint low,high; }
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr CreateDesktop(string name,IntPtr device,IntPtr mode,int flags,uint access,ref Security security);
+    [DllImport("user32.dll")] static extern IntPtr GetProcessWindowStation();
+    [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool GetUserObjectInformation(IntPtr handle,int index,StringBuilder name,int length,out int needed);
     [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr OpenDesktop(string name,int flags,bool inherit,uint access);
     [DllImport("user32.dll",SetLastError=true)] static extern bool CloseDesktop(IntPtr desktop);
     [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string s,int revision,out IntPtr descriptor,IntPtr size);
@@ -52,6 +54,7 @@ internal static class DesktopLauncher {
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr CreateFile(string name,uint access,uint sharing,ref Security security,uint disposition,uint flags,IntPtr template);
 
+    static TextReader input = new StreamReader(Console.OpenStandardInput(),new UTF8Encoding(false,true),false,4096);
     static JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength=16384, RecursionLimit=8 };
     static IntPtr desktop,job,attributes,handles,jobs,crt,desktopText,nul;
     static bool attributesInitialized,created;
@@ -61,7 +64,7 @@ internal static class DesktopLauncher {
     static void Check(bool ok) { if(!ok) throw new InvalidOperationException("native"); }
     static string Line(int limit) {
         var b=new StringBuilder(); int c;
-        while((c=Console.In.Read())!=-1) { if(c=='\n')return b.ToString().TrimEnd('\r'); if(b.Length>=limit)throw new InvalidOperationException("input"); b.Append((char)c); }
+        while((c=input.Read())!=-1) { if(c=='\n')return b.ToString().TrimEnd('\r'); if(b.Length>=limit)throw new InvalidOperationException("input"); b.Append((char)c); }
         return null;
     }
     static void Emit(string phase) {
@@ -83,10 +86,19 @@ internal static class DesktopLauncher {
         for(string p=full;!String.IsNullOrEmpty(p);p=Path.GetDirectoryName(p))Check((File.GetAttributes(p)&FileAttributes.ReparsePoint)==0);
         return full;
     }
+    static bool Elevated(IntPtr token) {
+        IntPtr data=Marshal.AllocHGlobal(4);int needed;
+        try{Check(GetTokenInformation(token,20,data,4,out needed));return Marshal.ReadInt32(data)!=0;}
+        finally{Marshal.FreeHGlobal(data);}
+    }
     static void Setup() {
         Check(IntPtr.Size==8);
         operation="logon-identity";string logon=null;int needed;
         using(var identity=WindowsIdentity.GetCurrent()) {
+            // Elevated Chromium can de-elevate through Explorer outside this desktop/job.
+            // Refuse the unsafe launch context, never add de-elevation/sandbox bypass flags.
+            operation="normal-user-token";Check(!Elevated(identity.Token));
+            operation="logon-identity";
             GetTokenInformation(identity.Token,28,IntPtr.Zero,0,out needed);Check(needed>0&&needed<65536);
             IntPtr tokenGroups=Marshal.AllocHGlobal(needed);
             try{Check(GetTokenInformation(identity.Token,28,tokenGroups,needed,out needed));Check(Marshal.ReadInt32(tokenGroups)==1);logon=new SecurityIdentifier(Marshal.ReadIntPtr(tokenGroups,8)).Value;}
@@ -129,7 +141,9 @@ internal static class DesktopLauncher {
         for(int i=0;i<5;i++) { Marshal.WriteByte(crt,4+i,(byte)(i<3?0x81:0x09));Marshal.WriteIntPtr(crt,4+5+i*IntPtr.Size,i<3?nul:pipes[i-3]); }
         handles=Marshal.AllocHGlobal(3*IntPtr.Size);Marshal.WriteIntPtr(handles,nul);Marshal.WriteIntPtr(handles,IntPtr.Size,pipes[0]);Marshal.WriteIntPtr(handles,2*IntPtr.Size,pipes[1]);
         Check(UpdateProcThreadAttribute(attributes,0,new IntPtr(0x20002),handles,new IntPtr(3*IntPtr.Size),IntPtr.Zero,IntPtr.Zero));
-        desktopText=Marshal.StringToHGlobalUni("WinSta0\\"+desktopName);
+        var station=new StringBuilder(256);int stationBytes;Check(GetUserObjectInformation(GetProcessWindowStation(),2,station,512,out stationBytes));
+        Check(System.Text.RegularExpressions.Regex.IsMatch(station.ToString(),"\\A[a-zA-Z0-9._$-]{1,128}\\z"));
+        desktopText=Marshal.StringToHGlobalUni(station.ToString()+"\\"+desktopName);
         var start=new StartupEx{attributes=attributes};start.si.cb=Marshal.SizeOf(typeof(StartupEx));start.si.desktop=desktopText;
         start.si.flags=0x100;start.si.input=nul;start.si.output=nul;start.si.error=nul;start.si.reservedSize=(short)bytes;start.si.reservedBytes=crt;
         string command=Quote(exe)+" --remote-debugging-pipe --user-data-dir="+Quote(profile)+" --force-device-scale-factor="+scale.ToString(CultureInfo.InvariantCulture)+
@@ -141,10 +155,13 @@ internal static class DesktopLauncher {
         Check(ResumeThread(browser.thread)!=0xffffffff);Emit("ready");
         Check(WaitForSingleObject(browser.process,0xffffffff)==0);
     }
-    static bool Cleanup() {
+    static bool Cleanup(bool graceful) {
         bool clean=true;
         if(job!=IntPtr.Zero) {
-            clean=TerminateJobObject(job,0);var a=new Accounting();bool empty=false;
+            var a=new Accounting();bool empty=false;
+            // Normal root exit may precede a utility process flushing profile data.
+            if(graceful)for(int i=0;i<20;i++){if(QueryInformationJobObject(job,1,ref a,Marshal.SizeOf(typeof(Accounting)),IntPtr.Zero)&&a.active==0){empty=true;break;}Thread.Sleep(50);}
+            if(!empty)clean=TerminateJobObject(job,0);
             for(int i=0;i<100;i++){if(QueryInformationJobObject(job,1,ref a,Marshal.SizeOf(typeof(Accounting)),IntPtr.Zero)&&a.active==0){empty=true;break;}Thread.Sleep(50);}
             clean=clean&&empty;CloseHandle(job);job=IntPtr.Zero;
         }
@@ -163,13 +180,16 @@ internal static class DesktopLauncher {
             if(d!=IntPtr.Zero){CloseDesktop(d);Console.WriteLine("{\"present\":true}");return 0;}
             if(error==2){Console.WriteLine("{\"present\":false}");return 0;}return 1;
         }
+        if(args.Length==1&&args[0]=="--check")try{
+            using(var identity=WindowsIdentity.GetCurrent()){Console.WriteLine(json.Serialize(new {elevated=Elevated(identity.Token)}));return 0;}
+        }catch{return 1;}
         bool unsupported=false,success=false;
         // If parent fails to send config/phase permits, kernel handle cleanup is still guaranteed.
         var startupTimer=new Timer(delegate{Environment.Exit(3);},null,15000,Timeout.Infinite);
         try {
             Check(args.Length==0);
             var config=json.Deserialize<Dictionary<string,object>>(Line(16384));
-            Check(config!=null&&config.Count==5&&Convert.ToInt32(config["version"])==1);
+            Check(config!=null&&config.Count==5&&config["version"] is int&&(int)config["version"]==1);
             owner=(string)config["owner"];Check(owner!=null&&System.Text.RegularExpressions.Regex.IsMatch(owner,"\\A[a-f0-9]{32}\\z"));
             operation="executable";string exe=Absolute((string)config["exe"],false);
             operation="profile";string profile=Absolute((string)config["profile"],true);
@@ -182,7 +202,7 @@ internal static class DesktopLauncher {
         } catch(NotSupportedException) { unsupported=!created; }
           catch { }
         finally { startupTimer.Dispose(); }
-        bool clean=Cleanup();
+        bool clean=Cleanup(success);
         // Final status contains no page data. Worker requires successful cleanup before capability fallback.
         Console.WriteLine(json.Serialize(new {version=1,owner=owner,phase=clean?(unsupported?"unavailable":success?"closed":"error"):"uncertain",desktop=desktopName,operation=operation}));
         return clean&&success?0:unsupported&&clean?2:1;
