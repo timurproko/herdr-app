@@ -75,6 +75,7 @@ for(const zoom of [1,1.3]) {
  assert.equal(surface.style.px[0]*zoom,8*zoom);assert.equal(row.style.h[0]*zoom,28*zoom);
  assert.equal(row.style.pl[0],6);assert.equal(row.style.pr[0],7);assert.equal(row.style.gap[0],6);assert.equal(row.style.rounded[0],6);
  assert.equal(row.style.bg,undefined);assert.equal(row.hoverStyle.style.bg[0],'#333');
+ assert.equal(row.style.focus,undefined,'Usage shares the no-focus-fill footer so retained focus cannot mimic hover after pointer leave');
 }
 uiZoom=1;
 // Mixed pins retain live numbers; stale leaves are plain placeholders, not actions.

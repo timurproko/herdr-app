@@ -61,6 +61,21 @@ from both footers were exactly RGB 46/46/46 at both zooms. The current runs pass
 native Tab, Enter/Space, Up/Down and filtered Settings selection; the baseline
 reproduced the boxed notice and coordinator render/event key mismatch.
 
+### Closed footer hover release
+
+`panel-kit` and packaged `usage-summary` regressions reject a focus-only background
+on the shared row. Native `git-notice-native.mjs --run --enrollment --hover-release
+--zoom 1|1.3 --output <outside>` tests second-click, Escape, outside-click and item-choice
+closure followed by pointer leave, plus Usage click/close/leave. The open anchor
+stays filled while the pointer is away. For a before comparison use
+`--baseline 64538cbe05f379092b4309dafe52696e9f4e6aea` (PR 179's finalized head).
+Both zooms reproduced retained trigger focus with RGB 46/46/46 after toggle,
+Escape and outside close; the fix keeps that focus but returns to idle RGB 34/34/34.
+Choosing also clears correctly, and Usage returns to its own idle RGB 42/42/42.
+The Usage fixture makes its real summary trigger focusable to exercise activation
+without changing shipped Usage behavior. Native receipts include pixel comparisons,
+focus facts, source hashes and App/Core shutdown. No live accounts or settings are changed.
+
 ## Browser chrome and scaled-page observations
 
 `tests/browser-empty.test.mjs` verifies that blank acquisition and fractional/Max
