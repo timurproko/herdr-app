@@ -7,6 +7,9 @@ const { Pipe } = require('./transport.cjs');
 const { Frames, directory, recoverFrames } = require('./frames.cjs');
 const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg' } = require('./config.cjs');
 const {capturePlan,displayScale}=require('./capture.cjs');
+const {monitor}=require('./monitor.cjs');
+// Bump with incompatible resize/quality/event/operation contracts; negotiate before acquire.
+const BROWSER_PROTOCOL = 2;
 const LEASE_MS = 45000;
 const id = () => randomBytes(16).toString('hex');
 const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -18,8 +21,9 @@ function pageURL(value) {
   if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw Error('Only HTTP and HTTPS addresses are supported');
   return url.href;
 }
-function browserArgs(profile) {
-  return ['--headless=new','--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-extensions','--disable-background-networking','--disable-component-update','about:blank'];
+function browserArgs(profile,scale=2) {
+  if(!Number.isFinite(scale)||scale<1||scale>4)throw Error('Invalid capture display scale');
+  return ['--headless=new',`--force-device-scale-factor=${scale}`,'--remote-debugging-pipe',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-extensions','--disable-background-networking','--disable-component-update','about:blank'];
 }
 const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a),Buffer.from(b));
 async function read(file) { try { return JSON.parse(await fs.readFile(file,'utf8')); } catch { return null; } }
@@ -45,7 +49,7 @@ class BrowserService {
     return this.server.address().port;
   }
   connection(socket) {
-    this.sockets.add(socket); let authenticated = false, busy = false, acking = false;
+    this.sockets.add(socket); let authenticated = false, busy = false, acking = false, reading = false;
     const timer = setTimeout(() => { if (!authenticated) socket.terminate(); },2000);
     socket.on('close',() => { clearTimeout(timer); this.sockets.delete(socket); });
     socket.on('error',() => {});
@@ -55,15 +59,15 @@ class BrowserService {
         msg = JSON.parse(bytes.toString());
         if (!authenticated) {
           if (!same(msg.auth,this.capability)) return socket.close(1008);
-          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true})); return;
+          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true,protocol:BROWSER_PROTOCOL})); return;
         }
-        const ack=msg.op==='frameAck';
-        if ((ack?acking:busy) || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
-        lane=ack?'ack':'input';if(ack)acking=true;else busy=true;
+        const ack=msg.op==='frameAck',read=['title','display'].includes(msg.op);
+        if ((ack?acking:read?reading:busy) || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
+        lane=ack?'ack':read?'read':'input';if(ack)acking=true;else if(read)reading=true;else busy=true;
         const result = await this.operation(socket,msg.op,msg.args ?? {});
         if (socket.readyState === 1) socket.send(JSON.stringify({id:msg.id,result}));
       } catch (e) { if (socket.readyState === 1) socket.send(JSON.stringify({id:msg?.id,error: e.message === 'Unsupported address' ? e.message : 'Browser operation did not finish. Try again.'})); }
-      finally { if(lane==='ack')acking=false;else if(lane==='input')busy=false; }
+      finally { if(lane==='ack')acking=false;else if(lane==='read')reading=false;else if(lane==='input')busy=false; }
     });
   }
   async acquire(socket, args) {
@@ -75,7 +79,7 @@ class BrowserService {
       this.clearCursor(tab);
       if (tab.socket && tab.socket !== socket) { tab.socket.tab = null; tab.socket.close(1000); }
       tab.socket = socket; socket.tab = tab;
-      return {ready:true,url:tab.url,frame:tab.frame ?? null};
+      return {ready:true,url:tab.url,frame:tab.frame ?? null,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0,title:tab.title??''};
     }
     if (this.tabs.size >= 8) throw Error('Too many browser tabs');
     tab = {pane:args.pane,socket,url,frames:new Frames(this.home,id()),closed:false,received:0,published:0,lastAck:0};
@@ -87,11 +91,48 @@ class BrowserService {
       tab.iframes=new Map();
       await this.cdp.send('Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true},tab.session);
       await this.cdp.send('Page.enable',{},tab.session);
+      await this.cdp.send('Page.setLifecycleEventsEnabled',{enabled:true},tab.session);
+      const tree=await this.cdp.send('Page.getFrameTree',{},tab.session);
+      tab.mainFrame=tree.frameTree?.frame?.id;tab.mainLoader=tree.frameTree?.frame?.loaderId;
       await this.cdp.send('Page.setInterceptFileChooserDialog',{enabled:true},tab.session);
       await this.cdp.send('Page.startScreencast',{format:FRAME_FORMAT==='png'?'png':'jpeg',quality:90,maxWidth:3840,maxHeight:2400},tab.session);
-      if (url !== 'about:blank') await this.cdp.send('Page.navigate',{url},tab.session);
-      return {ready:true,url};
+      if (url !== 'about:blank') await this.navigate(tab,'Page.navigate',{url});
+      return {ready:true,url,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0,title:tab.title??''};
     } catch (error) { await this.release(tab); throw error; }
+  }
+  beginLoad(tab,loaderId=null,details={}) {
+    clearTimeout(tab.loadTimer);this.clearMotion(tab);this.clearCursor(tab);this.invalidateRefinement(tab);this.setCapture(tab,false).catch(()=>{});
+    tab.title='';
+    const loading=tab.loading={epoch:tab.loadEpoch=(tab.loadEpoch??0)+1,loaderId,kind:'pending',frameId:tab.mainFrame,documentLoader:tab.mainLoader,...details};
+    this.emit(tab,{event:'loading',loading:true,epoch:loading.epoch});
+    tab.loadTimer=setTimeout(()=>this.endLoad(tab,loading,'Page load timed out. Reload or open in system browser.'),this.options.loadTimeout??30000);tab.loadTimer.unref?.();
+    return loading;
+  }
+  endLoad(tab,loading,error=null) {
+    if(tab.closed||tab.loading!==loading)return;
+    clearTimeout(tab.loadTimer);tab.loadTimer=null;tab.loading=null;this.queueRefinement(tab);
+    this.emit(tab,{event:'loading',loading:false,epoch:loading.epoch,title:tab.title??'',...(error?{error}:{})});
+  }
+  async finishStoppedLoad(tab){
+    const loading=tab.loading,frame=tab.mainFrame,loader=tab.mainLoader;
+    // Stops carry no loader/URL. Never let an old stop finish an uncommitted navigation.
+    if(tab.closed||!loading||!loading.committed||loading.loaderId!==loader)return;
+    if(tab.stopFlight){tab.stopDemand=loading;return;}
+    const flight=tab.stopFlight={};
+    try{const result=await this.cdp.send('Runtime.evaluate',{expression:'({url:location.href,ready:document.readyState})',returnByValue:true,timeout:100},tab.session);
+      if(!tab.closed&&tab.loading===loading&&tab.mainFrame===frame&&tab.mainLoader===loader&&result.result?.value?.ready==='complete'&&result.result.value.url===loading.url)this.endLoad(tab,loading);
+    }finally{
+      if(tab.stopFlight===flight)tab.stopFlight=null;
+      const demand=tab.stopDemand;tab.stopDemand=null;
+      if(demand&&demand===tab.loading)this.finishStoppedLoad(tab).catch(()=>{});
+    }
+  }
+  async navigate(tab,method,args={},url=args.url??tab.url) {
+    const loading=this.beginLoad(tab,null,{command:true,url,kind:method==='Page.reload'?'document':'pending'});
+    try{const result=await this.cdp.send(method,args,tab.session);
+      if(tab.loading===loading){if(result.errorText)this.endLoad(tab,loading,'Page could not load. Check the address, then reload or open in system browser.');else if(result.loaderId){loading.loaderId=result.loaderId;loading.kind='document';}}
+      return result;
+    }catch(error){this.endLoad(tab,loading,'Page could not load. Reload or open in system browser.');throw error;}
   }
   async operation(socket, op, args) {
     if (op === 'sync') {
@@ -105,49 +146,66 @@ class BrowserService {
     if (op === 'acquire') return this.acquire(socket,args);
     const tab = socket.tab;
     if (!tab || tab.closed || tab.socket !== socket || this.tabs.get(tab.pane) !== tab) throw Error('Page retired');
+    if(op==='display'){
+      const value=await (this.options.monitor??monitor)(args.bounds);
+      if(tab.closed)return {exact:false};
+      if(value.exact)tab.displayScale=value.scale;
+      tab.monitor=value;return value;
+    }
+    if(op==='title'){
+      const epoch=tab.loadEpoch??0,session=tab.session;
+      const result=await this.cdp.send('Runtime.evaluate',{expression:'String(document.title)',returnByValue:true,timeout:200},session);
+      if(tab.closed||tab.session!==session||(tab.loadEpoch??0)!==epoch)return {stale:true};
+      tab.title=typeof result.result?.value==='string'?result.result.value.slice(0,4096):'';
+      return {title:tab.title,epoch};
+    }
     if (op === 'frameAck') {
       if(args.path===tab.frame?.path){tab.waiting=false;this.publishFrame(tab);}
       return {};
     }
     if (op === 'release') { await this.release(tab); if (!this.tabs.size) setImmediate(() => this.stop()); return {}; }
-    if (op === 'navigate') { const url=pageURL(args.url); return this.cdp.send('Page.navigate',{url},tab.session); }
-    if (op === 'reload') return this.cdp.send('Page.reload',{},tab.session);
+    if (op === 'navigate') { const url=pageURL(args.url); return this.navigate(tab,'Page.navigate',{url}); }
+    if (op === 'reload') return this.navigate(tab,'Page.reload');
     if (op === 'history') return this.cdp.send('Page.getNavigationHistory',{},tab.session);
     if (op === 'step') {
       const history=await this.cdp.send('Page.getNavigationHistory',{},tab.session);
       const entry=history.entries[history.currentIndex + (args.by === -1 ? -1 : 1)];
-      return entry ? this.cdp.send('Page.navigateToHistoryEntry',{entryId:entry.id},tab.session) : {};
+      return entry ? this.navigate(tab,'Page.navigateToHistoryEntry',{entryId:entry.id},entry.url) : {};
     }
     if (op === 'resize') {
-      if (![args.width,args.height].every(x=>Number.isInteger(x)&&x>=1&&x<=4096)) throw Error('Invalid viewport');
+      if (![args.width,args.height].every(x=>Number.isFinite(x)&&x>=1&&x<=4096)) throw Error('Invalid viewport');
       if(args.generation!==undefined&&(!Number.isSafeInteger(args.generation)||args.generation<1))throw Error('Invalid viewport generation');
-      tab.resizing=true;tab.latest=null;this.clearCursor(tab);
+      tab.resizing=true;tab.latest=null;this.clearMotion(tab);this.invalidateRefinement(tab);this.clearCursor(tab);
       try {
-        const plan=capturePlan(args,this.options.displayScale??1);if(FRAME_FORMAT==='png')plan.format='png';
+        await tab.captureFlight;
+        const plan=capturePlan(args,tab.displayScale??this.options.displayScale??1,this.options.displayScale??1);if(FRAME_FORMAT==='png')plan.format='png';
         await this.cdp.send('Page.stopScreencast',{},tab.session);
-        await this.cdp.send('Emulation.setDeviceMetricsOverride',{width:plan.width,height:plan.height,deviceScaleFactor:plan.deviceScaleFactor,mobile:false},tab.session);
-        tab.viewport={width:plan.width,height:plan.height,displayWidth:args.width,displayHeight:args.height,generation:args.generation};tab.capture=plan;tab.lastData=null;
+        await this.cdp.send('Emulation.setDeviceMetricsOverride',{width:plan.width,height:plan.height,deviceScaleFactor:plan.deviceScaleFactor,mobile:false,scale:plan.viewScale,dontSetVisibleSize:true},tab.session);
+        await this.cdp.send('Emulation.setVisibleSize',{width:plan.surfaceWidth,height:plan.surfaceHeight},tab.session);
+        tab.viewport={width:plan.inputWidth,height:plan.inputHeight,layoutWidth:plan.width,layoutHeight:plan.height,zoom:plan.zoom,surfaceWidth:plan.surfaceWidth,surfaceHeight:plan.surfaceHeight,displayWidth:args.width,displayHeight:args.height,generation:args.generation};tab.capture=plan;tab.lastData=null;tab.sourceData=null;tab.refined=false;tab.wantRefined=false;tab.refineFresh=false;tab.captureMode='base';tab.wantMode='base';
         await this.cdp.send('Page.startScreencast',{format:plan.format,quality:plan.jpegQuality,maxWidth:plan.maxWidth,maxHeight:plan.maxHeight,everyNthFrame:1},tab.session);
-        return plan;
-      } finally {tab.resizing=false;}
+        return {...plan,monitor:tab.monitor??{exact:false}};
+      } finally {tab.resizing=false;this.queueRefinement(tab);}
     }
     if (op === 'mouse') {
       if (!['mouseMoved','mousePressed','mouseReleased','mouseWheel'].includes(args.type) || ![args.x,args.y].every(x=>Number.isFinite(x)&&Math.abs(x)<=8192)) throw Error('Invalid pointer');
-      const p={type:args.type,x:args.x,y:args.y,...(args.type==='mouseWheel'?{deltaX:0,deltaY:0}:{})};
+      const viewScale=tab.capture?.viewScale??1,p={type:args.type,x:args.x*viewScale,y:args.y*viewScale,...(args.type==='mouseWheel'?{deltaX:0,deltaY:0}:{})};
       if (['left','right','none'].includes(args.button)) p.button=args.button;
       for (const k of ['modifiers','buttons','clickCount','deltaX','deltaY']) if (args[k] != null && Number.isFinite(args[k]) && Math.abs(args[k])<=16384) p[k]=args[k];
+      if(p.type==='mouseWheel'||p.type==='mouseMoved'&&p.buttons>0)this.markMotion(tab);
+      this.invalidateRefinement(tab);this.setCapture(tab,false).catch(()=>{});this.queueRefinement(tab);
       if(p.type==='mousePressed')await this.cdp.send('Page.bringToFront',{},tab.session);
       // Chromium's root RenderWidget hit testing routes into OOPIFs. Dispatching
       // again to every child would duplicate clicks; native cross-site proof covers this.
       await this.cdp.send('Input.dispatchMouseEvent',p,tab.session);
       if(p.type==='mouseMoved'){
-        tab.cursorDemand={x:p.x,y:p.y,session:tab.session,socket:tab.socket,generation:tab.viewport?.generation,epoch:tab.cursorEpoch};
-        if(!tab.cursorFlight&&Date.now()-(tab.cursorAt??0)>=200)return this.flushCursor(tab);
+        tab.cursorDemand={x:args.x,y:args.y,session:tab.session,socket:tab.socket,generation:tab.viewport?.generation,epoch:tab.cursorEpoch};
         this.scheduleCursor(tab);
       }
       return {};
     }
     if (op === 'key') {
+      this.invalidateRefinement(tab);this.setCapture(tab,false).catch(()=>{});this.queueRefinement(tab);
       if (!['keyDown','rawKeyDown','keyUp','char'].includes(args.type)) throw Error('Invalid key');
       const p={type:args.type};
       for (const k of ['key','code','text','unmodifiedText']) if (typeof args[k] === 'string' && args[k].length <= 64) p[k]=args[k];
@@ -183,6 +241,12 @@ class BrowserService {
     throw Error('Unsupported browser operation');
   }
   event(msg) {
+    if(msg.method==='Target.targetInfoChanged'){
+      const info=msg.params?.targetInfo,owned=[...this.tabs.values()].find(t=>t.target===info?.targetId);
+      if(owned&&!owned.closed&&info.type==='page'){
+        this.emit(owned,{event:'title'});
+      }return;
+    }
     const tab=[...this.tabs.values()].find(t=>t.session===msg.sessionId);
     if (msg.method==='Target.targetCreated' && msg.params?.targetInfo?.openerId) {
       // Popups are not hidden background browser tabs in this initial version.
@@ -196,13 +260,80 @@ class BrowserService {
     if(msg.method==='Target.detachedFromTarget'){
       tab.iframes?.delete(p.sessionId);this.emit(tab,{event:'targets',iframes:tab.iframes?.size??0});return;
     }
+    if(msg.method==='Page.frameStartedNavigating'&&p.frameId===tab.mainFrame){
+      const kind=['sameDocument','historySameDocument'].includes(p.navigationType)?'same':'document',loading=tab.loading;
+      if(loading?.command&&!loading.started&&(!loading.loaderId||loading.loaderId===p.loaderId)&&(!p.url||loading.url===p.url))Object.assign(loading,{loaderId:p.loaderId,kind,url:p.url??loading.url,started:true});
+      else if(!loading||loading.loaderId!==p.loaderId)this.beginLoad(tab,p.loaderId,{kind,url:p.url,started:true});
+      return;
+    }
+    if(msg.method==='Page.frameStartedLoading'&&p.frameId===tab.mainFrame){if(!tab.loading)this.beginLoad(tab,null,{kind:'provisional'});return;}
+    if(msg.method==='Page.frameStoppedLoading'&&p.frameId===tab.mainFrame){this.finishStoppedLoad(tab).catch(()=>{});return;}
+    if(msg.method==='Page.lifecycleEvent'&&p.frameId===tab.mainFrame){
+      if(p.name==='init'&&p.loaderId!==tab.mainLoader&&(!tab.loading||tab.loading.kind==='provisional'))this.beginLoad(tab,p.loaderId,{kind:'document'});
+      if(p.name==='load'&&tab.loading?.loaderId===p.loaderId)this.endLoad(tab,tab.loading);
+      return;
+    }
     if (msg.method==='Page.screencastFrame') {
       tab.received++;
       this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{});
-      if(!tab.resizing&&(!tab.viewport||(p.metadata?.deviceWidth===tab.viewport.width&&p.metadata?.deviceHeight===tab.viewport.height))&&tab.lastData!==p.data){tab.latest={...p,receivedAt:Date.now(),viewport:tab.viewport?{...tab.viewport}:null};this.publishFrame(tab);}
-    } else if (msg.method==='Page.frameNavigated' && !p.frame?.parentId || msg.method==='Page.navigatedWithinDocument') {
-      this.clearCursor(tab);tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
+      if(tab.resizing||(tab.viewport&&(p.metadata?.deviceWidth!==(tab.viewport.surfaceWidth??tab.viewport.width)||p.metadata?.deviceHeight!==(tab.viewport.surfaceHeight??tab.viewport.height))))return;
+      if(typeof p.data!=='string'||p.data.length>8*1024*1024){if(!tab.frameLimitNotice){tab.frameLimitNotice=true;this.emit(tab,{event:'notice',text:'Browser frame limit exceeded. Choose a lower Quality.'});}return;}tab.frameLimitNotice=false;
+      const plan=tab.capture,head=plan?.quality==='max'?Buffer.from(p.data.slice(0,40),'base64'):null,isRefinement=head?.length>=24&&head.readUInt32BE(0)===0x89504e47&&(head.readUInt32BE(16)>plan.maxWidth||head.readUInt32BE(20)>plan.maxHeight);
+      if(isRefinement&&!tab.wantRefined)return;
+      const changed=tab.sourceData!==p.data;
+      if(changed){
+        tab.sourceData=p.data;this.invalidateRefinement(tab);
+        if(tab.refined){if(tab.refineFresh){if(isRefinement)tab.refineFresh=false;}else this.setCapture(tab,false).catch(()=>{});}
+        else this.queueRefinement(tab);
+      }
+      if(tab.lastData!==p.data){tab.latest={...p,receivedAt:Date.now(),viewport:tab.viewport?{...tab.viewport}:null,displayScale:tab.displayScale??this.options.displayScale??1,physicalWidth:plan?.nativeWidth,physicalHeight:plan?.nativeHeight};this.publishFrame(tab);}
+    } else if(msg.method==='Page.navigatedWithinDocument'&&p.frameId===tab.mainFrame){
+      const loading=tab.loading;
+      // Fragment/history events have no loader. Correlate with the active main-frame
+      // target/type (or an unchanged-document provisional start), never a newer full load.
+      if(loading?.kind==='document'){
+        if(!loading.committed||loading.loaderId!==tab.mainLoader)return;
+        // A newly committed SPA may change its URL while resources still load.
+        // Track that URL, but only its loader/qualified stop can finish the full load.
+        loading.url=p.url;
+      }else if(loading&&(loading.url&&loading.url!==p.url||loading.documentLoader!==tab.mainLoader))return;
+      this.clearCursor(tab);tab.url=p.url;this.emit(tab,{event:'url',url:tab.url});
+      if(loading&&loading.kind!=='document')this.endLoad(tab,loading);else this.emit(tab,{event:'title'});
+    } else if(msg.method==='Page.frameNavigated'&&p.frame&&!p.frame.parentId){
+      tab.mainFrame=p.frame.id;tab.mainLoader=p.frame.loaderId;
+      if(tab.loading&&(!tab.loading.loaderId||tab.loading.loaderId===p.frame.loaderId))Object.assign(tab.loading,{loaderId:p.frame.loaderId,kind:'document',committed:true,url:p.frame.url});
+      this.clearCursor(tab);tab.url=p.frame.url;this.emit(tab,{event:'url',url:tab.url});
     } else if (msg.method==='Inspector.detached') this.release(tab).catch(()=>{});
+  }
+  invalidateRefinement(tab){clearTimeout(tab.refineTimer);tab.refineTimer=null;tab.refineEpoch=(tab.refineEpoch??0)+1;}
+  queueRefinement(tab){
+    if(tab.closed||tab.resizing||tab.loading||tab.motion||tab.refined||tab.capture?.quality!=='max'||tab.capture.refinementScale<=1)return;
+    clearTimeout(tab.refineTimer);tab.refineTimer=setTimeout(()=>{tab.refineTimer=null;this.refine(tab).catch(()=>{});},150);tab.refineTimer.unref?.();
+  }
+  clearMotion(tab){clearTimeout(tab.motionTimer);tab.motionTimer=null;tab.motionToken=null;tab.motion=false;}
+  markMotion(tab){
+    if(!tab.capture||tab.capture.quality==='low')return;
+    clearTimeout(tab.motionTimer);tab.motion=true;const token=tab.motionToken={},viewport=tab.viewport;
+    tab.motionTimer=setTimeout(()=>{if(tab.motionToken!==token||tab.closed||tab.viewport!==viewport)return;this.clearMotion(tab);this.setCapture(tab,false).then(()=>this.queueRefinement(tab));},150);tab.motionTimer.unref?.();
+  }
+  refine(tab){return this.setCapture(tab,true);}
+  setCapture(tab,refined){
+    if(tab.closed||tab.resizing||!tab.capture)return Promise.resolve();
+    tab.wantMode=tab.motion?'motion':refined&&tab.capture.quality==='max'&&tab.capture.refinementScale>1&&!tab.loading?'refined':'base';tab.wantRefined=tab.wantMode==='refined';
+    if(tab.captureFlight)return tab.captureFlight;
+    if(tab.captureMode===tab.wantMode)return Promise.resolve();
+    const viewport=tab.viewport,plan=tab.capture;
+    tab.captureFlight=(async()=>{
+      try{while(!tab.closed&&!tab.resizing&&tab.viewport===viewport&&tab.captureMode!==tab.wantMode){
+        await this.cdp.send('Page.stopScreencast',{},tab.session);
+        if(tab.closed||tab.resizing||tab.viewport!==viewport)return;
+        const mode=tab.wantMode,next=mode==='refined',motion=mode==='motion';tab.captureMode=mode;tab.refined=next;tab.refineFresh=next;
+        await this.cdp.send('Page.startScreencast',{format:motion?'jpeg':plan.format,quality:motion?80:plan.jpegQuality,maxWidth:motion?Math.min(4096,Math.round(plan.nativeWidth*.75)):next?plan.refinementWidth:plan.maxWidth,maxHeight:motion?Math.min(4096,Math.round(plan.nativeHeight*.75)):next?plan.refinementHeight:plan.maxHeight,everyNthFrame:1},tab.session);
+      }}catch{
+        tab.refined=false;tab.wantRefined=false;tab.refineFresh=false;tab.captureMode='base';tab.wantMode='base';
+        if(!tab.closed&&!tab.resizing&&tab.viewport===viewport){try{await this.cdp.send('Page.startScreencast',{format:plan.format,quality:plan.jpegQuality,maxWidth:plan.maxWidth,maxHeight:plan.maxHeight,everyNthFrame:1},tab.session);}catch{this.emit(tab,{event:'notice',text:'Browser capture stopped. Reload or retry the pane.'});}}
+      }finally{tab.captureFlight=null;}
+    })();return tab.captureFlight;
   }
   publishFrame(tab) {
     if(tab.closed||tab.resizing||tab.waiting||tab.writing||!tab.latest)return;
@@ -233,7 +364,7 @@ class BrowserService {
     const demand=tab.cursorDemand;tab.cursorDemand=null;tab.cursorFlight=true;tab.cursorAt=Date.now();
     try {
       const expression=`(()=>{const e=document.elementFromPoint(${demand.x},${demand.y});return e?getComputedStyle(e).cursor:'default'})()`;
-      const result=await this.cdp.send('Runtime.evaluate',{expression,returnByValue:true},demand.session);
+      const result=await this.cdp.send('Runtime.evaluate',{expression,returnByValue:true,timeout:100},demand.session);
       if(tab.closed||tab.resizing||tab.cursorDemand||tab.session!==demand.session||tab.socket!==demand.socket||tab.viewport?.generation!==demand.generation||tab.cursorEpoch!==demand.epoch)return {};
       const value=result.result?.value,cursor=['pointer','text','crosshair','not-allowed','grab','grabbing','default','auto'].includes(value)?value:'default';
       const update={cursor,generation:demand.generation};if(push)this.emit(tab,{event:'cursor',...update});return update;
@@ -241,7 +372,7 @@ class BrowserService {
   }
   emit(tab,msg) { if (!tab.closed && tab.socket?.readyState===1) tab.socket.send(JSON.stringify(msg)); }
   async release(tab) {
-    if (tab.closed) return; tab.closed=true;this.clearCursor(tab); this.tabs.delete(tab.pane);
+    if (tab.closed) return; tab.closed=true;this.clearMotion(tab);this.invalidateRefinement(tab);clearTimeout(tab.loadTimer);tab.loading=null;this.clearCursor(tab); this.tabs.delete(tab.pane);
     if (tab.socket) { tab.socket.tab=null; if(tab.socket.readyState===1)tab.socket.send(JSON.stringify({event:'retired'})); }
     await tab.writing;
     if (tab.target && !this.stopping) await this.cdp.send('Target.closeTarget',{targetId:tab.target}).catch(()=>{});
@@ -263,7 +394,8 @@ async function worker(home, owner, exe) {
   const record=await read(lock); if(record?.owner!==owner)throw Error('Browser owner changed');
   await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid}),{mode:0o600});
   const profile=await directory(home,'data/browser/profile');
-  const child=spawn(exe,browserArgs(profile),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
+  const scale=displayScale();
+  const child=spawn(exe,browserArgs(profile,scale),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
   const pipe=new Pipe(child);
   await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,browserPid:child.pid}),{mode:0o600});
   let service;
@@ -281,15 +413,15 @@ async function worker(home, owner, exe) {
     const version=await pipe.send('Browser.getVersion');
     await pipe.send('Browser.setDownloadBehavior',{behavior:'deny'});
     await pipe.send('Target.setDiscoverTargets',{discover:true});
-    service=new BrowserService(home,pipe,{stop:cleanup,displayScale:displayScale()}); const port=await service.listen();
-    await publish(state,{owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
+    service=new BrowserService(home,pipe,{stop:cleanup,displayScale:scale}); const port=await service.listen();
+    await publish(state,{protocol:BROWSER_PROTOCOL,owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
     for (const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop());
   } catch(error) { if(service)await service.stop();else await cleanup();throw error; }
 }
 async function start(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
   const dir=await directory(home,'data/browser'),lock=path.join(dir,'owner.json'),state=path.join(dir,'service.json');
   const existing=await read(state),previous=await read(lock);
-  if(existing&&previous&&existing.owner===previous.owner&&alive(existing.pid))return existing;
+  if(existing&&previous&&existing.owner===previous.owner&&Number.isSafeInteger(existing.pid)&&existing.pid>0&&existing.pid===previous.pid&&alive(existing.pid))return existing.protocol===BROWSER_PROTOCOL?existing:{upgradeRequired:true,protocol:existing.protocol??0};
   // Refuse ambiguous ownership. Only a recorded dead PID proves a stale worker.
   if(previous){if(!Number.isInteger(previous.pid)||alive(previous.pid)||(previous.browserPid&&alive(previous.browserPid)))throw Error('Browser is starting or already owned');await fs.rm(lock);await fs.rm(state,{force:true});}
   const owner=id(); const handle=await fs.open(lock,'wx',0o600); await handle.writeFile(JSON.stringify({owner,pid:process.pid}));await handle.close();
@@ -298,10 +430,10 @@ async function start(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
   const child=launch(process.execPath,[__filename,'worker',home,owner,exe],{detached:true,windowsHide:true,stdio:'ignore'});child.on('error',error=>{failed=error;});child.unref();
   for(let n=0;n<attempts;n++){
     await pause(50); const result=await read(state);
-    if(result?.owner===owner)return result;
+    if(result?.owner===owner)return result.protocol===BROWSER_PROTOCOL?result:{upgradeRequired:true,protocol:result.protocol??0};
     if(failed||!(await read(lock)))break;
   }
   throw Error('Local browser did not start. Check Edge or Chrome supports the debugging pipe.');
 }
-module.exports={BrowserService,browserArgs,pageURL,start,worker,LEASE_MS,validPane};
+module.exports={BrowserService,browserArgs,pageURL,start,worker,BROWSER_PROTOCOL,LEASE_MS,validPane};
 if(require.main===module)worker(...process.argv.slice(3)).catch(()=>{process.exitCode=1;});

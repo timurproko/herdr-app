@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {EventEmitter,once} from 'node:events';
 import {PassThrough} from 'node:stream';
 const require=createRequire(import.meta.url);
-const {BrowserService,browserArgs,pageURL,start}=require('../src/services/browser/service.cjs');
+const {BrowserService,browserArgs,pageURL,start,BROWSER_PROTOCOL}=require('../src/services/browser/service.cjs');
 const {Pipe}=require('../src/services/browser/transport.cjs');
 const {Frames,KEEP,directory,recoverFrames}=require('../src/services/browser/frames.cjs');
 const {WebSocket}=require('../src/services/private-actions/vendor/ws');
@@ -18,10 +18,10 @@ const cdp=new Cdp(),service=new BrowserService(root,cdp);const sockets=[];
 const connect=async(auth=service.capability)=>{
  const socket=new WebSocket(`ws://127.0.0.1:${port}`);sockets.push(socket);await once(socket,'open');
  if(auth===false)return socket;
- const reply=once(socket,'message');socket.send(JSON.stringify({auth}));await reply;return socket;
+ const reply=once(socket,'message');socket.send(JSON.stringify({auth}));assert.equal(JSON.parse((await reply)[0]).protocol,BROWSER_PROTOCOL);return socket;
 };
 let seq=0;
-const call=async(socket,op,args={})=>{const reply=once(socket,'message');socket.send(JSON.stringify({id:++seq,op,args}));return JSON.parse((await reply)[0]);};
+const call=(socket,op,args={})=>new Promise(resolve=>{const id=++seq;const receive=bytes=>{const reply=JSON.parse(bytes);if(reply.id===id){socket.off('message',receive);resolve(reply);}};socket.on('message',receive);socket.send(JSON.stringify({id,op,args}));});
 let port;
 try {
  assert.ok(browserArgs('/private').includes('--remote-debugging-pipe'));
@@ -78,7 +78,7 @@ try {
  const startup=path.join(root,'startup');await fs.mkdir(startup);
  let releaseFake,launched;const launchReady=new Promise(r=>launched=r);
  const launch=(_node,args)=>{const child=new EventEmitter();child.unref=()=>{};
-   releaseFake=()=>fs.writeFile(path.join(startup,'data/browser/service.json'),JSON.stringify({owner:args[3],pid:process.pid,port:1234,capability:'a'.repeat(64)}));launched();return child;};
+   releaseFake=()=>fs.writeFile(path.join(startup,'data/browser/service.json'),JSON.stringify({protocol:BROWSER_PROTOCOL,owner:args[3],pid:process.pid,port:1234,capability:'a'.repeat(64)}));launched();return child;};
  const begun=start(startup,'fake',{launch});await launchReady;
  await assert.rejects(start(startup,'fake',{launch}),/starting|owned|EEXIST/);await releaseFake();
  const ready=await begun;assert.equal(ready.port,1234);assert.deepEqual(await start(startup,'fake',{launch:()=>{throw Error('must not launch twice');}}),ready);

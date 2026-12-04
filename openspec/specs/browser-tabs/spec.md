@@ -95,10 +95,10 @@ Frames SHALL be written only beneath the resolved Herdr app home, never the sour
 - **THEN** it refuses unsafe adoption or deletion and reports concise failure
 
 ### Requirement: Measured frame throughput
-Each Browser tab SHALL show unobtrusive measured published frames per second in a fixed slot, not a configured target or proof of presentation. Capture and publication work SHALL stay bounded without dropped acknowledgements. Default capture and pacing SHALL follow measured sharpness and interactive throughput; documentation SHALL distinguish capture, publication, decode and observed presentation and explain the remaining host ceiling.
+Each Browser tab SHALL offer an initially hidden measured published-fps readout in a fixed slot when enabled, not a configured target or proof of presentation. Capture and publication work SHALL stay bounded without dropped acknowledgements. Capture and pacing SHALL follow measured fidelity and interactive throughput; documentation SHALL distinguish capture, publication, decode and observed presentation and explain the host ceiling.
 
 #### Scenario: Animated and idle pages
-- **WHEN** frames arrive during animation and then stop on a static page
+- **WHEN** the person enables Show FPS and frames arrive during animation and then stop on a static page
 - **THEN** the readout reflects accepted distinct frames over elapsed time and decays to zero while idle
 - **AND** it does not report the configured maximum as measured throughput
 
@@ -113,6 +113,11 @@ Each Browser tab SHALL show unobtrusive measured published frames per second in 
 - **AND** it reports frame sizes and stage timings for CDP arrival, base64/JPEG handling, file/wrapper work, host load/decode, repaint and acknowledgement round trip
 - **AND** it explains the dominant costs reduced, sharpness tradeoffs, any unmeasurable stage and the remaining attainable ceiling without promising a minimum site FPS
 
+#### Scenario: Input-to-visible response
+- **WHEN** responsiveness is compared between the baseline and candidate capture/input policies
+- **THEN** hover and scroll input-to-first-visible-change p50 and p95 are reported separately from input acknowledgements and FPS
+- **AND** sampling uncertainty, blank or backwards samples and the image-streaming ceiling are disclosed; a faster incoherent stream is not accepted as an improvement
+
 ### Requirement: Upstream attribution and limited scope
 Adapted upstream code SHALL retain its complete MIT license and attribution beside the vendored code and in its shipped package. Browser SHALL omit upstream MCP, agent-driving tools and installer behavior. Documentation SHALL state enable/open instructions and IME, file-picker and download limits without promising unsupported native browser capabilities.
 
@@ -123,32 +128,33 @@ Adapted upstream code SHALL retain its complete MIT license and attribution besi
 - **AND** the person can find Settings → Plugins → Browser and Open Browser instructions plus the script URL-prop example and known input/download limits
 
 ### Requirement: Consistent Browser chrome
-Browser SHALL display its globe icon and the name Browser in pane headers and its globe icon in tabs using existing header/tab geometry. Open Browser SHALL occupy a separate final group below both worktree actions in the + menu. Blank Browser pages SHALL omit redundant address instructions. The fps slot SHALL have fixed width so changing digits cannot shift neighboring controls.
+Browser SHALL display its globe icon and the name Browser in pane headers and its globe icon in tabs using existing header/tab geometry. Open Browser SHALL occupy a separate final group below both worktree actions in the + menu. Blank Browser pages SHALL omit redundant address instructions. An enabled fps slot SHALL have fixed width so changing digits cannot shift neighboring controls; a hidden slot SHALL occupy no space.
 
 #### Scenario: Open and inspect Browser
 - **WHEN** the person opens + and then a blank Browser tab
 - **THEN** Open Browser follows New worktree and Open worktree after a separator, the pane header reads Browser with its globe, and the tab has the same globe
-- **AND** the page has no duplicate Type a URL instruction and fps changes do not move the address field or menu button
+- **AND** the page has no duplicate Type a URL instruction and enabled fps changes do not move the address field or menu button
 
 ### Requirement: Per-tab Browser display controls
-Browser SHALL place a three-dots button after fps with the Spaces header's glyph, size, hover and menu dismissal behavior. Its menu SHALL offer a Zoom icon/label with minus, percentage and plus controls, and Low, Medium, High and Max Quality choices. Zoom SHALL affect only the current page; Quality SHALL affect capture fidelity, not layout or input coordinates. Choices SHALL persist locally per tab without storing browsing data in portable preferences.
+Browser SHALL place a three-dots button after the address and optional fps with the Spaces header's glyph, size, hover and dismissal behavior. Its menu SHALL offer a muted Zoom section label above left-aligned standard minus/percentage/plus controls, and four Quality choices. Zoom SHALL affect only the current page; Quality SHALL affect capture fidelity, not layout or input coordinates. Choices SHALL persist locally per tab without portable browsing data.
 
 #### Scenario: Change controls and reopen
 - **WHEN** the person changes Zoom and Quality, dismisses the menu, and recreates the same Browser tab view or restarts the app with that tab restored
 - **THEN** the choices remain applied to that tab, other tabs and app zoom remain unchanged, and the documented local store contains only bounded display choices and tab identity
-- **AND** the Zoom row matches the supplied reference layout, with circular minus/plus targets and a stable percentage slot
+- **AND** the Zoom label matches Quality's heading style, controls align to the Quality options' text edge, and standard icon buttons replace the circles and magnifier
+- **AND** the percentage slot keeps plus stationary and repeated pointer or keyboard zoom leaves the menu open
 
 #### Scenario: Remembered Quality for new tabs
 - **WHEN** the person chooses a Quality level and opens another Browser tab
 - **THEN** the new tab starts at that last explicitly chosen Quality and 100% page Zoom
-- **AND** existing tabs keep their own choices; High is used only before any remembered Quality exists
+- **AND** existing tabs keep their own choices; Medium is used only before any remembered Quality exists in the new schema
 
 #### Scenario: Menu dismissal and retired page
 - **WHEN** the person clicks the menu trigger again, clicks outside, presses Escape, or activates a callback after its tab is retired
 - **THEN** the menu follows shared dismissal/focus conventions and a retired callback changes no page or saved choice
 
 ### Requirement: Scale-correct page geometry and sharp capture
-Browser SHALL size the page viewport to the visible pane and map pointer coordinates through the actual rendered frame rectangle into viewport CSS pixels. App/display scale, page zoom and capture scale SHALL remain distinct. The default capture SHALL retain sharp text at scaled-display resolution without unintended upscaling or right-edge cropping. Quality changes SHALL preserve page layout and the pointer's target.
+Browser SHALL size the page viewport to the visible pane and map input through the actual frame rectangle into CSS pixels. App/display scale, page zoom and capture scale SHALL remain distinct. Capture SHALL account for the current host monitor and actual encoded pixels, avoiding unintended upscaling or cropping. Unknown monitor mappings and capped output SHALL be disclosed rather than called exact physical capture. Quality SHALL preserve layout and input targets.
 
 #### Scenario: Corners and centre across scales
 - **WHEN** native clicks target the four corners and centre of a local grid at available native host scales (at least 100% and 130% app zoom with OS DPI recorded), at several page zooms and at every Quality level
@@ -159,6 +165,11 @@ Browser SHALL size the page viewport to the visible pane and map pointer coordin
 - **WHEN** the displayed frame is letterboxed or a replacement for a changed viewport is not ready
 - **THEN** clicks and hover use the displayed frame's own geometry and generation, never a mismatched new viewport
 - **AND** pointer events outside its content rectangle do not target the page
+
+#### Scenario: Monitor move and fractional scale
+- **WHEN** the host window moves between available monitors with different effective DPI or uses a fractional scale
+- **THEN** capture updates to the current monitor without using a stale startup system-DPI value as exact evidence
+- **AND** native text crops compare each tier with a real browser at matched zoom, recording physical pixels, actual OS scales, caps and any unavailable monitor/filter proof
 
 ### Requirement: Reliable hover and iframe pointer input
 Browser SHALL forward unpressed pointer movement for page hover, tooltips, menus and supported cursor feedback using the same geometry as clicks. Movement SHALL be coalesced without an unbounded queue or starving frame acknowledgements. Press/release pairing, focus, button state and click count SHALL remain correct, including cross-origin out-of-process iframe targets.
@@ -194,7 +205,7 @@ Browser SHALL forward unpressed pointer movement for page hover, tooltips, menus
 
 #### Scenario: Automated browser refused by a site
 - **WHEN** a site still refuses the headless/automated browser after correct input is demonstrated
-- **THEN** documentation states that limit plainly and describes honest alternatives such as an external browser or separately evaluated headed off-screen operation
+- **THEN** documentation states the observed refusal plainly and offers the system-browser alternative without guaranteeing site acceptance
 - **AND** no user-agent/fingerprint spoofing, hidden automation flags or challenge-solving bypass is added
 
 ### Requirement: Flicker-free frame replacement
@@ -221,3 +232,95 @@ Transient frame files SHALL live under private app data, outside watched mod/ass
 #### Scenario: Legacy cache recovery
 - **WHEN** startup encounters frame caches from the previous watched-mod location
 - **THEN** only unchanged manifest-recorded files of a proven dead owner are retired and unknown, modified or live-owner files remain untouched
+
+### Requirement: Explicit system-browser alternative
+Browser SHALL offer one-click Open in system browser for the current supported HTTP(S) page through the host's normal external-open action. It SHALL not transfer cookies, open automatically or forward unsupported/credential-bearing URLs.
+
+#### Scenario: Embedded page refused or ordinary explicit open
+- **WHEN** the person chooses Open in system browser for a valid current page, including a site that still refuses the embedded browser
+- **THEN** the GUI client's system browser receives that URL without remote browser startup, automatic retry or a claimed shared login/clearance
+
+### Requirement: Quiet Browser startup
+Browser SHALL omit the blue startup dot/text and redundant body Loading placeholder at all startup durations. Empty content SHALL remain blank until a frame is available. Real failures SHALL remain actionable, and a retained good frame SHALL not be removed merely to show progress.
+
+#### Scenario: Fast or slow start
+- **WHEN** an enabled Browser tab starts quickly or remains connecting
+- **THEN** no Starting the local browser message or delayed replacement text appears; the loading line provides progress instead
+- **AND** a real bounded startup failure provides concise requirements/reconnect feedback
+
+#### Scenario: New view encounters an old companion
+- **WHEN** startup metadata or the authenticated worker reply has a missing or incompatible protocol
+- **THEN** the view refuses page acquisition and readiness with explicit close-all-Browser-tabs, wait-up-to-45-seconds and reopen recovery
+- **AND** it preserves the private profile without killing/adopting a live worker, restarting the desktop or replaying input
+- **AND** a compatible recovered worker accepts fractional viewports and the new physical Quality/display/title contract before input readiness
+
+### Requirement: Higher fidelity tiers and schema migration
+Quality SHALL offer inexpensive Low, old-Max-equivalent Medium, lossless physical-resolution High and bounded 2x-physical idle-refined Max, without changing layout. Effective caps SHALL be disclosed. The client-local schema SHALL map old Max to Medium for per-tab and remembered choices, preserve Zoom and unknown schemas, and default new installs to Medium.
+
+#### Scenario: Choose each tier
+- **WHEN** the person chooses a tier on an uncapped supported display
+- **THEN** Low uses 0.5x/JPEG60, Medium uses 1x/JPEG100, High uses lossless native-target PNG, and Max adds a 2x-physical lossless idle refinement over its native-resolution motion image
+- **AND** extra source pixels and visible fidelity are checked rather than inferred from requested device scale alone
+
+#### Scenario: Old choices and newer snapshots
+- **WHEN** a version-1 display record is first read
+- **THEN** Low maps to Low and Medium, High and Max map to Medium in both saved tabs and remembered Quality, with the old Medium/High cost changes documented
+- **AND** Zoom remains, unsupported versions are preserved, stale contexts cannot overwrite newer migrated intent, and no display record stores URLs, titles, cookies or history
+
+#### Scenario: Bounded refinement and motion
+- **WHEN** renewed input, navigation or viewport replacement makes a pending Max refinement obsolete
+- **THEN** it cannot replace the current generation or block input, and capture/file/decoded-pixel work stays bounded
+- **AND** no idle screenshot loop runs on a static page and no capped image is falsely reported as 2x
+
+### Requirement: Motion-adaptive bounded input and capture
+Browser SHALL keep input and exact-frame acknowledgements progressing independently of frame preparation and idle refinement. It SHALL coalesce wheel bursts within gesture/generation barriers and restore chosen settled fidelity after transient motion adaptation without saving the transient tier as a preference. Lower pacing SHALL preserve coherent frame replacement.
+
+#### Scenario: Scroll burst and stop
+- **WHEN** wheel input bursts while capture is busy and then becomes quiet
+- **THEN** one active and one bounded summed pending wheel preserve gesture/modifier/generation order and press/key/navigation barriers
+- **AND** a cheaper motion capture returns to the selected fidelity after quiet without losing release cleanup, starving ACKs or creating a stale refined image
+
+#### Scenario: Hover and lower pacing
+- **WHEN** cursor queries or a lower publication interval are active
+- **THEN** input does not wait behind unrelated cursor/frame work and final cursor identity guards remain effective
+- **AND** any selected lower pacing has measured coherent-visible results without introducing backwards or blank-frame regressions
+
+### Requirement: Client-wide optional FPS presentation
+Show FPS SHALL be a standard checked option after Quality, initially off including after upgrade. It SHALL persist for this GUI client across tabs and restarts, separately from portable preferences. Hidden FPS SHALL reserve no toolbar width or FPS-only repeating timer; enabled FPS SHALL reuse the fixed-width slot.
+
+#### Scenario: Toggle across tabs and restart
+- **WHEN** the person toggles Show FPS, visits another Browser tab and restarts the app
+- **THEN** the client-wide choice remains, off expands the address field with no gap, and the three-dots button stays at the right edge
+- **AND** enabling restores the fixed slot while hidden readout work cannot keep an otherwise unnecessary timer alive
+
+### Requirement: Shared bounded Browser loading line
+Browser SHALL reuse Git's shared thin under-header breathing-line visuals and reduced-motion behavior for start and main-frame navigation/reload. The line SHALL overlay the toolbar/page boundary without layout shift and stop on completion, failure, retirement or a bounded loading deadline. Network idle SHALL NOT be required for completion.
+
+#### Scenario: Start and page load lifecycle
+- **WHEN** connection startup or a main-frame navigation/reload is active
+- **THEN** the shared one-unit accent line uses the same 2400 ms breathing cadence and static reduced-motion appearance as Git without body loading text
+- **AND** current-loader load/stop, failure or disconnect ends it; old navigation events cannot clear a newer load
+
+#### Scenario: Long-lived page or abandoned load
+- **WHEN** a loaded page retains WebSockets, analytics or long polling, or a navigation never completes
+- **THEN** network activity alone does not keep the line alive after load, and a 30-second navigation deadline stops abandoned loading with actionable recovery feedback
+- **AND** there is no idle loading animation/timer or toolbar/page displacement, and Git's original cold/warm feedback remains unchanged
+
+#### Scenario: Same-document and SPA navigation completes
+- **WHEN** the current main-frame hash, anchor, Back/Forward, pushState or replaceState emits its complete same-document event sequence
+- **THEN** the matching same/provisional load ends without a false timeout and automatic titles are no longer suppressed
+- **AND** target/type/frame/epoch guards keep old events from settling a newer full or different same-document navigation
+- **AND** a committed SPA changing URL during a full document load retains that loader's completion; unqualified stops require current complete-document verification
+
+### Requirement: Safe automatic Browser tab titles
+Unnamed, unambiguous Browser tabs SHALL display the loaded main document's title, updating on title changes. Blank/loading tabs SHALL display Browser and loaded untitled pages SHALL use hostname fallback. Explicit native names SHALL win, including legacy Browser names. Page text SHALL be bounded, sanitized plain text using existing ellipsis; automatic labels SHALL not rename Core tabs or steal focus.
+
+#### Scenario: Navigation and changing page title
+- **WHEN** an unnamed Browser tab loads, changes main-frame document.title or navigates to a blank/untitled page
+- **THEN** its label follows the current session/navigation state with title, Browser or hostname as appropriate, including its drag preview
+- **AND** control/bidi format characters are stripped, length is bounded to 256 Unicode characters and no markup executes; the pane header stays Browser
+
+#### Scenario: User name and legacy restoration
+- **WHEN** F2, Rename tab or another client sets an explicit name, or a legacy named Browser tab is restored
+- **THEN** that name is preserved without inferring who originally set Browser; clearing the explicit name restores automatic titles
+- **AND** new/restored unnamed tabs use GUI-local session metadata even in remote spaces, without tab selection, remote browser startup or Core name mutation

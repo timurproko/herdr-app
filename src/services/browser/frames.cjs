@@ -46,11 +46,12 @@ class Frames {
     const bytes=Buffer.from(p.data,'base64');
     const raster=bytes.length>=24&&bytes.readUInt32BE(0)===0x89504e47?{width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20)}:jpegSize(bytes);if(raster){width=raster.width;height=raster.height;}
     const decoded=performance.now();
-    if (![width,height].every(x=>Number.isInteger(x)&&x>0&&x<=8192))throw Error('Invalid raster size');
+    if (![width,height].every(x=>Number.isInteger(x)&&x>0&&x<=4096))throw Error('Invalid raster size');
+    const format=this.format==='svg'?'svg':bytes.length>=24&&bytes.readUInt32BE(0)===0x89504e47?'png':this.format;
     if (this.closed || this.busy) return null;
     if(this.files.length>=KEEP+3)throw Error('Frame cache unavailable');
     this.busy = true;
-    const name = `${++this.n}.${this.format==='jpeg'?'jpg':this.format}`, file = path.join(this.dir,name), temp = file + '.tmp';
+    const name = `${++this.n}.${format==='jpeg'?'jpg':format}`, file = path.join(this.dir,name), temp = file + '.tmp';
     let created = false;
     try {
       await directory(this.home, this.relative);
@@ -63,7 +64,7 @@ class Frames {
       if (await fs.lstat(file).then(()=>true,e=>{if(e.code==='ENOENT')return false;throw e;})) throw Error('Frame filename conflict');
       await fs.rename(temp,file); this.files.push(name);this.hashes[name]=hash;await this.record();
       const frame = { path: `${this.relative}/${name}`, width, height, scroll:{x:p.metadata?.scrollOffsetX,y:p.metadata?.scrollOffsetY},at: Date.now(),slot:(this.n-1)%3,
-        timings:{transportParseMs:p.transportParseMs,queueMs,decodeBase64Ms:decoded-started,prepareMs:prepared-decoded,writeHashManifestMs:performance.now()-prepared,captureBytes:bytes.length,fileBytes:payload.length,format:this.format} };
+        timings:{transportParseMs:p.transportParseMs,queueMs,decodeBase64Ms:decoded-started,prepareMs:prepared-decoded,writeHashManifestMs:performance.now()-prepared,captureBytes:bytes.length,fileBytes:payload.length,format},effectiveScale:p.physicalWidth>0&&p.physicalHeight>0?Math.min(width/p.physicalWidth,height/p.physicalHeight):p.effectiveScale??1,...(p.displayScale>=1&&p.physicalWidth>0?{display:{width:p.physicalWidth,height:p.physicalHeight,scale:p.displayScale}}:{}) };
       // Fallbacks remain unchanged long enough to finish the host's asynchronous
       // load. Rotating all three sources on every publication can evict each
       // candidate before decode finishes even though three elements are mounted.

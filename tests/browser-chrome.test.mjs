@@ -8,6 +8,9 @@ const host={shared:k=>k==='custom.plugins'?{browser:{enabled:true}}:0,props:()=>
 const {Browser}=await loadMod({mod:'custom-browser',host,modules:base,entry:'export {default as Browser} from "./main.js";'});
 const b=new Browser();b.init(null,{focus_handle:()=>({focus(){}})});b.state='ready';
 assert.doesNotMatch(text(b.render()),/Type a URL above/);
+for(const state of ['starting','ready']){b.state=state;b.url='https://example.com';assert.equal(find(b.render(),'browser-message'),undefined,'No startup or navigation body placeholder');assert.doesNotMatch(text(b.render()),/Starting|Loading/);}b.state='ready';
+assert.equal(find(b.render(),'browser-fps'),undefined,'Default and upgraded clients reserve no FPS slot');
+b.preferences.showFps=()=>true;
 for(const fps of [0,.5,9.9,10,99.9,999.9]){b.fps.value=()=>fps;assert.equal(find(b.render(),'browser-fps').attrs.w[0],64);}
 b.error='A real error';assert.match(text(b.render()),/A real error/);
 b.pageSize={width:400,height:300};b.frame={path:'retained.jpg',width:400,height:300};b.layers=[b.frame];const warm=b.render();assert.ok(find(warm,'browser-frame-stack'),'A notice never replaces the last good image');assert.match(text(warm),/A real error/);

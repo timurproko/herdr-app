@@ -1,5 +1,6 @@
 // Custom: GitHub pull requests for the repository under the focused folder.
-import { View, div, svg, PathBuilder, Background } from 'gpui-kit';
+import { View, div, svg, PathBuilder } from 'gpui-kit';
+import {syncMotionPreference,syncLoadingLine,loadingLine} from './loading-line.js';
 import { v_flex, h_flex } from 'gpui-base';
 import * as base from 'gpui-base';
 import { TaskReveal } from './task-reveal.js';
@@ -43,8 +44,6 @@ import { repositoryLabel, MANAGED_STAGES, stageLabels, countArgs, parseCounts, p
 const VIEWS = ['open', 'closed'];
 const VIEW_KEY = 'custom.git.view';
 const LOCAL_CONTEXT_TTL = 10000; // shell branch/footer only, never a GitHub poll
-const BREATHE_MS = 2400;
-const LINE_FADE_MS = 140;
 const GIT_VIEWS_HEIGHT = 40;
 const NOTICE_FOOTER_MAX = 120;
 // The panel's 1px border plus this padding matches Spaces' 8px outer gutter.
@@ -1723,29 +1722,8 @@ export default class Changes extends View {
   }
 
   syncMotionPreference(cx, f) {
-    const explicit=settingsOf(f).reduced_motion??settingsOf(f).reducedMotion;
-    if(typeof explicit==='boolean'){this.motionReduced=explicit;return;}
-    if(!this.shown()){this.motionObserved=false;return;}
-    if(this.motionObserved)return;
-    this.motionObserved=true;
     let platform;try{platform=window()?.platform;}catch{}
-    if(!platform){this.motionReduced=false;return;}
-    // The SDK has no OS accessibility-preference API. Read locally on show,
-    // outside render; unknown/unavailable preferences fail calm (static).
-    this.motionReduced=true;
-    cx.spawn(async view=>{
-      await Promise.resolve();if(this.renderClosed||!this.shown())return;
-      const command=platform==='windows'?'powershell.exe':platform==='macos'?'defaults':'gsettings';
-      const args=platform==='windows'?['-NoProfile','-NonInteractive','-Command',
-        `Add-Type '[System.Runtime.InteropServices.DllImport("user32.dll")]public static extern bool SystemParametersInfo(uint a,uint b,out int c,uint d);' -Name GitMotion -Namespace Native;$enabled=0;if(![Native.GitMotion]::SystemParametersInfo(0x1042,0,[ref]$enabled,0)){exit 1};if($enabled -eq 0){'true'}else{'false'}`]
-        :platform==='macos'?['read','com.apple.universalaccess','reduceMotion']:['get','org.gnome.desktop.interface','enable-animations'];
-      try {
-        const result=await exec(command,args,{timeout:5000,read:true,current:()=>!this.renderClosed});
-        if(this.renderClosed||!this.shown()||!this.motionObserved)return;
-        const value=result?.stdout?.trim();
-        if(result?.code===0&&['true','false','0','1'].includes(value))this.motionReduced=platform==='linux'?value==='false':['true','1'].includes(value);
-      }catch{}finally{if(!this.renderClosed&&this.shown())view.notify();}
-    });
+    syncMotionPreference(this,cx,{explicit:settingsOf(f).reduced_motion??settingsOf(f).reducedMotion,shown:()=>this.shown(),closed:()=>this.renderClosed,platform,exec});
   }
 
   loadingMessage(t,id,animated=true) {
@@ -1753,70 +1731,9 @@ export default class Changes extends View {
       ...(animated&&this.motionReduced?{indicator:div().size(U.statusSize).flex_none().rounded_full().bg(t.working).opacity(0.35)}:{})});
   }
 
-  syncLoadingLine(active,cx,cold=false) {
-    const scope=JSON.stringify([this.context,this.view,this.readEpoch(),this.aggregate?.presentationGeneration]);
-    if(cold || !this.shown() || this.loadingLineScope!==scope || this.motionReduced) {
-      this.loadingLineState=null;this.loadingLineScope=scope;
-    }
-    if(cold || !this.shown())return false;
-    if(this.motionReduced)return active;
-    let line=this.loadingLineState;
-    const current=()=>!this.renderClosed && this.shown() && this.loadingLineState===line
-      && JSON.stringify([this.context,this.view,this.readEpoch(),this.aggregate?.presentationGeneration])===scope;
-    if(active) {
-      if(!line) {
-        line=this.loadingLineState={phase:'hidden',exit:null,scope};
-        // Like StatusReveal: first hide WITHOUT a transition (native defaults
-        // otherwise paint a full-opacity frame), then arm at zero, then reveal.
-        cx.timer?.after(16,arm=>{
-          if(!current())return;line.phase='armed';arm.notify();
-        });
-      } else line.exit=null; // Native transition reverses from its current opacity.
-      return true;
-    }
-    if(!line)return false;
-    if(line.phase!=='visible'){this.loadingLineState=null;return false;}
-    if(!line.exit) {
-      const exit=line.exit={};
-      cx.timer?.after(LINE_FADE_MS,next=>{
-        if(!current() || line.exit!==exit)return;
-        this.loadingLineState=null;next.notify();
-      });
-    }
-    return true;
-  }
-
-  loadingLine(t,cx) {
-    const line=this.loadingLineState,reduced=this.motionReduced;
-    this.loadingLineShape??=PathBuilder.fill().move_to(0,0).line_to('100%',0)
-      .line_to('100%','100%').line_to(0,'100%').close().build();
-    if(!this.loadingLineBackgrounds || this.loadingLineColor!==t.accent) {
-      const transparent=/^#[0-9a-f]{6}$/i.test(t.accent??'')?`${t.accent}00`:'#00000000';
-      // Native gradients have two stops: mirrored halves meet at full accent.
-      this.loadingLineBackgrounds=[Background.linear_gradient(90,transparent,t.accent).color_space('srgb'),
-        Background.linear_gradient(90,t.accent,transparent).color_space('srgb')];
-      this.loadingLineColor=t.accent;
-    }
-    const element=div().id('git-loading-track').absolute().left(0).right(0).top(0).h(1).overflow_hidden()
-      .opacity(reduced?0.35:line?.phase==='visible'&&!line.exit?1:0)
-      .when(!reduced && line?.phase!=='hidden',el=>el.transition('opacity',{duration:LINE_FADE_MS,easing:'ease-in-out'}))
-      .when(!line?.exit,el=>el.role('status').accessibility_label('Loading Git'))
-      .child(h_flex().id('git-ci-line').size_full().opacity(reduced?1:0)
-        // Native loops begin at the `to` endpoint, not the static opacity.
-        .when(!reduced,el=>el.loop('opacity',{from:0.65,to:0,period:BREATHE_MS,easing:'ease-in-out'}))
-        .children(this.loadingLineBackgrounds.map(background=>globalThis.window.paint_path(this.loadingLineShape,background).w(0).flex_1().min_w(0).h_full())));
-    // An elapsed timer cannot prove an armed tree was built. Queue reveal only
-    // after constructing that zero-opacity tree, even when redraws coalesce.
-    if(!reduced && line?.phase==='armed' && !line.revealQueued && cx?.timer) {
-      line.revealQueued=true;
-      cx.timer.after(16,reveal=>{
-        if(this.renderClosed || !this.shown() || this.loadingLineState!==line
-          || JSON.stringify([this.context,this.view,this.readEpoch(),this.aggregate?.presentationGeneration])!==line.scope)return;
-        line.phase='visible';reveal.notify();
-      });
-    }
-    return element;
-  }
+  lineContext() {return {scope:()=>JSON.stringify([this.context,this.view,this.readEpoch(),this.aggregate?.presentationGeneration]),shown:()=>this.shown(),closed:()=>this.renderClosed};}
+  syncLoadingLine(active,cx,cold=false) {return syncLoadingLine(this,active,cx,{...this.lineContext(),cold});}
+  loadingLine(t,cx) {return loadingLine(this,t,cx,{...this.lineContext(),id:'git-loading-track',pulseId:'git-ci-line',label:'Loading Git'});}
 
   enrollmentPresentation(snapshot) {
     const aggregate=this.aggregate,context=aggregate?.frameContext(snapshot,true);

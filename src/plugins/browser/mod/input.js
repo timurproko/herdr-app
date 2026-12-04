@@ -12,6 +12,13 @@ export function toUrl(text) {
   return `https://duckduckgo.com/?q=${encodeURIComponent(s)}`;
 }
 
+// Native external-open is an explicit action, not URL normalization or a shell command.
+export function externalUrl(value){
+  if(typeof value!=='string'||value.length>8192||/[\x00-\x20\x7f\\]/.test(value))return null;
+  const match=/^https?:\/\/(\[[0-9a-f:.]+\]|[a-z0-9._~-]+)(?::(\d{1,5}))?(?:[/?#]|$)/i.exec(value);
+  return match&&(!match[2]||(Number(match[2])>0&&Number(match[2])<=65535))?value:null;
+}
+
 const SPECIAL = {
   enter: ["Enter", "Enter", 13, "\r"], backspace: ["Backspace", "Backspace", 8], tab: ["Tab", "Tab", 9],
   escape: ["Escape", "Escape", 27], delete: ["Delete", "Delete", 46], home: ["Home", "Home", 36], end: ["End", "End", 35],
@@ -56,6 +63,11 @@ export function keyToCdp(e, mac = false) {
 // A screencast frame drawn at its own aspect inside the pane: the scale and where pane points land on the page.
 export function fit(pane, frame) {
   if (!pane || !frame?.width || !frame?.height) return null;
+  if(frame.display?.scale>=1&&frame.display.width>0&&frame.display.height>0){
+    const width=frame.display.width/frame.display.scale,height=frame.display.height/frame.display.scale;
+    const viewportWidth=frame.viewport?.width??frame.width,viewportHeight=frame.viewport?.height??frame.height;
+    return {scale:width/frame.width,width,height,contentWidth:width*(frame.viewport?.layoutWidth??viewportWidth)/viewportWidth,contentHeight:height*(frame.viewport?.layoutHeight??viewportHeight)/viewportHeight,viewportWidth,viewportHeight,left:0,top:0};
+  }
   const s = Math.min(pane.width / frame.width, pane.height / frame.height);
   // Integer CDP viewport/raster rounding must not introduce a second scale or
   // a subpixel letterbox when this frame belongs to the current measured pane.

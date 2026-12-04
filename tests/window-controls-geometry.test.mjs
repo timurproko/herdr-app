@@ -10,7 +10,7 @@ const no=()=>{},near=(a,b,message)=>assert.ok(Math.abs(a-b)<1e-5,`${message}: ${
 async function render({zoom=1,maximized=false,buttons=true,platform='windows',ui=realUi(element),code=source}={}){
  const calls=[],context=vm.createContext({console}),api={
   'gpui-kit':{View:class{},div:element,svg,image:element},'gpui-base':{h_flex:()=>element().flex(),Popup:{}},'./ui.js':ui,
-  './host.js':{spaces:()=>[],panes:()=>[],run:(...args)=>calls.push(args),openOverlay:no,theme:()=>t,window:()=>({platform,buttons,maximized,titlebar:'none'}),layout:()=>layout,settings:()=>({zoom})},
+  './host.js':{spaces:()=>[],panes:()=>[],shared:no,run:(...args)=>calls.push(args),openOverlay:no,theme:()=>t,window:()=>({platform,buttons,maximized,titlebar:'none'}),layout:()=>layout,settings:()=>({zoom})},
   './file-icons.js':{fileIconAsset:no},'./program-icon.js':{programIcon:no},'./directory.js':{tabDirectory:no},
   './profile-warm.js':{startProfileWarm:no},'./profile-launches.js':{startProfileLaunches:no},
   './tab-rename.js':{tabTitle:no,beginTabRename:no,cancelTabRename:no,saveTabRename:no,syncTabRename:no},'./rename-keys.js':{startRenameKeys:no},
@@ -21,7 +21,7 @@ async function render({zoom=1,maximized=false,buttons=true,platform='windows',ui
  // Use the real drag controller and panel toggle, not lookalike controls.
  api['gpui-base'].Toggle={new:id=>element().id(id)};
  const cache=new Map(Object.entries(api).map(([name,value])=>[name,new vm.SyntheticModule(Object.keys(value),function(){for(const[k,v]of Object.entries(value))this.setExport(k,v);},{context})]));
- for(const [name,file]of [['./reorder.js','src/ui/reorder.js'],['./panel-toggle.js','src/ui/panel-toggle.js']])cache.set(name,new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context}));
+ for(const [name,file]of [['./reorder.js','src/ui/reorder.js'],['./panel-toggle.js','src/ui/panel-toggle.js'],['./browser-title-model.js','src/ui/browser-title-model.js']])cache.set(name,new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context}));
  const main=new vm.SourceTextModule(code,{context});await main.link(name=>cache.get(name));await main.evaluate();
  const panel=new main.namespace.default(),tree=panel.render({});return {tree,calls,ui};
 }

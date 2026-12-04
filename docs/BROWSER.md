@@ -4,6 +4,20 @@ Browser is optional and **off by default**. Install this customization normally,
 
 This adapts [noxire-dev/herdr-browser](https://github.com/noxire-dev/herdr-browser) at `2d7e2471f9c23985c097078543b9f5510addcc76`, Copyright (c) 2026 Sina Dilek, MIT. The original license and attribution ship beside the adapted code in `custom-browser`. It retains CDP screencast image rendering, not a native webview. No upstream installer, MCP/agent tools or Claude configuration changes are included.
 
+## Headed launch status
+
+Production retains the contained **headless** companion and explicit **Open in
+system browser** action. PR 167 ships the eight capture/input/chrome improvements;
+headed launch is deferred to a separate follow-up pending the person's choice,
+not an unfinished outcome or merge dependency of that pull request. No experimental
+headed launcher ships.
+
+The [headed Browser follow-up](planning/browser-headed-follow-up.md) preserves the
+viable separate-desktop Chrome/Edge prototype, normal/crash cleanup evidence,
+20-start taskbar measurements (40 peers, about 21–131 ms), the three choices and
+remaining production qualification. Prototype success is not a site-acceptance or
+blanket containment guarantee; create-then-style still fails the no-blip requirement.
+
 ## Open a tab
 
 With a space open, choose **Open Browser** in the command palette or the **+** menu. Each invocation opens a new central tab. Type an HTTP(S) URL, a bare domain, a search, or a localhost port such as `3000` into the address bar and press Enter. Back, Forward and Reload affect only that tab. Browsing is always on the GUI client: a remote space does not turn localhost into the remote machine, and no existing preview/Lavish route is changed.
@@ -12,49 +26,150 @@ A mod script can open a URL with the supported host command (import `run` from i
 
 ```js
 run('tab.new', {
-  space, name: 'Browser', mod: 'custom-browser',
+  space, mod: 'custom-browser',
   props: { url: 'https://example.com' }
 });
 ```
 
 A script-created or restored Browser tab still requires the plugin to be enabled. HTTP and HTTPS are supported; file/data/javascript URLs and embedded credentials are refused. Disconnected actions are never automatically replayed. Submit an address to explicitly reconnect after failure.
 
+## Open a refused page externally
+
+Choose **Open in system browser** after Show FPS in the three-dots menu. Genuine
+browser errors also offer that button. It works even when the companion is not
+connected, provided the current address is a valid credential-free HTTP(S) URL.
+This explicit click uses the GUI client's normal external-open action; a remote
+space does not launch a browser remotely. It never opens automatically, transfers
+cookies/clearances or retries uncertain navigation. File/data/javascript URLs,
+embedded credentials, stale menu URLs and retired tab callbacks are refused.
+A site can still refuse the headless stream; this is an honest alternative, not a
+challenge bypass or a promise of shared login state.
+
+## Startup feedback
+
+Opening Browser leaves the page area blank until content arrives: there is no blue
+Starting the local browser dot/text or redundant body Loading placeholder, even on
+a slow start. A good frame stays visible during navigation. A 20-second overall
+startup deadline retires stale connection attempts and offers Requirements/retry
+feedback; old attempts cannot replace a newer explicit retry. Genuine errors stay
+visible. Startup, navigation and reload use Git's exact shared 1-unit accent
+breathing line under the toolbar (2400 ms cadence, static with reduced motion).
+It overlays the page edge without changing geometry. Main-frame loader-bound Page
+load events stop it. Hash/anchor and same-document Back/Forward correlate their
+completion with the active main-frame target; script hash and SPA pushState/replaceState
+also terminate their provisional load. SPA URL changes during a full document load
+update the address without ending that loader's load. Subframes, stale completion
+and long-lived network connections cannot end or prolong a newer navigation. A 30-second load deadline ends an abandoned
+navigation with actionable Reload/Open in system browser feedback. No Network
+domain, network-idle watcher or idle animation poll is enabled.
+
+### Companion update recovery
+
+The view checks companion protocol compatibility both at guarded startup and in
+the authenticated reply, before acquiring a page or declaring readiness. An old or
+unknown worker is not reused with new resize, title, display or Quality semantics.
+If **Browser companion update required** appears, close **all Browser tabs in this
+app**, wait up to **45 seconds** for the owned old companion's lease to end, then
+reopen Browser. No desktop restart is required. The private profile is retained;
+current page memory is not promised across closing tabs. No live process is killed,
+profile deleted, foreign worker adopted or uncertain input automatically replayed.
+
 ## Browser chrome
 
 Open Browser is grouped below both worktree actions in the + menu. Browser tabs
 and pane headers use the same globe glyph and native icon slot as other programs;
 the pane title is Browser, not its internal mod ID. Blank pages leave navigation
-instructions in the address placeholder only. The published-fps readout reserves
-64 logical pixels, so changing digits cannot move the address field.
+instructions in the address placeholder only. **Show FPS**, after Quality in the
+menu, is off by default, including on upgrade. Off removes the readout and its slot
+entirely so the address expands; on restores a fixed 64-unit slot, so changing
+digits cannot move the address field. The boolean is client-local, shared by all
+Browser tabs and remembered across restart; it is not portable. Hidden FPS adds no
+refresh timer: only cheap per-frame accounting remains, and the existing safety
+check continues to handle plugin disablement and lost-focus button cleanup.
 
 Disabled plugin cards show the shared muted Disabled badge in their Requirements
 status column (or beside the switch when a plugin has no Requirements).
 
+## Page titles and names
+
+New unnamed Browser tabs show the main page's title after loading; blank/loading
+pages show Browser, and an untitled loaded page falls back to its hostname. Title
+changes update without selecting or renaming a tab. Existing ellipsis and drag
+preview geometry are unchanged; the pane header stays Browser with its globe.
+
+F2/Rename tab names always win, including a literal Browser name. Older Browser
+tabs were created with an explicit name: they keep it until reopened or until you
+clear that name through Rename tab. Script callers can supply `name` to opt out.
+Mixed-pane tabs do not borrow one Browser pane's title. Remote spaces use the same
+GUI-local projection without changing a remote Core tab name.
+
+Only sanitized plain text (controls/bidi format marks stripped, 256 Unicode
+characters maximum) enters `custom.browser.titles`, a separate bounded client-local
+shared projection. It contains tab/pane identity, title/hostname, instance token and
+a 45-second lease, never page bodies, cookies or URLs. A live pane renews that lease
+through its existing safety callback, and closing removes only its own instance.
+SDK shared backing can retain private title bytes on disk until cleanup; expired
+facts and facts older than the current tab-strip instance never supply a restored
+title. The key is not a portable preference. Target title events invalidate a fixed
+read of `document.title`; headless target metadata sometimes retains a URL instead
+of the real title, so the existing safety callback also checks at most once per
+second. One bounded read-only control flight is separate from input/ACK, has a
+200 ms browser execution budget, and never enables the Runtime domain permanently.
+No favicon fetching or native background tab.rename is installed.
+
 ## Page Zoom and capture Quality
 
-The three-dots button after fps uses the shared Spaces menu trigger. Zoom has
-circular minus/plus controls (50–200% in 25-point steps); Left/Right also step it,
+The three-dots button after fps uses the shared Spaces menu trigger. A muted Zoom
+section label matches Quality. Below it, left-aligned standard 24-unit icon buttons
+surround a fixed 44-unit percentage slot: no magnifier, circular fill or moving plus.
+They reuse `iconButton`, `insetActionChrome` and `subtleActionFill` from `src/ui/ui.js`.
+Zoom spans 50–200% in 25-point steps; Tab/Enter and Left/Right also operate it,
 Home/End select the first/last Quality row and Enter chooses it. Zoom changes the
 owned page's CSS viewport and pixel scale, not app zoom. Quality never changes
 that CSS layout or pointer mapping. Native tests cover 75/100/125/150% page zoom,
 all four qualities and cross-site iframe clicks at 100%/130% app zoom, OS DPI 2.
 
-| Quality | Capture resolution relative to display scale | JPEG quality |
-| --- | ---: | ---: |
-| Low | 0.5 | 60 |
-| Medium | 0.75 | 80 |
-| High (initial default) | 1 | 90 |
-| Max | 1 | 100 |
+| Quality | Physical target | Encoding |
+| --- | --- | --- |
+| Low | 0.5x | JPEG60 |
+| Medium (new default) | 1x, the old Max contract | JPEG100, still 4:2:0 |
+| High | Native physical pixels | Lossless PNG |
+| Max | High-size stream; up to 2x after 150 ms quiet | Lossless PNG |
 
-Windows uses a read-only system-DPI query at worker startup; other platforms or a
-refused query conservatively use 2x. Capture is capped at 4096 pixels per axis and
-8 MiB base64 per frame. Per-monitor DPI moves are not automatically detected;
-restart the Browser companion to recheck system DPI. These bounds can limit the
-largest display's native resolution. Original quarter-intrinsic SVG rasterization
-is removed: intrinsic dimensions now use the JPEG's actual pixel dimensions.
+Windows matches the captured GUI `window.bounds()` to an unambiguous `herdr-app`
+HWND using DWM visible bounds and GetDpiForWindow. The existing safety callback
+coalesces reads when that rectangle changes; another window's DPI cannot overwrite
+this tab. Ambiguous/refused queries retain the last known or startup scale and the
+menu says **DPI unverified**. Other platforms retain the conservative startup 2x.
+Native mixed-DPI moves and physical 125/150% monitors were unavailable on the test
+machine and remain unverified, not silently equated with emulation.
+
+DSF alone does not resize Chromium's screencast. The service uses a supported
+emulated view transform and separately sized surface, then maps CSS pointer
+coordinates into that widget; cursor queries stay in CSS coordinates. Actual
+encoded dimensions and physical display rectangles travel with every frame.
+A native PNG is not fitted to a fractional-size pane a second time; spare
+subpixel edges remain margins. No native renderer/filter changes are required.
+
+Max keeps its bounded larger rendering surface stable even while publishing
+ordinary-size frames. Quiet refinement only changes screencast capture caps;
+it never calls screenshot readback or changes hit-test geometry during input.
+New input/content restores the ordinary caps, with one control flight and one
+latest desired mode. Static pages have no repeating refinement loop. The larger
+rendering surface is a real GPU cost even before an idle refinement is published.
+
+Capture axes are capped at 4096 and base64 at 8 MiB (decoded raster at most
+4096×4096, 64 MiB RGBA); existing file/layer bounds remain. The Max menu reports
+its effective cap, e.g. **1.60x cap** for a 2560-pixel-wide physical pane.
+At full 2x, native fine-line coverage improved in the owned fixture; this is not
+a promise that supersampling makes hinted small text sharper. High matched the
+ordinary headed browser's black/colored text exactly in aligned lossless crops.
+At a fractional 1.6x cap, Max's fine-line error was slightly worse than High;
+choose High for native text and avoid assuming that the Max label wins every
+image. Original quarter-intrinsic SVG rasterization remains removed.
 
 Per-tab choices and the last explicitly selected Quality are stored under
-`custom.browser.display`, version 1, in the Browser mod's localStorage
+`custom.browser.display`, version 2, in the Browser mod's localStorage
 (`<appHome>/data/custom-browser/store.json` or a native props-hashed
 `store-<hash>.json`). The canonical bounded revisioned client-local record in
 `shared('custom.browser.display')` carries choices across those per-props Storage
@@ -62,7 +177,11 @@ namespaces and older context snapshots. Both contain only a
 maximum of 256 pane IDs, Zoom/Quality and the remembered Quality default, never
 URLs/history/tokens; neither key is a portable preference. Restored tabs retain
 their own choices; new tabs start at 100% page Zoom with the remembered Quality.
-Unsupported stored versions are not overwritten.
+The authoritative local/live revision is chosen before one-time migration: old
+Low stays Low; old Medium, High and Max become Medium, preserving page Zoom and
+an explicitly selected Show FPS. Thus old Max does not opt into supersampling.
+New installs use Medium, with FPS hidden. Old Medium increases from 0.75x/JPEG80;
+old High changes JPEG90 to 100. Unknown versions/fields are refused, not overwritten.
 
 ## Page geometry
 
@@ -80,6 +199,71 @@ scale error are corrected; page capture fidelity is a separate concern.
 The small `fps` label is **published distinct frames per elapsed second**, over a two-second window; it decays to zero on static pages. It is not compositor FPS and does not prove that the image was decoded or visible. The readout does not prove decode or presentation. Routine blanking was caused by writing frames into the watched mod tree; that cause is fixed by the private data cache described below. A native tab-restoration frame can still be blank, and a popup can hold the last image while publication continues.
 
 One `FRAME_INTERVAL_MS` constant in `src/services/browser/config.cjs` started at upstream's 250 ms. The shipped value is **50 ms**: an unpaced priority-ACK stream outran native image loading, whereas paced publication preserved coherent animation. Consumer acknowledgements and one latest pending frame still bound work. Each connection owns one page and accepts no unbounded frame/event backlog. The original release used three image layers and quarter-size intrinsic SVGs; that intrinsic downsampling is no longer used. The following table describes that prior release, not the new capture tiers.
+
+### Browser round 2 quality baseline (before responsiveness work)
+
+Windows 200%, 130% app zoom, 100% page Zoom, Edge 158, unchanged 50 ms pacing:
+Low/Medium/High/Max showed about **15.8/15.7/15.6/15.6 coherent updates/s** on the
+animation counter, all zero blank/backward samples. Median frame bytes were
+37.5/285.3/160.1/210.6 KB. The native source rates were about 30/s; those are not
+visible FPS. A loaded Wikipedia JavaScript article with matched hover/wheel
+cadence showed 5.4/3.8/3.8/3.8 pixel changes/s and 6.6/4.8/6.2/6.1 publications/s.
+UI mouse RPC p50/p95 were 78/156, 63/141, 63/126 and 63/140 ms respectively;
+these are acknowledgements, **not input-to-visible latency**. PNG can be smaller
+than JPEG100 on text but is not guaranteed cheaper on photographs.
+
+Native 100/130% app-zoom matrices each passed 16 Quality/page-Zoom combinations,
+80 grid clicks and 16 cross-site iframe toggles; the 130% worst coordinate error
+was 0.334 CSS pixels. Lossless host crops used only the foreground owned window;
+ordinary headed reference browsers had new disposable profiles and were stopped.
+A 1600-pixel physical pane produced 3200-pixel Max frames. Against 32×32-sampled
+ideal coverage for the fixture's half-CSS-pixel diagonal lines, full 2x reduced
+absolute coverage error from 206.77 to 65.19; a 2560-pixel pane's capped 1.6x
+instead scored 215.66. Black/colored text at High was pixel-identical to the
+matched ordinary browser crop. Max changes hinting/coverage and is not universally
+sharper. Only actual Windows 200% was available; physical 125/150% and mixed-DPI
+moves are not established by these trials.
+
+### Round 2 responsiveness results
+
+Cursor lookup now has its own one-flight/latest-point trailing slot, at most
+5 Hz with a 100 ms execution budget. A held query cannot hold the mouse RPC or
+reserved release/ACK lanes. Navigation and viewport epochs reject old cursor
+results. Wheel bursts sum one bounded pending value behind an active gesture,
+flush after an 8 ms turn, and seal before direction/modifier/position changes,
+presses, keys or navigation. Generation replacement/disconnect discard pending
+old gestures; saturation never displaces a reserved release or final barrier slot.
+
+Wheel/drag temporarily capture Medium/High/Max at 0.75x/JPEG80, restoring the
+chosen tier 150 ms after the last input, even during continuous animation. CSS
+layout, emulated view geometry, pointer mapping and saved Quality do not change.
+Low remains Low. Native saturation/resize pairing still delivered one down/up and
+no stuck drag; full Quality/OOPIF matrices still passed.
+
+The shipped publication interval stays **50 ms**. Matched Medium trials at
+50/33/25 ms sampled about 15.5/20.5/25.8 forward animation updates/s. The 33 ms
+trial had 4/24 backward hover-marker transitions; 25 ms had 6/24 and one animation
+rewind. Neither faster value ships. The retained-50 ms trial had zero animation
+blanks/rewinds and zero backward transitions in 24 hover plus 24 scroll markers.
+The old-50 ms baseline also showed an occasional marker rewind, an existing
+image-streaming limitation rather than proof of perfect baseline coherence.
+
+On the matched loaded article at Medium, transient capture reduced median bytes
+from 887.9 to 241.5 KB (~73%); native sampled changes rose from 4.6 to 8.2/s and
+publications to 9.5/s in the single-tier trial. Mouse RPC p50/p95 changed from
+64–78/156–158 to 48/126 ms; the later all-tier pass measured Medium 62/126 ms.
+These are variable per-trial acknowledgements, not physical latency guarantees.
+
+A separate native OS-message/marker probe measured first changed host pixels.
+Observed upper-end p50/p95 at retained 50 ms were **200/233 ms hover** and
+**302/367 ms scroll**, versus baseline trials of 200–267/236–301 ms hover and
+300/336 ms scroll. Thus there is **no demonstrated physical-latency win**, and
+the exploratory 60/110 ms hover and 70/130 ms scroll goals were **not met**.
+The GDI sampler requested 8 ms spacing but actual readback gaps reached 59–64 ms;
+those sample uncertainty bounds and one marker-animation tick must accompany
+these numbers. Host decode/upload is not individually exposed by the SDK.
+Full-frame image streaming is not native-browser 60/120 Hz scrolling. Tiles,
+video transport and native decode/sampling changes remain outside this change.
 
 ### Historical pre-polish measurements
 
