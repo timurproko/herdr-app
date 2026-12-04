@@ -144,8 +144,8 @@ all four qualities and cross-site iframe clicks at 100%/130% app zoom, OS DPI 2.
 | Quality | Physical target | Encoding |
 | --- | --- | --- |
 | Low | 0.5x | JPEG60 |
-| Medium (new default) | 1x, the old Max contract | JPEG100, still 4:2:0 |
-| High | Native physical pixels | Lossless PNG |
+| Medium | 1x, the old Max contract | JPEG100, still 4:2:0 |
+| High (unchosen default) | Native physical pixels | Lossless PNG |
 | Max | High-size stream; up to 2x after 150 ms quiet | Lossless PNG |
 
 Windows matches the captured GUI `window.bounds()` to an unambiguous `herdr-app`
@@ -192,7 +192,11 @@ their own choices; new tabs start at 100% page Zoom with the remembered Quality.
 The authoritative local/live revision is chosen before one-time migration: old
 Low stays Low; old Medium, High and Max become Medium, preserving page Zoom and
 an explicitly selected Show FPS. Thus old Max does not opt into supersampling.
-New installs use Medium, with FPS hidden. Old Medium increases from 0.75x/JPEG80;
+New installs and supported records without a Quality use High, with FPS hidden.
+Every valid saved Quality, including Medium, stays unchanged. An older persisted
+Medium cannot reliably reveal whether it was explicitly chosen, so it is preserved
+rather than guessed away. Missing legacy Quality is absence and falls back to High;
+the explicit legacy choices above retain their existing compatibility mapping. Old Medium increases from 0.75x/JPEG80;
 old High changes JPEG90 to 100. Unknown versions/fields are refused, not overwritten.
 
 ## Page geometry

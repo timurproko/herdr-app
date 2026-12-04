@@ -16,8 +16,8 @@
 
 ## 3. Unchosen Browser Quality defaults to High and saved intent survives
 
-- [ ] 3.1 Change fresh and missing-Quality read/write fallbacks to High without a store reset; verify no-store, FPS-only, Zoom-only and supported missing-quality paths in browser-display and browser-quality tests.
-- [ ] 3.2 Preserve each explicit saved Quality, existing per-tab Zoom/Quality, revision precedence, legacy explicit-choice mapping and unknown records; verify restart/new-tab inheritance, stale-snapshot arbitration and unrelated FPS/Zoom writes in display/upgrade tests.
+- [x] 3.1 Change fresh and missing-Quality read/write fallbacks to High without a store reset; verify no-store, FPS-only, Zoom-only and supported missing-quality paths in browser-display and browser-quality tests.
+- [x] 3.2 Preserve each explicit saved Quality, existing per-tab Zoom/Quality, revision precedence, legacy explicit-choice mapping and unknown records; verify restart/new-tab inheritance, stale-snapshot arbitration and unrelated FPS/Zoom writes in display/upgrade tests.
 - [ ] 3.3 Update Browser docs and native controls expectations for the High fallback, and verify a fresh native tab starts High while an explicitly saved Medium remains Medium.
 
 ## 4. Enabled FPS lives after machine in the active Browser's status bar
