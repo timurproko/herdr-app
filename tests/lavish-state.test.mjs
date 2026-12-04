@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {sessionURL,rememberReview,reviewFor,reviews,forgetReview,routeKey,claimReviewOpen,acknowledgeReviewOpen} from '../src/plugins/lavish/state.js';
+const memory=new Map();globalThis.sessionStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
+const url='http://127.0.0.1:4387/session/0123456789abcdef';
+assert.equal(sessionURL(url),url);
+for(const bad of [url.replace('http:','https:'),url.replace('4387','4388'),url+'#x',url+'?unknown=1',url.replace('127.0.0.1','user@127.0.0.1'),url.replace('abcdef','ABCDEF'),url+'/',url.replace('127.0.0.1','evil.example')])assert.equal(sessionURL(bad),null,bad);
+const r={pane:'p',tab:'t',url,machine:null,generation:1,ready:true,port:1234,token:'a'.repeat(64),nonce:'one'};
+assert.equal(rememberReview(r),true);assert.equal(reviewFor('p',1).token,JSON.stringify(['p','one',0,1]));assert.equal(reviewFor('p',2),null);assert.equal(reviewFor('q',1),null);
+assert.equal(routeKey(r),routeKey({...r,url:url.replace('127.0.0.1','localhost')}));assert.notEqual(routeKey(r),routeKey({...r,machine:'remote'}));
+forgetReview('p','other');assert.ok(reviewFor('p',1));forgetReview('p','one');assert.equal(reviewFor('p',1),null);
+for(let n=0;n<100;n++)rememberReview({...r,pane:'p'+n});assert.equal(reviews().length,64);assert.ok(reviewFor('p99',1));assert.equal(reviews(Date.now()+16000).length,0);
+const saved=memory.get('custom.lavish.tabs');assert.ok(!/draft|transcript|chat|password/.test(saved));
+assert.equal(claimReviewOpen('same-route'),true);const secondGraph=await import('../src/plugins/lavish/state.js?second-graph');assert.equal(secondGraph.claimReviewOpen('same-route'),false,'pending opens coalesce across mod graphs');acknowledgeReviewOpen('same-route');assert.equal(secondGraph.claimReviewOpen('same-route'),true);
+console.log('PASS Lavish strict URL routing, source identity, session-only broker expiry and bounded records');

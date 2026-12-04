@@ -91,7 +91,7 @@ export const optionsHeading = (t,text) => menuHeading(t,text).h(MENU.heading).fl
 export function optionsMenu(t,{id,focus,rows,index,onKeyDown,onHover,onChoose,controls=[],primaryRows=0,separator=null}) {
   const row=(item,at)=>[
     ...(item.heading?[optionsHeading(t,item.heading)]:[]),
-    menuRow(t,{id:item.rowId??`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,detail:item.detail,reserveCheck:item.checked===true,enabled:item.available,
+    menuRow(t,{id:item.rowId??`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,detail:item.detail,danger:item.danger===true,reserveCheck:item.checked===true,enabled:item.available,
       trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
       highlighted:index===at,onHover:(over,cx)=>{if(over)onHover(at,cx);},onClick:(_event,cx)=>onChoose(item,cx)})];
   return menuWidth(menuSurface(t,v_flex())).id(id).p(MENU.inset).gap(U.rowGap).font_normal().text_color(t.foreground).track_focus(focus).on_key_down(onKeyDown)

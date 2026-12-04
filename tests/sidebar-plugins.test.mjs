@@ -29,7 +29,7 @@ const pin=new vm.SourceTextModule(fs.readFileSync(new URL('../src/ui/panel-pin.j
 await pin.link(name=>name==='./ui.js'?ui:name==='gpui-kit'?synthetic({svg:element}):name==='gpui-base'?synthetic({Toggle:{new:element}}):synthetic({panelTab:()=>({tab:'tab'}),panelPinned:()=>false,togglePanelPin(){throw Error('Rendering cannot change pins');}}));
 await pin.evaluate();
 const paneModule=new vm.SourceTextModule(fs.readFileSync(new URL('../src/features/pane/main.js',import.meta.url),'utf8'),{context});
-await paneModule.link(name=>name==='./ui.js'?ui:name==='./host.js'?synthetic(host):name==='gpui-kit'?synthetic({View:class{},div:element,svg:element,image:element}):name==='gpui-base'?synthetic({h_flex:element}):name==='./shell-switch.js'?synthetic({ShellSwitch:class{init(props){this.props=props;}render(){return element();}}}):synthetic({
+await paneModule.link(name=>name==='./plugins.js'?synthetic({pluginPaneRole:r.pluginPaneRole}):name==='./ui.js'?ui:name==='./host.js'?synthetic(host):name==='gpui-kit'?synthetic({View:class{},div:element,svg:element,image:element}):name==='gpui-base'?synthetic({h_flex:element}):name==='./shell-switch.js'?synthetic({ShellSwitch:class{init(props){this.props=props;}render(){return element();}}}):synthetic({
  fileIconAsset:()=> 'file.svg',fileHeader:()=> 'File',fileReloadPending:()=>false,requestFileReload(){},
  programIcon:()=>element('program.svg'),paneDirectory:()=>({name:'repo',cwd:'/repo'}),spaceDirectory:()=>({name:'repo'}),closeWithConfirmation(){},
 }));
