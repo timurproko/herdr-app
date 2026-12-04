@@ -1,6 +1,11 @@
 # Browser plugin
 
-Browser is optional and **off by default**. Install this customization normally, then enable **Settings → Plugins → Browser**. Node.js 20+ and a local Edge or Chrome are required; Requirements Check always checks the GUI computer, not the Settings machine selection. No browser is installed automatically.
+Browser is optional and **off by default**. Install this customization normally, then enable **Settings → Plugins → Browser**. Node.js 20+ and a local Edge or Chrome are required; Requirements Check always checks the GUI computer, not the Settings machine selection. No browser is installed automatically. Requirements lists **Node.js** and **Edge
+or Chrome** separately under one local-computer note. Both must be ready for **All
+ready**. The browser row consumes the shared disposable-profile launch/handshake
+probe supplied by the startup-recovery change, without opening saved browsing data.
+An older worker without launch evidence shows **Not checked**, never a false ready
+status; startup diagnostics/recovery are owned by that separate change.
 
 This adapts [noxire-dev/herdr-browser](https://github.com/noxire-dev/herdr-browser) at `2d7e2471f9c23985c097078543b9f5510addcc76`, Copyright (c) 2026 Sina Dilek, MIT. The original license and attribution ship beside the adapted code in `custom-browser`. It retains CDP screencast image rendering, not a native webview. No upstream installer, MCP/agent tools or Claude configuration changes are included.
 
@@ -51,7 +56,10 @@ to folder · Delete**. Move lists existing folders, **Top level** and **New fold
 creating a folder while moving commits both together. Folder menus offer **Rename
 · Delete**. **Deleting a folder preserves all its bookmarks at top level**. Cancel,
 Escape and invalid blank names do not save changes; stale captured contexts
-refuse actions instead of retargeting another pane. The shared menus retain keyboard navigation/dismissal. Leading action icons reuse
+refuse actions instead of retargeting another pane. The shared menus retain keyboard navigation/dismissal. A bookmark request to a
+live empty/nonready Browser uses the same address-navigation route; the Browser
+pane owns launch failures, not a second sidebar readiness notice. Nonready identity
+renewal is supplied by the startup-recovery change. Leading action icons reuse
 the exact terminal split-right, pencil, folder and trash glyphs; New folder uses
 folder-plus. Delete keeps Files' standard neutral context-menu styling.
 
@@ -283,8 +291,10 @@ status column (or beside the switch when a plugin has no Requirements).
 
 ## Page titles and names
 
-New unnamed Browser tabs show the main page's title after loading; blank/loading
-pages show Browser, and an untitled loaded page falls back to its hostname. Title
+New unnamed Browser tabs show the main page's title; only genuinely empty pages
+show Browser. Bookmark/address/link/history/reload navigation retains the established
+title while loading, until a confirmed new title or committed untitled page's hostname
+replaces it. A superseded title read cannot overwrite the new navigation. Title
 changes update without selecting or renaming a tab. Existing ellipsis and drag
 preview geometry are unchanged; the pane header stays Browser with its globe.
 

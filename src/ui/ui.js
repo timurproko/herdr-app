@@ -118,6 +118,10 @@ export const PANEL_STRIP = Object.freeze({height:40, inset:4, labelInset:8});
 export function panelStrip(t, element) {
   return element.h(PANEL_STRIP.height).flex_none().pl(PANEL_STRIP.inset).pr(trailingInset()).gap(U.rowGap).items_center().border_b(1).border_color(t.border);
 }
+// Heading menus retain 28px targets on the 24px header tools' centre axis.
+export function panelOptionsSlot(element = div()) {
+  return element.size(U.control).flex_none().mr(trailingInset(U.control)-trailingInset());
+}
 // A header title that opens a menu: the right panel's (Files / Git switcher) and a
 // terminal pane's (its shell menu). `icon` is an asset path or a ready element (a
 // program icon); `shrink` lets a long label truncate inside a narrow header.

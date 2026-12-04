@@ -8,7 +8,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, menuFootprint, trailingInset, panelHeaderTools, PANEL_STRIP, panelStrip, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
+import { U, TRAILING, menuFootprint, trailingInset, panelHeaderTools, PANEL_STRIP, panelStrip, panelOptionsSlot, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
 import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
@@ -44,7 +44,6 @@ import { repositoryLabel, MANAGED_STAGES, stageLabels, countArgs, parseCounts, p
 const VIEWS = ['open', 'closed'];
 const VIEW_KEY = 'custom.git.view';
 const LOCAL_CONTEXT_TTL = 10000; // shell branch/footer only, never a GitHub poll
-const GIT_VIEWS_HEIGHT = PANEL_STRIP.height;
 const NOTICE_FOOTER_MAX = 120;
 // The panel's 1px border plus this padding matches Spaces' 8px outer gutter.
 const LIST_INSET = 7;
@@ -1029,7 +1028,7 @@ export default class Changes extends View {
         {id:'tasks',label:'Current scope',icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:'Show pull requests for'},
         {id:'all',label:'All scopes',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
       ]:[])];
-    return div().id('git-options-slot').size(U.control).flex_none().mr(trailingInset(U.control)-trailingInset())
+    return panelOptionsSlot(div().id('git-options-slot'))
       .child(panelKit.optionsPopover(t,{id:'git-options',triggerId:'git-disclosure',label:'Git options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,
         state:this,property:'gitOptions',key,currentKey:()=>this.optionsKey(),canOpen:()=>this.shown(),
         capture:()=>({collapsed:!collapsed}),rows,onChoose:choose,zoom:settingsOf(f).zoom}));

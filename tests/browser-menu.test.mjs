@@ -19,4 +19,6 @@ b.display.quality='max';tree=render();const selectedMax=find(tree,'browser-quali
 b.state='starting';tree=render();for(const q of ['low','medium','high','max'])assert.equal(find(tree,'browser-quality-'+q).attrs.opacity[0],.4,'Unavailable controls disable rather than append a hint');b.state='ready';tree=render();assert.equal(b.capture.effectiveScale,1.75,'Underlying capture/capability facts remain unchanged');
 assert.equal(find(tree,'browser-show-fps').kids.at(-1).attrs.size[0],14);assert.equal(find(tree,'browser-open-external').attrs.opacity[0],.4);
 find(tree,'browser-options-menu').attrs.on_key_down[0]({key:'escape'},cx);assert.equal(b.options,null);
+b.options=null;b.url='about:blank';b.state='blank';b.frame=null;b.starting=false;b.pageLoading=false;b.error=null;b.bookmarkError=null;tree=b.render(cx);assert.equal(find(tree,'browser-message'),undefined,'A genuinely empty unstarted pane shows no readiness message');assert.equal(find(tree,'browser-notice'),undefined);
+b.state='error';b.error='Genuine launch failure';tree=b.render(cx);assert.equal(words(tree).filter(w=>w==='Genuine launch failure').length,1,'Real launch failure has one Browser error surface');
 console.log('PASS Browser shared sections/rows, intrinsic bounded width reservation, Other actions and label-only Quality with reserved checks and unchanged availability');

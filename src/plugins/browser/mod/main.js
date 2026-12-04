@@ -9,7 +9,7 @@ import {BookmarkBridge,BOOKMARK_PAGES} from './plugins/browser/bookmark-bridge.j
 import {bookmarkStore} from './plugins/browser/bookmark-store.js';
 import {bookmarkUrl} from './plugins/browser/bookmark-model.js';
 import { WebSocket } from 'websocket';
-import { iconButton, button, menuFootprint, U } from './ui.js';
+import { iconButton, button, menuFootprint } from './ui.js';
 import { divider, dividerHeight } from './modal-layout.js';
 import { panelMessage, optionsPopover, optionsMenu } from './panel-kit.js';
 import { zoomRow } from './zoom-row.js';

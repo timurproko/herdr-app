@@ -70,8 +70,13 @@ keyboard routing, 130% native UI, other physical DPI, macOS/Linux or Chrome runt
 `node --experimental-vm-modules`. They cover atomic private storage/conflicts,
 non-destructive folder deletion, title/URL filtering, actual shared panel/menu/form
 rendering, stale scope/generation guards, native new-tab/split capability arguments,
-Other Add/Remove. `browser-menu.test.mjs` covers label-only Quality and unchanged
-readiness/cap facts. Independent mod contexts have isolated
+Primary Add/Remove with outline/filled stars. `browser-menu.test.mjs` covers the
+first icon row, exact Spaces divider, keyboard order, label-only Quality and unchanged
+readiness/cap facts. `browser-bookmarks-panel.test.mjs` also checks shared search/Git
+strip anchors at 100%/130%, moved options, header tools and context glyph identities.
+`browser-title-navigation.test.mjs` covers bookmark/address/link/history/reload title
+sequences and stale title-read races. `browser-requirements.test.mjs` covers both local
+requirement rows, the shared Node contract and refusal to infer launch readiness. Independent mod contexts have isolated
 session stores: only passive identity/revision metadata is shared, and current-pane
 navigation carries a one-shot bookmark ID through native mod commands before the
 Browser privately resolves its URL. Popup-local layouts and reordered serialized

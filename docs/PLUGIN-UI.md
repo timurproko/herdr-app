@@ -135,6 +135,13 @@ These are generic declaration capabilities, not plugin-specific render branches.
 
 ## Requirements
 
+An optional `requirementsNote` string adds one muted location/scope note above the
+list, using the existing machine-row divider; it adds no check or control. Browser
+uses it for its GUI-local route rather than repeating that location in every row.
+The shared `plugins/node-requirement.js` factory owns Node.js20+ identity/minimum
+and missing-install wording; callers supply their route and may preserve an existing
+version formatter or connection gate, as Crew does.
+
 `prerequisites: [{ id, label, about, check(cx), fix? }]`. `check` returns
 `{ status: 'ready' | 'missing' | 'recommended' | 'error', statusLabel?, detail?, configuredValue?, fix?, selection? }`.
 A requirement's `statusLabel` overrides its row wording, not its status colour or summary

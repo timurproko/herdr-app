@@ -8,7 +8,7 @@ import {activePanelContext,contextualPanel,panelSnapshot,panelTab,changePanel,pr
 import {bookmarkStore} from './plugins/browser/bookmark-store.js';
 import {BookmarkBridge,BOOKMARK_PAGES} from './plugins/browser/bookmark-bridge.js';
 import {bookmarkSections,bookmarkTitle,bookmarkUrl} from './plugins/browser/bookmark-model.js';
-import {U,PANEL_STRIP,panelStrip,trailingInset,panelTitle,panelHeaderTools,reveal,sidebarSectionHeader,sidebarNumericSlot,emptyState,button,refreshButton,dialogSurface,dialogHeader,dialogBody,menuFootprint,menuRow} from './ui.js';
+import {U,PANEL_STRIP,panelStrip,panelOptionsSlot,panelTitle,panelHeaderTools,reveal,sidebarSectionHeader,sidebarNumericSlot,emptyState,button,refreshButton,dialogSurface,dialogHeader,dialogBody,menuFootprint,menuRow} from './ui.js';
 import {headerTool,optionsPopover,optionsMenu,contextMenu,panelMessage} from './panel-kit.js';
 const MOD='custom-browser-bookmarks',GLOBE='mods/custom-browser/browser.svg',STAR='mods/custom-workspace-chrome/star.svg';
 const scopeKey=value=>JSON.stringify([value?.generation??null,value?.tab?['id','space','pin','pane','context','session'].map(key=>value.tab[key]??null):null]);
@@ -167,7 +167,7 @@ export default class Bookmarks extends View {
           close:reveal(headerTool(t,{id:'bookmarks-close',icon:'mods/custom-pane/close.svg',label:'Close Bookmarks panel',enabled:this.headerHovered,onClick:()=>changePanel({open:false},scope.tab)}),this.headerHovered)})))
       .child(panelStrip(t,h_flex().id('bookmarks-search-strip'))
         .child(Input.new(this.search).id('bookmarks-search').flex_1().min_w(0).ml(PANEL_STRIP.labelInset).h(U.field).accessibility_label('Search bookmarks'))
-        .child(optionsPopover(t,{id:'bookmarks-options',triggerId:'bookmarks-more',label:'Bookmark options',focus:this.focus,triggerFocus:this.triggerFocus,state:this,key:JSON.stringify(scope),currentKey:()=>JSON.stringify(this.scope()),canOpen:()=>this.live(),rows:[{id:'new-folder',label:'New folder',icon:NEW_FOLDER}],onChoose:(_item,cx)=>this.showForm('new-folder',{},cx),zoom:settings().zoom,renderContent:config=>optionsMenu(t,config).key_context('CustomBookmarksOptions').on_action('custom-browser-bookmarks.options.choose',(_event,cx)=>config.onKeyDown({key:'enter'},cx))})))
+        .child(panelOptionsSlot(div().id('bookmarks-options-slot')).child(optionsPopover(t,{id:'bookmarks-options',triggerId:'bookmarks-more',label:'Bookmark options',focus:this.focus,triggerFocus:this.triggerFocus,state:this,key:JSON.stringify(scope),currentKey:()=>JSON.stringify(this.scope()),canOpen:()=>this.live(),rows:[{id:'new-folder',label:'New folder',icon:NEW_FOLDER}],onChoose:(_item,cx)=>this.showForm('new-folder',{},cx),zoom:settings().zoom,renderContent:config=>optionsMenu(t,config).key_context('CustomBookmarksOptions').on_action('custom-browser-bookmarks.options.choose',(_event,cx)=>config.onKeyDown({key:'enter'},cx))}))))
       .when(!collection,el=>el.child(panelMessage(t,'bookmarks-loading',{loading:this.loading,text:this.error})))
       .when(empty,el=>el.child(emptyState(t,{id:'bookmarks-empty',title:query.trim()?'No matching bookmarks':'No bookmarks',icon:STAR})))
       .child(v_flex().id('bookmarks-list').flex_1().min_h(0).overflow_y_scrollbar().px(7).py(4).children(sections.flatMap(section=>this.section(t,section))))

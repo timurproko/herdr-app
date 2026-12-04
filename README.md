@@ -536,7 +536,7 @@ Nonempty sections retain their existing folds and connected-child order.
 Cold Loading starts its leading dot at the first header's text anchor and retains the header's baseline and 28px row. Its 7px dot, 4px gap, working colour and pulse match Plugins Checking; the label intentionally follows the dot. Files uses the same component with its filename-prefix slots, text size and real 21px filename line box, eliminating the old Loading/filename vertical mismatch.
 
 The main Git header contains only **Git**, its title chevron, existing refresh/status
-feedback and **Refresh · Pin · Close**. Repository identity lives in the list's
+feedback and **Pin · Refresh · Close**. Repository identity lives in the list's
 canonical **owner/repository · count · chevron** section header, not beside the
 tools. Displayed names retain GitHub's real casing (for example,
 **timurproko/MyConfigs** and **timurproko/MyWorkflows**) in Open and Closed,

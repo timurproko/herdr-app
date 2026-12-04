@@ -135,3 +135,18 @@ Unnamed, unambiguous Browser tabs SHALL display the loaded main document's title
 - **WHEN** bookmark, address, link, Back/Forward or reload navigation starts on a titled page
 - **THEN** the old title remains through loading, the confirmed new title or committed untitled-page hostname replaces it, and Browser never flashes between loaded pages
 - **AND** a superseded title read cannot overwrite the current navigation
+
+## ADDED Requirements
+
+### Requirement: Separate local Browser Requirements
+Browser Requirements SHALL show one local-computer note and separate Node.js and Edge or Chrome status rows with standard name/description styling. Node SHALL reuse Crew's shared Node.js20+ requirement contract on the GUI-local route. Edge or Chrome SHALL require a found executable and positive launch evidence from the shared disposable-profile probe. Absent or unknown launch evidence SHALL remain Not checked. All ready SHALL require both rows ready.
+
+#### Scenario: Explicitly local independent checks
+- **WHEN** Requirements is checked while any local or remote Settings machine is selected
+- **THEN** both checks target this computer, Node.js uses the shared minimum-version logic and Edge or Chrome consumes the shared probe without a second launch
+- **AND** one short location note precedes the two name/description rows
+
+#### Scenario: Executable present but launch unavailable or unknown
+- **WHEN** a browser executable exists but verified launch evidence is unavailable or absent
+- **THEN** its row says Unavailable or Not checked and the summary never says All ready
+- **AND** the existing profile-retention result remains available independently of launch readiness
