@@ -9,7 +9,7 @@ Read-only findings:
 - `main.js:renderPullRow` calls `agentButton` only when `stageDescriptor` returns no stage. `agentButton` renders `icons/agent.svg` for eligible Open/Draft PRs with a related live terminal; coordinator and ordinary rows have separate guarded target resolution. It is an agent-jump indicator, not a label-loading placeholder.
 - `stageDescriptor` already returns null without `pr.stage`; owner/round metadata cannot currently synthesize Build there. `pulls.js:pullRow` computes stage from normalized assigned labels for list and targeted reads, and both query shapes request labels.
 - Both list and pinned cards call the same `pullRow` renderer. The list inventory, targeted `relatedPull`, coordinator entries, cached repository publications and retained motion snapshots are separate fact holders. `pullSelection` and `projectRepositoryEntry` prefer a matching targeted record; `RepositoryController.reconcilePulls` updates list and related rows only within that owner. This provides a concrete stale/different-publication path, not evidence that the pinned renderer intentionally infers Build.
-- The precise ordering behind the supplied PR 128 screenshots has not been reproduced. Implementation must establish it with a failing transport/publication regression before claiming a root cause. Do not mask the disagreement by hiding all stages.
+- The implementation regression reproduces the stale-publication defect: an older retained coordinator/list row keeps no labels after a newer targeted worker read accepts Build. It fails before the repair despite both rows using the same renderer. The original screenshots' exact timing is not claimed as reproduced; the confirmed cache boundary and regression are documented in `docs/TESTING.md`.
 
 ## Goals / Non-Goals
 
@@ -33,7 +33,7 @@ The menu action uses the same navigation-first pin-motion controller when valid 
 
 Use the existing normalized assigned labels and managed-role precedence in `pulls.js` for every placement. Reproduce stale list versus targeted/coordinator facts with controlled reads and identify which publication fails to adopt the newest accepted label-bearing result. Repair that acceptance/reconciliation boundary, keeping machine, repository, PR number, plugin generation and stale-read guards. Do not overwrite fresh assignments with an older retained row or promote narrow state/check reads into authoritative label absence.
 
-The visible list and pin must consume the same accepted label snapshot for one qualified PR; adding/removing/changing a managed label must change both on the next eligible publication. Existing frozen motion geometry can remain inert until settlement, but settlement uses the latest accepted PR facts. Inconclusive reads preserve last-good facts rather than fabricating label absence.
+Label-bearing reads carry an enable-generation/read revision; a bounded frame snapshot of existing accepted facts projects labels/stage into older qualified rows. Narrow state/check publications preserve label authority independently of their own newer ordering. The visible list and pin consume the same accepted label snapshot for one qualified PR; adding/removing/changing a managed label changes both on the next eligible publication. Existing frozen motion geometry can remain inert until settlement, but settlement uses the latest accepted PR facts. Inconclusive reads preserve last-good facts rather than fabricating label absence.
 
 ### Validate the complete affected surface
 

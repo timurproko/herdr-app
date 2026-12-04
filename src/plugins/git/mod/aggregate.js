@@ -4,7 +4,7 @@ import { exec, run, spaces } from './host.js';
 import { pluginPullContext, pluginEvent, sidebarPanelEnabled } from './plugins.js';
 import { location } from './location.js';
 import { Publication, PresentationMemory } from './presentations.js';
-import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, actionableRead, READ_RECHECK_INTERVAL, readOutage, PullFactsOrder, gitReads } from './pulls.js';
+import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, actionableRead, READ_RECHECK_INTERVAL, readOutage, PullFactsOrder, gitReads, pullLabelSnapshot, projectPullLabels } from './pulls.js';
 export function taskPullLink(url) {
   const match=/^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)\/?$/.exec(url??'');
   const number=Number(match?.[2]);
@@ -49,7 +49,7 @@ function rememberMissing(entry) {
 export class AggregatePulls {
   // Cold scopes admit bounded first reads before saved folds. Failures keep
   // bootstrap admission for their normal retry; successful facts end it once.
-  constructor({shown,onUpdate,view=()=>undefined,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.view=view;this.bootstrap=true;this.bootstrapRepositories=new Set();this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap && (this.published===null || this.bootstrapRepositories.has(repo))?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.stagePresentations=new Map();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
+  constructor({shown,onUpdate,view=()=>undefined,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0,labelEpoch=()=>0}) {this.view=view;this.labelEpoch=labelEpoch;this.bootstrap=true;this.bootstrapRepositories=new Set();this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap && (this.published===null || this.bootstrapRepositories.has(repo))?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.stagePresentations=new Map();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
   currentContext({presentation = false,space} = {}) {
     const source=location(), held=source.git;
     if(space===undefined)space=source.space;
@@ -384,7 +384,7 @@ export class AggregatePulls {
         try {
           await Promise.resolve();if(!current())return;
           view.notify(); // Show pending-work feedback for timer-driven retries too.
-          const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
+          const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,labelEpoch:this.labelEpoch(),timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
           // One fresh verification admits this synchronous commit, not one
           // complete native/Crew rebind per alias. No success below yields;
           // any error path that awaits must acquire fresh membership again.
@@ -467,7 +467,8 @@ export class AggregatePulls {
     const context=this.currentContext();
     if(!this.shown() || !context || !target?.terminal || target.historical || context.scope!==scope)return;
     if(target.role) {
-      if(this.entries.get(pr.key)?.pr?.stage!==pr.stage)return;
+      const latest=projectPullLabels(this.entries.get(pr.key)?.pr,pr.repo,pullLabelSnapshot(exec,this.labelEpoch()),{on:context.machine});
+      if(latest?.stage!==pr.stage)return;
       const current=this.stageTarget(pr,target.role,agentLinks);
       if(current?.terminal===target.terminal && current.task===target.task && current.agent.key===target.agent.key && current.agent.availability==='live') {beforeFocus(current);run('agent.focus',{terminal:target.terminal});}
       return;

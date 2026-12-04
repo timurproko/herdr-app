@@ -17,6 +17,24 @@ including held sources, coordinator handoff and cross-worktree geometry. Their
 `support/git-agent-action.mjs` adapter invokes the real captured callback; it does
 not add a rendered fallback control. Ghost/probe rows remain noninteractive.
 
+`node --experimental-vm-modules tests/git-stage-publication.test.mjs` reproduces
+the list/pin discrepancy with real list and targeted transports: the retained
+coordinator/list row kept its old label snapshot while a targeted worker read
+accepted Build. Both cards already used the same renderer; ownership was not
+inventing Build. The regression failed before the repair with an absent list chip
+versus the targeted pin's Build. This establishes the cache/publication defect,
+not the precise timing of the person's original screenshots.
+
+Label-bearing reads now stamp a qualified enable-generation/read revision. One
+bounded native-frame snapshot projects accepted labels/stage onto older row facts,
+without replacing their geometry, tasks or checks, starting requests, or granting
+agent authority. Narrow safety writes preserve newer labels and cannot veto a
+pending label-bearing read solely by finishing later. The fixture covers the real
+list and pinned layout, coordinator and held sources, colours, authoritative
+absence, stale chip refusal, immutable frames, old replies, failed reads, unrelated
+repositories/machines and enable-generation retirement. Existing per-PR ordering,
+label-only and shared panel tests remain in the full affected CI-plan set.
+
 Before publication, enumerate both `node scripts/test-ci.mjs --list --windows`
 and `--linux`, build fresh packages and run the complete affected Git/shared-panel
 plan subset (including packaged consumers), not only changed tests. Live screen

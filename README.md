@@ -949,6 +949,12 @@ shows the real managed chip once GitHub assigns its label. Missing/invalid colou
 on a real managed label still shows that chip in neutral theme text. No linked PR
 means no row. Build rounds decorate an assigned Build chip only; first-round work
 shows Build, current round 2 shows Build 2, and planning/approval never advance it.
+List and pinned cards project the same latest accepted assigned-label facts for
+that machine/repository/PR, including coordinator-to-worker transitions. Newer
+label-bearing reads replace stale cached stage assignments and colours; removing
+the last managed label clears both placements without a fallback icon. Narrow
+state/check reads cannot restore old labels or invent absence. Existing request,
+source-generation and stale-reply guards remain, with no extra label polling.
 
 Open/Draft PRs with a verified related live agent offer a text-only **Open related
 agent** action in the existing PR context menu, whether or not a managed stage

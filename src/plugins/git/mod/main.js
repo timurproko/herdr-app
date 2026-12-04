@@ -39,7 +39,7 @@ import { changePanel } from './panel-state.js';
 import { sidebarPanelEnabled } from './plugins.js';
 import * as pluginRuntime from './plugins.js';
 import { sidebarTitle } from './sidebar-title.js';
-import { repositoryLabel, MANAGED_STAGES, stageLabels, countArgs, parseCounts, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
+import { repositoryLabel, MANAGED_STAGES, stageLabels, countArgs, parseCounts, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, pullLabelSnapshot, projectPullLabels, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
 
 const VIEWS = ['open', 'closed'];
 const VIEW_KEY = 'custom.git.view';
@@ -233,6 +233,7 @@ export default class Changes extends View {
     const frame={...(this.agentLinks?.presentationSnapshot?.()??{})};
     frame.settings=settings();frame.epoch=this.readEpoch();frame.providerEpoch=this.readEpoch(false);frame.noticeScope=this.notices?.configuration?.().scope;
     frame.providerRevisions=pluginRuntime.pluginPullRevisions?.()??null;
+    frame.labelFacts=pullLabelSnapshot(exec,frame.providerEpoch);
     const hint=placeModel.entryLocation?.(frame)??location(frame);
     const parents=new Set([hint.space,this.repositoryOwner().published?.source?.parent,this.aggregate?.context?.parent]);
     for(const saved of this.aggregate?.presentations?.values?.()??[]){parents.add(saved.parent);parents.add(saved.snapshot?.source?.parent);}
@@ -454,7 +455,7 @@ export default class Changes extends View {
       previous.stop();this.aggregate=null;this.gitOptions=null;
     }
     const Controller=mode==='all'?CoordinatorPages:AggregatePulls;
-    this.aggregate ??= new Controller({shown:()=>this.shown(),view:()=>this.view,seed,readToken:(repo,sync)=>this.groupReadToken(repo,sync),presentationEpoch:()=>mode==='all'?`${host.shared('custom.git.presentation-generation')??0}:all`:host.shared('custom.git.presentation-generation')??0,
+    this.aggregate ??= new Controller({shown:()=>this.shown(),view:()=>this.view,seed,labelEpoch:()=>this.readEpoch(false),readToken:(repo,sync)=>this.groupReadToken(repo,sync),presentationEpoch:()=>mode==='all'?`${host.shared('custom.git.presentation-generation')??0}:all`:host.shared('custom.git.presentation-generation')??0,
       presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
         || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
     if(!this.aggregate.sync(cx,snapshot)) return false;
@@ -543,7 +544,7 @@ export default class Changes extends View {
       try {
         await Promise.resolve();if(!current())return;
         cx.notify();
-        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh)})).get(number);
+        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh)})).get(number);
         if (!current())return;
         if(result.error)throw Object.assign(new Error(result.error.stderr??result.error.message),result.error);
         this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;this.relatedReadDeferral=null;
@@ -664,7 +665,7 @@ export default class Changes extends View {
     try {
       if(!current())return;
       if(pin!=null) {
-        const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,timeout:30000,current,skipList:true,fresh:repo.fresh})).get(pin);
+        const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,skipList:true,fresh:repo.fresh})).get(pin);
         if(!current())return;
         if(value.error)throw Object.assign(new Error(),value.error);
         this.relatedPull=this.publishPull(value.row,read,repo.name).value;
@@ -717,7 +718,7 @@ export default class Changes extends View {
         if(!updates.has(pr?.number))return pr;
         const published=order.publish(read,`${repo.name.toLowerCase()}#${pr.number}`,previous=>refreshPullFacts(previous??pr,updates.get(pr.number)));
         accepted=accepted && published.accepted;
-        if(published.accepted)rememberPull(exec,repo.name,published.value,{on});
+        if(published.accepted)rememberPull(exec,repo.name,published.value,{on,labelEpoch:this.readEpoch(false)});
         return published.value??pr;
       };
       if(aggregate) {
@@ -810,7 +811,7 @@ export default class Changes extends View {
           const depth=Math.max(1,this.pullDepth[state]??0,Math.ceil(this.pulls[state].length/PR_PAGE_SIZE));
           let after=null,page,rows=[];
           for(let i=0;i<depth;i++) {
-            page=await readPullPage(exec,state,repo.name,after,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
+            page=await readPullPage(exec,state,repo.name,after,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
             rows.push(...page.rows);
             if(!page.hasMore || page.cursor===after)break;
             after=page.cursor;
@@ -819,13 +820,13 @@ export default class Changes extends View {
           updates[state]={rows,page};
         }
         const missing=previousRows.filter(pr=>['open','draft'].includes(pr.state) && updates.open && !updates.open.rows.some(row=>row.number===pr.number));
-        const transitions=missing.length?await readTargetPulls(exec,missing.map(pr=>pr.number),repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)}):new Map();
+        const transitions=missing.length?await readTargetPulls(exec,missing.map(pr=>pr.number),repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)}):new Map();
         for(const value of transitions.values())if(value.error)throw Object.assign(new Error(),value.error);
         const number=this.agentPull ?? location().pullNumber;
         let related=number?transitions.get(number)?.row:null;
         related??=number ? Object.values(updates).flatMap(u=>u.rows).find(pr=>pr.number===number) : null;
         if(number && !related) {
-          const value=(await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)})).get(number);
+          const value=(await readTargetPulls(exec,[number],repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)})).get(number);
           if(value.error)throw Object.assign(new Error(),value.error);
           related=value.row;
         }
@@ -1125,7 +1126,8 @@ export default class Changes extends View {
       if(current?.key!==agent.key || current.availability!=='live')return;
       const latest=[...(this.pulls?.open??[]),...(this.pulls?.closed??[]),this.relatedPull].find(row=>row?.number===pr.number);
       if(!pr.stage && (!latest || !['open','draft'].includes(latest.state)))return;
-      if(latest && (latest.stage!==pr.stage || descriptor.verdict && latest.review!==descriptor.verdict))return;
+      const accepted=projectPullLabels(latest,repo,pullLabelSnapshot(exec,this.readEpoch(false)),{on:this.on});
+      if(accepted && (accepted.stage!==pr.stage || descriptor.verdict && accepted.review!==descriptor.verdict))return;
       this.beginAgentMotion(pr,press,current,cx,STAGE_CONTROL_OFFSET);
       run('agent.focus',{terminal:current.address});
     };
@@ -1374,6 +1376,8 @@ export default class Changes extends View {
   }
 
   renderPullRow(t, pr, ghost = false,rowContext) {
+    const frame=rowContext?.frame??this.agentPresentation;
+    pr=projectPullLabels(pr,pr.repo??rowContext?.repository?.repo?.name??this.repo?.name,frame?.labelFacts,{on:rowContext?.repository?(rowContext.repository.on??null):(pr.key?this.aggregate?.context?.machine:this.on)});
     const prefix = ghost ? 'swap-' : '', rowId = pr.key ?? pr.number;
     const stage=this.stageDescriptor(pr,rowContext);
     // Cache presentation by immutable fact identity; never retain native rows:
