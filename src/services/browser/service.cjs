@@ -455,7 +455,14 @@ async function launchWithRecovery(exe,profile,keep,{launchBoot=boot,onChild=asyn
   for(let attempt=0;attempt<3;attempt++){
     const timeout=Math.min(5000,deadline-Date.now()-4000);if(timeout<=0)throw last??exception('START_TIMEOUT','ready');
     try{return await launchBoot(exe,browserArgs(profile,displayScale(),keep&&!normal),{onChild,restore:restoreSession,timeout});}
-    catch(error){last=error;if(normal||!['PIPE_TIMEOUT','BROWSER_EXIT','RESTORE_FAILED','WORKER_LAUNCH'].includes(error.browserFailure?.code)||attempt===2)throw error;normal=keep&&error.browserFailure.code!=='WORKER_LAUNCH';await pause([250,750][attempt]);}
+    catch(error){
+      last=error;
+      // boot() reports the failed phase only after confirming child shutdown;
+      // unsafe cleanup instead reports ownership/PROFILE_BUSY and cannot retry.
+      const restoreFailed=keep&&error.browserFailure?.step==='restore';
+      if(normal||!restoreFailed&&!['PIPE_TIMEOUT','BROWSER_EXIT','RESTORE_FAILED','WORKER_LAUNCH'].includes(error.browserFailure?.code)||attempt===2)throw error;
+      normal=keep&&(restoreFailed||error.browserFailure.code!=='WORKER_LAUNCH');await pause([250,750][attempt]);
+    }
   }
 }
 async function workerLaunch(home, owner, exe,stage=()=>{},deadline=Date.now()+30000) {
@@ -483,7 +490,7 @@ async function stopService(info){
   if(!info||!Number.isInteger(info.port)||info.port<1||info.port>65535||!/^[a-f0-9]{64}$/.test(info.capability))throw exception('UPDATE_REQUIRED','ownership');
   const ws=new WebSocket(`ws://127.0.0.1:${info.port}`);let timer;
   try{await Promise.race([new Promise((resolve,reject)=>{
-    ws.once('error',reject);ws.once('close',()=>reject(exception('UPDATE_REQUIRED','connect')));
+    ws.once('error',error=>reject(exception('UPDATE_REQUIRED','connect',{osCode:error.code})));ws.once('close',()=>reject(exception('UPDATE_REQUIRED','connect')));
     ws.once('open',()=>ws.send(JSON.stringify({auth:info.capability})));
     let authenticated=false;ws.on('message',bytes=>{try{const reply=JSON.parse(bytes);if(!authenticated){if(!reply.authenticated)throw exception('AUTH_FAILED','authenticate');authenticated=true;ws.send(JSON.stringify({id:1,op:'sync',args:{enabled:false,panes:[]}}));}else if(reply.id===1){if(reply.error)throw exception('UPDATE_REQUIRED','ownership');resolve();}}catch(error){reject(error);}});
   }),new Promise((_,reject)=>{timer=setTimeout(()=>reject(exception('UPDATE_REQUIRED','connect')),3000);})]);}

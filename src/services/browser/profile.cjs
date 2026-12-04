@@ -13,12 +13,25 @@ async function withControl(home,action,run,{inspectProcess=ownership.inspect,pau
  const dir=await directory(home,'data/browser'),file=path.join(dir,'control.json'),token=randomBytes(16).toString('hex');
  const {exception}=await import('./failure.mjs');let handle;
  const deadline=Date.now()+waitMs;
+ // A process query can take seconds on Windows. Do it before exclusive creation
+ // so peers never observe an empty record while this read-only work is pending.
+ const identity=ownership.receipt(await inspectProcess(process.pid));let initializingUntil;
  for(;;){
   try{handle=await fs.open(file,'wx',0o600);break;}
   catch(error){
    if(error.code!=='EEXIST'||action!=='start')throw error;
-   const old=await record(file);
-   if(!old){continue;}
+   let old;
+   try{old=await record(file);}
+   catch(error){
+    if(!(error instanceof SyntaxError))throw error;
+    // Exclusive create and write are separate filesystem operations. Join a
+    // bounded initialization window, but never delete an incomplete/unknown file.
+    initializingUntil??=Math.min(deadline,Date.now()+1000);
+    if(Date.now()>=initializingUntil)throw exception('OWNER_UNCERTAIN','control');
+    await pause(25);continue;
+   }
+   initializingUntil=undefined;
+   if(!old){if(Date.now()>=deadline)throw exception('CONTROL_BUSY','control');continue;}
    if(old.action!=='start')throw exception('PRIVACY_BUSY','control');
    if(!Number.isSafeInteger(old.pid)||old.pid<1||typeof old.token!=='string'||!/^[a-f0-9]{32}$/.test(old.token)||old.identity&&!ownership.validReceipt(old.identity,old.pid))throw exception('OWNER_UNCERTAIN','control');
    const current=await inspectProcess(old.pid);
@@ -30,7 +43,7 @@ async function withControl(home,action,run,{inspectProcess=ownership.inspect,pau
    await pause(100);
   }
  }
- try{const identity=ownership.receipt(await inspectProcess(process.pid));await handle.writeFile(JSON.stringify({pid:process.pid,token,action,...(identity?{identity}:{})}));await handle.close();return await run();}
+ try{await handle.writeFile(JSON.stringify({pid:process.pid,token,action,...(identity?{identity}:{})}));await handle.close();return await run();}
  finally{await handle.close().catch(()=>{});if((await record(file))?.token===token)await fs.rm(file);}
 }
 async function maintenance(home){const value=await record(path.join(await directory(home,'data/browser'),'control.json'));return value!==null&&value.action!=='start';}

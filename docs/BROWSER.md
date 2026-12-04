@@ -258,6 +258,9 @@ Startup uses a 40-second service budget inside the view's 50-second deadline.
 Owned browser launch has at most three attempts with 250/750 ms backoff and a
 30-second worker budget. Restore/pipe startup failures fall back to a normal start
 only after the preceding child is proven stopped, using the **same profile**.
+A debugging-command refusal during restoration (including a restored target
+vanishing before it can be closed) also takes that one normal-start fallback.
+A refusal outside restoration, or unconfirmed child shutdown, does not.
 Persistent cookies/site data and bookmarks remain; session-only cookies may be
 lost during this exceptional normal-start fallback. Routine clean session restore
 still retains them. No profile reset, cookie injection or personal-browser access
@@ -666,7 +669,11 @@ The GUI-local Node worker launches a separate headless browser with a private CD
 Profile and service ownership records live in `<appHome>/data/browser/`. Frame JPEGs live in `<appHome>/data/browser/frames/<random-session>/`, not the source checkout, Browser mod or any watched asset folder. Legacy `mods/custom-browser-frames` cleanup is limited to unchanged manifest-proven files of dead owners. At most 40 recent files, three protected image layers and one in-progress write per tab are retained, with an 8 MiB base64 payload limit. An additional small ownership manifest records frame hashes for conservative crash recovery: only unchanged recorded files of a dead worker are removed at a later start. Unknown/modified files, interrupted unrecorded writes, reused-live-PID records and symlinked directories are preserved or refused, never recursively deleted. Cookies/history persist in the private profile; frames are transient.
 
 Startup now records executable and process-creation identities for its own worker
-and browser. It may retire a dead startup control, adopt the legacy private profile
+and browser. It collects process identity before creating its exclusive control
+record; concurrent startups re-read a still-initializing record for up to one
+second within the existing overall wait budget, rather than failing on empty or
+partial JSON. A persistently malformed or unknown record is preserved, not deleted.
+It may retire a dead startup control, adopt the legacy private profile
 in place, remove recognized provably stale singleton locks, or terminate a proven
 orphan only after rechecking that exact process identity, dedicated profile and
 headless/debugging-pipe flags. Unknown/inaccessible owners, personal profiles,
