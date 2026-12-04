@@ -17,6 +17,6 @@
 
 ## 3. Honest displayed-frame FPS accounting
 
-- [ ] 3.1 Separate publication diagnostics from presentation accounting; use supported frame-correlated presented events when available, otherwise expose an explicit unavailable value, with targeted tests for duplicate/stale/hidden frames, fallback re-paints, idle decay, generation replacement and missing capability.
-- [ ] 3.2 Bind the FPS semantic value and accessible description without relocating or redesigning the concurrent task's optional readout; verify hidden FPS adds no timer, enabled numeric values cannot count UI receipts, and publication-only activity cannot inflate displayed FPS.
-- [ ] 3.3 Complete focused FPS/view regressions and disposable native visible-rate comparison, document exact gaps and any required host API, and preserve shutdown receipts for every started App/Core/browser/server before reporting.
+- [x] 3.1 Separate publication diagnostics from presentation accounting; use supported frame-correlated presented events when available, otherwise expose an explicit unavailable value, with targeted tests for duplicate/stale/hidden frames, fallback re-paints, idle decay, generation replacement and missing capability.
+- [x] 3.2 Bind the FPS semantic value and accessible description without relocating or redesigning the concurrent task's optional readout; verify hidden FPS adds no timer, enabled numeric values cannot count UI receipts, and publication-only activity cannot inflate displayed FPS.
+- [x] 3.3 Complete focused FPS/view regressions and disposable native visible-rate comparison, document exact gaps and any required host API, and preserve shutdown receipts for every started App/Core/browser/server before reporting.

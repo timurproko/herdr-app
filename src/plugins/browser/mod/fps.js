@@ -9,6 +9,10 @@ export class FrameRate {
     this.prune(now);return true;
   }
   prune(now) {this.times=this.times.filter(t=>t>now-2000).slice(-256);}
+  // Private publication diagnostics. Receipt, decoded geometry and layout
+  // admission cannot prove compositor presentation or visible-frame identity.
+  displayText() { return '— fps'; }
+  displayLabel() { return 'Displayed frames per second unavailable: host provides no presentation feedback.'; }
   value(now = Date.now()) {
     now=Math.max(this.now,now);this.now=now;this.prune(now);
     const elapsed=this.start===null?0:Math.min(2000,now-this.start);
