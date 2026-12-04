@@ -15,14 +15,14 @@ import { zoomRow } from './zoom-row.js';
 import { DisplayPreferences, QUALITY, ZOOMS } from './display.js';
 import { toUrl, externalUrl, keyToCdp, fit, toPage } from './input.js';
 import { FrameRate } from './fps.js';
+import { FrameHandoff } from './frame-handoff.js';
 import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
 import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
 import {BrowserFps,BROWSER_FPS} from './browser-fps-model.js';
 const BAR = 34;
 const BROWSER_PROTOCOL = 3;
 const WORKER_UPDATE = 'Browser companion update required. Close all Browser tabs in this app, wait up to 45 seconds, then reopen. Your private profile is retained.';
-// Retained child entities keep unchanged image descriptions/resources alive when
-// the toolbar, a Popover or another frame invalidates the parent Browser view.
+// Keep the original retained entities only for non-negotiated/unsupported peers.
 class FrameLayer extends View {
   init(p){this.path=p?.path;}
   update(p){this.path=p?.path;}
@@ -34,12 +34,11 @@ export default class Browser extends View {
     this.bookmarkBridge=new BookmarkBridge({read:()=>shared(BOOKMARK_PAGES),write:value=>setShared(BOOKMARK_PAGES,value)});
     this.bookmarks=bookmarkStore(()=>this.current());
     this.titleStore=new BrowserTitles(()=>shared(BROWSER_TITLES),value=>setShared(BROWSER_TITLES,value));
-    this.fps=new FrameRate();this.received=0;
+    this.fps=new FrameRate();this.received=0;this.handoff=new FrameHandoff();this.handoffToken=Math.random().toString(36);this.frameCandidates=new Map();
     this.fpsStore=new BrowserFps(()=>shared(BROWSER_FPS),value=>setShared(BROWSER_FPS,value));
     this.preferences=new DisplayPreferences(globalThis.localStorage,{read:()=>shared('custom.browser.display'),write:value=>setShared('custom.browser.display',value)});this.display=this.preferences.get('');
     this.menuFocus=cx.focus_handle();this.menuTriggerFocus=cx.focus_handle();
     cx.bind_keys?.([{keystroke:'enter',action:'custom-browser.options.choose',context:'CustomBrowserDisplay'}]);
-    this.frameViews=cx.new?Array.from({length:3},()=>cx.new(FrameLayer,{path:null})):null;this.layerPaths=[];
     this.cx=cx; this.gen=0; this.seq=0; this.pending=new Map(); this.queue=Promise.resolve();this.queued=0;
     this.url=props()?.url || 'about:blank';this.state='starting';this.nav={};this.mac=win()?.platform==='macos';
     this.handle=cx.focus_handle();this.address=InputState.new({placeholder:'Type a URL or localhost port'});
@@ -60,9 +59,9 @@ export default class Browser extends View {
   start(cx) {
     if(!pluginIsEnabled('browser')||this.starting)return;
     this.pluginGeneration=shared('custom.browser.generation');
-    this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;this.bookmarkError=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
+    this.closed=false;this.disabled=false;this.preloadDisabled=false;this.starting=true;this.state='starting';this.error=null;this.bookmarkError=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
     this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
-    const gen=++this.gen;this.titleToken=`${gen}-${Date.now()}-${Math.random()}`;this.documentTitle='';this.fps.reset();cx.notify();
+    const gen=++this.gen;this.titleToken=`${gen}-${Date.now()}-${Math.random()}`;this.documentTitle='';this.fps.reset(Date.now(),this.frame?.path);cx.notify();
     const initialPane=props()?.pane?panes().find(p=>p.pane===props().pane&&p.mod==='custom-browser'):panes().find(p=>p.mod==='custom-browser'&&p.focused);
     if(initialPane?.tab){this.pane=initialPane.pane;this.bookmarkBridge.publish({pane:this.pane,tab:initialPane.tab,instance:this.titleToken,generation:this.pluginGeneration,ready:false});}
     const deadline={gen};this.startDeadline=deadline;
@@ -150,6 +149,7 @@ export default class Browser extends View {
   }
   loadState(message,cx=this.cx) {
     if(!Number.isSafeInteger(message.epoch)||message.epoch<(this.loadEpoch??0))return;
+    if(message.loading&&message.epoch>(this.loadEpoch??0)){this.clearFrameCandidate();this.handoff.cancel();if(this.consumerFrames)this.layers=this.handoff.layers();}
     this.loadEpoch=message.epoch;this.pageLoading=message.loading===true;
     if(message.loading)this.documentTitle='';else if(typeof message.title==='string')this.documentTitle=cleanTitle(message.title);
     if(message.error)this.error=message.error;this.publishTitle();if(!this.pageLoading)this.readTitle(true);cx.notify();
@@ -198,10 +198,10 @@ export default class Browser extends View {
   }
   publishFps(){
     if(!this.current()||!this.preferences.showFps()){this.fpsStore.remove(this.pane,this.titleToken);this.fpsLabel=null;this.fpsAt=0;return;}
-    // A newer throughput policy can report unavailable presentation feedback.
-    // Keep publication diagnostics private when it supplies visible text/semantics.
+    this.fps.setSource?.(this.state==='ready'&&!!this.ws&&this.url!=='about:blank');
     const presentation=typeof this.fps.displayText==='function'&&typeof this.fps.displayLabel==='function'?{text:this.fps.displayText(),label:this.fps.displayLabel()}:null;
-    const rate=presentation?null:this.state==='ready'?this.fps.value():0,label=JSON.stringify(presentation??rate.toFixed(1)),now=Date.now();
+    // Older policy models keep their explicitly labelled publication fallback.
+    const rate=presentation?(this.fps.deliveryValue?.()??null):this.state==='ready'?this.fps.value():0,label=JSON.stringify(presentation??rate.toFixed(1)),now=Date.now();
     if(label===this.fpsLabel&&now<(this.fpsAt??0)+1000)return;
     const pane=panes().find(p=>p.pane===this.pane&&p.mod==='custom-browser');if(!pane?.tab||!this.titleToken)return;
     this.fpsStore.update(this.pane,pane.tab,this.titleToken,this.pluginGeneration,rate,presentation);this.fpsLabel=label;this.fpsAt=now;
@@ -236,6 +236,7 @@ export default class Browser extends View {
     pluginEvent('browser.close',{owner:this});
     this.bookmarkBridge.drop(this.pane,this.titleToken);
     this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
+    this.clearFrameCandidate();this.handoff.cancel();if(this.consumerFrames)this.layers=this.handoff.layers();
     const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;this.pageLoading=false;
     if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
     this.wheelTimer?.cancel();this.wheelTimer=null;this.wheelPending=null;this.wheelFlight=null;
@@ -245,20 +246,93 @@ export default class Browser extends View {
     if(ws)await ws.close().catch(()=>{});
   }
   present(frame,cx,gen=this.gen) {
-    if(!this.current(gen))return;
+    if(!this.current(gen)||frame.retention===1&&this.handoff.obsolete(frame))return;
     if(this.fps.add(frame.path)){
-      this.frame=frame;this.layers=frame.layers??[frame];this.frameNotice=null;
-      for(const [index,layer]of this.layers.entries()){const slot=layer.slot??index;if(this.frameViews?.[slot]&&this.layerPaths[slot]!==layer.path){this.layerPaths[slot]=layer.path;this.frameViews[slot].set_props({path:layer.path});}}
+      const matching=!(this.viewportGeneration>0&&(frame.retention===1?frame.viewport?.generation!==this.viewportGeneration:frame.viewport?.generation!==undefined&&frame.viewport.generation!==this.viewportGeneration));
+      if(frame.retention===1&&matching&&!this.preloadDisabled&&(this.consumerFrames||!this.layers?.length)){
+        // Never reinterpret an unconfirmed legacy stack as a decoded current.
+        // An already-live legacy consumer stays conservative until view reopen.
+        if(!this.consumerFrames&&this.frameViews){for(const view of this.frameViews)view.release?.();this.frameViews=null;this.layerPaths=[];}
+        this.consumerFrames=true;
+        this.handoff.offer(frame);if(!this.frame)this.frame=frame;this.syncHandoff();
+      }else if(matching){
+        this.legacyFrame(frame);
+      }
       cx.notify();
     }
     if(this.frameAck?.path!==frame.path||this.frameAck?.gen!==gen||this.frameAck?.ws!==this.ws)this.frameAck={path:frame.path,gen,ws:this.ws};
     this.flushFrameAck();
   }
+  legacyFrame(frame){
+    this.clearFrameCandidate();this.handoff.clear();this.consumerFrames=false;this.preloadReady=false;
+    this.frame=frame;this.layers=frame.layers??[frame];this.frameNotice=null;
+    if(!this.frameViews&&this.cx.new){this.frameViews=Array.from({length:3},()=>this.cx.new(FrameLayer,{path:null}));this.layerPaths=[];}
+    for(const [index,layer]of this.layers.entries()){const slot=layer.slot??index;if(this.frameViews?.[slot]&&this.layerPaths[slot]!==layer.path){this.layerPaths[slot]=layer.path;this.frameViews[slot].set_props({path:layer.path});}}
+  }
+  clearFrameCandidate(){this.frameGate?.timer.cancel();this.frameGate=null;for(const c of this.frameCandidates.values()){c.timer.cancel();c.probeTimer?.cancel();}this.frameCandidates.clear();}
+  syncHandoff(){
+    for(const [serial,c]of this.frameCandidates)if(c.expired)this.handoff.expire(c.frame.path,serial);
+    for(const [serial,c]of this.frameCandidates)if(!this.handoff.pending.includes(c.frame)){c.timer.cancel();c.probeTimer?.cancel();this.frameCandidates.delete(serial);}
+    for(const frame of this.handoff.pending)if(!this.frameCandidates.has(frame.serial)){
+      const c={frame,key:`${this.handoffToken}:${frame.serial}`,gen:this.gen,ws:this.ws,started:Date.now()};this.frameCandidates.set(frame.serial,c);
+      // Avoid shipping an unnecessary zero-height callback over the native JS
+      // bridge. Delay subscription, never readiness: only real geometry promotes.
+      c.probeTimer=this.cx.timer.after(33,()=>{if(this.frameCandidates.get(frame.serial)===c&&this.current(c.gen)&&this.ws===c.ws){c.observing=true;this.cx.notify();}});
+      c.timer=this.cx.timer.after(1000,()=>{
+        if(this.frameCandidates.get(frame.serial)!==c||!this.current(c.gen)||this.ws!==c.ws)return;
+        if(!this.handoff.current){const fallback=this.handoff.latest??this.handoff.pending.at(-1)??frame;this.preloadDisabled=true;this.legacyFrame({...fallback,layers:(fallback.layers??[fallback]).slice(-2)});this.cx.notify();return;}
+        c.expired=true;this.frameNotice='A browser image is taking longer to load. Reload if it does not recover.';
+        this.handoff.expire(frame.path,frame.serial);this.syncHandoff();this.cx.notify();
+      });
+    }
+    this.layers=this.handoff.layers();
+    const current=this.handoff.current;if(current)this.frame=current;
+    if(this.handoff.applying&&this.frameGate?.frame!==current){
+      this.frameGate?.timer.cancel();const gate=this.frameGate={frame:current,gen:this.gen,ws:this.ws};
+      gate.timer=this.cx.timer.after(1000,()=>this.frameApplied(gate));
+    }
+  }
+  framePrepared(c){
+    if(this.frameCandidates.get(c.frame.serial)!==c||!this.current(c.gen)||this.ws!==c.ws)return;
+    if(this.viewportGeneration>0&&c.frame.viewport?.generation!==this.viewportGeneration){this.handoff.discard(c.frame.path,c.frame.serial);this.syncHandoff();this.cx.notify();return;}
+    const frame=this.handoff.prepared(c.frame.path,c.frame.serial);if(!frame)return;
+    c.ready=true;c.expired=false;c.timer.cancel();this.preloadReady=true;this.frameNotice=null;this.syncHandoff();this.cx.notify();return frame;
+  }
+  frameApplied(gate){
+    if(this.frameGate!==gate||!this.current(gate.gen)||this.ws!==gate.ws)return;
+    gate.timer.cancel();this.frameGate=null;this.handoff.applied(gate.frame.path,gate.frame.serial);this.syncHandoff();this.cx.notify();
+  }
+  frameElements(){
+    const layers=(this.layers??[this.frame]).filter(Boolean).filter((f,i,all)=>f.path!==all[i+1]?.path);
+    const elements=layers.map((f,i)=>{
+      if(!this.consumerFrames&&this.frameViews?.[f.slot??i])return div().id(this.frameIdentity(f,i)).absolute().inset_0().size_full().child(this.frameViews[f.slot??i]);
+      const c=f.preload?this.frameCandidates.get(f.serial):null;
+      if(!c){
+        const node=image(f.path).id(this.frameIdentity(f,i)).absolute().inset_0().size_full(),gate=this.frameGate;
+        // Layout admission paces ready promotions across native snapshots, not
+        // timer ticks. This is deliberately NOT a presentation or delivery-rate signal.
+        return gate?.frame===f?div().id(`browser-visible-${f.serial}`).absolute().inset_0().size_full().child(node).on_size_change(size=>{if(size.width>0&&size.height>0)this.frameApplied(gate);}):node;
+      }
+      // Image itself ignores size observers in this host. Its intrinsic Div is
+      // zero-height until decode; self-start prevents stretch faking readiness.
+      const probe=div().id(c.key).absolute().top(0).left(0).w(16).h_auto().self_start().flex_none().opacity(.001)
+        .child(image(f.path).id(`browser-preload-${f.slot}`).w(16).h_auto().self_start().flex_none());
+      return c.observing?probe.on_size_change(size=>{this.probeSize={...size,ratio:f.height/f.width};if(size.width>0&&size.height>0&&Math.abs(size.height/size.width-f.height/f.width)<.03)this.framePrepared(c);}):probe;
+    });
+    const current=this.consumerFrames?this.handoff.current:this.frame;
+    // The returned current-image description is the post-coalescing handoff to
+    // the view, NOT presentation. Never count retained/preload layers or a
+    // promotion overwritten before this snapshot was requested by the host.
+    if(this.current()&&this.state==='ready'&&this.ws&&win()?.visible!==false&&current&&
+      !(this.viewportGeneration>0&&current.viewport?.generation!==undefined&&current.viewport.generation!==this.viewportGeneration)&&
+      layers.some(f=>!f.preload&&f.path===current.path))this.fps.deliver?.(current.path);
+    return elements;
+  }
   flushFrameAck() {
     const ack=this.frameAck;
     if(!ack||this.ackFlight||this.ackRetry||!this.current(ack.gen)||this.ws!==ack.ws)return;
     this.ackFlight=ack;
-    this.send('frameAck',{path:ack.path}).then(()=>{
+    this.send('frameAck',{path:ack.path,...(this.consumerFrames?{keep:this.handoff.keep(ack.path),ready:this.preloadReady?1:0}:{})}).then(()=>{
       if(this.frameAck===ack)this.frameAck=null;
     },()=>{
       // Only this idempotent, exact-frame acknowledgement retries, never user actions.
@@ -269,10 +343,10 @@ export default class Browser extends View {
       if(this.frameAck&&this.frameAck!==ack)this.flushFrameAck();
     });
   }
-  setUrl(url) {if(this.url!==url){this.fps.reset();this.urlRevision=(this.urlRevision??0)+1;}this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
+  setUrl(url) {if(this.url!==url){this.fps.reset(Date.now(),this.frame?.path);this.urlRevision=(this.urlRevision??0)+1;}this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
   go(text,cx) {
     const url=toUrl(text,pluginSetting(pluginById('browser'),'searchEngine'));if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
-    this.error=null;this.bookmarkError=null;this.fps.reset();this.handle.focus();
+    this.error=null;this.bookmarkError=null;this.fps.reset(Date.now(),this.frame?.path);this.handle.focus();
     if(this.state!=='ready'){this.url=url;return this.start(cx);}
     this.action('navigate',{url},cx);
   }
@@ -297,6 +371,7 @@ export default class Browser extends View {
     if(this.pressed)await this.release(this.pressed,{});else if(this.releaseFlight)await this.releaseFlight;
     if(key!==this.sized||!this.current())return;
     const generation=(this.viewportGeneration??0)+1;this.viewportGeneration=generation;
+    this.clearFrameCandidate();this.handoff.cancel();if(this.consumerFrames)this.layers=this.handoff.layers();
     try{this.capture=await this.send('resize',{width,height,generation,zoom:this.display.zoom,quality:this.display.quality});}catch{this.sized=null;}
   }
   changeDisplay(patch,cx=this.cx,pane=this.pane,gen=this.gen) {
@@ -466,7 +541,7 @@ export default class Browser extends View {
         .on_scroll_wheel(e=>this.mouse('mouseWheel',e,{deltaX:-e.delta.x,deltaY:-e.delta.y}))
         .on_key_down((e,cx)=>this.key(e,cx))
         .child(enabled&&box?div().id('browser-frame-stack').relative().w(box.width/this.scale()).h(box.height/this.scale())
-          .children((this.layers??[this.frame]).filter((f,i,all)=>f.path!==all[i+1]?.path).map((f,i)=>this.frameViews?.[f.slot??i]?div().id(this.frameIdentity(f,i)).absolute().inset_0().size_full().child(this.frameViews[f.slot??i]):image(f.path).id(this.frameIdentity(f,i)).absolute().inset_0().size_full()))
+          .children(this.frameElements())
           :message?panelMessage(t,'browser-message',{text:message}):div())
         .when(syncLoadingLine(this,enabled&&(this.starting||this.state==='starting'||this.pageLoading),cx,this.lineContext()),el=>el.child(loadingLine(this,t,cx,{...this.lineContext(),id:'browser-loading-track',pulseId:'browser-loading-line',label:'Loading Browser'})))
         .when(Boolean(enabled&&this.error&&externalUrl(this.url)),el=>el.child(button(t,'browser-error-external','Open in system browser',(_e,cx)=>this.openExternal(cx)).absolute().bottom(8).right(8)))

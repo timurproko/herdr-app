@@ -5,7 +5,9 @@ class Cdp extends EventEmitter{async send(method){if(method==='Target.createTarg
 const service=new BrowserService(home,new Cdp(),{displayScale:2});let launches=0,views=[];
 async function view(info,reply={authenticated:true,protocol:BROWSER_PROTOCOL},backend=null){
  let connects=0,closed=0,waiter,queue=[],operations=[];const sharedValues={};const deliver=value=>{const text=JSON.stringify(value);if(waiter){const r=waiter;waiter=null;r(text)}else queue.push(text)};
- const socket={readyState:1,send:raw=>deliver(JSON.parse(raw))};
+ // This fixture has no GPUI layout: provide explicit simulated raster-ready
+ // events. Handoff ordering/layout are covered by their own native/regression proof.
+ const socket={readyState:1,send:raw=>{const message=JSON.parse(raw);deliver(message);if(message.event==='frame')setImmediate(()=>{for(const c of [...b.frameCandidates.values()])b.framePrepared(c);if(b.frameGate)b.frameApplied(b.frameGate);});}};
  const ws={async write(raw){const m=JSON.parse(raw);if(m.auth){deliver(reply);return}operations.push(m);try{const result=await backend.operation(socket,m.op,m.args);deliver({id:m.id,result});}catch(e){m.failure=String(e.stack??e);deliver({id:m.id,error:e.message})}},read(){if(queue.length)return Promise.resolve(queue.shift());return new Promise(r=>waiter=r)},async close(){closed++;waiter?.('{}');waiter=null}};
  const jobs=[],cx={notify(){},sleep:async()=>{},spawn(fn){const job=fn(cx);jobs.push(job);return job;},focus_handle:()=>({focus(){}}),timer:{after(ms,fn){const t=setTimeout(fn,ms);return {cancel:()=>clearTimeout(t)}}}};
  const {browser:b}=await browserView({appHome:()=>home,panes:()=>[{pane:'p',tab:'t',mod:'custom-browser',focused:true}],exec:async()=>({code:0,stdout:JSON.stringify(info)}),setShared:(key,value)=>{sharedValues[key]=value},shared:key=>Object.hasOwn(sharedValues,key)?sharedValues[key]:key==='custom.plugins'?{browser:{enabled:true}}:key==='custom.browser.display'?{version:2,revision:1,quality:'high',tabs:{}}:0},cx,{websocket:{WebSocket:{async connect(){connects++;return ws}}}});
@@ -26,7 +28,10 @@ try{
  const fresh=await start(home,'fake',{launch(_node,args){launches++;const child=new EventEmitter();child.unref=()=>{};setImmediate(()=>fs.writeFile(dir+'/service.json',JSON.stringify({owner:args[3],pid:process.pid,protocol:BROWSER_PROTOCOL,port:23456,capability:'b'.repeat(64)})));return child;}});assert.equal(fresh.protocol,BROWSER_PROTOCOL);assert.equal(launches,1);assert.equal(await fs.readFile(dir+'/profile/keep','utf8'),'private durable state');
  const upgraded=await view(fresh,undefined,service);assert.equal(upgraded.b.state,'ready',JSON.stringify({error:upgraded.b.error,operations:upgraded.operations}));assert.equal(upgraded.operations.find(m=>m.op==='resize').args.height,299.5,'Fractional viewport reaches the compatible worker unchanged');assert.equal(upgraded.socket.tab.capture.format,'png');assert.equal(upgraded.socket.tab.capture.quality,'high');
  const tab=upgraded.socket.tab;upgraded.b.go('https://example.com/',upgraded.b.cx);await until(()=>tab.captureRequested);
- const frame=()=>{const p=tab.capture,png=Buffer.alloc(24);png.writeUInt32BE(0x89504e47);png.writeUInt32BE(p.maxWidth,16);png.writeUInt32BE(p.maxHeight,20);service.event({method:'Page.screencastFrame',sessionId:tab.session,params:{metadata:{deviceWidth:p.surfaceWidth,deviceHeight:p.surfaceHeight},data:png.toString('base64')}})};
+ const frame=()=>{const p=tab.capture;let bytes;
+  if(p.format==='png'){bytes=Buffer.alloc(24);bytes.writeUInt32BE(0x89504e47);bytes.writeUInt32BE(p.maxWidth,16);bytes.writeUInt32BE(p.maxHeight,20);}
+  else {bytes=Buffer.from([255,216,255,192,0,17,8,0,0,0,0,3,1,17,0,2,17,0,3,17,0,255,217]);bytes.writeUInt16BE(p.maxHeight,7);bytes.writeUInt16BE(p.maxWidth,9);}
+  service.event({method:'Page.screencastFrame',sessionId:tab.session,params:{metadata:{deviceWidth:p.surfaceWidth,deviceHeight:p.surfaceHeight},data:bytes.toString('base64')}})};
  frame();await until(()=>upgraded.b.frame?.viewport?.generation===upgraded.b.viewportGeneration);assert.equal(upgraded.b.inputReady(),true,'Recovered compatible view does not get stuck at a rejected generation');
  upgraded.b.changeDisplay({quality:'medium'},upgraded.b.cx);await until(()=>tab.capture.quality==='medium');assert.equal(tab.capture.format,'jpeg');assert.equal(tab.capture.jpegQuality,100);assert.equal(tab.capture.maxWidth,800,'New Medium keeps the former Max physical-pixel contract, not legacy Medium');
  frame();await until(()=>upgraded.b.inputReady());

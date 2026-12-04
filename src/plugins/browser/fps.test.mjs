@@ -8,4 +8,17 @@ assert.equal(fps.value(3000),4);assert.equal(fps.value(5001),0,'idle decays, no 
 fps.reset(5002);assert.equal(fps.value(6000),0);fps.add('new',6000);fps.add('next',6500);assert.equal(fps.value(6500),2);
 assert.equal(fps.value(6400),2,'backwards wall clock never inflates FPS');
 for(let n=0;n<1000;n++)fps.add('bounded'+n,6501+n);assert.ok(fps.times.length<=256);
-console.log('browser FPS: elapsed distinct publications, duplicates, idle, navigation reset, clock and bounds passed');
+assert.equal(fps.displayText(8000),'— fps');assert.match(fps.displayLabel(),/No Browser frame source/);
+fps.reset(9000);fps.setSource(true);assert.equal(fps.displayText(9000),'0.0 fps','An available source has numeric zero, even before its first handoff');
+for(let n=0;n<100;n++)fps.add('receipt'+n,9000+n);assert.equal(fps.displayText(10000),'0.0 fps','Publication-only activity never supplies the visible rate');
+const frame=n=>`data/browser/frames/owner/${n}.jpg`;
+assert.equal(fps.deliver(frame(1),10000),true);assert.equal(fps.deliver(frame(1),10100),false);
+assert.equal(fps.deliver(frame(3),10250),true);assert.equal(fps.deliver(frame(2),10300),false,'Old fallback repaint cannot inflate handoffs');
+assert.equal(fps.displayText(10250),'4.0 fps');assert.equal(fps.handed.total,2);
+assert.equal(fps.displayLabel(),'Frames delivered to the view; on-screen rate may be lower.');
+assert.equal(fps.displayText(12251),'0.0 fps','Idle handoffs decay to numeric zero with the source still present');
+fps.reset(13000,frame(3));fps.setSource(true);assert.equal(fps.deliver(frame(3),13000),false,'Retained image is not a new generation handoff');assert.equal(fps.deliver(frame(2),13001),false,'Older fallback cannot be recounted after reset');
+assert.equal(fps.displayText(13500),'0.0 fps');assert.equal(fps.deliver(frame(4),13500),true);assert.equal(fps.deliver(frame(5),13750),true);assert.equal(fps.displayText(13750),'4.0 fps');
+for(let n=6;n<1000;n++)fps.deliver(frame(n),13750+n);assert.ok(fps.handed.times.length<=256);
+fps.setSource(false);assert.equal(fps.deliveryValue(15000),null);assert.equal(fps.displayText(15000),'— fps');
+console.log('PASS distinct post-coalescing view delivery, separate publication diagnostics, stale/retained/duplicate guards, bounded windows, numeric idle and no-source fallback');
