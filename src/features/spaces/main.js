@@ -452,7 +452,8 @@ export default class Spaces extends View {
           cx.notify();
         }));
       const empty = this.drag.control(h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(U.radius)
-        .when(collapsed, el => iconActionChrome(t, railCentre(el).justify_center(), {id:`machine-new-${m ?? 'local'}`,target:U.control,enabled:!this.drag.active}))
+        .when(collapsed, el => iconActionChrome(t, railCentre(el).justify_center(), {id:`machine-new-${m ?? 'local'}`,target:U.control,enabled:!this.drag.active})
+          .when(!this.drag.active, el => el.hover(s => s.text_color(t.dim))))
         .text_size(12).text_color(t.dim), {hover: collapsed ? null : s => s.bg(t.hover), tooltip: collapsed ? `New space on ${m ?? 'this computer'}` : null})
         .role('button').accessibility_label(`New space on ${m ?? 'this computer'}`)
         .on_click(this.drag.guard(() => requestSpaceStart({ machine: m ?? "" })))

@@ -32,7 +32,7 @@ function geometry({tree,ui},width,zoom){
  for(let i=1;i<ids.length;i++)near(boxes.get(find(tree,ids[i])).x-right(boxes.get(find(tree,ids[i-1]))),4*zoom,'Existing inter-control gap');
  near(width*zoom-right(boxes.get(close)),ui.trailingInset(28)*zoom,'Close hit inset');
  near(width*zoom-(boxes.get(close).x+boxes.get(close).width/2),ui.trailingCentre()*zoom,'Shared surface-relative icon axis');
- near(width*zoom-right(boxes.get(close.kids[0])),(ui.trailingInset(28)+6)*zoom,'Centred unchanged 16px glyph box');
+ near(width*zoom-right(boxes.get(close.kids.find(node=>node.attrs.asset))),(ui.trailingInset(28)+6)*zoom,'Centred unchanged 16px glyph box');
  near(boxes.get(find(tree,'tab-scroll')).x,10*zoom,'Leading traffic-light/tab inset untouched');
  assert.ok(boxes.get(find(tree,'tab-scroll')).width>0,'Flexible draggable strip remains available');
 }
@@ -44,7 +44,7 @@ for(const zoom of [1,1.3])for(const maximized of [false,true]){
   const button=find(fixture.tree,id);button.mouse.left({click_count:2},stop);button.attrs.on_click[0]({},stop);assert.equal(fixture.calls.at(-1)[0],command);
  }
  assert.equal(stop.count,3,'Every window press stays out of native title-bar dragging');
- const maximize=find(fixture.tree,'maximize').kids[0];assert.equal(maximize.attrs.asset[0],`mods/custom-tabs/${maximized?'win-restore':'win-max'}.svg`);
+ const maximize=find(fixture.tree,'maximize').kids.find(node=>node.attrs.asset);assert.equal(maximize.attrs.asset[0],`mods/custom-tabs/${maximized?'win-restore':'win-max'}.svg`);
  const changed=realUi(element,uiSource.replace('slot:24, inset:8, gap:4','slot:24, inset:11, gap:4'));
  geometry(await render({zoom,maximized,ui:changed}),1280,zoom);
  const old=await render({zoom,maximized,code:source.replace('.pr(trailingInset(U.control))','.pr(U.gutter)')});

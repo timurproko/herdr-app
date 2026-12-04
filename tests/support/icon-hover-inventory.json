@@ -246,6 +246,7 @@
     "src/features/spaces/main.js": {
       "classification": "Shared icon chrome where interactive icons are present; remaining refinements belong to labeled rows, fields or cards",
       "hovers": [
+        ".hover(s => s.text_color(t.dim))",
         "hover: collapsed ? null : s => s.bg(t.hover)",
         "hover: collapsed ? null : s => s.bg(t.selected)",
         "hover: s => s.bg(itemHover(t, on))",
