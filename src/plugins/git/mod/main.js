@@ -8,7 +8,7 @@ import { RepositoryDisclosure } from './repository-disclosure.js';
 import { RowPresentations } from './row-presentation.js';
 import { SidebarScrollState } from './sidebar-scroll.js';
 import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, iconActionChrome, menuFootprint, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
+import { U, TRAILING, iconActionChrome, headerPaintContainer, menuFootprint, trailingInset, headerTools, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
 import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
@@ -1009,7 +1009,15 @@ export default class Changes extends View {
   }
   disclosureCold(frame) {return this.context?.startsWith('tasks:')?this.aggregateCold():this.pullFeedback([],frame).cold;}
 
-  disclosureButton(t,f) {
+  viewsBar(t,f=this.agentPresentation) {
+    const bar=h_flex().id('git-views').h(GIT_VIEWS_HEIGHT).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
+      .child(this.segment(t,'git-view-open','Open',this.view==='open',cx=>this.setView('open',cx)))
+      .child(this.segment(t,'git-view-closed','Closed',this.view==='closed',cx=>this.setView('closed',cx)))
+      .child(div().flex_1());
+    return bar.child(this.disclosureButton(t,f,headerPaintContainer(bar,{panel:true,height:GIT_VIEWS_HEIGHT})));
+  }
+
+  disclosureButton(t,f,paintContainer) {
     const key=this.optionsKey(f);
     const collapsed=Boolean(this.foldedRepositories?.collapsed);
     const available=!this.disclosureCold(f);
@@ -1032,7 +1040,7 @@ export default class Changes extends View {
     return div().id('git-options-slot').size(U.control).flex_none().mr(trailingInset(U.control)-trailingInset())
       .child(panelKit.optionsPopover(t,{panel:true,id:'git-options',triggerId:'git-disclosure',label:'Git options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,
         state:this,property:'gitOptions',key,currentKey:()=>this.optionsKey(),canOpen:()=>this.shown(),
-        capture:()=>({collapsed:!collapsed}),rows,onChoose:choose,zoom:settingsOf(f).zoom}));
+        capture:()=>({collapsed:!collapsed}),rows,onChoose:choose,zoom:settingsOf(f).zoom,paintContainer}));
   }
 
   pullIcon(t, pr) {
@@ -2024,10 +2032,7 @@ export default class Changes extends View {
             onClick:(_e,view)=>{if(aggregate.context?.scope===scope)this.requestRefresh(view);}}))
           .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
           .child(reveal(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}),this.headerHovered))))
-      .child(h_flex().id('git-views').h(GIT_VIEWS_HEIGHT).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
-        .child(this.segment(t,'git-view-open','Open',this.view==='open',view=>this.setView('open',view)))
-        .child(this.segment(t,'git-view-closed','Closed',this.view==='closed',view=>this.setView('closed',view)))
-        .child(div().flex_1()).child(this.disclosureButton(t,this.agentPresentation)))
+      .child(this.viewsBar(t))
       .when(cold,el=>el.child(div().id('git-task-waiting').flex_none().pt(4).px(LIST_INSET)
         .child(this.loadingMessage(t,sections.length?'git-task-loading':'git-task-empty')
           .when(aggregate.context.stale,message=>message.tooltip(verificationHint)))))
@@ -2159,10 +2164,7 @@ export default class Changes extends View {
           .child(reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered))
           .child(reveal(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: this.headerHovered, onClick: () => changePanel({open:false}) }),this.headerHovered))))
       .child(v_flex().id('git-panel-body').relative().flex_1().min_h(0)
-      .child(h_flex().id('git-views').h(GIT_VIEWS_HEIGHT).flex_none().pl(4).pr(trailingInset()).gap(2).items_center().border_b(1).border_color(t.border)
-        .child(this.segment(t, 'git-view-open', 'Open', this.view === 'open', cx => this.setView('open', cx)))
-        .child(this.segment(t, 'git-view-closed', 'Closed', this.view === 'closed', cx => this.setView('closed', cx)))
-        .child(div().flex_1()).child(this.disclosureButton(t,f)))
+      .child(this.viewsBar(t,f))
       .child(this.renderPulls(t,f,entry,notice))
       .when(this.syncLoadingLine(loading,cx,cold), el => el.child(this.loadingLine(t,cx))));
   }

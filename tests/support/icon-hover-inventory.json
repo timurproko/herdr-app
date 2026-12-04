@@ -620,6 +620,19 @@
         "on_mouse_down": 0,
         "on_key_down": 1
       }
+    },
+    "src/plugins/browser/mod/bookmarks.js": {
+      "classification": "Bookmarks: header Refresh/Close/options use shared icon/refresh/header helpers; remaining hover is a whole folder row",
+      "hovers": [
+        ".hover(s=>s.bg(t.hover))"
+      ],
+      "activations": {
+        "on_click": 1,
+        "on_change": 0,
+        "on_mouse_up": 0,
+        "on_mouse_down": 2,
+        "on_key_down": 3
+      }
     }
   }
 }

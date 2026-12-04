@@ -26,6 +26,15 @@ for(const zoom of [1,1.3])for(const changed of [false,true]) {
   if(['pin','refresh'].includes(id))near(right(box),right(target),'Card content anchor');
   if(id==='disclosure')near(right(box),right(target)-4*zoom,'Disclosure derives enclosing content edge, not its hanging target');
  }
+ const bar=element().w(320).h(40),barTarget=ui.iconActionChrome(t,element().id('bar-tool').size(28),{id:'bar-tool',target:28,container:ui.headerPaintContainer(bar,{panel:true,height:40})});bar.child(barTarget);
+ const barGeometry=rowGeometry(bar,320,zoom,40),barPaint=find(bar,'bar-tool-hover');
+ assert.equal(bar.kids[0],barPaint,'Header paint belongs to the full-width row coordinate space');assert.equal(find(barTarget,'bar-tool-hover'),undefined,'Native trigger must not independently round the paint');
+ near(right(barGeometry.get(barPaint)),(320-ui.TRAILING.inset+ui.ICON_HOVER.panelBorder)*zoom,'Shared bordered-header column');
+ const block=ui.collapsible(t,{id:'reset-column',title:'Resets',open:false,chevron:'end',onToggle(){},inset:8,endInset:4},()=>element());
+ const header=find(block,'reset-column-toggle'),arrow=find(block,'reset-column-chevron'),resetPaint=find(block,'reset-column-chevron-hover');
+ assert.equal(header.kids[0],resetPaint,'Disclosure paints in its enclosing content/header coordinate space');assert.equal(find(arrow,'reset-column-chevron-hover'),undefined);
+ assert.equal(arrow.attrs.on_click,undefined,'The full header remains the only disclosure activation owner');
+ near(right(rowGeometry(block,320,zoom,32).get(resetPaint)),(320-8)*zoom,'Disclosure uses the shared content edge, not its hanging hit target');
  const button=cases[0];button.attrs.on_click[0]({},cx);assert.equal(activated,1);assert.equal(stops,1);
  const off=ui.iconButton(t,{id:'off',icon:'glyph',label:'Disabled',available:false,onClick(){activated++;}});off.attrs.on_click[0]({},cx);assert.equal(activated,1);assert.equal(find(off,'off-hover').attrs.hover,undefined);
  const busy=ui.refreshButton(t,{id:'busy',icon:'glyph',busy:true,onClick(){activated++;}});busy.attrs.on_click[0]({},cx);assert.equal(activated,1);assert.equal(find(busy,'busy-hover').attrs.hover,undefined);

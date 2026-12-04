@@ -37,6 +37,7 @@ const render=()=>renderer.pluginPage(owner,{},page),id='st-fixture-automatic-res
 const groupKey=(provider,machine=owner.settingsMachine)=>`${id}-group-${JSON.stringify([machine,provider])}`;
 const blockId=(provider,machine)=>`st-plugin-${groupKey(provider,machine)}`;
 const header=(tree,provider)=>find(tree,`${blockId(provider)}-toggle`);
+const headerLabel=head=>head.kids.find(node=>node.attrs?.flex_1);
 const clip=(tree,provider)=>find(tree,`${blockId(provider)}-clip`);
 const open=provider=>owner.pageCheckboxDisclosures?.pluginOpen[groupKey(provider)]===true;
 const dispatch=(tree,target,type,key)=>{
@@ -167,7 +168,7 @@ for(const zoom of [1,1.3]){
  assert.equal(clip(tree,'claude').attrs.h[0],160,'Shared measurement converts window pixels to logical height');
  const actual=find(tree,blockId('claude')),boxes=rowGeometry(actual,740,zoom);
  const head=header(tree,'claude'),account=find(actual,`${id}-account-claude-one`),title=account.kids[0];
- assert.equal(boxes.get(title).x,boxes.get(head.kids[0]).x,'Email uses normal header/body title anchor');
+ assert.equal(boxes.get(title).x,boxes.get(headerLabel(head)).x,'Email uses normal header/body title anchor');
  const optionBox=boxes.get(find(account,`${id}-options-claude-one`));
  const checkBox=boxes.get(checks(account)[0]);
  assert.ok(optionBox.y>=boxes.get(title).y+boxes.get(title).height,'Options are below email, not vertically centred beside it');
@@ -188,7 +189,7 @@ for(const zoom of [1,1.3]){
  assert.equal(actual.attrs.mx,undefined,'Usage provider fill does not bleed past the content column');assert.equal(reference.attrs.mx[0],-8,'Card disclosures keep their hanging fill');
  const details=find(tree,`${id}-details`),columns=rowGeometry(details,740,zoom),fill=columns.get(find(details,blockId('claude')));
  assert.equal(fill.x,columns.get(details).x,'Fill starts at the content column');assert.equal(fill.x+fill.width,columns.get(details).x+columns.get(details).width,'Fill ends at the toggle column edge');
- const chevron=columns.get(find(details,`${blockId('claude')}-chevron`)),label=columns.get(header(tree,'claude').kids[0]);
+ const chevron=columns.get(find(details,`${blockId('claude')}-chevron`)),label=columns.get(headerLabel(header(tree,'claude')));
  assert.ok(Math.abs(10*zoom-((fill.x+fill.width)-(chevron.x+chevron.width)))<1e-6,'Page end targets use the Plugins-derived right column, not the divider edge');
 }
 // Empty/unavailable providers keep normal operable headers but never invent account rows.
@@ -259,7 +260,7 @@ for(const provider of ['claude','codex'])for(const zoom of [1,1.3]) {
   const pageBox=boxes.get(find(block,`${blockId(provider)}-chevron`));
   assert.deepEqual({...pageBox,x:pageBox.x+6*zoom},refBoxes.get(find(reference,`${blockId(provider)}-chevron`)),
    'Chevron follows the shared page/card compensation');
-  const anchors=[boxes.get(head),boxes.get(head.kids[0]),boxes.get(rail)];
+  const anchors=[boxes.get(head),boxes.get(headerLabel(head)),boxes.get(rail)];
   for(const [i,live] of reports.entries()) {
    const account=find(block,`${id}-account-${live.id}`),checkbox=checks(account)[0],row=account.kids[1].kids[0];
    // Blank rails preserve the glyph, label, account title and whole row geometry.

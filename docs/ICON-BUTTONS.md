@@ -2,13 +2,13 @@
 
 `src/ui/ui.js` owns `ICON_HOVER` and `iconActionChrome`. All authored icon-only tools use that primitive, directly or through `iconButton`, `refreshButton`, `panelPin`, `panelToggle`, `headerTool`, `optionsPopover`, `dialogHeader`, `addTrigger` or `chevronSlot`. One token controls the **24px painted square and 4px corners**. The original 24px/28px/30px click/layout targets, glyph positions, event owners and disabled/busy states remain independent.
 
-The paint is an absolute first child, not another action or focus stop. It uses native hover, with no pointer-state map, notifications, timers or frame loop. The original parent remains clickable throughout its larger target; the outer transparent ring need not light up before the pointer reaches the painted square. Pin pressed fill/border use this same paint layer. Ordinary buttons do not gain persistent focus fill. Native menu-open fill is routed onto the paint rather than restoring the larger target's background.
+The paint is an absolute layer in the target or its owning header, not another action or focus stop. Direct paint uses native hover. Native Popover triggers relay change-only hover entry/exit to their detached paint; there is no pointer-state map, timer, polling or frame loop. The original target retains click/focus ownership and its comfortable layout size. Pin pressed fill/border use this same paint layer. Ordinary buttons do not gain persistent focus fill. Native menu-open fill is routed onto the paint rather than restoring the larger target's background.
 
 ## Edge policy, not private sizes
 
 - Unbordered sidebar headings centre the paint on the unchanged trailing glyph axis. The square ends at the existing 8px row gutter.
-- Bordered panel headers use the one shared panel-border compensation. It aligns the square to the row's outer content edge without moving the glyph or changing the row's gutter. Files and Git share this policy.
-- Cards/dialogs anchor paint to their content edge. A hanging disclosure target supplies its **existing enclosing inset**, not its own hover size. Shared dialog Close derives its content edge from the dialog scroll gutter and existing header target inset. Targets and glyphs are not moved to force alignment.
+- Bordered panel headers use the one shared panel-border compensation. It aligns the square to the row's outer content edge without moving the glyph or changing the row's gutter. Files, Git and Bookmarks share this policy. `headerPaintContainer` anchors detached paint directly in a complete header when an intermediate native widget rounds independently; it derives the same trailing/content column, not a feature-specific correction.
+- Cards/dialogs anchor paint to their content edge. A hanging disclosure target supplies its **existing enclosing inset**, not its own hover size. Shared dialog Close derives its content edge from the dialog scroll gutter and existing header target inset. End disclosures paint in their enclosing header instead of independently rounded target layouts. Targets and glyphs are not moved to force alignment.
 - Adjacent tools retain the shared slot/gap. Compact rails stay centred; constrained footer targets retain their existing responsive width.
 
 Do not add a per-feature square size, radius, hover background on the action target or an open-state fill on an icon trigger. Layout target dimensions and surface-specific colour/pressed state are not private hover geometry.
@@ -37,11 +37,12 @@ This inventory covers interactive icon tools, including icon-like text glyphs. A
 | `plugins/usage/mod/main.js` | Compact summary icon and Session/Weekly pins → `iconActionChrome`; provider/dialog Refresh → `refreshButton`; Resets end chevron → shared collapsible/`chevronSlot`; header Close → `dialogHeader` |
 | `plugins/files/mod/main.js` | Header Refresh/Pin/Close → `refreshButton`/`panelPin`/`headerTool`; viewer Back → `iconActionChrome` (target enlarged without moving glyph/neighbor layout) |
 | `plugins/git/mod/main.js` | Header Refresh/Pin/Close → shared helpers; Open/Closed options → `optionsPopover`; fallback related-agent robot → `iconActionChrome` |
+| `plugins/browser/mod/bookmarks.js` | Header Refresh/Close/options → `refreshButton`/`headerTool`/`optionsPopover`, with shared panel-edge policy; folder headings remain whole-row controls |
 | `plugins/browser/mod/main.js` | Toolbar actions → `iconButton`; zoom/menu trailing tools → shared `zoom-row`; header chrome → shared pane tools |
 | `features/palette/main.js`, `features/picker/main.js`, `features/machine-add/main.js`, `features/worktree/main.js` | Dialog Close/search Clear, where present → `dialogHeader`/`searchField` → shared icon paint; their result/list/form actions remain full-row/text controls |
 | `integration/native-patches/feedback/main.js` | Custom-skin screenshot Remove → `iconActionChrome`; custom dialog Close → `dialogHeader`; stock-skin remove remains stock presentation |
 
-Bookmarks is not present on this task's base (`2653b82`). No private Bookmarks implementation or speculative caller was added. A future owned icon must use the same helper and extend this inventory.
+Bookmarks, now on main, is included in both the reviewed source inventory and paired native header proof. A future owned icon must use the same helper and extend this inventory.
 
 ### Intentionally non-icon refinements
 
@@ -55,8 +56,8 @@ Native GPUI/base widget internals (Input/Select/Combobox/scrollbars and platform
 
 ## Native acceptance status
 
-Native 100% captures match the sidebar row/content edges. At 130%, right anchoring also matches Spaces/Agents and the Usage provider/pin column, but Git options still end one physical pixel inside the repository row edge and Usage Resets ends one physical pixel beyond its card-content edge on the tested 200%-DPI host. Percent/stretch experiments did not resolve these two discrepancies and were not adopted. Exact native alignment is therefore still blocked; the draft implementation outcome remains open. This is measured feedback, not an accepted rounding exception or a claim that the host makes correction impossible.
+Paired App 0.1.18 captures on the 200%-DPI host match row/content edges at both 100% and 130%: Spaces/Agents, Git options and panel Close, Bookmarks Close, and the Usage provider/pin/Resets column. Settings, pane and menu trailing controls also retain shared square geometry and glyph axes. The former Git/Resets one-pixel errors came from independently rounded intermediate layouts; enclosing-header paint ownership resolves both without zoom-specific constants or native patches. Canonical capture paths, source hashes and measured pixel transitions are recorded in the crew task report.
 
 ## Checks
 
-`tests/icon-hover.test.mjs` mutates the single size/radius token and checks 100%/130% geometry, card/disclosure anchors, retained hit targets, pin/busy/disabled semantics and bypass rejection. `header-trailing-column.test.mjs` additionally compares complete Spaces/Agents/Git paint edges to actual row bounds while preserving its prior axis/spacing checks. Native proof and actual edge measurements are kept in the crew task folder, separate from synthetic assertions.
+`tests/icon-hover.test.mjs` mutates the single size/radius token and checks 100%/130% geometry, card/disclosure anchors, retained hit targets, pin/busy/disabled semantics and bypass rejection. `header-trailing-column.test.mjs` additionally compares complete Spaces/Agents/Git paint edges to actual row bounds while preserving its prior axis/spacing checks. Detached full-header ownership and change-only Popover hover notification are covered too. `legacy-icon-paint.test.mjs` replays the repaired legacy Files/Usage/tab/pane assertions without running the unrelated legacy integration suite. Native proof and actual edge measurements are kept in the crew task folder, separate from synthetic assertions.

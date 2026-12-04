@@ -11,17 +11,25 @@ export const trailingWidth = count => count * TRAILING.slot + Math.max(0,count-1
 // One painted square, independent of the retained 24/28/30px hit/layout boxes.
 export const ICON_HOVER = Object.freeze({ size: TRAILING.slot, radius: 4, panelBorder: 1 });
 const iconPaints = new WeakMap();
-export function iconActionChrome(t, element, { id, target = 28, width = target, enabled = true, edge = 'centre', contentInset = 0, pressed = false, open = false, hover = subtleActionFill(t), absolute = false } = {}) {
+// Position shared header paint in the same full-width native column as rows,
+// rather than through an independently rounded trailing slot/Popover subtree.
+export const headerPaintContainer = (element, {panel=false,height=U.section}={}) =>
+  ({element,height,inset:TRAILING.inset-(panel?ICON_HOVER.panelBorder:0)});
+export function iconActionChrome(t, element, { id, target = U.control, width = target, enabled = true, edge = 'centre', contentInset = 0, pressed = false, open = false, hover = subtleActionFill(t), absolute = false, container = null, hovered = false } = {}) {
   const offset = edge === 'content' ? (width - ICON_HOVER.size) / 2 - contentInset : edge === 'panel' ? ICON_HOVER.panelBorder : 0;
   const inset = (target - ICON_HOVER.size) / 2;
-  // The inset paint uses native hover, while the original parent keeps the
-  // larger click/focus target and event ownership. No JS pointer state/timers.
-  const paint = div().id(`${id}-hover`).absolute().right((width - ICON_HOVER.size) / 2 - offset).top(inset).size(ICON_HOVER.size).max_w_full().rounded(ICON_HOVER.radius)
+  // Paint in the container's coordinate space when a native trigger or a
+  // hanging disclosure introduces an independently rounded child layout.
+  // The target/glyph remain in place; only the shared paint's owner changes.
+  const paint = div().id(`${id}-hover`).absolute().right(container?.inset ?? (width - ICON_HOVER.size) / 2 - offset)
+    .top(container?.height == null ? inset : (container.height - ICON_HOVER.size) / 2).size(ICON_HOVER.size).max_w_full().rounded(ICON_HOVER.radius)
     .border_1().border_color(pressed ? t.input : '#00000000')
-    .bg(pressed ? t.selected : enabled && open ? hover : '#00000000')
+    .bg(pressed ? t.selected : enabled && (open || hovered) ? hover : '#00000000')
     .when(enabled, el => el.hover(s => s.bg(pressed ? itemHover(t,true) : hover)));
   iconPaints.set(element, {paint,hover,enabled,pressed});
-  return element.rounded(ICON_HOVER.radius).when(!absolute, el => el.relative()).when(enabled, el => el.cursor_pointer().hover(s => s.text_color(t.foreground))).child(paint);
+  if (container) container.element.relative().child(paint);
+  return element.rounded(ICON_HOVER.radius).when(!absolute, el => el.relative()).when(enabled, el => el.cursor_pointer().hover(s => s.text_color(t.foreground)))
+    .when(!container, el => el.child(paint));
 }
 export const U = Object.freeze({
   row: 28, rowGap: 2, subrow: 26, section: 32, control: 28, insetControl: TRAILING.slot, insetRadius: ICON_HOVER.radius, field: 32,
@@ -516,9 +524,11 @@ export function collapsible(t, { id, title, open, onToggle, chevron: side = "sta
   const bodyHeight = givenHeight ?? (measuring ? measured[id] ?? 0 : null);
   const arrow = side === "end"
     // Its own hover square, like a space row's chevron in the sidebar.
-    ? chevronSlot(t, open ? "up" : "down", `${id}-chevron`, {contentInset:inset-endInset})
+    ? chevronSlot(t, open ? "up" : "down", `${id}-chevron`)
     : svg(`mods/custom-workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(U.smallIcon).flex_none().text_color(t.muted);
-  const header = div().id(`${id}-toggle`).flex().items_center().w_full().h(height).gap(side === "end" ? U.gap : 6)
+  const header = div().id(`${id}-toggle`).flex().items_center().w_full().h(height).gap(side === "end" ? U.gap : 6);
+  if (side === 'end') iconActionChrome(t, arrow, {id:`${id}-chevron`,target:U.control,container:{element:header,inset,height}});
+  header
     // An end chevron sits near the edge, like a space row's: half the inset on the right.
     .px(inset).when(side === "end", el => el.pr(endInset)).rounded(U.radius).cursor_pointer()
     .hover(e => e.bg(raisedHover(t, open ? panel : on)))
