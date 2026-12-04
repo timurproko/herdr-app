@@ -16,6 +16,6 @@ export function browserTabTitle(tab,panes,record,now=Date.now(),after=0){
   if(tab.named!==false)return null;
   const owned=panes.filter(p=>p.tab===tab.id);if(owned.length!==1||owned[0].mod!=='custom-browser')return null;
   const entry=record?.version===1?record.entries?.[owned[0].pane]:null;
-  if(!entry||entry.tab!==tab.id||entry.expires<=now||!Number.isFinite(entry.at)||entry.at<after||entry.loading)return 'Browser';
+  if(!entry||entry.tab!==tab.id||entry.expires<=now||!Number.isFinite(entry.at)||entry.at<after)return 'Browser';
   return cleanTitle(entry.title)||cleanTitle(entry.hostname)||'Browser';
 }

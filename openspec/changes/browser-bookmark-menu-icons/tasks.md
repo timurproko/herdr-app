@@ -6,8 +6,8 @@
 - [ ] 1.4 Update targeted menu/panel alignment tests and capture native before/after menus at 100% and 130%.
 
 ## 2. Continuous navigation titles
-- [ ] 2.1 Preserve the established title through all navigation starts and loading events, with hostname fallback only on committed untitled pages.
-- [ ] 2.2 Cover bookmark/address/link/history/reload title sequences and stale title-read races.
+- [x] 2.1 Preserve the established title through all navigation starts and loading events, with hostname fallback only on committed untitled pages.
+- [x] 2.2 Cover bookmark/address/link/history/reload title sequences and stale title-read races.
 
 ## 3. Empty Browser bookmark navigation
 - [ ] 3.1 Allow a live nonready Browser identity to receive a captured bookmark request and invoke the same go route as the address bar.

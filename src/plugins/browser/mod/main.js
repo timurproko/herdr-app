@@ -140,20 +140,20 @@ export default class Browser extends View {
   }
   action(op,args={},cx=this.cx) {
     const navigation=['navigate','step','reload'].includes(op);
-    if(navigation){this.navigationIntent=(this.navigationIntent??0)+1;this.pageLoading=true;this.documentTitle='';this.publishTitle();cx.notify();}
+    if(navigation){this.navigationIntent=(this.navigationIntent??0)+1;this.pageLoading=true;this.publishTitle();cx.notify();}
     this.send(op,args).then(()=>{if(navigation)this.history(cx);}).catch(()=>{if(this.current()){if(navigation)this.pageLoading=false;this.error='Browser action did not finish. Try again.';cx.notify();}});
   }
   loadState(message,cx=this.cx) {
     if(!Number.isSafeInteger(message.epoch)||message.epoch<(this.loadEpoch??0))return;
     this.loadEpoch=message.epoch;this.pageLoading=message.loading===true;
-    if(message.loading)this.documentTitle='';else if(typeof message.title==='string')this.documentTitle=cleanTitle(message.title);
+    if(!message.loading&&typeof message.title==='string')this.documentTitle=cleanTitle(message.title);
     if(message.error)this.error=message.error;this.publishTitle();if(!this.pageLoading)this.readTitle(true);cx.notify();
   }
   readTitle(force=false){
     if(this.titleFlight||this.displayFlight||!this.ws||!this.current()||this.state!=='ready'||this.pageLoading||this.url==='about:blank'||(!force&&Date.now()<(this.titleAt??0)+1000))return;
-    const gen=this.gen,ws=this.ws,epoch=this.loadEpoch??0;this.titleAt=Date.now();
+    const gen=this.gen,ws=this.ws,epoch=this.loadEpoch??0,intent=this.navigationIntent??0;this.titleAt=Date.now();
     const flight=this.titleFlight={};
-    this.send('title').then(result=>{if(this.current(gen)&&this.ws===ws&&epoch===(this.loadEpoch??0)&&result.epoch===epoch){this.documentTitle=cleanTitle(result.title);this.publishTitle();}}).catch(()=>{}).finally(()=>{if(this.titleFlight===flight)this.titleFlight=null;});
+    this.send('title').then(result=>{if(this.current(gen)&&this.ws===ws&&!this.pageLoading&&intent===(this.navigationIntent??0)&&epoch===(this.loadEpoch??0)&&result.epoch===epoch){this.documentTitle=cleanTitle(result.title);this.publishTitle();}}).catch(()=>{}).finally(()=>{if(this.titleFlight===flight)this.titleFlight=null;});
   }
   publishTitle(){
     if(!this.current()||!this.ws||!this.titleToken)return;
@@ -263,7 +263,7 @@ export default class Browser extends View {
       if(this.frameAck&&this.frameAck!==ack)this.flushFrameAck();
     });
   }
-  setUrl(url) {if(this.url!==url){this.fps.reset();this.urlRevision=(this.urlRevision??0)+1;}this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
+  setUrl(url) {if(this.url!==url){this.fps.reset();this.urlRevision=(this.urlRevision??0)+1;}this.url=url||'about:blank';if(this.url==='about:blank')this.documentTitle='';this.address.set_value(this.url==='about:blank'?'':this.url);}
   go(text,cx) {
     const url=toUrl(text,pluginSetting(pluginById('browser'),'searchEngine'));if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
     this.error=null;this.bookmarkError=null;this.fps.reset();this.handle.focus();

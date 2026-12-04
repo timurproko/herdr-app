@@ -7,7 +7,7 @@ assert.equal(browserTabTitle(tab,panes,record,now,now+1),'Browser','New tab-stri
 assert.equal(browserTabTitle({...tab,named:true,name:'Browser'},panes,record,now),null,'Literal Browser and any manual native name win');
 assert.equal(browserTabTitle(tab,[...panes,{tab:tab.id,pane:'other',mod:'terminal'}],record,now),null,'Mixed panes cannot claim a tab');
 store.update('pc2/p',tab.id,'replacement',{title:'',hostname:'example.com',loading:false});assert.equal(browserTabTitle(tab,panes,record,now),'example.com');store.remove('pc2/p','session');assert.ok(record.entries['pc2/p'],'Old instance cannot erase the new title');
-store.update('pc2/p',tab.id,'replacement',{title:'Old title',loading:true});assert.equal(browserTabTitle(tab,panes,record,now),'Browser');now+=45001;assert.equal(browserTabTitle(tab,panes,record,now),'Browser','Stale facts cannot survive session expiry');
+store.update('pc2/p',tab.id,'replacement',{title:'Old title',loading:true});assert.equal(browserTabTitle(tab,panes,record,now),'Old title');now+=45001;assert.equal(browserTabTitle(tab,panes,record,now),'Browser','Stale facts cannot survive session expiry');
 assert.equal(Array.from(cleanTitle('🙂'.repeat(500))).length,256);assert.equal(cleanTitle('<b>literal</b>'),'<b>literal</b>','Only plain text is returned, never a markup element');
 assert.equal(pageHostname('https://example.com:444/a?q=x'),'example.com');assert.equal(pageHostname('https://[::1]:444/'),'[::1]');assert.equal(pageHostname('https://user:pass@example.com/'),'');
 record={version:99,entries:{}};store.update('pc2/p',tab.id,'new',{});assert.equal(record.version,99);
