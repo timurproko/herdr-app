@@ -51,11 +51,17 @@ for(let i=0;i<2;i++){
  assert.deepEqual(b.kids.at(-1).attrs,a.kids.at(-1).attrs,'Enrollment preserves the empty selected slot');
  assert.equal(b.attrs.hover[0](element()).attrs.bg[0],t.selected);
 }
+// Native Popover's implicit box is intrinsic: its trigger uses measured content width.
+for(const zoom of [1,1.3]){
+ const closed=render(()=>picker.render(t,snapshot,zoom));
+ closed.attrs.on_size_change[0]({width:388*zoom},cx);
+ assert.equal(find(render(()=>picker.render(t,snapshot,zoom)),'git-enrollment').attrs.w[0],374,'One panel border and shared outer insets are compensated once');
+}
 assert.equal(find(enrollmentMenu,'git-enrollment-choice-0').attrs.bg,undefined,'Navigation menu has no saved selection');
 find(enrollmentMenu,'git-enrollment-choice-1').attrs.on_hover[0](true,cx);assert.equal(find(render(()=>picker.render(t,snapshot)),'git-enrollment-choice-1').attrs.bg,undefined);
 enrollmentMenu.attrs.on_key_down[0]({key:'up'},cx);assert.equal(find(render(()=>picker.render(t,snapshot)),'git-enrollment-choice-0').attrs.bg[0],t.selected);
 // Compare against the actual ordinary-panel card, not a reconstructed reference.
-const {Main}=await loadMod({mod:'custom-changes',host:{...host,props(){},settings:()=>({zoom:1}),theme:()=>t,closeOverlay(){},openOverlay(){},nextCommand(){}},modules:{...choiceModules,
+const {Main}=await loadMod({mod:'custom-changes',host:{...host,props(){},layout:()=>null,settings:()=>({zoom:1}),theme:()=>t,closeOverlay(){},openOverlay(){},nextCommand(){}},modules:{...choiceModules,
  'gpui-kit':{View:class{},div:element,svg,PathBuilder:{}},'gpui-base':{Popover,Input:{},h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col()},
  'main.js':'src/plugins/git/mod/main.js','enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js','pulls.js':'src/plugins/git/mod/pulls.js','label-colors.js':'src/plugins/git/mod/label-colors.js',
  'location.js':{location:()=>({})},'plugins.js':{sidebarPanelEnabled:()=>true},'agent-links.js':{AgentLinks:class{}},'aggregate.js':{AggregatePulls:class{}},'coordinator-pages.js':{CoordinatorPages:class {constructor(){throw Error('All scope is covered by the coordinator-scope fixture');}}},'webhooks.js':{GitWebhooks:class{}},'notices.js':{GitNotices:class{}},

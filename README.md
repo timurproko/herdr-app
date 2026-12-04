@@ -512,7 +512,11 @@ a short message never reserves the footer's maximum height. Add-repository enrol
 instead uses Usage's shared quiet footer row: the Spaces plus glyph and **Add this repo**,
 with no permanent background or info icon. Its height, radius, insets and hover fill match
 the left-sidebar Usage summary at 100% and 130%. Only coordinator Git has the working
-repository-choice chevron; ordinary Git has none. Long notice text wraps.
+repository-choice chevron; ordinary Git has none. The complete row supports click,
+Tab, Enter and Space. It opens Settings → Plugins → Git → Repositories with Add filtered
+to the captured repository; coordinator Git first lets you choose that repository.
+Adding still requires explicit confirmation in Settings because it administers GitHub
+webhooks, not just a local preference; confirmed enrollment updates the panel normally. Long notice text wraps.
 The footer has its own scrollbar and is bounded to 120 logical pixels
 and one third of the panel body, so many repository failures cannot displace the
 whole PR viewport. Every repository-specific message remains reachable. No
@@ -1043,7 +1047,7 @@ hidden in that direction. Both ordinary and coordinator Git lists reuse the same
 `src/ui/sidebar-scroll.js` and `src/ui/scroll-fade.js`: passive 40px gradients,
 actual native geometry and the same edge thresholds. The top fade disappears at
 the start; the bottom fade disappears at the end. These decorations do not
-intercept scrolling or row clicks. Git keeps its enrollment card outside the scroller.
+intercept scrolling or row clicks. Git keeps its enrollment row outside the scroller.
 Anchored refreshes update the fades even when the list's total height stays unchanged;
 no extra pointer movement is needed.
 
@@ -1370,15 +1374,16 @@ cadence and 30-second action freshness stay unchanged. No Crew records are writt
 The existing webhook connection refreshes relevant linked repositories. Shown
 Open/Draft rows also use ordinary Git's bounded state-and-check safety reads:
 45 seconds unenrolled or 120 seconds enrolled, including settled checks. Manual Refresh remains available. Repository errors stay in their sections. Confirmed unenrolled repositories share
-one **Add this repo in Settings** card pinned below the scrolling list, so folding
+one **+ Add this repo** row pinned below the scrolling list, so folding
 or scrolling cannot hide it. Its account-style dropdown opens upward with canonical
 repository names in inventory order, even for one choice, including repositories
 whose sections are hidden in the selected tab. Selecting a name opens Git
-Settings with that captured repository prefilled; it does not enroll anything.
-The card matches ordinary Git's compact height, padding, icon size and inline
-alignment; only the trailing dropdown chevron is added. Its compact trigger does
-not change status-bar account controls or the shared upward menu.
-Unknown membership stays quiet, the final enrollment removes the card, and missing
+Repositories Settings expanded with Add filtered to that captured repository; it
+does not enroll anything. The unfilled row shares Usage's height, hover, radius and
+insets, with the Spaces plus glyph; only coordinator Git adds a functional dropdown
+chevron. Its full-row pointer and keyboard target does not change status-bar
+account controls or the shared upward menu.
+Unknown membership stays quiet, the final enrollment removes the row, and missing
 global setup takes precedence. Changed context or membership closes an obsolete
 picker rather than retargeting it. Ordinary Git notices and auto-fix permissions
 are unchanged. Off retains today's

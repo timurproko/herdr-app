@@ -1,12 +1,13 @@
 // Instrument native elements without replacing any shared presentation helper.
 export function element() {
-  const node={kids:[],attrs:{},mouse:{}};let p;
+  const node={kids:[],attrs:{},mouse:{},actions:{}};let p;
   p=new Proxy(node,{get(n,k){
     if(k in n)return n[k];if(k==='then')return undefined;
     if(k==='when')return(yes,fn)=>yes?fn(p):p;
     if(k==='child')return value=>{n.kids.push(value);return p;};
     if(k==='children')return values=>{n.kids.push(...values);return p;};
     if(k==='on_mouse_down')return(button,fn)=>{n.mouse[button]=fn;return p;};
+    if(k==='on_action')return(name,fn)=>{n.actions[name]=fn;n.attrs.on_action=[name,fn];return p;};
     return(...args)=>{n.attrs[k]=args;return p;};
   }});return p;
 }
