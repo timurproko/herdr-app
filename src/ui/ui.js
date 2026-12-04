@@ -152,9 +152,9 @@ export function menuItemChrome(t, element, { highlighted = false, pointer = true
   return element.cursor_pointer().hover(s => pointer ? s.bg(t.selected) : s)
     .focus(s => s.bg(t.selected)).when(highlighted, el => el.bg(t.selected));
 }
-export function menuRow(t, { id, icon = null, label, hint = null, detail = null, trailing = null, reserveCheck = false, highlighted = false, enabled = true, dim = true, pointer = true, onClick, onHover = null, accessibility = label }) {
+export function menuRow(t, { id, icon = null, label, hint = null, detail = null, trailing = null, reserveCheck = false, highlighted = false, enabled = true, dim = true, pointer = true, danger = false, onClick, onHover = null, accessibility = label }) {
   return div().id(id).flex().h(U.row).flex_none().px(8).gap(U.gap).items_center().rounded(U.radius)
-    .role('button').accessibility_label(accessibility)
+    .role('button').accessibility_label(accessibility).when(danger,el=>el.text_color(t.ansi1))
     .when(!enabled && dim, el => el.disabled(true).opacity(0.4))
     .when(enabled, el => menuItemChrome(t, el, { highlighted, pointer }))
     .when(Boolean(onHover), el => el.on_hover((over, cx) => onHover(over, cx)))

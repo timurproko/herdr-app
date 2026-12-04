@@ -8,6 +8,7 @@ import {panelMessage,headerTool} from './panel-kit.js';
 import {changePanel,activePanelContext,panelTab} from './panel-state.js';
 import {reviewFor,configureReviews} from './review-state.js';
 import {ReviewConnection} from './connection.js';
+import {initializeMenu,conversationOptions,renderSessionDialog} from './menu.js';
 const find=(node,id)=>node?.id===id?node:(node?.children??[]).map(n=>find(n,id)).find(Boolean);
 export function selectedReview(){
   if(!pluginIsEnabled('lavish')||!pluginIsEnabled('browser'))return null;
@@ -17,6 +18,7 @@ export function selectedReview(){
 export default class Conversation extends View{
   init(_p,cx){
     configureReviews(shared,setShared,0);
+    initializeMenu(this,cx);
     this.cx=cx;this.offset=-1;this.pages={};this.drafts=new Map();this.recoveries=new Map();
     this.input=TextareaState.new({value:'',placeholder:'Write a message for the agent…',rows:4});
     this.input.on('change',()=>{if(!this.applying&&this.record&&this.current()){this.dirty=true;this.drafts.set(this.record.token,this.input.value());this.tick(cx);}});
@@ -29,7 +31,7 @@ export default class Conversation extends View{
     if(this.record?.token===record?.token)return;
     const previous=this.record,recovery=this.recoveryDraft??(this.dirty?this.input.value():null);
     if(record&&previous&&recovery&&record.pane===previous.pane&&record.key===previous.key&&record.machine===previous.machine)this.recoveries.set(record.token,recovery);
-    this.connection?.close();this.connection=null;this.record=record;this.queuedSend=null;this.snapshot=null;this.error=null;this.recoveryDraft=record?this.recoveries.get(record.token):null;this.offset=-1;this.pages={};this.dirty=false;
+    this.connection?.close();this.connection=null;this.options=null;this.publishResult=null;this.menuNotice=null;this.record=record;this.queuedSend=null;this.snapshot=null;this.error=null;this.recoveryDraft=record?this.recoveries.get(record.token):null;this.offset=-1;this.pages={};this.dirty=false;
     this.applyDraft(record?(this.drafts.get(record.token)??''):'');
     this.dirty=Boolean(record&&this.drafts.has(record.token));
     while(this.drafts.size>8)this.drafts.delete(this.drafts.keys().next().value);
@@ -77,8 +79,8 @@ export default class Conversation extends View{
       }
     });
   }
-  async control(work,cx=this.cx){
-    if(!this.current()||this.controlBusy||this.queuedSend||!this.snapshot||this.snapshot.busy||this.snapshot.ended||this.snapshot.terminal||this.snapshot.takeover||this.snapshot.outdated)return false;
+  async control(work,cx=this.cx,{editable=true}={}){
+    if(!this.current()||this.controlBusy||this.queuedSend||!this.snapshot||this.snapshot.busy||editable&&(this.snapshot.ended||this.snapshot.terminal||this.snapshot.takeover||this.snapshot.outdated))return false;
     const token=this.record.token,record=this.record;this.controlBusy=true;this.error=null;cx.notify();
     try{
       while(this.busy){if(!['read','draft'].includes(this.inFlightAction))throw Error('Wait for the current operation');await cx.sleep(25);if(!this.current(token))throw Error('Review changed');}
@@ -128,11 +130,11 @@ export default class Conversation extends View{
     const t=theme(),s=this.snapshot,valid=this.current(),ready=valid&&!this.controlBusy&&s&&!s.ended&&!s.takeover&&!s.outdated&&!s.busy&&!this.queuedSend&&(!this.busy||['read','draft'].includes(this.inFlightAction));
     const rows=s?.chat??[],queue=s?.queued??[],token=this.record?.token,source=panelTab(),recovery=this.recoveryDraft;
     const captured=()=>this.current(token)&&this.record?.token===token;
-    return v_flex().id('lavish-conversation').size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
+    return v_flex().id('lavish-conversation').relative().size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
       .child(h_flex().id('conversation-header').h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().bg(t.surface).border_b(1).border_color(t.border)
         .on_hover((over,cx)=>{this.hovered=over;cx.notify();})
         .child(sidebarTitle(t,'conversation','conversation-title',this)).child(div().flex_1())
-        .child(headerTools(h_flex()).child(reveal(headerTool(t,{id:'conversation-close',icon:'mods/custom-pane/close.svg',label:'Close Conversation',enabled:this.hovered,onClick:()=>changePanel({open:false},source)}),this.hovered))))
+        .child(headerTools(h_flex()).child(conversationOptions(this,t,cx)).child(reveal(headerTool(t,{id:'conversation-close',icon:'mods/custom-pane/close.svg',label:'Close Conversation',enabled:this.hovered,onClick:()=>changePanel({open:false},source)}),this.hovered))))
       .child(h_flex().id('conversation-mode-row').h(40).flex_none().px(8).gap(8).items_center().border_b(1).border_color(t.border)
         .child(div().text_size(U.meta).child('Annotate')).child(div().flex_1())
         .child(switchControl(t,'conversation-annotate',Boolean(s?.annotation),(_e,cx)=>{if(captured())this.action('annotation',{enabled:!s.annotation},cx);},{enabled:ready&&!s?.terminal&&!this.busy,label:'Annotate'})))
@@ -149,7 +151,7 @@ export default class Conversation extends View{
           .child(textButton(t,`conversation-remove-note-${index}`,'Remove',null,(_e,cx)=>{if(captured())this.action('queueRemove',{id:row.id},cx);},{enabled:ready&&!this.busy}))))
         .when(Boolean(s?.queueTotal>queue.length),el=>el.child(panelMessage(t,'conversation-queue-cap',{text:'More queued feedback is available in the full editor.'}))))
       .child(v_flex().id('conversation-composer').flex_none().p(8).gap(8).border_t(1).border_color(t.border)
-        .when(Boolean(this.error||s?.notice||s?.ended),el=>el.child(div().text_size(U.meta).text_color(t.muted).child(this.error||(s.ended?'Session ended':s.notice))))
+        .when(Boolean(this.error||this.menuNotice||s?.notice||s?.ended),el=>el.child(div().text_size(U.meta).text_color(t.muted).child(this.error||this.menuNotice||(s.ended?'Session ended':s.notice))))
         .when(Boolean(s&&!s.notice&&!s.ended),el=>el.child(div().text_size(U.meta).text_color(t.dim).child(({working:'Agent is working…',listening:'Agent listening',external:'External listener active',waiting:'No agent is listening'})[s.presence]??'')))
         .when(Boolean(this.recoveryDraft),el=>el.child(v_flex().gap(4)
           .child(div().text_size(U.meta).text_color(t.muted).child('Unconfirmed text: '+this.recoveryDraft))
@@ -162,6 +164,7 @@ export default class Conversation extends View{
         .when(Boolean(s?.attachmentNotice),el=>el.child(div().text_size(U.meta).text_color(t.muted).child(s.attachmentNotice)))
         .child(h_flex().gap(8).items_center().child(textButton(t,'conversation-attach','Attach images',null,(_e,cx)=>{if(captured())this.attachImages(cx);},{enabled:ready&&!s?.terminal&&!this.busy})).child(div().flex_1())
           .child(button(t,'conversation-send-end','Send & End',(_e,cx)=>{if(captured())this.send(true,cx);},{enabled:ready,danger:true}))
-          .child(button(t,'conversation-send','Send to Agent',(_e,cx)=>{if(captured())this.send(false,cx);},{enabled:ready&&!s?.terminal,primary:true}))));
+          .child(button(t,'conversation-send','Send to Agent',(_e,cx)=>{if(captured())this.send(false,cx);},{enabled:ready&&!s?.terminal,primary:true}))))
+      .when(Boolean(this.dialog),el=>el.child(v_flex().id('conversation-session-sheet').absolute().inset_0().p(12).bg(t.background).justify_center().items_center().child(renderSessionDialog(this,this.dialog,this.dialog.close))));
   }
 }

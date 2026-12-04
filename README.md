@@ -247,7 +247,8 @@ Enable **Settings → Plugins → Browser**, then **Lavish** to open existing
 **Conversation** sidebar and a **Lavish** pane role chip. The first slice supports
 history, messages, Send to Agent and Send & End with the ordinary Lavish poll/reply
 protocol. Native Annotate sits below the header; GUI-local Attach images uses the
-retained editor's vetted upload queue. The Conversation header menu is next.
+retained editor's vetted upload queue. Conversation's header menu adds path/snapshot
+copy, artifact reload, local export, explicit publishing and destructive End.
 The reviewed adapter supports Lavish 0.1.96 and retains one editor/queue owner;
 unknown versions keep the full editor. See [setup, recovery and limits](docs/LAVISH.md).
 

@@ -28,6 +28,28 @@ function pick(platform=process.platform,execute=execFileSync){
   throw Error('Use the full editor for file selection on this platform');
  }catch(error){if(platform==='darwin'&&String(error.stderr).includes('-128')||platform==='linux'&&error.status===1)return [];throw error;}
 }
-async function main(args){const[command,home,value]=args;if(command==='pick')return prepare(home,pick(),JSON.parse(value??'{}'));if(command==='cleanup'){await cleanup(home,value);return {removed:true};}throw Error('Unknown file operation');}
-if(require.main===module)main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error('Image selection failed or was refused. Select up to four PNG/JPEG/WebP files within the session limits.');process.exitCode=1;});
-module.exports={prepare,cleanup,mime,pick,CHUNK,MAX};
+function savePick(platform=process.platform,execute=execFileSync){
+ const options={encoding:'utf8',timeout:120000,windowsHide:true,maxBuffer:65536};
+ try{
+  if(platform==='win32')return JSON.parse(execute('powershell.exe',['-NoProfile','-NonInteractive','-STA','-EncodedCommand',Buffer.from(require('./save-picker.cjs'),'utf16le').toString('base64')],options).replace(/^\uFEFF/,''));
+  if(platform==='darwin')return JSON.parse(execute('osascript',['-l','JavaScript','-e',"const a=Application.currentApplication();a.includeStandardAdditions=true;JSON.stringify(a.chooseFileName({withPrompt:'Export Lavish HTML',defaultName:'artifact.export.html'}).toString())"],options));
+  if(platform==='linux'){const raw=execute('zenity',['--file-selection','--save','--confirm-overwrite','--title=Export Lavish HTML','--filename=artifact.export.html'],options);return raw.endsWith('\n')?raw.slice(0,-1):raw;}
+  throw Error('Save dialog unavailable');
+ }catch(error){if(platform==='darwin'&&String(error.stderr).includes('-128')||platform==='linux'&&error.status===1)return null;throw error;}
+}
+const signature=stat=>stat?{ino:stat.ino,size:stat.size,mtimeMs:stat.mtimeMs}:null;
+async function saveOpen(home,destination){
+ if(!destination)return {cancelled:true};if(!path.isAbsolute(destination))throw Error('Invalid destination');
+ const stat=await fs.lstat(destination).catch(e=>{if(e.code!=='ENOENT')throw e;return null;});if(stat&&(!stat.isFile()||stat.isSymbolicLink()))throw Error('Invalid destination');
+ const id=randomBytes(16).toString('hex'),dir=directory(home,id);await fs.mkdir(dir,{recursive:true,mode:0o700});await fs.writeFile(path.join(dir,'destination.json'),JSON.stringify({destination,before:signature(stat)}),{mode:0o600});return {id};
+}
+async function saveCommit(home,id,count){
+ if(!Number.isSafeInteger(count)||count<0||count>410)throw Error('Invalid export');const dir=directory(home,id),meta=JSON.parse(await fs.readFile(path.join(dir,'destination.json'),'utf8'));
+ const chunks=[];let size=0;for(let n=0;n<count;n++){const item=JSON.parse(await fs.readFile(path.join(dir,`${n}.json`),'utf8'));if(typeof item.base64!=='string'||item.base64.length>27308||!/^[A-Za-z0-9+/]*={0,2}$/.test(item.base64))throw Error('Invalid export chunk');const bytes=Buffer.from(item.base64,'base64');size+=bytes.length;if(size>8388608)throw Error('Export too large');chunks.push(bytes);}
+ const stat=await fs.lstat(meta.destination).catch(e=>{if(e.code!=='ENOENT')throw e;return null;});if(JSON.stringify(signature(stat))!==JSON.stringify(meta.before))throw Error('Destination changed; select it again');
+ const temporary=path.join(path.dirname(meta.destination),'.herdr-lavish-'+id+'.tmp');
+ try{await fs.writeFile(temporary,Buffer.concat(chunks),{flag:'wx',mode:0o600});if(meta.before)await fs.rename(temporary,meta.destination);else{await fs.link(temporary,meta.destination);await fs.unlink(temporary);}return {saved:true,bytes:size};}finally{await fs.rm(temporary,{force:true});await cleanup(home,id);}
+}
+async function main(args){const[command,home,value,count]=args;if(command==='save-open')return saveOpen(home,savePick());if(command==='save-commit')return saveCommit(home,value,Number(count));if(command==='pick')return prepare(home,pick(),JSON.parse(value??'{}'));if(command==='cleanup'){await cleanup(home,value);return {removed:true};}throw Error('Unknown file operation');}
+if(require.main===module)main(process.argv.slice(2)).then(r=>console.log(JSON.stringify(r))).catch(()=>{console.error('Local selection or save was refused. Reselect regular image files within the session limits, or choose an unchanged writable export destination.');process.exitCode=1;});
+module.exports={prepare,cleanup,mime,pick,savePick,saveOpen,saveCommit,CHUNK,MAX};

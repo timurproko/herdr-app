@@ -69,6 +69,9 @@ try{
  await call('draft','Native draft survives sidebar reconnect');await socket.close();
  socket=new WebSocket(`ws://127.0.0.1:${broker.port}`);await once(socket,'open');const auth2=once(socket,'message');socket.send(JSON.stringify({review:broker.token}));await auth2;
  state=await call('read');assert.equal(state.draft,'Native draft survives sidebar reconnect');
+ const snapshotCopy=await action('snapshot',{});assert.match(snapshotCopy.text,/Artifact only/);receipt.correlatedSnapshot=true;
+ const exported=await action('exportBegin',{}),parts=[];for(let offset=0;offset<exported.size;offset+=20480)parts.push(Buffer.from((await action('exportChunk',{id:exported.id,offset})).base64,'base64'));
+ const exportBytes=Buffer.concat(parts);assert.equal(exportBytes.length,exported.size);assert.match(exportBytes.toString('utf8'),/Artifact only/);await action('exportRelease',{id:exported.id});receipt.exportTransfer=true;
  const beforeReload=state.queued.map(row=>row.id),imageId=state.attachments[0].id;
  await pipe.send('Runtime.evaluate',{expression:'reloadArtifact()',returnByValue:true},tab.session);
  await wait(async()=>{state=await call('read');const r=await pipe.send('Runtime.evaluate',{expression:'Boolean(artifactLoadToken)&&artifactSpokeToken===artifactLoadToken',returnByValue:true},tab.session);return r.result.value;});

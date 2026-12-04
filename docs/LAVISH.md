@@ -60,7 +60,22 @@ portable preferences.
 The same OS account and local Lavish server are trusted; this is not protection
 against a compromised account/server.
 
-## Honest limits and next slices
+## Conversation header menu
+
+Conversation's own three-dots header menu (not Browser's) offers:
+
+- **Editing / Copy**: authoritative session file path, copied to this GUI's clipboard.
+- **Reload artifact**: refreshes the iframe through Lavish, retaining its reviewer, draft, images and queued note IDs.
+- **Copy DOM snapshot**: requests the current frame's correlated, token-checked snapshot. A missing, empty, oversized or timed-out result is an error, never a successful empty copy.
+- **Export standalone HTML**: explicit GUI-local save/overwrite chooser, bounded exact-byte transfer (8 MiB), destination-change checks, atomic local commit and asset-warning counts. CDN/remote references can still require network. Browser downloads stay blocked.
+- **Publish link**: a native confirmation sheet discloses upload of the artifact/inlined assets to third-party **ht-ml.app**, with public/password/generated-password choices. It preserves complete, rejected, unknown and published-incomplete results and copyable URL/site ID/password/one-time update key. No automatic retry or second publish occurs; Refresh result only reads the retained result. Copy credentials before closing. Secrets never enter preferences or public diagnostics.
+- **End session**: destructive native confirmation explicitly warns that unsent text/notes/images will **not** be sent. This is separate from Send & End.
+
+Confirmation sheets use shared native dialog controls inside Conversation: Herdr's
+window root is not GPUI ShellRoot, so standalone `window.open_dialog` is unavailable.
+All handlers recheck the captured review, including after selection/save/network waits.
+
+## Honest limits
 
 Lavish has no supported content-only review URL: its artifact endpoint requires
 expiring load tokens and omits the chrome that owns drafts and events. This
@@ -69,7 +84,6 @@ client, iframe sandbox and safety overlays. It does not patch the installed Lavi
 package, strip security headers or create a second reviewer. An external review
 window can take over artifact tokens; drafts are not shared across windows.
 
-The **Conversation header menu** remains the next open outcome in PR 177.
 The native image chooser uses Windows Forms, macOS's standard chooser, or Linux's
 `zenity` (single selection per opening on Linux; repeat to add more). Missing OS
 support reports a refusal; use the full editor instead. Windows native proof

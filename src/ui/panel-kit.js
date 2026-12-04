@@ -77,7 +77,7 @@ export function optionsMenu(t,{id,focus,rows,index,onKeyDown,onHover,onChoose,co
     .children(controls.flatMap(item=>[optionsHeading(t,item.heading),item.render()]))
     .children(rows.flatMap((item,at)=>[
       ...(item.heading?[optionsHeading(t,item.heading)]:[]),
-      menuRow(t,{id:item.rowId??`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,detail:item.detail,reserveCheck:item.checked===true,enabled:item.available,
+      menuRow(t,{id:item.rowId??`${id.replace(/-menu$/,'')}-${item.id}`,icon:item.icon,label:item.label,detail:item.detail,danger:item.danger===true,reserveCheck:item.checked===true,enabled:item.available,
         trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).flex_none().text_color(t.foreground):null,
         highlighted:index===at,onHover:(over,cx)=>{if(over)onHover(at,cx);},onClick:(_event,cx)=>onChoose(item,cx)})]));
 }

@@ -19,7 +19,7 @@ export class ReviewConnection {
       }
       if(this.closed||!this.current())throw Error('Review retired');
       const socket=this.socket,id=++this.seq;
-      const timer=this.cx.timer.after(5000,()=>socket.close());
+      const timer=this.cx.timer.after(action==='publish'?55000:action==='exportBegin'?22000:7000,()=>socket.close());
       try{
         await socket.write(JSON.stringify({id,op:'lavish',args:{token:this.token,action,text,offset,pages}}));
         const raw=await socket.read();if(typeof raw!=='string'||raw.length>8*1024*1024)throw Error('Review response too large');

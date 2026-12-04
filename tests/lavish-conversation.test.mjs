@@ -14,7 +14,7 @@ const records=Object.fromEntries(Object.keys(tokens).map(p=>[p,{pane:p,tab:p,key
 const api=await loadMod({mod:'custom-lavish',globals:{sessionStorage:storage},host:{theme:()=>({}),shared:key=>key==='custom.lavish.tabs'?records:0,setShared(){},layout:()=>({children:[{id:'panel',hidden:!shown},{id:'panel-body',active:'conversation'}]})},modules:{
  'gpui-kit':{View:class{},div:element},'gpui-base':{v_flex:element,h_flex:element,TextareaState:input,Textarea:{new:element}},
  'plugins.js':{pluginIsEnabled:()=>true},'sidebar-title.js':{sidebarTitle:element},'panel-state.js':{changePanel(){},panelTab:()=>({}),activePanelContext:()=>({pane:{mod:'custom-browser',pane}})},
- 'panel-kit.js':{panelMessage:element,headerTool:element},'ui.js':{U:{},field:element,button:(t,id,label,onClick)=>{buttons.set(id,onClick);return element();},textButton:element,headerTools:element,reveal:element,switchControl:element},'connection.js':{ReviewConnection:Connection},
+ 'panel-kit.js':{panelMessage:element,headerTool:element},'ui.js':{U:{},field:element,button:(t,id,label,onClick)=>{buttons.set(id,onClick);return element();},textButton:element,headerTools:element,reveal:element,switchControl:element},'connection.js':{ReviewConnection:Connection},'menu.js':{initializeMenu(){},conversationOptions:element,renderSessionDialog:element},
 },entry:"export {default as Conversation} from './main.js';"});
 const cx={notify(){},spawn(fn){jobs.push(fn(cx));}},c=new api.Conversation();c.init(null,cx);
 const snapshot=(draft='',revision=1)=>({key:'0123456789abcdef',revision,chat:[],queued:[],total:0,offset:0,draft,ended:false,busy:false,terminal:false,presence:'waiting'});
@@ -29,5 +29,8 @@ pane='q';c.tick();assert.equal(requests.at(-1).token,tokens.q);await finish(snap
 pane='p';c.tick();await finish(snapshot(''));assert.equal(c.recoveryDraft,'latest native writing','another session cannot consume recovery text');
 c.tick();c.input.type('click during read');c.send(false);c.send(false);assert.ok(c.queuedSend);await finish(snapshot(''));assert.equal(requests.at(-1).action,'send');assert.equal(requests.at(-1).text,'click during read');await finish(snapshot(''));assert.equal(c.queuedSend,null);
 shown=false;const count=requests.length;c.tick();c.send(true);assert.equal(requests.length,count,'hidden panel starts no reads or sends');
+shown=true;c.tick();await finish(snapshot());
+const control=c.control(async ask=>{await ask('annotation',{enabled:true});});assert.equal(requests.at(-1).action,'annotation');assert.equal(JSON.parse(requests.at(-1).text).enabled,true);
+const duringControl=requests.length;c.send(false);assert.equal(requests.length,duringControl,'a menu/upload action excludes sends');pane='q';requests.at(-1).resolve(snapshot());assert.equal(await control,false,'a late control result cannot publish to another session');assert.equal(c.controlBusy,false);
 await c.close();assert.equal(c.closed,true);
 console.log('PASS native Conversation read/edit races, uncertain send recovery, no action replay, session isolation and hidden-panel admission');
