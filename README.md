@@ -231,7 +231,12 @@ Enable **Settings → Plugins → Browser**, then choose **Open Browser** in the
 palette or **+** menu to open a central tab. It uses a separate GUI-local Edge/Chrome
 profile and CDP screencast images, not a native webview. Node.js 20+ and a local
 browser are required. No MCP, agent tools or Claude config changes are installed.
-See [Browser setup, security and limits](docs/BROWSER.md).
+An active Browser pane selects **Bookmarks** in the right sidebar; returning to a
+terminal restores its Files/Git view, visibility and held source. Search titles or
+URLs across folders; shared context menus rename, move and **Delete** entries.
+Deleting a folder preserves its bookmarks at top level. The header offers **New
+folder**; one atomic GUI-local `data/browser/bookmarks.json` survives updates and
+is never imported from your real browser. See [Browser setup, security and limits](docs/BROWSER.md).
 
 ## Optional sidebar plugins
 

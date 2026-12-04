@@ -7,6 +7,8 @@
     }
   },
   "shared": {
+    "panel-state.js": "src/shared/panel-state.js",
+    "panel-context.js": "src/shared/panel-context.js",
     "zoom-row.js": "src/ui/zoom-row.js",
     "ui.js": "src/ui/ui.js",
     "panel-kit.js": "src/ui/panel-kit.js",

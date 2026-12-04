@@ -16,10 +16,10 @@
 
 ## 3. Searchable folder panel and non-destructive management
 
-- [ ] 3.1 Compose the Bookmarks header, New folder menu, search strip, scrolling rows and Git-style folder count/chevron headers from shared UI primitives; view tests check shared components, top-level ordering, empty folders, globe fallback and standard empty/no-match states.
-- [ ] 3.2 Implement case-insensitive title/URL filtering across folded folders with matching counts and fold restoration on clear; targeted model/view tests cover all-folder search and unchanged persistent collection.
-- [ ] 3.3 Add shared bookmark/folder context menus, Rename, Move to folder including existing folders/Top level/New folder, and Delete; menu/dialog tests cover required item order, keyboard cancellation, stale IDs, atomic new-folder moves and folder deletion preserving children at top level.
-- [ ] 3.4 Document search, folder and Delete behavior in docs/BROWSER.md and README.md; affected panel-kit and new bookmark CI-plan entries pass without copying Chrome styling or changing shared panel behavior for other plugins.
+- [x] 3.1 Compose the Bookmarks header, New folder menu, search strip, scrolling rows and Git-style folder count/chevron headers from shared UI primitives; view tests check shared components, top-level ordering, empty folders, globe fallback and standard empty/no-match states.
+- [x] 3.2 Implement case-insensitive title/URL filtering across folded folders with matching counts and fold restoration on clear; targeted model/view tests cover all-folder search and unchanged persistent collection.
+- [x] 3.3 Add shared bookmark/folder context menus, Rename, Move to folder including existing folders/Top level/New folder, and Delete; menu/dialog tests cover required item order, keyboard cancellation, stale IDs, atomic new-folder moves and folder deletion preserving children at top level.
+- [x] 3.4 Document search, folder and Delete behavior in docs/BROWSER.md and README.md; affected panel-kit and new bookmark CI-plan entries pass without copying Chrome styling or changing shared panel behavior for other plugins.
 
 ## 4. Current-page toggles and native Browser navigation
 

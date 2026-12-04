@@ -29,6 +29,22 @@ and Git being enabled. No space or Browser disabled means no bookmark actions.
 In mixed/split tabs the active Browser pane is the target; focusing the sidebar
 retains that exact pane instead of arbitrarily picking a neighbor.
 
+### Finding and organizing bookmarks
+
+The Bookmarks header has a **New folder** options action, Refresh and Close. The
+search strip matches title or URL case-insensitively across every folder, including
+folded ones; matching sections temporarily expand and clearing search restores
+folds. Unfiled bookmarks appear first. Folder headers show name, count and the
+standard disclosure chevron. Rows use the standard globe without favicon requests.
+Empty and no-match collections use Herdr's shared empty-state presentation.
+
+Right-click a bookmark for **Open in new tab · Open in split view · Rename · Move
+to folder · Delete**. Move lists existing folders, **Top level** and **New folder**;
+creating a folder while moving commits both together. Folder menus offer **Rename
+· Delete**. **Deleting a folder preserves all its bookmarks at top level**. Cancel,
+Escape and invalid blank names do not save changes; stale targets cannot edit a
+newer pane's collection. The shared menus retain keyboard navigation/dismissal.
+
 ## Bookmark data
 
 Bookmarks use one GUI-local `<appHome>/data/browser/bookmarks.json`, shared by all
