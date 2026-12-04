@@ -1,5 +1,69 @@
 # Testing the repository split
 
+## Browser cookie/session persistence
+
+`node tests/browser-service.test.mjs` covers ordinary restore/private-pipe/cache
+arguments and existing service boundaries. The opt-in real-browser proof is:
+
+```bash
+node tests/features/browser-session-native.mjs --run --output /absolute/private/output
+```
+
+Use a directory outside the checkout. It creates a new disposable app home and a
+loopback HTTP server, never uses personal browser/app data, and never contacts Google.
+The server sets persistent and session HttpOnly cookies; a local page sets localStorage.
+The runner checks another tab, last-tab/actual worker-browser exit and restart,
+app-lifecycle shutdown/service restart and all Quality tiers/page zoom changes.
+`session-evidence.json` records browser version, distinct exact PIDs, each state and
+all browser/worker/server shutdown receipts. It is not a native desktop restart or
+proof of any site's clearance. See `BROWSER.md` for baseline versus final results.
+The same fixture also covers off-mode within-session sharing, empty subsequent
+sessions, saved-data restoration when back on, and clear while the companion runs.
+Worker launch PID/token capture happens before awaiting `start()`. On failure the
+runner reconciles that exact disposable home's delayed owner/service records, stops
+only a matching authenticated companion, and waits for both recorded processes to
+exit. Receipts include launch count and `ownershipComplete`; empty or incomplete
+observations never count as stopped. Cleanup allows at most 1,300 observation
+turns (about 65 seconds of waits, plus record IO and bounded stop delivery);
+incomplete proof fails the command.
+
+`node tests/browser-session-cleanup.test.mjs` deterministically covers delayed first
+startup, missing/mismatched ownership, empty arrays and a stop ACK without process
+exit. Opt-in fault injection adds `--startup-attempts 1` to the companion command:
+startup is expected to return nonzero, but `session-evidence.json` must still show
+one observed launch, complete ownership and verified worker/browser/server shutdown.
+
+`tests/browser-privacy.test.mjs` covers local policy revisions, lock/unsafe-path/live
+ownership refusals and preservation of dormant saved data. Missing/malformed owner
+tokens, missing browser PIDs and partial startup records are refusal cases even when
+the worker PID is dead; profile bytes and the policy revision must stay unchanged.
+A complete dead worker/browser pair remains eligible for clear. Run
+`node --experimental-vm-modules tests/browser-privacy-settings.test.mjs` for production
+Settings placement, acknowledged switch state, Cancel/Confirm, busy duplicates,
+stale confirmations and GUI-local routing under a remote Settings selection.
+
+After reserving foreground time directly with concurrent native workers, Windows can
+run `HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/browser-privacy-native.mjs
+--run --foreground-approved --output <outside-checkout>`. It deploys to a new isolated
+home and exercises real native Settings controls plus the real local privacy worker;
+its bounded task-folder request channel records screenshots, policy and App/Core
+shutdown receipts. It starts no Browser/terminal or external site session. Native
+control evidence and real-cookie companion evidence are separate, not a Google test.
+`--actions /absolute/private/actions.json` can supply the same bounded requests in
+sequence instead of writing `request.json` interactively.
+
+Windows App 0.1.18 (executable SHA-256
+`cfea987a8ccffa77fa4e4d463f9a9f13354510eb4e907ca818b5886613e1406c`),
+100% app zoom / OS DPI 2 passed real mouse disclosure, default-on, mode confirmation
+and Cancel, off/on acknowledgement, Clear confirmation/Cancel/acceptance, unrelated
+marker preservation, and policy restoration after a real app restart. App/Core
+shutdown receipts were true and no companion/browser started in that Settings proof.
+The first native pass exposed a clipped long button label, corrected with the kit's
+short Clear label. Keyboard Escape remains **native-unverified**: the first posted-key
+trial timed out; the guarded retry could not acquire the exact foreground HWND and
+refused to send a key. The successful proof was mouse-driven; it does not certify
+keyboard routing, 130% native UI, other physical DPI, macOS/Linux or Chrome runtime.
+
 ## Browser Bookmarks
 
 `tests/browser-bookmarks-{storage,context,panel,bridge,toggle}.test.mjs` run with

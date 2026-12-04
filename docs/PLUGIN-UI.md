@@ -86,6 +86,18 @@ in this order, as declared:
 
 `advancedSettings: true` starts Settings collapsed.
 
+A plugin may also declare `settingsActions: [{id, label, buttonLabel?, about?, available?(cx),
+snapshot?(cx), confirm?, run(cx, snapshot)}]`. These are operational buttons **inside
+Settings**, after the saved fields, not saved setting values or Requirements fixes.
+Use a short `buttonLabel` (for example Clear) when the full row label would not fit
+the kit's standard 80-unit action slot.
+They use the standard field row, action button, confirmation and shared busy guards.
+`confirm` is `{title, detail, label}`. An optional bounded snapshot is captured when
+the control is rendered and passed unchanged to the action, so a worker can refuse
+stale revision confirmations. Callbacks retire on view/machine/session changes;
+automatic checks never invoke an action. Completion rechecks the plugin. An action
+with no settings fields still gets a Settings disclosure.
+
 ## Settings fields
 
 `settings: [{ key, type, label, about, default, … }]`, saved per plugin by the registry.
@@ -115,7 +127,9 @@ additional public preference explicitly after private acknowledgement. `state(cx
 what the plugin's last check saw, `{ shown, value, available?, statusLabel?, detail?, retry? }`, or null before the first check, and the row
 is drawn only while `shown`. Flipping the switch runs `set` like a requirement's fix and then
 re-checks the plugin, so the switch shows what is really set; a refusal is said on the row.
-`available: false` blocks editing, `statusLabel` uses the existing unmet badge and
+`live.confirm` may be `{title, detail, label}` or `(nextValue, snapshot) => spec`;
+it uses the same explicit confirmation before calling the setter, with no optimistic
+switch commit. Cancel/Escape does not call the setter. `available: false` blocks editing, `statusLabel` uses the existing unmet badge and
 `retry: true` adds the standard Retry action for an explicit same-value application.
 These are generic declaration capabilities, not plugin-specific render branches.
 

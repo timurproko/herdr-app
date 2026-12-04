@@ -457,7 +457,7 @@ export function reloadPlugins(view, cx, only = null, checkingTarget = null, {rea
         for(const pre of selected)delete view.pluginSettling?.[`${plugin.id}:${pre.id}`];
         for(const item of items)if(item.updates)recordPluginUpdate(machine,plugin,item);
         if (group === 'requirements') for (const key of Object.keys(view.pluginSettling ?? {}))
-          if (key.startsWith(`${plugin.id}:live-`)) delete view.pluginSettling[key];
+          if (key.startsWith(`${plugin.id}:live-`) || key.startsWith(`${plugin.id}:settings-`)) delete view.pluginSettling[key];
         for (const item of items) prepareRowChoices(view, cx, plugin, item);
         const current=view.pluginChecks[plugin.id],byId=new Map([...current.items,...items].map(item=>[item.id,item]));
         const groups={...current.groups,[group]:{...round,loading:false,checked:true}};
@@ -507,6 +507,7 @@ function runFixes(view, cx, plugin, items, confirmed = false) {
       for (const item of items) delete view.pluginSettling?.[`${plugin.id}:${item.id}`];
       if (!view.pluginClosed) cx.notify(); return;
     }
+    if(!plugin.prerequisites?.length)for(const item of items)if(item.id.startsWith('settings-')||item.id.startsWith('live-'))delete view.pluginSettling?.[`${plugin.id}:${item.id}`];
     for(const def of plugin.settings??[])if(def.type==='text'){
       const input=view.pluginInputs[`${plugin.id}-${def.key}`];if(input&&!input.focused)input.state.set_value(pluginSetting(plugin,def.key));
     }
@@ -966,14 +967,14 @@ const shownSettings = (view, plugin) => (plugin.settings ?? []).filter(d => !d.h
 function settingField(view, t, plugin, def) {
   const value = pluginSetting(plugin, def.key), id = `st-plugin-${plugin.id}-${def.key}`;
   if (def.live && ['toggle', 'choice'].includes(def.type)) {
-    const state = liveState(view, plugin, def), machine = view.settingsMachine ?? null;
-    const current = () => !view.pluginClosed && pluginEnabled(plugin) && state?.available !== false && (view.settingsMachine ?? null) === machine;
+    const state = liveState(view, plugin, def), machine = view.settingsMachine ?? null, session=view.pluginSessions?.[plugin.id];
+    const current = () => !view.pluginClosed && pluginEnabled(plugin) && !view.pluginSettling?.[`${plugin.id}:live-${def.key}`] && state?.available !== false && (view.settingsMachine ?? null) === machine && view.pluginSessions?.[plugin.id]===session;
     const apply = (next, cx) => {
       if (!current()) return;
-      runFixes(view, cx, plugin, [{ id: `live-${def.key}`, fix: { requiresEnabled: true, run: context => def.live.set(context, next, state) } }]);
+      runFixes(view, cx, plugin, [{ id: `live-${def.key}`, fix: { requiresEnabled: true, confirm: typeof def.live.confirm==='function'?def.live.confirm(next,state):def.live.confirm, run: context => def.live.set(context, next, state) } }]);
     };
     const refused = view.pluginFixError[`${plugin.id}:live-${def.key}`];
-    const widget = def.type === 'toggle' ? view.toggle(t, id, state?.value === true, (_e, cx) => apply(!state?.value, cx))
+    const widget = def.type === 'toggle' ? view.toggle(t, id, state?.value === true, (_e, cx) => apply(!state?.value, cx)).disabled(!current()||Boolean(view.pluginFixing))
       : choice(t, id, def.options, state?.value, apply, current() && !view.pluginFixing);
     return fieldRow(t, { label: def.label, about: refused ?? state?.detail ?? def.about,
       widget: h_flex().gap(8).items_center().child(widget)
@@ -1025,10 +1026,20 @@ function settingField(view, t, plugin, def) {
     : choice(t, id, def.options, value, (v, cx) => { setPluginSetting(plugin, def.key, v); cx.notify(); });
   return fieldRow(t, { label: def.label, about: def.about, widget });
 }
+function settingsAction(view,t,plugin,action) {
+  const context=viewContext(view,plugin),snapshot=action.snapshot?.(context),key=`settings-${action.id}`,machine=view.settingsMachine??null,session=view.pluginSessions?.[plugin.id];
+  const available=()=>!view.pluginClosed&&(view.settingsMachine??null)===machine&&view.pluginSessions?.[plugin.id]===session&&pluginEnabled(plugin)&&!view.pluginFixing&&!view.pluginSettling?.[`${plugin.id}:${key}`]&&action.available?.(viewContext(view,plugin))!==false;
+  const error=view.pluginFixError[`${plugin.id}:${key}`];
+  return fieldRow(t,{label:action.label,about:error??action.about,widget:actionButton(t,`st-plugin-${plugin.id}-${action.id}`,action.buttonLabel??action.label,(_e,cx)=>{
+    if(!available())return;
+    runFixes(view,cx,plugin,[{id:key,fix:{label:action.label,requiresEnabled:true,confirm:action.confirm,run:context=>action.run(context,snapshot)}}]);
+  },{enabled:available()})});
+}
 function settingsBlock(view, t, plugin) {
   // Settings has no header summary: its switches end at the card edge, under the plugin's own switch.
   return disclosure(view, t, `${plugin.id}-settings`, 'Settings', { endColumn: false }, () => v_flex().w_full().gap(10)
-    .children(shownSettings(view, plugin).map(def => settingField(view, t, plugin, def))));
+    .children(shownSettings(view, plugin).map(def => settingField(view, t, plugin, def)))
+    .children((plugin.settingsActions??[]).map(action=>settingsAction(view,t,plugin,action))));
 }
 
 // --- Plugin pages ----------------------------------------------------------------------
@@ -1150,7 +1161,7 @@ function card(view, t, plugin) {
           .on_click((_e,cx)=>cx.open_url(link.url)))))
     .when(Boolean(plugin.prerequisites?.some(item=>!item.section)), el => el.child(requirements(view, t, plugin)))
     .when(on,el=>el.children(prerequisiteSections(view,t,plugin)))
-    .when(on && !setupUnavailable(view,plugin) && shownSettings(view, plugin).length > 0, el => el.child(settingsBlock(view, t, plugin)));
+    .when(on && !setupUnavailable(view,plugin) && (shownSettings(view, plugin).length > 0 || plugin.settingsActions?.length > 0), el => el.child(settingsBlock(view, t, plugin)));
 }
 
 // Cards are reordered the way Usage's are (reorder.js `card`): press a card and drag it.

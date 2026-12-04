@@ -11,8 +11,10 @@ assert.equal(m.plugin.sidebar.id,'bookmarks');
 assert.equal(m.plugin.sidebar.context.matches({pane:{mod:'custom-browser'}}),true);
 assert.equal(m.plugin.sidebar.context.matches({pane:{mod:'custom-files'}}),false);
 assert.equal(m.plugin.advancedSettings,true);
-assert.equal(JSON.stringify(m.plugin.settings),JSON.stringify([{key:'searchEngine',type:'select',label:'Default search engine',default:'google',
+assert.equal(JSON.stringify(m.plugin.settings.filter(s=>s.key==='searchEngine')),JSON.stringify([{key:'searchEngine',type:'select',label:'Default search engine',default:'google',
   options:[['google','Google'],['duckduckgo','DuckDuckGo'],['bing','Bing'],['brave','Brave'],['startpage','Startpage']]}]));
+const retention=m.plugin.settings.find(s=>s.key==='keepSiteData');assert.equal(retention.type,'toggle');assert.equal(retention.default,true);assert.equal(typeof retention.live.set,'function');assert.ok(retention.live.confirm);
+assert.equal(m.plugin.settingsActions[0].label,'Clear browsing data');assert.ok(m.plugin.settingsActions[0].confirm);
 assert.equal((await m.plugin.prerequisites[0].check({machine:'remote'})).status,'ready');
 assert.equal(calls[0][2].on,null);
 assert.equal(calls[0][2].read,true);
@@ -29,6 +31,8 @@ assert.ok(fs.existsSync(`${output}/lib/browser/UPSTREAM.txt`));
 assert.match(license.toString(),/Copyright \(c\) 2026 Sina Dilek/);
 for(const x of layout.modFiles.filter(x=>x.dest.startsWith('mods/custom-browser/')))assert.doesNotMatch(x.dest,/install\.mjs|tools\.mjs|page\.js/);
 assert.ok(fs.existsSync(`${output}/lib/browser/browser.cjs`));
+assert.ok(fs.existsSync(`${output}/lib/browser/profile.cjs`));
+assert.ok(fs.existsSync(`${output}/mods/custom-settings/plugins/browser/privacy.js`));
 assert.ok(fs.existsSync(`${output}/lib/browser/bookmarks.cjs`));
 assert.ok(fs.existsSync(`${output}/lib/browser/bookmark-model.mjs`));
 assert.ok(fs.existsSync(`${output}/mods/custom-browser-bookmarks/main.js`));
