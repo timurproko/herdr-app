@@ -33,10 +33,23 @@ export const pluginIsEnabled = id => { const plugin=pluginById(id); return Boole
 // Sidebar composition is a registry contribution, not a Files/Git switch in the
 // host UI. Stable stack/mod IDs belong to each plugin's declaration.
 const PANELS = Object.freeze(PLUGINS.filter(p => p.sidebar).map(p => Object.freeze({ ...p.sidebar, plugin: p.id })));
-export function sidebarPanels({ enabled = true } = {}) {
-  return PANELS.filter(panel => !enabled || pluginEnabled(pluginById(panel.plugin)));
+export function sidebarPanels({ enabled = true, scope = 'default' } = {}) {
+  return PANELS.filter(panel => (scope==='all' || (scope==='contextual')===Boolean(panel.context))
+    && (!enabled || pluginEnabled(pluginById(panel.plugin))));
 }
-export const sidebarPanelEnabled = id => sidebarPanels().some(panel => panel.id === id);
+// Pure presentation query. A predicate must use already-verified cached facts;
+// selecting a panel never grants permission to read its integration's data.
+export function contextualSidebarPanel(context) {
+  if(!context?.pane)return null;
+  const matches=[];
+  for(const panel of sidebarPanels({scope:'contextual'})) {
+    try { if(Number.isFinite(panel.context.priority) && panel.context.matches(context)===true)matches.push(panel); }
+    catch { return null; }
+  }
+  matches.sort((a,b)=>b.context.priority-a.context.priority);
+  return matches.length && (matches.length===1 || matches[0].context.priority>matches[1].context.priority) ? matches[0] : null;
+}
+export const sidebarPanelEnabled = id => sidebarPanels({scope:'all'}).some(panel => panel.id === id);
 
 // A plugin may keep its on/off state elsewhere (an older preference it took over).
 export function pluginEnabled(plugin) {
