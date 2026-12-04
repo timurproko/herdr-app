@@ -22,7 +22,7 @@ b.ws={close:async()=>{},async write(text){
 const frame=n=>cdp.emit('event',{method:'Page.screencastFrame',sessionId:'s1',params:{metadata:{deviceWidth:2,deviceHeight:2},data:Buffer.from('frame'+n).toString('base64'),sessionId:n}});
 let allJobs;
 try {
-  await service.acquire(socket,{pane:'p1'});
+  await service.acquire(socket,{pane:'p1',url:'https://example.com/'});
   allJobs=Promise.all(Array.from({length:32},()=>b.send('mouse',{type:'mouseWheel',x:1,y:1,deltaY:10})));allJobs.catch(()=>{});
   assert.equal(b.queued,32);await assert.rejects(b.send('mouse',{type:'mouseWheel',x:1,y:1}),/busy/);
   frame(1);const tab=service.tabs.get('p1');await until(()=>tab.published===1&&b.queued===33);

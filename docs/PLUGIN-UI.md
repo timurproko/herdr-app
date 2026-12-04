@@ -43,6 +43,7 @@ hand-built menu rows elsewhere in Agents or nested inside the group header.
 | Part | Use |
 |---|---|
 | `headerTool(t, { id, icon, label, enabled, onClick })` | an icon button in a panel header, inert until the header is hovered |
+| `sidebarFooterSurface(id, { panel? })` / `sidebarFooterRow(t, { id, label, open?, width? })` | Usage's quiet expanded-sidebar row and Git's add action: shared 28px height, 6px radius, 6/7px content insets and hover token; the 8px outer inset compensates a panel's 1px border once |
 | `contextMenu(t, { id, prefix, items, heading?, headingId?, focus, state, onChoose, onClose })` | a right-click menu; `items: [{ id, label, icon, separator? }]`; arrow keys, Enter, Escape and pointer highlight |
 | `confirmDialog(t, { id, title, body, subject?, confirm, focus, onCancel, onConfirm })` | a question before an irreversible action; Escape cancels, Enter confirms |
 | `panelMessage(t, id, { text, loading })` | what a panel shows instead of content: the working bulb while loading, else a muted line |
@@ -51,6 +52,20 @@ hand-built menu rows elsewhere in Agents or nested inside the group header.
 
 The contract test checks that the Files, Git and Usage panels import the kit and don't
 rebuild these parts. Add a part here when a second panel needs something a first one built.
+
+Git enrollment uses the same unfilled footer row as Usage, with the Spaces plus glyph
+and **Add this repo**. Only coordinator Git has a functional repository-choice chevron;
+ordinary Git has none. Setup/read feedback remains a separate raised notice card.
+Native Popover is intrinsic and ignores wrapper styles: Git measures only its footer
+width on native size changes and uses `sidebarFooterContentWidth` to pass the same
+shared content width to the trigger. Usage keeps its existing quota-width measurement.
+Native menu keys use `choiceDropdown`'s optional caller-declared `keyContext` and
+`keyActions`, paired with `cx.bind_keys` during initialization; the same captured key
+handler receives raw events and scoped native actions. Optional `menuId`/`onMenuSize`
+let a captured opening request focus once after its native content is mounted.
+Account callers keep their existing presentation and behavior.
+Files has no corresponding add footer in this source snapshot. Bookmarks is absent from
+this base; its concurrent implementation reports no bottom footer action either.
 
 ## The card
 
