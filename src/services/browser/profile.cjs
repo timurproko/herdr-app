@@ -45,14 +45,22 @@ async function stopOwned(home){
  const dir=await directory(home,'data/browser'),lock=path.join(dir,'owner.json'),state=path.join(dir,'service.json');
  const owner=await record(lock),info=await record(state);
  if(!owner){if(info)throw Error('Browser ownership is uncertain');return;}
- if(alive(owner.pid)||owner.browserPid&&alive(owner.browserPid)){
+ // Startup writes the worker PID before it can record Chromium's PID. A dead
+ // worker alone cannot prove that no browser was spawned in that interval.
+ const validPid=pid=>Number.isSafeInteger(pid)&&pid>0;
+ if(typeof owner.owner!=='string'||!/^[a-f0-9]{32}$/.test(owner.owner)||!validPid(owner.pid)||!validPid(owner.browserPid)||owner.pid===owner.browserPid||
+    Object.keys(owner).some(key=>!['owner','pid','browserPid','keep'].includes(key))||
+    Object.hasOwn(owner,'keep')&&typeof owner.keep!=='boolean')throw Error('Browser ownership is uncertain');
+ if(info&&(info.owner!==owner.owner||info.pid!==owner.pid))throw Error('Browser ownership is uncertain');
+ if(alive(owner.pid)||alive(owner.browserPid)){
   if(!info||info.owner!==owner.owner||info.pid!==owner.pid||info.profileVersion!==1||!Number.isInteger(info.port)||info.port<1||info.port>65535||!/^[a-f0-9]{64}$/.test(info.capability))throw Error('Close all Browser tabs and wait up to 45 seconds before changing browsing data');
   await stopRequest(info);
   for(let n=0;n<400;n++){if(!(await record(lock))&&!alive(owner.pid)&&!alive(owner.browserPid)){return;}await sleep(50);}
   throw Error('Browser shutdown is uncertain. Check again before retrying');
  }
- // Same conservative dead-owner proof used by startup; no process is killed here.
- if((await record(lock))?.owner!==owner.owner)throw Error('Browser owner changed');
+ // Both recorded processes are proven dead; no process is killed here.
+ const unchanged=await record(lock);
+ if(!unchanged||unchanged.owner!==owner.owner||unchanged.pid!==owner.pid||unchanged.browserPid!==owner.browserPid)throw Error('Browser owner changed');
  await fs.rm(state,{force:true});await fs.rm(lock);
 }
 async function manage(home,{action,keep,revision}){

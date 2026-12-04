@@ -69,8 +69,11 @@ Under **Settings → Plugins → Browser → Settings**, beside Default search e
 Neither policy Check nor an inactive clear starts a browser. Operations always run on
 this computer, even when Settings shows a remote machine. Only one privacy/start
 transaction can run at once; new page acquisition is refused during clear/change.
-A stale revision, unknown policy, redirected directory or uncertain live owner refuses
-without deleting data or automatically retrying. An interrupted control transaction
+A stale revision, unknown policy, redirected directory or uncertain owner refuses
+without deleting data or automatically retrying. Clear requires a valid owner token
+and both worker/browser PIDs when an ownership record exists: a dead worker plus
+missing browser PID is still uncertain, because startup may already have spawned
+Chromium before recording that PID. An interrupted control transaction
 is conservatively retained for inspection rather than forcibly adopting ownership.
 An old companion must first be closed through all Browser tabs and allowed up to
 45 seconds to stop. Clearing is ordinary deletion, not forensic secure erase.

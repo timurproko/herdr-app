@@ -19,9 +19,25 @@ all browser/worker/server shutdown receipts. It is not a native desktop restart 
 proof of any site's clearance. See `BROWSER.md` for baseline versus final results.
 The same fixture also covers off-mode within-session sharing, empty subsequent
 sessions, saved-data restoration when back on, and clear while the companion runs.
+Worker launch PID/token capture happens before awaiting `start()`. On failure the
+runner reconciles that exact disposable home's delayed owner/service records, stops
+only a matching authenticated companion, and waits for both recorded processes to
+exit. Receipts include launch count and `ownershipComplete`; empty or incomplete
+observations never count as stopped. Cleanup allows at most 1,300 observation
+turns (about 65 seconds of waits, plus record IO and bounded stop delivery);
+incomplete proof fails the command.
+
+`node tests/browser-session-cleanup.test.mjs` deterministically covers delayed first
+startup, missing/mismatched ownership, empty arrays and a stop ACK without process
+exit. Opt-in fault injection adds `--startup-attempts 1` to the companion command:
+startup is expected to return nonzero, but `session-evidence.json` must still show
+one observed launch, complete ownership and verified worker/browser/server shutdown.
 
 `tests/browser-privacy.test.mjs` covers local policy revisions, lock/unsafe-path/live
-ownership refusals and preservation of dormant saved data. Run
+ownership refusals and preservation of dormant saved data. Missing/malformed owner
+tokens, missing browser PIDs and partial startup records are refusal cases even when
+the worker PID is dead; profile bytes and the policy revision must stay unchanged.
+A complete dead worker/browser pair remains eligible for clear. Run
 `node --experimental-vm-modules tests/browser-privacy-settings.test.mjs` for production
 Settings placement, acknowledged switch state, Cancel/Confirm, busy duplicates,
 stale confirmations and GUI-local routing under a remote Settings selection.

@@ -4,6 +4,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import http from 'node:http';
 import {createRequire} from 'node:module';
+import {spawn} from 'node:child_process';
+import {cleanupSessionOwnership,completeOwner,processAlive} from '../support/browser-session-cleanup.mjs';
 const require=createRequire(import.meta.url);
 const {start}=require('../../src/services/browser/service.cjs');
 const {executable}=require('../../src/services/browser/browser.cjs');
@@ -14,14 +16,24 @@ if(!args.includes('--run')||!args.includes('--output')||!path.isAbsolute(out))th
 const output=path.resolve(out),repo=path.resolve('.');
 assert.ok(output!==repo&&!output.startsWith(repo+path.sep),'Proof output must be outside the checkout');
 await fs.mkdir(output,{recursive:true});
-const home=await fs.mkdtemp(path.join(output,'session-home-')),sockets=[],receipts=[],owners=[];
+const home=await fs.mkdtemp(path.join(output,'session-home-')),sockets=[],receipts=[],owners=[],launches=[];
+const startupAttempts=args.includes('--startup-attempts')?Number(args[args.indexOf('--startup-attempts')+1]):240;
+assert.ok(Number.isSafeInteger(startupAttempts)&&startupAttempts>=1&&startupAttempts<=240,'Invalid startup fault-injection bound');
+let bootAttempts=0;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
-const alive=pid=>{try{process.kill(pid,0);return true;}catch{return false;}};
+const alive=processAlive;
 async function wait(fn){for(let n=0;n<240;n++){const v=await fn();if(v)return v;await pause(50);}throw Error('Fixture deadline');}
 let info,seq=0,base,server;
 async function connect(){const socket=new WebSocket(`ws://127.0.0.1:${info.port}`);sockets.push(socket);await new Promise((r,j)=>{socket.once('open',r);socket.once('error',j);});const reply=new Promise(r=>socket.once('message',x=>r(JSON.parse(x))));socket.send(JSON.stringify({auth:info.capability}));assert.equal((await reply).authenticated,true);return socket;}
 function call(socket,op,args={}){return new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{socket.off('message',receive);reject(Error(`${op} deadline`));},12000);const receive=x=>{const value=JSON.parse(x);if(value.id!==id)return;socket.off('message',receive);clearTimeout(timer);value.error?reject(Error(value.error)):resolve(value.result);};socket.on('message',receive);socket.send(JSON.stringify({id,op,args}));});}
-async function boot(){info=await start(home,executable());const owner=JSON.parse(await fs.readFile(path.join(home,'data/browser/owner.json'),'utf8'));owners.push(owner);return owner;}
+async function boot(){
+ bootAttempts++;
+ info=await start(home,executable(),{attempts:startupAttempts,launch(command,argv,options){
+  const child=spawn(command,argv,options);launches.push({owner:argv[3],pid:child.pid});return child;
+ }});
+ const owner=JSON.parse(await fs.readFile(path.join(home,'data/browser/owner.json'),'utf8'));
+ assert.ok(completeOwner(owner)&&owner.owner===info.owner&&owner.pid===info.pid,'Ready fixture must have complete matching ownership');owners.push(owner);return owner;
+}
 async function observe(socket){return wait(async()=>{try{return JSON.parse((await call(socket,'title')).title);}catch{return null;}});}
 async function page(pane,route='/read'){const socket=await connect();await call(socket,'acquire',{pane,url:base+route});return {socket,state:await observe(socket)};}
 function retained(state){assert.match(state.cookie,/durable=one/);assert.match(state.cookie,/session=one/);assert.equal(state.storage,'one');}
@@ -47,9 +59,13 @@ try{
  setting=await manage(home,{action:'keep',keep:false,revision:setting.revision});setting=await manage(home,{action:'clear',revision:setting.revision});assert.equal(setting.keep,false,'Clear preserves off mode');
  console.log(JSON.stringify({browser:info.browserVersion,receipts},null,2));
 }finally{
- if(info&&alive(info.pid)){try{const socket=await connect();await call(socket,'sync',{enabled:false,panes:[]});await stopped();}catch(error){console.error('Cleanup failed',error);process.exitCode=1;}}
- for(const socket of sockets)socket.terminate();if(server)await new Promise(r=>server.close(r));
- const cleanup={allWorkersStopped:owners.every(o=>!alive(o.pid)),allBrowsersStopped:owners.every(o=>!alive(o.browserPid)),serverStopped:true};
- await fs.writeFile(path.join(output,'session-evidence.json'),JSON.stringify({home,browser:info?.browserVersion,receipts,cleanup},null,2));
- assert.ok(cleanup.allWorkersStopped&&cleanup.allBrowsersStopped,'Every exact owned fixture process must be stopped');
+ // start() can time out before publishing service.json. Track the launched worker
+ // independently, then reconcile this exact home until its browser is observed and
+ // both processes exit. An empty/unobserved owner list is never proof of cleanup.
+ const cleanup=await cleanupSessionOwnership({home,launches,owners,bootAttempts,stop:async service=>{
+  info=service;const socket=await connect();await call(socket,'sync',{enabled:false,panes:[]});
+ }});
+ for(const socket of sockets)socket.terminate();if(server)await new Promise(r=>server.close(r));cleanup.serverStopped=!server?.listening;
+ await fs.writeFile(path.join(output,'session-evidence.json'),JSON.stringify({home,browser:info?.browserVersion,receipts,launches,owners,cleanup},null,2));
+ assert.ok(cleanup.ownershipComplete&&cleanup.allWorkersStopped&&cleanup.allBrowsersStopped&&cleanup.serverStopped,'Every attempted launch needs complete, verified process-exit evidence');
 }
