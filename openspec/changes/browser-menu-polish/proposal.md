@@ -6,7 +6,7 @@ A new Browser tab can report a failed frame despite having no page loaded, while
 
 ## What Changes
 
-- Trace and fix the empty-tab frame publication failure at its source, retaining genuine loaded-page failure and recovery behavior.
+- Trace and fix the empty-tab frame publication failure at its source, retaining genuine loaded-page failure and recovery behavior. Keep the page area's live theme content background consistent from first paint through connection and ready-empty state, in light and dark themes; loaded pages paint their own content.
 - Compose Browser options with the same shared menu surface, heading insets, rows, gaps and padding as Spaces; remove the fixed 280-unit width and keep content-fit width stable throughout an opening.
 - Group Show FPS and Open in system browser beneath an Other header.
 - Render Quality rows as `label + shared gap + muted technical hint | flexible space | reserved trailing check column`; unchecked rows retain that check slot, and no hint follows the check.

@@ -1,6 +1,6 @@
 // Screencast image/input mechanism adapted from herdr-browser, Copyright 2026 Sina Dilek.
 // MIT license and pinned provenance are beside this file in LICENSE.txt and UPSTREAM.txt.
-import { View, div, image, svg } from 'gpui-kit';
+import { View, div, image } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input } from 'gpui-base';
 import { exec, theme, props, appHome, panes, checking, shared, setShared, settings, window as win } from './host.js';
 import { pluginIsEnabled } from './plugins.js';
@@ -13,6 +13,7 @@ import { toUrl, externalUrl, keyToCdp, fit, toPage } from './input.js';
 import { FrameRate } from './fps.js';
 import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
 import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
+import {BrowserFps,BROWSER_FPS} from './browser-fps-model.js';
 const BAR = 34;
 const BROWSER_PROTOCOL = 2;
 const WORKER_UPDATE = 'Browser companion update required. Close all Browser tabs in this app, wait up to 45 seconds, then reopen. Your private profile is retained.';
@@ -28,6 +29,7 @@ export default class Browser extends View {
     this.pluginGeneration=shared('custom.browser.generation');
     this.titleStore=new BrowserTitles(()=>shared(BROWSER_TITLES),value=>setShared(BROWSER_TITLES,value));
     this.fps=new FrameRate();this.received=0;
+    this.fpsStore=new BrowserFps(()=>shared(BROWSER_FPS),value=>setShared(BROWSER_FPS,value));
     this.preferences=new DisplayPreferences(globalThis.localStorage,{read:()=>shared('custom.browser.display'),write:value=>setShared('custom.browser.display',value)});this.display=this.preferences.get('');
     this.menuFocus=cx.focus_handle();this.menuTriggerFocus=cx.focus_handle();
     cx.bind_keys?.([{keystroke:'enter',action:'custom-browser.options.choose',context:'CustomBrowserDisplay'}]);
@@ -43,7 +45,7 @@ export default class Browser extends View {
     cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});
       // This existing timer owns disable/focus safety, never a hidden FPS poll.
       if(this.ws&&this.state==='ready'){this.syncDisplay();if(Date.now()>=(this.titleRenewAt??0))this.publishTitle();this.readTitle();}
-      if(this.preferences.showFps()){const label=this.fps.value().toFixed(1);if(label!==this.fpsLabel){this.fpsLabel=label;cx.notify();}}});
+      this.publishFps();});
     this.start(cx);
   }
   current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser') && shared('custom.browser.generation')===this.pluginGeneration; }
@@ -51,7 +53,7 @@ export default class Browser extends View {
     if(!pluginIsEnabled('browser')||this.starting)return;
     this.pluginGeneration=shared('custom.browser.generation');
     this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
-    this.titleStore.remove(this.pane,this.titleToken);
+    this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
     const gen=++this.gen;this.titleToken=`${gen}-${Date.now()}-${Math.random()}`;this.documentTitle='';this.fps.reset();cx.notify();
     const deadline={gen};this.startDeadline=deadline;
     deadline.timer=cx.timer.after(20000,()=>{
@@ -93,7 +95,7 @@ export default class Browser extends View {
         if(this.current(gen)){this.state='error';this.error=[WORKER_UPDATE,'Only HTTP and HTTPS addresses are supported.'].includes(error.message)?error.message:'Local browser unavailable. Check Requirements, then submit an address to retry.';await this.disconnect();}
       } finally {
         if(this.startDeadline===deadline){deadline.timer.cancel();this.startDeadline=null;}
-        if(gen===this.gen){this.starting=false;this.publishTitle();}cx.notify();
+        if(gen===this.gen){this.starting=false;this.publishTitle();this.publishFps();}cx.notify();
       }
     });
   }
@@ -143,6 +145,16 @@ export default class Browser extends View {
     this.titleStore.update(this.pane,pane.tab,this.titleToken,{title:this.documentTitle,hostname,loading:this.starting||this.state!=='ready'||this.pageLoading||this.url==='about:blank'});
     this.titleRenewAt=Date.now()+15000;
   }
+  publishFps(){
+    if(!this.current()||!this.preferences.showFps()){this.fpsStore.remove(this.pane,this.titleToken);this.fpsLabel=null;this.fpsAt=0;return;}
+    // A newer throughput policy can report unavailable presentation feedback.
+    // Keep publication diagnostics private when it supplies visible text/semantics.
+    const presentation=typeof this.fps.displayText==='function'&&typeof this.fps.displayLabel==='function'?{text:this.fps.displayText(),label:this.fps.displayLabel()}:null;
+    const rate=presentation?null:this.state==='ready'?this.fps.value():0,label=JSON.stringify(presentation??rate.toFixed(1)),now=Date.now();
+    if(label===this.fpsLabel&&now<(this.fpsAt??0)+1000)return;
+    const pane=panes().find(p=>p.pane===this.pane&&p.mod==='custom-browser');if(!pane?.tab||!this.titleToken)return;
+    this.fpsStore.update(this.pane,pane.tab,this.titleToken,this.pluginGeneration,rate,presentation);this.fpsLabel=label;this.fpsAt=now;
+  }
   lineContext(){return {scope:()=>String(this.gen),shown:()=>!this.closed&&win()?.visible!==false,closed:()=>this.closed};}
   async pump(cx,ws,gen) {
     try {
@@ -163,7 +175,7 @@ export default class Browser extends View {
     finally {if(this.ws===ws){await this.disconnect();cx.notify();}}
   }
   async disconnect() {
-    this.titleStore.remove(this.pane,this.titleToken);
+    this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
     const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;this.pageLoading=false;
     if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
     this.wheelTimer?.cancel();this.wheelTimer=null;this.wheelPending=null;this.wheelFlight=null;
@@ -247,7 +259,7 @@ export default class Browser extends View {
       {id:'external',rowId:'browser-open-external',label:'Open in system browser',available:Boolean(externalUrl(this.url))}];
     return optionsPopover(t,{id:'browser-options',triggerId:'browser-more',label:'Browser options',focus:this.menuFocus,triggerFocus:this.menuTriggerFocus,state:this,
       key:`${pane}:${gen}`,currentKey:()=>`${this.pane}:${this.gen}`,canOpen:()=>this.current(gen),capture:()=>{this.menuFocus.focus();return {url:this.url};},rows,controls,zoom:this.scale(),
-      onChoose:(item,cx,opening)=>{if(item.id==='external')this.openExternal(cx,opening.url,pane,gen);else if(item.id==='show-fps'){this.preferences.setShowFps(!item.selected);this.fpsLabel=null;cx.notify();}else this.changeDisplay({quality:item.id},cx,pane,gen);},
+      onChoose:(item,cx,opening)=>{if(item.id==='external')this.openExternal(cx,opening.url,pane,gen);else if(item.id==='show-fps'){this.preferences.setShowFps(!item.selected);this.fpsLabel=null;this.publishFps();cx.notify();}else this.changeDisplay({quality:item.id},cx,pane,gen);},
       renderContent:o=>optionsMenu(t,{...o,onKeyDown:(e,cx)=>this.menuKey(e,cx,o,step,rows)})
         .key_context('CustomBrowserDisplay').on_action('custom-browser.options.choose',(_e,cx)=>o.onKeyDown({key:'enter'},cx))
     });
@@ -351,9 +363,8 @@ export default class Browser extends View {
         .child(tool('browser-reload','reload','Reload','reload'))
         .child(h_flex().flex_1().min_w(0).h(24).mx(4).px(8).items_center().rounded(4).bg(t.background).border_1().border_color(t.border)
           .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address')))
-        .when(this.preferences.showFps(),el=>el.child(div().id('browser-fps').flex_none().w(64).px(4).flex().justify_end().text_size(11).text_color(t.dim).accessibility_label('Published frames per second').child(`${ready?this.fps.value().toFixed(1):'0.0'} fps`)))
         .child(this.displayMenu(t)))
-      .child(div().id('browser-page').relative().flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
+      .child(div().id('browser-page').relative().flex_1().min_h(0).bg(t.background).overflow_hidden().track_focus(this.handle)
         .on_size_change((size,cx)=>{this.pageSize=size;this.resize();cx.notify();})
         .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))
         .on_window_mouse_up('left',e=>this.release('left',e))

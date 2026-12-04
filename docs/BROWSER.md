@@ -52,8 +52,12 @@ resizes only prepare its viewport. The first requested page starts capture with
 that viewport's current Quality. Previously acquisition unconditionally captured
 `about:blank`, allowing an irrelevant initial frame to enter the validating/writing
 pipeline and report a frame failure with no requested page. Late blank frames are
-acknowledged without publication. Real requested-page frame errors and recovery
-are unchanged; this is producer lifecycle gating, not hidden error text.
+acknowledged without publication. Root and page use the same live theme
+`background` pane/content token from first paint through connection and ready-empty
+state, in light and dark themes. No captured blank raster can replace it with a
+near-black/white fill; loaded pages still paint their own content. Real requested-page
+frame errors and recovery are unchanged; this is producer lifecycle gating, not
+hidden error text.
 
 Opening Browser leaves the page area blank until content arrives: there is no blue
 Starting the local browser dot/text or redundant body Loading placeholder, even on
@@ -87,13 +91,28 @@ profile deleted, foreign worker adopted or uncertain input automatically replaye
 Open Browser is grouped below both worktree actions in the + menu. Browser tabs
 and pane headers use the same globe glyph and native icon slot as other programs;
 the pane title is Browser, not its internal mod ID. Blank pages leave navigation
-instructions in the address placeholder only. **Show FPS**, after Quality in the
-menu, is off by default, including on upgrade. Off removes the readout and its slot
-entirely so the address expands; on restores a fixed 64-unit slot, so changing
-digits cannot move the address field. The boolean is client-local, shared by all
-Browser tabs and remembered across restart; it is not portable. Hidden FPS adds no
-refresh timer: only cheap per-frame accounting remains, and the existing safety
-check continues to handle plugin disablement and lost-focus button cleanup.
+instructions in the address placeholder only. **Show FPS**, under Other in the
+menu, is off by default, including on upgrade. When on, the active Browser's
+published-frame rate appears in the bottom status bar **immediately after the
+machine item**, with a small outline activity icon and the bar's normal muted
+metadata styling. The numeric/suffix slot is fixed at 64 units; numeric ticks do
+not reset status reveal animations or move neighboring items. Switching Browser
+tabs selects that tab's rate; non-Browser tabs, off and disabled Browser reclaim
+the entire status item/gap. The toolbar never reserves FPS space.
+
+The boolean remains client-local, shared across Browser tabs and remembered across
+restart; it is not portable. A bounded `custom.browser.fps` presentation projection
+contains only pane/tab/instance/generation, rate and freshness, never browsing data.
+A new status instance rejects pre-mount facts until a live Browser renews them.
+The existing 500 ms Browser safety callback handles changed values/idle decay and
+one-second lease renewal; there is no per-frame cross-mod write or new repeating
+FPS timer. One replaceable status expiry wake removes an abandoned fact after
+2.5 seconds. Hidden FPS does no rate-refresh work; cheap frame accounting and the
+existing disable/focus safety callback remain. If the throughput policy supplies
+`displayText()` / `displayLabel()`, the status binding prefers that bounded visible
+presentation and accessibility meaning, including an unavailable `— fps`, without
+substituting private publication diagnostics. Otherwise it retains this release's
+published-rate fallback.
 
 Disabled plugin cards show the shared muted Disabled badge in their Requirements
 status column (or beside the switch when a plugin has no Requirements).

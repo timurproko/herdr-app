@@ -82,6 +82,11 @@ Browser SHALL omit the blue startup dot/text and redundant body Loading placehol
 - **THEN** it remains a usable blank page without A browser frame could not be displayed
 - **AND** subsequently submitting an address can publish frames and forward input normally
 
+#### Scenario: Consistent themed empty content
+- **WHEN** a Browser tab first paints, connects and becomes ready without a requested page in a light or dark theme
+- **THEN** the page area keeps the theme's standard pane/content background throughout, without a grey-to-black or hard-coded-colour transition
+- **AND** a loaded page can paint its own content normally
+
 #### Scenario: Genuine page failure
 - **WHEN** an explicitly requested page has a real navigation, transport or frame failure
 - **THEN** its existing error/recovery presentation remains available rather than being hidden by an empty-tab exception

@@ -10,10 +10,24 @@ captures empty tab and options at `--zoom 1` / `1.3`, with optional `--baseline`
 and isolated ownership/shutdown receipts. The observed native baseline did not
 reproduce the person's intermittent writer exception; controlled failure coverage
 establishes the admission/error distinction, not the original OS exception.
+The focused native path additionally accepts `--empty-only --light` for an
+isolated light-theme fixture and `--saved-quality medium` to check preservation.
+`tests/support/browser-background.ps1` samples startup/ready-empty screenshots;
+at both 100% and 130% the changed renderer retains its live theme token exactly
+(dark `#222222` on the tested host, light fixture `#f5f5f5`). These are sampled
+native pictures plus an invariant light/dark render test, not continuous compositor
+frame certification. The full `--menu-polish` path captures the real status renderer,
+active/second-Browser/off/non-Browser states and fixed-width numeric changes;
+the following branch item is a synthetic inert layout sentinel. No live branch read,
+account or production deployment is needed.
 
 `node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
-blank/error toolbar and + menu, checking the fixed fps slot and the separated final
-plugin group. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
+blank/error toolbar and + menu, checking the absent toolbar FPS slot and the
+separated final plugin group. `browser-menu.test.mjs` compares real shared sections,
+row/check slots and the bounded shaped hint reservation. `browser-fps-status.test.mjs`
+covers active-tab projection, stale/pre-mount/generation/owner guards and idle decay;
+packaged `scripts/workspace-status.test.mjs` checks actual status composition,
+machine-before-FPS order, fixed numeric width and stable reveal identity on ticks. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
 for Browser, Crew, Files and Usage, including plugins without Requirements; enabled
 requirement counts retain their separate assertions.
 
