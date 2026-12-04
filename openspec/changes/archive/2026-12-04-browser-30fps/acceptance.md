@@ -18,7 +18,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-12-04-browser-30fps/",
   "acceptanceManifest": "openspec/changes/archive/2026-12-04-browser-30fps/acceptance.md",
   "finalizedDate": "2026-12-04",
-  "specBaseSha": "e6ce0c338cb8dbfd72a525b2ce9189c5abc364e7",
+  "specBaseSha": "ed719466e3ebb7588e7b421e173b8a525728f33c",
   "acceptanceScenarios": [
     "High restores lossless native text after cheaper autonomous or input motion without changing saved Quality, Zoom or display defaults.",
     "Ordered immutable images share three nominal raster pixel budgets, bounded preparation and the existing owned-file count limits.",
@@ -27,7 +27,7 @@ The maintainer integration decision accepts these scenarios:
     "Browser performance documentation discloses the unreached thirty-frame target, measured gains, scrolling and latency trade-offs, uncertainty and required host support."
   ],
   "archiveDigest": "609b52afc0d597437eefeed06a080a9f83fd94bb0b57bbe746212ca9538cb6ca",
-  "specDigest": "7fade1386bb5e8141855fcd8591ae1031eae1ba87d1ad8f7d4edbecdead79de7",
+  "specDigest": "985d3d0c170a8edaa78cf40d9756a5154e3d66582667ffe53ebb0c64bc8bae4f",
   "tasksDigest": "99ece620ca2159192e7dbb8a04a86341ef4f08be78da75d3df7b96b5f714eaf5",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
