@@ -16,6 +16,7 @@ import { fileHeader, requestFileReload, fileReloadPending } from './file-header.
 import { programIcon } from './program-icon.js';
 import { paneDirectory, spaceDirectory } from './directory.js';
 import { closeWithConfirmation } from './close-space.js';
+import { pluginPaneRole } from './plugins.js';
 
 // What a terminal is in a crew session, from its labels: the coordinator (labelled by the
 // Crew plugin's launch) or a worker and its kind (labelled by the crew tool). null otherwise.
@@ -73,7 +74,7 @@ export default class Pane extends View {
     const st = p.status;
     const canSwitchShell = !p.mod && p.program?.shell && !p.program?.agent && !st;
     const pane = p.pane;
-    const role = p.terminal ? crewRole(terminals().find(t => t.address === p.terminal)?.labels) : null;
+    const role = p.mod ? pluginPaneRole({pane:p}) : p.terminal ? crewRole(terminals().find(t => t.address === p.terminal)?.labels) : null;
     const reloading = file && fileReloadPending(space?.id, fileName);
     const actionWidth = trailingWidth(file ? 5 : 4);
     return h_flex()

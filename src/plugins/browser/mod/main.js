@@ -3,7 +3,7 @@
 import { View, div, image } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input } from 'gpui-base';
 import { exec, theme, props, appHome, panes, checking, shared, setShared, settings, run, nextCommand, window as win } from './host.js';
-import { pluginIsEnabled, pluginById, pluginSetting } from './plugins.js';
+import { pluginIsEnabled, pluginById, pluginSetting, pluginEvent, runPluginHook } from './plugins.js';
 import {activePanelContext} from './panel-state.js';
 import {BookmarkBridge,BOOKMARK_PAGES} from './plugins/browser/bookmark-bridge.js';
 import {bookmarkStore} from './plugins/browser/bookmark-store.js';
@@ -19,7 +19,7 @@ import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.j
 import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
 import {BrowserFps,BROWSER_FPS} from './browser-fps-model.js';
 const BAR = 34;
-const BROWSER_PROTOCOL = 2;
+const BROWSER_PROTOCOL = 3;
 const WORKER_UPDATE = 'Browser companion update required. Close all Browser tabs in this app, wait up to 45 seconds, then reopen. Your private profile is retained.';
 // Retained child entities keep unchanged image descriptions/resources alive when
 // the toolbar, a Popover or another frame invalidates the parent Browser view.
@@ -51,6 +51,7 @@ export default class Browser extends View {
     syncMotionPreference(this,cx,{explicit:settings()?.reduced_motion??settings()?.reducedMotion,shown:()=>win()?.visible!==false,closed:()=>this.closed,platform:win()?.platform,exec:(command,args,options)=>exec(command,args,{...options,on:null})});
     cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});
       // This existing timer owns disable/focus safety, never a hidden FPS poll.
+      pluginEvent('browser.tick',{owner:this,cx});
       if(this.ws&&this.state==='ready'){this.syncDisplay();if(Date.now()>=(this.titleRenewAt??0))this.publishTitle();this.readTitle();}
       this.publishFps();});
     this.start(cx);
@@ -77,6 +78,7 @@ export default class Browser extends View {
         const list=panes(),pane=props()?.pane ? list.find(p=>p.pane===props().pane&&p.mod==='custom-browser') : list.find(p=>p.mod==='custom-browser'&&p.focused);
         if(!pane)throw Error('Open this Browser tab in a space before connecting.');
         this.pane=pane.pane;this.display=this.preferences.get(this.pane);
+        pluginEvent('browser.pane',{owner:this,props:props(),cx});
         const r=await exec('node',[`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`,'start',appHome()],{on:null,timeout:20000});
         if(!this.current(gen))return;
         if(r.code!==0)throw Error('Local browser unavailable. Check Browser Requirements in Settings.');
@@ -95,8 +97,12 @@ export default class Browser extends View {
         cx.spawn(async cx=>this.pump(cx,ws,gen));
         const initial=toUrl(this.url,pluginSetting(pluginById('browser'),'searchEngine'));
         if(!initial)throw Error('Only HTTP and HTTPS addresses are supported.');
-        const result=await this.send('acquire',{pane:this.pane,url:initial});
+        const acquisition={pane:this.pane,url:initial};
+        await runPluginHook('browser.acquire',{owner:this,args:acquisition,props:props()});
         if(!this.current(gen))return;
+        const result=await this.send('acquire',acquisition);
+        if(!this.current(gen))return;
+        pluginEvent('browser.acquired',{owner:this,result,cx});
         this.state='ready';if((result.loadEpoch??0)>=(this.loadEpoch??0)){this.loadEpoch=result.loadEpoch??0;this.pageLoading=Boolean(result.loading);}this.documentTitle=cleanTitle(result.title);this.setUrl(result.url);if(result.frame)this.present(result.frame,cx);
         await this.syncDisplay(false);await this.resize();this.history(cx);
         if(this.url==='about:blank')this.address.focus();this.publishTitle();this.readTitle(true);
@@ -227,6 +233,7 @@ export default class Browser extends View {
     finally {if(this.ws===ws){await this.disconnect();cx.notify();}}
   }
   async disconnect() {
+    pluginEvent('browser.close',{owner:this});
     this.bookmarkBridge.drop(this.pane,this.titleToken);
     this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
     const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;this.pageLoading=false;
@@ -437,7 +444,7 @@ export default class Browser extends View {
     if(this.options)this.loadBookmarks(cx);
     const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
-    const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??this.bookmarkError??this.frameNotice??(this.state==='gone'?'The browser closed. Submit an address to reopen.':null);
+    const message=!enabled?'Enable Browser in Settings → Plugins.':this.reviewError??this.error??this.bookmarkError??this.frameNotice??(this.state==='gone'?'The browser closed. Submit an address to reopen.':null);
     return v_flex().id('browser-root').size_full().min_w(0).min_h(0).bg(t.background).text_color(t.foreground)
       .on_size_change((size)=>{this.root=size;})
       .child(h_flex().id('browser-address-bar').flex_none().h(BAR).px(6).gap(2).items_center().bg(t.surface??t.background).border_b_1().border_color(t.border)
@@ -447,6 +454,7 @@ export default class Browser extends View {
         .child(h_flex().flex_1().min_w(0).h(24).mx(4).px(8).items_center().rounded(4).bg(t.background).border_1().border_color(t.border)
           .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address')))
         .child(this.displayMenu(t)))
+      .when(Boolean(this.reviewActive),el=>el.child(button(t,'lavish-full-editor','Show full Lavish editor',(_e,cx)=>{this.reviewFullEditor=true;pluginEvent('browser.tick',{owner:this,cx});cx.notify();}).flex_none()))
       .child(div().id('browser-page').relative().flex_1().min_h(0).bg(t.background).overflow_hidden().track_focus(this.handle)
         .on_size_change((size,cx)=>{this.pageSize=size;this.resize();cx.notify();})
         .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))
