@@ -49,7 +49,7 @@ class Frames {
     if (![width,height].every(x=>Number.isInteger(x)&&x>0&&x<=4096))throw Error('Invalid raster size');
     const format=this.format==='svg'?'svg':bytes.length>=24&&bytes.readUInt32BE(0)===0x89504e47?'png':this.format;
     if (this.closed || this.busy) return null;
-    if(this.files.length>=KEEP+3)throw Error('Frame cache unavailable');
+    if(this.files.length>=KEEP+4)throw Error('Frame cache unavailable');
     this.busy = true;
     const name = `${++this.n}.${format==='jpeg'?'jpg':format}`, file = path.join(this.dir,name), temp = file + '.tmp';
     let created = false;
@@ -81,9 +81,12 @@ class Frames {
           if(aged){this.layers[0]={...aged,slot:0};this.fallbackAt=frame.at;}
         }
       }else this.layers=[...this.layers.slice(-2),frame];
-      const protectedFiles = new Set(this.layers.filter(Boolean).map(f => path.basename(f.path)));
-      const recent = new Set(this.files.slice(-KEEP));
-      for (const old of [...this.files]) if (!recent.has(old) && !protectedFiles.has(old)) {
+      const protectedFiles = this.retained??new Set(this.layers.filter(Boolean).map(f => path.basename(f.path)));
+      // Four cheaper UI images may hide decode latency without increasing the
+      // original KEEP+3 live-file bound or KEEP+4 in-progress ownership ledger.
+      const retained=new Set(protectedFiles);
+      for(const name of this.files.slice(-KEEP).reverse())if(retained.size<KEEP+3)retained.add(name);
+      for (const old of [...this.files]) if (!retained.has(old)) {
         await fs.unlink(path.join(this.dir,old)); this.files.splice(this.files.indexOf(old),1);delete this.hashes[old];
       }
       frame.timings.totalMs=performance.now()-started;

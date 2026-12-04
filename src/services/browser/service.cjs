@@ -4,8 +4,8 @@ const { randomBytes, timingSafeEqual } = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { WebSocketServer } = require('../private-actions/vendor/ws');
 const { Pipe } = require('./transport.cjs');
-const { Frames, directory, recoverFrames } = require('./frames.cjs');
-const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg', FRAME_DIAGNOSTICS=false } = require('./config.cjs');
+const { Frames, directory, recoverFrames, jpegSize } = require('./frames.cjs');
+const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg', FRAME_DIAGNOSTICS=false, LEGACY_FRAME_INTERVAL_MS=50 } = require('./config.cjs');
 const {performance}=require('node:perf_hooks');
 const {capturePlan,displayScale}=require('./capture.cjs');
 const {monitor}=require('./monitor.cjs');
@@ -14,6 +14,7 @@ const BROWSER_PROTOCOL = 2;
 const LEASE_MS = 45000;
 const id = () => randomBytes(16).toString('hex');
 const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
+const motionCapture=plan=>{const scale=.75;return {format:'jpeg',quality:80,maxWidth:Math.max(1,Math.round(plan.maxWidth*scale)),maxHeight:Math.max(1,Math.round(plan.maxHeight*scale))};};
 const validPane = value => typeof value === 'string' && value.length > 0 && value.length <= 256 && !/[\x00-\x20]/.test(value);
 function pageURL(value) {
   if (value === 'about:blank') return value;
@@ -102,7 +103,7 @@ class BrowserService {
     } catch (error) { await this.release(tab); throw error; }
   }
   beginLoad(tab,loaderId=null,details={}) {
-    clearTimeout(tab.loadTimer);this.clearMotion(tab);this.clearCursor(tab);this.invalidateRefinement(tab);this.setCapture(tab,false).catch(()=>{});
+    clearTimeout(tab.loadTimer);this.clearMotion(tab);this.clearContentMotion(tab);tab.frameEpoch=(tab.frameEpoch??0)+1;tab.latest=null;this.clearCursor(tab);this.invalidateRefinement(tab);this.setCapture(tab,false).catch(()=>{});
     tab.title='';
     const loading=tab.loading={epoch:tab.loadEpoch=(tab.loadEpoch??0)+1,loaderId,kind:'pending',frameId:tab.mainFrame,documentLoader:tab.mainLoader,...details};
     this.emit(tab,{event:'loading',loading:true,epoch:loading.epoch});
@@ -161,7 +162,13 @@ class BrowserService {
       return {title:tab.title,epoch};
     }
     if (op === 'frameAck') {
-      if(args.path===tab.frame?.path){tab.waiting=false;this.publishFrame(tab);}
+      if(args.path===tab.frame?.path){
+        if(args.keep!==undefined){
+          if((args.ready!==undefined&&args.ready!==0&&args.ready!==1)||!Array.isArray(args.keep)||args.keep.length>4||!args.keep.every(p=>typeof p==='string'&&p.startsWith(tab.frames.relative+'/')&&tab.frames.files.includes(p.slice(tab.frames.relative.length+1))))throw Error('Invalid retained frames');
+          tab.frames.retained=new Set(args.keep.map(p=>p.slice(tab.frames.relative.length+1)));tab.consumerFrames=args.ready===1;
+        }else {tab.frames.retained=null;tab.consumerFrames=false;} // Older UI keeps legacy layers and pacing.
+        tab.waiting=false;this.publishFrame(tab);
+      }
       return {};
     }
     if (op === 'release') { await this.release(tab); if (!this.tabs.size) setImmediate(() => this.stop()); return {}; }
@@ -176,7 +183,7 @@ class BrowserService {
     if (op === 'resize') {
       if (![args.width,args.height].every(x=>Number.isFinite(x)&&x>=1&&x<=4096)) throw Error('Invalid viewport');
       if(args.generation!==undefined&&(!Number.isSafeInteger(args.generation)||args.generation<1))throw Error('Invalid viewport generation');
-      tab.resizing=true;tab.latest=null;this.clearMotion(tab);this.invalidateRefinement(tab);this.clearCursor(tab);
+      tab.resizing=true;tab.latest=null;tab.frameEpoch=(tab.frameEpoch??0)+1;this.clearMotion(tab);this.clearContentMotion(tab);this.invalidateRefinement(tab);this.clearCursor(tab);
       try {
         await tab.captureFlight;
         const plan=capturePlan(args,tab.displayScale??this.options.displayScale??1,this.options.displayScale??1);if(FRAME_FORMAT==='png')plan.format='png';
@@ -277,17 +284,25 @@ class BrowserService {
     if (msg.method==='Page.screencastFrame') {
       tab.received++;
       this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{});
-      if(tab.resizing||(tab.viewport&&(p.metadata?.deviceWidth!==(tab.viewport.surfaceWidth??tab.viewport.width)||p.metadata?.deviceHeight!==(tab.viewport.surfaceHeight??tab.viewport.height))))return;
+      if(tab.resizing||tab.captureChanging||(tab.viewport&&(p.metadata?.deviceWidth!==(tab.viewport.surfaceWidth??tab.viewport.width)||p.metadata?.deviceHeight!==(tab.viewport.surfaceHeight??tab.viewport.height))))return;
       if(typeof p.data!=='string'||p.data.length>8*1024*1024){if(!tab.frameLimitNotice){tab.frameLimitNotice=true;this.emit(tab,{event:'notice',text:'Browser frame limit exceeded. Choose a lower Quality.'});}return;}tab.frameLimitNotice=false;
-      const plan=tab.capture,head=plan?.quality==='max'?Buffer.from(p.data.slice(0,40),'base64'):null,isRefinement=head?.length>=24&&head.readUInt32BE(0)===0x89504e47&&(head.readUInt32BE(16)>plan.maxWidth||head.readUInt32BE(20)>plan.maxHeight);
+      const plan=tab.capture,head=Buffer.from(p.data.slice(0,4096),'base64'),png=head.length>=24&&head.readUInt32BE(0)===0x89504e47,raster=png?{width:head.readUInt32BE(16),height:head.readUInt32BE(20)}:jpegSize(head),isRefinement=plan?.quality==='max'&&png&&(raster.width>plan.maxWidth||raster.height>plan.maxHeight);
+      if(plan&&raster){
+        const refined=tab.captureMode==='refined',caps=tab.captureMode==='motion'?motionCapture(plan):plan;
+        if((png?'png':'jpeg')!==caps.format||Math.abs(raster.width-(refined?plan.refinementWidth:caps.maxWidth))>2||Math.abs(raster.height-(refined?plan.refinementHeight:caps.maxHeight))>2)return;
+      }
       if(isRefinement&&!tab.wantRefined)return;
+      const timestamp=p.metadata?.timestamp;
+      if(Number.isFinite(timestamp)){const wall=Date.now()/1000;if(timestamp>wall+1)return;if(tab.captureTimestamp>wall+1)tab.captureTimestamp=null;if(tab.captureTimestamp!=null&&timestamp<tab.captureTimestamp)return;tab.captureTimestamp=timestamp;}
       const changed=tab.sourceData!==p.data;
       if(changed){
-        tab.sourceData=p.data;this.invalidateRefinement(tab);
+        const prior=tab.sourceData;tab.sourceData=p.data;this.invalidateRefinement(tab);
+        if(prior!=null||tab.contentMotion)this.observeContentMotion(tab);
         if(tab.refined){if(tab.refineFresh){if(isRefinement)tab.refineFresh=false;}else this.setCapture(tab,false).catch(()=>{});}
         else this.queueRefinement(tab);
       }
-      if(tab.lastData!==p.data){tab.latest={...p,receivedAt:Date.now(),viewport:tab.viewport?{...tab.viewport}:null,displayScale:tab.displayScale??this.options.displayScale??1,physicalWidth:plan?.nativeWidth,physicalHeight:plan?.nativeHeight};this.publishFrame(tab);}
+      if(tab.captureChanging)return;
+      if(tab.lastData!==p.data){tab.latest={...p,receivedAt:Date.now(),frameEpoch:tab.frameEpoch??0,captureEpoch:tab.captureEpoch??0,viewport:tab.viewport?{...tab.viewport}:null,displayScale:tab.displayScale??this.options.displayScale??1,physicalWidth:plan?.nativeWidth,physicalHeight:plan?.nativeHeight};this.publishFrame(tab);}
     } else if(msg.method==='Page.navigatedWithinDocument'&&p.frameId===tab.mainFrame){
       const loading=tab.loading;
       // Fragment/history events have no loader. Correlate with the active main-frame
@@ -308,7 +323,7 @@ class BrowserService {
   }
   invalidateRefinement(tab){clearTimeout(tab.refineTimer);tab.refineTimer=null;tab.refineEpoch=(tab.refineEpoch??0)+1;}
   queueRefinement(tab){
-    if(tab.closed||tab.resizing||tab.loading||tab.motion||tab.refined||tab.capture?.quality!=='max'||tab.capture.refinementScale<=1)return;
+    if(tab.closed||tab.resizing||tab.loading||tab.motion||tab.contentMotion||tab.refined||tab.capture?.quality!=='max'||tab.capture.refinementScale<=1)return;
     clearTimeout(tab.refineTimer);tab.refineTimer=setTimeout(()=>{tab.refineTimer=null;this.refine(tab).catch(()=>{});},150);tab.refineTimer.unref?.();
   }
   clearMotion(tab){clearTimeout(tab.motionTimer);tab.motionTimer=null;tab.motionToken=null;tab.motion=false;}
@@ -317,23 +332,35 @@ class BrowserService {
     clearTimeout(tab.motionTimer);tab.motion=true;const token=tab.motionToken={},viewport=tab.viewport;
     tab.motionTimer=setTimeout(()=>{if(tab.motionToken!==token||tab.closed||tab.viewport!==viewport)return;this.clearMotion(tab);this.setCapture(tab,false).then(()=>this.queueRefinement(tab));},150);tab.motionTimer.unref?.();
   }
+  clearContentMotion(tab){clearTimeout(tab.contentTimer);tab.contentTimer=null;tab.contentMotion=false;tab.contentSamples=[];tab.sourceData=null;}
+  observeContentMotion(tab){
+    if(!tab.capture||tab.capture.quality==='low'||tab.loading||tab.closed)return;
+    const now=Date.now();tab.contentSamples=[...(tab.contentSamples??[]).filter(t=>now-t<=500),now].slice(-3);
+    if(!tab.contentMotion&&(tab.contentSamples.length<3||now-tab.contentSamples[0]<40))return;
+    tab.contentMotion=true;clearTimeout(tab.contentTimer);
+    const viewport=tab.viewport,epoch=tab.frameEpoch??0;
+    tab.contentTimer=setTimeout(()=>{if(tab.closed||tab.viewport!==viewport||(tab.frameEpoch??0)!==epoch)return;this.clearContentMotion(tab);this.setCapture(tab,false).then(()=>this.queueRefinement(tab));},250);tab.contentTimer.unref?.();
+    this.setCapture(tab,false).catch(()=>{});
+  }
   refine(tab){return this.setCapture(tab,true);}
   setCapture(tab,refined){
     if(tab.closed||tab.resizing||!tab.capture)return Promise.resolve();
-    tab.wantMode=tab.motion?'motion':refined&&tab.capture.quality==='max'&&tab.capture.refinementScale>1&&!tab.loading?'refined':'base';tab.wantRefined=tab.wantMode==='refined';
+    tab.wantMode=(tab.motion||tab.contentMotion)?'motion':refined&&tab.capture.quality==='max'&&tab.capture.refinementScale>1&&!tab.loading?'refined':'base';tab.wantRefined=tab.wantMode==='refined';
     if(tab.captureFlight)return tab.captureFlight;
     if(tab.captureMode===tab.wantMode)return Promise.resolve();
     const viewport=tab.viewport,plan=tab.capture;
     tab.captureFlight=(async()=>{
       try{while(!tab.closed&&!tab.resizing&&tab.viewport===viewport&&tab.captureMode!==tab.wantMode){
+        tab.captureChanging=true;tab.captureEpoch=(tab.captureEpoch??0)+1;tab.latest=null;tab.sourceData=null;tab.contentSamples=[];
         await this.cdp.send('Page.stopScreencast',{},tab.session);
         if(tab.closed||tab.resizing||tab.viewport!==viewport)return;
         const mode=tab.wantMode,next=mode==='refined',motion=mode==='motion';tab.captureMode=mode;tab.refined=next;tab.refineFresh=next;
-        await this.cdp.send('Page.startScreencast',{format:motion?'jpeg':plan.format,quality:motion?80:plan.jpegQuality,maxWidth:motion?Math.min(4096,Math.round(plan.nativeWidth*.75)):next?plan.refinementWidth:plan.maxWidth,maxHeight:motion?Math.min(4096,Math.round(plan.nativeHeight*.75)):next?plan.refinementHeight:plan.maxHeight,everyNthFrame:1},tab.session);
+        tab.captureChanging=false; // start may emit its first static frame before replying.
+        await this.cdp.send('Page.startScreencast',{format:plan.format,quality:plan.jpegQuality,maxWidth:next?plan.refinementWidth:plan.maxWidth,maxHeight:next?plan.refinementHeight:plan.maxHeight,...(motion?motionCapture(plan):{}),everyNthFrame:1},tab.session);
       }}catch{
-        tab.refined=false;tab.wantRefined=false;tab.refineFresh=false;tab.captureMode='base';tab.wantMode='base';
+        tab.refined=false;tab.wantRefined=false;tab.refineFresh=false;tab.captureMode='base';tab.wantMode='base';tab.captureChanging=false;tab.captureEpoch=(tab.captureEpoch??0)+1;tab.sourceData=null;
         if(!tab.closed&&!tab.resizing&&tab.viewport===viewport){try{await this.cdp.send('Page.startScreencast',{format:plan.format,quality:plan.jpegQuality,maxWidth:plan.maxWidth,maxHeight:plan.maxHeight,everyNthFrame:1},tab.session);}catch{this.emit(tab,{event:'notice',text:'Browser capture stopped. Reload or retry the pane.'});}}
-      }finally{tab.captureFlight=null;}
+      }finally{tab.captureChanging=false;tab.captureFlight=null;}
     })();return tab.captureFlight;
   }
   publishFrame(tab) {
@@ -341,16 +368,17 @@ class BrowserService {
     tab.writing=(async()=>{
       try {
         const pacingStarted=performance.now();
-        await delay(Math.max(0,tab.lastAck+FRAME_INTERVAL_MS-Date.now()));
+        const interval=tab.consumerFrames?FRAME_INTERVAL_MS:Math.max(FRAME_INTERVAL_MS,LEGACY_FRAME_INTERVAL_MS);
+        const wait=Math.max(0,tab.lastAck+interval-Date.now());if(wait>0)await delay(wait);
         const pacingMs=performance.now()-pacingStarted;
         if(tab.closed||tab.resizing||!tab.latest)return;
         const p=tab.latest;tab.latest=null;
         if(tab.lastData===p.data)return;
-        const frame=await tab.frames.put(p);
+        const viewport=tab.viewport,frame=await tab.frames.put(p);
         if(frame?.timings&&Number.isFinite(p.receivedAt))frame.timings.arrivalToPublishMs=Math.max(0,Date.now()-p.receivedAt);
         if(frame?.timings&&FRAME_DIAGNOSTICS)frame.timings.pacingMs=pacingMs;
         if(frame)frame.viewport=p.viewport;
-        if(frame&&!tab.closed){tab.lastData=p.data;tab.lastAck=Date.now();tab.frame=frame;tab.published++;tab.waiting=true;this.emit(tab,{event:'frame',frame,received:tab.received,published:tab.published});}
+        if(frame&&!tab.closed&&!tab.resizing&&tab.viewport===viewport&&(p.frameEpoch??0)===(tab.frameEpoch??0)&&(p.captureEpoch??0)===(tab.captureEpoch??0)){frame.retention=1;if(tab.capture)frame.retainedPixelBudget=3*Math.max(tab.capture.maxWidth*tab.capture.maxHeight,tab.capture.refinementWidth*tab.capture.refinementHeight);tab.lastData=p.data;tab.lastAck=Date.now();tab.frame=frame;tab.published++;tab.waiting=true;this.emit(tab,{event:'frame',frame,received:tab.received,published:tab.published});}
       } catch {this.emit(tab,{event:'notice',text:'A browser frame could not be displayed.'});}
       finally {tab.writing=null;if(!tab.resizing&&!tab.waiting&&tab.latest)this.publishFrame(tab);}
     })();
@@ -376,7 +404,7 @@ class BrowserService {
   }
   emit(tab,msg) { if (!tab.closed && tab.socket?.readyState===1) tab.socket.send(JSON.stringify(msg)); }
   async release(tab) {
-    if (tab.closed) return; tab.closed=true;this.clearMotion(tab);this.invalidateRefinement(tab);clearTimeout(tab.loadTimer);tab.loading=null;this.clearCursor(tab); this.tabs.delete(tab.pane);
+    if (tab.closed) return; tab.closed=true;this.clearMotion(tab);this.clearContentMotion(tab);this.invalidateRefinement(tab);clearTimeout(tab.loadTimer);tab.loading=null;this.clearCursor(tab); this.tabs.delete(tab.pane);
     if (tab.socket) { tab.socket.tab=null; if(tab.socket.readyState===1)tab.socket.send(JSON.stringify({event:'retired'})); }
     await tab.writing;
     if (tab.target && !this.stopping) await this.cdp.send('Target.closeTarget',{targetId:tab.target}).catch(()=>{});
