@@ -7,7 +7,9 @@ import { pluginLayout } from '../../../tools/plugins.mjs';
 const calls=[];
 const m=await loadMod({host:{appHome:()=>'/private',exec:async(...a)=>{calls.push(a);return {code:0,stdout:'{"browser":"edge"}'};}},entry:"export {default as plugin} from './plugins/browser/plugin.js';"});
 assert.equal(m.plugin.defaultEnabled,false);
-assert.equal(m.plugin.sidebar,undefined);
+assert.equal(m.plugin.sidebar.id,'bookmarks');
+assert.equal(m.plugin.sidebar.context.matches({pane:{mod:'custom-browser'}}),true);
+assert.equal(m.plugin.sidebar.context.matches({pane:{mod:'custom-files'}}),false);
 assert.equal(m.plugin.advancedSettings,true);
 assert.equal(JSON.stringify(m.plugin.settings.filter(s=>s.key==='searchEngine')),JSON.stringify([{key:'searchEngine',type:'select',label:'Default search engine',default:'google',
   options:[['google','Google'],['duckduckgo','DuckDuckGo'],['bing','Bing'],['brave','Brave'],['startpage','Startpage']]}]));
@@ -20,7 +22,7 @@ assert.ok(!calls[0][1].includes('remote'));
 const config=JSON.parse(fs.readFileSync(`${project}/customization.json`));
 const layout=pluginLayout(project,config);
 assert.ok(layout.ids.includes('browser'));
-assert.ok(layout.modFiles.filter(x=>x.source.includes('/browser/mod/')).every(x=>x.dest.startsWith('mods/custom-browser/')));
+assert.ok(layout.modFiles.filter(x=>x.source.includes('/browser/mod/')).every(x=>x.dest.startsWith('mods/custom-browser/')||x.dest.startsWith('mods/custom-browser-bookmarks/')));
 const {output}=build();
 const license=fs.readFileSync(`${project}/src/plugins/browser/mod/LICENSE.txt`);
 assert.deepEqual(fs.readFileSync(`${output}/mods/custom-browser/LICENSE.txt`),license);
@@ -31,4 +33,7 @@ for(const x of layout.modFiles.filter(x=>x.dest.startsWith('mods/custom-browser/
 assert.ok(fs.existsSync(`${output}/lib/browser/browser.cjs`));
 assert.ok(fs.existsSync(`${output}/lib/browser/profile.cjs`));
 assert.ok(fs.existsSync(`${output}/mods/custom-settings/plugins/browser/privacy.js`));
+assert.ok(fs.existsSync(`${output}/lib/browser/bookmarks.cjs`));
+assert.ok(fs.existsSync(`${output}/lib/browser/bookmark-model.mjs`));
+assert.ok(fs.existsSync(`${output}/mods/custom-browser-bookmarks/main.js`));
 console.log('browser packaging, license and GUI-local prerequisites passed');
