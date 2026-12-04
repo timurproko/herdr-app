@@ -18,7 +18,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-12-04-browser-persistent-profile/",
   "acceptanceManifest": "openspec/changes/archive/2026-12-04-browser-persistent-profile/acceptance.md",
   "finalizedDate": "2026-12-04",
-  "specBaseSha": "91e140b4f46ab0a7cc1071cc6f2b58ab97a5164d",
+  "specBaseSha": "b540dad0ff72863c6ffdf0bda3516621b181db16",
   "acceptanceScenarios": [
     "Retained mode preserves persistent cookies, unexpired session cookies and localStorage across the demonstrated clean Edge companion restarts.",
     "Off mode shares data only within its disposable session and leaves the saved profile untouched until an explicit clear.",
@@ -27,7 +27,7 @@ The maintainer integration decision accepts these scenarios:
     "Normal last-tab shutdown and bounded cache budgets remain, with no personal-cookie transfer, identity spoofing or promise of site verification acceptance."
   ],
   "archiveDigest": "32446db24f687ab3c9cb08e869b1704466ae9fc31557fce10973917293135a96",
-  "specDigest": "eed4f3c6f38d21aa54308a3d4f1a701b19cf6fa9f3403dc0c2b39cd2d4d4a821",
+  "specDigest": "c59049bde690cb2a7087913f1eb68a3b529c37d70aa4d824fa852a1cfa132101",
   "tasksDigest": "daddf234fab3e2a6fd677a402fac8f7c72e71891705656b04e58c9a15dfb722e",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
