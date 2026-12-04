@@ -12,6 +12,7 @@ for(const targets of [
  if(!targets.some(t=>t.targetId==='blank'))assert.ok(calls.findIndex(c=>c.method==='Target.createTarget')<calls.findIndex(c=>c.method==='Target.closeTarget'),'An inert window exists before closing the restored page');
 }
 assert.ok(browserArgs('/owned').includes('--restore-last-session'));
+assert.ok(!browserArgs('/owned',2,false).includes('--restore-last-session'),'Disposable sessions never restore a previous session');
 assert.ok(!browserArgs('/owned').some(x=>/incognito|user-agent|disable-blink-features|remote-debugging-port/.test(x)));
 assert.throws(()=>allowedPath('data/browser/profile/Default/Cookies'),/Unowned deployment path/);
 assert.throws(()=>allowedPath('data/browser/profile/Default/Local Storage/data'),/Unowned deployment path/);

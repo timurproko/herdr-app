@@ -8,7 +8,7 @@
 
 ## 2. Local Settings retention and confirmed clear
 
-- [ ] 2.1 Add versioned local keep policy, off-mode disposable profiles and narrow privacy/start/acquire serialization; focused worker fixtures cover default on, off-session isolation, dormant saved-data preservation, stale revision, unsafe paths and uncertain-owner refusal.
-- [ ] 2.2 Add generic Settings operational-action declarations and live-toggle confirmation using shared existing controls; focused UI/contract tests cover cancellation, busy and retired callbacks without plugin-specific renderer wording.
-- [ ] 2.3 Declare Keep cookies and site data and Clear browsing data beside Default search engine; confirmed GUI-local operations stop exact Browser work before commit/reset, preserve other preferences and never route to a selected remote machine, covered by plugin/worker tests.
-- [ ] 2.4 Extend the local-server fixture for mode off/on and clear plus session-cookie semantics, run focused Settings native smoke after direct screen coordination, and document actual evidence/gaps and complete cleanup receipts; update Browser and plugin UI/testing docs alongside code.
+- [x] 2.1 Add versioned local keep policy, off-mode disposable profiles and narrow privacy/start/acquire serialization; focused worker fixtures cover default on, off-session isolation, dormant saved-data preservation, stale revision, unsafe paths and uncertain-owner refusal.
+- [x] 2.2 Add generic Settings operational-action declarations and live-toggle confirmation using shared existing controls; focused UI/contract tests cover cancellation, busy and retired callbacks without plugin-specific renderer wording.
+- [x] 2.3 Declare Keep cookies and site data and Clear browsing data beside Default search engine; confirmed GUI-local operations stop exact Browser work before commit/reset, preserve other preferences and never route to a selected remote machine, covered by plugin/worker tests.
+- [x] 2.4 Extend the local-server fixture for mode off/on and clear plus session-cookie semantics, run focused Settings native smoke after direct screen coordination, and document actual evidence/gaps and complete cleanup receipts; update Browser and plugin UI/testing docs alongside code.

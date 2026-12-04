@@ -48,6 +48,38 @@ recognized as a URL, domain or localhost port becomes a search. URL/port detecti
 and unsupported-address refusals are unchanged. The complete trimmed query is encoded
 for the chosen engine; missing or unrecognized saved engine values fall back to Google.
 
+## Browsing-data controls
+
+Under **Settings → Plugins → Browser → Settings**, beside Default search engine:
+
+- **Keep cookies and site data** defaults to **on**. It is an acknowledged,
+  computer-local policy, not portable browsing data or a per-remote-machine choice.
+  Changing it asks first and disconnects all Browser pages in this app home, including
+  other windows. Submit an address explicitly to reconnect; input is never replayed.
+- **Off** uses one new disposable profile for the current companion session. Tabs
+  share its data while that session runs, but final-tab shutdown removes it after
+  Chromium is proven stopped. The next session starts empty. Previously saved data
+  remains dormant: off does not open or modify it, and on uses it again.
+- **Clear browsing data** asks for confirmation, disconnects Browser pages, waits
+  for the exact companion/browser to stop, and removes Browser cookies, logins,
+  site storage, history and cache from its saved/disposable profiles. Cancel or Escape
+  changes nothing. It preserves the keep-data mode, search engine, display choices
+  and plugin enablement. Personal Edge/Chrome profiles and unrelated files are untouched.
+
+Neither policy Check nor an inactive clear starts a browser. Operations always run on
+this computer, even when Settings shows a remote machine. Only one privacy/start
+transaction can run at once; new page acquisition is refused during clear/change.
+A stale revision, unknown policy, redirected directory or uncertain live owner refuses
+without deleting data or automatically retrying. An interrupted control transaction
+is conservatively retained for inspection rather than forcibly adopting ownership.
+An old companion must first be closed through all Browser tabs and allowed up to
+45 seconds to stop. Clearing is ordinary deletion, not forensic secure erase.
+
+The local policy is `<appHome>/data/browser/profile-settings.json`; disposable profiles
+are `data/browser/sessions/<owned-session>/`. No cookies, URLs, history or browsing
+data enter plugin preferences, logs or exports. Proven-dead disposable remnants are
+cleaned conservatively; unknown files/ownership are preserved or refused.
+
 ## Cookies, site data and ordinary session restore
 
 Browser already used **one shared persistent profile**, not an incognito or per-tab
@@ -68,6 +100,9 @@ Disposable Edge 158.0.4370.45, loopback-only evidence (no personal app home or G
 | Final tab closed; exact browser/worker exit and restart | retained before/after | lost before, retained now | retained before/after |
 | App lifecycle shutdown/service restart | retained before/after | lost before, retained now | retained before/after |
 | All four Quality tiers and 75–150% page zoom | retained | retained | retained |
+| Off, next companion session | absent | absent | absent |
+| On again, without clear | saved data retained | saved data retained | saved data retained |
+| Confirmed clear, next explicit open | absent | absent | absent |
 
 The restart row tests the actual companion, not a new real desktop instance. The
 update/revision claim is a source audit: deployment permits only generated runtime,

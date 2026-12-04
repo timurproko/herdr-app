@@ -7,6 +7,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {start}=require('../../src/services/browser/service.cjs');
 const {executable}=require('../../src/services/browser/browser.cjs');
+const {policy,manage}=require('../../src/services/browser/profile.cjs');
 const {WebSocket}=require('../../src/services/private-actions/vendor/ws');
 const args=process.argv.slice(2),out=args[args.indexOf('--output')+1];
 if(!args.includes('--run')||!args.includes('--output')||!path.isAbsolute(out))throw Error('Use --run --output ABSOLUTE_PRIVATE_DIRECTORY');
@@ -36,7 +37,14 @@ try{
  await call(b.socket,'release');await call(c.socket,'release');await stopped();const first=owners.at(-1);await boot();assert.notEqual(first.browserPid,owners.at(-1).browserPid);assert.notEqual(first.pid,info.pid);
  const d=await page('d');retained(d.state);record('all tabs closed; actual worker/browser restart',d.state);
  await call(d.socket,'sync',{enabled:false,panes:[]});await stopped();await boot();const e=await page('e');retained(e.state);record('app lifecycle shutdown/service restart',e.state);
- await call(e.socket,'release');await stopped();
+ let setting=await policy(home);setting=await manage(home,{action:'keep',keep:false,revision:setting.revision});assert.equal(setting.keep,false);await stopped();
+ await boot();const off=await page('off');assert.deepEqual(off.state,{cookie:'',storage:null});record('off never opens saved persistent data',off.state);await call(off.socket,'release');await stopped();
+ await boot();const f=await page('f','/set'),g=await page('g');retained(g.state);record('off shares data within current session',g.state);await call(f.socket,'release');await call(g.socket,'release');await stopped();
+ assert.deepEqual(await fs.readdir(path.join(home,'data/browser/sessions')),[],'Disposable profile deleted after proven browser exit');
+ await boot();const h=await page('h');assert.deepEqual(h.state,{cookie:'',storage:null});record('off next companion session',h.state);await call(h.socket,'release');await stopped();
+ setting=await manage(home,{action:'keep',keep:true,revision:setting.revision});await boot();const saved=await page('saved');retained(saved.state);record('on restores untouched dormant profile',saved.state);
+ setting=await manage(home,{action:'clear',revision:setting.revision});assert.equal(setting.keep,true);await stopped();await boot();const cleared=await page('cleared');assert.deepEqual(cleared.state,{cookie:'',storage:null});record('confirmed clear, next explicit open',cleared.state);await call(cleared.socket,'release');await stopped();
+ setting=await manage(home,{action:'keep',keep:false,revision:setting.revision});setting=await manage(home,{action:'clear',revision:setting.revision});assert.equal(setting.keep,false,'Clear preserves off mode');
  console.log(JSON.stringify({browser:info.browserVersion,receipts},null,2));
 }finally{
  if(info&&alive(info.pid)){try{const socket=await connect();await call(socket,'sync',{enabled:false,panes:[]});await stopped();}catch(error){console.error('Cleanup failed',error);process.exitCode=1;}}

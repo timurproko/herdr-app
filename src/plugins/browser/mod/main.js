@@ -171,7 +171,7 @@ export default class Browser extends View {
         if(message.id){const p=this.pending.get(message.id);if(p){this.pending.delete(message.id);p.timer.cancel();message.error?p.reject(Error(message.error)):p.resolve(message.result);}continue;}
         if(message.event==='frame'){this.received=message.received;this.present(message.frame,cx,gen);}
         else if(message.event==='url'){this.setUrl(message.url);this.history(cx);cx.notify();}
-        else if(message.event==='retired'){this.state='gone';break;}
+        else if(message.event==='retired'){this.state='gone';if(message.privacy){this.frame=null;this.layers=[];this.url='about:blank';this.address.set_value('');}break;}
         else if(message.event==='targets'){this.iframeCount=message.iframes;}
         else if(message.event==='cursor')this.updateCursor(message);
         else if(message.event==='loading')this.loadState(message,cx);
