@@ -666,6 +666,14 @@ Browser Settings SHALL offer Clear browsing data with confirmation explaining si
 - **THEN** new profile use is blocked during maintenance and uncertain/failed clear is not reported as success or automatically replayed
 - **AND** only this app home's dedicated browsing data is eligible for deletion, never personal-browser or unrelated app files
 
+### Requirement: Sharp settled High capture
+High SHALL restore native-resolution lossless capture after transient cheaper input or content motion without changing display defaults, saved Quality, Zoom, geometry or migration. Settling SHALL remain bounded and reject obsolete viewport or navigation work.
+
+#### Scenario: Sharp settled text after cheaper motion
+- **WHEN** changing content or scrolling stops after transient cheaper capture at High
+- **THEN** a bounded settle restores the current viewport's native-resolution lossless text without further user input or an endless refinement loop
+- **AND** aligned settled text crops show no visible quality loss against the lossless High baseline, including colored text
+
 ### Requirement: Separate local Browser Requirements
 Browser Requirements SHALL show one local-computer note and separate Node.js and Edge or Chrome status rows with standard name/description styling. Node SHALL reuse Crew's shared Node.js20+ requirement contract on the GUI-local route. Edge or Chrome SHALL require a found executable and positive launch evidence from the shared disposable-profile probe. Absent or unknown launch evidence SHALL remain Not checked. All ready SHALL require both rows ready.
 
@@ -678,11 +686,3 @@ Browser Requirements SHALL show one local-computer note and separate Node.js and
 - **WHEN** a browser executable exists but verified launch evidence is unavailable or absent
 - **THEN** its row says Unavailable or Not checked and the summary never says All ready
 - **AND** the existing profile-retention result remains available independently of launch readiness
-
-### Requirement: Sharp settled High capture
-High SHALL restore native-resolution lossless capture after transient cheaper input or content motion without changing display defaults, saved Quality, Zoom, geometry or migration. Settling SHALL remain bounded and reject obsolete viewport or navigation work.
-
-#### Scenario: Sharp settled text after cheaper motion
-- **WHEN** changing content or scrolling stops after transient cheaper capture at High
-- **THEN** a bounded settle restores the current viewport's native-resolution lossless text without further user input or an endless refinement loop
-- **AND** aligned settled text crops show no visible quality loss against the lossless High baseline, including colored text
