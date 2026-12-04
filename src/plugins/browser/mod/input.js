@@ -1,7 +1,14 @@
 // What the Browser pane sends Chromium: the address bar's text as a URL, and herdr key events as CDP input.
 
 // "3000" and "localhost:3000" are dev servers (http); "example.com" gets https; anything else is a search.
-export function toUrl(text) {
+const SEARCH = Object.freeze({
+  google: 'https://www.google.com/search?q=',
+  duckduckgo: 'https://duckduckgo.com/?q=',
+  bing: 'https://www.bing.com/search?q=',
+  brave: 'https://search.brave.com/search?q=',
+  startpage: 'https://www.startpage.com/sp/search?query=',
+});
+export function toUrl(text, engine = 'google') {
   const s = String(text ?? "").trim();
   if (!s) return null;
   if (/^\d{1,5}$/.test(s)) return Number(s)>0 && Number(s)<=65535 ? `http://localhost:${s}` : null;
@@ -9,7 +16,8 @@ export function toUrl(text) {
   if (/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?([/?#]|$)/i.test(s)) return `http://${s}`;
   if (/^https?:\/\//i.test(s) || s==='about:blank') return s;
   if (!/\s/.test(s) && /^[^/]+\.[a-z]{2,}(:\d+)?([/?#]|$)/i.test(s)) return `https://${s}`;
-  return `https://duckduckgo.com/?q=${encodeURIComponent(s)}`;
+  const prefix = typeof engine === 'string' && Object.hasOwn(SEARCH, engine) ? SEARCH[engine] : SEARCH.google;
+  return prefix + encodeURIComponent(s);
 }
 
 // Native external-open is an explicit action, not URL normalization or a shell command.

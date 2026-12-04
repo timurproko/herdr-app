@@ -3,7 +3,7 @@
 import { View, div, image, svg } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input } from 'gpui-base';
 import { exec, theme, props, appHome, panes, checking, shared, setShared, settings, window as win } from './host.js';
-import { pluginIsEnabled } from './plugins.js';
+import { pluginIsEnabled, pluginById, pluginSetting } from './plugins.js';
 import { WebSocket } from 'websocket';
 import { iconButton, button, U, menuRow, menuSurface, menuHeading } from './ui.js';
 import { panelMessage, optionsPopover } from './panel-kit.js';
@@ -82,7 +82,7 @@ export default class Browser extends View {
         if(!this.current(gen)){await ws.close();return;}
         this.connecting=null;this.ws=ws;
         cx.spawn(async cx=>this.pump(cx,ws,gen));
-        const initial=toUrl(this.url);
+        const initial=toUrl(this.url,pluginSetting(pluginById('browser'),'searchEngine'));
         if(!initial)throw Error('Only HTTP and HTTPS addresses are supported.');
         const result=await this.send('acquire',{pane:this.pane,url:initial});
         if(!this.current(gen))return;
@@ -199,7 +199,7 @@ export default class Browser extends View {
   }
   setUrl(url) {if(this.url!==url)this.fps.reset();this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
   go(text,cx) {
-    const url=toUrl(text);if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
+    const url=toUrl(text,pluginSetting(pluginById('browser'),'searchEngine'));if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
     this.error=null;this.fps.reset();this.handle.focus();
     if(this.state!=='ready'){this.url=url;return this.start(cx);}
     this.action('navigate',{url},cx);

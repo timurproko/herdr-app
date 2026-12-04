@@ -49,6 +49,33 @@ real disposable Chromium profile, asserting one down/up and no stuck drag. The
 130% polish runner additionally observes hover leaving into chrome and a final
 text cursor.
 
+## Browser default search engine
+
+Run `tests/browser-search-settings.test.mjs`, `tests/browser-search.test.mjs` and
+`tests/browser-search-live.test.mjs` with `node --experimental-vm-modules`. They cover
+production Settings/registry persistence, standard trailing control placement,
+engine templates and query encoding, unchanged URL/port refusals, and current
+selection reads by independently loaded already-open Browser views.
+
+The opt-in Windows `tests/features/browser-search-native.mjs --run
+--foreground-approved --output <outside>` requires the checksum-verified 0.1.18
+`HERDR_APP_BIN` and an explicitly coordinated exclusive foreground turn. It mounts
+two production address views before the Settings choice, suppresses companion startup
+and records navigation destinations rather than requesting public provider pages.
+Settings background tasks are inert; its disclosure and dropdown are real controls.
+`active-proof.json` in the output folder identifies the owned root/PID. Send one
+`request.json` at a time to that root, waiting for `state.json` to be rewritten after each request:
+`{"click":[800,400],"expect":{"open":true},"shot":"settings-google"}`, then
+`{"click":[970,440],"expect":{"dropdown":true},"shot":"settings-dropdown"}`, then
+`{"click":[950,533],"expect":{"engine":"bing","dropdown":false},"expectNoNavigation":true,"shot":"settings-bing"}`.
+These client-unit coordinates apply to the default 1280×820 window; inspect the
+initial screenshot before using them on another window size. Then send
+`{"command":"search","extra":{"text":"native search & test"}}` and finally
+`{"done":true}`. The runner asserts both recorded Bing destinations, restarts its
+app, captures the restored selection and stops its isolated App/Core in `finally`.
+It creates no terminal, companion, browser or server. This proves native control
+selection and persistence, not public provider content acceptance.
+
 ## Palette and sidebar picker backdrop and repeat triggers
 
 The palette uses the native dialog placement and backdrop shared with Usage/Settings.
