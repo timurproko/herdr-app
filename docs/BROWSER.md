@@ -42,6 +42,12 @@ survives app restart and plugin disable/re-enable, and is independent of the Set
 machine picker. Previously, Browser always searched DuckDuckGo; choose it explicitly
 to keep that behavior.
 
+Every already-open Browser tab uses the latest choice for its **next search**;
+changing it does not navigate or reload existing pages. Only text that is not already
+recognized as a URL, domain or localhost port becomes a search. URL/port detection
+and unsupported-address refusals are unchanged. The complete trimmed query is encoded
+for the chosen engine; missing or unrecognized saved engine values fall back to Google.
+
 ## Open a refused page externally
 
 Choose **Open in system browser** after Show FPS in the three-dots menu. Genuine

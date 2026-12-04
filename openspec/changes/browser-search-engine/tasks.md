@@ -8,7 +8,7 @@
 
 ## 2. Address searches use the latest engine while direct navigation stays unchanged
 
-- [ ] 2.1 Add allowlisted HTTPS search templates and Google fallback to the final `toUrl` branch only; cover every engine, encoded Unicode/delimiters, missing/malformed/unknown IDs and unchanged URL/domain/port/scheme cases in focused input tests.
-- [ ] 2.2 Pass the current registry preference at address submission and initial normalization; cover tabs created before a setting change, two independent tab instances, no automatic navigation on selection and unchanged history/reload behavior in packaged-view tests.
-- [ ] 2.3 Document next-search application to already-open tabs and no URL/port behavior changes in `docs/BROWSER.md`; run affected entries selected from `node scripts/test-ci.mjs --list --windows` directly with their VM flags and record exact results without a full-suite run.
-- [ ] 2.4 Capture the actual native Browser Settings row and open dropdown in a disposable app, check restored selection and existing-tab next-search destinations, and save screenshots/results outside the checkout in the crew task folder; stop every disposable instance/server started and record shutdown before reporting.
+- [x] 2.1 Add allowlisted HTTPS search templates and Google fallback to the final `toUrl` branch only; cover every engine, encoded Unicode/delimiters, missing/malformed/unknown IDs and unchanged URL/domain/port/scheme cases in focused input tests.
+- [x] 2.2 Pass the current registry preference at address submission and initial normalization; cover tabs created before a setting change, two independent tab instances, no automatic navigation on selection and unchanged history/reload behavior in packaged-view tests.
+- [x] 2.3 Document next-search application to already-open tabs and no URL/port behavior changes in `docs/BROWSER.md`; run affected entries selected from `node scripts/test-ci.mjs --list --windows` directly with their VM flags and record exact results without a full-suite run.
+- [x] 2.4 Capture the actual native Browser Settings row and open dropdown in a disposable app, check restored selection and existing-tab next-search destinations, and save screenshots/results outside the checkout in the crew task folder; stop every disposable instance/server started and record shutdown before reporting.
