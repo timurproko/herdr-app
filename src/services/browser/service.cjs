@@ -434,11 +434,22 @@ class BrowserService {
   }
 }
 async function worker(home, owner, exe) {
+  const {fromError}=await import('./failure.mjs');let step='ownership';
+  try {return await workerLaunch(home,owner,exe,value=>{step=value;});}
+  catch(error){
+    const detail=fromError(error,step);
+    try{const dir=await directory(home,'data/browser');await publish(path.join(dir,`failure-${owner}.json`),{owner,failure:detail});}catch{}
+    throw Object.assign(Error(detail.message),{browserFailure:detail});
+  }
+}
+async function workerLaunch(home, owner, exe,stage=()=>{}) {
   const dir=await directory(home,'data/browser'), lock=path.join(dir,'owner.json'), state=path.join(dir,'service.json');
   const record=await read(lock); if(record?.owner!==owner)throw Error('Browser owner changed');
   await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid}),{mode:0o600});
+  stage('profile');
   const policy=await profiles.policy(home),profile=await profiles.profile(home,owner,policy.keep);
   const scale=displayScale();
+  stage('spawn');
   const child=spawn(exe,browserArgs(profile,scale,policy.keep),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});
   const pipe=new Pipe(child);
   await fs.writeFile(lock,JSON.stringify({owner,pid:process.pid,browserPid:child.pid,keep:policy.keep}),{mode:0o600});
@@ -455,19 +466,20 @@ async function worker(home, owner, exe) {
     if((await read(lock))?.owner===owner){await fs.rm(state,{force:true});await fs.rm(lock,{force:true});}
   };
   try {
-    const version=await pipe.send('Browser.getVersion');
+    stage('pipe');const version=await pipe.send('Browser.getVersion');
     await pipe.send('Browser.setDownloadBehavior',{behavior:'deny'});
     // Restore ordinary session cookies, not old Herdr pages. A crash-restored page
     // can briefly load in Chromium before this bounded startup cleanup runs.
-    await restoreSession(pipe);
+    stage('restore');await restoreSession(pipe);
     await pipe.send('Target.setDiscoverTargets',{discover:true});
-    service=new BrowserService(home,pipe,{stop:cleanup,displayScale:scale,maintenance:()=>profiles.maintenance(home)}); const port=await service.listen();
+    stage('listen');service=new BrowserService(home,pipe,{stop:cleanup,displayScale:scale,maintenance:()=>profiles.maintenance(home)}); const port=await service.listen();
     await publish(state,{protocol:BROWSER_PROTOCOL,profileVersion:1,owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
     for (const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop());
   } catch(error) { if(service)await service.stop();else await cleanup();throw error; }
 }
 async function start(home,exe,options={}) {
-  return profiles.withControl(home,'start',()=>startUnlocked(home,exe,options));
+  try{return await profiles.withControl(home,'start',()=>startUnlocked(home,exe,options));}
+  catch(error){const {fromError}=await import('./failure.mjs');throw Object.assign(Error('Browser startup failed'),{browserFailure:fromError(error,'control')});}
 }
 async function startUnlocked(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
   const dir=await directory(home,'data/browser'),lock=path.join(dir,'owner.json'),state=path.join(dir,'service.json');
@@ -483,9 +495,13 @@ async function startUnlocked(home,exe,{launch=spawn,pause=delay,attempts=240}={}
   for(let n=0;n<attempts;n++){
     await pause(50); const result=await read(state);
     if(result?.owner===owner)return result.protocol===BROWSER_PROTOCOL?result:{upgradeRequired:true,protocol:result.protocol??0};
-    if(failed||!(await read(lock)))break;
+    const failureFile=path.join(dir,`failure-${owner}.json`),detail=await read(failureFile);
+    if(detail?.owner===owner&&detail.failure){await fs.rm(failureFile,{force:true});throw Object.assign(Error('Browser startup failed'),{browserFailure:detail.failure});}
+    if(failed){const {fromError}=await import('./failure.mjs');throw Object.assign(Error('Browser process did not launch'),{browserFailure:fromError(failed,'spawn')});}
+    // Worker publishes its diagnostic after cleanup removes the owner lock.
+    if(child.exitCode!==null&&child.exitCode!==undefined){const {exception}=await import('./failure.mjs');throw exception('WORKER_EXIT','ready',{exitCode:child.exitCode});}
   }
-  throw Error('Local browser did not start. Check Edge or Chrome supports the debugging pipe.');
+  const {exception}=await import('./failure.mjs');throw exception('START_TIMEOUT','ready');
 }
 module.exports={BrowserService,browserArgs,restoreSession,pageURL,start,worker,BROWSER_PROTOCOL,LEASE_MS,validPane};
 if(require.main===module)worker(...process.argv.slice(3)).catch(()=>{process.exitCode=1;});

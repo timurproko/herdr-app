@@ -7,5 +7,5 @@ b.start(cx);await Promise.resolve();await Promise.resolve();assert.equal(b.state
 const first=timers.find(t=>t.ms===20000);assert.ok(first);first.fn();assert.equal(b.state,'error');assert.equal(b.starting,false);assert.match(b.error,/timed out/);
 const expired=b.gen;b.start(cx);await Promise.resolve();await Promise.resolve();assert.ok(b.gen>expired);const second=timers.at(-1);
 first.fn();finishes[0]({code:1});await Promise.resolve();await Promise.resolve();assert.equal(b.state,'starting','Old completion cannot retire the new start');assert.equal(second.cancelled,false);
-finishes[1]({code:1});await Promise.resolve();await Promise.resolve();await Promise.resolve();assert.equal(b.state,'error');assert.match(b.error,/Requirements/);await b.close();assert.equal(b.startDeadline,null);
+finishes[1]({code:1});await Promise.resolve();await Promise.resolve();await Promise.resolve();assert.equal(b.state,'error');assert.equal(b.startFailure.code,'START_FAILED');assert.doesNotMatch(b.error,/Requirements/);await b.close();assert.equal(b.startDeadline,null);
 console.log('PASS Browser bounded startup, late deadline isolation, explicit retry and shutdown');

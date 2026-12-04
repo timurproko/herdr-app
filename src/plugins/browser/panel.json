@@ -15,6 +15,7 @@
     "loading-line.js": "src/ui/loading-line.js",
     "browser-title-model.js": "src/ui/browser-title-model.js",
     "browser-fps-model.js": "src/ui/browser-fps-model.js",
+    "browser-failure.js": "src/services/browser/failure.mjs",
     "space-color-state.js": "src/shared/space-color-state.js"
   }
 }

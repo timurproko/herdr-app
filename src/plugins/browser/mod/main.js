@@ -18,9 +18,9 @@ import { FrameRate } from './fps.js';
 import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
 import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
 import {BrowserFps,BROWSER_FPS} from './browser-fps-model.js';
+import {failure,fromError,parseFailure,exception} from './browser-failure.js';
 const BAR = 34;
 const BROWSER_PROTOCOL = 2;
-const WORKER_UPDATE = 'Browser companion update required. Close all Browser tabs in this app, wait up to 45 seconds, then reopen. Your private profile is retained.';
 // Retained child entities keep unchanged image descriptions/resources alive when
 // the toolbar, a Popover or another frame invalidates the parent Browser view.
 class FrameLayer extends View {
@@ -59,7 +59,7 @@ export default class Browser extends View {
   start(cx) {
     if(!pluginIsEnabled('browser')||this.starting)return;
     this.pluginGeneration=shared('custom.browser.generation');
-    this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;this.bookmarkError=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
+    this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;this.startFailure=null;this.bookmarkError=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
     this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
     const gen=++this.gen;this.titleToken=`${gen}-${Date.now()}-${Math.random()}`;this.documentTitle='';this.fps.reset();cx.notify();
     const initialPane=props()?.pane?panes().find(p=>p.pane===props().pane&&p.mod==='custom-browser'):panes().find(p=>p.mod==='custom-browser'&&p.focused);
@@ -68,45 +68,54 @@ export default class Browser extends View {
     deadline.timer=cx.timer.after(20000,()=>{
       if(this.startDeadline!==deadline||!this.current(gen)||!this.starting)return;
       this.startDeadline=null;this.gen++;this.starting=false;this.state='error';
-      this.error='Local browser startup timed out. Check Requirements, then submit an address to retry.';
+      this.startFailure=failure('START_TIMEOUT','ready');this.error=this.startFailure.message;
       this.disconnect();cx.notify();
     });
     cx.spawn(async cx=>{
       await cx.sleep(0);
+      let step='control';
       try {
         const list=panes(),pane=props()?.pane ? list.find(p=>p.pane===props().pane&&p.mod==='custom-browser') : list.find(p=>p.mod==='custom-browser'&&p.focused);
         if(!pane)throw Error('Open this Browser tab in a space before connecting.');
         this.pane=pane.pane;this.display=this.preferences.get(this.pane);
         const r=await exec('node',[`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`,'start',appHome()],{on:null,timeout:20000});
         if(!this.current(gen))return;
-        if(r.code!==0)throw Error('Local browser unavailable. Check Browser Requirements in Settings.');
+        if(r.code!==0)throw Object.assign(Error('Browser startup failed'),{browserFailure:parseFailure(r.stdout,'control')});
         const info=JSON.parse(r.stdout);
-        if(info.upgradeRequired||info.protocol!==BROWSER_PROTOCOL)throw Error(WORKER_UPDATE);
+        if(info.upgradeRequired||info.protocol!==BROWSER_PROTOCOL)throw exception('UPDATE_REQUIRED','ready');
         if(!Number.isInteger(info.port)||info.port<1||info.port>65535||!/^[a-f0-9]{64}$/.test(info.capability))throw Error('Invalid local browser response.');
-        const ws=await WebSocket.connect(`ws://127.0.0.1:${info.port}/`);
+        step='connect';const ws=await WebSocket.connect(`ws://127.0.0.1:${info.port}/`);
         if(!this.current(gen)){await ws.close();return;}
         this.connecting=ws;
-        await ws.write(JSON.stringify({auth:info.capability}));
+        step='authenticate';await ws.write(JSON.stringify({auth:info.capability}));
         const authenticated=JSON.parse(await ws.read());
         if(!authenticated.authenticated)throw Error('Browser connection refused.');
-        if(authenticated.protocol!==BROWSER_PROTOCOL)throw Error(WORKER_UPDATE);
+        if(authenticated.protocol!==BROWSER_PROTOCOL)throw exception('UPDATE_REQUIRED','authenticate');
         if(!this.current(gen)){await ws.close();return;}
         this.connecting=null;this.ws=ws;
         cx.spawn(async cx=>this.pump(cx,ws,gen));
         const initial=toUrl(this.url,pluginSetting(pluginById('browser'),'searchEngine'));
         if(!initial)throw Error('Only HTTP and HTTPS addresses are supported.');
-        const result=await this.send('acquire',{pane:this.pane,url:initial});
+        step='acquire';const result=await this.send('acquire',{pane:this.pane,url:initial});
         if(!this.current(gen))return;
         this.state='ready';if((result.loadEpoch??0)>=(this.loadEpoch??0)){this.loadEpoch=result.loadEpoch??0;this.pageLoading=Boolean(result.loading);}this.documentTitle=cleanTitle(result.title);this.setUrl(result.url);if(result.frame)this.present(result.frame,cx);
-        await this.syncDisplay(false);await this.resize();this.history(cx);
+        step='viewport';await this.syncDisplay(false);await this.resize();this.history(cx);
         if(this.url==='about:blank')this.address.focus();this.publishTitle();this.readTitle(true);
       } catch(error) {
-        if(this.current(gen)){this.state='error';this.error=[WORKER_UPDATE,'Only HTTP and HTTPS addresses are supported.'].includes(error.message)?error.message:'Local browser unavailable. Check Requirements, then submit an address to retry.';await this.disconnect();}
+        if(this.current(gen)){this.state='error';this.startFailure=fromError(error,step);this.error=this.startFailure.message;await this.disconnect();}
       } finally {
         if(this.startDeadline===deadline){deadline.timer.cancel();this.startDeadline=null;}
         if(gen===this.gen){this.starting=false;this.publishTitle();this.publishFps();}cx.notify();
       }
     });
+  }
+  retry(cx=this.cx,gen=this.gen) {
+    if(!this.current(gen)||this.starting||!this.startFailure)return false;
+    this.start(cx);return true;
+  }
+  copyDiagnostic(cx=this.cx,gen=this.gen) {
+    if(!this.current(gen)||!this.startFailure)return false;
+    cx.write_to_clipboard(this.startFailure.diagnostic);return true;
   }
   send(op,args={},releaseSlot=null) {
     // The single coalesced frame-ack flight owns a reserved slot beyond input's bound.
@@ -461,7 +470,11 @@ export default class Browser extends View {
           .children((this.layers??[this.frame]).filter((f,i,all)=>f.path!==all[i+1]?.path).map((f,i)=>this.frameViews?.[f.slot??i]?div().id(this.frameIdentity(f,i)).absolute().inset_0().size_full().child(this.frameViews[f.slot??i]):image(f.path).id(this.frameIdentity(f,i)).absolute().inset_0().size_full()))
           :message?panelMessage(t,'browser-message',{text:message}):div())
         .when(syncLoadingLine(this,enabled&&(this.starting||this.state==='starting'||this.pageLoading),cx,this.lineContext()),el=>el.child(loadingLine(this,t,cx,{...this.lineContext(),id:'browser-loading-track',pulseId:'browser-loading-line',label:'Loading Browser'})))
-        .when(Boolean(enabled&&this.error&&externalUrl(this.url)),el=>el.child(button(t,'browser-error-external','Open in system browser',(_e,cx)=>this.openExternal(cx)).absolute().bottom(8).right(8)))
+        .when(Boolean(enabled&&this.startFailure),el=>{const gen=this.gen;return el.child(h_flex().absolute().bottom(8).left(8).gap(8).items_center()
+          .child(div().text_size(11).child(this.startFailure.diagnostic))
+          .child(button(t,'browser-error-copy','Copy diagnostic',(_e,cx)=>this.copyDiagnostic(cx,gen)))
+          .child(button(t,'browser-error-retry','Retry',(_e,cx)=>this.retry(cx,gen))));})
+        .when(Boolean(enabled&&this.error&&externalUrl(this.url)),el=>el.child(button(t,'browser-error-external','Open in system browser',(_e,cx)=>this.openExternal(cx)).absolute().bottom(this.startFailure?44:8).right(8)))
         .when(Boolean(enabled&&box&&message),el=>el.child(div().absolute().top(4).left(8).right(8).bg(t.surface??t.background).child(panelMessage(t,'browser-notice',{text:message})))));
   }
 }

@@ -217,10 +217,14 @@ hidden error text.
 
 Opening Browser leaves the page area blank until content arrives: there is no blue
 Starting the local browser dot/text or redundant body Loading placeholder, even on
-a slow start. A good frame stays visible during navigation. A 20-second overall
-startup deadline retires stale connection attempts and offers Requirements/retry
-feedback; old attempts cannot replace a newer explicit retry. Genuine errors stay
-visible. Startup, navigation and reload use Git's exact shared 1-unit accent
+a slow start. A good frame stays visible during navigation. A bounded overall startup deadline retires stale connection attempts; old attempts
+cannot replace a newer explicit retry. Failed startup shows one plain cause message,
+**Retry**, and a short `BROWSER code=... step=...` line with **Copy diagnostic**.
+The diagnostic contains only allowlisted stage/reason and optional OS/exit codes,
+not paths, raw stderr, transport capabilities, cookies or history. Share that line
+when reporting a failure; executable availability alone does not explain profile
+ownership, restore, permission or debugging-pipe failures. Retry starts a fresh
+attempt for this pane without replaying dispatched input. Genuine errors stay visible. Startup, navigation and reload use Git's exact shared 1-unit accent
 breathing line under the toolbar (2400 ms cadence, static with reduced motion).
 It overlays the page edge without changing geometry. Main-frame loader-bound Page
 load events stop it. Hash/anchor and same-document Back/Forward correlate their
@@ -241,6 +245,16 @@ app**, wait up to **45 seconds** for the owned old companion's lease to end, the
 reopen Browser. No desktop restart is required. The private profile is retained;
 current page memory is not promised across closing tabs. No live process is killed,
 profile deleted, foreign worker adopted or uncertain input automatically replayed.
+
+### Immediate nondestructive workaround
+
+Close every Browser tab/pane in every window of this app, wait **45 seconds**, then
+open Browser and submit the address once. This preserves bookmarks and the saved
+profile/cookies (normal cookie expiry still applies). It may release an old companion;
+it cannot guarantee repair of an unidentified ownership or startup-control problem.
+Do not delete locks/profile files, use Clear browsing data, or kill Edge/Chrome by
+name. If still blocked, copy the diagnostic. Open in system browser offers immediate
+external browsing with that browser's separate cookies, without deleting bookmarks.
 
 ## Browser chrome
 

@@ -9,7 +9,7 @@ Browser can remain unusable after an update or interrupted companion start even 
 - Recover proven stale Herdr Browser startup/control locks and safely reuse the existing private profile without deleting cookies or bookmarks.
 - Retire only provably owned orphaned or outdated companions; retry bounded startup with backoff and a cookie-preserving normal-start fallback if restore blocks launch.
 - Return sanitized cause codes and show one actual-cause message with Retry only after recovery is exhausted.
-- Reproduce the person's failure using read-only owner/process/log evidence and disposable fixtures; do not infer their cause from synthetic failures.
+- Cover supported failure states with disposable fixtures and expose the actual cause on the affected GUI's next attempt; its real state is unreachable from pc2 and is not a prerequisite.
 
 ## Capabilities
 

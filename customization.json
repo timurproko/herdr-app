@@ -112,6 +112,7 @@
     "lib/browser/browser.cjs": "src/services/browser/browser.cjs",
     "lib/browser/service.cjs": "src/services/browser/service.cjs",
     "lib/browser/profile.cjs": "src/services/browser/profile.cjs",
+    "lib/browser/failure.mjs": "src/services/browser/failure.mjs",
     "lib/browser/transport.cjs": "src/services/browser/transport.cjs",
     "lib/browser/frames.cjs": "src/services/browser/frames.cjs",
     "lib/browser/config.cjs": "src/services/browser/config.cjs",
