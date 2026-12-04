@@ -95,7 +95,7 @@ Frames SHALL be written only beneath the resolved Herdr app home, never the sour
 - **THEN** it refuses unsafe adoption or deletion and reports concise failure
 
 ### Requirement: Measured frame throughput
-Each Browser tab SHALL offer an initially hidden measured published-fps readout in a fixed slot when enabled, not a configured target or proof of presentation. Capture and publication work SHALL stay bounded without dropped acknowledgements. Capture and pacing SHALL follow measured fidelity and interactive throughput; documentation SHALL distinguish capture, publication, decode and observed presentation and explain the host ceiling.
+Each Browser tab SHALL offer an initially hidden measured published-fps readout in a fixed bottom-status-bar slot when active and enabled, not a configured target or proof of presentation. Capture and publication work SHALL stay bounded without dropped acknowledgements. Capture and pacing SHALL follow measured fidelity and interactive throughput; documentation SHALL distinguish capture, publication, decode and observed presentation and explain the host ceiling.
 
 #### Scenario: Animated and idle pages
 - **WHEN** the person enables Show FPS and frames arrive during animation and then stop on a static page
@@ -128,15 +128,15 @@ Adapted upstream code SHALL retain its complete MIT license and attribution besi
 - **AND** the person can find Settings → Plugins → Browser and Open Browser instructions plus the script URL-prop example and known input/download limits
 
 ### Requirement: Consistent Browser chrome
-Browser SHALL display its globe icon and the name Browser in pane headers and its globe icon in tabs using existing header/tab geometry. Open Browser SHALL occupy a separate final group below both worktree actions in the + menu. Blank Browser pages SHALL omit redundant address instructions. An enabled fps slot SHALL have fixed width so changing digits cannot shift neighboring controls; a hidden slot SHALL occupy no space.
+Browser SHALL display its globe icon and the name Browser in pane headers and its globe icon in tabs using existing header/tab geometry. Open Browser SHALL occupy a separate final group below both worktree actions in the + menu. Blank Browser pages SHALL omit redundant address instructions. FPS SHALL occupy no Browser toolbar space, whether Show FPS is enabled or hidden.
 
 #### Scenario: Open and inspect Browser
 - **WHEN** the person opens + and then a blank Browser tab
 - **THEN** Open Browser follows New worktree and Open worktree after a separator, the pane header reads Browser with its globe, and the tab has the same globe
-- **AND** the page has no duplicate Type a URL instruction and enabled fps changes do not move the address field or menu button
+- **AND** the page has no duplicate Type a URL instruction and FPS toggles or changing digits cannot move the address field or menu button
 
 ### Requirement: Per-tab Browser display controls
-Browser SHALL place a three-dots button after the address and optional fps with the Spaces header's glyph, size, hover and dismissal behavior. Its menu SHALL offer a muted Zoom section label above left-aligned standard minus/percentage/plus controls, and four Quality choices. Zoom SHALL affect only the current page; Quality SHALL affect capture fidelity, not layout or input coordinates. Choices SHALL persist locally per tab without portable browsing data.
+Browser SHALL reuse Spaces' trigger and shared menu surface, headings, rows, gaps and padding. Content-fit width SHALL stay stable while open. Zoom controls SHALL precede four Quality choices, then Other above Show FPS and Open in system browser. Quality hints SHALL follow labels before a reserved right-edge check column. Zoom SHALL affect only the page; Quality SHALL affect capture, not layout/input. Choices SHALL persist locally without portable browsing data.
 
 #### Scenario: Change controls and reopen
 - **WHEN** the person changes Zoom and Quality, dismisses the menu, and recreates the same Browser tab view or restarts the app with that tab restored
@@ -147,11 +147,22 @@ Browser SHALL place a three-dots button after the address and optional fps with 
 #### Scenario: Remembered Quality for new tabs
 - **WHEN** the person chooses a Quality level and opens another Browser tab
 - **THEN** the new tab starts at that last explicitly chosen Quality and 100% page Zoom
-- **AND** existing tabs keep their own choices; Medium is used only before any remembered Quality exists in the new schema
+- **AND** existing tabs keep their own choices; High is used only before any remembered Quality exists in the current schema
 
 #### Scenario: Menu dismissal and retired page
 - **WHEN** the person clicks the menu trigger again, clicks outside, presses Escape, or activates a callback after its tab is retired
 - **THEN** the menu follows shared dismissal/focus conventions and a retired callback changes no page or saved choice
+
+#### Scenario: Quality hint and check alignment
+- **WHEN** Quality has DPI unverified or an effective cap hint, including on the selected row
+- **THEN** the label and muted hint form the left-side content run, followed by flexible space and a single reserved trailing check column at the shared right inset
+- **AND** unchecked rows retain that check slot, no hint follows the check, and there is no invented separator glyph
+
+#### Scenario: Shared compact sections and stable width
+- **WHEN** Browser options opens at 100% or 130% app zoom and live DPI/cap values, selected Quality or Zoom change
+- **THEN** Zoom, Quality and Other use Spaces' shared section-header geometry, with identical row/surface padding and inter-row gaps
+- **AND** the menu fits its labels and bounded hint content within shared menu limits, without a fixed oversized Browser width or width changes during that opening
+- **AND** Other contains Show FPS followed by Open in system browser, retaining their current enablement and actions
 
 ### Requirement: Scale-correct page geometry and sharp capture
 Browser SHALL size the page viewport to the visible pane and map input through the actual frame rectangle into CSS pixels. App/display scale, page zoom and capture scale SHALL remain distinct. Capture SHALL account for the current host monitor and actual encoded pixels, avoiding unintended upscaling or cropping. Unknown monitor mappings and capped output SHALL be disclosed rather than called exact physical capture. Quality SHALL preserve layout and input targets.
@@ -241,7 +252,7 @@ Browser SHALL offer one-click Open in system browser for the current supported H
 - **THEN** the GUI client's system browser receives that URL without remote browser startup, automatic retry or a claimed shared login/clearance
 
 ### Requirement: Quiet Browser startup
-Browser SHALL omit the blue startup dot/text and redundant body Loading placeholder at all startup durations. Empty content SHALL remain blank until a frame is available. Real failures SHALL remain actionable, and a retained good frame SHALL not be removed merely to show progress.
+Browser SHALL omit the blue startup dot/text and redundant body Loading placeholder at all startup durations. Empty content SHALL remain blank until a frame is available, without a false frame-failure notice on a new tab. Real failures SHALL remain actionable, and a retained good frame SHALL not be removed merely to show progress.
 
 #### Scenario: Fast or slow start
 - **WHEN** an enabled Browser tab starts quickly or remains connecting
@@ -254,8 +265,23 @@ Browser SHALL omit the blue startup dot/text and redundant body Loading placehol
 - **AND** it preserves the private profile without killing/adopting a live worker, restarting the desktop or replaying input
 - **AND** a compatible recovered worker accepts fractional viewports and the new physical Quality/display/title contract before input readiness
 
+#### Scenario: Empty-tab frame lifecycle
+- **WHEN** a new tab has no requested page and its initial capture or viewport setup runs
+- **THEN** it remains a usable blank page without A browser frame could not be displayed
+- **AND** subsequently submitting an address can publish frames and forward input normally
+
+#### Scenario: Consistent themed empty content
+- **WHEN** a Browser tab first paints, connects and becomes ready without a requested page in a light or dark theme
+- **THEN** the page area keeps the theme's standard pane/content background throughout, without a grey-to-black or hard-coded-colour transition
+- **AND** a loaded page can paint its own content normally
+
+#### Scenario: Genuine page failure
+- **WHEN** an explicitly requested page has a real navigation, transport or frame failure
+- **THEN** its existing error/recovery presentation remains available rather than being hidden by an empty-tab exception
+- **AND** a retained good frame is preserved under existing rules
+
 ### Requirement: Higher fidelity tiers and schema migration
-Quality SHALL offer inexpensive Low, old-Max-equivalent Medium, lossless physical-resolution High and bounded 2x-physical idle-refined Max, without changing layout. Effective caps SHALL be disclosed. The client-local schema SHALL map old Max to Medium for per-tab and remembered choices, preserve Zoom and unknown schemas, and default new installs to Medium.
+Quality SHALL offer inexpensive Low, old-Max-equivalent Medium, lossless physical-resolution High and bounded 2x-physical idle-refined Max, without changing layout. Effective caps SHALL be disclosed. The client-local schema SHALL map old Max to Medium for per-tab and remembered choices, preserve Zoom and unknown schemas, and use High when no saved Quality exists without replacing an explicit saved choice.
 
 #### Scenario: Choose each tier
 - **WHEN** the person chooses a tier on an uncapped supported display
@@ -272,6 +298,11 @@ Quality SHALL offer inexpensive Low, old-Max-equivalent Medium, lossless physica
 - **THEN** it cannot replace the current generation or block input, and capture/file/decoded-pixel work stays bounded
 - **AND** no idle screenshot loop runs on a static page and no capped image is falsely reported as 2x
 
+#### Scenario: Unsaved default and explicit preservation
+- **WHEN** no saved Quality exists, including a supported record containing only Show FPS or Zoom intent
+- **THEN** the unchosen Quality fallback is High
+- **AND** any explicit supported Low, Medium, High or Max choice and existing per-tab choice survives restart and unrelated FPS/Zoom changes
+
 ### Requirement: Motion-adaptive bounded input and capture
 Browser SHALL keep input and exact-frame acknowledgements progressing independently of frame preparation and idle refinement. It SHALL coalesce wheel bursts within gesture/generation barriers and restore chosen settled fidelity after transient motion adaptation without saving the transient tier as a preference. Lower pacing SHALL preserve coherent frame replacement.
 
@@ -286,12 +317,22 @@ Browser SHALL keep input and exact-frame acknowledgements progressing independen
 - **AND** any selected lower pacing has measured coherent-visible results without introducing backwards or blank-frame regressions
 
 ### Requirement: Client-wide optional FPS presentation
-Show FPS SHALL be a standard checked option after Quality, initially off including after upgrade. It SHALL persist for this GUI client across tabs and restarts, separately from portable preferences. Hidden FPS SHALL reserve no toolbar width or FPS-only repeating timer; enabled FPS SHALL reuse the fixed-width slot.
+Show FPS SHALL be a standard checked option under Other, initially off including after upgrade, remembered client-wide and excluded from portable preferences. When on and a Browser tab is active, its measured value SHALL appear only in a fixed-width bottom-status-bar item immediately after machine, with a small fitting icon and ordinary status-item styling. Hidden or non-Browser contexts SHALL reserve no FPS space or FPS-only repeating timer. The Browser toolbar SHALL contain no FPS readout.
 
 #### Scenario: Toggle across tabs and restart
 - **WHEN** the person toggles Show FPS, visits another Browser tab and restarts the app
-- **THEN** the client-wide choice remains, off expands the address field with no gap, and the three-dots button stays at the right edge
-- **AND** enabling restores the fixed slot while hidden readout work cannot keep an otherwise unnecessary timer alive
+- **THEN** the client-wide choice remains, off removes the status item and its gap, and the three-dots button stays at the toolbar's right edge
+- **AND** enabling shows the active Browser's fixed status slot while hidden readout work cannot keep an otherwise unnecessary timer alive
+
+#### Scenario: Switch between Browser and another program
+- **WHEN** Show FPS is enabled and the person switches between Browser tabs with different frame rates, then to a non-Browser tab
+- **THEN** the item uses only the active Browser's current measured rate, immediately following machine, and disappears on the non-Browser tab
+- **AND** closing/disabling Browser or retiring its instance cannot leave a stale value or substitute another tab's rate
+
+#### Scenario: Stable status geometry and idle value
+- **WHEN** the active Browser's value changes between zero, one-digit and multiple-digit rates or becomes idle
+- **THEN** the icon/value slot keeps a fixed width and neighboring status items do not jitter or repeatedly hide/reveal on numeric updates
+- **AND** the measured value decays to zero, retaining the meaning published distinct frames per second rather than compositor FPS
 
 ### Requirement: Shared bounded Browser loading line
 Browser SHALL reuse Git's shared thin under-header breathing-line visuals and reduced-motion behavior for start and main-frame navigation/reload. The line SHALL overlay the toolbar/page boundary without layout shift and stop on completion, failure, retirement or a bounded loading deadline. Network idle SHALL NOT be required for completion.

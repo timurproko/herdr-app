@@ -82,7 +82,7 @@ class BrowserService {
       return {ready:true,url:tab.url,frame:tab.frame ?? null,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0,title:tab.title??''};
     }
     if (this.tabs.size >= 8) throw Error('Too many browser tabs');
-    tab = {pane:args.pane,socket,url,frames:new Frames(this.home,id()),closed:false,received:0,published:0,lastAck:0};
+    tab = {pane:args.pane,socket,url,captureRequested:false,frames:new Frames(this.home,id()),closed:false,received:0,published:0,lastAck:0};
     this.tabs.set(tab.pane,tab); socket.tab = tab;
     try {
       await tab.frames.init();
@@ -95,7 +95,8 @@ class BrowserService {
       const tree=await this.cdp.send('Page.getFrameTree',{},tab.session);
       tab.mainFrame=tree.frameTree?.frame?.id;tab.mainLoader=tree.frameTree?.frame?.loaderId;
       await this.cdp.send('Page.setInterceptFileChooserDialog',{enabled:true},tab.session);
-      await this.cdp.send('Page.startScreencast',{format:FRAME_FORMAT==='png'?'png':'jpeg',quality:90,maxWidth:3840,maxHeight:2400},tab.session);
+      // An empty tab has no document to present. Do not start a frame producer
+      // until navigation requests content (including after a resize of the empty pane).
       if (url !== 'about:blank') await this.navigate(tab,'Page.navigate',{url});
       return {ready:true,url,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0,title:tab.title??''};
     } catch (error) { await this.release(tab); throw error; }
@@ -129,7 +130,13 @@ class BrowserService {
   }
   async navigate(tab,method,args={},url=args.url??tab.url) {
     const loading=this.beginLoad(tab,null,{command:true,url,kind:method==='Page.reload'?'document':'pending'});
-    try{const result=await this.cdp.send(method,args,tab.session);
+    try{
+      if(!tab.captureRequested&&url!=='about:blank'){
+        tab.captureRequested=true;
+        const plan=tab.capture;
+        try{await this.cdp.send('Page.startScreencast',plan?{format:plan.format,quality:plan.jpegQuality,maxWidth:plan.maxWidth,maxHeight:plan.maxHeight,everyNthFrame:1}:{format:FRAME_FORMAT==='png'?'png':'jpeg',quality:90,maxWidth:3840,maxHeight:2400},tab.session);}catch(error){tab.captureRequested=false;throw error;}
+      }
+      const result=await this.cdp.send(method,args,tab.session);
       if(tab.loading===loading){if(result.errorText)this.endLoad(tab,loading,'Page could not load. Check the address, then reload or open in system browser.');else if(result.loaderId){loading.loaderId=result.loaderId;loading.kind='document';}}
       return result;
     }catch(error){this.endLoad(tab,loading,'Page could not load. Reload or open in system browser.');throw error;}
@@ -184,7 +191,7 @@ class BrowserService {
         await this.cdp.send('Emulation.setDeviceMetricsOverride',{width:plan.width,height:plan.height,deviceScaleFactor:plan.deviceScaleFactor,mobile:false,scale:plan.viewScale,dontSetVisibleSize:true},tab.session);
         await this.cdp.send('Emulation.setVisibleSize',{width:plan.surfaceWidth,height:plan.surfaceHeight},tab.session);
         tab.viewport={width:plan.inputWidth,height:plan.inputHeight,layoutWidth:plan.width,layoutHeight:plan.height,zoom:plan.zoom,surfaceWidth:plan.surfaceWidth,surfaceHeight:plan.surfaceHeight,displayWidth:args.width,displayHeight:args.height,generation:args.generation};tab.capture=plan;tab.lastData=null;tab.sourceData=null;tab.refined=false;tab.wantRefined=false;tab.refineFresh=false;tab.captureMode='base';tab.wantMode='base';
-        await this.cdp.send('Page.startScreencast',{format:plan.format,quality:plan.jpegQuality,maxWidth:plan.maxWidth,maxHeight:plan.maxHeight,everyNthFrame:1},tab.session);
+        if(tab.captureRequested)await this.cdp.send('Page.startScreencast',{format:plan.format,quality:plan.jpegQuality,maxWidth:plan.maxWidth,maxHeight:plan.maxHeight,everyNthFrame:1},tab.session);
         return {...plan,monitor:tab.monitor??{exact:false}};
       } finally {tab.resizing=false;this.queueRefinement(tab);}
     }
@@ -300,7 +307,7 @@ class BrowserService {
     if (msg.method==='Page.screencastFrame') {
       tab.received++;
       this.cdp.send('Page.screencastFrameAck',{sessionId:p.sessionId},tab.session).catch(()=>{});
-      if(tab.resizing||(tab.viewport&&(p.metadata?.deviceWidth!==(tab.viewport.surfaceWidth??tab.viewport.width)||p.metadata?.deviceHeight!==(tab.viewport.surfaceHeight??tab.viewport.height))))return;
+      if(tab.captureRequested===false||tab.resizing||(tab.viewport&&(p.metadata?.deviceWidth!==(tab.viewport.surfaceWidth??tab.viewport.width)||p.metadata?.deviceHeight!==(tab.viewport.surfaceHeight??tab.viewport.height))))return;
       if(typeof p.data!=='string'||p.data.length>8*1024*1024){if(!tab.frameLimitNotice){tab.frameLimitNotice=true;this.emit(tab,{event:'notice',text:'Browser frame limit exceeded. Choose a lower Quality.'});}return;}tab.frameLimitNotice=false;
       const plan=tab.capture,head=plan?.quality==='max'?Buffer.from(p.data.slice(0,40),'base64'):null,isRefinement=head?.length>=24&&head.readUInt32BE(0)===0x89504e47&&(head.readUInt32BE(16)>plan.maxWidth||head.readUInt32BE(20)>plan.maxHeight);
       if(isRefinement&&!tab.wantRefined)return;
@@ -331,7 +338,7 @@ class BrowserService {
   }
   invalidateRefinement(tab){clearTimeout(tab.refineTimer);tab.refineTimer=null;tab.refineEpoch=(tab.refineEpoch??0)+1;}
   queueRefinement(tab){
-    if(tab.closed||tab.resizing||tab.loading||tab.motion||tab.refined||tab.capture?.quality!=='max'||tab.capture.refinementScale<=1)return;
+    if(tab.closed||tab.captureRequested===false||tab.resizing||tab.loading||tab.motion||tab.refined||tab.capture?.quality!=='max'||tab.capture.refinementScale<=1)return;
     clearTimeout(tab.refineTimer);tab.refineTimer=setTimeout(()=>{tab.refineTimer=null;this.refine(tab).catch(()=>{});},150);tab.refineTimer.unref?.();
   }
   clearMotion(tab){clearTimeout(tab.motionTimer);tab.motionTimer=null;tab.motionToken=null;tab.motion=false;}
@@ -342,7 +349,7 @@ class BrowserService {
   }
   refine(tab){return this.setCapture(tab,true);}
   setCapture(tab,refined){
-    if(tab.closed||tab.resizing||!tab.capture)return Promise.resolve();
+    if(tab.closed||tab.captureRequested===false||tab.resizing||!tab.capture)return Promise.resolve();
     tab.wantMode=tab.motion?'motion':refined&&tab.capture.quality==='max'&&tab.capture.refinementScale>1&&!tab.loading?'refined':'base';tab.wantRefined=tab.wantMode==='refined';
     if(tab.captureFlight)return tab.captureFlight;
     if(tab.captureMode===tab.wantMode)return Promise.resolve();
