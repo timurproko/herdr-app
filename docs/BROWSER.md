@@ -127,8 +127,12 @@ No favicon fetching or native background tab.rename is installed.
 
 ## Page Zoom and capture Quality
 
-The three-dots button after fps uses the shared Spaces menu trigger. A muted Zoom
-section label matches Quality. Below it, left-aligned standard 24-unit icon buttons
+The three-dots button uses Spaces' shared menu trigger, surface, content-fit width,
+section-heading insets, rows, gaps and padding. Zoom, Quality and Other share that
+heading style; Other contains Show FPS then Open in system browser. Quality's
+muted DPI/cap detail follows its label, with a reserved check column at the right
+edge. An invisible shaped longest-detail reservation keeps the intrinsic width
+stable while Zoom/DPI/cap values change; there is no Browser-specific fixed width. Below it, left-aligned standard 24-unit icon buttons
 surround a fixed 44-unit percentage slot: no magnifier, circular fill or moving plus.
 They reuse `iconButton`, `insetActionChrome` and `subtleActionFill` from `src/ui/ui.js`.
 Zoom spans 50–200% in 25-point steps; Tab/Enter and Left/Right also operate it,

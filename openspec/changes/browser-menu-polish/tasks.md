@@ -8,10 +8,10 @@
 
 ## 2. Browser options use compact shared sections and trailing checks
 
-- [ ] 2.1 Add shared options composition for section headings and the non-selectable standard Zoom row, remove Browser surface/padding/gap/height overrides, and verify Browser/Spaces/Agents/Git geometry and dismissal with panel-kit, sidebar-options and menu-popover tests.
-- [ ] 2.2 Add the reusable label-side technical detail and reserved check column without changing default shortcut hints; verify selected High with DPI unverified and selected Max with a cap, unchecked slot alignment, and unchanged choice-menu behavior.
+- [x] 2.1 Add shared options composition for section headings and the non-selectable standard Zoom row, remove Browser surface/padding/gap/height overrides, and verify Browser/Spaces/Agents/Git geometry and dismissal with panel-kit, sidebar-options and menu-popover tests.
+- [x] 2.2 Add the reusable label-side technical detail and reserved check column without changing default shortcut hints; verify selected High with DPI unverified and selected Max with a cap, unchecked slot alignment, and unchanged choice-menu behavior.
 - [ ] 2.3 Replace the 280-unit width with shared bounded content-fit sizing retained for an opening; verify unchanged native bounds during Zoom, live hint, hover and check updates, and normal resize on reopening at both zooms.
-- [ ] 2.4 Insert Other above Show FPS and Open in system browser, preserving action/enablement and keyboard/focus guards; verify affected Browser chrome/zoom/external entries and document the sections and exact hint-before-check layout.
+- [x] 2.4 Insert Other above Show FPS and Open in system browser, preserving action/enablement and keyboard/focus guards; verify affected Browser chrome/zoom/external entries and document the sections and exact hint-before-check layout.
 - [ ] 2.5 Capture paired native Browser menus at 100% and 130%, compare shared heading/row geometry against Spaces, and retain the outside-checkout pictures and process shutdown receipts.
 
 ## 3. Unchosen Browser Quality defaults to High and saved intent survives
