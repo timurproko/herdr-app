@@ -417,6 +417,44 @@ No fingerprint/user-agent spoofing or automation hiding is added. Honest options
 are an external browser or a separately evaluated headed/off-screen browser mode;
 headed operation is not implemented here.
 
+An admitted press keeps its drag across repeated image exits and re-entry through
+the host's window-wide move/up handlers. Each axis clamps independently to the
+page edge; CSS mapping and window origin stay bound to the admitted gesture, not
+a later frame's raster. One page-scoped layout-metrics read per press distinguishes
+text/content edges from the scrollbar gutter: text selection stays inside content,
+while a scrollbar press keeps the whole widget's travel. There is no per-move
+layout query. The read has a 200 ms budget and only one may remain unresolved per
+page; if unavailable or slow, the widget edge remains the fallback and input is
+not replayed.
+Unpressed hover still sends one off-content move and outside presses remain refused.
+
+Held movement has one active and one latest pending point. Queue settlement wakes
+the latest point without a retry timer; release seals the final retained point
+before its up, using separate bounded headroom so neither can consume the other's
+reservation. No old held point follows release or borrows a new viewport. A stopped
+thumb has no accumulating movement backlog; CDP acknowledgements can precede the
+browser's next compositor scroll update and are not visible-settling proof.
+
+These host handlers are **passive observers, not exclusive pointer capture**.
+Other Herdr elements can still react to hover/click, and OS-global moves/releases
+outside the window are not guaranteed. No native patch, global hook or modal
+workaround is installed. A later move reporting no held button (the audited host
+omits that field) and the existing focus-loss safety check clean up a missed up;
+held re-entry continues the existing drag instead of starting another.
+
+Disposable App 0.1.18 / Edge 158 / Windows DPI 2 native trials at 100% and 130%
+app zoom retained full text selection and a 100% slider value after release over
+an adjacent Herdr element. Sampled scrollbar offsets were respectively
+256 → 548 → 840.5 → 1133 and 272 → 583 → 894 → 1205, settling without queued
+continuation. Native screenshots include those endpoints; these discrete samples
+are not continuous frame-coherence or latency proof. The neighbor received hover
+in both trials, directly demonstrating the passive-observer limit above.
+
+After deploying this input update, close all Browser tabs, allow up to 45 seconds
+for the old compatible companion to stop, then reopen to load its new content-edge
+clamping. The wire protocol is unchanged, so an already-running companion is not
+forcibly replaced. No desktop restart or profile deletion is needed.
+
 Every admitted press has a single-use release reservation. Releases stay in the
 input FIFO behind their press even at saturation; rapid successive gestures keep
 separate reservations. Ordinary input admission remains capped at 32, with bounded

@@ -53,6 +53,10 @@ hand-built menu rows elsewhere in Agents or nested inside the group header.
 The contract test checks that the Files, Git and Usage panels import the kit and don't
 rebuild these parts. Add a part here when a second panel needs something a first one built.
 
+Footer fill belongs only to pointer hover or an open menu, never to retained keyboard
+focus. Closing a menu and moving the pointer away must clear the fill even when
+focus correctly returns to its trigger; this rule also applies to Usage.
+
 Git enrollment uses the same unfilled footer row as Usage, with the Spaces plus glyph
 and **Add this repo**. Only coordinator Git has a functional repository-choice chevron;
 ordinary Git has none. Setup/read feedback remains a separate raised notice card.

@@ -1526,11 +1526,12 @@ the displayed groups, including folded members. Remote rows still show their mac
 Priority sorting is unchanged. The sort icon has no hover tooltip; its accessible
 label and sort menu remain available. Group counts are right-aligned in a fixed
 three-digit slot, even when expanded. Collapsed Space and Pinned groups show at
-most **one** indicator, selected by **Needs you > Working > Done**: the existing
+most **one** indicator, selected by **Needs you > Working > Done > Idle**: the existing
 Needs you exclamation tile takes precedence; otherwise any Working member shows
 the blue pulsing bulb, even beside Done agents. With no Working or Needs you,
-at least one Done member shows green, including Done+Idle groups. Idle-only
-groups show nothing, and Priority headers remain indicator-free. Live nested
+at least one Done member shows green, including Done+Idle groups. Otherwise an
+Idle member shows the same static grey dot as agent rows; empty or unknown-only
+groups show nothing. Priority headers remain indicator-free. Live nested
 sub-agents use their existing displayed states (child Error means Needs you;
 child Done means Idle), without changing counts or individual parent folds.
 The original single 16px status slot, 4px trailing gap, count/chevron columns and
