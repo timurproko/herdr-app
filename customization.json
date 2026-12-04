@@ -98,6 +98,8 @@
   "files": {
     "lib/browser/LICENSE.txt": "src/plugins/browser/mod/LICENSE.txt",
     "lib/browser/UPSTREAM.txt": "src/plugins/browser/mod/UPSTREAM.txt",
+    "lib/browser/bookmarks.cjs": "src/services/browser/bookmarks.cjs",
+    "lib/browser/bookmark-model.mjs": "src/plugins/browser/bookmark-model.js",
     "lib/browser/browser.cjs": "src/services/browser/browser.cjs",
     "lib/browser/service.cjs": "src/services/browser/service.cjs",
     "lib/browser/transport.cjs": "src/services/browser/transport.cjs",

@@ -2,10 +2,10 @@
 
 ## 1. Shared atomic bookmark collection
 
-- [ ] 1.1 Add the bounded version-1 bookmark/folder model and credential-free HTTP(S) URL normalization; model tests cover duplicate URLs, stable IDs, invalid names/references and folder deletion preserving every child.
-- [ ] 1.2 Add the standalone GUI-local storage worker for data/browser/bookmarks.json with lock/revision checks, same-directory atomic replacement and path/link guards; targeted disposable tests cover concurrent conflicts, failed writes, unknown schemas, missing files and retention after client recreation.
-- [ ] 1.3 Package the worker and shared client/model without changing browser startup or frame code; build and focused packaging tests prove emitted imports resolve and no checkout path is required.
-- [ ] 1.4 Add confirmed revision invalidation across mounted consumers without disk polling or durable URL projections; client tests cover cross-tab updates, uncertain writes, explicit retry and plugin-generation cancellation, and docs/BROWSER.md documents file ownership, limits and no profile import.
+- [x] 1.1 Add the bounded version-1 bookmark/folder model and credential-free HTTP(S) URL normalization; model tests cover duplicate URLs, stable IDs, invalid names/references and folder deletion preserving every child.
+- [x] 1.2 Add the standalone GUI-local storage worker for data/browser/bookmarks.json with lock/revision checks, same-directory atomic replacement and path/link guards; targeted disposable tests cover concurrent conflicts, failed writes, unknown schemas, missing files and retention after client recreation.
+- [x] 1.3 Package the worker and shared client/model without changing browser startup or frame code; build and focused packaging tests prove emitted imports resolve and no checkout path is required.
+- [x] 1.4 Add confirmed revision invalidation across mounted consumers without disk polling or durable URL projections; client tests cover cross-tab updates, uncertain writes, explicit retry and plugin-generation cancellation, and docs/BROWSER.md documents file ownership, limits and no profile import.
 
 ## 2. Contextual sidebar projection without losing terminal intent
 

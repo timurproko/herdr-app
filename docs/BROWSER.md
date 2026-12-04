@@ -18,6 +18,22 @@ viable separate-desktop Chrome/Edge prototype, normal/crash cleanup evidence,
 remaining production qualification. Prototype success is not a site-acceptance or
 blanket containment guarantee; create-then-style still fails the no-blip requirement.
 
+## Bookmark data
+
+Bookmarks use one GUI-local `<appHome>/data/browser/bookmarks.json`, shared by all
+Browser tabs, not the mod's props-specific storage or your real browser profile.
+The versioned collection contains folders and title/URL entries; it is private
+runtime data, not a portable preference or deployment output. Updates, restarts
+and disabling Browser do not delete it. No browser-profile import occurs.
+
+Writes take an exclusive lock, check the last-read revision and atomically replace
+the file. A conflict, unsafe linked file, unknown schema or uncertain write keeps
+last-good content and requires a fresh read before an explicit retry; mutations
+never replay automatically. An unproven leftover lock is not deleted automatically.
+Limits are 4096 bookmarks, 256 one-level folders, 256-character names, 8192-character
+credential-free HTTP(S) URLs and a 1 MiB collection. The same OS account is trusted;
+this is not encryption or a sandbox against same-user programs.
+
 ## Open a tab
 
 With a space open, choose **Open Browser** in the command palette or the **+** menu. Each invocation opens a new central tab. Type an HTTP(S) URL, a bare domain, a search, or a localhost port such as `3000` into the address bar and press Enter. Back, Forward and Reload affect only that tab. Browsing is always on the GUI client: a remote space does not turn localhost into the remote machine, and no existing preview/Lavish route is changed.
