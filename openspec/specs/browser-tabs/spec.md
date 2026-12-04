@@ -589,14 +589,6 @@ The panel header SHALL offer New folder. Bookmark Rename, Move to folder and Del
 - **THEN** the folder disappears and every bookmark it contained appears at top level with its identity, title and URL preserved
 - **AND** no bookmark or page is silently deleted or closed
 
-### Requirement: Sharp settled High capture
-High SHALL restore native-resolution lossless capture after transient cheaper input or content motion without changing display defaults, saved Quality, Zoom, geometry or migration. Settling SHALL remain bounded and reject obsolete viewport or navigation work.
-
-#### Scenario: Sharp settled text after cheaper motion
-- **WHEN** changing content or scrolling stops after transient cheaper capture at High
-- **THEN** a bounded settle restores the current viewport's native-resolution lossless text without further user input or an endless refinement loop
-- **AND** aligned settled text crops show no visible quality loss against the lossless High baseline, including colored text
-
 ### Requirement: Ordinary retained Browser sessions
 Browser SHALL retain the existing GUI-local private profile by default and use normal browser session restore so persistent cookies, unexpired session cookies and site storage survive clean last-tab/companion restart. It SHALL preserve bounded last-tab shutdown and cache budgets rather than keep an idle browser alive. No profile migration, personal-cookie import or browsing-data transfer to remote spaces SHALL occur.
 
@@ -646,3 +638,11 @@ Browser Settings SHALL offer Clear browsing data with confirmation explaining si
 - **WHEN** clear overlaps a new acquisition or encounters stale revision, uncertain live ownership, an unsafe redirected path or failed deletion
 - **THEN** new profile use is blocked during maintenance and uncertain/failed clear is not reported as success or automatically replayed
 - **AND** only this app home's dedicated browsing data is eligible for deletion, never personal-browser or unrelated app files
+
+### Requirement: Sharp settled High capture
+High SHALL restore native-resolution lossless capture after transient cheaper input or content motion without changing display defaults, saved Quality, Zoom, geometry or migration. Settling SHALL remain bounded and reject obsolete viewport or navigation work.
+
+#### Scenario: Sharp settled text after cheaper motion
+- **WHEN** changing content or scrolling stops after transient cheaper capture at High
+- **THEN** a bounded settle restores the current viewport's native-resolution lossless text without further user input or an endless refinement loop
+- **AND** aligned settled text crops show no visible quality loss against the lossless High baseline, including colored text
