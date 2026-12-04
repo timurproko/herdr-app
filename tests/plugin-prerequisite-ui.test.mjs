@@ -10,13 +10,13 @@ const words=n=>typeof n==='string'?[n]:(n?.kids??[]).flatMap(words);
 const clipH=(tree,id)=>find(tree,id+'-clip')?.attrs?.h?.[0];
 const state={},jobs=[],actions=[];
 const cx={notify(){},stop_propagation(){},focus_handle:()=>({focus(){}}),spawn:fn=>jobs.push(fn)};
-const {ui,registry}=await loadMod({host:{shared:k=>state[k],setShared:(k,v)=>state[k]=v,spaces:()=>[],panes:()=>[],terminals:()=>[],focused:()=>null,settings:()=>({zoom:1})},modules:{
+const {ui,registry,kit}=await loadMod({host:{shared:k=>state[k],setShared:(k,v)=>state[k]=v,spaces:()=>[],panes:()=>[],terminals:()=>[],focused:()=>null,settings:()=>({zoom:1})},modules:{
  'plugins-ui.js':'src/features/settings/plugins-ui.js','reorder.js':'src/ui/reorder.js','settings-kit.js':'src/ui/settings-kit.js','modal-layout.js':'src/ui/modal-layout.js','space-color-state.js':{currentSpaceColor(){}},'directory.js':{spaceDirectory:()=>({cwd:null})},
  'machine-picker.js':{machinePicker:element},'folder-browser.js':{folderBrowser:element,openBrowser(){},closeBrowser(){}},
  'gpui-kit':{div:element,svg:element,image:element},'gpui-base':{Popup:{new:(id,trigger)=>element().id(id).child(trigger)},h_flex:element,v_flex:element,Textarea:{new:element},TextareaState:{new:o=>{let value=o?.value??'';return {on(){},value:()=>value,set_value:v=>{value=v;}};}},Checkbox:{new:id=>element().id(id)},Scrollbar:{vertical:id=>element().target(id)},Input:{new:element},InputState:{new:o=>{let value=o.value;return {on(){},value:()=>value,set_value:v=>{value=v;}};}}},
  'ui.js':{chevronSlot:realUi(element).chevronSlot,iconButton:(_t,o)=>element().id(o.id).available(o.available??true).on_click(o.onClick),menuRow:realUi(element).menuRow,collapsible:realUi(element).collapsible,settingsRow:realUi(element).settingsRow,SETTINGS_ROW:32,searchField:(_t,state,{id})=>element().id(id).searchComponent(true).state(state),menuSurface:(_t,e)=>e,dropdown:(id,trigger,content,{open,onOpen})=>element().id(id).on_open_change(onOpen).child(trigger).when(open,e=>e.child(content)),U:{control:28,field:32,font:13,meta:12,radius:6,gutter:12,statusSize:7},slot:x=>x,emptyState:(_t,{id,title='No results',icon='search'})=>element().id(id).emptyComponent(true).asset(icon).child(title),description:(_t,text)=>element().child(text),control:(_t,x=element())=>x,itemHover(){},spinner:color=>element().bulb(true).text_color(color),chevron:element,dialogScrollbar:x=>x,
   button:(_t,id,label,click,options={})=>element().id(id).child(label).on_click(click).primary(options.primary??false).disabled(options.enabled===false)},
-},entry:"export * as ui from './plugins-ui.js';export * as registry from './plugins.js';"});
+},entry:"export * as ui from './plugins-ui.js';export * as registry from './plugins.js';export * as kit from './settings-kit.js';"});
 // Disabled status is enablement, independent of requirements or their retained results.
 for(const id of ['browser','crew','files','usage']){
   const plugin=registry.pluginById(id);registry.setPluginEnabled(plugin,false);
@@ -137,6 +137,58 @@ seed();const staleConfigure=find(render(),'st-plugin-fix-git-relay');registry.se
   assert.equal(view.pluginSettling[key],undefined,'The answered re-check ends the settling');
   assert.ok(!rail().includes('Updating'),'Then the row shows its checked status');
   jobs.length=0;
+}
+
+// Install has one shared presentation across every declaration, including older
+// providers that explicitly requested Installing… on the button.
+for(const pluginId of ['git','trello','crew','vscode-remote']){
+ const plugin=registry.pluginById(pluginId);registry.setPluginEnabled(plugin,true);
+ const installView={heading:element,toggle,handle:{focus(){}}};ui.initPlugins(installView,cx,pluginId);installView.pluginOpen[`${pluginId}-requirements`]=true;
+ const real=plugin.prerequisites.find(p=>!p.section),key=`${pluginId}:${real.id}`;
+ let release,calls=0;const held=new Promise(resolve=>release=resolve);
+ const item={...real,status:'missing',fix:{label:'Install',busyLabel:'Installing…',run:async()=>{calls++;await held;}}};
+ installView.pluginChecks[pluginId]={loading:false,items:[item]};jobs.length=0;
+ const draw=()=>ui.pluginsPage(installView,palette),rail=()=>find(draw(),`st-plugin-${pluginId}-${real.id}-status-rail`),press=()=>find(draw(),`st-plugin-fix-${pluginId}-${real.id}`).attrs.on_click[0]({},cx);
+ press();assert.deepEqual(words(rail()),['Install','Installing']);
+ const active=jobs.shift()(cx);await Promise.resolve();
+ assert.equal(calls,1);assert.equal(find(draw(),`st-plugin-fix-${pluginId}-${real.id}`).attrs.disabled[0],true);
+ assert.equal(bulbs(rail()),1);const status=rail().kids[1].kids[0],checking=kit.workingStatus(palette);
+ assert.deepEqual(status.attrs,checking.attrs,'Installing uses the exact Checking status slot, not a copied badge');
+ assert.deepEqual(status.kids[0].attrs,checking.kids[0].attrs,'Same shared working bulb position');
+ assert.deepEqual(status.kids[1].attrs,checking.kids[1].attrs,'Same text geometry/colour without truncation');
+ press();assert.equal(jobs.length,0,'Disabled Install never starts a duplicate');
+ release();await active;assert.equal(installView.pluginSettling[key],true);
+ assert.deepEqual(words(rail()),['Install','Installing'],'Settling retains the same label/status');
+ press();assert.equal(calls,1);
+ while(jobs.length)await jobs.shift()(cx);
+ assert.equal(installView.pluginSettling[key],undefined,'The authoritative recheck retires Installing');
+ // A stale captured button cannot dispatch after a machine/view generation change.
+ installView.pluginChecks[pluginId]={loading:false,items:[item]};const obsolete=find(draw(),`st-plugin-fix-${pluginId}-${real.id}`);
+ installView.settingsMachine='replacement';ui.followSettingsMachine(installView);
+ obsolete.attrs.on_click[0]({},cx);assert.equal(calls,1);assert.equal(jobs.length,0,'A captured old-machine Install callback cannot queue work for the replacement');
+}
+
+// Retired in-flight installs cannot publish into another machine or a disabled
+// plugin, even when their native work later completes.
+for(const retirement of ['machine','disabled']){
+ const isolated={heading:element,toggle};ui.initPlugins(isolated,cx,'git');isolated.pluginOpen['git-requirements']=true;const real=git.prerequisites.find(p=>!p.section);
+ let release;const held=new Promise(resolve=>release=resolve);
+ isolated.pluginChecks.git={loading:false,items:[{...real,status:'missing',fix:{label:'Install',run:()=>held}}]};jobs.length=0;
+ find(ui.pluginsPage(isolated,palette),`st-plugin-fix-git-${real.id}`).attrs.on_click[0]({},cx);const pending=jobs.shift()(cx);await Promise.resolve();
+ if(retirement==='machine'){isolated.settingsMachine='replacement';ui.followSettingsMachine(isolated);}else find(ui.pluginsPage(isolated,palette),'st-plugin-git-enabled').attrs.on_click[0]({},cx);
+ release();await pending;
+ assert.equal(jobs.length,0,'Retired completion cannot launch a settling read');
+ assert.ok(!words(ui.pluginsPage(isolated,palette)).includes('Installing'),'No inherited Installing on replacement/disabled view');
+ registry.setPluginEnabled(git,true);
+}
+
+// A rejected install retains its plain error after settling, never Installing.
+{
+ const failed={heading:element,toggle};ui.initPlugins(failed,cx,'git');failed.pluginOpen['git-requirements']=true;const real=git.prerequisites.find(p=>!p.section);
+ failed.pluginChecks.git={loading:false,items:[{...real,status:'missing',fix:{label:'Install',run:async()=>{throw Error('Owned installer refused.');}}}]};jobs.length=0;
+ find(ui.pluginsPage(failed,palette),`st-plugin-fix-git-${real.id}`).attrs.on_click[0]({},cx);await jobs.shift()(cx);
+ while(jobs.length)await jobs.shift()(cx);
+ const tree=ui.pluginsPage(failed,palette);assert.ok(words(tree).join(' ').includes('Owned installer refused'));assert.ok(!words(tree).includes('Installing'));
 }
 
 // CI automation keeps compact copy without changing keys or saved settings.

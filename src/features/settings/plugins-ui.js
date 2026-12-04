@@ -5,7 +5,7 @@
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
 import { U, slot, description, button, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
-import { KIT, descriptionHint, badge, statusText, workingStatus, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
+import { KIT, descriptionHint, badge, statusText, workingStatus, requirementFeedback, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
   disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
@@ -540,6 +540,8 @@ function selectionDropdown(view, t, plugin, item, { loading = false, only = null
 }
 
 function requirements(view, t, plugin) {
+  const machine=view.settingsMachine??null,session=view.pluginSessions?.[plugin.id];
+  const current=()=>!view.pluginClosed&&(view.settingsMachine??null)===machine&&view.pluginSessions?.[plugin.id]===session;
   const check = view.pluginChecks[plugin.id],checking=groupState(check,'requirements');
   const unavailable = setupUnavailable(view,plugin), checkBusy = unavailable ? Boolean(check?.loading) : Boolean(checking.loading);
   const items = (check?.items ?? plugin.prerequisites.map(p => ({ ...p, status: null }))).filter(item=>!item.section);
@@ -562,7 +564,7 @@ function requirements(view, t, plugin) {
       .child(statusRail(badge(t,'error','Unavailable'),recheck)))
     .child(description(t,unavailable.detail));
   const installAll = fixable.length > 1
-    ? actionButton(t, `st-plugin-${plugin.id}-fix-all`, 'Install all', (_e, cx) => runFixes(view, cx, plugin, fixable), { enabled: !view.pluginFixing })
+    ? actionButton(t, `st-plugin-${plugin.id}-fix-all`, 'Install all', (_e, cx) => {if(current())runFixes(view, cx, plugin, fixable);}, { enabled: !view.pluginFixing })
     : null;
   // A machine setting placed here (`place: 'requirements'`) heads the list: it names where
   // everything below is checked and installed (the Settings header's machine, which changes
@@ -582,9 +584,10 @@ function requirements(view, t, plugin) {
     .children(items.map(item => {
       // A row whose action ended stays busy until its re-check answers (pluginSettling).
       const key = `${plugin.id}:${item.id}`, fixing = view.pluginFixing === key || view.pluginSettling?.[key] === true;
+      const feedback = requirementFeedback(item.fix, fixing);
       const fix = item.fix && item.status && item.status !== 'ready'
-        ? actionButton(t, `st-plugin-fix-${plugin.id}-${item.id}`, fixing ? (item.fix.busyLabel ?? `${item.fix.label}…`) : item.fix.label,
-          (_e, cx) => runFixes(view, cx, plugin, [item]), { enabled: !view.pluginFixing&&!fixing&&(!item.fix.requiresEnabled||pluginEnabled(plugin)), primary: item.fix.primary ?? !item.fix.manual }) : null;
+        ? actionButton(t, `st-plugin-fix-${plugin.id}-${item.id}`, feedback.label,
+          (_e, cx) => {if(current())runFixes(view, cx, plugin, [item]);}, { enabled: !view.pluginFixing&&!fixing&&(!item.fix.requiresEnabled||pluginEnabled(plugin)), primary: item.fix.primary ?? !item.fix.manual }) : null;
       const detail = statusText(view.pluginFixError[key] ?? item.detail ?? item.about);
       const row = h_flex().id(`st-plugin-req-${plugin.id}-${item.id}`).w_full().gap(10).items_center()
         // Name and detail wrap inside their own column, clear of the status and button columns.
@@ -596,9 +599,9 @@ function requirements(view, t, plugin) {
         .when(Boolean(item.selection?.options?.length), el => el.child(div().flex_none().child(selectionDropdown(view, t, plugin, item))))
         // The row's button, then its status at the far right. The button column keeps
         // its width when a row has none, so buttons and badges each line up.
-        // While a row's own action runs, its spinner carries the action's word ("Updating")
-        // when the plugin names one; a re-check keeps the bare spinner.
-        .child(statusRail(fixing||(checking.loading&&checking.target===item.id&&!item.status)?workingStatus(t,fixing&&typeof item.fix?.statusLabel==='string'?item.fix.statusLabel:null):item.status ? badge(t, item.status, item.statusLabel ?? undefined).w_full().justify_center() : null,
+        // Install always names its activity; other fixes retain their declared
+        // status word. Cold row checks keep the existing bare spinner.
+        .child(statusRail(fixing||(checking.loading&&checking.target===item.id&&!item.status)?workingStatus(t,fixing ? feedback.status : null):item.status ? badge(t, item.status, item.statusLabel ?? undefined).w_full().justify_center() : null,
           div().flex_none().w(KIT.action).flex().justify_end().when(Boolean(fix), el => el.child(fix)),`st-plugin-${plugin.id}-${item.id}-status-rail`));
       const saved = item.saved?.row?.(item), savedContext = viewContext(view,plugin);
       const replace = Boolean(saved) && pluginEnabled(plugin) && item.saved.replace === true;

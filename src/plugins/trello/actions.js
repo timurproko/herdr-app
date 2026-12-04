@@ -41,14 +41,32 @@ const safeErrors = {
   RUNTIME_PREREQUISITE: 'Node 20+ and the configured Core are required.',
   RUNTIME_MISSING: 'Install Trello on this machine.',
   RUNTIME_OUTDATED: 'Update Trello on this machine.',
-  RUNTIME_CONFLICT: 'Trello runtime ownership conflict.',
-  RUNTIME_BUSY: 'Trello installer is busy.',
+  RUNTIME_CONFLICT: 'Trello installation files could not be verified. Inspect the existing installation and storage permissions on this machine before retrying.',
+  RUNTIME_TIMEOUT: 'Trello installation took too long. Check this machine, then click Install again to recover or restart it.',
+  RUNTIME_BUSY: 'Another Trello install may still be running. Wait for it to finish, or inspect its installer lock on this machine before retrying.',
   RUNTIME_INVALID: 'Trello runtime payload is invalid.',
   RUNTIME_PATH: 'Add the user bin to PATH first.',
   CONFIG_UNKNOWN: 'Setup outcome unknown. Check before retrying.',
   CONTROL_CONFLICT: 'Managed by another controller. Remove the account first.',
   SCOPE: 'A selected board is no longer visible to this token. Refresh the board picker.',
 };
+const installMessages = {
+  runtime: 'Existing Trello runtime files are modified or untracked. Inspect or restore them through the installation that owns them on this machine, then retry.',
+  metadata: 'Trello installation ownership records are missing or invalid. Repair the existing installation through its owner on this machine, then retry.',
+  launcher: 'An existing herdr-trello launcher is modified or belongs to another installation. Have that installation’s owner remove or relocate it on this machine, then retry.',
+  bin: 'This Trello installation uses a different bin folder. Remove its owned launchers through the original installation before relocating them.',
+  permissions: 'Trello storage ownership or permissions are unsafe. Correct them as the normal user on this machine, then Check again.',
+  'permission-check': 'Trello storage permissions could not be checked. Check Windows ACL tooling on this machine, then retry.',
+  path: 'Trello installation uses an unsafe or linked path. Choose an unlinked installation and bin folder on this machine, then retry.',
+  recovery: 'Interrupted Trello installation could not be safely recovered. Inspect its rollback records and installer lock on this machine; do not overwrite modified files.',
+  compiler: 'The Windows Trello launcher could not be built. Check the in-box .NET Framework compiler on this machine, then retry.',
+};
+function installMessage(error) {
+  if (error?.code === 'CONFIG_UNKNOWN') return 'Installation outcome unknown. Check this machine before retrying.';
+  const message = error?.code === 'RUNTIME_CONFLICT' && Object.hasOwn(installMessages,error?.reason) ? installMessages[error.reason]
+    : Object.hasOwn(safeErrors,error?.code) ? safeErrors[error.code] : 'Installation failed. Check this machine before retrying.';
+  return error?.outcome === 'unknown' ? `${message} Installation outcome unknown. Check this machine before retrying.` : message;
+}
 const unsupported = {
   CORE_ELEVATED: safeErrors.CORE_ELEVATED,
   MACHINE_ELEVATED: safeErrors.MACHINE_ELEVATED,
@@ -136,7 +154,7 @@ export async function runtimeStatus(cx = {}) {
           let result;
           try { result = await privateAction('trello', {action: 'runtime.install'}, {...current, privateDestination: binding}); }
           catch { throw Object.assign(Error('Installation outcome unknown. Check this machine.'), {uncertain: true}); }
-          if (!result?.ok) throw Object.assign(Error(safeErrors[result?.error?.code] ?? 'Installation failed. Check again.'), {uncertain: result?.error?.outcome === 'unknown'});
+          if (!result?.ok) throw Object.assign(Error(installMessage(result?.error)), {uncertain: result?.error?.outcome === 'unknown'});
         }}};
   } catch (e) {
     if(e?.obsolete)throw e;

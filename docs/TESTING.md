@@ -2096,9 +2096,11 @@ broad non-immediate ancestor grant through Core without ACL repair or a new
 journal. Its owner-store unit seam is still not private-store Windows ACL proof.
 The simulated in-process Core uses an explicit monotonic/timer clock so real
 PowerShell fixture work cannot accidentally consume its 55-second protocol budget.
-It retains all real ACL checks and subprocess limits, asserts every request's
-unchanged 55,000ms budget, tests transport settlement exactly at that deadline
-(with no replay), and independently rejects expired worker admission before writes.
+It retains all real ACL checks and subprocess limits, asserts the unchanged
+55,000ms probe/credential allowance versus the install-only 180,000ms allowance,
+tests owner settlement at 55 seconds and install settlement after its separate
+cleanup/delivery headroom at 310 seconds (with no replay), and independently
+rejects expired worker admission and attempts to extend credential processing.
 
 Opt in to real local-Core proof (never part of the hosted suite):
 `node tests/features/trello-core-proof.mjs --run --lifecycle --output ABSOLUTE_OUTSIDE_CHECKOUT_DIRECTORY`.
@@ -2113,6 +2115,55 @@ source checkout dependency. The JSON receipt records seams, steps, current remot
 inventory and owned-child cleanup; no existing Core is stopped. Omit `--lifecycle`
 for a public stdin/identity probe only. Genuine remote acceptance requires an
 available configured remote machine and must be recorded separately.
+
+`tests/trello-install-recovery.test.mjs` reproduces native launcher compilation
+with a Windows DOS 8.3 temporary-folder alias inside a disposable root. It also
+checks linked scratch refusal, other-home launcher and relocated-bin conflicts,
+modified/untracked runtime and malformed ownership records, unchanged launcher
+hashes/journals, and allowlisted diagnostics. The compiler expands only a checked
+non-linked scratch parent; no installation path or ownership guard is relaxed.
+`trello-core-lifecycle.test.mjs` also sends an other-manager launcher conflict
+through the selected-remote production worker and checks definite refusal versus
+unknown outcome; `trello-remote-settings.test.mjs` checks every fixed recovery
+message and hostile-reason suppression through the actual shared card.
+
+`tests/trello-install-timeout.test.mjs` expires a real installation after a
+protected runtime write, asserts complete rollback/lock retirement, and succeeds
+on explicit retry. `trello-install-interruption.test.mjs` kills only its disposable
+writer after runtime ownership publication, preserves private sentinels, refuses
+live writers, later edits, unsafe recovery ACLs, altered journals, private target
+forgeries and a different empty lock, then recovers the original guarded
+transaction and installs successfully. These are separate CI-plan entries to keep
+the unchanged 180-second per-entry test limit. They use real output ACLs and clocks,
+not the native fixture's private-owner ACL memo. The timeout test also forces
+rollback IO failure and checks that the original lock survives for a later retry.
+`trello-recovery-reinterruption.test.mjs` kills the installer, an atomically claimed
+recovery before JSON handoff, a second recovery during rollback, and a completed
+rollback before record retirement; a final explicit retry succeeds. Active claims
+remain busy and the original lock identity is preserved. `trello-install-retirement`
+covers committed output killed after lock release, preserving its rollback journal.
+`trello-posix-update-interruption` exercises a real installed Unix 0755 launcher
+through a killed update/retry (skipped on Windows). `trello-posix-recovery-permissions`
+runs the exact verifier with injected POSIX metadata on every host, accepting 0755
+while refusing writable/foreign/hardlinked/edited launchers and readable records;
+it is not an actual Unix execution claim. Each is a separate CI-plan entry.
+
+Private-action tests cover the long operation-bound bridge, rejection of secret or
+non-install payloads and plain timeout results; remote Settings checks that only
+Install asks for that bridge. SSH shell tests execute the compact public probe
+through real CMD and check that the exact installer source is hash-bound after
+READY over stdin, within the unchanged 256 KiB frame limit. Bootstrap tests refuse
+extended owner requests and untrusted installer source without executing it.
+
+The native Settings fixture additionally accepts `--baseline COMMIT` to load the
+older installer, transport, actions and requirement renderer in disposable output.
+Its `--phases missing,remote-missing,remote-conflict,remote-installing,remote-installed`
+sequence captures a preserved other-manager launcher refusal, in-flight activity
+and successful install after fixture-owned conflict removal. Add `--short-temp`
+to reproduce Windows short-name compiler scratch paths inside that fixture root;
+the pre-fix baseline sequence ends with `remote-install-failed` instead of
+`remote-installed`. A fixture-only 2.5s install delay makes activity observable;
+all production install checks remain.
 
 `tests/trello-remote.test.mjs` explicitly selects legacy compatibility SSH and
 exercises pre-secret READY/identity refusal, distinct homes, lost replies and

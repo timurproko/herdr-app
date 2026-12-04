@@ -90,15 +90,69 @@ Existing sessions keep their inherited environment until a new launch; deploymen
 never restarts them or injects input. The command is installed while the plugin
 is off, but no credentials, boards or write permission are provisioned.
 
+On Windows, launcher compilation expands a verified non-linked temporary folder's
+DOS short-name alias before applying strict output checks. This avoids mistaking
+ordinary `TEMP` aliases for linked installation paths; runtime/bin paths still use
+the existing strict ownership and link checks.
+
+If Requirements Install refuses, its note identifies the safe next step on the
+**selected machine**:
+
+- A modified or other-install `herdr-trello` launcher must be inspected and removed
+  or relocated by the installation/manager that owns it before retrying. Do not
+  force-delete an unknown launcher or adopt it by filename.
+- Modified/untracked runtime files or invalid ownership records need inspection
+  and restoration/repair through the original installation. Private credentials
+  and policy are not repair payloads; do not copy this computer's account.
+- Unsafe ownership/permissions or unverifiable ACL tooling need local inspection
+  as that machine's normal user. Linked installation/bin paths remain refused.
+- A different owned bin requires normal removal of the original owned launchers
+  before relocation. An active installer must finish first; never delete its lock
+  to force another install.
+- An unknown installation outcome needs a fresh selected-machine Check before an
+  explicit retry. No transport change or automatic installation replay occurs.
+
 User-bin launchers have exact-name, home-bound ownership under
 `.customizations/trello-launchers.json`. Modified/unknown launchers and a launcher
 belonging to another Herdr home refuse before unrelated installation writes.
 Version-3 ownership journals include the native executable and retired script's
 null slot. Versions 1 and 2 upgrade with rollback to their earlier owned launcher
 set, with later-edit protection.
+Explicit runtime Install/Update has a **180-second** soft execution allowance and
+**120 seconds** of protected cleanup headroom, with a 310-second Core/SSH transport
+and a 330-second operation-bound local handoff. Ordinary credential actions still
+use the existing 55-second worker / 60-second handoff limits; the longer handoff
+refuses other operations and extra fields. A real uncached fresh install on this
+computer measured **57.011 seconds** directly. The disposable native selected-Core
+worker took **117.145 seconds** with real output ACLs, including its 2.5-second
+fixture observation delay. The 180-second soft bound leaves **62.855 seconds** of
+headroom over that slower observed path (about 54 percent); heavy machines can
+still time out safely.
+An Install row keeps **Install** disabled and the standard blue **Installing** status for
+its whole operation and settling check.
+
+A timeout says to Check the selected machine and explicitly click Install again.
+The installer restores verified before-images or retains a protected pending
+transaction and public rollback journal. An explicit retry can recover a positively
+dead writer only when that journal, home/bin, original lock identity and all
+before/after hashes still match. Live/unprovable writers, later edits, unsafe
+permissions and unknown/changed locks refuse without takeover; inspect them
+locally rather than force-deleting files. Checks and reconnects never replay an
+install. Pending output keeps Install available rather than falsely reporting
+Ready. No private account or policy is a recovery target.
+
+Recovery atomically claims its protected pending record under a PID/nonce filename
+and publishes its writer PID before rollback writes. It retains the original
+verified bin-lock identity throughout recovery, including another interruption;
+failed cleanup keeps that lock. Record retirement follows lock release. A missing
+lock qualifies only when every output is already fully restored or committed,
+without further rollback writes. Normal Unix shell launchers retain mode 0755:
+recovery allows their read/execute bits, but not group/other writes, foreign owners,
+links or changed hashes. Recovery records and private output remain strict.
+
 Full deployment acquires the user-bin lock before journals or application payload
 writes and holds it through ownership publication, even if launcher bytes are
-unchanged. An existing bin lock refuses without installing or replacing payload;
+unchanged. An unrelated or unverified bin lock refuses without installing or replacing payload;
 inspect the active installer before considering manual lock recovery.
 Normal backup rollback/removal checks their hashes and preserves later edits.
 Credentials and local policy are never deployment payloads or cleanup targets.
@@ -577,7 +631,8 @@ race or prevent another same-user process from using the token directly.
 | MACHINE_CHANGED / MACHINE_IDENTITY / MACHINE_ELEVATED / MACHINE_UNSUPPORTED | Captured machine changed, its user/home cannot be proved, login is elevated, or temporary/custom-via routing is unsupported; no local fallback |
 | MACHINE_UNAVAILABLE | The configured Core session could not be queried; reconnect and Check, never assume its identity changed or retry over SSH |
 | CORE_ELEVATED / CORE_STDIN_UNSUPPORTED | Use a normal-user Core with stdin support; only positively unsupported capability can select safe compatibility SSH |
-| SSH_UNAVAILABLE / RUNTIME_MISSING / RUNTIME_OUTDATED / RUNTIME_CONFLICT | Check SSH prerequisites or use the explicit Requirements runtime fix; modified/unknown owned files are never overwritten |
+| SSH_UNAVAILABLE / RUNTIME_MISSING / RUNTIME_OUTDATED / RUNTIME_CONFLICT | Check SSH prerequisites or use the explicit Requirements runtime fix; fixed ownership reasons identify local recovery steps and modified/unknown files are never overwritten |
+| RUNTIME_TIMEOUT | Installation exceeded its bounded allowance; Check the selected machine, then explicitly Install to recover or restart its verified owned transaction |
 | CONFIG_UNKNOWN | Private setup may have committed without acknowledgement; read destination status before an explicit retry |
 | DISCOVERY_CONFLICT / DISCOVERY_BUSY | Agent skill or launcher preparation conflicts with an owned/personal file or active preparation; inspect setup before another launch, never overwrite instructions |
 | CONFLICT | Existing credentials, concurrent local edit or unexpected rotation; inspect current local state and use explicit rotation only when intended |

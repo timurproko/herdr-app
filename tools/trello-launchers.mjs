@@ -54,6 +54,11 @@ export function trelloOutputChecks(files,scope,directories=[]){
   }
   return [...checks.values()];
 }
+export function verifyTrelloOutputs(files,scope,directories=[],executable=null){
+  const checks=trelloOutputChecks(files,scope,directories);
+  if(process.platform==='win32'&&checks.length)credentials.windowsSecurity(checks[0].file,false,false,{checks});
+  else for(const check of checks){const s=fs.lstatSync(check.file);if(s.uid!==process.getuid()||(s.mode&(check.allowInherited||s.isFile()&&check.file===executable?0o022:0o077))!==0)throw Object.assign(Error('Unsafe Trello recovery permissions.'),{code:'STORE_PERMISSIONS'});}
+}
 export function checkTrelloOutputs(files,scope,directories=[]){
   const checks=trelloOutputChecks(files,scope,directories);
   if(process.platform==='win32'&&checks.length)credentials.windowsSecurity(checks[0].file,false,false,{checks,migrate:true});
@@ -94,7 +99,7 @@ const recordPath = home => contained(home, '.customizations/trello-launchers.jso
 const bytesAt = file => { try { return fs.readFileSync(file); } catch(e) { if(e.code==='ENOENT')return null;throw e; } };
 function safe(file) {
   for(let p=path.resolve(file);;p=path.dirname(p)) {
-    try { if(fs.lstatSync(p).isSymbolicLink())throw Error('Linked Trello launcher path refused.'); } catch(e) { if(e.code!=='ENOENT')throw e; }
+    try { if(fs.lstatSync(p).isSymbolicLink())throw Object.assign(Error('Linked Trello launcher path refused.'),{reason:'path'}); } catch(e) { if(e.code!=='ENOENT')throw e; }
     if(path.dirname(p)===p)break;
   }
   return path.resolve(file);
@@ -103,7 +108,7 @@ function record(home) {
   const file=safe(recordPath(home)),raw=bytesAt(file); if(raw===null)return null;
   const r=JSON.parse(raw);
   if(!r||![1,2,3].includes(r.version)||r.home!==path.resolve(home)||typeof r.bin!=='string'||path.resolve(r.bin)!==r.bin||!r.files||
-    Object.keys(r.files).sort().join()!==[...(r.version===3?launcherNames:legacyNames)].sort().join()||Object.entries(r.files).some(([name,h])=>!(r.version>=2&&name==='herdr-trello.ps1'&&h===null)&&!(r.version===3&&name==='herdr-trello.exe'&&h===null)&&!/^[a-f0-9]{64}$/.test(h))||r.version>=2&&r.files['herdr-trello.ps1']!==null||r.version===3&&!/^[a-f0-9]{64}$/.test(r.recipe??''))throw Error('Invalid Trello launcher ownership.');
+    Object.keys(r.files).sort().join()!==[...(r.version===3?launcherNames:legacyNames)].sort().join()||Object.entries(r.files).some(([name,h])=>!(r.version>=2&&name==='herdr-trello.ps1'&&h===null)&&!(r.version===3&&name==='herdr-trello.exe'&&h===null)&&!/^[a-f0-9]{64}$/.test(h))||r.version>=2&&r.files['herdr-trello.ps1']!==null||r.version===3&&!/^[a-f0-9]{64}$/.test(r.recipe??''))throw Object.assign(Error('Invalid Trello launcher ownership.'),{reason:'metadata'});
   return {...r,files:{'herdr-trello.exe':null,...r.files}};
 }
 // In-box .NET Framework builds this tiny owned console launcher at installation.
@@ -142,14 +147,18 @@ internal static class TrelloLauncher {
 function compileNative(source) {
   const system=process.env.SystemRoot||'C:\\Windows';
   const compiler=['Framework64','Framework'].map(dir=>path.join(system,'Microsoft.NET',dir,'v4.0.30319/csc.exe')).find(file=>fs.existsSync(file));
-  if(!compiler)throw Error('The Windows Trello launcher requires the in-box .NET Framework compiler.');
-  const root=fs.mkdtempSync(path.join(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir(),'trello-native-'));
+  if(!compiler)throw Object.assign(Error('The Windows Trello launcher requires the in-box .NET Framework compiler.'),{reason:'compiler'});
+  // Windows TEMP commonly contains a DOS 8.3 profile alias. Expand only this
+  // existing scratch parent, after rejecting links in its original path chain.
+  // Output ownership/path checks still run against the canonical new directory.
+  const parent=safe(path.resolve(process.env.TRELLO_TEST_ROOT||process.env.RUNNER_TEMP||os.tmpdir()));
+  const root=fs.mkdtempSync(path.join(process.platform==='win32'?fs.realpathSync.native(parent):parent,'trello-native-'));
   try {
     const input=path.join(root,'launcher.cs'),output=path.join(root,'herdr-trello.exe');
     if(process.platform==='win32')credentials.security(root,true,true);
     writeTrelloOutput(input,Buffer.from(source),digest(null),()=>{},{root,sharedParents:[]});
     try { execFileSync(compiler,['/nologo','/target:exe','/optimize+','/out:'+output,input],{timeout:20000,windowsHide:true,stdio:'pipe',env:{...process.env,TEMP:root,TMP:root}}); }
-    catch { throw Error('Could not build the Windows Trello launcher with the in-box .NET Framework compiler.'); }
+    catch { throw Object.assign(Error('Could not build the Windows Trello launcher with the in-box .NET Framework compiler.'),{reason:'compiler'}); }
     credentials.security(output,true);
     return fs.readFileSync(output);
   } finally { fs.rmSync(root,{recursive:true,force:true}); }
@@ -173,9 +182,9 @@ function content(home) {
 export function planLaunchers(home,bin=defaultTrelloBin(),envPath=process.env.PATH||'') {
   bin=safe(bin);home=path.resolve(home);safe(home);
   preflightLaunchers(home,bin);
-  const old=record(home);if(old&&old.bin!==bin)throw Error('Trello launcher bin changed; remove the owned launchers before relocating.');
+  const old=record(home);if(old&&old.bin!==bin)throw Object.assign(Error('Trello launcher bin changed; remove the owned launchers before relocating.'),{reason:'bin'});
   const texts=content(home),recipe=digest(texts.nativeSource),jobs=[];
-  const current=Object.fromEntries(launcherNames.map(name=>{const before=bytesAt(safe(path.join(bin,name)));if(old?digest(before)!==old.files[name]:before!==null)throw Error(`Personal or other-home Trello launcher conflict: ${name}`);return [name,before];}));
+  const current=Object.fromEntries(launcherNames.map(name=>{const before=bytesAt(safe(path.join(bin,name)));if(old?digest(before)!==old.files[name]:before!==null)throw Object.assign(Error(`Personal or other-home Trello launcher conflict: ${name}`),{reason:'launcher'});return [name,before];}));
   if(process.platform==='win32')texts['herdr-trello.exe']=old?.recipe===recipe&&current['herdr-trello.exe']?current['herdr-trello.exe']:compileNative(texts.nativeSource);
   for(const name of launcherNames) {
     const file=path.join(bin,name),before=current[name],after=texts[name]===null?null:Buffer.from(texts[name]);
@@ -209,16 +218,20 @@ export function prepareTrello(home,bin,files=[],directories=[],{migrate=true}={}
   if(process.platform==='win32'&&checks.length)credentials.windowsSecurity(checks[0].file,false,false,{checks:[...new Map(checks.map(c=>[c.file,c])).values()],migrate:true,allowLegacy:!migrate});
 }
 export function preflightLaunchers(home,bin) {prepareTrello(home,bin,[],[],{migrate:false});}
-export function acquireLauncherLock(home,plan,restore=false) {
+export function acquireLauncherLock(home,plan,restore=false,recoverIdentity=null) {
   validPlan(home,plan);
   const existing=path.join(plan.bin,'.herdr-trello.lock');
-  if(fs.existsSync(existing))throw Object.assign(Error('Trello installer is busy.'),{code:'EEXIST'});
+  if(recoverIdentity){if(JSON.stringify(launcherLockIdentity(home,plan))!==JSON.stringify(recoverIdentity))throw Error('Trello installer lock changed.');}
+  else if(fs.existsSync(existing))throw Object.assign(Error('Trello installer is busy.'),{code:'EEXIST'});
   checkLaunchers(home,plan,restore);
   trelloDirectory(safe(plan.bin),binOutputScope(plan.bin));
-  const lock=path.join(plan.bin,'.herdr-trello.lock');let fd,active=false;
+  const lock=path.join(plan.bin,'.herdr-trello.lock');let fd,active=false,descriptorIdentity;
   try {
-    fd=fs.openSync(safe(lock),'wx',0o600);active=true;
-    if(process.platform==='win32')credentials.security(lock,true);
+    fd=fs.openSync(safe(lock),recoverIdentity?'r+':'wx',0o600);active=true;
+    const stat=fs.fstatSync(fd,{bigint:true});descriptorIdentity=[stat.dev,stat.ino,stat.birthtimeNs].map(String);
+    if(recoverIdentity){if(JSON.stringify(descriptorIdentity)!==JSON.stringify(recoverIdentity))throw Error('Trello installer lock changed.');}
+    else if(process.platform==='win32')credentials.security(lock,true);
+    const identity=launcherLockIdentity(home,plan);if(JSON.stringify(identity)!==JSON.stringify(descriptorIdentity))throw Error('Trello installer lock changed.');
     checkLaunchers(home,plan,restore);
     const apply=(direction=restore)=>{
       if(!active)throw Error('Trello launcher lock is no longer held.');
@@ -232,12 +245,29 @@ export function acquireLauncherLock(home,plan,restore=false) {
         if(value===null){if(actual!==null)removeTrelloOutput(j.file,scope,digest(actual));}else {writeTrelloOutput(j.file,Buffer.from(value,'base64'),digest(actual),()=>{},scope);if(j.name==='herdr-trello'&&process.platform!=='win32')fs.chmodSync(j.file,0o755);}
       }
     };
-    return {apply,rollback:()=>apply(true),release(){if(active){active=false;fs.closeSync(fd);fs.unlinkSync(lock);}}};
-  }catch(error){active=false;if(fd!==undefined){fs.closeSync(fd);fs.unlinkSync(lock);}throw error;}
+    return {apply,rollback:()=>apply(true),release({keep=false}={}){if(active){active=false;fs.closeSync(fd);if(!keep){if(JSON.stringify(launcherLockIdentity(home,plan))!==JSON.stringify(identity))throw Error('Trello installer lock changed.');fs.unlinkSync(lock);}}}};
+  }catch(error){active=false;if(fd!==undefined){fs.closeSync(fd);if(!recoverIdentity){try{if(JSON.stringify(launcherLockIdentity(home,plan))===JSON.stringify(descriptorIdentity))fs.unlinkSync(lock);}catch{}}}throw error;}
 }
-export function withLauncherLock(home,plan,restore,fn) {
-  const lock=acquireLauncherLock(home,plan,restore);
-  try{return fn(lock.apply);}finally{lock.release();}
+export function verifyLauncherRecovery(home,plan) {
+  validPlan(home,plan);
+  verifyTrelloOutputs(plan.jobs.slice(0,-1).map(j=>j.file),binOutputScope(plan.bin),[],path.join(plan.bin,'herdr-trello'));
+  verifyTrelloOutputs([plan.jobs.at(-1).file],homeOutputScope(home));
+  const state={before:true,after:true};
+  for(const j of plan.jobs){const current=bytesAt(safe(j.file))?.toString('base64')??null;if(![j.before,j.after].includes(current))throw Object.assign(Error('Trello recovery launcher changed.'),{reason:'launcher'});state.before&&=current===j.before;state.after&&=current===j.after;}
+  return state;
+}
+export function launcherLockIdentity(home,plan) {
+  validPlan(home,plan);const file=safe(path.join(plan.bin,'.herdr-trello.lock'));
+  verifyTrelloOutputs([file],binOutputScope(plan.bin));
+  if(!fs.existsSync(file))return null;
+  const s=fs.lstatSync(file,{bigint:true});if(s.nlink!==1n||!s.isFile()||s.size!==0n)throw Error('Unknown Trello installer lock.');
+  return [s.dev,s.ino,s.birthtimeNs].map(String);
+}
+// A recovery caller first holds an atomically claimed, protected transaction
+// record. It reuses this exact abandoned lock, never deletes/replaces its proof.
+export function withLauncherLock(home,plan,restore,fn,{identity=null,keepOnError=()=>false}={}) {
+  const lock=acquireLauncherLock(home,plan,restore,identity);let failed=true;
+  try{const result=fn(lock.apply);failed=false;return result;}finally{lock.release({keep:failed&&keepOnError()});}
 }
 export function applyLaunchers(home,plan,restore=false) {
   return withLauncherLock(home,plan,restore,apply=>apply());

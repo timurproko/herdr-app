@@ -25,6 +25,7 @@ try {
   const expected=Object.fromEntries(Object.entries(payload.files).map(([name,bytes])=>[name,installer.hash(Buffer.from(bytes,'base64'))]));
   const bootstrapFile=path.join(runtime,'lib/private-actions/trello-bootstrap.cjs');
   const installerSource=fs.readFileSync(path.join(runtime,'lib/private-actions/trello-install.cjs'),'utf8');
+  assert.ok(Buffer.byteLength(JSON.stringify({version:1,kind:'install',remaining:180000,payload,installer:installerSource}))<=262144,'Fixed public installer source and payload fit the unchanged stdin frame limit');
   const preload=path.join(root,'public-shell-fixture.cjs');
   // Execute the EXACT production command through the real shell/Node decoder and
   // compile the real bootstrap. Replace only its entry call, never contact Core,
@@ -66,7 +67,7 @@ global.Function=new Proxy(Function,{construct(target,parameters){
       const result=cp.spawnSync(shell,args,{env,encoding:'utf8',timeout:15000,windowsHide:true,windowsVerbatimArguments:process.platform==='win32'});
       assert.equal(result.error,undefined,`${action}: shell failed to start`);
       assert.equal(result.status,0,`${action} (${command.length} chars): ${result.stderr}`);
-      assert.deepEqual(JSON.parse(result.stdout),{config:{version:1,machine,binding,expected:payload.revision},installerHash:installer.hash(Buffer.from(installerSource))});
+      assert.deepEqual(JSON.parse(result.stdout),{config:{version:1,machine,binding,expected:payload.revision,installerHash:installer.hash(Buffer.from(installerSource))},installerHash:installer.hash(Buffer.from(installer.probeSource()))});
       shellRuns++;
     }
   }
@@ -79,9 +80,9 @@ global.Function=new Proxy(Function,{construct(target,parameters){
   try {
     process.env.PATH='';process.env.HERDR_TRELLO_BIN=bin;
     const input=new PassThrough(),output=new PassThrough();let text='',sent=false;
-    output.on('data',chunk=>{text+=chunk;if(!sent&&text.includes('"phase":"ready"')){sent=true;input.write(JSON.stringify({version:1,kind:'install',payload})+'\n');}});
+    output.on('data',chunk=>{text+=chunk;if(!sent&&text.includes('"phase":"ready"')){sent=true;input.write(JSON.stringify({version:1,kind:'install',payload,installer:installerSource})+'\n');}});
     const machine=shapes[0];
-    await bootstrap.main({version:1,machine,expected},installerSource,{
+    await bootstrap.main({version:1,machine,expected,installerHash:installer.hash(Buffer.from(installerSource))},installer.probeSource(),{
       input,output,getHello:async()=>({generation:1,core:{id:machine.id}}),
       executionHome:()=>({home,user:'fake-user',uid:1000,userHome:root}),checkWindows:()=>{},
     });

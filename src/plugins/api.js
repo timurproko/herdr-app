@@ -22,14 +22,15 @@ export const connectWebSocket = url => WebSocket.connect(url);
 // Never put payload, an authenticated URL or a credential in exec arguments.
 export async function privateAction(target, payload, context = {}) {
   if (checking() || context.isCurrent?.() === false) throw Error('Private action unavailable');
+  const install = target === 'trello' && payload?.action === 'runtime.install' && Object.keys(payload).length === 1;
   let socket, cancelled = false;
   context.onCancel?.(() => { cancelled = true; if (socket) Promise.resolve(socket.close()).catch(() => {}); });
   const current = () => !cancelled && context.isCurrent?.() !== false;
   try {
-    const result = await exec('node', [`${appHome()}/.customizations/runtime/lib/private-actions/bridge.cjs`, '--start', appHome(), target, JSON.stringify({machine: context.machine ?? null, ...(context.privateDestination ? {binding: context.privateDestination} : {})})], { timeout: 10000, current });
+    const result = await exec('node', [`${appHome()}/.customizations/runtime/lib/private-actions/bridge.cjs`, '--start', appHome(), target, ...(install ? ['--runtime-install'] : []), JSON.stringify({machine: context.machine ?? null, ...(context.privateDestination ? {binding: context.privateDestination} : {})})], { timeout: 10000, current });
     if (!current() || result.code !== 0) throw Error('Private action unavailable');
     const address = JSON.parse(result.stdout);
-    if (!Number.isInteger(address.port) || address.port < 1 || address.port > 65535 || !/^[a-f0-9]{64}$/.test(address.session) || !(address.expires > Date.now() && address.expires <= Date.now() + 60000)) throw Error('Private action unavailable');
+    if (!Number.isInteger(address.port) || address.port < 1 || address.port > 65535 || !/^[a-f0-9]{64}$/.test(address.session) || !(address.expires > Date.now() && address.expires <= Date.now() + (install ? 330000 : 60000))) throw Error('Private action unavailable');
     socket = await connectWebSocket(`ws://127.0.0.1:${address.port}/`);
     if (!current()) throw Error('Private action retired');
     await socket.write(JSON.stringify({ session: address.session, payload }));
