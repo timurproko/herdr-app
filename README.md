@@ -240,6 +240,18 @@ Deleting a folder preserves its bookmarks at top level. The header offers **New
 folder**; one atomic GUI-local `data/browser/bookmarks.json` survives updates and
 is never imported from your real browser. See [Browser setup, security and limits](docs/BROWSER.md).
 
+## Optional Lavish review plugin
+
+Enable **Settings → Plugins → Browser**, then **Lavish** to open existing
+`crew show` loopback session links in reused Browser tabs with a native
+**Conversation** sidebar and a **Lavish** pane role chip. The first slice supports
+history, messages, Send to Agent and Send & End with the ordinary Lavish poll/reply
+protocol. Native Annotate sits below the header; GUI-local Attach images uses the
+retained editor's vetted upload queue. Conversation's header menu adds path/snapshot
+copy, artifact reload, local export, explicit publishing and destructive End.
+The reviewed adapter supports Lavish 0.1.96 and retains one editor/queue owner;
+unknown versions keep the full editor. See [setup, recovery and limits](docs/LAVISH.md).
+
 ## Optional sidebar plugins
 
 Plugins declare their Settings UI (requirements, settings, list sections, pages) and one
