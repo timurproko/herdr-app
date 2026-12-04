@@ -141,6 +141,15 @@ locally rather than force-deleting files. Checks and reconnects never replay an
 install. Pending output keeps Install available rather than falsely reporting
 Ready. No private account or policy is a recovery target.
 
+Recovery atomically claims its protected pending record under a PID/nonce filename
+and publishes its writer PID before rollback writes. It retains the original
+verified bin-lock identity throughout recovery, including another interruption;
+failed cleanup keeps that lock. Record retirement follows lock release. A missing
+lock qualifies only when every output is already fully restored or committed,
+without further rollback writes. Normal Unix shell launchers retain mode 0755:
+recovery allows their read/execute bits, but not group/other writes, foreign owners,
+links or changed hashes. Recovery records and private output remain strict.
+
 Full deployment acquires the user-bin lock before journals or application payload
 writes and holds it through ownership publication, even if launcher bytes are
 unchanged. An unrelated or unverified bin lock refuses without installing or replacing payload;

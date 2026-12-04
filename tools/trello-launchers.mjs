@@ -54,10 +54,10 @@ export function trelloOutputChecks(files,scope,directories=[]){
   }
   return [...checks.values()];
 }
-export function verifyTrelloOutputs(files,scope,directories=[]){
+export function verifyTrelloOutputs(files,scope,directories=[],executable=null){
   const checks=trelloOutputChecks(files,scope,directories);
   if(process.platform==='win32'&&checks.length)credentials.windowsSecurity(checks[0].file,false,false,{checks});
-  else for(const check of checks){const s=fs.lstatSync(check.file);if(s.uid!==process.getuid()||(s.mode&(check.allowInherited?0o022:0o077))!==0)throw Object.assign(Error('Unsafe Trello recovery permissions.'),{code:'STORE_PERMISSIONS'});}
+  else for(const check of checks){const s=fs.lstatSync(check.file);if(s.uid!==process.getuid()||(s.mode&(check.allowInherited||s.isFile()&&check.file===executable?0o022:0o077))!==0)throw Object.assign(Error('Unsafe Trello recovery permissions.'),{code:'STORE_PERMISSIONS'});}
 }
 export function checkTrelloOutputs(files,scope,directories=[]){
   const checks=trelloOutputChecks(files,scope,directories);
@@ -218,16 +218,20 @@ export function prepareTrello(home,bin,files=[],directories=[],{migrate=true}={}
   if(process.platform==='win32'&&checks.length)credentials.windowsSecurity(checks[0].file,false,false,{checks:[...new Map(checks.map(c=>[c.file,c])).values()],migrate:true,allowLegacy:!migrate});
 }
 export function preflightLaunchers(home,bin) {prepareTrello(home,bin,[],[],{migrate:false});}
-export function acquireLauncherLock(home,plan,restore=false) {
+export function acquireLauncherLock(home,plan,restore=false,recoverIdentity=null) {
   validPlan(home,plan);
   const existing=path.join(plan.bin,'.herdr-trello.lock');
-  if(fs.existsSync(existing))throw Object.assign(Error('Trello installer is busy.'),{code:'EEXIST'});
+  if(recoverIdentity){if(JSON.stringify(launcherLockIdentity(home,plan))!==JSON.stringify(recoverIdentity))throw Error('Trello installer lock changed.');}
+  else if(fs.existsSync(existing))throw Object.assign(Error('Trello installer is busy.'),{code:'EEXIST'});
   checkLaunchers(home,plan,restore);
   trelloDirectory(safe(plan.bin),binOutputScope(plan.bin));
-  const lock=path.join(plan.bin,'.herdr-trello.lock');let fd,active=false;
+  const lock=path.join(plan.bin,'.herdr-trello.lock');let fd,active=false,descriptorIdentity;
   try {
-    fd=fs.openSync(safe(lock),'wx',0o600);active=true;
-    if(process.platform==='win32')credentials.security(lock,true);
+    fd=fs.openSync(safe(lock),recoverIdentity?'r+':'wx',0o600);active=true;
+    const stat=fs.fstatSync(fd,{bigint:true});descriptorIdentity=[stat.dev,stat.ino,stat.birthtimeNs].map(String);
+    if(recoverIdentity){if(JSON.stringify(descriptorIdentity)!==JSON.stringify(recoverIdentity))throw Error('Trello installer lock changed.');}
+    else if(process.platform==='win32')credentials.security(lock,true);
+    const identity=launcherLockIdentity(home,plan);if(JSON.stringify(identity)!==JSON.stringify(descriptorIdentity))throw Error('Trello installer lock changed.');
     checkLaunchers(home,plan,restore);
     const apply=(direction=restore)=>{
       if(!active)throw Error('Trello launcher lock is no longer held.');
@@ -241,14 +245,16 @@ export function acquireLauncherLock(home,plan,restore=false) {
         if(value===null){if(actual!==null)removeTrelloOutput(j.file,scope,digest(actual));}else {writeTrelloOutput(j.file,Buffer.from(value,'base64'),digest(actual),()=>{},scope);if(j.name==='herdr-trello'&&process.platform!=='win32')fs.chmodSync(j.file,0o755);}
       }
     };
-    return {apply,rollback:()=>apply(true),release(){if(active){active=false;fs.closeSync(fd);fs.unlinkSync(lock);}}};
-  }catch(error){active=false;if(fd!==undefined){fs.closeSync(fd);fs.unlinkSync(lock);}throw error;}
+    return {apply,rollback:()=>apply(true),release({keep=false}={}){if(active){active=false;fs.closeSync(fd);if(!keep){if(JSON.stringify(launcherLockIdentity(home,plan))!==JSON.stringify(identity))throw Error('Trello installer lock changed.');fs.unlinkSync(lock);}}}};
+  }catch(error){active=false;if(fd!==undefined){fs.closeSync(fd);if(!recoverIdentity){try{if(JSON.stringify(launcherLockIdentity(home,plan))===JSON.stringify(descriptorIdentity))fs.unlinkSync(lock);}catch{}}}throw error;}
 }
 export function verifyLauncherRecovery(home,plan) {
   validPlan(home,plan);
-  verifyTrelloOutputs(plan.jobs.slice(0,-1).map(j=>j.file),binOutputScope(plan.bin));
+  verifyTrelloOutputs(plan.jobs.slice(0,-1).map(j=>j.file),binOutputScope(plan.bin),[],path.join(plan.bin,'herdr-trello'));
   verifyTrelloOutputs([plan.jobs.at(-1).file],homeOutputScope(home));
-  for(const j of plan.jobs)if(![j.before,j.after].includes(bytesAt(safe(j.file))?.toString('base64')??null))throw Object.assign(Error('Trello recovery launcher changed.'),{reason:'launcher'});
+  const state={before:true,after:true};
+  for(const j of plan.jobs){const current=bytesAt(safe(j.file))?.toString('base64')??null;if(![j.before,j.after].includes(current))throw Object.assign(Error('Trello recovery launcher changed.'),{reason:'launcher'});state.before&&=current===j.before;state.after&&=current===j.after;}
+  return state;
 }
 export function launcherLockIdentity(home,plan) {
   validPlan(home,plan);const file=safe(path.join(plan.bin,'.herdr-trello.lock'));
@@ -257,17 +263,11 @@ export function launcherLockIdentity(home,plan) {
   const s=fs.lstatSync(file,{bigint:true});if(s.nlink!==1n||!s.isFile()||s.size!==0n)throw Error('Unknown Trello installer lock.');
   return [s.dev,s.ino,s.birthtimeNs].map(String);
 }
-// Only the fixed runtime installer calls this after proving a protected journal,
-// dead writer and unchanged before/after hashes. Unknown locks never qualify.
-export function recoverLauncherLock(home,plan,identity) {
-  const actual=launcherLockIdentity(home,plan);if(actual===null)return;
-  if(!Array.isArray(identity)||JSON.stringify(actual)!==JSON.stringify(identity))throw Error('Trello installer lock changed.');
-  // Identity was read after the ACL/path checks, immediately before unlink.
-  fs.unlinkSync(path.join(plan.bin,'.herdr-trello.lock'));
-}
-export function withLauncherLock(home,plan,restore,fn) {
-  const lock=acquireLauncherLock(home,plan,restore);
-  try{return fn(lock.apply);}finally{lock.release();}
+// A recovery caller first holds an atomically claimed, protected transaction
+// record. It reuses this exact abandoned lock, never deletes/replaces its proof.
+export function withLauncherLock(home,plan,restore,fn,{identity=null,keepOnError=()=>false}={}) {
+  const lock=acquireLauncherLock(home,plan,restore,identity);let failed=true;
+  try{const result=fn(lock.apply);failed=false;return result;}finally{lock.release({keep:failed&&keepOnError()});}
 }
 export function applyLaunchers(home,plan,restore=false) {
   return withLauncherLock(home,plan,restore,apply=>apply());

@@ -1980,7 +1980,18 @@ live writers, later edits, unsafe recovery ACLs, altered journals, private targe
 forgeries and a different empty lock, then recovers the original guarded
 transaction and installs successfully. These are separate CI-plan entries to keep
 the unchanged 180-second per-entry test limit. They use real output ACLs and clocks,
-not the native fixture's private-owner ACL memo.
+not the native fixture's private-owner ACL memo. The timeout test also forces
+rollback IO failure and checks that the original lock survives for a later retry.
+`trello-recovery-reinterruption.test.mjs` kills the installer, an atomically claimed
+recovery before JSON handoff, a second recovery during rollback, and a completed
+rollback before record retirement; a final explicit retry succeeds. Active claims
+remain busy and the original lock identity is preserved. `trello-install-retirement`
+covers committed output killed after lock release, preserving its rollback journal.
+`trello-posix-update-interruption` exercises a real installed Unix 0755 launcher
+through a killed update/retry (skipped on Windows). `trello-posix-recovery-permissions`
+runs the exact verifier with injected POSIX metadata on every host, accepting 0755
+while refusing writable/foreign/hardlinked/edited launchers and readable records;
+it is not an actual Unix execution claim. Each is a separate CI-plan entry.
 
 Private-action tests cover the long operation-bound bridge, rejection of secret or
 non-install payloads and plain timeout results; remote Settings checks that only
