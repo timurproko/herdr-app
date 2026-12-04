@@ -100,7 +100,9 @@ export default class Bookmarks extends View {
       cx.notify();return accepted;
     }
     const command=mode==='split'?'pane.split':'tab.new';
-    if(!commands().some(c=>(typeof c==='string'?c:c.name??c.id)===command)){this.error='This Herdr version cannot open the requested Browser view.';cx.notify();return false;}
+    const capability=commands().find(c=>c?.name===command),required=mode==='split'?['direction','pane','mod','props']:['space','mod','props'];
+    const advertised=new Set(Array.isArray(capability?.args)?capability.args.map(arg=>typeof arg==='string'?arg:arg.name):[]);
+    if(!required.every(arg=>advertised.has(arg))){this.error='This Herdr version cannot open the requested Browser view.';cx.notify();return false;}
     const page={mod:'custom-browser',props:{url,key:`bookmark-${Date.now()}-${Math.random()}`}};
     run(command,mode==='split'?{...page,pane:target.pane.pane,direction:'right'}:{...page,space:target.space.id});return true;
   }
