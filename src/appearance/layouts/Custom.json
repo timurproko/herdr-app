@@ -57,7 +57,8 @@
                   "children": [
                     { "id": "files", "type": "block", "content": { "mod": "custom-files" } },
                     { "id": "changes", "type": "block", "content": { "mod": "custom-changes" } },
-                    { "id": "bookmarks", "type": "block", "content": { "mod": "custom-browser-bookmarks" } }
+                    { "id": "bookmarks", "type": "block", "content": { "mod": "custom-browser-bookmarks" } },
+                    { "id": "conversation", "type": "block", "content": { "mod": "custom-lavish" } }
                   ]
                 }
               ]

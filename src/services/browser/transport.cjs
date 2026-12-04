@@ -23,11 +23,14 @@ class Pipe extends EventEmitter {
     child.once('error', () => this.close()); child.once('exit', () => this.close());
     child.stdio[3].on('error', () => this.close()); child.stdio[4].on('error', () => this.close());
   }
-  send(method, params = {}, sessionId) {
+  send(method, params = {}, sessionId, {timeout = this.timeout} = {}) {
+    // Trusted internal callers may extend a single operation, never the default
+    // frame/control budget. Keep every pending slot finite and bounded.
+    if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 60000) return Promise.reject(Error('Invalid Browser timeout'));
     if (this.closed || this.pending.size >= 64) return Promise.reject(Object.assign(Error('Browser is unavailable'),{code:'BROWSER_CLOSED'}));
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.pending.delete(id); reject(Object.assign(Error('Browser request timed out'),{code:'BROWSER_TIMEOUT'})); }, this.timeout);
+      const timer = setTimeout(() => { this.pending.delete(id); reject(Object.assign(Error('Browser request timed out'),{code:'BROWSER_TIMEOUT'})); }, timeout);
       this.pending.set(id, { resolve, reject, timer });
       this.child.stdio[3].write(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0', error => {
         if (error) this.close();

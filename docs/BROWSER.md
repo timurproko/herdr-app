@@ -89,7 +89,7 @@ this is not encryption or a sandbox against same-user programs.
 
 ## Open a tab
 
-With a space open, choose **Open Browser** in the command palette or the **+** menu. Each invocation opens a new central tab. Type an HTTP(S) URL, a bare domain, a search, or a localhost port such as `3000` into the address bar and press Enter. Back, Forward and Reload affect only that tab. Browsing is always on the GUI client: a remote space does not turn localhost into the remote machine, and no existing preview/Lavish route is changed.
+With a space open, choose **Open Browser** in the command palette or the **+** menu. Each invocation opens a new central tab. Type an HTTP(S) URL, a bare domain, a search, or a localhost port such as `3000` into the address bar and press Enter. Back, Forward and Reload affect only that tab. Ordinary browsing is always on the GUI client: a remote space does not turn localhost into the remote machine, and Browser alone changes no preview route. The separately enabled [Lavish plugin](LAVISH.md) routes its validated review links and owns their source-machine forwarding; ordinary Browser navigation remains GUI-local.
 
 A mod script can open a URL with the supported host command (import `run` from its packaged `./host.js`):
 

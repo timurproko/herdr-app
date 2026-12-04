@@ -7,6 +7,7 @@ import { statusLocation } from "./location.js";
 import { previewLink, previewEndpoint, previewName, previewOpenRequests } from "./preview-link.js";
 import { ClaudeAccount } from "./claude-account.js";
 import { StatusReveal } from "./status-reveal.js";
+import { runPluginHook } from './plugins.js';
 import { activeBrowserFps, BROWSER_FPS } from "./browser-fps-model.js";
 const mountedAt=Date.now();
 
@@ -113,7 +114,9 @@ export default class WorkspaceStatus extends View {
     const [request] = previewOpenRequests(terminals(), handled, Date.now());
     if (!request) return;
     setShared("custom.preview.opened", Object.fromEntries(Object.entries({ ...handled, [request.address]: request.stamp }).slice(-50)));
-    this.openPreview(cx, request.link, request.machine);
+    const source=panes().find(p=>p.terminal===request.address);
+    const space=source?spaces().find(s=>s.tabs?.some(t=>t.id===source.tab))?.id:null;
+    this.openPreview(cx, request.link, request.machine, false, space);
   }
   dropPreviewConnections(machine, link) {
     const endpoint = previewEndpoint(machine, link.url);
@@ -122,7 +125,15 @@ export default class WorkspaceStatus extends View {
       if (previewEndpoint(on, url) === endpoint) this.previewConnections.delete(key);
     }
   }
-  openPreview(cx, link, machine, reconnect = false) {
+  openPreview(cx, link, machine, reconnect = false, space = spaces().find(s=>s.active)?.id) {
+    if(this.previewRouting||this.previewOpening||this.previewClosing)return;
+    this.previewRouting=true;
+    cx.spawn(async cx=>{
+      try{if(!await runPluginHook('previews.open',{cx,link,machine,space,reconnect}))this.openExternalPreview(cx,link,machine,reconnect);}
+      finally{this.previewRouting=false;cx.notify();}
+    });
+  }
+  openExternalPreview(cx, link, machine, reconnect = false) {
     if (this.previewOpening || this.previewClosing) return;
     const connectionKey = JSON.stringify([machine ?? null, link.url]);
     const cached = this.previewConnections?.get(connectionKey);

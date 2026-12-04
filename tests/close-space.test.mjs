@@ -35,7 +35,7 @@ const cache = new Map();
 async function load(name) {
   if (cache.has(name)) return cache.get(name);
   let mod;
-  const values = name === './shell-switch.js' ? {ShellSwitch:class{}} : name === './directory.js' ? { rememberSpaceDirectory() {},paneDirectory:()=>({cwd:'/fixture',name:'fixture'}),spaceDirectory:()=>({cwd:'/fixture',name:'fixture'}) }
+  const values = name === './plugins.js' ? {pluginPaneRole:()=>null} : name === './shell-switch.js' ? {ShellSwitch:class{}} : name === './directory.js' ? { rememberSpaceDirectory() {},paneDirectory:()=>({cwd:'/fixture',name:'fixture'}),spaceDirectory:()=>({cwd:'/fixture',name:'fixture'}) }
     : name === './program-icon.js' ? {programIcon:element} : name === './file-icons.js' ? {fileIconAsset:()=>''}
     : name === './file-header.js' ? {fileHeader:()=>'',requestFileReload(){},fileReloadPending:()=>false} : name === './host.js' ? host : name === 'gpui-kit' ? { View: class {}, div: element, svg: element, image: element }
     : name === 'gpui-base' ? { h_flex: element, v_flex: element, Popover: {}, Input: {} } : null;

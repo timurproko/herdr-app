@@ -1,0 +1,13 @@
+{
+  "mod": "custom-lavish",
+  "shared": {
+    "ui.js": "src/ui/ui.js",
+    "panel-kit.js": "src/ui/panel-kit.js",
+    "sidebar-title.js": "src/ui/sidebar-title.js",
+    "panel-switch.js": "src/features/new-menu/panel-switch.js",
+    "panel-state.js": "src/shared/panel-state.js",
+    "panel-context.js": "src/shared/panel-context.js",
+    "space-color-state.js": "src/shared/space-color-state.js",
+    "review-state.js": "src/plugins/lavish/state.js"
+  }
+}

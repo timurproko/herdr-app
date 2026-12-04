@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {createRequire} from 'node:module';
 import {failure,fromError,parseFailure,cliFailure,MESSAGES} from '../src/services/browser/failure.mjs';
 import {browserView} from './support/browser-view.mjs';
+const {BROWSER_PROTOCOL}=createRequire(import.meta.url)('../src/services/browser/service.cjs');
 const out=path.resolve(process.env.BROWSER_TEST_OUTPUT??'.artifacts');await fs.mkdir(out,{recursive:true});
 const home=await fs.mkdtemp(path.join(out,'failure-'));
 try {
@@ -25,10 +27,10 @@ try {
  assert.equal(cli.status,1);const detail=JSON.parse(cli.stdout).failure;assert.equal(detail.code,'PRIVACY_BUSY');assert.doesNotMatch(cli.stdout,/Check Requirements|Users|capability|cookie|history/);
  let result={code:1,stdout:JSON.stringify({failure:safe})},calls=0,clipboard='',jobs=[],published=[];
  const cx={notify(){},sleep:async()=>{},timer:{after(ms,fn){const t=setTimeout(fn,ms);return {cancel:()=>clearTimeout(t)};}},spawn(fn){const job=fn(cx);jobs.push(job);return job;}};
- const {browser:b}=await browserView({setShared(key,value){if(key==='custom.browser.bookmarks.pages')published.push(value);},appHome:()=>home,panes:()=>[{pane:'p',tab:'t',mod:'custom-browser',focused:true}],exec:async()=>{calls++;return result;}},cx,{websocket:{WebSocket:{async connect(){return {write:async()=>{},read:async()=>JSON.stringify({authenticated:true,protocol:2}),close:async()=>{}}}}}});
+ const {browser:b}=await browserView({setShared(key,value){if(key==='custom.browser.bookmarks.pages')published.push(value);},appHome:()=>home,panes:()=>[{pane:'p',tab:'t',mod:'custom-browser',focused:true}],exec:async()=>{calls++;return result;}},cx,{websocket:{WebSocket:{async connect(){return {write:async()=>{},read:async()=>JSON.stringify({authenticated:true,protocol:BROWSER_PROTOCOL}),close:async()=>{}}}}}});
  b.start(cx);await jobs[0];assert.equal(b.state,'error');assert.equal(b.startFailure.code,'ACCESS_DENIED');assert.equal(b.error,MESSAGES.ACCESS_DENIED);assert.equal(calls,1);assert.equal(published.at(-1).p.ready,false,'Failed start retains live nonready identity for bookmarks');
  assert.equal(b.copyDiagnostic({write_to_clipboard:value=>{clipboard=value;}}),true);assert.equal(clipboard,safe.diagnostic);
- const old=b.gen;result={code:0,stdout:JSON.stringify({protocol:2,port:12345,capability:'a'.repeat(64)})};
+ const old=b.gen;result={code:0,stdout:JSON.stringify({protocol:BROWSER_PROTOCOL,port:12345,capability:'a'.repeat(64)})};
  b.pump=async()=>{};b.send=async()=>({url:'about:blank'});b.syncDisplay=async()=>{};b.resize=async()=>{};b.history=()=>{};
  assert.equal(b.retry(cx),true);await jobs[1];assert.equal(b.state,'ready');assert.equal(calls,2);assert.equal(b.startFailure,null);
  assert.equal(b.retry(cx,old),false);assert.equal(b.copyDiagnostic(cx,old),false);
