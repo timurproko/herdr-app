@@ -6,7 +6,7 @@ The maintainer integration decision accepts these scenarios:
 - High restores lossless native text after cheaper autonomous or input motion without changing saved Quality, Zoom or display defaults.
 - Ordered immutable images share three nominal raster pixel budgets, bounded preparation and the existing owned-file count limits.
 - Fragmented CDP messages use bounded linear framing while exact-path acknowledgements and input continue independently.
-- The optional displayed-FPS readout exposes unavailable feedback instead of a numeric publication counter, without changing its placement.
+- The optional fixed-width FPS readout counts distinct frames delivered to the view after coalescing, decays to numeric zero while idle, and warns that on-screen rate may be lower.
 - Browser performance documentation discloses the unreached thirty-frame target, measured gains, scrolling and latency trade-offs, uncertainty and required host support.
 
 ```openspec-delivery
@@ -23,12 +23,12 @@ The maintainer integration decision accepts these scenarios:
     "High restores lossless native text after cheaper autonomous or input motion without changing saved Quality, Zoom or display defaults.",
     "Ordered immutable images share three nominal raster pixel budgets, bounded preparation and the existing owned-file count limits.",
     "Fragmented CDP messages use bounded linear framing while exact-path acknowledgements and input continue independently.",
-    "The optional displayed-FPS readout exposes unavailable feedback instead of a numeric publication counter, without changing its placement.",
+    "The optional fixed-width FPS readout counts distinct frames delivered to the view after coalescing, decays to numeric zero while idle, and warns that on-screen rate may be lower.",
     "Browser performance documentation discloses the unreached thirty-frame target, measured gains, scrolling and latency trade-offs, uncertainty and required host support."
   ],
-  "archiveDigest": "d416cf4542bee3396097e4093552184bf7a5a785e52938455e48f5c9fb451dc2",
-  "specDigest": "b861a09310ce0740cf1125910b6af9c6c4676ae1a8c15b183b04d01c112a8fcc",
-  "tasksDigest": "33b74aab9a7d8a883e121ff4aea8c48e703821a75960d1714bdeb890fa2ea110",
+  "archiveDigest": "609b52afc0d597437eefeed06a080a9f83fd94bb0b57bbe746212ca9538cb6ca",
+  "specDigest": "7fade1386bb5e8141855fcd8591ae1031eae1ba87d1ad8f7d4edbecdead79de7",
+  "tasksDigest": "99ece620ca2159192e7dbb8a04a86341ef4f08be78da75d3df7b96b5f714eaf5",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
 }
