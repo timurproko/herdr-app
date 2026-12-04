@@ -3,7 +3,8 @@ import {createRequire} from 'node:module';
 import {EventEmitter,once} from 'node:events';
 import {PassThrough} from 'node:stream';
 import fs from 'node:fs/promises';
-import path from 'node:path';
+import path from 'node:path';import http from 'node:http';
+import {serveVideo} from './support/browser-video.mjs';
 import {pipelinePage,videoFilters} from './support/browser-workloads.mjs';
 import {visibleSummary} from './support/browser-pipeline-summary.mjs';
 const require=createRequire(import.meta.url),config=require.resolve('../src/services/browser/config.cjs');
@@ -16,6 +17,8 @@ child.stdio[4].write('{"method":"Page.screencastFrame","params":');
 await new Promise(r=>setTimeout(r,12));
 child.stdio[4].write(JSON.stringify({data:'YWJj',metadata:{timestamp:Date.now()/1000-.05,deviceWidth:2,deviceHeight:2}})+'}\0');
 const message=(await event)[0];assert.ok(message.params.pipeReadMs>=10);assert.ok(message.params.captureToArrivalMs>=40);assert.ok(message.params.transportParseMs>=0);
+const future=once(pipe,'event');child.stdio[4].write(JSON.stringify({method:'Page.screencastFrame',params:{data:'YWJj',metadata:{timestamp:Date.now()/1000+.05}}})+'\0');
+const futureParams=(await future)[0].params;assert.ok(futureParams.captureClockResidualMs<0);assert.equal(futureParams.captureToArrivalMs,undefined,'Clock skew is not a fabricated zero duration');
 const root=await fs.mkdtemp(path.join(path.resolve(process.env.BROWSER_TEST_OUTPUT||'.artifacts'),'frame-timing-'));
 try{
  const frames=new Frames(root,'a'.repeat(32),'jpeg');await frames.init();
@@ -30,5 +33,12 @@ try{
  assert.equal(videoFilters().split('enable=').length,9);assert.throws(()=>pipelinePage('personal'));
  const summary=visibleSummary([0,1,1,2,1].map((code,i)=>({code,at:i*20,ms:i*20,blank:false,invalid:0})));
  assert.equal(summary.backwards,1);assert.equal(summary.sampleGapMs.p95,20);assert.equal(summary.visibleIntervalMs.p50,40);
+ const video=path.join(root,'proof.mp4');await fs.writeFile(video,Buffer.from('0123456789'));
+ const server=http.createServer((req,res)=>serveVideo(req,res,video));await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ try{const url=`http://127.0.0.1:${server.address().port}/`;
+  const full=await fetch(url);assert.equal(await full.text(),'0123456789');
+  const part=await fetch(url,{headers:{range:'bytes=3-5'}});assert.equal(part.status,206);assert.equal(await part.text(),'345');
+  assert.equal((await fetch(url,{headers:{range:'bytes=20-'}})).status,416);
+ }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
  console.log('Browser frame stage timing and workload tests passed');
 }finally{pipe.close();require.cache[config].exports=original;await fs.rm(root,{recursive:true,force:true});}

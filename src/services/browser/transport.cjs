@@ -23,7 +23,11 @@ class Pipe extends EventEmitter {
               const timestamp=msg.params.metadata?.timestamp;
               // CDP TimeSinceEpoch precedes encode/pipe delivery, not encode-only.
               const age=Date.now()-timestamp*1000;
-              if(Number.isFinite(age)&&age>=0&&age<60000)msg.params.captureToArrivalMs=age;
+              if(Number.isFinite(age)&&Math.abs(age)<60000){
+                // Independent wall clocks can quantize past a short source span.
+                msg.params.captureClockResidualMs=age;
+                if(age>=0)msg.params.captureToArrivalMs=age;
+              }
             }
           }
           if(FRAME_DIAGNOSTICS)this.messageStarted=performance.now();

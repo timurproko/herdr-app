@@ -1,6 +1,6 @@
 // Owned deterministic workloads; no external content, logins or browser identity changes.
 export function videoFilters() {
-  const filters=['drawbox=x=0:y=36:w=576:h=72:color=black:t=fill'];
+  const filters=['noise=alls=8:allf=t+u:all_seed=30','drawbox=x=0:y=36:w=576:h=72:color=black:t=fill'];
   for(let bit=0;bit<8;bit++)filters.push(`drawbox=x=${bit*72}:y=36:w=72:h=72:color=white:t=fill:enable='mod(floor(t*30/${2**bit}),2)'`);
   return filters.join(',');
 }

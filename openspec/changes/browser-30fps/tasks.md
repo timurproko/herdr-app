@@ -3,8 +3,8 @@
 ## 1. Bounded frame diagnostics and native workload fixtures
 
 - [x] 1.1 Add opt-in bounded frame-correlated capture/pipe/queue/file/bridge timing instrumentation without payload logging; targeted timing tests distinguish directly measured spans, overlapping bounds and unavailable stages.
-- [ ] 1.2 Extend disposable native proof tooling with static text, controlled article scroll, deterministic animation and documented local video playback; verify foreground PID, frame-counter sampling cadence, repeatable workloads and process/server shutdown receipts on success and failure.
-- [ ] 1.3 Record the baseline before pipeline optimization for all four qualities, with three warmed sustained changing trials per cell, p50/p95 budgets and actual 100%/200% OS scale where available; deliver aggregate Browser documentation and private receipts identifying unavailable scale, encode, decode or paint timings.
+- [x] 1.2 Extend disposable native proof tooling with static text, controlled article scroll, deterministic animation and documented local video playback; verify foreground PID, frame-counter sampling cadence, repeatable workloads and process/server shutdown receipts on success and failure.
+- [x] 1.3 Record the baseline before pipeline optimization for all four qualities, with three warmed sustained changing trials per cell, p50/p95 budgets and actual 100%/200% OS scale where available; deliver aggregate Browser documentation and private receipts identifying unavailable scale, encode, decode or paint timings.
 - [x] 1.4 Audit supported host image/presentation capabilities and read-only provenance; document whether frame-correlated presented events exist, and verify unavailable capability classification without treating UI ACK or render as presentation.
 
 ## 2. Adaptive High frame delivery with sharp settling
