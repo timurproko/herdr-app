@@ -9,10 +9,10 @@
 
 ## 2. Contextual sidebar projection without losing terminal intent
 
-- [ ] 2.1 Extend registry declarations with pure contextual matching/priority and scoped sidebar queries; registry tests cover ordinary compatibility, Browser fallback, higher-priority verified providers, exceptions and ambiguous winners, and architecture docs record the extension contract for Lavish without implementing it.
-- [ ] 2.2 Route contextual Bookmarks through the existing panel-state reconciler and native stack selection, preserving ordinary defaults, visibility and the session hold; panel-state/context tests cover open/closed/pinned terminal return, rapid transitions and native acknowledgement races.
-- [ ] 2.3 Add exact active/last-active Browser-pane resolution, separate contextual visibility and stale-action guards; targeted tests cover mixed and split tabs, sidebar focus, no-space suspension, Browser disablement and every Files/Git availability combination.
-- [ ] 2.4 Register the Browser-owned Bookmarks mod and layout child through normal packaging; build and affected sidebar/panel-toggle/pin/workspace-key and packaged panel-switch entries prove no Bookmarks leakage into terminal defaults, and docs/BROWSER.md explains restoration and contextual Close.
+- [x] 2.1 Extend registry declarations with pure contextual matching/priority and scoped sidebar queries; registry tests cover ordinary compatibility, Browser fallback, higher-priority verified providers, exceptions and ambiguous winners, and architecture docs record the extension contract for Lavish without implementing it.
+- [x] 2.2 Route contextual Bookmarks through the existing panel-state reconciler and native stack selection, preserving ordinary defaults, visibility and the session hold; panel-state/context tests cover open/closed/pinned terminal return, rapid transitions and native acknowledgement races.
+- [x] 2.3 Add exact active/last-active Browser-pane resolution, separate contextual visibility and stale-action guards; targeted tests cover mixed and split tabs, sidebar focus, no-space suspension, Browser disablement and every Files/Git availability combination.
+- [x] 2.4 Register the Browser-owned Bookmarks mod and layout child through normal packaging; build and affected sidebar/panel-toggle/pin/workspace-key and packaged panel-switch entries prove no Bookmarks leakage into terminal defaults, and docs/BROWSER.md explains restoration and contextual Close.
 
 ## 3. Searchable folder panel and non-destructive management
 

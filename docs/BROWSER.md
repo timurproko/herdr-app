@@ -18,6 +18,17 @@ viable separate-desktop Chrome/Edge prototype, normal/crash cleanup evidence,
 remaining production qualification. Prototype success is not a site-acceptance or
 blanket containment guarantee; create-then-style still fails the no-blip requirement.
 
+## Contextual Bookmarks sidebar
+
+An active Browser pane selects **Bookmarks** in the right sidebar through the
+normal plugin registry and layout reconciler. Returning to terminal work restores
+the prior Files/Git view, visibility and exact held source; opening Browser does
+not release a terminal sidebar pin. Bookmarks starts open and remembers its own
+Close/toggle choice for this app session. Its visibility is independent of Files
+and Git being enabled. No space or Browser disabled means no bookmark actions.
+In mixed/split tabs the active Browser pane is the target; focusing the sidebar
+retains that exact pane instead of arbitrarily picking a neighbor.
+
 ## Bookmark data
 
 Bookmarks use one GUI-local `<appHome>/data/browser/bookmarks.json`, shared by all

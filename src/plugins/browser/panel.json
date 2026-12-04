@@ -1,5 +1,11 @@
 {
   "mod": "custom-browser",
+  "extensions": {
+    "custom-browser-bookmarks": {
+      "main.js": "mod/bookmarks.js",
+      "mod.json": "mod/bookmarks-mod.json"
+    }
+  },
   "shared": {
     "zoom-row.js": "src/ui/zoom-row.js",
     "ui.js": "src/ui/ui.js",

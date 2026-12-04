@@ -7,6 +7,8 @@ export default {
   icon: 'mods/custom-browser/browser.svg', defaultEnabled: false,
   description: 'Browse in central tabs using a separate local Edge or Chrome. Screencast performance is shown in fps.',
   onEnabledChange(next) { setShared('custom.browser.generation',(Number(shared('custom.browser.generation'))||0)+1);if(!next)closeBrowserTabs(); },
+  sidebar: {id:'bookmarks',name:'Bookmarks',mod:'custom-browser-bookmarks',icon:'mods/custom-browser/browser.svg',
+    context:{priority:0,matches:({pane})=>pane?.mod==='custom-browser'}},
   menus: { palette: browserMenu, 'new-tab': browserMenu },
   lifecycle: { 'sidebar.sync': ({owner,cx,enabled}) => updateBrowserLifecycle(owner,cx,enabled) },
   prerequisites: [{ id: 'browser', label: 'Local Node and Edge / Chrome',

@@ -15,7 +15,7 @@ import { startRenameKeys } from './rename-keys.js';
 import { closeWithConfirmation } from './close-space.js';
 import { startSpaceLifecycle, workTabs } from './space-lifecycle.js';
 import { reorder, insertionIndex, insertionSlot } from './reorder.js';
-import { syncPanelState } from './panel-state.js';
+import { syncPanelState, contextualPanel } from './panel-state.js';
 import { panelToggle } from './panel-toggle.js';
 import { sidebarPanels } from './plugins.js';
 import { startSpaceCreations } from './space-creation.js';
@@ -159,7 +159,7 @@ export default class Tabs extends View {
             .child(svg('mods/custom-workspace-chrome/plus.svg').size(U.smallIcon))})))
       .when(Boolean(drag.view && dragged), el => el.child(drag.preview('tab-drag', t, {
         icon: dragFile ? slot(image(fileIconAsset(dragged.name)).size(U.icon)).text_size(U.font) : programIcon(dragProgram,t.foreground), label: dragLabel})))
-      .when(enabled.length > 0, el => el.child(h_flex().id('panel-toggle-wrapper').flex_none().child(explorerToggle)))
+      .when(enabled.length > 0 || Boolean(contextualPanel()), el => el.child(h_flex().id('panel-toggle-wrapper').flex_none().child(explorerToggle)))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/custom-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/custom-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/custom-tabs/win-close.svg").size(16) : svg("mods/custom-pane/close.svg").size(13), () => run("window.close"))));
