@@ -4,6 +4,28 @@ Browser is optional and **off by default**. Install this customization normally,
 
 This adapts [noxire-dev/herdr-browser](https://github.com/noxire-dev/herdr-browser) at `2d7e2471f9c23985c097078543b9f5510addcc76`, Copyright (c) 2026 Sina Dilek, MIT. The original license and attribution ship beside the adapted code in `custom-browser`. It retains CDP screencast image rendering, not a native webview. No upstream installer, MCP/agent tools or Claude configuration changes are included.
 
+## Isolated launcher security and packaging
+
+The Windows x64 launcher is compiled from `src/services/browser/desktop-launcher.cs`
+by the normal customization build using the in-box .NET Framework compiler. CI's
+existing Windows build tests the packaged executable; Ubuntu/other architectures
+need no Windows compiler. The owned runtime contains the executable and a
+source/binary hash receipt. No experimental binary, first-use compilation,
+separate installer, elevation or Herdr/Core patch is involved.
+
+The helper has a fixed bounded launch protocol, not a shell or CDP API. It creates
+an unpredictable desktop with a protected DACL for the current logon SID and
+SYSTEM (read/create/enumerate/write objects, not desktop switching/hooks). It
+never changes the input desktop or weakens Chromium's sandbox. A fresh five-slot
+CRT table and restricted OS handle list pass only NUL standard handles and CDP
+3/4; parent-liveness/status/job/desktop handles are excluded. Atomic process-creation
+job membership closes the prototype's create-then-assign crash gap. The sole,
+non-inheritable kill-on-close job handle contains descendants with no breakaway;
+parent pipe EOF kills abandoned work even if JavaScript cleanup cannot run.
+Normal cleanup waits for the job to empty and closes the desktop. Independent
+native regressions check desktop/process disappearance at each launch phase.
+The same OS account remains trusted; a separate desktop is not an account sandbox.
+
 ## Headed launch status
 
 Production retains the contained **headless** companion and explicit **Open in

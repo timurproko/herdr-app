@@ -56,6 +56,8 @@ export const shellPaths=['bash-cwd-loader.sh','bash-cwd.sh','powershell-cwd.ps1'
 export const shellRevisionPath=shellPaths.at(-1);
 export function allowedPath(rel) {
   safeRelative(rel);
+  // One reviewed source-built launcher, not a general executable deployment grant.
+  if(rel==='.customizations/runtime/lib/browser/desktop-launcher.exe')return rel;
   if(rel.startsWith('.customizations/runtime/shell/')) {
     if(!shellPaths.includes(rel))throw Error(`Unowned deployment path: ${rel}`);
     return rel;

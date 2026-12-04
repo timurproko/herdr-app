@@ -4,10 +4,10 @@ Each numbered group maps to the same-position PR Implementation outcome. All tas
 
 ## 1. Minimal isolated launcher built and packaged by existing CI
 
-- [ ] 1.1 Author the minimal Windows C# launcher with bounded versioned launch input, fixed browser-argument construction, explicit desktop DACL and restricted CRT/OS handle inheritance; verify malformed config, quoting, extra inheritable handles and sandbox-preserving desktop access with focused tests.
-- [ ] 1.2 Make browser job membership atomic at process creation, enforce non-inheritable kill-on-close ownership and private parent-EOF supervision, and close every owned native resource on failure; verify forced termination at desktop/job/create/resume/ready boundaries leaves no owned processes or named desktop, including the prototype's pre-assignment gap.
-- [ ] 1.3 Add the compiler adapter and normal build/ownership-manifest/deploy mappings without checked-in binaries or runtime compilation; verify `npm run build`, packaged-helper execution, failed/missing compiler cases, relocated deployment and platform-specific build fixtures.
-- [ ] 1.4 Register launcher/build regressions with existing Windows/Ubuntu CI discovery and document the reviewed helper protocol, DACL, handle/cleanup boundaries and supported architecture in Browser guidance; verify targeted discovered tests and generated payload hashes, without changing CI readiness policy.
+- [x] 1.1 Author the minimal Windows C# launcher with bounded versioned launch input, fixed browser-argument construction, explicit desktop DACL and restricted CRT/OS handle inheritance; verify malformed config, quoting, extra inheritable handles and sandbox-preserving desktop access with focused tests.
+- [x] 1.2 Make browser job membership atomic at process creation, enforce non-inheritable kill-on-close ownership and private parent-EOF supervision, and close every owned native resource on failure; verify forced termination at desktop/job/create/resume/ready boundaries leaves no owned processes or named desktop, including the prototype's pre-assignment gap.
+- [x] 1.3 Add the compiler adapter and normal build/ownership-manifest/deploy mappings without checked-in binaries or runtime compilation; verify `npm run build`, packaged-helper execution, failed/missing compiler cases, relocated deployment and platform-specific build fixtures.
+- [x] 1.4 Register launcher/build regressions with existing Windows/Ubuntu CI discovery and document the reviewed helper protocol, DACL, handle/cleanup boundaries and supported architecture in Browser guidance; verify targeted discovered tests and generated payload hashes, without changing CI readiness policy.
 
 ## 2. Windows service owns headed browser through the private pipe
 

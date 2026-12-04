@@ -5,6 +5,7 @@ import { gzipSync } from 'node:zlib';
 import { digest, read, put, safeRelative } from './files.mjs';
 import { HOST_CONTRACT } from '../src/integration/herdr/compatibility.js';
 import { pluginEntries } from './plugins.mjs';
+import { browserLauncher } from './browser-launcher.mjs';
 export const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export function build(root = project) {
   const config = JSON.parse(read(path.join(root, 'customization.json')));
@@ -24,6 +25,8 @@ export function build(root = project) {
     if (entries.has(dest.toLowerCase())) throw Error(`Duplicate output: ${dest}`);
     entries.set(dest.toLowerCase(), {dest, source, bytes});
   }
+  const launcherSource=config.files['lib/browser/desktop-launcher.cs'];
+  if(launcherSource)for(const entry of browserLauncher(root,launcherSource))entries.set(entry.dest.toLowerCase(),entry);
   // Plugins come from their folders (tools/plugins.mjs), never from manifest lines.
   for (const entry of pluginEntries(root, config)) {
     if (entries.has(entry.dest.toLowerCase())) throw Error(`Duplicate output: ${entry.dest} (plugins are packaged from src/plugins/, remove the manual mapping)`);
@@ -80,7 +83,7 @@ export function build(root = project) {
     const privateFile=/^(mods\/custom-[a-z-]+\/|layouts\/Custom\.json$|layouts\/custom\.svg$|themes\/Custom\.json$)/.test(dest) && !dest.includes('.test.');
     if (privateFile) payload[dest]={source,hash:digest(bytes)};
     const workerFile=/^(lib\/|frame-patches\/)/.test(dest) && !dest.endsWith('.md') || /^scripts\/(frame-(?:registry|patch)|startup-frames|palette-manifests|palette-policy|palette-recovery|retire-palette|terminal-input|readline-paste|feedback-draft)\.mjs$/.test(dest) || dest==='scripts/a1-session-report.js' || ['scripts/palette-binding.js','scripts/palette-capabilities.js','scripts/compatibility.js'].includes(dest);
-    if(workerFile || dest==='scripts/trello-launchers.mjs' || dest.startsWith('shell/') || exportScripts.has(dest))payload[`.customizations/runtime/${dest}`]={source,hash:digest(bytes),from:dest};
+    if((workerFile && !dest.endsWith('.cs')) || dest==='scripts/trello-launchers.mjs' || dest.startsWith('shell/') || exportScripts.has(dest))payload[`.customizations/runtime/${dest}`]={source,hash:digest(bytes),from:dest};
   }
   // Unlike development-only scripts, every exporter import must be installed.
   for(const dest of exportScripts) {
