@@ -11,8 +11,11 @@ const available = () => sidebarPanels().map(panel => panel.id);
 const valid = value => value && typeof value.open === 'boolean' && views().includes(value.view);
 const FOCUS='custom.panel.focus', CONTEXT_OPEN='custom.panel.context.open';
 const allViews=()=>sidebarPanels({enabled:false,scope:'all'}).map(panel=>panel.id);
-function sessionRead(key){try{return JSON.parse(sessionStorage.getItem(key)??'null');}catch{return null;}}
-function sessionWrite(key,value){try{sessionStorage.setItem(key,JSON.stringify(value));return true;}catch{return false;}}
+// Only passive pane/session identity and visibility go into these shared keys.
+// SessionStorage itself is isolated between native mod contexts on App 0.1.18.
+function sessionRead(key){try{return shared(key);}catch{return null;}}
+function sessionWrite(key,value){try{setShared(key,value);return true;}catch{return false;}}
+function contextToken(panel,context){try{const token=panel?.context?.session?.(context)??`${panel?.id}:${context?.pane?.pane}`;return typeof token==='string'&&token.length<=512&&!/[\x00-\x1f\x7f]/.test(token)?token:null;}catch{return null;}}
 // Read-only active-pane projection. The existing yielded reconciliation turn
 // remembers focus, so rendering and provider predicates never persist or do IO.
 export function activePanelContext(){
@@ -20,11 +23,13 @@ export function activePanelContext(){
   if(!tab)return {space:null,tab:null,pane:null};
   const list=(host.panes?.()??[]).filter(p=>p.tab===tab.id);
   const focused=list.filter(p=>p.focused),remembered=sessionRead(FOCUS)?.[JSON.stringify([space.id,tab.id])];
-  const pane=focused.length===1?focused[0]:list.length===1?list[0]:list.find(p=>p.pane===remembered)??null;
+  const candidate=list.find(p=>p.pane===remembered?.pane);
+  const candidateContext={space,tab,pane:candidate},provider=candidate?registry.contextualSidebarPanel?.(candidateContext):null;
+  const pane=focused.length===1?focused[0]:list.length===1?list[0]:candidate&&remembered.session===contextToken(provider,candidateContext)?candidate:null;
   return {space,tab,pane};
 }
 export function contextualPanel(){return registry.contextualSidebarPanel?.(activePanelContext())??null;}
-const contextualOpen=id=>sessionRead(CONTEXT_OPEN)?.[id]!==false;
+const contextualOpen=id=>{const panel=contextualPanel(),context=activePanelContext(),saved=sessionRead(CONTEXT_OPEN)?.[id];return saved?.session===contextToken(panel,context)?saved.open!==false:true;};
 const ordinaryChoice=current=>valid(current)?current:{open:true,view:views().includes(shared('custom.panel.view'))?shared('custom.panel.view'):views()[0]};
 function sessionValue() { try { return sessionStorage.getItem(SESSION); } catch { return null; } }
 function sessionPin() {
@@ -49,9 +54,9 @@ export function panelTab() {
   const space = spaces().find(s=>s.active), tab = space?.tabs?.find(t=>t.active);
   // A popup or rendered toggle cannot mutate a newer hold on the same tab.
   const context=activePanelContext();
-  return tab ? {id:tab.id,space:space.id,pin:sessionValue(),pane:context.pane?.pane??null,context:contextualPanel()?.id??null} : null;
+  return tab ? {id:tab.id,space:space.id,pin:sessionValue(),pane:context.pane?.pane??null,context:contextualPanel()?.id??null,session:contextToken(contextualPanel(),context)} : null;
 }
-const sameTab = (a,b) => a == null || b == null ? a === b : a.id === b.id && a.space === b.space && a.pin === b.pin && a.pane === b.pane && a.context === b.context;
+const sameTab = (a,b) => a == null || b == null ? a === b : a.id === b.id && a.space === b.space && a.pin === b.pin && a.pane === b.pane && a.context === b.context && a.session === b.session;
 export function panelSnapshot() {
   const root = layout(), panel = find(root,'panel'), body = find(root,'panel-body');
   if (!panel || !body) return null;
@@ -118,7 +123,7 @@ export function changePanel(choice, tab = panelTab()) {
     if(choice.view!=null&&choice.view!==contextual.id)return false;
     const state=store();if(shared(KEY)!=null&&!state)return false;
     if(!state&&!save({version:2,default:ordinaryChoice(current),pin:null}))return false;
-    if(!sessionWrite(CONTEXT_OPEN,{...sessionRead(CONTEXT_OPEN),[contextual.id]:choice.open??contextualOpen(contextual.id)}))return false;
+    if(!sessionWrite(CONTEXT_OPEN,{...sessionRead(CONTEXT_OPEN),[contextual.id]:{session:contextToken(contextual,activePanelContext()),open:choice.open??contextualOpen(contextual.id)}}))return false;
     apply(projectPanelChoice(current));globalThis.window?.refresh?.();return true;
   }
   const enabled = available();
@@ -141,7 +146,8 @@ export function syncPanelState(owner,cx) {
   if (!cx?.spawn || owner.panelJob) return;
   const tab = panelTab(), current = panelSnapshot(), state = store();
   const focus=activePanelContext(),focusKey=focus.tab?JSON.stringify([focus.space.id,focus.tab.id]):null;
-  const focusChanged=focus.pane && sessionRead(FOCUS)?.[focusKey]!==focus.pane.pane;
+  const rememberedFocus=sessionRead(FOCUS)?.[focusKey];
+  const focusChanged=focus.pane && (rememberedFocus?.pane!==focus.pane.pane || rememberedFocus?.session!==contextToken(contextualPanel(),focus));
   const binding = tab ? JSON.stringify([tab.space,tab.id]) : null;
   const unsupported = shared(KEY) != null && !state, shown = spaces().some(s=>s.active);
   if (shown && owner.panelWasEmpty) owner.panelResumeUntil = Date.now()+2000;
@@ -172,7 +178,7 @@ export function syncPanelState(owner,cx) {
       const context=activePanelContext();
       if(context.pane){
         const remembered=Object.entries(sessionRead(FOCUS)??{}).filter(([key])=>key!==focusKey).slice(-255);
-        sessionWrite(FOCUS,Object.fromEntries([...remembered,[focusKey,context.pane.pane]]));
+        sessionWrite(FOCUS,Object.fromEntries([...remembered,[focusKey,{pane:context.pane.pane,session:contextToken(contextualPanel(),context)}]]));
       }
       if (!unsupported && (migration || initializing || !state && constrained)) {
         if (!save(state ?? {version:2,default:ordinaryChoice(current),pin:null})) return;

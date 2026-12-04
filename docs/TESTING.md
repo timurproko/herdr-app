@@ -2,9 +2,32 @@
 
 ## Browser chrome and scaled-page observations
 
+`tests/browser-empty.test.mjs` verifies that blank acquisition and fractional/Max
+resize start no frame producer, late blank events still receive CDP ACKs, and an
+injected writer failure remains visible after explicit navigation, followed by
+successful frame/ACK recovery. Native `browser-polish-native.mjs --menu-polish`
+captures empty tab and options at `--zoom 1` / `1.3`, with optional `--baseline`
+and isolated ownership/shutdown receipts. The observed native baseline did not
+reproduce the person's intermittent writer exception; controlled failure coverage
+establishes the admission/error distinction, not the original OS exception.
+The focused native path additionally accepts `--empty-only --light` for an
+isolated light-theme fixture and `--saved-quality medium` to check preservation.
+`tests/support/browser-background.ps1` samples startup/ready-empty screenshots;
+at both 100% and 130% the changed renderer retains its live theme token exactly
+(dark `#222222` on the tested host, light fixture `#f5f5f5`). These are sampled
+native pictures plus an invariant light/dark render test, not continuous compositor
+frame certification. The full `--menu-polish` path captures the real status renderer,
+active/second-Browser/off/non-Browser states and fixed-width numeric changes;
+the following branch item is a synthetic inert layout sentinel. No live branch read,
+account or production deployment is needed.
+
 `node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
-blank/error toolbar and + menu, checking the fixed fps slot and the separated final
-plugin group. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
+blank/error toolbar and + menu, checking the absent toolbar FPS slot and the
+separated final plugin group. `browser-menu.test.mjs` compares real shared sections,
+row/check slots and the bounded shaped hint reservation. `browser-fps-status.test.mjs`
+covers active-tab projection, stale/pre-mount/generation/owner guards and idle decay;
+packaged `scripts/workspace-status.test.mjs` checks actual status composition,
+machine-before-FPS order, fixed numeric width and stable reveal identity on ticks. `tests/plugin-prerequisite-ui.test.mjs` covers shared Disabled status
 for Browser, Crew, Files and Usage, including plugins without Requirements; enabled
 requirement counts retain their separate assertions.
 
@@ -48,6 +71,33 @@ latest trailing cursor queries and stale resize/retirement rejection. Opt-in
 real disposable Chromium profile, asserting one down/up and no stuck drag. The
 130% polish runner additionally observes hover leaving into chrome and a final
 text cursor.
+
+## Browser default search engine
+
+Run `tests/browser-search-settings.test.mjs`, `tests/browser-search.test.mjs` and
+`tests/browser-search-live.test.mjs` with `node --experimental-vm-modules`. They cover
+production Settings/registry persistence, standard trailing control placement,
+engine templates and query encoding, unchanged URL/port refusals, and current
+selection reads by independently loaded already-open Browser views.
+
+The opt-in Windows `tests/features/browser-search-native.mjs --run
+--foreground-approved --output <outside>` requires the checksum-verified 0.1.18
+`HERDR_APP_BIN` and an explicitly coordinated exclusive foreground turn. It mounts
+two production address views before the Settings choice, suppresses companion startup
+and records navigation destinations rather than requesting public provider pages.
+Settings background tasks are inert; its disclosure and dropdown are real controls.
+`active-proof.json` in the output folder identifies the owned root/PID. Send one
+`request.json` at a time to that root, waiting for `state.json` to be rewritten after each request:
+`{"click":[800,400],"expect":{"open":true},"shot":"settings-google"}`, then
+`{"click":[970,440],"expect":{"dropdown":true},"shot":"settings-dropdown"}`, then
+`{"click":[950,533],"expect":{"engine":"bing","dropdown":false},"expectNoNavigation":true,"shot":"settings-bing"}`.
+These client-unit coordinates apply to the default 1280×820 window; inspect the
+initial screenshot before using them on another window size. Then send
+`{"command":"search","extra":{"text":"native search & test"}}` and finally
+`{"done":true}`. The runner asserts both recorded Bing destinations, restarts its
+app, captures the restored selection and stops its isolated App/Core in `finally`.
+It creates no terminal, companion, browser or server. This proves native control
+selection and persistence, not public provider content acceptance.
 
 ## Palette and sidebar picker backdrop and repeat triggers
 

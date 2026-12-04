@@ -29,6 +29,38 @@ and Git being enabled. No space or Browser disabled means no bookmark actions.
 In mixed/split tabs the active Browser pane is the target; focusing the sidebar
 retains that exact pane instead of arbitrarily picking a neighbor.
 
+### Finding and organizing bookmarks
+
+The Browser three-dots menu's **Other** section offers **Add bookmark** for the
+current supported page and **Remove bookmark** when that URL exists in any folder.
+Blank/unsupported pages are disabled; a stale page/menu cannot toggle a newer URL.
+Clicking a bookmark navigates the exact current Browser pane. New-tab and split
+choices create independent Browser pages using Herdr's normal native commands.
+
+The Bookmarks header has a **New folder** options action, Refresh and Close. The
+search strip matches title or URL case-insensitively across every folder, including
+folded ones; matching sections temporarily expand and clearing search restores
+folds. Unfiled bookmarks appear first. Folder headers show name, count and the
+standard disclosure chevron. Rows use the standard globe without favicon requests.
+Empty and no-match collections use Herdr's shared empty-state presentation.
+
+Right-click a bookmark for **Open in new tab · Open in split view · Rename · Move
+to folder · Delete**. Move lists existing folders, **Top level** and **New folder**;
+creating a folder while moving commits both together. Folder menus offer **Rename
+· Delete**. **Deleting a folder preserves all its bookmarks at top level**. Cancel,
+Escape and invalid blank names do not save changes; stale targets cannot edit a
+newer pane's collection. The shared menus retain keyboard navigation/dismissal.
+
+Current-pane navigation uses a transient native mod command containing only a
+bookmark ID and exact live pane/instance identity; the Browser resolves its URL
+privately from the collection. Commands expire, consume once and never replay.
+Passive shared readiness and invalidation records contain only bounded native
+identity, expiry/revision and visibility facts, not URLs, page titles or transport
+capabilities. App 0.1.18 isolates mod sessionStorage; it is not used as a cross-mod
+navigation bus. Contextual focus/Close caches are qualified by the current Browser
+instance so old instance choices cannot authorize its replacement. No browser
+companion startup, frame protocol, publication cadence or headed launch is changed.
+
 ## Bookmark data
 
 Bookmarks use one GUI-local `<appHome>/data/browser/bookmarks.json`, shared by all
@@ -60,6 +92,21 @@ run('tab.new', {
 
 A script-created or restored Browser tab still requires the plugin to be enabled. HTTP and HTTPS are supported; file/data/javascript URLs and embedded credentials are refused. Disconnected actions are never automatically replayed. Submit an address to explicitly reconnect after failure.
 
+## Default search engine
+
+In **Settings → Plugins → Browser**, expand **Settings** and choose **Default search
+engine**. The standard dropdown offers **Google** (default), **DuckDuckGo**, **Bing**,
+**Brave** and **Startpage**. The choice is saved with Browser's plugin preferences,
+survives app restart and plugin disable/re-enable, and is independent of the Settings
+machine picker. Previously, Browser always searched DuckDuckGo; choose it explicitly
+to keep that behavior.
+
+Every already-open Browser tab uses the latest choice for its **next search**;
+changing it does not navigate or reload existing pages. Only text that is not already
+recognized as a URL, domain or localhost port becomes a search. URL/port detection
+and unsupported-address refusals are unchanged. The complete trimmed query is encoded
+for the chosen engine; missing or unrecognized saved engine values fall back to Google.
+
 ## Open a refused page externally
 
 Choose **Open in system browser** after Show FPS in the three-dots menu. Genuine
@@ -73,6 +120,18 @@ A site can still refuse the headless stream; this is an honest alternative, not 
 challenge bypass or a promise of shared login state.
 
 ## Startup feedback
+
+An empty tab does not start CDP screencast capture: acquisition and empty-pane
+resizes only prepare its viewport. The first requested page starts capture with
+that viewport's current Quality. Previously acquisition unconditionally captured
+`about:blank`, allowing an irrelevant initial frame to enter the validating/writing
+pipeline and report a frame failure with no requested page. Late blank frames are
+acknowledged without publication. Root and page use the same live theme
+`background` pane/content token from first paint through connection and ready-empty
+state, in light and dark themes. No captured blank raster can replace it with a
+near-black/white fill; loaded pages still paint their own content. Real requested-page
+frame errors and recovery are unchanged; this is producer lifecycle gating, not
+hidden error text.
 
 Opening Browser leaves the page area blank until content arrives: there is no blue
 Starting the local browser dot/text or redundant body Loading placeholder, even on
@@ -106,13 +165,28 @@ profile deleted, foreign worker adopted or uncertain input automatically replaye
 Open Browser is grouped below both worktree actions in the + menu. Browser tabs
 and pane headers use the same globe glyph and native icon slot as other programs;
 the pane title is Browser, not its internal mod ID. Blank pages leave navigation
-instructions in the address placeholder only. **Show FPS**, after Quality in the
-menu, is off by default, including on upgrade. Off removes the readout and its slot
-entirely so the address expands; on restores a fixed 64-unit slot, so changing
-digits cannot move the address field. The boolean is client-local, shared by all
-Browser tabs and remembered across restart; it is not portable. Hidden FPS adds no
-refresh timer: only cheap per-frame accounting remains, and the existing safety
-check continues to handle plugin disablement and lost-focus button cleanup.
+instructions in the address placeholder only. **Show FPS**, under Other in the
+menu, is off by default, including on upgrade. When on, the active Browser's
+published-frame rate appears in the bottom status bar **immediately after the
+machine item**, with a small outline activity icon and the bar's normal muted
+metadata styling. The numeric/suffix slot is fixed at 64 units; numeric ticks do
+not reset status reveal animations or move neighboring items. Switching Browser
+tabs selects that tab's rate; non-Browser tabs, off and disabled Browser reclaim
+the entire status item/gap. The toolbar never reserves FPS space.
+
+The boolean remains client-local, shared across Browser tabs and remembered across
+restart; it is not portable. A bounded `custom.browser.fps` presentation projection
+contains only pane/tab/instance/generation, rate and freshness, never browsing data.
+A new status instance rejects pre-mount facts until a live Browser renews them.
+The existing 500 ms Browser safety callback handles changed values/idle decay and
+one-second lease renewal; there is no per-frame cross-mod write or new repeating
+FPS timer. One replaceable status expiry wake removes an abandoned fact after
+2.5 seconds. Hidden FPS does no rate-refresh work; cheap frame accounting and the
+existing disable/focus safety callback remain. If the throughput policy supplies
+`displayText()` / `displayLabel()`, the status binding prefers that bounded visible
+presentation and accessibility meaning, including an unavailable `— fps`, without
+substituting private publication diagnostics. Otherwise it retains this release's
+published-rate fallback.
 
 Disabled plugin cards show the shared muted Disabled badge in their Requirements
 status column (or beside the switch when a plugin has no Requirements).
@@ -146,8 +220,12 @@ No favicon fetching or native background tab.rename is installed.
 
 ## Page Zoom and capture Quality
 
-The three-dots button after fps uses the shared Spaces menu trigger. A muted Zoom
-section label matches Quality. Below it, left-aligned standard 24-unit icon buttons
+The three-dots button uses Spaces' shared menu trigger, surface, content-fit width,
+section-heading insets, rows, gaps and padding. Zoom, Quality and Other share that
+heading style; Other contains Show FPS then Open in system browser. Quality's
+muted DPI/cap detail follows its label, with a reserved check column at the right
+edge. An invisible shaped longest-detail reservation keeps the intrinsic width
+stable while Zoom/DPI/cap values change; there is no Browser-specific fixed width. Below it, left-aligned standard 24-unit icon buttons
 surround a fixed 44-unit percentage slot: no magnifier, circular fill or moving plus.
 They reuse `iconButton`, `insetActionChrome` and `subtleActionFill` from `src/ui/ui.js`.
 Zoom spans 50–200% in 25-point steps; Tab/Enter and Left/Right also operate it,
@@ -159,8 +237,8 @@ all four qualities and cross-site iframe clicks at 100%/130% app zoom, OS DPI 2.
 | Quality | Physical target | Encoding |
 | --- | --- | --- |
 | Low | 0.5x | JPEG60 |
-| Medium (new default) | 1x, the old Max contract | JPEG100, still 4:2:0 |
-| High | Native physical pixels | Lossless PNG |
+| Medium | 1x, the old Max contract | JPEG100, still 4:2:0 |
+| High (unchosen default) | Native physical pixels | Lossless PNG |
 | Max | High-size stream; up to 2x after 150 ms quiet | Lossless PNG |
 
 Windows matches the captured GUI `window.bounds()` to an unambiguous `herdr-app`
@@ -207,7 +285,11 @@ their own choices; new tabs start at 100% page Zoom with the remembered Quality.
 The authoritative local/live revision is chosen before one-time migration: old
 Low stays Low; old Medium, High and Max become Medium, preserving page Zoom and
 an explicitly selected Show FPS. Thus old Max does not opt into supersampling.
-New installs use Medium, with FPS hidden. Old Medium increases from 0.75x/JPEG80;
+New installs and supported records without a Quality use High, with FPS hidden.
+Every valid saved Quality, including Medium, stays unchanged. An older persisted
+Medium cannot reliably reveal whether it was explicitly chosen, so it is preserved
+rather than guessed away. Missing legacy Quality is absence and falls back to High;
+the explicit legacy choices above retain their existing compatibility mapping. Old Medium increases from 0.75x/JPEG80;
 old High changes JPEG90 to 100. Unknown versions/fields are refused, not overwritten.
 
 ## Page geometry

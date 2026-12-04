@@ -10,6 +10,9 @@ assert.equal(m.plugin.defaultEnabled,false);
 assert.equal(m.plugin.sidebar.id,'bookmarks');
 assert.equal(m.plugin.sidebar.context.matches({pane:{mod:'custom-browser'}}),true);
 assert.equal(m.plugin.sidebar.context.matches({pane:{mod:'custom-files'}}),false);
+assert.equal(m.plugin.advancedSettings,true);
+assert.equal(JSON.stringify(m.plugin.settings),JSON.stringify([{key:'searchEngine',type:'select',label:'Default search engine',default:'google',
+  options:[['google','Google'],['duckduckgo','DuckDuckGo'],['bing','Bing'],['brave','Brave'],['startpage','Startpage']]}]));
 assert.equal((await m.plugin.prerequisites[0].check({machine:'remote'})).status,'ready');
 assert.equal(calls[0][2].on,null);
 assert.equal(calls[0][2].read,true);

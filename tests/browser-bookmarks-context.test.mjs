@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
 const plain=v=>JSON.parse(JSON.stringify(v));
-async function harness({open=true,view='changes',pinned=false,stored=true}={}){
- const values=new Map([['layout','Custom'],['custom.plugins',{browser:{enabled:true}}]]),memory=new Map(),commands=[],tasks=[];let phase='event',pending=false;
+async function harness({open=true,view='changes',pinned=false,stored=true,sharedValues=null}={}){
+ const values=sharedValues??new Map([['layout','Custom'],['custom.plugins',{browser:{enabled:true}}]]),memory=new Map(),commands=[],tasks=[];let phase='event',pending=false;
  if(stored)values.set('custom.panel.tabs',{version:2,default:{open,view}});
  if(pinned)memory.set('custom.panel.session',JSON.stringify({open,view,source:{cwd:'/held',on:null,space:'s',tab:'term',terminal:'t'}}));
  const spaces=[{id:'s',active:true,tabs:[{id:'term',active:true},{id:'web'},{id:'mixed'}]}],panes=[{pane:'term-p',tab:'term',focused:true},{pane:'web-p',tab:'web',mod:'custom-browser'},{pane:'mixed-p',tab:'mixed',mod:'custom-browser'},{pane:'mixed-term',tab:'mixed'}];
  const panel={id:'panel',hidden:!open},body={id:'panel-body',active:view},layout={children:[panel,body]};
  const extra={priority:10,matches:()=>false};
- const list=[{id:'files',defaultEnabled:true,sidebar:{id:'files'}},{id:'git',defaultEnabled:true,sidebar:{id:'changes'}},{id:'browser',sidebar:{id:'bookmarks',context:{priority:0,matches:({pane})=>pane.mod==='custom-browser'}}},{id:'integration',defaultEnabled:true,sidebar:{id:'conversation',context:extra}}];
+ const list=[{id:'files',defaultEnabled:true,sidebar:{id:'files'}},{id:'git',defaultEnabled:true,sidebar:{id:'changes'}},{id:'browser',sidebar:{id:'bookmarks',context:{priority:0,matches:({pane})=>pane.mod==='custom-browser',session:()=>values.get('fixture.instance')??'live-one'}}},{id:'integration',defaultEnabled:true,sidebar:{id:'conversation',context:extra}}];
  const host={spaces:()=>spaces,panes:()=>panes,layout:()=>layout,shared:k=>values.get(k)??null,setShared:(k,v)=>{assert.notEqual(phase,'render');values.set(k,plain(v));},notify(){},run:(n,a)=>{assert.notEqual(phase,'render');commands.push([n,a]);if(!pending)apply(n,a);}};
  const apply=(n,a)=>{if(n==='layout.select')body.active=a.child;else panel.hidden=n==='layout.hide';};
  const context=vm.createContext({console,sessionStorage:{getItem:k=>memory.get(k)??null,setItem:(k,v)=>{assert.notEqual(phase,'render');memory.set(k,v);},removeItem:k=>memory.delete(k)},window:{refresh(){}}});
@@ -41,5 +41,10 @@ for(const files of [true,false])for(const git of [true,false]){
  const h=await harness();h.select('web','web-p');const context=h.api.activePanelContext();assert.deepEqual(plain(h.registry.sidebarPanels().map(p=>p.id)),['files','changes']);assert.equal(h.registry.sidebarPanels({scope:'all'}).length,4);
  assert.equal(h.registry.contextualSidebarPanel(context).id,'bookmarks');h.extra.matches=()=>true;assert.equal(h.registry.contextualSidebarPanel(context).id,'conversation');h.extra.priority=0;assert.equal(h.registry.contextualSidebarPanel(context),null);h.extra.priority=10;h.extra.matches=()=>{throw Error('refused');};assert.equal(h.registry.contextualSidebarPanel(context),null);
  h.extra.matches=()=>false;await h.sync();const before=JSON.stringify(h.values.get('custom.panel.tabs'));h.select('term','term-p');h.delay();await h.sync();await h.sync();assert.equal(JSON.stringify(h.values.get('custom.panel.tabs')),before);h.ack();await h.sync();assert.equal(h.body.active,'changes');
+}
+{
+ const a=await harness();a.select('mixed','mixed-p');await a.sync();a.api.changePanel({open:false});
+ const b=await harness({sharedValues:a.values});b.select('mixed',null);await b.sync();assert.equal(b.api.activePanelContext().pane.pane,'mixed-p','Separate native mod context sees passive qualified focus');assert.equal(b.panel.hidden,true,'Contextual Close crosses isolated session stores');assert.notEqual(a.memory,b.memory);
+ a.values.set('fixture.instance','live-two');assert.equal(b.api.activePanelContext().pane,null,'Prior live instance cannot select a pane for its replacement');a.select('mixed','mixed-p');await a.sync();await b.sync();assert.equal(b.panel.hidden,false,'New Browser instance starts open rather than restoring old session visibility');
 }
 console.log('PASS contextual registry priority, Browser/terminal/mixed-pane restoration, visibility/pin preservation, stale controls, no-space and plugin combinations');

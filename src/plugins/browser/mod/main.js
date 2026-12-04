@@ -1,18 +1,23 @@
 // Screencast image/input mechanism adapted from herdr-browser, Copyright 2026 Sina Dilek.
 // MIT license and pinned provenance are beside this file in LICENSE.txt and UPSTREAM.txt.
-import { View, div, image, svg } from 'gpui-kit';
+import { View, div, image } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input } from 'gpui-base';
-import { exec, theme, props, appHome, panes, checking, shared, setShared, settings, window as win } from './host.js';
-import { pluginIsEnabled, pluginEvent, runPluginHook } from './plugins.js';
+import { exec, theme, props, appHome, panes, checking, shared, setShared, settings, run, nextCommand, window as win } from './host.js';
+import { pluginIsEnabled, pluginById, pluginSetting, pluginEvent, runPluginHook } from './plugins.js';
+import {activePanelContext} from './panel-state.js';
+import {BookmarkBridge,BOOKMARK_PAGES} from './plugins/browser/bookmark-bridge.js';
+import {bookmarkStore} from './plugins/browser/bookmark-store.js';
+import {bookmarkUrl} from './plugins/browser/bookmark-model.js';
 import { WebSocket } from 'websocket';
-import { iconButton, button, U, menuRow, menuSurface, menuHeading } from './ui.js';
-import { panelMessage, optionsPopover } from './panel-kit.js';
+import { iconButton, button } from './ui.js';
+import { panelMessage, optionsPopover, optionsMenu } from './panel-kit.js';
 import { zoomRow } from './zoom-row.js';
 import { DisplayPreferences, QUALITY, ZOOMS } from './display.js';
 import { toUrl, externalUrl, keyToCdp, fit, toPage } from './input.js';
 import { FrameRate } from './fps.js';
 import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
 import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
+import {BrowserFps,BROWSER_FPS} from './browser-fps-model.js';
 const BAR = 34;
 const BROWSER_PROTOCOL = 3;
 const WORKER_UPDATE = 'Browser companion update required. Close all Browser tabs in this app, wait up to 45 seconds, then reopen. Your private profile is retained.';
@@ -26,8 +31,11 @@ class FrameLayer extends View {
 export default class Browser extends View {
   init(_p, cx) {
     this.pluginGeneration=shared('custom.browser.generation');
+    this.bookmarkBridge=new BookmarkBridge({read:()=>shared(BOOKMARK_PAGES),write:value=>setShared(BOOKMARK_PAGES,value)});
+    this.bookmarks=bookmarkStore(()=>this.current());
     this.titleStore=new BrowserTitles(()=>shared(BROWSER_TITLES),value=>setShared(BROWSER_TITLES,value));
     this.fps=new FrameRate();this.received=0;
+    this.fpsStore=new BrowserFps(()=>shared(BROWSER_FPS),value=>setShared(BROWSER_FPS,value));
     this.preferences=new DisplayPreferences(globalThis.localStorage,{read:()=>shared('custom.browser.display'),write:value=>setShared('custom.browser.display',value)});this.display=this.preferences.get('');
     this.menuFocus=cx.focus_handle();this.menuTriggerFocus=cx.focus_handle();
     cx.bind_keys?.([{keystroke:'enter',action:'custom-browser.options.choose',context:'CustomBrowserDisplay'}]);
@@ -39,12 +47,13 @@ export default class Browser extends View {
     this.address.on('submit',(_e,cx)=>this.go(this.address.value(),cx));
     if(checking()){this.state='blank';return;}
     this.preferences.upgrade();this.display=this.preferences.get('');
+    cx.spawn(async cx=>{for(;;){const command=await nextCommand();if(!this.current())return;await this.navigateBookmark(command,cx);}});
     syncMotionPreference(this,cx,{explicit:settings()?.reduced_motion??settings()?.reducedMotion,shown:()=>win()?.visible!==false,closed:()=>this.closed,platform:win()?.platform,exec:(command,args,options)=>exec(command,args,{...options,on:null})});
     cx.timer.every(500,cx=>{if(!this.current()&&!this.disabled){this.disabled=true;this.close();}if(this.pressed&&win()?.active===false)this.release(this.pressed,{});
       // This existing timer owns disable/focus safety, never a hidden FPS poll.
       pluginEvent('browser.tick',{owner:this,cx});
       if(this.ws&&this.state==='ready'){this.syncDisplay();if(Date.now()>=(this.titleRenewAt??0))this.publishTitle();this.readTitle();}
-      if(this.preferences.showFps()){const label=this.fps.value().toFixed(1);if(label!==this.fpsLabel){this.fpsLabel=label;cx.notify();}}});
+      this.publishFps();});
     this.start(cx);
   }
   current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser') && shared('custom.browser.generation')===this.pluginGeneration; }
@@ -52,8 +61,10 @@ export default class Browser extends View {
     if(!pluginIsEnabled('browser')||this.starting)return;
     this.pluginGeneration=shared('custom.browser.generation');
     this.closed=false;this.disabled=false;this.starting=true;this.state='starting';this.error=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
-    this.titleStore.remove(this.pane,this.titleToken);
+    this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
     const gen=++this.gen;this.titleToken=`${gen}-${Date.now()}-${Math.random()}`;this.documentTitle='';this.fps.reset();cx.notify();
+    const initialPane=props()?.pane?panes().find(p=>p.pane===props().pane&&p.mod==='custom-browser'):panes().find(p=>p.mod==='custom-browser'&&p.focused);
+    if(initialPane?.tab){this.pane=initialPane.pane;this.bookmarkBridge.publish({pane:this.pane,tab:initialPane.tab,instance:this.titleToken,generation:this.pluginGeneration,ready:false});}
     const deadline={gen};this.startDeadline=deadline;
     deadline.timer=cx.timer.after(20000,()=>{
       if(this.startDeadline!==deadline||!this.current(gen)||!this.starting)return;
@@ -84,7 +95,7 @@ export default class Browser extends View {
         if(!this.current(gen)){await ws.close();return;}
         this.connecting=null;this.ws=ws;
         cx.spawn(async cx=>this.pump(cx,ws,gen));
-        const initial=toUrl(this.url);
+        const initial=toUrl(this.url,pluginSetting(pluginById('browser'),'searchEngine'));
         if(!initial)throw Error('Only HTTP and HTTPS addresses are supported.');
         const acquisition={pane:this.pane,url:initial};
         await runPluginHook('browser.acquire',{owner:this,args:acquisition,props:props()});
@@ -99,7 +110,7 @@ export default class Browser extends View {
         if(this.current(gen)){this.state='error';this.error=[WORKER_UPDATE,'Only HTTP and HTTPS addresses are supported.'].includes(error.message)?error.message:'Local browser unavailable. Check Requirements, then submit an address to retry.';await this.disconnect();}
       } finally {
         if(this.startDeadline===deadline){deadline.timer.cancel();this.startDeadline=null;}
-        if(gen===this.gen){this.starting=false;this.publishTitle();}cx.notify();
+        if(gen===this.gen){this.starting=false;this.publishTitle();this.publishFps();}cx.notify();
       }
     });
   }
@@ -147,7 +158,43 @@ export default class Browser extends View {
     const pane=panes().find(p=>p.pane===this.pane&&p.mod==='custom-browser');if(!pane?.tab)return;
     const hostname=pageHostname(this.url);
     this.titleStore.update(this.pane,pane.tab,this.titleToken,{title:this.documentTitle,hostname,loading:this.starting||this.state!=='ready'||this.pageLoading||this.url==='about:blank'});
+    this.bookmarkBridge.publish({pane:this.pane,tab:pane.tab,instance:this.titleToken,generation:this.pluginGeneration,url:this.url,title:this.documentTitle,ready:this.state==='ready'&&!this.starting});
     this.titleRenewAt=Date.now()+15000;
+  }
+  async navigateBookmark(command,cx=this.cx){
+    if(!this.current()||!this.ws||this.state!=='ready')return false;
+    const target=activePanelContext(),gen=this.gen,instance=this.titleToken,ws=this.ws;
+    let id;
+    if(!this.bookmarkBridge.consume(command,{pane:this.pane,tab:target.tab?.id,generation:this.pluginGeneration,instance,active:target.pane?.pane===this.pane},value=>{id=value;}))return false;
+    try{
+      const collection=await this.bookmarks.read();
+      if(!this.current(gen)||this.ws!==ws||this.titleToken!==instance||activePanelContext().pane?.pane!==this.pane)return false;
+      const bookmark=collection.bookmarks.find(row=>row.id===id);
+      if(!bookmark){this.error='Bookmark no longer exists. Refresh bookmarks.';cx.notify();return false;}
+      this.go(bookmark.url,cx);return true;
+    }catch{if(this.current(gen)){this.error='Bookmark could not be opened. Refresh bookmarks and try again.';cx.notify();}return false;}
+  }
+  loadBookmarks(cx=this.cx,force=false){
+    if(checking()||this.bookmarks.reading||!this.current()||!force&&this.bookmarkStamp===this.bookmarks.stamp())return;
+    this.bookmarkStamp=this.bookmarks.stamp();
+    cx.spawn(async cx=>{await cx.sleep(0);try{await this.bookmarks.read();}catch{}finally{cx.notify();}});
+  }
+  async toggleBookmark(opening,item,cx=this.cx){
+    if(!this.current(opening.gen)||opening.pane!==this.pane||opening.url!==this.url||opening.epoch!==(this.loadEpoch??0)||this.pageLoading||!bookmarkUrl(this.url)||!this.bookmarks.collection)return false;
+    const existing=this.bookmarks.collection.bookmarks.find(row=>row.url===bookmarkUrl(opening.url));
+    if((existing?.id??null)!==(item.bookmarkId??null))return false;
+    try{await this.bookmarks.mutate(existing?{op:'delete',id:existing.id}:{op:'add',url:opening.url,title:this.documentTitle||pageHostname(opening.url),folderId:null});cx.notify();return true;}
+    catch{if(this.current()){this.error='Bookmark change did not finish. Reopen the menu to refresh before trying again.';cx.notify();}return false;}
+  }
+  publishFps(){
+    if(!this.current()||!this.preferences.showFps()){this.fpsStore.remove(this.pane,this.titleToken);this.fpsLabel=null;this.fpsAt=0;return;}
+    // A newer throughput policy can report unavailable presentation feedback.
+    // Keep publication diagnostics private when it supplies visible text/semantics.
+    const presentation=typeof this.fps.displayText==='function'&&typeof this.fps.displayLabel==='function'?{text:this.fps.displayText(),label:this.fps.displayLabel()}:null;
+    const rate=presentation?null:this.state==='ready'?this.fps.value():0,label=JSON.stringify(presentation??rate.toFixed(1)),now=Date.now();
+    if(label===this.fpsLabel&&now<(this.fpsAt??0)+1000)return;
+    const pane=panes().find(p=>p.pane===this.pane&&p.mod==='custom-browser');if(!pane?.tab||!this.titleToken)return;
+    this.fpsStore.update(this.pane,pane.tab,this.titleToken,this.pluginGeneration,rate,presentation);this.fpsLabel=label;this.fpsAt=now;
   }
   lineContext(){return {scope:()=>String(this.gen),shown:()=>!this.closed&&win()?.visible!==false,closed:()=>this.closed};}
   async pump(cx,ws,gen) {
@@ -169,8 +216,9 @@ export default class Browser extends View {
     finally {if(this.ws===ws){await this.disconnect();cx.notify();}}
   }
   async disconnect() {
-    this.titleStore.remove(this.pane,this.titleToken);
     pluginEvent('browser.close',{owner:this});
+    this.bookmarkBridge.drop(this.pane,this.titleToken);
+    this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
     const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;this.pageLoading=false;
     if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
     this.wheelTimer?.cancel();this.wheelTimer=null;this.wheelPending=null;this.wheelFlight=null;
@@ -206,7 +254,7 @@ export default class Browser extends View {
   }
   setUrl(url) {if(this.url!==url)this.fps.reset();this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
   go(text,cx) {
-    const url=toUrl(text);if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
+    const url=toUrl(text,pluginSetting(pluginById('browser'),'searchEngine'));if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
     this.error=null;this.fps.reset();this.handle.focus();
     if(this.state!=='ready'){this.url=url;return this.start(cx);}
     this.action('navigate',{url},cx);
@@ -247,13 +295,18 @@ export default class Browser extends View {
   }
   displayMenu(t) {
     const pane=this.pane,gen=this.gen,step=(by,cx)=>{const at=ZOOMS.indexOf(this.display.zoom),zoom=ZOOMS[at+by];if(zoom){this.changeDisplay({zoom},cx,pane,gen);this.menuFocus.focus();}};
-    const rows=[...QUALITY.map(quality=>({id:quality,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality,hint:quality==='max'&&this.capture?.effectiveScale*this.capture?.refinementScale<2?`${(this.capture.effectiveScale*this.capture.refinementScale).toFixed(2)}x cap`:['high','max'].includes(quality)&&this.capture?.monitor?.exact===false?'DPI unverified':null,available:this.state==='ready'})),{id:'show-fps',label:'Show FPS',selected:this.preferences.showFps()},{id:'external',label:'Open in system browser',available:Boolean(externalUrl(this.url))}];
+    const controls=[{heading:'Zoom',render:()=>zoomRow(t,{id:'browser-zoom',minusIcon:'mods/custom-browser/minus.svg',plusIcon:'mods/custom-workspace-chrome/plus.svg',value:`${Math.round(this.display.zoom*100)}%`,minus:this.state==='ready'&&this.display.zoom>ZOOMS[0],plus:this.state==='ready'&&this.display.zoom<ZOOMS.at(-1),onMinus:cx=>step(-1,cx),onPlus:cx=>step(1,cx)})}];
+    const saved=this.bookmarks.collection?.bookmarks.find(row=>row.url===bookmarkUrl(this.url));
+    const rows=[...QUALITY.map((quality,index)=>({id:quality,rowId:`browser-quality-${quality}`,heading:index===0?'Quality':null,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality,checked:true,
+      detail:['high','max'].includes(quality)?{reserve:'DPI unverified',text:quality==='max'&&this.capture?.effectiveScale*this.capture?.refinementScale<2?`${(this.capture.effectiveScale*this.capture.refinementScale).toFixed(2)}x cap`:this.capture?.monitor?.exact===false?'DPI unverified':''}:null,available:this.state==='ready'})),
+      {id:'show-fps',rowId:'browser-show-fps',heading:'Other',label:'Show FPS',checked:true,selected:this.preferences.showFps()},
+      {id:'bookmark',rowId:'browser-bookmark',label:saved?'Remove bookmark':'Add bookmark',bookmarkId:saved?.id??null,available:Boolean(this.bookmarks.collection&&!this.bookmarks.busy&&!this.bookmarks.uncertain&&bookmarkUrl(this.url)&&!this.pageLoading)},
+      {id:'external',rowId:'browser-open-external',label:'Open in system browser',available:Boolean(externalUrl(this.url))}];
     return optionsPopover(t,{id:'browser-options',triggerId:'browser-more',label:'Browser options',focus:this.menuFocus,triggerFocus:this.menuTriggerFocus,state:this,
-      key:`${pane}:${gen}`,currentKey:()=>`${this.pane}:${this.gen}`,canOpen:()=>this.current(gen),capture:()=>{this.menuFocus.focus();return {url:this.url};},rows,zoom:this.scale(),menuHeight:290,
-      onChoose:(item,cx,opening)=>{if(item.id==='external')this.openExternal(cx,opening.url,pane,gen);else if(item.id==='show-fps'){this.preferences.setShowFps(!item.selected);this.fpsLabel=null;cx.notify();}else this.changeDisplay({quality:item.id},cx,pane,gen);},
-      renderContent:o=>menuSurface(t,v_flex()).id(o.id).w(280).p(4).gap(2).track_focus(o.focus).key_context('CustomBrowserDisplay').on_action('custom-browser.options.choose',(_e,cx)=>o.onKeyDown({key:'enter'},cx)).on_key_down((e,cx)=>this.menuKey(e,cx,o,step,rows)).child(menuHeading(t,'Zoom')).child(zoomRow(t,{id:'browser-zoom',minusIcon:'mods/custom-browser/minus.svg',plusIcon:'mods/custom-workspace-chrome/plus.svg',value:`${Math.round(this.display.zoom*100)}%`,minus:this.state==='ready'&&this.display.zoom>ZOOMS[0],plus:this.state==='ready'&&this.display.zoom<ZOOMS.at(-1),onMinus:cx=>step(-1,cx),onPlus:cx=>step(1,cx)}))
-        .child(menuHeading(t,'Quality')).children(rows.map((item,at)=>menuRow(t,{id:item.id==='external'?'browser-open-external':item.id==='show-fps'?'browser-show-fps':`browser-quality-${item.id}`,label:item.label,hint:item.hint,enabled:item.available!==false,highlighted:o.index===at,onHover:(over,cx)=>{if(over)o.onHover(at,cx);},
-          trailing:item.selected?svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon):null,onClick:(_e,cx)=>o.onChoose(item,cx)})))
+      key:`${pane}:${gen}`,currentKey:()=>`${this.pane}:${this.gen}`,canOpen:()=>this.current(gen),capture:()=>{this.menuFocus.focus();this.loadBookmarks(this.cx,true);return {url:this.url,pane,gen,epoch:this.loadEpoch??0};},rows,controls,zoom:this.scale(),
+      onChoose:(item,cx,opening)=>{if(item.id==='bookmark')this.toggleBookmark(opening,item,cx);else if(item.id==='external')this.openExternal(cx,opening.url,pane,gen);else if(item.id==='show-fps'){this.preferences.setShowFps(!item.selected);this.fpsLabel=null;this.publishFps();cx.notify();}else this.changeDisplay({quality:item.id},cx,pane,gen);},
+      renderContent:o=>optionsMenu(t,{...o,onKeyDown:(e,cx)=>this.menuKey(e,cx,o,step,rows)})
+        .key_context('CustomBrowserDisplay').on_action('custom-browser.options.choose',(_e,cx)=>o.onKeyDown({key:'enter'},cx))
     });
   }
   menuKey(e,cx,o,step,rows) {
@@ -344,6 +397,7 @@ export default class Browser extends View {
   }
   frameIdentity(frame,index) {return `browser-image-${frame.slot??index}`;}
   render(cx=this.cx) {
+    if(this.options)this.loadBookmarks(cx);
     const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
     const message=!enabled?'Enable Browser in Settings → Plugins.':this.reviewError??this.error??this.frameNotice??(this.state==='gone'?'The browser closed. Submit an address to reopen.':null);
@@ -355,10 +409,9 @@ export default class Browser extends View {
         .child(tool('browser-reload','reload','Reload','reload'))
         .child(h_flex().flex_1().min_w(0).h(24).mx(4).px(8).items_center().rounded(4).bg(t.background).border_1().border_color(t.border)
           .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address')))
-        .when(this.preferences.showFps(),el=>el.child(div().id('browser-fps').flex_none().w(64).px(4).flex().justify_end().text_size(11).text_color(t.dim).accessibility_label('Published frames per second').child(`${ready?this.fps.value().toFixed(1):'0.0'} fps`)))
         .child(this.displayMenu(t)))
       .when(Boolean(this.reviewActive),el=>el.child(button(t,'lavish-full-editor','Show full Lavish editor',(_e,cx)=>{this.reviewFullEditor=true;pluginEvent('browser.tick',{owner:this,cx});cx.notify();}).flex_none()))
-      .child(div().id('browser-page').relative().flex_1().min_h(0).overflow_hidden().track_focus(this.handle)
+      .child(div().id('browser-page').relative().flex_1().min_h(0).bg(t.background).overflow_hidden().track_focus(this.handle)
         .on_size_change((size,cx)=>{this.pageSize=size;this.resize();cx.notify();})
         .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))
         .on_window_mouse_up('left',e=>this.release('left',e))
