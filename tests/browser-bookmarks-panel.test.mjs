@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {loadMod} from '../tools/plugin-harness.mjs';import {emptyBookmarks,mutateBookmarks} from '../src/plugins/browser/bookmark-model.js';import {BookmarkBridge,BOOKMARK_PAGES} from '../src/plugins/browser/bookmark-bridge.js';
+import assert from 'node:assert/strict';import {loadMod} from '../tools/plugin-harness.mjs';import {emptyBookmarks,mutateBookmarks} from '../src/plugins/browser/bookmark-model.js';import {BookmarkBridge,BOOKMARK_PAGES} from '../src/plugins/browser/bookmark-bridge.js';import {BookmarkClient} from '../src/plugins/browser/bookmark-client.js';
 function element(){const node={kids:[],attrs:{}};let p;return p=new Proxy(node,{get:(n,k)=>k in n?n[k]:k==='when'?(yes,fn)=>yes?fn(p):p:k==='child'?c=>{n.kids.push(c);return p;}:k==='children'?c=>{n.kids.push(...c);return p;}:(...args)=>{n.attrs[k]=args;return p;}});}
 const nodes=n=>n&&typeof n==='object'?[n,...(n.kids??[]).flatMap(nodes)]:[];
 const find=(tree,id)=>nodes(tree).find(n=>n.attrs?.id?.[0]===id);
@@ -27,5 +27,36 @@ v=view();const top=collection.bookmarks[0];const clickable=v.row({},top);clickab
 v=view({bookmarkMenu:{scope:v.scope(),kind:'bookmark',id:top.id}});catalog=[];count=closes.length;await v.choose({id:'split'},cx);assert.equal(closes.length,count,'Unsupported action keeps visible refusal instead of silently dismissing');assert.match(v.error,/Herdr version/);catalog=[{name:'pane.split',args:[{name:'direction'},{name:'pane'}]}];assert.equal(v.navigate('split',top,cx),false,'A terminal-only splitter must not receive mod creation');catalog=fullCatalog;
 count=closes.length;v.close();assert.equal(closes.length,count,'Native View.close never calls closeOverlay with a missing ID');assert.equal(v.live(),false);
 const cold=view({bookmarkMenu:{scope,kind:'bookmark',id:top.id}});cold.client.collection=null;cold.client.read=async()=>collection;assert.ok(find(cold.render(cx),'bookmarks-context'),'First loading frame keeps the native focus root mounted');await cold.choose({id:'tab'},cx);assert.equal(runs.at(-1)[0],'tab.new','An explicit early choice waits for the private read and rechecks scope');
+// Exercise the real load() and client with controlled task turns, rather than
+// the presentation-only view() helper's load stub. No private worker is launched.
+function loadingView(){
+  nativeProps={overlay:++overlay};const queued=[],task={...cx,spawn:fn=>queued.push(fn)};
+  const root=new module.Bookmarks();root.init({},task);
+  let reads=0,request=async()=>({ok:true,collection});
+  root.client=new BookmarkClient({storage,current:()=>root.live(),request:payload=>{reads++;return request(payload);}});
+  return {root,task,queued,flush:()=>queued.shift()(task),reads:()=>reads,request:fn=>request=fn};
+}
+for(const exit of ['terminal','other-browser','generation']){
+  const h=loadingView();h.root.render(h.task);assert.equal(h.queued.length,1);assert.equal(h.root.loading,true);
+  if(exit==='terminal')panelMounted=false;if(exit==='other-browser')pane='other';if(exit==='generation')generation++;
+  await h.flush();assert.equal(h.reads(),0,exit+' cancels the captured read before admission');assert.equal(h.root.loading,false);
+  panelMounted=true;pane='p';if(exit==='generation')generation--;
+  h.root.render(h.task);assert.equal(h.queued.length,1,exit+' return automatically retries the canceled cold load');
+  await h.flush();assert.equal(h.reads(),1);assert.ok(h.root.client.collection);assert.equal(h.root.error,null);
+  h.root.render(h.task);assert.equal(h.queued.length,0,'A completed current load stays cached');h.root.close();
+}
+{
+  const h=loadingView();let finish;h.request(()=>new Promise(resolve=>finish=resolve));h.root.render(h.task);
+  const flight=h.flush();for(let turn=0;typeof finish!=='function'&&turn<30;turn++)await Promise.resolve();assert.equal(typeof finish,'function');panelMounted=false;
+  finish({ok:true,collection});await flight;assert.equal(h.root.client.collection,undefined);assert.equal(h.root.loading,false);
+  panelMounted=true;h.request(async()=>({ok:true,collection}));h.root.render(h.task);
+  assert.equal(h.queued.length,1,'Retirement during the private read also permits retry on return');await h.flush();
+  assert.equal(h.reads(),2);assert.ok(h.root.client.collection);assert.equal(h.root.error,null);h.root.close();
+}
+{
+  const h=loadingView();h.request(async()=>{throw Error('Controlled read refusal');});h.root.render(h.task);await h.flush();
+  assert.match(h.root.error,/Controlled read refusal/);h.root.render(h.task);assert.equal(h.queued.length,0,'A visible current error waits for explicit Refresh, not a render retry loop');
+  h.request(async()=>({ok:true,collection}));h.root.load(h.task,true);await h.flush();assert.equal(h.root.error,null);assert.ok(h.root.client.collection);h.root.close();
+}
 enabled=false;assert.equal(v.live(),false);assert.equal(find(v.render(cx),'bookmarks-panel'),undefined);
 console.log('PASS real shared Bookmarks panel, search/folds/counts, context menus, forms/cancellation/stale guards, non-destructive moves/deletes and native new/split command targets');

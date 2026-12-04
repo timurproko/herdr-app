@@ -13,7 +13,12 @@ navigation carries a one-shot bookmark ID through native mod commands before the
 Browser privately resolves its URL. Popup-local layouts and reordered serialized
 scope keys cannot falsely reject a still-current menu; root visibility remains guarded.
 Scoped native Enter actions and a stable first-frame menu focus root preserve actual
-keyboard selection. Pending private reads retire on deadline, space or newer navigation intent.
+keyboard selection. The panel test also exercises the real load/client lifecycle:
+a cold read canceled before admission or during completion retries on return, while
+a visible read failure waits for explicit Refresh rather than spinning. Pending
+navigation reads retire on deadline, space, toolbar intent or observed page identity.
+The bridge suite pumps actual loading/URL events during the read, covering links,
+same-URL reloads, same-document URL round trips and unchanged/stale-event controls.
 
 Opt-in `tests/features/browser-bookmarks-native.mjs --run --output <outside>
 --zoom 1|1.3` uses a checksum-verified App 0.1.18 executable from `HERDR_APP_BIN`.

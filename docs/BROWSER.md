@@ -27,7 +27,9 @@ not release a terminal sidebar pin. Bookmarks starts open and remembers its own
 Close/toggle choice for this app session. Its visibility is independent of Files
 and Git being enabled. No space or Browser disabled means no bookmark actions.
 In mixed/split tabs the active Browser pane is the target; focusing the sidebar
-retains that exact pane instead of arbitrarily picking a neighbor.
+retains that exact pane instead of arbitrarily picking a neighbor. A cold collection
+read canceled by leaving its context retries automatically on return; an actual
+current read failure stays visible until Refresh instead of repeatedly retrying.
 
 ### Finding and organizing bookmarks
 
@@ -54,7 +56,9 @@ refuse actions instead of retargeting another pane. The shared menus retain keyb
 Current-pane navigation uses a transient native mod command containing only a
 bookmark ID and exact live space/tab/pane/instance identity; the Browser resolves
 its URL privately from the collection. Commands expire, consume once and never
-replay. A delayed private read cannot override a newer explicit navigation intent.
+replay. A delayed private read cannot override a newer toolbar action, page-link
+navigation, reload or same-document URL change, even if the URL changes back
+before the read finishes.
 Passive shared readiness and invalidation records contain only bounded native
 identity, expiry/revision and visibility facts, not URLs, page titles or transport
 capabilities. App 0.1.18 isolates mod sessionStorage; it is not used as a cross-mod

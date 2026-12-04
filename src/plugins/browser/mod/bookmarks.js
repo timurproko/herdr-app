@@ -8,7 +8,7 @@ import {activePanelContext,contextualPanel,panelSnapshot,panelTab,changePanel,pr
 import {bookmarkStore} from './plugins/browser/bookmark-store.js';
 import {BookmarkBridge,BOOKMARK_PAGES} from './plugins/browser/bookmark-bridge.js';
 import {bookmarkSections,bookmarkTitle,bookmarkUrl} from './plugins/browser/bookmark-model.js';
-import {U,panelTitle,headerTools,sidebarSectionHeader,sidebarNumericSlot,emptyState,button,refreshButton,dialogSurface,dialogHeader,dialogBody,menuFootprint} from './ui.js';
+import {U,panelTitle,headerTools,sidebarSectionHeader,sidebarNumericSlot,emptyState,button,refreshButton,dialogSurface,dialogHeader,dialogBody,menuFootprint,menuRow} from './ui.js';
 import {headerTool,optionsPopover,optionsMenu,contextMenu,panelMessage} from './panel-kit.js';
 const MOD='custom-browser-bookmarks',GLOBE='mods/custom-browser/browser.svg';
 const scopeKey=value=>JSON.stringify([value?.generation??null,value?.tab?['id','space','pin','pane','context','session'].map(key=>value.tab[key]??null):null]);
@@ -49,10 +49,15 @@ export default class Bookmarks extends View {
   }
   load(cx,force=false){
     if(!this.live()||this.loading)return;
-    const key=JSON.stringify([this.scope(),this.client.stamp()]);
+    const scope=this.scope(),key=JSON.stringify([scope,this.client.stamp()]);
     if(!force&&this.loaded===key)return;
-    this.loaded=key;this.loading=true;
-    cx.spawn(async cx=>{await cx.sleep(0);try{if(this.live())await this.client.read();}catch(e){this.error=e.message;}finally{this.loading=false;cx.notify();}});
+    this.loaded=null;this.loading=true;
+    cx.spawn(async cx=>{
+      try{await cx.sleep(0);if(!this.live(scope))return;await this.client.read();if(this.live(scope)){this.loaded=key;this.error=null;}}
+      // Cache a visible current failure until Refresh, never a canceled scope.
+      catch(e){if(this.live(scope)){this.loaded=key;this.error=e.message;}}
+      finally{this.loading=false;cx.notify();}
+    });
   }
   async edit(change,cx=this.cx){
     if(!this.live()||this.client.busy)return false;
@@ -124,11 +129,10 @@ export default class Bookmarks extends View {
         .child(button(t,'bookmark-cancel','Cancel',()=>this.dismiss()).w(80))
         .child(button(t,'bookmark-save',this.form.op==='new-folder'||this.form.op==='move-new'?'Create':'Save',(_e,cx)=>this.scheduleSubmit(cx),{primary:true,enabled:!this.loading&&!this.client.busy&&Boolean(this.client.collection)}).w(80)));
   }
-  row(t,row){const scope=this.scope();return h_flex().id(`bookmark-${row.id}`).min_h(U.row).px(8).gap(U.gap).rounded(U.radius).items_center().cursor_pointer().role('button').accessibility_label(row.title).tab_index(0).hover(s=>s.bg(t.hover))
-    .tooltip(`${row.title}\n${row.url}`).on_click((_e,cx)=>this.navigate('current',row,cx,scope))
+  row(t,row){const scope=this.scope();return menuRow(t,{id:`bookmark-${row.id}`,icon:svg(GLOBE).size(U.icon).text_color(t.dim),label:row.title,onClick:(_e,cx)=>this.navigate('current',row,cx,scope)})
+    .tab_index(0).tooltip(`${row.title}\n${row.url}`)
     .on_key_down((e,cx)=>{if(e.key==='enter'||e.key===' '){cx.stop_propagation();this.navigate('current',row,cx,scope);}})
-    .on_mouse_down('right',(_e,cx)=>this.showMenu('bookmark',row.id,cx,scope))
-    .child(svg(GLOBE).size(U.icon).flex_none().text_color(t.dim)).child(div().min_w(0).flex_1().truncate().child(row.title));}
+    .on_mouse_down('right',(_e,cx)=>this.showMenu('bookmark',row.id,cx,scope));}
   section(t,section){
     if(section.id===null)return section.rows.map(row=>this.row(t,row));
     const scope=this.scope(),toggle=cx=>{if(!this.live(scope))return;if(this.folds.has(section.id))this.folds.delete(section.id);else this.folds.add(section.id);cx.notify();};

@@ -19,6 +19,36 @@ assert.equal(await b.navigateBookmark(command,cx),true);assert.equal(calls.at(-1
 sender.request(target);let release;b.bookmarks.read=()=>new Promise(r=>release=r);const flight=b.navigateBookmark(commands.at(-1),cx);b.titleToken='replacement';release({bookmarks:[{id:'bookmark-id',url:'https://wrong.example/'}]});assert.equal(await flight,false);assert.notEqual(calls.at(-1),'https://wrong.example/');
 b.titleToken='one';
 for(const kind of ['deadline','space','intent']){now=1000;spaces[0].id='s';sender.request(target);let done;b.bookmarks.read=()=>new Promise(r=>done=r);const before=calls.length,job=b.navigateBookmark(commands.at(-1),cx);if(kind==='deadline')now=5000;if(kind==='space')spaces[0].id='other-space';if(kind==='intent')b.navigationIntent=(b.navigationIntent??0)+1;done({bookmarks:[{id:'bookmark-id',url:'https://stale.example/'}]});assert.equal(await job,false,kind+' retires pending private read');assert.equal(calls.length,before);}
+// Native page links/history produce loading/URL events, not toolbar actions.
+// Pump those events through the production Browser while its private read waits.
+for(const [name,events,accepted] of [
+  ['page link',[{event:'loading',epoch:2,loading:true},{event:'url',url:'https://newer-link.example/'}],false],
+  ['same-URL reload',[{event:'loading',epoch:2,loading:true},{event:'loading',epoch:2,loading:false}],false],
+  ['same-document URL',[{event:'url',url:'https://original.example/#new'}],false],
+  ['URL round trip',[{event:'url',url:'https://newer-link.example/'},{event:'url',url:'https://original.example/'}],false],
+  ['unchanged URL/title',[{event:'url',url:'https://original.example/'},{event:'title'}],true],
+  ['same-epoch completion',[{event:'loading',epoch:1,loading:false}],true],
+  ['obsolete loading event',[{event:'loading',epoch:0,loading:true}],true],
+]){
+  now=1000;spaces[0].id='s';
+  const {browser:live,cx:task}=await browserView({panes:()=>nativePanes,spaces:()=>spaces});
+  live.bookmarkBridge=new BookmarkBridge(options);live.pane='p';live.titleToken='one';live.url='https://original.example/';live.loadEpoch=1;
+  live.publishTitle=()=>{};live.readTitle=()=>{};live.history=()=>{};
+  let receive,finish,pending;const navigations=[],socket={read:()=>new Promise(resolve=>receive=resolve)};
+  const waitForRead=async()=>{for(let turn=0;typeof receive!=='function'&&turn<30;turn++)await Promise.resolve();assert.equal(typeof receive,'function','Production event pump awaits its next message');};
+  live.ws=socket;live.go=url=>navigations.push(url);live.bookmarks={read:()=>new Promise(resolve=>finish=resolve)};
+  const pumping=live.pump(task,socket,live.gen);
+  try{
+    live.bookmarkBridge.publish(page);sender.request(target);const command=commands.at(-1),intent=live.navigationIntent??0;
+    pending=live.navigateBookmark(command,task);await waitForRead();
+    for(const event of events){const deliver=receive;receive=null;deliver(JSON.stringify(event));await waitForRead();}
+    assert.equal(live.navigationIntent??0,intent,'Page events do not increment toolbar intent');
+    finish({bookmarks:[{id:'bookmark-id',url:'https://selected-bookmark.example/'}]});
+    assert.equal(await pending,accepted,name+' validates observed page identity after the private read');
+    assert.deepEqual(navigations,accepted?['https://selected-bookmark.example/']:[],name);
+    assert.equal(await live.navigateBookmark(command,task),false,'A retired or completed request never replays');
+  }finally{live.ws=null;live.closed=true;finish?.({bookmarks:[]});receive?.(JSON.stringify({event:'notice',text:'fixture complete'}));await pumping;await pending;}
+}
 now=1000;spaces[0].id='s';sender.request(target);spaces[0].tabs[0].active=false;assert.equal(await b.navigateBookmark(commands.at(-1),cx),false);
 b.ws=null;b.closed=true;
 console.log('PASS isolated-mod passive identity sharing, private ID-only native transport, expiry/dedup/instance/tab guards, private collection resolution and real Browser navigation');

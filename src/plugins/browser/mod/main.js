@@ -165,12 +165,14 @@ export default class Browser extends View {
   async navigateBookmark(command,cx=this.cx){
     if(!this.current()||!this.ws||this.state!=='ready')return false;
     const target=activePanelContext(),gen=this.gen,instance=this.titleToken,ws=this.ws,space=target.space?.id,tab=target.tab?.id;
-    let id,expires;const intent=this.navigationIntent??0;
+    // Native links/reloads bypass toolbar intent; URL revisions also catch A-B-A.
+    let id,expires;const intent=this.navigationIntent??0,epoch=this.loadEpoch??0,url=this.url,urlRevision=this.urlRevision??0;
     if(!this.bookmarkBridge.consume(command,{pane:this.pane,tab,space,generation:this.pluginGeneration,instance,active:target.pane?.pane===this.pane},(value,deadline)=>{id=value;expires=deadline;}))return false;
     try{
       const collection=await this.bookmarks.read();
       const live=activePanelContext();
-      if(!this.current(gen)||this.ws!==ws||this.titleToken!==instance||live.pane?.pane!==this.pane||live.space?.id!==space||live.tab?.id!==tab||this.bookmarkBridge.now()>=expires||(this.navigationIntent??0)!==intent)return false;
+      if(!this.current(gen)||this.ws!==ws||this.titleToken!==instance||live.pane?.pane!==this.pane||live.space?.id!==space||live.tab?.id!==tab||this.bookmarkBridge.now()>=expires)return false;
+      if((this.navigationIntent??0)!==intent||(this.loadEpoch??0)!==epoch||this.url!==url||(this.urlRevision??0)!==urlRevision)return false;
       const bookmark=collection.bookmarks.find(row=>row.id===id);
       if(!bookmark){this.bookmarkError='Bookmark no longer exists. Refresh bookmarks.';cx.notify();return false;}
       this.go(bookmark.url,cx);return true;
@@ -253,7 +255,7 @@ export default class Browser extends View {
       if(this.frameAck&&this.frameAck!==ack)this.flushFrameAck();
     });
   }
-  setUrl(url) {if(this.url!==url)this.fps.reset();this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
+  setUrl(url) {if(this.url!==url){this.fps.reset();this.urlRevision=(this.urlRevision??0)+1;}this.url=url||'about:blank';this.address.set_value(this.url==='about:blank'?'':this.url);}
   go(text,cx) {
     const url=toUrl(text,pluginSetting(pluginById('browser'),'searchEngine'));if(!url){this.error='Only HTTP and HTTPS addresses are supported.';cx.notify();return;}
     this.error=null;this.bookmarkError=null;this.fps.reset();this.handle.focus();

@@ -2,6 +2,7 @@
 // HERDR_APP_BIN=<verified exe> node tests/features/browser-bookmarks-native.mjs --run --output <task-folder> --zoom 1|1.3
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import {createHash} from 'node:crypto';import {spawn,execFileSync} from 'node:child_process';
 import {build,project} from '../../tools/build.mjs';import {deploy} from '../../tools/deploy.mjs';
+import {temporaryMod} from '../../tools/temporary-mod.mjs';
 assert.ok(process.platform==='win32'&&process.argv.includes('--run'));
 const arg=(k,d)=>process.argv.includes(k)?process.argv[process.argv.indexOf(k)+1]:d;
 const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),appBin=path.resolve(process.env.HERDR_APP_BIN),core=path.join(process.env.LOCALAPPDATA,'Programs/herdr-core/herdr-core.exe');
@@ -20,6 +21,8 @@ put('shared.json',{layout:'Custom','frame.welcomed':'skipped','custom.plugins':e
 put('layouts/Custom.json',{id:'root',type:'column',theme:'Custom',titlebar:'system',children:[{id:'tabs',type:'block',size:{px:36},content:{mod:'custom-tabs'}},{id:'control',type:'block',size:{px:24},content:{mod:'custom-bookmark-proof'}},{id:'body',type:'row',children:[{id:'main',type:'block',content:{tab:'active',pane:{lone:true,background:'background'}}},{id:'panel',type:'column',size:{px:368},children:[{id:'panel-body',type:'stack',active:'files',children:[{id:'files',type:'block',content:{mod:'custom-files'}},{id:'changes',type:'block',content:{mod:'custom-changes'}},{id:'bookmarks',type:'block',content:{mod:'custom-browser-bookmarks'}}]}]}]}]});
 // Retain the mounted chrome's declared pluginMod identity: Browser lifecycle
 // intentionally admits renewal only from custom-workspace-chrome.
+const dispose=temporaryMod(home,'custom-bookmark-proof');
+try{
 fs.cpSync(path.join(home,'mods/custom-workspace-chrome'),path.join(home,'mods/custom-bookmark-proof'),{recursive:true});
 put('mods/custom-bookmark-proof/mod.json',{place:'none'});
 put('mods/custom-bookmark-proof/main.js',`import {View,div} from 'gpui-kit';import {pluginEvent,setPluginEnabled,pluginById} from './plugins.js';import {spaces,panes,layout,setShared,nextCommand} from './host.js';export default class Proof extends View{init(p,cx){pluginEvent('sidebar.sync',{owner:this,cx});cx.timer.every(200,cx=>{pluginEvent('sidebar.sync',{owner:this,cx});setShared('proof.native',{spaces:spaces(),panes:panes(),layout:layout(),pin:sessionStorage.getItem('custom.panel.session')});});cx.spawn(async()=>{for(;;){const c=await nextCommand();if(c==='proof-disable'||c==='custom-bookmark-proof.proof-disable')setPluginEnabled(pluginById('browser'),false);}});}render(){return div().px(8).child('Disposable Bookmarks proof · ${zoom*100}% app zoom · local fixture only');}}`);
@@ -76,7 +79,7 @@ try{
  await hoverRows();const clickedPane=snapshot()['proof.bookmarks'].pane,priorPages=Object.fromEntries(Object.entries(snapshot()).filter(([k])=>k.startsWith('proof.browser.')&&!k.includes('trigger.')).map(([k,v])=>[k,v.url]));assert.ok(native().panes.some(p=>p.pane===clickedPane&&p.mod==='custom-browser'));await click('proof.row.other');await wait(()=>snapshot()['proof.browser.'+clickedPane]?.url===url+'/other','exact current pane navigation');for(const [key,value]of Object.entries(priorPages))if(key!=='proof.browser.'+clickedPane)assert.equal(snapshot()[key].url,value,'Unrelated Browser page stays unchanged');receipt.currentPane=true;shot('bookmark-current-pane');
  await click('proof.folder.work','right');await sleep(500);shot('folder-context-menu');await point(30,80,'key',38);await point(30,80,'key',13);await wait(()=>JSON.parse(fs.readFileSync(storeFile)).folders.every(f=>f.id!=='work'),'delete folder');
  const after=JSON.parse(fs.readFileSync(storeFile));assert.equal(after.bookmarks.length,3);assert.ok(after.bookmarks.every(b=>b.folderId===null));receipt.folderDeletePreserved=true;shot('folder-delete-preserves-bookmarks');
- // Header's shared New folder opens a real input/dialog. Escape proves cancellation.
+ // Header's shared New folder opens a real input/dialog; native Enter commits it.
  await point(-48*zoom,panelBounds.y+14*zoom);await click('proof.trigger.bookmarks-options');await sleep(300);await point(30,80,'key',13);await wait(()=>snapshot()['proof.bookmarksForm']?.op==='new-folder','new folder dialog');shot('new-folder-dialog');await point(30,80,'text',0,'Created folder');await point(30,80,'key',13);await wait(()=>JSON.parse(fs.readFileSync(storeFile)).folders.some(f=>f.title==='Created folder'),'new folder commit');receipt.newFolder=true;
  app(['do','tab.select',JSON.stringify({id:seed.id})]);await wait(()=>find(native()?.layout,'panel-body')?.active==='files','restore Files');await wait(()=>snapshot()['proof.files']?.pinned,'restore Files pin');assert.deepEqual(snapshot()['proof.files'].source,receipt.pinBefore);receipt.terminalPinRestored=true;shot('terminal-sidebar-restored');
  const browserTabs=[...new Set(native().panes.filter(p=>p.mod==='custom-browser').map(p=>p.tab))];for(const id of browserTabs)app(['do','tab.close',JSON.stringify({id})]);await wait(()=>!fs.existsSync(path.join(home,'data/browser/service.json')),'last Browser stopped',15000);
@@ -95,3 +98,4 @@ finally{
  await new Promise(r=>server.close(r));receipt.httpStopped=true;fs.closeSync(log);receipt.nativeErrors=fs.readFileSync(path.join(root,'app.log'),'utf8').match(/.*(?:error in View.close|render failed|previous render did not complete|child\(value\) expects).*/g)??[];fs.writeFileSync(path.join(root,'receipt.json'),JSON.stringify(receipt,null,2));
 }
 console.log(JSON.stringify(receipt,null,2));if(!receipt.passed||!receipt.appStopped||!receipt.serviceStopped||!receipt.browserStopped||!receipt.httpStopped||receipt.nativeErrors.length)process.exitCode=1;
+}finally{dispose();}
