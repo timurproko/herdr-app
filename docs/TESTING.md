@@ -171,6 +171,11 @@ checks include the measured leading bookmark row/divider and production gaps.
 the real menu, reproduces the former Max-instead-of-FPS selection, checks both FPS
 toggles and Low, and compiles the actual in-memory geometry injections. It launches
 no native window; foreground input/compositor proof remains opt-in.
+`tests/browser-menu-single-use.test.mjs` additionally models the SDK's element
+ownership rule, rejecting reparenting, post-parent mutation and root reuse. It
+cycles real Browser and Bookmarks options through repeated open, rerender,
+keyboard and dismissal frames with fresh elements. This is stronger ownership
+coverage than the permissive geometry mocks, not a foreground-native claim.
 
 `node --experimental-vm-modules tests/browser-chrome.test.mjs` renders the production
 blank/error toolbar and + menu, checking the absent toolbar FPS slot and the
