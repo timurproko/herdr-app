@@ -1123,7 +1123,7 @@ The new positive preference SHALL preserve existing last-tab behavior: stored cl
 - **AND** older customization readers see the same last-tab close behavior, unrelated preference values remain intact, and runtime identities remain excluded
 
 ### Requirement: Collapsed Agents group status precedence
-Collapsed Space/Pinned Agents groups SHALL show at most one indicator, chosen from members and normalized live descendants with Needs you above Working above Done. Idle SHALL contribute nothing, and Priority headers SHALL remain indicator-free. Needs you SHALL retain its compact exclamation tile; Working SHALL retain its shared blue bulb and pulse. Expanded headers and compact-rail rows SHALL remain unchanged.
+Collapsed Space/Pinned Agents groups SHALL show at most one indicator from members and normalized live descendants, with Needs you above Working above Done above Idle. Idle SHALL use the same grey dot as agent rows; unknown-only or empty groups SHALL show nothing. Priority headers SHALL remain indicator-free. Needs you SHALL retain its compact exclamation tile; Working SHALL retain its shared blue bulb and pulse. Expanded headers and compact-rail rows SHALL remain unchanged.
 
 #### Scenario: Working and Done together
 - **WHEN** a collapsed group contains Working and Done agents without Needs you
@@ -1133,12 +1133,17 @@ Collapsed Space/Pinned Agents groups SHALL show at most one indicator, chosen fr
 #### Scenario: All Done or mixed Done and Idle
 - **WHEN** a collapsed Space/Pinned group has at least one Done agent and no Working or Needs you agent
 - **THEN** it shows one green Done bulb, including all-Done and Done+Idle groups
-- **AND** Idle-only groups show none and unrecognized states do not invent indicators
+- **AND** Idle adds no second indicator and unrecognized states do not invent indicators
+
+#### Scenario: Idle-only and unknown membership
+- **WHEN** a collapsed Space/Pinned group contains at least one Idle agent but no Needs you, Working or Done agent
+- **THEN** it shows exactly one grey Idle dot using the same size, colour, alignment and styling as the row Idle dot in the existing single status slot
+- **AND** unknown members do not suppress that Idle fallback, while empty or unknown-only groups show no indicator
 
 #### Scenario: Needs you takes precedence
 - **WHEN** a collapsed group contains Needs you with any combination of Working, Done or Idle
 - **THEN** it shows only the existing Needs you exclamation tile, with unchanged size, colour and styling
-- **AND** neither Working nor Done adds a second indicator
+- **AND** neither Working nor Done nor Idle adds a second indicator
 
 #### Scenario: Pinned and Priority membership
 - **WHEN** a Pinned or Priority group is collapsed
