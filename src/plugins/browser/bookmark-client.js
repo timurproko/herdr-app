@@ -5,7 +5,7 @@ export const BOOKMARK_REVISION='custom.browser.bookmarks.revision';
 export class BookmarkClient {
   constructor({request,storage,wake=()=>{},current=()=>true}){Object.assign(this,{request,storage,wake,current});this.epoch=0;}
   stamp(){try{return this.storage?.getItem(BOOKMARK_REVISION)??'';}catch{return '';}}
-  invalidate(revision){try{this.storage?.setItem(BOOKMARK_REVISION,`${revision}:${Date.now()}:${Math.random()}`);}catch{}this.seen=this.stamp();this.wake();}
+  invalidate(revision){try{this.storage?.setItem(BOOKMARK_REVISION,`${revision}:${Date.now()}:${Math.random()}`);}catch{}this.seen=this.stamp();try{this.wake();}catch{}}
   retired(){this.epoch++;}
   async read(){
     if(this.reading)return this.reading;
