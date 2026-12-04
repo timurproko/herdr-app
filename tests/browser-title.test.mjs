@@ -8,6 +8,15 @@ assert.equal(browserTabTitle({...tab,named:true,name:'Browser'},panes,record,now
 assert.equal(browserTabTitle(tab,[...panes,{tab:tab.id,pane:'other',mod:'terminal'}],record,now),null,'Mixed panes cannot claim a tab');
 store.update('pc2/p',tab.id,'replacement',{title:'',hostname:'example.com',loading:false});assert.equal(browserTabTitle(tab,panes,record,now),'example.com');store.remove('pc2/p','session');assert.ok(record.entries['pc2/p'],'Old instance cannot erase the new title');
 store.update('pc2/p',tab.id,'replacement',{title:'Old title',loading:true});assert.equal(browserTabTitle(tab,panes,record,now),'Old title');now+=45001;assert.equal(browserTabTitle(tab,panes,record,now),'Browser','Stale facts cannot survive session expiry');
+{
+ const publish=(token,hostname,loading)=>store.update('pc2/p',tab.id,token,{title:'',hostname,loading});
+ publish('fallback','old.example',false);publish('fallback','pending.example',true);
+ assert.equal(browserTabTitle(tab,panes,record,now),'old.example','Pending URL cannot replace the committed hostname label');
+ publish('fallback','committed.example',false);assert.equal(browserTabTitle(tab,panes,record,now),'committed.example');
+ publish('different-instance','new.example',true);assert.equal(browserTabTitle(tab,panes,record,now),'new.example','Another instance cannot inherit a fallback');
+ now+=45001;publish('different-instance','after-expiry.example',true);assert.equal(browserTabTitle(tab,panes,record,now),'after-expiry.example','Expired facts cannot authorize retention');
+ publish('different-instance','',true);assert.equal(browserTabTitle(tab,panes,record,now),'Browser','Empty tabs clear the retained hostname');
+}
 assert.equal(Array.from(cleanTitle('🙂'.repeat(500))).length,256);assert.equal(cleanTitle('<b>literal</b>'),'<b>literal</b>','Only plain text is returned, never a markup element');
 assert.equal(pageHostname('https://example.com:444/a?q=x'),'example.com');assert.equal(pageHostname('https://[::1]:444/'),'[::1]');assert.equal(pageHostname('https://user:pass@example.com/'),'');
 record={version:99,entries:{}};store.update('pc2/p',tab.id,'new',{});assert.equal(record.version,99);

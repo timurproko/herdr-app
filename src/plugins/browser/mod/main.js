@@ -20,9 +20,9 @@ import { FrameHandoff } from './frame-handoff.js';
 import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
 import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
 import {BrowserFps,BROWSER_FPS} from './browser-fps-model.js';
+import {failure,fromError,cliFailure,exception} from './browser-failure.js';
 const BAR = 34;
 const BROWSER_PROTOCOL = 3;
-const WORKER_UPDATE = 'Browser companion update required. Close all Browser tabs in this app, wait up to 45 seconds, then reopen. Your private profile is retained.';
 // Keep the original retained entities only for non-negotiated/unsupported peers.
 class FrameLayer extends View {
   init(p){this.path=p?.path;}
@@ -53,66 +53,81 @@ export default class Browser extends View {
       // This existing timer owns disable/focus safety, never a hidden FPS poll.
       pluginEvent('browser.tick',{owner:this,cx});
       if(this.ws&&this.state==='ready'){this.syncDisplay();if(Date.now()>=(this.titleRenewAt??0))this.publishTitle();this.readTitle();}
-      this.publishFps();});
+      this.publishBookmarkIdentity();this.publishFps();});
     this.start(cx);
   }
   current(gen=this.gen) { return !this.closed && gen===this.gen && pluginIsEnabled('browser') && shared('custom.browser.generation')===this.pluginGeneration; }
-  start(cx) {
+  start(cx,recoveryAttempt=0,until=Date.now()+50000) {
     if(!pluginIsEnabled('browser')||this.starting)return;
     this.pluginGeneration=shared('custom.browser.generation');
-    this.closed=false;this.disabled=false;this.preloadDisabled=false;this.starting=true;this.state='starting';this.error=null;this.bookmarkError=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
+    this.closed=false;this.disabled=false;this.preloadDisabled=false;this.starting=true;this.state='starting';this.error=null;this.startFailure=null;this.bookmarkError=null;this.pageLoading=false;this.loadEpoch=0;this.displayKey=null;this.monitorInfo=null;
     this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
     const gen=++this.gen;this.titleToken=`${gen}-${Date.now()}-${Math.random()}`;this.documentTitle='';this.fps.reset(Date.now(),this.frame?.path);cx.notify();
     const initialPane=props()?.pane?panes().find(p=>p.pane===props().pane&&p.mod==='custom-browser'):panes().find(p=>p.mod==='custom-browser'&&p.focused);
     if(initialPane?.tab){this.pane=initialPane.pane;this.bookmarkBridge.publish({pane:this.pane,tab:initialPane.tab,instance:this.titleToken,generation:this.pluginGeneration,ready:false});}
     const deadline={gen};this.startDeadline=deadline;
-    deadline.timer=cx.timer.after(20000,()=>{
+    deadline.timer=cx.timer.after(Math.max(1,until-Date.now()),()=>{
       if(this.startDeadline!==deadline||!this.current(gen)||!this.starting)return;
       this.startDeadline=null;this.gen++;this.starting=false;this.state='error';
-      this.error='Local browser startup timed out. Check Requirements, then submit an address to retry.';
-      this.disconnect();cx.notify();
+      this.startFailure=failure('START_TIMEOUT','ready');this.error=this.startFailure.message;
+      this.disconnect().finally(()=>this.publishBookmarkIdentity());cx.notify();
     });
     cx.spawn(async cx=>{
       await cx.sleep(0);
+      let step='control',restart=false;
       try {
         const list=panes(),pane=props()?.pane ? list.find(p=>p.pane===props().pane&&p.mod==='custom-browser') : list.find(p=>p.mod==='custom-browser'&&p.focused);
-        if(!pane)throw Error('Open this Browser tab in a space before connecting.');
+        if(!pane)throw exception('PANE_MISSING','acquire');
         this.pane=pane.pane;this.display=this.preferences.get(this.pane);
         pluginEvent('browser.pane',{owner:this,props:props(),cx});
-        const r=await exec('node',[`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`,'start',appHome()],{on:null,timeout:20000});
+        step='requirements';const r=await exec('node',[`${appHome()}/.customizations/runtime/lib/browser/browser.cjs`,'start',appHome()],{on:null,timeout:45000});
         if(!this.current(gen))return;
-        if(r.code!==0)throw Error('Local browser unavailable. Check Browser Requirements in Settings.');
-        const info=JSON.parse(r.stdout);
-        if(info.upgradeRequired||info.protocol!==BROWSER_PROTOCOL)throw Error(WORKER_UPDATE);
+        if(r.code!==0)throw Object.assign(Error('Browser startup failed'),{browserFailure:cliFailure(r)});
+        step='control';const info=JSON.parse(r.stdout);
+        if(info.upgradeRequired||info.protocol!==BROWSER_PROTOCOL)throw exception('UPDATE_REQUIRED','ready');
         if(!Number.isInteger(info.port)||info.port<1||info.port>65535||!/^[a-f0-9]{64}$/.test(info.capability))throw Error('Invalid local browser response.');
-        const ws=await WebSocket.connect(`ws://127.0.0.1:${info.port}/`);
+        step='connect';const ws=await WebSocket.connect(`ws://127.0.0.1:${info.port}/`);
         if(!this.current(gen)){await ws.close();return;}
         this.connecting=ws;
-        await ws.write(JSON.stringify({auth:info.capability}));
+        step='authenticate';await ws.write(JSON.stringify({auth:info.capability}));
         const authenticated=JSON.parse(await ws.read());
         if(!authenticated.authenticated)throw Error('Browser connection refused.');
-        if(authenticated.protocol!==BROWSER_PROTOCOL)throw Error(WORKER_UPDATE);
+        if(authenticated.protocol!==BROWSER_PROTOCOL||info.revision&&authenticated.revision!==info.revision)throw exception('UPDATE_REQUIRED','authenticate');
         if(!this.current(gen)){await ws.close();return;}
         this.connecting=null;this.ws=ws;
         cx.spawn(async cx=>this.pump(cx,ws,gen));
         const initial=toUrl(this.url,pluginSetting(pluginById('browser'),'searchEngine'));
         if(!initial)throw Error('Only HTTP and HTTPS addresses are supported.');
-        const acquisition={pane:this.pane,url:initial};
+        step='acquire';const acquisition={pane:this.pane,url:initial};
         await runPluginHook('browser.acquire',{owner:this,args:acquisition,props:props()});
         if(!this.current(gen))return;
         const result=await this.send('acquire',acquisition);
         if(!this.current(gen))return;
         pluginEvent('browser.acquired',{owner:this,result,cx});
         this.state='ready';if((result.loadEpoch??0)>=(this.loadEpoch??0)){this.loadEpoch=result.loadEpoch??0;this.pageLoading=Boolean(result.loading);}this.documentTitle=cleanTitle(result.title);this.setUrl(result.url);if(result.frame)this.present(result.frame,cx);
-        await this.syncDisplay(false);await this.resize();this.history(cx);
+        step='viewport';await this.syncDisplay(false);await this.resize();this.history(cx);
         if(this.url==='about:blank')this.address.focus();this.publishTitle();this.readTitle(true);
       } catch(error) {
-        if(this.current(gen)){this.state='error';this.error=[WORKER_UPDATE,'Only HTTP and HTTPS addresses are supported.'].includes(error.message)?error.message:'Local browser unavailable. Check Requirements, then submit an address to retry.';await this.disconnect();}
+        if(this.current(gen)){this.startFailure=fromError(error,step);restart=recoveryAttempt===0&&Date.now()<until&&(this.startFailure.code==='APP_BUSY'||['connect','authenticate'].includes(step)&&['UPDATE_REQUIRED','CONNECTION_FAILED'].includes(this.startFailure.code));this.state=restart?'starting':'error';this.error=restart?null:this.startFailure.message;if(restart)this.startFailure=null;await this.disconnect();}
       } finally {
         if(this.startDeadline===deadline){deadline.timer.cancel();this.startDeadline=null;}
-        if(gen===this.gen){this.starting=false;this.publishTitle();this.publishFps();}cx.notify();
+        if(gen===this.gen){this.starting=false;this.publishBookmarkIdentity();this.publishTitle();this.publishFps();}cx.notify();
+        if(restart&&this.current(gen)&&Date.now()<until){await cx.sleep(250);if(this.current(gen))this.start(cx,recoveryAttempt+1,until);}
       }
     });
+  }
+  publishBookmarkIdentity() {
+    if(!this.current()||!this.titleToken||!this.pane)return;
+    const pane=panes().find(row=>row.pane===this.pane&&row.mod==='custom-browser');
+    if(pane?.tab)this.bookmarkBridge.publish({pane:this.pane,tab:pane.tab,instance:this.titleToken,generation:this.pluginGeneration,ready:this.state==='ready'});
+  }
+  retry(cx=this.cx,gen=this.gen) {
+    if(!this.current(gen)||this.starting||!this.startFailure)return false;
+    this.start(cx);return true;
+  }
+  copyDiagnostic(cx=this.cx,gen=this.gen) {
+    if(!this.current(gen)||!this.startFailure)return false;
+    cx.write_to_clipboard(this.startFailure.diagnostic);return true;
   }
   send(op,args={},releaseSlot=null) {
     // The single coalesced frame-ack flight owns a reserved slot beyond input's bound.
@@ -213,7 +228,7 @@ export default class Browser extends View {
       while(this.current(gen)&&this.ws===ws){
         const message=JSON.parse(await ws.read());
         if(!this.current(gen))break;
-        if(message.id){const p=this.pending.get(message.id);if(p){this.pending.delete(message.id);p.timer.cancel();message.error?p.reject(Error(message.error)):p.resolve(message.result);}continue;}
+        if(message.id){const p=this.pending.get(message.id);if(p){this.pending.delete(message.id);p.timer.cancel();message.error?p.reject(Object.assign(Error(message.error),message.failure?{browserFailure:failure(message.failure.code,message.failure.step,message.failure)}:{})):p.resolve(message.result);}continue;}
         if(message.event==='frame'){this.received=message.received;this.present(message.frame,cx,gen);}
         else if(message.event==='url'){this.setUrl(message.url);this.history(cx);cx.notify();}
         else if(message.event==='retired'){
@@ -239,11 +254,13 @@ export default class Browser extends View {
     this.titleStore.remove(this.pane,this.titleToken);this.fpsStore.remove(this.pane,this.titleToken);this.fpsAt=0;this.fpsLabel=null;
     this.clearFrameCandidate();this.handoff.cancel();if(this.consumerFrames)this.layers=this.handoff.layers();
     const ws=this.ws,connecting=this.connecting;this.ws=null;this.connecting=null;this.pageLoading=false;
-    if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
     this.wheelTimer?.cancel();this.wheelTimer=null;this.wheelPending=null;this.wheelFlight=null;
     this.moveDemand=null;this.pressed=null;this.pressReleaseToken=null;this.pointerInside=false;
     this.frameAck=null;this.ackRetry?.cancel();this.ackRetry=null;
     for(const p of this.pending.values()){p.timer.cancel();p.reject(Error('Browser disconnected'));}this.pending.clear();
+    // Clear old queues before yielding: a slow socket close must not erase a
+    // newer Retry's pending operations or leave its startup latch stuck.
+    if(connecting&&connecting!==ws)await connecting.close().catch(()=>{});
     if(ws)await ws.close().catch(()=>{});
   }
   present(frame,cx,gen=this.gen) {
@@ -546,7 +563,13 @@ export default class Browser extends View {
           .children(this.frameElements())
           :message?panelMessage(t,'browser-message',{text:message}):div())
         .when(syncLoadingLine(this,enabled&&(this.starting||this.state==='starting'||this.pageLoading),cx,this.lineContext()),el=>el.child(loadingLine(this,t,cx,{...this.lineContext(),id:'browser-loading-track',pulseId:'browser-loading-line',label:'Loading Browser'})))
-        .when(Boolean(enabled&&this.error&&externalUrl(this.url)),el=>el.child(button(t,'browser-error-external','Open in system browser',(_e,cx)=>this.openExternal(cx)).absolute().bottom(8).right(8)))
+        .when(Boolean(enabled&&this.startFailure),el=>{const gen=this.gen;return el.child(v_flex().absolute().bottom(8).left(8).right(8).gap(4).bg(t.surface??t.background).p(8).rounded(4)
+          .child(div().text_size(11).child(this.startFailure.diagnostic))
+          .child(h_flex().flex_wrap().gap(8).items_center()
+            .child(button(t,'browser-error-retry','Retry',(_e,cx)=>this.retry(cx,gen)))
+            .child(button(t,'browser-error-copy','Copy diagnostic',(_e,cx)=>this.copyDiagnostic(cx,gen)))
+            .when(Boolean(externalUrl(this.url)),row=>row.child(button(t,'browser-error-external','Open in system browser',(_e,cx)=>this.openExternal(cx))))));})
+        .when(Boolean(enabled&&this.error&&!this.startFailure&&externalUrl(this.url)),el=>el.child(button(t,'browser-error-external','Open in system browser',(_e,cx)=>this.openExternal(cx)).absolute().bottom(8).right(8)))
         .when(Boolean(enabled&&box&&message),el=>el.child(div().absolute().top(4).left(8).right(8).bg(t.surface??t.background).child(panelMessage(t,'browser-notice',{text:message})))));
   }
 }
