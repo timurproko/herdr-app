@@ -34,7 +34,7 @@ const groups=[
  {name:'Single Done',states:['done'],count:1},
  {name:'Three states',states:['done','working','blocked'],count:3},
  {name:'A very long group name that truncates before its indicators',states:['working','done','blocked','idle'],count:100},
- {name:'Idle only',states:['idle'],count:10},
+ {name:'Idle only',states:['idle'],count:1},
  {name:'Single Working',states:['working'],count:1},
  {name:'Single Needs you',states:['blocked'],count:1},
  {name:'Merged local and pc2',states:['working','done'],count:2,remote:true},
@@ -42,6 +42,7 @@ const groups=[
  {name:'Expanded neighbor',states:['working','done'],count:2,expanded:true},
  {name:'All Done',states:['done'],count:10},
  {name:'Done and Idle',states:['done','idle'],count:2},
+ {name:'Unknown only',states:['unknown'],count:1},
 ];
 const fixture=`export const groups=${JSON.stringify(groups)};export let mode='grouped';export const setMode=m=>mode=m;
 export const all=groups.flatMap((g,index)=>Array.from({length:g.count},(_,i)=>({address:(g.nested||g.remote&&i===1?'pc2/':'')+'fixture-'+index+'-'+i,space:'g'+index,space_name:g.name,pane:'p'+index+'-'+i,title:g.name==='xrbuild'?(i?'Host launch lock':'Native first run'):'Synthetic agent '+i,program:{key:'a1',name:'A1'},status:g.states[i%g.states.length],pinned:!!g.pinned,seq:index*1000+i})));
@@ -91,13 +92,15 @@ try{
  for(const g of groups){const id=g.pinned?'pinned':'sp-'+g.name;near(center(bounds('agent-count-'+id)),count,'Counts align across zero/one/many indicators');near(center(bounds('agent-group-fold-'+id)),chevron,'Chevrons align across groups');}
  near(center(bounds('machine-add-local')),count,'Spaces machine plus aligns with count');near(center(bounds('machine-fold-local')),chevron,'Spaces disclosure aligns with Agents');
  // Exactly the original single slot, for every mixture and on the baseline too.
- for(const g of groups.filter(g=>!g.expanded&&g.name!=='Idle only')){
+ for(const g of groups.filter(g=>!g.expanded&&g.name!=='Unknown only'&&(!baseline||g.name!=='Idle only'))){
   const id=g.pinned?'pinned':'sp-'+g.name,slot=bounds('agent-group-status-'+id);
   near(slot.width,16*zoom,'One original status slot, never multiple slots');
   near(center(slot),center(bounds('agent-group-status-sp-Single Done')),'Mixtures keep single-state column');
   near(bounds('agent-count-'+id).x-slot.x-slot.width,4*zoom,'Original 4px status-to-count gap');
  }
- assert.ok(!receipt.bounds['agent-group-status-sp-Idle only']);assert.ok(!receipt.bounds['agent-group-status-sp-Expanded neighbor']);
+ assert.equal(Boolean(receipt.bounds['agent-group-status-sp-Idle only']),!baseline,'Only the current renderer shows the Idle fallback');
+ assert.ok(!receipt.bounds['agent-group-status-sp-Unknown only'],'Unknown-only membership has no status');
+ assert.ok(!receipt.bounds['agent-group-status-sp-Expanded neighbor']);
  // Phase-separated native pixels retain the shared blue pulse; no JS frame loop.
  await sleep(180);capture('pulse-1');await sleep(350);capture('pulse-2');
  fs.writeFileSync(control,'nested-working');for(let n=0;n<100&&snapshot()['fixture.mode']!=='nested-working';n++)await sleep(100);

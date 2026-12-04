@@ -180,7 +180,7 @@ for(const change of ['folder','machine','hidden','disabled','reset']) {
 }
 {
   const h=await harness(),v=h.view;
-  v.notices={kind:'setup',sync(){return this.kind;}};
+  v.notices={kind:'setup',sync(){return this.kind;},presentation(){return {choices:['owner/repo'],key:this.kind};}};
   v.webhooks={status:'Live CI: configure webhooks in Settings › Plugins › Git',sync(){},stop(){}};
   const tree=h.render(),body=find(tree,'git-panel-body'),footer=find(tree,'git-live-ci-footer');
   assert.ok(footer);assert.ok(footer.attrs.flex_none);assert.equal(find(body,'git-pulls-region').kids.at(-1),footer,'The info notice is fixed below the scrolling PR area, not above it');
@@ -195,10 +195,11 @@ for(const change of ['folder','machine','hidden','disabled','reset']) {
   for(const state of ['disconnected','connecting']){v.webhooks.state=state;assert.deepEqual(find(h.render(),'git-live-ci-title').kids.flatMap(n=>n.kids),['Set up Git in','Settings']);}
   v.webhooks.status='';assert.ok(find(h.render(),'git-live-ci-footer'),'Socket connection cannot hide missing prerequisites');
   assert.equal(h.opened.at(-1).props.pluginSection,undefined,'Setup keeps Requirements expanded and search empty');
-  v.notices.kind='repository';const repositoryTree=h.render();assert.deepEqual(find(repositoryTree,'git-live-ci-title').kids.flatMap(n=>n.kids),['Add this repo in','Settings']);
-  const repositoryLink=find(repositoryTree,'git-live-ci-settings');v.repo={name:'owner/other',owner:'owner'};
+  v.notices.kind='repository';const repositoryTree=h.render(),repositoryLink=find(repositoryTree,'git-live-ci-title');
+  assert.equal(find(repositoryTree,'git-live-ci-settings'),undefined,'The whole row replaces the nested Settings link');assert.equal(repositoryLink.kids.at(-1).kids[0],'Add this repo');
   repositoryLink.attrs.on_click[0]({},h.cx);
-  assert.equal(h.opened.at(-1).props.pluginSection,'repository');assert.equal(h.opened.at(-1).props.pluginSearch,'owner/repo','Deep link captures the rendered repository, not a later agent selection');
+  assert.equal(h.opened.at(-1).props.pluginSection,'repository');assert.equal(h.opened.at(-1).props.pluginSearch,'owner/repo');
+  v.repo={name:'owner/other',owner:'owner'};repositoryLink.attrs.on_click[0]({},h.cx);assert.equal(h.opened.length,2,'A stale source cannot navigate after another repository is selected');
   v.notices.kind=null;assert.equal(find(h.render(),'git-live-ci-footer'),undefined,'Configured/enrolled or non-Git context has no notice');
   h.disable();link.attrs.on_click[0]({},h.cx);assert.equal(h.opened.length,2,'A disabled/stale link cannot open Settings');
 }

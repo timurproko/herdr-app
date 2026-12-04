@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {spawn,execFileSync} from 'node:child_process';
 import {build,project} from '../../tools/build.mjs';
 import {deploy} from '../../tools/deploy.mjs';
+if(process.argv.includes('--enrollment')){await import('./git-enrollment-native.mjs');process.exit(0);}
 assert.ok(process.platform==='win32'&&process.argv.includes('--run'));
 const arg=(key,fallback)=>process.argv.includes(key)?process.argv[process.argv.indexOf(key)+1]:fallback;
 const output=path.resolve(arg('--output')),zoom=Number(arg('--zoom','1')),baseline=arg('--baseline',null);
@@ -26,7 +27,8 @@ put('layouts/NoticeProof.json',{id:'root',type:'row',theme:'Custom',titlebar:'sy
 let source=baseline?execFileSync('git',['show',`${baseline}:src/plugins/git/mod/main.js`],{encoding:'utf8'}):fs.readFileSync(path.join(home,'mods/custom-changes/main.js'),'utf8');
 // Only the Settings message text is substituted, so its original wrapping and
 // card/container layout can also be measured with two and three lines.
-source=source.replace("kind==='repository'?'Add this repo in'","kind==='repository'?(this.proofText??'Add this repo in')");
+source=source.replace("const text=kind==='repository'?'Add this repo in':'Set up Git in';","const text=this.proofText??'Set up Git in';")
+  .replace("const text='Set up Git in';","const text=this.proofText??'Set up Git in';");
 put('mods/custom-changes/changes-view.js',source);
 fs.renameSync(path.join(home,'mods/custom-changes/host.js'),path.join(home,'mods/custom-changes/native-host.js'));
 put('mods/custom-changes/host.js',`export * from './native-host.js';export const exec=()=>{throw Error('No IO');};export const hc=exec;export const run=exec;`);
@@ -35,7 +37,7 @@ export default class Fixture extends Changes{
  init(p,cx){this.resetRepository();this.repo={name:'fixture/repo'};this.context='proof';this.phase=null;cx.timer.every(80,cx=>cx.spawn(async view=>{const phase=await readTextFile(${JSON.stringify(control)});if(phase!==this.phase){this.phase=phase;this.proof=JSON.parse(phase);view.notify();}for(const [key,size]of Object.entries(this.boxes??{}))setShared('fixture.notice.'+key,{phase:this.proof.name,...size});}));}
  record(key,size){this.boxes??={};this.boxes[key]=size;console.log('NOTICE_BOX '+JSON.stringify({phase:this.proof.name,key,...size}));setShared('fixture.notice.'+key,{phase:this.proof.name,...size});}
  render(cx){const t=theme();if(!this.proof)return div();this.proofText=this.proof.settings??'Add this repo in';const column=(id,footer)=>div().id(id+this.phase).w(390).h(500).flex_none().flex().flex_col().border_1().border_color(t.border).on_size_change(size=>this.measureNoticePanel(size,cx)).child(div().h(72).flex_none().p(8).child(id+' · '+this.proof.name)).child(div().flex_1().min_h(0).overflow_y_scrollbar().on_size_change(size=>this.record(id+'-list',size)).child(div().h(74).px(8).child('Synthetic pull request 1')).child(div().h(74).px(8).child('Synthetic pull request 2'))).child(footer.on_size_change(size=>this.record(id+'-footer',size)));
- const read=this.readNoticeFooter(t,(this.proof.notices??[{text:this.proof.text}]).map((n,i)=>({...n,id:'proof-message-'+i})));return div().size_full().bg(t.background).text_color(t.foreground).text_size(13).flex().gap(12).items_start().child(column('Read notice',read)).child(column('Settings notice',this.liveCIInfo(t,'repository')));}}
+ const read=this.readNoticeFooter(t,(this.proof.notices??[{text:this.proof.text}]).map((n,i)=>({...n,id:'proof-message-'+i})));return div().size_full().bg(t.background).text_color(t.foreground).text_size(13).flex().gap(12).items_start().child(column('Read notice',read)).child(column('Settings notice',this.liveCIInfo(t,'setup')));}}
 `);
 const cases=[
  {name:'one',text:'GitHub is not responding. Retrying.'},
