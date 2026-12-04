@@ -152,7 +152,7 @@
         ".hover((st) => st.bg(itemHover(t, on)))"
       ],
       "activations": {
-        "on_click": 9,
+        "on_click": 8,
         "on_change": 0,
         "on_mouse_up": 0,
         "on_mouse_down": 1,
@@ -526,11 +526,11 @@
         ".hover(s=>s.bg(t.hover).text_color(t.foreground))"
       ],
       "activations": {
-        "on_click": 10,
+        "on_click": 11,
         "on_change": 0,
         "on_mouse_up": 0,
         "on_mouse_down": 9,
-        "on_key_down": 4
+        "on_key_down": 5
       }
     },
     "src/features/confirm/main.js": {
@@ -632,6 +632,28 @@
         "on_mouse_up": 0,
         "on_mouse_down": 2,
         "on_key_down": 3
+      }
+    },
+    "src/plugins/lavish/mod/main.js": {
+      "classification": "Lavish Conversation Close uses headerTool; native header hover only controls reveal; composer/history actions are labeled buttons and switches",
+      "hovers": [],
+      "activations": {
+        "on_click": 0,
+        "on_change": 0,
+        "on_mouse_up": 0,
+        "on_mouse_down": 0,
+        "on_key_down": 0
+      }
+    },
+    "src/plugins/lavish/mod/menu.js": {
+      "classification": "Lavish Conversation options and confirmation Close use shared helpers; remaining actions are labeled buttons, switches and dialog Escape",
+      "hovers": [],
+      "activations": {
+        "on_click": 0,
+        "on_change": 0,
+        "on_mouse_up": 0,
+        "on_mouse_down": 0,
+        "on_key_down": 1
       }
     }
   }
