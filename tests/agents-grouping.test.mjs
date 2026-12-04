@@ -83,7 +83,7 @@ function render() {
   const all = nodes(agents.render(cx));
   return {
     all, byId: id => all.find(node => node.attrs.id?.[0] === id),
-    rows: all.filter(node => node.attrs.on_click && node.attrs.id?.[0]?.startsWith('ag-')).map(node => node.attrs.id[0]),
+    rows: all.map(node => node.attrs.id?.[0]).filter(id => id?.startsWith('ag-') && !['ag-sort', 'ag-header'].includes(id)),
   };
 }
 const expected = ['t0', 't1', 'pc2/t3', 't4', 't2', 't5', 't6'];

@@ -1,7 +1,7 @@
 // Custom skin: presentation-only clone of Herdr App 0.1.13's tabs.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { U, MENU, iconActionChrome, trailingInset, slot, itemHover, interactionFill, subtleActionFill, iconButton, spinner, inlineRename, INLINE_RENAME, menuPopover } from "./ui.js";
+import { U, MENU, trailingInset, slot, itemHover, interactionFill, subtleActionFill, iconButton, spinner, inlineRename, INLINE_RENAME, menuPopover } from "./ui.js";
 import { spaces, panes, shared, run, openOverlay, theme, window, layout, settings } from "./host.js";
 import NewMenu from './new-tab-menu.js';
 import { fileIconAsset } from './file-icons.js';
@@ -79,7 +79,8 @@ export default class Tabs extends View {
     const allPanes = panes(), shown = space ? workTabs(space, allPanes) : [];
     const stop = (_e, cx) => cx.stop_propagation();
     if (drag.current && (drag.current.meta?.space !== space?.id || !shown.some(t => t.id === drag.current.id))) drag.reset();
-    const button = (id, label, action) => drag.control(iconActionChrome(t, div().id(id).size(U.control).flex_none().flex().items_center().justify_center().text_color(t.dim), {id,target:U.control,enabled:!drag.active}))
+    const button = (id, label, action) => drag.control(div().id(id).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).text_color(t.dim),
+      {hover: s => s.bg(t.hover).text_color(t.foreground)})
       .on_mouse_down("left", stop).on_click(drag.guard(action)).child(label);
     // The shared icon button (ui.js): inset inside a tab, large for the bar's own +.
     const tabAction = (id, icon, action, inset = false, tooltip) => iconButton(t, { id, icon, large: !inset, tooltip: drag.active ? null : tooltip, color: t.muted, enabled: !drag.active,

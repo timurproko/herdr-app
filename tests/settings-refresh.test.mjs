@@ -41,7 +41,7 @@ for(const [section,id,reload]of [['profiles','st-profile-refresh',p.reloadProfil
   const drain=async()=>{while(jobs.length)await jobs.shift()(cx);};
   const busy=()=>Boolean(section==='profiles'?owner.profileLoading:section==='terminals'?owner.profileShellLoading:owner.terminalPermissions?.get(owner.profileMachine)?.loading);
   const button=()=>ui.refreshButton({}, {id,icon:'refresh.svg',owner,scope:JSON.stringify([section,owner.profileMachine]),busy:busy(),onClick:()=>reload(owner,cx)});
-  const check=expected=>{assert.equal(button().attrs.tooltip,undefined);assert.ok(button().attrs.accessibility_label[0]);assert.equal(button().attrs.disabled[0],expected,section);assert.equal(button().kids.at(-1).attrs.spin?.[0],expected?900:undefined,section);};
+  const check=expected=>{assert.equal(button().attrs.tooltip,undefined);assert.ok(button().attrs.accessibility_label[0]);assert.equal(button().attrs.disabled[0],expected,section);assert.equal(button().kids[0].attrs.spin?.[0],expected?900:undefined,section);};
 
   // Initial entry, including warm terminal caches which never set the real loading flag.
   reload(owner,cx);check(true);await drain();assert.equal(busy(),false);check(true);
