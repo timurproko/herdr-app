@@ -31,7 +31,19 @@ let release;hold=new Promise(resolve=>{release=resolve;});click('st-plugin-brows
 click('st-plugin-browser-clearBrowsingData');profile={...profile,revision:profile.revision+1};ui.reloadPlugins(view,cx,'browser');await flush();const expected=profile.revision;click('st-plugin-confirm-browser-accept');await flush();assert.equal(profile.revision,expected);assert.match(view.pluginFixError['browser:settings-clearBrowsingData'],/did not finish/);
 // A disabled/retired confirmation cannot perform the destructive action.
 click('st-plugin-browser-clearBrowsingData');const accept=find(render(),'st-plugin-confirm-browser-accept').attrs.on_click[0];r.setPluginEnabled(plugin,false);const count=writes().length;accept({},cx);await flush();assert.equal(writes().length,count);
-const retired=await browserView();retired.browser.url='https://example.invalid/private';retired.browser.frame={path:'private-frame'};retired.browser.layers=[retired.browser.frame];const socket={read:async()=>JSON.stringify({event:'retired',privacy:true}),close:async()=>{}};retired.browser.ws=socket;await retired.browser.pump(retired.cx,socket,retired.browser.gen);assert.equal(retired.browser.frame,null,'Explicit privacy retirement blanks retained page imagery');assert.equal(retired.browser.layers.length,0);assert.equal(retired.browser.url,'about:blank');
+// Optional handoff hooks belong to the parallel frame work. Retire all private
+// candidates/metadata without requiring that feature, or changing ordinary retirement.
+for(const privacy of [true,false])for(const hooks of [true,false]){
+ const {browser:b,cx}=await browserView();let candidates=0,handoffs=0;
+ b.url='https://example.invalid/private';b.frame={path:'private-frame'};b.layers=[b.frame];b.consumerFrames=true;b.preloadReady=true;
+ if(hooks){b.clearFrameCandidate=()=>{candidates++;};b.handoff={current:{path:'private-retained-image'},clear(){handoffs++;this.current=null;}};}
+ // Isolate this event branch from any ordinary disconnect cleanup in that feature.
+ b.disconnect=async()=>{b.ws=null;};
+ const socket={read:async()=>JSON.stringify({event:'retired',privacy})};b.ws=socket;await b.pump(cx,socket,b.gen);
+ if(privacy){assert.equal(b.frame,null);assert.equal(b.layers.length,0);assert.equal(b.url,'about:blank');assert.equal(b.consumerFrames,false);assert.equal(b.preloadReady,false);if(hooks)assert.equal(b.handoff.current,null,'Reconnect must not resurrect signed-in imagery');}
+ else if(hooks)assert.equal(b.handoff.current.path,'private-retained-image','Ordinary retirement retains the normal reconnect metadata');
+ assert.equal(candidates,privacy&&hooks?1:0);assert.equal(handoffs,privacy&&hooks?1:0);
+}
 let genericRuns=0;const only={id:'actions-only',name:'Actions',icon:'fixture.svg',version:'1',description:'Fixture',defaultEnabled:true,settingsActions:[{id:'act',label:'An operation',buttonLabel:'Apply',run:async()=>{genericRuns++;}}]};
 const generic=await formsHarness({},[only]);generic.ui.initPlugins(generic.view,generic.cx,'actions-only');assert.ok(find(generic.render(),'st-plugin-actions-only-act'),'Action-only declarations still get a Settings block');generic.click('st-plugin-actions-only-act');await generic.flush();generic.click('st-plugin-actions-only-act');await generic.flush();assert.equal(genericRuns,2,'A plugin without prerequisites does not retain a permanent settling guard');
 console.log('PASS production Browser Settings placement, acknowledged local policy, cancel/confirm, busy/stale/disabled actions and generic action-only declarations');
