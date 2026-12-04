@@ -10,8 +10,8 @@
 - [x] 2.2 Cover bookmark/address/link/history/reload title sequences and stale title-read races.
 
 ## 3. Empty Browser bookmark navigation
-- [ ] 3.1 Allow a live nonready Browser identity to receive a captured bookmark request and invoke the same go route as the address bar.
-- [ ] 3.2 Remove the duplicate sidebar readiness notice and cover empty/retry navigation, single Browser error reporting and stale-route guards.
+- [x] 3.1 Allow a live nonready Browser identity to receive a captured bookmark request and invoke the same go route as the address bar.
+- [x] 3.2 Remove the duplicate sidebar readiness notice and cover empty/retry navigation, single Browser error reporting and stale-route guards.
 
 ## 4. Local Browser Requirements
 - [ ] 4.1 Split Node.js and Edge or Chrome status rows, with one local-computer note and standard requirement descriptions.

@@ -164,7 +164,7 @@ export default class Browser extends View {
     this.titleRenewAt=Date.now()+15000;
   }
   async navigateBookmark(command,cx=this.cx){
-    if(!this.current()||!this.ws||this.state!=='ready')return false;
+    if(!this.current())return false;
     const target=activePanelContext(),gen=this.gen,instance=this.titleToken,ws=this.ws,space=target.space?.id,tab=target.tab?.id;
     // Native links/reloads bypass toolbar intent; URL revisions also catch A-B-A.
     let id,expires;const intent=this.navigationIntent??0,epoch=this.loadEpoch??0,url=this.url,urlRevision=this.urlRevision??0;

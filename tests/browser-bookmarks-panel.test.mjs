@@ -63,5 +63,6 @@ for(const exit of ['terminal','other-browser','generation']){
   assert.match(h.root.error,/Controlled read refusal/);h.root.render(h.task);assert.equal(h.queued.length,0,'A visible current error waits for explicit Refresh, not a render retry loop');
   h.request(async()=>({ok:true,collection}));h.root.load(h.task,true);await h.flush();assert.equal(h.root.error,null);assert.ok(h.root.client.collection);h.root.close();
 }
+v=view();v.bridge={request:()=>false};assert.equal(v.navigate('current',collection.bookmarks[0],cx),false);assert.equal(v.error,null);assert.equal(find(v.render(cx),'bookmarks-error'),undefined,'A nonready Browser never adds a clipped duplicate sidebar notice');
 enabled=false;assert.equal(v.live(),false);assert.equal(find(v.render(cx),'bookmarks-panel'),undefined);
 console.log('PASS real shared Bookmarks panel, search/folds/counts, context menus, forms/cancellation/stale guards, non-destructive moves/deletes and native new/split command targets');
