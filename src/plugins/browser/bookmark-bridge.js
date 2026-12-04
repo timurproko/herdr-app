@@ -14,19 +14,19 @@ export class BookmarkBridge {
   }
   drop(pane,instance){const records=this.records();if(pane&&typeof instance==='string'&&records[pane]?.instance===instance){const next={...records};delete next[pane];this.write(next);}}
   page(pane,tab,generation){const page=this.records()[pane];return page&&page.pane===pane&&page.tab===tab&&page.generation===generation&&typeof page.instance==='string'&&page.expires>this.now()&&page.expires<=this.now()+45000?page:null;}
-  request({pane,tab,generation,id}){
-    const page=this.page(pane,tab,generation);if(!page?.ready||!/^[a-zA-Z0-9_-]{1,96}$/.test(id??''))return false;
-    const request={pane,tab,generation,instance:page.instance,id,nonce:`${this.now()}-${Math.random()}`,expires:this.now()+3000};
+  request({pane,tab,space,generation,id}){
+    const page=this.page(pane,tab,generation);if(!page?.ready||typeof space!=='string'||!space||!/^[a-zA-Z0-9_-]{1,96}$/.test(id??''))return false;
+    const request={pane,tab,space,generation,instance:page.instance,id,nonce:`${this.now()}-${Math.random()}`,expires:this.now()+3000};
     this.send(PREFIX+encodeURIComponent(JSON.stringify(request)));return true;
   }
-  consume(command,{pane,tab,generation,instance,active},accept){
+  consume(command,{pane,tab,space,generation,instance,active},accept){
     if(typeof command==='string'&&command.startsWith('custom-browser.'))command=command.slice('custom-browser.'.length);
     if(typeof command!=='string'||!command.startsWith(PREFIX)||command.length>4096)return false;
     let request;try{request=JSON.parse(decodeURIComponent(command.slice(PREFIX.length)));}catch{return false;}
-    if(!active||request?.pane!==pane||request.tab!==tab||request.generation!==generation||request.instance!==instance||!(request.expires>this.now()&&request.expires<=this.now()+3000)||!/^[a-zA-Z0-9_-]{1,96}$/.test(request.id??'')||typeof request.nonce!=='string'||request.nonce.length>128)return false;
+    if(!active||request?.pane!==pane||request.tab!==tab||request.space!==space||request.generation!==generation||request.instance!==instance||!(request.expires>this.now()&&request.expires<=this.now()+3000)||!/^[a-zA-Z0-9_-]{1,96}$/.test(request.id??'')||typeof request.nonce!=='string'||request.nonce.length>128)return false;
     for(const [nonce,expires]of this.seen)if(expires<=this.now())this.seen.delete(nonce);
     if(this.seen.has(request.nonce)||this.seen.size>=256)return false;
     this.seen.set(request.nonce,request.expires); // consumed before any read or dispatch
-    accept(request.id);return true;
+    accept(request.id,request.expires);return true;
   }
 }

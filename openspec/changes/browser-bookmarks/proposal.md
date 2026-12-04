@@ -8,7 +8,7 @@ Browser has no bookmark collection inside Herdr, so returning to useful pages re
 
 - Project a Bookmarks right-sidebar panel while an enabled Browser pane is active, through the existing plugin registry and panel-state reconciler; restore the prior Files/Git choice, visibility and hold on return to a terminal.
 - Use Herdr's shared panel kit and Git-style folder headers, with top-level bookmarks, title/URL search across every folder, standard empty states and globe icons unless an already available favicon is inexpensive to reuse.
-- Add Add bookmark / Remove bookmark to the Browser menu's Other section, integrating with browser-menu-polish (PR 171).
+- Add Add bookmark / Remove bookmark to the Browser menu's Other section, integrating with browser-menu-polish (PR 171). The person's approved follow-up removes all Quality hint text: only Low, Medium, High and Max plus their trailing checks remain, preserving actual availability and capture/cap enforcement.
 - Provide shared bookmark context menus in this order: Open in new tab, Open in split view, Rename, Move to folder, Delete. Folder menus use Rename and Delete; deleting a folder preserves its bookmarks at top level. Offer existing folders and New folder when moving, and New folder in the panel header menu.
 - Store one private, atomic JSON collection under the GUI app home's data area, shared across Browser tabs and preserved through updates and plugin disablement.
 - Extend the contextual sidebar selection boundary so a future verified integration can override ordinary Browser's Bookmarks without adding another layout reconciler; do not implement Lavish in this change.

@@ -25,6 +25,35 @@ Adapted upstream code SHALL retain its complete MIT license and attribution besi
 - **AND** no MCP server, agent automation tools, Claude configuration edit, Lavish reroute, sidebar contribution beyond optional Browser bookmarks or native Herdr change is installed
 - **AND** the person can find Settings → Plugins → Browser and Open Browser instructions plus the script URL-prop example and known input/download limits
 
+### Requirement: Per-tab Browser display controls
+Browser SHALL reuse Spaces' shared menu styling with stable content-fit width. Zoom SHALL precede four Quality choices, then Other with Show FPS, the current-page bookmark toggle and Open in system browser. Quality rows SHALL show only Low, Medium, High or Max and a reserved trailing check; unavailable choices SHALL be disabled without hint text. Zoom SHALL affect only the page; Quality SHALL affect capture, not layout/input. Choices SHALL persist locally without portable browsing data.
+
+#### Scenario: Change controls and reopen
+- **WHEN** the person changes Zoom and Quality, dismisses the menu, and recreates the same Browser tab view or restarts the app with that tab restored
+- **THEN** the choices remain applied to that tab, other tabs and app zoom remain unchanged, and the documented local store contains only bounded display choices and tab identity
+- **AND** the Zoom label matches Quality's heading style, controls align to the Quality options' text edge, and standard icon buttons replace the circles and magnifier
+- **AND** the percentage slot keeps plus stationary and repeated pointer or keyboard zoom leaves the menu open
+
+#### Scenario: Remembered Quality for new tabs
+- **WHEN** the person chooses a Quality level and opens another Browser tab
+- **THEN** the new tab starts at that last explicitly chosen Quality and 100% page Zoom
+- **AND** existing tabs keep their own choices; High is used only before any remembered Quality exists in the current schema
+
+#### Scenario: Menu dismissal and retired page
+- **WHEN** the person clicks the menu trigger again, clicks outside, presses Escape, or activates a callback after its tab is retired
+- **THEN** the menu follows shared dismissal/focus conventions and a retired callback changes no page or saved choice
+
+#### Scenario: Quality hint and check alignment
+- **WHEN** Quality has an unverified DPI or an effective cap, including on the selected row
+- **THEN** rows still show only Low, Medium, High or Max with the existing reserved trailing check column and no hint text or hidden hint-width reservation
+- **AND** actual unavailable choices remain disabled while existing capture, DPI fallback and cap enforcement stay unchanged
+
+#### Scenario: Shared compact sections and stable width
+- **WHEN** Browser options opens at 100% or 130% app zoom and live DPI/cap values, selected Quality or Zoom change
+- **THEN** Zoom, Quality and Other use Spaces' shared section-header geometry, with identical row/surface padding and inter-row gaps
+- **AND** the menu fits its labels within shared menu limits, without a fixed oversized Browser width or width changes during that opening
+- **AND** Other contains Show FPS, Add bookmark or Remove bookmark, then Open in system browser, retaining their current enablement and actions
+
 ## ADDED Requirements
 
 ### Requirement: Browser contextual Bookmarks sidebar

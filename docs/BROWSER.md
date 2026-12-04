@@ -48,12 +48,13 @@ Right-click a bookmark for **Open in new tab · Open in split view · Rename · 
 to folder · Delete**. Move lists existing folders, **Top level** and **New folder**;
 creating a folder while moving commits both together. Folder menus offer **Rename
 · Delete**. **Deleting a folder preserves all its bookmarks at top level**. Cancel,
-Escape and invalid blank names do not save changes; stale targets cannot edit a
-newer pane's collection. The shared menus retain keyboard navigation/dismissal.
+Escape and invalid blank names do not save changes; stale captured contexts
+refuse actions instead of retargeting another pane. The shared menus retain keyboard navigation/dismissal.
 
 Current-pane navigation uses a transient native mod command containing only a
-bookmark ID and exact live pane/instance identity; the Browser resolves its URL
-privately from the collection. Commands expire, consume once and never replay.
+bookmark ID and exact live space/tab/pane/instance identity; the Browser resolves
+its URL privately from the collection. Commands expire, consume once and never
+replay. A delayed private read cannot override a newer explicit navigation intent.
 Passive shared readiness and invalidation records contain only bounded native
 identity, expiry/revision and visibility facts, not URLs, page titles or transport
 capabilities. App 0.1.18 isolates mod sessionStorage; it is not used as a cross-mod
@@ -222,10 +223,12 @@ No favicon fetching or native background tab.rename is installed.
 
 The three-dots button uses Spaces' shared menu trigger, surface, content-fit width,
 section-heading insets, rows, gaps and padding. Zoom, Quality and Other share that
-heading style; Other contains Show FPS then Open in system browser. Quality's
-muted DPI/cap detail follows its label, with a reserved check column at the right
-edge. An invisible shaped longest-detail reservation keeps the intrinsic width
-stable while Zoom/DPI/cap values change; there is no Browser-specific fixed width. Below it, left-aligned standard 24-unit icon buttons
+heading style; Other contains Show FPS, Add bookmark / Remove bookmark, then
+Open in system browser. Quality rows read only **Low, Medium, High, Max**, with
+the shared reserved check column at the right edge. There is no DPI/cap hint text
+or hidden hint-width reservation. Unavailable controls remain disabled; usable
+capped tiers and conservative DPI fallbacks retain their existing behavior.
+Menu width stays content-fit without a Browser-specific fixed width. Below it, left-aligned standard 24-unit icon buttons
 surround a fixed 44-unit percentage slot: no magnifier, circular fill or moving plus.
 They reuse `iconButton`, `insetActionChrome` and `subtleActionFill` from `src/ui/ui.js`.
 Zoom spans 50–200% in 25-point steps; Tab/Enter and Left/Right also operate it,
@@ -245,7 +248,7 @@ Windows matches the captured GUI `window.bounds()` to an unambiguous `herdr-app`
 HWND using DWM visible bounds and GetDpiForWindow. The existing safety callback
 coalesces reads when that rectangle changes; another window's DPI cannot overwrite
 this tab. Ambiguous/refused queries retain the last known or startup scale and the
-menu says **DPI unverified**. Other platforms retain the conservative startup 2x.
+Quality menu adds no hint text. Other platforms retain the conservative startup 2x.
 Native mixed-DPI moves and physical 125/150% monitors were unavailable on the test
 machine and remain unverified, not silently equated with emulation.
 
@@ -264,8 +267,9 @@ latest desired mode. Static pages have no repeating refinement loop. The larger
 rendering surface is a real GPU cost even before an idle refinement is published.
 
 Capture axes are capped at 4096 and base64 at 8 MiB (decoded raster at most
-4096×4096, 64 MiB RGBA); existing file/layer bounds remain. The Max menu reports
-its effective cap, e.g. **1.60x cap** for a 2560-pixel-wide physical pane.
+4096×4096, 64 MiB RGBA); existing file/layer bounds remain. Those limits can
+reduce Max's effective refinement, for example to 1.60x for a 2560-pixel physical
+pane; the Quality row intentionally contains no cap text. Enforcement is unchanged.
 At full 2x, native fine-line coverage improved in the owned fixture; this is not
 a promise that supersampling makes hinted small text sharper. High matched the
 ordinary headed browser's black/colored text exactly in aligned lossless crops.

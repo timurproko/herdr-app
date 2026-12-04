@@ -4,24 +4,26 @@ import {View,div,svg} from 'gpui-kit';
 import {v_flex,h_flex,InputState,Input} from 'gpui-base';
 import {theme,props,shared,checking,openOverlay,closeOverlay,settings,commands,run,setShared} from './host.js';
 import {pluginIsEnabled} from './plugins.js';
-import {activePanelContext,contextualPanel,panelSnapshot,panelTab,changePanel} from './panel-state.js';
+import {activePanelContext,contextualPanel,panelSnapshot,panelTab,changePanel,projectPanelChoice} from './panel-state.js';
 import {bookmarkStore} from './plugins/browser/bookmark-store.js';
 import {BookmarkBridge,BOOKMARK_PAGES} from './plugins/browser/bookmark-bridge.js';
 import {bookmarkSections,bookmarkTitle,bookmarkUrl} from './plugins/browser/bookmark-model.js';
 import {U,panelTitle,headerTools,sidebarSectionHeader,sidebarNumericSlot,emptyState,button,refreshButton,dialogSurface,dialogHeader,dialogBody,menuFootprint} from './ui.js';
-import {headerTool,optionsPopover,contextMenu,panelMessage} from './panel-kit.js';
+import {headerTool,optionsPopover,optionsMenu,contextMenu,panelMessage} from './panel-kit.js';
 const MOD='custom-browser-bookmarks',GLOBE='mods/custom-browser/browser.svg';
-const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const scopeKey=value=>JSON.stringify([value?.generation??null,value?.tab?['id','space','pin','pane','context','session'].map(key=>value.tab[key]??null):null]);
+const same=(a,b)=>scopeKey(a)===scopeKey(b);
 const BOOKMARK_MENU=[{id:'tab',label:'Open in new tab'},{id:'split',label:'Open in split view'},{id:'rename',label:'Rename'},{id:'move',label:'Move to folder'},{id:'delete',label:'Delete'}];
 const FOLDER_MENU=[{id:'rename-folder',label:'Rename'},{id:'delete-folder',label:'Delete'}];
 export {BOOKMARK_MENU,FOLDER_MENU};
 export default class Bookmarks extends View {
   init(_p,cx){
     this.cx=cx;this.popup=props()?.bookmarkMenu;this.form=props()?.bookmarkForm;
+    cx.bind_keys?.([{keystroke:'enter',action:'custom-browser-bookmarks.menu.choose',context:'CustomBookmarksMenu'},{keystroke:'enter',action:'custom-browser-bookmarks.options.choose',context:'CustomBookmarksOptions'}]);
     this.focus=cx.focus_handle();this.triggerFocus=cx.focus_handle();this.folds=new Set();
     this.search=InputState.new({placeholder:'Search bookmarks'});this.name=InputState.new({placeholder:'Name'});
     this.search.on('change',(_e,cx)=>cx.notify());this.name.on('submit',(_event,cx)=>this.scheduleSubmit(cx));
-    if(this.popup)this.focus.focus();
+    if(this.popup){this.focus.focus();cx.timer.after(0,()=>{if(!this.closed)this.focus.focus();});}
     if(this.form){this.name.set_value(this.form.title??'');cx.timer.after(0,()=>this.name.focus());}
     this.client=bookmarkStore(()=>this.live());
     this.bridge=new BookmarkBridge({read:()=>shared(BOOKMARK_PAGES),write:value=>setShared(BOOKMARK_PAGES,value),send:command=>run('custom-browser.'+command)});
@@ -29,7 +31,10 @@ export default class Bookmarks extends View {
   scope(){return {tab:panelTab(),generation:shared('custom.browser.generation')};}
   live(scope=this.popup?.scope??this.form?.scope){
     if(this.closed||checking()||!pluginIsEnabled('browser')||contextualPanel()?.id!=='bookmarks')return false;
-    const panel=panelSnapshot();if(!panel?.open||panel.view!=='bookmarks')return false;
+    // Native popup/dialog contexts expose their own layout, not the sidebar's
+    // panel tree. Recheck projected intent plus exact captured native identity.
+    const panel=this.popup||this.form?projectPanelChoice({open:true,view:'bookmarks'}):panelSnapshot();
+    if(!panel?.open||panel.view!=='bookmarks')return false;
     return !scope||same(scope,this.scope());
   }
   close(){this.closed=true;this.client?.retired?.();}
@@ -73,7 +78,9 @@ export default class Bookmarks extends View {
   }
   async choose(item,cx){
     if(!this.live()||this.client.busy)return;
-    const target=this.popup,collection=this.client.collection;if(!target||!collection)return;
+    const target=this.popup;if(!target)return;
+    let collection=this.client.collection;
+    if(!collection){try{collection=await this.client.read();}catch(error){this.error=error.message;cx.notify();return;}if(!this.live())return;}
     const row=(target.kind==='folder'?collection.folders:collection.bookmarks).find(r=>r.id===target.id);
     if(!row){this.error='Bookmark or folder no longer exists.';cx.notify();return;}
     if(item.id==='rename'||item.id==='rename-folder'){this.showForm(item.id,row,cx);return;}
@@ -95,7 +102,7 @@ export default class Bookmarks extends View {
     const target=activePanelContext(),url=bookmarkUrl(row.url);
     if(!url||!target.pane||target.pane.mod!=='custom-browser')return false;
     if(mode==='current'){
-      const accepted=this.bridge.request({pane:target.pane.pane,tab:target.tab.id,generation:scope.generation,id:row.id});
+      const accepted=this.bridge.request({pane:target.pane.pane,tab:target.tab.id,space:target.space.id,generation:scope.generation,id:row.id});
       this.error=accepted?null:'Browser is not ready. Select its address bar to reconnect, then try again.';
       cx.notify();return accepted;
     }
@@ -134,9 +141,11 @@ export default class Bookmarks extends View {
     const t=theme();this.load(cx);
     if(!this.live())return div();
     if(this.form)return this.renderForm(t,cx);
-    if(this.popup)return v_flex().size_full().overflow_y_scrollbar()
-      .when(!this.client.collection,el=>el.child(panelMessage(t,'bookmarks-menu-loading',{loading:this.loading,text:this.error})))
-      .when(Boolean(this.client.collection),el=>el.child(contextMenu(t,{id:'bookmarks-context',prefix:'bookmark-action',focus:this.focus,state:this,items:this.menuItems(),onChoose:(item,cx)=>this.scheduleChoose(item,cx),onClose:()=>this.dismiss()})))
+    // Keep the focus-tracked shared menu mounted from its very first frame.
+    // Swapping a loading/scroll wrapper for the menu drops native keyboard focus.
+    if(this.popup)return contextMenu(t,{id:'bookmarks-context',prefix:'bookmark-action',focus:this.focus,state:this,items:this.menuItems(),onChoose:(item,cx)=>this.scheduleChoose(item,cx),onClose:()=>this.dismiss()})
+      .key_context('CustomBookmarksMenu').on_action('custom-browser-bookmarks.menu.choose',(_event,cx)=>{cx.stop_propagation();const item=this.menuItems()[this.menuAt??0];if(item)this.scheduleChoose(item,cx);})
+      .when(this.popup.kind==='move',el=>el.max_h(440).overflow_y_scrollbar())
       .when(Boolean(this.error),el=>el.child(panelMessage(t,'bookmarks-menu-error',{text:this.error})));
     const scope=this.scope(),collection=this.client.collection,query=this.search.value();
     const sections=collection?bookmarkSections(collection,query,this.folds):[];
@@ -145,7 +154,7 @@ export default class Bookmarks extends View {
       .child(h_flex().id('bookmarks-header').bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .child(panelTitle(t,{id:'bookmarks-title',icon:GLOBE,label:'Bookmarks'}))
         .child(headerTools(h_flex()).child(refreshButton(t,{id:'bookmarks-refresh',icon:'mods/custom-browser/reload.svg',label:'Refresh bookmarks',busy:this.loading||this.client.busy,owner:this,scope:JSON.stringify(scope),size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,onClick:(_e,cx)=>{if(same(scope,this.scope())){this.error=null;this.load(cx,true);}}}))
-          .child(optionsPopover(t,{id:'bookmarks-options',triggerId:'bookmarks-more',label:'Bookmark options',focus:this.focus,triggerFocus:this.triggerFocus,state:this,key:JSON.stringify(scope),currentKey:()=>JSON.stringify(this.scope()),canOpen:()=>this.live(),rows:[{id:'new-folder',label:'New folder',icon:'mods/custom-workspace-chrome/plus.svg'}],onChoose:(_item,cx)=>this.showForm('new-folder',{},cx),zoom:settings().zoom}))
+          .child(optionsPopover(t,{id:'bookmarks-options',triggerId:'bookmarks-more',label:'Bookmark options',focus:this.focus,triggerFocus:this.triggerFocus,state:this,key:JSON.stringify(scope),currentKey:()=>JSON.stringify(this.scope()),canOpen:()=>this.live(),rows:[{id:'new-folder',label:'New folder',icon:'mods/custom-workspace-chrome/plus.svg'}],onChoose:(_item,cx)=>this.showForm('new-folder',{},cx),zoom:settings().zoom,renderContent:config=>optionsMenu(t,config).key_context('CustomBookmarksOptions').on_action('custom-browser-bookmarks.options.choose',(_event,cx)=>config.onKeyDown({key:'enter'},cx))}))
           .child(headerTool(t,{id:'bookmarks-close',icon:'mods/custom-pane/close.svg',label:'Close Bookmarks panel',onClick:()=>changePanel({open:false},scope.tab)}))))
       .child(h_flex().id('bookmarks-search-strip').h(40).flex_none().px(8).items_center().border_b(1).border_color(t.border).child(Input.new(this.search).id('bookmarks-search').w_full().h(U.field).accessibility_label('Search bookmarks')))
       .when(!collection,el=>el.child(panelMessage(t,'bookmarks-loading',{loading:this.loading,text:this.error})))

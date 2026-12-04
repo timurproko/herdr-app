@@ -132,7 +132,7 @@ export default class Browser extends View {
   }
   action(op,args={},cx=this.cx) {
     const navigation=['navigate','step','reload'].includes(op);
-    if(navigation){this.pageLoading=true;this.documentTitle='';this.publishTitle();cx.notify();}
+    if(navigation){this.navigationIntent=(this.navigationIntent??0)+1;this.pageLoading=true;this.documentTitle='';this.publishTitle();cx.notify();}
     this.send(op,args).then(()=>{if(navigation)this.history(cx);}).catch(()=>{if(this.current()){if(navigation)this.pageLoading=false;this.error='Browser action did not finish. Try again.';cx.notify();}});
   }
   loadState(message,cx=this.cx) {
@@ -157,12 +157,13 @@ export default class Browser extends View {
   }
   async navigateBookmark(command,cx=this.cx){
     if(!this.current()||!this.ws||this.state!=='ready')return false;
-    const target=activePanelContext(),gen=this.gen,instance=this.titleToken,ws=this.ws;
-    let id;
-    if(!this.bookmarkBridge.consume(command,{pane:this.pane,tab:target.tab?.id,generation:this.pluginGeneration,instance,active:target.pane?.pane===this.pane},value=>{id=value;}))return false;
+    const target=activePanelContext(),gen=this.gen,instance=this.titleToken,ws=this.ws,space=target.space?.id,tab=target.tab?.id;
+    let id,expires;const intent=this.navigationIntent??0;
+    if(!this.bookmarkBridge.consume(command,{pane:this.pane,tab,space,generation:this.pluginGeneration,instance,active:target.pane?.pane===this.pane},(value,deadline)=>{id=value;expires=deadline;}))return false;
     try{
       const collection=await this.bookmarks.read();
-      if(!this.current(gen)||this.ws!==ws||this.titleToken!==instance||activePanelContext().pane?.pane!==this.pane)return false;
+      const live=activePanelContext();
+      if(!this.current(gen)||this.ws!==ws||this.titleToken!==instance||live.pane?.pane!==this.pane||live.space?.id!==space||live.tab?.id!==tab||this.bookmarkBridge.now()>=expires||(this.navigationIntent??0)!==intent)return false;
       const bookmark=collection.bookmarks.find(row=>row.id===id);
       if(!bookmark){this.bookmarkError='Bookmark no longer exists. Refresh bookmarks.';cx.notify();return false;}
       this.go(bookmark.url,cx);return true;
@@ -291,7 +292,7 @@ export default class Browser extends View {
     const controls=[{heading:'Zoom',render:()=>zoomRow(t,{id:'browser-zoom',minusIcon:'mods/custom-browser/minus.svg',plusIcon:'mods/custom-workspace-chrome/plus.svg',value:`${Math.round(this.display.zoom*100)}%`,minus:this.state==='ready'&&this.display.zoom>ZOOMS[0],plus:this.state==='ready'&&this.display.zoom<ZOOMS.at(-1),onMinus:cx=>step(-1,cx),onPlus:cx=>step(1,cx)})}];
     const saved=this.bookmarks.collection?.bookmarks.find(row=>row.url===bookmarkUrl(this.url));
     const rows=[...QUALITY.map((quality,index)=>({id:quality,rowId:`browser-quality-${quality}`,heading:index===0?'Quality':null,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality,checked:true,
-      detail:['high','max'].includes(quality)?{reserve:'DPI unverified',text:quality==='max'&&this.capture?.effectiveScale*this.capture?.refinementScale<2?`${(this.capture.effectiveScale*this.capture.refinementScale).toFixed(2)}x cap`:this.capture?.monitor?.exact===false?'DPI unverified':''}:null,available:this.state==='ready'})),
+      available:this.state==='ready'})),
       {id:'show-fps',rowId:'browser-show-fps',heading:'Other',label:'Show FPS',checked:true,selected:this.preferences.showFps()},
       {id:'bookmark',rowId:'browser-bookmark',label:saved?'Remove bookmark':'Add bookmark',bookmarkId:saved?.id??null,available:Boolean(this.bookmarks.collection&&!this.bookmarks.busy&&!this.bookmarks.uncertain&&bookmarkUrl(this.url)&&!this.pageLoading)},
       {id:'external',rowId:'browser-open-external',label:'Open in system browser',available:Boolean(externalUrl(this.url))}];
