@@ -9,7 +9,8 @@ import {BookmarkBridge,BOOKMARK_PAGES} from './plugins/browser/bookmark-bridge.j
 import {bookmarkStore} from './plugins/browser/bookmark-store.js';
 import {bookmarkUrl} from './plugins/browser/bookmark-model.js';
 import { WebSocket } from 'websocket';
-import { iconButton, button } from './ui.js';
+import { iconButton, button, menuFootprint, U } from './ui.js';
+import { divider, dividerHeight } from './modal-layout.js';
 import { panelMessage, optionsPopover, optionsMenu } from './panel-kit.js';
 import { zoomRow } from './zoom-row.js';
 import { DisplayPreferences, QUALITY, ZOOMS } from './display.js';
@@ -307,15 +308,16 @@ export default class Browser extends View {
     const pane=this.pane,gen=this.gen,step=(by,cx)=>{const at=ZOOMS.indexOf(this.display.zoom),zoom=ZOOMS[at+by];if(zoom){this.changeDisplay({zoom},cx,pane,gen);this.menuFocus.focus();}};
     const controls=[{heading:'Zoom',render:()=>zoomRow(t,{id:'browser-zoom',minusIcon:'mods/custom-browser/minus.svg',plusIcon:'mods/custom-workspace-chrome/plus.svg',value:`${Math.round(this.display.zoom*100)}%`,minus:this.state==='ready'&&this.display.zoom>ZOOMS[0],plus:this.state==='ready'&&this.display.zoom<ZOOMS.at(-1),onMinus:cx=>step(-1,cx),onPlus:cx=>step(1,cx)})}];
     const saved=this.bookmarks.collection?.bookmarks.find(row=>row.url===bookmarkUrl(this.url));
-    const rows=[...QUALITY.map((quality,index)=>({id:quality,rowId:`browser-quality-${quality}`,heading:index===0?'Quality':null,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality,checked:true,
+    const rows=[{id:'bookmark',rowId:'browser-bookmark',icon:`mods/custom-workspace-chrome/star${saved?'-filled':''}.svg`,label:saved?'Remove bookmark':'Add bookmark',bookmarkId:saved?.id??null,available:Boolean(this.bookmarks.collection&&!this.bookmarks.busy&&!this.bookmarks.uncertain&&bookmarkUrl(this.url)&&!this.pageLoading)},
+      ...QUALITY.map((quality,index)=>({id:quality,rowId:`browser-quality-${quality}`,heading:index===0?'Quality':null,label:quality[0].toUpperCase()+quality.slice(1),selected:this.display.quality===quality,checked:true,
       available:this.state==='ready'})),
       {id:'show-fps',rowId:'browser-show-fps',heading:'Other',label:'Show FPS',checked:true,selected:this.preferences.showFps()},
-      {id:'bookmark',rowId:'browser-bookmark',label:saved?'Remove bookmark':'Add bookmark',bookmarkId:saved?.id??null,available:Boolean(this.bookmarks.collection&&!this.bookmarks.busy&&!this.bookmarks.uncertain&&bookmarkUrl(this.url)&&!this.pageLoading)},
       {id:'external',rowId:'browser-open-external',label:'Open in system browser',available:Boolean(externalUrl(this.url))}];
     return optionsPopover(t,{id:'browser-options',triggerId:'browser-more',label:'Browser options',focus:this.menuFocus,triggerFocus:this.menuTriggerFocus,state:this,
       key:`${pane}:${gen}`,currentKey:()=>`${this.pane}:${this.gen}`,canOpen:()=>this.current(gen),capture:()=>{this.menuFocus.focus();this.loadBookmarks(this.cx,true);return {url:this.url,pane,gen,epoch:this.loadEpoch??0};},rows,controls,zoom:this.scale(),
       onChoose:(item,cx,opening)=>{if(item.id==='bookmark')cx.spawn(async task=>{await task.sleep(0);await this.toggleBookmark(opening,item,task);});else if(item.id==='external')this.openExternal(cx,opening.url,pane,gen);else if(item.id==='show-fps'){this.preferences.setShowFps(!item.selected);this.fpsLabel=null;this.publishFps();cx.notify();}else this.changeDisplay({quality:item.id},cx,pane,gen);},
-      renderContent:o=>optionsMenu(t,{...o,onKeyDown:(e,cx)=>this.menuKey(e,cx,o,step,rows)})
+      menuHeight:menuFootprint(rows.length+controls.length,{headings:3,gaps:rows.length+controls.length+3})+dividerHeight(true),
+      renderContent:o=>optionsMenu(t,{...o,primaryRows:1,separator:divider(t,{id:'browser-bookmark-separator',compact:true,inset:8}),onKeyDown:(e,cx)=>this.menuKey(e,cx,o,step,rows)})
         .key_context('CustomBrowserDisplay').on_action('custom-browser.options.choose',(_e,cx)=>o.onKeyDown({key:'enter'},cx))
     });
   }

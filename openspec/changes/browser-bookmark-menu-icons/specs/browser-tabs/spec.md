@@ -49,6 +49,7 @@ Clicking a bookmark SHALL navigate the current Browser pane. Its shared context 
 #### Scenario: Open in current Browser
 - **WHEN** the person clicks a bookmark in an active Browser context
 - **THEN** the captured current Browser pane navigates once to its saved URL, without creating or changing another tab
+- **AND** an empty or nonready live Browser uses its normal address-navigation startup route, without a duplicate sidebar readiness notice; genuine launch errors remain in the Browser pane
 
 #### Scenario: Open in new tab
 - **WHEN** the person chooses Open in new tab for a bookmark

@@ -33,7 +33,7 @@ current read failure stays visible until Refresh instead of repeatedly retrying.
 
 ### Finding and organizing bookmarks
 
-The Browser three-dots menu's **Other** section offers **Add bookmark** for the
+The first row of the Browser three-dots menu offers **Add bookmark** for the
 current supported page and **Remove bookmark** when that URL exists in any folder.
 Blank/unsupported pages are disabled; a stale page/menu cannot toggle a newer URL.
 Clicking a bookmark navigates the exact current Browser pane. New-tab and split
@@ -51,7 +51,15 @@ to folder · Delete**. Move lists existing folders, **Top level** and **New fold
 creating a folder while moving commits both together. Folder menus offer **Rename
 · Delete**. **Deleting a folder preserves all its bookmarks at top level**. Cancel,
 Escape and invalid blank names do not save changes; stale captured contexts
-refuse actions instead of retargeting another pane. The shared menus retain keyboard navigation/dismissal.
+refuse actions instead of retargeting another pane. The shared menus retain keyboard navigation/dismissal. Leading action icons reuse
+the exact terminal split-right, pencil, folder and trash glyphs; New folder uses
+folder-plus. Delete keeps Files' standard neutral context-menu styling.
+
+Bookmarks uses a star for its panel identity, while site fallback icons remain globes.
+Its search text and caret share Git's Open label column; the options button occupies
+the same strip's trailing axis. Header tools reveal on hover as in Files/Git and use
+the shared two-arrow refresh glyph. Panel tool order is Pin, Refresh, Close; Bookmarks
+deliberately omits Pin because a contextual Browser view has no terminal source to hold.
 
 Current-pane navigation uses a transient native mod command containing only a
 bookmark ID and exact live space/tab/pane/instance identity; the Browser resolves
@@ -304,7 +312,8 @@ No favicon fetching or native background tab.rename is installed.
 
 The three-dots button uses Spaces' shared menu trigger, surface, content-fit width,
 section-heading insets, rows, gaps and padding. Zoom, Quality and Other share that
-heading style; Other contains Show FPS, Add bookmark / Remove bookmark, then
+heading style; the leading star-marked Add bookmark / Remove bookmark row uses
+Spaces' shared row and divider, then Zoom, Quality and Other with Show FPS and
 Open in system browser. Quality rows read only **Low, Medium, High, Max**, with
 the shared reserved check column at the right edge. There is no DPI/cap hint text
 or hidden hint-width reservation. Unavailable controls remain disabled; usable

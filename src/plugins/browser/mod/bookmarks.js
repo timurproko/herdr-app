@@ -8,13 +8,14 @@ import {activePanelContext,contextualPanel,panelSnapshot,panelTab,changePanel,pr
 import {bookmarkStore} from './plugins/browser/bookmark-store.js';
 import {BookmarkBridge,BOOKMARK_PAGES} from './plugins/browser/bookmark-bridge.js';
 import {bookmarkSections,bookmarkTitle,bookmarkUrl} from './plugins/browser/bookmark-model.js';
-import {U,panelTitle,headerTools,sidebarSectionHeader,sidebarNumericSlot,emptyState,button,refreshButton,dialogSurface,dialogHeader,dialogBody,menuFootprint,menuRow} from './ui.js';
+import {U,PANEL_STRIP,panelStrip,trailingInset,panelTitle,panelHeaderTools,reveal,sidebarSectionHeader,sidebarNumericSlot,emptyState,button,refreshButton,dialogSurface,dialogHeader,dialogBody,menuFootprint,menuRow} from './ui.js';
 import {headerTool,optionsPopover,optionsMenu,contextMenu,panelMessage} from './panel-kit.js';
-const MOD='custom-browser-bookmarks',GLOBE='mods/custom-browser/browser.svg';
+const MOD='custom-browser-bookmarks',GLOBE='mods/custom-browser/browser.svg',STAR='mods/custom-workspace-chrome/star.svg';
 const scopeKey=value=>JSON.stringify([value?.generation??null,value?.tab?['id','space','pin','pane','context','session'].map(key=>value.tab[key]??null):null]);
 const same=(a,b)=>scopeKey(a)===scopeKey(b);
-const BOOKMARK_MENU=[{id:'tab',label:'Open in new tab'},{id:'split',label:'Open in split view'},{id:'rename',label:'Rename'},{id:'move',label:'Move to folder'},{id:'delete',label:'Delete'}];
-const FOLDER_MENU=[{id:'rename-folder',label:'Rename'},{id:'delete-folder',label:'Delete'}];
+const PENCIL='mods/custom-settings/pencil.svg',TRASH='mods/custom-workspace-chrome/trash.svg',FOLDER='mods/custom-workspace-chrome/folder.svg',NEW_FOLDER='mods/custom-workspace-chrome/folder-plus.svg';
+const BOOKMARK_MENU=[{id:'tab',label:'Open in new tab',icon:'mods/custom-workspace-chrome/tab-plus.svg'},{id:'split',label:'Open in split view',icon:'mods/custom-pane/split-right.svg'},{id:'rename',label:'Rename',icon:PENCIL},{id:'move',label:'Move to folder',icon:FOLDER},{id:'delete',label:'Delete',icon:TRASH}];
+const FOLDER_MENU=[{id:'rename-folder',label:'Rename',icon:PENCIL},{id:'delete-folder',label:'Delete',icon:TRASH}];
 export {BOOKMARK_MENU,FOLDER_MENU};
 export default class Bookmarks extends View {
   init(_p,cx){
@@ -78,7 +79,7 @@ export default class Bookmarks extends View {
     cx.notify();
   }
   menuItems(){
-    if(this.popup?.kind==='move')return [{id:'top',label:'Top level'},...(this.client.collection?.folders??[]).map(f=>({id:`folder-${f.id}`,label:f.title,folderId:f.id})),{id:'new-folder',label:'New folder'}];
+    if(this.popup?.kind==='move')return [{id:'top',label:'Top level',icon:FOLDER},...(this.client.collection?.folders??[]).map(f=>({id:`folder-${f.id}`,label:f.title,folderId:f.id,icon:FOLDER})),{id:'new-folder',label:'New folder',icon:NEW_FOLDER}];
     return this.popup?.kind==='folder'?FOLDER_MENU:BOOKMARK_MENU;
   }
   async choose(item,cx){
@@ -108,7 +109,8 @@ export default class Bookmarks extends View {
     if(!url||!target.pane||target.pane.mod!=='custom-browser')return false;
     if(mode==='current'){
       const accepted=this.bridge.request({pane:target.pane.pane,tab:target.tab.id,space:target.space.id,generation:scope.generation,id:row.id});
-      this.error=accepted?null:'Browser is not ready. Select its address bar to reconnect, then try again.';
+      // Browser owns launch/navigation failures; readiness is not a sidebar error.
+      this.error=null;
       cx.notify();return accepted;
     }
     const command=mode==='split'?'pane.split':'tab.new';
@@ -155,14 +157,19 @@ export default class Bookmarks extends View {
     const sections=collection?bookmarkSections(collection,query,this.folds):[];
     const empty=collection&&!sections.some(s=>s.id!==null||s.rows.length);
     return v_flex().id('bookmarks-panel').size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
-      .child(h_flex().id('bookmarks-header').bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
-        .child(panelTitle(t,{id:'bookmarks-title',icon:GLOBE,label:'Bookmarks'}))
-        .child(headerTools(h_flex()).child(refreshButton(t,{id:'bookmarks-refresh',icon:'mods/custom-browser/reload.svg',label:'Refresh bookmarks',busy:this.loading||this.client.busy,owner:this,scope:JSON.stringify(scope),size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,onClick:(_e,cx)=>{if(same(scope,this.scope())){this.error=null;this.load(cx,true);}}}))
-          .child(optionsPopover(t,{id:'bookmarks-options',triggerId:'bookmarks-more',label:'Bookmark options',focus:this.focus,triggerFocus:this.triggerFocus,state:this,key:JSON.stringify(scope),currentKey:()=>JSON.stringify(this.scope()),canOpen:()=>this.live(),rows:[{id:'new-folder',label:'New folder',icon:'mods/custom-workspace-chrome/plus.svg'}],onChoose:(_item,cx)=>this.showForm('new-folder',{},cx),zoom:settings().zoom,renderContent:config=>optionsMenu(t,config).key_context('CustomBookmarksOptions').on_action('custom-browser-bookmarks.options.choose',(_event,cx)=>config.onKeyDown({key:'enter'},cx))}))
-          .child(headerTool(t,{id:'bookmarks-close',icon:'mods/custom-pane/close.svg',label:'Close Bookmarks panel',onClick:()=>changePanel({open:false},scope.tab)}))))
-      .child(h_flex().id('bookmarks-search-strip').h(40).flex_none().px(8).items_center().border_b(1).border_color(t.border).child(Input.new(this.search).id('bookmarks-search').w_full().h(U.field).accessibility_label('Search bookmarks')))
+      .child(h_flex().id('bookmarks-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
+        .on_hover((hovered,cx)=>{this.headerHovered=hovered;cx.notify();})
+        .child(panelTitle(t,{id:'bookmarks-title',icon:STAR,label:'Bookmarks'}))
+        // Contextual Bookmarks follows the active Browser; holding a terminal source
+        // has no useful meaning here, so deliberately omit Pin rather than fake it.
+        .child(panelHeaderTools(h_flex().id('bookmarks-actions').bg(t.surface),{
+          refresh:reveal(refreshButton(t,{id:'bookmarks-refresh',icon:'mods/custom-settings/refresh.svg',label:'Refresh bookmarks',busy:this.loading||this.client.busy,owner:this,scope:JSON.stringify(scope),enabled:this.headerHovered,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,onClick:(_e,cx)=>{if(same(scope,this.scope())){this.error=null;this.load(cx,true);}}}),this.headerHovered),
+          close:reveal(headerTool(t,{id:'bookmarks-close',icon:'mods/custom-pane/close.svg',label:'Close Bookmarks panel',enabled:this.headerHovered,onClick:()=>changePanel({open:false},scope.tab)}),this.headerHovered)})))
+      .child(panelStrip(t,h_flex().id('bookmarks-search-strip'))
+        .child(Input.new(this.search).id('bookmarks-search').flex_1().min_w(0).ml(PANEL_STRIP.labelInset).h(U.field).accessibility_label('Search bookmarks'))
+        .child(optionsPopover(t,{id:'bookmarks-options',triggerId:'bookmarks-more',label:'Bookmark options',focus:this.focus,triggerFocus:this.triggerFocus,state:this,key:JSON.stringify(scope),currentKey:()=>JSON.stringify(this.scope()),canOpen:()=>this.live(),rows:[{id:'new-folder',label:'New folder',icon:NEW_FOLDER}],onChoose:(_item,cx)=>this.showForm('new-folder',{},cx),zoom:settings().zoom,renderContent:config=>optionsMenu(t,config).key_context('CustomBookmarksOptions').on_action('custom-browser-bookmarks.options.choose',(_event,cx)=>config.onKeyDown({key:'enter'},cx))})))
       .when(!collection,el=>el.child(panelMessage(t,'bookmarks-loading',{loading:this.loading,text:this.error})))
-      .when(empty,el=>el.child(emptyState(t,{id:'bookmarks-empty',title:query.trim()?'No matching bookmarks':'No bookmarks',icon:GLOBE})))
+      .when(empty,el=>el.child(emptyState(t,{id:'bookmarks-empty',title:query.trim()?'No matching bookmarks':'No bookmarks',icon:STAR})))
       .child(v_flex().id('bookmarks-list').flex_1().min_h(0).overflow_y_scrollbar().px(7).py(4).children(sections.flatMap(section=>this.section(t,section))))
       .when(Boolean(this.error)&&Boolean(collection),el=>el.child(panelMessage(t,'bookmarks-error',{text:this.error})));
   }

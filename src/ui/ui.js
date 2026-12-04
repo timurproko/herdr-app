@@ -109,6 +109,15 @@ export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, sp
 export function headerTools(element = div()) {
   return element.absolute().right(trailingInset()).top(4).h(U.insetControl).flex().items_center().gap(TRAILING.gap);
 }
+// Panel-only ordering; pane split/zoom tools keep their own composition.
+export function panelHeaderTools(element, { pin = null, refresh = null, close = null }) {
+  return headerTools(element).children([pin, refresh, close].filter(Boolean));
+}
+// Git's Open/Closed strip and contextual panel search share one text column.
+export const PANEL_STRIP = Object.freeze({height:40, inset:4, labelInset:8});
+export function panelStrip(t, element) {
+  return element.h(PANEL_STRIP.height).flex_none().pl(PANEL_STRIP.inset).pr(trailingInset()).gap(U.rowGap).items_center().border_b(1).border_color(t.border);
+}
 // A header title that opens a menu: the right panel's (Files / Git switcher) and a
 // terminal pane's (its shell menu). `icon` is an asset path or a ready element (a
 // program icon); `shrink` lets a long label truncate inside a narrow header.
