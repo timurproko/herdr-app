@@ -148,6 +148,12 @@ pending state; no check, reconnect or abandoned Task automatically replays a wri
 - `fix: { label, busyLabel?, statusLabel?, primary?, manual?, requiresEnabled?, confirm?, run(cx) }`:
   the row's button. `manual` fixes are left out of Install all; `confirm: { title, detail, label }`
   asks first.
+All shared requirement actions labelled **Install** keep that exact label while
+busy and disabled, including their settling recheck. Their status rail uses the
+same blue working bulb as **Checking**, labelled **Installing**. The common kit
+owns this feedback even for older Install declarations with `busyLabel`; plugins
+must not draw their own install spinner or label. Other action labels and transient
+form feedback (such as Saving) retain their declared behavior.
 A check may return `unavailable: {detail}` for a fixed, whole-setup connection
 refusal. The renderer shows that detail once in an always-visible Requirements
 block with Check and Unavailable, without a numeric fix count, dependent rows,
@@ -237,8 +243,11 @@ Plugin API `privateAction(target, payload, cx)` starts the installed allowlisted
 Node bridge and uses native WebSocket frames to hand the value to the worker's
 stdin. The reviewed host `exec` API has no stdin option: never invent one, encode
 secrets in argv, or substitute temporary input files. The bridge uses only
-127.0.0.1, a random single-use session, a 60-second hard lifetime and 256 KiB input;
-it rejects browser Origin requests and replays. Its vendored ws dependency and
+127.0.0.1, a random single-use session, a 60-second ordinary hard lifetime and 256 KiB input;
+only the exact public runtime.install action uses an operation-bound 330-second
+handoff, rejecting other actions and extra fields. Its worker allows 180 seconds
+plus 120 seconds of owned cleanup; credential actions keep their 55-second limit. The bridge
+rejects browser Origin requests and replays. Its vendored ws dependency and
 license are installed with the runtime. Only fixed owner workers are allowed;
 there is no arbitrary command facility. Native checking refuses private actions. The fixed Trello route prefers captured
 normal-user Core execution/stdin through the local bridge. Public preflight checks

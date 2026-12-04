@@ -16,7 +16,7 @@
 
 - [x] 2.1 Inventory shared requirement Install consumers and centralize busy presentation in the renderer/helper; verify Trello and a non-Trello consumer retain disabled Install with the existing blue Installing working-status rail during dispatch and settling.
 - [x] 2.2 Add shared-renderer regressions for completion, failure, duplicate clicks, selected-machine changes and disablement; verify Update, Checking and transient Saving behavior remains unchanged in affected prerequisite/UI-contract/Settings CI-plan entries.
-- [ ] 2.3 Document the shared Install feedback contract in docs/PLUGIN-UI.md and capture native before/during/after proof with the same standard Checking component; verify evidence and cleanup receipts are outside the checkout and no disposable app, Core or server remains running.
+- [x] 2.3 Document the shared Install feedback contract in docs/PLUGIN-UI.md and capture native before/during/after proof with the same standard Checking component; verify evidence and cleanup receipts are outside the checkout and no disposable app, Core or server remains running.
 
 ## Workflow follow-up
 

@@ -622,7 +622,8 @@ race or prevent another same-user process from using the token directly.
 | MACHINE_CHANGED / MACHINE_IDENTITY / MACHINE_ELEVATED / MACHINE_UNSUPPORTED | Captured machine changed, its user/home cannot be proved, login is elevated, or temporary/custom-via routing is unsupported; no local fallback |
 | MACHINE_UNAVAILABLE | The configured Core session could not be queried; reconnect and Check, never assume its identity changed or retry over SSH |
 | CORE_ELEVATED / CORE_STDIN_UNSUPPORTED | Use a normal-user Core with stdin support; only positively unsupported capability can select safe compatibility SSH |
-| SSH_UNAVAILABLE / RUNTIME_MISSING / RUNTIME_OUTDATED / RUNTIME_CONFLICT | Check SSH prerequisites or use the explicit Requirements runtime fix; modified/unknown owned files are never overwritten |
+| SSH_UNAVAILABLE / RUNTIME_MISSING / RUNTIME_OUTDATED / RUNTIME_CONFLICT | Check SSH prerequisites or use the explicit Requirements runtime fix; fixed ownership reasons identify local recovery steps and modified/unknown files are never overwritten |
+| RUNTIME_TIMEOUT | Installation exceeded its bounded allowance; Check the selected machine, then explicitly Install to recover or restart its verified owned transaction |
 | CONFIG_UNKNOWN | Private setup may have committed without acknowledgement; read destination status before an explicit retry |
 | DISCOVERY_CONFLICT / DISCOVERY_BUSY | Agent skill or launcher preparation conflicts with an owned/personal file or active preparation; inspect setup before another launch, never overwrite instructions |
 | CONFLICT | Existing credentials, concurrent local edit or unexpected rotation; inspect current local state and use explicit rotation only when intended |

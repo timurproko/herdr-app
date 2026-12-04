@@ -69,6 +69,15 @@ export function workingStatus(t, text = 'Checking') {
     .child(div().absolute().left(0).top((20 - U.statusSize) / 2).child(spinner(t.working)))
     .when(text !== null, el => el.child(div().flex_1().min_w(0).pl(U.statusSize + WORKING_STATUS.gap).whitespace_nowrap().text_size(11.5).child(text)));
 }
+// Requirement Install feedback is universal, even when older declarations supply
+// a busyLabel. Forms and non-install actions retain their declared wording.
+export function requirementFeedback(fix, busy) {
+  const installing = fix?.label === 'Install';
+  return {
+    label: busy && !installing ? (fix?.busyLabel ?? `${fix?.label}…`) : fix?.label,
+    status: installing ? 'Installing' : typeof fix?.statusLabel === 'string' ? fix.statusLabel : null,
+  };
+}
 // Loading inside a popup or a list: the bulb, then the word, at the start of a row.
 export function loadingStatus(t, id, text = 'Loading') {
   return h_flex().id(id).flex_1().min_w(0).gap(6).items_center()
