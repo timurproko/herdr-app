@@ -21,4 +21,33 @@ Explicit Trello runtime installation SHALL succeed for safe fresh or verified-ow
 #### Scenario: Busy or uncertain installation
 - **WHEN** an installer lock is active or the reply is lost after installation may have committed
 - **THEN** feedback distinguishes an active installer from an unknown outcome and directs the person to wait for that installer or check the selected machine before explicit retry respectively
-- **AND** no automatic install replay, transport fallback retry or lock deletion occurs
+- **AND** no automatic install replay, transport fallback retry or deletion of an unrelated or unverified lock occurs
+
+### Requirement: Bounded install-only execution
+Explicit runtime installation SHALL have a finite, measured execution allowance with cleanup headroom, separate from credential-action limits. Installing SHALL remain visible until dispatch, cleanup and settling finish. Timeout feedback SHALL explain that the selected machine must be checked before explicit retry. Extending an install handoff SHALL NOT extend secret-bearing operations.
+
+#### Scenario: Slow protected fresh install
+- **WHEN** a fresh install takes longer than the ordinary setup-action allowance but finishes within its measured install allowance
+- **THEN** the captured host completes installation and Settings rechecks its resulting state without a premature setup timeout
+- **AND** ownership, ACL, link and identity checks remain enabled throughout
+
+#### Scenario: Install handoff cannot carry credentials
+- **WHEN** a caller uses the longer install handoff for another action or extra credential fields
+- **THEN** the bridge and worker refuse it before dispatch without extending credential-action limits
+
+### Requirement: Explicit recovery of interrupted owned installation
+After a timed-out or interrupted installation, a later explicit Install SHALL recover or cleanly restart its validated owned transaction without adopting unknown files. Recovery SHALL require a protected home/bin-bound journal, a positively dead writer, the unchanged transaction lock and matching before/after hashes. Unrelated locks, live writers, unsafe storage and later edits SHALL remain refusals.
+
+#### Scenario: Deadline expires during installation
+- **WHEN** installation reaches its soft deadline while runtime or launcher outputs have been partially written
+- **THEN** bounded cleanup restores safe owned before-images or retains validated recovery metadata
+- **AND** a later explicit Install can recover that transaction and install successfully without a fabricated ownership conflict
+
+#### Scenario: Worker is interrupted after public transaction publication
+- **WHEN** an installer dies after publishing its protected recovery record and before completing its transaction
+- **THEN** a later explicit Install recovers only recorded targets whose contents and lock identity are still verified
+- **AND** no check or reconnection automatically starts installation or recovery
+
+#### Scenario: Recovery proof fails
+- **WHEN** the recorded writer may still be alive, ownership or lock identity cannot be proved, or a target has later edits
+- **THEN** recovery refuses without deleting the lock, overwriting that target or changing private setup and gives plain local inspection guidance

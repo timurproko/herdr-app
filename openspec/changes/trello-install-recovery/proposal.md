@@ -8,6 +8,7 @@ Trello runtime Install on a selected remote machine can return to Missing with a
 
 - Reproduce the selected-machine install path in disposable local and simulated remote homes, including existing owned runtimes, modified files and launchers belonging to another home/manager.
 - Fix reproducible false ownership refusals without adopting, deleting or overwriting unknown/modified outputs; distinguish genuine blockers with fixed plain-language next steps.
+- Give only explicit runtime.install a measured, longer bounded execution window with cleanup headroom, plain timeout feedback and safe explicit retry/recovery of its own interrupted transaction; credential actions keep their existing limits.
 - Keep Install disabled with its original label while showing Installing through the same shared working-status component as Checking, for every plugin using the shared requirement path.
 - Extend targeted installer, transport and shared-renderer regressions and capture native before/during/after proof outside the checkout after implementation approval.
 

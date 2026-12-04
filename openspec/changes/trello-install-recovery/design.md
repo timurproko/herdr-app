@@ -32,7 +32,17 @@ Centralize requirement action presentation in the existing renderer/helper layer
 
 Alternative rejected: adding only Trello `busyLabel`/`statusLabel` overrides. Other plugin Install rows would retain inconsistent feedback.
 
-### 4. Targeted proof uses existing CI entries and disposable native fixture
+### 4. Install-only bounded execution and guarded interruption recovery
+
+Approved revision: native fresh installation still exceeded the existing 55-second Core worker window after the DOS 8.3 compiler fix. Measure a real, uncached fresh install on this computer and record elapsed time; select the install execution limit with explicit headroom from that measurement. Carry that bound through the UI bridge, Core/SSH transport and fixed workers only for the exact public runtime.install action. Probe and credential actions retain their current 55-second worker / 60-second handoff limits. The longer handoff must refuse credential payloads or any other operation, not let a caller purchase extra secret-processing time.
+
+Use a soft install deadline followed by a separately bounded rollback/grace interval before hard worker/transport expiry. Keep Installing across dispatch, cleanup and settling. A known timeout gets fixed plain guidance to check the captured machine and explicitly retry; lost acknowledgement stays an unknown outcome, never an automatic replay.
+
+Publish a protected, home/bin-bound pending transaction record before runtime writes. Bind it to the existing public rollback journal, its digest, the executing PID and the exact lock identity. After interruption, a later explicit Install may recover only that validated transaction, only when its writer is positively dead, and only while every runtime/launcher target still matches its recorded before/after hashes. A live or unprovable writer, an unrelated/changed lock, links, unsafe ACLs or later edits remain refusals. Recovery restores owned before-images under the normal launcher lock and then starts a fresh explicit transaction; it never adopts unknown output or deletes an unknown lock. Completed installs/rollbacks retire their own pending record.
+
+The native fixture's failed 55-second attempts are evidence of an additional local timing defect, not proof of pc2's exact cause. Do not claim to know which original guard pc2 hit without destination evidence; the real peer remains out of scope. Preserve and report the before-image generic ownership message, the reproduced local deadline and the new distinguishing diagnostics.
+
+### 5. Targeted proof uses existing CI entries and disposable native fixture
 
 Use `scripts/test-ci.mjs --list --windows` to select affected entries and preserve their VM flags, source/packaged execution and 180-second per-entry budget. Expected entries include installer/manifest, Trello Core transport/identity/lifecycle, Trello Settings, shared prerequisite UI and plugin UI contract. Include output ACL/chain and deployment/launcher entries when their implementation is touched; run only affected entries, never the full suite.
 
@@ -48,4 +58,4 @@ Extend the existing opt-in `tests/features/trello-settings-native.mjs` fixture t
 
 ## Migration Plan
 
-No ownership schema migration is planned. Build and publish the existing packaged runtime through the project publication path after approval; validate supported old ownership records and full manifest coexistence. Rollback uses existing owned-byte checks and journals, never private-store replacement. The task ends with a draft implementation PR, no ready transition or merge by the agent.
+Existing completed ownership schemas stay supported. New protected pending transaction records are recovery metadata for explicit installs, not private account data or a background replay queue. Build and publish the existing packaged runtime through the project publication path after approval; validate supported old ownership records and full manifest coexistence. Rollback uses existing owned-byte checks and journals, never private-store replacement. The task ends with a draft implementation PR, no ready transition or merge by the agent.

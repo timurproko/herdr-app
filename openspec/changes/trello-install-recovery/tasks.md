@@ -8,10 +8,14 @@
 - [x] 1.4 Update docs/TRELLO.md with safe selected-machine conflict recovery; verify each instruction against disposable conflict cases without deleting locks, adopting another install or copying credentials.
 - [ ] 1.5 Capture native before/after selected-remote install success and genuine conflict guidance using the existing disposable native Settings fixture, saving evidence outside the checkout and recording stopped fixture-owned app/Core/server processes.
 
+- [ ] 1.6 Measure a real uncached fresh install on this computer and document elapsed time and chosen install/cleanup headroom; verify only exact public runtime.install receives the longer bridge, transport and worker allowance while credential actions retain existing deadlines.
+- [ ] 1.7 Add protected transaction-specific interruption recovery without relaxing ACL/hash/lock ownership; verify soft timeout and a killed disposable writer both permit a later explicit Install, while live/foreign/modified recovery cases refuse without mutation.
+- [ ] 1.8 Add targeted Core/SSH/bridge timeout, operation-binding, plain-message and no-replay regressions; verify Installing persists through cleanup and the final native selected-remote fresh install reaches Ready with real output ACL checks.
+
 ## 2. Shared plugin Install rows retain their label and show standard Installing feedback
 
-- [ ] 2.1 Inventory shared requirement Install consumers and centralize busy presentation in the renderer/helper; verify Trello and a non-Trello consumer retain disabled Install with the existing blue Installing working-status rail during dispatch and settling.
-- [ ] 2.2 Add shared-renderer regressions for completion, failure, duplicate clicks, selected-machine changes and disablement; verify Update, Checking and transient Saving behavior remains unchanged in affected prerequisite/UI-contract/Settings CI-plan entries.
+- [x] 2.1 Inventory shared requirement Install consumers and centralize busy presentation in the renderer/helper; verify Trello and a non-Trello consumer retain disabled Install with the existing blue Installing working-status rail during dispatch and settling.
+- [x] 2.2 Add shared-renderer regressions for completion, failure, duplicate clicks, selected-machine changes and disablement; verify Update, Checking and transient Saving behavior remains unchanged in affected prerequisite/UI-contract/Settings CI-plan entries.
 - [ ] 2.3 Document the shared Install feedback contract in docs/PLUGIN-UI.md and capture native before/during/after proof with the same standard Checking component; verify evidence and cleanup receipts are outside the checkout and no disposable app, Core or server remains running.
 
 ## Workflow follow-up
