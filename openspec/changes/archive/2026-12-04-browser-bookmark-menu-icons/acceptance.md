@@ -20,7 +20,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-12-04-browser-bookmark-menu-icons/",
   "acceptanceManifest": "openspec/changes/archive/2026-12-04-browser-bookmark-menu-icons/acceptance.md",
   "finalizedDate": "2026-12-04",
-  "specBaseSha": "e6ce0c338cb8dbfd72a525b2ce9189c5abc364e7",
+  "specBaseSha": "ed719466e3ebb7588e7b421e173b8a525728f33c",
   "acceptanceScenarios": [
     "Browser options begins with the outline or filled star bookmark action and the existing Spaces divider, then Zoom, Quality and Other.",
     "Bookmark context menus reuse terminal split-right and shared action glyphs; site fallback icons remain globes.",
@@ -31,7 +31,7 @@ The maintainer integration decision accepts these scenarios:
     "Browser Requirements checks local Node.js and Edge or Chrome separately and needs positive shared launch-probe evidence before All ready."
   ],
   "archiveDigest": "f36cc608e3491c4ace9da14f453308d14d765e9a73bda44b9c83ac9a5d1f709a",
-  "specDigest": "0ea4a268b23e102f570aac61be4d4454469be717125a7667a24eee79c96713b8",
+  "specDigest": "e7f391fba4e0562dcdceeeb4956e52380e46d0b4bff717a0e40b1e4178abd4ae",
   "tasksDigest": "a3227f24ceb8eb600c644269f598ec1767f7870883fb2a80fbb9ee7c950697dc",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
