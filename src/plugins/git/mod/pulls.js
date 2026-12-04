@@ -504,11 +504,39 @@ export function rememberPull(exec,repository,row,options={}) {
   const session=gitReads(exec),key=factKey(session,repository,row.number,options),generation=options.generation??++session.generation;
   // View projection keys must never leak from coordinator safety publication
   // into ordinary row IDs/pin measurements when a cached fact is reused.
-  const {key:projectionKey,repo:projectionRepo,...facts}=row;
-  if((session.versions.get(key)??0)>generation)return session.facts.get(key)??facts;
-  session.versions.set(key,generation);session.facts.set(key,facts);return facts;
+  const {key:projectionKey,repo:projectionRepo,...candidate}=row;
+  const previous=session.facts.get(key),version=session.versions.get(key)??0,epoch=options.labelEpoch??0;
+  const facts=version>generation?{...(previous??candidate)}:candidate;
+  if(options.labelRead && !(previous?.labelRevision?.epoch===epoch && previous.labelRevision.generation>generation)) {
+    // Label-bearing reads order independently of narrow state/check writes.
+    facts.labels=candidate.labels;facts.stage=candidate.stage;facts.labelRevision={epoch,generation};
+  } else if(previous?.labelRevision?.epoch===epoch && (!facts.labelRevision || previous.labelRevision.generation>facts.labelRevision.generation)) {
+    // Narrow publications may carry an older owner's labels. Completing later
+    // neither grants label authority nor restores superseded assignments.
+    facts.labels=previous.labels;facts.stage=previous.stage;facts.labelRevision=previous.labelRevision;
+  }
+  session.versions.set(key,Math.max(version,generation));session.facts.delete(key);session.facts.set(key,facts);return facts;
 }
 export function cachedPull(exec,repository,number,options={}) {return gitReads(exec).facts.get(factKey(gitReads(exec),repository,number,options));}
+// Capture accepted label-bearing facts once per native frame. This projects
+// display data only: it neither starts reads nor grants membership/action scope.
+export function pullLabelSnapshot(exec,epoch=0) {
+  const snapshot=new Map();
+  for(const [key,row]of gitReads(exec).facts)if(row.labelRevision?.epoch===epoch) {
+    snapshot.set(key,row);if(snapshot.size>4096)snapshot.delete(snapshot.keys().next().value);
+  }
+  return snapshot;
+}
+const labelProjections=new WeakMap();
+export function projectPullLabels(pr,repository,snapshot,options={}) {
+  if(!pr?.labelRevision || !repository || !snapshot)return pr;
+  const route=JSON.stringify([options.on??null,options.credentialScope??null]);
+  const known=snapshot.get(JSON.stringify([route,repository.toLowerCase(),pr.number]));
+  if(!known || known.labelRevision.epoch!==pr.labelRevision.epoch || known.labelRevision.generation<=pr.labelRevision.generation)return pr;
+  const cached=labelProjections.get(pr);if(cached?.revision===known.labelRevision)return cached.value;
+  const value={...pr,labels:known.labels,stage:known.stage,labelRevision:known.labelRevision};
+  labelProjections.set(pr,{revision:known.labelRevision,value});return value;
+}
 export function finalPull(row) {return ['closed','merged'].includes(row?.state);}
 function successful(result) {
   if(result.code!==0 || result.signal || result.timed_out || result.timedOut)throw Object.assign(new Error(result.stderr||'GitHub read failed'),result);
@@ -534,7 +562,7 @@ export async function completePulls(exec,values,repository,options={}) {
     }
   }
   if(options.current && !options.current())throw obsoleteRead('facts-retired');
-  return rows.map(row=>rememberPull(exec,repository,row,options));
+  return rows.map(row=>rememberPull(exec,repository,row,{...options,labelRead:true}));
 }
 export async function readPullPage(exec,state,repository,after=null,options={}) {
   const session=gitReads(exec),key=JSON.stringify([session.route(options),repository.toLowerCase()]);

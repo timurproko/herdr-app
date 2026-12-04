@@ -47,7 +47,7 @@ export function loadRepositoryPage(owner,state,cx,force=false,notify=true,append
       }
       repository=repo.name;admission=api.groupReadToken(repository);group=true;
       if(!current())return;
-      const page=await readPullPage(exec,state,repository,after,{cwd:root,on,timeout:30000,current:()=>current()&&api.shown(),manual,fresh:Boolean(manual?.fresh)});
+      const page=await readPullPage(exec,state,repository,after,{cwd:root,on,labelEpoch:owner.readEpoch(false),timeout:30000,current:()=>current()&&api.shown(),manual,fresh:Boolean(manual?.fresh)});
       if(!current())return;
       const countReply=page.counts?null:await gh(countArgs(repository)).catch(error=>{if(quietRead(error))throw error;return null;});
       if(!current())return;

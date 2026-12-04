@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {agentAction} from './support/git-agent-action.mjs';
 import {legacyTargetResponses} from './support/github-read.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {projectLinkedRows} from '../src/shared/workspace-links.js';
@@ -83,7 +84,7 @@ assert.ok(find(tree,'pr-labels-example/a#12'),'Coordinator rows use the shared l
 // first on-read is slow or fails. Off uses ordinary Git; on never flashes the
 // ordinary non-repository result. No old inventory survives an off/on cycle.
 for(const outcome of ['slow','failed']) {
- const reads=calls.length,robot=find(tree,'pr-agent-example/a#12');
+ const reads=calls.length,robot=agentAction(panel,panel.aggregate.rows('open').find(pr=>pr.repo==='example/a'));
  state['custom.spaces.preferences'].connectFleetToCoordinator=false;f.invalidateFleet();tree=panel.render(cx);await drain();tree=panel.render(cx);
  assert.match(text(tree),/Not a git repository/);assert.equal(panel.aggregate.entries.size,0);
  state['custom.spaces.preferences'].connectFleetToCoordinator=true;f.invalidateFleet();holdStatus=outcome==='slow';failStatus=outcome==='failed';
@@ -91,7 +92,7 @@ for(const outcome of ['slow','failed']) {
  retainedFrame();for(let i=0;i<30;i++)await Promise.resolve();retainedFrame();
  const navigations=focus.length;robot.attrs.on_click[0]({},cx);assert.equal(focus.length,navigations);assert.equal(calls.length,reads,'Pending verification grants no GitHub IO');
  if(holdStatus){holdStatus=false;releaseStatus();await drain();}else {await drain();retainedFrame();failStatus=false;f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();}
- tree=panel.render(cx);await drain();tree=panel.render(cx);assert.equal(find(tree,'git-task-stale'),undefined);assert.ok(find(tree,'pr-agent-example/a#12'));
+ tree=panel.render(cx);await drain();tree=panel.render(cx);assert.equal(find(tree,'git-task-stale'),undefined);assert.ok(agentAction(panel,panel.aggregate.rows('open').find(pr=>pr.repo==='example/a')));
 }
 // Completion-before-toggle: an authoritative negative completes WITHOUT Git
 // rendering, then off/on clears that evidence. Loading precedes ONLY fresh rows.
@@ -124,7 +125,7 @@ all[0].pane=warmPane;failStatus=false;f.refreshFleets(cx,async()=>JSON.stringify
 // the former owner's inventory, even when this panel already loaded that data.
 for(const missingOwner of [true,false]) {
  const oldScope=r.pluginPullContext('coordinator').scope,oldOwner=list[0],oldPane=all[0];
- const reads=calls.length,navigations=focus.length,robot=find(tree,'pr-agent-example/a#12');
+ const reads=calls.length,navigations=focus.length,robot=agentAction(panel,panel.aggregate.rows('open').find(pr=>pr.repo==='example/a'));
  failStatus=true;
  if(missingOwner){list.shift();all.shift();}
  else {list[0]={...oldOwner,address:'replacement-owner'};all[0]={...oldPane,terminal:'replacement-owner'};}
@@ -216,7 +217,7 @@ assert.deepEqual(calls.slice(expandCalls).map(args=>args[args.indexOf('--repo')+
 assert.equal(state['custom.spaces.preferences'].connectFleetToCoordinator,true);
 panel.setView('closed',cx);tree=panel.render(cx);assert.ok(find(tree,'pr-example/b#12'));assert.ok(find(tree,'pr-labels-example/b#12'));assert.equal(find(tree,'pr-example/a#12'),undefined);
 assert.equal(find(tree,'pr-agent-example/b#12'),undefined,'Completed PR has no robot despite its live worker');
-panel.setView('open',cx);tree=panel.render(cx);const captured=find(tree,'pr-agent-example/a#12');
+panel.setView('open',cx);tree=panel.render(cx);const captured=agentAction(panel,panel.aggregate.rows('open').find(pr=>pr.repo==='example/a'));
 captured.attrs.on_click[0]({},cx);assert.deepEqual(JSON.parse(JSON.stringify(focus.at(-1))),['agent.focus',{terminal:'t2'}]);
 list[1].state='finished';captured.attrs.on_click[0]({},cx);assert.equal(focus.length,1,'Removed worker cannot be focused by stale open-PR callback');list[1].state='live';
 panel.setView('closed',cx);tree=panel.render(cx);
@@ -320,7 +321,7 @@ shown=true;defer=false;panel.render(cx);await drain();assert.equal(calls.length,
 before=calls.length;websocket.onChange(null,cx);await drain();assert.equal(calls.length,before+2,'Socket ready/reconnect catches up all task repositories');
 noticeModes['example/a']='setup';noticeModes['example/b']='setup';tree=panel.render(cx);assert.ok(find(tree,'git-live-ci-footer'));assert.equal(find(tree,'git-live-ci-example/b-footer'),undefined,'Missing global setup has one shared prompt, not per-repository enrollment');
 // Long status outages retain rows/folds with an explicit stale state, never IO or robots.
-const lastRobot=panel.agentButton(host.theme(),panel.aggregate.rows('open').find(pr=>pr.repo==='example/a'));assert.ok(lastRobot,'Capture a currently valid open-PR action before verification fails');
+const lastRobot=agentAction(panel,panel.aggregate.rows('open').find(pr=>pr.repo==='example/a'));assert.ok(lastRobot,'Capture a currently valid open-PR action before verification fails');
 failStatus=true;now+=2*86400000;defer=false;const staleCalls=calls.length,foldBefore=panel.foldedRepositories.has('example/a'),countsBefore=JSON.stringify(panel.aggregate.counts());
 const lateRelay=websocket.onChange;
 rendering=true;try{tree=panel.render(renderCx);}finally{rendering=false;}

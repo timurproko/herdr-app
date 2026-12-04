@@ -1,6 +1,7 @@
 // Real machine reader -> strict Crew adapter -> registry -> rendered Git panel.
 // No Core, credentials, real Git/GitHub reads, reports or terminal transcripts.
 import assert from 'node:assert/strict';
+import {agentAction} from './support/git-agent-action.mjs';
 import {legacyTargetResponses} from './support/github-read.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
 const element=()=>{const o={kids:[],attrs:{}};let p;return p=new Proxy(o,{get(t,k){if(k in t)return t[k];if(k==='then')return undefined;if(k==='when')return(yes,fn)=>yes?fn(p):p;if(k==='child')return c=>{o.kids.push(c);return p;};if(k==='children')return cs=>{o.kids.push(...cs);return p;};return(...args)=>{o.attrs[k]=args;return p;};}});};
@@ -72,12 +73,12 @@ let tree=await paint();
 assert.deepEqual([...pullCalls].sort(),['example/old#3','example/repo#1','example/repo#2']);
 assert.equal(panel.aggregate.counts().open,1);assert.equal(panel.aggregate.counts().closed,1);assert.equal(panel.aggregate.rows('open')[0].state,'draft');
 assert.ok(find(tree,'pr-example/repo#1'),'First draft appears with recorded pr null and working task, before a report');
-assert.ok(find(tree,'pr-agent-example/repo#1'),'The exact live worker gets the robot');
+assert.equal(find(tree,'pr-agent-example/repo#1'),undefined,'The exact live worker has no robot');assert.ok(agentAction(panel,panel.aggregate.rows('open')[0]),'Its guarded menu action remains');
 assert.equal(find(tree,'task-repo-example/old'),undefined,'Old history leaves no repository header');
 assert.equal(find(tree,'active-pull'),undefined);assert.equal(find(tree,'git-task-incomplete'),undefined);
 assert.doesNotMatch(text(tree),/Recorded task PRs|possibly incomplete/);
 assert.ok(find(tree,'git-actions'));assert.ok(find(tree,'git-views'));
-const captured=find(tree,'pr-agent-example/repo#1');captured.attrs.on_click[0]({},cx);
+const captured=agentAction(panel,panel.aggregate.rows('open')[0]);captured.attrs.on_click[0]({},cx);
 assert.deepEqual(JSON.parse(JSON.stringify(focused)),[['agent.focus',{terminal:'t-ship'}]]);
 const loaded=pullCalls.length;
 now+=10001;await refresh();tree=await paint();assert.equal(pullCalls.length,loaded,'Local discovery refresh does not re-poll unchanged GitHub facts');

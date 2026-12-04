@@ -29,8 +29,8 @@ for(const zoom of [1,1.3])for(const width of [280,390,480])for(const mode of ['o
   const stage=find(row,`${prefix}pr-stage-${id}`),strip=find(row,`${prefix}pr-labels-${id}`),block=geometry.get(row);
   assert.equal(Boolean(stage),Boolean(pr.stage),'Only assigned managed labels create a chip');
   assert.equal(block.height,74*zoom);
-  const robot=find(row,`${prefix}pr-agent-${id}`),wantsRobot=agent&&!pr.stage&&['OPEN','DRAFT'].includes(state);
-  assert.equal(Boolean(robot),wantsRobot);assert.equal(Boolean(find(row,`${prefix}pr-agent-slot-${id}`)),wantsRobot);
+  const robot=find(row,`${prefix}pr-agent-${id}`),wantsRobot=false;
+  assert.equal(Boolean(robot),wantsRobot,'No fallback robot, even with a live owner');assert.equal(Boolean(find(row,`${prefix}pr-agent-slot-${id}`)),wantsRobot);
   if(!pr.stage){
    assert.equal(words(row).some(word=>/^Build(?: \d+)?$|^Ready$|^Review$/.test(word)),false,'No invented round or stage text');
    for(const node of nodes(row))for(const attr of ['tooltip','accessibility_label'])assert.doesNotMatch(node.attrs?.[attr]?.[0]??'',/Open build agent|build agent unavailable|^Build(?: \d+)?$/,'No stale stage semantics');

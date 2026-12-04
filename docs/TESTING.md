@@ -1,5 +1,47 @@
 # Testing the repository split
 
+## Robot-free Git PR rows and retained agent jumps
+
+Current behavior supersedes historical robot/slot evidence below: no Git PR row
+or ghost renders a fallback robot, blank target or title reservation. Managed
+labels alone create stage chips. `tests/git-no-label-stage.test.mjs` exercises
+1,680 label/cache transitions across ordinary, pinned, held, coordinator and ghost
+rows, states, live owners, widths and 100%/130% zoom.
+
+`node --experimental-vm-modules tests/git-agent-menu.test.mjs` drives the actual
+PR popup and panel command bridge: the text-only **Open related agent** item,
+immediate guarded focus, stale-target refusal and unchanged row/Open/Copy behavior.
+Entry-motion, entry-review, native-scroll and `pr-agent-links` fixtures retain
+chip and menu callback coverage through the same production navigation controller,
+including held sources, coordinator handoff and cross-worktree geometry. Their
+`support/git-agent-action.mjs` adapter invokes the real captured callback; it does
+not add a rendered fallback control. Ghost/probe rows remain noninteractive.
+
+`node --experimental-vm-modules tests/git-stage-publication.test.mjs` reproduces
+the list/pin discrepancy with real list and targeted transports: the retained
+coordinator/list row kept its old label snapshot while a targeted worker read
+accepted Build. Both cards already used the same renderer; ownership was not
+inventing Build. The regression failed before the repair with an absent list chip
+versus the targeted pin's Build. This establishes the cache/publication defect,
+not the precise timing of the person's original screenshots.
+
+Label-bearing reads now stamp a qualified enable-generation/read revision. One
+bounded native-frame snapshot projects accepted labels/stage onto older row facts,
+without replacing their geometry, tasks or checks, starting requests, or granting
+agent authority. Narrow safety writes preserve newer labels and cannot veto a
+pending label-bearing read solely by finishing later. The fixture covers the real
+list and pinned layout, coordinator and held sources, colours, authoritative
+absence, stale chip refusal, immutable frames, old replies, failed reads, unrelated
+repositories/machines and enable-generation retirement. Existing per-PR ordering,
+label-only and shared panel tests remain in the full affected CI-plan set.
+
+Before publication, enumerate both `node scripts/test-ci.mjs --list --windows`
+and `--linux`, build fresh packages and run the complete affected Git/shared-panel
+plan subset (including packaged consumers), not only changed tests. Live screen
+proof is separate and requires direct worker coordination; stop all disposable
+instances/servers before reporting. No live desktop check is implied by these
+synthetic fixtures.
+
 ## Browser cookie/session persistence
 
 `node tests/browser-service.test.mjs` covers ordinary restore/private-pipe/cache
