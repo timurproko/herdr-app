@@ -8,6 +8,8 @@ const { Frames, directory, recoverFrames } = require('./frames.cjs');
 const { FRAME_INTERVAL_MS, FRAME_FORMAT='svg' } = require('./config.cjs');
 const {capturePlan,displayScale}=require('./capture.cjs');
 const {monitor}=require('./monitor.cjs');
+// Bump with incompatible resize/quality/event/operation contracts; negotiate before acquire.
+const BROWSER_PROTOCOL = 2;
 const LEASE_MS = 45000;
 const id = () => randomBytes(16).toString('hex');
 const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
@@ -57,7 +59,7 @@ class BrowserService {
         msg = JSON.parse(bytes.toString());
         if (!authenticated) {
           if (!same(msg.auth,this.capability)) return socket.close(1008);
-          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true})); return;
+          authenticated = true; clearTimeout(timer); socket.send(JSON.stringify({authenticated:true,protocol:BROWSER_PROTOCOL})); return;
         }
         const ack=msg.op==='frameAck',read=['title','display'].includes(msg.op);
         if ((ack?acking:read?reading:busy) || !Number.isSafeInteger(msg.id) || msg.id < 1 || this.stopping) throw Error('Browser is busy');
@@ -98,10 +100,10 @@ class BrowserService {
       return {ready:true,url,loading:Boolean(tab.loading),loadEpoch:tab.loadEpoch??0,title:tab.title??''};
     } catch (error) { await this.release(tab); throw error; }
   }
-  beginLoad(tab,loaderId=null) {
+  beginLoad(tab,loaderId=null,details={}) {
     clearTimeout(tab.loadTimer);this.clearMotion(tab);this.clearCursor(tab);this.invalidateRefinement(tab);this.setCapture(tab,false).catch(()=>{});
     tab.title='';
-    const loading=tab.loading={epoch:tab.loadEpoch=(tab.loadEpoch??0)+1,loaderId};
+    const loading=tab.loading={epoch:tab.loadEpoch=(tab.loadEpoch??0)+1,loaderId,kind:'pending',frameId:tab.mainFrame,documentLoader:tab.mainLoader,...details};
     this.emit(tab,{event:'loading',loading:true,epoch:loading.epoch});
     tab.loadTimer=setTimeout(()=>this.endLoad(tab,loading,'Page load timed out. Reload or open in system browser.'),this.options.loadTimeout??30000);tab.loadTimer.unref?.();
     return loading;
@@ -111,10 +113,24 @@ class BrowserService {
     clearTimeout(tab.loadTimer);tab.loadTimer=null;tab.loading=null;this.queueRefinement(tab);
     this.emit(tab,{event:'loading',loading:false,epoch:loading.epoch,title:tab.title??'',...(error?{error}:{})});
   }
-  async navigate(tab,method,args={}) {
-    const loading=this.beginLoad(tab);
+  async finishStoppedLoad(tab){
+    const loading=tab.loading,frame=tab.mainFrame,loader=tab.mainLoader;
+    // Stops carry no loader/URL. Never let an old stop finish an uncommitted navigation.
+    if(tab.closed||!loading||!loading.committed||loading.loaderId!==loader)return;
+    if(tab.stopFlight){tab.stopDemand=loading;return;}
+    const flight=tab.stopFlight={};
+    try{const result=await this.cdp.send('Runtime.evaluate',{expression:'({url:location.href,ready:document.readyState})',returnByValue:true,timeout:100},tab.session);
+      if(!tab.closed&&tab.loading===loading&&tab.mainFrame===frame&&tab.mainLoader===loader&&result.result?.value?.ready==='complete'&&result.result.value.url===loading.url)this.endLoad(tab,loading);
+    }finally{
+      if(tab.stopFlight===flight)tab.stopFlight=null;
+      const demand=tab.stopDemand;tab.stopDemand=null;
+      if(demand&&demand===tab.loading)this.finishStoppedLoad(tab).catch(()=>{});
+    }
+  }
+  async navigate(tab,method,args={},url=args.url??tab.url) {
+    const loading=this.beginLoad(tab,null,{command:true,url,kind:method==='Page.reload'?'document':'pending'});
     try{const result=await this.cdp.send(method,args,tab.session);
-      if(tab.loading===loading){if(result.errorText)this.endLoad(tab,loading,'Page could not load. Check the address, then reload or open in system browser.');else if(result.loaderId)loading.loaderId=result.loaderId;}
+      if(tab.loading===loading){if(result.errorText)this.endLoad(tab,loading,'Page could not load. Check the address, then reload or open in system browser.');else if(result.loaderId){loading.loaderId=result.loaderId;loading.kind='document';}}
       return result;
     }catch(error){this.endLoad(tab,loading,'Page could not load. Reload or open in system browser.');throw error;}
   }
@@ -154,7 +170,7 @@ class BrowserService {
     if (op === 'step') {
       const history=await this.cdp.send('Page.getNavigationHistory',{},tab.session);
       const entry=history.entries[history.currentIndex + (args.by === -1 ? -1 : 1)];
-      return entry ? this.navigate(tab,'Page.navigateToHistoryEntry',{entryId:entry.id}) : {};
+      return entry ? this.navigate(tab,'Page.navigateToHistoryEntry',{entryId:entry.id},entry.url) : {};
     }
     if (op === 'resize') {
       if (![args.width,args.height].every(x=>Number.isFinite(x)&&x>=1&&x<=4096)) throw Error('Invalid viewport');
@@ -245,11 +261,15 @@ class BrowserService {
       tab.iframes?.delete(p.sessionId);this.emit(tab,{event:'targets',iframes:tab.iframes?.size??0});return;
     }
     if(msg.method==='Page.frameStartedNavigating'&&p.frameId===tab.mainFrame){
-      if(!tab.loading||tab.loading.loaderId!==p.loaderId)this.beginLoad(tab,p.loaderId);return;
+      const kind=['sameDocument','historySameDocument'].includes(p.navigationType)?'same':'document',loading=tab.loading;
+      if(loading?.command&&!loading.started&&(!loading.loaderId||loading.loaderId===p.loaderId)&&(!p.url||loading.url===p.url))Object.assign(loading,{loaderId:p.loaderId,kind,url:p.url??loading.url,started:true});
+      else if(!loading||loading.loaderId!==p.loaderId)this.beginLoad(tab,p.loaderId,{kind,url:p.url,started:true});
+      return;
     }
-    if(msg.method==='Page.frameStartedLoading'&&p.frameId===tab.mainFrame){if(!tab.loading)this.beginLoad(tab);return;}
+    if(msg.method==='Page.frameStartedLoading'&&p.frameId===tab.mainFrame){if(!tab.loading)this.beginLoad(tab,null,{kind:'provisional'});return;}
+    if(msg.method==='Page.frameStoppedLoading'&&p.frameId===tab.mainFrame){this.finishStoppedLoad(tab).catch(()=>{});return;}
     if(msg.method==='Page.lifecycleEvent'&&p.frameId===tab.mainFrame){
-      if(p.name==='init'&&p.loaderId!==tab.mainLoader&&(!tab.loading||tab.loading.loaderId!==p.loaderId))this.beginLoad(tab,p.loaderId);
+      if(p.name==='init'&&p.loaderId!==tab.mainLoader&&(!tab.loading||tab.loading.kind==='provisional'))this.beginLoad(tab,p.loaderId,{kind:'document'});
       if(p.name==='load'&&tab.loading?.loaderId===p.loaderId)this.endLoad(tab,tab.loading);
       return;
     }
@@ -267,9 +287,22 @@ class BrowserService {
         else this.queueRefinement(tab);
       }
       if(tab.lastData!==p.data){tab.latest={...p,receivedAt:Date.now(),viewport:tab.viewport?{...tab.viewport}:null,displayScale:tab.displayScale??this.options.displayScale??1,physicalWidth:plan?.nativeWidth,physicalHeight:plan?.nativeHeight};this.publishFrame(tab);}
-    } else if (msg.method==='Page.frameNavigated' && !p.frame?.parentId || msg.method==='Page.navigatedWithinDocument') {
-      if(p.frame){tab.mainFrame=p.frame.id;tab.mainLoader=p.frame.loaderId;if(tab.loading&&!tab.loading.loaderId)tab.loading.loaderId=p.frame.loaderId;}
-      this.clearCursor(tab);tab.url=p.frame?.url ?? p.url; this.emit(tab,{event:'url',url:tab.url});
+    } else if(msg.method==='Page.navigatedWithinDocument'&&p.frameId===tab.mainFrame){
+      const loading=tab.loading;
+      // Fragment/history events have no loader. Correlate with the active main-frame
+      // target/type (or an unchanged-document provisional start), never a newer full load.
+      if(loading?.kind==='document'){
+        if(!loading.committed||loading.loaderId!==tab.mainLoader)return;
+        // A newly committed SPA may change its URL while resources still load.
+        // Track that URL, but only its loader/qualified stop can finish the full load.
+        loading.url=p.url;
+      }else if(loading&&(loading.url&&loading.url!==p.url||loading.documentLoader!==tab.mainLoader))return;
+      this.clearCursor(tab);tab.url=p.url;this.emit(tab,{event:'url',url:tab.url});
+      if(loading&&loading.kind!=='document')this.endLoad(tab,loading);else this.emit(tab,{event:'title'});
+    } else if(msg.method==='Page.frameNavigated'&&p.frame&&!p.frame.parentId){
+      tab.mainFrame=p.frame.id;tab.mainLoader=p.frame.loaderId;
+      if(tab.loading&&(!tab.loading.loaderId||tab.loading.loaderId===p.frame.loaderId))Object.assign(tab.loading,{loaderId:p.frame.loaderId,kind:'document',committed:true,url:p.frame.url});
+      this.clearCursor(tab);tab.url=p.frame.url;this.emit(tab,{event:'url',url:tab.url});
     } else if (msg.method==='Inspector.detached') this.release(tab).catch(()=>{});
   }
   invalidateRefinement(tab){clearTimeout(tab.refineTimer);tab.refineTimer=null;tab.refineEpoch=(tab.refineEpoch??0)+1;}
@@ -381,14 +414,14 @@ async function worker(home, owner, exe) {
     await pipe.send('Browser.setDownloadBehavior',{behavior:'deny'});
     await pipe.send('Target.setDiscoverTargets',{discover:true});
     service=new BrowserService(home,pipe,{stop:cleanup,displayScale:scale}); const port=await service.listen();
-    await publish(state,{owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
+    await publish(state,{protocol:BROWSER_PROTOCOL,owner,pid:process.pid,port,capability:service.capability,browserVersion:version.product,userAgent:version.userAgent});
     for (const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>service.stop());
   } catch(error) { if(service)await service.stop();else await cleanup();throw error; }
 }
 async function start(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
   const dir=await directory(home,'data/browser'),lock=path.join(dir,'owner.json'),state=path.join(dir,'service.json');
   const existing=await read(state),previous=await read(lock);
-  if(existing&&previous&&existing.owner===previous.owner&&alive(existing.pid))return existing;
+  if(existing&&previous&&existing.owner===previous.owner&&Number.isSafeInteger(existing.pid)&&existing.pid>0&&existing.pid===previous.pid&&alive(existing.pid))return existing.protocol===BROWSER_PROTOCOL?existing:{upgradeRequired:true,protocol:existing.protocol??0};
   // Refuse ambiguous ownership. Only a recorded dead PID proves a stale worker.
   if(previous){if(!Number.isInteger(previous.pid)||alive(previous.pid)||(previous.browserPid&&alive(previous.browserPid)))throw Error('Browser is starting or already owned');await fs.rm(lock);await fs.rm(state,{force:true});}
   const owner=id(); const handle=await fs.open(lock,'wx',0o600); await handle.writeFile(JSON.stringify({owner,pid:process.pid}));await handle.close();
@@ -397,10 +430,10 @@ async function start(home,exe,{launch=spawn,pause=delay,attempts=240}={}) {
   const child=launch(process.execPath,[__filename,'worker',home,owner,exe],{detached:true,windowsHide:true,stdio:'ignore'});child.on('error',error=>{failed=error;});child.unref();
   for(let n=0;n<attempts;n++){
     await pause(50); const result=await read(state);
-    if(result?.owner===owner)return result;
+    if(result?.owner===owner)return result.protocol===BROWSER_PROTOCOL?result:{upgradeRequired:true,protocol:result.protocol??0};
     if(failed||!(await read(lock)))break;
   }
   throw Error('Local browser did not start. Check Edge or Chrome supports the debugging pipe.');
 }
-module.exports={BrowserService,browserArgs,pageURL,start,worker,LEASE_MS,validPane};
+module.exports={BrowserService,browserArgs,pageURL,start,worker,BROWSER_PROTOCOL,LEASE_MS,validPane};
 if(require.main===module)worker(...process.argv.slice(3)).catch(()=>{process.exitCode=1;});

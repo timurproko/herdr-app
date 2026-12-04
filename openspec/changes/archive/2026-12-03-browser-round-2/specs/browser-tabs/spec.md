@@ -135,6 +135,12 @@ Browser SHALL omit the blue startup dot/text and redundant body Loading placehol
 - **THEN** no Starting the local browser message or delayed replacement text appears; the loading line provides progress instead
 - **AND** a real bounded startup failure provides concise requirements/reconnect feedback
 
+#### Scenario: New view encounters an old companion
+- **WHEN** startup metadata or the authenticated worker reply has a missing or incompatible protocol
+- **THEN** the view refuses page acquisition and readiness with explicit close-all-Browser-tabs, wait-up-to-45-seconds and reopen recovery
+- **AND** it preserves the private profile without killing/adopting a live worker, restarting the desktop or replaying input
+- **AND** a compatible recovered worker accepts fractional viewports and the new physical Quality/display/title contract before input readiness
+
 ### Requirement: Higher fidelity tiers and schema migration
 Quality SHALL offer inexpensive Low, old-Max-equivalent Medium, lossless physical-resolution High and bounded 2x-physical idle-refined Max, without changing layout. Effective caps SHALL be disclosed. The client-local schema SHALL map old Max to Medium for per-tab and remembered choices, preserve Zoom and unknown schemas, and default new installs to Medium.
 
@@ -186,6 +192,12 @@ Browser SHALL reuse Git's shared thin under-header breathing-line visuals and re
 - **WHEN** a loaded page retains WebSockets, analytics or long polling, or a navigation never completes
 - **THEN** network activity alone does not keep the line alive after load, and a 30-second navigation deadline stops abandoned loading with actionable recovery feedback
 - **AND** there is no idle loading animation/timer or toolbar/page displacement, and Git's original cold/warm feedback remains unchanged
+
+#### Scenario: Same-document and SPA navigation completes
+- **WHEN** the current main-frame hash, anchor, Back/Forward, pushState or replaceState emits its complete same-document event sequence
+- **THEN** the matching same/provisional load ends without a false timeout and automatic titles are no longer suppressed
+- **AND** target/type/frame/epoch guards keep old events from settling a newer full or different same-document navigation
+- **AND** a committed SPA changing URL during a full document load retains that loader's completion; unqualified stops require current complete-document verification
 
 ### Requirement: Safe automatic Browser tab titles
 Unnamed, unambiguous Browser tabs SHALL display the loaded main document's title, updating on title changes. Blank/loading tabs SHALL display Browser and loaded untitled pages SHALL use hostname fallback. Explicit native names SHALL win, including legacy Browser names. Page text SHALL be bounded, sanitized plain text using existing ellipsis; automatic labels SHALL not rename Core tabs or steal focus.

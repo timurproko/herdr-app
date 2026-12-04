@@ -55,10 +55,24 @@ feedback; old attempts cannot replace a newer explicit retry. Genuine errors sta
 visible. Startup, navigation and reload use Git's exact shared 1-unit accent
 breathing line under the toolbar (2400 ms cadence, static with reduced motion).
 It overlays the page edge without changing geometry. Main-frame loader-bound Page
-load events stop it; subframes, same-document changes and long-lived network
-connections do not keep it alive. A 30-second load deadline ends an abandoned
+load events stop it. Hash/anchor and same-document Back/Forward correlate their
+completion with the active main-frame target; script hash and SPA pushState/replaceState
+also terminate their provisional load. SPA URL changes during a full document load
+update the address without ending that loader's load. Subframes, stale completion
+and long-lived network connections cannot end or prolong a newer navigation. A 30-second load deadline ends an abandoned
 navigation with actionable Reload/Open in system browser feedback. No Network
 domain, network-idle watcher or idle animation poll is enabled.
+
+### Companion update recovery
+
+The view checks companion protocol compatibility both at guarded startup and in
+the authenticated reply, before acquiring a page or declaring readiness. An old or
+unknown worker is not reused with new resize, title, display or Quality semantics.
+If **Browser companion update required** appears, close **all Browser tabs in this
+app**, wait up to **45 seconds** for the owned old companion's lease to end, then
+reopen Browser. No desktop restart is required. The private profile is retained;
+current page memory is not promised across closing tabs. No live process is killed,
+profile deleted, foreign worker adopted or uncertain input automatically replayed.
 
 ## Browser chrome
 

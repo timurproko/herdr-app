@@ -1,0 +1,30 @@
+// Opt-in real Edge/Chrome navigation events, private profile and local fixture only.
+import assert from 'node:assert/strict';import fs from 'node:fs/promises';import path from 'node:path';import http from 'node:http';import {spawn} from 'node:child_process';import {createRequire} from 'node:module';
+assert.ok(process.argv.includes('--run'));const out=path.resolve(process.argv[process.argv.indexOf('--output')+1]);assert.ok(path.relative(process.cwd(),out).startsWith('..'));await fs.mkdir(out,{recursive:true});
+const require=createRequire(import.meta.url),{executable}=require('../../src/services/browser/browser.cjs'),{Pipe}=require('../../src/services/browser/transport.cjs'),{BrowserService,browserArgs}=require('../../src/services/browser/service.cjs');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),home=await fs.mkdtemp(path.join(out,'navigation-')),receipt={home,cases:[]},events=[],messages=[];let service,child,pipe;
+const server=http.createServer((req,res)=>{if(req.url==='/empty'){res.writeHead(204);res.end();return}if(req.url==='/hold'){setTimeout(()=>res.end('held'),1200).unref();return}res.setHeader('content-type','text/html');res.end('<!doctype html><title>Navigation fixture</title><a id="anchor" href="#anchor">Anchor</a><p style="height:2000px">body</p>'+(req.url==='/pending'?'<img src="/hold">':req.url==='/initial-spa'?'<script>history.replaceState(null,"","?initial=replace");history.pushState(null,"","?initial=push");</script>':''));});await new Promise(r=>server.listen(0,'127.0.0.1',r));const url=`http://127.0.0.1:${server.address().port}/`;
+try{
+ child=spawn(executable(),browserArgs(home+'/profile',2),{windowsHide:true,stdio:['ignore','ignore','ignore','pipe','pipe']});pipe=new Pipe(child);const nativeSend=pipe.send.bind(pipe);pipe.send=(method,...args)=>nativeSend(method,...args).catch(error=>{throw Error(method+': '+error.message)});receipt.version=await pipe.send('Browser.getVersion');await pipe.send('Target.setDiscoverTargets',{discover:true});service=new BrowserService(home,pipe,{displayScale:2,loadTimeout:500});
+ const socket={readyState:1,send(raw){const m=JSON.parse(raw);messages.push(m);if(m.event==='frame')setImmediate(()=>service.operation(socket,'frameAck',{path:m.frame.path}).catch(()=>{}));}};pipe.on('event',e=>{if(e.method.startsWith('Page.')&&e.method!=='Page.screencastFrame')events.push({method:e.method,params:e.params})});
+ await service.acquire(socket,{pane:'p'});await service.operation(socket,'resize',{width:400,height:299.5,quality:'high',generation:1});const tab=socket.tab;
+ async function trial(name,action,run,{error=false}={}){
+  const before={url:tab.url,mainFrame:tab.mainFrame,mainLoader:tab.mainLoader};events.length=0;messages.length=0;const result=await run();await sleep(650);
+  const observed={name,action,before,result,events:[...events],messages:messages.filter(m=>m.event!=='frame'),loading:tab.loading??null,url:tab.url};receipt.cases.push(observed);
+  assert.equal(tab.loading,null,name+' completes');assert.ok(!observed.messages.some(m=>/timed out/.test(m.error??'')),name+' has no false timeout');if(!error)assert.ok(!observed.messages.some(m=>m.error),name+' has no load error');
+  if(!error){const title=await service.operation(socket,'title',{});assert.equal(title.title,'Navigation fixture',name+' title is readable after completion');}
+ }
+ const nav=(name,target,options)=>trial(name,{method:'Page.navigate',args:{url:target},url:target},()=>service.operation(socket,'navigate',{url:target}),options);
+ const step=(name,by)=>trial(name,{method:'Page.navigateToHistoryEntry',args:{},url:null},()=>service.operation(socket,'step',{by}));
+ const script=(name,expression)=>trial(name,{script:expression},()=>pipe.send('Runtime.evaluate',{expression,userGesture:true},tab.session));
+ await nav('ordinary navigation',url);await nav('address hash navigation',url+'#anchor');await step('history back from hash',-1);await step('history forward to hash',1);
+ await script('in-page anchor','document.querySelector("a").href="#clicked";document.querySelector("a").click();true');await script('page script hash navigation','location.hash="script"');
+ await script('SPA pushState','history.pushState({route:1},"","?spa=push");true');await script('SPA replaceState','history.replaceState({route:2},"","?spa=replaced");true');await step('history back from SPA',-1);await step('history forward to SPA',1);
+ await nav('second full navigation',url+'second');await nav('SPA changes during full navigation',url+'initial-spa');assert.equal(tab.url,url+'initial-spa?initial=push');await step('different-document history back',-1);await step('different-document history forward',1);await nav('204 no document',url+'empty',{error:true});
+ await trial('stop committed pending document',{method:'Page.navigate',args:{url:url+'pending'},url:url+'pending'},async()=>{const r=await service.operation(socket,'navigate',{url:url+'pending'});await pipe.send('Runtime.evaluate',{expression:'window.stop();true'},tab.session);return r;});
+ receipt.passed=true;
+}catch(e){receipt.error=String(e.stack??e);process.exitCode=1;}
+finally{
+ await service?.stop();await pipe?.send('Browser.close').catch(()=>{});if(child){for(let i=0;i<30&&child.exitCode===null&&child.signalCode===null;i++)await sleep(100);if(child.exitCode===null&&child.signalCode===null){child.kill();await sleep(300)}receipt.browserStopped=child.exitCode!==null||child.signalCode!==null;}pipe?.close();server.closeAllConnections();await new Promise(r=>server.close(r));receipt.serverStopped=!server.listening;
+ await fs.writeFile(home+'/receipt.json',JSON.stringify(receipt,null,2));await fs.writeFile(out+'/latest.json',JSON.stringify({home,passed:receipt.passed,error:receipt.error,browserStopped:receipt.browserStopped,serverStopped:receipt.serverStopped}));console.log(JSON.stringify({home,passed:receipt.passed,error:receipt.error,cases:receipt.cases.map(c=>({name:c.name,loading:c.loading,errors:c.messages.filter(m=>m.error)})),browserStopped:receipt.browserStopped,serverStopped:receipt.serverStopped},null,2));
+}

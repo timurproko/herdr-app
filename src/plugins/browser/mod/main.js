@@ -14,6 +14,8 @@ import { FrameRate } from './fps.js';
 import {syncLoadingLine,loadingLine,syncMotionPreference} from './loading-line.js';
 import {BrowserTitles,BROWSER_TITLES,cleanTitle,pageHostname} from './browser-title-model.js';
 const BAR = 34;
+const BROWSER_PROTOCOL = 2;
+const WORKER_UPDATE = 'Browser companion update required. Close all Browser tabs in this app, wait up to 45 seconds, then reopen. Your private profile is retained.';
 // Retained child entities keep unchanged image descriptions/resources alive when
 // the toolbar, a Popover or another frame invalidates the parent Browser view.
 class FrameLayer extends View {
@@ -68,12 +70,15 @@ export default class Browser extends View {
         if(!this.current(gen))return;
         if(r.code!==0)throw Error('Local browser unavailable. Check Browser Requirements in Settings.');
         const info=JSON.parse(r.stdout);
+        if(info.upgradeRequired||info.protocol!==BROWSER_PROTOCOL)throw Error(WORKER_UPDATE);
         if(!Number.isInteger(info.port)||info.port<1||info.port>65535||!/^[a-f0-9]{64}$/.test(info.capability))throw Error('Invalid local browser response.');
         const ws=await WebSocket.connect(`ws://127.0.0.1:${info.port}/`);
         if(!this.current(gen)){await ws.close();return;}
         this.connecting=ws;
         await ws.write(JSON.stringify({auth:info.capability}));
-        if(!JSON.parse(await ws.read()).authenticated)throw Error('Browser connection refused.');
+        const authenticated=JSON.parse(await ws.read());
+        if(!authenticated.authenticated)throw Error('Browser connection refused.');
+        if(authenticated.protocol!==BROWSER_PROTOCOL)throw Error(WORKER_UPDATE);
         if(!this.current(gen)){await ws.close();return;}
         this.connecting=null;this.ws=ws;
         cx.spawn(async cx=>this.pump(cx,ws,gen));
@@ -85,7 +90,7 @@ export default class Browser extends View {
         await this.syncDisplay(false);await this.resize();this.history(cx);
         if(this.url==='about:blank')this.address.focus();this.publishTitle();this.readTitle(true);
       } catch(error) {
-        if(this.current(gen)){this.state='error';this.error=error.message==='Only HTTP and HTTPS addresses are supported.'?error.message:'Local browser unavailable. Check Requirements, then submit an address to retry.';await this.disconnect();}
+        if(this.current(gen)){this.state='error';this.error=[WORKER_UPDATE,'Only HTTP and HTTPS addresses are supported.'].includes(error.message)?error.message:'Local browser unavailable. Check Requirements, then submit an address to retry.';await this.disconnect();}
       } finally {
         if(this.startDeadline===deadline){deadline.timer.cancel();this.startDeadline=null;}
         if(gen===this.gen){this.starting=false;this.publishTitle();}cx.notify();

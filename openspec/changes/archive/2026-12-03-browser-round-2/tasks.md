@@ -1,6 +1,6 @@
 # Tasks
 
-The coordinator approved rescoping PR 167 to the eight implemented headless outcomes. The original headed outcome is removed from this change and preserved, with findings and unimplemented integration work, in [the headed Browser follow-up](/docs/planning/browser-headed-follow-up.md), pending the person's choice. Production stays headless with explicit Open in system browser. This rescope changes docs/planning only; all 26 remaining implementation tasks are complete.
+The coordinator approved rescoping PR 167 to the eight implemented headless outcomes. The original headed outcome is removed from this change and preserved, with findings and unimplemented integration work, in [the headed Browser follow-up](/docs/planning/browser-headed-follow-up.md), pending the person's choice. Production stays headless with explicit Open in system browser. That rescope was documentation-only; the subsequent blocking navigation/companion-upgrade fixes remain within these eight outcomes. All 26 remaining implementation tasks are complete.
 
 Groups below match the eight PR outcomes in order (original outcome identities 2–9). Implementation landed in original order 3, 6, 7, 8, 9, 2, 4, 5. No favicon, tiled transport, headed helper or native App/Core implementation is included.
 
@@ -12,7 +12,7 @@ Groups below match the eight PR outcomes in order (original outcome identities 2
 ## 2. Quiet startup without loading prose
 
 - [x] 2.1 Remove blue-dot startup text and generic body Loading placeholders at every duration while retaining frames and genuine errors; chrome tests cover blank, fast, slow, failed and retired starts.
-- [x] 2.2 Bound startup to the documented deadline with reconnect/requirements feedback; record before/after native startup images and update Browser guidance, with no delayed startup-text threshold.
+- [x] 2.2 Bound startup to the documented deadline with reconnect/requirements feedback; negotiate worker compatibility before acquisition/readiness with explicit profile-preserving old-worker recovery, fractional resize and new Quality regressions; record before/after native startup images and update Browser guidance, with no delayed startup-text threshold.
 
 ## 3. Physical-pixel Quality tiers and safe migration
 
@@ -44,7 +44,7 @@ Groups below match the eight PR outcomes in order (original outcome identities 2
 ## 7. Shared Git and Browser loading line
 
 - [x] 7.1 Extract Git's current renderer/controller/motion handling into shared packaged UI without copying visuals; targeted Git loading and motion tests plus matched native captures preserve cold feedback, 1-unit track, accent gradients, 2400 ms cadence and fade/arm behavior.
-- [x] 7.2 Connect Browser startup and loader-guarded main-frame Page load/stop/failure events to the shared overlay, with a 30-second navigation deadline and no network-idle dependency; service/view tests cover redirects, old events, same-document/subframe activity, long polling, errors and retirement.
+- [x] 7.2 Connect Browser startup and loader-guarded main-frame Page load/stop/failure events to the shared overlay, with a 30-second navigation deadline and no network-idle dependency; service/view tests replay whole real hash/anchor/history/script/SPA event sequences and cover redirects, old/mismatched terminal events, delayed stop verification, subframes, long polling, errors and retirement.
 - [x] 7.3 Deliver before/during/after startup and navigation native captures with reduced motion and error recovery; tests prove no idle animation/timer or toolbar/page layout shift, and docs explain the no-text progress contract.
 
 ## 8. Safe automatic page titles with user-name precedence
