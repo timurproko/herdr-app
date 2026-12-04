@@ -18,7 +18,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-12-04-lavish-plugin/",
   "acceptanceManifest": "openspec/changes/archive/2026-12-04-lavish-plugin/acceptance.md",
   "finalizedDate": "2026-12-04",
-  "specBaseSha": "0c37587bdd658338f8ec71c7e63bdfbbc8d77dd9",
+  "specBaseSha": "b540dad0ff72863c6ffdf0bda3516621b181db16",
   "acceptanceScenarios": [
     "Lavish reuses one Browser-owned reviewer page and the shared contextual sidebar without enabling Browser automatically.",
     "Native Conversation, Annotate and vetted image attachments deliver through the ordinary Lavish feedback and acknowledgement protocol.",
@@ -26,8 +26,8 @@ The maintainer integration decision accepts these scenarios:
     "Captured session identities guard actions, uncertain writes never replay automatically, and credentials remain outside shared preferences.",
     "Unknown frontend contracts retain full-editor recovery; native file selections and exports stay GUI-local and bounded."
   ],
-  "archiveDigest": "364bac6fdc3fceee6981c90926bf2c7f2c79d73bf2bf96a7f49fd81aafc996dc",
-  "specDigest": "7a4b9f56ba2a7a7a40e56cd4b14cd04318b48d09e2c583ed3d9ba143da03af06",
+  "archiveDigest": "713a7d7c1b0f5e2670aaa0af07ccaa8cd8e94a12ee6915949ac997e94ff2d763",
+  "specDigest": "bb6f1f16ea96d5a04a3f827444c05cc4a68f801fa9276fdf305fe0a0ab41bfce",
   "tasksDigest": "2a30e5bc606d3709f9f0f6e8f526a0f9d6345652cf9e79b18745920a83ddfe15",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
