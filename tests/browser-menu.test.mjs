@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';import {browserView} from './support/bro
 const {browser:b,cx}=await browserView({}, {}, {'gpui-kit':{View:class{},div:element,svg,image:element},'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{new:element},InputState:{new:()=>({on(){},set_value(){},focus(){}})}}});
 b.pane='p';b.capture={effectiveScale:1,refinementScale:1,monitor:{exact:false}};b.display={zoom:1,quality:'high'};
 const t={foreground:'#fff',dim:'#888',hover:'#333',selected:'#444'},render=()=>b.displayMenu(t);
-render().attrs.on_open_change[0](true,cx);let tree=render(),menu=find(tree,'browser-options-menu');
+nodes(render()).find(node=>node.attrs.on_open_change).attrs.on_open_change[0](true,cx);let tree=render(),menu=find(tree,'browser-options-menu');
 assert.equal(menu.attrs.w,undefined);assert.equal(menu.attrs.min_w[0],180);assert.equal(menu.attrs.max_w[0],360);assert.equal(menu.attrs.p[0],4);assert.equal(menu.attrs.gap[0],2);
 const headings=menu.kids.filter(n=>['Zoom','Quality','Other'].includes(words(n).join('')));assert.equal(headings.length,3);for(const h of headings){assert.equal(h.attrs.h[0],30);assert.equal(h.attrs.px[0],8);assert.equal(h.attrs.pt[0],8);assert.equal(h.attrs.pb[0],4);}
 assert.ok(menu.kids.indexOf(headings[2])<menu.kids.indexOf(find(tree,'browser-show-fps')));

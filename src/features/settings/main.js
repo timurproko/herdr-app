@@ -3,7 +3,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, InputState, Input } from "gpui-base";
-import { U, switchControl, DIALOG_SCROLL, control, slot, itemHover, spinner, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState, menuItemChrome } from "./ui.js";
+import { U, switchControl, DIALOG_SCROLL, iconActionChrome, control, slot, itemHover, spinner, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState, menuItemChrome } from "./ui.js";
 import { initDesign, accentControl } from "./design.js";
 import { isCustom, refreshLook, watchSettingsLayout, liveTheme as theme } from "./look.js";
 import { hc, run, themes, fonts, updates, telemetry, settings, layouts, shared, setShared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, window, spaces, machines } from "./host.js";
@@ -260,17 +260,15 @@ export default class Settings extends View {
   // − value +
   stepper(t, id, value, onMinus, onPlus) {
     const b = (k, label, f) =>
-      div()
+      iconActionChrome(t, div()
         .id(`${id}-${k}`)
         .w(U.field - 2)
         .h(U.field - 2)
         .flex()
         .items_center()
         .justify_center()
-        .cursor_pointer()
         .text_size(15)
-        .text_color(t.muted)
-        .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .text_color(t.muted), {id:`${id}-${k}`,target:U.field - 2})
         .on_click(f)
         .child(label);
     return control(t, h_flex())

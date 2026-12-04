@@ -47,18 +47,25 @@ console.log('PASS Agents shared revision policy, single-use bulk actions, Priori
 // separately; here inspect ownership, callbacks, row geometry and focus ordering.
 for(const id of ['spaces-options','agents-options','git-options']) {
   const state={},queue=[];let current='source',allowed=true,actions=0,focus=0;
-  const eventCx={notify(){},stop_propagation(){},timer:{after:(_ms,fn)=>queue.push(fn)}};
+  let notifications=0;
+  const eventCx={notify(){notifications++;},stop_propagation(){},timer:{after:(_ms,fn)=>queue.push(fn)}};
   const build=()=>optionsPopover(t,{id,triggerId:id+'-trigger',label:id,state,key:current,currentKey:()=>current,canOpen:()=>allowed,
     triggerFocus:{focus(){focus++;}},rows:[{id:'choice',label:'Choice',icon:'fixture.svg',available:true,selected:true,heading:'Section'}],onChoose:()=>actions++});
+  const popup=tree=>nodes(tree).find(node=>node.attrs?.on_open_change);
   let tree=build(),trigger=find(tree,id+'-trigger');assert.equal(trigger.attrs.on_click,undefined,'No competing click-to-toggle handler');
-  assert.equal(tree.attrs.anchor[0],'top_right');assert.equal(tree.attrs.overlay_closable[0],true);
-  tree.attrs.on_open_change[0](true,eventCx);tree=build();const row=find(tree,id+'-choice'),menu=find(tree,id+'-menu');
+  const beforeHover=notifications;trigger.attrs.on_hover[0](true,eventCx);trigger.attrs.on_hover[0](true,eventCx);tree=build();
+  assert.equal(notifications,beforeHover+1,'Wrapper paint requests one change-only notification on pointer entry, never a frame loop');
+  assert.notEqual(find(tree,id+'-trigger-hover').attrs.bg[0],'#00000000');
+  find(tree,id+'-trigger').attrs.on_hover[0](false,eventCx);tree=build();assert.equal(find(tree,id+'-trigger-hover').attrs.bg[0],'#00000000','Pointer exit clears detached paint even if focus remains');
+  assert.equal(notifications,beforeHover+2);
+  assert.equal(popup(tree).attrs.anchor[0],'top_right');assert.equal(popup(tree).attrs.overlay_closable[0],true);
+  popup(tree).attrs.on_open_change[0](true,eventCx);tree=build();const row=find(tree,id+'-choice'),menu=find(tree,id+'-menu');
   assert.equal(menu.attrs.w,undefined,'Options size to content, never the sidebar or a fixed 240px');
   assert.equal(menu.attrs.min_w[0],180);assert.equal(menu.attrs.max_w[0],360);assert.equal(menu.attrs.gap[0],2);
   assert.equal(menu.attrs.rounded[0],8);assert.ok(menu.attrs.font_normal,'Menu never inherits a bold header');assert.equal(menu.attrs.text_color[0],t.foreground);assert.equal(row.attrs.h[0],28);
   assert.equal(row.attrs.px[0],8);assert.equal(row.attrs.rounded[0],6);
   assert.equal(row.attrs.hover[0](element()).attrs.bg[0],t.selected,'Standard native menu selection token, not faint chrome hover');
-  assert.equal(find(tree,id+'-trigger').attrs.bg[0],t.hover,'Open menu keeps its trigger pressed');
+  const paint=find(tree,id+'-trigger-hover');assert.equal(paint.attrs.bg[0],paint.attrs.hover[0](element()).attrs.bg[0],'Open menu keeps only its shared inset paint pressed');assert.equal(find(tree,id+'-trigger').attrs.bg,undefined,'Open state cannot restore the larger target fill');
   assert.equal(find(tree,id+'-trigger').attrs.focus,undefined,'Returned keyboard focus must not leave a pressed fill');
   row.attrs.on_hover[0](true,eventCx);tree=build();assert.equal(find(tree,id+'-choice').attrs.bg,undefined,'Pointer selection uses native hover, not a sticky keyboard fill');
   find(tree,id+'-menu').attrs.on_key_down[0]({key:'down'},eventCx);tree=build();assert.equal(find(tree,id+'-choice').attrs.bg[0],t.selected,'Keyboard and pointer use the same menu fill');
@@ -70,9 +77,9 @@ for(const id of ['spaces-options','agents-options','git-options']) {
   stale.attrs.on_click[0]({},eventCx);assert.equal(actions,1,'Retained choice consumes once');
   tree=build();find(tree,id+'-trigger').attrs.on_key_down[0]({key:'enter'},eventCx);tree=build();assert.ok(find(tree,id+'-menu'),'Enter opens');
   find(tree,id+'-menu').attrs.on_key_down[0]({key:'enter'},eventCx);assert.equal(actions,2,'Enter chooses');
-  tree=build();tree.attrs.on_open_change[0](true,eventCx);tree=build();const retired=find(tree,id+'-choice');current='replacement';build();retired.attrs.on_click[0]({},eventCx);assert.equal(actions,2);
-  allowed=false;tree=build();tree.attrs.on_open_change[0](true,eventCx);assert.equal(state.options,null,'Disabled source cannot open');
+  tree=build();popup(tree).attrs.on_open_change[0](true,eventCx);tree=build();const retired=find(tree,id+'-choice');current='replacement';build();retired.attrs.on_click[0]({},eventCx);assert.equal(actions,2);
+  allowed=false;tree=build();popup(tree).attrs.on_open_change[0](true,eventCx);assert.equal(state.options,null,'Disabled source cannot open');
   allowed=true;tree=build();find(tree,id+'-trigger').mouse.left({bounds:{y:260,height:28}},eventCx);
-  tree.attrs.on_open_change[0](true,eventCx);assert.equal(build().attrs.anchor[0],'bottom_right','Existing placement helper flips above near bottom');
+  popup(tree).attrs.on_open_change[0](true,eventCx);assert.equal(popup(build()).attrs.anchor[0],'bottom_right','Existing placement helper flips above near bottom');
 }
 console.log('PASS shared all-three-menu row/icon/check geometry, one native pointer owner, keyboard choice, one-shot/stale guards and deferred trigger-focus return');

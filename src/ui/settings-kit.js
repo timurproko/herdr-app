@@ -7,7 +7,7 @@ import { h_flex, v_flex, HoverCard, Popup } from 'gpui-base';
 import { hintTable } from './panel-kit.js';
 import { settings } from './host.js';
 import { sectionRow } from './modal-layout.js';
-import { U, WORKING_STATUS, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover } from './ui.js';
+import { U, iconActionChrome, WORKING_STATUS, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover } from './ui.js';
 
 // Keep Settings geometry here: the generic modal helper is also deployed as
 // custom-modal-layout.js in the Feedback frame, without a sibling ui.js.
@@ -109,10 +109,9 @@ export function actionTrigger(t, id, label, enabled) {
 // A section's Add: a plus icon like the sidebar's New space, its label as the tooltip. The
 // popup that owns it handles the click.
 export function addTrigger(t, id, label, enabled) {
-  return div().id(id).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+  return iconActionChrome(t, div().id(id).size(U.control).flex_none().flex().items_center().justify_center(), {id,target:U.control,enabled,edge:'content'})
     .role('button').accessibility_label(label).tooltip(label).text_color(t.muted)
     .disabled(!enabled).when(!enabled, e => e.opacity(0.4))
-    .when(enabled, e => e.cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)))
     .child(svg('mods/custom-workspace-chrome/plus.svg').size(U.smallIcon));
 }
 export const checkButton = (t, id, loading, onClick, enabled) => actionButton(t, id, 'Check', onClick, { enabled: enabled && !loading });
@@ -239,10 +238,9 @@ export function removableRow(state, t, rid, label, onRemove, enabled, resting = 
   const shown = state.pluginRowHover === rid || Boolean(rowChoice?.revealed);
   const removeId = rid.replace(/-row-(\d+)$/, '-remove-$1');
   // Remove is an x icon in the header chevron's column, shown on hover like a space row's chevron.
-  const remove = div().id(removeId).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+  const remove = iconActionChrome(t, div().id(removeId).size(U.control).flex_none().flex().items_center().justify_center(),
+    {id:removeId,target:U.control,enabled,edge:'content',hover:raisedHover(t,t.hover)})
     .role('button').accessibility_label('Remove').tooltip('Remove').text_color(t.muted).disabled(!enabled)
-    // The row is already hover-filled, so the icon's own hover is raised one step above it.
-    .when(enabled, e => e.cursor_pointer().hover(s => s.bg(raisedHover(t, t.hover)).text_color(t.foreground)))
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
     .on_click((e, cx) => { if (enabled) onRemove(e, cx); })
     .child(svg('mods/custom-workspace-chrome/x.svg').size(U.smallIcon));

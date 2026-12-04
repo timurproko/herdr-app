@@ -4,7 +4,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { U, MENU, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, chevron, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, subtleActionFill } from "./ui.js";
+import { U, iconActionChrome, MENU, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, chevron, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, subtleActionFill } from "./ui.js";
 import { programIcon } from './program-icon.js';
 import { GroupDisclosure } from './group-disclosure.js';
 import { optionsPopover } from './panel-kit.js';
@@ -433,11 +433,10 @@ export default class Agents extends View {
             .items_center()
             .justify_center()
             .child(
-              div()
-                .id("collapse")
+              iconActionChrome(t, div()
+                .id("collapse").size(U.control).flex().items_center().justify_center()
                 .text_size(13)
-                .text_color(t.dim)
-                .hover((s) => s.text_color(t.foreground))
+                .text_color(t.dim), {id:'collapse',target:U.control})
                 .on_click(toggleSidebar)
                 .child("»"),
             ),

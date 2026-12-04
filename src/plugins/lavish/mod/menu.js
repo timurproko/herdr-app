@@ -18,7 +18,7 @@ export function menuRows(v){const editable=!v.snapshot?.ended&&!v.snapshot?.term
 export function conversationOptions(v,t,cx){
  const token=v.record?.token,valid=()=>Boolean(token&&v.current(token)&&v.snapshot&&!v.controlBusy&&!v.busy);
  const file=v.snapshot?.file??'',short=file.length>54?'…'+file.slice(-53):file;
- return optionsPopover(t,{id:'conversation-options',triggerId:'conversation-options-trigger',label:'Conversation options',focus:v.menuFocus,triggerFocus:v.menuTriggerFocus,state:v,key:token,currentKey:()=>v.record?.token,canOpen:valid,
+ return optionsPopover(t,{panel:true,id:'conversation-options',triggerId:'conversation-options-trigger',label:'Conversation options',focus:v.menuFocus,triggerFocus:v.menuTriggerFocus,state:v,key:token,currentKey:()=>v.record?.token,canOpen:valid,
   capture:()=>({token,file}),rows:menuRows(v),
   controls:[{heading:'Editing',render:()=>h_flex().px(8).h(U.row).gap(8).items_center().child(div().flex_1().min_w(0).truncate().tooltip(file).text_size(U.meta).child(short||'Path unavailable')).child(textButton(t,'conversation-copy-path','Copy',null,(_e,cx)=>copyReview(v,file,cx,token),{enabled:Boolean(file)&&valid()}))}],
   onChoose:(item,cx,opening)=>chooseMenu(v,item.id,cx,opening.token)});

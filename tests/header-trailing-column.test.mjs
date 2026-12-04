@@ -31,6 +31,7 @@ async function git(ui,zoom,coordinator){
  const header=find(tree,coordinator?'task-repo-header-owner/repo':'repo-header-owner/repo')??nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('task-repo-header-'));
  assert.ok(header,'Actual repository header mounted');near(centre(geometry.get(header.kids.at(-1))),axis,'Repository chevron centre');
  for(const pr of rows){const id=pr.key??pr.number,row=geometry.get(find(tree,`pr-${id}`)),stage=geometry.get(find(tree,`pr-stage-${id}`));near(right(row)-right(stage),(ui.trailingInset(ui.U.insetControl,7)+ui.TRAILING.slot/2)/2*zoom,'Stage alone derives half the former complete trailing gap');}
+ if(ui.TRAILING.inset===8){const paint=geometry.get(find(tree,'git-disclosure-hover'));near(right(paint),right(geometry.get(header)),'Git options paint ends at repository row hover edge');near(paint.width,ui.ICON_HOVER.size*zoom,'Git uses universal paint size');}
  return axis;
 }
 async function otherSurfaces(ui,zoom,compact,folded){
@@ -41,9 +42,9 @@ async function otherSurfaces(ui,zoom,compact,folded){
  const spaces=await spacesGeometryHarness({ui,width,compact});spaces.panel.machines=[{name:'pc2',state:'connected'}];spaces.panel.folded=new Set();spaces.panel.rebuilt=()=>false;
  if(folded)spaces.panel.connectedFolds().add(spaces.panel.parentKey(spaces.panel.ordered()[0]));
  let tree=spaces.render();
- if(!compact){check(tree,'spaces-options');const g=check(tree,'space-fold-coordinator');near(centre(g.get(find(tree,'space-count-coordinator'))),expected-(24+ui.TRAILING.gap)*zoom,'Space count shares adjacent plus column');check(tree,'machine-fold-local');const m=rowGeometry(tree,width,zoom,600);near(centre(m.get(find(tree,'machine-add-local'))),expected-(24+ui.TRAILING.gap)*zoom,'Machine plus shares adjacent count column');
+ if(!compact){check(tree,'spaces-options');if(ui.TRAILING.inset===8){const g=rowGeometry(tree,width,zoom,600);near(right(g.get(find(tree,'spaces-options-hover'))),right(g.get(find(tree,'space-coordinator'))),'Spaces options paint ends at space row hover edge');}const g=check(tree,'space-fold-coordinator');near(centre(g.get(find(tree,'space-count-coordinator'))),expected-(24+ui.TRAILING.gap)*zoom,'Space count shares adjacent plus column');check(tree,'machine-fold-local');const m=rowGeometry(tree,width,zoom,600);near(centre(m.get(find(tree,'machine-add-local'))),expected-(24+ui.TRAILING.gap)*zoom,'Machine plus shares adjacent count column');
   for(const id of ['space-fold-coordinator','machine-fold-local']){
-   const control=find(tree,id),hover=element();assert.equal(control.attrs.role[0],'button');assert.ok(control.attrs.on_click);control.attrs.hover[0](hover);assert.equal(hover.attrs.bg[0],ui.subtleActionFill(t),'Spaces retains its separate square hover');near(g.get(control).width,24*zoom,'Spaces control width unchanged');near(g.get(control).height,24*zoom,'Spaces control height unchanged');
+   const control=find(tree,id),hover=element();assert.equal(control.attrs.role[0],'button');assert.ok(control.attrs.on_click);find(control,`${id}-hover`).attrs.hover[0](hover);assert.equal(hover.attrs.bg[0],ui.subtleActionFill(t),'Spaces retains its separate shared inset hover');near(g.get(control).width,24*zoom,'Spaces control width unchanged');near(g.get(control).height,24*zoom,'Spaces control height unchanged');
   }
   let stops=0,notifies=0,saves=0;const clicks=[],cx={stop_propagation(){stops++;},notify(){notifies++;}};
   spaces.panel.drop=id=>clicks.push(id);spaces.panel.saveConnectedFolds=()=>saves++;
@@ -58,6 +59,7 @@ async function otherSurfaces(ui,zoom,compact,folded){
  const agents=new Agents();agents.init({}, {focus_handle:()=>({focus:no}),timer:{every:no}});tree=agents.render({});if(folded&&!compact){const fold=nodes(tree).find(n=>String(n.attrs.id?.[0]).startsWith('agent-group-fold-'));agents.groupFolds.add(fold.attrs.id[0].slice('agent-group-fold-'.length));tree=agents.render({});}if(compact)railCheck(tree,'ag-sort');else check(tree,'ag-sort');
  const ag=rowGeometry(tree,width,zoom,600),panelBox=ag.get(tree),buttonBox=ag.get(find(tree,'ag-sort')),headingBox=ag.get(find(tree,'ag-header'));
  near(buttonBox.y-panelBox.y,right(panelBox)-right(buttonBox),'Agents hover box clear top gap equals its existing right inset');
+ if(!compact&&ui.TRAILING.inset===8)near(right(ag.get(find(tree,'ag-sort-hover'))),(width-8)*zoom,'Agents options painted right edge equals group/agent row edge');
  near(headingBox.height,32*zoom,'Agents heading stays 32px');near(buttonBox.width,28*zoom,'Options width unchanged');near(buttonBox.height,28*zoom,'Options height unchanged');
  near(buttonBox.y+buttonBox.height/2,headingBox.y+headingBox.height/2,'Options and title remain centred in the unchanged header');
  assert.equal(tree.attrs.border_t[0],1,'Divider remains unchanged');

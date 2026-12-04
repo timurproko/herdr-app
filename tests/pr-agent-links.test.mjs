@@ -170,15 +170,17 @@ for(const [state,color] of [['open','green'],['draft','dim'],['closed','red'],['
     const icon=descendants(row).find(n=>n?.asset?.startsWith('mods/custom-changes/git-'));assert.equal(icon.attrs.text_color[0],color);continue;
   }
   assert.ok(button);assert.equal(button.attrs.size[0],24);assert.equal(button.attrs.rounded[0],4);
-  assert.equal(button.attrs.text_color[0],'white');assert.equal(button.kids[0].asset,'icons/agent.svg');
-  assert.equal(button.kids[0].attrs.text_color[0],'white');
+  const glyph=button.kids.find(node=>node.asset==='icons/agent.svg');
+  assert.equal(button.attrs.text_color[0],'white');assert.ok(glyph,'The separate robot glyph stays present after shared paint');
+  assert.equal(glyph.attrs.text_color[0],'white');
   const original=descendants(row).find(n=>n?.asset?.startsWith('mods/custom-changes/git-'));
   assert.ok(original,'Original PR icon stays beside the separate robot');assert.equal(original.attrs.text_color[0],color);
   assert.ok([...pathTo(row,button),...descendants(button)].every(n=>n?.attrs?.tooltip===undefined),'No tooltip on the robot, its glyph or any ancestor; metadata tooltips stay in sibling rows');
-  const hover=element();button.attrs.hover[0](hover);
-  assert.equal(hover.attrs.bg[0],'usual-inset-hover');
+  const targetHover=element();button.attrs.hover[0](targetHover);assert.equal(targetHover.attrs.bg,undefined,'The action target does not regain a private fill');
+  const hover=element();find(button,'pr-agent-922-hover').attrs.hover[0](hover);
+  assert.equal(hover.attrs.bg[0],'#ffffff0a','Shared paint uses its white fallback for the fixture\'s non-hex foreground');
   assert.notEqual(hover.attrs.bg[0],colors.hover,'Inset icon highlight stays distinct from the parent row hover');
-  assert.equal(hover.attrs.text_color,undefined,'Hover preserves white robot color');
+  assert.equal(glyph.attrs.text_color[0],'white','Explicit glyph color survives inherited target hover');
   let stopped=0;const eventCx={stop_propagation(){stopped++;}};
   button.attrs.on_mouse_down[1]({},eventCx);button.attrs.on_click[0]({},eventCx);
   assert.equal(stopped,2);assert.equal(actions.at(-1)[0],'agent.focus');assert.equal(actions.at(-1)[1].terminal,'pc2/t6');

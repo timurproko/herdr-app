@@ -14,7 +14,7 @@ for(const coordinator of [true,false]) {
   refresh.attrs.on_key_down[0]({key:'enter'},cx);
   assert.equal(calls.length,1,'Repeated busy clicks do not dispatch duplicate native reads');
   const feedback=find(f.render(),'git-refresh');assert.equal(feedback.attrs.disabled[0],true);
-  assert.equal(feedback.kids[0].attrs.spin[0],900,'Manual feedback uses the shared native rotation');
+  assert.equal(feedback.kids.at(-1).attrs.spin[0],900,'Manual feedback uses the shared native rotation');
   data.set(1,{...raw(1),body:'- [x] task'});
   gate.release();const replacement=f.hold(call=>call.repo==='owner/repo'&&call.query.includes('title'));
   for(let i=0;i<300&&!replacement.release;i++){await Promise.resolve();if(i%30===29)f.render();}
@@ -53,7 +53,7 @@ for(const coordinator of [true,false])for(const fails of [false,true]) {
  await f.advance(599,{settle:false});assert.equal(find(f.render(),'git-refresh').attrs.disabled[0],true);
  await f.advance(1,{settle:false});
  p.headerHovered=true;
- const ready=find(f.render(),'git-refresh');assert.equal(ready.attrs.disabled[0],false);assert.equal(ready.attrs.opacity[0],1);assert.equal(ready.kids[0].attrs.spin,undefined);
+ const ready=find(f.render(),'git-refresh');assert.equal(ready.attrs.disabled[0],false);assert.equal(ready.attrs.opacity[0],1);assert.equal(ready.kids.at(-1).attrs.spin,undefined);
  if(gate){assert.ok(gate.release);gate.release();}await f.drain();
 }
 console.log('PASS shared 600ms manual rotation/debounce ends even with an unresolved or failed read; background busy stays enabled');

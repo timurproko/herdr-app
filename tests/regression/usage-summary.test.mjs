@@ -273,7 +273,7 @@ for(const reportId of [null,available.id,claude.id])for(const failure of [false,
     assert.ok(button.style.accessibility_label[0]);
     assert.equal(button.style.cursor_pointer,undefined);assert.equal(button.hoverStyle,null);
     const active=buttonId===id;
-    assert.equal(button.kids[0].style.spin?.[0],active?900:undefined,'Only the clicked refresh icon rotates, never the other providers/global icon');
+    assert.equal(button.kids.at(-1).style.spin?.[0],active?900:undefined,'Only the clicked refresh icon rotates, never the other providers/global icon');
     button.events.on_click({},cx);assert.equal(jobs.length,1,'Disabled callbacks do not refresh');
   }
   assert.equal(byId(view,'usage-options'),undefined,'The dialog has no settings gear');
@@ -281,16 +281,16 @@ for(const reportId of [null,available.id,claude.id])for(const failure of [false,
   for(const entry of [available,claude])assert.equal(byId(view,`usage-provider-${entry.id}-progress`),undefined);
   fail=failure;await drain({feedback:false});view=viewInstance.render();
   assert.equal(storage.get(key(machine,'cache')).loading,false);assert.equal(byId(view,id).style.disabled[0],true,'Fast refresh feedback lasts 600ms');
-  for(const buttonId of ['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`]){const button=byId(view,buttonId);assert.equal(button.style.disabled[0],true,'All refresh controls stay locked through the feedback floor');assert.equal(button.kids[0].style.spin?.[0],buttonId===id?900:undefined,'Completed fast requests still animate only the initiating icon');}
+  for(const buttonId of ['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`]){const button=byId(view,buttonId);assert.equal(button.style.disabled[0],true,'All refresh controls stay locked through the feedback floor');assert.equal(button.kids.at(-1).style.spin?.[0],buttonId===id?900:undefined,'Completed fast requests still animate only the initiating icon');}
   finishFeedback();view=viewInstance.render();
-  assert.equal(byId(view,id).style.disabled[0],false);assert.equal(byId(view,id).kids[0].style.spin,undefined,'Success or failure stops rotation');
+  assert.equal(byId(view,id).style.disabled[0],false);assert.equal(byId(view,id).kids.at(-1).style.spin,undefined,'Success or failure stops rotation');
   assert.equal(executions[0].options.on,'pc2','Refresh stays bound to the selected machine');
 }
 // A long request outlives minimum feedback; loading still owns one spinner.
 for(const reportId of [null,available.id]){
   setup({reports:[available,claude]});replyReports=[available,claude];summaryMode=false;viewInstance.machine=machine;view=viewInstance.render();const id=reportId?`usage-refresh-${reportId}`:'usage-refresh';byId(view,id).events.on_click({},cx);finishFeedback();view=viewInstance.render();
-  for(const buttonId of ['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`]){const button=byId(view,buttonId);assert.equal(button.style.disabled[0],true);assert.equal(button.kids[0].style.spin?.[0],buttonId===id?900:undefined);}
-  await drain();view=viewInstance.render();for(const buttonId of ['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`]){assert.equal(byId(view,buttonId).style.disabled[0],false);assert.equal(byId(view,buttonId).kids[0].style.spin,undefined);}
+  for(const buttonId of ['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`]){const button=byId(view,buttonId);assert.equal(button.style.disabled[0],true);assert.equal(button.kids.at(-1).style.spin?.[0],buttonId===id?900:undefined);}
+  await drain();view=viewInstance.render();for(const buttonId of ['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`]){assert.equal(byId(view,buttonId).style.disabled[0],false);assert.equal(byId(view,buttonId).kids.at(-1).style.spin,undefined);}
 }
 // Pre-account-integration caches/errors must not suppress a fresh collection.
 setup({reports:[available]});storage.set(key(null,'cache'),{version:4,reports:[available],at:Date.now(),error:'old transport failure'});
