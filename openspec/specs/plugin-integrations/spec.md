@@ -3121,13 +3121,6 @@ Every plugin requirement Install action SHALL keep its button label Install, dis
 - **THEN** only current captured results restore the ordinary requirement status and action availability
 - **AND** an obsolete operation cannot change the replacement machine's status or authorize another install
 
-### Requirement: Shared panel header tool ordering
-Files, Git and contextual Bookmarks SHALL compose panel tools through one shared ordered helper: Pin, Refresh, Close. Refresh SHALL be adjacent to Close and use the shared two-arrow glyph. Bookmarks SHALL omit Pin because its contextual Browser identity is not a held terminal source. Pane reload glyphs SHALL remain unchanged.
-
-#### Scenario: Consistent panel tools
-- **WHEN** a panel header is revealed at 100% or 130% zoom
-- **THEN** Files and Git show Pin, Refresh, Close while Bookmarks shows Refresh, Close on the same shared axis with existing size, gap and hover chrome
-
 ### Requirement: Coherent label facts across PR placements
 Git SHALL project the same latest accepted assigned-label facts for one machine/repository/PR in list and pinned placements, including coordinator-to-worker transitions. Placement, selected agent and owner metadata SHALL NOT infer a stage. Older responses SHALL NOT restore superseded assignments. Existing read eligibility, qualified identities and last-good retention SHALL remain authoritative; no additional label polling SHALL be introduced.
 
@@ -3168,3 +3161,10 @@ Eligible Open/Draft PRs with a verified live related agent SHALL offer a text-on
 - **WHEN** the captured agent ends, disconnects, changes PR or scope, or no live eligible target exists
 - **THEN** the menu cannot focus a stale or substituted terminal
 - **AND** no replacement icon or hidden former robot target appears
+
+### Requirement: Shared panel header tool ordering
+Files, Git and contextual Bookmarks SHALL compose panel tools through one shared ordered helper: Pin, Refresh, Close. Refresh SHALL be adjacent to Close and use the shared two-arrow glyph. Bookmarks SHALL omit Pin because its contextual Browser identity is not a held terminal source. Pane reload glyphs SHALL remain unchanged.
+
+#### Scenario: Consistent panel tools
+- **WHEN** a panel header is revealed at 100% or 130% zoom
+- **THEN** Files and Git show Pin, Refresh, Close while Bookmarks shows Refresh, Close on the same shared axis with existing size, gap and hover chrome
