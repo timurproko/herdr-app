@@ -4,15 +4,46 @@ const path=require('node:path');
 const {randomBytes}=require('node:crypto');
 const {directory}=require('./frames.cjs');
 const {WebSocket}=require('../private-actions/vendor/ws');
+const ownership=require('./ownership.cjs');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function alive(pid){if(!Number.isSafeInteger(pid)||pid<1)return true;try{process.kill(pid,0);return true;}catch(error){return error.code!=='ESRCH';}}
 async function record(file){try{const stat=await fs.lstat(file);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>8192)throw Error('Unsafe browser record');const value=JSON.parse(await fs.readFile(file,'utf8'));if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Unsafe browser record');return value;}catch(error){if(error.code==='ENOENT')return null;throw error;}}
 async function policy(home){const dir=await directory(home,'data/browser'),value=await record(path.join(dir,'profile-settings.json'));if(value===null)return {version:1,revision:0,keep:true};if(value.version!==1||typeof value.keep!=='boolean'||!Number.isSafeInteger(value.revision)||value.revision<0||Object.keys(value).some(key=>!['version','revision','keep'].includes(key)))throw Error('Unknown browser profile settings');return {version:1,revision:value.revision,keep:value.keep};}
-async function withControl(home,action,run){
+async function withControl(home,action,run,{inspectProcess=ownership.inspect,pause=sleep,waitMs=35000}={}){
  const dir=await directory(home,'data/browser'),file=path.join(dir,'control.json'),token=randomBytes(16).toString('hex');
- // An interrupted or uncertain transaction is deliberately not auto-deleted.
- const handle=await fs.open(file,'wx',0o600);
- try{await handle.writeFile(JSON.stringify({pid:process.pid,token,action}));await handle.close();return await run();}
+ const {exception}=await import('./failure.mjs');let handle;
+ const deadline=Date.now()+waitMs;
+ // A process query can take seconds on Windows. Do it before exclusive creation
+ // so peers never observe an empty record while this read-only work is pending.
+ const identity=ownership.receipt(await inspectProcess(process.pid));let initializingUntil;
+ for(;;){
+  try{handle=await fs.open(file,'wx',0o600);break;}
+  catch(error){
+   if(error.code!=='EEXIST'||action!=='start')throw error;
+   let old;
+   try{old=await record(file);}
+   catch(error){
+    if(!(error instanceof SyntaxError))throw error;
+    // Exclusive create and write are separate filesystem operations. Join a
+    // bounded initialization window, but never delete an incomplete/unknown file.
+    initializingUntil??=Math.min(deadline,Date.now()+1000);
+    if(Date.now()>=initializingUntil)throw exception('OWNER_UNCERTAIN','control');
+    await pause(25);continue;
+   }
+   initializingUntil=undefined;
+   if(!old){if(Date.now()>=deadline)throw exception('CONTROL_BUSY','control');continue;}
+   if(old.action!=='start')throw exception('PRIVACY_BUSY','control');
+   if(!Number.isSafeInteger(old.pid)||old.pid<1||typeof old.token!=='string'||!/^[a-f0-9]{32}$/.test(old.token)||old.identity&&!ownership.validReceipt(old.identity,old.pid))throw exception('OWNER_UNCERTAIN','control');
+   const current=await inspectProcess(old.pid);
+   // PID reuse is not ownership. No process is killed to recover this record.
+   const stale=current.state==='gone'||old.identity&&current.state==='live'&&!ownership.matches(old.identity,current);
+   if(stale){const unchanged=await record(file);if(JSON.stringify(unchanged)!==JSON.stringify(old))continue;await fs.unlink(file);continue;}
+   if(current.state==='unknown')throw exception('OWNER_UNCERTAIN','control');
+   if(Date.now()>=deadline)throw exception('CONTROL_BUSY','control');
+   await pause(100);
+  }
+ }
+ try{await handle.writeFile(JSON.stringify({pid:process.pid,token,action,...(identity?{identity}:{})}));await handle.close();return await run();}
  finally{await handle.close().catch(()=>{});if((await record(file))?.token===token)await fs.rm(file);}
 }
 async function maintenance(home){const value=await record(path.join(await directory(home,'data/browser'),'control.json'));return value!==null&&value.action!=='start';}
@@ -49,7 +80,8 @@ async function stopOwned(home){
  // worker alone cannot prove that no browser was spawned in that interval.
  const validPid=pid=>Number.isSafeInteger(pid)&&pid>0;
  if(typeof owner.owner!=='string'||!/^[a-f0-9]{32}$/.test(owner.owner)||!validPid(owner.pid)||!validPid(owner.browserPid)||owner.pid===owner.browserPid||
-    Object.keys(owner).some(key=>!['owner','pid','browserPid','keep'].includes(key))||
+    Object.keys(owner).some(key=>!['owner','pid','browserPid','keep','workerIdentity','browserIdentity'].includes(key))||
+    owner.workerIdentity&&!ownership.validReceipt(owner.workerIdentity,owner.pid)||owner.browserIdentity&&!ownership.validReceipt(owner.browserIdentity,owner.browserPid)||
     Object.hasOwn(owner,'keep')&&typeof owner.keep!=='boolean')throw Error('Browser ownership is uncertain');
  if(info&&(info.owner!==owner.owner||info.pid!==owner.pid))throw Error('Browser ownership is uncertain');
  if(alive(owner.pid)||alive(owner.browserPid)){
@@ -76,4 +108,4 @@ async function manage(home,{action,keep,revision}){
   try{await fs.rename(temp,file);}catch(error){await fs.rm(temp,{force:true});throw error;}return next;
  });
 }
-module.exports={policy,withControl,maintenance,profile,removeProfile,cleanSessions,manage,alive};
+module.exports={policy,withControl,maintenance,profile,removeProfile,cleanSessions,manage,alive,record};
