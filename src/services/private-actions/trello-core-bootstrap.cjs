@@ -33,19 +33,20 @@ async function attest(config,helpers,{getServer=server,getWindowsProof=windowsPr
 }
 async function run(config,request,sources,options={}){
  const helpers=moduleFrom(sources.bootstrap),installer=moduleFrom(sources.installer);
- const deadline=performance.now()+Math.min(request?.remaining??55000,55000),current=()=>performance.now()<deadline&&options.isCurrent?.()!==false;
+ const limit=request?.kind==='install'?installer.INSTALL_EXECUTION:55000;
+ const deadline=performance.now()+Math.min(request?.remaining??limit,limit),current=()=>performance.now()<deadline&&options.isCurrent?.()!==false;
  if(config?.version!==1||!/^[a-zA-Z0-9._:-]{1,256}$/.test(config.machine?.id??'')||!/^[a-zA-Z0-9_-]{1,64}$/.test(config.machine?.session??'')||Number(process.versions.node.split('.')[0])<20)fail('RUNTIME_PREREQUISITE');
- if(request?.version!==1||!['probe','install','owner'].includes(request.kind)||!Number.isSafeInteger(request.remaining)||request.remaining<1||request.remaining>55000)fail('INPUT');
+ if(request?.version!==1||!['probe','install','owner'].includes(request.kind)||!Number.isSafeInteger(request.remaining)||request.remaining<1||request.remaining>limit)fail('INPUT');
  const {execution,binding,proof}=await (options.attest??attest)(config,helpers);
- if(!current())fail('STALE');
+ if(!current())fail(request.kind==='install'?'RUNTIME_TIMEOUT':'STALE');
  const runtime=path.join(execution.home,'.customizations/runtime'),state=installer.probe(runtime,config.expected);
- const check=()=>{if(!current())fail('STALE');const now=helpers.privateHome();if(now.home!==execution.home||now.userHome!==execution.userHome||now.user!==execution.user||now.uid!==execution.uid)fail('MACHINE_CHANGED');if(request.kind==='owner'&&state.runtime==='ready'&&installer.probe(runtime,config.expected).runtime!=='ready')fail('RUNTIME_OUTDATED');};
+ const check=()=>{if(!current())fail(request.kind==='install'?'RUNTIME_TIMEOUT':'STALE');const now=helpers.privateHome();if(now.home!==execution.home||now.userHome!==execution.userHome||now.user!==execution.user||now.uid!==execution.uid)fail('MACHINE_CHANGED');if(request.kind==='owner'&&state.runtime==='ready'&&installer.probe(runtime,config.expected).runtime!=='ready')fail('RUNTIME_OUTDATED');};
  let result;
  if(request.kind==='probe')result={version:1,ok:true,data:state};
  else if(request.kind==='install'){
   installer.validate(request.payload);if(request.payload.revision!==config.expected)fail('RUNTIME_INVALID');check();
   try{result={version:1,ok:true,data:await installer.install(execution.home,request.payload,{...options.installOptions,beforeCommit:check})};}
-  catch(e){return {version:1,ok:false,error:{code:['RUNTIME_CONFLICT','RUNTIME_BUSY','RUNTIME_INVALID','STORE_PERMISSIONS','STORE_PERMISSION_CHECK'].includes(e.code)?e.code:'CONFIG_UNKNOWN',outcome:'unknown'}};}
+  catch(e){return {version:1,ok:false,error:installer.installationError(e)};}
  }else{
   if(state.runtime!=='ready'&&request.payload?.action==='discovery.prepare'&&request.payload.enabled===false&&!fs.existsSync(path.join(execution.home,'.customizations/trello-announcement.json'))&&!fs.existsSync(path.join(execution.home,'.customizations/trello-announcement.pending.json')))result={version:1,ok:true,data:{announced:false}};
   else{
@@ -59,9 +60,9 @@ async function run(config,request,sources,options={}){
 }
 async function main(config,sources){
  let result,request;
- const timer=setTimeout(()=>process.exit(3),55000);
- try{let size=0;const chunks=[];for await(const chunk of process.stdin){size+=chunk.length;if(size>262144)fail('INPUT');chunks.push(chunk);}request=JSON.parse(Buffer.concat(chunks).toString('utf8'));result=await run(config,request,sources);}
- catch(e){result={version:1,ok:false,error:{code:['INPUT','STALE','MACHINE_CHANGED','MACHINE_IDENTITY','MACHINE_ELEVATED','MACHINE_UNAVAILABLE','CORE_STDIN_UNSUPPORTED','RUNTIME_PREREQUISITE','RUNTIME_MISSING','RUNTIME_OUTDATED','RUNTIME_CONFLICT','RUNTIME_BUSY','RUNTIME_INVALID'].includes(e.code)?e.code:'INTERNAL'}};}
+ let timer=setTimeout(()=>process.exit(3),55000);
+ try{let size=0;const chunks=[];for await(const chunk of process.stdin){size+=chunk.length;if(size>262144)fail('INPUT');chunks.push(chunk);}request=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(request?.kind==='install'&&Number.isSafeInteger(request.remaining)&&request.remaining>0&&request.remaining<=180000){clearTimeout(timer);timer=setTimeout(()=>process.exit(3),request.remaining+120000);}result=await run(config,request,sources);}
+ catch(e){result={version:1,ok:false,error:{code:['INPUT','STALE','MACHINE_CHANGED','MACHINE_IDENTITY','MACHINE_ELEVATED','MACHINE_UNAVAILABLE','CORE_STDIN_UNSUPPORTED','RUNTIME_PREREQUISITE','RUNTIME_MISSING','RUNTIME_OUTDATED','RUNTIME_CONFLICT','RUNTIME_BUSY','RUNTIME_INVALID','RUNTIME_TIMEOUT'].includes(e.code)?e.code:'INTERNAL'}};}
  // Never echo child/provider text. Transport additionally validates the result projection.
  if([request?.payload?.apiKey,request?.payload?.token].some(s=>typeof s==='string'&&s&&JSON.stringify(result).includes(s)))result={version:1,ok:false,error:{code:'CONFIG_UNKNOWN',outcome:'unknown'}};
  clearTimeout(timer);process.stdout.write(JSON.stringify(result)+'\n');

@@ -18,5 +18,16 @@ try{
  let restored=false,closed=false;tab.reviewInitialized=true;tab.review={async restore(){restored=true;}};tab.reviewSocket={close(){closed=true;}};
  service.event({sessionId:tab.session,method:'Page.frameNavigated',params:{frame:{id:'main',url:'https://example.com/',loaderId:'other'}}});await new Promise(r=>setTimeout(r,10));
  assert.equal(tab.review,null);assert.equal(tab.reviewRoute,null);assert.equal(restored,true);assert.equal(closed,true);assert.ok(calls.some(c=>c.heartbeat&&c.owner===lease&&c.remove));
- console.log('PASS review-owned hidden tunnel lease, source-qualified reuse, unsupported remote refusal, navigation revocation and style/resource retirement');
+ for(const privacy of [false,true]){
+  const events=[],releaseSocket={readyState:1,send(text){events.push(JSON.parse(text));},close(){}};
+  await service.operation(releaseSocket,'acquire',{pane:'release-'+privacy,url,lavish:{url,machine:'ssh-a'}});
+  const retiring=releaseSocket.tab,releaseLease=retiring.reviewLease;events.length=0;
+  retiring.review={async restore(){events.push('restored');}};retiring.reviewSocket={close(){events.push('observer-closed');}};
+  service.privacyStop=privacy;await service.release(retiring);
+  assert.equal(retiring.review,null);assert.equal(retiring.reviewSocket,null);assert.equal(retiring.reviewLease,null);
+  assert.equal(releaseSocket.tab,null);assert.equal(service.tabs.has(retiring.pane),false);
+  assert.ok(calls.some(c=>c.heartbeat&&c.owner===releaseLease&&c.remove),'Release removes the review-owned tunnel lease');
+  assert.deepEqual(events,['observer-closed','restored',{event:'retired',privacy}],'Ordinary/privacy retirement revokes review resources before notifying the pane');
+ }
+ console.log('PASS review-owned hidden tunnel lease, source-qualified reuse, unsupported remote refusal, navigation revocation and ordinary/privacy style/resource retirement');
 }finally{await service.stop();await fs.rm(root,{recursive:true,force:true});}

@@ -20,16 +20,17 @@ function command(runtime,config){
  // hc argv execution avoids CMD; keep beneath Windows' CreateProcess command limit.
  if(code.length>28000)fail('RUNTIME_INVALID');return ['node','-e',code];
 }
-function invoke(machine,config,request,register,{runtime,spawn=cp.spawn,deadline=Infinity,isCurrent=()=>true,timeout=55000}={}){
+function invoke(machine,config,request,register,{runtime,spawn=cp.spawn,deadline=Infinity,isCurrent=()=>true,timeout}={}){
  if(performance.now()>=deadline||!isCurrent())fail('STALE');
  const bytes=Buffer.from(JSON.stringify(request));if(bytes.length>262144)fail('INPUT');
- const remaining=Math.floor(Math.min(timeout,55000,deadline-performance.now()));if(remaining<1)fail('STALE');
+ const maximum=request.kind==='install'?Math.min(installer.INSTALL_TRANSPORT,request.remaining+installer.INSTALL_CLEANUP+10000):55000;
+ const remaining=Math.floor(Math.min(timeout??maximum,maximum,deadline-performance.now()));if(remaining<1)fail('STALE');
  const args=['exec','--json',...(machine.name?['--on',machine.name]:[]),'-i','--timeout',String(Math.max(1,Math.ceil(remaining/1000))),...command(runtime,config)];
  return new Promise(resolve=>{
   let child,finished=false,size=0;const chunks=[];
   const end=value=>{if(finished)return;finished=true;clearTimeout(timer);child?.kill();resolve(value);};
-  const unknown=()=>end({version:1,ok:false,error:{code:request.kind!=='probe'&&request.payload?.action!=='status'?'CONFIG_UNKNOWN':'MACHINE_UNAVAILABLE',outcome:request.kind!=='probe'&&request.payload?.action!=='status'?'unknown':'refused'}});
-  const timer=setTimeout(unknown,remaining);
+  const unknown=(expired=false)=>end({version:1,ok:false,error:{code:expired===true&&request.kind==='install'?'RUNTIME_TIMEOUT':request.kind!=='probe'&&request.payload?.action!=='status'?'CONFIG_UNKNOWN':'MACHINE_UNAVAILABLE',outcome:request.kind!=='probe'&&request.payload?.action!=='status'?'unknown':'refused'}});
+  const timer=setTimeout(()=>unknown(true),remaining);
   try{
    child=spawn(hc(),args,{windowsHide:true,stdio:['pipe','pipe','pipe']});register(child);
    child.on('error',unknown);child.stdin.on('error',unknown);child.stderr.resume();
@@ -38,7 +39,8 @@ function invoke(machine,config,request,register,{runtime,spawn=cp.spawn,deadline
     if(finished)return;
     try{
      const r=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-     if(r.code!==0||r.timed_out||r.truncated||typeof r.stdout!=='string'||r.stdout.length>2796204)return unknown();
+     if(r.timed_out)return unknown(true);
+     if(r.code!==0||r.truncated||typeof r.stdout!=='string'||r.stdout.length>2796204)return unknown();
      const text=Buffer.from(r.stdout,'base64').toString('utf8'),result=JSON.parse(text);
      if(text.length>2097152||result.version!==1||typeof result.ok!=='boolean'||[request.payload?.apiKey,request.payload?.token].some(s=>typeof s==='string'&&s&&text.includes(s)))return unknown();
      end(result);
@@ -54,7 +56,7 @@ async function remote(home,destination,payload,register,options){
  const current=()=>performance.now()<(options.deadline??Infinity)&&options.isCurrent?.()!==false;
  const machine=machineAt(destination.machine,destination.binding,options.spawnSync),p=installer.payload(runtime);
  if(machine.state!=='connected')return error('MACHINE_UNAVAILABLE',runtime);
- const remaining=()=>Math.floor(Math.min(55000,(options.deadline??Infinity)-performance.now()));
+ const remaining=(kind='probe')=>Math.floor(Math.min(kind==='install'?installer.INSTALL_EXECUTION:55000,(options.deadline??Infinity)-performance.now()-(kind==='install'?installer.INSTALL_CLEANUP+10000:0)));
  const config={version:1,machine:{id:machine.id,session:machine.session},binding:destination.binding??null,expected:p.revision};
  const check=()=>{
   if(!current())fail('STALE');const now=machineAt(destination.machine,{id:machine.id,session:machine.session},options.spawnSync);
@@ -71,7 +73,7 @@ async function remote(home,destination,payload,register,options){
  if(kind==='install'&&Object.keys(payload).some(k=>k!=='action'))fail('INPUT');
  let initialControl;if(payload.action==='save')initialControl=controller.initial(home,binding,options);
  check();
- const result=await invoke(machine,{...config,binding,proof},{version:1,kind,remaining:remaining(),payload:kind==='install'?p:payload,...(initialControl?{initialControl}:{})},register,options);
+ const result=await invoke(machine,{...config,binding,proof},{version:1,kind,remaining:remaining(kind),payload:kind==='install'?p:payload,...(initialControl?{initialControl}:{})},register,options);
  try{check();}catch{return error(kind==='owner'&&payload.action==='status'?'MACHINE_CHANGED':'CONFIG_UNKNOWN',runtime);}
  if(result.ok&&(!validBinding(result.data?.destination)||!['id','session','principal','home'].every(k=>result.data.destination[k]===binding[k])||result.data.proof!==proof))return error(payload.action==='status'?'MACHINE_CHANGED':'CONFIG_UNKNOWN',runtime);
  return result;
