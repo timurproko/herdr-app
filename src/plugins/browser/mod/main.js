@@ -114,8 +114,15 @@ export default class Browser extends View {
     // control lane. Slow input cannot hold frame publication hostage.
     if(!['frameAck','title','display'].includes(op)&&!(op==='mouse'&&args.type==='mouseWheel'))this.flushWheel(true,1);
     const release=releaseSlot&&op==='mouse'&&args.type==='mouseReleased';
-    if((release&&(releaseSlot!==this.pressReleaseToken||releaseSlot.used||(this.releaseQueued??0)>=32))||(!release&&this.queued>=32&&!['frameAck','title','display'].includes(op)))return Promise.reject(Error('Browser is busy'));
+    const finalMove=releaseSlot&&op==='mouse'&&args.type==='mouseMoved';
+    // One final retained point plus one up per admitted gesture. Both remain in
+    // FIFO order; final motion must never consume the up's separate reservation.
+    const cleanup=release||finalMove,control=['frameAck','title','display'].includes(op);
+    const invalidCleanup=cleanup&&(releaseSlot!==this.pressReleaseToken||releaseSlot.used||
+      (release?(this.releaseQueued??0)>=32:releaseSlot.finalUsed||(this.finalMoveQueued??0)>=32));
+    if(invalidCleanup||(!cleanup&&this.queued>=32&&!control))return Promise.reject(Error('Browser is busy'));
     if(release){releaseSlot.used=true;this.releaseQueued=(this.releaseQueued??0)+1;}
+    if(finalMove){releaseSlot.finalUsed=true;this.finalMoveQueued=(this.finalMoveQueued??0)+1;}
     this.queued++;
     const gen=this.gen;
     const dispatch=async()=>{
@@ -127,7 +134,7 @@ export default class Browser extends View {
         ws.write(JSON.stringify({id,op,args})).catch(()=>{const p=this.pending.get(id);if(p){p.timer.cancel();this.pending.delete(id);reject(Error('Browser disconnected'));}});
       });
     };
-    const control=['frameAck','title','display'].includes(op),job=control?dispatch():this.queue.catch(()=>{}).then(dispatch),settled=job.finally(()=>{this.queued--;if(release)this.releaseQueued--;});
+    const job=control?dispatch():this.queue.catch(()=>{}).then(dispatch),settled=job.finally(()=>{this.queued--;if(release)this.releaseQueued--;if(finalMove)this.finalMoveQueued--;this.flushMove();});
     if(!control)this.queue=settled;settled.catch(()=>{});return job;
   }
   action(op,args={},cx=this.cx) {
@@ -340,33 +347,60 @@ export default class Browser extends View {
     const flight={};this.wheelFlight=flight;
     this.send('mouse',pending.args).catch(()=>{}).finally(()=>{if(this.wheelFlight===flight){this.wheelFlight=null;this.scheduleWheel();}});
   }
+  dragPoint(e,token=this.pressReleaseToken) {
+    const point=token?.origin&&e.position?{x:e.position.x-token.origin.x,y:e.position.y-token.origin.y}:e.local_position;
+    return toPage(point,token?.box,true);
+  }
+  gestureCurrent(token) {
+    return token&&this.current(token.gen)&&this.ws===token.ws&&this.viewportGeneration===token.viewport&&this.inputReady();
+  }
+  moveCurrent(move) {
+    return this.current(move.gen)&&this.ws===move.ws&&this.viewportGeneration===move.viewport&&this.inputReady()&&
+      (move.token?this.gestureCurrent(move.token)&&this.pressReleaseToken===move.token&&!move.token.used&&this.pressed===move.args.button:!this.pressed);
+  }
   move(e) {
-    if(this.pressed&&e.pressed_button===null)this.release(this.pressed,e);
-    const inside=Boolean(toPage(e.local_position,this.box()));
-    if(!inside&&!this.pointerInside)return;
+    // The host omits pressed_button (rather than setting null) when none is
+    // held. A re-entry after an unobserved up must finish, not resume, the drag.
+    if(this.pressed&&e.pressed_button!==this.pressed)this.release(this.pressed,e);
+    const inside=Boolean(toPage(e.local_position,this.box())),token=this.pressed?this.pressReleaseToken:null;
+    if(!token&&!inside&&!this.pointerInside)return;
     this.pointerInside=inside;
-    this.moveDemand={event:{local_position:{...e.local_position},offContent:!inside,modifiers:{...e.modifiers},bounds:e.bounds},button:this.pressed};
+    const at=token?this.dragPoint(e,token):inside?toPage(e.local_position,this.box()):{x:-1,y:-1};
+    if(!at)return;
+    const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0),button=this.pressed??'none';
+    // Freeze CSS coordinates at receipt. A newer capture's raster/fit must not
+    // remap an old pending point, especially during a scrollbar-thumb drag.
+    this.moveDemand={args:{type:'mouseMoved',...at,modifiers,button,buttons:button==='left'?1:button==='right'?2:0},token,gen:this.gen,ws:this.ws,viewport:this.viewportGeneration};
     this.flushMove();
   }
   flushMove() {
-    if(this.moving||!this.moveDemand)return;
+    if(!this.moveDemand)return;
+    if(!this.moveCurrent(this.moveDemand)){this.moveDemand=null;return;}
+    // Keep the latest point while admission is full; queue settlement wakes
+    // this once capacity exists, without replay or a busy retry timer.
+    if(this.moving||this.queued>=32)return;
     const move=this.moveDemand;this.moveDemand=null;this.moving=true;
-    this.mouse('mouseMoved',move.event,move.button?{button:move.button,buttons:move.button==='left'?1:2}:{button:'none',buttons:0}).finally(()=>{this.moving=false;this.flushMove();});
+    this.send('mouse',move.args).then(result=>{if(this.moveCurrent(move))this.updateCursor(result);}).catch(()=>{}).finally(()=>{this.moving=false;this.flushMove();});
   }
   press(button,e) {
     if(!this.inputReady()||this.pressed||this.queued>=32||!toPage(e.local_position,this.box()))return;
-    this.moveDemand=null;this.handle.focus();this.pressed=button;this.pressReleaseToken={used:false};this.pressCount=e.click_count||1;
+    this.moveDemand=null;this.handle.focus();this.pressed=button;
+    this.pressReleaseToken={used:false,gen:this.gen,ws:this.ws,viewport:this.viewportGeneration,box:{...this.box()},origin:e.bounds?{x:e.bounds.x,y:e.bounds.y}:null};this.pressCount=e.click_count||1;
     this.mouse('mousePressed',e,{button,buttons:button==='left'?1:2,clickCount:this.pressCount});
   }
   release(button,e) {
     if(this.pressed!==button)return this.releaseFlight??Promise.resolve();
+    const token=this.pressReleaseToken,move=this.moveDemand;
+    // Seal the final retained point synchronously into FIFO, even behind a
+    // held move/full ordinary queue. Its completion cannot restart old motion.
+    if(move?.token===token&&this.moveCurrent(move))this.send('mouse',move.args,token).catch(()=>{});
     this.moveDemand=null;
-    const at=this.inputReady()?toPage(e.local_position,this.box()):null;
+    const at=this.gestureCurrent(token)?this.dragPoint(e,token):null;
     // One single-use reservation per admitted gesture, still in input FIFO: never overtake its press,
     // reject it at saturation, or remap it through a replacement viewport.
     const m=e.modifiers??{},modifiers=(m.alt?1:0)|(m.control?2:0)|(m.platform?4:0)|(m.shift?8:0);
-    const job=this.send('mouse',{type:'mouseReleased',...(at??{x:-1,y:-1}),button,buttons:0,clickCount:this.pressCount||1,modifiers},this.pressReleaseToken);
-    this.pressed=null;
+    const job=this.send('mouse',{type:'mouseReleased',...(at??{x:-1,y:-1}),button,buttons:0,clickCount:this.pressCount||1,modifiers},token);
+    this.pressed=null;this.pressReleaseToken=null;
     const flight=job.catch(()=>{if(this.current()){this.error='Pointer release did not finish. Reopen this Browser tab to reset input.';this.cx.notify();}}).finally(()=>{if(this.releaseFlight===flight)this.releaseFlight=null;});
     this.releaseFlight=flight;return flight;
   }
