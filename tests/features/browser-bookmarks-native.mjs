@@ -1,6 +1,7 @@
 // Opt-in isolated Windows proof. Requires an explicitly coordinated foreground slot.
 // HERDR_APP_BIN=<verified exe> node tests/features/browser-bookmarks-native.mjs --run --output <task-folder> --zoom 1|1.3
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import {createHash} from 'node:crypto';import {spawn,execFileSync} from 'node:child_process';
+import {temporaryMod} from '../../tools/temporary-mod.mjs';
 import {build,project} from '../../tools/build.mjs';import {deploy} from '../../tools/deploy.mjs';
 assert.ok(process.platform==='win32'&&process.argv.includes('--run'));
 const arg=(k,d)=>process.argv.includes(k)?process.argv[process.argv.indexOf(k)+1]:d;
@@ -18,6 +19,8 @@ put('settings.json',{core,telemetry:false,zoom});put('update-notes.json',{last_r
 const enabled={browser:{enabled:true},files:{enabled:true},git:{enabled:false},usage:{enabled:false},crew:{enabled:false},'a1-colors':{enabled:false}};
 put('shared.json',{layout:'Custom','frame.welcomed':'skipped','custom.plugins':enabled,'custom.panel.tabs':{version:2,default:{open:true,view:'files'}}});
 put('layouts/Custom.json',{id:'root',type:'column',theme:'Custom',titlebar:'system',children:[{id:'tabs',type:'block',size:{px:36},content:{mod:'custom-tabs'}},{id:'control',type:'block',size:{px:24},content:{mod:'custom-bookmark-proof'}},{id:'body',type:'row',children:[{id:'main',type:'block',content:{tab:'active',pane:{lone:true,background:'background'}}},{id:'panel',type:'column',size:{px:368},children:[{id:'panel-body',type:'stack',active:'files',children:[{id:'files',type:'block',content:{mod:'custom-files'}},{id:'changes',type:'block',content:{mod:'custom-changes'}},{id:'bookmarks',type:'block',content:{mod:'custom-browser-bookmarks'}}]}]}]}]});
+const dispose=temporaryMod(home,'custom-bookmark-proof');
+try {
 fs.cpSync(path.join(home,'mods/custom-files'),path.join(home,'mods/custom-bookmark-proof'),{recursive:true});
 put('mods/custom-bookmark-proof/mod.json',{place:'none'});
 put('mods/custom-bookmark-proof/main.js',`import './location.js';import {View,div} from 'gpui-kit';import {pluginEvent,setPluginEnabled,pluginById} from './plugins.js';import {spaces,panes,layout,setShared,nextCommand} from './host.js';import {togglePanelPin} from './panel-state.js';export default class Proof extends View{init(p,cx){pluginEvent('sidebar.sync',{owner:this,cx});cx.timer.every(200,cx=>{pluginEvent('sidebar.sync',{owner:this,cx});setShared('proof.native',{spaces:spaces(),panes:panes(),layout:layout(),pin:sessionStorage.getItem('custom.panel.session')});});cx.spawn(async()=>{for(;;){const c=await nextCommand();if(c==='proof-pin'||c==='custom-bookmark-proof.proof-pin')togglePanelPin();if(c==='proof-disable'||c==='custom-bookmark-proof.proof-disable')setPluginEnabled(pluginById('browser'),false);}});}render(){return div().px(8).child('Disposable Bookmarks proof · ${zoom*100}% app zoom · local fixture only');}}`);
@@ -93,3 +96,4 @@ finally{
  await new Promise(r=>server.close(r));receipt.httpStopped=true;fs.closeSync(log);fs.writeFileSync(path.join(root,'receipt.json'),JSON.stringify(receipt,null,2));
 }
 console.log(JSON.stringify(receipt,null,2));if(!receipt.passed||!receipt.appStopped||!receipt.serviceStopped||!receipt.browserStopped||!receipt.httpStopped)process.exitCode=1;
+} finally {dispose();}

@@ -155,7 +155,7 @@ test('metadata-only rendering, zero background reads, uniform geometry and expli
   async function load(url) {
     if (cache.has(url.href)) return cache.get(url.href);
     const loading=(async()=>{const mod = new vm.SourceTextModule(await fs.readFile(url,'utf8'),{context,identifier:url.href});
-      await mod.link((s,r)=>s==='herdr'?synthetic(native):s==='gpui-kit'?synthetic({View:class{},div:element,svg:element}):s==='gpui-base'?synthetic({h_flex:element}):s==='./ui.js'?synthetic({menuRow:uiReal(element).menuRow,MENU:uiReal(element).MENU,menuWidth:x=>x,menuItemChrome:uiReal(element).menuItemChrome,U:{smallIcon:14,icon:16},slot:v=>v,hotkey:()=>'',menuSurface:()=>element(),dropdown:()=>element(),PILL:{inset:6,menuShift:8},pillTrigger:()=>element(),pillMenu:m=>m}):load(new URL(s,r.identifier)));
+      await mod.link((s,r)=>s==='herdr'?synthetic(native):s==='gpui-kit'?synthetic({View:class{},div:element,svg:element}):s==='gpui-base'?synthetic({h_flex:element}):s==='./plugins.js'?synthetic({runPluginHook:async()=>false}):s==='./ui.js'?synthetic({menuRow:uiReal(element).menuRow,MENU:uiReal(element).MENU,menuWidth:x=>x,menuItemChrome:uiReal(element).menuItemChrome,U:{smallIcon:14,icon:16},slot:v=>v,hotkey:()=>'',menuSurface:()=>element(),dropdown:()=>element(),PILL:{inset:6,menuShift:8},pillTrigger:()=>element(),pillMenu:m=>m}):load(new URL(s,r.identifier)));
       return mod;})();
     cache.set(url.href,loading);return loading;
   }
@@ -197,7 +197,7 @@ test('metadata-only rendering, zero background reads, uniform geometry and expli
   assert.equal(button.style.gap[0],4,'Icon/text spacing matches neighboring metadata');
   assert.equal(button.style.text_color[0],'muted','Localhost icon and text use neutral status metadata color, not blue accent');
   assert.equal(button.style.text_color[0],tree.style.text_color[0],'Localhost matches neighboring status items');
-  view.openPreview(cx,link,'pc2'); view.openPreview(cx,link,'pc2');
+  view.openPreview(cx,link,'pc2'); view.openPreview(cx,link,'pc2');await new Promise(setImmediate);
   assert.ok(draw().includes('Connecting…'));
   assert.ok(!draw().includes(link.label),'Connecting replaces the address, rather than appending to it');
   assert.equal(pending.length,1,'Repeated clicks do not create duplicate tunnels');
@@ -207,10 +207,10 @@ test('metadata-only rendering, zero background reads, uniform geometry and expli
   assert.deepEqual(opened,['http://127.0.0.1:55182/path?q=1#x']);
   assert.ok(draw().includes(link.label),'Address returns when connection finishes');
   assert.equal(view.render(cx).kids.find(n=>n?.style?.id?.[0]==='preview-0').kids[0].asset,'mods/custom-workspace-status/arrow-up-right.svg','Arrow appears only after successful opening');
-  view.openPreview(cx,link,'pc2');
-  assert.equal(pending.length,0,'Connected left-click uses the cached URL synchronously, without a helper or core request');
+  view.openPreview(cx,link,'pc2');await new Promise(setImmediate);
+  assert.equal(pending.length,0,'After destination arbitration, connected left-click uses the cached URL without a helper or core request');
   assert.equal(opened.length,2);
-  view.openPreview(cx,link,'pc2',true);
+  view.openPreview(cx,link,'pc2',true);await new Promise(setImmediate);
   assert.equal(pending[0].args[1],'reconnect','Only an explicit reconnect forces setup');
   pending.shift().resolve({code:1,stderr:'Permission denied'}); await Promise.all(tasks);
   assert.equal(opened.length,2); assert.equal(notices[0].level,'error');
@@ -245,7 +245,7 @@ test('metadata-only rendering, zero background reads, uniform geometry and expli
   pending.shift().resolve({code:0,stdout:'{"links":[]}'});await Promise.all(tasks);
   assert.equal(pending.length,0,'An empty screen never starts setup');
   view.showPreviewMenu({terminal:'pc2/t44',on:'pc2'},link);
-  view.handlePreviewMenu(view.previewMenuRequest.items[1].command,cx);
+  view.handlePreviewMenu(view.previewMenuRequest.items[1].command,cx);await new Promise(setImmediate);
   assert.equal(pending[0].args[1],'reconnect','Status-bar Reconnect explicitly rebuilds the selected connection');
   pending.shift().resolve({code:0,stdout:'{"url":"http://127.0.0.1:55300/"}'});await Promise.all(tasks);
   const previewButton = view.render(cx).kids.find(n=>n?.style?.id?.[0]==='preview-0');

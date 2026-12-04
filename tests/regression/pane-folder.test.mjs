@@ -26,7 +26,7 @@ const context = {
   fileHeader: (_tab, name) => name, fileIconAsset: () => 'file.svg',
   programIcon: () => element('icon'), slot: el => el, subtleActionFill: () => '#ffffff0a',
   fileReloadPending: () => false, refreshButton: () => element(),
-  terminals: () => [], rolePill: () => element('pill'),
+  terminals: () => [], pluginPaneRole: () => null, rolePill: () => element('pill'),
   // The shell title opens the shared anchored popover; its trigger is what renders here.
   menuPopover: (_t, { trigger }) => trigger, settings: () => ({ zoom: 1 }), ShellSwitch: class {},
   reveal: el => el, headerTools: el => el, U: { gutter: 12, gap: 8, insetControl: 24, control: 28, radius: 6, meta: 12 },
