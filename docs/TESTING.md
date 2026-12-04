@@ -1,5 +1,38 @@
 # Testing the repository split
 
+## Quiet Git add-repository footer
+
+`tests/git-enrollment-identity.test.mjs` uses the real directory/location adapter to
+reproduce the coordinator's directory-free render versus cwd-bearing click. It
+covers whole-row pointer/Tab targets, Enter/Space, one/many choices, canonical
+Settings props and stale source, membership, configuration, visibility and provider
+generation guards, scoped native action bindings and consumed-action replay rejection.
+`fleet-enrollment`, `choice-menu`, `panel-kit`, `git-right-edge`
+and packaged `scripts/usage-summary.test.mjs` cover the shared unfilled Usage/add
+row, plus asset, functional-only chevron, hover token, insets and 28px height at
+100%/130%, including shared-token mutation. `plugin-prerequisite-ui` exercises the
+real expanded Repositories section and filtered Add picker without hook mutation.
+
+Opt-in Windows proof: set `HERDR_APP_BIN` to the checksum-verified 0.1.18 executable
+and run `node tests/features/git-notice-native.mjs --run --enrollment --zoom 1
+--output <outside-checkout>`; repeat with `--zoom 1.3` and with
+`--baseline 0350fe348b1587c648dab1459ceaf15689572aa4` for both zooms. The enrollment
+mode delegates to `git-enrollment-native.mjs`. It renders production Usage summary,
+ordinary/coordinator enrollment and Settings in a disposable App/Core home with
+synthetic topology and enrollment facts. Settings background work is inert. Real OS
+pointer hover and owned-window Win32 clicks/Tab/Enter/Space exercise complete-row
+activation and the actual filtered Settings destination; baseline captures the old
+boxed notice and coordinator render/event key mismatch. Receipts record native
+row sizes, input, hashes and App/Core shutdown. Coordinate foreground time directly
+with other workers; all pictures and disposable output belong outside the checkout.
+No production deployment, real terminals, live accounts or webhook changes occur.
+Final paired captures measured identical Usage/Git row heights of 28 native window
+units at 100% and 36.5 at 130% (the latter includes host rounding), and identical
+ordinary/coordinator Git widths of 374 and 487. Uniform hovered-background samples
+from both footers were exactly RGB 46/46/46 at both zooms. The current runs passed
+native Tab, Enter/Space, Up/Down and filtered Settings selection; the baseline
+reproduced the boxed notice and coordinator render/event key mismatch.
+
 ## Browser chrome and scaled-page observations
 
 `tests/browser-empty.test.mjs` verifies that blank acquisition and fractional/Max
@@ -634,7 +667,7 @@ ordinary/coordinator panel shells with short and overflowing lists at 100%/130%.
 It proves bottom-edge footer placement, a smaller independent list viewport,
 no inline duplicate or overlap, stationary footer geometry after list scroll-state
 changes, native wrapping enabled without truncation, and full space reclamation
-when the final notice clears. This reuses the existing Git setup/enrollment footer
+when the final notice clears. This reuses the existing Git setup footer
 pattern: a non-shrinking flex sibling after the list, not an absolute overlay.
 A mixed-success regression adds 23 failing sibling repositories beside healthy
 rows at 250px/500px panel heights and 280px/390px widths. The footer is capped at
@@ -659,8 +692,9 @@ caps at 120/156 pixels. The old read footer stayed at 120/156 for every case.
 These are zoom-scaled native layout units, before the Windows screenshot's device
 scale. The fixture captures proof pictures, asserts equal native heights and
 stops its own app and isolated Core server in finally; it never uses live accounts.
-Setup, enrollment and read feedback share `notice-footer.js`'s existing raised
-info card, outer gutter and padding. Settings text is bounded for wrapping too.
+Setup and read feedback share `notice-footer.js`'s existing raised
+info card, outer gutter and padding. Enrollment instead uses the quiet shared
+Usage footer row described above. Settings text is bounded for wrapping too.
 The legacy hand-linked VMs load this real helper through `git-scroll-modules`;
 choice-menu's Settings-mod fixture maps it explicitly. The row harness supplies a
 paired native scrollbar stand-in, so inventory/reveal tests assert both the real
@@ -679,7 +713,7 @@ check rejecting growth; its per-row element, probe and operation limits remain
 unchanged. Legacy import-stripping harnesses receive the real shared compact-item
 helper rather than introducing another implementation. Notice-only
 repositories no longer consume scrolling reveal slots. Empty/non-repository body
-messages, Loading and existing setup/enrollment cards retain their own presentation.
+messages, Loading, the setup card and the quiet enrollment row retain their own presentation.
 
 ## Compact sidebar parity and machine folds
 

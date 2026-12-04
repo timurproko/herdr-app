@@ -21,7 +21,7 @@ for(const coordinator of [false,true])for(const long of [false,true])for(const z
   assert.ok(messageNode.attrs.whitespace_normal,'Native text can wrap');assert.equal(messageNode.attrs.truncate,undefined);
   assert.equal(footer.attrs.overflow_y_scrollbar,undefined,'The size-full scrollbar decorator must not expand an intrinsic footer to its cap');
   if(message==='GitHub is not responding. Retrying.') {
-   const settings=p.liveCIInfo(t,'repository'),sg=rowGeometry(settings,388,zoom);
+   const settings=p.liveCIInfo(t,'setup'),sg=rowGeometry(settings,388,zoom);
    near(fb.height,sg.get(settings).height,'One-line retry uses the Settings footer content height, not its cap');
    assert.equal(footer.kids[0].attrs.bg[0],settings.kids[0].attrs.bg[0],'Same existing raised card style');
    // Feed two/three-line content sizes into the shell using this model's 18px
