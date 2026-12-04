@@ -30,9 +30,9 @@ The maintainer integration decision accepts these scenarios:
     "Automatic labels sanitize page text and preserve explicit or legacy names without Core renames, focus changes or favicon fetching.",
     "Performance guidance distinguishes RPC timing from visible response and records unmet physical-latency targets, sampler uncertainty and unavailable native display proof."
   ],
-  "archiveDigest": "8579c15ead5ad5019651062862c985cfe294b01bdeb1e3a7fac6d1eb293da5a4",
-  "specDigest": "2b808266d3cd4a560c003315c24539b22d64d94b154d8f994a051b830730c76f",
-  "tasksDigest": "5b2383f54c1ea78b591f3984590765189673eedf7fdd20907aa609620b69cfb0",
+  "archiveDigest": "79fe1dd14b088a52fab232e98d8ce0bdfe31e8b2429b9749a5ed40284092fcf6",
+  "specDigest": "d927994beafb3c2f3a0618fe2411c84aab97b508143126944c53fc3897fd7b38",
+  "tasksDigest": "5c13215f0fc2164e47a0709639fd648183fb0461def73f2b9d89cd37311e8af8",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
 }
