@@ -64,13 +64,13 @@ export default class Pane extends View {
     if (!p) return div();
     const tabPanes = all.filter(other => other.tab === p.tab);
     const canZoom = p.zoomed || tabPanes.length > 1;
-    const file = p.mod === 'custom-files', start = p.mod === 'custom-space-start', browser = p.mod === 'custom-browser';
+    const file = p.mod === 'custom-files', start = p.mod === 'custom-space-start';
     const space = file || start ? spaces().find(s => s.tabs.some(tab => tab.id === p.tab)) : null;
     const fileName = file ? fileHeader(p.tab, space?.tabs.find(tab => tab.id === p.tab)?.name ?? 'File') : null;
     const directory = start && space ? spaceDirectory(space) : paneDirectory(p);
-    const name = browser ? 'Browser' : start ? 'Start' : fileName || ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
+    const name = start ? 'Start' : fileName || ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
     const pic = file ? slot(image(fileIconAsset(fileName)).size(U.icon)).text_size(U.font)
-      : programIcon(browser ? { icon: 'mods/custom-browser/browser.svg', tint: true } : start ? { icon: 'mods/custom-pane/racing-flag.svg', tint: true } : p.program, t.foreground);
+      : programIcon(start ? { icon: 'mods/custom-pane/racing-flag.svg', tint: true } : p.program, t.foreground);
     const st = p.status;
     const canSwitchShell = !p.mod && p.program?.shell && !p.program?.agent && !st;
     const pane = p.pane;
