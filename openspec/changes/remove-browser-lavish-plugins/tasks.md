@@ -2,8 +2,8 @@
 
 ## 1. The Lavish plugin, its Conversation mod and its services are removed
 
-- [ ] 1.1 Delete `src/plugins/lavish/`, `src/services/lavish/`, Lavish tests and native proofs, and `docs/LAVISH.md`.
-- [ ] 1.2 Remove `custom-lavish` and `lib/lavish/*` from `customization.json` and the Conversation block from `Custom.json`; build and run targeted registry/packaging tests.
+- [x] 1.1 Delete `src/plugins/lavish/`, `src/services/lavish/`, Lavish tests and native proofs, and `docs/LAVISH.md`.
+- [x] 1.2 Remove `custom-lavish` and `lib/lavish/*` from `customization.json` and the Conversation block from `Custom.json`; build and run targeted registry/packaging tests.
 
 ## 2. The Browser plugin, Bookmarks mod and browser service are removed
 

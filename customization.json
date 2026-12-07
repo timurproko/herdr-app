@@ -7,10 +7,6 @@
   "owner": ".customizations",
   "features": [
     {
-      "id": "lavish",
-      "mod": "custom-lavish"
-    },
-    {
       "id": "browser-bookmarks",
       "mod": "custom-browser-bookmarks"
     },
@@ -99,15 +95,11 @@
     "mods/custom-usage/bridge.cjs"
   ],
   "plugins": {
-    "mods": ["custom-lavish", "custom-workspace-status", "custom-pane", "custom-browser-bookmarks", "custom-browser", "custom-palette", "custom-files", "custom-changes", "custom-new-menu", "custom-settings", "custom-spaces", "custom-tabs", "custom-usage", "custom-workspace-chrome", "custom-menu", "custom-agents", "custom-space-start"],
+    "mods": ["custom-workspace-status", "custom-pane", "custom-browser-bookmarks", "custom-browser", "custom-palette", "custom-files", "custom-changes", "custom-new-menu", "custom-settings", "custom-spaces", "custom-tabs", "custom-usage", "custom-workspace-chrome", "custom-menu", "custom-agents", "custom-space-start"],
     "order": ["files", "git", "usage", "vscode-remote", "a1-colors", "crew"],
     "nodeWorkers": ["a1-colors/session-color.cjs"]
   },
   "files": {
-    "lib/lavish/adapter.cjs": "src/services/lavish/adapter.cjs",
-    "lib/lavish/files.cjs": "src/services/lavish/files.cjs",
-    "lib/lavish/picker.cjs": "src/services/lavish/picker.cjs",
-    "lib/lavish/save-picker.cjs": "src/services/lavish/save-picker.cjs",
     "lib/previews/previews.cjs": "src/services/previews/previews.cjs",
     "mods/custom-workspace-status/space-color-state.js": "src/shared/space-color-state.js",
     "mods/custom-pane/space-color-state.js": "src/shared/space-color-state.js",

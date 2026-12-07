@@ -538,7 +538,7 @@ export default class Browser extends View {
     if(this.options)this.loadBookmarks(cx);
     const t=theme(),enabled=pluginIsEnabled('browser')&&shared('custom.browser.generation')===this.pluginGeneration,ready=enabled&&this.state==='ready',box=this.box();
     const tool=(id,icon,label,op,args={},available=true)=>iconButton(t,{id,icon:`mods/custom-browser/${icon}.svg`,label,enabled:true,available:ready&&available,onClick:()=>this.action(op,args)});
-    const message=!enabled?'Enable Browser in Settings → Plugins.':this.reviewError??this.error??this.bookmarkError??this.frameNotice??(this.state==='gone'?'The browser closed. Submit an address to reopen.':null);
+    const message=!enabled?'Enable Browser in Settings → Plugins.':this.error??this.bookmarkError??this.frameNotice??(this.state==='gone'?'The browser closed. Submit an address to reopen.':null);
     return v_flex().id('browser-root').size_full().min_w(0).min_h(0).bg(t.background).text_color(t.foreground)
       .on_size_change((size)=>{this.root=size;})
       .child(h_flex().id('browser-address-bar').flex_none().h(BAR).px(6).gap(2).items_center().bg(t.surface??t.background).border_b_1().border_color(t.border)
@@ -548,7 +548,6 @@ export default class Browser extends View {
         .child(h_flex().flex_1().min_w(0).h(24).mx(4).px(8).items_center().rounded(4).bg(t.background).border_1().border_color(t.border)
           .child(Input.new(this.address).id('browser-address').flex_1().h_full().text_size(12.5).accessibility_label('Browser address')))
         .child(this.displayMenu(t)))
-      .when(Boolean(this.reviewActive),el=>el.child(button(t,'lavish-full-editor','Show full Lavish editor',(_e,cx)=>{this.reviewFullEditor=true;pluginEvent('browser.tick',{owner:this,cx});cx.notify();}).flex_none()))
       .child(div().id('browser-page').relative().flex_1().min_h(0).bg(t.background).overflow_hidden().track_focus(this.handle)
         .on_size_change((size,cx)=>{this.pageSize=size;this.resize();cx.notify();})
         .on_mouse_down('left',e=>this.press('left',e)).on_mouse_down('right',e=>this.press('right',e))
