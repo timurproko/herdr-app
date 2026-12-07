@@ -102,7 +102,8 @@ export default class Usage extends View {
     const machine=activeMachine(),p=preferences(machine);
     if(!sidebarUsageVisible(p))return div();
     const data=cache(machine),scope=JSON.stringify([machine,p.pins]);
-    // Keep icons/captions and measured widths only, never cached quota values.
+    // Per-view state keeps icons/captions and measured widths; quota values
+    // come from the cache's display-only summaryHistory.
     // Missing reports retain the original compact icon/value pairs and alignment.
     if(this.summaryPresentation?.scope!==scope)this.summaryPresentation={scope,labels:new Map()};
     const selections=summaryWindows(data.reports,p,Date.now(),data).map(choice=>{
@@ -113,11 +114,11 @@ export default class Usage extends View {
       const caption=choice.window?(choice.window.shortLabel??choice.window.label):previous?.caption??({weekly:'wk',session:'5h',monthly:'Monthly'}[period]??'');
       this.summaryPresentation.labels.set(choice.key,{...previous,icon,caption});
       const known=choice.window?percentage(choice.window,p.remaining):null;
-      return {...choice,icon,caption,layoutText:known===null?null:`${Math.round(known)}%`,available:choice.available&&p.enabled&&!data.error};
+      return {...choice,icon,caption,layoutText:known===null?null:`${Math.round(known)}%`};
     });
     if(!selections.length)return div();
-    // The widget is always navigation. Routine refreshes retain good values;
-    // only missing/failed/stuck pins need the attention of a --- placeholder.
+    // The widget is always navigation. Keep last-known numbers independently
+    // of refresh health; only pins without numeric history display ---.
     const open=(_e,cx)=>{cx.stop_propagation();if(pluginIsEnabled('usage'))openOverlay({mod:'custom-usage',kind:'dialog',frame:'none',width:680,height:560,props:{usageMachine:machine,usageContext:usageOpeningContext()}});};
     const source=entry=>{const email=this.providerIcon(entry)==='claude'?entry.account?.email??entry.account?.label:null,name=typeof email==='string'?email.split('@')[0]:'';return name?` (${name})`:'';};
     const value=choice=>choice.available?`${Math.round(percentage(choice.window,p.remaining))}%`:'---';

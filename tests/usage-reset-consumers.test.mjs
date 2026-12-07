@@ -127,7 +127,7 @@ if(!process.env.USAGE_STORE_FIXTURE)for(const machine of [null,'pc2'])for(const 
  const result=await summary.api.store.claimReset(machine,{provider:'codex',accountId:'fixture',grantId:'grant'});
  f.failTransport(failure);await summary.api.store.refreshAfterReset(machine,summary.cx,f.entry.id,result.epoch);await f.settle();
  if(!dialog){const reads=f.collects;dialog=await f.consumer('dialog');await f.settle();assert.equal(f.collects,reads);}
- assert.match(find(summary.tree,'usage-summary-open').attrs.accessibility_label[0],/---/);
+ assert.match(find(summary.tree,'usage-summary-open').attrs.accessibility_label[0],/0% left/,'Failed follow-up retains the depleted quota, never a fabricated refill');
  assert.match(words(dialog.tree),/Last known usage/);assert.match(words(dialog.tree),/Refresh required/);
  const choice=settings.api.usagePage.fields.find(field=>field.key==='automatic-reset').checkboxGroups.groups(machine)[1].groups[0].options[0];
  assert.equal(choice.trailing,undefined);assert.equal(f.claims,1);

@@ -158,19 +158,54 @@ export function reportFresh(entry, now=Date.now()) {
   const at=Number.isFinite(entry?.checkedAt)?entry.checkedAt:Date.parse(entry?.fetchedAt);
   return entry?.report?.status==='available'&&!entry.resetPending&&Number.isFinite(at)&&at<=now&&now-at<TTL;
 }
-// Collection freshness is stricter than presentation: keep good numbers through
-// the next timer tick and an active refresh, but never hide a failure or hang.
+// Dialog presentation keeps good numbers through the next timer tick and an
+// active refresh, but exposes failures/hangs. Sidebar history is display-only.
 export function reportDisplayable(entry, data={}, now=Date.now()) {
   const at=Number.isFinite(entry?.checkedAt)?entry.checkedAt:Date.parse(entry?.fetchedAt);
   if(data.error||entry?.resetPending||entry?.report?.status!=='available'||!Number.isFinite(at)||at>now)return false;
   if(data.loading)return Number.isFinite(data.started)&&data.started<=now&&now-data.started<REFRESH_TIMEOUT;
   return now-at<=TTL+REFRESH_INTERVAL;
 }
+// Minimal private display facts: no live report, credentials, reset grants or
+// actionRead provenance. Only selected pins survive, even after empty inventory.
+function summaryFact(key,entry,window) {
+  if(typeof entry?.id!=='string'||typeof window?.id!=='string'||key!==windowKey(entry.id,window.id)||
+    (percentage(window,true)===null&&percentage(window,false)===null))return null;
+  const strings=(value,names)=>Object.fromEntries(names.filter(name=>typeof value?.[name]==='string').map(name=>[name,value[name]]));
+  return {key,entry:{...strings(entry,['id','sourceId','sourceLabel']),
+    ...(entry.account?{account:strings(entry.account,['id','organizationId','email','label','login'])}:{})},
+    window:{...strings(window,['id','label','shortLabel']),...Object.fromEntries(['usedPct','remainingPct'].filter(name=>Number.isFinite(window[name])).map(name=>[name,window[name]]))}};
+}
+function sameSummaryAccount(a,b) {
+  return !(a.sourceId&&b.sourceId&&a.sourceId!==b.sourceId)&&
+    !(a.account?.id&&b.account?.id&&(a.account.id!==b.account.id||(a.account.organizationId??null)!==(b.account.organizationId??null)));
+}
+export function summaryHistory(reports=[],pins=[],previous=[]) {
+  const entries=new Map((Array.isArray(reports)?reports:[]).filter(e=>typeof e?.id==='string').map(e=>[e.id,e]));
+  const saved=new Map((Array.isArray(previous)?previous:[]).map(f=>summaryFact(f?.key,f?.entry,f?.window)).filter(Boolean).map(f=>[f.key,f]));
+  return [...new Set(pins.filter(Boolean))].flatMap(key=>{
+    let id,period;try{[id,period]=JSON.parse(key);}catch{return [];}
+    const entry=entries.get(id);
+    let old=saved.get(key);
+    // Existing unambiguous legacy pin migration may change a report's ID.
+    if(!old&&entry?.previousId&&[...entries.values()].filter(e=>e.previousId===entry.previousId).length===1) {
+      const prior=saved.get(windowKey(entry.previousId,period));
+      if(prior&&sameSummaryAccount(prior.entry,entry))old=summaryFact(key,entry,prior.window);
+    }
+    if(old&&entry&&!sameSummaryAccount(old.entry,entry))old=null;
+    const find=report=>report?.status==='available'&&Array.isArray(report.windows)
+      ?summaryFact(key,entry,report.windows.find(w=>w?.id===period)):null;
+    // A previous failure snapshot may be older than already-retained display
+    // history. Only an available numeric window replaces that history.
+    const fact=find(entry?.report)||old||find(entry?.lastSuccessful?.report);
+    return fact?[fact]:[];
+  });
+}
 export function summaryWindows(reports, preferences, now=Date.now(), data={}) {
-  const choices=new Map((reports??[]).flatMap(entry=>((entry.report?.status==='available'?entry.report:entry.lastSuccessful?.report)?.windows??[]).map(window=>[windowKey(entry.id,window.id),{entry,window}])));
+  const choices=new Map(summaryHistory(reports,preferences.pins,data.summaryHistory).map(f=>[f.key,f]));
   const pins=[...new Set(preferences.pins.filter(Boolean))].map(key=>{
     const choice=choices.get(key);
-    if(choice)return {...choice,key,available:reportDisplayable(choice.entry,data,now)&&percentage(choice.window,preferences.remaining)!==null};
+    if(choice)return {...choice,available:percentage(choice.window,preferences.remaining)!==null};
     let id;try{[id]=JSON.parse(key);}catch{}
     return {key,id,entry:(reports??[]).find(entry=>entry.id===id),window:null,available:false};
   });

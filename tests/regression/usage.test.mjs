@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { machineKey,prefs,percentage,summaryWindow,summaryWindows,windowKey,togglePin,resetLabel,resetInfo,fetchedInfo,problem,reportFresh,TTL,orderKey,orderReports } from '../mods/custom-usage/model.js';
+import { machineKey,prefs,percentage,summaryWindow,summaryWindows,windowKey,togglePin,resetLabel,resetInfo,fetchedInfo,problem,reportFresh,reportDisplayable,TTL,orderKey,orderReports } from '../mods/custom-usage/model.js';
 const collector=createRequire(import.meta.url)('../mods/custom-usage/bridge.cjs');
 assert.notEqual(machineKey(null),machineKey('local'));
 assert.deepEqual(prefs(null),{enabled:true,summary:true,remaining:true,claudeAutomatic:true,automaticReset:false,resetSelections:[],pins:[],order:[]});
@@ -129,10 +129,10 @@ const codexId=result.reports.find(e=>e.sourceId==='codex').id,recovered=await co
 assert.equal(codexFetches,1);assert.equal(recovered.reports.length,1);assert.equal(recovered.reports[0].id,codexId,'The recovered login preserves pinned account identity');assert.equal(recovered.reports[0].report.status,'available');assert.ok(!JSON.stringify(recovered).includes(freshToken));
 const fallback=await collector.discover(a1Options);assert.equal(fallback.filter(c=>c.provider==='codex'&&c.harness==='a1').length,1);assert.equal((await collector.discover({...a1Options,env:{PI_CODING_AGENT_DIR:path.join(home,'.a1/agent')}})).filter(c=>c.provider==='codex'&&c.file===path.join(home,'.a1/agent/auth.json')).length,1,'Default A1 path and inherited environment never duplicate an account login');
 let foreignFetches=0;const otherAccount=await collector.collect({reportId:codexId,refresh:true},{...a1Options,readJson:async file=>file===path.join(home,'.a1/agent/auth.json')?{'openai-codex':{type:'oauth',access:jwt(now/1000+3600,'different-account'),expires:now+3600000,accountId:'different-account'}}:a1Options.readJson(file),requestJson:async()=>{foreignFetches++;throw Error('Do not borrow a different account');}});assert.equal(foreignFetches,0);assert.equal(otherAccount.reports[0].report.problem.kind,'expired','A provider retry never steals a different account identity');
-const historical=summaryWindows([{...entry,report:{status:'unavailable'},lastSuccessful:{report:entry.report}}],prefs({pins:[windowKey(entry.id,'weekly')]}))[0];assert.equal(historical.window.label,'Weekly');assert.equal(historical.available,false,'Historical pin metadata never makes stale percentages available');
+const historical=summaryWindows([{...entry,report:{status:'unavailable'},lastSuccessful:{report:entry.report}}],prefs({pins:[windowKey(entry.id,'weekly')]}))[0];assert.equal(historical.window.label,'Weekly');assert.equal(historical.available,true,'Last-successful history keeps the known sidebar percentage');assert.equal(reportDisplayable({...entry,report:{status:'unavailable'}}),false,'History never makes the report fresh for the dialog');
 assert.equal(reportFresh(entry,entry.checkedAt+TTL-1),true);assert.equal(reportFresh(entry,entry.checkedAt+TTL),false);assert.equal(reportFresh({...entry,checkedAt:undefined}),false);assert.equal(reportFresh({...entry,checkedAt:Infinity}),false);assert.equal(reportFresh(entry,entry.checkedAt-1),false);
 assert.equal(summaryWindows([entry],prefs({pins:[windowKey(entry.id,'weekly')]}),entry.checkedAt+TTL)[0].available,true,'Collection expiry alone does not interrupt the displayed quota');
-assert.equal(summaryWindows([entry],prefs({pins:[windowKey(entry.id,'weekly')]}),entry.checkedAt+TTL+60001)[0].available,false,'A missed automatic refresh eventually needs attention');
+assert.equal(summaryWindows([entry],prefs({pins:[windowKey(entry.id,'weekly')]}),entry.checkedAt+TTL+60001)[0].available,true,'A missed automatic refresh never erases a known sidebar number');assert.equal(reportFresh(entry,entry.checkedAt+TTL+60001),false,'Collection freshness stays strict');
 const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'cli-discovery-'));
 try {
   fs.mkdirSync(path.join(temporary,'.local/bin'),{recursive:true});fs.writeFileSync(path.join(temporary,'.local/bin/claude.exe'),'fixture');

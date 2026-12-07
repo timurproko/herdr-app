@@ -127,7 +127,7 @@ try {
   assert.ok(toast.body.includes(on??'This computer'));assert.ok(toast.body.includes(target.account.label));assert.ok(toast.body.includes('Codex'));assert.ok(toast.body.includes('Full reset'));
   const data=store.cache(on),actual=data.reports.find(e=>e.id===target.id);
   if(outcome==='success') {assert.equal(actual.report.windows[0].usedPct,5);assert.equal(actual.report.codexResets.groups[0].left,1);assert.equal(summaryWindows(data.reports,store.preferences(on))[0].window.usedPct,5);}
-  if(outcome==='read-failure') {assert.equal(actual.report.status,'error');assert.equal(summaryWindows(data.reports,store.preferences(on))[0].available,false);}
+  if(outcome==='read-failure') {assert.equal(actual.report.status,'error');const kept=summaryWindows(data.reports,store.preferences(on),Date.now(),data)[0];assert.equal(kept.available,true,'Failed follow-up keeps the last-known sidebar value');assert.ok(kept.window.usedPct>=99,'Retained value is the depleted pre-reset quota, never a fabricated refill');}
   if(outcome==='obsolete')assert.equal(reads,continuationReads,'Obsolete automatic result cannot revive a collector');
   assert.deepEqual(JSON.parse(JSON.stringify(data.reports.find(e=>e.id===sibling.id).report)),sibling.report,'Captured continuation preserves unrelated quotas');
   assert.deepEqual(Array.from(store.preferences(on).pins),pins);
