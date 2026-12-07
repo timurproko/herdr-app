@@ -21,7 +21,7 @@ async function render({zoom=1,maximized=false,buttons=true,platform='windows',ui
  // Use the real drag controller and panel toggle, not lookalike controls.
  api['gpui-base'].Toggle={new:id=>element().id(id)};
  const cache=new Map(Object.entries(api).map(([name,value])=>[name,new vm.SyntheticModule(Object.keys(value),function(){for(const[k,v]of Object.entries(value))this.setExport(k,v);},{context})]));
- for(const [name,file]of [['./reorder.js','src/ui/reorder.js'],['./panel-toggle.js','src/ui/panel-toggle.js'],['./browser-title-model.js','src/ui/browser-title-model.js']])cache.set(name,new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context}));
+ for(const [name,file]of [['./reorder.js','src/ui/reorder.js'],['./panel-toggle.js','src/ui/panel-toggle.js']])cache.set(name,new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context}));
  const main=new vm.SourceTextModule(code,{context});await main.link(name=>cache.get(name));await main.evaluate();
  const panel=new main.namespace.default(),tree=panel.render({});return {tree,calls,ui};
 }

@@ -225,21 +225,6 @@ automatic write replay. A later read can confirm an already-accepted timed-out w
 apply a kind while a coordinator owns the home; an older ownership refusal stays a
 short neutral inline message, without redirecting the person to another session.
 
-## Optional Browser plugin
-
-Enable **Settings → Plugins → Browser**, then choose **Open Browser** in the command
-palette or **+** menu to open a central tab. It uses a separate GUI-local Edge/Chrome
-profile and CDP screencast images, not a native webview. Node.js 20+ and a local
-browser are required. No MCP, agent tools or Claude config changes are installed.
-An active Browser pane selects **Bookmarks** in the right sidebar; returning to a
-terminal restores its Files/Git view, visibility and held source. Search titles or
-URLs across folders; the first star-marked **Add bookmark / Remove bookmark** row
-in Browser options toggles the current page. Click a bookmark to navigate the current pane, or use its shared context menu
-to open a new Browser tab/split, rename, move or **Delete** entries.
-Deleting a folder preserves its bookmarks at top level. The header offers **New
-folder**; one atomic GUI-local `data/browser/bookmarks.json` survives updates and
-is never imported from your real browser. See [Browser setup, security and limits](docs/BROWSER.md).
-
 ## Optional sidebar plugins
 
 Plugins declare their Settings UI (requirements, settings, list sections, pages) and one

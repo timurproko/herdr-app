@@ -8,8 +8,6 @@ import { previewLink, previewEndpoint, previewName, previewOpenRequests } from "
 import { ClaudeAccount } from "./claude-account.js";
 import { StatusReveal } from "./status-reveal.js";
 import { runPluginHook } from './plugins.js';
-import { activeBrowserFps, BROWSER_FPS } from "./browser-fps-model.js";
-const mountedAt=Date.now();
 
 export default class WorkspaceStatus extends View {
   init(_props, cx) {
@@ -230,7 +228,6 @@ export default class WorkspaceStatus extends View {
         .child(slot(svg(item.icon).size(U.smallIcon))).child(item.label)));
   }
   async close() {
-    this.fpsExpiry?.timer.cancel();this.fpsExpiry=null;
     // Best effort on normal close; workers also expire after 45 seconds without a lease.
     if (this.previewOwner && this.previewHasTunnel) await this.previewCommand("release").catch(() => {});
   }
@@ -262,13 +259,6 @@ export default class WorkspaceStatus extends View {
     // and the items to its right wait for it, so they reveal once, after it.
     const branchReading = current && branch === undefined && Boolean(target.cwd);
     const machine = target.on;
-    const fps=activeBrowserFps(spaces(),panes(),shared(BROWSER_FPS),{enabled:shared('custom.plugins')?.browser?.enabled===true,showFps:shared('custom.browser.display')?.showFps,generation:shared('custom.browser.generation'),after:mountedAt});
-    // One event-driven expiry wake, never an FPS poll. A renewed fact replaces it;
-    // a dead publisher cannot leave a value indefinitely on an otherwise idle bar.
-    if(this.fpsExpiry?.at!==fps?.expires){
-      this.fpsExpiry?.timer.cancel();this.fpsExpiry=null;
-      if(fps){const expiry=this.fpsExpiry={at:fps.expires};expiry.timer=cx.timer.after(Math.max(0,fps.expires-Date.now()),()=>{if(this.fpsExpiry===expiry){this.fpsExpiry=null;cx.notify();}});}
-    }
     const claudeAccount = this.claudeAccount?.render(target, t, cx);
     // Branch artwork has a smaller ink box: 16px optically matches the 14px device glyphs.
     const label = (icon, text) => h_flex().id(`status-${icon}`).gap(4).items_center().child(slot(svg(`mods/custom-workspace-chrome/${icon}.svg`).size(icon === "branch" ? U.icon : U.smallIcon))).child(text);
@@ -276,9 +266,6 @@ export default class WorkspaceStatus extends View {
     // only what changed or moved hides, then reveals in order, softly, once settled.
     const items = [
       { id: "machine", value: machine ?? null, element: label(machine ? "server" : "monitor", machine ?? "This computer") },
-      fps && { id:'browser-fps',value:JSON.stringify([fps.pane,fps.token]),element:h_flex().id('status-browser-fps').flex_none().gap(4).items_center().accessibility_label(fps.accessibility).tooltip(fps.accessibility)
-        .child(slot(svg('mods/custom-workspace-status/activity.svg').size(U.smallIcon)))
-        .child(div().id('status-browser-fps-value').w(64).flex_none().child(fps.label)) },
       branchReading ? { id: "branch", loading: true } : branch && { id: "branch", value: branch, element: label("branch", branch) },
       claudeAccount && { id: "claude", value: this.claudeAccount.shownText ?? null, element: div().id("status-claude").flex().items_center().child(claudeAccount) },
       ...previews.map((link, index) => ({ id: `preview-${index}`, value: link.url, element: div().id(`preview-${index}`).h(U.control).px(8).mx(-8).flex().gap(4).items_center().rounded(U.radius)
