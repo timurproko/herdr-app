@@ -60,7 +60,7 @@ const drain=async({feedback=true}={})=>{while(jobs.length)await jobs.shift()(cx)
 const unavailable={...available,report:{status:'unavailable',problem:{kind:'expired'}},lastSuccessful:{fetchedAt:available.fetchedAt,report:available.report}};
 for(const sidebar of [248,44])for(const host of [null,'pc2']){
   let view=setup({host,sidebar,reports:[unavailable]});const trigger=byId(view,'usage-summary-open');
-  assert.equal(hasRefresh(view),false);assert.match(text(view),/---/);assert.doesNotMatch(text(view),/Refresh|--%/);assert.match(trigger.style.accessibility_label[0],/Codex.*---/);
+  assert.equal(hasRefresh(view),false);assert.doesNotMatch(text(view),/---|Refresh|--%/);assert.match(trigger.style.accessibility_label[0],/Codex.*82%/);
   trigger.events.on_click({},cx);assert.equal(jobs.length,0,'Widget click never starts collection');assert.equal(overlays.at(-1).mod,'custom-usage');assert.equal(overlays.at(-1).props.usageMachine,host);
   summaryMode=false;viewInstance.machine=host;view=viewInstance.render();const retry=byId(view,'usage-refresh-required-report');assert.equal(text(retry),'Refresh required');
   retry.events.on_click({},cx);retry.events.on_click({},cx);assert.equal(jobs.length,1,'Dialog retry is single-flight');view=viewInstance.render();assert.equal(text(byId(view,'usage-refresh-required-report')),'Refreshing…');assert.equal(byId(view,'usage-refresh-required-report').style.disabled[0],true);
@@ -78,7 +78,7 @@ for(const zoom of [1,1.3]) {
  assert.equal(row.style.focus,undefined,'Usage shares the no-focus-fill footer so retained focus cannot mimic hover after pointer leave');
 }
 uiZoom=1;
-// Mixed pins retain live numbers; stale leaves are plain placeholders, not actions.
+// Mixed pins retain known numbers; never-known leaves are placeholders, not actions.
 let view=setup({reports:[available],prefs:{pins:[quota,missing]}});
 assert.match(text(view),/82%/);assert.equal(text(byId(view,`usage-summary-value-${missing}`)),'---');assert.equal(byId(view,`usage-summary-value-${missing}`).events.on_click,undefined);assert.equal(hasRefresh(view),false);
 byId(view,'usage-summary-open').events.on_click({},cx);assert.equal(jobs.length,0);assert.equal(overlays.at(-1).mod,'custom-usage');
@@ -94,18 +94,19 @@ for(const scale of [1,1.3,1.75])for(const pins of [[codexPin],[codexPin,claudeSe
  for(const pin of pins){const cell=byId(view,`usage-summary-value-${pin}`);assert.equal(cell.style.w,undefined,'Healthy values retain their original natural widths');assert.equal(cell.style.text_right,undefined,'Do not add padded right alignment');cell.events.on_size_change({width:measured.get(pin)*scale,height:16*scale},cx);}
  assert.equal(caption?.style.w,undefined,'Caption keeps its original intrinsic alignment');
  for(const reports of [layoutReports.map(e=>({...e,report:{...e.report,windows:e.report.windows.map(w=>({...w,usedPct:100}))}})),layoutReports.map(e=>({...e,report:{status:'unavailable'}})),[],layoutReports]){
-  storage.set(key(null,'cache'),{version:5,reports,at:Date.now()});view=viewInstance.render();
+  storage.set(key(null,'cache'),{version:5,reports,at:Date.now(),summaryHistory:vm.runInContext('cache(null).summaryHistory',context)});view=viewInstance.render();
   for(const pin of pins){const cell=byId(view,`usage-summary-value-${pin}`);if(text(cell)==='---'){assert.ok(Math.abs(cell.style.w[0]-measured.get(pin))<1e-6,'Placeholder retains the native-measured logical width, not an oversized column');assert.equal(cell.kids[1].style.absolute.length,0);}else{assert.equal(cell.style.w,undefined);cell.events.on_size_change({width:measured.get(pin)*scale,height:16*scale},cx);}}
   if(caption)assert.equal(text(byId(view,'usage-summary-caption')),text(caption),'Keep last-known caption when reports disappear');
  }
  view=setup({reports:[],prefs:{pins}});const cold=geometry(view);storage.set(key(null,'cache'),{version:5,reports:layoutReports,at:Date.now()});assert.deepEqual(geometry(viewInstance.render()),cold,'Cold reports keep pin-derived providers/groups and the caption element without forced-width columns');
 }
 uiZoom=1;
-// Missing refreshes, unknown ages, missing values and failures need attention.
+// Only never-known windows are placeholders; age/failure cannot erase a number.
 for(const reports of [[],[unavailable],[{...available,checkedAt:Date.now()-660001}],[{...available,checkedAt:undefined,fetchedAt:undefined}],[{...available,report:{status:'available',windows:[{id:'weekly',label:'Weekly'}]}}]])for(const sidebar of [248,44]){
-  view=setup({sidebar,reports});assert.match(text(view),/---/);assert.doesNotMatch(text(view),/Refresh|82%/);assert.equal(hasRefresh(view),false);byId(view,'usage-summary-open').events.on_click({},cx);assert.equal(jobs.length,0);assert.equal(overlays.at(-1).mod,'custom-usage');
+  const known=reports.length>0&&reports[0].report?.windows?.[0]?.usedPct===18||reports[0]?.lastSuccessful;
+  view=setup({sidebar,reports});assert.match(byId(view,'usage-summary-open').style.accessibility_label[0],known?/82%/:/---/);assert.doesNotMatch(text(view),/Refresh/);assert.equal(hasRefresh(view),false);byId(view,'usage-summary-open').events.on_click({},cx);assert.equal(jobs.length,0);assert.equal(overlays.at(-1).mod,'custom-usage');
 }
-view=setup({reports:[available],error:'Synthetic network failure'});assert.match(text(view),/---/);byId(view,'usage-summary-open').events.on_click({},cx);assert.equal(jobs.length,0);summaryMode=false;viewInstance.machine=machine;view=viewInstance.render();byId(view,'usage-refresh-required').events.on_click({},cx);assert.equal(jobs.length,1);fail=true;await drain();view=viewInstance.render();assert.equal(text(byId(view,'usage-refresh-required')),'Refresh required','Failed refresh stays actionable in the dialog');
+view=setup({reports:[available],error:'Synthetic network failure'});assert.match(text(view),/82%/);byId(view,'usage-summary-open').events.on_click({},cx);assert.equal(jobs.length,0);summaryMode=false;viewInstance.machine=machine;view=viewInstance.render();byId(view,'usage-refresh-required').events.on_click({},cx);assert.equal(jobs.length,1);fail=true;await drain();view=viewInstance.render();assert.equal(text(byId(view,'usage-refresh-required')),'Refresh required','Failed refresh stays actionable in the dialog');
 // Automatic refresh holds current numbers across TTL, then swaps them directly.
 // Fake time makes the timer boundary and timeout checks deterministic.
 const RealDate=Date;let clock=available.checkedAt;
@@ -130,16 +131,17 @@ for(const host of [null,'pc2'])for(const sidebar of [248,44]){
 for(const failure of [false,true]){
   clock=available.checkedAt;setup({reports:[available]});storage.get(key(null,'cache')).at=clock;clock+=600001;
   vm.runInContext('refresh(null,testCx)',context);clock+=135000;
-  view=viewInstance.render();assert.match(text(view),/---/,'A hung collector must not leave old values looking healthy');
+  view=viewInstance.render();assert.match(text(view),/82%/,'A hung collector retains its last-known sidebar number');
   summaryMode=false;viewInstance.machine=null;view=viewInstance.render();
   assert.equal(byId(view,'usage-refresh').style.disabled[0],false,'Timeout releases manual recovery controls');
   // Starting recovery must not temporarily claim that the failed cache is healthy.
   byId(view,'usage-refresh').events.on_click({},cx);summaryMode=true;
-  assert.match(text(viewInstance.render()),/---/);fail=failure;await drain();
-  view=viewInstance.render();assert.equal(text(view).includes('---'),failure,'Only a successful recovery restores numbers');
+  assert.match(text(viewInstance.render()),/82%/);fail=failure;await drain();
+  view=viewInstance.render();assert.match(text(view),/82%/,'Success or failure keeps a known number visible');
+  assert.equal(Boolean(storage.get(key(null,'cache')).error),failure,'Failed recovery remains a failure, not fresh authority');
 }
 clock=available.checkedAt;setup({reports:[available]});clock+=660001;
-assert.match(text(viewInstance.render()),/---/,'A timer that stopped refreshing needs attention');
+assert.match(text(viewInstance.render()),/82%/,'A missed timer does not erase the last-known number');
 // A mounted widget recovers on activation/context changes and keeps collecting
 // on its minute timer, without a click or a Usage dialog ever being opened.
 clock=available.checkedAt;setup({reports:[]});storage.get(key(null,'cache')).at=0;
@@ -579,7 +581,7 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   await jobs.shift()(claimCx);
   assert.equal(collects,1,'A successful reset must not lose its fresh collection behind a slow pre-reset read');
   if(failure){
-    assert.match(byId(sidebarTree,'usage-summary-open').style.accessibility_label[0],/---/,'A failed follow-up never fabricates refilled quota');
+    assert.match(byId(sidebarTree,'usage-summary-open').style.accessibility_label[0],/0% left/,'A failed follow-up retains the depleted quota, never a fabricated refill');
     assert.doesNotMatch(text(byId(dialogTree,'usage-report-reset-target')),/93% left/);
   }else{
     assert.match(byId(sidebarTree,'usage-summary-open').style.accessibility_label[0],/93% left/,'Shared completion repaints the mounted sidebar without a tick or Refresh all');
@@ -598,7 +600,7 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
     assert.equal(retainedSibling.report.status,'error','A scoped follow-up cannot revive a sibling invalidated by the full-machine timeout');
     assert.deepEqual(retainedSibling.lastSuccessful.report,sibling.report,'Last-good sibling facts stay available as history only');
     assert.equal(retainedSibling.actionRead,null);
-    assert.equal(text(byId(sidebarTree,`usage-summary-value-${siblingPin}`)),'---','Unrefreshed sibling is not live in the footer');
+    assert.equal(text(byId(sidebarTree,`usage-summary-value-${siblingPin}`)),'82%','Unrefreshed sibling retains display-only history in the footer');
   }else assert.deepEqual(retainedSibling,sibling);
   context.setShared=set;context.exec=originalExec;context.Date=Date;
 }

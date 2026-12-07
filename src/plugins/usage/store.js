@@ -1,5 +1,5 @@
 import { shared, setShared, exec, readTextFile, appHome, machines, spaces, window as appWindow, pluginFile, checking, notify } from '../api.js';
-import { machineKey, prefs, TTL, REFRESH_INTERVAL, REFRESH_TIMEOUT, reportFresh, resetTypes, resetWindows, automaticCandidate, resetInventory } from './model.js';
+import { machineKey, prefs, TTL, REFRESH_INTERVAL, REFRESH_TIMEOUT, reportFresh, resetTypes, resetWindows, automaticCandidate, resetInventory, summaryHistory } from './model.js';
 const usageEnabled=()=>shared('custom.plugins')?.usage?.enabled!==false;
 const generation=()=>Number(shared('custom.usage.generation'))||0;
 const key = (machine,part) => `custom.usage.${machineKey(machine)}.${part}`;
@@ -19,7 +19,13 @@ export const cache = machine => {
     reports=reports.map(entry=>replacesError(entry)?entry:failedReport(entry,value.error));
     value={...value,error:null};
   }
-  return {...value,resetInventory:resetInventory(value.reports,value.resetInventory,preferences(machine).resetSelections),reports};
+  const p=preferences(machine);
+  // Project account reset publications even when an empty collector inventory
+  // has left only pin history. These entries never rejoin the live reports.
+  const displayReports=[...(reports??[]),...(Array.isArray(value.summaryHistory)?value.summaryHistory:[])
+    .filter(f=>typeof f?.entry?.id==='string').map(f=>publishedReport(f.entry,publications)).filter(e=>e?.report&&!(reports??[]).some(r=>r.id===e.id))];
+  return {...value,resetInventory:resetInventory(value.reports,value.resetInventory,p.resetSelections),reports,
+    summaryHistory:summaryHistory(displayReports,p.pins,value.summaryHistory)};
 };
 // All mod graphs observe the same account publication, even while their machine's
 // collector is idle. This is display coherence, never cross-machine spend authority.
@@ -60,8 +66,11 @@ function reconcileResetRead(entry,old,admitted,request,order) {
 }
 export function updatePreferences(machine,change) {
   if(!usageEnabled())return;
+  const previous=cache(machine);
   setShared(key(machine,'preferences'),{...preferences(machine),...change});
-  if(change.enabled===false) setShared(key(machine,'cache'),{...cache(machine),loading:false,request:null});
+  if(previous.version===VERSION&&(change.pins||change.enabled===false))setShared(key(machine,'cache'),{...previous,
+    summaryHistory:summaryHistory(previous.reports,preferences(machine).pins,previous.summaryHistory),
+    ...(change.enabled===false?{loading:false,request:null}:{})});
 }
 const usable = entry => entry?.report?.status==='available';
 function failedReport(entry,error) {
@@ -221,7 +230,7 @@ export async function claimReset(machine,{provider,accountId,organizationId,gran
       body:`${machine??'This computer'} · ${provider==='claude'?'Claude':'Codex'} · ${entry?.account?.email??entry?.account?.label??accountId} · ${automatic.label}`,level:'success'});}catch{}
     if(!alive())return {obsolete:true};
     if(['error','unavailable'].includes(result?.validationReport?.status)&&entry) {
-      const cached=shared(key(machine,'cache'))??{},live=(cached.reports??[]).find(e=>e.id===entry.id),read=entry.actionRead;
+      const cached=cache(machine),live=(cached.reports??[]).find(e=>e.id===entry.id),read=entry.actionRead;
       // Same enable epoch is insufficient: a later collector may have replaced
       // this account or taken ownership, even if it failed or its lease expired.
       if(!read?.request||live?.sourceId!==provider||live?.account?.id!==accountId||
@@ -328,7 +337,9 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
       });
       if(JSON.stringify(pins)!==JSON.stringify(p.pins))updatePreferences(machine,{pins});
     }
-    setShared(key(machine,'cache'),{version:VERSION,reports,resetInventory:resetInventory(reports,current.resetInventory,preferences(machine).resetSelections),
+    setShared(key(machine,'cache'),{version:VERSION,reports,
+      summaryHistory:summaryHistory(reports,preferences(machine).pins,current.summaryHistory),
+      resetInventory:resetInventory(reports,current.resetInventory,preferences(machine).resetSelections),
       collectionRequest:request,collectionOrder:order,at:Date.now(),loading:false,error:scopedFailure?null:result.error??null});
     cx.notify();
     await evaluateAutomatic(machine,cx,fetched,epoch);

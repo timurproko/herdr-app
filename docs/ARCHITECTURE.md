@@ -1603,23 +1603,32 @@ The collector, credentials, caches and session/account IDs are never exported wi
 portable plugin preferences. No native source or Core document changes are needed.
 
 Usage's widget is navigation only, even while stale or loading: it preserves pin
-positions/provider identity, shows `---` for unavailable, failed or stuck snapshots,
-and opens the selected machine's dialog. Routine automatic refreshes retain the
-current numbers until successful replacement. `reportDisplayable` allows the next
+positions/provider identity and opens the selected machine's dialog. It shows the
+last-known percentage of each pin regardless of refresh health: loading, stale,
+timed-out, failed, unavailable, paused or empty collections never clear it, and
+only a matching finite numeric window replaces it. `---` is reserved for pins that
+have never had a known value. That display-only history (`summaryHistory`) lives in
+the private per-machine Usage cache beside the live reports, keyed by pin and
+account identity; it holds no credentials, reset grants or read provenance, is
+pruned to current pins, and is restored from saved shared state before the next
+collection. It never feeds reset eligibility, availability or freshness. The
+restoration regression reconstructs the store from serialized cache data; it does
+not prove native desktop durability beyond the host's shared-state storage.
+The dialog keeps its stricter policy: `reportDisplayable` allows the next
 minute tick after the ten-minute TTL and holds good values through a bounded
-135-second in-flight request. Missed ticks and hung requests become actionable;
+135-second in-flight request. Missed ticks and hung requests become actionable there;
 expired loading leases release manual refresh controls and invalidate late replies.
-A prior collector error stays visible during recovery until a successful result. Its reusable quota-value cell keeps healthy text at its original intrinsic width
+A prior collector error stays visible in the dialog during recovery until a successful result. Its reusable quota-value cell keeps healthy text at its original intrinsic width
 and alignment. `on_size_change` converts its rendered widths through the captured app zoom into
 logical widths without triggering a reflow;
 unavailable placeholders reuse those measured widths. An invisible layout-only
-reference covers an initial stale snapshot without displaying its old percentage.
+reference sizes a never-known placeholder from a nominal `00%` width.
 No oversized fixed value/caption columns are introduced. Each pinned quota renders
 its own icon/value pair, even for the same provider. Pair identity and fallback
 artwork come from pin keys. Per-view metadata retains only icons, captions and
-measured widths (never cached quota values), scoped by host and pin set.
+measured widths (quota values come from the cache's `summaryHistory`), scoped by host and pin set.
 `reportFresh` retains the strict ten-minute age contract for cross-machine reuse;
-widget and card presentation instead share `reportDisplayable` so scheduled work
+card presentation instead uses `reportDisplayable` so scheduled work
 does not flash placeholders or demand manual action. Cards retain clearly marked last-known
 values; their **Refresh required** action and refresh icon force a scoped collection,
 with the existing single-flight/generation guards and Retry-After handling. The
