@@ -547,7 +547,7 @@ const settings = fs.readFileSync('src/features/settings/main.js', 'utf8'), chrom
 assert.match(settings, /u\.app\.ready \|\| \(u\.core\.ready && !u\.core\.managed\) \|\| customizationUpdateAvailable\(\)/);
 assert.equal((chromeSource.match(/updates\(\)\.app\.ready \|\| customizationUpdateAvailable\(\)/g) || []).length, 2, 'expanded Settings and compact More preserve native predicates');
 for (const command of ['app.check_updates', 'app.update', 'app.update_core', 'app.whats_new']) assert.ok(settings.includes(command));
-assert.equal((settings.match(/\.child\(customizationUpdateRow\(this, t\)\)/g) || []).length, 1);
+assert.equal((settings.match(/\.child\(customizationUpdateRow\(this, t, pairedCheck\)\)/g) || []).length, 1);
 const lifecycleSpec = 'openspec/changes/sidebar-updates-polish/specs/customization-lifecycle/spec.md';
 assert.match(fs.readFileSync(fs.existsSync(lifecycleSpec) ? lifecycleSpec : 'openspec/specs/customization-lifecycle/spec.md', 'utf8'), /its description retains named component progress.*with the unchanged disabled Updating… action until a result is known/, 'the reload contract retains named running progress before and after finalization');
 const updateExplanation = settings.match(/\.child\("(Herdr [^"\n]*)"\)/)?.[1];

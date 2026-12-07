@@ -5,22 +5,24 @@ import { pluginUpdateRowState } from './plugins-update-model.js';
 import { customizationUpdateSnapshot } from './customization-updates.js';
 import { beginUpdateCheck, recentlyAsked, updateCheckSlot } from './update-check-feedback.js';
 
-export function pluginUpdateRow(owner, theme) {
+export function pluginUpdateRow(owner, theme, { checking: pairedChecking = () => false, onCheck = null } = {}) {
   const state = () => pluginUpdateRowState(pluginUpdateSnapshot(), {
     machines: machines(), revision: customizationUpdateSnapshot()?.revision,
     fixing: owner.pluginFixing, closed: owner.pluginUpdatesClosed,
   });
   const row = state();
+  const checking = row.checking || (pairedChecking() && row.label !== 'Updating…');
   // Presentation memory only: it cannot authorize an action or change update dots.
-  if (!row.checking) owner.pluginUpdateDescription = row.description;
+  if (!checking) owner.pluginUpdateDescription = row.description;
   const description = owner.pluginUpdateDescription ?? row.description;
   const slot = updateCheckSlot(owner, theme, {
     id: 'st-update-plugins', slotId: 'st-plugins-slot', key: 'pluginUpdateAsked',
-    checking: row.label === 'Checking…', checked: row.current, label: row.label, enabled: row.enabled,
+    checking, checked: row.current, label: row.label, enabled: row.enabled,
     onClick: (_event, cx) => {
       const current = state();
-      if (!current.enabled || current.action !== row.action || (current.current && recentlyAsked(owner, 'pluginUpdateAsked'))) return;
+      if (pairedChecking() || !current.enabled || current.action !== row.action || (current.current && recentlyAsked(owner, 'pluginUpdateAsked'))) return;
       if (current.action === 'check') {
+        if (onCheck) { onCheck(cx); return; }
         beginUpdateCheck(owner, 'pluginUpdateAsked');
         refreshPluginUpdates(owner, cx, { force: true });
       } else updatePlugins(owner, cx);

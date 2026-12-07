@@ -277,6 +277,47 @@ for (const id of ['st-check-app', 'st-check-core']) assert.ok(find(settings.tree
 clock++; settings.render();
 for (const id of ['st-check-app', 'st-check-core']) assert.ok(find(settings.tree, id).kids.includes('Check now'));
 assert.deepEqual(captureUpdateRows().slice(0, 2).map(row => row.description), completedNative);
+// Either custom/plugin button starts one paired read. Hold both transports and
+// settle them in opposite orders: neither description may publish early.
+for (const initiator of ['st-check-customizations', 'st-update-plugins']) {
+  clock += 60000;
+  const descriptions = captureUpdateRows().slice(2).map(row => row.description);
+  const beforeChecks = calls.filter(call => call.action === 'check').length;
+  const beforeReads = pluginReads.length;
+  const buttons = ['st-check-customizations', 'st-update-plugins'].map(id => find(settings.tree, id));
+  let releaseCustom, releasePlugins;
+  const customHold = new Promise(resolve => { releaseCustom = resolve; });
+  pluginHold = new Promise(resolve => { releasePlugins = resolve; });
+  transport = async request => {
+    if (request.action === 'check') await customHold;
+    return { code: 0, stdout: JSON.stringify({ ...next, check: { checked: clock, available: false } }) };
+  };
+  find(settings.tree, initiator).attrs.on_click[0]({}, settings.cx);
+  // Retained callbacks from either row must not start another pair.
+  for (const button of buttons) button.attrs.on_click[0]({}, settings.cx);
+  for (let turn = 0; turn < 30; turn++) await Promise.resolve();
+  const assertPairChecking = () => {
+    const rows = captureUpdateRows();
+    for (const id of ['st-check-customizations', 'st-update-plugins']) {
+      assert.ok(find(settings.tree, id).kids.includes('Checking…'), `${initiator}: ${id} shares busy feedback`);
+      assert.equal(find(settings.tree, id).attrs.disabled[0], true);
+    }
+    assert.deepEqual(rows.slice(2).map(row => row.description), descriptions, 'both checked-at descriptions stay unchanged until the pair settles');
+  };
+  assertPairChecking();
+  if (initiator === 'st-check-customizations') releaseCustom(); else releasePlugins();
+  for (let turn = 0; turn < 30; turn++) await Promise.resolve();
+  assertPairChecking();
+  releaseCustom(); releasePlugins(); pluginHold = null;
+  await settle(); transport = null;
+  assert.equal(calls.filter(call => call.action === 'check').length, beforeChecks + 1);
+  assert.equal(pluginReads.length, beforeReads + 1, 'either initiating row starts exactly one forced plugin discovery');
+  const rows = captureUpdateRows();
+  assert.equal(rows[2].description, rows[3].description, 'both rows publish the new checked-at time together');
+  assert.notEqual(rows[2].description, descriptions[0]);
+  for (const id of ['st-check-customizations', 'st-update-plugins']) assert.ok(find(settings.tree, id).kids.includes('✓ Up to date'));
+  clock += 3000; settings.render();
+}
 // A real plugin-controller completion drives the same slot even after a slow
 // check with no feedback tick, retaining the exact prior description throughout.
 const pluginDescription = captureUpdateRows()[3].description;
@@ -320,6 +361,7 @@ assert.equal(calls.at(-1).force, true);
 assert.deepEqual(markers().map(Boolean), [true, true, true, true], 'manual publication refreshes all already-mounted marker roots');
 assert.ok(copies.every((copy, i) => copy.renders > before[i]));
 const customSignatures = markers().map(signature);
+clock += 3000; settings.render(); // paired plugin confirmation has the same finite idle window
 assert.deepEqual(find(footer.tree, 'settings').attrs.relative, []);
 assert.deepEqual(markers()[0].attrs.top, [2]); assert.deepEqual(markers()[0].attrs.right, [2]);
 assert.deepEqual(markers()[0].attrs.rounded_full, []);

@@ -3,9 +3,9 @@ import { beginUpdateCheck, recentlyAsked, updateCheckSlot } from './update-check
 import { customizationRowState } from './customization-update-model.js';
 import { customizationUpdateSnapshot, refreshCustomizationUpdates } from './customization-updates.js';
 
-export function customizationUpdateRow(owner, theme) {
+export function customizationUpdateRow(owner, theme, { checking: pairedChecking = () => false, onCheck = null } = {}) {
   const row = customizationRowState(customizationUpdateSnapshot(), { busy: owner.customUpdatePending, error: owner.customUpdateError });
-  const checking = row.label === 'Checking…';
+  const checking = row.label === 'Checking…' || (pairedChecking() && row.label !== 'Updating…');
   if (!checking) owner.customUpdateDescription = row.description;
   const description = checking ? owner.customUpdateDescription ?? row.description : row.description;
   const confirmation = owner.customUpdateRetry;
@@ -26,19 +26,22 @@ export function customizationUpdateRow(owner, theme) {
   }
   const slot = updateCheckSlot(owner, theme, {
     id: 'st-check-customizations', slotId: 'st-customizations-slot', key: 'customUpdateAsked',
-    checking: row.label === 'Checking…', checked: row.current, label: row.label, enabled: row.enabled,
+    checking, checked: row.current, label: row.label, enabled: row.enabled,
     onClick: (_event, cx) => {
       // Read current state again: retained nodes/duplicate pre-paint clicks cannot
       // launch an update after its availability or lock changed.
       const current = customizationRowState(customizationUpdateSnapshot(), { busy: owner.customUpdatePending, error: owner.customUpdateError });
-      if (!current.enabled || current.action !== row.action || (current.current && recentlyAsked(owner, 'customUpdateAsked'))) return;
+      if (pairedChecking() || !current.enabled || current.action !== row.action || (current.current && recentlyAsked(owner, 'customUpdateAsked'))) return;
       if (['retry', 'recover'].includes(current.action)) {
         const snapshot = customizationUpdateSnapshot();
         owner.customUpdateRetry = { action: current.action, identity: current.action === 'recover' ? snapshot.clearRecovery.identity : snapshot.recovery.identity };
         cx.notify(); return;
       }
       owner.customUpdateRetry = null;
-      if (current.action === 'check') beginUpdateCheck(owner, 'customUpdateAsked');
+      if (current.action === 'check') {
+        if (onCheck) { onCheck(cx); return; }
+        beginUpdateCheck(owner, 'customUpdateAsked');
+      }
       refreshCustomizationUpdates(owner, cx, current.action, true);
     },
   });

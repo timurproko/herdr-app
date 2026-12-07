@@ -28,7 +28,7 @@ import { initPermissions, reloadPermissions, corePage, coreEditorActions } from 
 import { M, sectionAction, modalFooter } from './modal-layout.js';
 import { settingsSectionRow as sectionRow } from './settings-kit.js';
 import { initCustomizationUpdates, refreshCustomizationUpdates, customizationUpdateAvailable, customizationUpdateSnapshot } from './customization-updates.js';
-import { pluginUpdateAvailable, pluginUpdateSnapshot } from './plugins-updates.js';
+import { pluginUpdateAvailable, pluginUpdateSnapshot, refreshPluginUpdates } from './plugins-updates.js';
 import { pluginUpdateRow } from './plugins-update-row.js';
 import { customizationUpdateRow } from './customization-update-row.js';
 import { CUSTOMIZATION_UPDATE_KEY, updateSentence } from './customization-update-model.js';
@@ -858,7 +858,21 @@ export default class Settings extends View {
 
   // Updates --------------------------------------------------------------
 
+  checkingCustomAndPlugins() {
+    return this.customUpdatePending === 'check' || customizationUpdateSnapshot()?.checking || pluginUpdateSnapshot().scan?.expires > Date.now();
+  }
+
+  checkCustomAndPlugins(cx) {
+    if (this.customUpdateClosed || this.pluginUpdatesClosed || this.customUpdatePending || this.checkingCustomAndPlugins() || pluginUpdateSnapshot().batch?.running || this.pluginFixing) return;
+    beginUpdateCheck(this, 'customUpdateAsked');
+    beginUpdateCheck(this, 'pluginUpdateAsked');
+    refreshCustomizationUpdates(this, cx, 'check', true);
+    refreshPluginUpdates(this, cx, { force: true });
+  }
+
   updates(t) {
+    // As with app/core, both rows share one check action and busy presentation.
+    const pairedCheck = { checking: () => this.checkingCustomAndPlugins(), onCheck: cx => this.checkCustomAndPlugins(cx) };
     const u = updates();
     observeUpdateCheck(this, 'asked', { checking: u.checking, result: u.checked, success: Boolean(u.checked) });
     const at = (secs) => {
@@ -910,8 +924,8 @@ export default class Settings extends View {
         .child(this.button(t, "st-whats-new", "What's new", () => { this.dismiss(); run("app.whats_new"); }))
         .when(Boolean(app[1]), (el) => el.child(app[1]))))
       .child(this.row(t, `herdr-core ${c.version ?? ""}`, core[0], core[1] ?? div()))
-      .child(customizationUpdateRow(this, t))
-      .child(pluginUpdateRow(this, t))
+      .child(customizationUpdateRow(this, t, pairedCheck))
+      .child(pluginUpdateRow(this, t, pairedCheck))
       .child(div().pt(12).text_size(12.5).line_height("18px").text_color(t.dim).child("Herdr looks for both every hour and tells you in the corner. herdr-core runs your terminals, so they keep running through its updates."));
   }
 
