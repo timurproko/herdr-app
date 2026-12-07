@@ -12,5 +12,5 @@
 
 ## 3. No remaining source, docs or shared test refers to Browser or Lavish
 
-- [ ] 3.1 Update README, architecture and testing docs, `.gitattributes` and shared tests (panel kit, plugin UI contract) that used Browser or Lavish as examples or fixtures.
-- [ ] 3.2 Confirm with a repository search that only archived changes, the external agent tool names and this change mention Browser or Lavish; run build and targeted tests.
+- [x] 3.1 Update README, architecture and testing docs, `.gitattributes` and shared tests (panel kit, plugin UI contract) that used Browser or Lavish as examples or fixtures.
+- [x] 3.2 Confirm with a repository search that only archived changes, the external agent tool names and this change mention Browser or Lavish; run build and targeted tests.
