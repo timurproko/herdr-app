@@ -9,7 +9,6 @@ import { programIcon } from './program-icon.js';
 import { tabDirectory } from './directory.js';
 import { startProfileWarm } from './profile-warm.js';
 import { startProfileLaunches } from './profile-launches.js';
-import {browserTabTitle,BROWSER_TITLES} from './browser-title-model.js';
 import { tabTitle, beginTabRename, cancelTabRename, saveTabRename, syncTabRename } from './tab-rename.js';
 import { startRenameKeys } from './rename-keys.js';
 import { closeWithConfirmation } from './close-space.js';
@@ -41,7 +40,6 @@ export const moveIndex = insertionIndex;
 
 export default class Tabs extends View {
   init(_props, cx) {
-    this.browserTitlesAfter=Date.now();
     startProfileWarm(cx);
     startRenameKeys(cx);
     startSpaceLifecycle(this, cx, currentCx => startSpaceCreations(this, currentCx));
@@ -87,10 +85,10 @@ export default class Tabs extends View {
       label: tooltip ?? (id === 'tab-new' ? 'New tab' : id.startsWith('close-') ? 'Close tab' : id), onClick: drag.guard(action) })
       .on_hover(drag.guard((hovered, cx) => { this.actionHovered = hovered ? id : null; cx.notify(); }));
     const item = (c, i) => {
-      const program = allPanes.find(p => p.tab === c.id && p.program?.agent)?.program ?? (allPanes.some(p => p.tab === c.id && p.mod === 'custom-browser') ? { icon: 'mods/custom-browser/browser.svg', tint: true } : allPanes.find(p => p.tab === c.id)?.program);
+      const program = allPanes.find(p => p.tab === c.id && p.program?.agent)?.program ?? allPanes.find(p => p.tab === c.id)?.program;
       const isFile = allPanes.some(p => p.tab === c.id && p.mod === 'custom-files');
       const directory = !isFile && c.named === false && program?.shell ? tabDirectory(c.id,allPanes) : null;
-      const name = (!isFile&&c.named===false&&allPanes.some(p=>p.tab===c.id&&p.mod==='custom-browser')?browserTabTitle(c,allPanes,shared(BROWSER_TITLES),Date.now(),this.browserTitlesAfter??0):null)??tabTitle(c, i, isFile);
+      const name = tabTitle(c, i, isFile);
       const edit = this.rename?.id === c.id && this.rename.space === space.id ? this.rename : null;
       const renameWidth = Math.max(INLINE_RENAME.minFieldWidth + INLINE_RENAME.gap + INLINE_RENAME.actionsWidth, edit?.startWidth ?? 0);
       return drag.item(h_flex().id(`tab-${c.id}`).relative().h(U.control).pl(8).pr(2).gap(edit ? INLINE_RENAME.gap : U.gap).rounded(U.radius).items_center().flex_none().text_size(U.font)
@@ -139,8 +137,8 @@ export default class Tabs extends View {
     };
     const dragged = shown.find(c => c.id === drag.view?.id);
     const dragFile = dragged && allPanes.some(p => p.tab === dragged.id && p.mod === 'custom-files');
-    const dragProgram = dragged && (allPanes.some(p => p.tab === dragged.id && p.mod === 'custom-browser') ? { icon: 'mods/custom-browser/browser.svg', tint: true } : allPanes.find(p => p.tab === dragged.id)?.program);
-    const dragLabel = dragged ? ((!dragFile&&dragged.named===false&&allPanes.some(p=>p.tab===dragged.id&&p.mod==='custom-browser')?browserTabTitle(dragged,allPanes,shared(BROWSER_TITLES),Date.now(),this.browserTitlesAfter??0):null)??tabTitle(dragged, shown.indexOf(dragged), dragFile)) : '';
+    const dragProgram = dragged && allPanes.find(p => p.tab === dragged.id)?.program;
+    const dragLabel = dragged ? tabTitle(dragged, shown.indexOf(dragged), dragFile) : '';
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights

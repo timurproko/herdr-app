@@ -7,18 +7,6 @@
   "owner": ".customizations",
   "features": [
     {
-      "id": "lavish",
-      "mod": "custom-lavish"
-    },
-    {
-      "id": "browser-bookmarks",
-      "mod": "custom-browser-bookmarks"
-    },
-    {
-      "id": "browser",
-      "mod": "custom-browser"
-    },
-    {
       "id": "palette",
       "mod": "custom-palette"
     },
@@ -99,39 +87,14 @@
     "mods/custom-usage/bridge.cjs"
   ],
   "plugins": {
-    "mods": ["custom-lavish", "custom-workspace-status", "custom-pane", "custom-browser-bookmarks", "custom-browser", "custom-palette", "custom-files", "custom-changes", "custom-new-menu", "custom-settings", "custom-spaces", "custom-tabs", "custom-usage", "custom-workspace-chrome", "custom-menu", "custom-agents", "custom-space-start"],
+    "mods": ["custom-workspace-status", "custom-pane", "custom-palette", "custom-files", "custom-changes", "custom-new-menu", "custom-settings", "custom-spaces", "custom-tabs", "custom-usage", "custom-workspace-chrome", "custom-menu", "custom-agents", "custom-space-start"],
     "order": ["files", "git", "usage", "vscode-remote", "a1-colors", "crew"],
     "nodeWorkers": ["a1-colors/session-color.cjs"]
   },
   "files": {
-    "lib/lavish/adapter.cjs": "src/services/lavish/adapter.cjs",
-    "lib/lavish/files.cjs": "src/services/lavish/files.cjs",
-    "lib/lavish/picker.cjs": "src/services/lavish/picker.cjs",
-    "lib/lavish/save-picker.cjs": "src/services/lavish/save-picker.cjs",
     "lib/previews/previews.cjs": "src/services/previews/previews.cjs",
     "mods/custom-workspace-status/space-color-state.js": "src/shared/space-color-state.js",
     "mods/custom-pane/space-color-state.js": "src/shared/space-color-state.js",
-    "mods/custom-browser-bookmarks/ui.js": "src/ui/ui.js",
-    "mods/custom-browser-bookmarks/panel-kit.js": "src/ui/panel-kit.js",
-    "mods/custom-browser-bookmarks/panel-state.js": "src/shared/panel-state.js",
-    "mods/custom-browser-bookmarks/panel-context.js": "src/shared/panel-context.js",
-    "mods/custom-browser-bookmarks/space-color-state.js": "src/shared/space-color-state.js",
-    "lib/browser/LICENSE.txt": "src/plugins/browser/mod/LICENSE.txt",
-    "lib/browser/UPSTREAM.txt": "src/plugins/browser/mod/UPSTREAM.txt",
-    "lib/browser/bookmarks.cjs": "src/services/browser/bookmarks.cjs",
-    "lib/browser/bookmark-model.mjs": "src/plugins/browser/bookmark-model.js",
-    "lib/browser/browser.cjs": "src/services/browser/browser.cjs",
-    "lib/browser/service.cjs": "src/services/browser/service.cjs",
-    "lib/browser/profile.cjs": "src/services/browser/profile.cjs",
-    "lib/browser/failure.mjs": "src/services/browser/failure.mjs",
-    "lib/browser/ownership.cjs": "src/services/browser/ownership.cjs",
-    "lib/browser/launch.cjs": "src/services/browser/launch.cjs",
-    "lib/browser/probe.cjs": "src/services/browser/probe.cjs",
-    "lib/browser/transport.cjs": "src/services/browser/transport.cjs",
-    "lib/browser/frames.cjs": "src/services/browser/frames.cjs",
-    "lib/browser/config.cjs": "src/services/browser/config.cjs",
-    "lib/browser/capture.cjs": "src/services/browser/capture.cjs",
-    "lib/browser/monitor.cjs": "src/services/browser/monitor.cjs",
     "lib/private-actions/bridge.cjs": "src/services/private-actions/bridge.cjs",
     "lib/private-actions/trello-transport.cjs": "src/services/private-actions/trello-transport.cjs",
     "lib/private-actions/trello-controller.cjs": "src/services/private-actions/trello-controller.cjs",
@@ -501,7 +464,6 @@
     "mods/custom-tabs/core-rpc.cjs": "src/integration/herdr/documents/core-rpc.cjs",
     "mods/custom-tabs/space-rename.js": "src/ui/space-rename.js",
     "mods/custom-tabs/tab-rename.js": "src/ui/tab-rename.js",
-    "mods/custom-tabs/browser-title-model.js": "src/ui/browser-title-model.js",
     "mods/custom-tabs/ui.js": "src/ui/ui.js",
     "mods/custom-tabs/win-close.svg": "src/features/tabs/win-close.svg",
     "mods/custom-tabs/win-max.svg": "src/features/tabs/win-max.svg",
@@ -562,8 +524,6 @@
     "mods/custom-workspace-status/check.svg": "src/features/workspace-chrome/check.svg",
     "mods/custom-workspace-status/directory.js": "src/ui/directory.js",
     "mods/custom-workspace-status/location.js": "src/features/workspace-status/location.js",
-    "mods/custom-workspace-status/browser-fps-model.js": "src/ui/browser-fps-model.js",
-    "mods/custom-workspace-status/activity.svg": "src/shared/activity.svg",
     "mods/custom-workspace-status/main.js": "src/features/workspace-status/main.js",
     "mods/custom-workspace-status/mod.json": "src/features/workspace-status/mod.json",
     "mods/custom-workspace-status/preview-link.js": "src/features/workspace-status/preview-link.js",

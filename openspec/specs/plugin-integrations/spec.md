@@ -3070,7 +3070,7 @@ Git SHALL display repository names with canonical casing from existing GitHub re
 Every disabled plugin card SHALL show a Disabled label through the existing shared status-badge presentation and right-column alignment. The label SHALL be derived from plugin enablement, not prerequisite results, and SHALL appear even when requirements are unchecked or absent. Showing it SHALL NOT initiate checks, clear preferences or misrepresent retained requirement facts as enabled readiness.
 
 #### Scenario: Disabled Browser with unchecked requirements
-- **WHEN** Browser is off and its Requirements section has no known status
+- **WHEN** a plugin such as Trello is off and its Requirements section has no known status
 - **THEN** its card shows Disabled in the shared trailing status column rather than only an unexplained Check action
 - **AND** enabling removes Disabled and restores normal requirement status behavior
 
@@ -3101,7 +3101,7 @@ Ordinary and coordinator Git enrollment footers SHALL show the Spaces machine-ro
 #### Scenario: Feedback and other panels stay independent
 - **WHEN** setup or read notices are shown, or Files has no applicable footer action
 - **THEN** their existing feedback, scrolling and space reclamation remain unchanged
-- **AND** no enrollment footer is added to Files or an absent Bookmarks panel
+- **AND** no enrollment footer is added to Files
 
 ### Requirement: Shared requirement installation feedback
 Every plugin requirement Install action SHALL keep its button label Install, disabled while its operation and settling check are active. Its right-hand status slot SHALL show the standard blue working bulb and Installing using the same shared presentation as Checking, without an ellipsis in the button. This SHALL NOT change transient-form feedback, action authority or machine isolation.
@@ -3163,8 +3163,8 @@ Eligible Open/Draft PRs with a verified live related agent SHALL offer a text-on
 - **AND** no replacement icon or hidden former robot target appears
 
 ### Requirement: Shared panel header tool ordering
-Files, Git and contextual Bookmarks SHALL compose panel tools through one shared ordered helper: Pin, Refresh, Close. Refresh SHALL be adjacent to Close and use the shared two-arrow glyph. Bookmarks SHALL omit Pin because its contextual Browser identity is not a held terminal source. Pane reload glyphs SHALL remain unchanged.
+Files and Git SHALL compose panel tools through one shared ordered helper: Pin, Refresh, Close. Refresh SHALL be adjacent to Close and use the shared two-arrow glyph. Pane reload glyphs SHALL remain unchanged.
 
 #### Scenario: Consistent panel tools
 - **WHEN** a panel header is revealed at 100% or 130% zoom
-- **THEN** Files and Git show Pin, Refresh, Close while Bookmarks shows Refresh, Close on the same shared axis with existing size, gap and hover chrome
+- **THEN** Files and Git show Pin, Refresh, Close on the same shared axis with existing size, gap and hover chrome

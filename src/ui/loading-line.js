@@ -1,4 +1,4 @@
-// One native loading-line/motion policy for Git and Browser. No animation polling.
+// One native loading-line/motion policy for Git. No animation polling.
 import {div,PathBuilder,Background} from 'gpui-kit';
 import {h_flex} from 'gpui-base';
 export const BREATHE_MS=2400,LINE_FADE_MS=140;

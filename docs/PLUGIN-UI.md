@@ -68,8 +68,7 @@ Native menu keys use `choiceDropdown`'s optional caller-declared `keyContext` an
 handler receives raw events and scoped native actions. Optional `menuId`/`onMenuSize`
 let a captured opening request focus once after its native content is mounted.
 Account callers keep their existing presentation and behavior.
-Files has no corresponding add footer in this source snapshot. Bookmarks is absent from
-this base; its concurrent implementation reports no bottom footer action either.
+Files has no corresponding add footer.
 
 ## The card
 
@@ -136,8 +135,7 @@ These are generic declaration capabilities, not plugin-specific render branches.
 ## Requirements
 
 An optional `requirementsNote` string adds one muted location/scope note above the
-list, using the existing machine-row divider; it adds no check or control. Browser
-uses it for its GUI-local route rather than repeating that location in every row.
+list, using the existing machine-row divider; it adds no check or control.
 The shared `plugins/node-requirement.js` factory owns Node.js20+ identity/minimum
 and missing-install wording. Plugins import its `nodeRequirement` export only through
 `../api.js`, never by reaching outside their own folder; the helper itself has no

@@ -1022,10 +1022,9 @@ all registered stack children. A plugin may declare
 `sidebar.context: {priority, matches({space,tab,pane})}`. The synchronous predicate
 uses only captured native identity and already-verified cached facts, never IO.
 `contextualSidebarPanel(context)` selects the unique highest-priority enabled
-match; exceptions/ties refuse contextual selection. Browser's priority-0
-`custom-browser` match supplies Bookmarks. A future verified integration may
-supply a higher-priority panel for that same mod, but presentation grants no
-Conversation/data-read authority and unknown ownership must not match.
+match; exceptions/ties refuse contextual selection. No current plugin declares a
+contextual panel. Presentation grants no data-read authority and unknown
+ownership must not match.
 
 `shared/panel-state.js` remains the only layout projection owner, called by
 mounted Tabs. It resolves the exact focused native pane, or a remembered exact
@@ -1033,13 +1032,13 @@ pane in that active tab when sidebar chrome has focus (sole panes are unambiguou
 App 0.1.18 isolates sessionStorage between mod contexts. The new focus and
 contextual-visibility caches therefore share only bounded passive native metadata,
 qualified by the provider's optional `context.session(context)` discriminator.
-Browser supplies its current live view instance; old instance records cannot
+A provider supplies its current live view instance; old instance records cannot
 restore visibility or focus for a replacement. No URL, capability or captured
 source is stored in these new caches. Writes occur in the existing yielded
-reconciliation turn or explicit control handlers, never render. Bookmarks starts open and can close independently. Projection preserves
+reconciliation turn or explicit control handlers, never render. A contextual panel starts open and can close independently. Projection preserves
 the durable ordinary choice and session source hold, restoring both on terminal
 entry. Contextual panels never enter ordinary default/pin records or the Files/Git
-switcher. Browser-only availability, mixed panes and no-space suspension use the
+switcher. Contextual-only availability, mixed panes and no-space suspension use the
 same guarded native acknowledgement path, not a second feature layout writer.
 
 ## Right-sidebar context pin
@@ -1400,33 +1399,6 @@ agent-link controller uses the same enable guard. Existing file viewers remain
 usable independently of the browser sidebar, and explicitly confirmed in-flight
 recycle operations may finish. Disabled/re-enabled panels reuse their normal
 refresh lifecycle. Panel switching and stale popups recheck current availability.
-
-### Lavish Browser integration
-
-The optional `src/plugins/lavish/` provider claims the existing `previews.open`
-hook for exact loopback Lavish session URLs, contributing a higher-priority
-contextual Conversation panel and a pure `paneRole` label rendered through the
-existing role pill. `browser.acquire`, `browser.acquired` and yielded `browser.tick`
-carry the captured route and witnessed Browser identity; no feature imports the
-plugin's implementation. Sidebar arbitration remains in the generic panel-state
-reconciler and does not change Files/Git defaults or their hold.
-
-Browser's existing worker owns the only page, profile and CDP pipe. Its protocol-3
-Lavish adapter supports the reviewed 0.1.96 frontend, hides only the editor chrome,
-and retains the vendor's sandbox, draft/queue owner and WebSocket. A restricted
-observer socket authenticates a random page capability and cannot acquire a page,
-navigate or supply evaluation code. Its bounded reads and explicit draft/send
-operations reach only that retained chrome. Transcripts and drafts stay out of
-shared.json and portable preferences. Native sessionStorage is mod-isolated;
-`custom.lavish.tabs` therefore projects only expiring non-secret pane/session/
-instance identities across mods. Credentials remain in the existing private
-Browser service record and in-memory delegated handshake, which verifies the
-live owning socket, pane, instance and epoch before narrowing permissions. Original machine/session identity is distinct from a resolved SSH
-origin, with a review-owned preview lease renewed even while hidden. Navigation,
-source changes, plugin generations and retirement revoke obsolete controls.
-Unknown frontend contracts remain usable as full editors. See [the delivered
-subset and recovery limits](LAVISH.md); native Annotate/images/menu parity are
-later outcomes, not an implicit general browser-automation API.
 
 ## Git webhook updates
 

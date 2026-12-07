@@ -65,7 +65,7 @@ key('escape'); assert.equal(closed, 1);
 assert.ok(words(contextMenu(t, { id: 'h', prefix: 'h', items, heading: 'owner/repo', headingId: 'h-title', state: {}, onChoose() {}, onClose() {} })).includes('owner/repo'), 'An optional heading names what the menu is for');
 
 // Primary rows keep their ordering without losing destructive styling from
-// ordinary options menus (for example Lavish's End session action).
+// ordinary options menus (for example a destructive Delete action).
 {
   const palette={...t,ansi1:'danger'},hovered=[],selected=[];
   const rows=[{id:'primary',label:'Primary',danger:true},{id:'neutral',label:'Neutral'},{id:'end',label:'End session',danger:true}];

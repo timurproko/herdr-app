@@ -18,7 +18,7 @@ const {ui,registry,kit}=await loadMod({host:{shared:k=>state[k],setShared:(k,v)=
   button:(_t,id,label,click,options={})=>element().id(id).child(label).on_click(click).primary(options.primary??false).disabled(options.enabled===false)},
 },entry:"export * as ui from './plugins-ui.js';export * as registry from './plugins.js';export * as kit from './settings-kit.js';"});
 // Disabled status is enablement, independent of requirements or their retained results.
-for(const id of ['browser','crew','files','usage']){
+for(const id of ['trello','crew','files','usage']){
   const plugin=registry.pluginById(id);registry.setPluginEnabled(plugin,false);
   const view={heading:element,toggle:(_t,id,on)=>element().id(id).pressed(on)};
   ui.initPlugins(view,cx,id);const beforeJobs=jobs.length,tree=ui.pluginsPage(view,palette);
