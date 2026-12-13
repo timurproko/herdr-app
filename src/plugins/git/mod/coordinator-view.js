@@ -60,7 +60,7 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
   self.syncChecksFallback(cx,self.agentPresentation);
   const loading=self.panelLoading();
   return v_flex().id('changes').relative().size_full().min_h(0).on_size_change((size,view)=>self.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
-    .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
+    .child(self.renderPart('panel-header',()=>h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
       .on_hover((hovered,view)=>{self.headerHovered=hovered;view.notify();})
       .child(sidebarTitle(t,'changes','git-title',self))
       .child(panelHeaderTools(h_flex().id('git-actions').bg(t.surface),{
@@ -68,15 +68,15 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
           owner:self,scope:self.context,enabled:true,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,color:t.dim,hover:subtleActionFill(t),
           onClick:(_e,view)=>{if(aggregate.context?.scope===scope)self.requestRefresh(view);}}),
         pin:reveal(panelPin(t,{id:'git-pin',enabled:self.headerHovered}),self.headerHovered),
-        close:reveal(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:self.headerHovered,onClick:()=>changePanel({open:false})}),self.headerHovered)})))
-    .child(panelStrip(t,h_flex().id('git-views'))
+        close:reveal(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:self.headerHovered,onClick:()=>changePanel({open:false})}),self.headerHovered)}))))
+    .child(self.renderPart('panel-views',()=>panelStrip(t,h_flex().id('git-views'))
       .child(self.segment(t,'git-view-open','Open',self.view==='open',view=>self.setView('open',view)))
       .child(self.segment(t,'git-view-closed','Closed',self.view==='closed',view=>self.setView('closed',view)))
-      .child(div().flex_1()).child(self.disclosureButton(t,self.agentPresentation)))
+      .child(div().flex_1()).child(self.disclosureButton(t,self.agentPresentation))))
     .when(cold,el=>el.child(div().id('git-task-waiting').flex_none().pt(4).px(LIST_INSET)
       .child(self.loadingMessage(t,sections.length?'git-task-loading':'git-task-empty')
         .when(aggregate.context.stale,message=>message.tooltip(verificationHint)))))
-    .child(v_flex().id('task-pulls-scroll').relative().flex_1().min_h(0).overflow_hidden()
+    .child(self.renderPart('coordinator-list',()=>v_flex().id('task-pulls-scroll').relative().flex_1().min_h(0).overflow_hidden()
       .child(v_flex().id(`task-pulls-frame-${scope}-${self.view}-${taskWindow.measurement}`).relative().flex_1().min_h(0).overflow_hidden()
         .on_size_change((size,cx)=>self.taskMeasure(taskWindow,scope,'viewport',size,cx))
         .on_scroll_wheel((event,cx)=>self.taskViewportMotion(taskWindow,scope,event,'wheel',cx))
@@ -96,7 +96,7 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
           .when(Boolean(anchor),el=>el.child(div().id('task-pulls-anchor').absolute().left(0).w(1).h(1)
             .top(anchor.to+(anchor.to>anchor.from?taskWindow.viewport-1:0)))))
         .when(taskWindow.metrics.moreAbove,el=>el.child(topFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))
-        .when(taskWindow.metrics.moreBelow,el=>el.child(bottomFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))))
+        .when(taskWindow.metrics.moreBelow,el=>el.child(bottomFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET}))))))
     .when(setup,el=>el.child(self.liveCIInfo(t)))
     .when(Boolean(enrollment),el=>el.child(enrollment))
     .when(Boolean(footer),el=>el.child(footer))

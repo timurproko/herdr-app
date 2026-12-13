@@ -103,7 +103,7 @@ export function renderPanel(self,cx,frame) {
   const rootError=entry.rootError;
   const rootRetryable=Boolean(self.rootDeferred||rootError&&rootError!=='Not a git repository');
   return v_flex().id('changes').size_full().min_h(0).on_size_change((size,view)=>self.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
-    .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
+    .child(self.renderPart('panel-header',()=>h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
       .on_hover((hovered, cx) => { self.headerHovered = hovered; cx.notify(); })
       .child(sidebarTitle(t, 'changes', 'git-title',self))
       .child(div().flex_1())
@@ -115,12 +115,12 @@ export function renderPanel(self,cx,frame) {
             self.requestRefresh(cx);
           } }):null,
         pin:reveal(panelPin(t,{id:'git-pin',enabled:self.headerHovered}),self.headerHovered),
-        close:reveal(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: self.headerHovered, onClick: () => changePanel({open:false}) }),self.headerHovered)})))
+        close:reveal(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: self.headerHovered, onClick: () => changePanel({open:false}) }),self.headerHovered)}))))
     .child(v_flex().id('git-panel-body').relative().flex_1().min_h(0)
-    .child(panelStrip(t,h_flex().id('git-views'))
+    .child(self.renderPart('panel-views',()=>panelStrip(t,h_flex().id('git-views'))
       .child(self.segment(t, 'git-view-open', 'Open', self.view === 'open', cx => self.setView('open', cx)))
       .child(self.segment(t, 'git-view-closed', 'Closed', self.view === 'closed', cx => self.setView('closed', cx)))
-      .child(div().flex_1()).child(self.disclosureButton(t,f)))
-    .child(self.renderPulls(t,f,entry,notice))
+      .child(div().flex_1()).child(self.disclosureButton(t,f))))
+    .child(self.renderPart('pull-list',()=>self.renderPulls(t,f,entry,notice)))
     .when(self.syncLoadingLine(loading,cx,cold), el => el.child(self.loadingLine(t,cx))));
 }

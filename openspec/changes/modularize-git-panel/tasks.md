@@ -30,6 +30,6 @@ Implementation outcomes in order.
 
 ## 4. Named render boundaries (view error unverified on a real window)
 
-- [ ] 4.1 Render the ordinary header, Open/Closed strip, list region and coordinator list inside named `framePart` boundaries, so a render failure logs the failing part without changing rethrow, row fallback or the single deferred retry.
-- [ ] 4.2 Add a regression that injects a failure into each named part and asserts the logged component and unchanged recovery.
-- [ ] 4.3 Record in `docs/GIT-RENDER-BUDGET.md` and the PR that the intermittent view error was not reproduced, that this change only improves its diagnostics, and what to check on a real App window.
+- [x] 4.1 Render the ordinary header, Open/Closed strip, list region and coordinator list inside named `framePart` boundaries, so a render failure logs the failing part without changing rethrow, row fallback or the single deferred retry.
+- [x] 4.2 Add a regression that injects a failure into each named part and asserts the logged component and unchanged recovery.
+- [x] 4.3 Record in `docs/GIT-RENDER-BUDGET.md` and the PR that the intermittent view error was not reproduced, that this change only improves its diagnostics, and what to check on a real App window.

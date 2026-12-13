@@ -359,3 +359,24 @@ All JavaScript in `src/plugins/git/mod/` grew from 5,498 lines / 393,415 bytes t
 (+324 lines / +12,875 bytes). The growth is module headers, explicit imports and delegates; no implementation is
 duplicated. The entrypoint and its modules together are 2,279 lines / 166,894 bytes. The largest file is now
 `pulls.js` (868 lines). Splitting it is a deferred follow-up.
+
+### Named render boundaries and the unverified view error
+
+The ordinary header (`panel-header`), Open/Closed strip (`panel-views`), ordinary list region (`pull-list`) and
+coordinator list (`coordinator-list`) each render inside their own `framePart`, as PR rows (`pull-row:*`) and
+coordinator sections (`repository-section:*`) already did. A caught failure is logged once, under the innermost
+part, and then rethrown. If a native deadline aborts a frame, the surviving `renderComponent` marker names that
+part. Recovery is unchanged: the same rethrow, the row-local fallback and the single deferred 64ms retry.
+`tests/git-render-boundaries.test.mjs` injects a failure into each part.
+
+**The intermittent view error was not reproduced.** This worker has only Herdr Core, and the native refresh replay
+exits with `cannot open windows while headless` before rendering. These boundaries improve the diagnostics for that
+error. They are not a verified fix. On a real App window, check:
+
+1. When the error appears, the `[custom-changes] render failed` or `previous render did not complete` log line
+   names a part, not just `panel` or `coordinator`. Record that component, the stack and the host version.
+2. `node tests/features/git-refresh-native.mjs --run --zoom 1 --workers 14 --unrelated 120 --cycles 60` (and
+   `--zoom 1.3`) shows no new interruptions compared with `main`.
+3. Ordinary and coordinator panels at 100% and 130% look and respond as on `main`: Refresh, Open/Closed,
+   disclosure/options, paging and reveal, the PR menu, stage and related-agent navigation, pin motion and scroll
+   anchors.
