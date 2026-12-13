@@ -28,7 +28,9 @@ assert.equal(f.pullRow({...raw,reviewDecision:'APPROVED'}).stage,null,'GitHub re
 for(const labels of [[],[{name:'Review'}],[{name:'Approved'}]])assert.notEqual(f.pullRow({...raw,labels}),build);
 const mixed=f.pullRow({...raw,labels:[{name:'dependencies'},{name:'rebuild-needed'},{name:' 🤖 rEvIeW '},{name:'approved'},{name:'REVIEW'}]});
 assert.equal(mixed.stage,'review');
-assert.deepEqual(Array.from(f.stageLabels(mixed),label=>label.name),['dependencies','rebuild-needed','Review'],'All managed aliases collapse; ordinary GitHub label names are unchanged');
+assert.deepEqual(Array.from(f.stageLabels(mixed),label=>label.name),['Review'],'Only the winning managed stage is presented');
+assert.deepEqual(Array.from(mixed.labels,label=>label.name),['dependencies','rebuild-needed',' 🤖 rEvIeW ','approved','REVIEW'],'Card filtering preserves authoritative raw labels');
+assert.deepEqual(Array.from(f.stageLabels(f.pullRow({...raw,labels:[{name:'dependencies'},{name:'github_actions'}]}))),[],'Unmanaged-only assignments have no card labels');
 panel.agentLinks={related:()=>({availability:'live',crew:{kind:'ship',round:1}})};
 for(const round of [1,2,10,99])for(const name of ['build','Build','🤖 build',' \t🤖 BuIlD \n']) {
   panel.agentLinks.related=()=>({availability:'live',crew:{kind:'ship',round}});

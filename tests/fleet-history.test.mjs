@@ -39,7 +39,8 @@ for(const number of [1,2,3])assert.ok(find(tree,`pr-example/repo#${number}`));
 assert.equal(find(tree,'pr-agent-example/repo#1'),undefined,'Live sources no longer paint robots');assert.ok(agentAction(panel,panel.aggregate.rows('open').find(pr=>pr.number===1)),'Live source wins menu navigation over historical duplicates');
 for(const number of [2,3]){
  assert.equal(find(tree,`pr-agent-example/repo#${number}`),undefined,'Historical-only rows have no robot');
- assert.ok(find(tree,`pr-labels-example/repo#${number}`),'Finished-task rows use the new shared label-pill row');
+ assert.equal(find(tree,`pr-labels-example/repo#${number}`),undefined,'Finished-task cards hide unmanaged labels too');
+ assert.equal(panel.aggregate.rows('open').find(pr=>pr.number===number).labels[0].name,'fixture history','History facts retain authoritative labels');
  assert.equal(find(tree,`pr-owner-example/repo#${number}`),undefined,'No old Owner badge on historical rows');
  const byline=find(tree,`pr-byline-example/repo#${number}`);assert.equal(byline.kids[1].attrs.size[0],3);assert.equal(byline.attrs.gap[0],6,'Historical metadata uses the shared centred separator');
 }

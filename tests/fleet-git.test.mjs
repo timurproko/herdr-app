@@ -79,7 +79,7 @@ const panel=new Main();panel.init({},cx);await drain();let tree=panel.render(cx)
 panel.aggregate.invalidate=(repository=null)=>{gitReads(host.exec).facts.clear();for(const e of panel.aggregate.entries.values())if(!repository||e.link.repo===repository)e.dirty=true;};
 assert.equal(calls.length,2,'Duplicate task PR is fetched once');assert.equal(panel.aggregate.counts().open,1);assert.equal(panel.aggregate.counts().closed,1);
 assert.ok(calls.every(args=>args.at(-1).split(',').includes('labels')));assert.equal(panel.aggregate.rows('open')[0].labels[0].name,'fixture label');
-assert.ok(find(tree,'pr-labels-example/a#12'),'Coordinator rows use the shared labels row');
+assert.equal(find(tree,'pr-labels-example/a#12'),undefined,'Coordinator cards hide unmanaged labels while raw facts retain them');
 // The mounted provider/panel must survive a real off/on invalidation while the
 // first on-read is slow or fails. Off uses ordinary Git; on never flashes the
 // ordinary non-repository result. No old inventory survives an off/on cycle.
@@ -215,7 +215,7 @@ gitReads(host.exec).facts.clear();
 const expandCalls=calls.length;toggle('b');panel.setView('open',cx);tree=panel.render(cx);toggle('a');await drain();tree=panel.render(cx);
 assert.deepEqual(calls.slice(expandCalls).map(args=>args[args.indexOf('--repo')+1]).sort(),['example/a','example/b'],'Each expansion refreshes its repository once');
 assert.equal(state['custom.spaces.preferences'].connectFleetToCoordinator,true);
-panel.setView('closed',cx);tree=panel.render(cx);assert.ok(find(tree,'pr-example/b#12'));assert.ok(find(tree,'pr-labels-example/b#12'));assert.equal(find(tree,'pr-example/a#12'),undefined);
+panel.setView('closed',cx);tree=panel.render(cx);assert.ok(find(tree,'pr-example/b#12'));assert.equal(find(tree,'pr-labels-example/b#12'),undefined);assert.equal(find(tree,'pr-example/a#12'),undefined);
 assert.equal(find(tree,'pr-agent-example/b#12'),undefined,'Completed PR has no robot despite its live worker');
 panel.setView('open',cx);tree=panel.render(cx);const captured=agentAction(panel,panel.aggregate.rows('open').find(pr=>pr.repo==='example/a'));
 captured.attrs.on_click[0]({},cx);assert.deepEqual(JSON.parse(JSON.stringify(focus.at(-1))),['agent.focus',{terminal:'t2'}]);

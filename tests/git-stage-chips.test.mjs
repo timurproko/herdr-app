@@ -52,7 +52,9 @@ for(const width of [280,390])for(const zoom of [1,1.3]) {
  const {tree}=h.settle(()=>p.pullRow(t,pr),width,zoom);
  const hints=nodes(tree).map(node=>node.attrs?.tooltip?.[0]).filter(Boolean).join('\n');
  assert.ok(!/🤖 Rework|Open agent|back from review|^Review$/m.test(hints));
- assert.match(hints,/Other 4/,'Omitted unrelated label names retain informative hover');
+ assert.doesNotMatch(hints,/Other \d/,'Unrelated label names stay absent from card hover');
+ assert.ok(!nodes(tree).some(node=>/^(?:swap-)?pr-label-/.test(node.attrs.id?.[0]??'')),'No unrelated pills or measurement copies');
+ assert.equal(pr.labels.length,7,'Raw labels survive workflow-only projection');
 }
 // A live build owner or plan never invents a stage or fallback icon.
 agent.crew.kind='ship';

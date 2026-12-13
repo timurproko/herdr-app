@@ -14,15 +14,16 @@ for(const coordinator of [false,true])for(const ghost of [false,true])for(const 
   const f=fixture({},480,zoom,coordinator,ghost),{tree,get}=f;
   assert.equal(tip(get('title')),f.pr.title,'Native titles retain full-title hover unchanged');
   for(const kind of ['number','author','tasks','checks','labels','review','byline','meta'])assert.equal(tip(get(kind)),undefined,`${kind}: complete visible value has no repeat-only tooltip`);
-  assert.equal(tip(get('labels').kids[0]),undefined,'Pills use an informative clipped/omitted group hover');
+  assert.equal(get('labels'),undefined,'Unmanaged labels create no strip or group hover');
   assert.ok(tip(get('time')).includes('opened 4 hours ago\n2026-11-20T10:00:00.000Z'));
   assert.equal(tip(fixture({createdAt:null},480,zoom,coordinator,ghost).get('time')),undefined);
-  const long=fixture({title:'A very long title '.repeat(30),author:{login:'a'.repeat(39)},labels:[{name:'A very long label '.repeat(30),color:'ff0000'}],body:Array.from({length:99},()=>'- [x] task').join('\n')},280,zoom,coordinator,ghost);
+  const long=fixture({title:'A very long title '.repeat(30),author:{login:'a'.repeat(39)},labels:[{name:'A very long label '.repeat(30),color:'ff0000'}],body:Array.from({length:99},()=>'- [x] task').join('\n')},200,zoom,coordinator,ghost);
   assert.equal(tip(long.get('title')),long.pr.title);assert.equal(tip(long.get('author')),long.pr.login);
   assert.equal(tip(long.get('tasks')),long.pr.tasks.label);assert.ok(tip(long.get('time')).includes('2026-11-20T10:00:00.000Z'));
-  assert.ok((tip(long.get('labels'))??tip(long.get('meta')))?.includes(long.pr.labels[0].name));
+  assert.equal(long.get('labels'),undefined);
+  assert.ok(!nodes(long.tree).some(node=>String(tip(node)??'').includes(long.pr.labels[0].name)),'Long unmanaged labels stay absent from tooltip summaries');
   const omitted=fixture({labels:Array.from({length:5},(_,i)=>({name:`label ${i}`,color:'ff0000'}))},480,zoom,true,ghost);
-  assert.ok(tip(omitted.get('labels')).includes('label 4'));assert.equal(tip(omitted.get('meta')),undefined,'Verdict controls have no tooltip-bearing metadata ancestor');
+  assert.equal(omitted.get('labels'),undefined);assert.equal(tip(omitted.get('meta')),undefined,'Verdict controls have no tooltip-bearing metadata ancestor');
   const checks=fixture({statusCheckRollup:[{name:'tests',status:'COMPLETED',conclusion:'FAILURE'},{name:'lint',status:'IN_PROGRESS'}]},480,zoom,coordinator,ghost);
   assert.equal(tip(checks.get('checks')),'0/2\nFailed: tests\nPending: lint');assert.equal(tip(checks.get('meta')),undefined);
   assert.ok(nodes(tree).filter(n=>n.attrs.invisible).every(n=>nodes(n).every(p=>!tip(p))));comparisons++;
@@ -40,9 +41,8 @@ for(const coordinator of [false,true])for(const ghost of [false,true])for(const 
  const stage=f.get('stage');assert.ok(stage);assert.equal(tip(stage),undefined);
  assert.ok(ancestors(f.tree,stage).every(node=>!tip(node)),'Stage hit region has no tooltip-bearing ancestor');
  assert.equal(tip(f.get('meta')),undefined);assert.equal(tip(f.get('labels')),undefined);
- const hover=find(f.tree,`${ghost?'swap-':''}pr-label-${f.pr.key??17}-0`);assert.ok(hover);assert.ok(!nodes(hover).includes(stage),'Existing unrelated-pill hover target excludes the stage');
- assert.match(tip(hover),/Other 4 with a long label name/,'Clipped or omitted unrelated labels remain recoverable');
- assert.ok(f.geometry.get(hover).x+f.geometry.get(hover).width<=f.geometry.get(stage).x,'Unrelated-pill tooltip bounds end before the stage');
+ assert.equal(find(f.tree,`${ghost?'swap-':''}pr-label-${f.pr.key??17}-0`),undefined,'No unrelated-pill hover target is mounted');
+ assert.ok(!nodes(f.tree).some(node=>/Other \d/.test(String(tip(node)??''))),'Hidden labels never enter tooltip summaries');
  assert.equal(tip(f.get('title')),f.pr.title);
 }
 const check=(name,id,conclusion,status='COMPLETED',startedAt='2026-11-20T10:00:00Z')=>({name,workflowName:'CI',conclusion,status,startedAt,detailsUrl:`https://github.com/owner/repo/actions/runs/${id}/job/1`});
@@ -83,4 +83,4 @@ pr.createdAt='2026-11-19T10:00:00Z';pr.checks={...pr.checks,details:['Failed: ch
 const refreshed=h.settle(build,480).tree;
 assert.ok(tip(find(refreshed,'pr-time-17')).includes(pr.createdAt.replace('Z','.000Z')));
 assert.ok(tip(find(refreshed,'pr-checks-17')).includes('changed job'));
-console.log(`PASS ${comparisons} informative lower-line matrices using main's fit choices, unchanged native titles/same-ID edits, combined-summary suppression, omitted labels, timestamp/check-fact invalidation and unchanged state/agent authority`);
+console.log(`PASS ${comparisons} informative lower-line matrices using main's fit choices, unchanged native titles/same-ID edits, combined-summary suppression, hidden unmanaged labels, timestamp/check-fact invalidation and unchanged state/agent authority`);

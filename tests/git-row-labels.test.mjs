@@ -95,16 +95,12 @@ for(t.background of ['#191d28','#ffffff','#191d28'])for(zoom of [0.75,1,1.25,1.3
   const strip=find(row,`${prefix}pr-labels-${id}`);assert.equal(strip.attrs.min_w[0],0);assert.equal(rowGeometry(strip,390,zoom).get(strip).height,18*zoom,'Intrinsic single-line label strip retains its 18px height');assert.equal(strip.attrs.pr[0],(TRAILING.slot/2-1)/2,'Stage-bearing strip alone uses half the complete trailing gap');assert.ok(strip.attrs.flex_none);assert.equal(strip.attrs.flex_grow,undefined);assert.ok(strip.attrs.overflow_hidden);
   assert.equal(strip.attrs.tooltip,undefined,'Unmeasured complete labels have no repeat-only group hover');
   assert.equal(meta.attrs.tooltip,undefined,'The metadata parent cannot repeat complete visible facts');
-  for(const [index,label] of facts.stageLabels(pr).entries()) {
-    const pill=find(row,label.stage?`${prefix}pr-stage-${id}`:`${prefix}pr-label-${id}-${index}`);
-    if(label.stage){assert.equal(text(pill),'Review');assert.equal(pill.attrs.px[0],6);assert.equal(pill.attrs.bg[0],t.raised);assert.equal(pill.attrs.border_1,undefined);assert.equal(pill.attrs.tooltip,undefined);continue;}
-    const [color,darkText,lightText,lightBorder]=colorCases.find(([color])=>color===(label.color.startsWith('#')?label.color:`#${label.color}`)),dark=t.background!=='#ffffff';
-    assert.equal(text(pill),label.name);if(label.stage)assert.ok(pill.attrs.tooltip[0].includes('🤖 Under review'));else assert.equal(pill.attrs.tooltip,undefined);assert.equal(pill.attrs.bg[0],dark?`${color}2e`:color);
-    assertColor(pill.attrs.text_color[0],dark?darkText:lightText);assertColor(pill.attrs.border_color[0],dark?`${darkText}4d`:lightBorder);
-    assert.equal(pill.attrs.h[0],18);assert.ok(pill.attrs.border_1);assert.ok(pill.attrs.rounded_full);
-    assert.equal(pill.attrs.px[0]+1,5,'Border plus padding retains the original content inset/width');
-    assert.equal(pill.attrs.min_w[0],0);assert.ok(pill.attrs.max_w_full);assert.ok(pill.attrs.overflow_hidden);assert.ok(pill.kids[0].attrs.overflow_hidden);assert.equal(pill.kids[0].attrs.truncate,undefined,'Clipped pills never paint a lone ellipsis');
-  }
+  assert.deepEqual(Array.from(facts.stageLabels(pr),label=>label.name),['Review']);
+  const chip=find(row,`${prefix}pr-stage-${id}`);
+  assert.equal(text(chip),'Review');assert.equal(chip.attrs.px[0],6);assert.equal(chip.attrs.bg[0],t.raised);
+  assert.equal(chip.attrs.border_1,undefined);assert.equal(chip.attrs.tooltip,undefined);
+  assert.equal(chip.attrs.h[0],18);assert.ok(chip.attrs.overflow_hidden);
+  assert.equal(all(row).some(node=>/^(?:swap-)?pr-label-/.test(node.attrs.id?.[0]??'')),false,'Unmanaged labels create neither pills nor probes');
   assert.equal(text(find(row,`${prefix}pr-review-${id}`)),'Approved');
   const separators=[...byline.kids.filter(n=>!n.attrs.id),...meta.kids.filter(n=>!n.attrs.id)];
   assert.equal(separators.length,4,'Two byline dots and two left-status dots; none before labels');
@@ -133,12 +129,12 @@ for(t.background of ['#191d28','#ffffff','#191d28'])for(zoom of [0.75,1,1.25,1.3
   assert.equal(Boolean(row.attrs.on_mouse_down),!ghost);assert.equal(Boolean(row.attrs.on_click),!ghost);
   assert.equal(Boolean(row.attrs.on_size_change),!ghost&&!coordinator,'Ordinary measured row callbacks survive');
 }
-for(const tasks of [false,true])for(const checks of [false,true])for(const assigned of [[],labels]) {
+for(const tasks of [false,true])for(const checks of [false,true])for(const assigned of [[],labels,labels.slice(1)]) {
   const pr=facts.pullRow({...source,state:'OPEN',body:tasks?source.body:'',statusCheckRollup:checks?source.statusCheckRollup:[],labels:assigned,reviewDecision:''},'owner');
   const row=panel.pullRow(t,pr),meta=find(row,'pr-meta-17');
   const right=find(row,'pr-meta-17-right'),left=meta.kids.filter(n=>n!==right);
   const groups=[...left.filter(n=>n.attrs.id),...(right?[right.kids[0]]:[])];
-  assert.deepEqual(groups.map(n=>n.attrs.id[0]),[...(tasks?['pr-tasks-17']:[]),...(checks?['pr-checks-17']:[]),...(assigned.length?['pr-labels-17']:[])]);
+  assert.deepEqual(groups.map(n=>n.attrs.id[0]),[...(tasks?['pr-tasks-17']:[]),...(checks?['pr-checks-17']:[]),...(pr.stage?['pr-labels-17']:[])]);
   assert.equal(left.length,Math.max(0,(Number(tasks)+Number(checks))*2-1),'Only present left groups and separators occupy left-run width');
   assert.equal(meta.attrs.h[0],18,'Label add/remove cannot change status height');
   assert.equal(meta.kids.filter(n=>!n.attrs.id).length,Number(tasks&&checks),'Only tasks/checks have a joining dot');
@@ -146,13 +142,13 @@ for(const tasks of [false,true])for(const checks of [false,true])for(const assig
     const dot=left[at];assert.equal(dot.attrs.size[0],3);assert.equal(dot.attrs.invisible,undefined);
     assert.ok(left[at+1].attrs.id);assert.ok(left[at-1].attrs.id);
   }
-  assert.equal(Boolean(right),Boolean(assigned.length),'No right slot without assigned labels');
+  assert.equal(Boolean(right),Boolean(pr.stage),'No right slot without managed labels');
   if(right)assert.equal(right.kids.length,1,'Label group has no joining separator');
   for(const group of groups) {
     assert.ok(group.attrs.flex_none,'Natural groups never stretch across free space');
     assert.equal(group.attrs.flex_basis,undefined);assert.equal(group.attrs.w,undefined,'Cold full-wording layout has no guessed fixed budget');
   }
-  if(!assigned.length)assert.equal(find(row,'pr-labels-17'),undefined,'No label placeholder');
+  if(!pr.stage)assert.equal(find(row,'pr-labels-17'),undefined,'No label placeholder, even with unmanaged assignments');
 }
 const changes=panel.pullRow(t,facts.pullRow({...source,state:'OPEN',reviewDecision:'CHANGES_REQUESTED'},'owner'));
 const verdict=find(changes,'pr-review-17');
@@ -162,4 +158,4 @@ const fallback=panel.labelPill(t,{name:'Untrusted colour',color:'red;bad'},'fall
 assert.equal(fallback.attrs.bg[0],t.raised);assert.equal(fallback.attrs.text_color[0],t.foreground);
 assert.equal(facts.pullRow({...source,author:null},'owner').byline.startsWith('opened '),true);
 assert.equal(fallback.attrs.border_color[0],'#00000000');
-console.log('PASS Primer dark/light label formula over 18 independent hue/extreme/threshold samples, palette transitions, native alpha and border inset; shared ordinary/coordinator Open/Closed/pinned-compatible/ghost rows, exact emoji names/tooltips, bounded height/truncation, unchanged order/actions/separators across zoom levels (render-tree constraints, not native pixel proof)');
+console.log('PASS Primer dark/light label formula over 18 independent hue/extreme/threshold samples, palette transitions, native alpha and border inset; shared ordinary/coordinator Open/Closed/pinned-compatible/ghost rows, workflow-only stage presentation, bounded height/truncation, unchanged order/actions/separators across zoom levels (render-tree constraints, not native pixel proof)');
