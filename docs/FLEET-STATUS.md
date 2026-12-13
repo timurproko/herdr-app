@@ -104,6 +104,18 @@ text; the existing native working bulb pulses in the Git header during updates.
 Cold first reads use top-left Loading below Open/Closed and withhold partial successes.
 Actionable repository notices remain visible, and retained display grants no reads/actions.
 
+## Empty coordinator Git scope
+
+A freshly witnessed Crew status with exact live owner/native membership establishes
+that coordinator's Git task scope even without a child, remembered display or task
+PR link. An authoritative empty scope shows **No open pull requests** in Open
+(**No closed pull requests** in Closed); it never falls back to the coordinator's
+folder repository or another host's inventory. Unknown or invalid ownership still
+grants no read/action authority, and ordinary child/worker spaces keep ordinary Git.
+Current scope follows the effective source's machine and owner/home; an explicit
+header hold remains the source until unpinned. All scopes keeps its existing
+represented-repository policy and does not discover another host's repositories.
+
 ## Coordinator repository section order
 
 The generic verified task-PR contribution includes the live task's exact native

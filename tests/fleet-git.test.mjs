@@ -158,7 +158,8 @@ f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();tree=pane
 // A coherent negative result ends presentation; a role hint must not override it.
 status.owner.live=false;f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();assert.equal(panel.aggregate.sync(cx),false);assert.equal(panel.aggregate.entries.size,0);assert.equal(r.pluginPullContext('coordinator',{presentation:true}),null);
 status.owner.live=true;f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();tree=panel.render(cx);await drain();tree=panel.render(cx);
-const absentFleet=groups.pop(),priorTasks=status.tasks;status.tasks=[];f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();assert.equal(panel.aggregate.sync(cx),false,'Confirmed no fleet and no historical PR scope returns ordinary Git');assert.equal(panel.aggregate.entries.size,0);
+const absentFleet=groups.pop(),priorTasks=status.tasks;status.tasks=[];f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();assert.equal(panel.aggregate.sync(cx),true,'A verified coordinator without workers or task PRs keeps an authoritative empty scope');assert.equal(panel.aggregate.entries.size,0);
+panel.setView('open',cx);tree=panel.render(cx);assert.equal(text(find(tree,'git-task-empty')),'No open pull requests');
 groups.push(absentFleet);status.tasks=priorTasks;f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();tree=panel.render(cx);await drain();tree=panel.render(cx);
 // Real aggregate Refresh/relay/render lifecycle never emits an ordinary fleet row.
 const refreshFrames=[],sample=()=>{
