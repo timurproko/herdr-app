@@ -566,11 +566,9 @@ export function fleetPullPresentations(spaces,snapshot) {
 function pullContext(space, {presentation = false,observe=true,snapshot:captured=null,contexts=null,displays=null} = {}) {
   const context=(contexts??fleetContexts()).find(c=>c.parent===space && c.taskMembershipVerified);
   if(context) {
-    // A freshly bound live child already proves this scope exists. Only the
-    // childless history case needs remembered-display lookup; rebuilding the
-    // native model again for every live Git frame adds no identity evidence.
-    const display=context.child?null:(displays??fleetContexts({presentation:true})).find(d=>d.parent===space && d.pullScope===context.pullScope);
-    if(!context.child && !display && !context.tasks.some(t=>canonicalPull(t.pr)))return null;
+    // Fresh owner/home and native membership verification establish the scope,
+    // even without a child, remembered display or task PR. Empty links are
+    // authoritative emptiness, never permission to fall back to folder Git.
     return {...context,kind:'tasks',scope:context.pullScope,stale:false,loading:fleetLoading(context),links:context.tasks.filter(t=>t.pr).map(t=>({url:t.pr,terminal:t.terminal,task:t.id,historical:t.historical===true,...(t.space?{space:t.space}:{})}))};
   }
   if(!presentation || !enabled())return null;
