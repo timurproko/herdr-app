@@ -1,0 +1,57 @@
+// Coordinator owner reconciliation and loading/cold projections.
+import { AggregatePulls } from './aggregate.js';
+import { CoordinatorPages } from './coordinator-pages.js';
+import * as host from './host.js';
+
+export function syncAggregate(self,cx,snapshot) {
+  const mode=self.scopeChoice();let seed;
+  if(self.aggregate && (self.aggregate.mode??'tasks')!==mode) {
+    const previous=self.aggregate;
+    // Repository-wide totals outlive a round trip through task scope, so a
+    // folded repository keeps its header without being bootstrapped again.
+    if(previous.mode==='all'&&previous.context)self.allTotals={context:previous.context,totals:[...previous.pages].map(([repo,p])=>[repo,{open:p.open.count,closed:p.closed.count}])};
+    const totals=self.allTotals?.context.scope===previous.context?.scope&&(self.allTotals.context.machine??null)===(previous.context?.machine??null)
+      &&(self.allTotals.context.presentationGeneration??0)===(previous.context?.presentationGeneration??0)?self.allTotals.totals:[];
+    if(mode==='all' && previous.context && !previous.context.stale && previous.hasPresentation)seed={context:previous.context,totals,
+      initialized:[...new Set([...previous.entries.values()].filter(entry=>entry.pr||entry.missing).map(entry=>entry.link.repo))],
+      entries:[...(previous.presentationEntries?.()??[])].filter(([,entry])=>entry.pr&&previous.eligible(entry))};
+    previous.stop();self.aggregate=null;self.gitOptions=null;
+  }
+  const Controller=mode==='all'?CoordinatorPages:AggregatePulls;
+  self.aggregate ??= new Controller({shown:()=>self.shown(),view:()=>self.view,seed,labelEpoch:()=>self.readEpoch(false),readToken:(repo,sync)=>self.groupReadToken(repo,sync),presentationEpoch:()=>mode==='all'?`${host.shared('custom.git.presentation-generation')??0}:all`:host.shared('custom.git.presentation-generation')??0,
+    presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
+      || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
+  if(!self.aggregate.sync(cx,snapshot)) return false;
+  self.aggregate.syncLoading?.(cx);
+  const scope=`tasks:${self.aggregate.context.scope}`;
+  if(self.context!==scope || self.aggregateGeneration!==self.aggregate.presentationGeneration) {
+    self.rememberRepository();
+    self.resetRepository();self.rootRequest=null;self.loading=false;self.context=scope;self.aggregateGeneration=self.aggregate.presentationGeneration;self.commitRepository();
+  }
+  self.syncTaskWebhooks(cx,snapshot);
+  return true;
+}
+
+export function aggregateCold(self) {
+  const aggregate=self.aggregate;
+  const warm=aggregate.hasPresentation??[...(aggregate.entries?.values()??[])].some(e=>e.pr);
+  return !aggregate.loadingNotice && !warm && Boolean(aggregate.context.stale || aggregate.waiting);
+}
+
+export function repositorySections(self,snapshot) {
+  const aggregate=self.aggregate,groups=new Map(aggregate.repositories(snapshot).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,self.view),more:Boolean(aggregate.pageTail?.(repo,self.view)),foldedOnly:Boolean(aggregate.foldedHeader?.(repo,self.view))}]));
+  for(const row of (aggregate.presentationRows?.(self.view)??aggregate.rows(self.view)))groups.get(row.repo)?.rows.push(row);
+  return [...groups.values()].filter(section=>section.rows.length || section.error || section.foldedOnly);
+}
+
+// Pure projection of work, not pending CI, totals or retry history. Native
+// motion owns every frame; removing the track stops the animation.
+export function panelLoading(self) {
+  if (!self.shown()) return false;
+  if (self.context?.startsWith('tasks:')) {
+    const aggregate=self.aggregate;
+    return Boolean(aggregate?.busy || aggregate?.context?.loading
+      || !aggregate?.context?.stale && aggregate?.updating);
+  }
+  return Boolean(self.loading || self.pullLoading || self.relatedRequest || self.fallbackRequest);
+}

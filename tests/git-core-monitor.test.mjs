@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {createRequire} from 'node:module';
+import {gitViewSource} from './support/git-scroll-modules.mjs';
 import {CoreCIMonitor,projectFolder,memoryOwners,validOwners} from '../src/plugins/git/monitor-engine.js';
 import {DiskJournal,acquireLock} from '../src/plugins/git/monitor-runner.js';
 import {DEFAULT_CI_MESSAGE,DEFAULT_CONFLICT_MESSAGE,DEFAULT_MERGED_MESSAGE} from '../src/plugins/git/ci-message.js';
@@ -167,7 +168,7 @@ try{
  const directory=path.join(root,'lock');fs.mkdirSync(directory);const release=acquireLock(directory);assert.ok(release);assert.equal(acquireLock(directory),null);release();assert.ok(acquireLock(directory));assertions+=3;
  const bad=fixture('invalid');assert.throws(()=>validateConfig({...bad.config(),states:['blocked']}));assertions++;
  // Desktop delivery is retired: background delivery does not depend on a panel.
- const main=fs.readFileSync(new URL('../src/plugins/git/mod/main.js',import.meta.url),'utf8');assert.ok(!main.includes('new CIFix'));assert.ok(!main.includes('syncCIFix'));assertions+=2;
+ const main=gitViewSource();assert.ok(!main.includes('new CIFix'));assert.ok(!main.includes('syncCIFix'));assertions+=2;
  // Installer executes only synthetic task APIs here; its output is immutable code plus public config.
  const installRoot=path.join(root,'installation'),files=Object.fromEntries(installer.FILES.map(file=>[file,fs.readFileSync(new URL('../src/plugins/git/'+file,import.meta.url),'utf8')]));
  const scripts=[];let task=null;

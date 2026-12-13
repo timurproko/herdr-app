@@ -1,6 +1,7 @@
 // One shared visual component; no app, files outside source, or native changes.
 import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
 import {rowHarness,words,nodes,rowGeometry,t} from './support/git-row.mjs';
+import {gitViewSource} from './support/git-scroll-modules.mjs';
 function element(){const node={style:{},kids:[]};let proxy;return proxy=new Proxy(node,{get:(n,k)=>k in n?n[k]:k==='when'?(yes,fn)=>yes?fn(proxy):proxy:k==='child'?child=>{n.kids.push(child);return proxy;}:(...args)=>{n.style[k]=args;return proxy;}});}
 const context={div:element,svg:path=>element().asset(path)};vm.runInNewContext(fs.readFileSync(new URL('../src/ui/ui.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,'')+'\nglobalThis.emptyState=emptyState;',context);
 const theme={muted:'muted',dim:'dim',foreground:'foreground'};
@@ -10,7 +11,7 @@ for(const title of ['No results','No results.','No results...','No results. ']){
 }
 assert.equal(context.emptyState(theme,{title:'No folders.',icon:'folder.svg'}).kids[0].style.asset[0],'folder.svg');
 for(const file of ['features/picker/main.js','features/worktree/main.js','features/agents/main.js','features/settings/main.js','features/settings/plugins-ui.js','features/settings/folder-browser.js','features/settings/terminals-ui.js','features/new-menu/shell-switch.js','plugins/usage/mod/main.js'])assert.match(fs.readFileSync(new URL('../src/'+file,import.meta.url),'utf8'),/emptyState\(t/,file+' reuses the shared component');
-for(const file of ['plugins/files/mod/main.js','plugins/git/mod/main.js']){const source=fs.readFileSync(new URL('../src/'+file,import.meta.url),'utf8');assert.doesNotMatch(source,/emptyState\(t/,'Right sidebar status never gains the centered search illustration');if(file.startsWith('plugins/files/'))assert.match(source,/panelMessage\(t/,'Files retains panel-kit text and loading bulb');}
+for(const file of ['plugins/files/mod/main.js','plugins/git/mod/main.js']){const source=file==='plugins/git/mod/main.js'?gitViewSource():fs.readFileSync(new URL('../src/'+file,import.meta.url),'utf8');assert.doesNotMatch(source,/emptyState\(t/,'Right sidebar status never gains the centered search illustration');if(file.startsWith('plugins/files/'))assert.match(source,/panelMessage\(t/,'Files retains panel-kit text and loading bulb');}
 // Git uses header-position feedback with the shared Checking dot and a separate
 // stationary warm breathing line. Exercise its actual builders.
 const h=await rowHarness();

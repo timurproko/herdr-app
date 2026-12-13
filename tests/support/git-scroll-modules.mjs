@@ -2,6 +2,24 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
+// Extracted Git View modules: view-first functions with no module state.
+export const GIT_VIEW_MODULES=[
+ 'view-shared.js',
+ 'pull-row-view.js',
+ 'stage-controls.js',
+ 'pull-selection.js',
+ 'ordinary-scroll.js',
+ 'ordinary-list-view.js',
+ 'repository-header-view.js',
+ 'coordinator-viewport.js',
+ 'coordinator-view.js',
+ 'panel-view.js',
+ 'disclosure-controller.js',
+ 'targeted-reads.js',
+ 'webhook-reads.js',
+ 'coordinator-sync.js',
+ 'panel-input.js',
+];
 const files={
  './notice-footer.js':'../../src/plugins/git/mod/notice-footer.js',
  './snapshot-values.js':'../../src/plugins/git/mod/snapshot-values.js',
@@ -20,6 +38,7 @@ const files={
  './sidebar-scroll.js':'../../src/ui/sidebar-scroll.js',
  './scroll-fade.js':'../../src/ui/scroll-fade.js',
  './loading-line.js':'../../src/ui/loading-line.js',
+ ...Object.fromEntries(GIT_VIEW_MODULES.map(name=>[`./${name}`,`../../src/plugins/git/mod/${name}`])),
 };
 const contexts=new WeakMap();
 export function scrollModule(context,name,{ordinaryOnly=false}={}) {
@@ -33,3 +52,7 @@ export function scrollModule(context,name,{ordinaryOnly=false}={}) {
  return cache.get(identifier);
 }
 export const Background={linear_gradient:()=>({color_space(){return this;}})};
+// The Git View is main.js plus its extracted view-first modules. Source-text
+// guards that used to read main.js alone read all of them together.
+export const GIT_VIEW_FILES=['main.js',...GIT_VIEW_MODULES];
+export const gitViewSource=()=>GIT_VIEW_FILES.map(name=>fs.readFileSync(new URL(`../../src/plugins/git/mod/${name}`,import.meta.url),'utf8')).join('\n');

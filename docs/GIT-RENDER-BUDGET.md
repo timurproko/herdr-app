@@ -324,3 +324,59 @@ not captured natively.
 - CI sweep and pin-swap arming already use monotonic IDs/current-object guards.
   Enrollment/choice menus/count badges and label/ring/fade paths do not discard
   native dimension caches requiring an unobservable callback.
+
+## Git View module split (modularize-git-panel)
+
+The Git View's entrypoint was split into view-first function modules. The code moved verbatim (`this` became the
+explicit `self` parameter), and `main.js` keeps one-line delegates, so dispatch, native IDs, request counts and the
+builder-operation budgets above are unchanged. `tests/git-view-modules.test.mjs` guards the layout: each module is at
+most 400 lines / 30KB, holds no module state and never imports the native host, and `main.js` stays at most
+600 lines / 36KB.
+
+Source sizes (physical lines / UTF-8 bytes), baseline `313fc3b` against this change:
+
+| File | Lines | Bytes | Responsibility |
+| --- | ---: | ---: | --- |
+| main.js (before) | 2,155 | 154,019 | Everything below |
+| main.js (after) | 565 | 33,845 | View lifecycle, owner adapters, refresh/recovery, render entry, delegates |
+| view-shared.js | 32 | 1,977 | Layout constants, context symbols, frame lookups |
+| pull-row-view.js | 224 | 16,343 | PR row, lower-line runs/probes, task/check widgets, pills |
+| stage-controls.js | 185 | 11,503 | Stage/verdict chips, stage-width probe, related-agent commands |
+| pull-selection.js | 120 | 8,719 | Ordinary rows/pin/feedback projection, read notices |
+| ordinary-scroll.js | 74 | 3,823 | Ordinary scroll metrics, handles, post-layout motion |
+| ordinary-list-view.js | 148 | 11,896 | Ordinary list body, messages, read-notice footer |
+| repository-header-view.js | 108 | 7,567 | Repository headers, display names, paging rows |
+| coordinator-viewport.js | 144 | 8,784 | Coordinator window, measurement, reveal, anchors |
+| coordinator-view.js | 141 | 11,830 | Coordinator tree, enrollment and setup footers |
+| panel-view.js | 126 | 7,931 | Ordinary chrome, Open/Closed strip, PR menu |
+| disclosure-controller.js | 95 | 5,000 | Fold state, read-admission tokens, options control |
+| targeted-reads.js | 228 | 15,320 | Selected-PR read, pending-check fallback |
+| webhook-reads.js | 115 | 7,901 | Webhook subscriptions, dirty/catch-up refresh |
+| coordinator-sync.js | 57 | 3,992 | Coordinator reconciliation, loading/cold projections |
+| panel-input.js | 117 | 10,463 | Frame input capture, ordinary entry projection |
+
+All JavaScript in `src/plugins/git/mod/` grew from 5,498 lines / 393,415 bytes to 5,822 lines / 406,290 bytes
+(+324 lines / +12,875 bytes). The growth is module headers, explicit imports and delegates; no implementation is
+duplicated. The entrypoint and its modules together are 2,279 lines / 166,894 bytes. The largest file is now
+`pulls.js` (868 lines). Splitting it is a deferred follow-up.
+
+### Named render boundaries and the unverified view error
+
+The ordinary header (`panel-header`), Open/Closed strip (`panel-views`), ordinary list region (`pull-list`) and
+coordinator list (`coordinator-list`) each render inside their own `framePart`, as PR rows (`pull-row:*`) and
+coordinator sections (`repository-section:*`) already did. A caught failure is logged once, under the innermost
+part, and then rethrown. If a native deadline aborts a frame, the surviving `renderComponent` marker names that
+part. Recovery is unchanged: the same rethrow, the row-local fallback and the single deferred 64ms retry.
+`tests/git-render-boundaries.test.mjs` injects a failure into each part.
+
+**The intermittent view error was not reproduced.** This worker has only Herdr Core, and the native refresh replay
+exits with `cannot open windows while headless` before rendering. These boundaries improve the diagnostics for that
+error. They are not a verified fix. On a real App window, check:
+
+1. When the error appears, the `[custom-changes] render failed` or `previous render did not complete` log line
+   names a part, not just `panel` or `coordinator`. Record that component, the stack and the host version.
+2. `node tests/features/git-refresh-native.mjs --run --zoom 1 --workers 14 --unrelated 120 --cycles 60` (and
+   `--zoom 1.3`) shows no new interruptions compared with `main`.
+3. Ordinary and coordinator panels at 100% and 130% look and respond as on `main`: Refresh, Open/Closed,
+   disclosure/options, paging and reveal, the PR menu, stage and related-agent navigation, pin motion and scroll
+   anchors.
