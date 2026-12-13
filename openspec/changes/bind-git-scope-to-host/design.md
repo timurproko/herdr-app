@@ -2,57 +2,48 @@
 
 ## Context
 
-See proposal.md for the report and scope. The existing identity path is:
+See proposal.md for the narrowed scope. Crew's verified `pullContext` previously returned null when a bound coordinator had no child, remembered display or canonical task PR. That inventory-presence gate discarded an otherwise valid machine/owner/home identity and allowed ordinary folder Git. The new production-path two-host regression fails at that boundary on the original code.
 
-1. `src/plugins/git/mod/location.js` resolves the effective sidebar source, preferring an explicit hold and otherwise the active native space/tab/pane.
-2. `src/plugins/registry.js` asks providers for live pull contexts and separate display-only batch contexts.
-3. `src/plugins/crew/fleet.js` reads per-machine status, qualifies terminal addresses, binds native membership, and builds `pullScope` from machine, home, owner, parent, owner tab and pane.
-4. `src/plugins/git/mod/aggregate.js` and `coordinator-pages.js` consume those contexts. `main.js` supplies captured-frame presentation and controller integration.
-
-These layers already carry machine-qualified identities. An exploratory fixture with simultaneous local and pc2 coordinators, equal home paths and terminal basenames, and local scout-only inventory passed repeated pc2/local navigation on the current source. That is a useful control, not a reproduction or evidence that the reported bug is fixed.
-
-There is also an explicit empty-scope boundary in Crew's `pullContext`: a verified childless context without remembered display or canonical task PR returns null. Existing `fleet-git.test.mjs` expects ordinary folder mode when no fleet or historical PR remains. The clarified requirement instead keeps a genuinely verified coordinator's empty Current scope. This is a behavioral/spec decision beyond a proven one-line routing repair, so implementation is gated on this plan's approval.
+The broader report of pc2's task list appearing in local Current scope remains unreproduced. It is not the proven cause of this defect and has been moved out of this change into `docs/GIT-SCOPE-FOLLOWUP.md` with the owner's explicit approval.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Find the first divergence between the effective native source and the context/rows published for it, with a failing production-path regression before modifying runtime routing.
-- Preserve the exact owner/home and host identity through live verification, passive captured-frame presentation, cache restore and asynchronous completion.
-- Make verified-empty distinct from unknown verification, non-coordinator space and unavailable held source.
+- Retain a freshly verified coordinator's empty task scope through live and passive context queries.
+- Reach existing Open/Closed empty-tab rendering without repository fallback or wrong-host reads.
+- Cover this boundary with simultaneous local/pc2 native and transport fixtures.
 
 **Non-Goals:**
-- No Git panel decomposition, layout changes, new timers, broad cache invalidation or new persistent identity store.
-- No Crew task changes, native host patches, cross-machine inventory union, author filtering, preference migration or changed All scopes enrollment/repository discovery rules.
-- No override of an explicit header hold and no native-window testing on this machine.
+- No new identity resolver, host-routing correction, native diagnostic logger or claim that the separate foreign-host task-list report is fixed.
+- No Git panel decomposition, layout changes, new timers, cache redesign, preference migration or changed All scopes discovery policy.
+- No relaxation of ownership verification, override of an explicit source hold, live deployment or native-window testing.
 
 ## Decisions
 
-### Correct the first incorrect handoff, not every consumer
+### Verification establishes scope; inventory does not
 
-Extend a focused fixture to exercise production location, registry, Crew transport/verification, batch presentation and aggregate publication together. Include the same selected-source transitions with delayed status and PR completion. Check the source machine/space, bound owner/home, resulting links, actual read route and final rendered rows at each boundary. If the reported state still cannot be reproduced, obtain a sanitized native selection/status snapshot from the owner rather than invent a cause.
+Remove only the child/display/task-PR presence gate after the existing verified-context lookup. Fresh machine, owner/home, native-membership and task-verification evidence still establishes authority. Returning the same context with empty links lets Git's existing aggregate render the standard empty message. Do not invent a placeholder repository, filter only painted rows, or perform a folder read to discover whether an empty coordinator might have other PRs.
 
-Once isolated, keep the correction at the responsible identity boundary and share its existing representation between strict and passive queries. Do not paper over the bug by filtering only painted rows: that would still permit wrong-host reads and stale action callbacks. Do not infer identity from display captions, local path equality, GitHub author or a global selected-machine preference.
+### Preserve existing source and authority boundaries
 
-### Authoritative emptiness is still a coordinator scope
+Strict and passive batch queries share the same empty-context rule. Unknown or invalid ownership still grants no GitHub reads or worker actions. Ordinary worker/child spaces keep ordinary Git. The existing effective source, including explicit header holds, remains authoritative; this patch does not change location resolution or Current/All preference values.
 
-A freshly witnessed status bound to the exact live selected coordinator can produce an empty task context even without eligible links. That context should reach Git's existing empty-tab rendering; no repository list fallback is permitted. Preserve existing fail-closed verification for unknown, replaced, offline and unbound identities. Update the old no-fleet fallback regression only for a positively verified coordinator; ordinary spaces must still use ordinary Git.
+### Exercise the existing stack with two hosts
 
-### Preserve source holds and All scopes
+`tests/git-panel-machine-scope.test.mjs` uses production location, registry, Crew status reader/binder, AgentLinks native frame capture, passive batch presentation and both Git scope controllers against fake host APIs. Local and pc2 identities deliberately share home strings and owner basenames. Coverage includes childless/empty and no-PR scout inventories, child selection, Open/Closed emptiness, Current/All transitions, held sources, pending verification, obsolete replies/actions, changed homes and explicitly mismatched status identities.
 
-Use the existing effective-source selection, not raw current selection, while the header is pinned. An unavailable held source grants no fallback authority. The saved `tasks`/`all` values and All scopes' existing represented-repository policy remain unchanged. Other tasks' PRs in those represented repositories remain All-only; this fix does not add a cross-host inventory scan.
+The existing `tests/fleet-git.test.mjs` no-fleet assertion now expects an authoritative empty coordinator scope. Other negative/unverified ownership cases remain intact. This is regression coverage of the proven boundary and compatibility, not a reconstruction of the unreproduced native leak.
 
-### Keep overlap with PR 192 minimal
+### Avoid overlap with PR 192
 
-At investigation time PR 192 contains planning artifacts for `modularize-git-panel`, not implementation files. It is expected to touch Git's controller and rendering modules. Prefer a provider/source-boundary correction and one focused regression fixture. Any unavoidable change to `main.js`, `aggregate.js`, `coordinator-pages.js` or `location.js` must be explicitly named in the handoff so the coordinator can order/rebase the work.
+Keep the runtime edit entirely in Crew `fleet.js`; no Git `main.js`, aggregate, location or extracted controller/view edits. The reviewed implementation remains unchanged while this plan is narrowed and the follow-up is documented.
 
 ## Risks / Trade-offs
 
-- [The reported leak is not reproduced by the control fixture] -> Do not claim a root cause or publish a speculative runtime guard; capture the missing native/transport condition in a failing targeted test first.
-- [Empty coordinator behavior differs from an existing fallback assertion] -> Limit the change to freshly verified exact coordinator identity, and retain separate negative/unverified/ordinary-space cases.
-- [Rejecting stale cross-host context could accidentally break a hold] -> Include held pc2 navigation to local and unpin regressions alongside unheld host switches.
-- [A display-only context could accidentally become read authority] -> Assert zero cross-host reads/focus actions during pending and obsolete transitions, not only final row text.
-- [Concurrent Git refactor conflicts] -> Avoid structural edits and report precise overlap rather than rebasing unrelated work into this branch.
+- [Empty scope could be confused with unknown ownership] -> Keep all existing verification checks and cover cold pending and mismatched-owner refusals.
+- [Host transitions or holds could substitute another source] -> Assert route, passive context, rendered rows, empty-state text and stale focus rejection in the simultaneous-host fixture.
+- [The proven empty fix could be mistaken for resolution of the original cross-host report] -> Keep the distinct report and required native snapshot in a durable follow-up; make no broader fix claim.
 
 ## Migration Plan
 
-No settings, task files or runtime-state migration. Ship a focused source/test change through normal project publication after approval. Reverting that implementation restores the previous behavior without modifying Crew or user preferences.
+No settings, task-file or runtime-state migration. Normal source publication installs the small provider correction; reverting it restores the prior behavior without changing Crew or user preferences. The independent cross-host investigation resumes separately when the owner supplies the documented snapshot.

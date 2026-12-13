@@ -1,11 +1,9 @@
 # Tasks
 
-## 1. Current scope is host-bound and authoritative empty scopes stay empty
+## 1. Verified empty coordinator scopes stay empty with two-host regression coverage
 
-- [ ] 1.1 Extend the simultaneous local/pc2 fixture through production status transport, passive batch presentation and captured-frame publication; identify the first wrong machine/space/owner/home handoff with a failing regression, obtaining a sanitized native snapshot if the existing passing control still cannot reproduce it.
-- [ ] 1.2 Correct that identity handoff without restructuring the Git panel; assert that native source selection, verified scope identity, GitHub read routing and published rows agree across both hosts.
-- [x] 1.3 Preserve a freshly verified coordinator's empty task context even without a remaining worker; assert exact `No open pull requests` text, no repository headers and no fallback GitHub reads, while unverified and ordinary spaces retain their existing behavior.
-- [x] 1.4 Cover repeated host switching, pending verification, late old-host replies, explicit header holds and unpinning in targeted regressions; assert no foreign rows or worker actions and retain existing All scopes behavior.
-- [x] 1.5 Update the relevant source contract documentation and the old verified-no-fleet fallback assertion, run only the new fixture and affected fleet/Git scope/location tests, and record exact commands/results plus any PR 192 file overlap in the handoff.
+- [x] 1.1 Preserve a freshly verified coordinator's empty task context without requiring a child, remembered display or canonical task PR; the production-path regression fails before the gate removal and passes afterward with exact empty text and no fallback reads.
+- [x] 1.2 Cover simultaneous local/pc2 sources, no-PR scouts, ordinary child selection, Open/Closed empty text, Current/All transitions, pending verification, obsolete replies/actions and explicit holds in the targeted machine-scope fixture.
+- [x] 1.3 Document the empty-scope contract, update the former no-fleet fallback assertion, run the affected targeted fleet/Git tests, and preserve the unreproduced cross-host report and required owner snapshot as a separate documented follow-up.
 
-The empty-scope defect has a failing-before/passing-after production-path regression. The separate reported foreign-host task-list leak remains unconfirmed after simultaneous-host source, status, passive-frame, scope-switch, hold and obsolete-reply cases. Tasks 1.1–1.2 remain open pending the owner's same-frame native selection, effective source, fleet status and publication snapshot; do not infer a second routing fix or mark the delivery outcome complete from the empty-scope repair alone.
+The original investigation tasks 1.1–1.2 are removed from this change's scope with explicit coordinator approval. They are retained as follow-up work in `docs/GIT-SCOPE-FOLLOWUP.md`, not represented as completed investigation or a fixed cross-host leak. No additional runtime changes accompany this scope reconciliation.
