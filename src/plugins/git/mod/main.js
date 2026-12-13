@@ -40,32 +40,9 @@ import { sidebarPanelEnabled } from './plugins.js';
 import * as pluginRuntime from './plugins.js';
 import { sidebarTitle } from './sidebar-title.js';
 import { repositoryLabel, MANAGED_STAGES, stageLabels, countArgs, parseCounts, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, pullLabelSnapshot, projectPullLabels, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
-
-const VIEWS = ['open', 'closed'];
-const VIEW_KEY = 'custom.git.view';
-const LOCAL_CONTEXT_TTL = 10000; // shell branch/footer only, never a GitHub poll
-const NOTICE_FOOTER_MAX = 120;
-// The panel's 1px border plus this padding matches Spaces' 8px outer gutter.
-const LIST_INSET = 7;
-const REPOSITORY_LINE_HEIGHT = `${U.font*1.5}px`;
-// Halve the complete stage-to-row gap (row inset + old half-slot padding),
-// without moving any shared header consumer.
-const STAGE_TRAILING_PADDING = (TRAILING.slot/2 - trailingInset(U.insetControl,LIST_INSET))/2;
-const TEXT_CACHE_LIMIT = 512;
-const STAGE_CONTROL_OFFSET = 50; // 6px inset + title/byline and their gaps.
-function find(node, id) { return node?.id === id ? node : (node?.children ?? []).map(c => find(c, id)).find(Boolean); }
-// Repository data survives agent/tab changes in the same machine and folder.
-// Render passes its one native identity snapshot (`f`, the frame) explicitly
-// to every synchronous lookup. Nothing reads it ambiently: callbacks, timers
-// and async guards call these helpers without one and resolve live state, even
-// after a native deadline abort skipped render's cleanup.
-const machinesOf = f => f?.hosts ?? host.machines();
-const settingsOf = f => f?.settings ?? settings();
-const folderKey = ({cwd,on}) => JSON.stringify([cwd,on]);
-const key = f => folderKey(location(f));
-const ROOT_INTERRUPTED='Repository read interrupted; refresh to retry';
-const CONTROLLER_CONTEXT=Symbol('git.controller-context');
-const BASE_CONTEXT=Symbol('git.base-context');
+import { VIEWS, VIEW_KEY, LOCAL_CONTEXT_TTL, NOTICE_FOOTER_MAX, LIST_INSET, REPOSITORY_LINE_HEIGHT, STAGE_TRAILING_PADDING, TEXT_CACHE_LIMIT, STAGE_CONTROL_OFFSET, find, machinesOf, settingsOf, folderKey, key, ROOT_INTERRUPTED, CONTROLLER_CONTEXT, BASE_CONTEXT } from './view-shared.js';
+import * as PullRow from './pull-row-view.js';
+import * as StageControls from './stage-controls.js';
 
 export default class Changes extends View {
   constructor(...args){super(...args);this.entryAdapter=new EntryAdapter(cx=>this.controllerTurn(cx));this.repositoryOwner();this.selectionOwner();this.paintedLayout=new PaintedLayout();}
@@ -1041,394 +1018,46 @@ export default class Changes extends View {
         capture:()=>({collapsed:!collapsed}),rows,onChoose:choose,zoom:settingsOf(f).zoom}));
   }
 
-  pullIcon(t, pr) {
-    if (pr.mergeConflict && ['open','draft'].includes(pr.state)) return div().size(U.icon).flex_none()
-      .tooltip('Merge conflicts').accessibility_label('Merge conflicts')
-      .child(svg('mods/custom-changes/merge-conflict.svg').size(U.icon).text_color(t.ansi1));
-    const asset = pr.state === 'merged' ? 'git-merge' : pr.state === 'closed' ? 'git-pull-request-closed' : 'git-pull-request';
-    const color = pr.state === 'merged' ? t.ansi5 : pr.state === 'closed' ? t.ansi1 : pr.state === 'draft' ? t.dim : t.ansi2;
-    const stated=pr.when?.startsWith(`${pr.state} `);
-    return svg(`mods/custom-changes/${asset}.svg`).size(U.icon).flex_none().text_color(color)
-      .when(!stated,el=>el.tooltip(pr.state==='draft'?'Draft pull request':pr.state==='open'?'Open pull request':pr.state==='merged'?'Merged pull request':'Closed pull request'));
-  }
+  pullIcon(...a){return PullRow.pullIcon(this,...a);}
 
-  beginAgentMotion(pr,press,agent,cx,controlOffset=6) {
-    if(!agent?.address || press?.number!==pr.number || Date.now()-press.at>=2000)return false;
-    let clicked=pr,snapshot=this.pullPresentation;
-    if(pr.key) {
-      const window=this.selectedTaskWindow;if(!window || !agent.cwd)return false;
-      const items=window.range().items;if(!items.some(item=>item.key===pr.key))return false;
-      let top=4-window.offset;
-      const backdrop=items.map(item=>{
-        const value={...item,top,count:window.repositoryCounts?.get(item.repo)?.value};top+=item.height+item.gap;return value;
-      });
-      clicked={...pr,key:undefined,repo:undefined};
-      snapshot={context:this.context,state:this.view,rows:[clicked],pinned:null,arrival:true,originKey:pr.key,backdrop};
-    }
-    const repo=pr.repo??this.repo?.name;
-    if(!this.pinMotion?.start(snapshot,clicked,press,{source:location().terminal,target:agent.address,folder:folderKey(agent),repo,controlOffset,pinTop:4},cx))return false;
-    if(pr.key) {
-      // Only presentation is carried from the verified task PR. The destination
-      // still reads its own repository inventory/counts and resolves selection.
-      this.repo={name:repo,owner:repo.split('/')[0],url:`https://github.com/${repo}`};
-      this.relatedPull=clicked;this.commitRepository();
-    }
-    cx.notify();return true;
-  }
+  beginAgentMotion(...a){return StageControls.beginAgentMotion(this,...a);}
 
-  stageDescriptor(pr,rowContext) {
-    // Only assigned managed labels create a displayed stage. Owner/round
-    // metadata may decorate that stage, never invent one for an unlabelled PR.
-    if(!pr.stage)return null;
-    const stage=pr.stage;
-    const frame=rowContext?.frame??this.agentPresentation;
-    const role=stage==='review'?'review':'build',repo=pr.repo??rowContext?.repository?.repo?.name??this.repo?.name,context=rowContext?.context??this.context;
-    const scope=this.aggregate?.context?.scope;
-    const target=role && pr.key?(pr.stage&&this.aggregate?.stagePresentation?this.aggregate.stagePresentation(pr,role,this.agentLinks,frame):this.aggregate?.stageTarget?.(pr,role,this.agentLinks,frame)):null;
-    const agent=role?(pr.key?target?.agent:this.agentLinks?.related?.(pr,repo,location(frame).terminal,role,undefined,frame)):null;
-    const available=agent?.availability==='live';
-    const round=role==='build'?agent?.crew?.round:null;
-    const label=stageLabels({...pr,stage}).find(label=>label.stage);
-    if(!label)return null;
-    // Crew publishes the current round (starts at 1), not completed reviews.
-    const caption=stage==='build'&&round>1?`Build ${round}`:label.name;
-    return {stage,role,repo,context,scope,target,agent,available,round,label:{...label,name:caption}};
-  }
+  stageDescriptor(...a){return StageControls.stageDescriptor(this,...a);}
 
-  stageInteraction(element,t,pr,interactive,probe,descriptor) {
-    if(!descriptor)return element;
-    const {role,repo,context,scope,target,agent,available}=descriptor;
-    const reason=!role||available?null:agent?.availability==='disconnected'?`on ${agent.on}, not connected`
-      :agent?.availability==='ended'?(role==='review'?'reviewer ended without a verdict':`build agent ended${pr.checks?.state?` - CI ${pr.checks.state}`:''}`)
-      :role==='review'?'reviewer unavailable':'build agent unavailable';
-    const activate=(_event,cx)=>{
-      cx.stop_propagation();const press=this.agentPress;this.agentPress=null;
-      if(this.context!==context || !this.shown())return;
-      if(!role){this.openPull(pr);return;}
-      if(!available)return;
-      if(pr.key) {
-        const latest=this.aggregate?.entries?.get(pr.key)?.pr;
-        if(descriptor.verdict && latest?.review!==descriptor.verdict)return;
-        if(!pr.stage && (!latest || !['open','draft'].includes(latest.state)))return;
-        this.aggregate?.focus(pr,target,scope,this.agentLinks,current=>this.beginAgentMotion(pr,press,current.agent,cx,STAGE_CONTROL_OFFSET));return;
-      }
-      if(key()!==context || this.repo?.name!==repo)return;
-      const current=this.agentLinks?.related?.(pr,repo,location().terminal,role);
-      if(current?.key!==agent.key || current.availability!=='live')return;
-      const latest=[...(this.pulls?.open??[]),...(this.pulls?.closed??[]),this.relatedPull].find(row=>row?.number===pr.number);
-      if(!pr.stage && (!latest || !['open','draft'].includes(latest.state)))return;
-      const accepted=projectPullLabels(latest,repo,pullLabelSnapshot(exec,this.readEpoch(false)),{on:this.on});
-      if(accepted && (accepted.stage!==pr.stage || descriptor.verdict && accepted.review!==descriptor.verdict))return;
-      this.beginAgentMotion(pr,press,current,cx,STAGE_CONTROL_OFFSET);
-      run('agent.focus',{terminal:current.address});
-    };
-    // Do not send inert conditional builders across the native bridge for
-    // every visible/probe verdict. Keep the same elements and interactions.
-    if(!probe&&role&&!available)element.opacity(0.45).cursor_default().accessibility_label(`${descriptor.verdictCaption?`${descriptor.verdictCaption}. `:''}${reason}`);
-    if(interactive)element.on_mouse_down('left',(event,cx)=>{
-      cx.stop_propagation();
-      if(available)this.agentPress={number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()};
-    }).on_click(activate);
-    if(interactive&&(!role||available))element.role('button').tab_index(0)
-      .accessibility_label(`${descriptor.verdictCaption?`${descriptor.verdictCaption}. `:''}${role?`Open ${role==='review'?'reviewer':'build agent'} for ${this.repositoryDisplayName(repo)} #${pr.number}`:`Open pull request #${pr.number}`}`)
-      .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){this.agentPress=null;activate(event,cx);}})
-      .cursor_pointer().hover(s=>s.bg(subtleActionFill(t))).focus(s=>s.bg(subtleActionFill(t)));
-    return element;
-  }
+  stageInteraction(...a){return StageControls.stageInteraction(this,...a);}
 
-  renderZoom() {
-    const zoom=(this.agentPresentation?.settings??settings()).zoom;
-    return zoom>0?zoom:1;
-  }
+  renderZoom(...a){return PullRow.renderZoom(this,...a);}
 
-  stageBoxStyle() {
-    const look=this.agentPresentation?.settings??settings();
-    return JSON.stringify([look.zoom>0?look.zoom:1,look.ui_font_family??'',look.ui_font_size??'',U.meta]);
-  }
+  stageBoxStyle(...a){return StageControls.stageBoxStyle(this,...a);}
 
-  stageBoxWidth() {
-    return this.stageBoxWidths?.get(this.stageBoxStyle())??0;
-  }
+  stageBoxWidth(...a){return StageControls.stageBoxWidth(this,...a);}
 
-  stageBoxProbe() {
-    const zoom=this.renderZoom(),style=this.stageBoxStyle();
-    this.stageBoxWidths??=new Map();
-    if(this.stageBoxWidths.has(style))return null;
-    // Only actual stages and normal rounds set the common width. Verdicts
-    // and rare huge rounds must never reserve space in every other PR row.
-    const captions=[...MANAGED_STAGES.map(stage=>stage.name),...Array.from({length:98},(_,i)=>`Build ${i+2}`)];
-    return h_flex().id(`pr-stage-box-probes-${style}`).absolute().left(0).top(0).w(0).h(0).overflow_hidden().invisible()
-      .child(v_flex().id(`pr-stage-box-measure-${style}`).flex_none().items_start().text_size(U.meta).line_height('18px')
-        .children(captions.map(caption=>div().h(18).px(6).flex_none().whitespace_nowrap().child(caption)))
-        .on_size_change((size,cx)=>{
-          if(!(size.width>0)||this.stageBoxStyle()!==style||!this.shown())return;
-          if(this.stageBoxWidths.get(style)===size.width/zoom)return;
-          this.stageBoxWidths.set(style,size.width/zoom);
-          if(this.stageBoxWidths.size>8)this.stageBoxWidths.delete(this.stageBoxWidths.keys().next().value);
-          cx.notify();
-        }));
-  }
+  stageBoxProbe(...a){return StageControls.stageBoxProbe(this,...a);}
 
-  stageChip(t,pr,interactive=true,probe=false,descriptor=this.stageDescriptor(pr)) {
-    if(!descriptor)return null;
-    const color=stageColor(t,descriptor.label.color);
-    const width=this.stageBoxWidth(),caption=descriptor.label.name;
-    const text=div().h(18).min_w(0).overflow_hidden().whitespace_nowrap().child(caption);
-    const element=div().id(`${probe?'probe-':interactive?'':'swap-'}pr-stage-${pr.key??pr.number}`)
-      .h(18).w(width||12).px(6).flex_none().flex().items_center().justify_center().rounded(U.insetRadius)
-      .bg(t.raised).text_color(color).text_size(U.meta).overflow_hidden();
-    // Rare long rounds use the existing caption element, not a hidden probe.
-    // Measure its intrinsic width while the fixed parent clips the overflow.
-    if(descriptor.round>99&&!probe){
-      const style=this.stageBoxStyle(),zoom=this.renderZoom(),key=`${style}\0${caption}`;
-      text.id(`${interactive?'':'swap-'}pr-stage-caption-${pr.key??pr.number}-${JSON.stringify([style,caption])}`)
-        .flex_none().on_size_change((size,cx)=>{
-        if(this.stageBoxStyle()!==style||!this.shown()||!(size.width>0))return;
-        this.stageCaptionWidths??=new Map();
-        if(this.stageCaptionWidths.get(key)===size.width/zoom)return;
-        this.stageCaptionWidths.set(key,size.width/zoom);
-        if(this.stageCaptionWidths.size>64)this.stageCaptionWidths.delete(this.stageCaptionWidths.keys().next().value);
-        cx.notify();
-      });
-      if(this.stageCaptionWidths?.get(key)>width-12)element.justify_start().tooltip(caption);
-    }
-    return this.stageInteraction(element.child(text),t,pr,interactive,probe,descriptor);
-  }
+  stageChip(...a){return StageControls.stageChip(this,...a);}
 
-  verdictChip(t,pr,id,caption,interactive,probe,rowContext) {
-    const descriptor=this.stageDescriptor({...pr,stage:'approved'},rowContext);
-    // Verdict policy stays isolated: natural-width in the left run, never a
-    // stage-width input. Only the shortened Changes caption adds a full hint.
-    const short=pr.review==='changes';
-    const element=div().id(id).h(18).min_w(0).px(6).rounded(U.insetRadius).bg(t.raised)
-      .whitespace_nowrap().text_size(U.meta).text_center().text_color(pr.review==='approved'?t.ansi2:t.ansi1).child(short?'Changes':caption);
-    if(short&&!probe)element.tooltip(caption);
-    return this.stageInteraction(element,t,pr,interactive,probe,{...descriptor,verdict:pr.review,verdictCaption:short?caption:null});
-  }
+  verdictChip(...a){return StageControls.verdictChip(this,...a);}
 
-  relatedAgentAction(pr,rowContext,press=null) {
-    if(!['open','draft'].includes(pr.state))return null;
-    const context=rowContext?.context??this.context,view=this.view;
-    if(pr.key) {
-      const target=this.aggregate?.target(pr,this.agentPresentation),scope=this.aggregate?.context?.scope;
-      return target?cx=>{
-        if(this.context!==context || this.view!==view)return;
-        const latest=this.aggregate?.entries?.get(pr.key)?.pr;
-        if(latest && !['open','draft'].includes(latest.state))return;
-        this.aggregate.focus(pr,target,scope,undefined,current=>this.beginAgentMotion(pr,press,this.agentLinks?.liveTarget?.(current.terminal),cx,0));
-      }:null;
-    }
-    const frame=rowContext?.frame??this.agentPresentation,repo=rowContext?.repository?.repo?.name??this.repo?.name;
-    const agent=this.agentLinks?.related(pr,repo,location(frame).terminal,null,undefined,frame);
-    if(!agent)return null;
-    return cx=>{
-      if(this.context!==context || key()!==context || this.repo?.name!==repo || this.view!==view)return;
-      const latest=[...(this.pulls.open??[]),...(this.pulls.closed??[]),this.relatedPull].find(row=>row?.number===pr.number);
-      if(latest && !['open','draft'].includes(latest.state))return;
-      const current=this.agentLinks.related(pr,repo,location().terminal);
-      if(current?.key!==agent.key)return;
-      this.beginAgentMotion(pr,press,current,cx,0);
-      run('agent.focus',{terminal:current.address});
-    };
-  }
+  relatedAgentAction(...a){return StageControls.relatedAgentAction(this,...a);}
 
-  taskRing(t, done, total) {
-    const size = U.tinyIcon, c = size / 2, r = c - 1, fraction = Math.min(0.999, Math.max(0, done / total));
-    this.rings ??= new Map();
-    const ring = this.rings.get('ring') ?? PathBuilder.stroke(2).move_to(c, c - r).arc_to(r, r, 0, false, true, c, c + r).arc_to(r, r, 0, false, true, c, c - r).build();
-    this.rings.set('ring', ring);
-    const key = fraction.toFixed(3);
-    let arc = this.rings.get(key);
-    if (!arc && fraction > 0) {
-      const a = fraction * 2 * Math.PI;
-      arc = PathBuilder.stroke(2).move_to(c, c - r).arc_to(r, r, 0, fraction > 0.5, true, c + r * Math.sin(a), c - r * Math.cos(a)).build();
-      this.rings.set(key, arc);
-    }
-    return div().size(size).flex_none().relative()
-      .child(globalThis.window.paint_path(ring, t.raised).absolute().inset_0().size_full())
-      .when(Boolean(arc), el => el.child(globalThis.window.paint_path(arc, t.ansi5).absolute().inset_0().size_full()));
-  }
+  taskRing(...a){return PullRow.taskRing(this,...a);}
 
-  taskIcon(t, task) {
-    if (task.done === 0) return svg('mods/custom-changes/checklist.svg').size(U.tinyIcon).text_color(t.muted);
-    if (task.done === task.total) return svg('mods/custom-changes/circle-check.svg').size(U.tinyIcon).text_color(t.ansi5);
-    return this.taskRing(t, task.done, task.total);
-  }
+  taskIcon(...a){return PullRow.taskIcon(this,...a);}
 
-  // Native ink measurements put both lower lines' x-height centre 1px below
-  // their line-box centre. Move only dot paint, not text, icons or layout.
-  metaSeparator(t) {
-    return div().size(3).flex_none().rounded_full().bg(t.muted).relative().top(1);
-  }
+  metaSeparator(...a){return PullRow.metaSeparator(this,...a);}
 
-  labelPill(t, label, id) {
-    this.rowPresentations ??= new RowPresentations();
-    const {background,foreground,border} = this.rowPresentations.labelStyle(t,label.color,labelColors);
-    // Border-box: 4px padding + 1px border preserves the original 5px inset.
-    return h_flex().id(id).flex_none().min_w(0).max_w_full().h(18).px(4).border_1().border_color(border).rounded_full()
-      .items_center().overflow_hidden().bg(background).text_color(foreground)
-      .child(div().min_w(0).overflow_hidden().whitespace_nowrap().child(label.name));
-  }
+  labelPill(...a){return PullRow.labelPill(this,...a);}
 
-  // Natural-width runs, with an optional right-anchored final group. Native
-  // probes measure both sides together; only whole-line overflow shortens text.
-  // Keep geometry by native element ID (not PR-data revision): unchanged sizes
-  // need not be reported again by the host after a refresh or context switch.
-  pullLine(t, id, items, clipOrder = [],rowContext) {
-    this.pullLineSizes ??= new Map();
-    const sizes = this.pullLineSizes.get(id) ?? {};
-    this.pullTextWidths ??= new Map();
-    this.pullTextPending ??= new Set();
-    this.pullTextRequests ??= new Map();
-    const zoom = this.renderZoom();
-    const context = rowContext?.context??this.context;
-    const textKey = (item, short) => `${zoom}\0${item.kind}\0${short ? item.compactKey : item.measureKey}`;
-    const keyed = context?.startsWith('tasks:') && items.every(item => item.measureKey != null);
-    for (const item of items) for (const short of [false, ...(item.compact ? [true] : [])]) {
-      const name = `${item.kind}-${short ? 'compact' : 'full'}`;
-      if (keyed) sizes[name] = this.pullTextWidths.get(textKey(item, short));
-    }
-    const measure = (name, size, cx) => {
-      if (this.context !== context || !this.shown() || !Number.isFinite(size.width) || (settings().zoom > 0 ? settings().zoom : 1) !== zoom) return;
-      const width = size.width / zoom;
-      if (Math.abs((sizes[name] ?? -1) - width) < 0.01) return;
-      sizes[name] = width; this.pullLineSizes.set(id, sizes); cx.notify();
-    };
-    this.rowPresentations ??= new RowPresentations();
-    const {widths,ready,compact,visible}=this.rowPresentations.layout(id,sizes,items,clipOrder);
-    const hiddenItems=items.filter((item,index)=>item.omitted||(ready&&widths[index]===0)).map(item=>item.tooltip).filter(Boolean);
-    // A stage must not inherit any popup region, even one about unrelated data.
-    // Move omitted-item summaries to a surviving left-run item in such lines.
-    const scoped=items.some(item=>item.scopedTooltip),summaryAt=scoped?visible.find(index=>!items[index].trailing):null;
-    const line = h_flex().id(id).w_full().min_w(0).h(18).flex_none().gap(6).items_center()
-      .overflow_hidden().line_height('18px').text_size(11).text_color(t.muted)
-      .on_size_change((size, cx) => measure('available', size, cx))
-      .children(visible.flatMap((index, at) => {
-        const item=items[index];
-        const hidden=compact.has(item.kind)||(ready&&widths[index]+0.01<sizes[`${item.kind}-full`])||item.omitted;
-        const ownTooltip=item.info||(hidden?item.tooltip:null);
-        const tooltip=index===summaryAt?[...new Set([ownTooltip,...hiddenItems].filter(Boolean))].join('\n'):ownTooltip;
-        const node = item.render(compact.has(item.kind), false, tooltip).flex_none()
-          .when(ready && clipOrder.includes(item.kind), el => el.w(widths[index]))
-          .when(Boolean(tooltip&&!item.scopedTooltip),el=>el.tooltip(tooltip));
-        // The flexible slot owns only the free space, never the task/check
-        // cells. There is one normal gap, but no dot, before assigned labels.
-        if (item.trailing) return [h_flex().id(`${id}-right`).flex_1().min_w(0).h(18).justify_end().overflow_hidden().child(node)];
-        return at ? [this.metaSeparator(t), node] : [node];
-      }));
-    // These absolute invisible children are outside the visible run, so their
-    // text never adds a line, gap, hover target or horizontal reservation.
-    if(!scoped&&hiddenItems.length)line.tooltip(hiddenItems.join('\n'));
-    const pending = items.flatMap(item => [false, ...(item.compact ? [true] : [])].flatMap(short => {
-        const key = keyed ? textKey(item, short) : null;
-        if (key && (this.pullTextWidths.has(key) || this.pullTextPending.has(key))) return [];
-        let measurement;
-        if (key) {
-          this.pullTextPending.add(key);
-          measurement=this.pullTextRequests.get(key);
-          if (measurement == null) {
-            measurement=this.pullTextSequence=(this.pullTextSequence??0)+1;
-            this.pullTextRequests.set(key,measurement);
-            if (this.pullTextRequests.size>TEXT_CACHE_LIMIT) this.pullTextRequests.delete(this.pullTextRequests.keys().next().value);
-          }
-        }
-        return [h_flex().absolute().left(0).top(0).child(item.render(short, true).flex_none()
-          .id(`${id}-probe-${item.kind}-${short ? 'compact' : 'full'}${key ? `-measure-${measurement}` : ''}`)
-          .on_size_change((size, cx) => {
-            if (this.context !== context || !this.shown() || !Number.isFinite(size.width) || (settings().zoom > 0 ? settings().zoom : 1) !== zoom) return;
-            if (key) {
-              if (this.pullTextRequests.get(key)!==measurement) return;
-              this.pullTextRequests.delete(key);
-              this.pullTextWidths.set(key, size.width / zoom);
-              if (this.pullTextWidths.size > TEXT_CACHE_LIMIT) this.pullTextWidths.delete(this.pullTextWidths.keys().next().value);
-            }
-            measure(`${item.kind}-${short ? 'compact' : 'full'}`, size, cx);
-          }))];
-      }));
-    const probes = pending.length ? div().id(`${id}-probes`).absolute().left(0).top(0).w(0).h(0).overflow_hidden().invisible()
-      .text_size(11).line_height('18px').children(pending) : null;
-    return {line, probes};
-  }
+  pullLine(...a){return PullRow.pullLine(this,...a);}
 
   // Keep the innermost component if the native VM aborts before JS can catch.
   renderPart(component, build) { return framePart(this,component,build); }
 
-  pullRow(t, pr, ghost = false,rowContext) {
-    try {return this.renderPart(`pull-row:${pr.key??pr.number}`,()=>this.renderPullRow(t,pr,ghost,rowContext));}
-    catch {
-      // Isolate ordinary JS row failures, retaining geometry and a safe PR link.
-      // QuickJS deadline interrupts are uncatchable and use the frame retry below.
-      return v_flex().id(`${ghost?'swap-':''}pr-${pr.key??pr.number}`).h(74).flex_none().px(8).py(6).gap(3).rounded(U.radius)
-        .when(!ghost,el=>el.cursor_pointer().on_click(()=>this.openPull(pr)))
-        .child(div().h(20).truncate().text_size(U.font).child(typeof pr.title==='string'?pr.title:'Pull request'))
-        .child(div().h(18).text_size(11).text_color(t.muted).child(`#${pr.number}`))
-        .child(div().h(18).text_size(11).text_color(t.muted).child('Row unavailable; refresh to retry'));
-    }
-  }
+  pullRow(...a){return PullRow.pullRow(this,...a);}
 
-  renderPullRow(t, pr, ghost = false,rowContext) {
-    const frame=rowContext?.frame??this.agentPresentation;
-    pr=projectPullLabels(pr,pr.repo??rowContext?.repository?.repo?.name??this.repo?.name,frame?.labelFacts,{on:rowContext?.repository?(rowContext.repository.on??null):(pr.key?this.aggregate?.context?.machine:this.on)});
-    const prefix = ghost ? 'swap-' : '', rowId = pr.key ?? pr.number;
-    const stage=this.stageDescriptor(pr,rowContext);
-    // Cache presentation by immutable fact identity; never retain native rows:
-    // their event callbacks belong to the current native snapshot build.
-    this.rowPresentations ??= new RowPresentations();
-    const labelsFor=row=>stageLabels(stage?{...row,stage:stage.stage}:row).map(label=>label.stage&&stage?stage.label:label);
-    const {facts:presentation,id:groupId}=this.rowPresentations.get(pr,(rowContext?.context??this.context)?.startsWith('tasks:')?3:Infinity,ghost,labelsFor,stage?.label.name);
-    const {labels,labelNames}=presentation;
-    const text = (kind, value, probe) => div().id(groupId(kind, probe)).min_w(0).h(18)
-      .overflow_hidden().whitespace_nowrap().child(value);
-    const byline = this.pullLine(t, `${prefix}pr-byline-${rowId}`, [
-      {kind:'number', measureKey:presentation.number, tooltip:presentation.number, render:(_short, probe) => text('number', presentation.number, probe)},
-      ...(pr.login ? [{kind:'author', measureKey:pr.login, tooltip:pr.login, render:(_short, probe) => text('author', pr.login, probe)}] : []),
-      ...(pr.when ? [{kind:'time', measureKey:pr.when, compactKey:pr.compactWhen, compact:true, tooltip:pr.when, info:presentation.timeInfo, render:(short, probe) => text('time', short ? pr.compactWhen : pr.when, probe)}] : []),
-    ], ['author'],rowContext);
-    const meta = this.pullLine(t, `${prefix}pr-meta-${rowId}`, [
-      ...(pr.tasks ? [{kind:'tasks', measureKey:pr.tasks.label, compactKey:presentation.taskFraction, compact:true, tooltip:pr.tasks.label, render:(short, probe) => h_flex().id(groupId('tasks', probe)).min_w(0).h(18).gap(4).items_center()
-        .child((probe ? div().size(U.tinyIcon) : this.taskIcon(t, pr.tasks)).id(groupId('task-icon', probe)).flex_none().relative().top(1))
-        .child(div().flex_none().whitespace_nowrap().child(short ? presentation.taskFraction : pr.tasks.label))}] : []),
-      ...(pr.checks ? [{kind:'checks', measureKey:pr.checks.label, tooltip:pr.checks.label, info:presentation.checkInfo, render:(_short, probe) => {
-        const color = pr.checks.state === 'success' ? t.ansi2 : pr.checks.state === 'failure' ? t.ansi1 : t.ansi3;
-        const icon = pr.checks.state === 'success' ? svg('mods/custom-workspace-chrome/check.svg').size(U.tinyIcon).text_color(color)
-          : pr.checks.state === 'failure' ? svg('mods/custom-workspace-chrome/x.svg').size(U.tinyIcon).text_color(color)
-          : div().size(8).rounded_full().bg(color);
-        return h_flex().id(groupId('checks', probe)).h(18).gap(4).items_center()
-          .child(div().id(groupId('check-icon', probe)).size(U.tinyIcon).flex_none().relative().top(1).flex().items_center().justify_center().child(icon.flex_none()))
-          .child(div().flex_none().whitespace_nowrap().underline().child(pr.checks.label));
-      }}] : []),
-      ...(pr.review ? [{kind:'review', measureKey:`${pr.review}\0${this.stageBoxWidth()}`,  scopedTooltip:true, render:(_short, probe) => this.verdictChip(t,pr,groupId('review',probe),presentation.review,!ghost&&!probe,probe,rowContext)}] : []),
-      ...(labels.length ? [{kind:'labels', trailing:true, scopedTooltip:Boolean(stage), tooltip:labelNames, omitted:presentation.omittedLabels, measureKey:`${presentation.labelKey}\0${this.stageBoxWidth()}`,  render:(_short, probe, tooltip) => h_flex().id(groupId('labels', probe)).min_w(0).pr(stage?STAGE_TRAILING_PADDING:TRAILING.slot/2).gap(4).items_center().justify_end().overflow_hidden()
-        .children(labels.map((label,index)=>label.stage?this.stageChip(t,pr,!ghost&&!probe,probe,stage):this.labelPill(t,label,`${groupId('label',probe)}-${index}`)
-          .when(Boolean(stage&&!probe&&tooltip),el=>el.tooltip(stage.round>99?`${stage.label.name}\n${tooltip}`:tooltip))))}] : []),
-    ], ['review', 'labels'],rowContext);
-    // Targets end on the shared rail; half-slot label-group padding puts
-    // unmanaged label edge on its icon centre. Stages use the local half-gap.
-    return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(trailingInset(U.insetControl,LIST_INSET)).py(6).gap(U.gap).items_start().rounded(U.radius)
-      .when(!ghost, el => el.cursor_pointer().role('button').accessibility_label(presentation.accessibility)
-        .hover(s => s.bg(t.hover)).on_click(() => this.openPull(pr))
-        .on_mouse_down('right', (event, cx) => { cx.stop_propagation(); this.showPullMenu(pr, cx, event, rowContext); })
-        .when(!pr.key, el=>el.on_size_change(size => this.pinMotion?.measureRow(pr.number,size,settings().zoom))
-          .on_mouse_move(event => this.pinMotion?.rowPointer(pr.number,event))))
-      .child(div().id(`${prefix}pr-state-slot-${rowId}`).w(U.icon).h(20).flex_none().flex().items_center().child(this.pullIcon(t, pr)))
-      .child(v_flex().flex_1().min_w(0).gap(3)
-        .child(h_flex().id(`${prefix}pr-title-line-${rowId}`).w_full().min_w(0).h(20).flex_none().gap(4).items_center().line_height('20px')
-          .child(div().id(`${prefix}pr-title-${rowId}`).flex_1().min_w(0).h(20).truncate().text_size(U.font).font_semibold().text_color(t.foreground).tooltip(pr.title).child(pr.title)))
-        .child(byline.line).child(meta.line))
-      .when(Boolean(byline.probes),el=>el.child(byline.probes))
-      .when(Boolean(meta.probes),el=>el.child(meta.probes));
-  }
+  renderPullRow(...a){return PullRow.renderPullRow(this,...a);}
 
-  swapOverlay(t, swap) {
-    return div().id(`pin-swap-${swap.id}`).absolute().inset_0().overflow_hidden()
-      .on_mouse_down('left', (_e,cx) => cx.stop_propagation()).on_click((_e,cx) => cx.stop_propagation())
-      .on_scroll_wheel((_e,cx) => { this.pinMotion.cancel(); cx.notify(); cx.stop_propagation(); })
-      .on_size_change((_size,cx) => this.pinMotion.arm(swap,cx))
-      .children([...swap.cards].reverse().map(card => div().id(`pin-swap-${swap.id}-${card.pr.number}`).absolute().left(LIST_INSET).right(LIST_INSET)
-        .top(swap.phase === 'moving' ? card.to : card.from)
-        .transition('top',{duration:PIN_SWAP_MS,easing:'ease-in-out'})
-        .bg(t.background).rounded(U.radius).shadow_sm().child(this.pullRow(t,card.pr,true))));
-  }
+  swapOverlay(...a){return PullRow.swapOverlay(this,...a);}
 
   repositoryPresentation() {
     const current={pulls:this.pulls,counts:this.counts};

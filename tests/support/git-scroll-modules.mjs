@@ -20,6 +20,22 @@ const files={
  './sidebar-scroll.js':'../../src/ui/sidebar-scroll.js',
  './scroll-fade.js':'../../src/ui/scroll-fade.js',
  './loading-line.js':'../../src/ui/loading-line.js',
+ // Extracted Git View modules (view-first functions; no module state).
+ './view-shared.js':'../../src/plugins/git/mod/view-shared.js',
+ './pull-row-view.js':'../../src/plugins/git/mod/pull-row-view.js',
+ './stage-controls.js':'../../src/plugins/git/mod/stage-controls.js',
+ './pull-selection.js':'../../src/plugins/git/mod/pull-selection.js',
+ './ordinary-scroll.js':'../../src/plugins/git/mod/ordinary-scroll.js',
+ './ordinary-list-view.js':'../../src/plugins/git/mod/ordinary-list-view.js',
+ './repository-header-view.js':'../../src/plugins/git/mod/repository-header-view.js',
+ './coordinator-viewport.js':'../../src/plugins/git/mod/coordinator-viewport.js',
+ './coordinator-view.js':'../../src/plugins/git/mod/coordinator-view.js',
+ './panel-view.js':'../../src/plugins/git/mod/panel-view.js',
+ './disclosure-controller.js':'../../src/plugins/git/mod/disclosure-controller.js',
+ './targeted-reads.js':'../../src/plugins/git/mod/targeted-reads.js',
+ './webhook-reads.js':'../../src/plugins/git/mod/webhook-reads.js',
+ './coordinator-sync.js':'../../src/plugins/git/mod/coordinator-sync.js',
+ './panel-input.js':'../../src/plugins/git/mod/panel-input.js',
 };
 const contexts=new WeakMap();
 export function scrollModule(context,name,{ordinaryOnly=false}={}) {

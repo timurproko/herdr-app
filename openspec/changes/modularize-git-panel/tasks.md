@@ -7,10 +7,10 @@ Implementation outcomes in order.
 
 ## 1. Row, stage and metadata builders in focused modules
 
-- [ ] 1.1 Move the pull-row, lower-line, task/check widget and label-pill builders into `pull-row-view.js` with explicit View input; keep native IDs, caches and the row-local fallback unchanged.
-- [ ] 1.2 Move stage/verdict chips, the stage-width probe and guarded related-agent commands into `stage-controls.js`; actions keep re-resolving live targets when invoked.
-- [ ] 1.3 Move shared module-level constants and helpers into `view-shared.js` so the entrypoint and extracted modules share one definition and the same symbol identities.
-- [ ] 1.4 Run the row, stage, geometry, budget and context-menu tests unchanged; hand-linked test VMs load the new modules from source.
+- [x] 1.1 Move the pull-row, lower-line, task/check widget and label-pill builders into `pull-row-view.js` with explicit View input; keep native IDs, caches and the row-local fallback unchanged.
+- [x] 1.2 Move stage/verdict chips, the stage-width probe and guarded related-agent commands into `stage-controls.js`; actions keep re-resolving live targets when invoked.
+- [x] 1.3 Move shared module-level constants and helpers into `view-shared.js` so the entrypoint and extracted modules share one definition and the same symbol identities.
+- [x] 1.4 Run the row, stage, geometry, budget and context-menu tests unchanged; hand-linked test VMs load the new modules from source.
 
 ## 2. List, coordinator, panel chrome and disclosure in focused modules
 
