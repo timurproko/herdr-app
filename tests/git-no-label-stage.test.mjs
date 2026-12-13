@@ -34,8 +34,7 @@ for(const zoom of [1,1.3])for(const width of [280,390,480])for(const mode of ['o
   if(!pr.stage){
    assert.equal(words(row).some(word=>/^Build(?: \d+)?$|^Ready$|^Review$/.test(word)),false,'No invented round or stage text');
    for(const node of nodes(row))for(const attr of ['tooltip','accessibility_label'])assert.doesNotMatch(node.attrs?.[attr]?.[0]??'',/Open build agent|build agent unavailable|^Build(?: \d+)?$/,'No stale stage semantics');
-   assert.equal(Boolean(strip),Boolean(pr.labels.length),'Empty labels have no trailing group or placeholder');
-   if(strip){const box=geometry.get(strip);assert.ok(Math.abs(box.x+box.width-12*zoom-(block.x+block.width-13*zoom))<1e-6,'Ordinary-only pills keep the icon-axis edge');}
+   assert.equal(strip,undefined,'Unmanaged-only and empty labels have no trailing group or placeholder');
   } else {
    assert.equal(robot,undefined);assert.equal(stage.attrs.text_color[0],stageColor(t,pr.labels[0].color),'Missing/invalid managed colour retains the neutral fallback');
    const box=geometry.get(stage);assert.ok(Math.abs(box.x+box.width-(block.x+block.width-6.5*zoom))<1e-6,'Assigned stages retain their reduced gap');

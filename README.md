@@ -659,8 +659,7 @@ spacing. Managed stages use one tight plain-text chip on the bottom-right checks
 No PR row shows a fallback robot or reserves its title space, even with a live
 unlabelled agent. Git header Close, bulk disclosure and repository chevrons
 share one centre line, 20 logical pixels from the panel's
-inner right edge. Unmanaged-only label groups end on that same axis. Stage-bearing
-strips instead use half their previous row-edge gap: 6.5 logical pixels instead of
+inner right edge. Workflow stage strips use half their previous row-edge gap: 6.5 logical pixels instead of
 13, including the unchanged 1px row inset. Chip width is unchanged. This Git-row-only
 exception does not move header icons. One shared definition
 owns the 24px trailing slot, 8px slot-right inset and 4px adjacent-tool gap; the
@@ -673,13 +672,11 @@ The outer gutter is 8px at 100% and 10.4px at 130%; the shared icon-centre inset
 20px / 26px, without changing glyph sizes or existing hit targets. The state icon also stays fixed. The byline flows
 naturally from the left: **number · author · opened 4 hours ago**, with constant
 gaps and unused space at the end. The metadata line keeps **tasks · checks · review
-decision** naturally on the left, while assigned GitHub label pills form one
-right-aligned group in their existing order, with no dot before it. The trailing
-pill ends on the shared trailing icon-centre axis for unmanaged-only strips;
-a stage-bearing strip uses the reduced row-edge gap instead, independently of the
-title's full content width. Free space is between the left run and pills,
-so changing or missing task/check values never move that right edge. Without labels,
-there is no right-hand placeholder or reservation. Full task and time wording
+decision** naturally on the left, while the assigned delivery-workflow stage forms one
+right-aligned control, with no dot before it. That chip uses the reduced row-edge gap,
+independently of the title's full content width. Free space is between the left run
+and stage, so changing or missing task/check values never move its right edge.
+Without a managed workflow label, there is no right-hand placeholder or reservation. Full task and time wording
 stays visible while its whole line fits, including around 390px panel width. Only
 real overflow selects whole task fractions such as **2/2** or a compact time such
 as **27m ago**. If metadata still overflows, separate review-decision text yields
@@ -687,8 +684,8 @@ first, then the bounded label group clips; checks and compact task fractions sta
 complete, without overlap or lone ellipses. Byline overflow clips secondary author
 text only after compacting time. Checks always keep their complete natural icon/count
 width, including realistic three-digit totals. Lower-line tooltips appear only
-when they add information: a clipped author/label, compact task/time value or
-hidden review/label value exposes its full original. Fully visible lower-line
+when they add information: a clipped author or compact task/time value exposes its full original.
+Managed stages keep their existing tooltip-free policy, except rare long Build rounds. Fully visible lower-line
 text has no repeat-only tooltip; titles keep their existing full-title hover. Time may add its exact UTC timestamp,
 checks may name failing/pending jobs, the state icon explains an unstated state or
 conflict. Parent lines do not
@@ -696,23 +693,21 @@ repeat complete visible items. Missing facts are never invented and hover starts
 no reads. Tooltip policy reads the existing renderer's full/compact/clipped
 choices; it adds **no intrinsic probes, native elements, width cache or measurement
 scheduler**. Main's renderer, mounted reveal/caps, fades and geometry stay intact.
-Clipped/omitted label names are recovered by their group without individual pill
-measurement. See the main-relative mounted-row guards in [testing guidance](docs/TESTING.md).
+Unrelated GitHub label names never enter card tooltips or measurement probes.
+See the main-relative mounted-row guards in [testing guidance](docs/TESTING.md).
 Late facts may move left-run neighbors, but never the pill group's right anchor,
 three line positions, 74px block height or title boundaries. Native post-layout measurements of
 clipped invisible probes choose shortening; there is no guessed character budget,
 percentage allocation, render-time notification or extra visible line.
-Unmanaged labels keep their exact GitHub names (including emoji) in fully rounded 18px pills; managed labels use the single plain stage chip described below.
-Dark palettes use GitHub's 18% colour tint, lightness-adjusted coloured text and thin
-30% text-colour border rather than solid blocks. Light palettes use solid label
-colours with contrasting black/white text and GitHub's near-white border rule.
-Colours follow the live panel background (weighted RGB lightness below 0.5 is dark;
-otherwise light), including custom palettes, not the system appearance preference.
-The formula comes from [Primer's IssueLabelToken](https://github.com/primer/react/blob/2128032dca65a1bd565fe382c2e91c638c6473a4/packages/react/src/Token/IssueLabelToken.module.css).
-Multiple/long labels stay in a bounded single-height strip:
-pill text clips, and hovering a clipped pill/group or metadata exposes complete
-names when labels are clipped or omitted, without repeating fully visible labels. No labels means no placeholder, extra separator or horizontal
-reservation; label refreshes never add extra row lines or horizontal overflow. Metadata separators,
+PR cards show only the existing **Build / Review / Approved / Ready** workflow
+label control, including its documented aliases. All other GitHub labels, such as
+**dependencies**, **github_actions** and repository-specific labels, are hidden
+from ordinary, coordinator, pinned, held and motion-preview cards. Their raw names
+and colours remain in authoritative PR facts; no GitHub assignment or read changes.
+Mixed assignments retain the same winning stage, colour, caption and guarded action.
+Unmanaged-only assignments create no pill, tooltip, measurement text, placeholder,
+extra separator or horizontal reservation. Label refreshes never add extra row lines
+or horizontal overflow. Metadata separators,
 including the number/author dot, share a clearly visible muted 3px round shape,
 vertically centred beside text/icons with equal 6px spacing on both sides.
 Git follows the selected terminal's live shell-reported directory (including remote
@@ -901,7 +896,7 @@ A bounded, deterministic black/white contrast correction keeps enabled text at
 least 4.5:1 against the unchanged raised fill, including extreme colours. Missing
 or invalid colour on an assigned managed label uses neutral theme text with that same
 safeguard, never a per-stage colour table. Existing unavailable-target dimming is
-unchanged. Ordinary label pills and separate review-verdict colours are unchanged.
+unchanged. Separate review-verdict colours are unchanged; unrelated label pills are hidden.
 A recolour appears on the next successful eligible label-bearing PR refresh,
 without restart or release. Folded/final cached groups and cooldowns keep their
 existing eligibility; narrow check reads do not refresh labels and no new polling
@@ -911,7 +906,7 @@ menu, without a robot icon, hidden target or title reservation.
 
 Without an assigned managed stage label, a PR shows **no stage chip**, including
 Open/Draft plans with live ship/fix owners and repositories without the delivery
-workflow. Ordinary-only labels remain ordinary pills. Agent identity, rounds, CI
+workflow. Ordinary-only labels are hidden without an empty label slot. Agent identity, rounds, CI
 and review decisions never invent Build; a later eligible label-bearing refresh
 shows the real managed chip once GitHub assigns its label. Missing/invalid colour
 on a real managed label still shows that chip in neutral theme text. No linked PR
@@ -1327,7 +1322,7 @@ that does not yet overflow. Silent thumb/track movement alone cannot trigger it.
 complete linked inventory; scrolling starts no inventory reads. Each tab retains
 its revealed depth and scroll anchor for that coordinator home. Repeated text uses
 cached native widths rather than duplicate probes; coordinator rows draw at most
-three label pills, with every complete label name retained in tooltips. See
+one managed workflow stage, with no unrelated label pills or tooltip inventory. See
 [the native build measurements and budget](docs/GIT-RENDER-BUDGET.md).
 Names use the released width and truncate with a full-name tooltip only when they
 do not fit. Open and Closed totals remain in the panel's top tabs and still include

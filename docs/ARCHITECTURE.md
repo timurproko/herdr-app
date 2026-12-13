@@ -611,8 +611,9 @@ finite post-batch layout check fills underflow, not polling. Revealed depth and
 stable scroll identity are per home/tab/batch. Same-context insertions preserve
 surviving row anchors rather than resetting scroll; enrollment stays outside it. Distinct-string native
 probe widths use a bounded zoom/style-keyed cache; PR label presentation caches
-immutable facts, never native callback-bearing elements. Coordinator rows build
-at most three pills but retain all names in metadata/strip tooltips. See
+immutable facts, never native callback-bearing elements. Card label presentation
+contains only the existing winning managed stage; unrelated labels remain in raw
+PR facts but create no pills, measurement text or tooltip inventory. See
 [GIT-RENDER-BUDGET.md](GIT-RENDER-BUDGET.md) for measurements and native-check limits. The cross-tab repository inventory remains separate from this render
 projection so membership, enrollment and invalidation do not lose filter-hidden
 sections. Canonical disclosure, never a mounted header or selected-tab eligibility,
@@ -811,8 +812,8 @@ Stage boxes share one fixed native width from Build, Review, Approved and Build
 2–99 plus 6px side padding, at 18px height. `STAGE_TRAILING_PADDING` in Git's
 `main.js` derives half the old complete row-edge gap without changing shared
 `TRAILING`: at current values, 5.5px strip padding plus the unchanged 1px row inset
-is 6.5px instead of 13px. Unmanaged labels preceding a stage share that reduced
-strip; unmanaged-only strips keep their former icon-axis edge. Ordinary, pinned,
+is 6.5px instead of 13px. Only the managed stage enters the card strip;
+unmanaged-only assignments create no strip or reserved width. Ordinary, pinned,
 coordinator and ghost rows share this derivation; header/robot axes never move. One panel-level intrinsic probe is keyed
 by interface font/style and zoom; no displayed verdict, giant round or allocated
 container can enlarge the common width. Rare longer rounds measure the existing
