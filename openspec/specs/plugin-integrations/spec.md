@@ -288,7 +288,7 @@ Git SHALL share natural-width metadata across all row variants, without Owner ba
 - **AND** clipping stays within the fixed-height line with no overlap or lone ellipsis; full task progress, labels and review values remain available in tooltips
 
 ### Requirement: GitHub label presentation
-Unmanaged labels SHALL retain exact names/emoji and rounded 18px GitHub-colour pills: dark palettes use 18% tint, readable text and a 30% border; light palettes use solid fill and contrast text. Managed aliases SHALL use one bottom-right plain chip with assigned-colour-derived text, unchanged raised fill, 6px side padding and no emoji/outline or tooltip. The group SHALL remain ordered, bounded and right-aligned without extra row height.
+Git PR cards SHALL display only assigned managed delivery-workflow stage labels, collapsed into the existing single bottom-right chip. All other GitHub labels SHALL be absent from card content and tooltips, with no empty label reservation. Managed captions, aliases, precedence, assigned-colour text, raised fill, 6px side padding, availability and guarded actions SHALL remain unchanged. The strip SHALL stay bounded and right-aligned without extra row height.
 
 #### Scenario: Under review label
 - **WHEN** a PR has the label named `🤖 Under review` with GitHub colour `840479`
@@ -297,34 +297,37 @@ Unmanaged labels SHALL retain exact names/emoji and rounded 18px GitHub-colour p
 - **AND** its readable purple text derives from that assigned hex while the existing subtle raised fill and 6px side padding remain unchanged, rather than becoming an ordinary GitHub-colour pill
 
 #### Scenario: Several labels in a narrow panel
-- **WHEN** assigned labels do not all fit beside the preceding metadata
-- **THEN** they remain one right-aligned group in their existing relative order, except duplicate managed aliases collapse to one stage, within a bounded single-height strip rather than expanding the panel or row height
-- **AND** pill words remain whole while task compaction and secondary review-text reduction can make room; only remaining overflow clips the label group without overlap or a lone ellipsis
-- **AND** tooltips expose complete clipped or omitted unmanaged names without reintroducing managed-stage aliases, findings or agent-action tooltips
+- **WHEN** assigned labels include several managed aliases and unrelated labels beside the preceding metadata
+- **THEN** only the winning managed stage appears in the bounded single-height strip, with existing alias collapse and deterministic precedence
+- **AND** unrelated labels do not consume visible or measurement width, cause task compaction or enter clipping-summary tooltips
+- **AND** existing stage overflow and whole-task compaction rules remain unchanged without overlap or a lone ellipsis
 
 #### Scenario: Different hues and extreme colours on dark palettes
-- **WHEN** green, amber, purple, red, blue, near-black or near-white labels appear on a dark panel palette
-- **THEN** unmanaged pills use GitHub's perceived-lightness and HSL adjustment formula, an 18% original-colour background and a 30% adjusted-text-colour border
-- **AND** very dark labels acquire readable lighter text while already light labels are not unnecessarily lightened
-- **AND** managed stages derive their text from the same assigned hex with an enabled-text contrast safeguard, while retaining their unchanged raised fill and no outline
+- **WHEN** managed labels with green, amber, purple, red, blue, near-black or near-white colours appear on a dark panel palette
+- **THEN** managed stages derive their text from the assigned hex with the existing enabled-text contrast safeguard, while retaining unchanged raised fill and no outline
+- **AND** colours of unrelated labels neither create a pill nor affect stage colour selection
 
 #### Scenario: Light palette and palette changes
 - **WHEN** the effective panel palette is light or changes between light and dark
-- **THEN** unmanaged pills follow that palette without a restart, using solid original colours and GitHub's contrast-selected black/white foreground on light palettes
-- **AND** near-white light-mode pills receive GitHub's darkened translucent border so they remain distinguishable from their surroundings
-- **AND** managed-stage text remains readable against its existing raised chip fill without changing that fill
+- **THEN** managed-stage text remains readable against its existing raised chip fill without changing that fill
+- **AND** unrelated labels remain hidden without requiring a restart
 
 #### Scenario: Shared rendering and invalid colour
-- **WHEN** labels appear in ordinary or coordinator views, in either tab, or in pinned and motion-preview rows
-- **THEN** all use the same palette-dependent right-aligned presentation without changing left-run spacing or row geometry
-- **AND** an invalid or missing colour uses a neutral theme fallback rather than producing invalid colours or hiding its label
+- **WHEN** labels appear in ordinary or coordinator views, in either tab, or in pinned, held and motion-preview rows
+- **THEN** all use the same workflow-only presentation without changing left-run spacing or row geometry
+- **AND** an invalid or missing managed colour uses the existing neutral theme fallback rather than hiding its stage
 - **AND** native measurement probes and motion-preview controls remain noninteractive
 
 #### Scenario: Stable right content anchor
 - **WHEN** rows with different task progress, check widths, absent checks or absent tasks display assigned labels at the same panel width and zoom
-- **THEN** each label group's rightmost visible control ends at its established right content edge whether or not a title-line fallback robot is present
-- **AND** unmanaged pills retain their existing content edge and stages retain their existing reduced trailing gap, not the panel border
-- **AND** adding or removing the final label adds no separator and does not alter line geometry or row height
+- **THEN** the managed chip retains its established reduced trailing gap, not the panel border
+- **AND** adding or removing unrelated labels adds no separator, placeholder or width reservation and does not alter line geometry or row height
+- **AND** removing the final managed label removes the entire right-hand label reservation even if unrelated labels remain assigned
+
+#### Scenario: Dependency and repository-specific labels
+- **WHEN** a PR has only labels such as `dependencies`, `github_actions` or arbitrary repository-specific names
+- **THEN** its card shows none of those labels as pills, buttons, hover text, accessibility text or hidden measurement text
+- **AND** tasks, checks, separate review-decision content and ordinary PR actions remain unchanged
 
 ### Requirement: Labels share PR data refresh
 PR labels SHALL be obtained with existing PR reads rather than additional per-row requests. Mutable PR labels SHALL refresh with other row facts on panel opening, manual refresh, reconnect and relevant webhook invalidation, including pull_request labeled and unlabeled actions. Session-final rows SHALL reuse cached labels unless precise change evidence invalidates them. Stale replies SHALL NOT restore labels in another context, and unchanged PRs SHALL NOT acquire periodic label polling.
@@ -1040,7 +1043,7 @@ Coordinator Open and Closed SHALL reveal ten presentation items initially and ap
 - **THEN** native intrinsic widths are measured once per distinct zoom, style and string in a bounded cache, with at most one pending probe per snapshot
 - **AND** current available line width still selects semantic shortening without guessed character budgets
 - **AND** stale-context or prior-zoom callbacks cannot poison current measurements
-- **AND** each row builds at most three label pills while full assigned label names remain available in tooltips
+- **AND** each row builds at most one managed stage chip, while unrelated assigned labels create no pills, measurement text or tooltip inventory
 
 #### Scenario: Snapshot-safe row caching
 - **WHEN** unchanged PR facts are rendered again
@@ -1470,7 +1473,7 @@ Git SHALL derive Build, Review, Approved or Ready only from assigned managed lab
 - **WHEN** an ordinary or coordinator PR has a managed Build, Review, Approved or Ready label, with or without the managed robot prefix and with any letter case
 - **THEN** its single bottom-right plain chip shows canonical Build, Review, Approved or Ready, retaining the published current round for Build
 - **AND** Rework and Changes needed map to Build, and Under review maps to Review, including previous robot-prefixed names
-- **AND** unrelated labels remain unchanged and managed aliases collapse without duplicate stage pills or tooltips
+- **AND** unrelated labels remain unchanged in underlying PR facts but hidden on the card, and managed aliases collapse without duplicate stage pills or tooltips
 
 #### Scenario: Existing label reads and refresh
 - **WHEN** a list, targeted older-active or coordinator PR read returns label arrays or a connection, including null or empty labels
@@ -1488,7 +1491,7 @@ Git SHALL derive Build, Review, Approved or Ready only from assigned managed lab
 - **WHEN** a PR in any state has no assigned managed stage label, including null or empty labels, only ordinary labels or a repository without the delivery workflow
 - **THEN** no stage chip, stage tooltip, stage accessibility text, fallback robot or empty stage/robot slot is shown, even if a verified live ship/fix owner or current round exists
 - **AND** eligible Open/Draft rows retain guarded related-agent navigation through the existing PR menu, not an icon or hidden title-line target
-- **AND** the 74px row and metadata lines remain unchanged, ordinary-only label groups retain their shared trailing icon-axis edge, and label-free metadata reserves no right-hand placeholder
+- **AND** the 74px row and metadata lines remain unchanged, unrelated labels are hidden, and metadata reserves no right-hand label placeholder
 
 #### Scenario: Planning-only build owner
 - **WHEN** a live ship/fix task has only planned its linked PR, including an unapproved draft plan
@@ -1499,7 +1502,7 @@ Git SHALL derive Build, Review, Approved or Ready only from assigned managed lab
 - **WHEN** several managed aliases coexist or the selected stage has no live connected role target
 - **THEN** deterministic precedence Build before Review before Approved before Ready produces one bottom-right plain chip with no separate robot or top chip
 - **AND** within the winning role the current-name assignment wins over aliases, followed by normalized-name and exact-name ordering, so colour selection is independent of API order
-- **AND** stage remains in the bounded coordinator group even when unrelated labels precede it
+- **AND** stage remains in the bounded coordinator group even when unrelated labels precede it in underlying PR facts; unrelated labels are not rendered
 - **AND** unavailable Build, Review, Approved and Ready remain dim and inert without a tooltip or fallback PR action
 
 #### Scenario: Assigned Ready is not computed readiness
@@ -1511,7 +1514,7 @@ Git SHALL derive Build, Review, Approved or Ready only from assigned managed lab
 #### Scenario: Renamed managed label
 - **WHEN** a label is renamed to a documented current name or historical alias
 - **THEN** its managed role still matches case-insensitively and its current assigned colour is used
-- **AND** an arbitrary unrecognised rename remains an unmanaged label until the compatibility mapping is updated, without inference from source-repository ids, colour, substrings or CI
+- **AND** an arbitrary unrecognised rename remains an unmanaged label hidden from cards until the compatibility mapping is updated, without inference from source-repository ids, colour, substrings or CI
 
 #### Scenario: Missing or invalid managed label colour
 - **WHEN** an assigned managed stage label has a missing or invalid colour
@@ -1521,8 +1524,7 @@ Git SHALL derive Build, Review, Approved or Ready only from assigned managed lab
 #### Scenario: Cached and held rows lose a managed label
 - **WHEN** an authoritative eligible label-bearing read removes the final managed label from a cached, pinned, held or coordinator row
 - **THEN** the next row projection removes its stage chip without stale stage text, accessibility, tooltip, fallback robot or empty metadata reservation
-- **AND** unrelated labels, row height, source identity, guarded actions and existing refresh eligibility remain intact
-- **AND** motion previews use the same label-only projection and remain noninteractive
+- **AND** unrelated labels remain preserved in underlying facts and hidden from cards; row height, source identity, guarded actions and existing refresh eligibility remain intact
 
 ### Requirement: Role-aware stage navigation
 Build, Approved and Ready SHALL target ship or fix terminals by validated full crew.pr identity or matching repository/head branch. Review SHALL target only crew.kind=review terminals whose crew.pr matches the PR, never by branch. Live connected targets SHALL focus their existing machine-qualified terminal without opening GitHub. Separate review-verdict text SHALL use the same guarded build-owner action.
