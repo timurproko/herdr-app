@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {scrollModule,Background} from './support/git-scroll-modules.mjs';
+import {scrollModule,Background,gitViewSource} from './support/git-scroll-modules.mjs';
 import {kitModule,withKitUi} from './support/panel-kit.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -111,7 +111,7 @@ keyboardMenu.render(cx).attrs.on_key_down[0]({key:'enter'},cx);
 for (let i=0;i<8;i++) await Promise.resolve();
 assert.equal(browser.length,2);assert.equal(closed.at(-1),'menu-keyboard');
 row.attrs.on_click[0]();assert.equal(browser.length,3,'Ordinary left click still opens GitHub');
-const source=fs.readFileSync(new URL('../src/plugins/git/mod/main.js',import.meta.url),'utf8');
+const source=gitViewSource();
 for(const retired of ['git-header-context-menu','git-header-context-title','open-code','open-actions','git-repo-name','git-repo-slot'])assert.ok(!source.includes(retired),`${retired} is removed, not relocated`);
 assert.equal(browser.length,3);assert.equal(clipboard.length,1,'Removing repository shortcuts preserves individual PR actions');
 assert.equal(diagnosticReads,0,'Context menus never initialize repository read diagnostics');

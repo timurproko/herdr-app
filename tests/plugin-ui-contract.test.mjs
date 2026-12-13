@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {GIT_VIEW_FILES,gitViewSource} from './support/git-scroll-modules.mjs';
 const project = path.resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const read = rel => fs.readFileSync(path.join(project, rel), 'utf8');
 const plugins = fs.readdirSync(path.join(project, 'src/plugins'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
@@ -46,7 +47,8 @@ assert.deepEqual(sections.sort(), ['crew', 'git', 'trello'], 'Crew Projects, Git
 // 4. Plugin panels share the panel kit's parts instead of rebuilding them: header tools,
 // right-click menus, confirmations, status messages, tags and text dropdowns.
 for (const rel of ['src/plugins/files/mod/main.js', 'src/plugins/git/mod/main.js', 'src/plugins/usage/mod/main.js']) {
-  const text = code(read(rel));
+  // The Git View spans main.js and its extracted modules; check them together.
+  const text = code(rel === 'src/plugins/git/mod/main.js' ? gitViewSource() : read(rel));
   assert.match(text, /from\s+['"]\.\/panel-kit\.js['"]/, `${rel} uses the panel kit`);
   for (const [pattern, part] of [[/^\s*tool\(t,/m, 'a header tool'], [/menuSurface\(/, 'a menu or dropdown list'], [/dialogBody\(/, 'a confirmation'],
     [/\.text_size\(12\)\.text_color\(t\.dim\)\.child\(/, 'a status message'], [/rounded_full\(\)\.border_1\(\)/, 'a tag']])

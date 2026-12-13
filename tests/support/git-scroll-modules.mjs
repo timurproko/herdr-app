@@ -2,6 +2,24 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
+// Extracted Git View modules: view-first functions with no module state.
+export const GIT_VIEW_MODULES=[
+ 'view-shared.js',
+ 'pull-row-view.js',
+ 'stage-controls.js',
+ 'pull-selection.js',
+ 'ordinary-scroll.js',
+ 'ordinary-list-view.js',
+ 'repository-header-view.js',
+ 'coordinator-viewport.js',
+ 'coordinator-view.js',
+ 'panel-view.js',
+ 'disclosure-controller.js',
+ 'targeted-reads.js',
+ 'webhook-reads.js',
+ 'coordinator-sync.js',
+ 'panel-input.js',
+];
 const files={
  './notice-footer.js':'../../src/plugins/git/mod/notice-footer.js',
  './snapshot-values.js':'../../src/plugins/git/mod/snapshot-values.js',
@@ -20,22 +38,7 @@ const files={
  './sidebar-scroll.js':'../../src/ui/sidebar-scroll.js',
  './scroll-fade.js':'../../src/ui/scroll-fade.js',
  './loading-line.js':'../../src/ui/loading-line.js',
- // Extracted Git View modules (view-first functions; no module state).
- './view-shared.js':'../../src/plugins/git/mod/view-shared.js',
- './pull-row-view.js':'../../src/plugins/git/mod/pull-row-view.js',
- './stage-controls.js':'../../src/plugins/git/mod/stage-controls.js',
- './pull-selection.js':'../../src/plugins/git/mod/pull-selection.js',
- './ordinary-scroll.js':'../../src/plugins/git/mod/ordinary-scroll.js',
- './ordinary-list-view.js':'../../src/plugins/git/mod/ordinary-list-view.js',
- './repository-header-view.js':'../../src/plugins/git/mod/repository-header-view.js',
- './coordinator-viewport.js':'../../src/plugins/git/mod/coordinator-viewport.js',
- './coordinator-view.js':'../../src/plugins/git/mod/coordinator-view.js',
- './panel-view.js':'../../src/plugins/git/mod/panel-view.js',
- './disclosure-controller.js':'../../src/plugins/git/mod/disclosure-controller.js',
- './targeted-reads.js':'../../src/plugins/git/mod/targeted-reads.js',
- './webhook-reads.js':'../../src/plugins/git/mod/webhook-reads.js',
- './coordinator-sync.js':'../../src/plugins/git/mod/coordinator-sync.js',
- './panel-input.js':'../../src/plugins/git/mod/panel-input.js',
+ ...Object.fromEntries(GIT_VIEW_MODULES.map(name=>[`./${name}`,`../../src/plugins/git/mod/${name}`])),
 };
 const contexts=new WeakMap();
 export function scrollModule(context,name,{ordinaryOnly=false}={}) {
@@ -49,3 +52,7 @@ export function scrollModule(context,name,{ordinaryOnly=false}={}) {
  return cache.get(identifier);
 }
 export const Background={linear_gradient:()=>({color_space(){return this;}})};
+// The Git View is main.js plus its extracted view-first modules. Source-text
+// guards that used to read main.js alone read all of them together.
+export const GIT_VIEW_FILES=['main.js',...GIT_VIEW_MODULES];
+export const gitViewSource=()=>GIT_VIEW_FILES.map(name=>fs.readFileSync(new URL(`../../src/plugins/git/mod/${name}`,import.meta.url),'utf8')).join('\n');

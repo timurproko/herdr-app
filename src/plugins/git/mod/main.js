@@ -1,46 +1,24 @@
 // Custom: GitHub pull requests for the repository under the focused folder.
-import { View, div, svg, PathBuilder } from 'gpui-kit';
-import {syncMotionPreference,syncLoadingLine,loadingLine} from './loading-line.js';
-import { v_flex, h_flex } from 'gpui-base';
+import { View } from 'gpui-kit';
+import { syncMotionPreference, syncLoadingLine, loadingLine } from './loading-line.js';
 import * as base from 'gpui-base';
-import { TaskReveal } from './task-reveal.js';
 import { RepositoryDisclosure } from './repository-disclosure.js';
-import { RowPresentations } from './row-presentation.js';
-import { SidebarScrollState } from './sidebar-scroll.js';
-import { topFade, bottomFade } from './scroll-fade.js';
-import { U, TRAILING, menuFootprint, trailingInset, panelHeaderTools, PANEL_STRIP, panelStrip, panelOptionsSlot, reveal, subtleActionFill, refreshButton, refreshFeedbackActive, sidebarSectionHeader, sidebarNumericSlot, iconButton } from './ui.js';
-import { exec, theme, run, layout, openOverlay, closeOverlay, props, notify, nextCommand, window, settings } from './host.js';
+import { exec, layout, props, notify, window } from './host.js';
 import { location } from './location.js';
-import * as placeModel from './location.js';
 import { AgentLinks } from './agent-links.js';
-import * as agentModel from './agent-links.js';
-import { AggregatePulls } from './aggregate.js';
-import { CoordinatorPages } from './coordinator-pages.js';
 import { PullScope } from './pull-scope.js';
 import { RepositoryController } from './repository-controller.js';
-import { SelectionController, selectionKey as agentKey, selectionTarget as qualifySelection } from './selection-controller.js';
-import { PresentationMemory } from './presentations.js';
-import { EntryAdapter, entryIdentity } from './entry-adapter.js';
-import { projectRepositoryEntry } from './entry-projection.js';
-import { PaintedLayout, layoutKey } from './painted-layout.js';
+import { SelectionController, selectionTarget as qualifySelection } from './selection-controller.js';
+import { EntryAdapter } from './entry-adapter.js';
+import { PaintedLayout } from './painted-layout.js';
 import { framePart, recoverFrame } from './frame-recovery.js';
-import { GitWebhooks } from './webhooks.js';
 import { GitNotices } from './notices.js';
 import * as host from './host.js';
 import { EnrollmentPicker } from './enrollment-picker.js';
-import { noticeCard, noticeFooter, isRepositoryEmptyState } from './notice-footer.js';
-import { labelColors, stageColor } from './label-colors.js';
-import { PinSwap, PIN_SWAP_MS } from './pin-swap.js';
-import { panelPin } from './panel-pin.js';
-import { openSettings } from './settings-dialog.js';
-import { headerTool, contextMenu } from './panel-kit.js';
-import * as panelKit from './panel-kit.js';
-import { changePanel } from './panel-state.js';
+import { PinSwap } from './pin-swap.js';
 import { sidebarPanelEnabled } from './plugins.js';
-import * as pluginRuntime from './plugins.js';
-import { sidebarTitle } from './sidebar-title.js';
-import { repositoryLabel, MANAGED_STAGES, stageLabels, countArgs, parseCounts, pullError, pullFailure, PR_PAGE_SIZE, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readOutage, GITHUB_RETRYING, readPullPage, readTargetPulls, rememberPull, pullLabelSnapshot, projectPullLabels, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
-import { VIEWS, VIEW_KEY, LOCAL_CONTEXT_TTL, NOTICE_FOOTER_MAX, LIST_INSET, REPOSITORY_LINE_HEIGHT, STAGE_TRAILING_PADDING, TEXT_CACHE_LIMIT, STAGE_CONTROL_OFFSET, find, machinesOf, settingsOf, folderKey, key, ROOT_INTERRUPTED, CONTROLLER_CONTEXT, BASE_CONTEXT } from './view-shared.js';
+import { pullError, gitReads } from './pulls.js';
+import { VIEWS, VIEW_KEY, LOCAL_CONTEXT_TTL, find, settingsOf, key, ROOT_INTERRUPTED, CONTROLLER_CONTEXT, BASE_CONTEXT } from './view-shared.js';
 import * as PullRow from './pull-row-view.js';
 import * as StageControls from './stage-controls.js';
 import * as PullSelection from './pull-selection.js';
@@ -51,6 +29,10 @@ import * as CoordinatorViewport from './coordinator-viewport.js';
 import * as CoordinatorView from './coordinator-view.js';
 import * as PanelView from './panel-view.js';
 import * as Disclosure from './disclosure-controller.js';
+import * as TargetedReads from './targeted-reads.js';
+import * as WebhookReads from './webhook-reads.js';
+import * as CoordinatorSync from './coordinator-sync.js';
+import * as PanelInput from './panel-input.js';
 
 export default class Changes extends View {
   constructor(...args){super(...args);this.entryAdapter=new EntryAdapter(cx=>this.controllerTurn(cx));this.repositoryOwner();this.selectionOwner();this.paintedLayout=new PaintedLayout();}
@@ -87,13 +69,7 @@ export default class Changes extends View {
     });
   }
   selectedTarget(frame) {return qualifySelection(location(frame),frame?.list??host.terminals());}
-  selectionInput(frame,hints=true) {
-    const owner=this.repositoryOwner(),target=this.selectedTarget(frame),repository=owner.repo?.name;
-    return {target,context:owner.context,repository,generation:this.readEpoch(false),epoch:this.readEpoch(),root:owner.root,
-      loading:owner.loading,error:owner.error,rootPending:owner.rootPending(),branch:owner.branch,
-      labelled:hints&&repository?this.agentLinks?.pullNumber?.(target.terminal,repository,frame):null,
-      cached:hints&&repository?this.agentLinks?.cachedAssociation?.(target,repository,frame):null};
-  }
+  selectionInput(...a){return PanelInput.selectionInput(this,...a);}
   get pullPresentation(){return this.paintedLayout?.value??null;}
   set pullPresentation(value){(this.paintedLayout??=new PaintedLayout()).accept(value);}
   get agentPull(){return this.selectionOwner().number;} set agentPull(value){this.selectionOwner().number=value;}
@@ -195,99 +171,11 @@ export default class Changes extends View {
     return this.rootRequest?.task;
   }
 
-  prepareOrdinary(cx,frame) {
-    this.enrollmentPicker?.stop();
-    const mappedRepository=this.agentLinks?.cachedRepository?.(location(frame),frame);
-    if(this.repositoryGeneration!==undefined&&this.repositoryGeneration!==this.aggregate?.presentationGeneration
-      ||(this.entrySeed||Object.values(this.seedTabs??{}).some(Boolean))&&!this.sourceCurrent(this.entrySource)
-      ||key(frame)===this.context&&this.repo&&mappedRepository&&this.repo.name.toLowerCase()!==mappedRepository.toLowerCase()) {
-      this.resetRepository();this.rootRequest=null;this.loading=false;this.context=null;
-    }
-    if(key(frame)!==this.context||this.entryRefreshing&&!this.entryAttempted&&!this.entryRootReady&&!this.error&&!this.loading&&this.shown())this.refresh(cx,false,frame);
-    this.repositoryOwner().retime();
-    this.syncAgent(cx,false,frame);this.resumeDisclosure(cx);
-    if(this.shown()&&this.pullsDue(this.view))this.loadPulls(this.view,cx,false,false,false,frame);
-    this.loadRelatedPull(cx,false,frame);this.settleManualRefresh();this.syncWebhooks(cx);this.scheduleDiscovery(cx);
-    if(!this.shown())this.pinMotion?.cancel();
-    this.notices??=new GitNotices();this.panelNotice=this.notices.sync(cx,{enabled:this.shown(),repository:this.repo?.name,pending:Boolean(this.loading||(this.root&&!this.repo&&!this.pullError))});
-    this.syncChecksFallback(cx,frame);
-  }
+  prepareOrdinary(...a){return PanelInput.prepareOrdinary(this,...a);}
 
-  captureInput({live=false}={}) {
-    const frame={...(this.agentLinks?.presentationSnapshot?.()??{})};
-    frame.settings=settings();frame.epoch=this.readEpoch();frame.providerEpoch=this.readEpoch(false);frame.noticeScope=this.notices?.configuration?.().scope;
-    frame.providerRevisions=pluginRuntime.pluginPullRevisions?.()??null;
-    frame.labelFacts=pullLabelSnapshot(exec,frame.providerEpoch);
-    const hint=placeModel.entryLocation?.(frame)??location(frame);
-    const parents=new Set([hint.space,this.repositoryOwner().published?.source?.parent,this.aggregate?.context?.parent]);
-    for(const saved of this.aggregate?.presentations?.values?.()??[]){parents.add(saved.parent);parents.add(saved.snapshot?.source?.parent);}
-    frame.pullPresentations=pluginRuntime.pluginPullPresentations?.([...parents].filter(parent=>typeof parent==='string'),{snapshot:frame});
-    const context=frame.pullPresentations?.[hint.space]??this.aggregate?.context;
-    const coordinator=frame.pullPresentations?frame.pullPresentations[hint.space]?.kind==='tasks':this.context?.startsWith('tasks:')&&(context?.parent??null)===(hint.space??null);
-    const target=live||!coordinator?location(frame):hint;frame.place=target;
-    if(frame.all&&frame.list&&frame.groups) {
-      const members=coordinator?new Set((context?.tasks??context?.links??[]).filter(task=>!task.historical).map(task=>task.terminal)):null;
-      frame.targets??=agentModel.agentTargets?.(frame,members?address=>members.has(address):undefined);
-      if(frame.targets)frame.targetMap??=new Map(frame.targets.map(target=>[target.address,target]));
-    }
-    // Native Task completion can skip JS finally. Observe only its terminal
-    // lease state here; the coalesced post-yield turn performs bounded recovery.
-    const endedReads=[Boolean(this.loading&&this.rootRequest?.task?.is_done?.()),Boolean(this.pullLoading&&this.pullRequest?.task?.is_done?.())];
-    frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([this.shown(),sidebarPanelEnabled('changes'),frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,this.selectedTarget(frame).incarnation,
-      frame.hosts?.map(m=>[m.name,m.layout]),frame.targets?.map(t=>t.key),frame.groups?.map(s=>[s.id,s.machine,s.tabs?.map(t=>[t.id,t.active,t.name])]),
-      frame.list?.map(t=>[t.address,t.state,t.labels?.['crew.kind'],t.labels?.['crew.pr'],t.labels?.['crew.round'],t.labels?.['crew.finding'],t.labels?.['crew.approved']])])});
-    return frame;
-  }
+  captureInput(...a){return PanelInput.captureInput(this,...a);}
 
-  entryPresentation(frame=this.captureInput(),catchingUp=true) {
-    if(frame.entryProjection?.catchingUp===catchingUp)return frame.entryProjection;
-    const owner=this.repositoryOwner(),aggregate=this.aggregate,target=location(frame),scope=folderKey(target);
-    const memory=new PresentationMemory();
-    for(const [id,saved]of aggregate?.presentations??[])memory.set(id,saved);
-    if(aggregate?.context&&aggregate.published)memory.set(aggregate.context.scope,{scope:aggregate.context.scope,parent:aggregate.context.parent,machine:aggregate.context.machine,
-      providerGeneration:aggregate.context.presentationGeneration??0,entries:[...aggregate.entries],published:[...aggregate.published],
-      ...(aggregate.mode==='all'?{allScope:true,totals:[...aggregate.pages].map(([repo,p])=>[repo,{open:p.open.count,closed:p.closed.count}])}:{})});
-    const validGeneration=aggregate?.presentationGeneration===undefined||aggregate.presentationGeneration===JSON.stringify([aggregate?.mode==='all'?`${frame.providerEpoch}:all`:frame.providerEpoch,aggregate.providerGeneration??0]);
-    const validSource=source=>{
-      const context=frame.pullPresentations?.[source?.parent];
-      return Boolean(context?.kind==='tasks'&&context.scope===source?.scope&&(context.machine??null)===(source.machine??null)&&(context.presentationGeneration??0)===(source.providerGeneration??0));
-    };
-    const state=owner.published,sourceValid=validSource(state?.source);
-    const seeded=tab=>state?.seedTabs?.[tab]??state?.seed;
-    // A fresh page does not depend on an unselected tab's old task seed.
-    // Incompatible seed rows must still be excluded from branch/pin fallback.
-    const current=validGeneration&&(!seeded(this.view)||sourceValid)?{...state,
-      pulls:Object.fromEntries(VIEWS.map(tab=>[tab,!seeded(tab)||sourceValid?state.pulls[tab]:null])),
-      committed:Boolean(owner.repositoryPublication.value)}:null;
-    // Project the same remember-before-restore order without touching the
-    // bounded controller cache. The real turn performs the actual transfer.
-    const published=owner.repositoryPublication.value;
-    if(validGeneration&&published?.root&&published.repo?.name&&!published.context?.startsWith('tasks:')&&published.generation===aggregate?.presentationGeneration)
-      memory.set(JSON.stringify(['repository',published.on??null,published.repo.name.toLowerCase()]),published);
-    const name=this.agentLinks?.cachedRepository?.(target,frame)??aggregate?.presentations?.name?.(target.cwd,target.on);
-    const saved=validGeneration?memory.repository(target.on,name,validSource):null;
-    const swap=this.pinMotion?.current;
-    const carry=Boolean(validGeneration&&current&&swap&&swap.folder===scope&&swap.target===target.terminal&&swap.repo===current.repo?.name);
-    const motion=carry&&(swap.snapshot.arrival||current.pulls?.[this.view]===null||current.pulls?.[this.view]?.some(pr=>pr.number===swap.number));
-    const handoff=carry?{motion,rows:swap.snapshot.rows,pinned:swap.snapshot.pinned}:null;
-    const repo=(current?.context===scope||carry?current:saved)?.repo?.name;
-    const labelled=repo?this.agentLinks?.pullNumber?.(target.terminal,repo,frame):null;
-    const cached=repo?this.agentLinks?.cachedAssociation?.(target,repo,frame):null;
-    const selected=this.selectedTarget(frame),footer=this.agentAssociations?.get(JSON.stringify([agentKey(selected),repo?.toLowerCase()]));
-    const footerFresh=footer&&Date.now()-footer.at<LOCAL_CONTEXT_TTL;
-    const selection=this.selectionOwner().published;
-    const resolved=selection?.key===agentKey(selected)&&selection.resolved===selection.key&&selection.context===scope
-      &&(selection.repository??null)===(repo??null)&&selection.generation===frame.providerEpoch;
-    const known=labelled!=null||Boolean(cached)||Boolean(footerFresh)||resolved||!['a1','claude-code'].includes(target.app)&&current?.context===scope&&Boolean(current.root)&&!current.work?.root&&(!current.entryVerify||current.entryRootReady);
-    // The qualified owner has already reconciled live evidence. Its accepted
-    // null/branch decision is authoritative too; discovery/history are hints
-    // only until that selection has a resolved publication.
-    const association=resolved?{known:true,number:selection.number,branch:selection.branch,error:this.associationError(frame)}
-      :{known,number:labelled??cached?.number??(footerFresh?footer.number:null),branch:cached?.branch??(current?.context===scope?current.branch:null),
-        error:this.associationError(frame)};
-    return frame.entryProjection=projectRepositoryEntry({target,view:this.view,current,context:validGeneration&&current?current.context:null,saved,association,previous:this.pullPresentation,related:current?.target?.pull,handoff,absentScope:current?.target?.absent,catchingUp,online:!target.on||Boolean(frame.hosts?.some(machine=>machine.name===target.on&&machine.layout==='ready')),
-      folded:Boolean(repo&&this.foldedRepositories?.has(repo))});
-  }
+  entryPresentation(...a){return PanelInput.entryPresentation(this,...a);}
   get presentation(){return this.entryPresentation();}
 
   init(_props, cx) {
@@ -424,34 +312,7 @@ export default class Changes extends View {
 
   scopeChoice() {this.pullScope??=new PullScope();this.pullScope.sync();return this.pullScope.value;}
 
-  syncAggregate(cx,snapshot) {
-    const mode=this.scopeChoice();let seed;
-    if(this.aggregate && (this.aggregate.mode??'tasks')!==mode) {
-      const previous=this.aggregate;
-      // Repository-wide totals outlive a round trip through task scope, so a
-      // folded repository keeps its header without being bootstrapped again.
-      if(previous.mode==='all'&&previous.context)this.allTotals={context:previous.context,totals:[...previous.pages].map(([repo,p])=>[repo,{open:p.open.count,closed:p.closed.count}])};
-      const totals=this.allTotals?.context.scope===previous.context?.scope&&(this.allTotals.context.machine??null)===(previous.context?.machine??null)
-        &&(this.allTotals.context.presentationGeneration??0)===(previous.context?.presentationGeneration??0)?this.allTotals.totals:[];
-      if(mode==='all' && previous.context && !previous.context.stale && previous.hasPresentation)seed={context:previous.context,totals,
-        initialized:[...new Set([...previous.entries.values()].filter(entry=>entry.pr||entry.missing).map(entry=>entry.link.repo))],
-        entries:[...(previous.presentationEntries?.()??[])].filter(([,entry])=>entry.pr&&previous.eligible(entry))};
-      previous.stop();this.aggregate=null;this.gitOptions=null;
-    }
-    const Controller=mode==='all'?CoordinatorPages:AggregatePulls;
-    this.aggregate ??= new Controller({shown:()=>this.shown(),view:()=>this.view,seed,labelEpoch:()=>this.readEpoch(false),readToken:(repo,sync)=>this.groupReadToken(repo,sync),presentationEpoch:()=>mode==='all'?`${host.shared('custom.git.presentation-generation')??0}:all`:host.shared('custom.git.presentation-generation')??0,
-      presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
-        || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
-    if(!this.aggregate.sync(cx,snapshot)) return false;
-    this.aggregate.syncLoading?.(cx);
-    const scope=`tasks:${this.aggregate.context.scope}`;
-    if(this.context!==scope || this.aggregateGeneration!==this.aggregate.presentationGeneration) {
-      this.rememberRepository();
-      this.resetRepository();this.rootRequest=null;this.loading=false;this.context=scope;this.aggregateGeneration=this.aggregate.presentationGeneration;this.commitRepository();
-    }
-    this.syncTaskWebhooks(cx,snapshot);
-    return true;
-  }
+  syncAggregate(...a){return CoordinatorSync.syncAggregate(this,...a);}
 
   // Only the session PR is agent-specific. Never discard repository rows,
   // pagination or in-flight GitHub requests just because focus moved.
@@ -493,359 +354,29 @@ export default class Changes extends View {
 
   pinNumber(...a){return PullSelection.pinNumber(this,...a);}
 
-  loadRelatedPull(cx, force=false, f) {
-    if(this.refreshDemand)return;
-    cx=this.controllerContext(cx,true);this.syncDisclosure();
-    const selected=agentKey(this.selectedTarget(f));
-    if(this.agentResolved!==selected&&(this.agentPending===selected||this.agentFailure?.selection===selected))return;
-    const number = this.pinNumber(f);
-    // Related reads use the same lease as list, event and fallback snapshots.
-    // Do not cache a selection that has not actually acquired the queue.
-    if (!this.repo || !number || !this.shown() || this.entryRootPending() || this.pullLoading) return;
-    const scope = JSON.stringify([this.context,this.repo.name,number]);
-    if (!force && (this.relatedKey === scope || (this.relatedRetry?.scope===scope && this.relatedRetry.until>Date.now()))) return;
-    this.relatedKey = scope; this.relatedRequest = null;
-    // Manual page-one refresh may need to re-read the older active PR. Keep its
-    // pin mounted while that same-number replacement is pending or fails.
-    if (this.relatedPull?.number !== number) this.relatedPull = null;
-    const known = [...(this.pulls.open ?? []), ...(this.pulls.closed ?? [])].find(pr => pr.number === number);
-    if (known && !force) {this.relatedPull=known;this.relatedFailure=null;this.relatedDeferred=null;return;}
-    const context = this.context, repo = this.repo, root = this.root, on = this.on;
-    const request = this.pullRequest = this.relatedRequest = {scope,selection:selected},read=this.factOrder.begin(),epoch=this.readEpoch(),manual=this.manualRead;
-    this.pullLoading=true;
-    const current = () => this.readEpoch()===epoch && this.repositoryOnline() && sidebarPanelEnabled('changes') && this.pullRequest===request && this.relatedRequest === request && this.relatedKey === scope && this.context === context
-      && key() === context && agentKey(this.selectedTarget())===request.selection && this.shown() && this.pinNumber() === number;
-    request.task=cx.spawn(async cx => {
-      let accepted=false;
-      try {
-        await Promise.resolve();if(!current())return;
-        cx.notify();
-        const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,skipList:this.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh)})).get(number);
-        if (!current())return;
-        if(result.error)throw Object.assign(new Error(result.error.stderr??result.error.message),result.error);
-        this.relatedAbsent=null;this.relatedFailure=null;this.relatedDeferred=null;this.relatedReadDeferral=null;
-        const pr = result.row;
-        if (pr.number === number) {
-          const published=this.publishPull(pr,read,repo.name);accepted=published.accepted;
-          if(published.value) {
-            const previous=this.relatedPull;
-            this.relatedPull=published.value;
-            if(this.groupReadToken(repo.name)!==null) {
-              const moved=this.reconcilePulls([published.value],[previous]);
-              if(moved || (previous && ['open','draft'].includes(previous.state)!==['open','draft'].includes(published.value.state)))this.webhookDirty=true;
-            }
-          }
-          if(accepted)this.ciRevision=(this.ciRevision??0)+1;
-        }
-      } catch(error) {
-        gitReads(exec).finishManual(manual,false);
-        if(!current())return;
-        if(quietRead(error)) {this.relatedReadDeferral={scope,error};this.relatedDeferred=scope;this.relatedRetry={scope,until:error.retryAt};retryRead(this,cx,error,view=>{if(this.shown()&&this.readEpoch()===epoch&&this.context===context)this.loadRelatedPull(view);});}
-        else {
-          this.relatedDeferred=null;this.relatedReadDeferral=null;
-          const failure=pullFailure(error),text=String(error.stderr??error.message??'');
-          const exactResource404=/\bHTTP 404\b/i.test(text)&&[...text.matchAll(/https:\/\/api\.github\.com\/repos\/([\w.-]+\/[\w.-]+)\/pulls\/([1-9]\d*)\/?(?=[?#\s)]|$)/gi)]
-            .some(match=>match[1].toLowerCase()===repo.name.toLowerCase()&&Number(match[2])===number);
-          const absent=failure.kind==='notfound'&&(new RegExp(`Could not resolve to a PullRequest with the number of ${number}\\b`,'i').test(text)||exactResource404);
-          if(absent){this.relatedAbsent=scope;this.relatedFailure=null;this.relatedRetry={scope,until:Date.now()+300000};}
-          else {
-            const failure=await repositoryFailure(exec,error,repo.name,{cwd:root,on,current});
-            const message=failure.kind==='notfound'&&!/could not resolve to a Repository/i.test(text)?'Could not read linked pull request; refresh to retry':failure.message;
-            if(current())this.relatedFailure=message?{scope,message:/retry/i.test(message)?message:`${message}; refresh to retry`}:null;
-          }
-        }
-      } finally {
-        if(this.relatedRequest===request) {
-          this.relatedRequest=null;
-          if(!accepted && this.relatedKey===scope) {
-            this.relatedKey=null;
-            // A released cache key permits retry, not a render-driven hot loop.
-            const retry=this.relatedRetry?.scope===scope && this.relatedRetry.until>Date.now() ? this.relatedRetry : (this.relatedRetry={scope,until:Date.now()+LOCAL_CONTEXT_TTL});
-            cx.timer?.after(Math.max(LOCAL_CONTEXT_TTL,retry.until-Date.now()),view=>{
-              if(this.relatedRetry!==retry)return;
-              this.relatedRetry=null;if(this.shown())view.notify();
-            });
-          }
-        }
-        if(this.pullRequest===request)this.pullLoading=false;
-        await Promise.resolve();this.flushWebhook(cx);this.resumeRefresh(cx);cx.notify();
-      }
-    });
-  }
+  loadRelatedPull(...a){return TargetedReads.loadRelatedPull(this,...a);}
 
-  aggregateCold() {
-    const aggregate=this.aggregate;
-    const warm=aggregate.hasPresentation??[...(aggregate.entries?.values()??[])].some(e=>e.pr);
-    return !aggregate.loadingNotice && !warm && Boolean(aggregate.context.stale || aggregate.waiting);
-  }
+  aggregateCold(...a){return CoordinatorSync.aggregateCold(this,...a);}
 
-  repositorySections(snapshot) {
-    const aggregate=this.aggregate,groups=new Map(aggregate.repositories(snapshot).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,this.view),more:Boolean(aggregate.pageTail?.(repo,this.view)),foldedOnly:Boolean(aggregate.foldedHeader?.(repo,this.view))}]));
-    for(const row of (aggregate.presentationRows?.(this.view)??aggregate.rows(this.view)))groups.get(row.repo)?.rows.push(row);
-    return [...groups.values()].filter(section=>section.rows.length || section.error || section.foldedOnly);
-  }
+  repositorySections(...a){return CoordinatorSync.repositorySections(this,...a);}
 
-  fallbackSnapshot(snapshot) {
-    const aggregate=this.aggregate,task=this.context?.startsWith('tasks:');
-    const on=task?aggregate?.context?.machine:this.on;
-    let online=!on;
-    if(on)try {online=machinesOf(snapshot).some(m=>m.name===on && m.layout==='ready');}catch {}
-    const enabled=this.shown() && online && (task
-      ? !aggregate?.context?.stale && aggregate?.frameContext(snapshot)?.scope===aggregate?.context?.scope
-      : key(snapshot)===this.context && !this.entryVerify && !this.loading && Boolean(this.root && this.repo));
-    const uncovered=name=>Boolean(this.notices?.active && this.notices.members?.get(name.toLowerCase())!==true);
-    if(task) {
-      const repositories=aggregate?.repositories(snapshot)??[];
-      const sections=this.repositorySections(snapshot);
-      const paging=this.taskSections(sections,aggregate.context.scope);
-      // The native host cannot reliably notify viewport motion. Safety covers
-      // the entire revealed unfolded batch, never guessed pixel intersections.
-      const shownRows=paging.revealedRows;
-      return {enabled,scope:JSON.stringify([this.context,on,this.view,aggregate.presentationGeneration,this.taskSelectionEpoch,paging.window.selectionGeneration]),repositories:repositories.map(name=>({name,uncovered:uncovered(name),rows:shownRows.filter(pr=>pr.repo===name)}))};
-    }
-    const selection=this.pullSelection(snapshot);
-    const admission=this.repo?this.groupReadToken(this.repo.name):null;
-    return {enabled,scope:JSON.stringify([this.context,on,this.view,this.repo?.name,admission,this.disclosureReads?.get(this.repo?.name?.toLowerCase())?.epoch]),repositories:this.repo?[{name:this.repo.name,uncovered:uncovered(this.repo.name),rows:admission===null?(selection.active?[selection.active]:[]):[...(this.pulls[this.view]??[]),...(selection.active?[selection.active]:[])]}]:[]};
-  }
+  fallbackSnapshot(...a){return TargetedReads.fallbackSnapshot(this,...a);}
 
-  syncChecksFallback(cx,snapshot) {
-    cx=this.controllerContext(cx,true);
-    this.checksFallback ??= new ChecksFallback({snapshot:()=>this.fallbackSnapshot(),read:(repo,view,current,retire)=>this.readPendingChecks(repo,view,current,retire)});
-    // Only synchronous scheduling uses frame facts. The timer/read callbacks
-    // retain their original fresh snapshot function, never this frame object.
-    this.checksFallback.sync(cx,snapshot?this.checksFallback.eligible(this.fallbackSnapshot(snapshot)):undefined);
-  }
+  syncChecksFallback(...a){return TargetedReads.syncChecksFallback(this,...a);}
 
-  async readPendingChecks(repo,cx,current,retire) {
-    const aggregate=this.context?.startsWith('tasks:')?this.aggregate:null;
-    const token=this.groupReadToken(repo.name),pin=!aggregate && token===null?this.pinNumber():null;
-    let request;
-    const admitted=current,epoch=this.readEpoch(),revision=aggregate?.readRevision;current=()=>!request?.retired && this.readEpoch()===epoch && aggregate?.readRevision===revision && admitted()
-      && (pin!=null?this.pinNumber()===pin:token!==null && this.groupReadToken(repo.name,true)===token);
-    if(!current())return;
-    if(this.refreshDemand || this.pullLoading || this.relatedRequest || aggregate?.busy)return {busy:true};
-    const root=this.root,on=aggregate?aggregate.context.machine:this.on;
-    request=this.fallbackRequest={startedAt:Date.now()};const order=aggregate?aggregate.factOrder:this.factOrder,read=order.begin();
-    if(aggregate) {
-      aggregate.rememberCounts();request.repository=repo.name;
-      request.retire=(view,failed)=>{
-        if(this.fallbackRequest===request)this.fallbackRequest=null;
-        if(failed)for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name)entry.checksFailure={kind:'read',message:'Pull request read interrupted; refresh to retry'};
-        retire?.(view);
-      };
-      aggregate.fallbackBusy=request;aggregate.syncLoading?.(cx);
-    }
-    else {this.pullLoading=true;this.pullRequest=request;}
-    cx.notify();
-    let retryAfter=0,rateLimited=false;
-    try {
-      if(!current())return;
-      if(pin!=null) {
-        const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,skipList:true,fresh:repo.fresh})).get(pin);
-        if(!current())return;
-        if(value.error)throw Object.assign(new Error(),value.error);
-        this.relatedPull=this.publishPull(value.row,read,repo.name).value;
-        this.ciRevision=(this.ciRevision??0)+1;this.checksReadDeferral=null;
-        return {failed:false};
-      }
-      const updates=new Map(),previous=new Map(repo.rows.map(pr=>[pr.number,pr]));let counts=null;
-      const gh=async args=>{
-        if(!current())throw Error('Obsolete safety read');
-        const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh,onProgress:()=>{if(current())aggregate?.readProgress?.(request,cx);}});
-        if(!current())throw Error('Obsolete safety read');
-        retryAfter=Math.max(retryAfter,pullRetryAfter(result));
-        if(result.code!==0 || result.timed_out || result.timedOut || result.signal) {
-          throw Object.assign(new Error(),await repositoryFailure(exec,result,repo.name,{...(root?{cwd:root}:{}),on}));
-        }
-        return pullPayload(result.stdout);
-      };
-      let first=true;
-      for(const rows of stateBatches([...previous.values()])) {
-        if(!current())return;
-        const batch=rows.map(pr=>pr.number),detailed=rows.filter(needsChecks).map(pr=>pr.number);
-        const stdout=await gh(pullStateArgs(batch,repo.name,!aggregate && first,detailed));
-        for(const [number,value] of parsePullStates(stdout,batch,detailed))updates.set(number,value);
-        if(!aggregate && first) {
-          counts=parseCounts(stdout);
-          if(!Number.isInteger(counts?.open) || !Number.isInteger(counts?.closed))throw Error('Incomplete pull request counts');
-        }
-        first=false;
-      }
-      const changed=[];
-      for(const [number,value]of updates) {
-        const old=order.published.get(`${repo.name.toLowerCase()}#${number}`)?.value??previous.get(number);
-        if(Object.hasOwn(value,'checks'))continue; // Pending counts arrived in the state batch.
-        value.checks=value.checkSummary==null?null:old?.checks??null;
-        if(value.checkSummary!=null && (old?.checksKnown!==true || (old?.headRefOid??null)!==(value.headRefOid??null) || (old?.checkSummary??old?.checks?.state??null)!==value.checkSummary))changed.push(number);
-      }
-      for(let at=0;at<changed.length;at+=CHECKS_BATCH_SIZE) {
-        if(!current())return;
-        const batch=changed.slice(at,at+CHECKS_BATCH_SIZE),details=parsePendingChecks(await gh(pendingChecksArgs(batch,repo.name)),batch);
-        for(const [number,value]of details) {
-          const probe=updates.get(number);
-          if((probe.headRefOid??null)!==(value.headRefOid??null) || probe.state!==value.state || probe.isDraft!==value.isDraft)throw Error('Pull request changed during safety read');
-          probe.checks=value.checks;probe.checksReadAt=value.checksReadAt;
-        }
-      }
-      if(!current())return;
-      // Commit only a complete selection. Failed chunks retain every old row.
-      let accepted=true;
-      const update=pr=>{
-        if(!updates.has(pr?.number))return pr;
-        const published=order.publish(read,`${repo.name.toLowerCase()}#${pr.number}`,previous=>refreshPullFacts(previous??pr,updates.get(pr.number)));
-        accepted=accepted && published.accepted;
-        if(published.accepted)rememberPull(exec,repo.name,published.value,{on,labelEpoch:this.readEpoch(false)});
-        return published.value??pr;
-      };
-      if(aggregate) {
-        for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name && entry.pr) {
-          entry.pr=update(entry.pr);
-          const at=Date.parse(entry.pr.mergedAt??entry.pr.closedAt??'');
-          entry.completedAt=at<=Date.now()?at:NaN;
-        }
-      } else {
-        const refreshed=[...new Map([...VIEWS.flatMap(state=>this.pulls[state]??[]),...(this.relatedPull?[this.relatedPull]:[])].map(pr=>[pr.number,pr])).values()].map(update);
-        this.reconcilePulls(refreshed);
-        if(accepted)this.counts=counts;
-      }
-      this.ciRevision=(this.ciRevision??0)+1;
-      if(aggregate)for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name){entry.checksDeferred=null;entry.checksFailure=null;}
-      if(this.checksReadDeferral?.repository===repo.name)this.checksReadDeferral=null;
-      return {failed:false};
-    } catch(error) {
-      if(current()&&quietRead(error)) {
-        if(aggregate){for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name)entry.checksDeferred=error;}
-        else this.checksReadDeferral={repository:repo.name,pin,error};
-      }
-      return {failed:true,rateLimited:rateLimited || error.kind==='rate',retryAt:error.retryAt,retryAfter:Math.max(retryAfter,(error.retryAt??0)-Date.now())};
-    } finally {
-      if(this.fallbackRequest===request)this.fallbackRequest=null;
-      if(aggregate) {if(aggregate.fallbackBusy===request)aggregate.fallbackBusy=false;aggregate.pump(cx);cx.notify();}
-      else if(this.pullRequest===request) {this.pullLoading=false;this.commitRepository();this.flushWebhook(cx);this.resumeRefresh(cx);cx.notify();}
-    }
-  }
+  readPendingChecks(...a){return TargetedReads.readPendingChecks(this,...a);}
 
-  syncTaskWebhooks(cx,snapshot) {
-    this.webhooks ??= new GitWebhooks();
-    const aggregate=this.aggregate,scope=aggregate.context.scope;
-    const repositories=aggregate.repositories(snapshot).slice().sort();
-    this.webhooks.sync(cx,{enabled:this.shown() && !aggregate.context.stale && repositories.length>0,scope:JSON.stringify(['tasks',scope,repositories]),repositories,
-      isCurrent:()=>this.shown() && !aggregate.context.stale && aggregate.currentContext()?.scope===scope && this.context===`tasks:${scope}`,
-      onChange:(event,view)=> {
-        if(!this.shown() || aggregate.currentContext()?.scope!==scope || this.context!==`tasks:${scope}`)return;
-        aggregate.invalidate(event?.repository??null);aggregate.pump(view);view.notify();
-      }});
-  }
+  syncTaskWebhooks(...a){return WebhookReads.syncTaskWebhooks(this,...a);}
 
-  syncWebhooks(cx) {
-    this.webhooks ??= new GitWebhooks();
-    const shown = this.shown(), context=this.context, repo=this.repo;
-    if (shown && this.webhookShown === false && this.repo) this.webhookDirty = true;
-    this.webhookShown = shown;
-    this.webhooks.sync(cx, {enabled:shown && Boolean(this.repo),scope:JSON.stringify([this.context,this.repo?.name]),repository:this.repo?.name,
-      isCurrent:()=>this.shown() && this.context===context && key()===context && this.repo===repo,
-      onChange:(event,cx) => this.queueWebhook(event,cx)});
-    this.flushWebhook(cx);
-  }
+  syncWebhooks(...a){return WebhookReads.syncWebhooks(this,...a);}
 
-  queueWebhook(event, cx) {
-    if (!this.shown() || key() !== this.context) { this.webhooks?.stop(); return; }
-    if (!this.repo || (event && event.repository.toLowerCase() !== this.repo.name.toLowerCase())) return;
-    this.webhookDirty = true;
-    this.flushWebhook(cx);
-  }
+  queueWebhook(...a){return WebhookReads.queueWebhook(this,...a);}
 
-  // Coalesce bursts behind one request. Re-read every loaded page, not just the
-  // selected PR, preserving expanded lists/cursors and handling newly opened PRs.
-  // Reconnection/opening performs the same catch-up; no periodic GitHub requests.
-  flushWebhook(cx) {
-    this.resumeDisclosure(cx);
-    if (this.refreshDemand || !this.repositoryOnline() || this.entryVerify || this.loading || this.readWake?.due>Date.now() || !this.webhookDirty || !this.repo || !this.root || this.pullLoading || !this.shown() || key() !== this.context) return;
-    this.webhookDirty = false;
-    if(this.groupReadToken(this.repo.name)===null) {this.loadRelatedPull(cx,true);return;}
-    // A cold event must populate the first page, not release errors on counts alone.
-    if(this.pulls[this.view]===null){this.loadPulls(this.view,cx,true,false);return;}
-    // Related/older reads cannot overlap this snapshot's queue lease.
-    const root=this.root,on=this.on,repo=this.repo,context=this.context,requestedState=this.view;
-    const request=this.pullRequest={state:requestedState},read=this.factOrder.begin(),epoch=this.readEpoch(),admission=this.groupReadToken(repo.name);this.pullLoading=true;
-    const current=()=>admission!==null && this.groupReadToken(repo.name,true)===admission && this.readEpoch()===epoch && this.repositoryOnline() && this.pullRequest===request && this.context===context && key()===context && this.repo===repo && this.shown();
-    cx.spawn(async cx=>{
-      await Promise.resolve(); // request feedback must not notify synchronously from render
-      try {
-        if(!current())return;
-        cx.notify();
-        const gh=async args=>{
-          if(!current())throw Error('Obsolete request');
-          const r=await repositoryRead(exec,args,repo.name,{cwd:root,on,timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
-          if(!current())throw Error('Obsolete request');
-          if(r.code!==0 || r.timed_out || r.timedOut || r.signal)throw Object.assign(new Error(),await repositoryFailure(exec,r,repo.name,{cwd:root,on}));
-          return r.stdout;
-        };
-        const updates={},previousRows=VIEWS.flatMap(state=>this.pulls[state]??[]);
-        for(const state of [requestedState]) {
-          if(this.pulls[state]===null)continue;
-          const depth=Math.max(1,this.pullDepth[state]??0,Math.ceil(this.pulls[state].length/PR_PAGE_SIZE));
-          let after=null,page,rows=[];
-          for(let i=0;i<depth;i++) {
-            page=await readPullPage(exec,state,repo.name,after,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)});
-            rows.push(...page.rows);
-            if(!page.hasMore || page.cursor===after)break;
-            after=page.cursor;
-          }
-          const seen=new Set();rows=rows.filter(pr=>!seen.has(pr.number) && seen.add(pr.number));
-          updates[state]={rows,page};
-        }
-        const missing=previousRows.filter(pr=>['open','draft'].includes(pr.state) && updates.open && !updates.open.rows.some(row=>row.number===pr.number));
-        const transitions=missing.length?await readTargetPulls(exec,missing.map(pr=>pr.number),repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)}):new Map();
-        for(const value of transitions.values())if(value.error)throw Object.assign(new Error(),value.error);
-        const number=this.agentPull ?? location().pullNumber;
-        let related=number?transitions.get(number)?.row:null;
-        related??=number ? Object.values(updates).flatMap(u=>u.rows).find(pr=>pr.number===number) : null;
-        if(number && !related) {
-          const value=(await readTargetPulls(exec,[number],repo.name,{cwd:root,on,labelEpoch:this.readEpoch(false),timeout:30000,current,manual:this.manualRead,fresh:Boolean(this.manualRead?.fresh)})).get(number);
-          if(value.error)throw Object.assign(new Error(),value.error);
-          related=value.row;
-        }
-        const counts=Object.values(updates).map(update=>update.page.counts).find(Boolean) ?? parseCounts(await gh(countArgs(repo.name)));
-        if(!current())return;
-        for(const [state,{rows,page}] of Object.entries(updates)) {
-          this.pulls[state]=rows.map(pr=>this.publishPull(pr,read,repo.name).value).filter(Boolean);this.pullsAt[state]=Date.now();
-          this.pages[state]={...this.pages[state],cursor:page.cursor,hasMore:page.hasMore};this.clearPullRead(state);
-        }
-        if((this.agentPull ?? location().pullNumber)===number) {
-          const published=related?this.publishPull(related,read,repo.name):null;
-          this.relatedPull=published?.value??null;
-          this.relatedKey=published?.accepted?JSON.stringify([context,repo.name,number]):null;
-          if(published?.accepted){this.relatedReadDeferral=null;this.relatedDeferred=null;this.relatedFailure=null;}
-        }
-        this.reconcilePulls([...Object.keys(updates).flatMap(state=>this.pulls[state]??[]),...[...transitions.values()].map(value=>value.row),...(this.relatedPull?[this.relatedPull]:[])],previousRows);
-        this.counts=counts ?? this.counts;this.setPullError(requestedState,null);this.ciRevision=(this.ciRevision??0)+1;
-        this.entrySeed=false;this.entryRefreshing=false;this.commitRepository();
-      } catch(e) { if(current()) {
-        this.pullDeferrals[requestedState]=quietRead(e)?e:null;
-        if(retryRead(this,cx,e,view=>this.flushWebhook(view)))this.webhookDirty=true;
-        else {const failure=pullFailure(e);this.setPullError(requestedState,failure.message);this.relatedKey=null;this.relatedRetry=null;this.recheckPullRead(requestedState,failure,cx,{event:true});}
-      } }
-      finally {
-        if(this.pullRequest===request)this.pullLoading=false;
-        this.flushWebhook(cx);this.resumeRefresh(cx);cx.notify();
-      }
-    });
-  }
+  flushWebhook(...a){return WebhookReads.flushWebhook(this,...a);}
 
   // CI auto-fix delivery is owned by each Core-side monitor, never this panel.
 
-  // Pure projection of work, not pending CI, totals or retry history. Native
-  // motion owns every frame; removing the track stops the animation.
-  panelLoading() {
-    if (!this.shown()) return false;
-    if (this.context?.startsWith('tasks:')) {
-      const aggregate=this.aggregate;
-      return Boolean(aggregate?.busy || aggregate?.context?.loading
-        || !aggregate?.context?.stale && aggregate?.updating);
-    }
-    return Boolean(this.loading || this.pullLoading || this.relatedRequest || this.fallbackRequest);
-  }
+  panelLoading(...a){return CoordinatorSync.panelLoading(this,...a);}
 
   morePulls(state, cx) { this.loadPulls(state, cx, true, true, true); }
 

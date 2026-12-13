@@ -22,11 +22,11 @@ Implementation outcomes in order.
 
 ## 3. Read lifecycles in focused modules
 
-- [ ] 3.1 Move the selected-PR targeted read and pending-check fallback into `targeted-reads.js`.
-- [ ] 3.2 Move webhook subscription and dirty/catch-up refresh into `webhook-reads.js`.
-- [ ] 3.3 Move coordinator reconciliation/loading projections into `coordinator-sync.js` and frame input capture/entry projection into `panel-input.js`.
-- [ ] 3.4 Add a module guard: extracted modules never import the native `herdr` module directly, each stays within 400 lines/30KB, and `main.js` keeps only lifecycle, owners and one-line delegates.
-- [ ] 3.5 Run the refresh, entry, webhook, safety-paging, request-budget, fleet and pinned-refresh tests unchanged; record before/after source sizes in `docs/GIT-RENDER-BUDGET.md`.
+- [x] 3.1 Move the selected-PR targeted read and pending-check fallback into `targeted-reads.js`.
+- [x] 3.2 Move webhook subscription and dirty/catch-up refresh into `webhook-reads.js`.
+- [x] 3.3 Move coordinator reconciliation/loading projections into `coordinator-sync.js` and frame input capture/entry projection into `panel-input.js`.
+- [x] 3.4 Add a module guard: extracted modules never import the native `herdr` module directly, each stays within 400 lines/30KB, and `main.js` keeps only lifecycle, owners and one-line delegates.
+- [x] 3.5 Run the refresh, entry, webhook, safety-paging, request-budget, fleet and pinned-refresh tests unchanged; record before/after source sizes in `docs/GIT-RENDER-BUDGET.md`.
 
 ## 4. Named render boundaries (view error unverified on a real window)
 
