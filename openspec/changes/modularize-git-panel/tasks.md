@@ -14,11 +14,11 @@ Implementation outcomes in order.
 
 ## 2. List, coordinator, panel chrome and disclosure in focused modules
 
-- [ ] 2.1 Move the ordinary selection projection into `pull-selection.js` and native scroll geometry into `ordinary-scroll.js`.
-- [ ] 2.2 Move the ordinary list body, messages and read-notice footer into `ordinary-list-view.js`, and repository headers/display names/paging into `repository-header-view.js`.
-- [ ] 2.3 Move the coordinator window/reveal/anchor geometry into `coordinator-viewport.js` and the coordinator tree, enrollment and setup footers into `coordinator-view.js`.
-- [ ] 2.4 Move ordinary panel chrome and PR menu into `panel-view.js`, and repository disclosure tokens/options into `disclosure-controller.js`.
-- [ ] 2.5 Run the ordinary/coordinator list, scroll, reveal, disclosure, options, enrollment, empty-state and UI-contract tests unchanged.
+- [x] 2.1 Move the ordinary selection projection into `pull-selection.js` and native scroll geometry into `ordinary-scroll.js`.
+- [x] 2.2 Move the ordinary list body, messages and read-notice footer into `ordinary-list-view.js`, and repository headers/display names/paging into `repository-header-view.js`.
+- [x] 2.3 Move the coordinator window/reveal/anchor geometry into `coordinator-viewport.js` and the coordinator tree, enrollment and setup footers into `coordinator-view.js`.
+- [x] 2.4 Move ordinary panel chrome and PR menu into `panel-view.js`, and repository disclosure tokens/options into `disclosure-controller.js`.
+- [x] 2.5 Run the ordinary/coordinator list, scroll, reveal, disclosure, options, enrollment, empty-state and UI-contract tests unchanged.
 
 ## 3. Read lifecycles in focused modules
 

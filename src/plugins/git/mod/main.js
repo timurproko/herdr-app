@@ -43,6 +43,14 @@ import { repositoryLabel, MANAGED_STAGES, stageLabels, countArgs, parseCounts, p
 import { VIEWS, VIEW_KEY, LOCAL_CONTEXT_TTL, NOTICE_FOOTER_MAX, LIST_INSET, REPOSITORY_LINE_HEIGHT, STAGE_TRAILING_PADDING, TEXT_CACHE_LIMIT, STAGE_CONTROL_OFFSET, find, machinesOf, settingsOf, folderKey, key, ROOT_INTERRUPTED, CONTROLLER_CONTEXT, BASE_CONTEXT } from './view-shared.js';
 import * as PullRow from './pull-row-view.js';
 import * as StageControls from './stage-controls.js';
+import * as PullSelection from './pull-selection.js';
+import * as OrdinaryScroll from './ordinary-scroll.js';
+import * as OrdinaryList from './ordinary-list-view.js';
+import * as RepositoryHeader from './repository-header-view.js';
+import * as CoordinatorViewport from './coordinator-viewport.js';
+import * as CoordinatorView from './coordinator-view.js';
+import * as PanelView from './panel-view.js';
+import * as Disclosure from './disclosure-controller.js';
 
 export default class Changes extends View {
   constructor(...args){super(...args);this.entryAdapter=new EntryAdapter(cx=>this.controllerTurn(cx));this.repositoryOwner();this.selectionOwner();this.paintedLayout=new PaintedLayout();}
@@ -483,15 +491,7 @@ export default class Changes extends View {
   // Preserve unaffected order; insert moved rows by the list's created-at order.
   reconcilePulls(values,previous=[]) {return this.repositoryOwner().reconcilePulls(values,previous);}
 
-  // Keep an explicitly linked PR pinnable even when it is older than page 1.
-  // This one targeted lookup does not load earlier list pages or alter cursors.
-  // A branch-only match prefers the shown tab, like the per-tab row selection.
-  pinNumber(f) {
-    const [first,second]=this.view==='closed'?['closed','open']:['open','closed'];
-    const branch=this.selectionOwner().branchHint??this.branch;
-    return this.agentPull ?? location(f).pullNumber ?? [...(this.pulls[first]??[]),...(this.pulls[second]??[])]
-      .find(pr=>branch && pr.headRefName===branch)?.number;
-  }
+  pinNumber(...a){return PullSelection.pinNumber(this,...a);}
 
   loadRelatedPull(cx, force=false, f) {
     if(this.refreshDemand)return;
@@ -849,174 +849,35 @@ export default class Changes extends View {
 
   morePulls(state, cx) { this.loadPulls(state, cx, true, true, true); }
 
-  contentMotion(event, kind, state) {
-    if (!event.bounds || !event.position) return;
-    this.scrollMotion = {kind,state,context:this.context,x:event.position.x,y:event.position.y,
-      bottom:event.bounds.y + event.bounds.height,delta:event.delta?.y ?? 0};
-  }
+  contentMotion(...a){return OrdinaryScroll.contentMotion(this,...a);}
 
-  scrollMotionAt(event, kind, state, cx) {
-    if (kind === 'wheel' && this.pinMotion?.current) { this.pinMotion.cancel(); cx.notify(); return; }
-    const motion = this.scrollMotion;
-    if (!motion || !event.bounds || !event.position || motion.kind !== kind || motion.state !== state
-      || motion.context !== this.context || motion.x !== event.position.x || motion.y !== event.position.y) return;
-    this.scrollMotion = null;
-    if (kind === 'wheel' && motion.delta >= 0) return;
-    const remaining = motion.bottom + (kind === 'wheel' ? motion.delta : 0) - event.bounds.y - event.bounds.height;
-    if (remaining <= 120 && this.pageError?.state !== state) this.morePulls(state, cx);
-  }
+  scrollMotionAt(...a){return OrdinaryScroll.scrollMotionAt(this,...a);}
 
-  // Always this computer's browser, even for a space on another machine.
-  openUrl(url) {
-    if (!/^https:\/\/github\.com\/[^\s"']+$/.test(url ?? '')) return;
-    const platform = window()?.platform;
-    const [cmd, args] = platform === 'windows' ? ['cmd', ['/c', 'start', '', url]]
-      : platform === 'macos' ? ['open', [url]] : ['xdg-open', [url]];
-    exec(cmd, args, { timeout: 15000 }).catch(() => {});
-  }
-  openPull(pr) { this.openUrl(pr?.url); }
+  openUrl(...a){return PanelView.openUrl(this,...a);}
+  openPull(...a){return PanelView.openPull(this,...a);}
 
-  showPullMenu(pr, cx, event, rowContext) {
-    if (!pr?.url) return;
-    const press=event?{number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()}:null;
-    const agent=this.relatedAgentAction(pr,rowContext,press);
-    const menu = {url:pr.url,agent:Boolean(agent)};
-    // The panel owns actions: closing the popup ends its async tasks.
-    this.menuTarget = {open:menu.url,agent};
-    if (!this.listening) {
-      this.listening = true;
-      cx.spawn(async () => {
-        for (;;) {
-          const command = await nextCommand(), targets = this.menuTarget;
-          if(command==='open-related-agent' && targets?.agent) {
-            this.menuTarget=null;targets.agent(cx);continue;
-          }
-          const url = command === 'open-external' ? targets?.open : null;
-          if (!url) continue;
-          this.menuTarget = null;
-          this.openUrl(url);
-        }
-      });
-    }
-    // Capture the clicked PR, never a later selection.
-    openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 200, height: menuFootprint(agent?3:2, { separators: 1 }),
-      props: { pullMenu: menu } });
-  }
+  showPullMenu(...a){return PanelView.showPullMenu(this,...a);}
 
-  renderPullMenu(t) {
-    const overlay = props()?.overlay, url = this.pullMenu.url;
-    const items = [
-      { id: 'open', label: 'Open...', icon: 'arrow-up-right', run: () => run('custom-changes.open-external') },
-      ...(this.pullMenu.agent?[{id:'related-agent',label:'Open related agent',run:()=>run('custom-changes.open-related-agent')}]:[]),
-      { id: 'copy-path', label: 'Copy path', icon: 'copy', run: cx => {
-        cx.write_to_clipboard(url);
-        notify({ title: 'Path copied', body: url, level: 'success', timeout: 3000 });
-      } }];
-    const choose = (item, cx) => { item.run(cx); closeOverlay(overlay); };
-    return contextMenu(t, { id: 'git-context-menu', prefix: 'git-context', focus: this.menuHandle, state: this,
-      items: items.map(item => ({ ...item, icon: item.icon?`mods/custom-changes/${item.icon}.svg`:undefined, separator: item.id === 'copy-path' })),
-      onChoose: choose, onClose: () => closeOverlay(overlay) });
-  }
+  renderPullMenu(...a){return PanelView.renderPullMenu(this,...a);}
 
-  segment(t, id, label, on, onClick) {
-    return h_flex().id(id).h(U.control).px(PANEL_STRIP.labelInset).flex_none().items_center().rounded(U.radius).cursor_pointer()
-      .role('button').accessibility_label(label)
-      .text_size(U.font).text_color(on ? t.foreground : t.muted).when(on, el => el.font_semibold())
-      .hover(s => s.bg(t.hover)).on_click((_e, cx) => onClick(cx))
-      .child(div().id(`${id}-label`).flex_none().child(label));
-  }
+  segment(...a){return PanelView.segment(this,...a);}
 
-  // Repository-scoped epochs retire only changed groups, including an
-  // expanded -> collapsed -> expanded transition while a read is held.
-  groupReadToken(repo,sync=false) {
-    if(sync)this.syncDisclosure();
-    return this.disclosureToken(repo);
-  }
+  groupReadToken(...a){return Disclosure.groupReadToken(this,...a);}
 
-  disclosureToken(repo) {
-    const name=repo.toLowerCase();
-    // First discover real sections/counts, then enforce remembered folding.
-    // Task bootstrap is owned by AggregatePulls, independently of folder state.
-    const bootstrap=!this.context?.startsWith('tasks:') && this.repo?.name?.toLowerCase()===name && VIEWS.every(state=>this.pulls?.[state]===null);
-    const folded=Boolean(this.foldedRepositories?.has(name)) && !bootstrap;
-    this.disclosureReads??=new Map();
-    let state=this.disclosureReads.get(name);
-    if(!state || state.folded!==folded) {
-      state={folded,epoch:this.disclosureReadSequence=(this.disclosureReadSequence??0)+1};this.disclosureReads.set(name,state);
-      while(this.disclosureReads.size>256)this.disclosureReads.delete(this.disclosureReads.keys().next().value);
-    }
-    return folded?null:state.epoch;
-  }
+  disclosureToken(...a){return Disclosure.disclosureToken(this,...a);}
 
-  invalidateDisclosure(cx) {
-    for(const [name,prior]of this.disclosureReads??[]) {
-      this.disclosureToken(name);
-      if(prior.folded && !this.disclosureReads.get(name)?.folded)this.disclosureDemand=true;
-    }
-    this.aggregate?.reconcileDisclosure?.();
-    this.taskSelectionEpoch=(this.taskSelectionEpoch??0)+1;
-    this.pinMotion?.cancel();
-    if(cx)this.resumeDisclosure(cx);
-  }
+  invalidateDisclosure(...a){return Disclosure.invalidateDisclosure(this,...a);}
 
-  resumeDisclosure(cx) {
-    if(!this.disclosureDemand || !this.shown())return;
-    if(this.context?.startsWith('tasks:')) {
-      this.disclosureDemand=false;this.aggregate?.pump?.(cx);return;
-    }
-    if(!this.repo || !this.root || this.loading || this.pullLoading || this.entryRootPending() || key()!==this.context)return;
-    this.disclosureDemand=false;
-    if(this.groupReadToken(this.repo.name)===null)return;
-    if(this.pulls[this.view]===null || this.seedTabs?.[this.view] || this.entryVerify)this.loadPulls(this.view,cx,true,false);
-    else {this.webhookDirty=true;this.flushWebhook(cx);}
-  }
+  resumeDisclosure(...a){return Disclosure.resumeDisclosure(this,...a);}
 
-  syncDisclosure() {
-    if(this.foldedRepositories?.sync?.())this.invalidateDisclosure();
-  }
+  syncDisclosure(...a){return Disclosure.syncDisclosure(this,...a);}
 
-  refreshTool(t,options) {
-    const dim=!options.enabled || options.busy || refreshFeedbackActive(this,options.id,options.scope);
-    return reveal(refreshButton(t,{...options,pointerEnabled:Boolean(this.headerHovered)}),this.headerHovered)
-      .when(Boolean(this.headerHovered&&dim),el=>el.opacity(0.4))
-      .focus(s=>s.opacity(dim?0.4:1));
-  }
+  refreshTool(...a){return PanelView.refreshTool(this,...a);}
 
-  optionsKey(frame) {
-    const source=location(frame);
-    // Coordinator frames deliberately omit the shell directory. Live event
-    // guards must use that same identity: this menu belongs to the task home,
-    // not its owner's cwd. Ordinary folder menus still guard the exact cwd.
-    const target=this.context?.startsWith('tasks:')?{...source,cwd:null}:source;
-    return JSON.stringify([this.context,this.view,target,this.readEpoch(false),this.shown(),this.pullScope?.value]);
-  }
-  disclosureCold(frame) {return this.context?.startsWith('tasks:')?this.aggregateCold():this.pullFeedback([],frame).cold;}
+  optionsKey(...a){return Disclosure.optionsKey(this,...a);}
+  disclosureCold(...a){return Disclosure.disclosureCold(this,...a);}
 
-  disclosureButton(t,f) {
-    const key=this.optionsKey(f);
-    const collapsed=Boolean(this.foldedRepositories?.collapsed);
-    const available=!this.disclosureCold(f);
-    const choose=(item,cx,opening)=>{
-      if(item.id==='disclosure' && !this.disclosureCold()) {
-        // A retained menu callback describes one desired state, not a second
-        // inversion of whichever default a later render happens to expose.
-        this.foldedRepositories.setAll(opening.collapsed);
-        this.invalidateDisclosure(cx);
-      } else if(['tasks','all'].includes(item.id) && this.context?.startsWith('tasks:')) {
-        this.pullScope??=new PullScope();this.pullScope.set(item.id);this.syncAggregate(cx);
-      }
-    };
-    const coordinator=this.context?.startsWith('tasks:'),scope=this.pullScope?.value??'tasks';
-    const rows=[{id:'disclosure',label:`${collapsed?'Expand':'Collapse'} all`,
-      icon:`mods/custom-changes/sections-${collapsed?'expanded':'collapsed'}.svg`,available},...(coordinator?[
-        {id:'tasks',label:'Current scope',icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:'Show pull requests for'},
-        {id:'all',label:'All scopes',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
-      ]:[])];
-    return panelOptionsSlot(div().id('git-options-slot'))
-      .child(panelKit.optionsPopover(t,{id:'git-options',triggerId:'git-disclosure',label:'Git options',focus:this.optionsFocus,triggerFocus:this.optionsTriggerFocus,
-        state:this,property:'gitOptions',key,currentKey:()=>this.optionsKey(),canOpen:()=>this.shown(),
-        capture:()=>({collapsed:!collapsed}),rows,onChoose:choose,zoom:settingsOf(f).zoom}));
-  }
+  disclosureButton(...a){return Disclosure.disclosureButton(this,...a);}
 
   pullIcon(...a){return PullRow.pullIcon(this,...a);}
 
@@ -1059,656 +920,90 @@ export default class Changes extends View {
 
   swapOverlay(...a){return PullRow.swapOverlay(this,...a);}
 
-  repositoryPresentation() {
-    const current={pulls:this.pulls,counts:this.counts};
-    return this.repositoryPublication?.project(current,Boolean(this.pullLoading || this.entryRefreshing))??current;
-  }
+  repositoryPresentation(...a){return PullSelection.repositoryPresentation(this,...a);}
 
-  pullSelection(f) {
-    // Missing footer evidence does not veto the explicit-tab or branch fallback.
-    const state = this.view, list = this.repositoryPresentation().pulls[state], pullNumber = this.pinNumber(f);
-    const related = this.relatedPull && this.relatedPull.number === pullNumber && (state === 'open'
-      ? ['open','draft'].includes(this.relatedPull.state) : ['closed','merged'].includes(this.relatedPull.state)) ? this.relatedPull : null;
-    // The independent live pin may have moved tabs while its folded sibling
-    // snapshot stays frozen. Never leave its old duplicate in the other tab.
-    const rows=(list??[]).filter(pr=>pr.number!==this.relatedPull?.number || !this.relatedPull || (state==='open'?['open','draft']:['closed','merged']).includes(this.relatedPull.state))
-      .map(pr=>pr.number===related?.number?related:pr);
-    let liveRows = related && !rows.some(pr => pr.number === related.number) ? [...rows,related] : rows;
-    const scope=JSON.stringify([this.context,this.repo?.name,pullNumber]),selection=agentKey(this.selectedTarget(f));
-    const uncertain=this.agentPending===selection || this.agentFailure?.selection===selection || this.relatedFailure?.scope===scope || this.relatedDeferred===scope;
-    // An unresolved same-repository selection also holds the last painted pin.
-    const hold=this.relatedAbsent!==scope&&(uncertain || pullNumber!=null&&!liveRows.some(pr=>pr.number===pullNumber))&&Boolean(this.error||this.pullError||this.associationError(f)||this.relatedDeferred===scope||this.rootDeferred)
-      || this.retainsAssociation(f);
-    const previous=this.pullPresentation&&this.pullPresentation.context===this.context&&this.pullPresentation.state===state&&this.pullPresentation.repo===this.repo?.name&&this.pullPresentation.generation===this.repositoryGeneration?this.pullPresentation:null;
-    // A targeted-only old pin is not in page one, and loadRelatedPull retires
-    // that slot before looking up the new association. Keep its compatible
-    // presentation on failure/defer, not after replacement or proven absence.
-    const prior=hold&&previous?.pinned;
-    if(prior&&!liveRows.some(pr=>pr.number===prior.number)&&this.relatedAbsent!==JSON.stringify([this.context,this.repo?.name,prior.number])){
-      const current=[...(this.pulls.open??[]),...(this.pulls.closed??[])].find(pr=>pr.number===prior.number)??prior;
-      if((state==='open'?['open','draft']:['closed','merged']).includes(current.state))liveRows=[...liveRows,current];
-    }
-    const active = hold ? liveRows.find(pr=>pr.number===previous?.pinned?.number) : liveRows.find(pr => pullNumber != null
-      ? pr.number === pullNumber : Boolean(this.branch && pr.headRefName === this.branch));
-    return {liveRows,active};
-  }
+  pullSelection(...a){return PullSelection.pullSelection(this,...a);}
 
-  ordinaryScrollState(state, f,context=this.context) {
-    if(!this.ordinaryScroll || this.ordinaryScrollScope!==context) {
-      this.retiredOrdinaryHandles??=[];for(const old of this.ordinaryScroll?.values()??[])if(old.handle)this.retiredOrdinaryHandles.push(old.handle);
-      this.ordinaryScrollScope=context;this.ordinaryScroll=new Map();
-    }
-    let metrics=this.ordinaryScroll.get(state);
-    if(!metrics) {
-      metrics=new SidebarScrollState();this.ordinaryScroll.set(state,metrics);
-    }
-    if(this.selectedOrdinaryMetrics!==metrics) {
-      this.selectedOrdinaryMetrics=metrics;
-      metrics.measurement=this.ordinaryMeasureSequence=(this.ordinaryMeasureSequence??0)+1;
-    }
-    const zoom=settingsOf(f).zoom>0?settingsOf(f).zoom:1;
-    const scale=metrics.zoom?zoom/metrics.zoom:1;
-    if(metrics.zoom&&metrics.zoom!==zoom){
-      metrics.awaitZoom=true;
-      metrics.measurement=this.ordinaryMeasureSequence=(this.ordinaryMeasureSequence??0)+1;
-    }
-    // This physical frame survives tab/context changes. Its unchanged native
-    // dimensions will not be emitted again for a newly created tab state.
-    metrics.setMetrics({offset:metrics.offset*scale,content:metrics.content*scale,
-      viewport:this.ordinaryViewportHeight??metrics.viewport});
-    metrics.zoom=zoom;
-    return metrics;
-  }
+  ordinaryScrollState(...a){return OrdinaryScroll.ordinaryScrollState(this,...a);}
 
-  sampleNativeScroll(metrics,handle,zoom) {
-    if(metrics.awaitZoom||!handle?.offset||!handle?.viewport_size||!handle?.content_size)return false;
-    try{
-      const offset=handle.offset()?.y,viewport=handle.viewport_size()?.height,content=handle.content_size()?.height;
-      if(!Number.isFinite(offset)||!Number.isFinite(viewport)||!Number.isFinite(content)||viewport<=0)return false;
-      metrics.setMetrics({offset:offset*zoom,viewport:viewport*zoom,content:content*zoom});return true;
-    }catch{return false;}
-  }
+  sampleNativeScroll(...a){return OrdinaryScroll.sampleNativeScroll(this,...a);}
 
-  ordinaryHandle(metrics,cx) {
-    for(const old of this.retiredOrdinaryHandles??[])old.release();this.retiredOrdinaryHandles=[];
-    if(!metrics.handle&&base.ScrollHandle){metrics.handle=base.ScrollHandle.new();cx.notify();}
-  }
+  ordinaryHandle(...a){return OrdinaryScroll.ordinaryHandle(this,...a);}
 
-  ordinaryMotion(metrics,cx) {
-    if(!this.shown()||this.ordinaryScroll?.get(this.view)!==metrics)return;
-    if(this.sampleNativeScroll(metrics,metrics.handle,metrics.zoom))metrics.update(cx);
-  }
+  ordinaryMotion(...a){return OrdinaryScroll.ordinaryMotion(this,...a);}
 
-  measureOrdinaryViewport(size,cx) {
-    if(!Number.isFinite(size.height))return;
-    this.ordinaryViewportHeight=Math.max(0,size.height);
-    const metrics=this.ordinaryScroll?.get(this.view);if(metrics){this.ordinaryHandle(metrics,cx);metrics.measure('viewport',size,cx);}
-  }
+  measureOrdinaryViewport(...a){return OrdinaryScroll.measureOrdinaryViewport(this,...a);}
 
-  associationError(f) {
-    const place=location(f);
-    if(this.agentFailure?.selection===agentKey(this.selectedTarget(f)))return this.agentFailure.message;
-    const scope=JSON.stringify([this.context,this.repo?.name,this.agentPull??place.pullNumber]);
-    if(this.relatedFailure?.scope===scope)return this.relatedFailure.message;
-    const number=this.agentPull??place.pullNumber;
-    const unknown=this.agentPending===agentKey(this.selectedTarget(f)) || number!=null&&![...(this.pulls.open??[]),...(this.pulls.closed??[]),this.relatedPull].some(pr=>pr?.number===number);
-    return this.on&&unknown&&!this.repositoryOnline(f)?'Repository machine unavailable; reconnect or refresh to retry':null;
-  }
+  associationError(...a){return PullSelection.associationError(this,...a);}
 
-  associationPending(f) {
-    if(this.pinMotion?.current || this.error || this.pullError || this.associationError(f))return false;
-    if(this.rootDeferred&&this.repositoryPresentation().pulls[this.view]!==null)return false;
-    const place=location(f);
-    const scope=JSON.stringify([this.context,this.repo?.name,this.agentPull??place.pullNumber]);
-    if(this.relatedDeferred===scope && this.repositoryPresentation().pulls[this.view]!==null)return false;
-    if(this.agentPending===agentKey(this.selectedTarget(f)))return true;
-    const number=this.agentPull??place.pullNumber;
-    if(this.agentResolved!==agentKey(this.selectedTarget(f)) || number==null || !this.repo)return false;
-    const known=[...(this.pulls.open??[]),...(this.pulls.closed??[]),this.relatedPull].some(pr=>pr?.number===number);
-    return !known && this.relatedAbsent!==JSON.stringify([this.context,this.repo.name,number]);
-  }
+  associationPending(...a){return PullSelection.associationPending(this,...a);}
 
-  // While a same-repository selection is unresolved (its footer read, then any
-  // targeted read of an older destination PR), keep the committed list and the
-  // exact pin that was last painted, then publish the destination layout once.
-  // Ends on resolution, failure (actionable error) or authoritative absence.
-  // A new folder, cold list or uncommitted rows still wait behind Loading.
-  // Presentation only: reads and actions re-resolve the live selection.
-  retainsAssociation(f) {
-    const previous=this.pullPresentation;
-    return Boolean(previous && this.repositoryPublication?.value && previous.context===this.context && previous.repo===this.repo?.name
-      && previous.state===this.view && previous.generation===this.repositoryGeneration && previous.rows.length && this.associationPending(f));
-  }
+  retainsAssociation(...a){return PullSelection.retainsAssociation(this,...a);}
 
-  associationMasked(f) {return this.associationPending(f) && !this.retainsAssociation(f);}
+  associationMasked(...a){return PullSelection.associationMasked(this,...a);}
 
-  pullFeedback(rows, f) {
-    rows ??= this.pinMotion?.current?.snapshot.rows ?? this.pullSelection(f).liveRows;
-    if(this.associationMasked(f))return {text:'Loading…',cold:true};
-    const list=this.repositoryPresentation().pulls[this.view];
-    if(this.root && this.repo && this.groupReadToken(this.repo.name)===null && list===null && !this.error && !this.pullError && !this.associationError(f))return {text:null,cold:false};
-    const text=this.error || this.pullError || this.associationError(f) || (!this.root ? (this.loading || location(f).cwd ? 'Loading…' : 'No folder')
-      : list === null ? 'Loading…' : `No ${this.view} pull requests`);
-    return {text,cold:!rows.length && text==='Loading…'};
-  }
+  pullFeedback(...a){return PullSelection.pullFeedback(this,...a);}
 
-  outageNotice(f,entry) {
-    if(entry?.catchingUp)return null;
-    const repo=entry?entry.repository?.repo:this.repo,deferrals=entry?.repository?.deferrals;
-    const pin=entry?entry.selectedNumber??entry.pinned?.number??null:this.pinNumber(f);
-    const scope=JSON.stringify([entry?.context??this.context,repo?.name,pin]);
-    const notice=error=>error?readOutage({...error,since:Math.max(error.since,(entry?deferrals?.since:this.readScopeSince)??0)}):null;
-    const folded=this.foldedRepositories?.has(repo?.name?.toLowerCase()),checks=entry?deferrals?.checks:this.checksReadDeferral;
-    const related=entry?deferrals?.related:this.relatedReadDeferral,pulls=entry?deferrals?.pulls:this.pullDeferrals;
-    return (!folded?notice(pulls?.[this.view]):null)
-      ||(related?.scope===scope?notice(related.error):null)
-      ||(checks&&checks.repository===repo?.name&&(!folded||checks.pin!=null&&checks.pin===pin)?notice(checks.error):null);
-  }
+  outageNotice(...a){return PullSelection.outageNotice(this,...a);}
 
-  // Feedback replaces a repository header, not a PR title. Keep the same
-  // 28px row and 8px inner inset; wrapping adds height below its first line.
-  bodyMessage(t,id,text,{error=false}={}) {
-    const lineHeight=U.font*1.5;
-    return div().id(id).flex_none().w_full().px(8).py((U.control-lineHeight)/2).min_h(U.control)
-      .text_size(U.meta).line_height(`${lineHeight}px`).text_color(error&&text!==GITHUB_RETRYING?t.ansi1:t.dim)
-      .child(div().min_w(0).whitespace_normal().child(this.repositoryDisplayText(text)));
-  }
+  bodyMessage(...a){return OrdinaryList.bodyMessage(this,...a);}
 
-  noticeFooterLimit() {
-    const available=this.noticePanelHeight==null?U.row*6:Math.max(0,this.noticePanelHeight/this.renderZoom()-U.section-PANEL_STRIP.height-2);
-    return Math.min(NOTICE_FOOTER_MAX,available/3);
-  }
-  measureNoticePanel(size,cx) {
-    if(!Number.isFinite(size.height)||size.height<=0)return;
-    const before=this.noticeFooterLimit();this.noticePanelHeight=size.height;
-    if(Math.abs(before-this.noticeFooterLimit())>.5)cx.notify();
-  }
-  readNoticeFooter(t,notices) {
-    const seen=new Set(),applicable=notices.filter(n=>{const key=n.text===GITHUB_RETRYING?n.text:JSON.stringify([n.repository,n.text]);return n.text&&!seen.has(key)&&seen.add(key);});
-    if(!applicable.length)return null;
-    return noticeFooter(t,'git-read-footer',applicable.map(n=>noticeCard(t,`git-notice-${n.id}`,
-      div().id(`git-notice-text-${n.id}`).flex_1().min_w(0).min_h(20).whitespace_normal().text_size(U.meta).font_normal()
-        .child(this.repositoryDisplayText(n.repository&&n.text!==GITHUB_RETRYING&&!n.text.includes(n.repository)?`${n.repository}: ${n.text}`:n.text)))
-      .id(n.id).text_color(n.error&&n.text!==GITHUB_RETRYING?t.ansi1:t.dim)),this.noticeFooterLimit());
-  }
-  ordinaryReadNotices(f,entry) {
-    if(entry?.catchingUp)return [];
-    const repo=entry?entry.repository?.repo:this.repo,folded=this.foldedRepositories?.has(repo?.name?.toLowerCase());
-    const error=entry?entry.error:this.error||this.pullError||this.associationError(f),page=entry?entry.repository?.errors?.page:this.pageError;
-    return [{id:'git-read-error',text:isRepositoryEmptyState(error)?null:error,error:true},
-      {id:'git-outage',text:this.outageNotice(f,entry)},
-      {id:'git-page-error',text:!folded&&page?.state===this.view?page.message:null,error:true}];
-  }
-  renderPulls(t,f,entry,setup) {
-    const footer=this.readNoticeFooter(t,this.ordinaryReadNotices(f,entry));
-    return v_flex().id('git-pulls-region').flex_1().min_h(0).overflow_hidden().child(this.renderPullList(t,f,entry))
-      .when(Boolean(setup),el=>el.child(this.liveCIInfo(t,setup))).when(Boolean(footer),el=>el.child(footer));
-  }
-  renderPullList(t, f,entry) {
-    const coldLayout={context:entry?.context??this.context,repo:entry?.repository?.repo?.name??this.repo?.name,state:this.view,rows:[],pinned:null,generation:entry?.repository?.generation??this.repositoryGeneration};
-    if(entry?entry.mask:this.associationMasked(f))return v_flex().id('git-association-pending').flex_1().min_h(0).pt(4).px(LIST_INSET)
-      .on_size_change(()=>this.paintedLayout.accept(coldLayout))
-      .child(this.loadingMessage(t,'git-agent-loading'));
-    const state = this.view,context=entry?.context??this.context,repository=entry?.repository??null,rowContext=entry?{...entry,frame:f}:undefined;
-    const selection=entry?{liveRows:entry.rows,active:entry.pinned}:this.pullSelection(f),liveRows=selection.liveRows;
-    // Every selection path uses the resolved selected-agent PR, never click state.
-    const active=selection.active;
-    const metrics=this.ordinaryScrollState(state,f,entry?.motion?(this.ordinaryScrollScope??context):context),zoom=metrics.zoom,measurement=metrics.measurement;
-    this.sampleNativeScroll(metrics,metrics.handle,zoom);
-    if(!entry?.catchingUp) {
-      this.pinMotion?.rebaseZoom?.(zoom);this.pinMotion?.active(context,state);
-      this.pinMotion?.resolve(location(f).terminal,entry?entry.selectedNumber:selection.active?.number,entry?entry.associationResolved:this.agentResolved === agentKey(this.selectedTarget(f)));
-    }
-    const retained=entry?(entry.motion||!entry.catchingUp?this.pinMotion?.current:null):this.pinMotion?.current;
-    if(retained?.arrived)this.pinMotion.rebasePinTop?.(4);
-    const rows = retained?.snapshot.rows ?? liveRows, pinned = retained ? retained.snapshot.pinned : active;
-    const painted={context,repo:entry?repository?.repo?.name:this.repo?.name,state,rows,pinned,generation:entry?repository?.generation:this.repositoryGeneration};
-    // Measurement already scopes the native content identity. Verified motion
-    // rebases that scope without remounting its unchanged scroll geometry.
-    const receipt=layoutKey({...painted,context:null});
-    const swap = retained && retained.phase !== 'waiting' ? retained : null;
-    const settled = !entry&&this.pinMotion?.settled(context,state,pinned?.number);
-    const pinKey = JSON.stringify([context,state,pinned?.number ?? null]);
-    if (pinKey !== this.pinKey) {
-      this.pinRevealed = this.pinKey == null || !pinned || Boolean(retained) || settled;
-      this.pinKey = pinKey;this.pinRevealSequence=(this.pinRevealSequence??0)+1;
-    }
-    const sectionRepo=entry?(entry.section?repository?.repo?.name:null):this.sectionEntry?this.repo?.name:null,folded=sectionRepo && this.foldedRepositories?.has(sectionRepo);
-    const remaining = folded?[]:rows.filter(pr => pr !== pinned);
-    const {text:empty,cold}=entry?{text:entry.feedback,cold:entry.cold}:this.pullFeedback(rows,f);
-    const error=entry?entry.error:this.error||this.pullError||this.associationError(f);
-    const pageError=entry?repository?.errors?.page:this.pageError,pages=entry?repository?.pages??{}:this.pages;
-    const countLoading=entry?repository?.seed||repository?.seedTabs?.[state]:this.entrySeed||this.seedTabs?.[state];
-    if(retained?.snapshot.arrival)return v_flex().id('pulls-body').relative().flex_1().min_h(0).overflow_hidden()
-      .on_size_change((size,cx)=>{this.paintedLayout.accept(painted);const before=this.pinMotion.bodySize?.width;this.pinMotion.measureBody(size,settings().zoom);if(before!==this.pinMotion.bodySize?.width)cx.notify();})
-      .on_mouse_move(event=>this.pinMotion.bodyPointer(event))
-      .on_scroll_wheel((_event,cx)=>{this.pinMotion.cancel();cx.notify();cx.stop_propagation();})
-      .on_mouse_down('left',(_event,cx)=>cx.stop_propagation()).on_click((_event,cx)=>cx.stop_propagation())
-      .children(retained.snapshot.backdrop.map(item=>div().id(`pin-origin-${item.key}`).absolute().left(LIST_INSET).right(LIST_INSET).top(item.top).h(item.height)
-        .when(Boolean(swap&&item.key===retained.snapshot.originKey),el=>el.invisible())
-        .child(item.row?this.pullRow(t,item.row,true,rowContext):item.header?sidebarSectionHeader(t,{id:`pin-origin-header-${item.repo}`,label:this.repositoryDisplayName(item.repo),open:!item.folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
-          div().flex_1().min_w(0).truncate().child(this.repositoryDisplayName(item.repo)),sidebarNumericSlot(t,`pin-origin-count-${item.repo}`,String(item.count??0),{centered:true}),
-        ]}):div().px(8).py(4).text_size(U.meta).text_color(t.ansi1).child(item.error??''))))
-      .when(Boolean(swap),el=>el.child(this.swapOverlay(t,swap)));
-    return v_flex().id('pulls-body').relative().flex_1().min_h(0).overflow_hidden()
-      .on_size_change((size, cx) => {
-        this.paintedLayout.accept(painted);
-        const before = this.pinMotion?.bodySize?.width;
-        this.pinMotion?.measureBody(size,settings().zoom);
-        if (this.pinMotion?.bodySize?.width !== before) cx.notify();
-      })
-      .on_mouse_move(event => this.pinMotion?.bodyPointer(event))
-      .when(Boolean(pinned), el => el
-        .child(v_flex().id('active-pull').relative().flex_none().py(4).px(LIST_INSET)
-          .child(div().id('active-pull-rail').absolute().left(0).top(0).bottom(0).w(2).bg(t.accent))
-          .child(v_flex().id(`active-pull-content-${pinned.number}-${this.pinRevealSequence}`).w_full()
-            .opacity(this.pinRevealed ? 1 : 0.75).transition('opacity', {duration:120,easing:'ease-out'})
-            .on_size_change((_size, cx) => {
-              if (this.pinKey === pinKey && !this.pinRevealed) { this.pinRevealed = true; cx.notify(); }
-            })
-            .child(this.pullRow(t,pinned,false,rowContext).when(Boolean(swap), el => el.invisible()))))
-        .child(div().id('active-pull-divider').h(1).flex_none().bg(t.border)))
-      .child(v_flex().id('pulls-scroll-frame').relative().flex_1().min_h(0).overflow_hidden()
-        .on_size_change((size,cx)=>this.measureOrdinaryViewport(size,cx))
-        .on_scroll_wheel((event, cx) => {this.scrollMotionAt(event, 'wheel', state, cx);metrics.viewportMotion(event,'wheel',cx);this.ordinaryMotion(metrics,cx);})
-        .on_mouse_move((event, cx) => {this.scrollMotionAt(event, 'move', state, cx);metrics.viewportMotion(event,'move',cx);this.ordinaryMotion(metrics,cx);})
-        .child(v_flex().id(`pulls-list-${state}`).flex_1().min_h(0).overflow_y_scrollbar()
-          .when(Boolean(metrics.handle),el=>el.track_scroll(metrics.handle))
-          .child(v_flex().id(`pulls-content-${metrics.measurement}-${zoom}-${receipt}`).w_full().flex_none().gap(U.rowGap).py(4).px(LIST_INSET)
-            .on_size_change((size,cx)=>{
-              this.paintedLayout.accept(painted);
-              if(this.ordinaryScroll?.get(this.view)!==metrics || metrics.measurement!==measurement || (settings().zoom>0?settings().zoom:1)!==zoom)return;
-              metrics.awaitZoom=false;this.ordinaryHandle(metrics,cx);metrics.measure('content',size,cx);
-            })
-            .on_scroll_wheel(event => {this.contentMotion(event, 'wheel', state);metrics.contentMotion(event,'wheel');})
-            .on_mouse_move(event => {this.contentMotion(event, 'move', state);metrics.contentMotion(event,'move');})
-            .when(Boolean(!cold&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(this.repositoryHeader(t,sectionRepo,context,rows.length-(pinned?1:0),Boolean(countLoading))))
-            .children(remaining.map(pr => this.pullRow(t,pr,false,rowContext)
-              .when(Boolean(swap?.cards.some(card => card.pr.number === pr.number)), el => el.invisible())))
-            .when(!rows.length && empty!=null && !this.ordinaryReadNotices(f,entry).some(n=>n.error&&n.text), el => el.child(cold
-              ? this.loadingMessage(t,'git-empty')
-              : this.bodyMessage(t,'git-empty',empty,{error:Boolean(error)&&!isRepositoryEmptyState(error)})))
-            .when(!folded && Boolean(pages[state]?.hasMore), el => el.child(div().id('pulls-more').p(8).text_size(11).text_color(t.dim)
-              .role('button').accessibility_label('Load 10 more pull requests').disabled(this.pullLoading)
-              .when(!this.pullLoading, el => el.cursor_pointer().hover(s => s.bg(t.hover)))
-              .on_click((_event, cx) => { if (!this.pullLoading) this.morePulls(state, cx); })
-              .child(this.pullLoading && this.loadingState === state ? 'Loading…' : this.pageError?.state === state ? 'Retry loading more' : 'Load 10 more')))))
-        .when(metrics.moreAbove,el=>el.child(topFade(metrics,'pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))
-        .when(metrics.moreBelow,el=>el.child(bottomFade(metrics,'pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET}))))
-      .when(Boolean(swap), el => el.child(this.swapOverlay(t,swap)));
-  }
+  noticeFooterLimit(...a){return OrdinaryList.noticeFooterLimit(this,...a);}
+  measureNoticePanel(...a){return OrdinaryList.measureNoticePanel(this,...a);}
+  readNoticeFooter(...a){return OrdinaryList.readNoticeFooter(this,...a);}
+  ordinaryReadNotices(...a){return PullSelection.ordinaryReadNotices(this,...a);}
+  renderPulls(...a){return OrdinaryList.renderPulls(this,...a);}
+  renderPullList(...a){return OrdinaryList.renderPullList(this,...a);}
 
   syncMotionPreference(cx, f) {
     let platform;try{platform=window()?.platform;}catch{}
     syncMotionPreference(this,cx,{explicit:settingsOf(f).reduced_motion??settingsOf(f).reducedMotion,shown:()=>this.shown(),closed:()=>this.renderClosed,platform,exec});
   }
 
-  loadingMessage(t,id,animated=true) {
-    return panelKit.panelMessage(t,id,{loading:true,lineHeight:REPOSITORY_LINE_HEIGHT,animated:animated&&!this.motionReduced,
-      ...(animated&&this.motionReduced?{indicator:div().size(U.statusSize).flex_none().rounded_full().bg(t.working).opacity(0.35)}:{})});
-  }
+  loadingMessage(...a){return OrdinaryList.loadingMessage(this,...a);}
 
   lineContext() {return {scope:()=>JSON.stringify([this.context,this.view,this.readEpoch(),this.aggregate?.presentationGeneration]),shown:()=>this.shown(),closed:()=>this.renderClosed};}
   syncLoadingLine(active,cx,cold=false) {return syncLoadingLine(this,active,cx,{...this.lineContext(),cold});}
   loadingLine(t,cx) {return loadingLine(this,t,cx,{...this.lineContext(),id:'git-loading-track',pulseId:'git-ci-line',label:'Loading Git'});}
 
-  enrollmentPresentation(snapshot) {
-    const aggregate=this.aggregate,context=aggregate?.frameContext(snapshot,true);
-    if(!this.shown() || !context || context.stale || context.scope!==aggregate.context?.scope)return null;
-    const notice=this.notices?.presentation(aggregate.repositories(snapshot));
-    if(!notice)return null;
-    return {choices:notice.choices,key:JSON.stringify([context.scope,{...location(snapshot),cwd:null},this.view,this.readEpoch(false),notice.key])};
-  }
+  enrollmentPresentation(...a){return CoordinatorView.enrollmentPresentation(this,...a);}
 
-  repositoryScopeCurrent(repo,scope) {
-    return this.shown() && (scope===this.context && !scope.startsWith('tasks:')
-      ? this.repo?.name?.toLowerCase()===repo.toLowerCase()
-      : this.aggregate?.currentContext({presentation:true})?.scope===scope && this.aggregate.repositories().includes(repo));
-  }
+  repositoryScopeCurrent(...a){return RepositoryHeader.repositoryScopeCurrent(this,...a);}
 
-  repositoryDisplayNames() {
-    const frame=this.agentPresentation;
-    if(frame?.repositoryDisplayNames)return frame.repositoryDisplayNames;
-    const names=new Map(),put=(key,value,canonical=false)=>{
-      if(typeof key!=='string'||repositoryLabel(value)?.toLowerCase()!==key.toLowerCase())return;
-      const display=repositoryLabel(key,value),id=key.toLowerCase();
-      if(canonical||!names.has(id))names.set(id,display);
-    };
-    const entries=[...(this.aggregate?.sectionEntries?.()?.values?.()??[]),...(this.aggregate?.entries?.values?.()??[])];
-    for(const entry of entries){put(entry.link.repo,entry.link.url);put(entry.link.repo,entry.pr?.url);}
-    for(const repo of [frame?.entryProjection?.repository?.repo,this.repo,this.repositoryOwner().published?.repo])if(repo)put(repo.name,repo.name);
-    for(const entry of entries)if(entry.pr?.repositoryName)put(entry.link.repo,entry.pr.repositoryName,true);
-    for(const row of [...(this.pulls.open??[]),...(this.pulls.closed??[]),this.relatedPull,...(frame?.entryProjection?.rows??[])].filter(Boolean))if(row.repositoryName)put(repositoryLabel(row.url),row.repositoryName,true);
-    for(const repo of [this.repositoryOwner().published?.repo,this.repo,frame?.entryProjection?.repository?.repo])if(repo?.displayName)put(repo.name,repo.displayName,true);
-    for(const [repo,page]of this.aggregate?.pages??[])if(page.repositoryName)put(repo,page.repositoryName,true);
-    if(frame)frame.repositoryDisplayNames=names;
-    return names;
-  }
+  repositoryDisplayNames(...a){return RepositoryHeader.repositoryDisplayNames(this,...a);}
 
-  repositoryDisplayName(repo) {return this.repositoryDisplayNames().get(repo?.toLowerCase())??repo;}
-  repositoryDisplayText(text) {return text?.replace(/[\w.-]+\/[\w.-]+/g,repo=>this.repositoryDisplayName(repo));}
+  repositoryDisplayName(...a){return RepositoryHeader.repositoryDisplayName(this,...a);}
+  repositoryDisplayText(...a){return RepositoryHeader.repositoryDisplayText(this,...a);}
 
-  repositoryHeader(t,repo,scope,count,loading=false) {
-    const folded=this.foldedRepositories.has(repo);
-    return sidebarSectionHeader(t,{id:`task-repo-header-${repo}`,label:this.repositoryDisplayName(repo),open:!folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
-      this.repositoryNameLabel(repo,scope),
-      sidebarNumericSlot(t,`task-repo-count-${repo}`,String(count),{centered:true})
-        .accessibility_label(`${count} ${this.view} pull requests${loading?' (loading)':''}`)
-        .when(loading,el=>el.tooltip(`Count loading; showing ${count}`)),
-    ]}).cursor_pointer().hover(s=>s.bg(t.selected)).on_click((_e,cx)=>{
-      cx.stop_propagation();if(!this.repositoryScopeCurrent(repo,scope))return;
-      this.syncDisclosure();this.disclosureToken(repo);
-      this.foldedRepositories.has(repo)?this.foldedRepositories.delete(repo):this.foldedRepositories.add(repo);
-      this.foldedRepositories.save?.();
-      this.invalidateDisclosure(cx);cx.notify();
-    });
-  }
+  repositoryHeader(...a){return RepositoryHeader.repositoryHeader(this,...a);}
 
-  repositoryNameLabel(repo,scope) {
-    this.repositoryNameSizes ??= new Map();
-    const id=`task-repo-name-${scope}-${repo}`;
-    const display=this.repositoryDisplayName(repo);
-    let sizes=this.repositoryNameSizes.get(id);
-    if(!sizes||sizes.display!==display) {
-      sizes={display,measurement:this.repositoryNameMeasureSequence=(this.repositoryNameMeasureSequence??0)+1};
-      this.repositoryNameSizes.set(id,sizes);
-    }
-    const zoom=this.renderZoom();
-    const overflowing=()=>Number.isFinite(sizes.available)&&Number.isFinite(sizes.intrinsic)&&sizes.intrinsic>sizes.available+0.5;
-    const measure=(kind,size,cx)=>{
-      if(!this.shown() || (settings().zoom>0?settings().zoom:1)!==zoom || this.repositoryNameSizes.get(id)!==sizes || !this.repositoryScopeCurrent(repo,scope) || !Number.isFinite(size.width))return;
-      const before=overflowing();sizes[kind]=size.width;this.repositoryNameSizes.set(id,sizes);
-      if(before!==overflowing())cx.notify();
-    };
-    // A non-shrinking invisible flex child measures the same text's natural width.
-    // Its absolute clipped parent cannot reserve width or add a line to the header.
-    return div().id(id).flex_1().min_w(0).relative().overflow_hidden().line_height(REPOSITORY_LINE_HEIGHT)
-      .when(overflowing(),el=>el.tooltip(display))
-      .child(div().id(`${id}-available-${sizes.measurement}`).w_full().truncate().child(display)
-        .on_size_change((size,cx)=>measure('available',size,cx)))
-      .child(div().absolute().left(0).top(0).flex().invisible()
-        .child(div().id(`${id}-probe-${sizes.measurement}`).flex_none().whitespace_nowrap().child(display)
-          .on_size_change((size,cx)=>measure('intrinsic',size,cx))));
-  }
+  repositoryNameLabel(...a){return RepositoryHeader.repositoryNameLabel(this,...a);}
 
-  repositoryPageMore(t,repo,scope) {
-    const aggregate=this.aggregate;
-    return div().id(`git-page-more-${repo}`).h(28).px(8).flex().items_center().text_size(U.meta).text_color(t.dim)
-      .role('button').accessibility_label('Load 10 more pull requests').tab_index(0).cursor_pointer().hover(s=>s.bg(t.hover))
-      .on_mouse_down('left',(_event,cx)=>cx.stop_propagation())
-      .on_click((_event,cx)=>{cx.stop_propagation();if(this.aggregate===aggregate&&this.repositoryScopeCurrent(repo,scope))aggregate.append(repo,cx);})
-      .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key)){cx.stop_propagation();if(this.aggregate===aggregate&&this.repositoryScopeCurrent(repo,scope))aggregate.append(repo,cx);}})
-      .child('Load 10 more');
-  }
+  repositoryPageMore(...a){return RepositoryHeader.repositoryPageMore(this,...a);}
 
-  repositorySection(t, {repo, items}, scope, window) {
-    const folded = !this.aggregateCold() && window.repositoryCounts.get(repo).value>0 && this.foldedRepositories.has(repo);
-    const header=items.find(item=>item.header), body=items.filter(item=>!item.header);
-    return v_flex().id(`task-repo-${repo}`).w_full().flex_none()
-      .when(Boolean(header),section=>section.child(div().flex_none().h(header.height+header.gap)
-        .child(this.repositoryHeader(t,repo,scope,window.repositoryCounts.get(repo).value,window.repositoryCounts.get(repo).loading))))
-      .when(!folded && body.length>0, el => el.child(v_flex().id(`task-repo-body-${repo}`).flex_none()
-        .children(body.map(item=>div().id(`task-item-${item.key}`).flex_none().h(item.height+item.gap)
-          .child(item.row ? this.pullRow(t,item.row) : item.more ? this.repositoryPageMore(t,repo,scope) : item.loading ? this.loadingMessage(t,`task-loading-${repo}`,false) : this.renderPart(`repository-notice:${repo}`,()=>div().id(`task-error-${repo}`).flex_none().w_full()
-            .child(this.bodyMessage(t,`task-notice-measure-${window.measurement}-${encodeURIComponent(item.measureKey)}`,item.error,{error:true})
-            .on_size_change((size,cx)=>{
-              if(!this.taskWindowCurrent(window,scope) || !window.items.some(current=>current.measureKey===item.measureKey) || !Number.isFinite(size.height))return;
-              const height=size.height/window.zoom;
-              if(window.noticeHeights.get(item.measureKey)===height)return;
-              window.noticeHeights.set(item.measureKey,height);cx.notify();
-            }))))))));
-  }
+  repositorySection(...a){return RepositoryHeader.repositorySection(this,...a);}
 
-  taskSections(sections, scope) {
-    // Read notices live in the pinned footer, not mounted/revealed row slots.
-    sections=sections.filter(section=>section.rows.length||section.foldedOnly).map(section=>({...section,error:null}));
-    const key=`${scope}\0${this.view}`;
-    this.taskPresentations ??= new Map();
-    const compatibleEpoch=this.taskPresentationEpoch===this.aggregate.presentationGeneration;
-    if(!compatibleEpoch){this.taskPresentations.clear();this.taskPresentationEpoch=this.aggregate.presentationGeneration;}
-    if(this.taskWindowScope!==scope || !compatibleEpoch) {
-      for(const [id,window]of compatibleEpoch?(this.taskWindows??[]):[]) {
-        const saved={};for(const field of ['start','limit','chunk','items','starts','offset','headerHeight','gap','viewport'])saved[field]=window[field];
-        this.taskPresentations.delete(id);this.taskPresentations.set(id,saved);
-      }
-      while(this.taskPresentations.size>8 || [...this.taskPresentations.values()].reduce((sum,s)=>sum+s.items.filter(item=>item.row).length,0)>4096)this.taskPresentations.delete(this.taskPresentations.keys().next().value);
-      this.retiredTaskHandles=[...(this.retiredTaskHandles??[]),...[...(this.taskWindows?.values()??[])].flatMap(window=>window.handle?[window.handle]:[])];
-      this.taskWindows=new Map();this.taskWindowScope=scope;
-    }
-    let window=this.taskWindows.get(key);
-    if(!window) {
-      window=new TaskReveal();
-      if(this.aggregate.entries?.size)Object.assign(window,this.taskPresentations.get(key)??{});
-      if(window.offset>0)window.restoreOffset=window.offset;
-      window.key=key;window.metrics=new SidebarScrollState();
-      window.measurement=this.taskMeasureSequence=(this.taskMeasureSequence??0)+1;
-      this.taskWindows.set(key,window);
-    }
-    if(this.selectedTaskWindow!==window) {
-      this.selectedTaskWindow=window;this.taskSelectionEpoch=(this.taskSelectionEpoch??0)+1;
-      window.correction=null;window.anchorMarker=null;window.scheduledCorrection=null;
-    }
-    if(window.restoreOffset){window.correction={from:0,to:window.restoreOffset};delete window.restoreOffset;}
-    const zoom=this.renderZoom();
-    if(window.zoom && window.zoom!==zoom) {
-      window.metrics.awaitZoom=true;
-      window.zoomSequence=(window.zoomSequence??0)+1;
-      // Retained native scrolling is logical-pixel based; paired event bounds
-      // are window pixels. Rebase cached metrics before new zoom callbacks.
-      window.metrics.setMetrics({offset:window.offset*zoom,content:window.contentHeight*zoom});
-      // The frame is measured in physical pixels and can stay exactly the
-      // same size during zoom. Do not rescale a measurement that will not fire.
-      window.viewport=window.metrics.viewport/zoom;
-    }
-    window.zoom=zoom;
-    if(this.sampleNativeScroll(window.metrics,window.handle,zoom))window.observe(window.metrics.offset/zoom,window.metrics.viewport/zoom,true);
-    window.repositoryCounts=new Map(sections.map(section=>[section.repo,{value:this.aggregate.sectionCount?.(section.repo,this.view)??section.rows.length,loading:Boolean(this.aggregate.loading?.(section.repo) || this.aggregate.mode!=='all' && !this.foldedRepositories?.has(section.repo) && [...(this.aggregate.entries?.values()??[])].some(e=>e.link?.repo===section.repo && !e.pr && !e.missing))}]));
-    window.project(sections,this.foldedRepositories,U.control,U.rowGap,`${zoom}:${window.width??0}`,this.aggregateCold());
-    const range=window.range(),visible=[];
-    for(const item of range.items) {
-      let section=visible.at(-1);
-      if(section?.repo!==item.repo) {section={repo:item.repo,items:[],rows:[]};visible.push(section);}
-      section.items.push(item);if(item.row)section.rows.push(item.row);
-    }
-    return {...range,sections:visible,window,key};
-  }
+  taskSections(...a){return CoordinatorViewport.taskSections(this,...a);}
 
-  taskWindowCurrent(window,scope) {
-    return this.shown() && this.aggregate?.currentContext({presentation:true})?.scope===scope
-      && this.taskWindows?.get(`${scope}\0${this.view}`)===window;
-  }
+  taskWindowCurrent(...a){return CoordinatorViewport.taskWindowCurrent(this,...a);}
 
-  taskMeasure(window,scope,which,size,cx,zoom=window.zoom) {
-    if(!this.taskWindowCurrent(window,scope) || (which==='content' && window.zoom!==zoom))return;
-    // Handles are created after layout, never in render; they retain the same
-    // native list's position across appends and same-home refreshes.
-    if(!window.handle && base.ScrollHandle) {window.handle=base.ScrollHandle.new();cx.notify();}
-    if(which==='viewport')this.pinMotion?.measureBody(size,zoom);
-    if(which==='viewport' && window.width!==size.width) {window.width=size.width;cx.notify();}
-    if(which==='content')window.metrics.awaitZoom=false;
-    window.metrics.measure(which,size,cx);
-    this.sampleNativeScroll(window.metrics,window.handle,window.zoom);
-    window.observe(window.metrics.offset/window.zoom,window.metrics.viewport/window.zoom,true);
-    this.tryTaskReveal(window,cx);
-  }
+  taskMeasure(...a){return CoordinatorViewport.taskMeasure(this,...a);}
 
-  tryTaskReveal(window,cx,ahead=0,onlyFit=false) {
-    const metrics=window.metrics,serial=window.renderSerial??0,expected=window.contentHeight*window.zoom;
-    if(window.revealedSerial===serial || !window.more || window.atCap || metrics.viewport<=0 || metrics.content<=0)return false;
-    // Do not append repeatedly against the previous batch's native layout.
-    if(Math.abs(metrics.content-expected)>2 && !(metrics.content<=metrics.viewport+1&&expected<=metrics.viewport+1))return false;
-    if(onlyFit?metrics.content>metrics.viewport+1:metrics.max-metrics.offset>120+ahead)return false;
-    if(!window.revealMore())return false;
-    window.revealedSerial=serial;cx.notify();return true;
-  }
+  tryTaskReveal(...a){return CoordinatorViewport.tryTaskReveal(this,...a);}
 
-  scheduleTaskLayout(window,scope,cx) {
-    const epoch=this.taskSelectionEpoch,key=[window.measurement,window.generation,window.limit,window.metrics.viewport,epoch].join(':');
-    if(window.layoutCheck===key)return;window.layoutCheck=key;
-    cx.spawn(async cx=>{
-      await Promise.resolve();
-      if(!this.taskWindowCurrent(window,scope)||this.taskSelectionEpoch!==epoch||window.layoutCheck!==key)return;
-      cx.timer?.after(16,view=>{
-        if(!this.taskWindowCurrent(window,scope)||this.taskSelectionEpoch!==epoch||window.layoutCheck!==key)return;
-        this.sampleNativeScroll(window.metrics,window.handle,window.zoom);
-        window.observe(window.metrics.offset/window.zoom,window.metrics.viewport/window.zoom,true);
-        window.metrics.update(view);this.tryTaskReveal(window,view,0,true);
-      });
-    });
-  }
+  scheduleTaskLayout(...a){return CoordinatorViewport.scheduleTaskLayout(this,...a);}
 
-  taskViewportMotion(window,scope,event,kind,cx) {
-    if(!this.taskWindowCurrent(window,scope))return;
-    if(kind==='move')this.pinMotion?.bodyPointer(event);
-    const native=this.sampleNativeScroll(window.metrics,window.handle,window.zoom);
-    if(!native)window.metrics.viewportMotion(event,kind,cx);else window.metrics.update(cx);
-    window.anchorMarker=null;
-    window.observe(window.metrics.offset/window.zoom,window.metrics.viewport/window.zoom);
-    const ahead=native&&kind==='wheel'?Math.max(0,-(event.delta?.y??0)):0;
-    this.tryTaskReveal(window,cx,ahead);
-    if(window.metrics.max-window.metrics.offset<=120+ahead)for(const item of window.range().items)if(item.more)this.aggregate.autoAppend?.(item.repo,cx);
-  }
+  taskViewportMotion(...a){return CoordinatorViewport.taskViewportMotion(this,...a);}
 
-  nextTaskChunk(window,scope,cx) {
-    if(!this.taskWindowCurrent(window,scope) || !window.canTurn)return;
-    window.handle?.release();window.handle=null;window.anchorMarker=null;window.nextChunk();
-    window.measurement=this.taskMeasureSequence=(this.taskMeasureSequence??0)+1;
-    window.metrics.setMetrics({offset:0,content:window.contentHeight*window.zoom});
-    cx.notify();
-  }
+  nextTaskChunk(...a){return CoordinatorViewport.nextTaskChunk(this,...a);}
 
-  applyTaskAnchor(window,scope,cx) {
-    if(this.retiredTaskHandles?.length) {
-      const retired=this.retiredTaskHandles;this.retiredTaskHandles=[];
-      cx.spawn(async()=>{await Promise.resolve();for(const handle of retired)handle.release();});
-    }
-    const correction=window.correction;
-    if(!correction || !window.handle || window.scheduledCorrection===correction)return;
-    window.scheduledCorrection=correction;const epoch=this.taskSelectionEpoch;
-    cx.spawn(async cx=>{
-      await Promise.resolve();
-      if(!this.taskWindowCurrent(window,scope) || this.taskSelectionEpoch!==epoch || window.correction!==correction)return;
-      window.handle.scroll_to_item(1);
-      window.anchorMarker=correction;window.correction=null;
-      window.metrics.setMetrics({offset:correction.to*window.zoom,content:window.contentHeight*window.zoom});
-      window.metrics.update(cx,true); // scroll_to_item queues layout, never a repaint.
-    });
-  }
+  applyTaskAnchor(...a){return CoordinatorViewport.applyTaskAnchor(this,...a);}
 
-  renderAggregate(cx,t,catchingUp=false) {
-    // Dedupe only within this snapshot; unacknowledged probes retry next frame.
-    this.pullTextPending = new Set();
-    if (this.pullTextScope!==this.context) {this.pullTextRequests=new Map();this.pullTextScope=this.context;}
-    const aggregate=this.aggregate,scope=aggregate.context.scope;
-    const hasInventory=[...aggregate.entries.values()].some(e=>e.pr),warm=aggregate.hasPresentation??hasInventory;
-    const verificationHint='Fleet status is unverified; actions are paused until fresh verification' + (aggregate.context.verification
-      ? `\n${aggregate.context.verification.reason} at ${new Date(aggregate.context.verification.at).toISOString()} (generation ${aggregate.context.verification.generation})` : '');
-    // Membership is cross-tab: enrollment and updates must retain hidden sections.
-    const repositories=aggregate.repositories(this.agentPresentation);
-    const sections=this.repositorySections(this.agentPresentation);
-    const waiting=Boolean(aggregate.context.stale || aggregate.waiting);
-    if(this.repositoryNameSizes){
-      const ids=new Set(repositories.map(repo=>`task-repo-name-${scope}-${repo}`));
-      for(const id of this.repositoryNameSizes.keys())if(!ids.has(id))this.repositoryNameSizes.delete(id);
-    }
-    const cold=this.aggregateCold();
-    const readNotices=sections.filter(section=>!section.rows.length || !this.foldedRepositories.has(section.repo))
-      .map(section=>({id:`task-error-${section.repo}`,text:section.error,repository:section.repo,error:true}));
-    if(aggregate.loadingNotice&&!readNotices.some(notice=>notice.text))readNotices.push({id:'git-task-read-error',text:aggregate.loadingNotice,error:true});
-    const footer=this.readNoticeFooter(t,readNotices);
-    const paging=this.taskSections(sections,scope), taskWindow=paging.window, taskZoom=taskWindow.zoom, taskZoomSequence=taskWindow.zoomSequence??0;
-    taskWindow.renderSerial=(taskWindow.renderSerial??0)+1;
-    this.applyTaskAnchor(taskWindow,scope,cx);
-    this.scheduleTaskLayout(taskWindow,scope,cx);
-    const anchor=taskWindow.correction??taskWindow.anchorMarker;
-    this.notices ??= new GitNotices();
-    const notices=new Map(repositories.map(repo=>[repo,this.notices.sync(cx,{enabled:this.shown() && !aggregate.context.stale,repository:repo})]));
-    const setup=repositories.length ? [...notices.values()].includes('setup') : this.notices.sync(cx,{enabled:this.shown() && !aggregate.context.stale,repository:null})==='setup';
-    this.enrollmentPicker ??= new EnrollmentPicker({focus:this.enrollmentFocus,triggerFocus:this.enrollmentTriggerFocus,current:()=>this.enrollmentPresentation(),displayName:repo=>this.repositoryDisplayName(repo),
-      onChoose:repository=>openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository})});
-    const enrollment=this.enrollmentPicker.render(t,setup?null:this.enrollmentPresentation(this.agentPresentation),settingsOf(this.agentPresentation).zoom);
-    this.syncChecksFallback(cx,this.agentPresentation);
-    const loading=this.panelLoading();
-    return v_flex().id('changes').relative().size_full().min_h(0).on_size_change((size,view)=>this.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
-      .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
-        .on_hover((hovered,view)=>{this.headerHovered=hovered;view.notify();})
-        .child(sidebarTitle(t,'changes','git-title',this))
-        .child(panelHeaderTools(h_flex().id('git-actions').bg(t.surface),{
-          refresh:this.refreshTool(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:catchingUp,spinning:false,keyboard:true,pointerEnabled:this.headerHovered,
-            owner:this,scope:this.context,enabled:true,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,color:t.dim,hover:subtleActionFill(t),
-            onClick:(_e,view)=>{if(aggregate.context?.scope===scope)this.requestRefresh(view);}}),
-          pin:reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered),
-          close:reveal(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:this.headerHovered,onClick:()=>changePanel({open:false})}),this.headerHovered)})))
-      .child(panelStrip(t,h_flex().id('git-views'))
-        .child(this.segment(t,'git-view-open','Open',this.view==='open',view=>this.setView('open',view)))
-        .child(this.segment(t,'git-view-closed','Closed',this.view==='closed',view=>this.setView('closed',view)))
-        .child(div().flex_1()).child(this.disclosureButton(t,this.agentPresentation)))
-      .when(cold,el=>el.child(div().id('git-task-waiting').flex_none().pt(4).px(LIST_INSET)
-        .child(this.loadingMessage(t,sections.length?'git-task-loading':'git-task-empty')
-          .when(aggregate.context.stale,message=>message.tooltip(verificationHint)))))
-      .child(v_flex().id('task-pulls-scroll').relative().flex_1().min_h(0).overflow_hidden()
-        .child(v_flex().id(`task-pulls-frame-${scope}-${this.view}-${taskWindow.measurement}`).relative().flex_1().min_h(0).overflow_hidden()
-          .on_size_change((size,cx)=>this.taskMeasure(taskWindow,scope,'viewport',size,cx))
-          .on_scroll_wheel((event,cx)=>this.taskViewportMotion(taskWindow,scope,event,'wheel',cx))
-          .on_mouse_move((event,cx)=>this.taskViewportMotion(taskWindow,scope,event,'move',cx))
-          .child(v_flex().id(`task-pulls-list-${scope}-${this.view}${taskWindow.chunk?`-${taskWindow.chunk}`:''}`).flex_1().min_h(0).overflow_y_scrollbar()
-            .when(Boolean(taskWindow.handle),el=>el.track_scroll(taskWindow.handle))
-            .child(v_flex().id(`task-pulls-content-${taskWindow.measurement}-${taskWindow.zoom}-${taskZoomSequence}`).w_full().flex_none().py(4).px(LIST_INSET)
-              .on_size_change((size,cx)=>{if((taskWindow.zoomSequence??0)===taskZoomSequence)this.taskMeasure(taskWindow,scope,'content',size,cx,taskZoom);})
-              .on_scroll_wheel(event=>taskWindow.metrics.contentMotion(event,'wheel'))
-              .on_mouse_move(event=>taskWindow.metrics.contentMotion(event,'move'))
-              .children(paging.sections.map(section => this.renderPart(`repository-section:${section.repo}`,()=>this.repositorySection(t, section, scope,taskWindow))))
-              .when(taskWindow.canTurn,el=>el.child(div().id('task-pulls-more').h(28).flex_none().px(8).text_size(U.meta).text_color(t.dim).cursor_pointer().role('button')
-                .accessibility_label(taskWindow.more?'Show more task pull requests':'Show first task pull requests again')
-                .tooltip(taskWindow.more?'Show the next mounted batch':'Return to the first mounted batch')
-                .on_click((_event,cx)=>this.nextTaskChunk(taskWindow,scope,cx)).child('Show more')))
-              .when(!sections.length && !aggregate.loadingNotice && !aggregate.deferredUnknown && (!waiting || warm),el=>el.child(this.bodyMessage(t,'git-task-empty',`No ${this.view} pull requests`))))
-            .when(Boolean(anchor),el=>el.child(div().id('task-pulls-anchor').absolute().left(0).w(1).h(1)
-              .top(anchor.to+(anchor.to>anchor.from?taskWindow.viewport-1:0)))))
-          .when(taskWindow.metrics.moreAbove,el=>el.child(topFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))
-          .when(taskWindow.metrics.moreBelow,el=>el.child(bottomFade(taskWindow.metrics,'task-pulls-list',t.background,{left:LIST_INSET,right:LIST_INSET})))))
-      .when(setup,el=>el.child(this.liveCIInfo(t)))
-      .when(Boolean(enrollment),el=>el.child(enrollment))
-      .when(Boolean(footer),el=>el.child(footer))
-      .when(this.syncLoadingLine(loading && !cold,cx,cold),el=>el.child(this.loadingLine(t,cx).top(U.section)));
-  }
+  renderAggregate(...a){return CoordinatorView.renderAggregate(this,...a);}
 
-  ordinaryEnrollmentKey(repository,snapshot) {
-    if(!repository || !this.shown() || !sidebarPanelEnabled('changes') || this.context?.startsWith('tasks:') || this.repo?.name?.toLowerCase()!==repository.toLowerCase())return null;
-    const notice=this.notices?.presentation?.([repository]);
-    if(!notice?.choices.includes(repository.toLowerCase()))return null;
-    return JSON.stringify([this.context,location(snapshot),this.readEpoch(false),notice.key]);
-  }
+  ordinaryEnrollmentKey(...a){return CoordinatorView.ordinaryEnrollmentKey(this,...a);}
 
-  liveCIInfo(t,kind='setup',capturedRepository=null) {
-    if(kind==='repository') {
-      const repository=capturedRepository ?? this.repo?.name ?? null,id=capturedRepository ? `git-live-ci-${capturedRepository}` : 'git-live-ci';
-      const key=this.ordinaryEnrollmentKey(repository,this.agentPresentation);
-      const activate=(_event,cx)=>{
-        cx.stop_propagation();
-        if(key && this.ordinaryEnrollmentKey(repository)===key)openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository});
-      };
-      return panelKit.sidebarFooterSurface(`${id}-footer`,{panel:true}).border_t(1).border_color(t.border)
-        .child(panelKit.sidebarFooterRow(t,{id:`${id}-title`,label:'Add this repo'})
-          .tab_index(0).when(Boolean(this.enrollmentTriggerFocus),el=>el.track_focus(this.enrollmentTriggerFocus))
-          .on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key))activate(event,cx);})
-          .on_click(activate)
-          .child(svg('mods/custom-workspace-chrome/plus.svg').id(`${id}-icon`).size(U.smallIcon).flex_none())
-          .child(div().min_w(0).whitespace_nowrap().child('Add this repo')));
-    }
-    const text='Set up Git in';
-    const id=capturedRepository ? `git-live-ci-${capturedRepository}` : 'git-live-ci';
-    return noticeFooter(t,`${id}-footer`,[noticeCard(t,id,
-      h_flex().id(`${id}-title`).flex_1().min_w(0).flex_wrap().items_center().gap_x(3).text_size(U.meta).font_normal().text_color(t.dim)
-            .child(div().min_w(0).max_w_full().whitespace_normal().child(text))
-            .child(div().id(`${id}-settings`).text_color(t.accent).underline().cursor_pointer().role('button')
-              .accessibility_label('Open Git plugin settings').hover(s => s.text_color(t.foreground))
-              .on_click((_event, cx) => {
-                cx.stop_propagation();
-                if (!sidebarPanelEnabled('changes')) return;
-                openSettings({section:'plugins',plugin:'git'});
-              }).child('Settings'))).accessibility_label(`${text} Settings`)]);
-  }
+  liveCIInfo(...a){return CoordinatorView.liveCIInfo(this,...a);}
 
   render(cx) {
     this.pullTextPending = new Set();
@@ -1735,50 +1030,5 @@ export default class Changes extends View {
     });
   }
 
-  renderPanel(cx,frame) {
-    if(this.pullMenu)return this.renderPullMenu(theme());
-    const f=frame??this.captureInput();
-    const mismatch=this.entryAdapter.observe(f.entryIdentity,this.publishedEntryIdentity,cx);
-    if(!sidebarPanelEnabled('changes'))return div();
-    if (this.renderPart('coordinator-context',()=>this.syncAggregate(cx,f))) {
-      const scope=this.aggregate?.context?.scope;
-      if(this.shown()) {
-        const context=this.aggregate?.frameContext?this.aggregate.frameContext(this.agentPresentation):this.aggregate?.currentContext?.();
-        const members=new Set(context?.scope===scope?(context.tasks??context.links??[]).filter(task=>!task.historical).map(task=>task.terminal):[]);
-        this.agentLinks?.refresh?.(cx,address=>{
-          const current=this.aggregate?.currentContext?.();
-          return Boolean(current && current.scope===scope && (current.tasks??current.links).some(task=>!task.historical && task.terminal===address));
-        },{snapshot:this.agentPresentation,select:address=>members.has(address)});
-      }
-      this.resumeDisclosure(cx);
-      return this.renderPart('coordinator',()=>this.renderAggregate(cx,theme(),mismatch));
-    }
-    const entry=this.entryPresentation(f,mismatch);
-    const notice=this.panelNotice==='setup'?'setup':(!entry||entry.context===this.context&&entry.repository?.repo?.name===this.repo?.name)&&f.noticeScope===this.notices?.scope?this.panelNotice:null;
-    const t=theme(),busy=entry.busy;
-    const cold=entry?entry.cold:this.pullFeedback(undefined,f).cold,loading=(entry?entry.lineActive:this.panelLoading())&&!cold;
-    const rootError=entry.rootError;
-    const rootRetryable=Boolean(this.rootDeferred||rootError&&rootError!=='Not a git repository');
-    return v_flex().id('changes').size_full().min_h(0).on_size_change((size,view)=>this.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
-      .child(h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
-        .on_hover((hovered, cx) => { this.headerHovered = hovered; cx.notify(); })
-        .child(sidebarTitle(t, 'changes', 'git-title',this))
-        .child(div().flex_1())
-        .child(panelHeaderTools(h_flex().id('git-actions').bg(t.surface),{
-          refresh:(entry?entry.refresh.visible:Boolean(this.root||this.repo?.name||rootRetryable))?this.refreshTool(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:entry.catchingUp,spinning:false,keyboard:true,pointerEnabled:this.headerHovered,owner:this,scope:entry?.context??this.context,
-            enabled: Boolean(this.root || rootRetryable), size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius, color: t.dim, hover: subtleActionFill(t),
-            onClick: (_e, cx) => {
-              if (!this.root && !rootRetryable) return;
-              this.requestRefresh(cx);
-            } }):null,
-          pin:reveal(panelPin(t,{id:'git-pin',enabled:this.headerHovered}),this.headerHovered),
-          close:reveal(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: this.headerHovered, onClick: () => changePanel({open:false}) }),this.headerHovered)})))
-      .child(v_flex().id('git-panel-body').relative().flex_1().min_h(0)
-      .child(panelStrip(t,h_flex().id('git-views'))
-        .child(this.segment(t, 'git-view-open', 'Open', this.view === 'open', cx => this.setView('open', cx)))
-        .child(this.segment(t, 'git-view-closed', 'Closed', this.view === 'closed', cx => this.setView('closed', cx)))
-        .child(div().flex_1()).child(this.disclosureButton(t,f)))
-      .child(this.renderPulls(t,f,entry,notice))
-      .when(this.syncLoadingLine(loading,cx,cold), el => el.child(this.loadingLine(t,cx))));
-  }
+  renderPanel(...a){return PanelView.renderPanel(this,...a);}
 }
