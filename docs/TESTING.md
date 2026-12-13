@@ -1,5 +1,25 @@
 # Testing the repository split
 
+## Workflow-only Git card labels
+
+`node --experimental-vm-modules tests/git-workflow-labels.test.mjs` covers 720
+rendered-card cases across all four workflow roles and historical aliases,
+Open/Draft/Closed/Merged, ordinary/pinned/held/coordinator/ghost rows, 280/390px
+and 100%/130% zoom. Mixed labels retain identical stage captions, colour and
+interaction decoration; unmanaged-only labels create no strip or reserved width.
+The regression inspects row text, tooltip/accessibility attributes and invisible
+probes for dependencies, github_actions and arbitrary repository labels, and
+retains raw PR labels through same-object cache removal/restoration transitions.
+It fails against the old presentation with visible dependencies and passes with
+the workflow-only projection. Existing stage/action fixtures guard navigation;
+row-label, tooltip, no-label-stage, geometry and render-budget fixtures retain
+their remaining invariants with obsolete unrelated-pill expectations removed.
+Render budgets explicitly subtract removed unmanaged elements, operations and
+probes rather than allowing unrelated additions to hide in the savings.
+These synthetic checks are not a live desktop or native screenshot claim.
+Historical pill/tooltip evidence below describes the former presentation, now
+superseded by this workflow-only card policy.
+
 ## Robot-free Git PR rows and retained agent jumps
 
 Current behavior supersedes historical robot/slot evidence below: no Git PR row

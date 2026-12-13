@@ -92,8 +92,9 @@ assert.equal(taskWindow(panel).offset,retainedOffset);assert.equal(reads,beforeS
 if(taskWindow(panel).start>0){while(taskWindow(panel).more)taskWindow(panel).revealMore();panel.nextTaskChunk(taskWindow(panel),context.scope,cx);}
 scrollTask(panel,tree,cx,0);tree=render();
 assert.ok(find(tree,'pr-timurproko/crew#1'));
-assert.equal(nodes(find(tree,'pr-labels-timurproko/crew#1')).filter(n=>/^pr-label-timurproko\/crew#1-\d+$/.test(n.attrs.id?.[0]??'')).length,3);
-assert.ok(find(tree,'pr-meta-timurproko/crew#1').attrs.tooltip[0].includes('label-99'));
+assert.equal(find(tree,'pr-labels-timurproko/crew#1'),undefined,'A large unmanaged inventory creates no card pills or probes');
+assert.ok(!nodes(find(tree,'pr-timurproko/crew#1')).some(node=>String(node.attrs.tooltip?.[0]??'').includes('label-99')),'Hidden labels cannot return in clipping summaries');
+assert.equal(panel.aggregate.entries.get('timurproko/crew#1').pr.labels.length,100,'Bounded rendering retains all raw label facts');
 const timeProbes=nodes(firstTree).filter(n=>String(n.attrs.id?.[0]).includes('-probe-time-full'));
 assert.equal(timeProbes.length,new Set(timeProbes.map(n=>words(n).join(''))).size,'One probe for each distinct time string per snapshot');
 // Resolve a measured string once, then reuse it on later rows/pages. Width

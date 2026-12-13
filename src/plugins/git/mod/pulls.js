@@ -764,17 +764,17 @@ export function pullStage(labels) {
   return MANAGED_STAGES.find(role=>[role.name,...role.previousNames].some(name=>names.has(name.toLowerCase())))?.stage??null;
 }
 
-// Presentation-only aliases: never rename assigned GitHub labels or fetch a manifest.
+// Workflow-only card presentation: keep raw GitHub labels intact for refresh.
 export function stageLabels(pr) {
   const labels=pr.labels??[],role=MANAGED_STAGES.find(role=>role.stage===pr.stage);
-  if(!role)return labels;
+  if(!role)return [];
   // Choose one exact assignment, not a colour from a competing stage. Current
   // names beat historical aliases; code-point ties are independent of API order.
   const compare=(a,b)=>a<b?-1:a>b?1:0;
   const assigned=labels.filter(label=>pullStage([label])===pr.stage).sort((a,b)=>
     Number(b.name.trim().toLowerCase()===role.name.toLowerCase())-Number(a.name.trim().toLowerCase()===role.name.toLowerCase()) ||
     compare(stageName(a.name),stageName(b.name)) || compare(a.name,b.name))[0];
-  return [...labels.filter(label=>!pullStage([label])),{
+  return [{
     ...assigned,name:role.name,stage:role.stage,assignedName:assigned?.name??null,
     assignedNames:labels.filter(label=>pullStage([label])).map(label=>label.name),
   }];

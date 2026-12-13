@@ -57,7 +57,7 @@ panel.pullsDue=()=>false;panel.agentLinks.refresh=no;
 panel.notices={sync:()=>null};panel.enrollmentPresentation=()=>null;
 panel.foldedRepositories=new Set();
 const publishSelection=()=>{panel.agentResolved=JSON.stringify(h.place);panel.selectionOwner().commit(panel.selectionInput());};
-const raw={number:17,title:'Long title '.repeat(20),url:'https://github.com/owner/repo/pull/17',author:{login:'owner'},createdAt:'2026-11-20T10:00:00Z',labels:[{name:'fixture',color:'840479'}]};
+const raw={number:17,title:'Long title '.repeat(20),url:'https://github.com/owner/repo/pull/17',author:{login:'owner'},createdAt:'2026-11-20T10:00:00Z',labels:[{name:'Review',color:'840479'}]};
 const now=Date.parse('2026-11-20T14:00:00Z');
 let comparisons=0;
 for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,2]) {
@@ -85,7 +85,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       const robot=geometry.get(slot),pill=geometry.get(find(block,`${prefix}pr-labels-${id}`).kids.at(-1));
       gitHighlight(geometry,block,width,zoom);
       if(slot)near(inset(geometry,block,slot),expectedInset,'Live robot slot retains its highlight inset');
-      near(right(geometry.get(block))-right(pill),expectedInset+12*zoom,'Trailing pill edge shares the icon centre, not its square target edge');
+      near(right(geometry.get(block))-right(pill),expectedInset+5.5*zoom,'Workflow stage retains its reduced trailing gap');
       if(robot)near(width*zoom-right(robot),9*zoom,'Target ends at the shared inner-panel inset plus border');
       near(geometry.get(find(block,`${prefix}pr-state-slot-${id}`)).x-geometry.get(block).x,
         spacesMeasurements.get(`${width}/${zoom}`).leading,'Git state slot matches actual Spaces highlight-to-badge inset');
@@ -108,7 +108,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       const header=find(tree,'task-repo-header-owner/repo'),slot=header.kids.at(-1),glyph=slot.kids[0],box=geometry.get(slot);
       gitHighlight(geometry,header,width,zoom);
       near(inset(geometry,header,slot),expectedInset,'Header chevron slot shares the Spaces highlight-relative inset');
-      near(centre(box),right(geometry.get(find(tree,'pr-labels-owner/repo#17').kids.at(-1))),'Header chevron centre equals the actual pill edge');
+      near(right(geometry.get(find(tree,'pr-labels-owner/repo#17').kids.at(-1)))-centre(box),6.5*zoom,'Stage edge keeps its existing half-gap beyond the header icon axis');
       near(box.width,24*zoom,'Header chevron reserves 24px');near(box.height,24*zoom,'Header slot remains inside 28px header');
       near(geometry.get(header).height,28*zoom,'Header vertical geometry is unchanged');
       near(centre(geometry.get(glyph)),centre(box),'Chevron glyph is centred in the robot column');
@@ -178,7 +178,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       gitHighlight(geometry,row,width,zoom);
       assert.equal(find(row,`pr-agent-slot-${id}`),undefined,'Paged rows have no robot slot');
       assert.equal(find(row,`pr-agent-${id}`),undefined,'Paged rows have no robot target');
-      near(inset(geometry,row,find(row,`pr-labels-${id}`).kids.at(-1)),expectedInset+12*zoom,'Paged pill edge shares the icon centre');
+      near(inset(geometry,row,find(row,`pr-labels-${id}`).kids.at(-1)),expectedInset+5.5*zoom,'Paged workflow stages retain their reduced trailing gap');
       near(geometry.get(row).height,74*zoom,'Paged rows preserve their vertical geometry');pagedComparisons++;
     }
     measureTask(panel,tree,h.cx,400,width,zoom);

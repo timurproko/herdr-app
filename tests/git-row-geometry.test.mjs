@@ -50,7 +50,8 @@ function assertNaturalRun(geometry,line,zoom) {
     const labels=geometry.get(labelGroup),last=geometry.get(labelGroup.kids.at(-1));
     near(labels.x+labels.width,box.x+box.width,'Label group shares the content right edge');
     const stage=labelGroup.kids.some(node=>/pr-stage-/.test(node.attrs.id?.[0]??''));
-    near(last.x+last.width,box.x+box.width-(stage?5.5:12)*zoom,'Stage strip uses its half-gap; unmanaged-only pills retain the icon-centre anchor');
+    assert.ok(stage,'Only managed workflow stages create a label strip');
+    near(last.x+last.width,box.x+box.width-5.5*zoom,'Workflow stage strip retains its half-gap');
     assert.ok(labels.x>=end+(left.length?6*zoom:0)-1e-6,'Labels cannot overlap the left run');
     assert.ok(left.every((n,i)=>n.attrs.id || (i>0 && i<left.length-1)),'No separator before labels or at a left-run boundary');
     assert.equal(right.kids.length,1,'No separator or placeholder inside the right slot');
@@ -124,7 +125,8 @@ for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(co
     const labelStrip=find(row,`${prefix}pr-labels-${id}`);
     if(labelStrip) {
       const pill=geometry.get(labelStrip.kids.at(-1));
-      near(pill.x+pill.width,box.x+box.width-(pr.stage?6.5:13)*zoom,'Stage gap is halved without changing unmanaged-only pill alignment or title reservation');
+      assert.ok(pr.stage,'Unmanaged labels create no strip');
+      near(pill.x+pill.width,box.x+box.width-6.5*zoom,'Stage gap is unchanged without a title reservation');
     }
     const button=find(row,`${prefix}pr-agent-${id}`),slot=find(row,`${prefix}pr-agent-slot-${id}`);
     const chip=find(row,`${prefix}pr-stage-${id}`);
