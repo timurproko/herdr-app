@@ -103,111 +103,120 @@ The first implementation outcome is explicitly gated on reproducing and correcti
 
 A regression must fail on the pre-fix code and pass on the correction, with the original watchdog/diagnostics and no forced infinite loop. For a cost cause, pair the deterministic multiplicity/effect guard with a native replay of the actual workload. For async publication, prove stale continuations cannot create the failing frame. If the intermittent failure cannot be reproduced, or a supported native environment remains unavailable, report the specific blocker; do not tick the error-fix outcome or represent modularization/once-only retry as a root-cause fix. A reduced-scope delivery would need explicit plan revision.
 
+### Owner decision: reproduction gate skipped (2026-12-13)
+
+The approved plan made reproducing the view error the first outcome. The previous worker downloaded the verified
+Herdr 0.1.18 release into the task folder and ran the native refresh replay. It exited before any panel render with
+`cannot open the Herdr window: cannot open windows while headless`, because this machine has only Herdr Core. The
+owner decided to skip the reproduction and implement the refactor now. The order changes as follows:
+
+1. Modularization comes first, in three behaviour-preserving outcomes.
+2. The view-error outcome comes last. It is limited to named render boundaries that report the failing panel part.
+   It is not a root-cause fix, and the PR records it as unverified on a real window.
+
 ## Goals / Non-Goals
 
-**Goals:** independent single-writer domain owners; snapshot-consuming builders; smaller reviewable modules; stable native geometry/action lifetimes; fewer repeated projections and unnecessary notifications/reads; an evidence-backed view-error fix with unchanged observable UI.
+**Goals:** smaller reviewable modules with one responsibility each; explicit inputs (the View is passed as `self`,
+never through `this` mixins); geometry, reads and rendering in separate modules; panel parts that each report their
+own render failure; unchanged observable UI, request counts and recovery.
 
-**Non-goals:** changing labels/filtering, row wording/order/styles, PR eligibility, refresh timing, pagination/reveal caps, pinned-source behavior, saved preferences, host APIs/binaries/watchdog, relay/automation, live account setup, terminal creation or a new timer/transport system. Existing variants remain explicit rather than homogenizing ordinary and coordinator semantics.
+**Non-goals:** changing labels/filtering, row wording/order/styles, PR eligibility, refresh timing, pagination/reveal
+caps, pinned-source behaviour, saved preferences, host APIs/binaries/watchdog, relay/automation or Core. Also out of
+scope for this PR (deferred, see below): the immutable-publication lifecycle, the `pulls.js` split, revision-keyed
+projections, and native timings/screenshots.
 
 ## Decisions
 
-### 1. Complete owners, do not relocate a god object
+### 1. View-first function modules behind one-line delegates
 
-Keep existing RepositoryController, SelectionController, AggregatePulls, CoordinatorPages, EntryAdapter, PaintedLayout, PinSwap, TaskReveal and RowPresentations. Give each extracted owner only value inputs and narrow capabilities, not the entire View or mutable peer objects. No prototype method spreading, dynamic `this` mixins, duplicate state mirrors or second read queue. Temporary forwarding is permitted only while a named existing caller needs it; remove migrated shims in the same concern.
+Each extracted module exports plain functions whose first parameter is the View (`self`). `main.js` keeps one
+delegating method per moved function: `name(...a){return Module.name(this,...a);}`. Code that called
+`this.name(...)` before still does so, so internal callers, test fixtures that replace a method on an instance, and
+native callbacks keep their exact dispatch. This is not a prototype mixin: nothing is copied onto the prototype at
+runtime, and each module's imports are explicit and visible.
 
-Proposed sibling layout under `src/plugins/git/mod/` (names describe responsibilities, final boundaries may split further without new behavior):
+The bodies move verbatim, with `this` rewritten to `self`. Behaviour stays the same because:
 
-| Module(s) | Public boundary | Forbidden dependencies |
-| --- | --- | --- |
-| main.js | Native View init/render/events/close; compose owners and builders | Direct git/gh queries, inventory algorithms, inline row assembly |
-| panel-controller.js | start/advance/request/close; one completion-driven publication revision | Native tree builders; no second domain copy |
-| coordinator-controller.js | Reconcile tasks/all owner, provider lifetime, notice/enrollment values | GPUI elements, settings writes during capture |
-| targeted-reads.js | request selected PR, retire obsolete demand, publish complete facts | Row/scroll state |
-| webhook-reads.js | Subscribe/dirty/catch-up preserving loaded depth and latest demand | Row trees, independent relay socket |
-| safety-reads.js | Consume revealed identity selection; state/detail transaction | Calling list builders to discover demand |
-| disclosure-controller.js | Saved default/exceptions and per-repository admission epochs | Renderer-owned read permission |
-| panel-projection.js, coordinator-projection.js | Pure immutable frame/section/footer/feedback values | IO, persistence, callbacks with authority |
-| panel-view.js | Header/tab/footer shell from values plus action/geometry ports | Provider/controller sync, transport |
-| ordinary-list-view.js, coordinator-list-view.js | Build current value lists using explicit variants | Scheduling reads; modifying domain owners |
-| pull-row-view.js, pull-metadata-view.js | Shared three-line row and lower-line widgets | Host topology scans, live reads, label filtering decisions |
-| stage-controls.js, panel-actions.js | Stage/verdict/control construction; separately fresh guarded commands | Frame facts as post-yield or focus authority |
-| row-measurements.js | Bounded text/stage/header widths, probe IDs and stale callback guards | Repository request state |
-| ordinary-scroll.js, coordinator-viewport.js | Native handles, reveal/anchor receipts and post-layout effects | GitHub transport or domain publication |
-| read-policy.js, github-reader.js | Failure classification/backoff and shared GitReads transport/coalescing | UI, provider context |
-| pull-queries.js, pull-model.js, pull-facts.js, safety-scheduler.js | Queries/parsers, pure normalization, ordered/cache facts, ChecksFallback scheduler | GPUI/tree imports |
-| pulls.js | Temporary explicit re-exports to preserve current consumers | Duplicate implementations or new mutable state |
+- module-level constants and helpers live once in `view-shared.js`, and the entrypoint and every module import that
+  same definition (the controller-context symbols keep one identity);
+- every module imports only bindings the entrypoint already imported, from the same specifiers, so packaging and
+  hand-linked test VMs resolve the same mocks;
+- the modules hold no state of their own: all state stays on the View and its existing owners.
 
-Target **main.js <=300 physical lines and <=25KB**, composition only; **each newly extracted implementation module <=400 lines and <=30KB**, one responsibility, normally substantially smaller. Existing aggregate/agent modules are retained, not split merely for arbitrary line counts. Record every source size and total bytes, not just entrypoint shrinkage; total code may grow modestly for explicit ports/tests but must not duplicate implementations or hide long lines. The final largest-function/component inventory must make the achieved split reviewable.
+Alternative rejected for this PR: converting each group into an owner class with narrow ports, as in the original
+design. It changes the dispatch that more than 150 existing fixtures rely on, and it cannot be checked against a
+native window here. The modules this PR creates are the seams for that later step.
 
-Alternative rejected: moving all remaining View methods to one `renderer.js`/`controller.js`, or caching native callback-bearing trees. Both preserve the problematic dependency/lifetime structure.
+### 2. Module layout
 
-### 2. One lifecycle, one publication; geometry is a separate lifetime
+| Module | Responsibility |
+| --- | --- |
+| main.js | Native View: constructor, owner adapters, init/close, refresh/recovery orchestration, render entry, delegates |
+| view-shared.js | Layout constants, controller-context symbols and frame-lookup helpers |
+| pull-row-view.js | Three-line PR row, lower-line runs and probes, task/check widgets, label pills, ghost overlay |
+| stage-controls.js | Stage/verdict chips, the common stage-width probe, related-agent commands and motion handoff |
+| pull-selection.js | Ordinary selection projection: rows, pin, association feedback and read notices |
+| ordinary-scroll.js | Ordinary native scroll metrics, retained handles and post-layout motion |
+| ordinary-list-view.js | Ordinary list body, messages and the read-notice footer |
+| repository-header-view.js | Repository headers, display names, name probes and paging rows |
+| coordinator-viewport.js | Coordinator mounted window, measurement, reveal, chunk turns and anchors |
+| coordinator-view.js | Coordinator panel tree, enrollment and setup footers |
+| panel-view.js | Ordinary panel chrome, Open/Closed strip, PR context menu and its commands |
+| disclosure-controller.js | Saved fold state, per-repository read-admission tokens and the options control |
+| targeted-reads.js | Selected-PR targeted read and pending-check fallback |
+| webhook-reads.js | Webhook subscriptions and dirty/catch-up refresh |
+| coordinator-sync.js | Coordinator owner reconciliation and loading/cold projections |
+| panel-input.js | Frame input capture and the ordinary entry projection |
 
-The owner API is conceptually `advance(liveInput, cx)`, `publication()`, `subscribe(changed)`, `close()`. Domain commands include refresh/view/scope/disclosure; native events and accepted async completions request the same coalesced post-yield turn, not an extra recurring loop. Live input is recaptured when that turn runs. All accepted updates to rows/counts/paging/notices/busy state are published coherently; retain object identity/revision when semantically unchanged. Invalidation removes incompatible display/action eligibility immediately through pure projection even before the queued turn retires old demand.
+A guard test keeps every extracted module within 400 lines / 30KB, forbids direct `herdr` imports, and keeps
+`main.js` free of the moved implementations.
 
-Builders receive a read-only `PanelFrame` containing qualified source/generation, selected view/mode, rows/pin/sections, counts/uncertainty, paging, feedback and action descriptors. No promises, native handles, provider witnesses or authority closures enter retained publication. Domain work must not require another render to complete. Ordinary first mismatch retains its existing busy-disabled catch-up Refresh; admitted background Refresh keeps existing usability and 600ms manual feedback.
+### 3. Named render boundaries (diagnostics only)
 
-The render contract allows existing frame diagnostics, one coalesced identity wake, bounded pure presentation caches/probe-ID reservation and passive native scroll queries. It forbids controller/provider reconciliation, read/safety/subscription admission, persistence, focus/handle allocation, notify and diagnostic IO during healthy construction. Native geometry callbacks and finite layout/anchor work use a separate geometry port; move existing post-layout scheduling there, not into domain data. Genuine failure diagnostics remain permitted and unchanged.
+`framePart` already logs a caught exception with its component and stack, then rethrows. Only the PR row catches
+that rethrow and shows its fixed fallback. Today the ordinary header, tab strip and list all fail under the single
+`panel` component, so a log line cannot say which part broke. Wrapping each part in its own `framePart` makes the
+innermost failing part the reported component. Logging, rethrow, the row fallback and the one deferred retry in
+`recoverFrame` stay unchanged. A native deadline interruption still bypasses `catch`, and the surviving marker now
+names a smaller part.
 
-Keep native IDs and changed-size-only observers. Physical viewport/row widths survive data resets for the same native element lifetime; reactivation, zoom/font, owner and text-probe generations reject obsolete callbacks. Actual post-layout receipts, not an attempted tree, own painted pin retention. Do not remove no-pin/older-pin retention or recreate handles on every data revision. Action descriptors are inert; event dispatch independently resolves live target/role/source/membership before navigation and after any yield.
+## Validation
 
-Alternative rejected: postponing every mutation blindly until the next render/timer, which produced the five previous extraction regressions and enabled-Refresh flashes. Publication completion, pure immediate masking and explicit layout receipts must be tested together.
+- Before any source change, all 154 Git-related test files passed (every `tests/*.test.mjs` that names the Git mod,
+  its harness or its fixtures). The same set runs after each outcome, after `npm run build`, because
+  `git-location` compares the packaged controller with the source.
+- No assertion, budget or fixture behaviour is weakened. Harness changes only register the new modules for the
+  hand-linked VMs, and widen source-text guards from `main.js` to all Git View modules.
+- Before/after source sizes are recorded in `docs/GIT-RENDER-BUDGET.md`. The deterministic row budget
+  (`git-row-render-budget`) is the builder-cost oracle, because the moved code is identical.
 
-### 3. Reuse values, not permission; optimize measured repetition
+## What to check on a real App window (unverified here)
 
-Build repository group/order/count/unresolved indexes once per accepted inventory revision and selected view, then reuse the same projection for coordinator rendering and revealed safety selection. Reconcile local history expiry/relative time on the existing lifecycle cadence; folds, scope, task/native child order, fact revision, palette/font/zoom and enable generations are explicit invalidators. Reuse the established per-frame native/provider snapshot, not an ambient retained frame. Avoid cloning PresentationMemory on each steady-state frame by exposing a pure bounded lookup/selector with structural sharing. Benchmark before retaining any extra cache.
+1. Ordinary and coordinator panels at 100% and 130% look and respond the same as on `main`: Refresh, Open/Closed,
+   disclosure/options, paging and reveal, PR menu, stage/related-agent navigation, pin motion and scroll anchors.
+2. When the intermittent view error appears, the `[custom-changes] render failed` or `previous render did not
+   complete` log line names a part (`panel-header`, `panel-views`, `pull-list`, `coordinator-list`, `pull-row:*`,
+   `repository-section:*`) rather than only `panel`. Record that component, the stack and the host version.
+3. The `git-refresh-native` replay (4-to-14 workers, three repositories, 120 unrelated agents) shows no new
+   interruptions compared with `main`.
 
-Do not memoize fresh action checks or `current()` callbacks across awaits. Existing machine/repository/credential routes, subscriber generations, fact-order stamps, quiet retry/deadline rules, two-read discovery waves, three-repository aggregate concurrency, selected-tab pages and final-row reuse remain authoritative. A fold retires its logical lease immediately without freeing a dispatched native reservation; expansion refreshes exactly once. Manual busy clicks remain one latest replacement, not one queued request per click. No new debounce or healthy polling cadence.
+## Deferred follow-ups
 
-Changed-only publication and measurement callbacks should eliminate redundant wake/notify loops. A harmless extra no-op lifecycle turn is preferable to missing completion; measure it and bound it. New native elements, reduced fidelity/caps or widened watchdog do not qualify as performance improvements.
-
-## Validation and measurement plan
-
-### Baseline already run (all pass)
-
-Every command uses `node --experimental-vm-modules tests/<name>.test.mjs`:
-
-- `git-render-recovery`, `git-panel-errors`, `git-entry-turn`, `git-refresh-frame`, `git-frame-lookups`.
-- `git-panel-bootstrap`, `fleet-git`, `git-entry-cache`, `git-safety-paging`, `fleet-read-notices`, `git-row-render-budget`.
-
-These are targeted fixture/unit checks, not the full suite. Expected injected diagnostic messages remain visible. Machine-readable baseline inventory is in the external task evidence `baseline.json`; reproducible commands and numeric results are recorded here so the plan does not depend on private files.
-
-### Per-step regression gates after approval
-
-- Root cause: minimized failing workload plus paired pre-fix/fixed native log/banner evidence; existing frame-recovery exception and native-abort distinction stays intact.
-- Lifecycle: extend the real full-panel ordinary **and coordinator tasks/all** effect guard, inline spawn, late/stale completions and one-render completion. Re-run all five prior failed-extraction cases unchanged, plus mixed-fold independent progress, busy manual refresh, read abandonment/no-progress and remote/held-source identity.
-- Pure boundary: builder modules have no transport/provider/domain-writer imports; a real controller publication is frozen before painting. Render a settled publication repeatedly and assert zero domain work, IO, persistence, healthy notify and new read demand. Native callback trees are always fresh.
-- UI: existing row budgets/geometry, stage/verdict actions, title/pill tooltips, options/enrollment keyboard dismissal, cursor pagination, task reveal/batches, scroll fades/anchors, pin swap and actual painted selection tests. Harness import changes must preserve their behavioral assertions and frozen budgets.
-- Read parity: count deterministic exec/provider/notify work during cold load, same-context return, manual/webhook bursts, pending/settled safety, folds, hidden/disable and source changes. No increase in reads for identical event sequences; no unchanged-frame refetch or perpetual turn/render loop.
-- Packaging: build only customization output and validate imports/mappings for every new local module. No source-checkout dependency in emitted mods. Run only the affected tests locally; integration remains CI's job.
-
-### Exact-head before/after protocol
-
-After approval, freeze the effective pre-refactor revision (including workflow-labels if it landed), host/release hashes and native fixture source. Capture fresh baseline before changing runtime code, then alternate baseline/candidate order on the same host/workload. Use existing disposable fixture infrastructure, no live credentials or running agents. Evidence and proof pictures stay outside the worktree in the crew task folder; all owned App/Core/server processes stop in `finally` and are confirmed stopped before reporting.
-
-Matrix: ordinary 9/20 and 15/40 rows/agents, coordinator tasks and All with 4-to-14-worker growth, three repositories and 20/120 unrelated agents, Open/Closed, cold/warm, 100%/130%. Include selected remote source and held-source changes, saved mixed/all folds, pending footer/older PR, scope transitions and overlapping manual/webhook/safety updates. For larger coordinator inventory, report actual mounted counts at the unchanged 60-row/100-item cap; retain separate 30/60-row builder checks, never label a capped 200 inventory as 200 mounted rows.
-
-Record raw sample distributions/counts, p50/p95/max, incomplete markers/exceptions, provider/native collection counts, read counts and owner-to-publication timing under controlled fake transport separately from network latency. Measure **whole synchronous frame/controller+build**, **builder-only**, and deferred lifecycle slices separately; moving cost out of render is not proof of lower end-to-end load latency. Do not log synchronously per component during timed frames. Date.now 1ms resolution and synthetic/native limitations must be stated.
-
-Targets: zero routine interruptions/continuation errors; complete-frame p95 <=20ms and max <=35ms in each bounded matrix cell; no matched-cell median builder regression >2ms; unchanged element/probe/row budgets and <=1 lookup of each native identity collection per ordinary frame. Demonstrate reduced repeated section scans/no-op notifications where baseline counters prove them; report actual gains, not a fabricated speedup. If a target is missed, retain the failed samples and correct the relevant bottleneck or report the gap rather than weakening a threshold. Historical 16/22ms (100%) and 14/19ms (130%) ordinary p95/max are context only, **not current-head acceptance**.
-
-Pair settled screenshots (mask only documented time/animation changes) and native keyboard/pointer interactions at both zooms: Refresh, disclosure/scope, pagination/reveal, enrollment/PR menus, stage/related-agent navigation, pin/unpin/motion and scroll anchors. No new/removed text, labels, controls, styles or changed settings. No deployment/restart of the person's desktop is part of this plan.
+- Immutable panel publication with lifecycles independent of rendering (original outcome 2).
+- Owner classes with narrow ports in place of the delegates; reducing `main.js` to composition only.
+- Splitting `pulls.js` into read policy, reader, queries, model, facts and safety scheduler.
+- Revision-keyed projections and changed-only publication (original outcome 4).
+- Native paired timings and screenshots, and a reproduced root cause for the view error with its regression.
 
 ## Risks / Trade-offs
 
-- [Failure not yet reproduced / native host missing] -> First outcome cannot complete without a real supported disposable replay and pre-fix failing regression; stop with the exact evidence/tool blocker instead of claiming a fix.
-- [Moving work changes first-frame feedback] -> Keep pure immediate scope masking and catch-up busy projection; publication/requests complete after one render; retain Refresh and loading oracles.
-- [Abandoned tasks skip cleanup] -> Existing logical expiry and replacement ownership remain; an obsolete completion cannot retire its successor or release native capacity early.
-- [Coordinator tasks/all semantics diverge] -> Compose existing owners with separate mode variants; preserve folded unknown-total bootstrap, notice-only sections and task-history eligibility.
-- [Geometry reset loses unrepeatable measurements] -> Separate data, native-ID, scroll/reveal, font/zoom and actual-painted lifetimes; keep stale-callback tests and native interaction parity.
-- [New cache hides changed labels, ordering or authority] -> Value-only cache keys include accepted fact/provider/disclosure revisions; labels pass through the existing canonical projection unchanged; actions/reads revalidate live.
-- [Broad refactor masks regressions] -> One outcome at a time, preserve existing assertions, extract independently with re-export-only compatibility where needed; no unrelated UI cleanup.
+- [Delegates keep a wide View surface] -> Accepted for this PR to preserve dispatch exactly; the module seams make
+  later narrowing reviewable.
+- [Verbatim move hides a missed binding] -> Imports are generated from the entrypoint's own bindings (including
+  spread usages), and all 154 Git test files run after each outcome, including the hand-linked VMs.
+- [Diagnostics mistaken for a fix] -> The PR and docs state that the view error is unverified and list what to check.
 
 ## Migration Plan
 
-1. After approval, resolve any landed workflow-labels dependency and freeze the effective baseline; reproduce/fix the view failure first with a focused regression.
-2. Extract lifecycle/read owners and complete publication wiring while keeping the existing builders as consumers; targeted regressions per owner.
-3. Extract value-driven builders, geometry and action ports; split read/model helpers without changing behavior or request order. Remove only fully migrated forwarding paths.
-4. Capture exact-head native before/after/parity evidence and source inventories, document outcomes/gaps, and complete the final outcome only with its acceptance satisfied.
-
-No user data or preference migration. Packaging remains the customization layer and keeps stable mod/native IDs. A rollback is a normal code revert/build through existing guarded deployment when separately requested; never restore private runtime snapshots or host binaries. This planning PR publishes no runtime changes and stops for approval.
+No user data or preference migration, and no packaging change: the build already ships every file in
+`src/plugins/git/mod/`. Rollback is a normal revert.

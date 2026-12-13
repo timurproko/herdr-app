@@ -2,33 +2,42 @@
 
 ## Why
 
-Git's entrypoint still contains 2,155 lines / 154,019 bytes combining domain orchestration, presentation, native geometry and actions after the earlier repository/selection extraction. Intermittent view failures need an evidence-backed root-cause correction, not another retry or banner suppression, while finishing the deferred lifecycle/render separation without changing the panel.
+Git's entrypoint contains 2,155 lines / 154,019 bytes combining domain orchestration, presentation, native geometry,
+reads and actions in one class. That makes every Git panel change risky and makes an intermittent view error hard to
+locate, because a render failure is reported only as the whole panel.
+
+The approved plan put a native reproduction of that error first. This worker has only Herdr Core, so no App window
+can open (`cannot open windows while headless`). The owner decided to skip the reproduction and deliver the refactor
+now, ordering modularization first and recording the view-error work as unverified on a real window.
 
 ## What Changes
 
-- Establish a current-head error reproduction and regression, distinguishing caught JavaScript exceptions, uncatchable native render interruptions and abandoned asynchronous reads. Preserve genuine failure diagnostics and the existing bounded recovery.
-- Finish the independent lifecycle boundary: coordinator/provider preparation, notices, target/webhook/safety demand, disclosure and completion-driven publication leave tree construction. Keep existing repository, selection, aggregate and All-page owners, shared execution admission and read cadence.
-- Extract small value-driven panel, list, row and metadata builders, separate geometry lifetimes and captured action adapters. Reduce `main.js` to composition, not a renamed monolith or prototype mixin collection.
-- Separate `pulls.js`'s read policy, reader, queries, fact ordering, safety scheduler and pure row model behind a temporary re-export-only compatibility surface.
-- Reuse stable value projections and changed-only publication to avoid repeated inventory scans, unnecessary rerenders and refetches; retain fresh post-yield and action-time authorization.
-- Record exact before/after source sizes, native complete-turn and builder timings, native collection/request counts and visual/input parity at 100% and 130%.
+- Move row, stage and metadata builders out of `main.js` into focused sibling modules that take the View explicitly.
+- Move the ordinary list, coordinator list, panel chrome, disclosure and their native geometry into focused modules.
+- Move targeted, pending-check, webhook and coordinator reads and frame input capture into focused lifecycle modules.
+- Keep `main.js` to lifecycle, owner composition and one-line delegates so existing callers and tests keep working.
+- Wrap each panel part in a named render boundary so a failure logs which part failed. Recovery is unchanged: the same
+  rethrow, row fallback and single deferred retry. This adds diagnostics; it is not a verified fix.
+- Behaviour, native IDs, request counts, labels and settings stay unchanged; existing tests are the parity oracle.
 
 ## Capabilities
 
 ### New Capabilities
 
-None. This is a behavior-preserving implementation refactor and restoration of existing error-free refresh requirements.
+None. This is a behaviour-preserving implementation refactor.
 
 ### Modified Capabilities
 
-None. `plugin-integrations` already specifies preserved UI during architectural extraction, routine refresh without interrupted-render fallback, diagnosable failures, independent publications, bounded rendering and read/authority rules. These remain the acceptance contract; `.openspec.yaml` explicitly skips new spec deltas rather than inventing product behavior.
+None. `plugin-integrations` already specifies preserved UI during architectural extraction, diagnosable failures and
+bounded rendering. `.openspec.yaml` explicitly skips spec deltas rather than inventing product behaviour.
 
 ## Impact
 
-- Primary: `src/plugins/git/mod/main.js`, `pulls.js` and new focused siblings; composition with existing controllers, `TaskReveal`, `PinSwap`, `PaintedLayout`, notices and registry provider contributions.
-- Packaging: existing Git panel/build mappings and targeted harness import maps as needed; stable `custom-changes`, native element IDs, shared keys and preference formats remain.
-- Coverage: focused error/lifecycle/publication/geometry/read-budget fixtures, dependency-boundary guards and disposable native refresh/entry/render fixtures. Details, baseline inventory and evidence limitations are in `design.md`.
-- No new dependency, transport queue, polling loop, host patch, deployment, account/credential operation, relay change or Core automation change.
-- Label filtering belongs exclusively to `git-panel-workflow-labels`. If that task lands first, incorporate its approved result before implementation and use it as the behavior/parity baseline; do not edit or revert its filtering decisions here.
-
-Planning only: publish this complete draft plan and stop for approval. No implementation or native performance improvement is claimed by this proposal.
+- Primary: `src/plugins/git/mod/main.js` and new siblings under `src/plugins/git/mod/`. The build packages every file
+  in that folder into `custom-changes`; no mapping change is needed.
+- Tests: hand-linked test VMs (`tests/support/git-scroll-modules.mjs`) load the new modules from source. Source-text
+  guards that read `main.js` also read the extracted modules.
+- No new dependency, transport, polling loop, host patch, deployment, relay or Core change.
+- Label filtering belongs to `git-panel-workflow-labels` and stays out of scope.
+- Deferred to follow-up work: the immutable-publication lifecycle, the `pulls.js` split, revision-keyed projections,
+  and native before/after timings and screenshots. All of these need a native App window or a larger behavioural change.
