@@ -1221,18 +1221,22 @@ always offers each native badge, and attachment off retains independent behavior
 resolved before startup drawing readiness, so an unready parent cannot promote an
 already connected child into a top-level row.
 
-Choosing a colour or Automatic from either attached row edits the coordinator's
-colour; the fleet's saved colour and Automatic flag stay untouched. Its palette and
-mouse/keyboard choices use that same captured coordinator. Colour permission follows
-freshly verified displayed pair identity, including retained fleets after all workers
-finish or when no tasks remain, locally or remotely. After restart, the menu must
-first witness successful verification; restored visuals alone do not permit a write.
-Other menu actions still target the clicked space. A changed or unverifiable pair refuses a stale colour
-choice; reopen after detachment to edit the fleet's own colour again.
+Choose a colour or Automatic from the coordinator's own menu without waiting for
+Crew verification, even while workers come and go. The choice writes only the
+captured native space on its original machine while that space still exists.
+Attached badges and drag chips inherit the coordinator's colour; the children's
+saved colours and Automatic flags stay untouched.
+An attached child's palette still targets its captured coordinator. Both mouse and
+keyboard choices from that palette require fresh verification of the unchanged
+relationship, including retained fleets with finished or no tasks, locally or
+remotely. Restored visuals alone cannot authorize a write to another space. If the
+relationship changes or cannot be verified, the stale choice is refused; reopen
+after detachment to edit the child's own colour. An open palette never changes its
+target, and other menu actions still target the clicked space.
 Space-only block dragging follows the displayed remembered pair even before fresh
 verification; it revalidates the captured pair and native ordering acknowledgements.
 This permission does not move tabs or terminals or authorize Git inventory reads,
-worker navigation, coordinator colour writes or messages. Disabling
+worker navigation, cross-space colour writes or messages. Disabling
 attachment or confirmed unlinking restores that independent fleet colour.
 Unrelated plugin tags remain; the compact rail stays badge-only. Refreshing Git or
 Crew, relay events, focus changes and unrelated pane changes do not temporarily remove

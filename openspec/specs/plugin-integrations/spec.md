@@ -65,7 +65,7 @@ External companion actions SHALL require explicit feature configuration and veri
 - **AND** optional shell-reporting limitations are documented rather than silently installing private profile integration
 
 ### Requirement: Verified fleet integration identity
-Fresh fleet action bindings SHALL require a live Crew owner and exact machine-qualified task-terminal membership with matching home identity and labels. Closed-task PR reads SHALL require validated same-home verified status, not a former worker. Remembered last-verified identity SHALL permit presentation and space-only block ordering, not new Git inventory reads, coordinator colour writes, messaging, worker navigation or terminal movement. Unknown action identity SHALL fail closed.
+Fresh fleet action bindings SHALL require a live Crew owner and exact machine-qualified task-terminal membership with matching home identity and labels. Closed-task PR reads SHALL require validated same-home verified status, not a former worker. Remembered last-verified identity SHALL permit presentation and space-only block ordering, not new Git inventory reads, cross-space colour writes, messaging, worker navigation or terminal movement. Unknown action identity SHALL fail closed.
 
 #### Scenario: Existing Crew identity
 - **WHEN** read-only Crew status identifies its home, a live owner terminal and task terminals matching live worker labels and the current space model
@@ -80,7 +80,8 @@ Fresh fleet action bindings SHALL require a live Crew owner and exact machine-qu
 
 #### Scenario: Presentation is not authorization
 - **WHEN** a remembered attachment is visible before fresh live action identity is verified
-- **THEN** the display permits nested child rows, matching badge colour, local folding and same-machine space-only block ordering, but not new aggregate reads, coordinator colour writes, worker focus, messaging or tab/terminal movement
+- **THEN** the display permits nested child rows, matching badge colour, local folding and same-machine space-only block ordering, but not new aggregate reads, colour writes from a child's menu to the coordinator, worker focus, messaging or tab/terminal movement
+- **AND** a direct colour write uses the captured native space identity independently of remembered attachment
 - **AND** same-home closed-task reads still require independently verified owner/status provenance
 - **AND** existing stale-binding and generation checks continue to refuse obsolete requests
 

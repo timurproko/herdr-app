@@ -133,9 +133,9 @@ export default class Menu extends View {
     this.colorAmbiguous = new Set(links.map(link=>link.child)).size !== links.length
       || links.some(link=>link.parent!==this.colorPair.parent || link.binding!==this.colorPair.binding);
     this.colorTarget = this.colorAmbiguous ? this.colorSource?.id : this.colorPair?.parent ?? this.colorSource?.id;
-    // Each mod must witness verification itself; sidebar proof is display-only here.
+    // Only a cross-space choice needs the menu to witness its own Crew proof.
     // The generic lifecycle yields before reading or joining a shared in-flight read.
-    if (this.colorPair && !this.colorAmbiguous) pluginEvent('workspace.context.refresh', { owner: this, cx, space: this.colorSource.id });
+    if (this.colorPair && this.colorTarget !== this.colorSource.id) pluginEvent('workspace.context.refresh', { owner: this, cx, space: this.colorSource.id });
     this.pluginItems = p?.tab === 'agent' ? pluginMenuItems('agents.context', { terminal: p.target?.terminal })
       .map(action => [action.label, 'custom.plugin-action', {}, action.icon, null, false, action.run]) : [];
     // Do not focus the popup: right-click is a paste gesture, not a menu.
@@ -169,13 +169,14 @@ export default class Menu extends View {
   }
 
   colorReady() {
-    const source = this.colorSource, all = spaces();
-    if (!source || this.colorAmbiguous || props()?.tab !== 'space' || props().target?.id !== source.id
+    const source = this.colorSource, all = spaces(), p = props();
+    if (!source || p?.tab !== 'space' || p.target?.id !== source.id
       || !all.some(s => s.id === source.id && (s.machine ?? null) === source.machine)) return false;
+    // Direct choices depend only on the captured native space, not its fleet.
+    if (this.colorTarget === source.id) return true;
+    if (!this.colorPair || this.colorAmbiguous) return false;
     const shown = pluginWorkspaceLinks({presentation:true}).filter(l => l.parent === source.id || l.child === source.id);
-    if (!this.colorPair) return shown.length === 0;
-    // Revalidate every captured sibling, independently of provider ordering.
-    // Retained display is not freshness; each link still needs its provider guard.
+    // Retained display is not freshness; each captured link still needs its provider guard.
     return shown.length === this.colorPairs.length && this.colorPairs.every(pair=>
       shown.some(link=>link.parent===pair.parent && link.child===pair.child && link.binding===pair.binding)
       && [pair.parent,pair.child].every(id=>all.some(s=>s.id===id && (s.machine??null)===source.machine))
