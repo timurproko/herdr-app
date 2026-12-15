@@ -102,8 +102,9 @@ for(const machine of [null,'pc2']) {
  assert.equal(state.get('custom.space-colors')[parent],undefined,'Fleet Automatic choice resets only the coordinator');
  assert.equal(state.get('custom.space-color-auto')[parent],true);assert.equal(state.get('custom.space-color-auto')[child],true);
  assert.equal(state.get('custom.space-colors')[child],'ansi1');assert.equal(state.get('custom.space-colors').unrelated,'ansi3');
- // Parent-origin menus follow exactly the same pair guards.
- reset();props.target.id=parent;m=open();m.chooseColor('ansi4',cx);assert.equal(state.get('custom.space-colors')[parent],'ansi4');assert.equal(state.get('custom.space-colors')[child],'ansi1');
+ // Parent-origin choices need the live source, but not fresh Crew proof.
+ reset();props.target.id=parent;freshLinks=[];m=open();find(m.render(cx),'space-color-1').events.on_click({},cx);
+ assert.equal(state.get('custom.space-colors')[parent],'ansi4');assert.equal(state.get('custom.space-colors')[child],'ansi1');
  for(const invalidate of [
   ()=>{pairLinks=[];}, // setting/plugin off or confirmed detach
   ()=>{freshLinks=[];}, // retained display is not permission
@@ -121,6 +122,8 @@ for(const machine of [null,'pc2']) {
  reset();freshLinks=[];m=open();const count=writes.length;m.chooseColor('ansi5',cx);assert.equal(writes.length,count,'Cold retained-only palette also refuses writes');
  reset();pairLinks=[];m=open();find(m.render(cx),'space-color-1').events.on_click({},cx);
  assert.equal(state.get('custom.space-colors')[child],'ansi4','Reopened detached fleet edits its independent colour');assert.equal(state.get('custom.space-colors')[parent],'ansi2');
- reset();pairLinks=[];m=open();pairLinks=[{parent,child,binding:'newly-attached'}];const original=writes.length;m.chooseColor('ansi4',cx);assert.equal(writes.length,original,'An ordinary palette cannot silently become a pair palette');
+ reset();pairLinks=[];m=open();pairLinks=[{parent,child,binding:'newly-attached'}];find(m.render(cx),'space-color-1').events.on_click({},cx);
+ assert.equal(state.get('custom.space-colors')[child],'ansi4','The open independent palette still targets its captured source after attachment');
+ assert.equal(state.get('custom.space-colors')[parent],'ansi2','An ordinary palette cannot silently become a pair palette');
 }
 console.log('PASS: captured pair colour palettes, mouse/keyboard and Automatic choices, untouched fleet preferences, stale-pair guards, ordinary action targets; durable restart-safe space colors, partial-startup retention, automatic-first dashed swatch, current selection, local/remote isolation, immutable saved colors, reset, no-op/stale guards, keyboard palette/reset navigation, unchanged session commands and compact menu width');

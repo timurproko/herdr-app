@@ -96,9 +96,11 @@ Native saved order is the only order store, so shortcuts, compact badges and fin
 connector placement follow acknowledgements. Parent fold keys normalize membership
 rather than sibling order, including older saved keys. Capture, target edges and
 every native acknowledgement revalidate the displayed relationship. This exception is **space ordering only**, not moving tabs
-or terminals. Coordinator colour writes, new consolidated Git inventory reads, worker
-navigation and operational actions still require current witnessed verification. Off/on
-never restores old inventory; remembered-only coordinator Git uses the standard Loading
+or terminals. A colour choice from the coordinator's own palette requires only its
+captured native space ID on the captured machine, not a status read. Colour choices
+from a child's palette targeting the coordinator, new consolidated Git inventory
+reads, worker navigation and operational actions still require current witnessed
+verification. Off/on never restores old inventory; remembered-only coordinator Git uses the standard Loading
 bulb until verified. An already-shown same-context list remains visible without body Loading or Stale
 text; the existing native working bulb pulses in the Git header during updates.
 Cold first reads use top-left Loading below Open/Closed and withhold partial successes.

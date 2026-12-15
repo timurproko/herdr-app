@@ -1,4 +1,4 @@
-// Separate packaged mods must earn their own action proof; sidebar tokens are not authority.
+// Separate packaged mods must earn their own proof for cross-space colour writes.
 import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
 
@@ -68,38 +68,58 @@ async function fixture(machine=null,phase='live',restart=false,childCount=1) {
  menu=await load('custom-menu');
  assert.equal(menu.registry.pluginWorkspaceLinks({presentation:true}).length,childCount,'Shared identity restores the menu presentation');
  assert.equal(menu.registry.pluginWorkspaceLinks().length,0,'Sidebar verification does not authorize a separate menu instance');
- const open=(source=child)=>{props={...props,target:{id:source}};const view=new menu.Menu();insideInit=true;try{view.init({},cx);}finally{insideInit=false;}return view;};
+ const setMenuSource=source=>{props={...props,target:{id:source}};};
+ const open=(source=child)=>{setMenuSource(source);const view=new menu.Menu();insideInit=true;try{view.init({},cx);}finally{insideInit=false;}return view;};
  const palette=()=>JSON.stringify(paletteKeys.map(k=>state[k]));
- return {state,parent,child,status,groups,panes,terminals,id,sidebar,menu,cx,open,drain,palette,warnings,closed,waiting,addProjectChild,
+ return {state,parent,child,status,groups,panes,terminals,id,sidebar,menu,cx,open,setMenuSource,drain,palette,warnings,closed,waiting,addProjectChild,
   get requests(){return requests;},set hold(v){hold=v;},set fail(v){fail=v;},set layout(v){nativeLayout=v;},advance(ms){now+=ms;}};
 }
 
-// Uniform displayed-pair matrix: live, retained finished, no tasks, remote, and cold restart.
-// Mouse/keyboard and colour/Automatic succeed from either origin only after fresh verification.
-for(const machine of [null,'pc2'])for(const phase of phases)for(const restart of [false,'persisted','display-only'])for(const origin of ['parent','child'])for(const automatic of [false,true]) {
- const f=await fixture(machine,phase,restart),requests=f.requests,view=f.open(f[origin]),before=f.palette();
- assert.equal(f.requests,requests,'Opening queues verification without synchronous IO');
- view.chooseColor('ansi5',f.cx);assert.equal(f.palette(),before,'A click before menu verification cannot borrow the sidebar proof');
- await f.drain();
- assert.equal(f.requests,requests+1,'A cold menu requests bounded verification owned by the recurring Spaces lifecycle');
- assert.equal(f.menu.registry.pluginWorkspaceLinks().length,phase==='live'?1:0,'Colour permission must not broaden live move/worker links');
- assert.equal(view.colorReady(),true,`${machine}/${phase}/restart=${restart}/${origin}: freshly verified displayed binding permits colour`);
+// Use the rendered handlers, including callbacks captured before the native snapshot changes.
+function colorChoice(f,view,index,input) {
  const tree=view.render(f.cx);
- assert.equal(find(tree,'space-color-2').attrs.border_color[0],'#eeeeee','Palette still reflects the captured coordinator');
- if(automatic) {
-  tree.attrs.on_key_down[0]({key:'right'},f.cx); // selected green, index 2
-  view.render(f.cx).attrs.on_key_down[0]({key:'left'},f.cx);
-  view.render(f.cx).attrs.on_key_down[0]({key:'left'},f.cx);
-  view.render(f.cx).attrs.on_key_down[0]({key:'enter'},f.cx);
-  assert.equal(f.state['custom.space-colors'][f.parent],undefined);assert.equal(f.state['custom.space-color-auto'][f.parent],true);
- } else {
-  find(tree,'space-color-5').attrs.on_click[0]({},f.cx);
-  assert.equal(f.state['custom.space-colors'][f.parent],'ansi5');
+ if(input==='mouse') {
+  const click=find(tree,`space-color-${index}`).attrs.on_click[0];
+  return ()=>click({},f.cx);
  }
- assert.equal(f.closed.at(-1),'colour-menu','Verified choice succeeds instead of always refusing');
- assert.equal(f.state['custom.space-colors'][f.child],'ansi1');assert.equal(f.state['custom.space-color-auto'][f.child],true);
+ const key=key=>tree.attrs.on_key_down[0]({key},f.cx);
+ key('right');
+ for(let i=0;i<8 && view.colorAt!==index;i++)key('left');
+ assert.equal(view.colorAt,index);
+ return ()=>key('enter');
+}
+function refused(f,choose,reason) {
+ const before=f.palette(),warnings=f.warnings.length,closed=f.closed.length;
+ choose();
+ assert.equal(f.palette(),before,reason);
+ assert.equal(f.closed.length,closed,'Refusal keeps the menu open');
+ assert.equal(f.warnings.length,warnings+1);
+ assert.equal(f.warnings.at(-1).title,'Space colour unavailable');
+ assert.equal(f.warnings.at(-1).body,'The linked spaces changed or could not be verified. Reopen this menu.');
+}
+const otherColors=(f,id)=>Object.fromEntries(paletteKeys.map(k=>[k,Object.fromEntries(Object.entries(f.state[k]).filter(([key])=>key!==id))]));
+
+// Direct colour works cold; child-to-coordinator writes require witnessed verification.
+// Both paths keep the palette target and child preferences across retained and restarted states.
+for(const machine of [null,'pc2'])for(const phase of phases)for(const restart of [false,'persisted','display-only'])for(const origin of ['parent','child'])for(const automatic of [false,true]) {
+ const f=await fixture(machine,phase,restart),requests=f.requests,view=f.open(f[origin]),retarget=origin==='child';
+ const others=otherColors(f,f.parent);
+ assert.equal(f.requests,requests,'Opening never starts synchronous IO');
+ assert.equal(find(view.render(f.cx),'space-color-2').attrs.border_color[0],'#eeeeee','Palette still reflects the captured coordinator');
+ if(retarget) {
+  refused(f,colorChoice(f,view,5,'mouse'),'A cold child menu cannot borrow sidebar proof');
+  await f.drain();
+  assert.equal(f.requests,requests+1,'A cold retargeted menu requests bounded verification from Spaces');
+  assert.equal(f.menu.registry.pluginWorkspaceLinks().length,phase==='live'?1:0,'Colour permission must not broaden live move/worker links');
+ }
+ assert.equal(view.colorReady(),true,`${machine}/${phase}/restart=${restart}/${origin}`);
+ colorChoice(f,view,automatic?0:5,automatic?'keyboard':'mouse')();
+ assert.equal(f.state['custom.space-colors'][f.parent],automatic?undefined:'ansi5');
+ if(automatic)assert.equal(f.state['custom.space-color-auto'][f.parent],true);
+ assert.deepEqual(otherColors(f,f.parent),others,'No child colour or Automatic preference changes');
+ assert.deepEqual(f.closed,['colour-menu']);
  const reopened=f.open(f[origin]);await f.drain();assert.equal(reopened.colorReady(),true);
- assert.equal(f.requests,requests+1,'Reopening within this instance freshness window reuses its witnessed verification');
+ assert.equal(f.requests,requests+Number(retarget),'Direct palettes do not request verification; child palettes reuse witnessed proof while fresh');
 }
 
 // A menu can witness the sidebar's shared in-flight read without launching a duplicate.
@@ -158,32 +178,68 @@ for(const machine of [null,'pc2']) {
  assert.equal(f.state['custom.space-colors'][f.parent],parentColor,'No history means independent spaces, not an inferred coordinator target');
  assert.equal(f.state['custom.space-colors'][f.child],'ansi5');
 }
-// Sibling links attest one coordinator block, not conflicting parent ownership.
-for(const machine of [null,'pc2'])for(const childCount of [2,3])for(const phase of phases)for(const origin of ['parent','first','last'])for(const automatic of [false,true]) {
- const f=await fixture(machine,phase,'persisted',childCount),source=origin==='parent'?f.parent:origin==='first'?f.child:f.groups.at(-1).id;
- const view=f.open(source),before=f.palette();view.chooseColor('ansi5',f.cx);assert.equal(f.palette(),before,'Sibling display links cannot borrow sidebar freshness');
+// Any verified child of a multi-child coordinator can still target that coordinator.
+for(const machine of [null,'pc2'])for(const childCount of [2,3])for(const phase of phases)for(const origin of ['first','last'])for(const automatic of [false,true]) {
+ const f=await fixture(machine,phase,'persisted',childCount),source=origin==='first'?f.child:f.groups.at(-1).id;
+ const view=f.open(source);
+ refused(f,colorChoice(f,view,5,'mouse'),'Sibling display links cannot borrow sidebar freshness');
  await f.drain();assert.equal(view.colorReady(),true,`${machine}/${childCount}/${phase}/${origin}: verified siblings form one colour target`);
  const provider=f.menu.registry.pluginById('crew'),original=provider.workspaceLinks;provider.workspaceLinks=options=>original(options).slice().reverse();
- assert.equal(view.colorReady(),true,'Reordering sibling links does not change ownership or freshness');
- const childPalettes=JSON.stringify(f.groups.slice(1).map(s=>paletteKeys.map(key=>f.state[key]?.[s.id])));
- const tree=view.render(f.cx);
- if(automatic){tree.attrs.on_key_down[0]({key:'right'},f.cx);view.render(f.cx).attrs.on_key_down[0]({key:'left'},f.cx);view.render(f.cx).attrs.on_key_down[0]({key:'left'},f.cx);view.render(f.cx).attrs.on_key_down[0]({key:'enter'},f.cx);assert.equal(f.state['custom.space-color-auto'][f.parent],true);}
- else {find(tree,'space-color-5').attrs.on_click[0]({},f.cx);assert.equal(f.state['custom.space-colors'][f.parent],'ansi5');}
- assert.equal(JSON.stringify(f.groups.slice(1).map(s=>paletteKeys.map(key=>f.state[key]?.[s.id]))),childPalettes,'Every sibling keeps its independent colour and Automatic setting');
- assert.equal(f.closed.at(-1),'colour-menu');
+ const others=otherColors(f,f.parent);
+ colorChoice(f,view,automatic?0:5,automatic?'keyboard':'mouse')();
+ assert.equal(f.state['custom.space-colors'][f.parent],automatic?undefined:'ansi5');
+ if(automatic)assert.equal(f.state['custom.space-color-auto'][f.parent],true);
+ assert.deepEqual(otherColors(f,f.parent),others,'Every sibling keeps its own preference');
+ assert.deepEqual(f.closed,['colour-menu']);
 }
-for(const machine of [null,'pc2'])for(const change of ['expired','disable','plugin','missing','cross-machine','added-child','binding','parent','duplicate']) {
- const f=await fixture(machine,'live',false,2),view=f.open(f.parent);await f.drain();assert.equal(view.colorReady(),true);
- if(change==='expired')f.advance(30001);
- if(change==='disable')f.state['custom.spaces.preferences'].connectFleetToCoordinator=false;
- if(change==='plugin')f.state['custom.plugins'].crew.enabled=false;
- if(change==='missing')f.groups.pop();
- if(change==='cross-machine')f.groups.at(-1).machine=machine===null?'other':null;
- if(change==='added-child'){f.addProjectChild(2);f.menu.registry.pluginEvent('workspace.context.refresh',{cx:f.cx,force:true});await f.drain();}
- if(['binding','parent','duplicate'].includes(change)) {
-  const provider=f.menu.registry.pluginById('crew'),original=provider.workspaceLinks;
-  provider.workspaceLinks=options=>{const links=original(options);if(change==='duplicate')return [...links,{...links[0]}];return links.map((l,i)=>i?{...l,[change]:change==='binding'?'foreign-binding':f.child}:l);};
+for(const machine of [null,'pc2'])for(const change of ['binding','parent','duplicate']) {
+ const f=await fixture(machine,'live',false,2),view=f.open();await f.drain();assert.equal(view.colorReady(),true);
+ const provider=f.menu.registry.pluginById('crew'),original=provider.workspaceLinks;
+ provider.workspaceLinks=options=>{
+  const links=original(options),pair=links.find(l=>l.child===f.child);
+  if(change==='duplicate')return [...links,{...pair}];
+  return links.map(l=>l===pair?{...l,[change]:change==='binding'?'foreign-binding':'other-coordinator'}:l);
+ };
+ refused(f,colorChoice(f,view,5,'mouse'),`${change}: a stale child menu cannot write a different space`);
+}
+
+// Exercise the two churn races through both actions, with a stale child menu as a control.
+for(const input of ['mouse','keyboard'])for(const change of ['worker-exit','arrival-pending','arrival-verified']) {
+ const f=await fixture(null,'live',false,3),childView=f.open();await f.drain();assert.equal(childView.colorReady(),true);
+ const staleChild=colorChoice(f,childView,5,input);
+ const view=f.open(f.parent),index=input==='mouse'?5:0,choose=colorChoice(f,view,index,input);
+ if(change==='worker-exit') {
+  f.terminals.splice(1,1);f.panes.splice(1,1);f.groups[1].tabs=[];
+  assert.equal(f.status.tasks[0].state,'working','Core removes the worker before Crew records completion');
+  f.sidebar.registry.pluginEvent('spaces.refresh',{cx:f.cx,force:true});await f.drain();
+  assert.equal(f.state['custom.fleet.diagnostics'].entries.local.lastFailure.reason,'membership-incomplete');
+ } else {
+  f.addProjectChild(3);
  }
- const before=f.palette();view.chooseColor('ansi5',f.cx);assert.equal(f.palette(),before,`${change}: no stale or ambiguous coordinator colour write`);assert.equal(f.warnings.at(-1).title,'Space colour unavailable');
+ assert.equal(f.menu.registry.pluginWorkspaceLinks({presentation:true}).length,3,'Remembered children still display');
+ // The fixture uses one props slot, so restore the menu identity before invoking each captured handler.
+ f.setMenuSource(f.child);
+ refused(f,staleChild,`${change}: child palette still requires fresh block proof`);
+ f.setMenuSource(f.parent);
+ if(change==='arrival-verified') {
+  f.sidebar.registry.pluginEvent('spaces.refresh',{cx:f.cx,force:true});await f.drain();
+  assert.equal(f.menu.registry.pluginWorkspaceLinks({presentation:true}).length,4,'The open parent palette now has a different displayed block');
+ }
+ const others=otherColors(f,f.parent),warnings=f.warnings.length;
+ choose();
+ assert.equal(f.state['custom.space-colors'][f.parent],index===0?undefined:'ansi5',`${change}: direct choice works during churn`);
+ if(index===0)assert.equal(f.state['custom.space-color-auto'][f.parent],true);
+ assert.deepEqual(otherColors(f,f.parent),others);
+ assert.equal(f.warnings.length,warnings);
+ assert.deepEqual(f.closed,['colour-menu']);
 }
-console.log('PASS single/multi-child parent/child mouse and keyboard colour/Automatic, local/remote live/retained/restarted verification, unchanged sibling preferences and stale/ambiguous block refusal');
+
+for(const machine of [null,'pc2'])for(const input of ['mouse','keyboard'])for(const change of ['removed','same-name replacement','different machine']) {
+ const f=await fixture(machine);f.groups[0].name='Coordinator';
+ const view=f.open(f.parent),choose=colorChoice(f,view,5,input);
+ if(change==='removed')f.groups.shift();
+ if(change==='same-name replacement')f.groups[0]={...f.groups[0],id:f.id('new-coordinator')};
+ if(change==='different machine')f.groups[0].machine=machine===null?'pc2':null;
+ refused(f,choose,`${change}: only the captured live ID and machine may be written`);
+}
+console.log('PASS direct colour during worker exits and arrivals, native source guards, mouse/keyboard and Automatic, inherited preferences and verified child retargeting');

@@ -1483,10 +1483,11 @@ finally; fake IO never reaches GitHub or live terminals. Use an external
 
 `fleet-color-menu.test.mjs` runs the actual separately packaged provider and menu
 with two/three verified children, coordinator/child origins, local/remote machines,
-live/retained/restarted states, pointer swatches and keyboard Automatic. Siblings
-share one captured coordinator binding; changed membership, conflicting parents or
-bindings, duplicates, missing/cross-machine endpoints and expired proof still refuse.
-Every child's saved colour and Automatic flag stays unchanged.
+live/retained/restarted states, pointer swatches and keyboard Automatic. Direct
+choices succeed through Core-first worker exit and child arrival, but refuse
+removed, replaced or wrong-machine sources. Child palettes targeting the
+coordinator still refuse changed bindings, duplicate claims, missing/cross-machine
+endpoints and expired proof. Every child's saved colour and Automatic flag stays unchanged.
 
 `git-association-recovery.test.mjs` exercises raw GraphQL missing aliases,
 503/timeout/spawn/repository failures, quiet deferrals, abandoned targeted Tasks,
@@ -3357,21 +3358,22 @@ Crew pill as its reference now that attached children intentionally have none.
 The packaged `tests/regression/space-colors.test.mjs` fixture covers coordinator and
 fleet palette origins, selected swatches, mouse/keyboard and Automatic choices,
 unchanged saved fleet colour/Automatic flags and unrelated-space preferences.
-Rename/close/worktree targets remain the clicked space. Stale/changed/ambiguous,
-disabled, missing, cross-machine or presentation-only unverified bindings refuse writes;
-reopening a detached fleet restores independent controls. Actual detached row/rail
-projections restore its own colour without copying preferences.
+Rename/close/worktree targets remain the clicked space. An independent palette
+that gains an attachment stays on its captured source. Stale or unverified links
+never authorize a retargeted write; reopening a detached fleet restores independent
+controls. Detached rows and compact badges restore their own colour without copying
+preferences.
 `tests/fleet-color-menu.test.mjs` uses separate packaged `custom-spaces` and
 `custom-menu` instances with the real registry, Crew provider, menu and colour
-state. Sidebar verification alone cannot authorize menu writes: opening an
-attached palette starts or witnesses verification through the generic lifecycle,
-yielding before shared writes or IO. The success matrix explicitly enumerates live
-workers, closed tasks with a still-live terminal, a retained fleet after the last
-worker exits, and a retained fleet with no tasks. Each runs locally and remotely,
-from both menu origins, with mouse colour and keyboard Automatic choices, before
-and after cold module restoration with persisted runtime facts or display identity
-alone. Every state refuses a pre-verification click, then accepts the unchanged
-binding after successful verification; retained fleets still have no live move links.
+state. A child palette whose target is the coordinator requests or witnesses
+verification through the generic lifecycle, yielding before shared writes or IO.
+Sidebar proof alone cannot authorize the cross-space write. The matrix covers live
+workers, closed tasks with a still-live terminal, retained fleets after the last
+worker exits, and retained fleets with no tasks, locally and remotely, including
+cold restoration with persisted runtime facts or display identity alone. Direct
+coordinator palettes accept mouse colour and keyboard Automatic without requesting
+verification; retargeted child palettes refuse a cold choice and accept an unchanged
+binding after verification. Retained fleets still have no live move links.
 Shared in-flight witnessing/coalescing, reopening, failed/expired verification,
 changed home/adoption/owner, missing members, unready/cross-machine layouts and
 explicit disablement remain guarded. An empty fleet with no verified display

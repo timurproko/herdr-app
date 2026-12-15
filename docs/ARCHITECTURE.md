@@ -327,7 +327,7 @@ shared in-flight read, preserving coalescing across mod copies, but completed cr
 leases are not fresh verification. Space-only block ordering uses the displayed
 remembered link, revalidating exact captured pair identity and native acknowledgements
 at commit. This exception reorders spaces only; it never permits terminal/tab moves,
-worker navigation, messages or coordinator colour writes from remembered identity. Git requests presentation context
+worker navigation, messages or cross-space colour writes from remembered identity. Git requests presentation context
 only to retain already-loaded same-home rows/counts/folds with the under-header moving line during pending work, or
 standard Loading text/pulsing dot with no moving line, repository header/count, extra header label or restored inventory on cold start.
 There is no cross-toggle identity/inventory cache. Off or a scope change clears
@@ -408,8 +408,10 @@ win; transport failures are not absence. Exact completed negative evidence relea
 an unverified row immediately. The normal ten-second healthy TTL and durable verified
 presentation/action boundaries are unchanged.
 
-Colour is a separate binding-scoped action, not live-worker navigation. The generic
-`pluginAllows('spaces.color', {pair})` guard accepts the exact displayed pair only
+Direct colour choices require only the captured native space ID on its captured
+machine, not Crew proof. The popup never changes its target after opening.
+Cross-space colour is a separate binding-scoped action, not live-worker navigation.
+The generic `pluginAllows('spaces.color', {pair})` guard accepts the exact displayed pair only
 after a successful status read in the calling mod (or a witnessed shared read).
 That success records `displayIdentity` and its dependency fingerprint alongside the
 existing expiring runtime status/token, not in the durable display record. The guard
@@ -418,9 +420,10 @@ matching current owner/home and unchanged displayed pair/adoption fingerprint.
 It therefore handles live, retained finished and retained empty fleets uniformly,
 including remote pairs and cold restoration after the first successful verification.
 Persisted display or a fresh owner without a matching successfully verified retained
-child cannot grant colour permission. This does not broaden live move links, Git
-reads, worker navigation or exports. Opening an attached menu emits the generic
-refresh lifecycle; it yields before reads and joins the shared lease when possible.
+child cannot grant cross-space colour permission. This does not broaden live move
+links, Git reads, worker navigation or exports. Only a palette that targets a
+different space emits the verification refresh lifecycle; it yields before reads
+and joins the shared lease when possible.
 
 `plugins/git/mod/aggregate.js` consumes the registry's explicit task context only
 for the selected coordinator in the default task scope. Live generic PR links carry their verified native
