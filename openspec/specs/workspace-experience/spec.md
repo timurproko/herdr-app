@@ -142,14 +142,23 @@ Settings → Spaces SHALL expose **Connect fleet space to coordinator**, default
 - **THEN** both badges and either member's drag chip use that colour in expanded and compact views
 - **AND** the fleet's saved colour and Automatic setting remain untouched
 
+#### Scenario: Direct colour choice during fleet changes
+- **WHEN** the user chooses a colour or Automatic by mouse or keyboard from a palette that targets the space whose menu was opened, and that exact native ID still exists on its captured machine
+- **THEN** only that space's saved colour or Automatic choice changes, even when Crew verification is unavailable, workers exit before Crew records completion, or new children arrive
+- **AND** the open palette does not redirect that choice to a different space if an attachment changes
+
+#### Scenario: Direct source removed or replaced
+- **WHEN** a direct palette's captured space ID no longer exists on its captured machine
+- **THEN** no colour or Automatic write occurs, including when a same-named replacement has another native ID or the captured ID is only present on another machine
+
 #### Scenario: Colour chosen from the attached fleet
-- **WHEN** the fleet's colour menu captures a freshly verified unchanged pair and the user chooses a colour or Automatic
+- **WHEN** the fleet's colour menu captures a pair that remains unchanged and freshly verified at the time the user chooses a colour or Automatic
 - **THEN** the palette reflects and changes the captured coordinator's colour and synchronizes both badges and either drag chip
 - **AND** mouse and keyboard choices leave the fleet's saved colour and Automatic flag unchanged
 - **AND** other menu actions target the clicked fleet without moving focus, names, tabs or terminals
 
 #### Scenario: Pair changes while its colour menu is open
-- **WHEN** the captured pair changes, a member disappears, attachment is disabled or fresh action verification becomes unavailable
+- **WHEN** a fleet menu targets its captured coordinator and the captured attachment changes, a member disappears, attachment is disabled or fresh action verification becomes unavailable
 - **THEN** no stale colour write occurs and the action does not silently retarget another coordinator or the fleet's independent colour
 - **AND** reopening after detachment uses the fleet's independent colour controls
 
