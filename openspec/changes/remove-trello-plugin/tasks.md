@@ -12,8 +12,8 @@
 
 ## 3. Deploy, rollback and update feedback no longer special-case Trello and tolerate old Trello state
 
-- [ ] 3.1 Remove Trello handling from `tools/deploy.mjs`, `tools/deploy-all-worker.cjs`, `tools/build.mjs`, `tools/rollback.mjs` and `src/shared/customization-update-model.js`; old rollback records with Trello fields are ignored.
-- [ ] 3.2 Add tests that a deploy over a Trello-era manifest removes the obsolete runtime files and that saved Trello plugin settings load without error.
+- [x] 3.1 Remove Trello handling from `tools/deploy.mjs`, `tools/deploy-all-worker.cjs`, `tools/build.mjs`, `tools/rollback.mjs` and `src/shared/customization-update-model.js`; old rollback records with Trello fields are ignored.
+- [x] 3.2 Add tests that a deploy over a Trello-era manifest removes the obsolete runtime files and that saved Trello plugin settings load without error.
 
 ## 4. Docs, specs and shared tests no longer refer to Trello
 

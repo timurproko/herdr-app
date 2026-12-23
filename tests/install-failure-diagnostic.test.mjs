@@ -16,7 +16,7 @@ try {
  // A real install whose palette preflight child exits 1 because the host is unavailable.
  for(const name of ['herdr.d.ts','gpui-kit.d.ts'])fs.writeFileSync(path.join(home,name),'// disposable declaration');
  const run=cp.spawnSync(process.execPath,[path.join(project,'tools/deploy.mjs'),'deploy',home],{encoding:'utf8',timeout:120000,
-  env:{...process.env,HERDR_APP_BIN:path.join(temp,'no-host.exe'),HERDR_TRELLO_BIN:bin,PATH:bin+path.delimiter+process.env.PATH}});
+  env:{...process.env,HERDR_APP_BIN:path.join(temp,'no-host.exe'),PATH:bin+path.delimiter+process.env.PATH}});
  assert.equal(run.status,1,run.stderr);
  const typed=run.stderr.trim().split(/\r?\n/).map(line=>{try{return JSON.parse(line);}catch{return null;}}).findLast(value=>value?.deploymentFailure);
  assert.equal(typed.deploymentFailure.reason,'palette-policy.mjs failed: Owned palette host capability facts are unavailable');
