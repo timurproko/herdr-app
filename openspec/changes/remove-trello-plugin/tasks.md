@@ -7,8 +7,8 @@
 
 ## 2. Agent terminals launch without plugin shell preparation or bash-env sourcing
 
-- [ ] 2.1 Remove the `prepareProfile` hook from the registry, `preparations` from profile launches, and `BASH_ENV`/`HERDR_AGENT_*` plus the bash-env prefix from `profile-launch.cjs`.
-- [ ] 2.2 Update launch tests so argv and environment contain no bash-env source, including when a leftover `lib/trello/bash-env.txt` exists.
+- [x] 2.1 Remove the `prepareProfile` hook from the registry, `preparations` from profile launches, and `BASH_ENV`/`HERDR_AGENT_*` plus the bash-env prefix from `profile-launch.cjs`.
+- [x] 2.2 Update launch tests so argv and environment contain no bash-env source, including when a leftover `lib/trello/bash-env.txt` exists.
 
 ## 3. Deploy, rollback and update feedback no longer special-case Trello and tolerate old Trello state
 

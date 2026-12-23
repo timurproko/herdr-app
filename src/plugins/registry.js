@@ -284,25 +284,6 @@ export async function pluginTransform(name, value, context = {}) {
   return current;
 }
 
-// Optional capabilities must never become launch gates. Disabled providers still
-// participate to clean up owned instructions; a refusal grants no capability.
-// Required role preparation belongs exclusively in pluginGate below.
-export async function pluginPrepareProfile(context = {}) {
-  const prepared=[];
-  const signature=()=>JSON.stringify(PLUGINS.map(p=>[p.id,pluginEnabled(p),object(stored(p.id).settings)]));
-  const captured=signature(),isCurrent=()=>signature()===captured&&context.isCurrent?.()!==false;
-  for(const plugin of PLUGINS) {
-    if(!plugin.prepareProfile)continue;
-    try {
-      const value=await plugin.prepareProfile({...context,...pluginContext(plugin),enabled:pluginEnabled(plugin),isCurrent});
-      if(value && typeof value==='object' && !Array.isArray(value))prepared.push(value);
-    } catch { /* Optional refusal: no error toast, fallback authority or retry. */ }
-    // A settings change retires all contributions captured by this preparation.
-    if(!isCurrent())return [];
-  }
-  return prepared;
-}
-
 // A gate is a REQUIRED moment: exactly one enabled plugin must claim it and return a
 // prepared object, or the feature refuses. Unlike hooks/transforms nothing is swallowed
 // here and there is no "carry on without it": a disabled, missing, duplicated, throwing or
