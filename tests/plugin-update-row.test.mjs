@@ -123,7 +123,7 @@ const many = pluginUpdateRowState({ rows: ['a', 'b', 'c', 'd'].map(machine => ({
 assert.equal(many.description, 'Update available.');
 // Optional setup is ordinary for every provider/machine, even older stored notes.
 layout = [{ name: 'pc2', layout: 'ready' }];
-for (const name of ['Trello', 'Crew', 'Future plugin']) for (const machine of [null, 'pc2']) {
+for (const name of ['Crew', 'Future plugin']) for (const machine of [null, 'pc2']) {
   for (const missing of [{ absent: true }, { problem: 'RUNTIME_MISSING' }]) {
     snapshot = { check, rows: [{ name, machine, known: true, pending: false, ...missing, detail: `${name} is not set up on ${machine}` }] };
     tree = draw();

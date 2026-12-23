@@ -155,8 +155,7 @@ discovery. Its same check receives `updateCheck: true` (skip unrelated setup/lis
 and returns `update: true` only for a confirmed pending update, `false` for confirmed
 current/absent tools, or `null`/omitted for unknown evidence. A pending result retains
 its existing `fix.run` update action; missing-tool installation is never a pending update.
-Crew's tool and Trello's runtime declare this capability; Trello retains its existing
-enabled-plugin and identity-bound runtime-install restrictions. Discovery captures
+Crew's tool declares this capability. Discovery captures
 machine context without changing saved machine settings and runs
 read-only checks through bounded execution admission. Unknown reads preserve confirmed
 pending facts; disconnected machines do not contribute notification dots.
@@ -255,7 +254,7 @@ explicit operational action, **not** a setting type. `fields` contain
 use native `InputState.set_masked(true)` and start empty. `actions` contain
 `{ id, label, busyLabel?, input?, primary?, when?(result), confirm?, run(cx, values, result) }`.
 `busyLabel` changes only that action's in-flight text; undeclared actions retain
-Working… (Trello's Save declares Saving).
+Working… (a Save action can declare Saving).
 Only an explicit action with `input: true` receives the transient field values.
 `confirm` is explanatory text; confirmation snapshots never contain input values.
 `help: { label, url }` opens a fixed HTTPS help page. `enabled(cx, result)` can
@@ -278,28 +277,6 @@ opaque `session` object permits non-secret view/machine-local hint memoization.
 `machineScoped: true` on a plugin rechecks it on header-machine
 changes without a portable machine setting. A form action additionally receives
 `onCancel(fn)`, which registers teardown for a bounded in-flight transport.
-
-Plugin API `privateAction(target, payload, cx)` starts the installed allowlisted
-Node bridge and uses native WebSocket frames to hand the value to the worker's
-stdin. The reviewed host `exec` API has no stdin option: never invent one, encode
-secrets in argv, or substitute temporary input files. The bridge uses only
-127.0.0.1, a random single-use session, a 60-second ordinary hard lifetime and 256 KiB input;
-only the exact public runtime.install action uses an operation-bound 330-second
-handoff, rejecting other actions and extra fields. Its worker allows 180 seconds
-plus 120 seconds of owned cleanup; credential actions keep their 55-second limit. The bridge
-rejects browser Origin requests and replays. Its vendored ws dependency and
-license are installed with the runtime. Only fixed owner workers are allowed;
-there is no arbitrary command facility. Native checking refuses private actions. The fixed Trello route prefers captured
-normal-user Core execution/stdin through the local bridge. Public preflight checks
-Core/session/user/profile/home before credential dispatch, then the worker rechecks
-binding/runtime before use/commit. Core receives the whole input first and is a
-trusted recipient, not an interactive READY-before-secret handshake or independent
-attestation of a compromised host. Only positively unsupported Core stdin permits
-legacy strict normal-user SSH with its original pre-secret READY check. No failed
-or uncertain Core action is replayed over SSH, and no remote listener is exposed. Closing/cancelling cannot promise an
-already accepted private-store write was undone; reconcile destination status
-explicitly before retrying. Runtime install is a separate explicit prerequisite
-fix, using only public deterministic runtime files.
 
 ## Saved requirement rows
 

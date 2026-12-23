@@ -17,7 +17,6 @@ export function updateProjection(snapshot) {
     peerPending: snapshot?.peerPending === true, peerUnknown: snapshot?.peerUnknown === true,
     recovery: snapshot?.recovery || null, clearRecovery: snapshot?.clearRecovery || null, stateError: snapshot?.stateError === true,
     log: snapshot?.log || '', details: snapshot?.details || null, job: snapshot?.job || snapshot?.lastRun || null,
-    trelloSkipped: result?.complete===true && ok(result.results?.find(row=>row.machine==='local')) && result.results.find(row=>row.machine==='local')?.trelloSkipped===true,
     partial: Boolean(result?.complete && ok(result.results?.find(row => row.machine === 'local')) && result.results.some(row => row.machine !== 'local' && !ok(row) && !peerSkipKind(row))),
   };
 }
@@ -65,7 +64,6 @@ export function customizationRowState(snapshot, { busy = null, error = null, now
   else if (job?.receiptUnsaved && job.state === 'partial') description = `Desktop deployed, but the result could not be saved. Some machines skipped or failed.${log}`;
   else if (check?.error) description = 'Check failed. Try again.';
   else if (snapshot?.partial || job?.state === 'partial') description = `Desktop updated; some machines skipped or failed.${log}`;
-  else if (snapshot?.trelloSkipped) description = 'Updated. Trello skipped; check its storage ownership and permissions locally.';
   else if (['complete', 'partial'].includes(job?.state) && (check?.attempted || 0) < job.finished) description = 'Updated. Check now.';
   else if (updateAvailable(snapshot)) description = 'Update available.';
   else if (check?.checked && snapshot?.revision) {

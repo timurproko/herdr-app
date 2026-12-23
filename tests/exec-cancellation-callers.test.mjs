@@ -5,8 +5,8 @@ import {loadMod} from '../tools/plugin-harness.mjs';
 const cancelled=obsoleteExec(),fail=async()=>{throw cancelled;};
 const base={checking:()=>false,appHome:()=>'/fixture',shared:()=>null,setShared(){},exec:fail,hc:fail};
 {
- const {on,readFleetStatus,checkPlugin,privateAction}=await loadMod({host:base,entry:'export {on,readFleetStatus} from "./plugins/crew/plugin.js";export {checkPlugin} from "./plugins.js";export {privateAction} from "./plugins/api.js";'});
- for(const work of [()=>on('pc2',['read'],{read:true}),()=>readFleetStatus('pc2'),()=>checkPlugin({prerequisites:[{check:fail}]}),()=>privateAction('trello',{}, {})])await assert.rejects(work,e=>e===cancelled,'Adapter preserves the cancellation object');
+ const {on,readFleetStatus,checkPlugin}=await loadMod({host:base,entry:'export {on,readFleetStatus} from "./plugins/crew/plugin.js";export {checkPlugin} from "./plugins.js";'});
+ for(const work of [()=>on('pc2',['read'],{read:true}),()=>readFleetStatus('pc2'),()=>checkPlugin({prerequisites:[{check:fail}]})])await assert.rejects(work,e=>e===cancelled,'Adapter preserves the cancellation object');
  const real=await checkPlugin({prerequisites:[{check:async()=>{throw Error('Permission denied');}}]});assert.equal(real[0].status,'error');assert.equal(real[0].detail,'Permission denied');
 }
 {
@@ -16,12 +16,6 @@ const base={checking:()=>false,appHome:()=>'/fixture',shared:()=>null,setShared(
  for(const work of [()=>api.runPluginHook('open',{}),()=>api.pluginTransform('start',[],{}),()=>api.pluginGate('launch')])await assert.rejects(work,e=>e===cancelled);
  api.pluginEvent('update');for(let i=0;i<10;i++)await Promise.resolve();assert.equal(notices.length,0,'No cancellation toast from plugin events or hooks');
  error=Error('Permission denied');api.pluginEvent('update');for(let i=0;i<10;i++)await Promise.resolve();assert.equal(notices.length,1,'Cancelled events do not suppress a later genuine failure');assert.equal(notices[0].body,'Permission denied');
-}
-{
- const {runtimeStatus,localStatus}=await loadMod({host:base,entry:'export {runtimeStatus,localStatus} from "./plugins/trello/actions.js";'});
- await assert.rejects(runtimeStatus({}),e=>e===cancelled);await assert.rejects(localStatus({}),e=>e===cancelled);
- const real=await loadMod({host:{...base,exec:async()=>{throw Error('Real transport failure');}},entry:'export {runtimeStatus} from "./plugins/trello/actions.js";'});
- assert.equal((await real.runtimeStatus({})).statusLabel,'Unavailable','Real setup failures retain their actionable status');
 }
 {
  let failure=cancelled;
@@ -52,4 +46,4 @@ const base={checking:()=>false,appHome:()=>'/fixture',shared:()=>null,setShared(
  state.set('custom.usage.local.cache',newer);reject(cancelled);await Promise.all(jobs);
  assert.equal(state.get('custom.usage.local.cache'),newer,'Old cancellation cannot clear a replacement collector');
 }
-console.log('PASS cancellation remains typed through Crew, fleet, plugin checks, private actions and Trello; profiles, folder picker and Usage retain quiet last-good state');
+console.log('PASS cancellation remains typed through Crew, fleet and plugin checks; profiles, folder picker and Usage retain quiet last-good state');

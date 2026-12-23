@@ -1424,19 +1424,6 @@ Plugin cards SHALL support declared action forms with transient text and masked 
 - **THEN** it uses shared kit controls without plugin-specific renderer branches
 - **AND** persistence and preference import never invoke the action or restore its input values
 
-### Requirement: Private action transport
-A secret-bearing Settings action SHALL transfer its payload in memory to its worker over stdin, with bounded input and lifetime. Credentials SHALL NOT appear in transport URLs, process arguments, temporary files, shared state or diagnostic output. Any local handoff listener SHALL accept only its captured single-use session and terminate after completion, cancellation or expiry.
-
-#### Scenario: Successful handoff
-- **WHEN** a current explicit action supplies fake credential input to its worker
-- **THEN** the worker receives the input on stdin and neither process inspection arguments nor rendezvous metadata contain that credential
-- **AND** the result returns only declared non-secret facts
-
-#### Scenario: Invalid or abandoned handoff
-- **WHEN** a client presents the wrong session, replays a consumed session, sends an oversized payload or abandons the form
-- **THEN** no private setup operation is authorized by that request
-- **AND** the listener closes within its finite lifetime without retaining a credential-bearing file or replay job
-
 ### Requirement: Crew project folders register once
 Settings SHALL NOT request registration of a folder that Crew already lists under another project name, and SHALL show that the folder is already added.
 
@@ -3078,7 +3065,7 @@ Git SHALL display repository names with canonical casing from existing GitHub re
 Every disabled plugin card SHALL show a Disabled label through the existing shared status-badge presentation and right-column alignment. The label SHALL be derived from plugin enablement, not prerequisite results, and SHALL appear even when requirements are unchecked or absent. Showing it SHALL NOT initiate checks, clear preferences or misrepresent retained requirement facts as enabled readiness.
 
 #### Scenario: Disabled Browser with unchecked requirements
-- **WHEN** a plugin such as Trello is off and its Requirements section has no known status
+- **WHEN** a plugin such as Crew is off and its Requirements section has no known status
 - **THEN** its card shows Disabled in the shared trailing status column rather than only an unexplained Check action
 - **AND** enabling removes Disabled and restores normal requirement status behavior
 
@@ -3120,7 +3107,7 @@ Every plugin requirement Install action SHALL keep its button label Install, dis
 - **AND** repeated activation cannot dispatch a duplicate install
 
 #### Scenario: Shared consumer parity
-- **WHEN** Trello or another plugin installs a requirement through the common requirement action path
+- **WHEN** Crew or another plugin installs a requirement through the common requirement action path
 - **THEN** the same shared Install presentation applies without plugin-specific rendering or copied status components
 - **AND** existing Checking geometry, colour and pulse are reused without changing Save or other transient-form labels
 

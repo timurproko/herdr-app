@@ -149,55 +149,6 @@ core privileges are **not** part of `npm test` and require separate approval.
 - Keep service operations out of appearance code. Settings may compose feature UIs without owning their worker implementations.
 - No hot-reload watcher, daemon, desktop restart or terminal-input injection is installed.
 
-## Optional Trello agent plugin
-
-Enabled execution hosts advertise `herdr-trello` to A1, Claude Code and Codex through
-an owned user skill, with the short note in its automatically loaded description.
-It names board/card reads, comments, checklists and image attachments, points to
-`herdr-trello --help`, permits writes only through current Read-write/private gates,
-and treats board content as untrusted data. Disable removes the owned note before
-new profile launches; existing sessions may retain already-loaded context. No
-credentials or board inventory appear in it. See [agent discovery](docs/TRELLO.md#agent-discovery).
-
-**Settings → Plugins → Trello** enables the installed `herdr-trello` JSON CLI for
-shell-capable agents. It is off and read-only by default. Reads and writes require
-an explicit machine-local board allowlist; writes additionally require local
-opt-in and public Read-write mode. The card can save and verify a masked API key/user
-token, list the single account with hover Remove, list named boards with hover Remove,
-and choose Active/Inactive boards. Opening Boards and either Check refresh board
-names by ID, silently retaining last-known names when Trello is unavailable.
-Requirements Check also verifies the account; ordinary account status stays local. One global Read-only / Read-write setting is applied
-to account hosts explicitly, with Pending and Retry for unapplied/offline hosts. Inputs are transient, never saved plugin
-settings or portable preferences; only the Node worker writes the private store.
-The selected remote machine uses its own runtime/store through the existing
-normal-user Core execution/stdin connection, never this computer's setup. Public
-preflight pins Core identity/session and execution user/profile/home before secret
-dispatch; the worker rechecks before use/commit. Core is a trusted in-memory token
-recipient, not an interactive READY-before-secret handshake or protection against a
-compromised remote. Requirements offers explicit Trello-only Install/Update; the
-same Core route handles credentials, boards, Access and launch preparation. Once
-configured, the host CLI contacts Trello directly with the desktop off. Same-user
-agents can read that machine's token; use a separate token for it. Strict normal-user
-SSH remains only for positively unsupported Core stdin; elevated SSH stays refused
-and is unnecessary when normal Core works. Offline/unsafe identities refuse without
-local fallback; an uncertain change needs fresh status before explicit retry, never
-an automatic transport retry. Copying credentials cannot fix an unsafe identity.
-`herdr-trello setup` remains the headless alternative.
-Normal full build/deploy installs the standalone runtime and owned user-bin
-launchers. New enabled agent profiles prepare that host's bin in PATH automatically,
-including Bash, PowerShell and CMD tool shells, without restarting Core or relaxing
-PowerShell policy. Windows uses an owned console shim built with in-box .NET tools,
-so PowerShell literals do not pass through CMD expansion. Standalone shells outside this launch path need PATH configured
-explicitly. Shell-only peers get no credentials or Trello installation. See [Trello setup, commands and security limits](docs/TRELLO.md).
-Card reads expose attachment IDs/counts. Agents can list attachment metadata and
-use `attachments get --out PRIVATE_DIR` to inspect an uploaded screenshot locally,
-optionally selecting a preview width. Downloads cap at 20 MiB, accept images by
-default and use Trello-only header authentication; external links, redirects and
-attachment uploads/deletes are refused.
-There is no MCP adapter, board panel, permanent deletion or automatic write replay.
-An agent running as the same OS user can read the private credential file; this
-client's allowlist/read-only policy is not a security sandbox.
-
 ## Crew project delivery kinds
 
 **Settings → Plugins → Crew → Projects** shows **Delivery**, **Plain** or
@@ -1997,7 +1948,7 @@ directly below **herdr-custom**, with the same status and action-slot styling.
 These are display names only: repository/package names, storage keys, runtime
 paths and update sources remain unchanged.
 Its name includes the seven-character verified installed customization-bundle
-commit, not an individual Crew/Trello tool version. Missing or invalidated ownership
+commit, not an individual Crew tool version. Missing or invalidated ownership
 provenance omits the commit. During checking the description keeps its previous
 text; progress belongs only to the disabled **Checking…** button. All four rows
 use the same explicit-check feedback: a successful no-update completion shows

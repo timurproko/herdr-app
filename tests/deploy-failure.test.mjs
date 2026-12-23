@@ -30,11 +30,12 @@ try {
  const local=deployCheckout(home,commit,'deploy',{log(){},run:()=>({code:0,stdout:'host banner\n'+JSON.stringify({...host,ok:true})+'\n'+JSON.stringify(success),stderr:''})});
  resultRecorder({HERDR_APP_HOME:home})([{machine:'local',...local}],true);
  const good=updates.inspect(home);assert.equal(good.revision,commit);assert.equal(good.lastRun.state,'complete');assert.equal(local.backup,'backup-id');assert.equal(updateProjection(good).partial,false);
- const skipped=deployCheckout(home,commit,'deploy',{log(){},run:()=>({code:0,stdout:JSON.stringify({...success,trelloCLI:{installed:false,skipped:true}}),stderr:''})});
- assert.equal(skipped.trelloSkipped,true);resultRecorder({HERDR_APP_HOME:home})([{machine:'local',...skipped}],true);
- const skipSnapshot=updates.inspect(home),skipProjection=updateProjection(skipSnapshot),skipRow=customizationRowState(skipProjection);
- assert.equal(skipSnapshot.lastRun.state,'complete');assert.equal(skipProjection.partial,false);assert.equal(skipRow.description,'Updated. Trello skipped; check its storage ownership and permissions locally.');assert.doesNotMatch(skipRow.description,/Recovery:|Log:|Details:/);
+ // An older deployer's optional CLI field (and an older stored skip flag) is ignored, never shown as a skip.
+ const legacy=deployCheckout(home,commit,'deploy',{log(){},run:()=>({code:0,stdout:JSON.stringify({...success,trelloCLI:{installed:false,skipped:true}}),stderr:''})});
+ assert.equal(legacy.trelloSkipped,undefined);resultRecorder({HERDR_APP_HOME:home})([{machine:'local',...legacy,trelloSkipped:true}],true);
+ const legacySnapshot=updates.inspect(home),legacyProjection=updateProjection(legacySnapshot),legacyRow=customizationRowState(legacyProjection);
+ assert.equal(legacySnapshot.lastRun.state,'complete');assert.equal(legacyProjection.partial,false);assert.equal(legacyProjection.trelloSkipped,undefined);assert.doesNotMatch(legacyRow.description,/Trello|skipped|Recovery:|Log:|Details:/);
  const timeout=deployCheckout(home,commit,'deploy',{log(){},run:()=>({code:null,timedOut:true,stdout:'',stderr:'error'})});assert.equal(timeout.outcome,'unknown');
  const absent=deployCheckout(home,commit,'deploy',{log(){},run:()=>({code:0,stdout:'no result',stderr:''})});assert.equal(absent.outcome,'unknown');
- console.log('PASS actionable failure causes through npm output, durable results, Update worker and Settings; optional skips preserve revision, unknown outcomes stay distinct');
+ console.log('PASS actionable failure causes through npm output, durable results, Update worker and Settings; unknown outcomes stay distinct');
 } finally {fs.rmSync(home,{recursive:true,force:true});}
