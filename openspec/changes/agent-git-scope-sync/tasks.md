@@ -1,0 +1,16 @@
+# Tasks
+
+## 1. Selected agents get the Current scope and All scopes rows from the existing Git options menu, sharing the coordinator's stored choice
+
+- [ ] 1.1 Extend `disclosureButton` in `src/plugins/git/mod/disclosure-controller.js` to add the scope rows for a selected agent source and to write `PullScope` from both coordinator and agent views; read it via `scopeChoice()` on each render.
+- [ ] 1.2 Add tests to `tests/git-options-menu.test.mjs` and `tests/git-coordinator-scope.test.mjs`: agent menu rows and check mark, a plain shell still has disclosure only, a choice on the coordinator applies to the agent and the reverse, persistence and invalid-record defaults unchanged.
+
+## 2. A selected agent's Current scope shows only its own pull request, and All scopes keeps the repository-wide list with that pull request pinned
+
+- [ ] 2.1 Apply the scope in the ordinary pull selection/list path (`pull-selection.js`, `ordinary-list-view.js`) so Current scope renders only the resolved agent PR, the existing empty text when there is none, and the existing agent Loading mask while the association is pending.
+- [ ] 2.2 Add agent scope resolution tests: agent with a branch PR, without a PR, pending association, switching agents or machines with a menu open, and a switch to All scopes without a new repository read.
+
+## 3. Switching scope between coordinator and agent views never leaves the Git panel on a permanent Loading line
+
+- [ ] 3.1 Reproduce the stuck Loading from the owner's screenshot in a regression around `panelLoading`/`aggregateCold` and the controller swap in `coordinator-sync.js`, then fix the cause so Loading always settles.
+- [ ] 3.2 Update `docs/FLEET-STATUS.md` and the Git section of `docs/TESTING.md` where they describe scope, and capture coordinator and agent screenshots with both choices.
