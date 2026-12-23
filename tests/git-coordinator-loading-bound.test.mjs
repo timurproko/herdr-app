@@ -66,3 +66,29 @@ console.log('PASS expiry callbacks reject hidden, disabled, generation and owner
  gate.release();await f.drain();assert.equal(ledger.get(EXEC_LEDGER).active.length,0);
 }
 console.log('PASS real shared admission retains native reservations through deadline expiry and successful replacement');
+
+// Owner's screenshot: a coordinator stuck on Loading. A waiting coordinator's
+// provisional scope id churns with owner/pane candidates and provider
+// generations; that churn must not restart the 60-second bound forever.
+{
+  const {fixture}=await import('./git-panel-progress.test.mjs');
+  for(const churn of ['scope','generation','both'])for(const scope of ['tasks','all']) {
+    const store=new Map([['custom.git.coordinator.scope',JSON.stringify({version:1,revision:1,scope})]]);
+    const f=await fixture({store});Object.assign(f.context,{stale:true,links:[],scope:'fleet-waiting-0'});
+    for(let i=0;i<4;i++){f.render();await f.drain();}
+    assert.match(text(f),/Loading/,`${churn}/${scope}: a waiting coordinator starts on Loading`);
+    for(let n=1;n<=10;n++){
+      await f.advance(20000);
+      if(churn!=='generation')f.context.scope=`fleet-waiting-${n}`;
+      if(churn!=='scope')f.context.presentationGeneration=n;
+      for(let i=0;i<3;i++){f.render();await f.drain();}
+    }
+    assert.doesNotMatch(text(f),/Loading/,`${churn}/${scope}: churning waiting identity cannot hold Loading past its bound`);
+    assert.match(text(f),/refresh to retry/);
+    // A verified scope for the same coordinator is a new episode: rows, not the old notice.
+    Object.assign(f.context,{stale:false,scope:'verified'});f.links();
+    for(let i=0;i<6;i++){f.render();await f.drain();}
+    assert.doesNotMatch(text(f),/Loading|refresh to retry/,`${churn}/${scope}: verification replaces the waiting notice`);
+  }
+}
+console.log('PASS a waiting coordinator whose provisional scope churns still leaves Loading within its bound, and verification starts fresh');

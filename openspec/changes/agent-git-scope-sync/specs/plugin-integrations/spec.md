@@ -18,6 +18,14 @@ When a specific agent is selected and Git shows its ordinary repository, Current
 - **THEN** Current scope always means the newly selected agent's working copy and branch, and stale menu callbacks or replies cannot apply to the replacement agent
 - **AND** a plain shell with no agent keeps ordinary Git with disclosure only
 
+### Requirement: Waiting coordinator Loading bound
+A coordinator whose Git scope is still waiting for verification SHALL leave cold Loading within the existing one-minute bound, measured per machine and coordinator space rather than per provisional scope id or provider generation. Verification SHALL start a fresh bound for the verified scope.
+
+#### Scenario: Provisional scope churn while waiting
+- **WHEN** a waiting coordinator's provisional scope id or provider generation changes repeatedly within the minute, under Current or All scopes
+- **THEN** Loading still ends within the bound with the existing refresh-to-retry notice instead of restarting forever
+- **AND** once the scope is verified, its pull requests or empty text replace that notice without a manual refresh
+
 ## MODIFIED Requirements
 
 ### Requirement: Global Git repository disclosure control

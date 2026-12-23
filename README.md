@@ -548,14 +548,19 @@ The **…** menu at the far right of **Open / Closed** uses the same menu as
 Spaces/Agents. **Collapse all / Expand all** changes all repository sections.
 Its chosen default follows you across agents,
 spaces and both Git views, including repositories first visited later.
-In a coordinator's space the same menu adds **Show pull requests for** with checked
-**Current scope** and **All scopes** choices. Current scope remains the default,
-using the same saved preference values as before. It keeps that verified Crew home's
-linked task/worker PRs. All lists repository-wide PRs, regardless of author, in
-the canonical repositories those links identify, including groups hidden by the
-current tab. It does not scan idle registered projects without a task PR link.
-The scope choice survives restart on this client, without portable export; ordinary
-agent views ignore it. All reads ten PRs per repository for the selected Open/Closed
+In a coordinator's space, and when a specific agent is selected, the same menu adds
+**Show pull requests for** with checked **Current scope** and **All scopes** choices.
+It is one choice: picking it on the coordinator applies when an agent is selected,
+and the reverse. Current scope remains the default, using the same saved preference
+values as before. For a coordinator it keeps that verified Crew home's linked
+task/worker PRs; for a selected agent it shows only that agent's own PR (its working
+copy and branch), or the usual empty text when it has none. All lists repository-wide
+PRs, regardless of author: for a coordinator in the canonical repositories its links
+identify, including groups hidden by the current tab; for an agent its repository's
+list with the agent's PR pinned. It does not scan idle registered projects without a
+task PR link. A plain shell with no agent keeps only Collapse/Expand all.
+The scope choice survives restart on this client, without portable export.
+All reads ten PRs per repository for the selected Open/Closed
 tab, then cursor-loads the next ten near the bottom or through **Load 10 more**.
 Closed includes older merged PRs too. Counts are repository totals in All and task
 counts in the default view; only verified live same-home targets gain agent actions. Individual

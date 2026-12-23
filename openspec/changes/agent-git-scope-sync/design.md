@@ -14,6 +14,12 @@
 4. **Repository reads stay the same in Current scope.** The agent view keeps its existing repository reads (needed for the pin and for an instant switch back to All scopes). Folded and quiet rules are unchanged. This keeps the change small; narrowing reads is a possible follow-up, not part of this change.
 5. **Loading.** First reproduce the screenshot's case in a regression around `panelLoading` and `aggregateCold`. The first suspect is a scope switch or agent round trip that recreates the aggregate controller (`syncAggregate` replaces it when `mode` differs) while a seed or remembered-wait scope leaves `busy`/`loading` set without a pending read. Then fix the controller so Loading always ends in rows, an empty notice or a read notice. If the Loading turns out to be unrelated to this path (for example the open cross-host report in `docs/GIT-SCOPE-FOLLOWUP.md`), the outcome is reworded with the maintainer's approval and the finding is reported as a follow-up instead.
 
+## Loading diagnosis (implemented)
+
+Round trips between coordinator and agent views with both choices settled normally in the panel fixture. The stuck Loading reproduced instead when a waiting (stale) coordinator's provisional scope id or provider generation changed more often than once a minute: `AggregatePulls.syncLoading` keyed its one-minute episode on scope and generation, so each change restarted the bound. The `remembered-wait` and `fleet-waiting` scope ids include the owner/pane candidate and fleet generation, and flapping verification alternates ids. The episode for a waiting context is now keyed on machine and parent, and its expiry check accepts the same waiting identity. A verified scope still starts a fresh episode. The owner's live evidence was not captured, so this is the demonstrated mechanism on this path, not proof that it was the only cause of the screenshot.
+
+During implementation two more defects on this path were found and fixed: choosing a scope outside a coordinator crashed `syncAggregate` when no All-scope totals existed, and an agent's first menu open was refused because the menu key was computed before the stored choice was read.
+
 ## Risks
 
 - Default change for agents (Current scope shows only the agent's PR). This matches the brief's single shared setting. People who want the full list choose All scopes once.

@@ -46,6 +46,9 @@ function rememberMissing(entry) {
     try {console.log(`[custom-changes] task PR not found: ${entry.link.repo} #${entry.link.number}`);}catch {}
   }
 }
+
+// Stable identity of a stale (waiting) coordinator context, else null.
+const waitingIdentity=context=>context?.stale?JSON.stringify([context.machine??null,context.parent??null]):null;
 export class AggregatePulls {
   // Cold scopes admit bounded first reads before saved folds. Failures keep
   // bootstrap admission for their normal retry; successful facts end it once.
@@ -82,7 +85,11 @@ export class AggregatePulls {
   }
   syncLoading(cx) {
     if(!this.context || !this.shown()){this.retireSafety(cx,new Set([this.fallbackBusy]),false);this.loadingWake=null;this.loadingEpisode=null;return;}
-    const key=JSON.stringify([this.context.scope,this.presentationGeneration,this.view?.()]);
+    // A waiting (stale) coordinator keeps one bounded episode per machine and
+    // parent: its provisional scope id can churn with owner/pane candidates or
+    // provider generations, and restarting on each churn left Loading forever.
+    const waiting=waitingIdentity(this.context);
+    const key=JSON.stringify([waiting??this.context.scope,waiting?null:this.presentationGeneration,this.view?.()]);
     let episode=this.loadingEpisode;
     if(episode?.key!==key){episode=this.loadingEpisode={key,at:Date.now(),progress:this.progressRevision??0};this.loadingNotice=null;this.loadingWake=null;}
     if(episode.progress!==(this.progressRevision??0)){episode.progress=this.progressRevision??0;episode.at=Date.now();}
@@ -103,7 +110,9 @@ export class AggregatePulls {
       this.loadingWake=null;
       // A replacement context that has not rendered cannot inherit this expiry.
       const current=this.currentContext({presentation:true});
-      if(current?.scope!==this.context?.scope || (current.presentationGeneration??0)!==(this.context.presentationGeneration??0))return;
+      const waitingNow=waitingIdentity(current);
+      if(waitingNow ? waitingNow!==waitingIdentity(this.context)
+        : current?.scope!==this.context?.scope || (current.presentationGeneration??0)!==(this.context.presentationGeneration??0))return;
       const unresolved=this.blockedLoading;
       const flights=[...new Set(this.pending.values()),...(this.fallbackBusy?[this.fallbackBusy]:[])];
       const progressAt=Math.max(episode.at,...flights.map(token=>token.progressAt??episode.at));

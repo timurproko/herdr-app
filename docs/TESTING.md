@@ -565,6 +565,15 @@ location includes it. It checks matching menu identities, opening and choosing,
 coordinator cwd independence, ordinary cwd protection and retired source guards.
 Constant-location render fixtures cannot reproduce this native failure.
 
+`node --experimental-vm-modules tests/git-agent-scope.test.mjs` covers the shared
+scope choice in selected-agent views: both rows and the default check mark, Current
+scope showing only the agent's own PR (or the per-tab empty text), All scopes with
+the pin and no new read, a plain shell keeping disclosure only, the choice crossing
+coordinator and agent panels in both directions, and stale agent menu callbacks.
+Existing tests of the repository-wide agent list seed All scopes explicitly
+(`rowHarness({scope:'all'})` or the panel fixture's `store`). The waiting-coordinator
+bound is in `tests/git-coordinator-loading-bound.test.mjs`.
+
 Opt-in Windows `tests/features/git-options-native.mjs --run --output <outside>`
 uses a verified release executable (`HERDR_APP_BIN`), rebuilt packages and an
 isolated app/Core home. Repeat with `--zoom 1.3`. Win32 pointer move/down/up events

@@ -50,7 +50,7 @@ async function fixture({store=new Map(),collapsed=false,coordinator=true,queryFa
   const render=()=>h.render(()=>p.renderPanel(cx));
   const advance=async (ms,{settle=true}={})=>{now+=ms;const due=timers.filter(timer=>!timer.cancelled&&timer.at<=now);for(const timer of due){timer.cancelled=true;timer.fn(cx);}if(settle)await drain();};
   const fold=repo=>{folds.toggle(repo);p.invalidateDisclosure(cx);};
-  return {...h,p,cx,data,calls,folds,tasks,timers,context,links,render,drain,advance,fold,hold:when=>hold={when},event:repo=>webhook.onChange({repository:repo},cx),setFailure:value=>failure=value,setGeneration:value=>generation=value,setShown:value=>shown=value,setEnabled:value=>enabled=value};
+  return {...h,p,cx,data,calls,folds,tasks,timers,context,links,render,drain,advance,fold,hold:when=>hold={when},event:repo=>webhook.onChange({repository:repo},cx),setFailure:value=>failure=value,setGeneration:value=>generation=value,setShown:value=>shown=value,setEnabled:value=>enabled=value,setCoordinator:value=>coordinator=value};
 }
 
 // Exercise the actual shown coordinator lifecycle, not only aggregate.pump.

@@ -12,5 +12,5 @@
 
 ## 3. Switching scope between coordinator and agent views never leaves the Git panel on a permanent Loading line
 
-- [ ] 3.1 Reproduce the stuck Loading from the owner's screenshot in a regression around `panelLoading`/`aggregateCold` and the controller swap in `coordinator-sync.js`, then fix the cause so Loading always settles.
-- [ ] 3.2 Update `docs/FLEET-STATUS.md` and the Git section of `docs/TESTING.md` where they describe scope, and capture coordinator and agent screenshots with both choices.
+- [x] 3.1 Reproduce the stuck Loading in a regression (`tests/git-coordinator-loading-bound.test.mjs`: a waiting coordinator whose provisional scope id or generation churns) and key the waiting Loading bound in `aggregate.js` on machine and parent so it always settles.
+- [x] 3.2 Update README, `docs/FLEET-STATUS.md` and `docs/TESTING.md` where they describe scope, and capture coordinator and agent screenshots with both choices in a disposable native home.
