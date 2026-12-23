@@ -78,8 +78,16 @@ export function renderPullList(self,t, f,entry) {
     self.pinKey = pinKey;self.pinRevealSequence=(self.pinRevealSequence??0)+1;
   }
   const sectionRepo=entry?(entry.section?repository?.repo?.name:null):self.sectionEntry?self.repo?.name:null,folded=sectionRepo && self.foldedRepositories?.has(sectionRepo);
-  const remaining = folded?[]:rows.filter(pr => pr !== pinned);
-  const {text:empty,cold}=entry?{text:entry.feedback,cold:entry.cold}:self.pullFeedback(rows,f);
+  // Current scope for a selected agent: only its own pinned PR, no repository
+  // list. All scopes is the unchanged repository-wide list with the pin.
+  const agentOnly=self.agentScoped(f);
+  const remaining = folded||agentOnly?[]:rows.filter(pr => pr !== pinned);
+  const feedback=entry?{text:entry.feedback,cold:entry.cold}:self.pullFeedback(rows,f);
+  const shown=agentOnly?(pinned?[pinned]:[]):rows;
+  // Without its own PR the agent scope reuses the list's feedback: Loading
+  // while the list is cold, then the ordinary per-tab empty text.
+  const unpinned=agentOnly&&!pinned,empty=unpinned&&feedback.text==null?`No ${state} pull requests`:feedback.text;
+  const cold=feedback.cold||unpinned&&empty==='Loading…';
   const error=entry?entry.error:self.error||self.pullError||self.associationError(f);
   const pageError=entry?repository?.errors?.page:self.pageError,pages=entry?repository?.pages??{}:self.pages;
   const countLoading=entry?repository?.seed||repository?.seedTabs?.[state]:self.entrySeed||self.seedTabs?.[state];
@@ -126,13 +134,13 @@ export function renderPullList(self,t, f,entry) {
           })
           .on_scroll_wheel(event => {self.contentMotion(event, 'wheel', state);metrics.contentMotion(event,'wheel');})
           .on_mouse_move(event => {self.contentMotion(event, 'move', state);metrics.contentMotion(event,'move');})
-          .when(Boolean(!cold&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(self.repositoryHeader(t,sectionRepo,context,rows.length-(pinned?1:0),Boolean(countLoading))))
+          .when(Boolean(!cold&&!agentOnly&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(self.repositoryHeader(t,sectionRepo,context,rows.length-(pinned?1:0),Boolean(countLoading))))
           .children(remaining.map(pr => self.pullRow(t,pr,false,rowContext)
             .when(Boolean(swap?.cards.some(card => card.pr.number === pr.number)), el => el.invisible())))
-          .when(!rows.length && empty!=null && !self.ordinaryReadNotices(f,entry).some(n=>n.error&&n.text), el => el.child(cold
+          .when(!shown.length && empty!=null && !self.ordinaryReadNotices(f,entry).some(n=>n.error&&n.text), el => el.child(cold
             ? self.loadingMessage(t,'git-empty')
             : self.bodyMessage(t,'git-empty',empty,{error:Boolean(error)&&!isRepositoryEmptyState(error)})))
-          .when(!folded && Boolean(pages[state]?.hasMore), el => el.child(div().id('pulls-more').p(8).text_size(11).text_color(t.dim)
+          .when(!folded && !agentOnly && Boolean(pages[state]?.hasMore), el => el.child(div().id('pulls-more').p(8).text_size(11).text_color(t.dim)
             .role('button').accessibility_label('Load 10 more pull requests').disabled(self.pullLoading)
             .when(!self.pullLoading, el => el.cursor_pointer().hover(s => s.bg(t.hover)))
             .on_click((_event, cx) => { if (!self.pullLoading) self.morePulls(state, cx); })

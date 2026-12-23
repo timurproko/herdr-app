@@ -66,9 +66,19 @@ export function optionsKey(self,frame) {
   return JSON.stringify([self.context,self.view,target,self.readEpoch(false),self.shown(),self.pullScope?.value]);
 }
 
+// A specific agent selected in ordinary Git: the pane reports an agent app.
+// A plain shell has no app and keeps disclosure only.
+function agentScopeSource(frame) {const source=location(frame);return Boolean(source?.terminal && source.app);}
+
+// Current scope for a selected agent narrows the ordinary list to its own PR.
+export function agentScoped(self,frame) {return !self.context?.startsWith('tasks:') && agentScopeSource(frame) && self.scopeChoice()==='tasks';}
+
 export function disclosureCold(self,frame) {return self.context?.startsWith('tasks:')?self.aggregateCold():self.pullFeedback([],frame).cold;}
 
 export function disclosureButton(self,t,f) {
+  // syncAggregate already synced the choice for a coordinator this render.
+  // Read it before the menu identity key, which includes the choice.
+  const coordinator=self.context?.startsWith('tasks:'),scope=coordinator?self.pullScope?.value??'tasks':self.scopeChoice();
   const key=self.optionsKey(f);
   const collapsed=Boolean(self.foldedRepositories?.collapsed);
   const available=!self.disclosureCold(f);
@@ -80,11 +90,14 @@ export function disclosureButton(self,t,f) {
       self.invalidateDisclosure(cx);
     } else if(['tasks','all'].includes(item.id) && self.context?.startsWith('tasks:')) {
       self.pullScope??=new PullScope();self.pullScope.set(item.id);self.syncAggregate(cx);
+    } else if(['tasks','all'].includes(item.id) && agentScopeSource()) {
+      // The same stored choice as the coordinator's; the agent list projects it.
+      self.pullScope??=new PullScope();self.pullScope.set(item.id);cx?.notify?.();
     }
   };
-  const coordinator=self.context?.startsWith('tasks:'),scope=self.pullScope?.value??'tasks';
+  const scoped=coordinator || agentScopeSource(f);
   const rows=[{id:'disclosure',label:`${collapsed?'Expand':'Collapse'} all`,
-    icon:`mods/custom-changes/sections-${collapsed?'expanded':'collapsed'}.svg`,available},...(coordinator?[
+    icon:`mods/custom-changes/sections-${collapsed?'expanded':'collapsed'}.svg`,available},...(scoped?[
       {id:'tasks',label:'Current scope',icon:'mods/custom-changes/git-pull-request.svg',available:true,selected:scope==='tasks',heading:'Show pull requests for'},
       {id:'all',label:'All scopes',icon:'mods/custom-workspace-chrome/layers.svg',available:true,selected:scope==='all'},
     ]:[])];

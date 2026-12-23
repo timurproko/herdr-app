@@ -9,6 +9,7 @@ for(const seed of ['none','empty','unverified'])for(const orphan of [false,'root
   'plugins.js':{sidebarPanelEnabled:()=>true,pluginEvent(){},pluginPullContext:space=>space==='coordinator'?{parent:'coordinator',scope:'home',stale:true,links:[]}:null},
  }}),p=h.panel;
  h.cx.spawn=fn=>{const task={done:false,is_done(){return this.done;}};tasks.push(task);Promise.resolve().then(()=>fn(h.cx)).finally(()=>task.done=true);return task;};
+ p.agentScoped=()=>false; // All scopes agent list
  p.aggregate=new h.AggregatePulls({shown:()=>p.shown()});p.aggregate.sync(h.cx);p.repositoryGeneration=p.aggregate.presentationGeneration;
  p.agentLinks={cachedRepository:()=> 'owner/repo',related:()=>null,refresh(){},pullNumber:()=>94};
  p.notices={sync(){},stop(){}};p.webhooks={sync(){},stop(){}};p.enrollmentPicker={stop(){}};p.syncChecksFallback=()=>{};
@@ -41,7 +42,7 @@ for(const seed of ['none','empty','unverified'])for(const orphan of [false,'root
 // Repeated orphaning stops automatic demand, but Refresh remains reachable even
 // when the first root was never established. The retry budget is context-local.
 {
- const calls=[],h=await rowHarness({host:{exec:(cmd,args)=>new Promise(resolve=>calls.push({cmd,args,resolve}))}}),p=h.panel;
+ const calls=[],h=await rowHarness({scope:'all',host:{exec:(cmd,args)=>new Promise(resolve=>calls.push({cmd,args,resolve}))}}),p=h.panel;
  p.context=JSON.stringify([h.place.cwd,h.place.on]);p.syncAggregate=()=>false;p.syncAgent=()=>{};p.syncWebhooks=()=>{};p.loadRelatedPull=()=>{};p.agentLinks={refresh(){}};p.notices={sync(){},retryNow(){}};p.enrollmentPicker={stop(){}};p.syncChecksFallback=()=>{};p.root=null;p.repo=null;p.counts=null;
  p.orphanReadRetries.add('root');p.loading=true;p.rootRequest={task:{is_done:()=>true}};p.recoverReadTasks();
  assert.match(p.error,/interrupted; refresh to retry/);p.refresh(h.cx);await tick();assert.equal(calls.length,0,'Existing lifecycle ticks cannot retry a repeatedly abandoned root');
@@ -55,7 +56,7 @@ for(const seed of ['none','empty','unverified'])for(const orphan of [false,'root
 // A root task includes branch resolution: rev-parse alone must not reset its
 // retry budget, including when repository reset occurs inside that same task.
 for(const entryRefreshing of [false,true]) {
- const calls=[],h=await rowHarness({host:{exec:(cmd,args)=>new Promise(resolve=>calls.push({cmd,args,resolve}))}}),p=h.panel;
+ const calls=[],h=await rowHarness({scope:'all',host:{exec:(cmd,args)=>new Promise(resolve=>calls.push({cmd,args,resolve}))}}),p=h.panel;
  h.cx.spawn=fn=>{const task={done:false,is_done(){return this.done;}};Promise.resolve().then(()=>fn(h.cx)).finally(()=>task.done=true);return task;};h.cx.timer={after(){return {cancel(){}};}};
  p.syncAggregate=()=>false;p.syncAgent=()=>{};p.syncWebhooks=()=>{};p.syncChecksFallback=()=>{};p.loadPulls=()=>{};p.loadRelatedPull=()=>{};p.agentLinks={refresh(){}};p.notices={sync(){},retryNow(){}};p.enrollmentPicker={stop(){}};p.root=null;p.repo=null;p.loading=false;p.entryRefreshing=entryRefreshing;
  p.refresh(h.cx);await tick();
@@ -72,14 +73,14 @@ for(const entryRefreshing of [false,true]) {
 }
 // Tab-local actionable page errors must not suppress the other tab's first read.
 for(const failed of ['open','closed']) {
- const calls=[],h=await rowHarness({host:{exec:async(cmd,args)=>{calls.push({cmd,args});return {code:1,stderr:'HTTP 404 Not Found'};}}}),p=h.panel;
+ const calls=[],h=await rowHarness({scope:'all',host:{exec:async(cmd,args)=>{calls.push({cmd,args});return {code:1,stderr:'HTTP 404 Not Found'};}}}),p=h.panel;
  p.view=failed;p.loadPulls(failed,h.cx);await tick();assert.ok(p.pullError);assert.equal(p.pullsDue(failed),false);
  const other=failed==='open'?'closed':'open';p.setView(other,h.cx);assert.equal(p.pullError,null);assert.equal(p.pullsDue(other),true,'A failed sibling tab does not suppress this tab');
  const before=calls.length;p.loadPulls(other,h.cx);await tick();assert.ok(calls.length>before);assert.ok(p.pullError);p.setView(failed,h.cx);assert.equal(p.pullsDue(failed),false,'Both tabs retain their own failures');
 }
 // Tab, sidebar and keyboard selection all resolve the same selected-agent pin.
 {
- const h=await rowHarness(),p=h.panel;p.sectionEntry=true;p.branch=null;p.agentLinks={pullNumber:terminal=>({first:94,second:95}[terminal]??null),related:()=>null};
+ const h=await rowHarness({scope:'all'}),p=h.panel;p.sectionEntry=true;p.branch=null;p.agentLinks={pullNumber:terminal=>({first:94,second:95}[terminal]??null),related:()=>null};
  p.pulls.open=[94,95,96,97].map(number=>h.facts.pullRow({number,title:'Selected '+number,state:'OPEN',headRefName:'head-'+number}));p.counts={open:4,closed:0};p.branch='head-94';
  for(const [via,terminal,number]of [['tab','first',94],['sidebar','second',95],['keyboard','first',94],['tab','no-pr',null]]){
   p.branch=number?'head-94':null;
@@ -94,7 +95,7 @@ for(const failed of ['open','closed']) {
 }
 // Missing footer evidence keeps supported explicit-tab and branch fallbacks.
 for(const app of ['bash','a1','claude-code','codex'])for(const source of ['branch','named-tab']) {
- const h=await rowHarness({host:{hc:async()=>({code:0,stdout:JSON.stringify({how:'screen',complete:true,text:'/repo\n13.1%/500k'})})}}),p=h.panel;
+ const h=await rowHarness({scope:'all',host:{hc:async()=>({code:0,stdout:JSON.stringify({how:'screen',complete:true,text:'/repo\n13.1%/500k'})})}}),p=h.panel;
  Object.assign(h.place,{app,terminal:'selected',pullNumber:source==='named-tab'?94:null});
  p.agentLinks={pullNumber:()=>null,related:()=>null};p.branch=source==='branch'?'fix/94':'fix/95';
  p.pulls.open=[94,95].map(number=>h.facts.pullRow({number,title:'Fallback '+number,state:'OPEN',headRefName:'fix/'+number}));

@@ -4,7 +4,9 @@ import {fixture,raw} from './git-panel-progress.test.mjs';
 import {createExecAdmission,EXEC_LEDGER} from '../src/integration/herdr/exec-admission.js';
 
 for(const coordinator of [true,false])for(const mixed of [false,true]) {
-  const f=await fixture({collapsed:true,coordinator}),{p,cx,calls}=f;
+  // The agent iteration covers the repository-wide list (All scopes).
+  const store=coordinator?new Map():new Map([['custom.git.coordinator.scope',JSON.stringify({version:1,revision:1,scope:'all'})]]);
+  const f=await fixture({collapsed:true,coordinator,store}),{p,cx,calls}=f;
   if(mixed)f.folds.toggle('owner/repo');
   const saved=f.folds.signature(),gate=f.hold(call=>call.query.includes('title')||call.args[0]==='repo');
   let tree=f.render();
@@ -36,7 +38,8 @@ for(const coordinator of [true,false])for(const mixed of [false,true]) {
 console.log('PASS saved all-collapsed/mixed ordinary+coordinator bootstrap, inert disclosure and real folded headers');
 
 for(const coordinator of [true,false])for(const quiet of [true,false]) {
-  const f=await fixture({collapsed:true,coordinator}),{p}=f;
+  const store=coordinator?new Map():new Map([['custom.git.coordinator.scope',JSON.stringify({version:1,revision:1,scope:'all'})]]);
+  const f=await fixture({collapsed:true,coordinator,store}),{p}=f;
   f.setFailure({code:1,stderr:quiet?'HTTP 502: Bad Gateway':'HTTP 401: Bad credentials'});
   for(let i=0;i<4;i++){f.render();await f.drain();}
   const tree=f.render(),loading=/Loading/.test(words(tree).join(' '));

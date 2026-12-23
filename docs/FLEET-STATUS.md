@@ -118,6 +118,16 @@ Current scope follows the effective source's machine and owner/home; an explicit
 header hold remains the source until unpinned. All scopes keeps its existing
 represented-repository policy and does not discover another host's repositories.
 
+A coordinator still waiting for verification shows Loading for at most one minute,
+then **Pull request read interrupted; refresh to retry**. That bound belongs to the
+coordinator's machine and space, not its provisional scope id, so churn in the
+owner/pane candidate or provider generation cannot restart it and hold Loading
+forever. Verification starts a fresh episode for the verified scope.
+
+The Current/All choice is shared with selected-agent views (see README). In an
+agent view Current scope shows only that agent's own PR; ordinary child/worker
+spaces still read their own repository, unchanged.
+
 ## Coordinator repository section order
 
 The generic verified task-PR contribution includes the live task's exact native

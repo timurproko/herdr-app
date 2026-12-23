@@ -176,7 +176,7 @@ console.log('PASS folded history presentation ages quietly and hidden/disabled/u
 
 for(const linked of [false,true])for(const view of ['open','closed']) {
   const f=await fixture({collapsed:true}),{p,cx,calls}=f;
-  f.saved.setItem('custom.git.view',view);
+  f.saved.setItem('custom.git.view',view);p.agentScoped=()=>false; // repository-wide agent list (All scopes)
   f.place.space='worker';f.place.app='codex';f.place.pullNumber=linked?99:null;
   f.data.set(99,raw(99));p.aggregate=null;p.context=null;
   p.init(null,cx);assert.equal(p.view,view,'Startup restores the selected tab before reads');

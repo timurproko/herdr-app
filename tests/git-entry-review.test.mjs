@@ -10,7 +10,7 @@ async function cachedHarness() {
     modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js','panel-kit.js':'src/ui/panel-kit.js',
       'plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>null,pluginEvent(){}}}});
   const p=h.panel;h.cx.timer={after:()=>({cancel(){}})};
-  p.aggregate=new h.AggregatePulls({shown:()=>p.shown()});
+  p.aggregate=new h.AggregatePulls({shown:()=>p.shown()});p.agentScoped=()=>false; // All scopes agent list
   p.aggregate.presentationGeneration=JSON.stringify([0,0]);p.repositoryGeneration=p.aggregate.presentationGeneration;
   p.agentLinks={cachedRepository:()=> 'owner/repo',cachedAssociation:()=>({number:null,branch:null}),related:()=>null,refresh(){},invalidate(){}};
   p.notices={sync(){},stop(){},retryNow(){}};p.webhooks={sync(){},stop(){},retryNow(){}};
@@ -87,7 +87,7 @@ const cases=[
   ['click-footer-mismatch',async()=>{
     for(const control of ['chip','menu']) {
       let releaseFooter;
-      const h=await rowHarness({host:{hc:args=>{
+      const h=await rowHarness({scope:'all',host:{hc:args=>{
         assert.deepEqual(Array.from(args).slice(0,2),['read','b']);
         return new Promise(resolve=>{releaseFooter=resolve;});
       }}}),p=h.panel;

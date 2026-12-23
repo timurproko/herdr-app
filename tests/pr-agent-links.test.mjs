@@ -59,7 +59,8 @@ const host={
   hc:async args=>{calls.push({cmd:'hc',args});return screens.get(args[1])??{code:0,stdout:'{}'};},
 };
 const colors={foreground:'white',ansi1:'red',ansi2:'green',ansi3:'yellow',ansi5:'purple',dim:'dim',hover:'usual-hover'};
-const context=vm.createContext({localStorage:{getItem:()=>null,setItem(){}}});
+// The full click -> pinned/list exchange below needs the repository-wide agent list (All scopes).
+const context=vm.createContext({localStorage:{getItem:key=>key==='custom.git.coordinator.scope'?JSON.stringify({version:1,revision:1,scope:'all'}):null,setItem(){}}});
 const cache=new Map();
 const modules={
   './enrollment-picker.js':{EnrollmentPicker:class{}},

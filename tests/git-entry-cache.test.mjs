@@ -26,6 +26,8 @@ const h=await rowHarness({host:{shared:()=>epoch,spaces:()=>[{id:'coordinator',m
   pluginPullPresentations:spaces=>Object.fromEntries(spaces.map(space=>[space,space==='coordinator'?{...(context??ownerContext),kind:'tasks',displayOnly:true}:null])),pluginEvent(){}}}});
 const {panel:p,place,cx}=h;cx.timer={after:()=>({cancel(){}})};
 p.aggregate=new h.AggregatePulls({shown:()=>p.shown(),presentationEpoch:()=>epoch});
+// Repository-wide agent list (All scopes) beside the real task aggregate.
+p.agentScoped=()=>false;
 p.aggregate.context=context;p.aggregate.presentationGeneration=JSON.stringify([0,0]);p.aggregate.providerGeneration=0;
 for(let n=1;n<=2;n++){const value=e(n);value.pr={...h.facts.pullRow({number:n,title:`Cached ${n}`,state:'OPEN',url:row(n).url},'fixture'),repo:'fixture/repo',key:value.link.key};p.aggregate.entries.set(value.link.key,value);}
 p.aggregate.rememberCounts();p.context='tasks:home';p.aggregateGeneration=p.aggregate.presentationGeneration;

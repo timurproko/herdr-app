@@ -10,7 +10,7 @@ export function syncAggregate(self,cx,snapshot) {
     // Repository-wide totals outlive a round trip through task scope, so a
     // folded repository keeps its header without being bootstrapped again.
     if(previous.mode==='all'&&previous.context)self.allTotals={context:previous.context,totals:[...previous.pages].map(([repo,p])=>[repo,{open:p.open.count,closed:p.closed.count}])};
-    const totals=self.allTotals?.context.scope===previous.context?.scope&&(self.allTotals.context.machine??null)===(previous.context?.machine??null)
+    const totals=self.allTotals&&self.allTotals.context.scope===previous.context?.scope&&(self.allTotals.context.machine??null)===(previous.context?.machine??null)
       &&(self.allTotals.context.presentationGeneration??0)===(previous.context?.presentationGeneration??0)?self.allTotals.totals:[];
     if(mode==='all' && previous.context && !previous.context.stale && previous.hasPresentation)seed={context:previous.context,totals,
       initialized:[...new Set([...previous.entries.values()].filter(entry=>entry.pr||entry.missing).map(entry=>entry.link.repo))],

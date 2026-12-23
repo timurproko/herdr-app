@@ -11,7 +11,7 @@ import {PaintedLayout} from '../src/plugins/git/mod/painted-layout.js';
 }
 const tick=async()=>{for(let i=0;i<50;i++)await Promise.resolve();};
 for(const zoom of [1,1.3])for(const sourcePin of [null,1,88]) {
-  const reads=[],h=await rowHarness({host:{exec:(_cmd,_args)=>new Promise(resolve=>reads.push(resolve))}}),p=h.panel;
+  const reads=[],h=await rowHarness({scope:'all',host:{exec:(_cmd,_args)=>new Promise(resolve=>reads.push(resolve))}}),p=h.panel;
   h.setZoom(zoom);h.cx.timer={after:()=>({cancel(){}})};p.shown=()=>true;p.branch='main';
   p.agentLinks={related:()=>null,pullNumber:()=>null};
   const own=number=>p.publishPull(h.facts.pullRow({number,title:`Row ${number}`,state:'OPEN'}),p.factOrder.begin()).value;
@@ -39,7 +39,7 @@ for(const zoom of [1,1.3])for(const sourcePin of [null,1,88]) {
 // Same-height no-pin reordering must still produce a real receipt. Version the
 // existing content observer's native activation, not a new measurement subtree.
 {
-  const h=await rowHarness(),p=h.panel;p.branch='main';p.shown=()=>true;
+  const h=await rowHarness({scope:'all'}),p=h.panel;p.branch='main';p.shown=()=>true;
   p.pulls.open=[1,2].map(number=>p.publishPull(h.facts.pullRow({number,title:`Row ${number}`,state:'OPEN'}),p.factOrder.begin()).value);
   p.counts={open:2,closed:0};p.agentResolved=JSON.stringify(h.place);p.commitRepository();
   const first=h.render(()=>p.renderPulls(t)),before=p.pullPresentation;
@@ -56,7 +56,7 @@ for(const zoom of [1,1.3])for(const sourcePin of [null,1,88]) {
 // Fixed-height fact replacements need a native receipt even when pin/order and
 // every measured dimension are unchanged. Never promote a discarded replacement.
 for(const zoom of [1,1.3])for(const pin of [null,1]) {
-  const h=await rowHarness(),p=h.panel;h.setZoom(zoom);
+  const h=await rowHarness({scope:'all'}),p=h.panel;h.setZoom(zoom);
   h.cx.timer={after:()=>({cancel(){}})};
   p.shown=()=>true;p.syncAggregate=()=>false;p.pullsDue=()=>false;
   p.syncChecksFallback=()=>{};p.syncWebhooks=()=>{};p.syncMotionPreference=()=>{};

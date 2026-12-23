@@ -24,7 +24,7 @@ async function measure(rows,agentCount,zoom) {
   }
   let rendering=false,renderReads=0;
   const pending=()=>{if(rendering)renderReads++;return new Promise(()=>{});};
-  const h=await rowHarness({host:{spaces:()=>count('spaces',spaces),panes:()=>count('panes',panes),terminals:()=>count('terminals',terminals),
+  const h=await rowHarness({scope:'all',host:{spaces:()=>count('spaces',spaces),panes:()=>count('panes',panes),terminals:()=>count('terminals',terminals),
     agents:()=>count('agents',agents),focused:()=>count('focused',null),machines:()=>count('machines',[{name:'pc2',layout:'ready'}]),
     home:()=>'/home/test',shared:()=>null,setShared(){},exec:pending,hc:pending},
     modules:{...real,'panel-state.js':{changePanel(){},panelSource:()=>null},'plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>null,pluginEvent(){}},
