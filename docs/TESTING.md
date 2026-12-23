@@ -2372,7 +2372,7 @@ assert the before/after stage projections in ordinary/coordinator views and
 confirm app/Core shutdown; screenshots remain synthetic proof, not a live desktop
 update or live GitHub label mutation. The exact generated native fixture contract
 covers these inputs without starting an app.
-The temporary-mod entrypoint guard counts 29 adopters, including the sidebar
+The temporary-mod entrypoint guard counts 28 adopters, including the sidebar
 loading proof helper. That helper claims `custom-proof-note` before copying the
 Settings reference and disposes its mod/data only after the asynchronous App/Core
 run stops, including callback or setup failure. `temporary-mod.test.mjs` exercises
