@@ -2283,7 +2283,7 @@ Files and Git source-selection requirements SHALL use the sidebar's held source 
 - **AND** hidden or disabled plugins start no new work and the pin persists no file tree, PR inventory, callbacks or credentials
 
 ### Requirement: Global Git repository disclosure control
-Ordinary and coordinator Git SHALL show one three-dots options button at the right end of Open/Closed, replacing the bulk-disclosure icon. Its popup SHALL reuse the Agents/Spaces options-menu styling and offer the next Collapse all or Expand all action. Activation SHALL apply that default once and reset all individual exceptions, including hidden repositories. Only coordinators SHALL additionally offer the two PR scope choices; no standalone robot toggle or extra messages SHALL appear.
+Ordinary and coordinator Git SHALL show one three-dots options button at the right end of Open/Closed, replacing the bulk-disclosure icon. Its popup SHALL reuse the Agents/Spaces options-menu styling and offer the next Collapse all or Expand all action. Activation SHALL apply that default once and reset all individual exceptions, including hidden repositories. Coordinators and selected agents SHALL also offer the two PR scope choices; no robot toggle or extra messages SHALL appear.
 
 #### Scenario: Collapse globally and visit another agent
 - **WHEN** the default is expanded and the person chooses Collapse all in Git's options menu, then selects another agent or space
@@ -2319,7 +2319,7 @@ Ordinary and coordinator Git SHALL show one three-dots options button at the rig
 #### Scenario: Standard options menu lifecycle
 - **WHEN** the menu opens in ordinary Git or a coordinator context
 - **THEN** it uses the same three-dots glyph, menu surface, icon/label rows, check marks, hover and dismissal treatment as Agents/Spaces options
-- **AND** ordinary Git has disclosure only; coordinator Git additionally offers All scopes and Current scope under Show pull requests for, with exactly one active check mark and each existing scope icon retained
+- **AND** coordinator Git and a selected agent's Git additionally offer Current scope and All scopes under Show pull requests for, with exactly one active check mark and each existing scope icon retained; ordinary Git without a selected agent has disclosure only
 - **AND** opening or dismissing performs no read or preference write; stale callbacks after source, tab, pin or enable changes cannot apply to a replacement context
 - **AND** bulk actions remain unavailable during cold bootstrap, while Escape or outside dismissal changes nothing
 
@@ -2898,7 +2898,7 @@ A coordinator's All scope SHALL list repository-wide PRs regardless of author or
 - **AND** an initialized folded repository starts no group read on refresh or scope switching; cold bootstrap remains bounded and hidden or disabled panels start no new work
 
 ### Requirement: Durable coordinator pull request scope choice
-Git SHALL default to Current scope, preserving today's verified coordinator-home task inventory rather than an author filter. Its All scopes choice SHALL persist like other client-local Git view state across coordinator visits, panel recreation, restart and disable/re-enable. Ordinary views SHALL ignore without erasing it. Only the choice SHALL persist, not PR facts, cursors, credentials, inventory or fresh authority; it SHALL NOT enter portable exports.
+Git SHALL default to Current scope, preserving the verified coordinator-home task inventory rather than an author filter. The Current or All scopes choice SHALL be one client-local setting shared by coordinator and selected-agent views, persisting across visits, panel recreation, restart and disable/re-enable. Only the choice SHALL persist, not PR facts, cursors, credentials, inventory or fresh authority; it SHALL NOT enter portable exports.
 
 #### Scenario: Checkable scope selection and restart
 - **WHEN** a coordinator chooses All scopes, revisits Git, restarts or disables and re-enables the plugin
@@ -2906,9 +2906,14 @@ Git SHALL default to Current scope, preserving today's verified coordinator-home
 - **AND** returning to Current scope restores the existing eligible task view, history policy and scoped counts without rewriting Crew data
 - **AND** existing saved tasks and all values retain their meaning under the new captions without preference migration
 
+#### Scenario: One choice across coordinator and agent views
+- **WHEN** the person chooses Current scope or All scopes while a coordinator is selected and then selects an agent, or the reverse
+- **THEN** the newly shown view opens with the same choice checked and applies it without another menu action
+- **AND** a choice made in another Git panel instance of the same client is picked up on its next render without a restart
+
 #### Scenario: Absent invalid or ordinary context
-- **WHEN** scope memory is absent, invalid or unsupported, or the source is an ordinary agent
-- **THEN** a coordinator defaults safely to task scope without overwriting unsupported data just by rendering, and ordinary Git has no scope rows
+- **WHEN** scope memory is absent, invalid or unsupported, or the source is a plain shell with no agent
+- **THEN** coordinators and selected agents default safely to Current scope without overwriting unsupported data just by rendering, and plain-shell Git has no scope rows
 - **AND** a held verified coordinator remains the effective source even if native selection moves to an ordinary space
 
 ### Requirement: Coordinator upgrade view state preserves first-load progress
@@ -3229,3 +3234,29 @@ A freshly verified coordinator's empty task PR inventory SHALL remain a coordina
 - **WHEN** a verified pc2 coordinator is explicitly held and native selection changes to the empty local coordinator
 - **THEN** the hold remains bound to pc2 until unpinned, after which the local coordinator shows its empty task scope
 - **AND** Current/All transitions retain their existing represented-repository policy and cannot seed remote rows into the local empty scope
+
+### Requirement: Selected agent pull request scope
+When a specific agent is selected and Git shows its ordinary repository, Current scope SHALL show only that agent's own pull request, resolved for its working copy and branch by the existing agent PR association. All scopes SHALL show today's repository-wide list with the agent's PR pinned. The menu, icons and stored choice SHALL be the coordinator's.
+
+#### Scenario: Agent with its own pull request
+- **WHEN** an agent whose branch has a pull request is selected and the shared choice is Current scope
+- **THEN** Git shows that pull request alone in its Open or Closed tab and no other pull request of the repository
+- **AND** choosing All scopes shows the repository-wide list again with the agent's pull request still pinned, without a new repository read when the list is already warm
+
+#### Scenario: Agent without a pull request
+- **WHEN** the selected agent's working copy has no associated pull request and the shared choice is Current scope
+- **THEN** Git shows the existing empty-state text for the selected tab rather than another agent's or the repository's pull requests
+- **AND** a pending association shows the existing agent Loading state and settles to the pull request or the empty state
+
+#### Scenario: Scope follows the selected agent
+- **WHEN** selection moves between agents, spaces or machines while the menu or a read is pending
+- **THEN** Current scope always means the newly selected agent's working copy and branch, and stale menu callbacks or replies cannot apply to the replacement agent
+- **AND** a plain shell with no agent keeps ordinary Git with disclosure only
+
+### Requirement: Waiting coordinator Loading bound
+A coordinator whose Git scope is still waiting for verification SHALL leave cold Loading within the existing one-minute bound, measured per machine and coordinator space rather than per provisional scope id or provider generation. Verification SHALL start a fresh bound for the verified scope.
+
+#### Scenario: Provisional scope churn while waiting
+- **WHEN** a waiting coordinator's provisional scope id or provider generation changes repeatedly within the minute, under Current or All scopes
+- **THEN** Loading still ends within the bound with the existing refresh-to-retry notice instead of restarting forever
+- **AND** once the scope is verified, its pull requests or empty text replace that notice without a manual refresh
