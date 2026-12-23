@@ -19,7 +19,7 @@ const env={...process.env,HOME:home,USERPROFILE:home,HERDR_APP_HOME:home,LOCALAP
 for(const key of Object.keys(env))if(key.startsWith('HC_')||key.startsWith('CREW_')||['GH_TOKEN','GITHUB_TOKEN','NODE_OPTIONS'].includes(key))delete env[key];env.HC_SESSION='test-child-arrival-'+Date.now();
 for(const dir of [home,env.LOCALAPPDATA,env.APPDATA])fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(control,'{}');
 const previousPath=process.env.PATH,fixtureBin=path.join(root,'bin');process.env.PATH=fixtureBin+path.delimiter+previousPath;
-try{deploy(build().output,home,{repair:false,trelloBin:fixtureBin});}finally{process.env.PATH=previousPath;}
+try{deploy(build().output,home,{repair:false});}finally{process.env.PATH=previousPath;}
 const put=(rel,value)=>{const file=path.join(home,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==='string'?value:JSON.stringify(value,null,2));};
 put('settings.json',{core:coreBin,telemetry:false,zoom});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
 put('shared.json',{layout:'ChildFixture','frame.welcomed':'skipped','agents.sort':'grouped','custom.plugins':{crew:{enabled:true},git:{enabled:false},files:{enabled:false},usage:{enabled:false}},'custom.spaces.preferences':{connectFleetToCoordinator:true},'fixture.stages':{},'space.colors':{owner:'#8866ee','pc2/owner':'#00aaaa'}});

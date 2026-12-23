@@ -21,7 +21,7 @@ for(const key of Object.keys(env))if(key.startsWith('HC_')||key.startsWith('CREW
 for(const dir of [home,env.LOCALAPPDATA,env.APPDATA])fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(control,'{}');
 const priorPath=process.env.PATH,fixtureBin=path.join(root,'bin');
 process.env.PATH=fixtureBin+path.delimiter+priorPath;
-try{deploy(build().output,home,{repair:false,trelloBin:fixtureBin});}finally{process.env.PATH=priorPath;}
+try{deploy(build().output,home,{repair:false});}finally{process.env.PATH=priorPath;}
 const put=(rel,value)=>{const file=path.join(home,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==='string'?value:JSON.stringify(value,null,2));};
 put('settings.json',{core:coreBin,zoom,telemetry:false});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
 put('shared.json',{layout:'WorkerFixture','frame.welcomed':'skipped','custom.plugins':{crew:{enabled:true},git:{enabled:false},files:{enabled:false},usage:{enabled:false}},'fixture.modes':{local:'combined',pc2:'combined'}});

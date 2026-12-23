@@ -11,8 +11,8 @@ import {restoreStartupFrames} from '../tools/runtime/startup-frames.mjs';
 import {guardPaletteHome,inspectPaletteState,installPalettePolicy,removePalettePolicy} from '../tools/runtime/palette-policy.mjs';
 import {planBinding,reconcileBinding,planInstalledBinding,boundedLog,PALETTE_ACTION,PALETTE_SCOPE} from '../src/features/palette/binding.js';
 import {checkPaletteFacts,missingPaletteUi} from '../src/integration/herdr/palette-capabilities.js';
-// Rollback also exercises protected Trello public payload; like a real install,
-// the disposable app home must stay outside a Git checkout.
+// Like a real install, rollback keeps
+// the disposable app home outside a Git checkout.
 const {output}=build(),scratch=path.resolve(process.env.HERDR_TEST_OUTPUT_ROOT||process.env.RUNNER_TEMP||os.tmpdir());
 fs.mkdirSync(scratch,{recursive:true});
 const temp=fs.mkdtempSync(path.join(scratch,'palette-persistence-'));

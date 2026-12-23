@@ -975,14 +975,14 @@ The plugins update row SHALL keep genuine check failures, update failures and un
 - **AND** provider/machine remarks, exception messages and host repair instructions do not appear in the description
 
 #### Scenario: Missing Trello runtime on a connected peer
-- **WHEN** the provider supplies structured evidence that Trello's runtime is missing on pc2 and the other providers are current or ordinarily absent
+- **WHEN** the provider supplies structured evidence that a plugin's runtime is missing on pc2 and the other providers are current or ordinarily absent
 - **THEN** the completed row says exactly `Up to date. Checked at HH:MM.`
 - **AND** no warning, update or installation action or notification dot is created merely because the runtime is missing
 
 #### Scenario: Unknown failure is not missing-runtime evidence
-- **WHEN** Trello cannot be probed because of an unknown, identity, permission, timeout or transport failure
+- **WHEN** a plugin runtime cannot be probed because of an unknown, identity, permission, timeout or transport failure
 - **THEN** the description is `Check failed. Try again.`
-- **AND** the row does not claim Trello is uninstalled or disclose provider/machine remarks or internal error text
+- **AND** the row does not claim the plugin is uninstalled or disclose provider/machine remarks or internal error text
 
 #### Scenario: Explicit plugin update fails
 - **WHEN** a plugin action fails or its completion cannot be verified
