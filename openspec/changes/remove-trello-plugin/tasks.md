@@ -2,8 +2,8 @@
 
 ## 1. The Trello plugin, its private-action transport and CLI launchers are removed from source and packaging
 
-- [ ] 1.1 Delete `src/plugins/trello/`, `src/services/private-actions/`, `tools/trello-launchers.mjs` and `docs/TRELLO.md`; remove their `customization.json` entries and `privateAction` from `src/plugins/api.js`.
-- [ ] 1.2 Delete Trello-only tests, native proofs and support fixtures; build and run targeted registry and packaging tests.
+- [x] 1.1 Delete `src/plugins/trello/` (its deploy-only `credentials.cjs`/`errors.cjs` go with `tools/trello-launchers.mjs` in 3.1), `src/services/private-actions/` and `docs/TRELLO.md`; remove their `customization.json` entries and `privateAction` from `src/plugins/api.js`.
+- [x] 1.2 Delete Trello-only tests, native proofs and support fixtures; build and run targeted registry and packaging tests.
 
 ## 2. Agent terminals launch without plugin shell preparation or bash-env sourcing
 
