@@ -242,7 +242,7 @@ details path: **Log:** points to `update.log` for a detached Settings
 run; **Details:** points to `deploy-all-result.json` for an ordinary CLI run that
 captured no log. A missing or unrelated earlier Settings log is never advertised.
 Inspect the matching file for individual reasons and backup IDs.
-Desktop failure states only the short cause, without a rollback/log-path paragraph. Detailed diagnostics remain in `.customizations/update.log` or the matching CLI result. Optional Trello storage/launcher refusals do not fail the application update: it preserves that Trello portion and says to inspect its storage ownership and permissions locally. This applies to both
+Desktop failure states only the short cause, without a rollback/log-path paragraph. Detailed diagnostics remain in `.customizations/update.log` or the matching CLI result. This applies to both
 Settings and ordinary CLI runs, even after a successful version check. A definite
 failure may offer an explicit retry after a fresh successful check, without hiding
 the failure line. A CLI installer timeout remains unknown and blocks Settings
@@ -361,9 +361,9 @@ dot. Completed checks with only current or absent providers show exactly the pla
 checked-at line above. Real check failures show **Check failed. Try again.**;
 update failures show **Update failed. Try again.** and uncertain outcomes show
 **Update outcome unknown.** No provider/machine prose, host exception or command
-diagnostic is appended. A missing desktop payload can fail before SSH starts;
-its unbound runtime error does not prove pc2 lacks Trello and preserves pc2's
-earlier verified update and uncertain-write evidence.
+diagnostic is appended. An unknown runtime failure is never read as proof that a
+provider is missing, and it preserves earlier verified update and uncertain-write
+evidence.
 
 Pending connected-machine plugin updates contribute to the existing Settings and
 Updates dots. Checks are read-only and share bounded Settings execution admission.

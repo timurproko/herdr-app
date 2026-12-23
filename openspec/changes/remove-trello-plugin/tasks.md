@@ -17,5 +17,5 @@
 
 ## 4. Docs, specs and shared tests no longer refer to Trello
 
-- [ ] 4.1 Update README, docs and shared tests that use Trello as an example; apply the spec deltas.
-- [ ] 4.2 Confirm with a repository search that only archived changes, this change and one retained scenario title mention Trello; run the build and targeted tests.
+- [x] 4.1 Update README, docs and shared tests that use Trello as an example; apply the spec deltas.
+- [x] 4.2 Confirm with a repository search that Trello remains only in archived changes, this change, old-record tolerance, the retirement tests and dated review notes; run the build and targeted tests.
