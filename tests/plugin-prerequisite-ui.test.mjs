@@ -18,7 +18,7 @@ const {ui,registry,kit}=await loadMod({host:{shared:k=>state[k],setShared:(k,v)=
   button:(_t,id,label,click,options={})=>element().id(id).child(label).on_click(click).primary(options.primary??false).disabled(options.enabled===false)},
 },entry:"export * as ui from './plugins-ui.js';export * as registry from './plugins.js';export * as kit from './settings-kit.js';"});
 // Disabled status is enablement, independent of requirements or their retained results.
-for(const id of ['trello','crew','files','usage']){
+for(const id of ['crew','files','usage']){
   const plugin=registry.pluginById(id);registry.setPluginEnabled(plugin,false);
   const view={heading:element,toggle:(_t,id,on)=>element().id(id).pressed(on)};
   ui.initPlugins(view,cx,id);const beforeJobs=jobs.length,tree=ui.pluginsPage(view,palette);
@@ -141,7 +141,7 @@ seed();const staleConfigure=find(render(),'st-plugin-fix-git-relay');registry.se
 
 // Install has one shared presentation across every declaration, including older
 // providers that explicitly requested Installing… on the button.
-for(const pluginId of ['git','trello','crew','vscode-remote']){
+for(const pluginId of ['git','crew','vscode-remote']){
  const plugin=registry.pluginById(pluginId);registry.setPluginEnabled(plugin,true);
  const installView={heading:element,toggle,handle:{focus(){}}};ui.initPlugins(installView,cx,pluginId);installView.pluginOpen[`${pluginId}-requirements`]=true;
  const real=plugin.prerequisites.find(p=>!p.section),key=`${pluginId}:${real.id}`;

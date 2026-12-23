@@ -4,10 +4,9 @@ import path from 'node:path';
 import cp from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
-import {defaultHome,allowedPath,app,shellPaths,shellRevisionPath,reconcilePalette,runStartupFrames,trelloPayload} from './deploy.mjs';
+import {defaultHome,allowedPath,app,shellPaths,shellRevisionPath,reconcilePalette,runStartupFrames} from './deploy.mjs';
 import {json,read,digest,put,contained} from './files.mjs';
 import {nativePaletteRecoveryPlan} from './palette-recovery.mjs';
-import {checkLaunchers,applyLaunchers,writeTrelloOutput,removeTrelloOutput,checkTrelloOutputs,homeOutputScope} from './trello-launchers.mjs';
 // A flag alone cannot turn a full journal into a Desktop-free rollback.
 function validateShellJournal(record) {
  const fail=()=>{throw Error('Not a verified shell-only rollback journal.');};
@@ -32,7 +31,8 @@ export function rollback(home,id,{fixture=false,shellOnly=false}={}) {
  try {
   const record=json(contained(home,`.customizations/backups/${id}/rollback.json`));if(record?.version!==1||!record.after)throw Error('Unsupported rollback record.');
   if(shellOnly)validateShellJournal(record);
-  if(record.trelloLaunchers)checkLaunchers(home,record.trelloLaunchers,true);
+  // A trelloLaunchers field from an older deployment is ignored: the removed Trello
+  // CLI launchers are left as they are, and its runtime files restore like any payload.
   const jobs=[];
   for(const [rel,base64]of Object.entries(record.files)){
    allowedPath(rel);const file=contained(home,rel),before=base64===null?null:Buffer.from(base64,'base64'),actual=fs.existsSync(file)?fs.readFileSync(file):null;
@@ -48,13 +48,7 @@ export function rollback(home,id,{fixture=false,shellOnly=false}={}) {
   // Native provenance is irreducible recovery evidence, unlike binding policy.
   // Preflight it for a target without the owned palette before payload writes.
   if(!shellOnly&&!JSON.parse(record.manifest??'null')?.files?.['mods/custom-palette/main.js'])nativePaletteRecoveryPlan(home);
-  // Generic public bundles can contain CLI source without installing Trello.
-  // Apply its private-output contract only to an owned launcher installation.
-  const protectedTrello=Boolean(record.trelloLaunchers||fs.existsSync(path.join(owner,'trello-launchers.json')));
-  const trelloJobs=protectedTrello?jobs.filter(job=>job.rel&&trelloPayload(job.rel)):[];
-  if(trelloJobs.length)checkTrelloOutputs(trelloJobs.map(job=>job.file),homeOutputScope(home));
   const applyJob=job=>{
-   if(protectedTrello&&job.rel&&trelloPayload(job.rel)){if(job.before===null)removeTrelloOutput(job.file,homeOutputScope(home),digest(job.actual));else writeTrelloOutput(job.file,job.before,digest(job.actual),()=>{},homeOutputScope(home));return;}
    if(job.before===null){if(fs.existsSync(job.file))fs.unlinkSync(job.file);}else put(job.file,job.before,digest(job.actual));
   };
   const assertPaletteRefresh=result=>{const palette=result?.frames?.palette;if(palette?.ok!==true||palette.status==='skipped'||palette.deferred||palette.status?.startsWith('retir'))throw Error('Palette rollback restored the prior opt-in but guarded refresh could not restore it; inspect current native provenance.');};
@@ -65,7 +59,6 @@ export function rollback(home,id,{fixture=false,shellOnly=false}={}) {
   // First-install rollback keeps runtime support until the common reconciliation
   // and guarded native refresh finish; no palette-specific journal is needed.
   const deferred=job=>!shellOnly&&record.manifest===null&&job.rel?.startsWith('.customizations/runtime/');
-  if(record.trelloLaunchers)applyLaunchers(home,record.trelloLaunchers,true);
   for(const job of jobs)if(!deferred(job))applyJob(job);
   const palette=shellOnly?null:reconcilePalette(home);
   const worker=path.join(owner,'runtime/scripts/startup-frames.mjs');let patches=null;

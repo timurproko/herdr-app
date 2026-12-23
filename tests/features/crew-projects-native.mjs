@@ -19,7 +19,7 @@ for(const key of Object.keys(env))if(key.startsWith('HC_')||key.startsWith('CREW
 env.HC_SESSION='test-kinds-tooltip-'+Date.now();
 for(const dir of [home,bin,env.LOCALAPPDATA,env.APPDATA])fs.mkdirSync(dir,{recursive:true});
 const priorPath=process.env.PATH;process.env.PATH=bin+path.delimiter+priorPath;
-try{deploy(build().output,home,{repair:false,trelloBin:bin});}finally{process.env.PATH=priorPath;}
+try{deploy(build().output,home,{repair:false});}finally{process.env.PATH=priorPath;}
 const put=(rel,value)=>{const file=path.join(home,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==='string'?value:JSON.stringify(value,null,2));};
 const version=execFileSync(appBin,['--version'],{encoding:'utf8'}).match(/\d+\.\d+\.\d+/)[0];
 put('settings.json',{core:coreBin,zoom,telemetry:false});put('update-notes.json',{last_run:version,presented:[version]});

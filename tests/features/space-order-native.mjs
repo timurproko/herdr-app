@@ -18,7 +18,7 @@ const env={...process.env,HOME:home,USERPROFILE:home,HERDR_APP_HOME:home,LOCALAP
 for(const k of Object.keys(env))if(k.startsWith('HC_')||k.startsWith('CREW_')||['GH_TOKEN','GITHUB_TOKEN','NODE_OPTIONS'].includes(k))delete env[k];env.HC_SESSION='test-order-'+Date.now();
 for(const dir of [home,env.LOCALAPPDATA,env.APPDATA])fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(control,'{}');
 const priorPath=process.env.PATH,fixtureBin=path.join(root,'bin');process.env.PATH=fixtureBin+path.delimiter+priorPath;
-try{deploy(build().output,home,{repair:false,trelloBin:fixtureBin});}finally{process.env.PATH=priorPath;}
+try{deploy(build().output,home,{repair:false});}finally{process.env.PATH=priorPath;}
 const put=(rel,value)=>{const file=path.join(home,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==='string'?value:JSON.stringify(value,null,2));};
 put('settings.json',{core:coreBin,telemetry:false,zoom});put('update-notes.json',{last_run:'0.1.18',presented:['0.1.18']});
 const initial=['coordinator','xrbuild','myworkflows','combined','independent','another','foreign'];
