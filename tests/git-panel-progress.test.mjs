@@ -6,9 +6,9 @@ const raw=(number,repo='owner/repo',state='OPEN')=>({number,title:`PR ${number}`
   author:{login:'author'},createdAt:'2026-01-01T00:00:00Z',closedAt:state==='OPEN'?null:new Date().toISOString(),
   headRefName:`branch-${number}`,headRefOid:`sha-${number}`,body:'- [ ] task',labels:{nodes:[{name:'🤖 Build',color:'123456'}]},
   commits:{nodes:[{commit:{statusCheckRollup:{state:'PENDING',contexts:{nodes:[{name:'CI',status:'IN_PROGRESS'}],pageInfo:{hasNextPage:false}}}}}]}});
-async function fixture({collapsed=false,coordinator=true,queryFaithful=false,pageCounts=true,paginate=false,branchResult={code:0,stdout:'main'},host={},admit=read=>read()}={}) {
+async function fixture({store=new Map(),collapsed=false,coordinator=true,queryFaithful=false,pageCounts=true,paginate=false,branchResult={code:0,stdout:'main'},host={},admit=read=>read()}={}) {
   let now=Date.now(),shown=true,enabled=true,generation=0,hold,failure;
-  const store=new Map(),storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)};
+  const storage={getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value)};
   const folds=new RepositoryDisclosure(storage);if(collapsed)folds.toggleAll();
   const data=new Map([[1,raw(1)],[101,raw(101,'other/repo')]]),calls=[],jobs=[],timers=[],tasks=[];
   const context={scope:'progress',parent:'coordinator',machine:null,links:[]};

@@ -21,7 +21,7 @@ const h=await rowHarness({host:{
   'panel-state.js':{changePanel(){},panelSource:()=>null},
   'plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>null},
 }});
-const p=h.panel;p.shown=()=>shown;p.optionsFocus={};p.pullScope={value:'tasks'};
+const p=h.panel;p.shown=()=>shown;p.optionsFocus={};p.pullScope={value:'tasks',sync(){return false;}};
 p.context='tasks:home';p.aggregate.context={scope:'home',parent:space,links:[]};
 p.disclosureCold=()=>false;p.invalidateDisclosure=()=>{};
 const data=new Map();p.foldedRepositories=new RepositoryDisclosure({getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)});

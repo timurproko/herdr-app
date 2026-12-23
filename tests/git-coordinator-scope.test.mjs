@@ -77,13 +77,14 @@ console.log('PASS task default, checked tooltip-free menu, unrelated-author All 
 }
 console.log('PASS append failure retention/retry, manual fold quieting, scope-switch quieting, prompt expansion, held stale page rejection and hidden admission');
 {
-  const f=await fixture({coordinator:false});for(let i=0;i<4;i++){f.render();await f.drain();}
+  // A plain shell (no agent app) is the only ordinary source without scope rows.
+  const f=await fixture({coordinator:false});f.place.app=null;for(let i=0;i<4;i++){f.render();await f.drain();}
   find(f.render(),'git-options-popup').attrs.on_open_change[0](true,f.cx);const tree=f.render();
   assert.equal(find(tree,'git-options-all'),undefined);assert.equal(find(tree,'git-options-tasks'),undefined);
   const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
   for(const value of [null,'{broken',JSON.stringify({version:9,scope:'all'})]){if(value)store.set(PULL_SCOPE_KEY,value);else store.clear();assert.equal(new PullScope(storage).value,'tasks');assert.equal(storage.getItem(PULL_SCOPE_KEY),value);}
 }
-console.log('PASS ordinary menus omit scope and absent/invalid/unsupported local memory defaults without writes');
+console.log('PASS plain-shell menus omit scope and absent/invalid/unsupported local memory defaults without writes');
 {
   const f=await fixture({queryFaithful:true,paginate:true});f.p.view='closed';
   f.folds.storage.setItem(PULL_SCOPE_KEY,JSON.stringify({version:1,scope:'all'}));

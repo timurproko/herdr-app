@@ -407,6 +407,7 @@ export default class Changes extends View {
 
   optionsKey(...a){return Disclosure.optionsKey(this,...a);}
   disclosureCold(...a){return Disclosure.disclosureCold(this,...a);}
+  agentScoped(...a){return Disclosure.agentScoped(this,...a);}
 
   disclosureButton(...a){return Disclosure.disclosureButton(this,...a);}
 

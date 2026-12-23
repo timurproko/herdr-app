@@ -2,8 +2,8 @@
 
 ## 1. Selected agents get the Current scope and All scopes rows from the existing Git options menu, sharing the coordinator's stored choice
 
-- [ ] 1.1 Extend `disclosureButton` in `src/plugins/git/mod/disclosure-controller.js` to add the scope rows for a selected agent source and to write `PullScope` from both coordinator and agent views; read it via `scopeChoice()` on each render.
-- [ ] 1.2 Add tests to `tests/git-options-menu.test.mjs` and `tests/git-coordinator-scope.test.mjs`: agent menu rows and check mark, a plain shell still has disclosure only, a choice on the coordinator applies to the agent and the reverse, persistence and invalid-record defaults unchanged.
+- [x] 1.1 Extend `disclosureButton` in `src/plugins/git/mod/disclosure-controller.js` to add the scope rows for a selected agent source and to write `PullScope` from both coordinator and agent views; read it via `scopeChoice()` on each render, before the menu identity key. Guard `syncAggregate` against missing All-scope totals when the choice changes outside a coordinator.
+- [x] 1.2 Add tests (`tests/git-agent-scope.test.mjs`, `tests/git-coordinator-scope.test.mjs`): agent menu rows and check mark, a plain shell still has disclosure only, a choice on the coordinator applies to the agent and the reverse, stale agent menu callbacks, persistence and invalid-record defaults unchanged.
 
 ## 2. A selected agent's Current scope shows only its own pull request, and All scopes keeps the repository-wide list with that pull request pinned
 

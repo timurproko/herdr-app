@@ -4,7 +4,13 @@ import {githubInvocation} from './github-read.mjs';
 import {element,svg,nodes,find,words,Popover} from './choice-menu.mjs';
 export {element,svg,nodes,find,words};
 export const t={accent:'#55aaff',background:'#191d28',foreground:'#eeeeee',muted:'#999999',dim:'#666666',raised:'#222222',hover:'#333333',selected:'#555555',border:'#444444',ansi1:'red',ansi2:'green',ansi3:'yellow',ansi5:'purple'};
-export async function rowHarness({host={},modules={},globals={}}={}) {
+// `scope` seeds the shared Git scope choice ('tasks' Current, 'all' All scopes).
+// Tests of the repository-wide agent list pass 'all' explicitly.
+export const PULL_SCOPE_KEY='custom.git.coordinator.scope';
+export function seedScope(storage,scope){storage.setItem(PULL_SCOPE_KEY,JSON.stringify({version:1,revision:1,scope}));return storage;}
+export function memoryStorage(){const store=new Map();return {getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,String(value)),removeItem:key=>store.delete(key)};}
+export async function rowHarness({host={},modules={},globals={},scope}={}) {
+  if(scope)globals={...globals,localStorage:seedScope(globals.localStorage??memoryStorage(),scope)};
   let zoom=1,agent=false,rendering=false,renderOptions,renderPopover,renderMessage,footerSurface,footerRow;
   const panelKit={sidebarFooterSurface:(...args)=>footerSurface(...args),sidebarFooterRow:(...args)=>footerRow(...args),headerTool:element,contextMenu:element,panelMessage:(...args)=>renderMessage(...args),optionsMenu:(...args)=>renderOptions(...args),optionsPopover:(...args)=>renderPopover(...args)};
   const place={cwd:'/repo',on:null,terminal:'t1'},focus=[];
@@ -26,7 +32,7 @@ export async function rowHarness({host={},modules={},globals={}}={}) {
   renderOptions=optionsMenu;renderPopover=optionsPopover;renderMessage=panelMessage;footerSurface=sidebarFooterSurface;footerRow=sidebarFooterRow;
   const panel=new Main();panel.resetRepository();panel.root='/repo';panel.repo={name:'owner/repo'};panel.context=JSON.stringify(['/repo',null]);panel.view='open';panel.foldedRepositories=new Set();
   panel.agentLinks={related:()=>agent?{key:'agent',address:'t2'}:null};
-  panel.aggregate={sync:()=>false,recoverTasks(){},stop(){},context:{scope:'home'},target:()=>agent?{terminal:'t2'}:null,focus:(...args)=>focus.push(args)};
+  panel.aggregate={mode:scope??'tasks',sync:()=>false,recoverTasks(){},stop(){},context:{scope:'home'},target:()=>agent?{terminal:'t2'}:null,focus:(...args)=>focus.push(args)};
   const cx={focus_handle(){if(rendering)throw Error('focus handle during render');return {};},notify(){if(rendering)throw Error('notify during render');},stop_propagation(){},spawn:fn=>fn(cx)};
   const receipts=nativePaintReceipts(tree=>rowGeometry(tree,390,zoom,600));
   const render=fn=>{
