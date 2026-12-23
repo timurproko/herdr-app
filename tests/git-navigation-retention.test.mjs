@@ -13,7 +13,7 @@ const rows=tree=>[1,2,3,4,5,6,7,8,9].filter(n=>find(tree,'pr-'+n)).length;
 
 async function setup(zoom,{commit=true,exec}={}) {
   let execCalls=0,clock=Date.now();const reads=[],timers=[];
-  const h=await rowHarness({globals:{Date:class extends Date{static now(){return clock;}}},host:{hc:()=>new Promise((resolve,reject)=>reads.push({resolve,reject})),exec:exec??(async()=>{execCalls++;throw Error('unexpected data read');})}}),p=h.panel;
+  const h=await rowHarness({scope:'all',globals:{Date:class extends Date{static now(){return clock;}}},host:{hc:()=>new Promise((resolve,reject)=>reads.push({resolve,reject})),exec:exec??(async()=>{execCalls++;throw Error('unexpected data read');})}}),p=h.panel;
   h.setZoom(zoom);p.shown=()=>true;p.sectionEntry=true;h.cx.timer={after(ms,fn){const timer={at:clock+ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}};
   p.agentLinks={pullNumber:terminal=>terminal==='known'?3:null,related:()=>null};
   p.pulls.open=Array.from({length:9},(_,i)=>h.facts.pullRow({number:i+1,title:'Known PR '+(i+1),state:'OPEN'}));
@@ -115,7 +115,7 @@ for(const zoom of [1,1.3]) {
 // keep using that frame: guards and actions after the abort resolve live state.
 {
   let place;
-  const h=await rowHarness({modules:{'location.js':{location:snapshot=>snapshot?.place??place}}}),p=h.panel;
+  const h=await rowHarness({scope:'all',modules:{'location.js':{location:snapshot=>snapshot?.place??place}}}),p=h.panel;
   place=h.place;Object.assign(place,{terminal:'old',app:'codex'});p.shown=()=>true;
   p.agentLinks={presentationSnapshot:()=>({place:{...place},hosts:[]}),pullNumber:()=>null,related:()=>null};
   p.renderPanel=vm.runInNewContext('(function(){ for(;;){} })');

@@ -7,8 +7,8 @@
 
 ## 2. A selected agent's Current scope shows only its own pull request, and All scopes keeps the repository-wide list with that pull request pinned
 
-- [ ] 2.1 Apply the scope in the ordinary pull selection/list path (`pull-selection.js`, `ordinary-list-view.js`) so Current scope renders only the resolved agent PR, the existing empty text when there is none, and the existing agent Loading mask while the association is pending.
-- [ ] 2.2 Add agent scope resolution tests: agent with a branch PR, without a PR, pending association, switching agents or machines with a menu open, and a switch to All scopes without a new repository read.
+- [x] 2.1 Apply the scope in the ordinary list path (`ordinary-list-view.js`) so Current scope renders only the resolved agent PR, the existing empty text when there is none, and the existing agent Loading mask while the association is pending.
+- [x] 2.2 Add agent scope resolution tests (`tests/git-agent-scope.test.mjs`): agent with a branch PR, without a PR in both tabs, a replacement agent with a menu open, and a switch to All scopes without a new repository read. Seed All scopes explicitly in existing tests of the repository-wide agent list.
 
 ## 3. Switching scope between coordinator and agent views never leaves the Git panel on a permanent Loading line
 

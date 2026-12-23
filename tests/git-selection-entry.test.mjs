@@ -5,7 +5,7 @@ import {rowHarness,find,rowGeometry} from './support/git-row.mjs';
 const tick=async()=>{for(let i=0;i<80;i++)await Promise.resolve();};
 const footer=number=>({code:0,stdout:JSON.stringify({how:'screen',complete:true,text:`Fable 5.2 · 166.0k/200.0k 83%\n⏵⏵ auto mode on (shift+tab to cycle) · PR #${number}`})});
 for(const zoom of [1,1.3])for(const pin of [null,1,88])for(const outcome of ['success','quiet','failure','absence']) {
-  const screens=[],reads=[],h=await rowHarness({host:{hc:()=>new Promise(resolve=>screens.push(resolve)),exec:(_command,args)=>new Promise(resolve=>reads.push({args,resolve}))}}),p=h.panel;
+  const screens=[],reads=[],h=await rowHarness({scope:'all',host:{hc:()=>new Promise(resolve=>screens.push(resolve)),exec:(_command,args)=>new Promise(resolve=>reads.push({args,resolve}))}}),p=h.panel;
   h.setZoom(zoom);h.cx.timer={after:()=>({cancel(){}})};p.shown=()=>true;p.branch='main';
   p.agentLinks={pullNumber:()=>null,related:()=>null,refresh(){}};p.syncAggregate=()=>false;p.aggregate.stop=()=>{};
   p.pullsDue=()=>false;p.syncWebhooks=()=>{};p.syncChecksFallback=()=>{};p.syncMotionPreference=()=>{};
@@ -47,7 +47,7 @@ for(const zoom of [1,1.3])for(const pin of [null,1,88])for(const outcome of ['su
 // navigation. Its first frame retains display while fresh footer IO catches up.
 {
   const native={address:'t1',state:'live',labels:{'custom.claude.session':'first'}},screens=[],reads=[];
-  const h=await rowHarness({host:{terminals:()=>[native],hc:()=>new Promise(resolve=>screens.push(resolve)),exec:async(_cmd,args)=>{reads.push(args);return {code:1,stderr:'unexpected IO'};}}}),p=h.panel;
+  const h=await rowHarness({scope:'all',host:{terminals:()=>[native],hc:()=>new Promise(resolve=>screens.push(resolve)),exec:async(_cmd,args)=>{reads.push(args);return {code:1,stderr:'unexpected IO'};}}}),p=h.panel;
   Object.assign(h.place,{app:'claude-code'});h.cx.timer={after:()=>({cancel(){}})};
   p.shown=()=>true;p.syncAggregate=()=>false;p.aggregate.stop=()=>{};p.pullsDue=()=>false;
   p.syncWebhooks=()=>{};p.syncChecksFallback=()=>{};p.syncMotionPreference=()=>{};
