@@ -30,7 +30,7 @@ const context=vm.createContext({
   focused:()=>focusSnapshot,terminals:()=>terminalSnapshot,
   theme:()=>({foreground:'#fff',muted:'#aaa',dim:'#888',hover:'#333',done:'#0f0',border:'#444',accent:'#4af',ansi3:'#fc3'}),
   shared:k=>storage.get(k),setShared:(k,v)=>storage.set(k,v),appWindow:()=>({active:appActive,platform:appPlatform}),appHome:()=>'/fixture',machines:()=>[{name:null},{name:'pc2'}],
-  readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'synthetic collector: never executed',
+  readTextFile:async file=>/\/tokens(-[a-z]+)?\.cjs$/.test(String(file))?null:'synthetic collector: never executed',
   pluginFile:(id,name)=>`/fixture/plugins/${id}/${name}`,
   exec:async(command,args,options)=>{if(args[0]?.endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify({requestId:'herdr-fixture',observed:true,finished:true})};executions.push({command,args,options});return fail?{code:1}:{code:0,stdout:JSON.stringify({reports:replyReports})};},
   openOverlay:spec=>overlays.push(spec),closeOverlay(){},
@@ -43,7 +43,8 @@ function loadUsage(context){
   vm.runInContext('const uiButton=button;globalThis.UsageView=Usage;',context);
 }
 loadUsage(context);
-const cx={stop_propagation:()=>stops++,notify(){},sleep:async()=>{},spawn:fn=>jobs.push(fn),timer:{after:(ms,fn)=>timers.push({ms,fn})}};
+// Token reads are their own job; with no token worker here it is a no-op.
+const cx={stop_propagation:()=>stops++,notify(){},sleep:async()=>{},spawn:fn=>fn.name==='usageTokenReads'?undefined:jobs.push(fn),timer:{after:(ms,fn)=>timers.push({ms,fn})}};
 const finishFeedback=()=>{while(timers.length){const timer=timers.shift();assert.equal(timer.ms,600);timer.fn(cx);}};
 const available={id:'report',sourceLabel:'Codex',checkedAt:Date.now(),fetchedAt:new Date().toISOString(),report:{status:'available',windows:[{id:'weekly',label:'Weekly',usedPct:18}]}};
 const quota=JSON.stringify(['report','weekly']),missing=JSON.stringify(['missing','session']);

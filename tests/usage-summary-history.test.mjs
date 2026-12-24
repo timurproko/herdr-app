@@ -35,7 +35,7 @@ for(const machine of [null,'pc2']) {
  const state=new Map(),jobs=[];let wire=[],failure=false,hook=()=>{},reads=0,claims=0;
  const key=(on,part)=>`custom.usage.${on===null?'local':'remote:'+on}.${part}`;
  const host={shared:k=>state.get(k),setShared:(k,v)=>state.set(k,JSON.parse(JSON.stringify(v))),spaces:()=>[{active:true,machine}],machines:()=>[],window:()=>({active:true}),
-  appHome:()=>'/fixture',readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'synthetic worker',exec:async(_command,args)=>{
+  appHome:()=>'/fixture',readTextFile:async file=>/\/tokens(-[a-z]+)?\.cjs$/.test(String(file))?null:'synthetic worker',exec:async(_command,args)=>{
    const request=JSON.parse(args.at(-1));if(request.action){claims++;throw Error('Display history must never start actions');}
    reads++;hook();if(failure)throw Error('Synthetic transport failure');return {code:0,stdout:JSON.stringify({reports:wire})};
   }};

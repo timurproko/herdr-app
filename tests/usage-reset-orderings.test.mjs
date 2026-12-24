@@ -21,7 +21,7 @@ const modules={'space-color-state.js':{currentSpaceColor(){}}};
 if(process.env.USAGE_STORE_FIXTURE)modules['plugins/usage/store.js']=path.relative(fileURLToPath(new URL('../',import.meta.url)),process.env.USAGE_STORE_FIXTURE);
 const store=await loadMod({modules,host:{
  shared:k=>state.get(k),setShared:(k,v)=>state.set(k,structuredClone(v)),checking:()=>false,
- spaces:()=>[{active:true,machine:scenario.machine}],machines:()=>[{name:'pc2',layout:'ready'}],window:()=>({active:true}),appHome:()=>'/fixture',readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'synthetic collector',notify(){},
+ spaces:()=>[{active:true,machine:scenario.machine}],machines:()=>[{name:'pc2',layout:'ready'}],window:()=>({active:true}),appHome:()=>'/fixture',readTextFile:async file=>/\/tokens(-[a-z]+)?\.cjs$/.test(String(file))?null:'synthetic collector',notify(){},
  exec:async(_command,args,options)=>{
   const request=JSON.parse(args.at(-1));
   if(args[0].endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify({requestId:'fixture-request',observed:true,finished:true})};
@@ -35,7 +35,8 @@ const store=await loadMod({modules,host:{
   return {code:0,stdout:JSON.stringify({reports:entries.map(entry=>read.outcome==='account-error'?{...entry,report:{status:'error',error:'Synthetic account refusal'}}:{...entry,report:{...entry.report,
    windows:[{id:'weekly',usedPct:entry.id==='target'?(read.name==='follow'?5:15):40}]}})})};
  }},entry:'export * from "./plugins/usage/store.js";'});
-const cx={spawn:fn=>jobs.push(fn),sleep:async()=>{},notify(){}};
+// Token reads are their own job; with no token worker here it is a no-op.
+const cx={spawn:fn=>fn.name==='usageTokenReads'?undefined:jobs.push(fn),sleep:async()=>{},notify(){}};
 const cacheKey=machine=>`custom.usage.${machine===null?'local':'remote:'+machine}.cache`;
 const outcomes=['success','account-error','throw','exit','malformed'];
 let cases=0,checks=0;

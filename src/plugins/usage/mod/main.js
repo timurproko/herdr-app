@@ -7,7 +7,7 @@ import { machinePicker } from './machine-picker.js';
 import { tag, hintTable, sidebarFooterSurface, sidebarFooterRow } from './panel-kit.js';
 import { liveTheme as theme } from './look.js';
 import { preferences, updatePreferences, cache, refresh, signIn, claimReset, refreshAfterReset, openPrivate } from './store.js';
-import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports, orderAccounts, nextAccountOrder, tokenView, compactTokens, exactTokens, isTokenWindow } from './model.js';
+import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports, orderAccounts, nextAccountOrder, tokenView, tokenStatus, tokenValueTip, shownTokens, exactTokens, isTokenWindow } from './model.js';
 import { reorder } from './reorder.js';
 import { pluginIsEnabled } from './plugins.js';
 import { claudeSelection, selectClaude, usageOpeningContext, claudeContext, claudeView, providerViews, accountSelection, selectAccount } from './accounts.js';
@@ -118,7 +118,7 @@ export default class Usage extends View {
       const tokens=isTokenWindow({id:period});
       const caption=tokens?'':choice.window?(choice.window.shortLabel??choice.window.label):previous?.caption??({weekly:'wk',session:'5h',monthly:'Monthly'}[period]??'');
       this.summaryPresentation.labels.set(choice.key,{...previous,icon,caption});
-      if(tokens)return {...choice,icon,caption,tokens,layoutText:choice.window?compactTokens(choice.window.tokens):null};
+      if(tokens)return {...choice,icon,caption,tokens,layoutText:choice.window?shownTokens(choice.window.tokens,choice.window.incomplete):null};
       const known=choice.window?percentage(choice.window,p.remaining):null;
       return {...choice,icon,caption,layoutText:known===null?null:`${Math.round(known)}%`};
     });
@@ -127,13 +127,13 @@ export default class Usage extends View {
     // of refresh health; only pins without numeric history display ---.
     const open=(_e,cx)=>{cx.stop_propagation();if(pluginIsEnabled('usage'))openOverlay({mod:'custom-usage',kind:'dialog',frame:'none',width:680,height:560,props:{usageMachine:machine,usageContext:usageOpeningContext()}});};
     const source=entry=>{const email=this.providerIcon(entry)==='claude'?entry.account?.email??entry.account?.label:null,name=typeof email==='string'?email.split('@')[0]:'';return name?` (${name})`:'';};
-    const value=choice=>!choice.available?'---':choice.tokens?compactTokens(choice.window.tokens):`${Math.round(percentage(choice.window,p.remaining))}%`;
+    const value=choice=>!choice.available?'---':choice.tokens?shownTokens(choice.window.tokens,choice.window.incomplete):`${Math.round(percentage(choice.window,p.remaining))}%`;
     const tokenPeriod={'tokens:today':'Today','tokens:7d':'Last 7 days','tokens:30d':'Last 30 days'};
     const rows=selections.map(choice=>{
       if(choice.tokens) {
         const login=choice.entry?.account?.login??choice.entry?.account?.label??choice.window?.login;
         let period;try{period=JSON.parse(choice.key)[1];}catch{}
-        return ['Copilot CLI','·',choice.window?.label??tokenPeriod[period]??'','·',choice.available?`${exactTokens(choice.window.tokens)} tokens`:'---',login?`(${login})`:''];
+        return ['Copilot','·',choice.window?.label??tokenPeriod[period]??'','·',choice.available?`${exactTokens(choice.window.tokens)}${choice.window.incomplete?'+':''} tokens`:'---',login?`(${login})`:''];
       }
       return [choice.entry?.sourceLabel??'Usage',choice.window?'·':'',choice.window?.label??'','·',
         `${value(choice)} ${p.remaining?'left':'used'}`,choice.entry?source(choice.entry).trim():''];
@@ -290,24 +290,22 @@ export default class Usage extends View {
       .on_change((on,cx)=>{updatePreferences(this.machine,{pins:togglePin(preferences(this.machine),key,on)});cx.notify();})
       .child(svg(I('pin')).size(U.smallIcon));
   }
-  // Copilot CLI tokens per local-time period: a value and its unit, a pin, no bar
-  // (nothing to compare with). Never a number that cannot be tied to this account.
+  // Copilot tokens per local-time period, the account's total over the connected
+  // computers: a value and its unit, a pin, no bar (nothing to compare with). Never a
+  // number that cannot be tied to this account; an incomplete total says so in view.
   tokenRows(t,entry,view,p) {
-    if(view.state==='unattributed')return div().id(`usage-tokens-${entry.id}`).text_size(U.meta).text_color(t.muted).tooltip(view.reason)
-      .child('Copilot CLI tokens can’t be tied to one account on this computer');
-    const scope=['Input tokens (cached included) plus output tokens of Copilot CLI calls on this computer.',
-      'Calls under a GitHub token from the environment, or by a login that has since logged out, also count.',
-      ...(view.unbilled>0?[`${exactTokens(view.unbilled)} ${view.unbilled===1?'call':'calls'} without Copilot billing data (for example your own provider keys) left out.`]:[])].join(' ');
+    if(view.state==='unattributed')return div().id(`usage-tokens-${entry.id}`).text_size(U.meta).text_color(t.muted)
+      .child(view.others.length?`Copilot tools here record calls of ${view.others.join(', ')}`:'Copilot tools can’t tie their calls to this account');
+    // No line when the rows are complete and current; otherwise one short reason, no tooltip.
+    const status=tokenStatus(view);
     return v_flex().id(`usage-tokens-${entry.id}`).gap(6)
-      .child(div().id(`usage-tokens-scope-${entry.id}`).text_size(U.meta).text_color(t.muted).tooltip(scope).child('Copilot CLI on this computer'))
+      .when(Boolean(status),e=>e.child(div().id(`usage-tokens-status-${entry.id}`).text_size(U.meta).text_color(status.incomplete?t.ansi3:t.muted).child(status.text)))
       .children(view.rows.map(row=>{
         const key=windowKey(entry.id,row.windowId),pinned=p.pins.includes(key),value=row.value;
-        const text=value?`${compactTokens(value.tokens)} tokens`:row.stale?'Not read since midnight':'Unknown';
-        const tip=value?`${exactTokens(value.tokens)} tokens: ${exactTokens(Math.max(0,value.input-value.cacheRead-value.cacheWrite))} input, ${exactTokens(value.cacheRead)} cache read, ${exactTokens(value.cacheWrite)} cache write, ${exactTokens(value.output)} output`
-          :row.stale?'Read again at the next refresh.':(view.reason??'Not read yet.');
+        const text=value?`${shownTokens(value.tokens,value.incomplete)} tokens`:row.stale?'Not read since midnight':'Unknown';
         return h_flex().id(`usage-window-${key}`).items_center().gap(8).child(div().flex_1().font_medium().child(row.label))
-          .child(div().id(`usage-token-value-${key}`).text_color(value?t.foreground:t.muted).tooltip(tip).child(text))
-          .child(this.pinToggle(t,key,pinned,`Copilot CLI ${row.label}`,'Show these tokens in sidebar'));
+          .child(div().id(`usage-token-value-${key}`).text_color(value?t.foreground:t.muted).when(Boolean(value),e=>e.tooltip(tokenValueTip(row))).child(text))
+          .child(this.pinToggle(t,key,pinned,`Copilot ${row.label}`,'Show these tokens in sidebar'));
       }));
   }
   premiumBreakdown(t,entry,usage) {
@@ -397,7 +395,7 @@ export default class Usage extends View {
     const reset=!(shown?.windows??[]).some(w=>w.resetsAt)?resetInfo(shown?.resetsAt):null;
     const provider=this.providerIcon(entry),tabs=provider==='claude'?accountView:accountView?.providers?.[provider];
     const hovered=reorder&&this.hoveredCard===entry.id,accountRow=this.accountTabs(t,entry,data,tabs);
-    const tokens=tokenView(entry,data.copilotTokens);
+    const tokens=tokenView(entry,data.tokenReads);
     return v_flex().id(`usage-report-${entry.id}`).p(16).gap(12).rounded(8).border_1().border_color(t.border).bg(t.surface)
       .when(reorder,e=>e.on_hover((on,cx)=>{const next=on?entry.id:this.hoveredCard===entry.id?null:this.hoveredCard;if(next!==this.hoveredCard){this.hoveredCard=next;cx.notify();}}))
       // No right nudge: the grip ends at the card's content edge, in one column with

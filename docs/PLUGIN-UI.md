@@ -63,7 +63,7 @@ ordinary Git has none. Setup/read feedback remains a separate raised notice card
 Native Popover is intrinsic and ignores wrapper styles: Git measures only its footer
 width on native size changes and uses `sidebarFooterContentWidth` to pass the same
 shared content width to the trigger. Usage keeps its existing quota-width measurement.
-Copilot CLI token pins join that measurement as compact values (`6.1M`) with only the
+Copilot token pins join that measurement as compact values (`6.1M`, `6.1M+` when incomplete) with only the
 provider icon, no period text, caption or bar, even as a single pin; card token rows reuse
 the quota rows' pin `Toggle` (`pinToggle` in `src/plugins/usage/mod/main.js`).
 Native menu keys use `choiceDropdown`'s optional caller-declared `keyContext` and
