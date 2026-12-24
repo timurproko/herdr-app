@@ -58,6 +58,18 @@ export default class Fixture extends Spaces{init(p,cx){super.init?.(p,cx);cx.tim
  this.folded=new Set(phase==='collapsed'?[null,'pc2','lab']:phase==='mixed'?['pc2']:[]);this.refreshMachines(view);view.notify();setShared('fixture.spaces',{phase});}));}}`);
 }
 
+if (!machinesFixture) {
+  const dir = path.join(home, 'mods/custom-empty-gallery');fs.mkdirSync(dir, {recursive: true});
+  for (const f of ['ui.js', 'host.js', 'compatibility.js', 'exec-admission.js', 'exec-clock.js', 'identity.js']) if (fs.existsSync(path.join(home, 'mods/custom-settings', f))) fs.copyFileSync(path.join(home, 'mods/custom-settings', f), path.join(dir, f));
+  put('mods/custom-empty-gallery/mod.json', {place: 'none', overlay: {width: 760, height: 420}});
+  put('mods/custom-empty-gallery/main.js', `import {View,div} from 'gpui-kit';import {h_flex,v_flex} from 'gpui-base';import {theme} from './host.js';import * as ui from './ui.js';
+const I=n=>'mods/custom-workspace-chrome/'+n+'.svg';
+const items=[['No results','search'],['No folders','folder'],['No terminals enabled','terminal'],['No other machines','server'],['No usage accounts',null,'mods/custom-settings/gauge.svg'],['Loading…','spinner',null,true]];
+export default class Gallery extends View{render(){const t=theme();return v_flex().size_full().p(20).gap(12).bg(t.background).text_color(t.foreground)
+ .child(div().text_size(13).text_color(t.muted).child('Shared empty-state component as used by existing views (fixture view, real ui.js)'))
+ .child(h_flex().flex_wrap().gap(12).children(items.map(([title,icon,asset,loading],i)=>div().id('g'+i).w(228).h(150).rounded(8).border_1().border_color(t.border)
+  .child(ui.emptyState(t,{id:'e'+i,title,icon:asset??I(icon),loading:Boolean(loading)})))));}}`);
+}
 const app = args => execFileSync(appBin, args, {env, encoding: 'utf8', timeout: 20000}), sleep = ms => new Promise(r => setTimeout(r, ms));
 const status = () => JSON.parse(app(['status']));
 const receipt = {version, baseline, machinesFixture, home, session, frames: [], checks: {}};
@@ -94,9 +106,13 @@ try {
   } else {
     await shot('dark-wide', 1500);
     doCmd('layout.resize', {id: 'sidebar', px: 180}); await shot('dark-narrow');
-    doCmd('app.theme', {name: 'paper'}); await shot('light-narrow');
+    // Custom is a dark theme; light means the picker's paper theme in light appearance.
+    put('settings.json', {core: coreBin, telemetry: false, zoom: 1, appearance: 'light'}); await sleep(800); doCmd('app.theme', {name: 'paper'}); await shot('light-narrow', 1200);
     doCmd('layout.resize', {id: 'sidebar', px: 248}); await shot('light-wide');
-    doCmd('app.theme', {name: 'Custom'}); await sleep(500);
+    put('settings.json', {core: coreBin, telemetry: false, zoom: 1, appearance: 'dark'}); await sleep(800); doCmd('app.theme', {name: 'Custom'}); await sleep(800);
+    // The shared component as its existing consumers use it, drawn by the packaged
+    // ui.js of this build (a fixture view, not those dialogs themselves).
+    try { doCmd('mod.open', {name: 'custom-empty-gallery'}); await shot('gallery', 1200); doCmd('mod.open', {name: 'custom-empty-gallery'}); await sleep(500); } catch (e) { receipt.checks.gallery = String(e.message).slice(0, 200); }
     // Focus: a new space must take the main area and the keyboard, then give it back.
     doCmd('space.new', {name: 'Proof'}); await sleep(2500);
     receipt.checks.withSpace = {space: shownSpace(), focusedPane: status().focused_pane ?? null};
