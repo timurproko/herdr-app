@@ -23,14 +23,15 @@ credentials or session content:
   counted only on the machine that holds that store. VS Code Copilot Chat, other IDEs and github.com are **not**
   counted: VS Code's own `github.copilot-chat/session-store.db` has no usage table, and no GitHub API returns tokens.
 - **Accounts.** Usage rows carry no GitHub login. `config.json` lists `loggedInUsers` and `lastLoggedInUser`. The
-  numbers are tied to an account only when that machine's config lists exactly one logged-in github.com user, and
-  that user is the account the card shows. With several logins, an enterprise host or no login, the card shows no
-  token rows under any account. It shows one quiet line saying the CLI does not record which login made each call.
-  An account that logged out before is no longer listed, so its old calls would count under the remaining login.
-  The tooltip states this limit.
+  numbers are tied to an account only when that machine's config lists exactly one logged-in github.com user who is
+  the card's account, and no GitHub token (`COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`) is set in the
+  collector's environment. Such a token may belong to another account. With several logins, an enterprise host, no
+  login or an environment token, no token number is shown under any account; one muted line says why. The tooltip
+  states plainly the cases the collector cannot see: calls under a token set only in another shell, and calls by a
+  login that has since logged out, also count in the total.
 - **Completeness.** On the inspected machine, usage rows exist for only some of the session folders. The others show
   no recorded model calls. I could not prove that every client writes the store. The card therefore labels the
-  numbers "Copilot CLI on this computer", never "all Copilot usage".
+  numbers "Copilot CLI" on that computer, never "all Copilot usage".
 - **What else exists.** GitHub's billing usage API (`/users/{login}/settings/billing/premium_request/usage` with
   `year`, `month` and `day`) gives premium requests or AI credits per day. It covers every client and is tied to the
   account, but it counts requests or credits, not tokens. This plan does not substitute it. If the person prefers
@@ -38,8 +39,10 @@ credentials or session content:
 
 ## What Changes
 
-- The bridge reads the Copilot CLI usage store read-only, with one aggregate query per period boundary. It reports
-  three token periods on the Copilot report: Today, Last 7 days and Last 30 days.
+- Every bridge run reads that machine's own Copilot CLI usage store with one query and returns three token periods
+  (Today, Last 7 days, Last 30 days) as a machine fact. It is kept apart from the quota reports, so it is read even
+  when a quota report is reused, held, failed or missing. It never modifies the store's data.
+- Each period keeps its start, so after local midnight a value from the previous day shows as unknown, not stale.
 - The Copilot card shows those three rows, each with a compact value and unit ("6.1M tokens"). Each row has the same
   pin control as the quota rows, and no progress bar.
 - The sidebar widget shows a pinned period as the Copilot icon plus the compact value ("6.1M"). Its tooltip gives the
