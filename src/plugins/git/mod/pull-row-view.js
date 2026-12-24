@@ -69,10 +69,24 @@ export function pullLine(self,t, id, items, clipOrder = [],rowContext) {
   const context = rowContext?.context??self.context;
   const textKey = (item, short) => `${zoom}\0${item.kind}\0${short ? item.compactKey : item.measureKey}`;
   const keyed = context?.startsWith('tasks:') && items.every(item => item.measureKey != null);
+  // A changed text ("1m ago" -> "2m ago", "3/6" -> "4/6") is measured by a
+  // new probe. Until its width arrives, keep painting the line's last ready
+  // layout: the item's last width (grown by text length, so the new text
+  // overflows harmlessly rather than being clipped) and its compact choice.
+  // Held per line ID, and only for the same zoom and context.
+  self.pullLineHeld ??= new Map();
+  const held = self.pullLineHeld.get(id), holding = held?.zoom === zoom && held.context === context ? held : null;
+  const texts = {}, estimated = {}, force = new Map();
   for (const item of items) for (const short of [false, ...(item.compact ? [true] : [])]) {
     const name = `${item.kind}-${short ? 'compact' : 'full'}`;
+    texts[name] = String((short ? item.compactKey : item.measureKey) ?? '');
     if (keyed) sizes[name] = self.pullTextWidths.get(textKey(item, short));
+    if (!Number.isFinite(sizes[name]) && Number.isFinite(holding?.sizes[name])) {
+      estimated[name] = holding.sizes[name] * Math.max(1, [...texts[name]].length / Math.max(1, [...holding.texts[name]].length));
+      force.set(item.kind, holding.compact.has(item.kind));
+    }
   }
+  const effective = force.size ? {...sizes, ...estimated} : sizes;
   const measure = (name, size, cx) => {
     if (self.context !== context || !self.shown() || !Number.isFinite(size.width) || (settings().zoom > 0 ? settings().zoom : 1) !== zoom) return;
     const width = size.width / zoom;
@@ -80,17 +94,24 @@ export function pullLine(self,t, id, items, clipOrder = [],rowContext) {
     sizes[name] = width; self.pullLineSizes.set(id, sizes); cx.notify();
   };
   self.rowPresentations ??= new RowPresentations();
-  const {widths,ready,compact,visible}=self.rowPresentations.layout(id,sizes,items,clipOrder);
+  const {widths,ready,compact,visible}=self.rowPresentations.layout(id,effective,items,clipOrder,force);
+  if (ready && !force.size) {
+    self.pullLineHeld.set(id, {zoom, context, sizes: Object.fromEntries(Object.keys(texts).map(name => [name, sizes[name]])), texts, compact});
+    if (self.pullLineHeld.size > TEXT_CACHE_LIMIT) self.pullLineHeld.delete(self.pullLineHeld.keys().next().value);
+  }
   const hiddenItems=items.filter((item,index)=>item.omitted||(ready&&widths[index]===0)).map(item=>item.tooltip).filter(Boolean);
   const line = h_flex().id(id).w_full().min_w(0).h(18).flex_none().gap(6).items_center()
     .overflow_hidden().line_height('18px').text_size(11).text_color(t.muted)
     .on_size_change((size, cx) => measure('available', size, cx))
     .children(visible.flatMap((index, at) => {
       const item=items[index];
-      const hidden=compact.has(item.kind)||(ready&&widths[index]+0.01<sizes[`${item.kind}-full`])||item.omitted;
+      const hidden=compact.has(item.kind)||(ready&&widths[index]+0.01<effective[`${item.kind}-full`])||item.omitted;
       const tooltip=item.info||(hidden?item.tooltip:null);
-      const node = item.render(compact.has(item.kind), false, tooltip).flex_none()
-        .when(ready && clipOrder.includes(item.kind), el => el.w(widths[index]))
+      // A clipped item keeps the default shrink, so a held or stale width
+      // never pushes newer text of the others past the line's end.
+      const clipped=ready && clipOrder.includes(item.kind);
+      const node = item.render(compact.has(item.kind), false, tooltip)
+        .when(!clipped, el => el.flex_none()).when(clipped, el => el.w(widths[index]))
         .when(Boolean(tooltip),el=>el.tooltip(tooltip));
       return at ? [self.metaSeparator(t), node] : [node];
     }));
