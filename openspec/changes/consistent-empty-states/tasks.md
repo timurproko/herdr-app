@@ -19,4 +19,4 @@
 
 ## 4. Agents uses the compact empty state titled No agents yet, and the docs describe the shared style
 
-- [ ] 4.1 Title the Agents empty state "No agents yet" with icon and title only, keeping its tooltip, and update docs (README, `docs/ARCHITECTURE.md`).
+- [x] 4.1 Title the Agents empty state "No agents yet" with icon and title only, keeping its tooltip, and update docs (README, `docs/ARCHITECTURE.md`).
