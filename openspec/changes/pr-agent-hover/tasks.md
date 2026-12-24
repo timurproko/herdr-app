@@ -29,4 +29,4 @@
 ## 6. README and Git docs describe the label-free rows and the linked hover
 
 - [x] 6.1 Update README, `docs/GIT-WEBHOOKS.md`, `docs/GIT-REQUEST-BUDGET.md`, `docs/TESTING.md` and other docs that describe stage chips, labels or Primer colours.
-- [ ] 6.2 Capture the preview page `.artifacts/pr-agent-hover/preview.html` from an isolated instance with made-up data, and leave one isolated live window for the person.
+- [x] 6.2 Capture the preview page `.artifacts/pr-agent-hover/preview.html` from an isolated instance with made-up data, and leave one isolated live window for the person.
