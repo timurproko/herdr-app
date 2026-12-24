@@ -22,7 +22,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-12-24-usage-account-tab-order/",
   "acceptanceManifest": "openspec/changes/archive/2026-12-24-usage-account-tab-order/acceptance.md",
   "finalizedDate": "2026-12-24",
-  "specBaseSha": "6f2bfad4d041aabd0b5b7c8a993c4e346e432624",
+  "specBaseSha": "a37c98070f40f8cdc75b81d963128180642f467d",
   "acceptanceScenarios": [
     "A Usage card with two or more accounts lets a tab be dragged sideways; a click still selects and a one-account card is unchanged.",
     "The account order is saved per machine and provider by report ID, bounded and validated, and survives restart and refresh.",
@@ -35,7 +35,7 @@ The maintainer integration decision accepts these scenarios:
     "The full widget, its narrow fallback and its hover list share that order and update at once after a drop."
   ],
   "archiveDigest": "508845a34c997fe9422e68340e6004de8bf65e9e7c33231d4e9caf04f8bbd209",
-  "specDigest": "a1adb332de480e173f6b18d4a48f04a5a067725409cb180f39e6a2c3a9f2c6e1",
+  "specDigest": "ffa5654ef1684fedb65741e2cfa387d9d12a579218e93f5f09bb2bba8fac118f",
   "tasksDigest": "95118dbd2bd7cef5e707864274fb43841b3635da6ebf5a64d65c5eef6667a23d",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
