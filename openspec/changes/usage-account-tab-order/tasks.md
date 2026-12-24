@@ -1,0 +1,26 @@
+# Tasks
+
+## 1. The shared tab strip can reorder tabs horizontally with the shared drag
+
+- [ ] 1.1 Let `reorder()` in `src/ui/reorder.js` hold a second keyed instance per view; existing callers unchanged.
+- [ ] 1.2 Add an opt-in `reorder` binding to the underline `pickerTabs` strip in `src/ui/settings-kit.js`: threshold drag, click still selects, shared marker and preview, Escape, leaving the strip and outside presses cancel, the press never reaches a draggable parent.
+- [ ] 1.3 Generalise the `sidebar-scroll` edge auto-scroll by axis and use it for an overflowing tab strip while dragging.
+- [ ] 1.4 Add regressions to `tests/reorder.test.mjs` and `tests/picker-tabs.test.mjs`; update `docs/REORDER.md`.
+
+## 2. Usage saves a bounded per-machine account order for each provider
+
+- [ ] 2.1 Add `accountOrder` to `prefs()` in `src/plugins/usage/model.js` with provider, count and length bounds and de-duplication.
+- [ ] 2.2 Order each provider's accounts by it in `accounts.js`: new accounts last, missing ones keep their slot; migrate unambiguous `previousId` entries in `store.js` like pins.
+- [ ] 2.3 Add model and store regressions with made-up accounts.
+
+## 3. Usage account tabs drag to reorder inside their card
+
+- [ ] 3.1 Wire the strip binding in `mod/main.js` with its own keyed drag; a drop saves the provider's order and keeps the selected account.
+- [ ] 3.2 Keep the card drag and tab drag independent; a one-account strip stays unchanged.
+- [ ] 3.3 Add Usage regressions for drag, click, cancel, independence and persistence; update `docs/PLUGIN-UI.md`.
+
+## 4. The sidebar widget follows provider order, then account tab order, then card row order
+
+- [ ] 4.1 Rank pins in `summaryWindows` by provider order, account order, then the card's row order (quota windows, then Copilot token periods).
+- [ ] 4.2 Make every widget form (full, narrow, collapsed, hover list) use that order and refresh at once after a tab or card drop.
+- [ ] 4.3 Add widget-order regressions, including several pins of one account and token period pins.
