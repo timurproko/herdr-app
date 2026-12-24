@@ -20,7 +20,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-12-24-pr-agent-hover/",
   "acceptanceManifest": "openspec/changes/archive/2026-12-24-pr-agent-hover/acceptance.md",
   "finalizedDate": "2026-12-24",
-  "specBaseSha": "3d2155b0918f919a1648f10b2442cb94b16e3422",
+  "specBaseSha": "6f2bfad4d041aabd0b5b7c8a993c4e346e432624",
   "acceptanceScenarios": [
     "Git pull request rows show no stage, verdict or GitHub label chips, keep tasks and checks, and stay 74 pixels high.",
     "Pull request reads request no labels or review decision, and labeled or unlabeled webhook events start no refresh.",
@@ -31,7 +31,7 @@ The maintainer integration decision accepts these scenarios:
     "With the Git plugin off or its panel closed, the Agents panel looks and behaves as before and agent hover writes nothing."
   ],
   "archiveDigest": "759caee21364204b9c5e427c5997ac24c18a9c83db55474983124c0b890ad46f",
-  "specDigest": "17c590824695a46278a6a26d5583f24e631691b16123ae1ac79c3fdd250c48d1",
+  "specDigest": "d763f5c5c1f00022f43741737b876788ace6c6255a520ec21510829909e481df",
   "tasksDigest": "4c3031b0d30a2c58bb874ab9be3c1c660699125051bb95d147d4ece584050785",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
