@@ -39,7 +39,7 @@ credentials or session content:
 
 ## What Changes
 
-- Every bridge run reads that machine's own Copilot CLI usage store with one query and returns three token periods
+- Every bridge run reads that machine's own Copilot CLI usage store with one bounded read and returns three token periods
   (Today, Last 7 days, Last 30 days) as a machine fact. It is kept apart from the quota reports, so it is read even
   when a quota report is reused, held, failed or missing. It never modifies the store's data.
 - Each period keeps its start, so after local midnight a value from the previous day shows as unknown, not stale.

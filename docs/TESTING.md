@@ -15,6 +15,18 @@ single global Refresh usage that asks every provider and account. `scripts/usage
 checks that `codexReport` emits no credits balance. Screenshots for review come from a
 disposable instance; they are not committed.
 
+## Copilot CLI token periods
+
+`scripts/usage-tokens.test.mjs` builds made-up WAL stores with `node:sqlite` and checks
+period sums (ISO and SQLite time formats, today in all three periods), calls without Copilot
+billing data left out and counted, unknown (never 0) for a missing store, old format,
+unparsable times or no built-in SQLite, attribution refused for several logins, enterprise
+logins, environment tokens and other `GH_HOST`/`COPILOT_GH_HOST`, and that reused and held
+quota reports still return tokens. It then renders the real Usage card and widget: three
+rows with pins and no bar, unattributed and unknown states, rollover after local midnight,
+retention inside a period, and icon-plus-value pins with exact hover rows next to a Claude
+percentage, at 248px and in the narrow fallback.
+
 ## Workflow-only Git card labels
 
 `node --experimental-vm-modules tests/git-workflow-labels.test.mjs` covers 720

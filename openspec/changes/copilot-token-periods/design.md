@@ -26,7 +26,7 @@ from this machine or from another one (`fetchedElsewhere`), `hold` (rate limited
 - On a bridge failure, or a run with no `copilotTokens` field, the cache keeps its previous `copilotTokens`. The
   period-start rule below keeps that value from passing as current.
 - The card looks up `cache(machine).copilotTokens` and shows it under a Copilot account only when its attributed
-  login equals that account's login (see Accounts). Pins resolve the same way.
+  login equals that account's `login ?? id` without case (see Accounts). Pins resolve the same way.
 
 ### Reading the store
 
@@ -58,9 +58,16 @@ from this machine or from another one (`fetchedElsewhere`), `hold` (rate limited
     is an ISO UTC string such as `2026-12-24T00:00:00.000Z`.
 - Rows inside the prefilter whose `created_at` gives no `julianday` value make the result `unknown`. They are never
   silently dropped.
-- The cost is bounded. One query reads only the last 30 days and returns one row of sums. It runs inside the existing
-  collector process and timeout, at most once per refresh interval. There is no separate history cache to keep in
-  step, so deleted or late rows show up on the next run.
+- The cost is bounded. `created_at` has no index, so the reader first binary-searches the `INTEGER PRIMARY KEY`
+  (ids grow with insertion time) for the first row on or after the floor date. That takes a few rowid lookups. The
+  sums then scan only `id >= first` rows inside the window, not the whole history. The one-day floor margin covers
+  small id-versus-time reorderings. The read runs inside the existing collector process and timeout, at most once
+  per TTL, plus one extra read just after local midnight. There is no separate history cache to keep in step, so
+  deleted or late rows show up on the next run.
+- **Other providers.** The table has no provider column. On the inspected machine every row carries Copilot billing
+  data (`total_nano_aiu`) and the endpoint `/v1/messages`. The CLI's own events record a `copilot` provider. Calls
+  made with the person's own provider keys would carry no Copilot billing data. Rows without `total_nano_aiu` are
+  therefore left out of every total, and the hover text says how many were left out.
 - Only sums leave the bridge. Prompts, session IDs, paths, models and request IDs never leave it.
 
 ### Periods and midnight
@@ -82,9 +89,13 @@ from this machine or from another one (`fetchedElsewhere`), `hold` (rate limited
 
 The bridge returns `attribution: {login}` only when all of these hold:
 
-- that machine's `config.json` lists exactly one logged-in user;
+- that machine's `config.json` lists exactly one logged-in user, also named by `lastLoggedInUser` when present;
 - that user's host is github.com;
-- none of `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` is set in the collector's environment.
+- none of `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` is set in the collector's environment;
+- neither `COPILOT_GH_HOST` nor `GH_HOST` names a host other than github.com.
+
+The card and pins match the attributed login against the account's `login ?? id`, without case: GitHub logins are
+case-insensitive, and failed quota reads (rejected, expired, held, no quota login) carry only `account.id`.
 
 Otherwise it returns `attribution: {login: null, reason}`. An environment token may belong to another account, and the
 CLI can run under it while `config.json` still names a different login. In that case the card shows one muted line and
@@ -105,8 +116,8 @@ total also counts calls made under a GitHub token from the environment, or by a 
 - A new `compactTokens(n)` in `model.js` gives `950`, `12.3K`, `6.1M` and `1.2B`, with one decimal below 100 of a
   unit. The card row shows `6.1M tokens`. The widget shows `6.1M`, with no `%` and no left/used.
 - Pin layouts:
-  - The widget's single-pin layout draws a progress bar. A single token pin shows icon, value and caption (`today`,
-    `7d`, `30d`) without a bar.
+  - The widget shows no period text for token pins. The person decided this. A single token pin shows only the
+    icon and value, with no caption and no progress bar.
   - With several pins, each pin is icon plus value, in the same spread row.
   - Token values join the existing measured-width reservation, so a narrow sidebar uses the existing compact
     fallback (one icon and a hover table) unchanged.
