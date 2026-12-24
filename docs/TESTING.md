@@ -1,5 +1,20 @@
 # Testing the repository split
 
+## Usage account tabs, global refresh and drag grip
+
+`node --experimental-vm-modules tests/picker-tabs.test.mjs` covers the shared
+`pickerTabs` plain look and its underline strip (accent underline, hairline,
+truncation with tooltip, sideways scroll, keyboard stops, notes). The packaged
+`scripts/usage-summary.test.mjs` renders the real Usage dialog with made-up
+accounts: Claude, Codex and Copilot tabs under the header, a bright, non-interactive label
+in the same strip for one account, remembered per-machine choices that never collect or switch a login, dots
+on hidden accounts that need a sign-in or refresh, pins of every account and a saved
+separate-card order surviving the merge, the grip (hidden with one card, stronger on
+hover, inside the drag source), no Codex credits (also from cached reports) and a
+single global Refresh usage that asks every provider and account. `scripts/usage.test.mjs`
+checks that `codexReport` emits no credits balance. Screenshots for review come from a
+disposable instance; they are not committed.
+
 ## Workflow-only Git card labels
 
 `node --experimental-vm-modules tests/git-workflow-labels.test.mjs` covers 720
@@ -3510,3 +3525,27 @@ scripts/ci-required.test.mjs
 ```text
 tests/file-delete.test.mjs
 ```
+
+## Consistent empty states
+
+`node --experimental-vm-modules tests/empty-state.test.mjs` checks the one design in
+two sizes: identical icon/title/hint colours and weights, only sizes and gaps
+different, clipping, period removal and status-bar shortcut hints.
+`tests/content-empty.test.mjs` drives the Custom `main-stack` projection: yielded
+selects, the startup guard, a lost acknowledgement and the shipped layout shape.
+`tests/spaces-empty.test.mjs` renders real Spaces grouping: one **No spaces yet**
+for one or several machines, expanded or collapsed, and none while a machine is
+loading, unlisted, disconnected or being reconnected, or on the rail.
+`tests/deployment.test.mjs` covers personal overrides on the moved tab block.
+
+The opt-in `node tests/features/empty-states-native.mjs --run --output .artifacts/e/a`
+builds this checkout into an isolated App/Core home (own `HERDR_APP_HOME`, app ID and
+Core session) and captures dark/light (paper theme, light appearance) and narrow-sidebar
+frames, plus a fixture overlay drawing the packaged shared component as existing views
+use it. It then opens a space
+(the terminal returns with focus), closes it, and restarts with a space open. Add
+`--baseline <ref>` for the same frames of an earlier commit, or `--machines` for
+Spaces with three machines in expanded, collapsed, mixed, loading and disconnected
+states. That last mode uses the real renderer with synthetic machine data. Keep the
+output path short because the app socket path is limited. The script stops the app
+and its Core in `finally`.

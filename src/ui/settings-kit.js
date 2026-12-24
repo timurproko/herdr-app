@@ -7,7 +7,7 @@ import { h_flex, v_flex, HoverCard, Popup } from 'gpui-base';
 import { hintTable } from './panel-kit.js';
 import { settings } from './host.js';
 import { sectionRow } from './modal-layout.js';
-import { U, WORKING_STATUS, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover } from './ui.js';
+import { U, WORKING_STATUS, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover, subtleActionFill } from './ui.js';
 
 // Keep Settings geometry here: the generic modal helper is also deployed as
 // custom-modal-layout.js in the Feedback frame, without a sibling ui.js.
@@ -129,13 +129,43 @@ export function choice(t, id, options, value, onPick, enabled = true) {
 
 // Lightweight view tabs, matching the existing panel tab treatment rather than
 // the bordered field-choice control. Opt-in for picker categories only.
-export function pickerTabs(t, id, options, value, onPick, enabled = true) {
+// `underline` (Usage accounts): a full-width strip over a hairline, the chosen tab
+// underlined. Labels truncate at `maxWidth` with the full text as tooltip, the strip
+// scrolls sideways instead of wrapping, and every tab is a keyboard stop (the button
+// role dispatches Enter/Space as a click). An option's optional third item
+// `{ note }` adds a small dot and says why in the tooltip and label.
+export function pickerTabs(t, id, options, value, onPick, enabled = true, { underline = false, maxWidth = 220 } = {}) {
+  if (underline) return underlineTabs(t, id, options, value, onPick, enabled, maxWidth);
   return h_flex().gap(2).items_center().children(options.map(([v, label]) =>
     div().id(`${id}-${v}`).h(U.control).px(8).flex_none().flex().items_center().justify_center().rounded(U.radius)
       .role('button').accessibility_label(label).text_size(U.meta).text_color(value === v ? t.foreground : t.muted)
       .when(value === v, e => e.font_semibold()).disabled(!enabled)
       .when(enabled, e => e.cursor_pointer().hover(e => e.bg(t.hover))).when(!enabled, e => e.opacity(0.4))
       .on_click((_e, cx) => { if (enabled) onPick(v, cx); }).child(label)));
+}
+
+// No side padding: the first label starts at the content edge, like the rows below,
+// and each underline spans exactly its label.
+// A lone option is a fixed label in the same slot: bright like a chosen tab, over the same
+// hairline, but with no underline and no hover, focus or click, as there is nothing to choose.
+function underlineTabs(t, id, options, value, onPick, enabled, maxWidth) {
+  const lone = options.length === 1;
+  // A press in the strip (a tab or its scrollbar) stays here, so a draggable parent
+  // such as a reorderable card does not start a drag from it.
+  return div().id(id).w_full().min_w(0).flex_none().border_b_1().border_color(t.border)
+    .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+    .child(h_flex().id(`${id}-strip`).w_full().min_w(0).gap(20).items_center().overflow_x_scrollbar().children(options.map(([v, label, extra]) => {
+      const on = value === v || lone, live = enabled && !lone, note = extra?.note ?? null, tip = note ? `${label}: ${note}` : label;
+      return h_flex().id(`${id}-${v}`).h(U.control + 4).max_w(maxWidth).min_w(0).flex_none().gap(6).items_center()
+        .border_b_2().border_color(on && !lone ? t.accent : '#00000000').rounded_t(U.radius)
+        .tooltip(tip).when(!lone, e => e.role('button').accessibility_label(`${tip}${on ? ', shown' : ''}`).disabled(!enabled))
+        .text_color(on ? t.foreground : t.muted).when(on, e => e.font_medium())
+        .when(live, e => e.tab_index(0).cursor_pointer().hover(e => e.text_color(t.foreground)).focus(s => s.bg(subtleActionFill(t))))
+        .when(!enabled && !lone, e => e.opacity(0.4))
+        .when(live, e => e.on_click((_e, cx) => { if (!on) onPick(v, cx); }))
+        .child(div().id(`${id}-${v}-label`).min_w(0).truncate().whitespace_nowrap().child(label))
+        .when(Boolean(note), e => e.child(div().id(`${id}-${v}-note`).size(6).flex_none().rounded_full().bg(t.ansi3 ?? t.muted)));
+    })));
 }
 
 // One value from a list: an account, say. While `loading` it keeps its place with a

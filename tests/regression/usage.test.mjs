@@ -90,6 +90,8 @@ await assert.rejects(collector.requestJson('https://api.github.com/user/emails',
 assert.ok(!JSON.stringify(result).includes('fixture-secret'));assert.ok(!JSON.stringify(result).includes('must-not-leave'));
 const unknown=collector.codexReport({rate_limit:{primary_window:{used_percent:10}}});assert.equal(unknown.windows[0].id,'unknown_primary');
 assert.equal(collector.codexReport({}).resetCredits,undefined,'Older responses do not imply zero resets');
+for(const balance of [0,5,12.5])assert.equal(collector.codexReport({credits:{balance},rate_limit_reset_credits:{available_count:1}}).balances.length,0,'Codex reports no credits balance, whatever its value; reset credits stay');
+assert.equal(collector.codexReport({credits:{balance:3},rate_limit_reset_credits:{available_count:1}}).resetCredits.available,1);
 for(const value of [null,-1,1.5,NaN,Infinity,true,'1',Number.MAX_SAFE_INTEGER+1]) {
   assert.equal(collector.codexReport({rate_limit_reset_credits:{available_count:value,applicable_available_count:value}}).resetCredits,undefined,'Malformed counts cannot fabricate availability');
 }

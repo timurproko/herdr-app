@@ -7,7 +7,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { U, trailingInset, sidebarCompactItem, railCentre, slot, itemHover, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME } from "./ui.js";
+import { U, trailingInset, sidebarCompactItem, railCentre, slot, itemHover, subtleActionFill, iconButton, badge, spaceBadgeColor, sidebarSectionHeader, rolePill, sidebarChildBranch, sidebarDisclosure, sidebarMachineLabel, sidebarNumericSlot, inlineRename, INLINE_RENAME, emptyState } from "./ui.js";
 import { spaceTitle } from './space-title.js';
 import { optionsPopover } from './panel-kit.js';
 import { sidebarScroll } from './sidebar-scroll.js';
@@ -173,7 +173,7 @@ export default class Spaces extends View {
 
   refreshMachines(cx) {
     cx.spawn(async cx => {
-      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); } catch {}
+      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) { this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); this.machinesKnown = true; } } catch {}
       cx.notify();
     });
   }
@@ -395,19 +395,40 @@ export default class Spaces extends View {
     // Each machine's space rows, as [first, last] indexes into the result:
     // how far drag auto-scroll may go (spaces don't change machine).
     this.spans = {};
+    // One quiet block below every header, and only when "no spaces" is known.
+    const none = !collapsed && this.knownEmpty(remote) ? [this.emptyBlock(t)] : [];
     if (!remote.length && !collapsed) {
       if (rows.length) this.spans.null = [0, rows.length - 1];
-      return loading(null) && !rows.length ? [loadingRow(null)] : rows.map(draw);
+      return loading(null) && !rows.length ? [loadingRow(null)] : [...rows.map(draw), ...none];
     }
     const machineNames = [null, ...remote];
     let at = 0;
-    return machineNames.flatMap((m) => {
+    return [...machineNames.flatMap((m) => {
       const out = this.groupRows(m, rows, collapsed, t, draw, loading, loadingRow);
       const shownCount=this.folded.has(m)?0:rows.filter(r => (r.w.machine ?? null) === m).length;
       if (shownCount && out.length > shownCount) this.spans[m] = [at + out.length - shownCount, at + out.length - 1];
       at += out.length;
       return out;
+    }), ...none];
+  }
+
+  // True only when every listed machine has answered with no spaces: not while one
+  // is loading, still being listed, disconnected, unreachable or being reconnected.
+  knownEmpty(remote) {
+    if (spaces().length) return false;
+    const read = machines(), ready = m => read.find(k => (k.name ?? null) === m)?.layout === "ready";
+    if (!ready(null)) return false;
+    if (!this.machinesKnown) return false;
+    return remote.every(m => {
+      const machine = this.machines.find(k => k.name === m);
+      return machine?.state === "connected" && !this.reconnecting[m] && !this.rebuilt(machine) && ready(m);
     });
+  }
+
+  // The new-space shortcut hint lives in the main content's empty state, which is
+  // visible at the same time; Spaces says only what is true here.
+  emptyBlock(t) {
+    return emptyState(t, { id: "spaces-empty", icon: "mods/custom-workspace-chrome/layers.svg", title: "No spaces yet" }).h(112).flex_none();
   }
 
   // One machine's header and rows (or its loading/empty row).
