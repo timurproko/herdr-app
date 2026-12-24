@@ -677,9 +677,10 @@ function workflowRun(check) {
   return Number.isSafeInteger(id) ? { key: `${match[1]}/${check.workflowName}`, id } : null;
 }
 
-// Latest workflow run, then latest run per check name: "14/14" and a state.
-export function checks(rollup) {
-  if (!Array.isArray(rollup) || !rollup.length) return null;
+// Latest workflow run, then latest run per check name. Shared by row counts
+// and the details dialog, so both apply the same superseded-run rule.
+export function latestChecks(rollup) {
+  if (!Array.isArray(rollup)) return [];
   const workflows = new Map();
   for (const c of rollup) {
     const run = workflowRun(c);
@@ -696,9 +697,15 @@ export function checks(rollup) {
     const prev = latest.get(key);
     if (!prev || at >= prev.at) latest.set(key, { ...c, at });
   }
+  return [...latest.values()];
+}
+
+// "14/14" and a state.
+export function checks(rollup) {
+  if (!Array.isArray(rollup) || !rollup.length) return null;
   let ok = 0, bad = 0, pending = 0;
   const details=[];
-  for (const c of latest.values()) {
+  for (const c of latestChecks(rollup)) {
     const name=c.name??c.context;
     const detail=state=>{if(typeof name==='string'&&name.trim())details.push(`${state}: ${c.workflowName?`${c.workflowName} / `:''}${name}`);};
     const conclusion = String(c.conclusion ?? c.state ?? '').toUpperCase();

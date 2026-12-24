@@ -1146,6 +1146,31 @@ selection: it includes installed Core/private-profile assumptions and Windows
 recycle operations. Do not run the broad command on a working installation just
 to reproduce hosted CI.
 
+## Pull request details dialog
+
+`node --experimental-vm-modules tests/git-pull-details.test.mjs` runs the real
+details model, store and dialog view against the fake GitHub layer in
+`tests/fixtures/pr-details/fake-github.js` (made-up repository, people and PRs; it
+starts no process and reaches no network). It maps every merge-box state, the mixed
+cancelled/queued pending case, more than 100 checks, the merge-queue, push-rule and
+permission gates, one read per opened PR with bounded UNKNOWN retries, live re-reads,
+identity gating, the confirmed exact-head merge without double submit, GitHub's
+refusal, Esc, and the store shared by two copies of the mod in one realm.
+`tests/git-context-menu.test.mjs` covers the row click routing (plain click opens the
+dialog, Ctrl/Cmd+click the browser) and the panel's ordinary and coordinator identity.
+
+Disposable native preview (explicit opt-in, needs the installed app; never touches a
+running Herdr):
+`node --experimental-vm-modules tests/features/pr-details-native.mjs --run --output .artifacts/pr-details`.
+It starts the app with its own home, app id and core under `.artifacts/p/`, runs a
+fixture copy of the Git mod whose exec is the fake layer, photographs one dialog per
+state plus the confirmation, a simulated merge, an unverified coordinator row and a
+narrow window, writes the self-contained `preview.html`, then stops the app and core.
+`--live` instead opens that isolated window without scripted shots and keeps the
+launcher running until the window is closed; only then are its core and fixture mod
+removed (its receipt names the PID and app id). Merging there is simulated by the
+fake layer.
+
 ## Crew Projects tooltip and slow-list regressions
 
 `node --experimental-vm-modules tests/plugin-description-hint.test.mjs` checks the

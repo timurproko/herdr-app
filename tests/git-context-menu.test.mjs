@@ -108,9 +108,36 @@ const keyboardMenu=new Changes();keyboardMenu.init({},cx);
 keyboardMenu.render(cx).attrs.on_key_down[0]({key:'enter'},cx);
 for (let i=0;i<8;i++) await Promise.resolve();
 assert.equal(browser.length,2);assert.equal(closed.at(-1),'menu-keyboard');
-row.attrs.on_click[0]();assert.equal(browser.length,3,'Ordinary left click still opens GitHub');
+row.attrs.on_click[0]({modifiers:{control:false,platform:false}});
+assert.equal(browser.length,2,'A plain left click opens the details dialog, not GitHub');
+assert.deepEqual(context.detailsOpened?.map(pr=>pr.number),[923],'The clicked PR reaches the details dialog');
+row.attrs.on_click[0]({modifiers:{control:true,platform:false}});assert.equal(browser.length,3,'Ctrl+click still opens GitHub');
+row.attrs.on_click[0]({modifiers:{control:false,platform:true}});assert.equal(browser.length,4,'Cmd+click still opens GitHub');
+assert.equal(context.detailsOpened.length,1,'Modified clicks do not also open the dialog');
+// Details identity is re-checked at each read/merge. Coordinator rows need the
+// aggregate's strict, same-scope context and a live task link to that PR.
+{
+  const coordinatorPr={number:5,key:'example-org/app#5',repo:'example-org/app',url:'https://github.com/example-org/app/pull/5'};
+  let current={scope:'scope-a',machine:'pc2'},link={terminal:'w1'};
+  const saved=panel.aggregate;
+  panel.aggregate={context:{scope:'scope-a'},currentContext:()=>current,entries:new Map([[coordinatorPr.key,{}]]),target:()=>link};
+  const verify=panel.detailsAuthority(coordinatorPr);
+  assert.deepEqual({...verify()},{repository:'example-org/app',on:'pc2',cwd:null},'Fresh coordinator identity names its machine');
+  current={...current,stale:true};assert.equal(verify(),null,'A remembered/stale attachment grants no read or merge');
+  current={scope:'scope-b',machine:'pc2'};assert.equal(verify(),null,'Another coordinator scope grants nothing');
+  current={scope:'scope-a',machine:'pc2'};link=null;assert.equal(verify(),null,'No live task link to this PR grants nothing');
+  link={terminal:'w1'};panel.aggregate={...panel.aggregate};assert.equal(verify(),null,'A replaced aggregate grants nothing');
+  panel.aggregate=saved;
+  // Ordinary rows: the panel's own unchanged folder context and repository.
+  const savedContext=panel.context,savedRepo=panel.repo;
+  panel.context=JSON.stringify(['/other-repo','pc2']);panel.repo={name:'owner/repo'};
+  const ordinary=panel.detailsAuthority(pr);
+  assert.equal(ordinary().repository,'owner/repo');assert.equal(ordinary().on,panel.on??null);
+  panel.repo={name:'owner/other'};assert.equal(ordinary(),null,'A changed repository grants nothing');
+  panel.context=savedContext;panel.repo=savedRepo;
+}
 const source=gitViewSource();
 for(const retired of ['git-header-context-menu','git-header-context-title','open-code','open-actions','git-repo-name','git-repo-slot'])assert.ok(!source.includes(retired),`${retired} is removed, not relocated`);
-assert.equal(browser.length,3);assert.equal(clipboard.length,1,'Removing repository shortcuts preserves individual PR actions');
+assert.equal(browser.length,4);assert.equal(clipboard.length,1,'Removing repository shortcuts preserves individual PR actions');
 assert.equal(diagnosticReads,0,'Context menus never initialize repository read diagnostics');
-console.log('PASS removed repository header/menu commands; captured local-browser PR Open, Copy path, keyboard and click isolation stay intact');
+console.log('PASS removed repository header/menu commands; captured local-browser PR Open, Copy path, keyboard and click isolation stay intact; plain click opens details, Ctrl/Cmd+click the browser');

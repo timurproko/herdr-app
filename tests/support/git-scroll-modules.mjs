@@ -39,6 +39,7 @@ const files={
  './sidebar-scroll.js':'../../src/ui/sidebar-scroll.js',
  './scroll-fade.js':'../../src/ui/scroll-fade.js',
  './loading-line.js':'../../src/ui/loading-line.js',
+ './pull-details-store.js':'../../src/plugins/git/mod/pull-details-store.js',
  './link-hover.js':'../../src/shared/link-hover.js',
  ...Object.fromEntries(GIT_VIEW_MODULES.map(name=>[`./${name}`,`../../src/plugins/git/mod/${name}`])),
 };
@@ -47,6 +48,13 @@ export function scrollModule(context,name,{ordinaryOnly=false}={}) {
  // Hand-linked row/PR-popup tests deliberately replace the task controller.
  // Fail if they accidentally enter All instead of silently faking its behavior.
  if(ordinaryOnly&&name==='./coordinator-pages.js')return new vm.SyntheticModule(['CoordinatorPages'],function(){this.setExport('CoordinatorPages',class {constructor(){throw Error('All scope requires the coordinator-scope fixture');}});},{context});
+ // The details dialog has its own real-module test; row/panel fixtures only see
+ // that a click reached it.
+ if(name==='./pull-details-view.js')return new vm.SyntheticModule(['openDetails','publishDetails','initDetails','renderDetails','DETAILS_WIDTH'],function(){
+  this.setExport('openDetails',(self,pr)=>{(context.detailsOpened??=[]).push(pr);return null;});
+  for(const fn of ['publishDetails','initDetails','renderDetails'])this.setExport(fn,()=>null);
+  this.setExport('DETAILS_WIDTH',640);
+ },{context});
  if(!files[name])return null;
  const file=new URL(files[name],import.meta.url),identifier=fileURLToPath(file);
  let cache=contexts.get(context);if(!cache){cache=new Map();contexts.set(context,cache);}

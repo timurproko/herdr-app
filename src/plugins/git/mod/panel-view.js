@@ -9,6 +9,9 @@ import { headerTool, contextMenu } from './panel-kit.js';
 import { changePanel } from './panel-state.js';
 import { sidebarPanelEnabled } from './plugins.js';
 import { sidebarTitle } from './sidebar-title.js';
+import { openDetails } from './pull-details-view.js';
+import { pullDetailsStore } from './pull-details-store.js';
+import { key } from './view-shared.js';
 
 // Always this computer's browser, even for a space on another machine.
 export function openUrl(self,url) {
@@ -19,7 +22,29 @@ export function openUrl(self,url) {
   exec(cmd, args, { timeout: 15000 }).catch(() => {});
 }
 
-export function openPull(self,pr) { self.openUrl(pr?.url); }
+// A plain click opens the details dialog; Ctrl/Cmd+click keeps the browser.
+export function openPull(self,pr,event) {
+  const modifiers=event?.modifiers;
+  if(modifiers?.control||modifiers?.platform){self.openUrl(pr?.url);return;}
+  openDetails(self,pr,self.detailsAuthority(pr),pullDetailsStore,openOverlay);
+}
+
+// Fresh identity for the dialog's read and merge, re-checked at each request.
+// Coordinator rows need the aggregate's strict (not stale or remembered) context
+// with the same scope and a live task link to this PR, as focus actions do.
+export function detailsAuthority(self,pr) {
+  if(pr?.key) {
+    const aggregate=self.aggregate,scope=aggregate?.context?.scope,repository=pr.repo;
+    return ()=>{
+      if(self.aggregate!==aggregate||!scope||typeof repository!=='string')return null;
+      const context=aggregate.currentContext();
+      if(!context||context.stale||context.scope!==scope||!aggregate.entries?.has(pr.key)||!aggregate.target(pr))return null;
+      return {repository,on:context.machine??null,cwd:null};
+    };
+  }
+  const context=self.context,repository=self.repo?.name,on=self.on??null,cwd=self.root??null;
+  return ()=>context&&repository&&!context.startsWith('tasks:')&&self.context===context&&key()===context&&self.repo?.name===repository?{repository,on,cwd}:null;
+}
 
 export function showPullMenu(self,pr, cx, event, rowContext) {
   if (!pr?.url) return;

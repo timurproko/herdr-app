@@ -134,7 +134,7 @@ export function pullRow(self,t, pr, ghost = false,rowContext) {
     // Isolate ordinary JS row failures, retaining geometry and a safe PR link.
     // QuickJS deadline interrupts are uncatchable and use the frame retry below.
     return v_flex().id(`${ghost?'swap-':''}pr-${pr.key??pr.number}`).h(74).flex_none().px(8).py(6).gap(3).rounded(U.radius)
-      .when(!ghost,el=>el.cursor_pointer().on_click(()=>self.openPull(pr)))
+      .when(!ghost,el=>el.cursor_pointer().on_click(event=>self.openPull(pr,event)))
       .child(div().h(20).truncate().text_size(U.font).child(typeof pr.title==='string'?pr.title:'Pull request'))
       .child(div().h(18).text_size(11).text_color(t.muted).child(`#${pr.number}`))
       .child(div().h(18).text_size(11).text_color(t.muted).child('Row unavailable; refresh to retry'));
@@ -175,7 +175,7 @@ export function renderPullRow(self,t, pr, ghost = false,rowContext) {
   return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(trailingInset(U.insetControl,LIST_INSET)).py(6).gap(U.gap).items_start().rounded(U.radius)
     .when(linked, el => el.bg(t.hover))
     .when(!ghost, el => el.cursor_pointer().role('button').accessibility_label(presentation.accessibility)
-      .hover(s => s.bg(t.hover)).on_click(() => self.openPull(pr))
+      .hover(s => s.bg(t.hover)).on_click(event => self.openPull(pr,event))
       .on_hover((hovered, cx) => self.rowLinkHover?.(pr, rowContext, hovered, cx))
       .on_mouse_down('right', (event, cx) => { cx.stop_propagation(); self.showPullMenu(pr, cx, event, rowContext); })
       .when(!pr.key, el=>el.on_size_change(size => self.pinMotion?.measureRow(pr.number,size,settings().zoom))

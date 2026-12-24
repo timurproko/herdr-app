@@ -34,6 +34,7 @@ import * as TargetedReads from './targeted-reads.js';
 import * as WebhookReads from './webhook-reads.js';
 import * as CoordinatorSync from './coordinator-sync.js';
 import * as PanelInput from './panel-input.js';
+import * as PullDetails from './pull-details-view.js';
 
 export default class Changes extends View {
   constructor(...args){super(...args);this.entryAdapter=new EntryAdapter(cx=>this.controllerTurn(cx));this.repositoryOwner();this.selectionOwner();this.paintedLayout=new PaintedLayout();}
@@ -181,6 +182,8 @@ export default class Changes extends View {
   get presentation(){return this.entryPresentation();}
 
   init(_props, cx) {
+    const details = props()?.pullDetails;
+    if (details) { PullDetails.initDetails(this, details, cx); return; }
     const menu = props()?.pullMenu;
     if (menu) {
       this.pullMenu = menu;
@@ -389,6 +392,7 @@ export default class Changes extends View {
 
   openUrl(...a){return PanelView.openUrl(this,...a);}
   openPull(...a){return PanelView.openPull(this,...a);}
+  detailsAuthority(...a){return PanelView.detailsAuthority(this,...a);}
 
   showPullMenu(...a){return PanelView.showPullMenu(this,...a);}
 
@@ -553,12 +557,13 @@ export default class Changes extends View {
   liveCIInfo(...a){return CoordinatorView.liveCIInfo(this,...a);}
 
   render(cx) {
+    if (this.pd) return PullDetails.renderDetails(this, host.theme());
     this.pullTextPending = new Set();
     return recoverFrame(this,cx,()=>{
       try {
         // Explicit presentation capture is never asynchronous read authority.
         this.agentPresentation=this.pullMenu?null:this.captureInput();
-        if(!this.pullMenu)this.beginLinkFrame();
+        if(!this.pullMenu){this.beginLinkFrame();PullDetails.publishDetails(this);}
         const tree=this.renderPart('panel',()=>this.renderPanel(cx,this.agentPresentation));
         if(!this.pullMenu)this.endLinkFrame(cx);
         return tree;
