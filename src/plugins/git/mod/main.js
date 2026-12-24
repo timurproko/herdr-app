@@ -426,6 +426,8 @@ export default class Changes extends View {
 
   relatedAgentAction(...a){return RelatedAgent.relatedAgentAction(this,...a);}
 
+  reviewerAction(...a){return RelatedAgent.reviewerAction(this,...a);}
+
   taskRing(...a){return PullRow.taskRing(this,...a);}
 
   taskIcon(...a){return PullRow.taskIcon(this,...a);}

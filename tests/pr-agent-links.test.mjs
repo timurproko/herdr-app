@@ -374,7 +374,7 @@ for(const mode of ['ordinary','coordinator'])for(const role of ['build','review'
   }
   const timers=[],motionCx={...cx,timer:{after:(ms,fn)=>{const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}};
   const isChip=control==='chip';
-  const sourceId=mode==='coordinator'?`owner/repo#${number}`:number,kind=isChip?'stage':'agent',button=isChip?find(source,`pr-stage-${sourceId}`):agentAction(panel,mode==='coordinator'?panel.aggregate.entries.get(`owner/repo#${number}`).pr:plain),before=actions.length,offset=isChip?50:4;
+  const sourceId=mode==='coordinator'?`owner/repo#${number}`:number,kind=isChip?'stage':'agent',button=isChip?find(source,`pr-stage-${sourceId}`):agentAction(panel,mode==='coordinator'?panel.aggregate.entries.get(`owner/repo#${number}`).pr:plain,{reviewer:role==='review'}),before=actions.length,offset=isChip?50:4;
   if(state==='closed'&&control==='menu') {
     assert.equal(button,undefined,'Closed PR has no live-agent fallback action');assert.equal(find(source,`pr-agent-slot-${sourceId}`),undefined);
     assert.equal(actions.length,before);assert.equal(panel.pinMotion?.current??null,null,'Absent closed robot cannot arm pin motion');continue;

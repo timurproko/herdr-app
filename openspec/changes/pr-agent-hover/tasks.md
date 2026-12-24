@@ -12,8 +12,8 @@
 
 ## 3. The build owner and the reviewer stay reachable from the pull request row's right-click menu
 
-- [ ] 3.1 Keep **Open related agent** and add **Open reviewer** for a live linked reviewer, with the same guarded re-check and pin motion, in ordinary and coordinator views.
-- [ ] 3.2 Extend `git-context-menu` / `git-agent-menu` tests: reviewer present, ended, moved, other repository, stale capture.
+- [x] 3.1 Keep **Open related agent** and add **Open reviewer** for a live linked reviewer, with the same guarded re-check and pin motion, in ordinary and coordinator views.
+- [x] 3.2 Extend `git-context-menu` / `git-agent-menu` tests: reviewer present, ended, moved, other repository, stale capture.
 
 ## 4. Hovering a pull request row highlights its live builder and reviewer agents in the Agents panel
 
