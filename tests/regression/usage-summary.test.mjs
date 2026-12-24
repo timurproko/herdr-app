@@ -680,6 +680,11 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   const pins=[pin('codex-b','weekly'),pin('claude-y','weekly'),pin('codex-a','weekly'),pin('codex-b','session'),pin('claude-x','session')];
   const reports=[claudeX,claudeY,codexA,codexB,codexC];
   setup({reports,prefs:{pins,order:['codex','claude']}});
+  // Native GPUI refuses ScrollHandle.new() during render: the strips' handles come from init().
+  const handles=context.ScrollHandle;let made=0;context.ScrollHandle={new:()=>{made++;return handles.new();}};
+  viewInstance.tabScroll=undefined;viewInstance.init({}, {...cx,focus_handle:()=>({focus(){}}),timer:{...cx.timer,every(){}}});
+  assert.equal(made,3,'One handle per provider strip, made in init');jobs.length=0;
+  context.ScrollHandle={new:()=>{throw Error('ScrollHandle.new() cannot run during render');}};
   const widget=()=>{summaryMode=true;const v=viewInstance.render();summaryMode=false;return byId(v,'usage-summary-open').style.accessibility_label[0].split('\n');};
   const dialog=()=>{summaryMode=false;viewInstance.machine=null;return viewInstance.render();};
   const at=x=>({position:{x,y:10},local_position:{x:x%100,y:10},bounds:{x:0,y:0,width:100,height:32}});
@@ -734,6 +739,6 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   // One account: no drag.
   storage.set(key(null,'cache'),{...storage.get(key(null,'cache')),reports:[claudeX,codexA]});v=dialog();
   assert.equal(byId(v,'usage-accounts-codex-codex-a').events.on_mouse_down,undefined,'One account: nothing to drag');
-  summaryMode=true;
+  context.ScrollHandle=handles;summaryMode=true;
 }
 console.log('PASS: stale widget/dialog navigation, provider recovery, account tabs for every provider, global-only refresh, drag grip, no Codex credits, reset success silence/stable height/refill/refresh, mounted sidebar publication, failure feedback, account context and single-flight refresh');

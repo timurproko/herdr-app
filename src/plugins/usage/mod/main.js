@@ -28,6 +28,8 @@ export default class Usage extends View {
     // for this exact terminal, never another pane behind the dialog.
     this.opening=props()?.usageContext??usageOpeningContext();
     this.handle=cx.focus_handle();this.hostFocus=cx.focus_handle();
+    // Scroll handles may only be made here: one per provider's account tab strip (edge scrolling while dragging).
+    this.tabScroll=Object.fromEntries(['claude','codex','copilot'].map(provider=>[provider,ScrollHandle.new()]));
     this.pluginWasEnabled=pluginIsEnabled('usage');
     if(this.pluginWasEnabled&&!props()?.summary) this.handle.focus();
     refresh(this.machine,cx);
@@ -341,7 +343,7 @@ export default class Usage extends View {
       if(next)updatePreferences(this.machine,{accountOrder:{...p.accountOrder,[key]:next}});
       cx.notify();
     };
-    const scroll=(this.tabScroll??={})[key]??=ScrollHandle?.new?.()??null;
+    const scroll=this.tabScroll?.[key]??null;
     return pickerTabs(t,`usage-accounts-${provider}`,options,entry.id,pick,true,{underline:true,reorder:several?{drag:this.tabDrag,onMove:move,scroll,scale:settings()?.zoom,
       preview:id=>({icon:svg(I(provider)).size(U.smallIcon).text_color(t.muted),label:name(accounts.find(e=>e.id===id)??entry)})}:null});
   }
