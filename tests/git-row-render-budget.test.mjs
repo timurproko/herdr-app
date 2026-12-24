@@ -41,7 +41,9 @@ function budget(result,mode,count) {
   const removedElements=ordinary?16*result.mounted:8*result.mounted+8;
   // Measured verdict-chip saving: 44 operations per ordinary row plus one, and
   // 25 per coordinator row plus 23 shared; Open rows keep no slack left over.
-  const removedOperations=ordinary?164*result.mounted+1:84*result.mounted+138;
+  // The linked hover adds two builder operations per row (its tint gate and the
+  // pointer enter/leave handler) and one tint gate per repository header.
+  const removedOperations=ordinary?162*result.mounted+1:82*result.mounted+136;
   assert.ok(result.operations-chromeOperations-attachments-shellOperations-refreshRevealOperations<=before.operations+result.mounted-removedOperations,`${mode}/${count}: bounded decoration after removing unmanaged strips and probes`);
   assert.equal(result.elements-chrome.length-shellElements,before.elements-result.mounted-(ordinary?0:6)-removedElements,'Exact PR-row element reduction for hidden labels and the removed verdict chip, with fixed disclosure/footer chrome separate');
   assert.equal(result.probes,before.probes-removedProbes,'Hidden unmanaged labels need no intrinsic probe');

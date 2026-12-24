@@ -57,6 +57,7 @@ const dependencies = {
     return [{id:'other',run(){throw Error('Agent clicks must not run plugin menu actions');}}];
   } },
   './sidebar-scroll.js': { sidebarScroll: (_view, _id, _t, rows) => element().children(rows) },
+  './link-hover.js': { readLinkHover:()=>null, writeLinkHover(){}, clearLinkHover(){}, linkHoverToken:()=>'agents:fixture', gitPanelShown:()=>false },
   './host.js': host,
 };
 const mod = new vm.SourceTextModule(fs.readFileSync(new URL('../src/features/agents/main.js', import.meta.url), 'utf8'), { context });

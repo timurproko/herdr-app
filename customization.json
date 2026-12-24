@@ -116,6 +116,7 @@
     "mods/custom-workspace-chrome/palette-binding.js": "src/features/palette/binding.js",
     "mods/custom-workspace-chrome/palette-capabilities.js": "src/integration/herdr/palette-capabilities.js",
     "mods/custom-agents/space-color-state.js": "src/shared/space-color-state.js",
+    "mods/custom-agents/link-hover.js": "src/shared/link-hover.js",
     "baselines/0.1.13.json": "upstream/baselines/0.1.13.json",
     "baselines/0.1.14.json": "upstream/baselines/0.1.14.json",
     "baselines/0.1.14.provenance.json": "upstream/baselines/0.1.14.provenance.json",

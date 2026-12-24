@@ -254,6 +254,17 @@ export class AgentLinks {
     return matches;
   }
 
+  // Every live agent tied to one row, for the linked hover: the best related
+  // agent plus live build and review role links. Reads only cached links and
+  // the frame snapshot, never the network; ended or disconnected agents drop out.
+  linkedAgents(pr, repo, snapshot, admit=()=>true) {
+    if(!this.enabled() || !pr || !repo)return [];
+    const found=new Set(),best=this.related(pr,repo,null,null,admit,snapshot);
+    if(best && admit(best.address))found.add(best.address);
+    for(const role of ['build','review'])for(const match of this.roleMatches(pr,repo,null,role,admit,snapshot))if(match.availability==='live')found.add(match.address);
+    return [...found].sort();
+  }
+
   related(pr, repo, preferred = null, role = null, admit, snapshot) {
     if(role)return this.roleMatches(pr,repo,preferred,role,admit,snapshot)[0]??null;
     const matches = (snapshot?(snapshot.targets??=agentTargets(snapshot)):agentTargets()).flatMap(target => {

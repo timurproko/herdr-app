@@ -17,14 +17,14 @@
 
 ## 4. Hovering a pull request row highlights its live builder and reviewer agents in the Agents panel
 
-- [ ] 4.1 Add `AgentLinks.linkedAgents` built only from `related()` and `roleMatches()`; add `src/shared/link-hover.js` (read, validate, write-on-change, clear, two-minute bound) and package it into both mods; Git writes on row enter/leave, rewrites on changed sets, clears on hide/disable/start.
-- [ ] 4.2 Agents rows, compact rail items and collapsed group headers use the existing hover background for linked agents, the selected-hover blend when focused, and render exactly as today without a valid Git record.
-- [ ] 4.3 Tests (`pr-agent-links`, new `link-hover` and Agents tests): builder plus several reviewers, unlinked and ended agents, remote disconnected machine, collapsed group, rail, Git disabled or hidden, stale record, no write on pointer move.
+- [x] 4.1 Add `AgentLinks.linkedAgents` built only from `related()` and `roleMatches()`; add `src/shared/link-hover.js` (read, validate, write-on-change, clear, two-minute bound) and package it into both mods; Git writes on row enter/leave, rewrites on changed sets, clears on hide/disable/start.
+- [x] 4.2 Agents rows, compact rail items and collapsed group headers use the existing hover background for linked agents, the selected-hover blend when focused, and render exactly as today without a valid Git record.
+- [x] 4.3 Tests (`pr-agent-links`, new `link-hover` and Agents tests): builder plus several reviewers, unlinked and ended agents, remote disconnected machine, collapsed group, rail, Git disabled or hidden, stale record, no write on pointer move.
 
 ## 5. Hovering an agent highlights its pull request row in the Git panel when that row is shown
 
-- [ ] 5.1 Agents writes the hovered address on enter/leave and clears on sidebar close and start; Git tints shown rows whose `linkedAgents` include it, in list, pinned and coordinator placements, and a collapsed repository header that contains one.
-- [ ] 5.2 Tests: ordinary and coordinator rows, pinned and selected row, Closed tab, scrolled-away and collapsed repository, agent ending while hovered, no network reads on hover.
+- [x] 5.1 Agents writes the hovered address on enter/leave and clears on sidebar close and start; Git tints shown rows whose `linkedAgents` include it, in list, pinned and coordinator placements, and a collapsed repository header that contains one.
+- [x] 5.2 Tests: ordinary and coordinator rows, pinned and selected row, Closed tab, scrolled-away and collapsed repository, agent ending while hovered, no network reads on hover.
 
 ## 6. README and Git docs describe the label-free rows and the linked hover
 

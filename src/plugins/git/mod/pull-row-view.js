@@ -168,10 +168,15 @@ export function renderPullRow(self,t, pr, ghost = false,rowContext) {
         .child(div().flex_none().whitespace_nowrap().underline().child(pr.checks.label));
     }}] : []),
   ], [],rowContext);
+  // An agent hovered in Agents tints the rows tied to it with the row hover.
+  const linked=!ghost && Boolean(self.rowLinked?.(pr,rowContext));
+  if(!ghost)self.markLinkRow?.(pr);
   // Content ends on the shared rail used by panel header targets.
   return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(trailingInset(U.insetControl,LIST_INSET)).py(6).gap(U.gap).items_start().rounded(U.radius)
+    .when(linked, el => el.bg(t.hover))
     .when(!ghost, el => el.cursor_pointer().role('button').accessibility_label(presentation.accessibility)
       .hover(s => s.bg(t.hover)).on_click(() => self.openPull(pr))
+      .on_hover((hovered, cx) => self.rowLinkHover?.(pr, rowContext, hovered, cx))
       .on_mouse_down('right', (event, cx) => { cx.stop_propagation(); self.showPullMenu(pr, cx, event, rowContext); })
       .when(!pr.key, el=>el.on_size_change(size => self.pinMotion?.measureRow(pr.number,size,settings().zoom))
         .on_mouse_move(event => self.pinMotion?.rowPointer(pr.number,event))))
