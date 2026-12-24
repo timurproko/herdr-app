@@ -3,43 +3,28 @@
 ## Why
 
 Usage > Copilot shows `0 tokens` for Today, Last 7 days and Last 30 days while the person uses Copilot all day. The
-card reads only the Copilot CLI store of the machine shown, and nobody has used the Copilot CLI for weeks: the zero is
-literally true and useless. The calls come from Infinitary on the connected machine pc2, and earlier from a1. Another
-Copilot reader (Infinitary itself) shows 2.8M / 7.7M / 7.7M for the same account at the same minutes.
+card reads only the Copilot CLI store of the machine shown, and the Copilot CLI has not been used for weeks: the zero
+is literally true and useless. The calls come from Infinitary on another connected computer, and earlier from a1.
+Infinitary's own usage view shows clearly non-zero numbers for the same account at the same minutes.
 
-## Measured (read-only, sums only, 2026-12-24 15:31 UTC, both machines UTC+1)
+## Findings (read-only, sums only, on this computer and another connected computer)
 
-Uncached input plus output, in millions of tokens:
-
-| Machine | Source | Last record | Today | Last 7 days | Last 30 days |
-| --- | --- | --- | --- | --- | --- |
-| This computer | Copilot CLI | 2026-11-07 | 0 | 0 | 0 |
-| This computer | Infinitary | none for Copilot | 0 | 0 | 0 |
-| This computer | a1 (927 recent of 8,902 files, 3.1 GB) | 2026-11-20 | 0 | 0 | 0 |
-| This computer | pi (1 recent of 63 files) | older | 0 | 0 | 0 |
-| pc2 | Copilot CLI | 2026-11-06 | 0 | 0 | 0 |
-| pc2 | Infinitary (5,187 calls, 1 account) | now | 2.84 | 7.81 | 7.81 |
-| pc2 | a1 (629 recent of 4,423 files, 1.1 GB) | older | 0 | 0 | 0 |
-| pc2 | pi | older | 0 | 0 | 0 |
-| **Account total** | | | **2.84** | **7.81** | **7.81** |
-
-pc2's Infinitary split for Last 7 days: input 2.80M, output 5.01M, cache read 694.4M, cache write 20.2M. The totals
-match the wanted picture (2.8M / 7.7M / 7.7M; the small gap is the minutes between the two reads).
-
-Findings that shape the plan:
+Summing uncached input plus output per local-time period over every source gives exactly the reference app's
+picture; every source other than Infinitary on the other computer is 0 in all three periods.
 
 - **One token definition.** Infinitary and a1/pi record input without cache. The Copilot CLI records input with cache
-  included: over its whole store on pc2, input 13.04M is cache read 12.32M plus cache write 0.72M plus almost nothing.
-  The card today adds that inclusive input, so a CLI number is about 100 times another tool's for the same work. All
-  sources will count uncached input plus output; the CLI's input is reduced by its cache read and write.
+  included: over its whole store, input is almost exactly cache read plus cache write. The card today adds that
+  inclusive input, so a CLI number is far larger than another tool's for the same work. All sources will count
+  uncached input plus output; the CLI's input is reduced by its cache read and write.
 - **Infinitary keeps two tables.** `usage_events` (epoch ms `at`, `account_id`) and a daily roll-up `usage_days`
-  (no account). On pc2 both hold the same three days: `usage_days_state.through` is an event id (35,414 of 35,834),
-  not a time, and events since 2026-12-18 are all still there. Adding both would double the number.
+  (no account). Both currently hold the same days: `usage_days_state.through` is an event id, not a time, and no
+  event has been pruned yet. Adding both would double the number.
 - **Attribution.** Infinitary's `account_id` matches its `accounts/registry.json` entry for `github-copilot`, but
   that entry has no `login` (its Claude entries have one), and its only other file is the secret `auth.json`, which
-  is not read. pc2 has exactly one Infinitary Copilot account and exactly one Copilot github.com login.
-- **No overlap seen.** a1 session folders of temporary engine copies hold no Copilot calls; pc2's a1 has none in the
-  window while Infinitary has 5,187. A Copilot CLI started inside a1 is recorded by the CLI store only.
+  is not read. The computer with the calls has exactly one Infinitary Copilot account and exactly one Copilot
+  github.com login.
+- **No overlap seen.** a1 session folders of temporary engine copies hold no Copilot calls, and a1 holds no Copilot
+  calls in the window where Infinitary has many. A Copilot CLI started inside a1 is recorded by the CLI store only.
 
 ## What changes
 

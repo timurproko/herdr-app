@@ -10,7 +10,7 @@
 ## 2. Every collection reads the token sources of all connected machines and keeps each machine's last read
 
 - [ ] 2.1 In `store.js`, run the three workers on this computer and every connected non-temporary machine in parallel on each collection, writing `custom.usage.<machineKey>.copilot-tokens` only on that machine's success; drop `cache.copilotTokens`.
-- [ ] 2.2 Add store tests: picker on this computer with calls on pc2, a failed or offline machine keeping its read, midnight rollover, and quota reuse untouched.
+- [ ] 2.2 Add store tests: picker on this computer with calls on another computer, a failed or offline machine keeping its read, midnight rollover, and quota reuse untouched.
 
 ## 3. The Copilot card and pins show the account total over machines with a split per machine and tool
 

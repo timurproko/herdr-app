@@ -14,8 +14,8 @@ its `main.js` edits inside the token rows.
 Every source reports `calls`, `input` (without cache), `output`, `cacheRead` and `cacheWrite` per period, and the
 shown value is `input + output`. The CLI reader computes its input as `input_tokens - cache_read_tokens -
 cache_write_tokens`, floored at 0 per call; Infinitary, a1 and pi already record input without cache. The hover
-keeps the cache split. This changes the CLI's numbers from PR 200; its rows are 0 in every period on both machines
-today, so no shown value jumps.
+keeps the cache split. This changes the CLI's numbers from PR 200; its rows are 0 in every period today, so no
+shown value jumps.
 
 ### Three readers, three packed workers
 
@@ -46,8 +46,8 @@ are checked first.
 - `usage_events` where `provider = 'github-copilot'` and `at >= ` the earliest start, through the `at` index.
   Rows whose `at` is not an integer epoch ms make the source `unknown`.
 - `usage_days` is used only for days before the oldest retained `usage_events` row (any provider), and only when its
-  `usage_days_state.zone` is the machine's time zone, so a day is never counted from both tables. On pc2 today no
-  day qualifies. Roll-up days carry no account, so they count only under the single-account rule below.
+  `usage_days_state.zone` is the machine's time zone, so a day is never counted from both tables. Today no day
+  qualifies. Roll-up days carry no account, so they count only under the single-account rule below.
 - Attribution, strictest first: the registry entry whose `id` is the row's `account_id` and whose `providerId` is
   `github-copilot` has a `login` → that login. Otherwise, when Infinitary has exactly one Copilot account and the
   machine has exactly one Copilot github.com login (the Copilot CLI config rule the quota card already uses) → that
@@ -55,7 +55,7 @@ are checked first.
   not used. `auth.json` is never opened. Anything else (several accounts, no machine login, NULL `account_id` with
   several accounts) leaves those calls unattributed, with the reason in the hover.
 
-On pc2 this gives basis `only-login` for all 5,187 calls.
+On the computer with the calls this gives basis `only-login` for every call.
 
 ### a1 and pi reader
 
@@ -72,16 +72,15 @@ Bounded work:
   edge). It holds numbers only. An unchanged file is not opened; a file that only grew is read from its offset
   after checking the bytes before it; anything else is read again. Entries for files older than 31 days are dropped.
 - One run reads at most 512 MB or 20 seconds. If it stops early it saves what it read and answers `unknown`
-  ("still indexing"), never a partial number; the next collection continues. Measured first full pass: 3.1 GB in
-  5.6 s here, 1.1 GB in 2.6 s on pc2, so the first run may take two or three collections and later runs read only
-  new lines.
+  ("still indexing"), never a partial number; the next collection continues. A first full pass over a few gigabytes
+  takes seconds, so it may span two or three collections; later runs read only new lines.
 
 Session messages carry no account, so these calls count under the single-login rule (basis `only-login`).
 
 ### No double counting
 
 Each source records only the calls it made itself. a1 or Infinitary starting a Copilot CLI produces a CLI record and
-no a1 or Infinitary record; Infinitary's own engine copies write no a1 Copilot sessions (measured on both machines).
+no a1 or Infinitary record; Infinitary's own engine copies write no a1 Copilot sessions (checked on both computers).
 The tests pin the rules above, and the a1/pi reader skips session folders of temporary engine copies (folders whose
 encoded working directory is in the system temp folder), so a future Infinitary engine run cannot be counted twice.
 
@@ -96,20 +95,20 @@ encoded working directory is in the system temp folder), so a future Infinitary 
   Each machine's quota stays where it is: the picker still chooses whose quota is collected and shown; only the token
   rows are the same under every machine.
 - A machine that is offline or failed this run but has a current-period read is added with its value and named in
-  the hover with its age (`pc2 offline, read 2 h ago`), as quota cards keep last known usage. A connected machine
+  the hover with its age (`Studio offline, read 2 h ago`), as quota cards keep last known usage. A connected machine
   without any read is named as missing. A row is `Unknown` only when no machine contributes a current value.
 
 ### Card text
 
 - The scope line becomes `Copilot tools on 2 computers` (or `on this computer` when only one machine contributes).
 - The hover of each value lists the exact total, the cache split, then one line per machine and tool with its share
-  (`pc2 · Infinitary 7,812,400`), the `only-login` note where used, sources left out with their reason, and that VS
+  (`Studio · Infinitary 6,123,456`), the `only-login` note where used, sources left out with their reason, and that VS
   Code and github.com chat are not counted.
 - When records exist only for another login, the muted line names whose records they are, so the person sees why
   this account shows none.
 - `Unknown` instead of `0`: when no source on any machine has a record in Last 30 days for L (all `0` or none
   present) and L's report shows AI credits used this month (`ai_credits_used.used > 0`), every row shows `Unknown`
-  with the hover `35,172 AI credits used this month, but no local Copilot tool recorded a call`.
+  with the hover `1,234 AI credits used this month, but no local Copilot tool recorded a call`.
 
 ### Pins
 

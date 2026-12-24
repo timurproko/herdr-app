@@ -9,8 +9,8 @@ The Copilot Usage card SHALL show uncached input plus output tokens for Today, L
 - **AND** the hover text says that calls under an environment token or by a since logged-out login also count
 
 #### Scenario: Calls made on another machine
-- **WHEN** the picker shows this computer and the account's Copilot calls were recorded by Infinitary on the connected machine pc2
-- **THEN** the card shows pc2's sums in Today, Last 7 days and Last 30 days, and the scope line names the number of computers
+- **WHEN** the picker shows this computer and the account's Copilot calls were recorded by Infinitary on another connected computer
+- **THEN** the card shows that computer's sums in Today, Last 7 days and Last 30 days, and the scope line names the number of computers
 - **AND** each value's hover gives the exact total, the cache split and one line per machine and tool with its share
 
 #### Scenario: Infinitary account attribution
@@ -71,7 +71,7 @@ A pinned Copilot token period SHALL use the existing pin model and sidebar widge
 
 #### Scenario: Pin a period
 - **WHEN** the person pins Last 7 days on the Copilot card
-- **THEN** the sidebar shows the Copilot icon with `7.8M`, in the same style and order rules as pinned percentages, whichever machine the picker shows
+- **THEN** the sidebar shows the Copilot icon with `6.1M`, in the same style and order rules as pinned percentages, whichever machine the picker shows
 - **AND** its hover row reads Copilot, the account, `Last 7 days` and the exact token count with digit grouping
 
 #### Scenario: Mixed pins in a narrow sidebar
