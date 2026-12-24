@@ -294,25 +294,24 @@ export function tokenView(entry,reads,now=Date.now()) {
   if(credits&&!gaps&&longest.counted&&longest.sum.calls===0)return {...view,state:'unknown',reason:'credits',rows:unknownRows()};
   return {...view,state:'available',reason:null};
 }
-// The short line above the rows: where the tokens come from, and whether the total is incomplete.
-export function tokenScope(view) {
-  const names=view?.machines??[],where=names.length>1?`on ${names.length} computers`:names.length?`on ${names[0]==='This computer'?'this computer':names[0]}`:'';
-  const partial=Boolean(view?.incomplete?.length||view?.missing?.length||view?.rows?.some(r=>r.incomplete));
-  return {text:['Copilot tools',where].filter(Boolean).join(' ')+(partial?' · incomplete':''),incomplete:partial};
-}
-export function tokenScopeTip(view,now=Date.now()) {
-  const lines=['Counted: uncached input + output in Copilot CLI (env-token, logged-out too), Infinitary, a1 and pi.',
-    'Not counted: VS Code, JetBrains and github.com chat (no local record).'];
-  if(view?.onlyLogin?.length)lines.push(`Counted as the computer’s only Copilot login: ${view.onlyLogin.join(', ')}.`);
-  // One line per real problem.
-  for(const gap of view?.incomplete??[])lines.push(`Left out: ${gap.machine} · ${gap.tool}: ${gap.reason}`);
-  for(const name of view?.missing??[])lines.push(`Missing: ${name} has not been read yet.`);
-  for(const machine of view?.offline??[]){const age=fetchedInfo(machine.at,now);lines.push(`${machine.label} offline, last read ${age?age.relative:'earlier'}.`);}
-  for(const fail of view?.failed??[]){const age=fetchedInfo(fail.at,now);lines.push(`${fail.machine} · ${fail.tool} failed (${fail.reason.replace(/\.$/,'')}); showing the read from ${age?age.relative:'earlier'}.`);}
-  if(view?.unattributed?.length)lines.push(`Not tied to any account: ${view.unattributed.map(u=>`${u.machine} · ${u.tool}`).join(', ')}.`);
-  if(view?.others?.length)lines.push(`Calls of other logins are not counted: ${view.others.join(', ')}.`);
-  if(view?.unbilled>0)lines.push(`${exactTokens(view.unbilled)} Copilot CLI ${view.unbilled===1?'call':'calls'} without Copilot billing data left out.`);
-  return lines.join('\n');
+// A source's reason, cut to a few words for the card's one status line.
+const BRIEF=[[/indexed|indexing/i,'still being read'],[/environment/i,'a GitHub token is set'],[/another GitHub host/i,'another GitHub host'],[/SQLite/i,'no built-in SQLite'],
+  [/not saved any usage/i,'no usage saved'],[/cannot read|format/i,'a format this version cannot read'],[/not read yet/i,'not read yet'],[/could not be read|not readable/i,'could not be read'],
+  [/tie|login/i,'no single login']];
+const brief=reason=>{const text=String(reason??'').replace(/\.$/,''),hit=BRIEF.find(([test])=>test.test(text));return hit?hit[1]:text.length>40?`${text.slice(0,39)}…`:text||'left out';};
+// The card's one status line, only when the total is incomplete, aged or Unknown:
+// the first cause, then how many more. Null when the rows are complete and current.
+export function tokenStatus(view,now=Date.now()) {
+  if(!view)return null;
+  const age=at=>{const info=fetchedInfo(at,now);return info?info.relative:'earlier';};
+  const causes=[...(view.incomplete??[]).map(g=>`${g.machine} · ${g.tool}: ${brief(g.reason)}`),...(view.missing??[]).map(name=>`${name} not read yet`),
+    ...(view.offline??[]).map(m=>`${m.label} offline, last read ${age(m.at)}`),...(view.failed??[]).map(f=>`${f.machine} · ${f.tool} failed, last read ${age(f.at)}`)];
+  const incomplete=Boolean(view.incomplete?.length||view.missing?.length||view.rows?.some(r=>r.incomplete));
+  if(view.state==='unknown'&&view.reason==='credits')
+    causes.unshift(view.credits?.credits!=null?`${exactTokens(view.credits.credits)} AI credits used, no local record`:'Premium requests used, no local record');
+  if(!causes.length&&incomplete)causes.push('Not every source read since midnight');
+  if(!causes.length)return null;
+  return {text:causes[0]+(causes.length>1?` +${causes.length-1} more`:''),incomplete:incomplete||view.state==='unknown'&&view.reason==='unread'};
 }
 // Hover of one value: exact total, cache split, then each machine and tool's share.
 export function tokenValueTip(row,view) {

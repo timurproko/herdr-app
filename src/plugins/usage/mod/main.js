@@ -7,7 +7,7 @@ import { machinePicker } from './machine-picker.js';
 import { tag, hintTable, sidebarFooterSurface, sidebarFooterRow } from './panel-kit.js';
 import { liveTheme as theme } from './look.js';
 import { preferences, updatePreferences, cache, refresh, signIn, claimReset, refreshAfterReset, openPrivate } from './store.js';
-import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports, orderAccounts, nextAccountOrder, tokenView, tokenScope, tokenScopeTip, tokenValueTip, shownTokens, exactTokens, isTokenWindow } from './model.js';
+import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports, orderAccounts, nextAccountOrder, tokenView, tokenStatus, tokenValueTip, shownTokens, exactTokens, isTokenWindow } from './model.js';
 import { reorder } from './reorder.js';
 import { pluginIsEnabled } from './plugins.js';
 import { claudeSelection, selectClaude, usageOpeningContext, claudeContext, claudeView, providerViews, accountSelection, selectAccount } from './accounts.js';
@@ -294,12 +294,12 @@ export default class Usage extends View {
   // computers: a value and its unit, a pin, no bar (nothing to compare with). Never a
   // number that cannot be tied to this account; an incomplete total says so in view.
   tokenRows(t,entry,view,p) {
-    const tip=tokenScopeTip(view);
-    if(view.state==='unattributed')return div().id(`usage-tokens-${entry.id}`).text_size(U.meta).text_color(t.muted).tooltip([view.reason,tip].filter(Boolean).join('\n'))
+    if(view.state==='unattributed')return div().id(`usage-tokens-${entry.id}`).text_size(U.meta).text_color(t.muted)
       .child(view.others.length?`Copilot tools here record calls of ${view.others.join(', ')}`:'Copilot tools can’t tie their calls to this account');
-    const scope=tokenScope(view);
+    // No line when the rows are complete and current; otherwise one short reason, no tooltip.
+    const status=tokenStatus(view);
     return v_flex().id(`usage-tokens-${entry.id}`).gap(6)
-      .child(div().id(`usage-tokens-scope-${entry.id}`).text_size(U.meta).text_color(scope.incomplete?t.ansi3:t.muted).tooltip(tip).child(scope.text))
+      .when(Boolean(status),e=>e.child(div().id(`usage-tokens-status-${entry.id}`).text_size(U.meta).text_color(status.incomplete?t.ansi3:t.muted).child(status.text)))
       .children(view.rows.map(row=>{
         const key=windowKey(entry.id,row.windowId),pinned=p.pins.includes(key),value=row.value;
         const text=value?`${shownTokens(value.tokens,value.incomplete)} tokens`:row.stale?'Not read since midnight':'Unknown';

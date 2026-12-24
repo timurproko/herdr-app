@@ -242,9 +242,8 @@ const credits=(used=1234)=>({status:'available',windows:[],balances:[{id:'ai_cre
 const copilot={id:'copilot:octo',sourceId:'copilot',sourceLabel:'Copilot',account:{id:'octo-sample',label:'octo-sample'},fetchedAt:new Date().toISOString(),report:{status:'unavailable',problem:{kind:'rejected',status:401}}};
 let view=model.tokenView(copilot,machinesRead());
 assert.equal(view.state,'available');assert.deepEqual(view.rows.map(r=>r.value.tokens),spent,'This computer 0 plus another computer’s usage');
-assert.deepEqual(view.machines,['This computer','Studio']);assert.equal(model.tokenScope(view).text,'Copilot tools on 2 computers');assert.equal(model.tokenScope(view).incomplete,false);
+assert.deepEqual(view.machines,['This computer','Studio']);assert.equal(model.tokenStatus(view),null,'Complete and current: no status line');
 assert.match(model.tokenValueTip(view.rows[1],view),/^6,123,456 tokens: 2,449,382 input, 3,674,074 output; cache apart: [\d,]+ read, [\d,]+ write\nStudio · Infinitary: 6,123,456$/);
-assert.match(model.tokenScopeTip(view),/^Counted: uncached input \+ output[\s\S]*VS Code[\s\S]*only Copilot login: Studio · Infinitary\.$/,'The only-login note names the tools with calls');
 assert.equal(model.tokenView({...copilot,account:{login:'OCTO-SAMPLE',id:'x'}},machinesRead()).state,'available','login wins over id, compared without case');
 assert.equal(model.tokenView({...copilot,sourceId:'codex'},machinesRead()),null);
 assert.equal(model.tokenView(copilot,[{label:'This computer',online:true,workers:workers([],[],[])}]),null,'No Copilot tool anywhere: no rows');
@@ -252,23 +251,20 @@ assert.equal(model.tokenView(copilot,[{label:'This computer',online:true,workers
 const offline=machinesRead();offline[1]={...offline[1],online:false,workers:Object.fromEntries(Object.entries(offline[1].workers).map(([k,w])=>[k,{...w,at:Date.now()-7200000}]))};
 view=model.tokenView(copilot,[...offline,{label:'Laptop',online:true,workers:{}}]);
 assert.equal(view.rows[1].value.tokens,6123456,'An offline machine keeps its value in its period');
-assert.match(model.tokenScopeTip(view),/Missing: Laptop has not been read yet\.\nStudio offline, last read 2h 0m ago/);
-assert.equal(model.tokenScope(view).text,'Copilot tools on 2 computers · incomplete');assert.equal(view.rows[1].value.incomplete,true);
+assert.deepEqual(model.tokenStatus(view),{text:'Laptop not read yet +1 more',incomplete:true},'The first cause and how many more');assert.equal(view.rows[1].value.incomplete,true);
+assert.deepEqual(model.tokenStatus(model.tokenView(copilot,offline)),{text:'Studio offline, last read 2h 0m ago',incomplete:false},'Offline only: aged, not incomplete');
 assert.equal(model.shownTokens(view.rows[1].value.tokens,view.rows[1].value.incomplete),'6.1M+','An incomplete total shows as a lower bound');
-// The scope hover: three short lines in the normal case, then one line per real problem.
-assert.equal(model.tokenScopeTip(model.tokenView(copilot,machinesRead())).split('\n').length,3,'Counted, not counted, only-login note');
-assert.ok(model.tokenScopeTip(model.tokenView(copilot,machinesRead())).split('\n').every(l=>l.length<=100),'Short lines');
 // A failed reader: with an earlier read its value stays and the hover says it failed; without, it is left out with the reason.
 const failing=machinesRead();failing[1].workers.infinitary={...failing[1].workers.infinitary,at:Date.now()-3600000,failed:{at:Date.now(),reason:'its reader timed out'}};
 view=model.tokenView(copilot,failing);
-assert.equal(view.rows[1].value.tokens,6123456);assert.match(model.tokenScopeTip(view),/Studio · Infinitary failed \(its reader timed out\); showing the read from 1h 0m ago\./);
+assert.equal(view.rows[1].value.tokens,6123456);assert.equal(model.tokenStatus(view).text,'Studio · Infinitary failed, last read 1h 0m ago');
 failing[1].workers.infinitary={startedAt:1,failed:{at:Date.now(),reason:'its reader timed out'}};
 view=model.tokenView(copilot,failing);
-assert.match(model.tokenScopeTip(view),/Left out: Studio · Infinitary: its reader timed out/);assert.doesNotMatch(model.tokenScopeTip(view),/Missing/);
+assert.deepEqual(model.tokenStatus(view),{text:'Studio · Infinitary: its reader timed out',incomplete:true},'Left out with its reason, not "not read yet"');
 // Still indexing or left out: the others' total, marked; a partial zero is Unknown.
 const indexing=machinesRead();indexing[0].workers.sessions.parts=[{tool:'a1',status:'indexing',login:'Octo-Sample',basis:'only-login',reason:'a1 session files are still being indexed; the next refresh continues.',periods:today}];
 view=model.tokenView(copilot,indexing);
-assert.equal(model.tokenScope(view).text,'Copilot tools on 2 computers · incomplete');assert.match(model.tokenScopeTip(view),/Left out: This computer · a1: a1 session files are still being indexed/);
+assert.deepEqual(model.tokenStatus(view),{text:'This computer · a1: still being read',incomplete:true});
 assert.deepEqual(view.rows.map(r=>r.value?.tokens),spent);assert.ok(view.rows.every(r=>r.incomplete));
 const partialZero=[{label:'This computer',online:true,workers:workers([part('copilot-cli',zero)],[{tool:'infinitary',status:'unknown',login:'Octo-Sample',basis:'only-login',reason:'Unreadable.',periods:today}],[])}];
 view=model.tokenView(copilot,partialZero);
@@ -276,7 +272,7 @@ assert.ok(view.rows.every(r=>r.value===null&&r.incomplete),'Only other sources a
 // Credits used but no local record anywhere: Unknown with the credits in the hover.
 const quiet=[{label:'This computer',online:true,workers:workers([part('copilot-cli',zero)],[],[part('a1',zero)])}];
 view=model.tokenView({...copilot,report:credits()},quiet);
-assert.equal(view.state,'unknown');assert.ok(view.rows.every(r=>r.value===null));
+assert.equal(view.state,'unknown');assert.ok(view.rows.every(r=>r.value===null));assert.deepEqual(model.tokenStatus(view),{text:'1,234 AI credits used, no local record',incomplete:false});
 assert.equal(model.tokenValueTip(view.rows[0],view),'1,234 AI credits used this month, but no local Copilot tool on the connected computers recorded a call.');
 assert.deepEqual(model.tokenView({...copilot,report:credits(0)},quiet).rows.map(r=>r.value.tokens),zero,'No credits used: a read 0 is 0');
 assert.equal(model.tokenView({...copilot,report:credits()},[]).state,'unknown','Credits used and no tool at all: Unknown');
@@ -403,36 +399,36 @@ tokenReplies.set('Studio:tokens-sessions.cjs',{error:'a1 and pi tokens could not
 vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
 failedRead=storage.get(key('Studio','copilot-tokens')).workers.sessions;
 assert.equal(failedRead.parts,undefined);assert.equal(failedRead.failed.reason,'a1 and pi tokens could not be read','A reader that never succeeded keeps its reason');
-assert.match(model.tokenScopeTip(model.tokenView(copilot,[{label:'Studio',online:true,workers:storage.get(key('Studio','copilot-tokens')).workers}])),
-  /Left out: Studio · a1 and pi: a1 and pi tokens could not be read/,'The hover says why, not "not read yet"');
+assert.match(model.tokenStatus(model.tokenView(copilot,[{label:'Studio',online:true,workers:storage.get(key('Studio','copilot-tokens')).workers}])).text,
+  /^Studio · a1 and pi: could not be read/,'The status line says why, not "not read yet"');
 // Rollover: a collection before local midnight is collected again despite the TTL.
 setup({cache:{at:Date.parse(today[0].start)-1000},reads:{local:{cli:{startedAt:0,at:Date.parse(today[0].start)-1000,parts:[]}}}});
 vm.runInContext('refresh(null,testCx)',context);assert.ok(jobs.length>=1,'First refresh after midnight reads again');
 setup({reads:{local:workers([part('copilot-cli',zero)])}});vm.runInContext('refresh(null,testCx)',context);assert.equal(jobs.length,0,'Otherwise the TTL still guards collection');
-// Card: the account total over machines, a true scope line, rows with value, unit and pin; no bar.
+// Card: the account total over machines, no line above complete rows, rows with value, unit and pin; no bar.
 const both={local:machinesRead()[0].workers,Studio:machinesRead()[1].workers};
 setup({pins:[tokenPin('7d')],reads:both});summaryMode=false;
 let tree=usage.render(),card=byId(tree,'usage-report-copilot:octo');
-assert.match(text(byId(card,'usage-tokens-copilot:octo')),/^Copilot tools on 2 computers\nToday\n1\.1M tokens\nLast 7 days\n6\.1M tokens\nLast 30 days\n18\.4M tokens$/);
+assert.match(text(byId(card,'usage-tokens-copilot:octo')),/^Today\n1\.1M tokens\nLast 7 days\n6\.1M tokens\nLast 30 days\n18\.4M tokens$/);
 for(const period of ['today','7d','30d']) {
   const row=byId(card,`usage-window-${tokenPin(period)}`),pin=byId(row,`usage-pin-${tokenPin(period)}`);
   assert.equal(pin.kind,'toggle');assert.equal(pin.style.pressed[0],period==='7d');
   assert.equal(nodes(row).some(n=>String(n.style.id?.[0]??'').startsWith('usage-progress')),false,'No progress bar for tokens');
 }
 assert.match(byId(card,`usage-token-value-${tokenPin('7d')}`).style.tooltip[0],/Studio · Infinitary: 6,123,456/);
-assert.match(byId(card,'usage-tokens-scope-copilot:octo').style.tooltip[0],/env-token, logged-out too[\s\S]*VS Code/);
+assert.equal(nodes(card).some(n=>n.style.id?.[0]==='usage-tokens-status-copilot:octo'),false,'Complete: no status line');
 byId(card,`usage-pin-${tokenPin('today')}`).events.on_change(true,cx);
 assert.equal(JSON.stringify(storage.get(key(null,'preferences')).pins),JSON.stringify([tokenPin('7d'),tokenPin('today')]),'The token pin uses the existing pin model');
 // Offline machine and incomplete total: visible without hovering.
 machineList=[{name:'Studio',state:'disconnected'}];storage.set(key(null,'copilot-tokens'),{version:1,workers:indexing[0].workers});
 card=byId(usage.render(),'usage-report-copilot:octo');
-assert.match(text(byId(card,'usage-tokens-copilot:octo')),/^Copilot tools on 2 computers · incomplete\nToday\n1\.1M\+ tokens/);
-assert.equal(byId(card,'usage-tokens-scope-copilot:octo').style.text_color[0],'#fc3','The incomplete line stands out');
-assert.match(byId(card,'usage-tokens-scope-copilot:octo').style.tooltip[0],/Left out: This computer · a1[\s\S]*Studio offline, last read just now/);
+assert.match(text(byId(card,'usage-tokens-copilot:octo')),/^This computer · a1: still being read \+1 more\nToday\n1\.1M\+ tokens/);
+assert.equal(byId(card,'usage-tokens-status-copilot:octo').style.text_color[0],'#fc3','The incomplete line stands out');
+assert.equal(byId(card,'usage-tokens-status-copilot:octo').style.tooltip,undefined,'No tooltip repeats it');
 // Unknown when credits show use but nothing recorded; a line naming another login's records.
 setup({reads:{local:quiet[0].workers},cache:{reports:[claude,{...copilot,report:credits()}]}});machineList=[];
 card=byId(usage.render(),'usage-report-copilot:octo');
-assert.match(text(byId(card,'usage-tokens-copilot:octo')),/Today\nUnknown[\s\S]*Last 30 days\nUnknown/);assert.doesNotMatch(text(byId(card,'usage-tokens-copilot:octo')),/\b0 tokens/);
+assert.match(text(byId(card,'usage-tokens-copilot:octo')),/^1,234 AI credits used, no local record\nToday\nUnknown[\s\S]*Last 30 days\nUnknown/);assert.doesNotMatch(text(byId(card,'usage-tokens-copilot:octo')),/\b0 tokens/);
 assert.match(byId(card,`usage-token-value-${tokenPin('30d')}`).style.tooltip[0],/1,234 AI credits used this month/);
 setup({reads:both,cache:{reports:[claude,{...copilot,id:'copilot:other',account:{id:'someone-else'}}]}});
 assert.equal(text(byId(usage.render(),'usage-tokens-copilot:other')),'Copilot tools here record calls of Octo-Sample');
