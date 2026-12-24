@@ -243,7 +243,7 @@ const copilot={id:'copilot:octo',sourceId:'copilot',sourceLabel:'Copilot',accoun
 let view=model.tokenView(copilot,machinesRead());
 assert.equal(view.state,'available');assert.deepEqual(view.rows.map(r=>r.value.tokens),spent,'This computer 0 plus another computer’s usage');
 assert.deepEqual(view.machines,['This computer','Studio']);assert.equal(model.tokenStatus(view),null,'Complete and current: no status line');
-assert.match(model.tokenValueTip(view.rows[1],view),/^6,123,456 tokens: 2,449,382 input, 3,674,074 output; cache apart: [\d,]+ read, [\d,]+ write\nStudio · Infinitary: 6,123,456$/);
+assert.equal(model.tokenValueTip(view.rows[1]),'6,123,456 tokens','The value hover is one line: the exact total');
 assert.equal(model.tokenView({...copilot,account:{login:'OCTO-SAMPLE',id:'x'}},machinesRead()).state,'available','login wins over id, compared without case');
 assert.equal(model.tokenView({...copilot,sourceId:'codex'},machinesRead()),null);
 assert.equal(model.tokenView(copilot,[{label:'This computer',online:true,workers:workers([],[],[])}]),null,'No Copilot tool anywhere: no rows');
@@ -273,7 +273,7 @@ assert.ok(view.rows.every(r=>r.value===null&&r.incomplete),'Only other sources a
 const quiet=[{label:'This computer',online:true,workers:workers([part('copilot-cli',zero)],[],[part('a1',zero)])}];
 view=model.tokenView({...copilot,report:credits()},quiet);
 assert.equal(view.state,'unknown');assert.ok(view.rows.every(r=>r.value===null));assert.deepEqual(model.tokenStatus(view),{text:'1,234 AI credits used, no local record',incomplete:false});
-assert.equal(model.tokenValueTip(view.rows[0],view),'1,234 AI credits used this month, but no local Copilot tool on the connected computers recorded a call.');
+assert.equal(model.tokenValueTip(view.rows[0]),null,'Unknown: no value hover, the status line says why');
 assert.deepEqual(model.tokenView({...copilot,report:credits(0)},quiet).rows.map(r=>r.value.tokens),zero,'No credits used: a read 0 is 0');
 assert.equal(model.tokenView({...copilot,report:credits()},[]).state,'unknown','Credits used and no tool at all: Unknown');
 // Another login's records: the card says whose they are; unattributed calls never count.
@@ -415,7 +415,7 @@ for(const period of ['today','7d','30d']) {
   assert.equal(pin.kind,'toggle');assert.equal(pin.style.pressed[0],period==='7d');
   assert.equal(nodes(row).some(n=>String(n.style.id?.[0]??'').startsWith('usage-progress')),false,'No progress bar for tokens');
 }
-assert.match(byId(card,`usage-token-value-${tokenPin('7d')}`).style.tooltip[0],/Studio · Infinitary: 6,123,456/);
+assert.equal(byId(card,`usage-token-value-${tokenPin('7d')}`).style.tooltip[0],'6,123,456 tokens');
 assert.equal(nodes(card).some(n=>n.style.id?.[0]==='usage-tokens-status-copilot:octo'),false,'Complete: no status line');
 byId(card,`usage-pin-${tokenPin('today')}`).events.on_change(true,cx);
 assert.equal(JSON.stringify(storage.get(key(null,'preferences')).pins),JSON.stringify([tokenPin('7d'),tokenPin('today')]),'The token pin uses the existing pin model');
@@ -425,11 +425,12 @@ card=byId(usage.render(),'usage-report-copilot:octo');
 assert.match(text(byId(card,'usage-tokens-copilot:octo')),/^This computer · a1: still being read \+1 more\nToday\n1\.1M\+ tokens/);
 assert.equal(byId(card,'usage-tokens-status-copilot:octo').style.text_color[0],'#fc3','The incomplete line stands out');
 assert.equal(byId(card,'usage-tokens-status-copilot:octo').style.tooltip,undefined,'No tooltip repeats it');
+assert.equal(byId(card,`usage-token-value-${tokenPin('today')}`).style.tooltip[0],'At least 1,100,000 tokens','An incomplete value hover is one line too');
 // Unknown when credits show use but nothing recorded; a line naming another login's records.
 setup({reads:{local:quiet[0].workers},cache:{reports:[claude,{...copilot,report:credits()}]}});machineList=[];
 card=byId(usage.render(),'usage-report-copilot:octo');
 assert.match(text(byId(card,'usage-tokens-copilot:octo')),/^1,234 AI credits used, no local record\nToday\nUnknown[\s\S]*Last 30 days\nUnknown/);assert.doesNotMatch(text(byId(card,'usage-tokens-copilot:octo')),/\b0 tokens/);
-assert.match(byId(card,`usage-token-value-${tokenPin('30d')}`).style.tooltip[0],/1,234 AI credits used this month/);
+assert.equal(byId(card,`usage-token-value-${tokenPin('30d')}`).style.tooltip,undefined,'Unknown values have no hover');
 setup({reads:both,cache:{reports:[claude,{...copilot,id:'copilot:other',account:{id:'someone-else'}}]}});
 assert.equal(text(byId(usage.render(),'usage-tokens-copilot:other')),'Copilot tools here record calls of Octo-Sample');
 // Widget: icon plus compact value; exact number in the hover; same under every machine.
@@ -449,7 +450,8 @@ for(const sidebar of [248,120]) {
 }
 width=248;
 setup({pins:[tokenPin('7d')],reads:{local:indexing[0].workers,Studio:both.Studio}});
-assert.equal(text(byId(usage.render(),`usage-summary-value-${tokenPin('7d')}`)),'6.1M+','An incomplete pin shows its mark');
+tree=usage.render();assert.equal(text(byId(tree,`usage-summary-value-${tokenPin('7d')}`)),'6.1M+','An incomplete pin shows its mark');
+assert.match(byId(tree,'usage-summary-open').style.accessibility_label[0],/^Copilot · Last 7 days · 6,123,456\+ tokens \(octo-sample\)$/,'Its hover row stays one short line');
 setup({pins:[tokenPin('7d')],reads:{local:partialZero[0].workers}});
 assert.equal(text(byId(usage.render(),`usage-summary-value-${tokenPin('7d')}`)),'---','Unknown token pins show --- like percentage pins without history');
 console.log('PASS: Copilot token periods: CLI, Infinitary and a1/pi workers, account total over machines, incomplete and unknown states, store, card rows, pins and widget');

@@ -103,10 +103,12 @@ checked: this computer at 0 plus another computer with usage, an offline machine
 age, a missing machine, an incomplete total with its visible mark and plus, Unknown for a
 partial zero and for credits used without records, the line naming another login, a hanging
 machine not delaying quotas or other machines, last good read wins, a failed reader keeping
-its last read with a short reason, the scope hover at three short lines plus one per problem,
-rollover after local midnight, pins showing `---` whenever the card shows Unknown (a saved 0
-after upgrade, credits used after a saved 0, an incomplete 0), and token pins (also saved ones) next to a Claude percentage at 248px and in the
-narrow fallback.
+its last read with a short reason, no line above complete rows and otherwise one status line
+(first reason plus `+N more`, amber when incomplete, no tooltip), value hovers of one line
+with only the exact total, rollover after local midnight, pins showing `---` whenever the
+card shows Unknown (a saved 0 after upgrade, credits used after a saved 0, an incomplete 0),
+and token pins (also saved ones) with one-line hover rows next to a Claude percentage at
+248px and in the narrow fallback.
 `node tests/features/copilot-tokens-native.mjs --run --output .artifacts/ct/a` captures the
 card and widget in an isolated App/Core home (own `HERDR_APP_HOME`, app ID and Core session,
 stopped at the end) with made-up quota reports and made-up token reads of two computers;

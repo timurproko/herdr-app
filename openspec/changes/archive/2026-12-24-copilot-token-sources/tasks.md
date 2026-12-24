@@ -15,5 +15,5 @@
 ## 3. The Copilot card and pins show the account total over machines with a split per machine and tool
 
 - [x] 3.1 In `model.js`, sum current-period reads per login over machines into one view with per-machine and per-tool parts, missing and offline machines with age, left-out sources, and Unknown when credits show use but no source has records or when an incomplete total is 0.
-- [x] 3.2 In `main.js` token rows only, show the new scope line with its visible incomplete mark, values with a plus when incomplete, value hovers and the line naming another login; switch pins in `summaryHistory`/`summaryWindows` and the widget hover to the total.
+- [x] 3.2 In `main.js` token rows only, show no scope line above complete rows and one short status line otherwise, values with a plus when incomplete, one-line value hovers and the line naming another login; switch pins in `summaryHistory`/`summaryWindows` and the widget hover to the total.
 - [x] 3.3 Add model and card tests, including existing token pins resolving unchanged; update README and `docs/PLUGIN-UI.md`.

@@ -6,30 +6,30 @@ The Copilot Usage card SHALL show uncached input plus output tokens for Today, L
 #### Scenario: Readable store with one login
 - **WHEN** a machine's Copilot CLI usage store is readable, its config lists exactly one github.com login matching the card's account login or id without case, and no GitHub token or other GitHub host is set in the collector's environment
 - **THEN** the card counts that store's calls as input without cache plus output, for example `6.1M tokens`
-- **AND** the hover text says that calls under an environment token or by a since logged-out login also count
+- **AND** calls under an environment token or by a since logged-out login also count
 
 #### Scenario: Calls made on another machine
 - **WHEN** the picker shows this computer and the account's Copilot calls were recorded by Infinitary on another connected computer
-- **THEN** the card shows that computer's sums in Today, Last 7 days and Last 30 days, and the scope line names the number of computers
-- **AND** each value's hover gives the exact total, the cache split and one line per machine and tool with its share
+- **THEN** the card shows that computer's sums in Today, Last 7 days and Last 30 days
+- **AND** each value's hover is one line with only the exact total, for example `6,123,456 tokens`
 
 #### Scenario: Infinitary account attribution
 - **WHEN** Infinitary's Copilot calls carry an account whose registry entry has no login, Infinitary has exactly one Copilot account and the machine has exactly one Copilot github.com login
-- **THEN** those calls count for that login and the hover says they were tied as the machine's only Copilot login
-- **AND** with several Infinitary Copilot accounts or several machine logins they count for no account, and the hover says why
+- **THEN** those calls count for that login
+- **AND** with several Infinitary Copilot accounts or several machine logins they count for no account
 
 #### Scenario: Roll-up and events
 - **WHEN** Infinitary keeps the same days both as events and as daily roll-ups
 - **THEN** each day is counted once, from events, and roll-ups count only for days before the oldest retained event in the machine's time zone
 
 #### Scenario: Offline or failed machine
-- **WHEN** a connected machine's token read fails or the machine goes offline after a read in the current period
-- **THEN** its last value stays in the total and the hover names the machine with the age of that read
-- **AND** a connected machine without any read is named as missing
+- **WHEN** a connected machine's token reader fails or the machine goes offline after a read in the current period
+- **THEN** its last good read stays in the total and the status line names the machine (and the failed tool) with the age of that read
+- **AND** a connected machine without any read is named as not read yet
 
 #### Scenario: Incomplete total
 - **WHEN** one source is still indexing, unreadable or not read yet, or a connected machine has not been read
-- **THEN** the other sources' total is shown with a plus, for example `6.1M+ tokens`, and the scope line ends in `· incomplete` without hovering
+- **THEN** the other sources' total is shown with a plus, for example `6.1M+ tokens`, under one amber status line naming the first cause
 - **AND** a row whose other sources add up to 0 shows `Unknown`, not `0`
 
 #### Scenario: Slow or hanging machine
@@ -47,17 +47,16 @@ The Copilot Usage card SHALL show uncached input plus output tokens for Today, L
 
 #### Scenario: Store missing, unreadable or changed
 - **WHEN** one source is locked, lacks the expected table, columns or fields, holds NULL, numeric or unparsable times, or the machine's Node has no built-in SQLite
-- **THEN** that source is left out with its reason in the hover, and the other sources still count
+- **THEN** that source is left out with a short reason in the status line, and the other sources still count
 - **AND** a period shows `0` only when sources were read and hold no calls in that period
 
 #### Scenario: Credits used but no local records
 - **WHEN** no source on any machine has a call for the account in Last 30 days and the account's AI credits show use this month
-- **THEN** every row shows `Unknown`, not `0`, and the hover says how many credits were used while no local tool recorded a call
+- **THEN** every row shows `Unknown`, not `0`, and the status line says how many credits were used with no local record
 
 #### Scenario: Calls without Copilot billing data
 - **WHEN** the Copilot CLI store holds calls without Copilot billing data, for example made with the person's own provider keys
 - **THEN** those calls are left out of every total
-- **AND** the hover text says how many calls were left out
 
 #### Scenario: Ambiguous account
 - **WHEN** a machine's Copilot config lists more than one login, a non-github.com host or no login, or a GitHub token or a non-github.com `COPILOT_GH_HOST` or `GH_HOST` is set in the collector's environment
@@ -80,7 +79,7 @@ The Copilot Usage card SHALL show uncached input plus output tokens for Today, L
 - **AND** no store's data is modified or copied; only SQLite's own read locks and WAL sidecar files are used
 
 ### Requirement: Pinned Copilot token periods
-A pinned Copilot token period SHALL use the existing pin model and sidebar widget. It SHALL show only the Copilot icon and the account's compact total over machines, with no period text or percent sign, the same under every machine. Its tooltip SHALL give the account, the period and the exact number. Token pins SHALL coexist with percentage pins, keep last-known values within their period, and leave existing saved pins unchanged.
+A pinned Copilot token period SHALL use the existing pin model and sidebar widget. It SHALL show only the Copilot icon and the account's compact total over machines, with no period text or percent sign, the same under every machine. Its hover row SHALL give the account, the period and the exact number on one line. Token pins SHALL coexist with percentage pins, keep last-known values within their period, show `---` whenever the card shows Unknown, and leave existing saved pins unchanged.
 
 #### Scenario: Pin a period
 - **WHEN** the person pins Last 7 days on the Copilot card
@@ -95,4 +94,32 @@ A pinned Copilot token period SHALL use the existing pin model and sidebar widge
 #### Scenario: Existing pins and retention
 - **WHEN** Herdr starts with saved percentage or token pins, or a refresh fails after a token pin showed a value in the same period
 - **THEN** saved percentage and token pins resolve as before
-- **AND** the token pin keeps its last known value, and shows `---` only if none was ever known or its period has rolled over
+- **AND** the token pin keeps its last known value while the card has token rows, and shows `---` if none was ever known or its period has rolled over
+
+#### Scenario: Card shows Unknown
+- **WHEN** a token pin has a saved value in its period, including 0, and the card shows `Unknown` for that period because credits show use, the read sources add up to 0 while one is left out, or no source was read since midnight
+- **THEN** the pin shows `---`, the same state as the card, never the saved value
+
+## ADDED Requirements
+
+### Requirement: Short Copilot token status and hovers
+The Copilot card SHALL show no line between the divider and its token rows when every source is read and current. Otherwise it SHALL show one short status line naming the first cause and how many more, amber when the total is incomplete, with no tooltip. Every Copilot token tooltip SHALL be one short line; an Unknown value SHALL have none.
+
+#### Scenario: Complete total
+- **WHEN** every source on every connected machine is read in the current period
+- **THEN** Today follows the divider with the card's normal spacing, with no scope or status line
+- **AND** hovering a value shows only its exact total, for example `6,123,456 tokens`, or `At least 6,123,456 tokens` when incomplete
+
+#### Scenario: Several causes
+- **WHEN** one source is still being indexed and a connected machine is offline
+- **THEN** one amber line names the first cause and how many more, for example `Laptop · a1: still being read +1 more`
+- **AND** hovering that line shows no tooltip
+
+#### Scenario: Offline only
+- **WHEN** a machine went offline after a read in the current period and every other source is read
+- **THEN** one muted line names it with the age of its last read, for example `Studio offline, last read 2h ago`
+
+#### Scenario: Failed reader
+- **WHEN** a machine's token reader fails, times out or answers in a format this version cannot read
+- **THEN** its last good read and the time of that read are kept with a short reason, and the line names the tool with that age
+- **AND** a reader that never succeeded is left out with that reason, not as not read yet, and a later successful read replaces it

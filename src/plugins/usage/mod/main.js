@@ -133,7 +133,7 @@ export default class Usage extends View {
       if(choice.tokens) {
         const login=choice.entry?.account?.login??choice.entry?.account?.label??choice.window?.login;
         let period;try{period=JSON.parse(choice.key)[1];}catch{}
-        return ['Copilot','·',choice.window?.label??tokenPeriod[period]??'','·',choice.available?`${exactTokens(choice.window.tokens)} tokens${choice.window.incomplete?' so far (incomplete)':''}`:'---',login?`(${login})`:''];
+        return ['Copilot','·',choice.window?.label??tokenPeriod[period]??'','·',choice.available?`${exactTokens(choice.window.tokens)}${choice.window.incomplete?'+':''} tokens`:'---',login?`(${login})`:''];
       }
       return [choice.entry?.sourceLabel??'Usage',choice.window?'·':'',choice.window?.label??'','·',
         `${value(choice)} ${p.remaining?'left':'used'}`,choice.entry?source(choice.entry).trim():''];
@@ -304,7 +304,7 @@ export default class Usage extends View {
         const key=windowKey(entry.id,row.windowId),pinned=p.pins.includes(key),value=row.value;
         const text=value?`${shownTokens(value.tokens,value.incomplete)} tokens`:row.stale?'Not read since midnight':'Unknown';
         return h_flex().id(`usage-window-${key}`).items_center().gap(8).child(div().flex_1().font_medium().child(row.label))
-          .child(div().id(`usage-token-value-${key}`).text_color(value?t.foreground:t.muted).tooltip(tokenValueTip(row,view)).child(text))
+          .child(div().id(`usage-token-value-${key}`).text_color(value?t.foreground:t.muted).when(Boolean(value),e=>e.tooltip(tokenValueTip(row))).child(text))
           .child(this.pinToggle(t,key,pinned,`Copilot ${row.label}`,'Show these tokens in sidebar'));
       }));
   }

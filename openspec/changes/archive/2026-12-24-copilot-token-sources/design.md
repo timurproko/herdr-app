@@ -13,8 +13,8 @@ its `main.js` edits inside the token rows.
 
 Every source reports `calls`, `input` (without cache), `output`, `cacheRead` and `cacheWrite` per period, and the
 shown value is `input + output`. The CLI reader computes its input as `input_tokens - cache_read_tokens -
-cache_write_tokens`, floored at 0 per call; Infinitary, a1 and pi already record input without cache. The hover
-keeps the cache split. This changes the CLI's numbers from PR 200; its rows are 0 in every period today, so no
+cache_write_tokens`, floored at 0 per call; Infinitary, a1 and pi already record input without cache. The cache
+split stays in the workers' sums but is not shown. This changes the CLI's numbers from PR 200; its rows are 0 in every period today, so no
 shown value jumps.
 
 ### Three readers, three packed workers
@@ -51,9 +51,9 @@ are checked first.
 - Attribution, strictest first: the registry entry whose `id` is the row's `account_id` and whose `providerId` is
   `github-copilot` has a `login` → that login. Otherwise, when Infinitary has exactly one Copilot account and the
   machine has exactly one Copilot github.com login (the Copilot CLI config rule the quota card already uses) → that
-  login, with basis `only-login`; the hover says so. The registry's `label` is a user-editable display name and is
+  login, with basis `only-login` (README explains this rule). The registry's `label` is a user-editable display name and is
   not used. `auth.json` is never opened. Anything else (several accounts, no machine login, NULL `account_id` with
-  several accounts) leaves those calls unattributed, with the reason in the hover.
+  several accounts) leaves those calls unattributed.
 
 On the computer with the calls this gives basis `only-login` for every call.
 
@@ -102,38 +102,40 @@ encoded working directory is in the system temp folder), so a future Infinitary 
 - The card for login L sums, per period, every machine's parts attributed to L whose period start is current. Each
   machine's quota stays where it is: the picker still chooses whose quota is collected and shown; only the token rows
   are the same under every machine.
-- A machine that is offline but has a current-period read is added with its value and named in the hover with its
-  age (`Studio offline, last read 2h 0m ago`), as quota cards keep last known usage. A connected machine without any
-  read is named as missing.
+- A machine that is offline but has a current-period read is added with its value and named in the status line with
+  its age (`Studio offline, last read 2h 0m ago`), as quota cards keep last known usage. A connected machine without any
+  read is named as not read yet. A reader that fails keeps its last good read and the time of that read with a short
+  reason (`Studio · Infinitary failed, last read 1h 0m ago`); one that never succeeded is left out with that reason.
 
 ### Incomplete totals
 
 While one source is still indexing, unreadable, not read yet, or a connected machine is missing, the total of the
-others is shown, but never silently: the scope line ends in `· incomplete` in the warning colour, each value carries a
-plus (`6.1M+ tokens`), pins show the plus too (`6.1M+`), and the hover lists what was left out and why. When the
+others is shown, but never silently: one status line in the warning colour names the first cause and how many more,
+each value carries a plus (`6.1M+ tokens`), and pins show the plus too (`6.1M+`). When the
 others add up to 0, the row shows `Unknown`, not `0`.
 
 ### Card text
 
-- The scope line becomes `Copilot tools on 2 computers` (or `on this computer` when only one machine contributes).
-- The hover of each value lists the exact total, the cache split, then one line per machine and tool with its share
-  (`Studio · Infinitary: 6,123,456`). The scope line's hover gives the definition, sources left out with their reason,
-  missing and offline machines, the `only-login` note where used, and that VS Code, JetBrains and github.com chat are
-  not counted.
+- No scope line: with every source read and current, Today follows the divider. Otherwise one short status line names
+  the first cause and `+N more` (`Laptop · a1: still being read +1 more`), amber when incomplete, with no tooltip.
+- Every token tooltip is one short line: a value's hover is only its exact total (`6,123,456 tokens`, `At least …`
+  when incomplete), a pin's hover row its period and number; Unknown values have none. What is and is not counted
+  (VS Code, JetBrains and github.com chat keep no local record) is explained in the README, not in tooltips.
 - When records exist only for another login, the muted line names whose records they are, so the person sees why
   this account shows none.
 - `Unknown` instead of `0`: when no source on any machine has a record in Last 30 days for L (all `0` or none
   present) and L's report shows AI credits used (or premium requests used) this month, every row shows `Unknown`
-  with the hover `1,234 AI credits used this month, but no local Copilot tool on the connected computers recorded a call.`
+  under the status line `1,234 AI credits used, no local record`.
 
 ### Pins
 
 Token pins keep their ids (`tokens:today`, `tokens:7d`, `tokens:30d`) and their saved facts. `summaryHistory` and
 `summaryWindows` take the per-login total instead of `cache.copilotTokens`, so a pin shows the same value as the card
-under every machine, and existing pins keep working; the pin hover reads `Copilot` instead of `Copilot CLI`.
+under every machine, and existing pins keep working; the pin hover reads `Copilot` instead of `Copilot CLI`. A pin shows `---` whenever the
+card shows Unknown for its period, never an older saved value, even 0.
 
 ## Risks
 
 - `only-login` can be wrong if a1 or Infinitary were signed in to another GitHub account than the machine's only
-  Copilot login; the hover says the basis, and a machine with several logins counts nothing from those tools.
+  Copilot login; README states the basis, and a machine with several logins counts nothing from those tools.
 - Reading other machines costs one extra `exec` per connected machine per collection; it follows the usage TTL.

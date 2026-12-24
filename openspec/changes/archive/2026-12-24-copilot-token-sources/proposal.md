@@ -32,8 +32,8 @@ picture; every source other than Infinitary on the other computer is 0 in all th
   per-period sums with its own attribution, or a reason and no number.
 - Token usage belongs to the account: every collection also reads the token sources of the other connected machines,
   and the card sums every machine's sources attributed to the card's login.
-- The line `Copilot CLI on this computer` becomes a true short line, the hover gives the split per machine and tool,
-  and Unknown replaces a misleading 0 when credits show use but no local tool has any record.
+- The line `Copilot CLI on this computer` goes: complete rows follow the divider directly, and one short status line
+  appears only when the total is incomplete, aged or Unknown; every token tooltip is one short line. Unknown replaces a misleading 0 when credits show use but no local tool has any record.
 - Backlog `herdr-copilot-token-followups`: NULL or numeric CLI times give Unknown, not 0, and the unattributed line
   names whose records they are.
 

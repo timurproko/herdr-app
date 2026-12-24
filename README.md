@@ -284,17 +284,25 @@ connected machine, and adds up those of the same github.com login. The tools are
 Copilot CLI (`<COPILOT_HOME or ~/.copilot>/session-store.db`), Infinitary (its
 `firstmate.db`) and a1 and pi (their `agent/sessions` files, with a small per-machine cache
 of numbers so later reads open only new lines). The value is input without cache plus
-output; VS Code, JetBrains and github.com chat keep no local record and are not counted.
-Infinitary, a1 and pi calls count for a login only when Infinitary lists that login, or
-when it is the machine's only Copilot login (the hover says so). A source that is still
-being indexed or cannot be read is left out and the line above the rows says
-**incomplete**, with values shown as `6.1M+`; unreadable data shows **Unknown**, never 0,
-and so do zero totals when the account's AI credits show use this month. An offline
-machine keeps its last value of the current period, named with its age in the hover; a
-reader that fails keeps its last good read, and the hover gives the short reason.
+output. What counts: Copilot CLI calls, including calls made under a GitHub token in the
+environment or by a login that has since logged out; Infinitary, a1 and pi calls, which count
+for a login only when Infinitary lists that login, or when it is the machine's only Copilot
+login. What does not count: VS Code, JetBrains and github.com chat, which keep no local record;
+Copilot CLI calls without Copilot billing data (for example made with your own provider keys);
+and calls of other logins, or calls no single login can be tied to (several logins, another
+GitHub host). When nothing counts for the account, one muted line says whose records they are.
+
+With every source read, nothing stands between the divider and Today. Otherwise one short line
+names the first reason and how many more, for example `Studio offline, last read 2h ago +1
+more`, in amber when the total is incomplete: a source still being indexed, unreadable or not
+read yet is left out and the values show as `6.1M+`. A row whose read sources add up to 0 shows
+**Unknown**, never 0, and so do zero totals when the account's AI credits show use this month
+(the line says how many). An offline machine keeps its last value of the current period; a
+reader that fails keeps its last good read. Hovering a value shows only the exact number
+(`6,123,456 tokens`, or `At least …` when incomplete).
 A pinned period shows the Copilot icon and the same compact value (`6.1M`) in the sidebar
 under every machine, and the same state as the card: `---` while the card says Unknown;
-the hover gives the period and the exact number.
+its hover row gives the period and the exact number.
 
 Drag a Usage card to change the provider order, and drag an account tab sideways to
 change the order of that provider's accounts. Both orders are saved per machine, and the
