@@ -26,6 +26,10 @@ quota reports still return tokens. It then renders the real Usage card and widge
 rows with pins and no bar, unattributed and unknown states, rollover after local midnight,
 retention inside a period, and icon-plus-value pins with exact hover rows next to a Claude
 percentage, at 248px and in the narrow fallback.
+`node tests/features/copilot-tokens-native.mjs --run --output .artifacts/ct/a` captures the same
+in an isolated App/Core home (own `HERDR_APP_HOME`, app ID and Core session, stopped at the end)
+with made-up quota reports and a made-up Copilot CLI store read by the packaged collector;
+`--keep` leaves one isolated window open and prints how to stop it.
 
 ## Workflow-only Git card labels
 
