@@ -340,8 +340,9 @@ Source sizes (physical lines / UTF-8 bytes), baseline `313fc3b` against this cha
 | main.js (before) | 2,155 | 154,019 | Everything below |
 | main.js (after) | 565 | 33,845 | View lifecycle, owner adapters, refresh/recovery, render entry, delegates |
 | view-shared.js | 32 | 1,977 | Layout constants, context symbols, frame lookups |
-| pull-row-view.js | 224 | 16,343 | PR row, lower-line runs/probes, task/check widgets, pills |
-| stage-controls.js | 185 | 11,503 | Stage/verdict chips, stage-width probe, related-agent commands |
+| pull-row-view.js | 201 | 13,549 | PR row, lower-line runs/probes, task/check widgets |
+| related-agent.js | 95 | 5,451 | Related-agent and reviewer menu actions, agent motion |
+| linked-hover.js | 89 | 4,572 | Linked PR/agent hover publishing and row tints |
 | pull-selection.js | 120 | 8,719 | Ordinary rows/pin/feedback projection, read notices |
 | ordinary-scroll.js | 74 | 3,823 | Ordinary scroll metrics, handles, post-layout motion |
 | ordinary-list-view.js | 148 | 11,896 | Ordinary list body, messages, read-notice footer |
@@ -378,5 +379,5 @@ error. They are not a verified fix. On a real App window, check:
 2. `node tests/features/git-refresh-native.mjs --run --zoom 1 --workers 14 --unrelated 120 --cycles 60` (and
    `--zoom 1.3`) shows no new interruptions compared with `main`.
 3. Ordinary and coordinator panels at 100% and 130% look and respond as on `main`: Refresh, Open/Closed,
-   disclosure/options, paging and reveal, the PR menu, stage and related-agent navigation, pin motion and scroll
+   disclosure/options, paging and reveal, the PR menu, related-agent and reviewer navigation, pin motion and scroll
    anchors.

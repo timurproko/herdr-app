@@ -5,7 +5,7 @@
 The default remains verified-home task PRs. All lists repository-wide PRs only in
 canonical repositories established by that home's task/worker PR links, before tab
 filtering; it does not enumerate unrelated registered projects. Menu opening and
-scope persistence cost zero GitHub operations. Counts and labels ride existing reads.
+scope persistence cost zero GitHub operations. Counts ride existing reads; labels are not read.
 
 `node --experimental-vm-modules tests/git-coordinator-scope.test.mjs` exercises the
 real panel/page owner with query-faithful synthetic transport. A selected cold Open
@@ -176,7 +176,7 @@ API operation; estimated hourly cost is approximately its G count for these shap
 | One newly linked task PR, cold contexts | 1 G / ~1 | Up to 2 G / ~2; adjacent links share batches |
 | Known thirty final task PRs on generic refresh | 30 G / ~30 within the full refresh | 0 final-row G / 0 |
 | Unchanged local Crew membership tick | 0 / 0 | 0 / 0 |
-| Aggregate counts, history aging or label definitions | 0 / 0 | 0 / 0 |
+| Aggregate counts, history aging, labels or linked hover | 0 / 0 | 0 / 0 |
 | Explicit access/auth failures across both repositories | Up to 2 REST identity reads / 0 | Up to 2 REST identity reads / 0 |
 | Global setup notice | 0 GitHub / 0 | 0 GitHub / 0 |
 | Ordinary cold Open page (up to ten rows) | 1 canonical G + 1 full page G / ~2 | 1 canonical G + 1 metadata G + up to 1 detail G / ~3 |
@@ -252,7 +252,7 @@ one folder (with and without Crew labels) and in distinct worktrees.
 | Reader / trigger | Before | Current policy |
 |---|---|---|
 | Aggregate initial unknown live/history | One full PR query per identity | Repository metadata batches, then only needed details; unknown history is classified once for truthful totals |
-| Aggregate warm manual/events/reconnect/show | All linked identities reread | Mutable facts only; session-final facts and their labels/checks reused |
+| Aggregate warm manual/events/reconnect/show | All linked identities reread | Mutable facts only; session-final facts and their checks reused |
 | Aggregate counts/history aging | Local, no GitHub count API | Local verified inventory for expanded groups; folded per-tab presentation/counts stay last-known until expansion |
 | Ordinary initial/Open pages | Canonical repo lookup, then ten-row page including checks/totals | Canonical lookup then metadata/summary page and only new/changed details |
 | Ordinary Closed pages | Full ten-row page with checks | Membership numbers/counts only; cached final details reused, unknown rows hydrated once |
@@ -270,7 +270,7 @@ one folder (with and without Crew labels) and in distinct worktrees.
 | Global setup notice | Relay configuration HTTP, not GitHub | Same; not counted as GraphQL |
 | Ordinary agent linking | Canonical repo query per distinct machine/folder every ten seconds | Reuse verified unchanged folder identity; footer reads remain local; action confirmation stays fresh |
 | Coordinator agent/older pin discovery | None: explicit task identities | None |
-| Label definitions | None | None: assigned names/colours included in row metadata |
+| Labels and linked hover | None | None: labels are not read; hover matches cached agent links |
 | Legacy desktop auto-fix / Core monitor | Not panel readers | Independent, unchanged; excluded from panel totals |
 
 REST hooks and user endpoints already avoid GraphQL. Moving full PR/check/review

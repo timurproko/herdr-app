@@ -1,59 +1,41 @@
 # Testing the repository split
 
-## Workflow-only Git card labels
+## Label-free Git rows and linked hover
 
-`node --experimental-vm-modules tests/git-workflow-labels.test.mjs` covers 720
-rendered-card cases across all four workflow roles and historical aliases,
-Open/Draft/Closed/Merged, ordinary/pinned/held/coordinator/ghost rows, 280/390px
-and 100%/130% zoom. Mixed labels retain identical stage captions, colour and
-interaction decoration; unmanaged-only labels create no strip or reserved width.
-The regression inspects row text, tooltip/accessibility attributes and invisible
-probes for dependencies, github_actions and arbitrary repository labels, and
-retains raw PR labels through same-object cache removal/restoration transitions.
-It fails against the old presentation with visible dependencies and passes with
-the workflow-only projection. Existing stage/action fixtures guard navigation;
-row-label, tooltip, no-label-stage, geometry and render-budget fixtures retain
-their remaining invariants with obsolete unrelated-pill expectations removed.
-Render budgets explicitly subtract removed unmanaged elements, operations and
-probes rather than allowing unrelated additions to hide in the savings.
-These synthetic checks are not a live desktop or native screenshot claim.
-Historical pill/tooltip evidence below describes the former presentation, now
-superseded by this workflow-only card policy.
+`node --experimental-vm-modules tests/git-label-free-rows.test.mjs` renders 270
+ordinary, pinned, coordinator and ghost rows across states, widths and 100%/130%
+zoom. No row carries a stage, verdict or GitHub label element or text, rows stay
+74px high, and tasks and checks remain. `tests/regression/pulls.test.mjs`,
+`pulls-pagination`, `git-target-reads` and `fleet-git` assert that reads request
+neither labels nor the review decision and that row facts keep neither;
+`git-webhooks` and `git-relay-lifecycle` assert that `labeled`/`unlabeled` events
+are acknowledged without a notice and start no refresh.
+
+`node --experimental-vm-modules tests/link-hover.test.mjs` covers the shared
+`custom.link.hover` record (write on change only, own-source, hidden, disabled and
+two-minute guards, token-scoped clearing), `AgentLinks.linkedAgents` (builder plus
+two reviewers; ended, disconnected, other-PR and unlinked agents left out), Agents
+tints for rows, the selected-hover blend, the rail and a collapsed group, agent
+publishing (an agent ending while hovered clears it at once) and Git row tints,
+publishing, list-leave clearing, folded repository headers and coordinator
+admission. `git-agent-menu` drives **Open related agent** and **Open reviewer**
+through the real menu bridge, and the `pr-agent-links` pin matrix reaches the
+reviewer through the reviewer action. These are synthetic render checks, not a
+native screenshot claim.
 
 ## Robot-free Git PR rows and retained agent jumps
 
-Current behavior supersedes historical robot/slot evidence below: no Git PR row
-or ghost renders a fallback robot, blank target or title reservation. Managed
-labels alone create stage chips. `tests/git-no-label-stage.test.mjs` exercises
-1,680 label/cache transitions across ordinary, pinned, held, coordinator and ghost
-rows, states, live owners, widths and 100%/130% zoom.
+No Git PR row or ghost renders a fallback robot, blank target or title reservation.
 
 `node --experimental-vm-modules tests/git-agent-menu.test.mjs` drives the actual
-PR popup and panel command bridge: the text-only **Open related agent** item,
-immediate guarded focus, stale-target refusal and unchanged row/Open/Copy behavior.
-Entry-motion, entry-review, native-scroll and `pr-agent-links` fixtures retain
-chip and menu callback coverage through the same production navigation controller,
-including held sources, coordinator handoff and cross-worktree geometry. Their
-`support/git-agent-action.mjs` adapter invokes the real captured callback; it does
-not add a rendered fallback control. Ghost/probe rows remain noninteractive.
-
-`node --experimental-vm-modules tests/git-stage-publication.test.mjs` reproduces
-the list/pin discrepancy with real list and targeted transports: the retained
-coordinator/list row kept its old label snapshot while a targeted worker read
-accepted Build. Both cards already used the same renderer; ownership was not
-inventing Build. The regression failed before the repair with an absent list chip
-versus the targeted pin's Build. This establishes the cache/publication defect,
-not the precise timing of the person's original screenshots.
-
-Label-bearing reads now stamp a qualified enable-generation/read revision. One
-bounded native-frame snapshot projects accepted labels/stage onto older row facts,
-without replacing their geometry, tasks or checks, starting requests, or granting
-agent authority. Narrow safety writes preserve newer labels and cannot veto a
-pending label-bearing read solely by finishing later. The fixture covers the real
-list and pinned layout, coordinator and held sources, colours, authoritative
-absence, stale chip refusal, immutable frames, old replies, failed reads, unrelated
-repositories/machines and enable-generation retirement. Existing per-PR ordering,
-label-only and shared panel tests remain in the full affected CI-plan set.
+PR popup and panel command bridge: the text-only **Open related agent** and **Open
+reviewer** items, immediate guarded focus, stale-target refusal and unchanged
+row/Open/Copy behavior. Entry-motion, entry-review, native-scroll and
+`pr-agent-links` fixtures retain menu callback coverage through the same production
+navigation controller, including held sources, coordinator handoff and
+cross-worktree geometry. Their `support/git-agent-action.mjs` adapter invokes the
+real captured callback; it does not add a rendered fallback control. Ghost/probe
+rows remain noninteractive.
 
 Before publication, enumerate both `node scripts/test-ci.mjs --list --windows`
 and `--linux`, build fresh packages and run the complete affected Git/shared-panel
@@ -1053,17 +1035,9 @@ builders. Original render-budget and agent-link assertions remain unchanged.
 
 ## Shared header trailing-column geometry
 
-`node --experimental-vm-modules tests/git-stage-trailing-gap.test.mjs` proves the
-full-panel 13px-to-6.5px stage gap in 72 ordinary/coordinator/pinned/ghost cases at
-100%/130% and 280/390/480px widths. It also asserts unchanged common chip widths,
-74px rows and header axes. Stage-bearing strips move their preceding unmanaged
-pills with them; unmanaged-only strip alignment retains its existing guards in
-`git-right-edge`. This is deterministic render-tree geometry, not native pixel proof.
-
 `node --experimental-vm-modules tests/header-trailing-column.test.mjs` mounts the
 actual UI helpers and complete ordinary/coordinator Git panel at 100%/130%. It
-compares unchanged Close/bulk/repository icon centres and the stage's derived
-half-gap exception, and mounts
+compares unchanged Close/bulk/repository icon centres, and mounts
 actual Files, Spaces/Agents (compact/expanded, folded/open), terminal/agent/Start/file
 pane variants, workspace brand and shared modal headers. It mutates only TRAILING's
 inset/gap and proves each named consumer follows without changing its hit size. `git-right-edge` and `git-row-geometry` retain independent
@@ -1075,14 +1049,12 @@ CI run 46244396525 exposed six older fixture contracts after finalization. The
 packaged Files location test now links the real packaged UI; the source-evaluated
 pane-folder and tab-arrival fixtures inject the real trailing helpers. Fleet and
 pinned-refresh assertions derive the new inset from that shared helper rather
-than retaining the former 3px rule. The label fixture checks actual intrinsic 18px
-strip geometry and the half-slot right padding, plus the shortened Changes caption's
-full tooltip/accessibility. All original routing, folding, animation, label-colour,
+than retaining the former 3px rule. All original routing, folding, animation,
 clipping, pinned-order and stale-result assertions remain active. Rebuild before
 running `dist/scripts/files-location.test.mjs` and `dist/scripts/pane-folder.test.mjs`;
 the other four remain source tests, all with `--experimental-vm-modules`.
 
-## Project-kind polish and Git stage sizing
+## Project-kind polish
 
 Targeted fake checks: `tests/plugin-row-dismissal.test.mjs`,
 `tests/plugin-description-hint.test.mjs`, `tests/settings-request-queue.test.mjs`,
@@ -1090,40 +1062,12 @@ Targeted fake checks: `tests/plugin-row-dismissal.test.mjs`,
 `project-kind-set.test.mjs`. They exercise dismissal/focus, declarative information,
 capacity admission/retry, retained facts, batching and captured kind acknowledgements.
 
-`node --experimental-vm-modules tests/git-stage-box-geometry.test.mjs` checks
-ordinary/coordinator and visible/ghost/probe geometry at 100%/130%, all rounds 2–99,
-finite common stage width, centred captions, same-zoom font replacement, retired
-font callback rejection, large-round clipping/full hover and independent shortened
-left-run verdict sizing, with unchanged title/row geometry.
-The existing full row geometry and stage interaction fixtures remain independent.
 `tests/agents-grouping.test.mjs` exercises the actual Agents renderer and shared
 Spaces block projection with interleaved local/remote snapshots, live native and
 attached-child reorder, independent equal-name machine groups, stable local folds,
 counts/focus/pins and missing-space fallback. It asserts the original exact Priority
 order across native reorder and role-label changes, with no attachment query there.
-Verdict boxes yield whole before labels on real overflow, rather than shrinking
-their hit target. Only stages share the finite Build/Review/Approved and Build 2–99
-maximum plus 6px side padding; verdicts keep their own natural width. A bounded
-font/style/zoom-keyed panel probe keeps per-row elements and builder limits unchanged.
 
-`node --experimental-vm-modules tests/pr-stage-native-contract.test.mjs` evaluates
-the exact generated native fixture renderer with the production width callback.
-Both views at 100%/130% cover cold measurement, repeated cached renders and a
-pre-change baseline without the probe helper; mutation guards reject null and
-undefined native children. This call-contract check starts no app or server.
-
-Disposable pixel proof (explicit opt-in, output outside the checkout):
-`HERDR_APP_BIN=<verified-exe> node tests/features/pr-stage-native.mjs --run --sizing --zoom 1 --output <outside>`;
-repeat with `--zoom 1.3` and add `--baseline <before-commit>` for paired pictures.
-The existing fixture still supports its original non-sizing pointer scenarios.
-The sizing mode uses synthetic agents/PRs, including a long title, Build 10/99,
-the Changes verdict and a rare sixteen-digit round. Sizing assertions require Build,
-Review, Approved and every round to share one tight fixed stage width while the
-left-run verdict owns its natural width, retaining 18px height (native zoom rounding).
-Add `--font Verdana` (or another installed wider family) for paired interface-font proof.
-Older caption-sized or extra-wide common-width receipts are not current proof.
-Receipts record geometry, screenshots, checksum provenance and confirmed disposable
-App/Core shutdown. Failed exploratory frames are not accepted proof.
 
 
 The split retained imported suites, apart from neutral status-reveal labels
@@ -1422,11 +1366,6 @@ reads and stale replies at 100%/130%. Each target-content sequence has one layou
 and identical row y after its first frame. `GIT_ENTRY_MEASUREMENTS=<outside.json>`
 exports deterministic renderer bounds; these are not native paint-latency claims.
 
-`pr-agent-links.test.mjs`, `git-stage-chips.test.mjs` and the row geometry/tooltip
-fixtures cover Approved and separate Approved/Changes requested verdict controls:
-Build-owner pointer and Enter/Space focus, same-home coordinator guards,
-ended/disconnected/stale refusals, inert ghosts/probes and no ancestor tooltip.
-The verdict retains its single native element and fixed metadata-line height.
 
 `node --experimental-vm-modules tests/git-empty-state.test.mjs` compares actual
 Git feedback/header text anchors and 28px rows at 100%/130%, with ordinary empty
@@ -2180,186 +2119,6 @@ payloads run the shared UI VM fixture, including fixed 408px/57px geometry,
 command-only paging, native wheel ownership, scrollbar ranges and complete
 search/clear resets. Read-only installed Windows byte evidence and absent live
 interaction proof are in HERDR-0.1.18-PALETTE-REVIEW.md.
-
-## Managed Git stages
-
-The four managed stages are Build, Review, Approved and Ready; case-insensitive
-current/legacy aliases and conservative conflict selection use the existing PR
-label payload, never CI/reviewDecision inference. Page/target fixtures additionally
-check colour-only refresh, failed-refresh retention and remote cache isolation.
-
-Disposable native colour proof (released host, no credentials or real transports):
-`HERDR_APP_BIN=<verified-exe> node tests/features/pr-stage-native.mjs --run --colors --zoom 1 --output <crew-task-short-path>`;
-repeat at `--zoom 1.3`, and add `--baseline <pre-change-revision>` for paired before
-pictures. Colour mode uses that revision's parser and renderer together. It shows
-Build `9a6700`, Review `840479`, synthetic lime Approved `a3be00`, Ready `1a7f37`,
-then recolours Review to `0969da` using replacement label facts. Synthetic lime is
-not a claim about a live upstream palette. Ordinary and coordinator rows share the
-same 18px stage box/raised fill; pinned and recoloured frames are retained too.
-Keep output paths short enough for the native socket; its limit also applies to
-the generated disposable-home suffix.
-Receipts record checksum provenance, measured sizes and confirmed App/Core stop;
-proof images and scratch stay outside the source checkout. Stage-colour proofs do
-not mutate live GitHub labels. Four-stage mapping and same-name recolour inputs
-also run in the native fixture contract test without starting an app.
-
-`node --experimental-vm-modules tests/git-stage-colors.test.mjs` checks label-derived
-stage text against independent tint expectations and a WCAG contrast oracle,
-including four workflow hues, arbitrary recolours, black/white extremes, invalid
-colours, light/dark palettes and translucent raised fills. Shared ordinary,
-coordinator and ghost renderers retain the same raised fill and control geometry.
-Enabled text meets 4.5:1 before existing unavailable-target dimming; separate
-verdicts and ordinary label pills keep their existing colours.
-
-`node --experimental-vm-modules tests/git-stages.test.mjs` covers the
-MyWorkflows stable-role compatibility snapshot: Build / Rework / Changes needed,
-Review / Under review, and Approved, with plain and robot-prefixed names. Array
-and connection results share parsing; null, unknown and removed labels clear the
-stage, narrow check reads preserve it, and CI/reviewDecision never invent a stage.
-Existing list and target reads already include labels; stage adds no label request.
-`tests/pr-agent-links.test.mjs` additionally exercises role-specific ship/fix
-PR-or-branch links, reviewers on the base branch matched by crew.pr only,
-repository isolation, optional round/finding/approval labels, disconnected and
-ended targets, reconnect and captured scope/role checks. Its actual aggregate
-boundary permits a freshly verified same-home reviewer task without its own PR,
-but rejects missing membership and stale context. Legacy robot/footer/branch
-callers retain their no-role behavior. These are synthetic facts and host snapshots,
-not live label mutation, remote focus or approval verification.
-
-`tests/pr-agent-links.test.mjs` renders the actual stage controls and checks
-Build/Review focus, Approved/Ready build-owner navigation regardless of displayed CI, visible Build rounds without stage hover,
-missing metadata, accessible inert ended/disconnected chips, stale captured roles and scopes,
-and ghost noninteraction. `tests/git-stage-chips.test.mjs` checks all captions and
-plain stage styling with 6px side padding, no tooltip/emoji/outline or title reservation across ordinary, pinned, scrolling, coordinator and
-ghost Open/Closed/merged rows, 280–480px and 75–200% zoom including 130%. Existing
-geometry/right-edge fixtures retain the 74px blocks, lower-line allocation,
-Spaces-derived trailing anchor and fallback robot's 24px target. The no-label
-main-relative tree/probe budget removes exactly one obsolete absent-control node per row without adding probes. These are render-tree assertions,
-not native pointer dispatch, pixel layout or real-agent focus proof.
-
-No-label regressions cover unlabelled Open/Draft and planning-only ship/fix owners
-through exact PR and verified head-branch matching: neither missing/invalid rounds
-nor later rounds synthesize a stage. Existing guarded robot navigation remains;
-Build 2/Build 3 require an assigned Build label. `tests/git-no-label-stage.test.mjs`
-exercises 1680 same-object retained-cache transitions (managed label removal and
-re-addition, null/empty labels, ordinary-only labels and invalid/missing managed
-colours), across states, live/no-owner rows, widths, 100%/130% and ordinary,
-pinned, held-context, coordinator and ghost projections. It asserts no stale
-stage semantics, unchanged 74px height, no empty strip and the distinct ordinary
-pill/stage trailing anchors. Agent-link tests retain stale/historical coordinator
-and captured identity refusals. GitHub stage facts stay null without a label;
-this is not an assignment or implementation-phase detector. Stage-only aliases,
-agent names and findings cannot leak through label-strip/metadata hover. Mixed
-stage strips put unrelated-label hints on existing unrelated pills only, not the
-shared strip or metadata parent; hidden-item summaries use a surviving left-run
-item. The stage has no tooltip-bearing ancestor. Regressions check the 390px
-coordinator case, narrow rows, ghosts and 100%/130%, with unchanged probes and
-unrelated clipped-label/title recovery.
-
-Opt-in `tests/features/pr-stage-native.mjs --run --pointer --output <outside> --zoom 1|1.3`
-verifies the supplied App 0.1.18 archive and executable checksum, then mounts the
-production ordinary/pinned/coordinator row renderers and role resolvers against
-synthetic ship/fix/review identities. It captures assigned initial Build, assigned planning-owner Build,
-Build 2/Build 3, Review, Approved and unavailable controls. PID-bound native pointer
-messages hover checked stage hit targets, capture after the hover delay and exercise
-real click handlers with intercepted focus/browser actions; no live agent or terminal
-input is used. The mixed-strip phase limits rows to 390 logical pixels and compares
-hovering Review with hovering its clipped/omitted unrelated labels, in ordinary and
-coordinator views. It restores the pointer and stops its isolated app/Core in finally,
-then shared `temporaryMod` disposal removes exactly the claimed mod/data paths,
-including partial setup failures. `cleanup.json` records and asserts that removal.
-
-For label-only stage proof use `HERDR_APP_BIN=<verified-exe> node tests/features/pr-stage-native.mjs --run --no-label --zoom 1 --output <outside>`
-and repeat at `--zoom 1.3`, with and without `--baseline <before-revision>`.
-Identical synthetic rows include the person's PR #166 no-label/live-owner case,
-each assigned stage, ordinary-only labels, no labels/no agent and invalid-colour
-assigned Build. Ordinary, pinned and next-label-bearing-refresh phases show no
-invented chip after the fix and the real ochre Build after assignment. Receipts
-assert the before/after stage projections in ordinary/coordinator views and
-confirm app/Core shutdown; screenshots remain synthetic proof, not a live desktop
-update or live GitHub label mutation. The exact generated native fixture contract
-covers these inputs without starting an app.
-The temporary-mod entrypoint guard counts 28 adopters, including the sidebar
-loading proof helper. That helper claims `custom-proof-note` before copying the
-Settings reference and disposes its mod/data only after the asynchronous App/Core
-run stops, including callback or setup failure. `temporary-mod.test.mjs` exercises
-those paths, existing-mod refusal and preservation of unrelated installed fixtures;
-the guard still covers every mod-copy/facade caller rather than exempting the helper.
-Pixel proof is separate from the existing synthetic pin-motion controller matrix;
-this fixture does not claim live-agent navigation or motion acceptance.
-
-The same `pr-agent-links` fixture now prints `REASON_MATRIX` for 80 combinations:
-ordinary/coordinator, Open/Closed, row/ghost, local/pc2, and ship/fix matched by
-PR or branch plus PR-linked reviewers. Ended and disconnected reasons survive
-live-cache pruning and historical/stale coordinator membership. Reconnection
-without verification stays disabled; a fresh binding restores the plain stage.
-It also checks Approved's agent-free action and legacy robot absence/restoration.
-
-`PIN_MATRIX` covers 96 real-controller navigation sequences: Build/Review,
-chip/robot, ordinary/coordinator, Open/Closed, local/remote destinations and
-100%/130% zoom, including ordinary lists with and without a prior pin. Each
-acknowledges a different space/worktree through the production refresh path,
-checks immediate focus, waits for destination PR selection, drives the native
-320ms overlay phases, and asserts final pin settlement without another focus.
-Coordinator lists hand off a bounded inert source snapshot, not a permanent pin.
-`tests/pin-swap.test.mjs` exercises both initial pin states, intermediate rows,
-scroll/zoom, one-shot timing and coordinator arrival, including context/tab,
-wrong selection/PR, scroll and three-second timeout cancellation. The entry
-point for initially unpinned lists remains `PinSwap.start()`; no second animator
-is introduced. These are fixture transitions, not live native paint proof.
-
-## Git PR label facts
-
-Pull facts, pagination, fleet and webhook fixtures cover assigned label names/colours
-in both GraphQL connection and targeted gh array results, including exact emoji names,
-empty/null labels and malformed-colour fallback. Labeled/unlabeled events refresh
-loaded Open/Closed pages and older active or coordinator PRs using the existing reads;
-bursts coalesce and stale contexts cannot repopulate labels. These use synthetic
-GitHub data, not real label mutations, credentials or relay deployments.
-
-`tests/git-row-labels.test.mjs` loads the real shared row and facts with synthetic
-host/elements. It covers ordinary/coordinator Open/Closed/merged and ghost rows,
-Owner removal, tasks/checks/labels ordering with missing groups, exact emoji names,
-light/dark/fallback colours, bounded strip/pill sizes, truncation and full-name
-individual/strip/metadata tooltips. Colour cases replace the former solid-fill assertions:
-18 independent samples cover green, amber, purple, red, blue, yellow, black/near-black,
-white/near-white and both sides of the label lightness/border thresholds. The expected
-HSL results were derived with Python colorsys and the three reference hues cross-checked
-against Primer CSS in Chrome; no test computes its oracle using the production helper.
-RGB conversion allows one byte of rounding; alpha bytes are exact (18% becomes `2e`,
-30% becomes `4d`). The real row runs through dark → light → dark palettes at each zoom,
-state and ordinary/coordinator/ghost combination. Border plus padding preserves the
-original 5px content inset and 18px outer height; neutral fallback retains exact names.
-
-`src/plugins/git/mod/label-colors.js` adapts the MIT-licensed
-[Primer IssueLabelToken CSS](https://github.com/primer/react/blob/2128032dca65a1bd565fe382c2e91c638c6473a4/packages/react/src/Token/IssueLabelToken.module.css)
-and its [rounded HSL inputs](https://github.com/primer/react/blob/2128032dca65a1bd565fe382c2e91c638c6473a4/packages/react/src/Token/IssueLabelToken.tsx),
-with attribution preserved in the helper. Perceived lightness is the weighted encoded
-RGB sum divided by 255, not gamma-corrected WCAG luminance. Dark text adds
-`(0.6 - perceived) * 100 * clamp(1 / (0.6 - perceived), 0, 1)` to rounded HSL lightness;
-background/border alpha are 0.18/0.3. Light text switches at 0.453; the border uses
-HSL lightness minus 25 with alpha `clamp((perceived - 0.96) * 100, 0, 1)`.
-Effective panel backgrounds below weighted RGB lightness 0.5 use dark rules, others
-use light; unavailable/invalid backgrounds default dark. This classification and
-invalid label colours are covered separately from the upstream formula.
-
-The same fixture checks 3px muted round separators with a one-logical-pixel downward
-paint offset to centre on adjacent lowercase x-height, and equal 6px gaps in bylines
-and between left-status groups, never before the right-anchored label group. Zoom
-cases from 75% to 200%, including 130%, retain that offset; comparison with the
-line-box-centred separator tree protects neighbouring text, icons, pills and row
-geometry. Independently measured native ink on both lower lines selected the same
-1px offset: zero screenshot-pixel error at 130% and 0.5px at 100% on the measured
-1.5x display scale. The geometry suite rejects both zero and the former 1.5px dot
-offsets on each line and retains the one-logical-pixel downward paint offset for every
-task-progress and checks-state icon, including ordinary/coordinator and ghost rows. Missing-group combinations have no leading/trailing
-or orphan painted dots; only present groups and separators occupy horizontal space.
-The status line itself remains mounted at 18px even when empty.
-Pagination/fleet fixtures also assert labels
-in actual pinned/scrolling and coordinator render paths; existing menu and pin-swap
-fixtures protect captured URLs, callbacks and measured motion. These prove render-tree
-constraints, not GPUI pixel layout, tooltip hit-testing or native animation appearance.
-No deployment or live label mutation is performed.
 
 ## Informative Git row tooltips
 
@@ -3404,7 +3163,6 @@ tests/git-repository-checkboxes.test.mjs
 tests/git-repository-cli.test.mjs
 tests/git-repository-routing.test.mjs
 tests/git-row-geometry.test.mjs
-tests/git-row-labels.test.mjs
 tests/git-webhooks.test.mjs
 tests/herdr-upgrade-evaluate.test.mjs
 tests/herdr-upgrade-publish.test.mjs
