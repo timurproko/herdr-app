@@ -349,17 +349,34 @@ export function searchHeader(t, state, { id, fieldId, focused = false, onClear }
   return div().when(Boolean(id), e => e.id(id)).w_full().flex_none().p(U.gutter).border_b(1).border_color(t.border)
     .child(searchField(t, state, { id: fieldId, focused, onClear }));
 }
-// One empty-state component for lists, pickers and panels. Match Herdr's quiet
-// confirmation copy: regular muted text, no final period, consistent icon/spacing.
-// `loading` shows the refresh glyph turning. Its drawing fills more of its box than the
-// search glyph, so it is drawn smaller to look the same size.
+// One empty-state component for lists, pickers, panels and the main content. Match
+// Herdr's quiet confirmation copy: no final period, consistent icon/spacing. Both
+// sizes use the same colours and weights (dim icon, muted medium title, dim hint);
+// only sizes and gaps differ. `compact` fits sidebar sections and lists, `roomy`
+// the main content. `loading` shows the refresh glyph turning. Its drawing fills
+// more of its box than the search glyph, so it is drawn smaller to look the same size.
 export const LOADING_ICON_SIZE = 20;
-export function emptyState(t, { id, title = 'No results', icon = 'mods/custom-workspace-chrome/search.svg', loading = false } = {}) {
-  return div().when(Boolean(id), e => e.id(id)).size_full().min_h(0).flex().flex_col().items_center().justify_center()
-    .px(24).gap(U.gap).text_center()
-    // The margin keeps the smaller loading glyph in the same 24px footprint.
-    .child(svg(icon).size(loading ? LOADING_ICON_SIZE : 24).flex_none().text_color(t.dim).when(loading, e => e.m((24 - LOADING_ICON_SIZE) / 2).spin(1000)))
-    .child(div().text_size(U.font).font_normal().text_color(t.muted).child(String(title).trimEnd().replace(/\.+$/, '')));
+export const EMPTY_STATE = Object.freeze({
+  compact: Object.freeze({icon: 24, title: 13, hint: 12, gap: 8, textGap: 2, inset: 16}),
+  roomy: Object.freeze({icon: 32, title: 15, hint: 13, gap: 12, textGap: 4, inset: 24}),
+});
+const sentence = text => String(text).trimEnd().replace(/\.+$/, '');
+export function emptyState(t, { id, title = 'No results', icon = 'mods/custom-workspace-chrome/search.svg', hint = null, size = 'compact', loading = false } = {}) {
+  const s = EMPTY_STATE[size] ?? EMPTY_STATE.compact, glyph = loading ? s.icon * LOADING_ICON_SIZE / 24 : s.icon;
+  // Clipped, wrapping text: a short section or narrow sidebar never paints into its neighbours.
+  return div().when(Boolean(id), e => e.id(id)).size_full().min_h(0).min_w(0).overflow_hidden().flex().flex_col().items_center().justify_center()
+    .px(s.inset).gap(s.gap).text_center()
+    // The margin keeps the smaller loading glyph in the same footprint.
+    .child(svg(icon).size(glyph).flex_none().text_color(t.dim).when(loading, e => e.m((s.icon - glyph) / 2).spin(1000)))
+    .child(div().flex().flex_col().items_center().gap(s.textGap).max_w_full().min_w(0)
+      .child(div().text_size(s.title).font_medium().text_color(t.muted).whitespace_normal().child(sentence(title)))
+      .when(hint != null && String(hint).trim() !== '', e => e.child(div().text_size(s.hint).font_normal().text_color(t.dim).whitespace_normal().child(sentence(hint)))));
+}
+// Hint copy for a shortcut, in the status bar's key format ("ctrl-shift-n").
+// Without a binding there is no hint rather than a wrong one.
+export function shortcutHint(keys, action) {
+  const key = hotkey(keys);
+  return key ? `Press ${key} to ${action}` : null;
 }
 export function menuHeading(t, text, element = div()) {
   return element.text_size(11).text_color(t.dim).child(text);

@@ -197,7 +197,8 @@ preferences are not deleted. A disabled pinned view projects onto an enabled pan
 re-enabling restores the remembered view unless you deliberately choose another.
 Native `workspace.panels` preferences remain untouched.
 
-With **No space open**, the right sidebar is temporarily hidden. Its title-bar
+With **No space open**, the main area shows Custom's empty state (see Shared empty
+states) and the right sidebar is temporarily hidden. Its title-bar
 icon stays visible but dimmed and inactive (its shortcut also does nothing).
 Opening a space restores the previous open/closed choice, view and session pin,
 subject to enabled plugins; the empty window never saves a new closed preference.
@@ -1000,9 +1001,28 @@ no extra pointer movement is needed.
 ## Shared empty states
 
 `src/ui/ui.js` owns the reusable `emptyState` component used by search, Jump,
-repository lists, pickers and panels. It centers a 24px context icon above regular,
-muted text, with shared spacing and no trailing period, matching Herdr's quiet
-thank-you presentation. Empty states are not independently styled in each view.
+repository lists, pickers, panels, the sidebar and the main content. It centers a
+context icon above a title and an optional hint, with no trailing period. There is
+one design in two sizes: `compact` (24px icon, 13px title) for lists and sidebar
+sections and `roomy` (32px icon, 15px title) for the main content. Both use the same
+colours and weights (dim icon, muted medium title, dim hint); only sizes and spacing
+differ. Empty states clip inside short sections. Shortcuts in hints use the status
+bar's key format (`ctrl-shift-n`). Empty states are not independently styled in
+each view.
+
+- **Main content, no space open:** the stacked-layers icon, **No space open** and
+  **Press ctrl-shift-n to create a space** (your actual new-space key; no hint when
+  it is unbound). Custom draws this in place of Herdr's own placeholder.
+- **Spaces:** one **No spaces yet** with the layers icon, below the machine headers,
+  only when it is known: every listed machine is connected and read. It is not shown
+  while a machine is loading, disconnected or being reconnected, and never on the
+  collapsed rail. An expanded machine keeps its **New space** row.
+- **Agents:** **No agents yet** with the agent icon; its tooltip explains when
+  agents appear.
+
+Sidebar empty states carry no hint: the content area beside them already shows the
+shortcut. The right sidebar's Files and Git messages stay compact inline row
+feedback (and that sidebar is hidden with no space open).
 
 ## Shared reorder interaction
 
@@ -1671,10 +1691,11 @@ account is not requested again until its Retry-After time (60 seconds when none 
 given, at most an hour), including by manual Refresh; the card says when the next
 check is possible and keeps showing the last known usage. Unavailable providers
 show a quiet **Refresh required** status, not technical login/token/API warnings;
-collector failures use the same short message. Click **Refresh required** or the
-provider's refresh icon to retry. Claude refresh updates all saved Claude accounts
-on that machine, including accounts hidden by its picker, without refreshing other
-providers or changing the selected account/pins. The sidebar widget never offers a
+collector failures use the same short message. Cards have no refresh of their own:
+**Refresh usage** at the top of the dialog, or a card's **Refresh required**, refreshes
+every provider and every saved account on that machine, including accounts behind
+other tabs, without changing the shown accounts or pins. Sign-in and a used reset
+still refresh their own account by themselves. The sidebar widget never offers a
 refresh action: missing/error/stuck values show **---** in their pinned positions,
 and clicking the widget always opens Usage. Routine automatic refreshes keep the
 current percentages visible and replace them directly when new values arrive,
@@ -1692,13 +1713,23 @@ Codex discovery also reads A1's default `~/.a1/agent/auth.json`, without needing
 an agent-specific environment. A fresh login for the same account can recover
 expired Codex/Pi copies; this discovery never changes credentials or starts an agent.
 
-## Claude account usage
+## Usage accounts and cards
 
-The Claude card keeps its original email footer: plain text for one account,
-or email + chevron for multiple saved accounts. Its compact hover matches the
-sidebar Usage trigger; there is no outlined field, mode label or explanatory copy.
-The menu lists account emails only, and the dialog shows one Claude account at a time.
-Choosing an email changes displayed statistics only, never Claude's login.
+Each provider has one card. When it has several saved accounts (Claude, or several
+Codex or Copilot logins), account tabs sit directly under the card header, the shown
+one underlined over a hairline. Long emails truncate with the full email as the
+tooltip, and many tabs scroll sideways instead of wrapping; every tab is a keyboard
+stop. A hidden account that needs a sign-in or a refresh keeps a small dot on its tab,
+with the reason in its tooltip. One account shows its label in the same strip, bright over
+the hairline but without the underline and not clickable, so every card looks alike. Choosing a tab changes displayed statistics only, never a login, and is
+remembered per machine. Pins of every account keep showing in the sidebar.
+
+With two or more cards, a quiet six-dot grip in each card's top-right corner (over
+the pins) shows that cards can be dragged to reorder; it brightens on card hover and
+dragging works from the grip or anywhere on the card. The Codex card shows no Credits
+balance; Copilot keeps its AI credits.
+
+## Claude account usage
 
 **Settings → Usage → Automatic Claude account** is on by default. It captures
 the opening terminal and follows that session's reported account, including `/account`
@@ -1803,9 +1834,9 @@ Explicit `claude.exe` / `command claude` launches bypass the function and can st
 shared. Remote machines need the updated companion and shell profile files there too.
 
 The selected Claude terminal's fresh reported email appears beside the branch as a
-compact **email + chevron dropdown**, matching Usage's account selector, with no tooltip.
+compact **email + chevron dropdown**, with no tooltip.
 It lists saved emails with the active account checked on the right. Choosing an account
-changes Claude's actual login; Usage's email menu still changes statistics only. No quota
+changes Claude's actual login; Usage's account tabs still change statistics only. No quota
 fetch or enabled Usage preference is required. Escape closes; Up/Down/Enter select.
 The account list is cached per machine: reopening shows items immediately while a
 read-only refresh prepares the next opening. On the first opening, the menu waits for
@@ -1844,7 +1875,7 @@ confirm the rendered choices; ordinary eager checks do not exercise that click p
 
 The Codex card in Usage shows consumable reset counts reported by OpenAI, separately
 from automatic quota reset times. The available count uses the same text style as
-credit balances; applicability is not displayed. Missing data says **Not reported**,
+other balances; applicability is not displayed. Missing data says **Not reported**,
 not zero. The **Resets** label is plain text; the count (for example,
 **1 available**) opens [ChatGPT usage settings](https://chatgpt.com/settings/usage?tab=overview),
 without an arrow, hover background or tooltip. Positive counts have a dashed
