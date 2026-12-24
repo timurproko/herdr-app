@@ -29,6 +29,11 @@ try {
  for(const rel of ['../keys.json','mods/stock/main.js','keys.json','C:/outside.js','.customizations/../../settings.json','mods/custom-tabs/../../keys.json'])assert.throws(()=>allowedPath(rel));
  assert.throws(()=>projectLayout(layout,{'__proto__.hidden':true}),/Invalid/);
  assert.throws(()=>projectLayout(layout,{terminal_padding:[Infinity,7]}),/padding/);
+ // The tab block moved into main-stack: a personal pane look recorded at its former place still applies there.
+ {const moved=projectLayout(layout,{'children.1.children.1.children.0.content.pane.background':'surface','children.1.children.1.children.0.size':{px:600}}),stack=moved.children[1].children[1].children[0];
+  assert.equal(stack.id,'main-stack');assert.equal(stack.children[0].content.pane.background,'surface');assert.deepEqual(stack.size,{px:600});assert.equal(stack.content,undefined);
+  assert.equal(stack.children.find(c=>c.id==='main-empty').content.props.empty,true);
+  assert.throws(()=>projectLayout(layout,{'children.1.children.1.children.0.nothing.hidden':true}),/no longer applies/);}
  // Runtime workers function with no source checkout; a reset is repaired only for prior opt-ins.
  const runtime=path.join(home,'.customizations/runtime');const {framePatch}=await import(new URL('../dist/scripts/frame-patch.mjs',import.meta.url));
  const patch=json(path.join(runtime,'frame-patches/registry.json')).patches.find(p=>p.id==='feedback');const stock=fs.readFileSync(path.join(runtime,patch.originals[0]),'utf8');const main=path.join(home,patch.target,'main.js');put(main,stock);

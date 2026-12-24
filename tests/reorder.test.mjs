@@ -119,6 +119,7 @@ Object.assign(values,{
   './host.js':host,'./new-tab-menu.js':{default:NewMenu},'./file-icons.js':{fileIconAsset:x=>x},'./program-icon.js':{programIcon:element},'./directory.js':{tabDirectory:()=>({cwd:'/fixture'})},
   './panel-state.js':{contextualPanel:()=>null,changePanel(){},syncPanelState(){},panelAvailable:()=>true,panelSnapshot:()=>({open:true}),panelTab:()=>null},
   './plugins.js':{sidebarPanels:()=>sidebarEntries},
+  './content-empty.js':{syncContentEmpty(){},contentEmptyView:()=>null},
   './space-creation.js':{startSpaceCreations(){}},'./profile-warm.js':{startProfileWarm(){}},'./profile-launches.js':{startProfileLaunches(){}},'./rename-keys.js':{startRenameKeys(){}},
   './tab-rename.js':{tabTitle:c=>c.name,beginTabRename(){},cancelTabRename(){},saveTabRename(){},syncTabRename(){}},
   './close-space.js':{closeWithConfirmation:(...args)=>calls.push(args)},'./space-lifecycle.js':{startSpaceLifecycle(){},workTabs:s=>s.tabs},

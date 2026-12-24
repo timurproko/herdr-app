@@ -60,6 +60,7 @@ const mocks = {
   './space-colors.js': { spaceColorPicker() {}, setSpaceColor() {}, selectedColorIndex() {}, colorAt() {}, COLOR_COUNT: 0 },
   './tab-rename.js': { requestInlineTabRename() {} }, './space-rename.js': { requestInlineSpaceRename() {} },
   './close-space.js': { closeWithConfirmation() {} },
+  './content-empty.js':{syncContentEmpty(){},contentEmptyView:()=>null},
 };
 withKitUi(mocks['./ui.js'],element);
 const sources = {
