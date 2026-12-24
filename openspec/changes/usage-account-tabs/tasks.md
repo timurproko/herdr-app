@@ -2,7 +2,7 @@
 
 ## 1. Shared tabs gain an underline style with truncation, scroll and keyboard selection
 
-- [x] 1.1 Extend `pickerTabs` in `src/ui/settings-kit.js` with an opt-in underline style (accent underline, hairline, max label width with tooltip, horizontal scroll, focusable tabs, Enter/Space/Left/Right).
+- [x] 1.1 Extend `pickerTabs` in `src/ui/settings-kit.js` with an opt-in underline style (accent underline, hairline, max label width with tooltip, horizontal scroll, focusable tabs, Tab to move and Enter/Space to select; a press in the strip does not reach a draggable parent).
 - [x] 1.2 Keep the existing Settings picker call unchanged; add settings-kit regressions for both styles.
 
 ## 2. Usage cards choose accounts with tabs under the header for every multi-account provider

@@ -24,6 +24,8 @@ A Usage provider card SHALL show its accounts as tabs directly under the card he
 #### Scenario: Hidden account needs attention
 - **WHEN** an account behind another tab needs a sign-in or a refresh
 - **THEN** its tab shows a small quiet dot and its tooltip names the reason
+- **AND** the shown tab never carries the dot, because its card already states it
+- **AND** a press in the strip, including on its scrollbar, does not start a card drag
 
 #### Scenario: Saved pins and order across the merge
 - **WHEN** pins and a card order were saved while each Codex or Copilot login had its own card

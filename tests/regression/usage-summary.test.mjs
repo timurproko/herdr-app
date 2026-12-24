@@ -645,6 +645,8 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   const beforeExec=executions.length,beforeJobs=jobs.length;
   byId(view,'usage-accounts-codex-codex-two').events.on_click({},cx);view=viewInstance.render();
   assert.ok(byId(view,'usage-report-codex-two'));assert.equal(byId(view,'usage-report-codex-one'),undefined);assert.ok(byId(view,'usage-report-copilot-one'),'Other providers are unaffected');
+  assert.equal(byId(view,'usage-accounts-codex-codex-two-note'),undefined,'The shown account never carries the dot; its card says it');
+  assert.ok(byId(view,'usage-accounts-codex').events.on_mouse_down,'A press in the strip, its scrollbar included, does not start a card drag');
   assert.equal(executions.length,beforeExec);assert.equal(jobs.length,beforeJobs,'Choosing a tab never collects or switches a login');
   assert.equal(storage.get('custom.usage.local.codexSelection'),'codex-two','The choice is remembered for this machine');
   assert.doesNotMatch(text(view),/Credits/,'A saved last-known Codex report shows no credits either');assert.match(text(view),/Last known usage/);

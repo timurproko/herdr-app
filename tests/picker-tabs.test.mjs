@@ -40,6 +40,10 @@ assert.match(b.attrs.accessibility_label[0],/Sign-in required/);assert.match(a.a
 assert.ok(find(strip,'tabs-b-note'),'A noted tab carries a small dot');assert.equal(find(strip,'tabs-a-note'),undefined);
 assert.equal(find(strip,'tabs-b-note').attrs.bg[0],t.ansi3);
 assert.deepEqual(words(strip),options.map(o=>o[1]));
+{ // A press in the strip, its scrollbar included, never reaches a draggable parent.
+  const [button,handler]=strip.attrs.on_mouse_down;let stopped=0;
+  assert.equal(button,'left');handler({},{stop_propagation(){stopped++;}});assert.equal(stopped,1);
+}
 picks.length=0;b.attrs.on_click[0]({},cx);a.attrs.on_click[0]({},cx);assert.deepEqual(picks,['b'],'Choosing the shown tab again does nothing');
 const off=pickerTabs(t,'off',options,'a',v=>picks.push(v),false,{underline:true});
 picks.length=0;find(off,'off-b').attrs.on_click[0]({},cx);assert.deepEqual(picks,[]);assert.equal(find(off,'off-b').attrs.tab_index,undefined);assert.equal(find(off,'off-b').attrs.opacity[0],0.4);

@@ -147,7 +147,10 @@ export function pickerTabs(t, id, options, value, onPick, enabled = true, { unde
 // No side padding: the first label starts at the content edge, like the rows below,
 // and each underline spans exactly its label.
 function underlineTabs(t, id, options, value, onPick, enabled, maxWidth) {
+  // A press in the strip (a tab or its scrollbar) stays here, so a draggable parent
+  // such as a reorderable card does not start a drag from it.
   return div().id(id).w_full().min_w(0).flex_none().border_b_1().border_color(t.border)
+    .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
     .child(h_flex().id(`${id}-strip`).w_full().min_w(0).gap(20).items_center().overflow_x_scrollbar().children(options.map(([v, label, extra]) => {
       const on = value === v, note = extra?.note ?? null, tip = note ? `${label}: ${note}` : label;
       return h_flex().id(`${id}-${v}`).h(U.control + 4).max_w(maxWidth).min_w(0).flex_none().gap(6).items_center()
