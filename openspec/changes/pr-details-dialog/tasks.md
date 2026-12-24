@@ -25,5 +25,5 @@
 
 ## 5. A fake GitHub layer drives tests, the screenshot preview and an isolated live window with one made-up PR per state
 
-- [ ] 5.1 Add the fake GitHub layer and made-up PR fixtures for every state, with merging simulated.
-- [ ] 5.2 Capture the preview page from an isolated instance and leave one isolated live window open for the person.
+- [x] 5.1 Add the fake GitHub layer and made-up PR fixtures for every state, with merging simulated.
+- [x] 5.2 Capture the preview page from an isolated instance and leave one isolated live window open for the person.
