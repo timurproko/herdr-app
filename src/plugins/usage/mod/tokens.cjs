@@ -1,6 +1,9 @@
 // Copilot CLI token periods: a fact of the machine this worker runs on, read
 // from the CLI's own usage store on every collection, apart from the quota
-// worker (bridge.cjs), so each travels as its own short command-line argument.
+// worker (bridge.cjs) and the other token readers (tokens-infinitary.cjs,
+// tokens-sessions.cjs), so each travels as its own short command-line argument.
+// Input is counted without cache, like the other tools record it: the CLI's
+// input_tokens include cache read and cache write.
 // Only sums leave; the store's data is never modified or copied (SQLite still
 // takes shared read locks and may touch its own -wal/-shm sidecars).
 const fs = require('node:fs/promises');
@@ -50,11 +53,17 @@ function readTokenStore(file,starts,sqlite) {
     const parts=starts.map((s,i)=>{const when=`billed AND j >= julianday(:s${i})`;
       return [`${sum(when,'1')} AS n${i}`,`${sum(when,'i')} AS i${i}`,`${sum(when,'o')} AS o${i}`,`${sum(when,'r')} AS r${i}`,`${sum(when,'w')} AS w${i}`].join(', ');});
     const last=starts.findIndex(s=>Date.parse(s.start)===earliest);
+    // NULL or numeric times (a TEXT column stores a number as digits) fall below the
+    // text floor and would silently count as nothing: any such row in the window's id
+    // range makes the read unknown.
+    if(db.prepare(`SELECT 1 FROM assistant_usage_events WHERE id >= ? AND (created_at IS NULL OR typeof(created_at) != 'text'
+      OR created_at NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*') LIMIT 1`).get(lo))
+      return {status:'unknown',reason:'The Copilot CLI usage store holds calls this version cannot read.'};
     const row=db.prepare(`SELECT ${parts.join(', ')},
       coalesce(sum(j IS NULL),0) AS undated,
       ${sum(`billed AND j >= julianday(:s${last}) AND (i IS NULL OR o IS NULL)`,'1')} AS incomplete,
       ${sum(`NOT billed AND j >= julianday(:s${last})`,'1')} AS unbilled
-      FROM (SELECT julianday(created_at) AS j, total_nano_aiu IS NOT NULL AS billed, input_tokens AS i, output_tokens AS o,
+      FROM (SELECT julianday(created_at) AS j, total_nano_aiu IS NOT NULL AS billed, max(input_tokens - coalesce(cache_read_tokens,0) - coalesce(cache_write_tokens,0),0) AS i, output_tokens AS o,
         coalesce(cache_read_tokens,0) AS r, coalesce(cache_write_tokens,0) AS w
         FROM assistant_usage_events WHERE id >= :from AND created_at >= :floor)`)
       .get({from:lo,floor,...Object.fromEntries(starts.map((s,i)=>[`s${i}`,s.start]))});
@@ -63,7 +72,7 @@ function readTokenStore(file,starts,sqlite) {
     const periods=starts.map((s,i)=>({id:s.id,start:s.start,calls:value(`n${i}`),input:value(`i${i}`),output:value(`o${i}`),cacheRead:value(`r${i}`),cacheWrite:value(`w${i}`)}));
     if(periods.some(p=>Object.values(p).some(v=>v===undefined)))return {status:'unknown',reason:'The Copilot CLI usage store holds calls this version cannot read.'};
     // Calls without Copilot billing data (for example own provider keys) are left out and counted.
-    return {status:'available',periods:periods.map(p=>({...p,tokens:p.input+p.output})),unbilled:value('unbilled')??0};
+    return {status:'available',periods,unbilled:value('unbilled')??0};
   } catch {
     return {status:'unknown',reason:'The Copilot CLI usage store could not be read right now.'};
   } finally {try{db?.close();}catch{}}
@@ -76,15 +85,17 @@ async function copilotTokens(periods,options={}) {
   const config=await (options.readJsonc??readJsonc)(path.join(root,'config.json')),file=path.join(root,'session-store.db');
   let exists=false;try{exists=(await (options.stat??fs.stat)(file)).isFile();}catch{}
   if(!config&&!exists)return undefined; // Copilot CLI is not used on this machine.
-  const attribution=tokenAttribution(config,env),base={attribution,periods:starts.map(({id,start})=>({id,start}))};
-  if(!exists)return {...base,status:'unknown',reason:'Copilot CLI has not saved any usage on this computer.'};
+  const attribution=tokenAttribution(config,env),part=read=>({tool:'copilot-cli',login:attribution.login,basis:attribution.login?'cli':null,
+    ...(attribution.login?{}:{reason:attribution.reason}),periods:starts.map(({id,start})=>({id,start})),...read,
+    ...(read.status!=='available'&&attribution.reason?{reason:read.reason}:{})});
+  if(!exists)return {parts:[part({status:'unknown',reason:'Copilot CLI has not saved any usage on this computer.'})]};
   const sqlite=loadSqlite(options);
-  if(!sqlite?.DatabaseSync)return {...base,status:'unknown',reason:'This computer’s Node has no built-in SQLite (node:sqlite without a flag), so Copilot CLI tokens cannot be read.'};
-  return {...base,...readTokenStore(file,starts,sqlite)};
+  if(!sqlite?.DatabaseSync)return {parts:[part({status:'unknown',reason:'This computer’s Node has no built-in SQLite (node:sqlite without a flag), so Copilot CLI tokens cannot be read.'})]};
+  return {parts:[part(readTokenStore(file,starts,sqlite))]};
 }
 module.exports={copilotTokens};
 if(require.main===module || process.argv[1]?.startsWith('{')) {
   let request={};try{request=JSON.parse(process.argv.at(-1));}catch{}
   // An absent Copilot CLI answers {} so the caller can tell it from a failed read.
-  copilotTokens(request.tokens).then(value=>console.log(JSON.stringify(value?{copilotTokens:value}:{}))).catch(()=>console.log(JSON.stringify({error:'Copilot CLI tokens could not be read.'})));
+  copilotTokens(request.tokens).then(value=>console.log(JSON.stringify(value?{tokens:value}:{}))).catch(()=>console.log(JSON.stringify({error:'Copilot CLI tokens could not be read.'})));
 }
