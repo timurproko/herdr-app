@@ -26,7 +26,7 @@ const context=vm.createContext({
   pluginIsEnabled:()=>true,checking:()=>false,
   View:class{},div:()=>element(),svg:asset=>element('svg').asset(asset),h_flex:()=>element('hflex'),v_flex:()=>element('vflex'),
   settings:()=>({zoom:uiZoom}),spaces:()=>[{active:true,machine}],layout:()=>({id:'sidebar',size:{px:width}}),props:()=>({summary:summaryMode}),
-  machinePicker:()=>element('machine-picker'),Toggle:{new:()=>element('toggle')},Scrollbar:{vertical:()=>element('scrollbar')},Popover:{new:id=>element('popover').id(id)},HoverCard:{new:id=>element('hovercard').id(id)},
+  machinePicker:()=>element('machine-picker'),Toggle:{new:()=>element('toggle')},Scrollbar:{vertical:()=>element('scrollbar')},ScrollHandle:{new:()=>({offset:()=>({x:0,y:0}),viewport_size:()=>({width:0,height:0}),content_size:()=>({width:0,height:0}),scroll_to_item(){}})},Popover:{new:id=>element('popover').id(id)},HoverCard:{new:id=>element('hovercard').id(id)},
   focused:()=>focusSnapshot,terminals:()=>terminalSnapshot,
   theme:()=>({foreground:'#fff',muted:'#aaa',dim:'#888',hover:'#333',done:'#0f0',border:'#444',accent:'#4af',ansi3:'#fc3'}),
   shared:k=>storage.get(k),setShared:(k,v)=>storage.set(k,v),appWindow:()=>({active:appActive}),appHome:()=>'/fixture',machines:()=>[{name:null},{name:'pc2'}],
@@ -303,6 +303,13 @@ for(const ambiguous of [false,true]) {
   replyReports=[{...available,id:'new',previousId:'report'},...(ambiguous?[{...available,id:'other',previousId:'report'}]:[])];
   context.testCx=cx;vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
   assert.equal(storage.get(key(null,'preferences')).pins[0],ambiguous?quota:JSON.stringify(['new','weekly']));
+}
+// Saved tab order follows the same unambiguous migration.
+for(const ambiguous of [false,true]) {
+  setup({reports:[available],prefs:{accountOrder:{codex:['kept','report']}}});
+  replyReports=[{...available,id:'new',previousId:'report'},...(ambiguous?[{...available,id:'other',previousId:'report'}]:[])];
+  vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
+  assert.equal(JSON.stringify(storage.get(key(null,'preferences')).accountOrder.codex),JSON.stringify(ambiguous?['kept','report']:['kept','new']),'Tab order keeps its slot across an ID migration');
 }
 // A rate-limited account keeps its last numbers and its Retry-After is passed back
 // to the collector, including on manual refreshes.

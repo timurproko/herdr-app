@@ -9,9 +9,9 @@
 
 ## 2. Usage saves a bounded per-machine account order for each provider
 
-- [ ] 2.1 Add `accountOrder` to `prefs()` in `src/plugins/usage/model.js` with provider, count and length bounds and de-duplication.
-- [ ] 2.2 Order each provider's accounts by it in `accounts.js`: new accounts last, missing ones keep their slot; migrate unambiguous `previousId` entries in `store.js` like pins.
-- [ ] 2.3 Add model and store regressions with made-up accounts.
+- [x] 2.1 Add `accountOrder` to `prefs()` in `src/plugins/usage/model.js` with provider, count and length bounds and de-duplication.
+- [x] 2.2 Add `orderAccounts` and `nextAccountOrder` to `model.js` (new accounts last, an absent account kept between its old neighbours) and migrate unambiguous `previousId` entries in `store.js` like pins.
+- [x] 2.3 Add model and store regressions with made-up accounts.
 
 ## 3. Usage account tabs drag to reorder inside their card
 

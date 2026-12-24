@@ -116,20 +116,22 @@ const prefs=model.prefs({pins:[quotaPin,tokenPin('7d'),tokenPin('today')]});
 const priorPins=[...prefs.pins];
 let choices=model.summaryWindows([claude,copilot],prefs,Date.now(),{copilotTokens:machineTokens()});
 assert.deepEqual(choices.map(c=>c.available),[true,true,true],'Token pins sit beside percentage pins');
-assert.equal(choices[1].window.tokens,6123456);assert.equal(choices[0].window.usedPct,12,'The percentage pin is unchanged');
+const seven=list=>list.find(c=>c.key===tokenPin('7d'));
+assert.deepEqual(choices.map(c=>c.key),[quotaPin,tokenPin('today'),tokenPin('7d')],'Token periods follow the card rows (Today, Last 7 days), not pin order');
+assert.equal(seven(choices).window.tokens,6123456);assert.equal(choices[0].window.usedPct,12,'The percentage pin is unchanged');
 assert.deepEqual(prefs.pins,priorPins,'Saved pins are not rewritten');
 // Retention inside a period, unknown after rollover or for another account.
 const history=model.summaryHistory([claude,copilot],prefs.pins,[],machineTokens());
 choices=model.summaryWindows([claude,copilot],prefs,Date.now(),{summaryHistory:history});
-assert.equal(choices[1].available,true,'A failed read keeps the last known value inside its period');
+assert.equal(seven(choices).available,true,'A failed read keeps the last known value inside its period');
 choices=model.summaryWindows([claude,copilot],prefs,Date.now()+86400000,{summaryHistory:history});
-assert.equal(choices[1].available,false,'Rolled-over values are unknown, not last-known');assert.equal(choices[0].available,true);
+assert.equal(seven(choices).available,false,'Rolled-over values are unknown, not last-known');assert.equal(choices[0].available,true);
 choices=model.summaryWindows([claude,{...copilot,account:{id:'someone-else'}}],prefs,Date.now(),{summaryHistory:history});
-assert.equal(choices[1].available,false,'History never moves to another account');
+assert.equal(seven(choices).available,false,'History never moves to another account');
 choices=model.summaryWindows([claude,copilot],prefs,Date.now(),{copilotTokens:machineTokens({attribution:{login:null,reason:'Several logins'}})});
-assert.equal(choices[1].available,false,'Unattributed tokens never show under a pin');
+assert.equal(seven(choices).available,false,'Unattributed tokens never show under a pin');
 choices=model.summaryWindows([claude,copilot],prefs,Date.now(),{copilotTokens:machineTokens({status:'unknown',reason:'Store missing'})});
-assert.equal(choices[1].available,false,'Unknown never shows as a number');
+assert.equal(seven(choices).available,false,'Unknown never shows as a number');
 
 // ---- 3. Store, card and widget with the real Usage modules ----
 function element(kind='div'){
@@ -153,7 +155,7 @@ const context=vm.createContext({
   pluginIsEnabled:()=>true,checking:()=>false,
   View:class{},div:()=>element(),svg:asset=>element('svg').asset(asset),h_flex:()=>element('hflex'),v_flex:()=>element('vflex'),
   settings:()=>({zoom:1}),spaces:()=>[{active:true,machine:null}],layout:()=>({id:'sidebar',size:{px:width}}),props:()=>({summary:summaryMode}),
-  machinePicker:()=>element('machine-picker'),Toggle:{new:()=>element('toggle')},Scrollbar:{vertical:()=>element('scrollbar')},Popover:{new:id=>element('popover').id(id)},HoverCard:{new:id=>element('hovercard').id(id)},
+  machinePicker:()=>element('machine-picker'),Toggle:{new:()=>element('toggle')},Scrollbar:{vertical:()=>element('scrollbar')},ScrollHandle:{new:()=>({offset:()=>({x:0,y:0}),viewport_size:()=>({width:0,height:0}),content_size:()=>({width:0,height:0}),scroll_to_item(){}})},Popover:{new:id=>element('popover').id(id)},HoverCard:{new:id=>element('hovercard').id(id)},
   focused:()=>({}),terminals:()=>[],
   theme:()=>({foreground:'#fff',muted:'#aaa',dim:'#888',hover:'#333',done:'#0f0',border:'#444',accent:'#4af',ansi3:'#fc3'}),
   shared:k=>storage.get(k),setShared:(k,v)=>storage.set(k,v),appWindow:()=>({active:true}),appHome:()=>'/fixture',machines:()=>[{name:null},{name:'pc2'}],
