@@ -67,13 +67,13 @@ Bounded work:
 
 - Files whose modification time is before the earliest start are skipped unread.
 - A per-machine cache file (in the platform's local cache folder, for example
-  `%LOCALAPPDATA%/herdr/copilot-sessions.json`) keeps, per file, a hash of its path, its size, modification time,
+  `%LOCALAPPDATA%/herdr-usage/copilot-sessions.json`) keeps, per file, a hash of its path, its size, modification time,
   read offset and per-15-minute UTC sums (15 minutes divides every time-zone offset, so any local midnight is a slot
   edge). It holds numbers only. An unchanged file is not opened; a file that only grew is read from its offset
   after checking the bytes before it; anything else is read again. Entries for files older than 31 days are dropped.
-- One run reads at most 512 MB or 20 seconds. If it stops early it saves what it read and answers `unknown`
-  ("still indexing"), never a partial number; the next collection continues. A first full pass over a few gigabytes
-  takes seconds, so it may span two or three collections; later runs read only new lines.
+- One run reads at most 4 GiB or 20 seconds, in 8 MiB chunks of whole lines. If it stops early it saves its progress
+  per file and answers `indexing`, never a partial number; the next collection continues. A first full pass over a
+  few gigabytes takes a few seconds; later runs open only new or changed files and read only their new lines.
 
 Session messages carry no account, so these calls count under the single-login rule (basis `only-login`).
 
@@ -86,29 +86,45 @@ encoded working directory is in the system temp folder), so a future Infinitary 
 
 ### Usage belongs to the account: all connected machines
 
-- A new shared key per machine, `custom.usage.<machineKey>.copilot-tokens`, holds that machine's last good read:
-  `{version: 1, at, sources}`. The old `cache.copilotTokens` is no longer read or written.
-- Every collection, whichever machine the picker shows, runs the three token workers on this computer and on every
-  connected, non-temporary machine, each in parallel and independently of quota. A machine's key is replaced only by
-  its own successful run; a failed or offline machine keeps its last read.
-- The card for login L sums, per period, every machine's sources attributed to L whose period start is current.
-  Each machine's quota stays where it is: the picker still chooses whose quota is collected and shown; only the token
-  rows are the same under every machine.
-- A machine that is offline or failed this run but has a current-period read is added with its value and named in
-  the hover with its age (`Studio offline, read 2 h ago`), as quota cards keep last known usage. A connected machine
-  without any read is named as missing. A row is `Unknown` only when no machine contributes a current value.
+- A new shared key per machine, `custom.usage.<machineKey>.copilot-tokens`, holds that machine's last good read per
+  worker: `{version: 1, workers: {cli|infinitary|sessions: {startedAt, at, parts}}}`. The old `cache.copilotTokens` is
+  no longer read or written. Only known numeric fields and short texts of a worker's answer are kept.
+- Every collection, whichever machine the picker shows, also starts the three token workers on this computer and on
+  every connected, non-temporary machine, in one job apart from the quota job, which never waits for it. Each machine
+  and worker runs on its own with its own timeout (30 s, 45 s for a1/pi) and is written as soon as it answers, so a
+  slow or hanging machine delays neither the quota cards nor the other machines' token rows.
+- A worker's entry is replaced only by its own successful run, and only when that run started no earlier than the
+  stored one: with two Herdr windows collecting at once the last good read wins and an older read finishing late never
+  replaces a newer one. A per-machine, per-worker lease (`copilot-tokens-reading`, expiring after the timeout)
+  keeps two copies from reading the same machine at once. A failed or offline machine keeps its last read.
+- The key lives only in this app's shared state; another machine only runs the workers this app sends it, so an older
+  Herdr version there is not involved, and an older Herdr here ignores the key.
+- The card for login L sums, per period, every machine's parts attributed to L whose period start is current. Each
+  machine's quota stays where it is: the picker still chooses whose quota is collected and shown; only the token rows
+  are the same under every machine.
+- A machine that is offline but has a current-period read is added with its value and named in the hover with its
+  age (`Studio offline, last read 2h 0m ago`), as quota cards keep last known usage. A connected machine without any
+  read is named as missing.
+
+### Incomplete totals
+
+While one source is still indexing, unreadable, not read yet, or a connected machine is missing, the total of the
+others is shown, but never silently: the scope line ends in `· incomplete` in the warning colour, each value carries a
+plus (`6.1M+ tokens`), pins show the plus too (`6.1M+`), and the hover lists what was left out and why. When the
+others add up to 0, the row shows `Unknown`, not `0`.
 
 ### Card text
 
 - The scope line becomes `Copilot tools on 2 computers` (or `on this computer` when only one machine contributes).
 - The hover of each value lists the exact total, the cache split, then one line per machine and tool with its share
-  (`Studio · Infinitary 6,123,456`), the `only-login` note where used, sources left out with their reason, and that VS
-  Code and github.com chat are not counted.
+  (`Studio · Infinitary: 6,123,456`). The scope line's hover gives the definition, sources left out with their reason,
+  missing and offline machines, the `only-login` note where used, and that VS Code, JetBrains and github.com chat are
+  not counted.
 - When records exist only for another login, the muted line names whose records they are, so the person sees why
   this account shows none.
 - `Unknown` instead of `0`: when no source on any machine has a record in Last 30 days for L (all `0` or none
-  present) and L's report shows AI credits used this month (`ai_credits_used.used > 0`), every row shows `Unknown`
-  with the hover `1,234 AI credits used this month, but no local Copilot tool recorded a call`.
+  present) and L's report shows AI credits used (or premium requests used) this month, every row shows `Unknown`
+  with the hover `1,234 AI credits used this month, but no local Copilot tool on the connected computers recorded a call.`
 
 ### Pins
 

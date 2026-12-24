@@ -195,9 +195,14 @@ export function reportDisplayable(entry, data={}, now=Date.now()) {
   if(data.loading)return Number.isFinite(data.started)&&data.started<=now&&now-data.started<REFRESH_TIMEOUT;
   return now-at<=TTL+REFRESH_INTERVAL;
 }
-// Copilot CLI token periods (a machine fact, read by mod/tokens.cjs).
+// Copilot token periods: per machine, three read-only workers (mod/tokens.cjs,
+// tokens-infinitary.cjs, tokens-sessions.cjs) report per-tool sums with an
+// attributed login; the card and pins show the account's total over machines.
 // Periods are local calendar days and both longer ones include today.
 export const TOKEN_PERIODS=[{id:'today',label:'Today',days:0},{id:'7d',label:'Last 7 days',days:6},{id:'30d',label:'Last 30 days',days:29}];
+export const TOKEN_WORKERS=[{id:'cli',file:'tokens.cjs',label:'Copilot CLI',timeout:30000},{id:'infinitary',file:'tokens-infinitary.cjs',label:'Infinitary',timeout:30000},
+  {id:'sessions',file:'tokens-sessions.cjs',label:'a1 and pi',timeout:45000}];
+const TOKEN_TOOLS={'copilot-cli':'Copilot CLI',infinitary:'Infinitary',a1:'a1',pi:'pi'};
 export const tokenWindowId=id=>`tokens:${id}`;
 export const isTokenWindow=window=>typeof window?.id==='string'&&window.id.startsWith('tokens:');
 export function tokenPeriodStarts(now=Date.now()) {
@@ -215,27 +220,112 @@ export function compactTokens(value) {
   }
 }
 export const exactTokens=value=>Number.isFinite(value)?Math.round(value).toLocaleString('en-US'):null;
-// Display state of one Copilot account's token rows; null when none apply.
-export function tokenView(entry,tokens,now=Date.now()) {
-  if(entry?.sourceId!=='copilot'||!tokens||typeof tokens!=='object')return null;
-  const login=tokens.attribution?.login,account=tokenLogin(entry);
-  if(typeof login!=='string'||!login||login.toLowerCase()!==account)
-    return {state:'unattributed',reason:tokens.attribution?.reason??'Copilot CLI tokens on this computer belong to another login.'};
-  const starts=new Map(tokenPeriodStarts(now).map(p=>[p.id,p.start]));
-  const rows=TOKEN_PERIODS.map(period=>{
-    const read=(Array.isArray(tokens.periods)?tokens.periods:[]).find(p=>p?.id===period.id),current=read?.start===starts.get(period.id);
-    const value=tokens.status==='available'&&current&&Number.isFinite(read.tokens)?read:null;
-    return {...period,windowId:tokenWindowId(period.id),value,stale:Boolean(read)&&!current};
-  });
-  return {state:tokens.status==='available'?'available':'unknown',reason:tokens.reason??null,unbilled:Number.isFinite(tokens.unbilled)?tokens.unbilled:0,login,rows};
+// An incomplete total is a lower bound: shown with a plus, never as a plain number.
+export const shownTokens=(tokens,incomplete)=>{const value=compactTokens(tokens);return value===null?null:`${value}${incomplete?'+':''}`;};
+const COUNTS=['calls','input','output','cacheRead','cacheWrite'];
+const countsValid=p=>COUNTS.every(name=>Number.isSafeInteger(p?.[name])&&p[name]>=0);
+// Copilot use this month as the quota report shows it: AI credits used, or premium requests used.
+function creditsUsed(entry) {
+  const report=entry?.report?.status==='available'?entry.report:entry?.lastSuccessful?.report;
+  const credits=(report?.balances??[]).find(b=>b?.id==='ai_credits_used')?.used;
+  if(Number.isFinite(credits)&&credits>0)return {credits};
+  const premium=(report?.windows??[]).find(w=>w?.id==='monthly:premium_interactions')?.usedPct;
+  return Number.isFinite(premium)&&premium>0?{premium}:null;
 }
-// The value as read, with its period start; whether it is still current is
-// decided on display (tokenCurrent), so history never outlives its period.
-function tokenWindow(entry,tokens,windowId) {
-  const login=tokens?.attribution?.login,period=TOKEN_PERIODS.find(p=>tokenWindowId(p.id)===windowId);
-  if(entry?.sourceId!=='copilot'||tokens?.status!=='available'||!period||typeof login!=='string'||login.toLowerCase()!==tokenLogin(entry))return null;
-  const read=(Array.isArray(tokens.periods)?tokens.periods:[]).find(p=>p?.id===period.id);
-  return Number.isFinite(read?.tokens)&&typeof read.start==='string'?{id:windowId,label:period.label,login:login.toLowerCase(),start:read.start,tokens:read.tokens}:null;
+// The account's token rows over every machine's reads; null when none apply.
+// reads: [{label, online, workers:{[worker id]: {at, parts}}}], one per machine.
+export function tokenView(entry,reads,now=Date.now()) {
+  const login=tokenLogin(entry);
+  if(entry?.sourceId!=='copilot'||!login)return null;
+  const starts=new Map(tokenPeriodStarts(now).map(p=>[p.id,p.start]));
+  const rows=TOKEN_PERIODS.map(period=>({...period,windowId:tokenWindowId(period.id),sum:{tokens:0,input:0,output:0,cacheRead:0,cacheWrite:0,calls:0},parts:[],counted:0,stale:false}));
+  const incomplete=[],missing=[],offline=[],others=new Set(),unattributed=[],onlyLogin=[],used=new Set();
+  let unbilled=0,own=0;
+  for(const machine of Array.isArray(reads)?reads:[]) {
+    const workers=machine?.workers&&typeof machine.workers==='object'?machine.workers:{},label=String(machine?.label??'A computer');
+    const known=TOKEN_WORKERS.filter(w=>workers[w.id]&&Array.isArray(workers[w.id].parts));
+    if(!known.length){if(machine?.online)missing.push(label);continue;}
+    if(!machine.online)offline.push({label,at:Math.min(...known.map(w=>Number(workers[w.id].at)||0))});
+    for(const worker of TOKEN_WORKERS) {
+      const read=workers[worker.id];
+      if(!read||!Array.isArray(read.parts)){incomplete.push({machine:label,tool:worker.label,reason:'Not read yet.'});continue;}
+      for(const part of read.parts) {
+        const tool=TOKEN_TOOLS[part?.tool]??'A Copilot tool',mine=typeof part?.login==='string'&&part.login.toLowerCase()===login;
+        if(!mine) {
+          if(typeof part?.login==='string'&&part.login)others.add(part.login);
+          else unattributed.push({machine:label,tool,reason:typeof part?.reason==='string'?part.reason:'These calls cannot be tied to one account.'});
+          continue;
+        }
+        own++;used.add(label);
+        if(part.basis==='only-login')onlyLogin.push(`${label} · ${tool}`);
+        if(part.status!=='available'){incomplete.push({machine:label,tool,reason:typeof part.reason==='string'?part.reason:'Not readable right now.'});continue;}
+        if(Number.isSafeInteger(part.unbilled))unbilled+=part.unbilled;
+        for(const row of rows) {
+          const read=(Array.isArray(part.periods)?part.periods:[]).find(p=>p?.id===row.id);
+          if(read?.start!==starts.get(row.id)||!countsValid(read)){row.stale=true;continue;}
+          const tokens=read.input+read.output;
+          for(const name of COUNTS)row.sum[name]+=read[name];
+          row.sum.tokens+=tokens;row.counted++;row.parts.push({machine:label,tool,tokens});
+        }
+      }
+    }
+  }
+  const credits=creditsUsed(entry),gaps=incomplete.length>0||missing.length>0;
+  const view={login,rows:[],incomplete,missing,offline,onlyLogin,unattributed,others:[...others],unbilled,credits,machines:[...used]};
+  const unknownRows=()=>rows.map(({sum,parts,counted,...row})=>({...row,value:null,stale:false,incomplete:false}));
+  if(!own) {
+    if(credits)return {...view,state:'unknown',reason:'credits',rows:unknownRows()};
+    if(unattributed.length||others.size)return {...view,state:'unattributed',reason:unattributed[0]?.reason??null,rows:[]};
+    if(gaps)return {...view,state:'unknown',reason:'unread',rows:unknownRows()};
+    return null; // No Copilot tool on any machine: no rows.
+  }
+  view.rows=rows.map(({sum,parts,counted,stale,...row})=>{
+    if(!counted)return {...row,value:null,stale,incomplete:false};
+    const partial=gaps||stale;
+    // A partial total of zero says nothing: Unknown, not 0.
+    if(partial&&sum.tokens===0)return {...row,value:null,stale:false,incomplete:true};
+    return {...row,value:{...sum,parts,incomplete:partial},stale:false,incomplete:partial};
+  });
+  const longest=rows.at(-1);
+  if(credits&&!gaps&&longest.counted&&longest.sum.calls===0)return {...view,state:'unknown',reason:'credits',rows:unknownRows()};
+  return {...view,state:'available',reason:null};
+}
+// The short line above the rows: where the tokens come from, and whether the total is incomplete.
+export function tokenScope(view) {
+  const names=view?.machines??[],where=names.length>1?`on ${names.length} computers`:names.length?`on ${names[0]==='This computer'?'this computer':names[0]}`:'';
+  const partial=Boolean(view?.incomplete?.length||view?.missing?.length||view?.rows?.some(r=>r.incomplete));
+  return {text:['Copilot tools',where].filter(Boolean).join(' ')+(partial?' · incomplete':''),incomplete:partial};
+}
+export function tokenScopeTip(view,now=Date.now()) {
+  const lines=['Input tokens without cache plus output tokens of Copilot calls recorded by Copilot CLI, Infinitary, a1 and pi on the connected computers, for this account. VS Code, JetBrains and github.com chat keep no local record and are not counted.'];
+  for(const gap of view?.incomplete??[])lines.push(`Left out: ${gap.machine} · ${gap.tool}: ${gap.reason}`);
+  for(const name of view?.missing??[])lines.push(`Missing: ${name} has not been read yet.`);
+  for(const machine of view?.offline??[]){const age=fetchedInfo(machine.at,now);lines.push(`${machine.label} offline, last read ${age?age.relative:'earlier'}.`);}
+  if(view?.onlyLogin?.length)lines.push(`Counted as this account because it is the computer’s only Copilot login: ${view.onlyLogin.join(', ')}.`);
+  if(view?.unattributed?.length)lines.push(`Not tied to any account: ${view.unattributed.map(u=>`${u.machine} · ${u.tool}`).join(', ')}.`);
+  if(view?.others?.length)lines.push(`Calls of other logins are not counted: ${view.others.join(', ')}.`);
+  if(view?.unbilled>0)lines.push(`${exactTokens(view.unbilled)} Copilot CLI ${view.unbilled===1?'call':'calls'} without Copilot billing data (for example your own provider keys) left out.`);
+  lines.push('Copilot CLI calls under a GitHub token from the environment, or by a login that has since logged out, also count.');
+  return lines.join('\n');
+}
+// Hover of one value: exact total, cache split, then each machine and tool's share.
+export function tokenValueTip(row,view) {
+  if(view?.state==='unknown'&&view.reason==='credits') {
+    const used=view.credits?.credits!=null?`${exactTokens(view.credits.credits)} AI credits used this month`:'Premium requests used this month';
+    return `${used}, but no local Copilot tool on the connected computers recorded a call.`;
+  }
+  if(view?.state==='unknown'&&view.reason==='unread')return 'The Copilot tools on the connected computers have not been read yet.';
+  const value=row?.value;
+  if(!value)return row?.stale?'Read again at the next refresh.':row?.incomplete?'Some sources are still being read or were left out; the others have no calls in this period.':'Not read yet.';
+  return [`${exactTokens(value.tokens)} tokens${value.incomplete?' so far (incomplete)':''}: ${exactTokens(value.input)} input, ${exactTokens(value.output)} output; cache apart: ${exactTokens(value.cacheRead)} read, ${exactTokens(value.cacheWrite)} write`,
+    ...value.parts.filter(p=>p.tokens>0||value.parts.length===1).map(p=>`${p.machine} · ${p.tool}: ${exactTokens(p.tokens)}`)].join('\n');
+}
+// The value as shown on the card, with its period start; whether it is still
+// current is decided on display (tokenCurrent), so history never outlives its period.
+function tokenWindow(entry,reads,windowId) {
+  const period=TOKEN_PERIODS.find(p=>tokenWindowId(p.id)===windowId),view=period?tokenView(entry,reads):null;
+  const row=view?.state==='available'?view.rows.find(r=>r.windowId===windowId):null,start=tokenPeriodStarts().find(p=>p.id===period?.id)?.start;
+  return row?.value&&start?{id:windowId,label:period.label,login:view.login,start,tokens:row.value.tokens,...(row.value.incomplete?{incomplete:true}:{})}:null;
 }
 // Minimal private display facts: no live report, credentials, reset grants or
 // actionRead provenance. Only selected pins survive, even after empty inventory.
@@ -246,7 +336,7 @@ function summaryFact(key,entry,window) {
   const strings=(value,names)=>Object.fromEntries(names.filter(name=>typeof value?.[name]==='string').map(name=>[name,value[name]]));
   return {key,entry:{...strings(entry,['id','sourceId','sourceLabel']),
     ...(entry.account?{account:strings(entry.account,['id','organizationId','email','label','login'])}:{})},
-    window:token?{...strings(window,['id','label','shortLabel','start','login']),tokens:window.tokens}
+    window:token?{...strings(window,['id','label','shortLabel','start','login']),tokens:window.tokens,...(window.incomplete===true?{incomplete:true}:{})}
       :{...strings(window,['id','label','shortLabel']),...Object.fromEntries(['usedPct','remainingPct'].filter(name=>Number.isFinite(window[name])).map(name=>[name,window[name]]))}};
 }
 // A retained token value is shown only inside its own period and account.
@@ -259,7 +349,7 @@ function sameSummaryAccount(a,b) {
   return !(a.sourceId&&b.sourceId&&a.sourceId!==b.sourceId)&&
     !(a.account?.id&&b.account?.id&&(a.account.id!==b.account.id||(a.account.organizationId??null)!==(b.account.organizationId??null)));
 }
-export function summaryHistory(reports=[],pins=[],previous=[],tokens=null) {
+export function summaryHistory(reports=[],pins=[],previous=[],tokenReads=null) {
   const entries=new Map((Array.isArray(reports)?reports:[]).filter(e=>typeof e?.id==='string').map(e=>[e.id,e]));
   const saved=new Map((Array.isArray(previous)?previous:[]).map(f=>summaryFact(f?.key,f?.entry,f?.window)).filter(Boolean).map(f=>[f.key,f]));
   return [...new Set(pins.filter(Boolean))].flatMap(key=>{
@@ -274,7 +364,7 @@ export function summaryHistory(reports=[],pins=[],previous=[],tokens=null) {
     if(old&&entry&&!sameSummaryAccount(old.entry,entry))old=null;
     if(isTokenWindow({id:period})) {
       if(old&&entry&&old.window.login!==tokenLogin(entry))old=null;
-      return [summaryFact(key,entry,tokenWindow(entry,tokens,period))||old].filter(Boolean);
+      return [summaryFact(key,entry,tokenWindow(entry,tokenReads,period))||old].filter(Boolean);
     }
     const find=report=>report?.status==='available'&&Array.isArray(report.windows)
       ?summaryFact(key,entry,report.windows.find(w=>w?.id===period)):null;
@@ -285,7 +375,7 @@ export function summaryHistory(reports=[],pins=[],previous=[],tokens=null) {
   });
 }
 export function summaryWindows(reports, preferences, now=Date.now(), data={}) {
-  const choices=new Map(summaryHistory(reports,preferences.pins,data.summaryHistory,data.copilotTokens).map(f=>[f.key,f]));
+  const choices=new Map(summaryHistory(reports,preferences.pins,data.summaryHistory,data.tokenReads).map(f=>[f.key,f]));
   const pins=[...new Set(preferences.pins.filter(Boolean))].map(key=>{
     const choice=choices.get(key);
     if(choice)return {...choice,available:isTokenWindow(choice.window)

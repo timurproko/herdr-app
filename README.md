@@ -276,16 +276,23 @@ manual or automatic reset, one authoritative follow-up supplies the footer, Usag
 dialog (open or opened later), and Settings counts. Known copies of the same account
 share those display facts; unrelated accounts and selections stay unchanged.
 
-The Copilot card also shows **Copilot CLI** tokens for Today, Last 7 days and Last
-30 days (local calendar days, today included), each with the quota rows' pin. Every
-collection reads the selected machine's own `<COPILOT_HOME or ~/.copilot>/session-store.db`
-read-only, apart from the quota fetch, and sums input (cached included) plus output tokens
-of calls with Copilot billing data. VS Code and github.com are not counted. A number is shown
-only when that machine has exactly one github.com login matching the account and no GitHub
-token or other host in the collector's environment. Unreadable stores show **Unknown**,
-never 0, and values from before local midnight are not reused. A pinned period shows the
-Copilot icon and compact value (`6.1M`) in the sidebar; the hover gives the period and the
-exact number.
+The Copilot card also shows the account's Copilot tokens for Today, Last 7 days and Last
+30 days (local calendar days, today included), each with the quota rows' pin. Usage belongs
+to the account, not to a machine: every collection reads, read-only and apart from the
+quota fetch, the local tools that record Copilot calls on this computer and on every
+connected machine, and adds up those of the same github.com login. The tools are the
+Copilot CLI (`<COPILOT_HOME or ~/.copilot>/session-store.db`), Infinitary (its
+`firstmate.db`) and a1 and pi (their `agent/sessions` files, with a small per-machine cache
+of numbers so later reads open only new lines). The value is input without cache plus
+output; VS Code, JetBrains and github.com chat keep no local record and are not counted.
+Infinitary, a1 and pi calls count for a login only when Infinitary lists that login, or
+when it is the machine's only Copilot login (the hover says so). A source that is still
+being indexed or cannot be read is left out and the line above the rows says
+**incomplete**, with values shown as `6.1M+`; unreadable data shows **Unknown**, never 0,
+and so do zero totals when the account's AI credits show use this month. An offline
+machine keeps its last value of the current period, named with its age in the hover.
+A pinned period shows the Copilot icon and the same compact value (`6.1M`) in the sidebar
+under every machine; the hover gives the period and the exact number.
 
 Drag a Usage card to change the provider order, and drag an account tab sideways to
 change the order of that provider's accounts. Both orders are saved per machine, and the

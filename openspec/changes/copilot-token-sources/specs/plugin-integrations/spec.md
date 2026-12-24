@@ -27,6 +27,19 @@ The Copilot Usage card SHALL show uncached input plus output tokens for Today, L
 - **THEN** its last value stays in the total and the hover names the machine with the age of that read
 - **AND** a connected machine without any read is named as missing
 
+#### Scenario: Incomplete total
+- **WHEN** one source is still indexing, unreadable or not read yet, or a connected machine has not been read
+- **THEN** the other sources' total is shown with a plus, for example `6.1M+ tokens`, and the scope line ends in `· incomplete` without hovering
+- **AND** a row whose other sources add up to 0 shows `Unknown`, not `0`
+
+#### Scenario: Slow or hanging machine
+- **WHEN** one connected machine answers slowly or not at all
+- **THEN** the quota cards and the other machines' token rows update as their reads arrive, each read having its own timeout
+
+#### Scenario: Two windows collecting at once
+- **WHEN** two Herdr windows read the same machine's token sources and the older read finishes last
+- **THEN** the newer read is kept and the shown values never step back to the older read
+
 #### Scenario: Quota report reused, held or failed
 - **WHEN** the Copilot quota report is reused from this or another machine, held by a rate limit, rejected, expired, without a quota login, or missing
 - **THEN** that run still reads the token sources of every connected machine and updates their token periods
@@ -59,7 +72,7 @@ The Copilot Usage card SHALL show uncached input plus output tokens for Today, L
 #### Scenario: Bounded session reading
 - **WHEN** a1 or pi keep thousands of session files, some large
 - **THEN** files not modified in the longest period are not opened, unchanged files are served from a per-file cache of numbers keyed by size and modification time, and grown files are read from their last offset
-- **AND** a run that exceeds its read budget answers unknown for that source instead of a partial number
+- **AND** a run that exceeds its read budget answers indexing for that source instead of a partial number, and the next collection continues
 
 #### Scenario: Private and unmodified store
 - **WHEN** token periods are collected

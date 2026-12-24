@@ -51,20 +51,29 @@ dialog, widget and narrow widget before and after saved orders in an isolated Ap
 accounts, one Codex and one Copilot; `--keep` leaves that window open to drag by hand and
 prints how to stop it.
 
-## Copilot CLI token periods
+## Copilot token periods
 
-`scripts/usage-tokens.test.mjs` builds made-up WAL stores with `node:sqlite` and checks
-period sums (ISO and SQLite time formats, today in all three periods), calls without Copilot
-billing data left out and counted, unknown (never 0) for a missing store, old format,
-unparsable times or no built-in SQLite, attribution refused for several logins, enterprise
-logins, environment tokens and other `GH_HOST`/`COPILOT_GH_HOST`, and that reused and held
-quota reports still return tokens. It then renders the real Usage card and widget: three
-rows with pins and no bar, unattributed and unknown states, rollover after local midnight,
-retention inside a period, and icon-plus-value pins with exact hover rows next to a Claude
-percentage, at 248px and in the narrow fallback.
-`node tests/features/copilot-tokens-native.mjs --run --output .artifacts/ct/a` captures the same
-in an isolated App/Core home (own `HERDR_APP_HOME`, app ID and Core session, stopped at the end)
-with made-up quota reports and a made-up Copilot CLI store read by the packaged collector;
+`scripts/usage-tokens.test.mjs` builds made-up stores with `node:sqlite` and made-up session
+files. The Copilot CLI worker sums input without cache plus output per period (ISO and SQLite
+time formats, today in all three periods), leaves out and counts calls without Copilot billing
+data, and answers unknown (never 0) for a missing store, old format, unparsable, NULL or
+numeric times or no built-in SQLite; attribution is refused for several logins, enterprise
+logins, environment tokens and other `GH_HOST`/`COPILOT_GH_HOST`. The Infinitary worker
+counts `usage_events`, adds `usage_days` only for days before the oldest retained event in the
+same time zone, ties calls by the registry login or the machine's only Copilot login (never
+reading `auth.json`), and answers unknown for odd times or formats. The a1/pi worker skips old
+files and temporary engine folders, serves unchanged files from its cache, reads grown files
+from their offset, answers indexing under a tight budget and finishes later. All three run
+packed, under the transport cap. The model and the real store, card and widget are then
+checked: this computer at 0 plus another computer with usage, an offline machine with its
+age, a missing machine, an incomplete total with its visible mark and plus, Unknown for a
+partial zero and for credits used without records, the line naming another login, a hanging
+machine not delaying quotas or other machines, last good read wins, rollover after local
+midnight, and token pins (also saved ones) next to a Claude percentage at 248px and in the
+narrow fallback.
+`node tests/features/copilot-tokens-native.mjs --run --output .artifacts/ct/a` captures the
+card and widget in an isolated App/Core home (own `HERDR_APP_HOME`, app ID and Core session,
+stopped at the end) with made-up quota reports and made-up token reads of two computers;
 `--keep` leaves one isolated window open and prints how to stop it.
 
 ## Label-free Git rows and linked hover
