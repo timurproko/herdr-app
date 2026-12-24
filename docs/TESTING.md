@@ -1,5 +1,20 @@
 # Testing the repository split
 
+## Usage account tabs, global refresh and drag grip
+
+`node --experimental-vm-modules tests/picker-tabs.test.mjs` covers the shared
+`pickerTabs` plain look and its underline strip (accent underline, hairline,
+truncation with tooltip, sideways scroll, keyboard stops, notes). The packaged
+`scripts/usage-summary.test.mjs` renders the real Usage dialog with made-up
+accounts: Claude, Codex and Copilot tabs under the header, a bright, non-interactive label
+in the same strip for one account, remembered per-machine choices that never collect or switch a login, dots
+on hidden accounts that need a sign-in or refresh, pins of every account and a saved
+separate-card order surviving the merge, the grip (hidden with one card, stronger on
+hover, inside the drag source), no Codex credits (also from cached reports) and a
+single global Refresh usage that asks every provider and account. `scripts/usage.test.mjs`
+checks that `codexReport` emits no credits balance. Screenshots for review come from a
+disposable instance; they are not committed.
+
 ## Workflow-only Git card labels
 
 `node --experimental-vm-modules tests/git-workflow-labels.test.mjs` covers 720

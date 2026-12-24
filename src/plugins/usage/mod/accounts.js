@@ -28,3 +28,26 @@ export function claudeView(reports,selection='auto',context={},remembered=null) 
   return {accounts,chosen,current:match??null,
     reports:(reports??[]).filter(e=>!accounts.includes(e)||e.id===chosen?.id)};
 }
+// Codex and Copilot logins share one card per provider, like Claude: the card
+// shows one account and its tabs choose which. Display only, never a login.
+export const TAB_PROVIDERS=['codex','copilot'];
+const providerKey=(machine,provider)=>`custom.usage.${machineKey(machine)}.${provider}Selection`;
+export function accountSelection(machine,provider) {
+  const value=shared(providerKey(machine,provider));
+  return typeof value==='string'&&value?value:null;
+}
+export function selectAccount(machine,provider,value) {if(pluginIsEnabled('usage')&&TAB_PROVIDERS.includes(provider))setShared(providerKey(machine,provider),value);}
+const providerOf=entry=>String(entry?.sourceId??entry?.sourceLabel??'').toLowerCase();
+// Narrows `view.reports` (claudeView's) to one chosen account per tabbed provider,
+// in place of the first, and lists each provider's accounts in report order.
+export function providerViews(view,selections={}) {
+  const providers={};
+  for(const provider of TAB_PROVIDERS) {
+    const accounts=view.reports.filter(e=>providerOf(e)===provider);
+    if(!accounts.length)continue;
+    const chosen=accounts.find(e=>e.id===selections[provider])??accounts[0];
+    providers[provider]={accounts,chosen};
+  }
+  const hidden=new Set(Object.values(providers).flatMap(v=>v.accounts.filter(e=>e!==v.chosen)));
+  return {...view,providers,reports:view.reports.filter(e=>!hidden.has(e))};
+}
