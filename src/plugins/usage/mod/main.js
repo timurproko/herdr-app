@@ -7,7 +7,7 @@ import { machinePicker } from './machine-picker.js';
 import { tag, hintTable, sidebarFooterSurface, sidebarFooterRow } from './panel-kit.js';
 import { liveTheme as theme } from './look.js';
 import { preferences, updatePreferences, cache, refresh, signIn, claimReset, refreshAfterReset, openPrivate } from './store.js';
-import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports } from './model.js';
+import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports, tokenView, compactTokens, exactTokens, isTokenWindow } from './model.js';
 import { reorder } from './reorder.js';
 import { pluginIsEnabled } from './plugins.js';
 import { claudeSelection, selectClaude, usageOpeningContext, claudeContext, claudeView, providerViews, accountSelection, selectAccount } from './accounts.js';
@@ -112,8 +112,11 @@ export default class Usage extends View {
       try{const pin=JSON.parse(choice.key);if(Array.isArray(pin)&&typeof pin[0]==='string'){reportId=pin[0];period=pin[1];}}catch{}
       const previous=this.summaryPresentation.labels.get(choice.key);
       const icon=choice.entry?this.providerIcon(choice.entry):previous?.icon??this.providerIcon({sourceLabel:reportId.split(':')[0]});
-      const caption=choice.window?(choice.window.shortLabel??choice.window.label):previous?.caption??({weekly:'wk',session:'5h',monthly:'Monthly'}[period]??'');
+      // Token periods carry no caption in the widget: icon and value only.
+      const tokens=isTokenWindow({id:period});
+      const caption=tokens?'':choice.window?(choice.window.shortLabel??choice.window.label):previous?.caption??({weekly:'wk',session:'5h',monthly:'Monthly'}[period]??'');
       this.summaryPresentation.labels.set(choice.key,{...previous,icon,caption});
+      if(tokens)return {...choice,icon,caption,tokens,layoutText:choice.window?compactTokens(choice.window.tokens):null};
       const known=choice.window?percentage(choice.window,p.remaining):null;
       return {...choice,icon,caption,layoutText:known===null?null:`${Math.round(known)}%`};
     });
@@ -122,9 +125,17 @@ export default class Usage extends View {
     // of refresh health; only pins without numeric history display ---.
     const open=(_e,cx)=>{cx.stop_propagation();if(pluginIsEnabled('usage'))openOverlay({mod:'custom-usage',kind:'dialog',frame:'none',width:680,height:560,props:{usageMachine:machine,usageContext:usageOpeningContext()}});};
     const source=entry=>{const email=this.providerIcon(entry)==='claude'?entry.account?.email??entry.account?.label:null,name=typeof email==='string'?email.split('@')[0]:'';return name?` (${name})`:'';};
-    const value=choice=>choice.available?`${Math.round(percentage(choice.window,p.remaining))}%`:'---';
-    const rows=selections.map(choice=>[choice.entry?.sourceLabel??'Usage',choice.window?'·':'',choice.window?.label??'','·',
-      `${value(choice)} ${p.remaining?'left':'used'}`,choice.entry?source(choice.entry).trim():'']);
+    const value=choice=>!choice.available?'---':choice.tokens?compactTokens(choice.window.tokens):`${Math.round(percentage(choice.window,p.remaining))}%`;
+    const tokenPeriod={'tokens:today':'Today','tokens:7d':'Last 7 days','tokens:30d':'Last 30 days'};
+    const rows=selections.map(choice=>{
+      if(choice.tokens) {
+        const login=choice.entry?.account?.login??choice.entry?.account?.label??choice.window?.login;
+        let period;try{period=JSON.parse(choice.key)[1];}catch{}
+        return ['Copilot CLI','·',choice.window?.label??tokenPeriod[period]??'','·',choice.available?`${exactTokens(choice.window.tokens)} tokens`:'---',login?`(${login})`:''];
+      }
+      return [choice.entry?.sourceLabel??'Usage',choice.window?'·':'',choice.window?.label??'','·',
+        `${value(choice)} ${p.remaining?'left':'used'}`,choice.entry?source(choice.entry).trim():''];
+    });
     const label=rows.map(row=>row.filter(Boolean).join(' ')).join('\n');
     const selected=selections[0];
     if((sidebarWidth()??248)<160) return h_flex().size_full().items_center().justify_center()
@@ -151,6 +162,11 @@ export default class Usage extends View {
           .child(slot(svg(I(choice.icon)).size(U.smallIcon)))
           .child(this.summaryValue(t,choice,value(choice))))),rows)));
     }
+    // A single token pin has no limit to draw against: icon and value only.
+    if(selected.tokens)return surface.child(trigger.child(this.summaryHint(t,h_flex().flex_1().min_w(0).h_full().gap(6).items_center()
+      .child(slot(svg(I(selected.icon)).size(U.smallIcon)))
+      .child(this.summaryValue(t,selected,value(selected)))
+      .child(div().flex_1()),rows)));
     return surface.child(trigger.child(this.summaryHint(t,h_flex().flex_1().min_w(0).h_full().gap(6).items_center()
       .child(slot(svg(I(selected.icon)).size(U.smallIcon)))
       .child(div().flex_1().min_w(0).child(this.progress(t,selected.available?selected.window:{},p.remaining)))
@@ -262,6 +278,36 @@ export default class Usage extends View {
       this.claiming=null;cx.notify();
     });
   }
+  // The quota rows' pin, shared by Copilot token periods.
+  pinToggle(t,key,pinned,label,tip) {
+    return Toggle.new(`usage-pin-${key}`).id(`usage-pin-${key}`).pressed(pinned)
+      .size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).cursor_pointer()
+      .border_1().border_color(pinned?t.input:'#00000000').bg(pinned?t.selected:'#00000000').text_color(pinned?t.foreground:t.dim)
+      .tooltip(pinned?'Unpin from sidebar':tip).accessibility_label(`${pinned?'Unpin':'Pin'} ${label}`)
+      .hover(e=>e.bg(pinned?itemHover(t,true):cardHover(t)))
+      .on_change((on,cx)=>{updatePreferences(this.machine,{pins:togglePin(preferences(this.machine),key,on)});cx.notify();})
+      .child(svg(I('pin')).size(U.smallIcon));
+  }
+  // Copilot CLI tokens per local-time period: a value and its unit, a pin, no bar
+  // (nothing to compare with). Never a number that cannot be tied to this account.
+  tokenRows(t,entry,view,p) {
+    if(view.state==='unattributed')return div().id(`usage-tokens-${entry.id}`).text_size(U.meta).text_color(t.muted).tooltip(view.reason)
+      .child('Copilot CLI tokens can’t be tied to one account on this computer');
+    const scope=['Input tokens (cached included) plus output tokens of Copilot CLI calls on this computer.',
+      'Calls under a GitHub token from the environment, or by a login that has since logged out, also count.',
+      ...(view.unbilled>0?[`${exactTokens(view.unbilled)} ${view.unbilled===1?'call':'calls'} without Copilot billing data (for example your own provider keys) left out.`]:[])].join(' ');
+    return v_flex().id(`usage-tokens-${entry.id}`).gap(6)
+      .child(div().id(`usage-tokens-scope-${entry.id}`).text_size(U.meta).text_color(t.muted).tooltip(scope).child('Copilot CLI on this computer'))
+      .children(view.rows.map(row=>{
+        const key=windowKey(entry.id,row.windowId),pinned=p.pins.includes(key),value=row.value;
+        const text=value?`${compactTokens(value.tokens)} tokens`:row.stale?'Not read since midnight':'Unknown';
+        const tip=value?`${exactTokens(value.tokens)} tokens: ${exactTokens(Math.max(0,value.input-value.cacheRead-value.cacheWrite))} input, ${exactTokens(value.cacheRead)} cache read, ${exactTokens(value.cacheWrite)} cache write, ${exactTokens(value.output)} output`
+          :row.stale?'Read again at the next refresh.':(view.reason??'Not read yet.');
+        return h_flex().id(`usage-window-${key}`).items_center().gap(8).child(div().flex_1().font_medium().child(row.label))
+          .child(div().id(`usage-token-value-${key}`).text_color(value?t.foreground:t.muted).tooltip(tip).child(text))
+          .child(this.pinToggle(t,key,pinned,`Copilot CLI ${row.label}`,'Show these tokens in sidebar'));
+      }));
+  }
   premiumBreakdown(t,entry,usage) {
     const count=value=>typeof value==='number'&&Number.isFinite(value)?String(Number(value.toFixed(4))):'—';
     const cell=(value,heading=false)=>div().w(64).flex_none().text_right().text_size(U.meta).text_color(heading?t.dim:t.muted).child(value);
@@ -336,6 +382,7 @@ export default class Usage extends View {
     const reset=!(shown?.windows??[]).some(w=>w.resetsAt)?resetInfo(shown?.resetsAt):null;
     const provider=this.providerIcon(entry),tabs=provider==='claude'?accountView:accountView?.providers?.[provider];
     const hovered=reorder&&this.hoveredCard===entry.id,accountRow=this.accountTabs(t,entry,data,tabs);
+    const tokens=tokenView(entry,data.copilotTokens);
     return v_flex().id(`usage-report-${entry.id}`).p(16).gap(12).rounded(8).border_1().border_color(t.border).bg(t.surface)
       .when(reorder,e=>e.on_hover((on,cx)=>{const next=on?entry.id:this.hoveredCard===entry.id?null:this.hoveredCard;if(next!==this.hoveredCard){this.hoveredCard=next;cx.notify();}}))
       // No right nudge: the grip ends at the card's content edge, in one column with
@@ -372,16 +419,11 @@ export default class Usage extends View {
         return v_flex().id(`usage-window-${key}`).gap(5)
           .child(h_flex().items_center().gap(8).child(div().flex_1().font_medium().child(window.label))
             .child(value===null?'Not reported':`${Math.round(value)}% ${p.remaining?'left':'used'}`)
-            .child(Toggle.new(`usage-pin-${key}`).id(`usage-pin-${key}`).pressed(pinned)
-              .size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).cursor_pointer()
-              .border_1().border_color(pinned?t.input:'#00000000').bg(pinned?t.selected:'#00000000').text_color(pinned?t.foreground:t.dim)
-              .tooltip(pinned?'Unpin from sidebar':'Show this quota in sidebar').accessibility_label(`${pinned?'Unpin':'Pin'} ${entry.sourceLabel} ${window.label}`)
-              .hover(e=>e.bg(pinned?itemHover(t,true):cardHover(t)))
-              .on_change((on,cx)=>{updatePreferences(this.machine,{pins:togglePin(preferences(this.machine),key,on)});cx.notify();})
-              .child(svg(I('pin')).size(U.smallIcon))))
+            .child(this.pinToggle(t,key,pinned,`${entry.sourceLabel} ${window.label}`,'Show this quota in sidebar')))
           .child(this.progress(t,window,p.remaining,key))
           .when(Boolean(reset),e=>e.child(this.resetCaption(t,`usage-reset-${key}`,reset)));
       }))
+      .when(Boolean(tokens),e=>e.child(this.tokenRows(t,entry,tokens,p)))
       .children((shown?.balances??[]).filter(balance=>!(provider==='codex'&&balance.id==='credits')).map(balance=>h_flex().gap(8).child(div().flex_1().child(balance.label)).child(balance.remaining!=null?`${balance.remaining} left`:balance.used!=null?`${balance.used} used`:'Not reported')))
       // Codex keeps its plain count row until its reset list has been read.
       .when(this.providerIcon(entry)==='codex'&&!(shown?.codexResets?.available>0),e=>e.child(this.codexResets(t,entry,shown?.resetCredits)))

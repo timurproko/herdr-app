@@ -84,7 +84,8 @@
     }
   ],
   "compressedNodeWorkers": [
-    "mods/custom-usage/bridge.cjs"
+    "mods/custom-usage/bridge.cjs",
+    "mods/custom-usage/tokens.cjs"
   ],
   "plugins": {
     "mods": ["custom-workspace-status", "custom-pane", "custom-palette", "custom-files", "custom-changes", "custom-new-menu", "custom-settings", "custom-spaces", "custom-tabs", "custom-usage", "custom-workspace-chrome", "custom-menu", "custom-agents", "custom-space-start"],
@@ -560,6 +561,7 @@
     "scripts/test.mjs": "tests/regression/test.mjs",
     "scripts/usage-summary.test.mjs": "tests/regression/usage-summary.test.mjs",
     "scripts/usage.test.mjs": "tests/regression/usage.test.mjs",
+    "scripts/usage-tokens.test.mjs": "tests/regression/usage-tokens.test.mjs",
     "scripts/usage-accounts.test.mjs": "tests/regression/usage-accounts.test.mjs",
     "scripts/workspace-labels.test.mjs": "tests/regression/workspace-labels.test.mjs",
     "scripts/workspace-status.test.mjs": "tests/regression/workspace-status.test.mjs",

@@ -276,6 +276,17 @@ manual or automatic reset, one authoritative follow-up supplies the footer, Usag
 dialog (open or opened later), and Settings counts. Known copies of the same account
 share those display facts; unrelated accounts and selections stay unchanged.
 
+The Copilot card also shows **Copilot CLI** tokens for Today, Last 7 days and Last
+30 days (local calendar days, today included), each with the quota rows' pin. Every
+collection reads the selected machine's own `<COPILOT_HOME or ~/.copilot>/session-store.db`
+read-only, apart from the quota fetch, and sums input (cached included) plus output tokens
+of calls with Copilot billing data. VS Code and github.com are not counted. A number is shown
+only when that machine has exactly one github.com login matching the account and no GitHub
+token or other host in the collector's environment. Unreadable stores show **Unknown**,
+never 0, and values from before local midnight are not reused. A pinned period shows the
+Copilot icon and compact value (`6.1M`) in the sidebar; the hover gives the period and the
+exact number.
+
 The complete implementation is owned by `src/plugins/usage/`: `mod/` contains the
 dialog, settings renderer, store and collector; `model.js` owns quota models;
 `sidebar.js` owns summary layout reconciliation. Settings delegates via a generated
