@@ -304,7 +304,7 @@ export default class Usage extends View {
   grip(t,entry,hovered) {
     return div().id(`usage-grip-${entry.id}`).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
       .cursor_grab().when(Boolean(this.drag.view),e=>e.cursor_grabbing()).tooltip('Drag to reorder').accessibility_label(`Drag to reorder ${entry.sourceLabel??'provider'}`)
-      .text_color(hovered?t.muted:t.dim).opacity(hovered?1:0.7)
+      .text_color(hovered?t.muted:t.dim).opacity(hovered?1:0.5)
       .child(svg(I('grip')).size(U.smallIcon));
   }
   // Drag a card to reorder the providers; the order is a Usage preference.

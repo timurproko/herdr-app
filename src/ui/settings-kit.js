@@ -144,11 +144,13 @@ export function pickerTabs(t, id, options, value, onPick, enabled = true, { unde
       .on_click((_e, cx) => { if (enabled) onPick(v, cx); }).child(label)));
 }
 
+// No side padding: the first label starts at the content edge, like the rows below,
+// and each underline spans exactly its label.
 function underlineTabs(t, id, options, value, onPick, enabled, maxWidth) {
   return div().id(id).w_full().min_w(0).flex_none().border_b_1().border_color(t.border)
-    .child(h_flex().id(`${id}-strip`).w_full().min_w(0).gap(4).items_center().overflow_x_scrollbar().children(options.map(([v, label, extra]) => {
+    .child(h_flex().id(`${id}-strip`).w_full().min_w(0).gap(20).items_center().overflow_x_scrollbar().children(options.map(([v, label, extra]) => {
       const on = value === v, note = extra?.note ?? null, tip = note ? `${label}: ${note}` : label;
-      return h_flex().id(`${id}-${v}`).h(U.control + 4).max_w(maxWidth).min_w(0).flex_none().px(8).gap(6).items_center()
+      return h_flex().id(`${id}-${v}`).h(U.control + 4).max_w(maxWidth).min_w(0).flex_none().gap(6).items_center()
         .border_b_2().border_color(on ? t.accent : '#00000000').rounded_t(U.radius)
         .role('button').accessibility_label(`${tip}${on ? ', shown' : ''}`).tooltip(tip).disabled(!enabled)
         .text_color(on ? t.foreground : t.muted).when(on, e => e.font_medium())
