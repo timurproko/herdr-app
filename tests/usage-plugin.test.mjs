@@ -16,7 +16,7 @@ const host={checking:()=>false,shared:key=>state.get(key),setShared:(key,value)=
   window:()=>({active:true,platform:'windows'}),panes:()=>[],home:()=>null,settings:()=>({zoom:1}),props:()=>props,focused:()=>null,terminals:()=>[],appHome:()=>'/fixture',
   run:(name,args)=>{commands.push([name,args]);widget.hidden=name==='layout.hide';},notify(){},
   closeOverlay:id=>closed.push(id),openOverlay(){throw Error('Disabled Usage must not open anything');},
-  readTextFile:file=>String(file).endsWith('/tokens.cjs')?Promise.resolve(null):new Promise(resolve=>reads.push(resolve)),
+  readTextFile:file=>/\/tokens(-[a-z]+)?\.cjs$/.test(String(file))?Promise.resolve(null):new Promise(resolve=>reads.push(resolve)),
   exec:(...args)=>{
     if(args[1]?.[0]?.endsWith('reset-journal.cjs'))return Promise.resolve({code:0,stdout:JSON.stringify({requestId:'herdr-fixture',observed:true,finished:true})});
     return new Promise(resolve=>executions.push({args,resolve}));},
@@ -47,7 +47,8 @@ const root=path.join(output,'mods/custom-usage'),store=await load(path.join(root
 const Usage=(await load(path.join(root,'main.js'))).default;
 const footer=await load(path.join(output,'mods/custom-workspace-chrome/sidebar-footer.js'));
 const pages=await load(path.join(output,'mods/custom-settings/plugin-pages.js'));
-const cx={spawn:fn=>jobs.push(fn),sleep:async()=>{},notify(){},focus_handle:()=>({focus(){focuses++;}}),timer:{every:(_ms,fn)=>timers.push(fn)}};
+// Token reads are their own job; with no token worker here it is a no-op.
+const cx={spawn:fn=>fn.name==='usageTokenReads'?undefined:jobs.push(fn),sleep:async()=>{},notify(){},focus_handle:()=>({focus(){focuses++;}}),timer:{every:(_ms,fn)=>timers.push(fn)}};
 const drain=async()=>{while(jobs.length)await jobs.shift()(cx);};
 const tick=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
 const owner={settingsMachine:null,heading:element,row:element,toggle:element};

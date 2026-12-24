@@ -1,5 +1,5 @@
 import { shared, setShared, exec, readTextFile, appHome, machines, spaces, window as appWindow, pluginFile, checking, notify } from '../api.js';
-import { machineKey, prefs, TTL, REFRESH_INTERVAL, REFRESH_TIMEOUT, reportFresh, resetTypes, resetWindows, automaticCandidate, resetInventory, summaryHistory, tokenPeriodStarts } from './model.js';
+import { machineKey, prefs, TTL, REFRESH_INTERVAL, REFRESH_TIMEOUT, reportFresh, resetTypes, resetWindows, automaticCandidate, resetInventory, summaryHistory, tokenPeriodStarts, TOKEN_WORKERS } from './model.js';
 const usageEnabled=()=>shared('custom.plugins')?.usage?.enabled!==false;
 const generation=()=>Number(shared('custom.usage.generation'))||0;
 const key = (machine,part) => `custom.usage.${machineKey(machine)}.${part}`;
@@ -24,9 +24,69 @@ export const cache = machine => {
   // has left only pin history. These entries never rejoin the live reports.
   const displayReports=[...(reports??[]),...(Array.isArray(value.summaryHistory)?value.summaryHistory:[])
     .filter(f=>typeof f?.entry?.id==='string').map(f=>publishedReport(f.entry,publications)).filter(e=>e?.report&&!(reports??[]).some(r=>r.id===e.id))];
-  return {...value,resetInventory:resetInventory(value.reports,value.resetInventory,p.resetSelections),reports,
-    summaryHistory:summaryHistory(displayReports,p.pins,value.summaryHistory,value.copilotTokens)};
+  const reads=tokenReads();
+  // Token reads ride along for display only: not enumerable, so a cache write that
+  // spreads this value never copies them into the machine's cache.
+  return Object.defineProperty({...value,resetInventory:resetInventory(value.reports,value.resetInventory,p.resetSelections),reports,
+    summaryHistory:summaryHistory(displayReports,p.pins,value.summaryHistory,reads)},'tokenReads',{value:reads,enumerable:false});
 };
+// Copilot token reads belong to the account, not to the picked machine: each
+// connected machine keeps its last good read per worker under its own key,
+// whichever machine's collection read it. Older Herdr versions ignore the key.
+const TOKEN_VERSION=1,tokenKey=machine=>key(machine,'copilot-tokens'),leaseKey=machine=>key(machine,'copilot-tokens-reading');
+function storedTokens(machine) {
+  const value=shared(tokenKey(machine));
+  return value?.version===TOKEN_VERSION&&value.workers&&typeof value.workers==='object'&&!Array.isArray(value.workers)?value.workers:{};
+}
+export function tokenReads() {
+  const remote=machines().filter(m=>typeof m?.name==='string'&&m.name&&!m.temporary);
+  return [{machine:null,label:'This computer',online:true},...remote.map(m=>({machine:m.name,label:m.name,online:ready(m.name)}))]
+    .map(m=>({...m,workers:storedTokens(m.machine)}));
+}
+const short=(v,max)=>typeof v==='string'&&v?v.slice(0,max):undefined;
+const count=v=>Number.isSafeInteger(v)&&v>=0?v:undefined;
+// Only the known numeric and short text fields of a worker's answer are kept.
+function tokenParts(value) {
+  return (Array.isArray(value)?value:[]).slice(0,16).filter(p=>p&&typeof p==='object').map(p=>({tool:short(p.tool,32),
+    status:['available','unknown','indexing'].includes(p.status)?p.status:'unknown',login:short(p.login,100)??null,basis:short(p.basis,16)??null,
+    ...(short(p.reason,240)?{reason:short(p.reason,240)}:{}),...(count(p.unbilled)!==undefined?{unbilled:count(p.unbilled)}:{}),
+    periods:(Array.isArray(p.periods)?p.periods:[]).slice(0,3).map(q=>({id:short(q?.id,8),start:short(q?.start,32),
+      ...Object.fromEntries(['calls','input','output','cacheRead','cacheWrite'].filter(n=>count(q?.[n])!==undefined).map(n=>[n,q[n]]))}))}));
+}
+// Each machine and worker reads on its own, with its own timeout, and lands as it
+// arrives: a slow or hanging machine delays neither quotas nor the other machines.
+// A lease coalesces copies collecting at once; the last good read (by start) wins.
+// One job (named, so tests can tell it from the quota job) holds all of them.
+function collectTokens(cx,epoch,starts) {
+  const targets=[null,...machines().filter(m=>typeof m?.name==='string'&&m.name&&!m.temporary&&ready(m.name)).map(m=>m.name)];
+  const reads=[];
+  for(const machine of [...new Set(targets)])for(const worker of TOKEN_WORKERS) {
+    const now=Date.now(),leases=shared(leaseKey(machine))??{};
+    if(Number(leases[worker.id])>now)continue;
+    const until=now+worker.timeout+5000;setShared(leaseKey(machine),{...leases,[worker.id]:until});
+    reads.push({machine,worker,until});
+  }
+  if(!reads.length)return;
+  cx.spawn(async function usageTokenReads(cx) {
+    await Promise.allSettled(reads.map(async ({machine,worker,until})=>{
+      const startedAt=Date.now();
+      try {
+        const source=await readTextFile(`${appHome()}/mods/custom-usage/${worker.file}`);
+        if(!source)return;
+        const reply=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({tokens:starts})],{on:machine,timeout:worker.timeout,read:true,current:()=>usageEnabled()&&generation()===epoch,sleep:ms=>cx.sleep(ms)});
+        const value=reply.code===0?JSON.parse(reply.stdout):null;
+        if(!value||typeof value!=='object'||value.error||!usageEnabled()||generation()!==epoch)return;
+        const workers=storedTokens(machine);
+        if(Number(workers[worker.id]?.startedAt)>startedAt)return;
+        setShared(tokenKey(machine),{version:TOKEN_VERSION,workers:{...workers,[worker.id]:{startedAt,at:Date.now(),parts:tokenParts(value.tokens?.parts)}}});
+        cx.notify();
+      } catch {} finally {
+        const latest=shared(leaseKey(machine))??{};
+        if(latest[worker.id]===until){const {[worker.id]:_,...rest}=latest;setShared(leaseKey(machine),rest);}
+      }
+    }));
+  });
+}
 // All mod graphs observe the same account publication, even while their machine's
 // collector is idle. This is display coherence, never cross-machine spend authority.
 const PUBLICATIONS='custom.usage.reset-publications';
@@ -69,7 +129,7 @@ export function updatePreferences(machine,change) {
   const previous=cache(machine);
   setShared(key(machine,'preferences'),{...preferences(machine),...change});
   if(previous.version===VERSION&&(change.pins||change.enabled===false))setShared(key(machine,'cache'),{...previous,
-    summaryHistory:summaryHistory(previous.reports,preferences(machine).pins,previous.summaryHistory,previous.copilotTokens),
+    summaryHistory:summaryHistory(previous.reports,preferences(machine).pins,previous.summaryHistory,previous.tokenReads),
     ...(change.enabled===false?{loading:false,request:null}:{})});
 }
 const usable = entry => entry?.report?.status==='available';
@@ -265,9 +325,10 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
   // Reused accounts (or accounts untouched by a scoped refresh) keep their
   // original fetch time. A recent collector completion must not postpone them.
   const expired=(previous.reports??[]).some(e=>usable(e)&&!reportFresh(e,now));
-  // Copilot CLI token periods read before local midnight are stale: collect once
+  // Copilot token periods read before local midnight are stale: collect once
   // after midnight instead of waiting out the TTL (a failure then waits as usual).
-  const starts=tokenPeriodStarts(now),rolledOver=Boolean(previous.copilotTokens)&&previous.at<Date.parse(starts[0].start);
+  const starts=tokenPeriodStarts(now),midnight=Date.parse(starts[0].start);
+  const rolledOver=previous.at<midnight&&tokenReads().some(m=>Object.values(m.workers).some(w=>Number(w?.at)<midnight));
   if(!force && !missing && !rolledOver && previous.at && now-previous.at<TTL && (previous.error||!expired)) return;
   const request=`${now}-${Math.random()}`,admitted=resetPublications(),order=(Number(shared('custom.usage.read-sequence'))||0)+1;
   setShared('custom.usage.read-sequence',order);
@@ -288,18 +349,6 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
   setShared(key(machine,'cache'),{...previous,version:VERSION,generation:epoch,request,collectionRequest:request,collectionOrder:order,started:now,loading:true,reportId:reportId??null});
   cx.spawn(async cx=>{
     let result;
-    // Copilot CLI tokens: a fact of this machine, read by their own worker beside
-    // the quota bridge (each stays one short command-line argument) and whatever
-    // the quota outcome. A failed read answers null and keeps the previous value.
-    const tokenRead=(async()=>{
-      try {
-        const source=await readTextFile(`${appHome()}/mods/custom-usage/tokens.cjs`);
-        if(!source)return null;
-        const reply=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({tokens:starts})],{on:machine??null,timeout:30000,read:true,current:()=>usageEnabled()&&generation()===epoch&&cache(machine).request===request&&preferences(machine).enabled,sleep:ms=>cx.sleep(ms)});
-        const value=reply.code===0?JSON.parse(reply.stdout):null;
-        return value&&typeof value==='object'&&!value.error?{copilotTokens:value.copilotTokens&&typeof value.copilotTokens==='object'?value.copilotTokens:undefined}:null;
-      } catch {return null;}
-    })();
     try {
       const source=await readTextFile(`${appHome()}/mods/custom-usage/bridge.cjs`);
       if(!source) throw Error('The usage bridge is missing. Reinstall the skin.');
@@ -311,14 +360,13 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
       if(!Array.isArray(result.reports)) throw Error('Unsupported usage response.');
     } catch(e) {
       if(e?.obsolete){
-        await tokenRead;
         const current=cache(machine);
         if(generation()===epoch&&current.request===request){setShared(key(machine,'cache'),{...current,loading:false,request:null});cx.notify();}
         return;
       }
       result={error:String(e.message??e)};
     }
-    const tokens=await tokenRead,current=cache(machine);
+    const current=cache(machine);
     if(!usageEnabled() || generation()!==epoch || current.request!==request || !preferences(machine).enabled) return;
     // checkedAt is this app's clock at the real fetch; a failed account keeps
     // its last good numbers for the "Last known usage" card.
@@ -357,14 +405,13 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
       const accountOrder=Object.fromEntries(Object.entries(p.accountOrder).map(([provider,ids])=>[provider,[...new Set(ids.map(moved))]]));
       if(JSON.stringify(accountOrder)!==JSON.stringify(p.accountOrder))updatePreferences(machine,{accountOrder});
     }
-    // Never from reused reports; a failed read keeps the previous one, whose
-    // period starts gate its display.
-    const copilotTokens=tokens?tokens.copilotTokens:current.copilotTokens;
-    setShared(key(machine,'cache'),{version:VERSION,reports,...(copilotTokens?{copilotTokens}:{}),
-      summaryHistory:summaryHistory(reports,preferences(machine).pins,current.summaryHistory,copilotTokens),
+    setShared(key(machine,'cache'),{version:VERSION,reports,
+      summaryHistory:summaryHistory(reports,preferences(machine).pins,current.summaryHistory,tokenReads()),
       resetInventory:resetInventory(reports,current.resetInventory,preferences(machine).resetSelections),
       collectionRequest:request,collectionOrder:order,at:Date.now(),loading:false,error:scopedFailure?null:result.error??null});
     cx.notify();
     await evaluateAutomatic(machine,cx,fetched,epoch);
   });
+  // Token periods: every connected machine, apart from and never awaited by the quota read.
+  collectTokens(cx,epoch,starts);
 }
