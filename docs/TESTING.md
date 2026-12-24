@@ -19,6 +19,15 @@ remove forms stay as on main. `tests/update-markers.test.mjs` checks the slot wi
 App/Core home with a fixture Settings host: made-up update facts, and a worker and `hc`
 that never run anything, so no real update can start.
 
+## Short Settings row buttons
+
+Alerts Play (both rows) and Privacy Show/Hide share `U.shortAction` (64), the width Show already had,
+so Play matches Show and Show keeps its width when it turns into Hide.
+`node tests/settings-short-buttons.test.mjs` checks the width on the real Settings render, for both labels.
+`node tests/features/settings-short-buttons-native.mjs --run --output .artifacts/ps/a` (add `--baseline <ref>` for
+before; keep the output path short, the socket path has a length limit) captures Alerts, Privacy and Privacy with
+the data open in an isolated App/Core home; nothing is clicked, so no sound plays.
+
 ## Usage account tabs, global refresh and drag grip
 
 `node --experimental-vm-modules tests/picker-tabs.test.mjs` covers the shared

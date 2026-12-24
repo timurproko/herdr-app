@@ -14,7 +14,8 @@ export const U = Object.freeze({
   font: 13, meta: 12, radius: 6, dialogRadius: 8, gap: 8, gutter: 12, descriptionGap: 4,
   // Settings row action widths: the Updates slot, and the small button (Machines rows and
   // their forms, the same 76 Core, Profiles and Terminals use), whatever the label or state.
-  rowAction: 112, smallAction: 76,
+  // shortAction: one-word row buttons that keep Privacy's Show/Hide width (Alerts Play too).
+  rowAction: 112, smallAction: 76, shortAction: 64,
 });
 // Compact Spaces and Agents share one rail axis: every collapsed item, its hover and
 // selected fill centre on the rail like the footer's usage icon and three dots.
