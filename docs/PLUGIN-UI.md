@@ -337,6 +337,11 @@ belongs to, then Add), the description, and one row per item with **Remove** on 
   Selected IDs survive tab changes until Add or Cancel; changing tabs grants nothing.
   Optional `picker.tabStyle: 'tabs'` uses the lightweight app view-tab treatment
   rather than the field-choice segment; unrelated Settings choices are unchanged.
+  The same shared `pickerTabs` (`src/ui/settings-kit.js`) takes
+  `{ underline: true, maxWidth }` for a full-width strip over a hairline, used by Usage's
+  account tabs: the chosen tab is underlined in the accent, labels truncate with the full
+  text as tooltip, the strip scrolls sideways, every tab is a keyboard stop, and an
+  option's third item `{ note }` adds a small dot and says why in the tooltip.
   `scope.divider: 'items'` draws the scope separator only when added rows exist;
   without that opt-in, scope rows retain their existing separator.
 - `list.recheck: 'plugin'` refreshes all that plugin's prerequisite groups after a

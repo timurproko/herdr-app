@@ -1,0 +1,46 @@
+// Shared settings-kit pickerTabs: the plain picker look and the opt-in underline strip.
+import assert from 'node:assert/strict';
+import {loadMod} from '../tools/plugin-harness.mjs';
+import {element,find,words} from './support/plugin-forms.mjs';
+const U={control:28,field:32,font:13,meta:12,radius:6};
+const {pickerTabs}=await loadMod({host:{settings:()=>({zoom:1})},modules:{
+  'settings-kit.js':'src/ui/settings-kit.js',
+  'panel-kit.js':{hintTable:(_t,rows)=>element().children(rows.flat())},
+  'gpui-kit':{div:element,svg:element},
+  'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),HoverCard:{new:id=>element().id(id)},Popup:{new:id=>element().id(id)}},
+  'ui.js':{U,subtleActionFill:t=>t.focusFill,...Object.fromEntries(['button','control','spinner','itemHover','description','dropdown','menuRow','collapsible'].map(key=>[key,element])),menuSurface:(_t,e)=>e},
+},entry:"export {pickerTabs} from './settings-kit.js';"});
+const t={foreground:'#fff',muted:'#aaa',hover:'#333',border:'#444',accent:'#4af',ansi3:'#fc3',focusFill:'#222'};
+const cx={stop_propagation(){}},picks=[];
+const options=[['a','first@example.test'],['b','a.very.long.address.that.must.truncate@example.test',{note:'Sign-in required'}],['c','third@example.test']];
+
+// Plain (Settings' picker categories): unchanged look, no strip, no hairline, no focus stops.
+const plain=pickerTabs(t,'plain',options.map(([v,l])=>[v,l]),'a',v=>picks.push(v));
+assert.equal(plain.attrs.border_b_1,undefined);assert.equal(plain.attrs.id,undefined);
+assert.deepEqual(plain.kids.map(k=>k.attrs.id[0]),['plain-a','plain-b','plain-c']);
+assert.ok(plain.kids[0].attrs.font_semibold);assert.equal(plain.kids[0].attrs.tab_index,undefined,'The plain style keeps its existing behavior');
+assert.equal(plain.kids[0].attrs.text_size[0],U.meta);
+
+// Underline: one strip over a hairline, the chosen tab underlined in the accent.
+const strip=pickerTabs(t,'tabs',options,'a',(v,cx)=>picks.push(v),true,{underline:true,maxWidth:180});
+assert.ok(strip.attrs.border_b_1);assert.equal(strip.attrs.border_color[0],t.border);assert.ok(strip.attrs.w_full);
+const row=find(strip,'tabs-strip');assert.ok(row.attrs.overflow_x_scrollbar,'Many or long tabs scroll sideways, never wrap');assert.ok(row.attrs.min_w);
+const [a,b,c]=['a','b','c'].map(v=>find(strip,`tabs-${v}`));
+assert.equal(a.attrs.border_color[0],t.accent);assert.equal(b.attrs.border_color[0],'#00000000');assert.ok(a.attrs.border_b_2);
+assert.equal(a.attrs.text_color[0],t.foreground);assert.equal(b.attrs.text_color[0],t.muted);assert.ok(a.attrs.font_medium);
+for(const tab of [a,b,c]){
+  assert.equal(tab.attrs.max_w[0],180,'Each tab stops at the maximum width');assert.ok(tab.attrs.flex_none);
+  assert.equal(tab.attrs.tab_index[0],0,'Every tab is a keyboard stop');assert.equal(tab.attrs.role[0],'button','The button role turns Enter/Space into a click');
+  assert.ok(tab.attrs.focus,'Keyboard focus is visible');
+}
+assert.ok(find(strip,'tabs-b-label').attrs.truncate,'Long labels truncate');assert.ok(find(strip,'tabs-b-label').attrs.whitespace_nowrap);
+assert.equal(a.attrs.tooltip[0],'first@example.test','The full label is the tooltip');
+assert.equal(b.attrs.tooltip[0],'a.very.long.address.that.must.truncate@example.test: Sign-in required','A note says why in the tooltip');
+assert.match(b.attrs.accessibility_label[0],/Sign-in required/);assert.match(a.attrs.accessibility_label[0],/, shown$/);
+assert.ok(find(strip,'tabs-b-note'),'A noted tab carries a small dot');assert.equal(find(strip,'tabs-a-note'),undefined);
+assert.equal(find(strip,'tabs-b-note').attrs.bg[0],t.ansi3);
+assert.deepEqual(words(strip),options.map(o=>o[1]));
+picks.length=0;b.attrs.on_click[0]({},cx);a.attrs.on_click[0]({},cx);assert.deepEqual(picks,['b'],'Choosing the shown tab again does nothing');
+const off=pickerTabs(t,'off',options,'a',v=>picks.push(v),false,{underline:true});
+picks.length=0;find(off,'off-b').attrs.on_click[0]({},cx);assert.deepEqual(picks,[]);assert.equal(find(off,'off-b').attrs.tab_index,undefined);assert.equal(find(off,'off-b').attrs.opacity[0],0.4);
+console.log('PASS: shared pickerTabs keeps the plain look and adds the underline strip: accent underline, hairline, truncation with tooltip, sideways scroll, keyboard stops and notes');
