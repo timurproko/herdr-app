@@ -15,6 +15,17 @@ single global Refresh usage that asks every provider and account. `scripts/usage
 checks that `codexReport` emits no credits balance. Screenshots for review come from a
 disposable instance; they are not committed.
 
+## Usage account tab order
+
+`node --experimental-vm-modules tests/picker-tabs.test.mjs` and `tests/reorder.test.mjs`
+cover the shared sideways tab drag (threshold, click, drop line, chip, cancel on leave or
+outside press, edge scrolling, a tab list replaced mid-drag, keyed gestures). Packaged
+`scripts/usage.test.mjs` checks the bounded `accountOrder` preference, `orderAccounts`,
+`nextAccountOrder` (absent accounts keep their place) and the widget rank; packaged
+`scripts/usage-summary.test.mjs` drags Codex and Claude tabs in the real dialog (shown
+account and Automatic Claude account unchanged, Escape cancels only the drag, card and tab
+drags apart, a refresh during the drag) and checks the widget order at once after a drop.
+
 ## Copilot CLI token periods
 
 `scripts/usage-tokens.test.mjs` builds made-up WAL stores with `node:sqlite` and checks

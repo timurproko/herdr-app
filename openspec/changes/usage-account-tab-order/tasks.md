@@ -15,9 +15,9 @@
 
 ## 3. Usage account tabs drag to reorder inside their card
 
-- [ ] 3.1 Wire the strip binding in `mod/main.js` with its own keyed drag; a drop saves the provider's order and keeps the selected account.
-- [ ] 3.2 Keep the card drag and tab drag independent; a one-account strip stays unchanged.
-- [ ] 3.3 Add Usage regressions for drag, click, cancel, independence and persistence; update `docs/PLUGIN-UI.md`.
+- [x] 3.1 Wire the strip binding in `mod/main.js` with its own keyed drag; a drop saves the provider's order and keeps the selected account.
+- [x] 3.2 Keep the card drag and tab drag independent; a one-account strip stays unchanged.
+- [x] 3.3 Add Usage regressions for drag, click, cancel, independence and persistence; update `docs/PLUGIN-UI.md`.
 
 ## 4. The sidebar widget follows provider order, then account tab order, then card row order
 

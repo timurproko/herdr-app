@@ -26,7 +26,7 @@ const context=vm.createContext({
   pluginIsEnabled:()=>true,checking:()=>false,
   View:class{},div:()=>element(),svg:asset=>element('svg').asset(asset),h_flex:()=>element('hflex'),v_flex:()=>element('vflex'),
   settings:()=>({zoom:uiZoom}),spaces:()=>[{active:true,machine}],layout:()=>({id:'sidebar',size:{px:width}}),props:()=>({summary:summaryMode}),
-  machinePicker:()=>element('machine-picker'),Toggle:{new:()=>element('toggle')},Scrollbar:{vertical:()=>element('scrollbar')},ScrollHandle:{new:()=>({offset:()=>({x:0,y:0}),viewport_size:()=>({width:0,height:0}),content_size:()=>({width:0,height:0}),scroll_to_item(){}})},Popover:{new:id=>element('popover').id(id)},HoverCard:{new:id=>element('hovercard').id(id)},
+  machinePicker:()=>element('machine-picker'),Toggle:{new:()=>element('toggle')},Scrollbar:{vertical:()=>element('scrollbar')},Popup:{new:id=>element('popup').id(id)},ScrollHandle:{new:()=>({offset:()=>({x:0,y:0}),viewport_size:()=>({width:0,height:0}),content_size:()=>({width:0,height:0}),scroll_to_item(){}})},Popover:{new:id=>element('popover').id(id)},HoverCard:{new:id=>element('hovercard').id(id)},
   focused:()=>focusSnapshot,terminals:()=>terminalSnapshot,
   theme:()=>({foreground:'#fff',muted:'#aaa',dim:'#888',hover:'#333',done:'#0f0',border:'#444',accent:'#4af',ansi3:'#fc3'}),
   shared:k=>storage.get(k),setShared:(k,v)=>storage.set(k,v),appWindow:()=>({active:appActive}),appHome:()=>'/fixture',machines:()=>[{name:null},{name:'pc2'}],
@@ -669,5 +669,67 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   assert.match(text(view),/Refresh required/);assert.equal(byId(view,'usage-accounts-codex-codex-two-note'),undefined,'The card already says it: no dot on the only tab');
   const nameless={...codexOne,id:'codex-anon',account:{id:'anon'}};setup({reports:[nameless]});summaryMode=false;viewInstance.machine=null;view=viewInstance.render();
   assert.equal(byId(view,'usage-accounts-codex'),undefined,'No known account name: no strip, as before');
+}
+// Account tabs drag to reorder; the saved order drives the tabs and the widget, never the shown account.
+{
+  const weekly=usedPct=>[{id:'session',label:'Session',shortLabel:'5h',usedPct},{id:'weekly',label:'Weekly',shortLabel:'wk',usedPct}];
+  const account=(sourceId,id,label,usedPct)=>({...available,id,sourceId,sourceLabel:sourceId==='claude'?'Claude':'Codex',account:{id,label,email:sourceId==='claude'?label:undefined},report:{status:'available',windows:weekly(usedPct)}});
+  const codexA=account('codex','codex-a','a@example.test',10),codexB=account('codex','codex-b','b@example.test',20),codexC=account('codex','codex-c','c@example.test',30);
+  const claudeX=account('claude','claude-x','x@example.test',40),claudeY=account('claude','claude-y','y@example.test',50);
+  const pin=(id,w)=>JSON.stringify([id,w]);
+  const pins=[pin('codex-b','weekly'),pin('claude-y','weekly'),pin('codex-a','weekly'),pin('codex-b','session'),pin('claude-x','session')];
+  const reports=[claudeX,claudeY,codexA,codexB,codexC];
+  setup({reports,prefs:{pins,order:['codex','claude']}});
+  const widget=()=>{summaryMode=true;const v=viewInstance.render();summaryMode=false;return byId(v,'usage-summary-open').style.accessibility_label[0].split('\n');};
+  const dialog=()=>{summaryMode=false;viewInstance.machine=null;return viewInstance.render();};
+  const at=x=>({position:{x,y:10},local_position:{x:x%100,y:10},bounds:{x:0,y:0,width:100,height:32}});
+  const dragTab=(provider,from,over,x=20)=>{
+    let v=dialog();byId(v,`usage-accounts-${provider}-${from}`).events.on_mouse_down(at(250),cx);
+    v=dialog();byId(v,`usage-accounts-${provider}-${over}`).events.on_mouse_move(at(x),cx);
+    return dialog();
+  };
+  const release=(v,provider)=>{byId(v,`usage-accounts-${provider}`).events.on_mouse_up({},cx);return dialog();};
+  const tabs=(v,provider)=>byId(v,`usage-accounts-${provider}-strip`).kids.map(k=>k.style.id[0].replace(`usage-accounts-${provider}-`,''));
+  const prefs=()=>JSON.parse(JSON.stringify(storage.get(key(null,'preferences'))));
+  const rows=()=>widget().map(r=>r.replace(/ left.*$/,''));
+  assert.deepEqual(rows(),['Codex · Weekly · 90%','Codex · Session · 80%','Codex · Weekly · 80%','Claude · Session · 60%','Claude · Weekly · 50%'],
+    'Without a tab order: card order, accounts as reported (A, B), then card rows (Session before Weekly)');
+  let v=dialog();assert.deepEqual(tabs(v,'codex'),['codex-a','codex-b','codex-c']);
+  assert.ok(byId(v,'usage-report-codex-a'),'Codex shows its first account (no tab ever chosen)');assert.ok(byId(v,'usage-report-claude-x'),'Automatic Claude shows its fallback account');
+  // Drag Codex C before A: saved, tabs reordered, the shown account unchanged, the card drag untouched.
+  v=dragTab('codex','codex-c','codex-a');
+  assert.equal(viewInstance.drag.current,null,'A tab press never starts the card drag');assert.ok(viewInstance.tabDrag.active);
+  assert.ok(byId(v,'usage-accounts-codex-drop-line'),'The drop line shows in the strip');
+  v=release(v,'codex');
+  assert.deepEqual(prefs().accountOrder,{codex:['codex-c','codex-a','codex-b']});assert.deepEqual(prefs().order,['codex','claude'],'The card order is unchanged');
+  assert.deepEqual(tabs(v,'codex'),['codex-c','codex-a','codex-b']);
+  assert.ok(byId(v,'usage-report-codex-a'),'A reorder never changes the shown account, even with C now first');
+  assert.equal(storage.get(key(null,'codexSelection')),undefined,'and saves no account choice');
+  // Drag Claude Y before X with Automatic on: Automatic stays on and X stays shown.
+  v=release(dragTab('claude','claude-y','claude-x'),'claude');
+  assert.deepEqual(prefs().accountOrder.claude,['claude-y','claude-x']);assert.ok(byId(v,'usage-report-claude-x'));
+  assert.ok(viewInstance.accountOverride==null,'Automatic Claude account stays on');assert.equal(storage.get('custom.usage.local.claudeSelection'),undefined);
+  // The widget follows at once: Codex (A then B: C has no pins), then Claude (Y then X).
+  assert.deepEqual(rows(),['Codex · Weekly · 90%','Codex · Session · 80%','Codex · Weekly · 80%','Claude · Weekly · 50%','Claude · Session · 60%'],'Claude Y now comes before X');
+  // Escape during a tab drag cancels only the drag; the next Escape closes the dialog.
+  let closes=0;const close=context.closeOverlay;context.closeOverlay=()=>closes++;
+  v=dragTab('codex','codex-b','codex-c');
+  byId(v,'usage-dialog').events.on_key_down({key:'escape'},cx);assert.equal(closes,0,'Escape cancels the drag, not the dialog');assert.equal(viewInstance.tabDrag.current,null);
+  v=release(dialog(),'codex');assert.deepEqual(prefs().accountOrder.codex,['codex-c','codex-a','codex-b'],'A cancelled drag saves nothing');
+  byId(dialog(),'usage-dialog').events.on_key_down({key:'escape'},cx);assert.equal(closes,1);context.closeOverlay=close;
+  // A card drag never moves a tab.
+  v=dialog();byId(v,'usage-report-claude-x').events.on_mouse_down(at(10),cx);v=dialog();
+  byId(v,'usage-accounts-codex-codex-a').events.on_mouse_move(at(60),cx);assert.equal(viewInstance.tabDrag.current,null);viewInstance.drag.reset();
+  // A refresh replaces the accounts mid-drag: the drop lands before the same tab; an absent account keeps its place.
+  v=dragTab('codex','codex-b','codex-a');
+  storage.set(key(null,'cache'),{...storage.get(key(null,'cache')),reports:[claudeX,claudeY,codexB,codexA]});
+  v=release(dialog(),'codex');
+  assert.deepEqual(prefs().accountOrder.codex,['codex-c','codex-b','codex-a'],'C is missing but keeps its first place; B lands before A');
+  storage.set(key(null,'cache'),{...storage.get(key(null,'cache')),reports});
+  assert.deepEqual(tabs(dialog(),'codex'),['codex-c','codex-b','codex-a'],'When C returns it is back in its place');
+  // One account: no drag.
+  storage.set(key(null,'cache'),{...storage.get(key(null,'cache')),reports:[claudeX,codexA]});v=dialog();
+  assert.equal(byId(v,'usage-accounts-codex-codex-a').events.on_mouse_down,undefined,'One account: nothing to drag');
+  summaryMode=true;
 }
 console.log('PASS: stale widget/dialog navigation, provider recovery, account tabs for every provider, global-only refresh, drag grip, no Codex credits, reset success silence/stable height/refill/refresh, mounted sidebar publication, failure feedback, account context and single-flight refresh');

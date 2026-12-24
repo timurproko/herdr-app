@@ -287,6 +287,13 @@ never 0, and values from before local midnight are not reused. A pinned period s
 Copilot icon and compact value (`6.1M`) in the sidebar; the hover gives the period and the
 exact number.
 
+Drag a Usage card to change the provider order, and drag an account tab sideways to
+change the order of that provider's accounts. Both orders are saved per machine, and the
+sidebar summary follows them: providers in card order, then accounts in tab order, then
+each card's own rows (Session before Weekly, Copilot token periods last). Reordering never
+changes which account a card shows. A new account joins at the end; an account that is
+missing for a while keeps its place.
+
 The complete implementation is owned by `src/plugins/usage/`: `mod/` contains the
 dialog, settings renderer, store and collector; `model.js` owns quota models;
 `sidebar.js` owns summary layout reconciliation. Settings delegates via a generated
