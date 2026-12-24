@@ -255,8 +255,6 @@ export function renderDetails(self, t) {
   const title = d?.title ?? row.title ?? `Pull request #${pd.target.number}`;
   const repository = d?.repository ?? pd.authority?.repository ?? pd.target.repository ?? row.repo ?? '';
   const f = facts(row, d);
-  const machine = pd.authority?.on ?? null;
-  const source = d?.login ? `Read on ${machine ?? 'this computer'} as ${d.login}` : null;
   const block = stateBlock(self, t);
   const titleNode = div().id('pr-details-title').min_w(0).truncate().tooltip(title).child(title);
   return dialogSurface(t, v_flex()).id('pr-details').overflow_hidden().track_focus(self.detailsHandle)
@@ -275,8 +273,8 @@ export function renderDetails(self, t) {
       .when(Boolean(block), el => el.child(separator(t, 'pr-details-rule-block')).child(block))
       .child(separator(t, 'pr-details-rule-footer'))
       .child(footer(self, t))
-      .when(Boolean(source) || !pd.target.listed, el => el.child(div().id('pr-details-source').text_size(U.meta).text_color(t.dim)
-        .child([!pd.target.listed ? 'No longer listed in this panel.' : null, source].filter(Boolean).join(' '))))
+      .when(!pd.target.listed, el => el.child(div().id('pr-details-unlisted').text_size(U.meta).text_color(t.dim)
+        .child('No longer listed in this panel.')))
       );
 }
 
