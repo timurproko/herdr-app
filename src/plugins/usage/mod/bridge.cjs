@@ -273,11 +273,10 @@ function codexReport(body) {
   add(body.rate_limit,'','',true);
   for(const limit of Array.isArray(body.additional_rate_limits)?body.additional_rate_limits:[]) {const name=text(limit.metered_feature??limit.limit_name);if(name)add(limit.rate_limit,`scope:${name}:`,text(limit.limit_name)??name);}
   add(body.code_review_rate_limit,'review:','Code review');
-  const balance=number(body.credits?.balance);
   const count=value=>Number.isSafeInteger(value)&&value>=0?value:undefined;
   const available=count(body.rate_limit_reset_credits?.available_count),applicable=count(body.rate_limit_reset_credits?.applicable_available_count);
   const resetCredits=available===undefined&&applicable===undefined?undefined:{available,applicable};
-  return {status:'available',planLabel:text(body.plan_type),windows,balances:balance===undefined?[]:[{id:'credits',label:'Credits',remaining:balance,unit:'credits'}],resetCredits,details:[]};
+  return {status:'available',planLabel:text(body.plan_type),windows,balances:[],resetCredits,details:[]};
 }
 function claudeReport(body,plan) {
   if(!body||typeof body!=='object'||Array.isArray(body))return {status:'error',error:'Claude returned an unsupported usage response.'};

@@ -4,13 +4,14 @@ import { h_flex, v_flex, Toggle, Scrollbar, HoverCard } from 'gpui-base';
 import { props, closeOverlay, openOverlay, spaces, machines, layout, settings, window as appWindow } from './host.js';
 import { U, TRAILING, DIALOG_SCROLL, slot, control, button as uiButton, dialogHeader, dialogSurface, dropdown, menuSurface, itemHover, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, startRefreshFeedback, emptyState, collapsible, collapsiblePanel, raisedHover } from './ui.js';
 import { machinePicker } from './machine-picker.js';
-import { tag, inlineDropdown, hintTable, sidebarFooterSurface, sidebarFooterRow } from './panel-kit.js';
+import { tag, hintTable, sidebarFooterSurface, sidebarFooterRow } from './panel-kit.js';
 import { liveTheme as theme } from './look.js';
 import { preferences, updatePreferences, cache, refresh, signIn, claimReset, refreshAfterReset, openPrivate } from './store.js';
 import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports } from './model.js';
 import { reorder } from './reorder.js';
 import { pluginIsEnabled } from './plugins.js';
-import { claudeSelection, selectClaude, usageOpeningContext, claudeContext, claudeView } from './accounts.js';
+import { claudeSelection, selectClaude, usageOpeningContext, claudeContext, claudeView, providerViews, accountSelection, selectAccount } from './accounts.js';
+import { pickerTabs } from './settings-kit.js';
 const I = name => `mods/custom-usage/${name}.svg`;
 // Hover on the card (ui.js raisedHover); inside the open Resets panel, on that panel.
 const cardHover = (t, base = t.surface) => raisedHover(t, base);
@@ -22,31 +23,31 @@ const activeMachine = () => spaces().find(s=>s.active)?.machine??null;
 function sidebarWidth(node=layout()) { if(node?.id==='sidebar') return node.size?.px??248;for(const c of node?.children??[]) {const n=sidebarWidth(c);if(n!==null)return n;}return null; }
 export default class Usage extends View {
   init(_props,cx) {
-    this.machine=props()?.usageMachine===undefined?activeMachine():props().usageMachine;this.hostOpen=false;this.accountOpen=false;this.accountOverride=null;
+    this.machine=props()?.usageMachine===undefined?activeMachine():props().usageMachine;this.hostOpen=false;this.accountOverride=null;this.providerOverrides={};
     // Capture before the overlay takes keyboard focus; then follow live labels
     // for this exact terminal, never another pane behind the dialog.
     this.opening=props()?.usageContext??usageOpeningContext();
-    this.handle=cx.focus_handle();this.hostFocus=cx.focus_handle();this.accountFocus=cx.focus_handle();
+    this.handle=cx.focus_handle();this.hostFocus=cx.focus_handle();
     this.pluginWasEnabled=pluginIsEnabled('usage');
     if(this.pluginWasEnabled&&!props()?.summary) this.handle.focus();
     refresh(this.machine,cx);
     cx.timer.every(REFRESH_INTERVAL,cx=>{refresh(props()?.summary?activeMachine():this.machine,cx);cx.notify();});
   }
   close() {closeOverlay(props()?.overlay);}
-  // hover: pass cardHover(t) for icons on a card (t.hover alone barely shows there).
-  iconButton(t,id,icon,label,action,busy=false,spinning=busy,hover=t.hover) {
-    return refreshButton(t,{id,icon,label,onClick:action,busy,spinning,hover});
+  iconButton(t,id,icon,label,action,busy=false,spinning=busy) {
+    return refreshButton(t,{id,icon,label,onClick:action,busy,spinning,hover:t.hover});
   }
   refreshState(data, machine=this.machine) {
-    const feedback=[...(this.refreshFeedback??[])].find(([id,value])=>value.scope===machine&&(id==='usage-refresh'||id.startsWith('usage-refresh-')));
+    const feedback=[...(this.refreshFeedback??[])].find(([id,value])=>value.scope===machine&&id==='usage-refresh');
     return {busy:Boolean(data.loading||feedback),id:data.loading?(data.reportId?`usage-refresh-${data.reportId}`:'usage-refresh'):feedback?.[0]};
   }
-  requestRefresh(machine,cx,reportId) {
+  // The one manual refresh: every provider and every account, hidden tabs included.
+  requestRefresh(machine,cx) {
     // Check live state, not a rendered button's snapshot: another refresh can
     // start before the next paint. One action owns motion and the 600ms floor.
     if(!pluginIsEnabled('usage')||!preferences(machine).enabled||this.refreshState(cache(machine),machine).busy)return;
-    if(!startRefreshFeedback(this,reportId?`usage-refresh-${reportId}`:'usage-refresh',machine,cx))return;
-    refresh(machine,cx,{force:true,reportId});
+    if(!startRefreshFeedback(this,'usage-refresh',machine,cx))return;
+    refresh(machine,cx,{force:true});
   }
   // Every click opens the browser again (a closed tab must not block a retry);
   // the card collects again once a sign-in is saved.
@@ -159,7 +160,7 @@ export default class Usage extends View {
   hostPicker(t) {
     return machinePicker(t,{id:'usage-host',selected:this.machine,open:this.hostOpen,focus:this.hostFocus,
       onOpen:(open,cx)=>{this.hostOpen=open;cx.notify();},
-      onSelect:(machine,cx)=>{this.machine=machine;this.hostOpen=false;this.accountOpen=false;this.accountOverride=null;refresh(machine,cx);cx.notify();}});
+      onSelect:(machine,cx)=>{this.machine=machine;this.hostOpen=false;this.accountOverride=null;this.providerOverrides={};refresh(machine,cx);cx.notify();}});
   }
   tag(t,id,label) { return tag(t,id,label); }
   resetCaption(t,id,reset) {
@@ -271,15 +272,38 @@ export default class Usage extends View {
         .child(div().flex_1().min_w(0).truncate().text_size(U.meta).text_color(t.muted).tooltip(row.model).child(row.model))
         .child(cell(count(row.used))).child(cell(count(row.discounted))).child(cell(count(row.billed)))));
   }
-  accountPicker(t,entry,view) {
-    const email=entry.account?.email??entry.account?.label??'Claude account';
-    if(view.accounts.length<2)return div().id(`usage-account-${entry.id}`).text_size(U.meta).text_color(t.muted).child(email);
-    // The panel kit's text dropdown: the email and a chevron, sized by the longest email.
-    return h_flex().id(`usage-account-${entry.id}`).self_start().max_w('100%')
-      .child(inlineDropdown(t,{id:'usage-claude-account',hover:cardHover(t),optionPrefix:'usage-claude-choice',text:email,label:`Claude usage account: ${email}`,
-        options:view.accounts.map(e=>({id:e.id,label:e.account?.email??e.account?.label??'Claude account'})),selected:entry.id,
-        open:Boolean(this.accountOpen),focus:this.accountFocus,onOpen:(open,cx)=>{this.accountOpen=open;cx.notify();},
-        onSelect:(id,cx)=>{this.accountOverride=id;selectClaude(this.machine,id);this.accountOpen=false;cx.notify();}}));
+  // The provider's accounts as tabs under the header (shared pickerTabs, underline style),
+  // one tab when there is one account, so every card reads the same. Choosing one only
+  // changes what the card shows; it never switches a login. An account behind another tab
+  // that needs a sign-in or a refresh keeps a dot on its tab; the shown one never does. No known account name: no strip.
+  accountTabs(t,entry,data,view) {
+    const accounts=view?.accounts?.length?view.accounts:[entry],several=accounts.length>1;
+    if(!several&&!this.accountLabel(entry))return null;
+    const provider=this.providerIcon(entry),name=e=>this.accountLabel(e)??`${entry.sourceLabel??'Provider'} account`;
+    const options=accounts.map(e=>[e.id,name(e),{note:several&&e.id!==entry.id?this.accountNote(e,data):null}]);
+    const pick=(id,cx)=>{
+      if(provider==='claude'){this.accountOverride=id;selectClaude(this.machine,id);}
+      else {(this.providerOverrides??={})[provider]=id;selectAccount(this.machine,provider,id);}
+      cx.notify();
+    };
+    return pickerTabs(t,`usage-accounts-${provider}`,options,entry.id,pick,true,{underline:true});
+  }
+  accountLabel(entry) {
+    return (this.providerIcon(entry)==='copilot'?(entry.account?.login??entry.account?.label):(entry.account?.email??entry.account?.label))||null;
+  }
+  // What a card would say in its header for this account, short, for its tab.
+  accountNote(entry,data) {
+    if(reportDisplayable(entry,data))return null;
+    if(providerBlock(entry.report??{}))return 'Not allowed';
+    return loginRequired(entry)?'Sign-in required':'Refresh required';
+  }
+  // Shown only when there is something to reorder; the whole card stays the drag source,
+  // so a press on the grip starts the same drag (Settings' grip, src/ui/reorder.js).
+  grip(t,entry,hovered) {
+    return div().id(`usage-grip-${entry.id}`).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+      .cursor_grab().when(Boolean(this.drag.view),e=>e.cursor_grabbing()).tooltip('Drag to reorder').accessibility_label(`Drag to reorder ${entry.sourceLabel??'provider'}`)
+      .text_color(hovered?t.muted:t.dim).opacity(hovered?1:0.5)
+      .child(svg(I('grip')).size(U.smallIcon));
   }
   // Drag a card to reorder the providers; the order is a Usage preference.
   get drag() { return reorder(this,'list'); }
@@ -296,11 +320,12 @@ export default class Usage extends View {
     const entry=reports.find(e=>orderKey(e)===this.drag.view?.id);
     return entry?this.drag.preview('usage-drag',t,{icon:svg(I(this.providerIcon(entry))).size(U.smallIcon).text_color(t.muted),label:entry.sourceLabel??'Provider'}):null;
   }
-  card(t,entry,p,data,accountView=null) {
+  card(t,entry,p,data,accountView=null,{reorder=false}={}) {
     const report=entry.report??{},live=reportDisplayable(entry,data),shown=report.status==='available'?report:entry.lastSuccessful?.report;
     const lastFetched=report.status==='available'?entry.fetchedAt:entry.lastSuccessful?.fetchedAt;
-    const machine=this.machine,state=this.refreshState(data,machine),refreshId=`usage-refresh-${entry.id}`;
-    const refreshEntry=(_e,cx)=>{cx.stop_propagation();this.requestRefresh(machine,cx,entry.id);};
+    const machine=this.machine,state=this.refreshState(data,machine);
+    // Refresh required asks for the same global refresh as the dialog's Refresh usage.
+    const refreshAll=(_e,cx)=>{cx.stop_propagation();this.requestRefresh(machine,cx);};
     const retry=report.status==='error'&&report.retryAt>Date.now()?resetInfo(report.retryAt):null;
     // The provider refuses this account outright: say so, and do not offer Refresh as a fix.
     const blocked=providerBlock(report);
@@ -309,11 +334,13 @@ export default class Usage extends View {
     const loginEntry=(_e,cx)=>{cx.stop_propagation();this.startSignIn(entry,cx);};
     const extra=this.providerIcon(entry)==='claude'?(shown?.details??[]).find(detail=>detail.id==='extra'):null;
     const reset=!(shown?.windows??[]).some(w=>w.resetsAt)?resetInfo(shown?.resetsAt):null;
-    const account=this.providerIcon(entry)==='copilot'?(entry.account?.login??entry.account?.label):(entry.account?.email??entry.account?.label);
+    const provider=this.providerIcon(entry),tabs=provider==='claude'?accountView:accountView?.providers?.[provider];
+    const hovered=reorder&&this.hoveredCard===entry.id,accountRow=this.accountTabs(t,entry,data,tabs);
     return v_flex().id(`usage-report-${entry.id}`).p(16).gap(12).rounded(8).border_1().border_color(t.border).bg(t.surface)
-      // No right nudge: the refresh button ends at the card's content edge, in one column with
-      // the pins and the Resets chevron below it.
-      .child(h_flex().id(`usage-report-header-${entry.id}`).gap(8).items_center()
+      .when(reorder,e=>e.on_hover((on,cx)=>{const next=on?entry.id:this.hoveredCard===entry.id?null:this.hoveredCard;if(next!==this.hoveredCard){this.hoveredCard=next;cx.notify();}}))
+      // No right nudge: the grip ends at the card's content edge, in one column with
+      // the pins and the Resets chevron below it. The header keeps one control's height.
+      .child(h_flex().id(`usage-report-header-${entry.id}`).min_h(U.control).gap(8).items_center()
         .child(svg(I(this.providerIcon(entry))).size(U.icon).text_color(t.muted))
         .child(div().text_size(15).font_semibold().child(entry.sourceLabel??'Provider'))
         .when(Boolean(shown?.planLabel),e=>e.child(this.tag(t,`usage-plan-${entry.id}`,shown.planLabel)))
@@ -330,9 +357,10 @@ export default class Usage extends View {
         .when(!live&&!blocked&&!login,e=>e.child(div().id(`usage-refresh-required-${entry.id}`).h(U.control).flex().items_center().text_size(U.meta).text_color(t.muted)
           .role('button').accessibility_label(`Refresh required: ${entry.sourceLabel??'provider'}`).disabled(state.busy)
           .when(!state.busy,e=>e.cursor_pointer().hover(e=>e.text_color(t.foreground)))
-          .on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).on_click(refreshEntry)
-          .child(state.busy&&state.id===refreshId?'Refreshing…':'Refresh required')))
-        .when(!login,e=>e.child(this.iconButton(t,refreshId,I('refresh'),'Refresh provider',refreshEntry,state.busy,state.id===refreshId,cardHover(t)))))
+          .on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).on_click(refreshAll)
+          .child(state.busy&&state.id==='usage-refresh'?'Refreshing…':'Refresh required')))
+        .when(reorder,e=>e.child(this.grip(t,entry,hovered))))
+      .when(Boolean(accountRow),e=>e.child(accountRow))
       .when(!live&&Boolean(blocked),e=>e.child(div().id(`usage-blocked-reason-${entry.id}`).text_size(U.meta).text_color(t.muted).child(blocked)))
       .when(Boolean(retry),e=>e.child(div().text_size(U.meta).text_color(t.muted).child(`Try again after ${retry.at.split(' at ').pop()}.`)))
       // Shaped like the reset captions below: how long ago · day at time (full date on hover).
@@ -354,16 +382,14 @@ export default class Usage extends View {
           .child(this.progress(t,window,p.remaining,key))
           .when(Boolean(reset),e=>e.child(this.resetCaption(t,`usage-reset-${key}`,reset)));
       }))
-      .children((shown?.balances??[]).map(balance=>h_flex().gap(8).child(div().flex_1().child(balance.label)).child(balance.remaining!=null?`${balance.remaining} left`:balance.used!=null?`${balance.used} used`:'Not reported')))
+      .children((shown?.balances??[]).filter(balance=>!(provider==='codex'&&balance.id==='credits')).map(balance=>h_flex().gap(8).child(div().flex_1().child(balance.label)).child(balance.remaining!=null?`${balance.remaining} left`:balance.used!=null?`${balance.used} used`:'Not reported')))
       // Codex keeps its plain count row until its reset list has been read.
       .when(this.providerIcon(entry)==='codex'&&!(shown?.codexResets?.available>0),e=>e.child(this.codexResets(t,entry,shown?.resetCredits)))
       .when(this.providerIcon(entry)==='codex'&&shown?.codexResets?.available>0,e=>e.child(this.resetsBlock(t,entry,shown.codexResets,'https://chatgpt.com/settings/usage?tab=overview')))
       .when(this.providerIcon(entry)==='claude'&&shown?.claudeResets?.available>0,e=>e.child(this.resetsBlock(t,entry,shown.claudeResets,'https://claude.ai/new#settings/usage')))
       .when(Boolean(shown?.premiumUsage?.byModel?.length),e=>e.child(this.premiumBreakdown(t,entry,shown.premiumUsage)))
       .when(Boolean(reset),e=>e.child(this.resetCaption(t,`usage-report-reset-${entry.id}`,reset)))
-      .children((shown?.details??[]).filter(detail=>detail!==extra).map(detail=>div().text_size(U.meta).text_color(t.muted).child(`${detail.label}: ${detail.value}`)))
-      .when(Boolean(account)&&!(accountView&&this.providerIcon(entry)==='claude'),e=>e.child(div().id(`usage-account-${entry.id}`).text_size(U.meta).text_color(t.muted).child(account)))
-      .when(Boolean(accountView)&&this.providerIcon(entry)==='claude',e=>e.child(this.accountPicker(t,entry,accountView)));
+      .children((shown?.details??[]).filter(detail=>detail!==extra).map(detail=>div().text_size(U.meta).text_color(t.muted).child(`${detail.label}: ${detail.value}`)));
   }
   render(cx) {
     if(!pluginIsEnabled('usage')) {
@@ -393,7 +419,8 @@ export default class Usage extends View {
     const refreshAll=(_e,cx)=>{cx.stop_propagation();this.requestRefresh(machine,cx);};
     const remembered=claudeSelection(this.machine),selection=this.accountOverride??(p.claudeAutomatic?'auto':remembered==='auto'?'manual':remembered);
     const context=claudeContext(this.opening,this.machine);
-    const accounts=claudeView(data.reports,selection,context,remembered);
+    const providerSelection=provider=>this.providerOverrides?.[provider]??accountSelection(machine,provider);
+    const accounts=providerViews(claudeView(data.reports,selection,context,remembered),{codex:providerSelection('codex'),copilot:providerSelection('copilot')});
     // The session runs an account no report knows yet (a fresh /login): collect
     // once for it now instead of waiting out the cache. Once per account per
     // dialog, so an account the collector cannot see never loops.
@@ -423,7 +450,7 @@ export default class Usage extends View {
           .when(!state.busy,e=>e.cursor_pointer().hover(e=>e.text_color(t.foreground)))
           .on_click(refreshAll).child(state.busy&&state.id==='usage-refresh'?'Refreshing…':'Refresh required')))
         .when(!data.loading&&!data.error&&!(data.reports??[]).length&&p.enabled,e=>e.child(emptyState(t,{id:'usage-empty',title:'No usage accounts',icon:I('gauge')}).h(160).tooltip('Sign in with Claude, Codex, Copilot or a supported CLI on this machine, then refresh')))
-        .children(shown.map(entry=>this.draggable(t,this.card(t,entry,p,data,accounts),orderKey(entry),keys))))
+        .children(shown.map(entry=>this.draggable(t,this.card(t,entry,p,data,accounts,{reorder:keys.length>1}),orderKey(entry),keys))))
         // A real scroll child keeps the bottom inset reachable; padding alone
         // can be omitted from native overflow bounds at the end of the list.
         .child(div().id('usage-bottom-inset').h(DIALOG_SCROLL.inset).w_full().flex_none()))
