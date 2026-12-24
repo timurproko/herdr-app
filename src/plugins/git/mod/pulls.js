@@ -644,16 +644,25 @@ export function parseCounts(stdout) {
   } catch { return null; }
 }
 
-// "25 minutes ago", as GitHub writes it.
+// "25 minutes ago", as GitHub writes it. Under a minute (and for a date
+// ahead of this clock) one fixed text, so a row is not repainted per second.
 export function ago(iso, now = Date.now()) {
   const at = Date.parse(iso);
   if (!Number.isFinite(at)) return '';
-  const s = Math.max(0, (now - at) / 1000);
-  const units = [[60, 1, 'second'], [3600, 60, 'minute'], [86400, 3600, 'hour'], [2592000, 86400, 'day'], [31536000, 2592000, 'month'], [Infinity, 31536000, 'year']];
+  const s = (now - at) / 1000;
+  if (!(s >= 60)) return 'less than a minute ago';
+  const units = [[3600, 60, 'minute'], [86400, 3600, 'hour'], [2592000, 86400, 'day'], [31536000, 2592000, 'month'], [Infinity, 31536000, 'year']];
   for (const [limit, size, name] of units) {
     if (s < limit) { const n = Math.max(1, Math.floor(s / size)); return `${n} ${name}${n === 1 ? '' : 's'} ago`; }
   }
   return '';
+}
+
+// "opened 25 minutes ago" -> "25m ago"; "less than a minute ago" -> "<1m ago".
+const COMPACT_UNITS = {second:'s',minute:'m',hour:'h',day:'d',month:'mo',year:'y'};
+export function compactWhen(when) {
+  return String(when ?? '').replace(/^(?:opened|closed|merged) /, '').replace(/^less than a minute ago$/, '<1m ago')
+    .replace(/ (second|minute|hour|day|month|year)s? ago$/, (_m, unit) => `${COMPACT_UNITS[unit]} ago`);
 }
 
 // GitHub-style body checklist: "3 tasks", "1 of 3 tasks", "3 tasks done".
@@ -732,7 +741,7 @@ export function pullRow(pr, owner, now = Date.now()) {
     mergeConflict: ['open','draft'].includes(state) && pr.mergeable === 'CONFLICTING',
     meta: `#${pr.number} · ${login ? `${login} ` : ''}${when}`,
     byline: `${login ? `${login} ` : ''}${when}`, when,
-    compactWhen: when.replace(/^(?:opened|closed|merged) /, '').replace(/ (second|minute|hour|day|month|year)s? ago$/, (_m, unit) => `${({second:'s',minute:'m',hour:'h',day:'d',month:'mo',year:'y'})[unit]} ago`),
+    compactWhen: compactWhen(when),
     checksKnown: Array.isArray(pr.statusCheckRollup),
     checksReadAt:Array.isArray(pr.statusCheckRollup)?now:null,
     owner: Boolean(owner && login && login.toLowerCase() === String(owner).toLowerCase()),
@@ -747,7 +756,7 @@ export function retimePull(pr,now=Date.now()) {
   const when=pr.state==='merged'?`merged ${ago(pr.mergedAt??pr.closedAt,now)}`:pr.state==='closed'?`closed ${ago(pr.closedAt,now)}`:`opened ${ago(pr.createdAt,now)}`;
   if(when===pr.when)return pr;
   return {...pr,when,byline:`${pr.login?`${pr.login} `:''}${when}`,meta:`#${pr.number} · ${pr.login?`${pr.login} `:''}${when}`,
-    compactWhen:when.replace(/^(?:opened|closed|merged) /,'').replace(/ (second|minute|hour|day|month|year)s? ago$/,(_m,unit)=>`${({second:'s',minute:'m',hour:'h',day:'d',month:'mo',year:'y'})[unit]} ago`)};
+    compactWhen:compactWhen(when)};
 }
 // Apply the deliberately narrow safety read without erasing tasks.
 export function refreshPullFacts(pr, value) {
