@@ -2,8 +2,9 @@
 // A fresh Herdr home runs a fixture copy of custom-changes whose exec is the
 // fake GitHub layer (tests/fixtures/pr-details/fake-github.js): no credentials,
 // no gh, no network and no real merge. It never touches the person's Herdr.
-//   node tests/features/pr-details-native.mjs --run --output .artifacts/pr-details [--keep]
-// --keep leaves the isolated window open (merging simulated) and prints its PID.
+//   node tests/features/pr-details-native.mjs --run --output .artifacts/pr-details [--live]
+// --live opens the isolated window without scripted shots (merging simulated) and
+// keeps running until that window closes; only then are its core and fixture mod removed.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +16,7 @@ import {temporaryMod} from '../../tools/temporary-mod.mjs';
 import {PULLS} from '../fixtures/pr-details/fake-github.js';
 assert.ok(process.platform==='win32'&&process.argv.includes('--run'),'Explicit Windows --run required');
 const arg=(key,fallback)=>{const at=process.argv.indexOf(key);return at<0?fallback:process.argv[at+1];};
-const live=process.argv.includes('--live'),output=path.resolve(arg('--output','.artifacts/pr-details')),keep=live||process.argv.includes('--keep');
+const live=process.argv.includes('--live'),output=path.resolve(arg('--output','.artifacts/pr-details'));
 assert.ok(!path.relative(project,output).startsWith('..')?path.relative(project,output).startsWith('.artifacts'):true,'Output stays in ignored .artifacts or outside the checkout');
 const appBin=path.resolve(process.env.HERDR_APP_BIN??path.join(process.env.LOCALAPPDATA,'Programs/herdr-app/herdr-app.exe'));
 const coreBin=path.join(process.env.LOCALAPPDATA,'Programs/herdr-core/herdr-core.exe');
@@ -39,6 +40,7 @@ put('shared.json',{layout:'PrDetailsPreview','frame.welcomed':'skipped','custom.
 const MOD='custom-prd-fixture';
 put('layouts/PrDetailsPreview.json',{id:'root',type:'row',theme:'Custom',titlebar:'system',children:[{id:'body',type:'block',content:{mod:MOD}}]});
 const dispose=temporaryMod(home,MOD);
+try {
 const base=path.join(home,'mods',MOD);
 fs.cpSync(path.join(home,'mods/custom-changes'),base,{recursive:true});
 fs.renameSync(path.join(base,'main.js'),path.join(base,'changes-view.js'));
@@ -112,7 +114,7 @@ export default class Fixture extends Changes {
 }`);
 const app=args=>execFileSync(appBin,args,{env,encoding:'utf8',timeout:20000}),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const log=fs.openSync(path.join(root,'app.log'),'w');
-const child=spawn(appBin,[],{env,stdio:['ignore',log,log],detached:keep});
+const child=spawn(appBin,[],{env,stdio:['ignore',log,log]});
 const receipt={version,executableSha256:digest(fs.readFileSync(appBin)),appId,home,pid:child.pid,synthetic:true,frames:[]};
 const snapshot=()=>{try{return JSON.parse(fs.readFileSync(path.join(home,'shared.json')));}catch{return {};}};
 const ps=script=>execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{encoding:'utf8'});
@@ -133,7 +135,13 @@ try {
  for(let n=0;n<150;n++){await sleep(200);assert.equal(child.exitCode,null,'Isolated app is running');if(snapshot()['fixture.prd'])break;}
  assert.ok(snapshot()['fixture.prd'],'Fixture panel rendered');
  resize(1500,900);await sleep(800);
- if(live){receipt.preview='(live window only)';receipt.liveOnly=true;}
+ if(live){
+  receipt.preview='(live window only)';receipt.live={pid:child.pid,appId,home,launcher:process.pid};
+  fs.writeFileSync(path.join(output,'live-receipt.json'),JSON.stringify(receipt,null,2));
+  console.log(JSON.stringify({live:receipt.live},null,2));
+  // The fixture mod must outlive this launcher's setup: wait for the person to close the window.
+  await new Promise(resolve=>child.exitCode!==null?resolve():child.once('exit',resolve));
+ }
  else {
  const shot=async(name,number,wait=1400)=>{
   fs.writeFileSync(control,`open:${number}:${name}`);await sleep(wait);
@@ -169,8 +177,8 @@ try {
  fs.writeFileSync(path.join(output,'preview.html'),html);receipt.preview=path.join(output,'preview.html');
  }
 } finally {
- if(!keep||!receipt.preview){await stop();fs.closeSync(log);dispose();}
- else {fs.closeSync(log);child.unref();receipt.live={pid:child.pid,appId,home,stop:`"${appBin}" do app.quit (with HERDR_APP_HOME=${home} HERDR_APP_ID=${appId}), then "${coreBin}" server stop with the same environment`};}
+ await stop();fs.closeSync(log);
  fs.writeFileSync(path.join(output,live?'live-receipt.json':'receipt.json'),JSON.stringify(receipt,null,2));
 }
 console.log(JSON.stringify({dialog:receipt.dialog,preview:receipt.preview,frames:receipt.frames.length,pid:receipt.pid,live:receipt.live??null,stopped},null,2));
+} finally { dispose(); }

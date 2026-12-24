@@ -1170,8 +1170,10 @@ It starts the app with its own home, app id and core under `.artifacts/p/`, runs
 fixture copy of the Git mod whose exec is the fake layer, photographs one dialog per
 state plus the confirmation, a simulated merge, an unverified coordinator row and a
 narrow window, writes the self-contained `preview.html`, then stops the app and core.
-`--live` instead leaves that isolated window open (its receipt names the PID, app id
-and stop command); merging there is simulated by the fake layer.
+`--live` instead opens that isolated window without scripted shots and keeps the
+launcher running until the window is closed; only then are its core and fixture mod
+removed (its receipt names the PID and app id). Merging there is simulated by the
+fake layer.
 
 ## Crew Projects tooltip and slow-list regressions
 
