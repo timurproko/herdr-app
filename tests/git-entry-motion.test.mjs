@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {agentAction} from './support/git-agent-action.mjs';
 import {rowHarness,rowGeometry,find,t} from './support/git-row.mjs';
-for(const control of ['chip','menu'])for(const zoom of [1,1.3])for(const initiallyPinned of [false,true]){
+for(const control of ['menu'])for(const zoom of [1,1.3])for(const initiallyPinned of [false,true]){
  const h=await rowHarness({scope:'all'}),p=h.panel,timers=[];h.setZoom(zoom);
  h.cx.timer={after(ms,fn){const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}};
  Object.assign(h.place,{space:'worker-a',terminal:'a',app:'codex'});p.sectionEntry=true;p.on=null;
- const facts=n=>h.facts.pullRow({number:n,title:`PR ${n}`,url:`https://github.com/owner/repo/pull/${n}`,state:'OPEN',headRefName:`work-${n}`,labels:control==='chip'?[{name:'Build',color:'aaaa00'}]:[]},'owner');
+ const facts=n=>h.facts.pullRow({number:n,title:`PR ${n}`,url:`https://github.com/owner/repo/pull/${n}`,state:'OPEN',headRefName:`work-${n}`,labels:[]},'owner');
  p.pulls={open:[facts(1),facts(2)],closed:[]};p.agentPull=initiallyPinned?1:null;p.agentResolved=JSON.stringify(h.place);p.commitRepository();
  const agent={address:'b',key:'target-b',cwd:h.place.cwd,on:null,availability:'live',crew:{},displayName:'Worker B'};
  p.agentLinks={related:pr=>pr.number===2?agent:null,confirm:async()=>true,pullNumber:terminal=>terminal==='b'?2:null};
@@ -38,4 +38,4 @@ for(const control of ['chip','menu'])for(const zoom of [1,1.3])for(const initial
  assert.equal(p.pinMotion.current,null);assert.equal(h.focus.length,1,'fresh identity change starts no motion or second focus');
 }
 for(const terminal of [null,undefined]){const h=await rowHarness({scope:'all'});h.panel.sectionEntry=true;h.place.terminal=terminal;h.panel.agentResolved=JSON.stringify(h.place);assert.doesNotThrow(()=>h.render(()=>h.panel.renderPulls(t)),'a space without a terminal cannot dereference a missing click');}
-console.log('PASS enter worker unpinned -> chip/menu activation -> existing native pin motion, actual section geometry, one focus, retained acknowledgement and exact settled positions at 100/130%');
+console.log('PASS enter worker unpinned -> menu activation -> existing native pin motion, actual section geometry, one focus, retained acknowledgement and exact settled positions at 100/130%');

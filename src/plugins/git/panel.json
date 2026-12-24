@@ -18,6 +18,7 @@
     "space-color-state.js": "src/shared/space-color-state.js",
     "panel-kit.js": "src/ui/panel-kit.js",
     "loading-line.js": "src/ui/loading-line.js",
-    "repository-disclosure.js": "src/shared/group-disclosure.js"
+    "repository-disclosure.js": "src/shared/group-disclosure.js",
+    "link-hover.js": "src/shared/link-hover.js"
   }
 }

@@ -5,7 +5,6 @@ import {scrollModule,Background} from './support/git-scroll-modules.mjs';
 import fs from 'node:fs';
 import {kitModule,withKitUi} from './support/panel-kit.mjs';
 import vm from 'node:vm';
-import * as labelColors from '../src/plugins/git/mod/label-colors.js';
 import {Publication,PresentationMemory} from '../src/plugins/git/mod/presentations.js';
 import {PinSwap,PIN_SWAP_MS} from '../src/plugins/git/mod/pin-swap.js';
 import {nativePaintReceipts} from './support/git-paint-receipts.mjs';
@@ -30,7 +29,6 @@ async function harness() {
   const modules={
     './enrollment-picker.js':{EnrollmentPicker:class{}},
     './presentations.js':{Publication,PresentationMemory},
-    './label-colors.js':labelColors,
     './aggregate.js':{AggregatePulls:class {sync(){return false;}stop(){}}},
     'gpui-kit':{View:class{},div:element,svg:element,PathBuilder:{fill:element},Background},'gpui-base':{h_flex:element,v_flex:element},
     './host.js':host,'./location.js':{location:()=>place},'./pulls.js':pulls,'./pin-swap.js':{PinSwap,PIN_SWAP_MS},

@@ -68,7 +68,7 @@ export function flushWebhook(self,cx) {
         const depth=Math.max(1,self.pullDepth[state]??0,Math.ceil(self.pulls[state].length/PR_PAGE_SIZE));
         let after=null,page,rows=[];
         for(let i=0;i<depth;i++) {
-          page=await readPullPage(exec,state,repo.name,after,{cwd:root,on,labelEpoch:self.readEpoch(false),timeout:30000,current,manual:self.manualRead,fresh:Boolean(self.manualRead?.fresh)});
+          page=await readPullPage(exec,state,repo.name,after,{cwd:root,on,timeout:30000,current,manual:self.manualRead,fresh:Boolean(self.manualRead?.fresh)});
           rows.push(...page.rows);
           if(!page.hasMore || page.cursor===after)break;
           after=page.cursor;
@@ -77,13 +77,13 @@ export function flushWebhook(self,cx) {
         updates[state]={rows,page};
       }
       const missing=previousRows.filter(pr=>['open','draft'].includes(pr.state) && updates.open && !updates.open.rows.some(row=>row.number===pr.number));
-      const transitions=missing.length?await readTargetPulls(exec,missing.map(pr=>pr.number),repo.name,{cwd:root,on,labelEpoch:self.readEpoch(false),timeout:30000,current,manual:self.manualRead,fresh:Boolean(self.manualRead?.fresh)}):new Map();
+      const transitions=missing.length?await readTargetPulls(exec,missing.map(pr=>pr.number),repo.name,{cwd:root,on,timeout:30000,current,manual:self.manualRead,fresh:Boolean(self.manualRead?.fresh)}):new Map();
       for(const value of transitions.values())if(value.error)throw Object.assign(new Error(),value.error);
       const number=self.agentPull ?? location().pullNumber;
       let related=number?transitions.get(number)?.row:null;
       related??=number ? Object.values(updates).flatMap(u=>u.rows).find(pr=>pr.number===number) : null;
       if(number && !related) {
-        const value=(await readTargetPulls(exec,[number],repo.name,{cwd:root,on,labelEpoch:self.readEpoch(false),timeout:30000,current,manual:self.manualRead,fresh:Boolean(self.manualRead?.fresh)})).get(number);
+        const value=(await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,manual:self.manualRead,fresh:Boolean(self.manualRead?.fresh)})).get(number);
         if(value.error)throw Object.assign(new Error(),value.error);
         related=value.row;
       }

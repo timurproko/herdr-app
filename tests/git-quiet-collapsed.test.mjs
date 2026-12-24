@@ -59,7 +59,7 @@ for(const view of ['open','closed']) {
   data.set(1,{...raw(1),body:'- [x] done\n- [x] later',labels:{nodes:[{name:'🤖 Approved',color:'008000'}]}});
   p.queueWebhook({repository:'owner/repo'},cx);await f.drain();
   assert.ok(calls.length>0);assert.ok(calls.every(c=>!c.query.includes('pullRequests(')&&[...c.query.matchAll(/pr(\d+):pullRequest/g)].every(m=>m[1]==='1')));
-  assert.equal(p.relatedPull.tasks.done,2);assert.equal(p.relatedPull.stage,'approved');assert.equal(p.relatedPull.checks.state,'pending');
+  assert.equal(p.relatedPull.tasks.done,2);assert.equal(p.relatedPull.checks.state,'pending');
   assert.equal(p.counts,counts);assert.equal(p.pages,pages);assert.equal(p.pulls.open,siblings);
   p.view='open';assert.equal(p.pullSelection().active,p.relatedPull);
   assert.deepEqual(Array.from(p.fallbackSnapshot().repositories[0].rows,pr=>pr.number),[1]);

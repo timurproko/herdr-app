@@ -288,61 +288,6 @@ Git SHALL share natural-width metadata across all row variants, without Owner ba
 - **AND** remaining overflow reduces separate review-decision text first and label text next, while checks remain complete and the compact task fraction stays whole
 - **AND** clipping stays within the fixed-height line with no overlap or lone ellipsis; full task progress, labels and review values remain available in tooltips
 
-### Requirement: GitHub label presentation
-Git PR cards SHALL display only assigned managed delivery-workflow stage labels, collapsed into the existing single bottom-right chip. All other GitHub labels SHALL be absent from card content and tooltips, with no empty label reservation. Managed captions, aliases, precedence, assigned-colour text, raised fill, 6px side padding, availability and guarded actions SHALL remain unchanged. The strip SHALL stay bounded and right-aligned without extra row height.
-
-#### Scenario: Under review label
-- **WHEN** a PR has the label named `🤖 Under review` with GitHub colour `840479`
-- **THEN** the row displays one plain `Review` chip at the bottom-right content edge, without an emoji, outline or separator dot before the group
-- **AND** no duplicate title-line stage or stage tooltip appears
-- **AND** its readable purple text derives from that assigned hex while the existing subtle raised fill and 6px side padding remain unchanged, rather than becoming an ordinary GitHub-colour pill
-
-#### Scenario: Several labels in a narrow panel
-- **WHEN** assigned labels include several managed aliases and unrelated labels beside the preceding metadata
-- **THEN** only the winning managed stage appears in the bounded single-height strip, with existing alias collapse and deterministic precedence
-- **AND** unrelated labels do not consume visible or measurement width, cause task compaction or enter clipping-summary tooltips
-- **AND** existing stage overflow and whole-task compaction rules remain unchanged without overlap or a lone ellipsis
-
-#### Scenario: Different hues and extreme colours on dark palettes
-- **WHEN** managed labels with green, amber, purple, red, blue, near-black or near-white colours appear on a dark panel palette
-- **THEN** managed stages derive their text from the assigned hex with the existing enabled-text contrast safeguard, while retaining unchanged raised fill and no outline
-- **AND** colours of unrelated labels neither create a pill nor affect stage colour selection
-
-#### Scenario: Light palette and palette changes
-- **WHEN** the effective panel palette is light or changes between light and dark
-- **THEN** managed-stage text remains readable against its existing raised chip fill without changing that fill
-- **AND** unrelated labels remain hidden without requiring a restart
-
-#### Scenario: Shared rendering and invalid colour
-- **WHEN** labels appear in ordinary or coordinator views, in either tab, or in pinned, held and motion-preview rows
-- **THEN** all use the same workflow-only presentation without changing left-run spacing or row geometry
-- **AND** an invalid or missing managed colour uses the existing neutral theme fallback rather than hiding its stage
-- **AND** native measurement probes and motion-preview controls remain noninteractive
-
-#### Scenario: Stable right content anchor
-- **WHEN** rows with different task progress, check widths, absent checks or absent tasks display assigned labels at the same panel width and zoom
-- **THEN** the managed chip retains its established reduced trailing gap, not the panel border
-- **AND** adding or removing unrelated labels adds no separator, placeholder or width reservation and does not alter line geometry or row height
-- **AND** removing the final managed label removes the entire right-hand label reservation even if unrelated labels remain assigned
-
-#### Scenario: Dependency and repository-specific labels
-- **WHEN** a PR has only labels such as `dependencies`, `github_actions` or arbitrary repository-specific names
-- **THEN** its card shows none of those labels as pills, buttons, hover text, accessibility text or hidden measurement text
-- **AND** tasks, checks, separate review-decision content and ordinary PR actions remain unchanged
-
-### Requirement: Labels share PR data refresh
-PR labels SHALL be obtained with existing PR reads rather than additional per-row requests. Mutable PR labels SHALL refresh with other row facts on panel opening, manual refresh, reconnect and relevant webhook invalidation, including pull_request labeled and unlabeled actions. Session-final rows SHALL reuse cached labels unless precise change evidence invalidates them. Stale replies SHALL NOT restore labels in another context, and unchanged PRs SHALL NOT acquire periodic label polling.
-
-#### Scenario: Existing repository and targeted reads
-- **WHEN** a PR is loaded through a paginated repository list, an older active-PR lookup or a coordinator task lookup
-- **THEN** its assigned label names and colours are included in that same PR read
-- **AND** no additional label request is started for the row
-
-#### Scenario: Label added or removed
-- **WHEN** a relevant authenticated pull_request labeled or unlabeled event identifies a loaded PR as changed
-- **THEN** the corresponding existing refresh path updates its labels from authoritative PR data
-- **AND** removing the final label removes its visible pills and any now-redundant separator without changing the line height or leaving a visible placeholder or horizontal reservation
-
 ### Requirement: Consistent visible Git metadata separators
 PR metadata separators SHALL use one visibly larger but muted dot treatment with equal spacing on both sides and vertical centring against adjacent text and icons. This treatment SHALL apply to every PR metadata separator in the Git panel, including the number/author byline and status items.
 
@@ -1454,150 +1399,6 @@ A combined fleet SHALL accept legacy and supported placement-v1 workers in the s
 - **THEN** the fleet relationship and coordinator task-PR scope remain unchanged
 - **AND** renaming does not substitute for any missing identity proof
 
-### Requirement: Four managed pull request stages
-Git SHALL derive Build, Review, Approved or Ready only from assigned managed labels and documented aliases using existing reads. Without a managed label, Git SHALL show no stage chip or fallback robot. One bottom-right chip SHALL use assigned-colour-derived text and unchanged raised fill, without title reservation or tooltip. CI, review decisions and agent metadata SHALL NOT invent stage or promote Approved to Ready.
-
-#### Scenario: Current and historical label names
-- **WHEN** an ordinary or coordinator PR has a managed Build, Review, Approved or Ready label, with or without the managed robot prefix and with any letter case
-- **THEN** its single bottom-right plain chip shows canonical Build, Review, Approved or Ready, retaining the published current round for Build
-- **AND** Rework and Changes needed map to Build, and Under review maps to Review, including previous robot-prefixed names
-- **AND** unrelated labels remain unchanged in underlying PR facts but hidden on the card, and managed aliases collapse without duplicate stage pills or tooltips
-
-#### Scenario: Existing label reads and refresh
-- **WHEN** a list, targeted older-active or coordinator PR read returns label arrays or a connection, including null or empty labels
-- **THEN** stage uses only the same normalized assigned labels without another request or inference from a live build target
-- **AND** existing refresh, source-machine routing and stale-reply guards apply to stage updates and removal
-- **AND** narrow check/state safety reads preserve the last authoritative labels and stage colour
-
-#### Scenario: Approved while checks are pending or failed
-- **WHEN** the assigned managed label is Approved and checks are pending, failed or successful
-- **THEN** Approved retains its label-derived caption colour and uses the same guarded build-owner navigation as Build, dim and inert if unavailable
-- **AND** CI remains exclusively in the checks item, with no approved-CI-running or Review check CI chip
-- **AND** required GitHub checks remain the merge gate; the app does not promote or merge the PR
-
-#### Scenario: No managed label
-- **WHEN** a PR in any state has no assigned managed stage label, including null or empty labels, only ordinary labels or a repository without the delivery workflow
-- **THEN** no stage chip, stage tooltip, stage accessibility text, fallback robot or empty stage/robot slot is shown, even if a verified live ship/fix owner or current round exists
-- **AND** eligible Open/Draft rows retain guarded related-agent navigation through the existing PR menu, not an icon or hidden title-line target
-- **AND** the 74px row and metadata lines remain unchanged, unrelated labels are hidden, and metadata reserves no right-hand label placeholder
-
-#### Scenario: Planning-only build owner
-- **WHEN** a live ship/fix task has only planned its linked PR, including an unapproved draft plan
-- **THEN** an assigned managed Build label shows first-round Build and its guarded build-owner action, while an unlabelled plan shows no stage chip or robot
-- **AND** Build asserts neither implementation approval nor completion, and a task without a PR contributes no row or chip
-
-#### Scenario: Multiple labels and unavailable agents
-- **WHEN** several managed aliases coexist or the selected stage has no live connected role target
-- **THEN** deterministic precedence Build before Review before Approved before Ready produces one bottom-right plain chip with no separate robot or top chip
-- **AND** within the winning role the current-name assignment wins over aliases, followed by normalized-name and exact-name ordering, so colour selection is independent of API order
-- **AND** stage remains in the bounded coordinator group even when unrelated labels precede it in underlying PR facts; unrelated labels are not rendered
-- **AND** unavailable Build, Review, Approved and Ready remain dim and inert without a tooltip or fallback PR action
-
-#### Scenario: Assigned Ready is not computed readiness
-- **WHEN** the PR carries Ready, including when its displayed checks or separate review decision disagree
-- **THEN** its managed chip reads Ready with that label's derived text colour and guarded build-owner navigation
-- **AND** green checks or an approved review without that assignment never synthesize Ready
-- **AND** the app does not claim to have evaluated required checks, complete delivery or permission to merge
-
-#### Scenario: Renamed managed label
-- **WHEN** a label is renamed to a documented current name or historical alias
-- **THEN** its managed role still matches case-insensitively and its current assigned colour is used
-- **AND** an arbitrary unrecognised rename remains an unmanaged label hidden from cards until the compatibility mapping is updated, without inference from source-repository ids, colour, substrings or CI
-
-#### Scenario: Missing or invalid managed label colour
-- **WHEN** an assigned managed stage label has a missing or invalid colour
-- **THEN** its stage chip remains visible using neutral theme text with the existing contrast safeguard and unchanged raised fill
-- **AND** the colour fallback does not authorize a chip when the managed label itself is absent
-
-#### Scenario: Cached and held rows lose a managed label
-- **WHEN** an authoritative eligible label-bearing read removes the final managed label from a cached, pinned, held or coordinator row
-- **THEN** the next row projection removes its stage chip without stale stage text, accessibility, tooltip, fallback robot or empty metadata reservation
-- **AND** unrelated labels remain preserved in underlying facts and hidden from cards; row height, source identity, guarded actions and existing refresh eligibility remain intact
-
-### Requirement: Role-aware stage navigation
-Build, Approved and Ready SHALL target ship or fix terminals by validated full crew.pr identity or matching repository/head branch. Review SHALL target only crew.kind=review terminals whose crew.pr matches the PR, never by branch. Live connected targets SHALL focus their existing machine-qualified terminal without opening GitHub. Separate review-verdict text SHALL use the same guarded build-owner action.
-
-#### Scenario: Worker and reviewer share a PR
-- **WHEN** ship and review terminals share the same full crew.pr URL while the reviewer sits on the base branch
-- **THEN** Build, Approved, Ready and review-verdict text focus the ship terminal and Review focuses the reviewer
-- **AND** an identically numbered PR in another repository never matches
-
-#### Scenario: Branch fallback is build-only
-- **WHEN** a ship or fix terminal lacks crew.pr but has the verified repository and PR head branch
-- **THEN** it can be the build-owner target for Build, Approved, Ready or a verdict
-- **AND** a review terminal without matching crew.pr cannot become a target through branch, footer or tab-name inference
-
-#### Scenario: Exact identity outranks branch
-- **WHEN** a ship terminal explicitly links another PR but its branch matches this PR, or a review terminal links another repository's same PR number
-- **THEN** that terminal is not a stage target for this PR
-- **AND** multiple eligible matches prefer exact PR identity, then the selected terminal, then stable model order
-
-#### Scenario: Captured action becomes stale
-- **WHEN** a target ends, moves, changes role or PR, disconnects, or the panel's captured context, stage or verdict becomes invalid before a click
-- **THEN** the click does not focus a replacement terminal or open GitHub accidentally
-- **AND** coordinator navigation still requires fresh verified same-home membership and exact captured task identity
-
-#### Scenario: Preview and row actions
-- **WHEN** a stage or verdict is rendered in a motion preview or activated in an ordinary row
-- **THEN** previews remain noninteractive and live labels use their guarded agent action without also activating the row
-- **AND** unavailable stage and verdict targets remain dim and inert without tooltips
-
-### Requirement: Optional build review history
-Git SHALL interpret published crew.round as the current build/review round, not a completed-review count. For an assigned Build stage, missing, invalid or first-round metadata SHALL show Build; current round 2 and later SHALL show Build n. Plan reporting and approval SHALL NOT advance the caption. crew.round, crew.finding and crew.approved SHALL NOT determine stage, invent history or create tooltips.
-
-#### Scenario: First return from review
-- **WHEN** the Build terminal reports current round 2 after its first actual requested-changes review and the PR carries a managed Build label
-- **THEN** its plain chip reads Build 2 without a finding tooltip
-- **AND** later current rounds advance the same chip's build number without adding another visible stage
-
-#### Scenario: Older Crew has no review metadata
-- **WHEN** terminal labels omit round, finding and approval metadata and the PR carries a managed Build label
-- **THEN** the stage remains usable with canonical Build and no round or finding tooltip text
-- **AND** absent findings are not replaced with invented text
-
-#### Scenario: Approval metadata is not a fourth stage
-- **WHEN** a terminal publishes crew.approved while GitHub labels still show Review or Build
-- **THEN** the assigned managed label continues to determine the chip
-- **AND** no CI-dependent chip or extra agent action is inferred from that SHA
-
-#### Scenario: Spawn plan approval and implementation
-- **WHEN** a ship task is spawned with current round 1, reports its plan, receives approval and begins implementation without any requested-changes review
-- **THEN** each lifecycle step shows Build with no number only if a managed Build label is assigned, and otherwise shows no stage chip
-- **AND** only a real requested-changes review advancing the published current round to 2 produces Build 2 on an assigned Build stage
-
-### Requirement: Unavailable stage targets are inert
-Build and Review chips SHALL be dimmed and non-clickable when their target has ended, is absent or is on a disconnected machine. Stage chips SHALL have no hover tooltip; accessible semantics SHALL identify known unavailability without inventing a target or verdict. Availability SHALL be rechecked before focus. Ended-target metadata SHALL grant no navigation authority and SHALL NOT be persisted as portable preferences.
-
-#### Scenario: Ended build target
-- **WHEN** the PR remains Build after its build terminal ends
-- **THEN** its dimmed chip has accessible ended-build semantics, with the existing known CI state if available, and no tooltip
-- **AND** the chip does not focus an agent or activate the row
-
-#### Scenario: Ended reviewer
-- **WHEN** the PR remains Review after its reviewer ends without a new verdict label
-- **THEN** its dimmed chip has accessible reviewer-ended semantics and no tooltip
-- **AND** no branch-matched worker is substituted as the reviewer
-
-#### Scenario: Disconnected remote machine
-- **WHEN** a known target belongs to a machine that is not connected
-- **THEN** its chip is dimmed with accessible disconnected-machine semantics naming that machine, without a tooltip
-- **AND** reconnecting with a valid live identity restores focus using its machine-qualified address
-
-#### Scenario: No target observed
-- **WHEN** no role-matched terminal is available and no prior terminal identity is known
-- **THEN** the assigned managed stage is still shown dimmed with accessible unavailable-target semantics and no tooltip
-- **AND** the app does not claim to know that an unobserved terminal ended
-
-#### Scenario: Retained coordinator target loses live membership
-- **WHEN** a previously verified coordinator target ends or its machine disconnects while its PR remains displayed, including historical-only rows
-- **THEN** the same-home remembered identity supplies known ended or disconnected accessible semantics without requiring current live task membership for presentation
-- **AND** stale membership and remembered identity authorize no focus or reads, and another home cannot borrow that identity
-
-#### Scenario: Coordinator target reconnects before verification
-- **WHEN** the target becomes live again but its coordinator membership is still unverified
-- **THEN** the chip stays dimmed with accessible unavailable-target semantics and no tooltip
-- **AND** only a fresh verified exact live task binding restores its focus action
-
 ### Requirement: Agent navigation shares pin motion
 Stage chips and PR-menu related-agent actions SHALL share guarded navigation-first pin motion in ordinary and coordinator views when following selection and geometry is available. The clicked PR SHALL rise after destination resolution using native 320ms motion. A held header pin SHALL permit navigation without retargeting its source or animating into the destination. Handoff SHALL grant no read/action authority. No fallback robot SHALL be rendered.
 
@@ -1865,20 +1666,6 @@ Open and Closed SHALL retain their own actionable page errors. A failure in one 
 - **THEN** the sibling remains due and can fetch normally without manual Refresh
 - **AND** returning to the failed tab restores its own error rather than inventing a successful load
 
-### Requirement: Tight bottom-right plain stage projection
-The assigned managed-stage control SHALL use plain Build, Review, Approved or Ready text on the bottom-right checks line, assigned-colour-derived text, unchanged raised fill and 6px side padding, without emoji, outline or tooltip. Current round 1 SHALL show Build; n >= 2 SHALL retain Build n. Titles SHALL use their full existing content width with no robot reservation. Probes SHALL measure the same caption/style without navigation handlers.
-
-#### Scenario: Full-width title and supplied round
-- **WHEN** normal or narrow rows show any assigned managed stage, including supplied current Build rounds
-- **THEN** the title truncates only at the right content edge with no stage or robot reservation
-- **AND** exactly one bottom-right chip is visible, and changing the round invalidates its measured caption
-- **AND** side padding is 6px, row height remains 74px and the metadata-line height and trailing anchor are unchanged
-
-#### Scenario: Preserved role actions
-- **WHEN** the visible stage is activated
-- **THEN** fresh guarded Build, Approved and Ready targets focus their build owner and Review focuses its reviewer
-- **AND** unavailable targets remain dimmed/inert with accessible semantics, while probes and ghosts cannot navigate
-
 ### Requirement: Selected-agent pin and remaining-section projection
 The resolved effective sidebar agent PR SHALL own the PR pin independently of clickPin. A pressed header pin SHALL hold the captured agent source. Unheld tab/sidebar/keyboard selection SHALL pin without animation; only existing row-control clicks SHALL retain move-to-top motion. The PR pin SHALL remain above its section, visible when collapsed. Headers SHALL count only unpinned rows beneath them and disappear for a lone PR pin; tab totals SHALL remain full.
 
@@ -1962,19 +1749,6 @@ Coordinator Git repository sections SHALL follow matching connected child-space 
 - **THEN** presentation-only ordering can retain compatible already-verified associations but cannot establish new authority or borrow another scope's matches
 - **AND** existing cold/warm loading, counters, row labels, disclosure, reveal limits, cache eligibility and worker actions retain their own behavior
 - **AND** section reordering changes no Crew record, native tab/terminal placement or portable preference
-
-### Requirement: Stage hover suppression includes parent label groups
-Stage hover SHALL show no tooltip, including assigned aliases, round/finding details or agent-action text inherited from label-strip or metadata parents. Unrelated labels and metadata SHALL retain their existing informative tooltips, and PR titles SHALL retain full-title hover. This policy SHALL use existing fit facts without adding measurement work or reads.
-
-#### Scenario: Hover any stage
-- **WHEN** Build, Build 2, Build 3, Review, legacy Rework projected as Build or Approved is hovered in any row variant
-- **THEN** the control has no stage tooltip, whether enabled, unavailable, ghost or clipped
-- **AND** its existing click, keyboard and accessibility behavior remains available as appropriate
-
-#### Scenario: Mixed label strip
-- **WHEN** an unrelated label is clipped beside a managed stage
-- **THEN** the existing label-group tooltip can expose the unrelated label's complete name
-- **AND** stage aliases, agent names, findings and stage-only text are not reintroduced through that parent tooltip
 
 ### Requirement: Authoritative Crew project kinds
 Crew Projects SHALL show kind labels only with supported versioned Crew capabilities and valid machine-readable project data. The labels SHALL be Plain, Delivery and Gate, in that dropdown order. The app SHALL NOT infer kinds from human-readable output, repository files or task history. Older Crew SHALL retain existing path, Add and Remove behavior without a kind label or editor.
@@ -2075,18 +1849,6 @@ A PR changing during a detail read or an obsolete/superseded refresh SHALL be di
 - **THEN** no partial result or changed-during-read notice is published and the existing row stays in the same position
 - **AND** an eligible bounded later retry can publish a coherent replacement without a new immediate retry loop
 
-### Requirement: Verdict labels navigate to the build owner
-Git verdict labels, including Approved and Changes requested, SHALL use Build's guarded build-owner navigation with identical pointer, cursor, hover, focus and keyboard behavior and no tooltip. Missing, ended or disconnected targets SHALL be dim and inert like Build, without opening the PR. Review stage SHALL retain reviewer navigation. Verdict captions and colors SHALL remain independent of target availability.
-
-#### Scenario: Verdict activation
-- **WHEN** a verdict label is clicked or activated with Enter or Space in ordinary or coordinator Git
-- **THEN** the exact currently eligible PR build owner is focused using the same navigation and pin-motion controller as Build, without opening GitHub
-- **AND** captured stale targets, preview/probe labels and unavailable terminals cannot navigate or fall through to the row link
-
-#### Scenario: Verdict appearance
-- **WHEN** a verdict is live, unavailable, focused or hovered
-- **THEN** its native caption and color remain, interaction styling matches Build and no tooltip appears, including from parent groups
-
 ### Requirement: Header-position Git body feedback
 Ordinary and coordinator Git SHALL place list-replacing empty and non-read informational text at the first repository header text's left edge and vertical position, with the same single-line row height at the current zoom. Confirmed repository absence SHALL use the standard muted body empty state. Applicable read failures and status notices SHALL use the pinned notice footer instead. Shared feedback in other panels SHALL remain unchanged.
 
@@ -2138,35 +1900,6 @@ Ordinary and coordinator Git SHALL omit a repository's header, count and chevron
 - **WHEN** qualifying rows exist but a section is intentionally folded, or an ordinary selected PR is pinned
 - **THEN** folding alone does not make the section empty and existing remaining-row counts and lone-pin header suppression remain intact
 - **AND** omitted empty sections retain their saved fold keys for later reappearance
-
-### Requirement: Consistent Git stage and verdict boxes
-Git stage controls SHALL share one fixed width from the widest natural caption in Build, Review, Approved, Ready and Build 2–99 plus 6px padding per side. Verdicts and larger rounds SHALL NOT widen that set. Width SHALL follow the interface font/style and zoom, never available space or historical labels. Stage and verdict controls SHALL retain 18px height, centred text and guarded interactions.
-
-#### Scenario: Common geometry across captions
-- **WHEN** ordinary or coordinator rows show Build, Build 2 through Build 99, Review, Approved or Ready at 100% or 130% zoom
-- **THEN** all stage controls use the same width, with the widest finite-set caption retaining exactly 6 logical pixels on either side and shorter captions centred
-- **AND** the size accounts for the entire finite set even when captions are absent, without extra allowance or fill-width growth
-- **AND** hover, focus and click share that box without a repeat-only tooltip or a changed title reservation or block height
-- **AND** changing interface font/style at unchanged zoom remeasures the box and rejects callbacks from the retired font/style
-
-#### Scenario: Rare longer round
-- **WHEN** an accepted Build caption contains more than two round digits and exceeds the fixed box's content width
-- **THEN** it clips or ellipsises inside the same width and an overflow tooltip exposes its complete original caption
-- **AND** switching between statuses, missing round data and accepted rounds never enlarges the shared width or changes accepted round metadata
-
-#### Scenario: Independent verdict presentation
-- **WHEN** a PR has an Approved or Changes requested GitHub review decision
-- **THEN** at most one corresponding verdict control occupies its existing position in the left metadata run using only its own natural caption width and normal padding
-- **AND** Changes requested is displayed as Changes, with Changes requested in its tooltip and accessible name; Approved remains unchanged
-- **AND** it neither replaces the stage nor adds a second chip at the right
-- **AND** it never contributes to the shared stage width or creates a second metadata line
-- **AND** existing overflow priority yields the whole verdict before clipping checks or compact task fractions, preserving its action and unavailable-state handling
-
-#### Scenario: Long title and retained presentations
-- **WHEN** long-title rows appear in ordinary, coordinator, pinned, scrolling, probe or ghost presentations at either zoom
-- **THEN** existing title truncation and full-title hover remain intact and the stage/verdict does not gain a title-line reservation
-- **AND** visible, probe and ghost stages use identical sizing, while probes and ghosts retain their noninteractive behavior
-- **AND** released stage space remains available to checks, tasks and review metadata without earlier truncation than the baseline
 
 ### Requirement: Non-actionable delivery kind explanation
 The Projects description SHALL append Delivery kinds in inline accent styling with a dashed underline. Hover or keyboard focus SHALL show three two-column explanations: regular-weight foreground kind names on the left and muted descriptions on the right. All descriptions and their wrapped lines SHALL share one left edge, with no separating dashes or column headers. Clicking SHALL do nothing, using the existing tooltip treatment.
@@ -3030,25 +2763,6 @@ Shared sidebar loading rows SHALL align the leading status dot's left edge to th
 - **AND** dot diameter, gap, colour, pulse and vertical centring match Plugins Checking at 100% and 130% zoom
 - **AND** Files Loading matches its real 21px filename line box rather than preserving the old 19.5px Loading box; its loaded filename geometry stays unchanged
 
-### Requirement: Managed stage text follows assigned label colour
-Managed stage text SHALL derive deterministically from the winning assigned label's valid six-digit GitHub colour, not a per-stage palette. Dark-theme text SHALL be lightness-adjusted and contrast-corrected to at least 4.5:1 against the unchanged raised chip fill before existing unavailable-target dimming. Extreme colours SHALL remain bounded. Missing or invalid colour SHALL use one neutral theme fallback without changing caption, fill or geometry.
-
-#### Scenario: Four workflow colours and arbitrary recolour
-- **WHEN** Build, Review, Approved and Ready have ochre, purple, lime and green GitHub colours, or any of those assignments is recoloured to another valid hex
-- **THEN** each chip's enabled text is a deterministic readable tint of its own assigned colour, without a hard-coded stage colour table
-- **AND** the same transform applies to an arbitrary recolour while the quiet dark fill, outline-free style and existing geometry remain unchanged
-
-#### Scenario: Black white malformed and missing colours
-- **WHEN** an assigned managed colour is near-black, near-white, missing or malformed
-- **THEN** valid colours are clamped and contrast-corrected while invalid or missing colours use neutral theme text with the same readability safeguard
-- **AND** no invalid native colour, raw-dark illegible text, new border or stage-specific fallback is produced
-
-#### Scenario: Recolour refresh retains last-good presentation
-- **WHEN** the next eligible existing label-bearing PR read succeeds after a repository label recolour
-- **THEN** its caption and derived text colour update together without a release, restart or extra per-PR label request
-- **AND** failed, deferred or superseded reads retain the last-good caption and colour under the existing cooldown, cache, source-machine and warm-retention rules
-- **AND** collapsed or session-final cached groups retain their existing read eligibility; no new colour polling is introduced and check-only reads do not refresh labels
-
 ### Requirement: Canonical Git repository display casing
 Git SHALL display repository names with canonical casing from existing GitHub repo or PR responses, falling back to remote-URL casing before those facts are available. Open/Closed group headers, tooltips, held-source labels and other repository text SHALL share that display name. Case-insensitive grouping, caches, pins and read routing SHALL retain normalized identities. Display casing SHALL NOT trigger extra requests.
 
@@ -3115,34 +2829,6 @@ Every plugin requirement Install action SHALL keep its button label Install, dis
 - **WHEN** installation finishes, fails or becomes obsolete because the selected machine, plugin enablement or view changes
 - **THEN** only current captured results restore the ordinary requirement status and action availability
 - **AND** an obsolete operation cannot change the replacement machine's status or authorize another install
-
-### Requirement: Coherent label facts across PR placements
-Git SHALL project the same latest accepted assigned-label facts for one machine/repository/PR in list and pinned placements, including coordinator-to-worker transitions. Placement, selected agent and owner metadata SHALL NOT infer a stage. Older responses SHALL NOT restore superseded assignments. Existing read eligibility, qualified identities and last-good retention SHALL remain authoritative; no additional label polling SHALL be introduced.
-
-#### Scenario: Label present in list and pin
-- **WHEN** an accepted label-bearing read assigns Build, Review, Approved or Ready to a PR and that PR is projected in list or pinned placement
-- **THEN** both placements use the same managed stage and assigned colour under the existing alias, precedence and round-caption rules
-- **AND** changing placement does not itself invent, remove or change the stage
-
-#### Scenario: Label absent with a live agent
-- **WHEN** the latest accepted label-bearing facts contain no managed label, including for an agent-linked PR
-- **THEN** list and pinned placements show neither a stage chip nor robot icon or blank target
-- **AND** ordinary labels and existing non-icon guarded navigation remain available as applicable
-
-#### Scenario: New targeted facts supersede an older list
-- **WHEN** a current targeted PR read returns newer assigned-label facts than a retained list or coordinator snapshot for the same qualified PR
-- **THEN** the next eligible list and pinned publication use the accepted assignment together
-- **AND** a later completion of an older read cannot restore the previous label or colour
-
-#### Scenario: Authoritative removal and narrow reads
-- **WHEN** an accepted label-bearing read removes the last managed label and a narrow check/state read also completes
-- **THEN** both list and pin remove the stage without rendering a fallback robot
-- **AND** a narrow read without label authority neither invents an absence nor restores a superseded assignment
-
-#### Scenario: Uncertain or unrelated context
-- **WHEN** a label read fails inconclusively, or a different machine/repository or disable-generation becomes current
-- **THEN** compatible last-good facts remain for uncertainty and unrelated identities do not borrow label facts or agent authority
-- **AND** frozen motion presentations remain inert and settlement uses the latest accepted facts for the destination
 
 ### Requirement: Non-icon related-agent PR navigation
 Eligible Open/Draft PRs with a verified live related agent SHALL offer a text-only Open related agent action in the existing PR context menu, without a fallback row icon or invisible title target. Activation SHALL revalidate the captured source and machine-qualified target before immediate focus. Ordinary row activation and existing Open/Copy actions SHALL retain their PR behavior.
@@ -3387,3 +3073,50 @@ A pinned Copilot token period SHALL use the existing pin model and sidebar widge
 - **WHEN** Herdr starts with saved percentage pins, or a refresh fails after a token pin showed a value in the same period
 - **THEN** saved percentage pins resolve as before
 - **AND** the token pin keeps its last known value, and shows `---` only if none was ever known or its period has rolled over
+
+### Requirement: Label-free Git pull request rows
+Git pull request rows SHALL show no GitHub labels, workflow stage chips or review-verdict chips in content, tooltips, accessibility text or hidden measurement. The bottom line SHALL keep tasks and checks with no right-hand reservation. Pull request reads SHALL NOT request labels, and pull_request labeled or unlabeled webhook actions SHALL NOT start reads.
+
+#### Scenario: Pull request with stage and ordinary labels
+- **WHEN** a pull request carries `review`, `approved`, `ready`, `build` or older stage aliases plus ordinary labels such as `dependencies`, and GitHub reports an approving review
+- **THEN** its row shows title, byline, tasks and checks only, in ordinary and coordinator views, list and pinned placements, Open and Closed tabs
+- **AND** row height and line geometry are unchanged, with no gap left where the chip was
+
+#### Scenario: Label change event
+- **WHEN** an authenticated pull_request event with action labeled or unlabeled arrives for a shown repository
+- **THEN** no repository or targeted pull request read starts because of it
+- **AND** other pull_request actions keep their existing refresh behaviour
+
+### Requirement: Row menu reaches the reviewer
+A pull request row's right-click menu SHALL offer Open reviewer when a live, connected review agent is tied to it by its exact crew.pr link, next to the existing Open related agent item. Activation SHALL re-check the captured context and reviewer before focusing, with the existing pin motion, and SHALL NOT open GitHub.
+
+#### Scenario: Builder and reviewer on one pull request
+- **WHEN** a ship agent and a review agent share the same full crew.pr URL
+- **THEN** the row menu offers Open related agent, which focuses the ship agent, and Open reviewer, which focuses the reviewer
+- **AND** a review agent linked to the same number in another repository is not offered
+
+#### Scenario: Reviewer gone before activation
+- **WHEN** the reviewer ends, moves to another pull request or its machine disconnects after the menu opened
+- **THEN** activating Open reviewer focuses nothing and opens nothing
+
+### Requirement: Linked pull request and agent hover
+Hovering a Git pull request row SHALL highlight in the Agents panel every live agent the existing agent links tie to that row, builder and reviewers. Hovering an agent SHALL highlight its shown Git row. Matching SHALL use only the existing agent-link rules, without reads on hover. State SHALL cross mods through one shared key written only on pointer enter and leave.
+
+#### Scenario: Pull request with a builder and two reviewers
+- **WHEN** the pointer enters a row whose pull request has a live ship agent and two live review agents linked by crew.pr
+- **THEN** all three agent rows show the existing row hover background, and a focused one shows the existing selected-hover blend
+- **AND** an agent with no verified link, an ended agent or one on a disconnected machine is not highlighted
+
+#### Scenario: Agent hovered
+- **WHEN** the pointer enters an agent row whose agent is tied to a pull request shown in Git
+- **THEN** that Git row shows the existing row hover background in list, pinned or coordinator placement, including when it is the pinned selected row
+- **AND** a row scrolled out of view is neither scrolled to nor expanded, and a collapsed repository header that contains it shows the hover background instead
+
+#### Scenario: Highlight clears
+- **WHEN** the pointer leaves the row, the Git panel hides, the Git plugin is disabled, the hovered agent ends or the pull request leaves the list
+- **THEN** no highlight remains in either panel
+- **AND** a hover record left by a closed or restarted mod copy is cleared on its start and ignored by readers after two minutes
+
+#### Scenario: Pointer movement inside a row
+- **WHEN** the pointer moves within one row without leaving it
+- **THEN** no shared value is written and no read starts

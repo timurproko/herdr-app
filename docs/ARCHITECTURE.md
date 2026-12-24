@@ -613,10 +613,9 @@ consumed scrollbar input may defer fades/reveal until the next render/event. A
 finite post-batch layout check fills underflow, not polling. Revealed depth and
 stable scroll identity are per home/tab/batch. Same-context insertions preserve
 surviving row anchors rather than resetting scroll; enrollment stays outside it. Distinct-string native
-probe widths use a bounded zoom/style-keyed cache; PR label presentation caches
-immutable facts, never native callback-bearing elements. Card label presentation
-contains only the existing winning managed stage; unrelated labels remain in raw
-PR facts but create no pills, measurement text or tooltip inventory. See
+probe widths use a bounded zoom/style-keyed cache; PR row presentation caches
+immutable facts, never native callback-bearing elements. Rows carry no labels,
+stages or verdicts, and reads no longer request them. See
 [GIT-RENDER-BUDGET.md](GIT-RENDER-BUDGET.md) for measurements and native-check limits. The cross-tab repository inventory remains separate from this render
 projection so membership, enrollment and invalidation do not lose filter-hidden
 sections. Canonical disclosure, never a mounted header or selected-tab eligibility,
@@ -806,36 +805,29 @@ accessibility on show outside render (no timer), defaults static on refusal,
 and rechecks after hide/show. Explicit host reduced_motion/reducedMotion booleans
 win. No selected-machine request or JavaScript animation scheduler is used.
 
-Build, Approved and separate GitHub verdict text share the same guarded ship/fix
-owner action; Review targets the reviewer. Common interaction decoration provides
-hover, focus, Enter/Space and pointer handling without PR-link fallback.
-Only the shortened Changes verdict adds its full Changes requested tooltip/accessibility. Missing/ended/disconnected targets are dim and inert. The original
-single-element verdict projection keeps its row element count and fixed height.
-Stage boxes share one fixed native width from Build, Review, Approved and Build
-2–99 plus 6px side padding, at 18px height. `STAGE_TRAILING_PADDING` in Git's
-`main.js` derives half the old complete row-edge gap without changing shared
-`TRAILING`: at current values, 5.5px strip padding plus the unchanged 1px row inset
-is 6.5px instead of 13px. Only the managed stage enters the card strip;
-unmanaged-only assignments create no strip or reserved width. Ordinary, pinned,
-coordinator and ghost rows share this derivation; header/robot axes never move. One panel-level intrinsic probe is keyed
-by interface font/style and zoom; no displayed verdict, giant round or allocated
-container can enlarge the common width. Rare longer rounds measure the existing
-caption element inside its clipped fixed parent for an overflow-only tooltip,
-without extra probe elements. Left-run verdicts retain their own natural width;
-verdictChip isolates the shortened Changes caption policy. Caches are bounded and
-retired-font callbacks are rejected, with no per-row settings reads or new scheduler.
+The PR row menu reaches the agents tied to a row: **Open related agent** focuses
+the build owner (a live `crew.kind=ship`/`fix` terminal linked by `crew.pr` or the
+verified branch, else the footer/tab/branch link, never a reviewer) and **Open
+reviewer** a live `crew.kind=review` terminal with the row's exact `crew.pr`.
+Coordinator rows add verified same-home task membership. Both live in
+`related-agent.js` and re-resolve the target when chosen; ended, unavailable or
+disconnected agents are not focused.
 
-Git's optional `crew.round` is Crew's current work/review round, initialized to
-1 and incremented on actual requested-changes reviews. The stage caption uses
-`Build` for missing/invalid/1 and `Build n` for n >= 2, not n+1, only when a
-managed Build label is assigned. No managed label means no stage descriptor or
-chip, even with a verified live owner; the existing guarded related-agent robot
-path remains available. Separate verdicts still resolve guarded build-owner
-actions without creating a trailing stage. Real managed labels with missing or
-invalid colours retain neutral fallback text. Plan reports and approval do not
-imply rework. Regression fixtures cover spawn, plan report, approval, first
-implementation and the first requested-changes transition, with and without
-assigned labels and through retained row-presentation caches.
+### Linked pull request and agent hover
+
+`src/shared/link-hover.js`, packaged into both `custom-changes` and
+`custom-agents`, owns one shared value, `custom.link.hover`
+(`{version:1, source:'git'|'agents', token, at, addresses|address}`). It is written
+only on pointer enter/leave and only when it changes, so each mod re-renders once
+per enter or leave. Git's `linked-hover.js` publishes `AgentLinks.linkedAgents`
+for the hovered row (best related agent plus live build and review role links;
+coordinator rows admit current task members and their live task terminal) and
+tints rows, the pinned row and folded repository headers tied to the agent the
+Agents panel publishes. The Agents panel tints listed live agents in the Git
+record, using `itemHover(t, focused)`, plus the rail item and collapsed group
+headers. Writers clear on leave, list exit, close, disable and mod start; readers
+ignore their own source, a hidden or disabled writer panel and records older than
+two minutes. Hover starts no reads and never scrolls, expands or selects.
 
 ## Git repository entry presentation
 
@@ -1488,7 +1480,7 @@ STATE (40-PR chunks). Only changed heads/summaries fetch contexts (20-PR chunks)
 under the same non-overlapping lease. Unchanged 5/30-row cycles use one request
 and no context lists. Primary/secondary refusals keep values for at least 15
 minutes or a longer Retry-After; hourly remaining quota cannot override that.
-Labels/tasks/review and all displayed values remain during reads. Ordinary totals are repository-wide;
+Tasks, checks and all displayed values remain during reads. Ordinary totals are repository-wide;
 aggregate totals and 24-hour history eligibility derive from current task PR state.
 Coordinator safety selection uses every revealed PR in unfolded sections of the
 selected batch, including offscreen rows, but excludes unrevealed rows and the

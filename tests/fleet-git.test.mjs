@@ -12,7 +12,7 @@ let holdStatus=false,releaseStatus,failStatus=false,now=Date.now();
 let checkFacts=null,fixtureMachine=null;
 // Keep this legacy-robot lifecycle fixture unmanaged; role-labelled stage
 // navigation is covered through the real AgentLinks/aggregate in pr-agent-links.
-let assignedLabels=[{name:'fixture label',color:'840479'}];
+let assignedLabels=[{name:'review',color:'840479'}];
 const groups=[{id:'coordinator',tabs:[{id:'c'}]},{id:'fm-crew-home',tabs:[{id:'a'},{id:'b'},{id:'dup'}]}];
 const all=[{pane:'cp',tab:'c',terminal:'t1'},...['a','b','dup'].map((id,i)=>({pane:id+'p',tab:id,terminal:'t'+(i+2)}))];
 const list=[{address:'t1',state:'live',labels:{'custom.crew.home':'1'}},...['a','b','dup'].map((id,i)=>({address:'t'+(i+2),state:'live',labels:{'crew.task':id,'crew.home':'home','herdr.space':'fm-crew-home',...(i===1?{'crew.space.version':'1','crew.space.mode':'combined','crew.space.project':'b'}:{})}}))];
@@ -37,7 +37,7 @@ const assertLoading=tree=>{
 };
 let websocket;
 const modules={
- 'label-colors.js':'src/plugins/git/mod/label-colors.js',
+ 
  'space-color-state.js':{currentSpaceColor:()=>null},'main.js':'src/plugins/git/mod/main.js','enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js','choice-menu.js':'src/ui/choice-menu.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js',
  'location.js':{location:()=>selected},'gpui-kit':{View:class{},div:element,svg:asset=>element().asset(asset),PathBuilder:{}},'gpui-base':{v_flex:element,h_flex:element,Popover:{new:id=>element().id(id)},Input:{}},'ui.js':'src/ui/ui.js',
  'agent-links.js':{AgentLinks:class{}},'pin-swap.js':'src/plugins/git/mod/pin-swap.js','panel-pin.js':{panelPin:(_t,o)=>element().id(o.id)},'sidebar-title.js':{sidebarTitle:element},'settings-dialog.js':{openSettings:options=>settingsOpened.push(options)},'panel-state.js':{changePanel(){}},
@@ -78,8 +78,8 @@ const panel=new Main();panel.init({},cx);await drain();let tree=panel.render(cx)
 // generic final-cache request budgets are measured without this adapter.
 panel.aggregate.invalidate=(repository=null)=>{gitReads(host.exec).facts.clear();for(const e of panel.aggregate.entries.values())if(!repository||e.link.repo===repository)e.dirty=true;};
 assert.equal(calls.length,2,'Duplicate task PR is fetched once');assert.equal(panel.aggregate.counts().open,1);assert.equal(panel.aggregate.counts().closed,1);
-assert.ok(calls.every(args=>args.at(-1).split(',').includes('labels')));assert.equal(panel.aggregate.rows('open')[0].labels[0].name,'fixture label');
-assert.equal(find(tree,'pr-labels-example/a#12'),undefined,'Coordinator cards hide unmanaged labels while raw facts retain them');
+assert.equal('labels' in panel.aggregate.rows('open')[0],false);
+assert.equal(find(tree,'pr-labels-example/a#12'),undefined,'Coordinator cards show no labels');
 // The mounted provider/panel must survive a real off/on invalidation while the
 // first on-read is slow or fails. Off uses ordinary Git; on never flashes the
 // ordinary non-repository result. No old inventory survives an off/on cycle.
@@ -276,15 +276,7 @@ for(const change of ['disable','hide','context']){
 }
 panel.webhooks=savedWebhooks;defer=true;
 noticeModes['example/b']='repository';tree=panel.render(cx);find(tree,'git-enrollment-popup').attrs.on_open_change[0](true,cx);tree=panel.render(cx);find(tree,'git-enrollment-choice-0').attrs.on_click[0]({},cx);assert.equal(settingsOpened.at(-1).pluginSearch,'example/b');assert.equal(settingsOpened.at(-1).pluginSection,'repository');
-// Label add/remove invalidates the same targeted reads in both tabs.
 defer=false;pendingCI=false;
-for(const action of ['unlabeled','labeled']) {
-  assignedLabels=action==='labeled'?[{name:'fixture label',color:'840479'}]:[];
-  const beforeLabels=calls.length;
-  for(const repository of ['example/a','example/b'])websocket.onChange({repository,event:'pull_request',action},cx);
-  await drain();assert.equal(calls.length,beforeLabels+2);
-  for(const tab of ['open','closed'])assert.equal(panel.aggregate.rows(tab)[0].labels.length,assignedLabels.length);
-}
 // Completion arriving after a read captured old rollups must survive the
 // in-flight lease and publish a full count on its coalesced follow-up.
 const checkRuns=(ok,total)=>Array.from({length:total},(_,i)=>({name:`CI ${i}`,status:i<ok?'COMPLETED':'IN_PROGRESS',conclusion:i<ok?'SUCCESS':null}));

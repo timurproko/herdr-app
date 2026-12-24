@@ -134,7 +134,7 @@ export function renderPullList(self,t, f,entry) {
           })
           .on_scroll_wheel(event => {self.contentMotion(event, 'wheel', state);metrics.contentMotion(event,'wheel');})
           .on_mouse_move(event => {self.contentMotion(event, 'move', state);metrics.contentMotion(event,'move');})
-          .when(Boolean(!cold&&!agentOnly&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(self.repositoryHeader(t,sectionRepo,context,rows.length-(pinned?1:0),Boolean(countLoading))))
+          .when(Boolean(!cold&&!agentOnly&&sectionRepo&&rows.length>(pinned?1:0)),el=>el.child(self.repositoryHeader(t,sectionRepo,context,rows.length-(pinned?1:0),Boolean(countLoading),folded?rows.filter(pr=>pr!==pinned):[])))
           .children(remaining.map(pr => self.pullRow(t,pr,false,rowContext)
             .when(Boolean(swap?.cards.some(card => card.pr.number === pr.number)), el => el.invisible())))
           .when(!shown.length && empty!=null && !self.ordinaryReadNotices(f,entry).some(n=>n.error&&n.text), el => el.child(cold
