@@ -1,6 +1,6 @@
 // Frame input capture: one native identity snapshot per render and the
 // ordinary entry projection built from it.
-import { exec, settings } from './host.js';
+import { settings } from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
 import * as agentModel from './agent-links.js';
@@ -11,7 +11,6 @@ import { projectRepositoryEntry } from './entry-projection.js';
 import { GitNotices } from './notices.js';
 import { sidebarPanelEnabled } from './plugins.js';
 import * as pluginRuntime from './plugins.js';
-import { pullLabelSnapshot } from './pulls.js';
 import { VIEWS, LOCAL_CONTEXT_TTL, folderKey, key } from './view-shared.js';
 
 export function selectionInput(self,frame,hints=true) {
@@ -44,7 +43,6 @@ export function captureInput(self,{live=false}={}) {
   const frame={...(self.agentLinks?.presentationSnapshot?.()??{})};
   frame.settings=settings();frame.epoch=self.readEpoch();frame.providerEpoch=self.readEpoch(false);frame.noticeScope=self.notices?.configuration?.().scope;
   frame.providerRevisions=pluginRuntime.pluginPullRevisions?.()??null;
-  frame.labelFacts=pullLabelSnapshot(exec,frame.providerEpoch);
   const hint=placeModel.entryLocation?.(frame)??location(frame);
   const parents=new Set([hint.space,self.repositoryOwner().published?.source?.parent,self.aggregate?.context?.parent]);
   for(const saved of self.aggregate?.presentations?.values?.()??[]){parents.add(saved.parent);parents.add(saved.snapshot?.source?.parent);}

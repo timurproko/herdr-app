@@ -20,7 +20,7 @@ export async function rowHarness({host={},modules={},globals={},scope}={}) {
     host:{props:()=>null,settings:()=>({zoom}),theme:()=>t,terminals:()=>[],closeOverlay(){},openOverlay(){},nextCommand(){},run:(...args)=>focus.push(args),
       layout:()=>({id:'panel',children:[{id:'panel-body',active:'changes'}]}),...host,
       ...(transport?{exec:transport}:{})},
-    modules:{'main.js':'src/plugins/git/mod/main.js','pulls.js':'src/plugins/git/mod/pulls.js','label-colors.js':'src/plugins/git/mod/label-colors.js',
+    modules:{'main.js':'src/plugins/git/mod/main.js','pulls.js':'src/plugins/git/mod/pulls.js',
       'ui.js':'src/ui/ui.js','gpui-kit':{View:class{},div:element,svg,PathBuilder:{stroke:()=>chain},Scrollbar:{vertical:id=>element().scrollbar_for(id)}},
       'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{}},
       'pin-swap.js':'src/plugins/git/mod/pin-swap.js',
@@ -42,10 +42,6 @@ export async function rowHarness({host={},modules={},globals={},scope}={}) {
   };
   const nativeSizes=new Map();
   const settle=(build,width,zoom=1,height,changedOnly=false)=>{
-    // A mounted panel measures its one stage probe before settled row frames.
-    // Isolated row tests must use that same native callback, not a guessed width.
-    const stageProbe=panel.stageBoxProbe?.();
-    if(stageProbe){const measure=nodes(stageProbe).find(n=>String(n.attrs.id?.[0]).startsWith('pr-stage-box-measure-'));measure.attrs.on_size_change[0](rowGeometry(stageProbe,width,zoom).get(measure),cx);}
     // Native post-layout callbacks, not render-time heuristics. Include hidden
     // intrinsic probes; visible text assertions below exclude their paint.
     for(let pass=0;pass<8;pass++) {

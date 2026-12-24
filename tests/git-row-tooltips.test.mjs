@@ -17,32 +17,23 @@ for(const coordinator of [false,true])for(const ghost of [false,true])for(const 
   assert.equal(get('labels'),undefined,'Unmanaged labels create no strip or group hover');
   assert.ok(tip(get('time')).includes('opened 4 hours ago\n2026-11-20T10:00:00.000Z'));
   assert.equal(tip(fixture({createdAt:null},480,zoom,coordinator,ghost).get('time')),undefined);
-  const long=fixture({title:'A very long title '.repeat(30),author:{login:'a'.repeat(39)},labels:[{name:'A very long label '.repeat(30),color:'ff0000'}],body:Array.from({length:99},()=>'- [x] task').join('\n')},200,zoom,coordinator,ghost);
+  const long=fixture({title:'A very long title '.repeat(30),author:{login:'a'.repeat(39)},labels:[{name:'A very long label '.repeat(30),color:'ff0000'}],body:Array.from({length:99},()=>'- [x] task').join('\n')},150,zoom,coordinator,ghost);
   assert.equal(tip(long.get('title')),long.pr.title);assert.equal(tip(long.get('author')),long.pr.login);
   assert.equal(tip(long.get('tasks')),long.pr.tasks.label);assert.ok(tip(long.get('time')).includes('2026-11-20T10:00:00.000Z'));
   assert.equal(long.get('labels'),undefined);
-  assert.ok(!nodes(long.tree).some(node=>String(tip(node)??'').includes(long.pr.labels[0].name)),'Long unmanaged labels stay absent from tooltip summaries');
+  assert.ok(!nodes(long.tree).some(node=>String(tip(node)??'').includes('A very long label')),'Long labels stay absent from tooltip summaries');
   const omitted=fixture({labels:Array.from({length:5},(_,i)=>({name:`label ${i}`,color:'ff0000'}))},480,zoom,true,ghost);
   assert.equal(omitted.get('labels'),undefined);assert.equal(tip(omitted.get('meta')),undefined,'Verdict controls have no tooltip-bearing metadata ancestor');
   const checks=fixture({statusCheckRollup:[{name:'tests',status:'COMPLETED',conclusion:'FAILURE'},{name:'lint',status:'IN_PROGRESS'}]},480,zoom,coordinator,ghost);
   assert.equal(tip(checks.get('checks')),'0/2\nFailed: tests\nPending: lint');assert.equal(tip(checks.get('meta')),undefined);
   assert.ok(nodes(tree).filter(n=>n.attrs.invisible).every(n=>nodes(n).every(p=>!tip(p))));comparisons++;
 }
-for(const coordinator of [false,true])for(const zoom of [1,1.3]) {
-  const f=fixture({body:'- [x] one\n- [x] two\n- [x] three',reviewDecision:null,labels:[{name:'🤖 Rework',color:'840479'}],statusCheckRollup:Array.from({length:11},(_,i)=>({name:`CI ${i}`,status:'COMPLETED',conclusion:'SUCCESS'}))},390,zoom,coordinator);
-  for(const kind of ['tasks','checks','labels','meta','byline'])assert.equal(tip(f.get(kind)),undefined,'Complete screenshot parts have no combined summary');
-  assert.equal(tip(f.tree),undefined);assert.equal(tip(f.get('stage')),undefined,'Managed aliases and unavailable roles do not create stage hover');assert.equal(f.get('stage').attrs.accessibility_label[0],'build agent unavailable');
-}
-// Regression for the reviewer's mixed-strip repro: a tooltip-free stage may
-// not sit inside any tooltip-bearing strip or metadata ancestor either.
-const ancestors=(node,target,path=[])=>node===target?path:(node?.kids??[]).map(child=>typeof child==='object'&&child?ancestors(child,target,[...path,node]):null).find(Boolean);
+// Stage aliases, verdicts and long ordinary labels never add a hover target or
+// summary text anywhere in the row.
 for(const coordinator of [false,true])for(const ghost of [false,true])for(const zoom of [1,1.3])for(const width of [280,390]) {
- const f=fixture({labels:[{name:'Review',color:'840479'},...Array.from({length:5},(_,i)=>({name:`Other ${i} with a long label name`,color:'123456'}))]},width,zoom,coordinator,ghost);
- const stage=f.get('stage');assert.ok(stage);assert.equal(tip(stage),undefined);
- assert.ok(ancestors(f.tree,stage).every(node=>!tip(node)),'Stage hit region has no tooltip-bearing ancestor');
- assert.equal(tip(f.get('meta')),undefined);assert.equal(tip(f.get('labels')),undefined);
- assert.equal(find(f.tree,`${ghost?'swap-':''}pr-label-${f.pr.key??17}-0`),undefined,'No unrelated-pill hover target is mounted');
- assert.ok(!nodes(f.tree).some(node=>/Other \d/.test(String(tip(node)??''))),'Hidden labels never enter tooltip summaries');
+ const f=fixture({labels:[{name:'Review',color:'840479'},...Array.from({length:5},(_,i)=>({name:`Other ${i} with a long label name`,color:'123456'}))],reviewDecision:'CHANGES_REQUESTED'},width,zoom,coordinator,ghost);
+ for(const kind of ['stage','labels','review'])assert.equal(f.get(kind),undefined);
+ assert.ok(!nodes(f.tree).some(node=>/Other \d|Review|Changes requested/.test(String(tip(node)??''))),'Labels and verdicts never enter tooltip summaries');
  assert.equal(tip(f.get('title')),f.pr.title);
 }
 const check=(name,id,conclusion,status='COMPLETED',startedAt='2026-11-20T10:00:00Z')=>({name,workflowName:'CI',conclusion,status,startedAt,detailsUrl:`https://github.com/owner/repo/actions/runs/${id}/job/1`});

@@ -3,7 +3,6 @@ import {scrollModule,Background,gitViewSource} from './support/git-scroll-module
 import {kitModule,withKitUi} from './support/panel-kit.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import * as labelColors from '../src/plugins/git/mod/label-colors.js';
 import {loadMod} from '../tools/plugin-harness.mjs';
 const pullHelpers=await loadMod({mod:'custom-changes',modules:{'pulls.js':'src/plugins/git/mod/pulls.js'},entry:'export * from "./pulls.js";'});
 import {Publication,PresentationMemory} from '../src/plugins/git/mod/presentations.js';
@@ -33,7 +32,6 @@ const host={props:()=>properties,openOverlay:spec=>opened.push(spec),closeOverla
   nextCommand:()=>{commandReads++;return new Promise(resolve=>{receive=resolve;});},layout(){},settings:()=>({zoom:1})};
 const modules={
   './enrollment-picker.js':{EnrollmentPicker:class{}},
-  './label-colors.js':labelColors,
   './presentations.js':{Publication,PresentationMemory},
   './aggregate.js':{AggregatePulls:class {sync(){return false;}stop(){}}},
   './ci-fix.js':{CIFix:class {sync(){}stop(){}}},

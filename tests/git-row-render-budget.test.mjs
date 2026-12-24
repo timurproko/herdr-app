@@ -34,11 +34,18 @@ function budget(result,mode,count) {
   // each plus one six-element shared intrinsic copy and its single probe.
   // Measured builder savings also tighten the old operation ceiling; retaining
   // the old ceiling would let unrelated per-row additions hide in that saving.
-  const ordinary=mode==='ordinary',removedProbes=ordinary?result.mounted:1;
-  const removedElements=ordinary?12*result.mounted:6*result.mounted+6;
-  const removedOperations=ordinary?120*result.mounted:59*result.mounted+115;
+  // Every workload row is also approved: the removed verdict chip took four
+  // elements and one probe per ordinary row; coordinator rows share keyed
+  // probes, so they lose two elements each plus two in one shared probe.
+  const ordinary=mode==='ordinary',removedProbes=ordinary?2*result.mounted:2;
+  const removedElements=ordinary?16*result.mounted:8*result.mounted+8;
+  // Measured verdict-chip saving: 44 operations per ordinary row plus one, and
+  // 25 per coordinator row plus 23 shared; Open rows keep no slack left over.
+  // The linked hover adds two builder operations per row (its tint gate and the
+  // pointer enter/leave handler) and one tint gate per repository header.
+  const removedOperations=ordinary?162*result.mounted+1:82*result.mounted+136;
   assert.ok(result.operations-chromeOperations-attachments-shellOperations-refreshRevealOperations<=before.operations+result.mounted-removedOperations,`${mode}/${count}: bounded decoration after removing unmanaged strips and probes`);
-  assert.equal(result.elements-chrome.length-shellElements,before.elements-result.mounted-(ordinary?0:6)-removedElements,'Exact PR-row element reduction for hidden unmanaged labels, with fixed disclosure/footer chrome separate');
+  assert.equal(result.elements-chrome.length-shellElements,before.elements-result.mounted-(ordinary?0:6)-removedElements,'Exact PR-row element reduction for hidden labels and the removed verdict chip, with fixed disclosure/footer chrome separate');
   assert.equal(result.probes,before.probes-removedProbes,'Hidden unmanaged labels need no intrinsic probe');
 }
 const h=await rowBudgetHarness();let comparisons=0;

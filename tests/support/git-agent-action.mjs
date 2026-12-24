@@ -1,9 +1,10 @@
 // Exercise the real captured menu callback in older focus/motion fixtures.
 // This is not a rendered button: row assertions separately require no icon/slot.
-export function agentAction(panel,pr,{rowContext,ghost=false}={}) {
+// reviewer:true exercises the row menu's Open reviewer action instead.
+export function agentAction(panel,pr,{rowContext,ghost=false,reviewer=false}={}) {
   if(ghost)return undefined;
   const press={number:pr.number,at:0};
-  const action=panel.relatedAgentAction(pr,rowContext,press);
+  const action=reviewer?panel.reviewerAction(pr,rowContext,press):panel.relatedAgentAction(pr,rowContext,press);
   if(!action)return undefined;
   return {attrs:{on_mouse_down:['right',(event,cx)=>{
     cx.stop_propagation?.();Object.assign(press,event,{at:Date.now()});

@@ -85,7 +85,7 @@ const cases=[
     assert.equal(p.entryVerify,false);assert.equal(p.entryRefreshing,false);assert.equal(p.pullError,null);
   }],
   ['click-footer-mismatch',async()=>{
-    for(const control of ['chip','menu']) {
+    for(const control of ['menu']) {
       let releaseFooter;
       const h=await rowHarness({scope:'all',host:{hc:args=>{
         assert.deepEqual(Array.from(args).slice(0,2),['read','b']);
@@ -94,7 +94,7 @@ const cases=[
       h.cx.timer={after:()=>({cancel(){}})};
       Object.assign(h.place,{space:'worker-a',terminal:'a',app:'a1'});p.sectionEntry=true;p.on=null;
       const facts=n=>h.facts.pullRow({number:n,title:`PR ${n}`,url:`https://github.com/owner/repo/pull/${n}`,state:'OPEN',headRefName:`work-${n}`,
-        labels:control==='chip'?[{name:'Build',color:'aaaa00'}]:[]},'owner');
+        labels:[]},'owner');
       p.pulls={open:[facts(1),facts(2)],closed:[]};p.agentPull=1;p.agentResolved=JSON.stringify(h.place);p.commitRepository();
       const agent={address:'b',key:'target-b',cwd:h.place.cwd,on:null,availability:'live',crew:{},displayName:'Worker B'};
       p.agentLinks={related:pr=>pr.number===2?agent:null,confirm:async()=>true,pullNumber:()=>null};

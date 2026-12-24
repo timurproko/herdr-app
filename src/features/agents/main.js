@@ -12,6 +12,7 @@ import { sidebarScroll } from './sidebar-scroll.js';
 import { paneDirectory } from './directory.js';
 import { pluginMenuItems, pluginWorkspaceLinks } from './plugins.js';
 import { projectLinkedRows } from './workspace-links.js';
+import { readLinkHover, writeLinkHover, clearLinkHover, linkHoverToken, gitPanelShown } from './link-hover.js';
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, window, layout, settings } from "./host.js";
 
 function find(node, id) {
@@ -81,7 +82,33 @@ export default class Agents extends View {
     this.pendingPins = JSON.parse(localStorage.getItem("pins") ?? "[]");
     if (!this.pendingPins.length) localStorage.removeItem("pins");
     this.migratingPins = new Set();
+    // A fresh copy cannot be hovering an agent; drop a record a closed one left.
+    this.linkToken = linkHoverToken('agents');this.hoveredAgent = null;
+    clearLinkHover({ source: 'agents' });
     cx.timer.every(30000, (cx) => cx.notify());
+  }
+
+  // Pointer enter and leave on an agent row publish it for the Git panel, only
+  // while Git shows its panel; pointer moves write nothing.
+  agentLinkHover(address, hovered) {
+    if (!hovered) {
+      if (this.hoveredAgent === address) { this.hoveredAgent = null; clearLinkHover({ token: this.linkToken }); }
+      return;
+    }
+    this.hoveredAgent = address;
+    if (gitPanelShown()) writeLinkHover(this.linkToken, { source: 'agents', address });
+  }
+
+  // Per frame: an agent that ended or left while hovered, or a closed Git
+  // panel, drops the record at once; a long still hover refreshes its age.
+  syncLinkHover(list, cx) {
+    const address = this.hoveredAgent;
+    if (!address) return;
+    if (!list.some(a => a.address === address) || !gitPanelShown()) {
+      this.hoveredAgent = null; clearLinkHover({ token: this.linkToken });
+      return;
+    }
+    cx?.timer?.after?.(0, () => { if (this.hoveredAgent === address && gitPanelShown()) writeLinkHover(this.linkToken, { source: 'agents', address }); });
   }
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
@@ -193,7 +220,9 @@ export default class Agents extends View {
       .items_center()
       .text_size(U.meta)
       .when(on, (el) => el.bg(t.selected))
+      .when(Boolean(this.linkedAgents?.has(k.address)), el => el.bg(itemHover(t, on)))
       .hover((s) => s.bg(itemHover(t, on)))
+      .on_hover((hovered) => this.agentLinkHover(k.address, hovered))
       .on_click(() => this.peek(k.address))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.menu({ address: k.address }); })
       .children(s.lines.map(l => sidebarChildBranch(t,l)))
@@ -253,6 +282,13 @@ export default class Agents extends View {
     });
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     this.migratePins(all);
+    // Agents tied to the pull request hovered in Git: only listed live ones.
+    const gitHover = readLinkHover('agents');
+    const hoverSet = gitHover ? new Set(gitHover.addresses) : null;
+    const liveTerminals = hoverSet ? new Set(all.filter(x => !x.state || x.state === 'live').map(x => x.address)) : null;
+    this.linkedAgents = hoverSet ? new Set(list.map(a => a.address).filter(address => hoverSet.has(address) && liveTerminals.has(address))) : null;
+    if (hoverSet) for (const x of all) if (hoverSet.has(x.address) && liveTerminals.has(x.address)) this.linkedAgents.add(x.address);
+    this.syncLinkHover(list, cx);
     const shown = selection?.agent;
     const now = Date.now();
     this.track(list, now);
@@ -324,7 +360,11 @@ export default class Agents extends View {
     const labels = new Map(list.map(a => [a.address, title(a)]));
     const label = (a) => labels.get(a.address);
 
+    // A folded parent stands in for a linked sub-agent it hides.
+    const linkedRow = (a, subs = []) => Boolean(this.linkedAgents && (this.linkedAgents.has(a.address)
+      || (this.folded.has(a.address) && subs.some(s => this.linkedAgents.has(s.t.address)))));
     const row = (a, i, subs = []) => {
+      const linked = linkedRow(a, subs);
       // Match Spaces: selection, never activity, determines the whole name's tone.
       const labelColor = a.focused ? t.foreground : t.muted;
       const pic = programIcon(a.program, t.foreground);
@@ -335,7 +375,9 @@ export default class Agents extends View {
           .id(`ag-${a.address}`)
           .px(0)
           .when(a.focused, el => el.bg(t.selected))
+          .when(linked, el => el.bg(itemHover(t, a.focused)))
           .hover((s) => s.bg(itemHover(t, a.focused)))
+          .on_hover((hovered) => this.agentLinkHover(a.address, hovered))
           .on_click(() => run("pane.focus", { pane: a.pane }))
           .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.menu(a); })
           .child(div().w(i >= 9 ? 12 : 8).flex_none().whitespace_nowrap().text_center().text_size(10).text_color(labelColor).child(String(i + 1)))
@@ -354,8 +396,10 @@ export default class Agents extends View {
         .items_center()
         .gap(U.gap)
         .when(a.focused, (el) => el.bg(t.selected))
+        .when(linked, el => el.bg(itemHover(t, a.focused)))
         .cursor_pointer()
         .hover((s) => s.bg(itemHover(t, a.focused)))
+        .on_hover((hovered) => this.agentLinkHover(a.address, hovered))
         .on_click(() => run("pane.focus", { pane: a.pane }))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.menu(a); })
         .child(pic.id(`agent-fold-${a.address}`)
@@ -378,6 +422,8 @@ export default class Agents extends View {
       const present = new Set(!open && !byPriority ? g.members.flatMap(a =>
         [a.status, ...this.tree(all, a.address).map(s => kidStatus(s.t, this.listed))]) : []);
       const top = GROUP_PRIORITY.find(status => present.has(status));
+      // A collapsed group holding a linked agent tints its header; it stays collapsed.
+      const linked = !open && Boolean(this.linkedAgents?.size) && g.members.some(a => linkedRow(a, this.tree(all, a.address)) || this.tree(all, a.address).some(s => this.linkedAgents.has(s.t.address)));
       const toggle = (_e, cx) => {
         this.groupFolds.toggle(g.id);
         cx.notify();
@@ -392,6 +438,7 @@ export default class Agents extends View {
         .items_center()
         .text_size(U.meta)
         .cursor_pointer()
+        .when(linked, el => el.bg(t.hover))
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .role('button').accessibility_label(`${open?'Collapse':'Expand'} ${g.label}, ${open?'expanded':'collapsed'}`)
         .tab_index(0).focus(s=>s.bg(subtleActionFill(t)))

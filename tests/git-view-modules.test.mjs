@@ -39,7 +39,7 @@ for(const name of GIT_VIEW_MODULES) {
   }
   assert.doesNotMatch(text,/^export (?!(?:async )?function \w+\(self\b)/m,`${name} exports only view-first functions`);
 }
-assert.ok(delegates>=90,`every moved method is delegated (${delegates})`);
+assert.ok(delegates>=85,`every moved method is delegated (${delegates})`);
 const shared=read('view-shared.js');
 for(const symbol of ['CONTROLLER_CONTEXT','BASE_CONTEXT'])assert.match(shared,new RegExp(`export const ${symbol}=Symbol\\(`),`${symbol} has one shared identity`);
 console.log(`PASS Git View modules: main.js ${main.lines} lines/${main.bytes} bytes, ${GIT_VIEW_MODULES.length} focused modules, ${delegates} delegates, no host or module state`);
