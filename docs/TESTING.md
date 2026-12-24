@@ -63,13 +63,16 @@ counts `usage_events`, adds `usage_days` only for days before the oldest retaine
 same time zone, ties calls by the registry login or the machine's only Copilot login (never
 reading `auth.json`), and answers unknown for odd times or formats. The a1/pi worker skips old
 files and temporary engine folders, serves unchanged files from its cache, reads grown files
-from their offset, answers indexing under a tight budget and finishes later. All three run
+from their offset, answers indexing under a tight budget and finishes later, and after a scan
+that throws midway counts each line once (the cached sums are copied, never shared). All three run
 packed, under the transport cap. The model and the real store, card and widget are then
 checked: this computer at 0 plus another computer with usage, an offline machine with its
 age, a missing machine, an incomplete total with its visible mark and plus, Unknown for a
 partial zero and for credits used without records, the line naming another login, a hanging
-machine not delaying quotas or other machines, last good read wins, rollover after local
-midnight, and token pins (also saved ones) next to a Claude percentage at 248px and in the
+machine not delaying quotas or other machines, last good read wins, a failed reader keeping
+its last read with a short reason, the scope hover at three short lines plus one per problem,
+rollover after local midnight, pins showing `---` whenever the card shows Unknown (a saved 0
+after upgrade, credits used after a saved 0, an incomplete 0), and token pins (also saved ones) next to a Claude percentage at 248px and in the
 narrow fallback.
 `node tests/features/copilot-tokens-native.mjs --run --output .artifacts/ct/a` captures the
 card and widget in an isolated App/Core home (own `HERDR_APP_HOME`, app ID and Core session,

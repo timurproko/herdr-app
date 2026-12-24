@@ -90,7 +90,8 @@ function tool(name,dir,starts,files,seen,budget,login) {
       const key=digest(file),old=files[key];seen.add(key);
       let entry=old;
       if(!old||old.size!==stat.size||old.mtime!==stat.mtimeMs) {
-        entry=old&&grownOnly(file,old,stat.size)?{...old,slots:{...old.slots}}:{offset:0,slots:{}};
+        // A deep copy: a scan that fails midway must leave the cached sums untouched.
+        entry=old&&grownOnly(file,old,stat.size)?{...old,slots:Object.fromEntries(Object.entries(old.slots).map(([k,v])=>[k,[...v]]))}:{offset:0,slots:{}};
         // A file cut short by the budget keeps its progress for the next run.
         try{if(scan(file,entry,stat.size,budget)){entry.size=stat.size;entry.mtime=stat.mtimeMs;}else{complete=false;entry.size=-1;}}catch{complete=false;continue;}
         files[key]=entry;

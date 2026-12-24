@@ -210,6 +210,16 @@ let big=byTool(await sParts(bigHome,{cacheFile:bigCache,maxBytes:9000})).a1;
 assert.equal(big.status,'indexing');assert.equal(big.periods[0].input,undefined,'No partial number');
 for(let i=0;i<5&&big.status==='indexing';i++)big=byTool(await sParts(bigHome,{cacheFile:bigCache,maxBytes:9000})).a1;
 assert.equal(big.status,'available');assert.deepEqual(tokensOf(big),[0,120,120],'Later runs finish the index');
+// A scan that fails midway (a locked file) leaves the cached sums as they were: each line counts once.
+const failHome=sessions('sessions-fail',[[`${a1('--C--w--')}/f.jsonl`,[message(at(1),[10,10])]]]),failCache=path.join(base,'fail.json');
+assert.deepEqual(tokensOf(byTool(await sParts(failHome,{cacheFile:failCache})).a1),[0,20,20]);
+const failFile=path.join(failHome,a1('--C--w--'),'f.jsonl');
+fs.appendFileSync(failFile,message(at(1),[5,5])+'\n');fs.utimesSync(failFile,now/1000+60,now/1000+60);
+const readSync=fs.readSync;let chunkRead=false;
+fs.readSync=(fd,buffer,...rest)=>{if(buffer.length>4096)chunkRead=true;else if(chunkRead)throw new Error('locked');return readSync(fd,buffer,...rest);};
+try{assert.equal(byTool(await sParts(failHome,{cacheFile:failCache})).a1.status,'indexing','A failed scan gives no number');}finally{fs.readSync=readSync;}
+assert.ok(chunkRead,'The scan failed after reading the new lines');
+assert.deepEqual(tokensOf(byTool(await sParts(failHome,{cacheFile:failCache})).a1),[0,30,30],'Lines read before the failure are counted once');
 const badHome=sessions('sessions-bad',[[`${a1('--C--work--')}/bad.jsonl`,[JSON.stringify({type:'message',message:{role:'assistant',provider:'github-copilot',usage:{input:1,output:1}}})]]]);
 assert.equal(byTool(await sParts(badHome,{cacheFile:path.join(base,'bad.json')})).a1.status,'unknown','Copilot usage without a time is unknown');
 const noLogin=byTool(await sParts(sessions('sessions-no-login',[[`${a1('--C--w--')}/a.jsonl`,[message(at(1),[1,1])]]],[]),{cacheFile:path.join(base,'nl.json')})).a1;
@@ -234,7 +244,7 @@ let view=model.tokenView(copilot,machinesRead());
 assert.equal(view.state,'available');assert.deepEqual(view.rows.map(r=>r.value.tokens),spent,'This computer 0 plus another computer’s usage');
 assert.deepEqual(view.machines,['This computer','Studio']);assert.equal(model.tokenScope(view).text,'Copilot tools on 2 computers');assert.equal(model.tokenScope(view).incomplete,false);
 assert.match(model.tokenValueTip(view.rows[1],view),/^6,123,456 tokens: 2,449,382 input, 3,674,074 output; cache apart: [\d,]+ read, [\d,]+ write\nStudio · Infinitary: 6,123,456$/);
-assert.match(model.tokenScopeTip(view),/Input tokens without cache plus output[\s\S]*VS Code[\s\S]*only Copilot login: Studio · Infinitary\./,'The only-login note names the tools with calls');
+assert.match(model.tokenScopeTip(view),/^Counted: uncached input \+ output[\s\S]*VS Code[\s\S]*only Copilot login: Studio · Infinitary\.$/,'The only-login note names the tools with calls');
 assert.equal(model.tokenView({...copilot,account:{login:'OCTO-SAMPLE',id:'x'}},machinesRead()).state,'available','login wins over id, compared without case');
 assert.equal(model.tokenView({...copilot,sourceId:'codex'},machinesRead()),null);
 assert.equal(model.tokenView(copilot,[{label:'This computer',online:true,workers:workers([],[],[])}]),null,'No Copilot tool anywhere: no rows');
@@ -245,6 +255,16 @@ assert.equal(view.rows[1].value.tokens,6123456,'An offline machine keeps its val
 assert.match(model.tokenScopeTip(view),/Missing: Laptop has not been read yet\.\nStudio offline, last read 2h 0m ago/);
 assert.equal(model.tokenScope(view).text,'Copilot tools on 2 computers · incomplete');assert.equal(view.rows[1].value.incomplete,true);
 assert.equal(model.shownTokens(view.rows[1].value.tokens,view.rows[1].value.incomplete),'6.1M+','An incomplete total shows as a lower bound');
+// The scope hover: three short lines in the normal case, then one line per real problem.
+assert.equal(model.tokenScopeTip(model.tokenView(copilot,machinesRead())).split('\n').length,3,'Counted, not counted, only-login note');
+assert.ok(model.tokenScopeTip(model.tokenView(copilot,machinesRead())).split('\n').every(l=>l.length<=100),'Short lines');
+// A failed reader: with an earlier read its value stays and the hover says it failed; without, it is left out with the reason.
+const failing=machinesRead();failing[1].workers.infinitary={...failing[1].workers.infinitary,at:Date.now()-3600000,failed:{at:Date.now(),reason:'its reader timed out'}};
+view=model.tokenView(copilot,failing);
+assert.equal(view.rows[1].value.tokens,6123456);assert.match(model.tokenScopeTip(view),/Studio · Infinitary failed \(its reader timed out\); showing the read from 1h 0m ago\./);
+failing[1].workers.infinitary={startedAt:1,failed:{at:Date.now(),reason:'its reader timed out'}};
+view=model.tokenView(copilot,failing);
+assert.match(model.tokenScopeTip(view),/Left out: Studio · Infinitary: its reader timed out/);assert.doesNotMatch(model.tokenScopeTip(view),/Missing/);
 // Still indexing or left out: the others' total, marked; a partial zero is Unknown.
 const indexing=machinesRead();indexing[0].workers.sessions.parts=[{tool:'a1',status:'indexing',login:'Octo-Sample',basis:'only-login',reason:'a1 session files are still being indexed; the next refresh continues.',periods:today}];
 view=model.tokenView(copilot,indexing);
@@ -286,6 +306,15 @@ const history=model.summaryHistory([claude,copilot],prefs.pins,[],machinesRead()
 assert.equal(seven(model.summaryWindows([claude,copilot],prefs,Date.now(),{summaryHistory:history,tokenReads:[]})).available,true,'A failed read keeps the last known value inside its period');
 assert.equal(seven(model.summaryWindows([claude,copilot],prefs,Date.now()+86400000,{summaryHistory:history})).available,false,'Rolled-over values are unknown');
 assert.equal(seven(model.summaryWindows([claude,{...copilot,account:{id:'someone-else'}}],prefs,Date.now(),{summaryHistory:history})).available,false,'History never moves to another account');
+// The pin shows the card's state: when the card shows Unknown, no saved value, not even 0, comes back.
+const savedZero=[{...legacy[0],window:{...legacy[0].window,tokens:0}}],withCredits={...copilot,report:credits()};
+const upgrade=seven(model.summaryWindows([claude,withCredits],prefs,Date.now(),{summaryHistory:savedZero,tokenReads:[{label:'This computer',online:true,workers:{}}]}));
+assert.equal(upgrade.available,false,'Upgrade: a saved 0 from before stays hidden while the card shows Unknown');
+const zeroSaved=model.summaryHistory([claude,{...copilot,report:credits(0)}],prefs.pins,[],quiet);
+assert.equal(zeroSaved.find(f=>f.key===tokenPin('7d')).window.tokens,0,'A read 0 without credits is saved');
+assert.equal(seven(model.summaryWindows([claude,withCredits],prefs,Date.now(),{summaryHistory:zeroSaved,tokenReads:quiet})).available,false,'Credits used after a 0 was saved: the pin is unknown like the card');
+assert.equal(seven(model.summaryWindows([claude,copilot],prefs,Date.now(),{summaryHistory:history,tokenReads:partialZero})).available,false,'Incomplete total of 0: no earlier value as if complete');
+assert.equal(seven(model.summaryWindows([claude,copilot],prefs,Date.now()+86400000,{summaryHistory:history,tokenReads:machinesRead()})).available,false,'Not read since midnight: unknown');
 
 // ---- 5. Store, card and widget with the real Usage modules ----
 function element(kind='div'){
@@ -367,7 +396,15 @@ vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
 assert.equal(storage.get(key('Studio','copilot-tokens')).workers.infinitary,newer,'A newer read from another window is kept');
 tokenReplies.delete('local:tokens.cjs');const kept=storage.get(key(null,'copilot-tokens')).workers.cli;
 vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
-assert.equal(storage.get(key(null,'copilot-tokens')).workers.cli,kept,'A failed read keeps the last good one');
+let failedRead=storage.get(key(null,'copilot-tokens')).workers.cli;
+assert.equal(failedRead.parts,kept.parts,'A failed read keeps the last good one');assert.equal(failedRead.at,kept.at);
+assert.equal(failedRead.failed.reason,'its reader stopped with exit code 1','and keeps a short reason');
+tokenReplies.set('Studio:tokens-sessions.cjs',{error:'a1 and pi tokens could not be read.'});hanging.delete('Studio:tokens-sessions.cjs');storage.delete(key('Studio','copilot-tokens-reading'));
+vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
+failedRead=storage.get(key('Studio','copilot-tokens')).workers.sessions;
+assert.equal(failedRead.parts,undefined);assert.equal(failedRead.failed.reason,'a1 and pi tokens could not be read','A reader that never succeeded keeps its reason');
+assert.match(model.tokenScopeTip(model.tokenView(copilot,[{label:'Studio',online:true,workers:storage.get(key('Studio','copilot-tokens')).workers}])),
+  /Left out: Studio · a1 and pi: a1 and pi tokens could not be read/,'The hover says why, not "not read yet"');
 // Rollover: a collection before local midnight is collected again despite the TTL.
 setup({cache:{at:Date.parse(today[0].start)-1000},reads:{local:{cli:{startedAt:0,at:Date.parse(today[0].start)-1000,parts:[]}}}});
 vm.runInContext('refresh(null,testCx)',context);assert.ok(jobs.length>=1,'First refresh after midnight reads again');
@@ -383,7 +420,7 @@ for(const period of ['today','7d','30d']) {
   assert.equal(nodes(row).some(n=>String(n.style.id?.[0]??'').startsWith('usage-progress')),false,'No progress bar for tokens');
 }
 assert.match(byId(card,`usage-token-value-${tokenPin('7d')}`).style.tooltip[0],/Studio · Infinitary: 6,123,456/);
-assert.match(byId(card,'usage-tokens-scope-copilot:octo').style.tooltip[0],/VS Code[\s\S]*environment[\s\S]*logged out/);
+assert.match(byId(card,'usage-tokens-scope-copilot:octo').style.tooltip[0],/env-token, logged-out too[\s\S]*VS Code/);
 byId(card,`usage-pin-${tokenPin('today')}`).events.on_change(true,cx);
 assert.equal(JSON.stringify(storage.get(key(null,'preferences')).pins),JSON.stringify([tokenPin('7d'),tokenPin('today')]),'The token pin uses the existing pin model');
 // Offline machine and incomplete total: visible without hovering.

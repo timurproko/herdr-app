@@ -69,18 +69,29 @@ function collectTokens(cx,epoch,starts) {
   if(!reads.length)return;
   cx.spawn(async function usageTokenReads(cx) {
     await Promise.allSettled(reads.map(async ({machine,worker,until})=>{
-      const startedAt=Date.now();
+      const startedAt=Date.now(),current=()=>usageEnabled()&&generation()===epoch;
+      // Newest-started read wins. A failure keeps the worker's last good parts and adds a
+      // short reason, so the hover says why instead of "not read yet".
+      const store=(entry,failed)=>{
+        if(!current())return;
+        const workers=storedTokens(machine),prior=workers[worker.id];
+        if(Number(prior?.startedAt)>startedAt)return;
+        const next=failed?{...(prior&&Array.isArray(prior.parts)?{startedAt:prior.startedAt,at:prior.at,parts:prior.parts}:{startedAt}),failed:{at:Date.now(),reason:failed}}:entry;
+        setShared(tokenKey(machine),{version:TOKEN_VERSION,workers:{...workers,[worker.id]:next}});
+        cx.notify();
+      };
       try {
         const source=await readTextFile(`${appHome()}/mods/custom-usage/${worker.file}`);
         if(!source)return;
-        const reply=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({tokens:starts})],{on:machine,timeout:worker.timeout,read:true,current:()=>usageEnabled()&&generation()===epoch,sleep:ms=>cx.sleep(ms)});
-        const value=reply.code===0?JSON.parse(reply.stdout):null;
-        if(!value||typeof value!=='object'||value.error||!usageEnabled()||generation()!==epoch)return;
-        const workers=storedTokens(machine);
-        if(Number(workers[worker.id]?.startedAt)>startedAt)return;
-        setShared(tokenKey(machine),{version:TOKEN_VERSION,workers:{...workers,[worker.id]:{startedAt,at:Date.now(),parts:tokenParts(value.tokens?.parts)}}});
-        cx.notify();
-      } catch {} finally {
+        const reply=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({tokens:starts})],{on:machine,timeout:worker.timeout,read:true,current,sleep:ms=>cx.sleep(ms)});
+        if(reply.code!==0||reply.signal)return store(null,reply.timed_out||reply.timedOut?'its reader timed out':(reply.code==null?"its reader stopped":`its reader stopped with exit code ${reply.code}`));
+        let value=null;try{value=JSON.parse(reply.stdout);}catch{}
+        if(!value||typeof value!=='object')return store(null,'its reader gave an answer this version cannot read');
+        if(value.error)return store(null,String(value.error).slice(0,120).replace(/\.$/,''));
+        store({startedAt,at:Date.now(),parts:tokenParts(value.tokens?.parts)});
+      } catch(error) {
+        store(null,/time/i.test(String(error?.message??''))?'its reader timed out':'its reader could not run there');
+      } finally {
         const latest=shared(leaseKey(machine))??{};
         if(latest[worker.id]===until){const {[worker.id]:_,...rest}=latest;setShared(leaseKey(machine),rest);}
       }

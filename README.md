@@ -290,9 +290,11 @@ when it is the machine's only Copilot login (the hover says so). A source that i
 being indexed or cannot be read is left out and the line above the rows says
 **incomplete**, with values shown as `6.1M+`; unreadable data shows **Unknown**, never 0,
 and so do zero totals when the account's AI credits show use this month. An offline
-machine keeps its last value of the current period, named with its age in the hover.
+machine keeps its last value of the current period, named with its age in the hover; a
+reader that fails keeps its last good read, and the hover gives the short reason.
 A pinned period shows the Copilot icon and the same compact value (`6.1M`) in the sidebar
-under every machine; the hover gives the period and the exact number.
+under every machine, and the same state as the card: `---` while the card says Unknown;
+the hover gives the period and the exact number.
 
 Drag a Usage card to change the provider order, and drag an account tab sideways to
 change the order of that provider's accounts. Both orders are saved per machine, and the

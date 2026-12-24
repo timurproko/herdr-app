@@ -240,16 +240,19 @@ export function tokenView(entry,reads,now=Date.now()) {
   if(entry?.sourceId!=='copilot'||!login)return null;
   const starts=new Map(tokenPeriodStarts(now).map(p=>[p.id,p.start]));
   const rows=TOKEN_PERIODS.map(period=>({...period,windowId:tokenWindowId(period.id),sum:{tokens:0,input:0,output:0,cacheRead:0,cacheWrite:0,calls:0},parts:[],counted:0,stale:false}));
-  const incomplete=[],missing=[],offline=[],others=new Set(),unattributed=[],onlyLogin=[],used=new Set();
+  const incomplete=[],missing=[],offline=[],failed=[],others=new Set(),unattributed=[],onlyLogin=[],used=new Set();
   let unbilled=0,own=0;
   for(const machine of Array.isArray(reads)?reads:[]) {
     const workers=machine?.workers&&typeof machine.workers==='object'?machine.workers:{},label=String(machine?.label??'A computer');
-    const known=TOKEN_WORKERS.filter(w=>workers[w.id]&&Array.isArray(workers[w.id].parts));
-    if(!known.length){if(machine?.online)missing.push(label);continue;}
-    if(!machine.online)offline.push({label,at:Math.min(...known.map(w=>Number(workers[w.id].at)||0))});
+    const failure=w=>typeof workers[w.id]?.failed?.reason==='string'?workers[w.id].failed.reason:null;
+    const known=TOKEN_WORKERS.filter(w=>workers[w.id]&&Array.isArray(workers[w.id].parts)),tried=TOKEN_WORKERS.filter(w=>known.includes(w)||failure(w));
+    if(!tried.length){if(machine?.online)missing.push(label);continue;}
+    if(!machine.online&&known.length)offline.push({label,at:Math.min(...known.map(w=>Number(workers[w.id].at)||0))});
     for(const worker of TOKEN_WORKERS) {
       const read=workers[worker.id];
-      if(!read||!Array.isArray(read.parts)){incomplete.push({machine:label,tool:worker.label,reason:'Not read yet.'});continue;}
+      // A reader that failed keeps its last good read; with none, it is left out with the reason.
+      if(!read||!Array.isArray(read.parts)){incomplete.push({machine:label,tool:worker.label,reason:failure(worker)??'Not read yet.'});continue;}
+      if(machine.online&&failure(worker))failed.push({machine:label,tool:worker.label,reason:failure(worker),at:Number(read.at)||0});
       for(const part of read.parts) {
         const tool=TOKEN_TOOLS[part?.tool]??'A Copilot tool',mine=typeof part?.login==='string'&&part.login.toLowerCase()===login;
         if(!mine) {
@@ -272,7 +275,7 @@ export function tokenView(entry,reads,now=Date.now()) {
     }
   }
   const credits=creditsUsed(entry),gaps=incomplete.length>0||missing.length>0;
-  const view={login,rows:[],incomplete,missing,offline,onlyLogin,unattributed,others:[...others],unbilled,credits,machines:[...used]};
+  const view={login,rows:[],incomplete,missing,offline,failed,onlyLogin,unattributed,others:[...others],unbilled,credits,machines:[...used]};
   const unknownRows=()=>rows.map(({sum,parts,counted,...row})=>({...row,value:null,stale:false,incomplete:false}));
   if(!own) {
     if(credits)return {...view,state:'unknown',reason:'credits',rows:unknownRows()};
@@ -298,16 +301,17 @@ export function tokenScope(view) {
   return {text:['Copilot tools',where].filter(Boolean).join(' ')+(partial?' · incomplete':''),incomplete:partial};
 }
 export function tokenScopeTip(view,now=Date.now()) {
-  const lines=['Input tokens without cache plus output tokens of this account’s Copilot calls,','as Copilot CLI, Infinitary, a1 and pi record them on the connected computers.',
-    'VS Code, JetBrains and github.com chat keep no local record and are not counted.'];
+  const lines=['Counted: uncached input + output in Copilot CLI (env-token, logged-out too), Infinitary, a1 and pi.',
+    'Not counted: VS Code, JetBrains and github.com chat (no local record).'];
+  if(view?.onlyLogin?.length)lines.push(`Counted as the computer’s only Copilot login: ${view.onlyLogin.join(', ')}.`);
+  // One line per real problem.
   for(const gap of view?.incomplete??[])lines.push(`Left out: ${gap.machine} · ${gap.tool}: ${gap.reason}`);
   for(const name of view?.missing??[])lines.push(`Missing: ${name} has not been read yet.`);
   for(const machine of view?.offline??[]){const age=fetchedInfo(machine.at,now);lines.push(`${machine.label} offline, last read ${age?age.relative:'earlier'}.`);}
-  if(view?.onlyLogin?.length)lines.push(`Counted as this account, the computer’s only Copilot login: ${view.onlyLogin.join(', ')}.`);
+  for(const fail of view?.failed??[]){const age=fetchedInfo(fail.at,now);lines.push(`${fail.machine} · ${fail.tool} failed (${fail.reason.replace(/\.$/,'')}); showing the read from ${age?age.relative:'earlier'}.`);}
   if(view?.unattributed?.length)lines.push(`Not tied to any account: ${view.unattributed.map(u=>`${u.machine} · ${u.tool}`).join(', ')}.`);
   if(view?.others?.length)lines.push(`Calls of other logins are not counted: ${view.others.join(', ')}.`);
-  if(view?.unbilled>0)lines.push(`${exactTokens(view.unbilled)} Copilot CLI ${view.unbilled===1?'call':'calls'} without Copilot billing data (for example your own provider keys) left out.`);
-  lines.push('Copilot CLI calls under a GitHub token from the environment,','or by a login that has since logged out, also count.');
+  if(view?.unbilled>0)lines.push(`${exactTokens(view.unbilled)} Copilot CLI ${view.unbilled===1?'call':'calls'} without Copilot billing data left out.`);
   return lines.join('\n');
 }
 // Hover of one value: exact total, cache split, then each machine and tool's share.
@@ -366,7 +370,10 @@ export function summaryHistory(reports=[],pins=[],previous=[],tokenReads=null) {
     if(old&&entry&&!sameSummaryAccount(old.entry,entry))old=null;
     if(isTokenWindow({id:period})) {
       if(old&&entry&&old.window.login!==tokenLogin(entry))old=null;
-      return [summaryFact(key,entry,tokenWindow(entry,tokenReads,period))||old].filter(Boolean);
+      // While the card has token rows, the pin shows exactly the card's state: a row
+      // without a value (Unknown, not read since midnight) never falls back to an older value.
+      if(entry&&tokenView(entry,tokenReads))return [summaryFact(key,entry,tokenWindow(entry,tokenReads,period))].filter(Boolean);
+      return [old].filter(Boolean);
     }
     const find=report=>report?.status==='available'&&Array.isArray(report.windows)
       ?summaryFact(key,entry,report.windows.find(w=>w?.id===period)):null;
