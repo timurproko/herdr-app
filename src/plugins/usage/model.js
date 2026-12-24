@@ -219,7 +219,8 @@ export function compactTokens(value) {
     if(shown<1000||i===units.length-1)return `${String(shown).replace(/\.0$/,'')}${units[i]}`;
   }
 }
-export const exactTokens=value=>Number.isFinite(value)?Math.round(value).toLocaleString('en-US'):null;
+// Grouped by hand: the mod runtime's toLocaleString does not group digits.
+export const exactTokens=value=>Number.isFinite(value)?String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g,','):null;
 // An incomplete total is a lower bound: shown with a plus, never as a plain number.
 export const shownTokens=(tokens,incomplete)=>{const value=compactTokens(tokens);return value===null?null:`${value}${incomplete?'+':''}`;};
 const COUNTS=['calls','input','output','cacheRead','cacheWrite'];
@@ -257,7 +258,7 @@ export function tokenView(entry,reads,now=Date.now()) {
           continue;
         }
         own++;used.add(label);
-        if(part.basis==='only-login')onlyLogin.push(`${label} · ${tool}`);
+        if(part.basis==='only-login'&&(Array.isArray(part.periods)?part.periods:[]).some(p=>p?.calls>0))onlyLogin.push(`${label} · ${tool}`);
         if(part.status!=='available'){incomplete.push({machine:label,tool,reason:typeof part.reason==='string'?part.reason:'Not readable right now.'});continue;}
         if(Number.isSafeInteger(part.unbilled))unbilled+=part.unbilled;
         for(const row of rows) {
@@ -297,15 +298,16 @@ export function tokenScope(view) {
   return {text:['Copilot tools',where].filter(Boolean).join(' ')+(partial?' · incomplete':''),incomplete:partial};
 }
 export function tokenScopeTip(view,now=Date.now()) {
-  const lines=['Input tokens without cache plus output tokens of Copilot calls recorded by Copilot CLI, Infinitary, a1 and pi on the connected computers, for this account. VS Code, JetBrains and github.com chat keep no local record and are not counted.'];
+  const lines=['Input tokens without cache plus output tokens of this account’s Copilot calls,','as Copilot CLI, Infinitary, a1 and pi record them on the connected computers.',
+    'VS Code, JetBrains and github.com chat keep no local record and are not counted.'];
   for(const gap of view?.incomplete??[])lines.push(`Left out: ${gap.machine} · ${gap.tool}: ${gap.reason}`);
   for(const name of view?.missing??[])lines.push(`Missing: ${name} has not been read yet.`);
   for(const machine of view?.offline??[]){const age=fetchedInfo(machine.at,now);lines.push(`${machine.label} offline, last read ${age?age.relative:'earlier'}.`);}
-  if(view?.onlyLogin?.length)lines.push(`Counted as this account because it is the computer’s only Copilot login: ${view.onlyLogin.join(', ')}.`);
+  if(view?.onlyLogin?.length)lines.push(`Counted as this account, the computer’s only Copilot login: ${view.onlyLogin.join(', ')}.`);
   if(view?.unattributed?.length)lines.push(`Not tied to any account: ${view.unattributed.map(u=>`${u.machine} · ${u.tool}`).join(', ')}.`);
   if(view?.others?.length)lines.push(`Calls of other logins are not counted: ${view.others.join(', ')}.`);
   if(view?.unbilled>0)lines.push(`${exactTokens(view.unbilled)} Copilot CLI ${view.unbilled===1?'call':'calls'} without Copilot billing data (for example your own provider keys) left out.`);
-  lines.push('Copilot CLI calls under a GitHub token from the environment, or by a login that has since logged out, also count.');
+  lines.push('Copilot CLI calls under a GitHub token from the environment,','or by a login that has since logged out, also count.');
   return lines.join('\n');
 }
 // Hover of one value: exact total, cache split, then each machine and tool's share.

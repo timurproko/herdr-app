@@ -234,7 +234,7 @@ let view=model.tokenView(copilot,machinesRead());
 assert.equal(view.state,'available');assert.deepEqual(view.rows.map(r=>r.value.tokens),spent,'This computer 0 plus another computer’s usage');
 assert.deepEqual(view.machines,['This computer','Studio']);assert.equal(model.tokenScope(view).text,'Copilot tools on 2 computers');assert.equal(model.tokenScope(view).incomplete,false);
 assert.match(model.tokenValueTip(view.rows[1],view),/^6,123,456 tokens: 2,449,382 input, 3,674,074 output; cache apart: [\d,]+ read, [\d,]+ write\nStudio · Infinitary: 6,123,456$/);
-assert.match(model.tokenScopeTip(view),/Input tokens without cache plus output[\s\S]*VS Code[\s\S]*only Copilot login: This computer · a1, This computer · pi, Studio · Infinitary/);
+assert.match(model.tokenScopeTip(view),/Input tokens without cache plus output[\s\S]*VS Code[\s\S]*only Copilot login: Studio · Infinitary\./,'The only-login note names the tools with calls');
 assert.equal(model.tokenView({...copilot,account:{login:'OCTO-SAMPLE',id:'x'}},machinesRead()).state,'available','login wins over id, compared without case');
 assert.equal(model.tokenView({...copilot,sourceId:'codex'},machinesRead()),null);
 assert.equal(model.tokenView(copilot,[{label:'This computer',online:true,workers:workers([],[],[])}]),null,'No Copilot tool anywhere: no rows');
