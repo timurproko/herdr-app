@@ -1,0 +1,135 @@
+// Opt-in native preview of Usage account tab order in an isolated App/Core home: its own
+// HERDR_APP_HOME, app ID and Core session, stopped in finally. It never touches the
+// person's running Herdr. Three made-up Claude accounts, one Codex and one Copilot account
+// (quota reports replaced in the packaged bridge, Copilot tokens from a made-up CLI store),
+// several pins, drawn by the real dialog, tab strip and sidebar widget.
+//   node tests/features/usage-tab-order-native.mjs --run --output .artifacts/to/a
+//   ... --keep   leave one isolated window open to drag tabs and cards; prints how to stop it
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import {spawn, execFileSync} from 'node:child_process';
+import {createRequire} from 'node:module';
+import {build, project} from '../../tools/build.mjs';
+import {deploy} from '../../tools/deploy.mjs';
+assert.ok(process.platform === 'win32' && process.argv.includes('--run'), 'Explicit Windows --run required');
+const {DatabaseSync} = createRequire(import.meta.url)('node:sqlite');
+const arg = (key, fallback) => { const i = process.argv.indexOf(key); return i < 0 ? fallback : process.argv[i + 1]; };
+const output = path.resolve(arg('--output')), keep = process.argv.includes('--keep');
+const appBin = path.resolve(process.env.HERDR_APP_BIN || path.join(process.env.LOCALAPPDATA, 'Programs/herdr-app/herdr-app.exe'));
+const coreBin = path.resolve(process.env.HERDR_CORE_BIN || path.join(process.env.LOCALAPPDATA, 'Programs/herdr-core/herdr-core.exe'));
+fs.mkdirSync(output, {recursive: true});
+const root = fs.mkdtempSync(path.join(output, 'r-')), home = path.join(root, 'h');
+const session = `test-usage-tab-order-${process.pid}-${Date.now()}`;
+const env = {...process.env, HERDR_APP_HOME: home, USERPROFILE: home, HOME: home, LOCALAPPDATA: path.join(root, 'local'), APPDATA: path.join(root, 'roam'),
+  XDG_STATE_HOME: path.join(root, 'state'), XDG_CONFIG_HOME: path.join(root, 'config'), HC_SESSION: session,
+  HERDR_APP_ID: 'herdr-disposable-usage-tab-order', HERDR_RELEASES_URL: 'http://127.0.0.1:1'};
+for (const k of ['HC_TERMINAL_ID', 'HC_PARENT', 'HC_ADDRESS', 'HC_TERMINAL_SOCKET', 'HC_SCOPE', 'GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN', 'GH_HOST', 'COPILOT_GH_HOST', 'COPILOT_HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME'])
+  delete env[k];
+for (const dir of [home, env.LOCALAPPDATA, env.APPDATA]) fs.mkdirSync(dir, {recursive: true});
+const put = (rel, value) => { const file = path.join(home, rel); fs.mkdirSync(path.dirname(file), {recursive: true}); fs.writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value, null, 2)); };
+
+const {output: built} = build(project); deploy(built, home, {repair: false});
+put('settings.json', {core: coreBin, telemetry: false, zoom: 1});
+const version = execFileSync(appBin, ['--version'], {encoding: 'utf8'}).trim();
+const release = version.match(/\d+\.\d+\.\d+/)?.[0];
+if (release) put('update-notes.json', {last_run: release, presented: [release]});
+
+// The packaged quota bridge with only its reports replaced by made-up ones.
+// The deployed copy is a gzip transport of the canonical source; unpack it first.
+const bridge = path.join(home, 'mods/custom-usage/bridge.cjs'), packed = fs.readFileSync(bridge, 'utf8');
+const payload = packed.match(/Buffer\.from\('([A-Za-z0-9+/=]+)','base64'\)/)?.[1];
+const source = payload ? zlib.gunzipSync(Buffer.from(payload, 'base64')).toString('utf8') : packed;
+const entry = ':collect(request)).then(';
+assert.equal(source.split(entry).length, 2, 'Bridge entry point found once');
+const days = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const fixture = `
+async function previewCollect(request) {
+  const now = Date.now(), at = new Date(now).toISOString(), h = n => new Date(now + n * 3600000).toISOString();
+  const quota = (session, weekly) => [{id:'session',label:'Session',shortLabel:'5h',usedPct:session,resetsAt:h(2)},{id:'weekly',label:'Weekly',shortLabel:'wk',usedPct:weekly,resetsAt:h(72)}];
+  const claude = (n, email, session, weekly) => ({id:'claude:preview-'+n,sourceId:'claude',sourceLabel:'Claude',account:{id:'claude-sample-'+n,email,label:email},fetchedAt:at,
+    report:{status:'available',planLabel:'Max',windows:quota(session,weekly),balances:[],details:[]}});
+  const reports = [claude('a','alpha@example.test',31,12),claude('b','bravo@example.test',64,48),claude('c','charlie@example.test',7,83),
+    {id:'codex:preview',sourceId:'codex',sourceLabel:'Codex',account:{id:'codex-sample',label:'delta@example.test'},fetchedAt:at,
+      report:{status:'available',planLabel:'Pro',windows:[{id:'weekly',label:'Weekly',shortLabel:'wk',usedPct:9,resetsAt:h(120)}],balances:[],details:[]}},
+    {id:'copilot:preview',sourceId:'copilot',sourceLabel:'Copilot',account:{id:'octo-sample',login:'octo-sample',label:'octo-sample'},fetchedAt:at,
+      report:{status:'available',planLabel:'Business',resetsAt:'${days(8)}',windows:[],balances:[{id:'ai_credits_used',label:'AI credits',used:2157,unit:'credits'}],details:[]}}];
+  return {reports};
+}`;
+const patched = source.replace(entry, ':previewCollect(request)).then(') + fixture;
+fs.writeFileSync(bridge, `// Preview transport (made-up quota reports)\neval(require('node:zlib').gunzipSync(Buffer.from('${zlib.gzipSync(patched, {level: 9}).toString('base64')}','base64')).toString('utf8'));\n`);
+
+// A made-up Copilot CLI store so the Copilot token period pins have numbers.
+function copilotHome() {
+  const dir = path.join(home, '.copilot'); fs.mkdirSync(dir, {recursive: true});
+  const user = {host: 'https://github.com', login: 'octo-sample'};
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({lastLoggedInUser: user, loggedInUsers: [user]}));
+  const file = path.join(dir, 'session-store.db');
+  if (fs.existsSync(file)) return;
+  const db = new DatabaseSync(file); db.exec('PRAGMA journal_mode=WAL');
+  db.exec(`CREATE TABLE assistant_usage_events (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER,
+    output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER, total_nano_aiu INTEGER, created_at TEXT)`);
+  const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  const today = new Date(midnight.getTime() + Math.min(3600000, (Date.now() - midnight.getTime()) / 2));
+  const day = n => { const d = new Date(midnight); d.setDate(d.getDate() - n); d.setHours(14); return d; };
+  const insert = db.prepare('INSERT INTO assistant_usage_events (session_id,model,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,total_nano_aiu,created_at) VALUES (?,?,?,?,?,?,?,?)');
+  for (const [at, input, out, cached] of [[day(3), 4600000, 420242, 3100000], [today, 1000000, 103214, 640000]])
+    insert.run('preview-session', 'preview-model', input, out, cached, 0, 1, at.toISOString());
+  db.close();
+}
+const pin = (id, window) => JSON.stringify([id, window]);
+// Pinned in a deliberately mixed order: the widget must not follow it.
+const pins = [pin('claude:preview-c', 'weekly'), pin('copilot:preview', 'tokens:7d'), pin('claude:preview-a', 'weekly'), pin('codex:preview', 'weekly'),
+  pin('claude:preview-b', 'session'), pin('copilot:preview', 'tokens:today'), pin('claude:preview-a', 'session')];
+const stateFor = (preferences = {}) => ({layout: 'Custom', 'frame.welcomed': 'skipped', 'custom.plugins': {git: {enabled: false}, files: {enabled: true}, usage: {enabled: true}, crew: {enabled: false}},
+  'custom.usage.local.preferences': {enabled: true, summary: true, remaining: true, pins, ...preferences}});
+
+const app = args => execFileSync(appBin, args, {env, encoding: 'utf8', timeout: 20000}), sleep = ms => new Promise(r => setTimeout(r, ms));
+const status = () => JSON.parse(app(['status']));
+const doCmd = (command, args = {}) => app(['do', command, ...Object.entries(args).flatMap(([k, v]) => [`--${k}`, String(v)])]);
+const receipt = {version, home, session, frames: [], checks: {}};
+let child = null, log = null;
+const launch = async () => {
+  log = fs.openSync(path.join(root, `app-${receipt.frames.length}.log`), 'w');
+  child = spawn(appBin, [], {env, stdio: ['ignore', log, log]});
+  for (let n = 0; n < 150; n++) { await sleep(200); assert.equal(child.exitCode, null, 'Disposable app exited'); try { if (status().layout) break; } catch {} }
+  await sleep(6000);
+};
+const quit = async () => { try { app(['do', 'app.quit']); } catch {} await sleep(1200); if (child && child.exitCode === null) { child.kill(); await sleep(500); } if (log != null) { fs.closeSync(log); log = null; } };
+const shot = async (name, settle = 900) => { await sleep(settle); const file = path.join(root, `${name}.png`); app(['shot', file]); receipt.frames.push(file); return file; };
+const toggleDialog = () => doCmd('mod.open', {name: 'custom-usage'});
+async function phase(name, preferences) {
+  copilotHome(); put('shared.json', stateFor(preferences));
+  await launch();
+  await shot(`${name}-sidebar`);
+  toggleDialog(); await shot(`${name}-dialog`, 1500); toggleDialog(); await sleep(500);
+  doCmd('layout.resize', {id: 'sidebar', px: 150}); await shot(`${name}-narrow`); doCmd('layout.resize', {id: 'sidebar', px: 248}); await sleep(500);
+  receipt.checks[name] = {errors: status().errors ?? []};
+  await quit();
+}
+if (keep) {
+  copilotHome(); put('shared.json', stateFor());
+  const out = fs.openSync(path.join(root, 'app-keep.log'), 'w');
+  const kept = spawn(appBin, [], {env, stdio: ['ignore', out, out], detached: true}); kept.unref();
+  for (let n = 0; n < 150; n++) { await sleep(200); try { if (status().layout) break; } catch {} }
+  await sleep(6000);
+  const file = path.join(root, 'keep.png'); app(['shot', file]);
+  const info = {pid: kept.pid, home, session, appId: env.HERDR_APP_ID, shot: file, status: status(),
+    stop: `HERDR_APP_HOME='${home}' '${appBin}' do app.quit; HC_SESSION='${session}' '${coreBin}' server stop`};
+  fs.writeFileSync(path.join(root, 'keep.json'), JSON.stringify(info, null, 2));
+  console.log(JSON.stringify(info, null, 2));
+  process.exit(0);
+}
+try {
+  // Before: no saved orders. After: Codex card first, then Claude, Copilot; Claude tabs C, A, B.
+  await phase('before', {});
+  await phase('after', {order: ['codex', 'claude', 'copilot'], accountOrder: {claude: ['claude:preview-c', 'claude:preview-a', 'claude:preview-b']}});
+} finally {
+  await quit();
+  receipt.stopped = !child || child.exitCode !== null || child.signalCode !== null;
+  try { receipt.coreStop = execFileSync(coreBin, ['server', 'stop'], {env, encoding: 'utf8', timeout: 10000}).trim(); } catch (e) { receipt.coreStop = String(e.status ?? e.message); }
+  fs.writeFileSync(path.join(root, 'receipt.json'), JSON.stringify(receipt, null, 2));
+}
+assert.ok(receipt.stopped, 'Disposable app stopped');
+console.log(JSON.stringify({root, frames: receipt.frames.map(f => path.basename(f)), checks: receipt.checks, coreStop: receipt.coreStop}, null, 2));

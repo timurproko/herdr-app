@@ -13,7 +13,36 @@ export function prefs(value) {
     resetSelections:Array.isArray(value?.resetSelections)?[...new Set(value.resetSelections.filter(x=>typeof x==='string'&&x.length<=1024))].slice(0,256):[],
     pins:Array.isArray(value?.pins)?value.pins.filter(x=>typeof x==='string'):[],
     // Card order in the Usage dialog, by provider (claude, codex, copilot); dragged by the user.
-    order:Array.isArray(value?.order)?[...new Set(value.order.filter(x=>typeof x==='string'&&x.length<=64))]:[] };
+    order:Array.isArray(value?.order)?[...new Set(value.order.filter(x=>typeof x==='string'&&x.length<=64))]:[],
+    accountOrder:accountOrderPref(value?.accountOrder) };
+}
+// Tab order in each provider's card, by report ID (the identity pins use); dragged by the user.
+export const ACCOUNT_ORDER_LIMITS=Object.freeze({providers:16,provider:64,accounts:64,id:512});
+function accountOrderPref(value) {
+  if(!value||typeof value!=='object'||Array.isArray(value))return {};
+  const L=ACCOUNT_ORDER_LIMITS,out={};
+  for(const [provider,ids] of Object.entries(value)) {
+    if(Object.keys(out).length>=L.providers)break;
+    if(!provider||provider.length>L.provider||!Array.isArray(ids))continue;
+    const list=[...new Set(ids.filter(x=>typeof x==='string'&&x&&x.length<=L.id))].slice(0,L.accounts);
+    if(list.length)out[provider]=list;
+  }
+  return out;
+}
+// A provider's accounts in the saved tab order: known IDs by their saved place,
+// the rest after them as reported. Display only; never decides the shown account.
+export function orderAccounts(accounts,saved=[]) {
+  const rank=e=>{const i=saved.indexOf(e?.id);return i<0?saved.length:i;};
+  return (accounts??[]).map((entry,i)=>({entry,i})).sort((a,b)=>rank(a.entry)-rank(b.entry)||a.i-b.i).map(x=>x.entry);
+}
+// The saved list after a drop: `shown` IDs take the dragged order in the places they
+// held, so an absent account stays between its old neighbours; new IDs go last.
+export function nextAccountOrder(saved=[],shown=[],moved=[]) {
+  const visible=new Set(shown),full=[...saved,...shown.filter(id=>!saved.includes(id))];
+  const queue=moved.filter(id=>visible.has(id));
+  if(queue.length!==visible.size)return null;
+  const next=full.map(id=>visible.has(id)?queue.shift():id);
+  return [...new Set(next)].slice(0,ACCOUNT_ORDER_LIMITS.accounts);
 }
 // Consent identifies a semantic reset, never an expendable grant or an email.
 export const resetSelectionKey = (entry,typeId) => JSON.stringify([entry.sourceId,entry.account?.id,entry.account?.organizationId??null,typeId]);
@@ -265,13 +294,36 @@ export function summaryWindows(reports, preferences, now=Date.now(), data={}) {
     let id;try{[id]=JSON.parse(key);}catch{}
     return {key,id,entry:(reports??[]).find(entry=>entry.id===id),window:null,available:false};
   });
-  // The sidebar follows the Usage dialog's card order (by provider); pins of
-  // one provider keep the order they were pinned in.
-  const order=preferences.order??[],rank=choice=>{
-    const key=choice.entry?orderKey(choice.entry):String(choice.id??'').split(':')[0],i=order.indexOf(key);
-    return i<0?order.length:i;
+  // The sidebar reads like the Usage dialog: providers in card order, then each
+  // provider's accounts in tab order, then the card's rows (its quota windows as
+  // listed, then Copilot token periods). Pin order only breaks remaining ties.
+  const order=preferences.order??[],accounts=preferences.accountOrder??{},all=reports??[];
+  const pinIds=pins.map(choice=>choice.entry?.id??choice.id??'');
+  const rank=choice=>{
+    const entry=choice.entry,id=entry?.id??choice.id??'',provider=entry?orderKey(entry):String(id).split(':')[0];
+    let period;try{period=JSON.parse(choice.key)?.[1];}catch{}
+    const p=order.indexOf(provider),saved=accounts[provider]??[],a=saved.indexOf(id);
+    const peers=all.filter(e=>orderKey(e)===provider),r=peers.findIndex(e=>e.id===id);
+    // An unsaved, unreported account keeps its pins together, in first-pin order.
+    // Unsaved providers come after the saved ones as their cards do (report order).
+    const first=all.findIndex(e=>orderKey(e)===provider),place=p>=0?p:order.length+(first>=0?first:all.length+pinIds.indexOf(id));
+    return [place,a>=0?a:saved.length+(r>=0?r:peers.length+pinIds.indexOf(id)),rowRank(all.find(e=>e.id===id),period)];
   };
-  return pins.map((choice,i)=>({choice,i})).sort((a,b)=>rank(a.choice)-rank(b.choice)||a.i-b.i).map(({choice:{id,...rest}})=>rest);
+  const ranked=pins.map((choice,i)=>({choice,i,rank:rank(choice)}));
+  return ranked.sort((a,b)=>a.rank[0]-b.rank[0]||a.rank[1]-b.rank[1]||a.rank[2]-b.rank[2]||a.i-b.i).map(({choice:{id,...rest}})=>rest);
+}
+// A row's place in its card. With no known report (an absent account) quota windows
+// take the fixed order Session, Weekly, then the rest; token periods come last.
+const FIXED_ROWS=['session','weekly'];
+function rowRank(entry,period) {
+  const token=TOKEN_PERIODS.findIndex(p=>tokenWindowId(p.id)===period);
+  if(token>=0)return 10000+token;
+  const windows=(entry?.report?.status==='available'?entry.report.windows:entry?.lastSuccessful?.report?.windows)??null;
+  const known=Array.isArray(windows)?windows:[],i=known.findIndex(w=>w?.id===period);
+  if(i>=0)return i;
+  // Rows the card does not list follow the ones it does, in the fixed order.
+  const fixed=FIXED_ROWS.indexOf(period);
+  return known.length+(fixed>=0?fixed:FIXED_ROWS.length);
 }
 export function summaryWindow(reports, preferences) {
   return summaryWindows(reports,preferences).find(choice=>choice.available)??null;

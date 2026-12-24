@@ -352,6 +352,10 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
         try {const [id,window]=JSON.parse(pin),matches=reports.filter(e=>e.previousId===id);return matches.length===1?JSON.stringify([matches[0].id,window]):pin;}catch{return pin;}
       });
       if(JSON.stringify(pins)!==JSON.stringify(p.pins))updatePreferences(machine,{pins});
+      // Saved tab order follows the same unambiguous ID migration as pins.
+      const moved=id=>{const matches=reports.filter(e=>e.previousId===id);return matches.length===1?matches[0].id:id;};
+      const accountOrder=Object.fromEntries(Object.entries(p.accountOrder).map(([provider,ids])=>[provider,[...new Set(ids.map(moved))]]));
+      if(JSON.stringify(accountOrder)!==JSON.stringify(p.accountOrder))updatePreferences(machine,{accountOrder});
     }
     // Never from reused reports; a failed read keeps the previous one, whose
     // period starts gate its display.

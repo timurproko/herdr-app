@@ -50,6 +50,20 @@ feature-local drag implementations. Keep one fixed configuration per instance.
    returning retained child. `sourceLayer(element, id)` optionally fades a source
    highlight in sync with the source; it is not a destination hover effect.
 
+`reorder(owner, variant, {key})` gives a view a second, independent gesture (Usage keeps
+its card drag and its account-tab drag apart). `slotOrder(keys, source, slot)` turns a
+midpoint slot into the new key order; `edgeScroll(event, handle, count, cx)` reveals one
+more item per tick (120ms) while a strip drag is held within 24px of an edge of an
+overflowing scroll area, and moves the slot with it; `edgeDirection` is its pure band test.
+
+The shared tab strip (`pickerTabs` underline style in `settings-kit.js`) accepts an opt-in
+`reorder: {drag, onMove, scroll, scale, preview}` binding built on these: the strip is the
+drag surface, each tab begins/overs with its midpoint slot, the release that ends a drag
+never selects, leaving the strip or a press elsewhere cancels, and a refresh that replaces
+the tabs mid-drag re-anchors the slot before the same tab or cancels. The strip still keeps
+presses to itself, so a reorderable parent card never drags from a tab. Escape belongs to
+the host view: Usage cancels a current tab gesture before it would close the dialog.
+
 A domain block can pass `meta: {sources: [id, ...], ...binding}` to `begin`.
 All captured sources share dimming/return cleanup; ordinary clicks retain the
 original pressed ID. A block still uses `preview(..., {icon,label})` to draw one
@@ -91,5 +105,5 @@ callbacks (16ms arm, 220ms return, 140ms fade plus cleanup margin); native trans
 draw the animation. New gestures make old callbacks inert. No shared/persisted
 mutation jobs, terminal input, native patches or session restarts are involved.
 
-Coverage: `tests/reorder.test.mjs`, `tests/sidebar-footer.test.mjs`, focused deferred
+Coverage: `tests/reorder.test.mjs`, `tests/picker-tabs.test.mjs`, `tests/sidebar-footer.test.mjs`, focused deferred
 integration checks for the three mods, and disposable native render fixtures.

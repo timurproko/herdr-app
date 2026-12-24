@@ -178,6 +178,16 @@ for (const feature of ['tabs','spaces','workspace-chrome']) {
   drag.card(element(), 'git', keys, tt, {id:'st-plugin'}).events.on_mouse_down(press, cx);
   assert.equal(drag.dropOrder(keys, cx), null, 'A click is not a move');
 }
+{ // A second keyed gesture per view, slot moves and edge bands for strips.
+  const {reorder, slotOrder, edgeDirection} = mod.namespace, owner = {};
+  const cards = reorder(owner, 'list'), tabsDrag = reorder(owner, 'strip', {key: 'tabs'});
+  assert.notEqual(cards, tabsDrag, 'Keyed drags are independent');assert.equal(reorder(owner, 'list'), cards);assert.equal(reorder(owner, 'strip', {key: 'tabs'}), tabsDrag);
+  assert.equal(tabsDrag.options.axis, 'x');assert.equal(cards.options.axis, 'y');
+  assert.deepEqual(slotOrder(['a','b','c'], 'c', 0), ['c','a','b']);assert.deepEqual(slotOrder(['a','b','c'], 'a', 3), ['b','c','a']);
+  assert.equal(slotOrder(['a','b','c'], 'b', 1), null, 'Dropping in place moves nothing');assert.equal(slotOrder(['a','b'], 'z', 0), null);
+  const ev = x => ({local_position: {x, y: 4}, bounds: {width: 200, height: 32}});
+  assert.equal(edgeDirection(ev(5)), -1);assert.equal(edgeDirection(ev(100)), 0);assert.equal(edgeDirection(ev(195)), 1);assert.equal(edgeDirection({}), 0);
+}
 const manifest=JSON.parse(fs.readFileSync(new URL('../customization.json',import.meta.url),'utf8'));
 for(const mod of ['custom-tabs','custom-spaces','custom-workspace-chrome','custom-settings']) assert.equal(manifest.files[`mods/${mod}/reorder.js`],'src/ui/reorder.js');
 assert.equal(JSON.parse(fs.readFileSync(new URL('../src/plugins/usage/panel.json',import.meta.url),'utf8')).shared['reorder.js'],'src/ui/reorder.js','Usage uses the same file');
