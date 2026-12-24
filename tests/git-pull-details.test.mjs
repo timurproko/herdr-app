@@ -111,14 +111,15 @@ async function dialog(number, { verify = () => ({ repository: REPOSITORY, on: 'p
   tree = d.render();
   assert.equal(text(find(tree, 'pr-details-headline')), 'Ready to merge');
   assert.equal(text(find(tree, 'pr-details-updated')).includes('12/24/2026'), true);
-  assert.match(text(find(tree, 'pr-details-source')), /Read on pc2 as sample-user/);
+  assert.equal(find(tree, 'pr-details-source'), undefined, 'No read-on line under the link');
+  assert.equal(find(tree, 'pr-details-unlisted'), undefined, 'A listed PR shows no unlisted note');
   assert.equal(text(find(tree, 'pr-details-link')), d.row.url);
   find(tree, 'pr-details-link').attrs.on_click.at(-1)[0]({}, d.cx);assert.deepEqual(d.view.browser, [d.row.url], 'The link opens the browser');
   find(tree, 'pr-details-copy').attrs.on_click.at(-1)[0]({}, d.cx);assert.deepEqual(d.cx.clipboard, [d.row.url]);assert.equal(notices.at(-1).title, 'Link copied');
   // Live update: same facts do nothing; a new head re-reads once.
   d.store.publish({ ...d.row });await d.settle();assert.equal(d.fake.reads.length, 1, 'Unchanged facts do not re-read');
   d.store.publish({ ...d.row, headRefOid: 'f'.repeat(40) });await d.settle();assert.equal(d.fake.reads.length, 2, 'A changed head re-reads once');
-  d.store.publish(null);await d.settle();assert.match(text(find(d.render(), 'pr-details-source')), /No longer listed in this panel\./);
+  d.store.publish(null);await d.settle();assert.match(text(find(d.render(), 'pr-details-unlisted')), /No longer listed in this panel\./);
   // Merge: confirm names PR, base and login; one request with the shown head.
   d.view.pd.confirm = null;
   find(d.render(), 'pr-details-merge').attrs.on_click.at(-1)[0]({}, d.cx);
