@@ -2,10 +2,10 @@
 
 ## 1. The shared tab strip can reorder tabs horizontally with the shared drag
 
-- [ ] 1.1 Let `reorder()` in `src/ui/reorder.js` hold a second keyed instance per view; existing callers unchanged.
-- [ ] 1.2 Add an opt-in `reorder` binding to the underline `pickerTabs` strip in `src/ui/settings-kit.js`: threshold drag, click still selects, shared marker and preview, Escape, leaving the strip and outside presses cancel, the press never reaches a draggable parent.
-- [ ] 1.3 Generalise the `sidebar-scroll` edge auto-scroll by axis and use it for an overflowing tab strip while dragging.
-- [ ] 1.4 Add regressions to `tests/reorder.test.mjs` and `tests/picker-tabs.test.mjs`; update `docs/REORDER.md`.
+- [x] 1.1 Let `reorder()` in `src/ui/reorder.js` hold a second keyed instance per view; existing callers unchanged.
+- [x] 1.2 Add an opt-in `reorder` binding to the underline `pickerTabs` strip in `src/ui/settings-kit.js`: threshold drag, click still selects, shared marker and preview, Escape, leaving the strip and outside presses cancel, the press never reaches a draggable parent.
+- [x] 1.3 Add a shared edge auto-scroll for an overflowing strip to `reorder.js` (one more tab revealed per tick through its ScrollHandle) and use it while dragging tabs.
+- [x] 1.4 Add regressions to `tests/reorder.test.mjs` and `tests/picker-tabs.test.mjs`; update `docs/REORDER.md`.
 
 ## 2. Usage saves a bounded per-machine account order for each provider
 
