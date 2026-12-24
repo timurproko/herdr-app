@@ -711,6 +711,10 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   assert.ok(viewInstance.accountOverride==null,'Automatic Claude account stays on');assert.equal(storage.get('custom.usage.local.claudeSelection'),undefined);
   // The widget follows at once: Codex (A then B: C has no pins), then Claude (Y then X).
   assert.deepEqual(rows(),['Codex · Weekly · 90%','Codex · Session · 80%','Codex · Weekly · 80%','Claude · Weekly · 50%','Claude · Session · 60%'],'Claude Y now comes before X');
+  // The narrow fallback and its hover list use the same order.
+  width=120;summaryMode=true;{const n=viewInstance.render(),label=byId(n,'usage-summary-open').style.accessibility_label[0].split('\n').map(r=>r.replace(/ left.*$/,''));
+    assert.deepEqual(label,['Codex · Weekly · 90%','Codex · Session · 80%','Codex · Weekly · 80%','Claude · Weekly · 50%','Claude · Session · 60%'],'Narrow sidebar: same order');}
+  width=248;summaryMode=false;
   // Escape during a tab drag cancels only the drag; the next Escape closes the dialog.
   let closes=0;const close=context.closeOverlay;context.closeOverlay=()=>closes++;
   v=dragTab('codex','codex-b','codex-c');

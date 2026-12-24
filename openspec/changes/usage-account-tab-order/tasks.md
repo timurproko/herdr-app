@@ -21,6 +21,6 @@
 
 ## 4. The sidebar widget follows provider order, then account tab order, then card row order
 
-- [ ] 4.1 Rank pins in `summaryWindows` by provider order, account order, then the card's row order (quota windows, then Copilot token periods).
-- [ ] 4.2 Make every widget form (full, narrow, collapsed, hover list) use that order and refresh at once after a tab or card drop.
-- [ ] 4.3 Add widget-order regressions, including several pins of one account and token period pins.
+- [x] 4.1 Rank pins in `summaryWindows` by provider order, account order, then the card's row order (quota windows, then Copilot token periods).
+- [x] 4.2 Make every widget form (the full rows, the narrow fallback below 160px and the hover list) use that order and refresh at once after a tab or card drop.
+- [x] 4.3 Add widget-order regressions, including several pins of one account and token period pins.

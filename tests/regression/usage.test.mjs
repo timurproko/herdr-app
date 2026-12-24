@@ -35,6 +35,25 @@ assert.deepEqual(orderReports(cards,[]).map(orderKey),['codex','copilot','claude
   assert.deepEqual(nextAccountOrder([],['A','B'],['B','A']),['B','A']);
   assert.equal(nextAccountOrder(['A'],['A','B'],['B']),null,'A drop that does not hold every shown tab is refused');
 }
+// Widget order: providers in card order, accounts in tab order, then the card's rows.
+{
+  const w=id=>({id,label:id,usedPct:10}),now=Date.now();
+  const acct=(id,windows)=>({id,sourceId:id.split(':')[0],checkedAt:now,report:{status:'available',windows:windows.map(w)}});
+  const a=acct('claude:a',['session','weekly','model:fable']),b=acct('claude:b',['session','weekly']),x=acct('codex:x',['session','weekly']);
+  const pins=[windowKey('claude:a','model:fable'),windowKey('claude:b','weekly'),windowKey('claude:gone','weekly'),windowKey('claude:a','weekly'),
+    windowKey('codex:x','weekly'),windowKey('claude:gone','session'),windowKey('claude:a','session'),windowKey('claude:gone','monthly'),windowKey('claude:gone','model:x')];
+  const keys=(reports,p)=>summaryWindows(reports,prefs({pins,...p})).map(c=>JSON.parse(c.key).join('/'));
+  const saved={order:['codex','claude'],accountOrder:{claude:['claude:b','claude:gone','claude:a']}};
+  assert.deepEqual(keys([a,b,x],saved),['codex:x/weekly','claude:b/weekly','claude:gone/session','claude:gone/weekly','claude:gone/monthly','claude:gone/model:x',
+    'claude:a/session','claude:a/weekly','claude:a/model:fable'],'Card order, tab order, then card rows; a missing account keeps its saved rank with Session, Weekly, then the rest in pin order');
+  const back={...acct('claude:gone',['weekly','session'])};
+  assert.deepEqual(keys([a,b,x,back],saved).slice(2,4),['claude:gone/weekly','claude:gone/session'],'When it returns it keeps its rank and uses its card rows');
+  assert.deepEqual(keys([a,b,x],{order:['codex','claude']}).slice(1,4),['claude:a/session','claude:a/weekly','claude:a/model:fable'],'No tab order: accounts as reported, an unknown account after them');
+  const failed={...b,report:{status:'error'},lastSuccessful:{report:{status:'available',windows:[w('weekly'),w('session')]}}};
+  assert.deepEqual(keys([a,failed,x],saved).slice(1,2),['claude:b/weekly'],'A failed read keeps the last known card rows');
+  const cop=acct('copilot:o',['premium']),cp=[windowKey('copilot:o','tokens:30d'),windowKey('copilot:o','tokens:today'),windowKey('copilot:o','premium')];
+  assert.deepEqual(summaryWindows([cop],prefs({pins:cp})).map(c=>JSON.parse(c.key)[1]),['premium','tokens:today','tokens:30d'],'Copilot token periods follow the quota rows, as on the card');
+}
 assert.equal(prefs({claudeAutomatic:false}).claudeAutomatic,false,'Automatic selection is enabled by default and can be disabled in Usage settings');
 assert.equal(percentage({usedPct:18},true),82);assert.equal(percentage({},true),null);assert.equal(percentage({usedPct:NaN},false),null);
 const entry={id:'report',sourceLabel:'Codex',checkedAt:Date.now(),report:{status:'available',windows:[{id:'weekly',label:'Weekly',summary:true,usedPct:18}]}};
