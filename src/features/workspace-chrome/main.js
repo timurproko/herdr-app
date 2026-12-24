@@ -8,6 +8,7 @@ import { enterCustom } from "./look.js";
 import { restoreFrames } from "./startup.js";
 import { initPalettePolicy } from './palette-startup.js';
 import { pluginEvent } from './plugins.js';
+import { contentEmptyView, syncContentEmpty } from './content-empty.js';
 import { reorder, groupedInsertion } from './reorder.js';
 import { initCustomizationUpdates, customizationUpdateAvailable, observeCustomizationUpdates, invalidateCustomizationUpdates } from './customization-updates.js';
 import { refreshPluginUpdates, pluginUpdateAvailable } from './plugins-updates.js';
@@ -68,6 +69,7 @@ export default class WorkspaceChrome extends View {
       this.handle.focus();
       return;
     }
+    if (props()?.empty) return;
     if (!props()?.footer) {
       enterCustom(this, cx);
       restoreFrames(cx);
@@ -76,6 +78,7 @@ export default class WorkspaceChrome extends View {
     }
   }
   close() {
+    if (props()?.empty) return;
     this.sidebarClosed = true;
     this.paletteTimer?.cancel();
     this.customUpdateClosed = true;
@@ -186,6 +189,9 @@ export default class WorkspaceChrome extends View {
   render(cx) {
     if (this.sidebarClosed) return div();
     if (props()?.footerMenu) return this.footerMenu(theme());
+    // Custom's "No space open" block. It also hands the main area back to the tab
+    // block as soon as a space is shown, even if Tabs is not mounted.
+    if (props()?.empty) { syncContentEmpty(cx); return contentEmptyView(theme()); }
     if (!props()?.footer) {
       observeCustomizationUpdates(this, cx);
       pluginEvent('sidebar.sync',{owner:this,cx});

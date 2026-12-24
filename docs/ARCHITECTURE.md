@@ -1102,11 +1102,27 @@ Unknown state versions are preserved and disable pin changes.
 
 ## Shared empty-state component
 
-`ui/ui.js` exports `emptyState(t,{id,title,icon})` for lists, panels and pickers.
-It owns centering, 24px icon size, the shared gap, regular `U.font` text in `t.muted`,
-and removal of trailing periods. Contexts may supply an existing icon and concise
-title, not duplicate the markup/style. Search/palette/Jump, repositories, worktrees,
-folders, Agents, terminals, machine lists and Usage share this contract. The right
+`ui/ui.js` exports `emptyState(t,{id,title,icon,hint,size,loading})` and
+`EMPTY_STATE` for lists, panels, pickers, sidebar sections and the main content. It
+owns centering, clipping, wrapping, icon/title/hint sizes and gaps, colours and
+weights (`t.dim` icon, `t.muted` medium title, `t.dim` hint) and removal of trailing
+periods. `compact` (default, 24px icon) and `roomy` (32px icon) differ only in sizes
+and spacing. `shortcutHint(keys, action)` writes a binding in the status bar's
+`hotkey()` format, or returns null when unbound. Contexts may supply an existing
+icon, concise title and hint, not duplicate the markup/style. Search/palette/Jump,
+repositories, worktrees, folders, Spaces, Agents, terminals, machine lists, Usage
+and the main content share this contract. Sidebar sections pass no hint.
+
+Custom's **No space open** lives in the layout: `main-stack` holds the tab block
+`main` and `main-empty`, a `custom-workspace-chrome` block (`props.empty`).
+`shared/content-empty.js` projects the wanted child — `main` whenever a space is
+shown, `main-empty` only once this computer's layout is read — and Tabs and the
+empty block both run it. The `layout.select` runs after a yield, never inside
+render, once per change with a 1.5s retry; a host that cannot answer leaves the
+stack alone. Personal layouts without the stack are never driven, and
+`tools/layout-preferences.mjs` continues overrides recorded on the tab block's
+former place into `main`. Spaces shows its single **No spaces yet** only when every
+listed machine is connected and read with no spaces. The right
 sidebar's Files/Git empty messages deliberately retain their original compact,
 top-aligned text-only presentation, without a centered icon.
 Loading/error diagnostics and disabled-feature explanations remain separate states.

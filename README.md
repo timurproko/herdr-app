@@ -197,7 +197,8 @@ preferences are not deleted. A disabled pinned view projects onto an enabled pan
 re-enabling restores the remembered view unless you deliberately choose another.
 Native `workspace.panels` preferences remain untouched.
 
-With **No space open**, the right sidebar is temporarily hidden. Its title-bar
+With **No space open**, the main area shows Custom's empty state (see Shared empty
+states) and the right sidebar is temporarily hidden. Its title-bar
 icon stays visible but dimmed and inactive (its shortcut also does nothing).
 Opening a space restores the previous open/closed choice, view and session pin,
 subject to enabled plugins; the empty window never saves a new closed preference.
@@ -1000,9 +1001,28 @@ no extra pointer movement is needed.
 ## Shared empty states
 
 `src/ui/ui.js` owns the reusable `emptyState` component used by search, Jump,
-repository lists, pickers and panels. It centers a 24px context icon above regular,
-muted text, with shared spacing and no trailing period, matching Herdr's quiet
-thank-you presentation. Empty states are not independently styled in each view.
+repository lists, pickers, panels, the sidebar and the main content. It centers a
+context icon above a title and an optional hint, with no trailing period. There is
+one design in two sizes: `compact` (24px icon, 13px title) for lists and sidebar
+sections and `roomy` (32px icon, 15px title) for the main content. Both use the same
+colours and weights (dim icon, muted medium title, dim hint); only sizes and spacing
+differ. Empty states clip inside short sections. Shortcuts in hints use the status
+bar's key format (`ctrl-shift-n`). Empty states are not independently styled in
+each view.
+
+- **Main content, no space open:** the stacked-layers icon, **No space open** and
+  **Press ctrl-shift-n to create a space** (your actual new-space key; no hint when
+  it is unbound). Custom draws this in place of Herdr's own placeholder.
+- **Spaces:** one **No spaces yet** with the layers icon, below the machine headers,
+  only when it is known: every listed machine is connected and read. It is not shown
+  while a machine is loading, disconnected or being reconnected, and never on the
+  collapsed rail. An expanded machine keeps its **New space** row.
+- **Agents:** **No agents yet** with the agent icon; its tooltip explains when
+  agents appear.
+
+Sidebar empty states carry no hint: the content area beside them already shows the
+shortcut. The right sidebar's Files and Git messages stay compact inline row
+feedback (and that sidebar is hidden with no space open).
 
 ## Shared reorder interaction
 

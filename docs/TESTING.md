@@ -3487,3 +3487,27 @@ scripts/ci-required.test.mjs
 ```text
 tests/file-delete.test.mjs
 ```
+
+## Consistent empty states
+
+`node --experimental-vm-modules tests/empty-state.test.mjs` checks the one design in
+two sizes: identical icon/title/hint colours and weights, only sizes and gaps
+different, clipping, period removal and status-bar shortcut hints.
+`tests/content-empty.test.mjs` drives the Custom `main-stack` projection: yielded
+selects, the startup guard, a lost acknowledgement and the shipped layout shape.
+`tests/spaces-empty.test.mjs` renders real Spaces grouping: one **No spaces yet**
+for one or several machines, expanded or collapsed, and none while a machine is
+loading, unlisted, disconnected or being reconnected, or on the rail.
+`tests/deployment.test.mjs` covers personal overrides on the moved tab block.
+
+The opt-in `node tests/features/empty-states-native.mjs --run --output .artifacts/e/a`
+builds this checkout into an isolated App/Core home (own `HERDR_APP_HOME`, app ID and
+Core session) and captures dark/light (paper theme, light appearance) and narrow-sidebar
+frames, plus a fixture overlay drawing the packaged shared component as existing views
+use it. It then opens a space
+(the terminal returns with focus), closes it, and restarts with a space open. Add
+`--baseline <ref>` for the same frames of an earlier commit, or `--machines` for
+Spaces with three machines in expanded, collapsed, mixed, loading and disconnected
+states. That last mode uses the real renderer with synthetic machine data. Keep the
+output path short because the app socket path is limited. The script stops the app
+and its Core in `finally`.

@@ -421,7 +421,7 @@ export default class Agents extends View {
         .when(!collapsed, el => el.justify_between().child(div().text_size(U.font).font_semibold().text_color(t.foreground).child("Agents")))
         .child(this.sortButton(t, sort)))
       .when(list.length === 0 && !collapsed, (el) =>
-        el.child(emptyState(t,{id:'agents-empty',title:'No agent status yet',icon:'mods/custom-settings/agent.svg'}).h(112).flex_none().tooltip('Agents appear when they report status. Older versions and agents inside tmux may not report status')),
+        el.child(emptyState(t,{id:'agents-empty',title:'No agents yet',icon:'mods/custom-settings/agent.svg'}).h(112).flex_none().tooltip('Agents appear when they report status. Older versions and agents inside tmux may not report status')),
       )
       .child(sidebarScroll(this, 'ag-list', t, rows))
       // macOS hides the top toggle beneath the traffic lights in rail mode.
