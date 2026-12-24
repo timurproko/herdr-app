@@ -43,7 +43,9 @@ function budget(result,mode,count) {
   // 25 per coordinator row plus 23 shared; Open rows keep no slack left over.
   // The linked hover adds two builder operations per row (its tint gate and the
   // pointer enter/leave handler) and one tint gate per repository header.
-  const removedOperations=ordinary?162*result.mounted+1:82*result.mounted+136;
+  // Each lower-line item now takes one sizing call (width when clipped, else
+  // flex_none) instead of flex_none plus a width gate: five fewer per row.
+  const removedOperations=ordinary?167*result.mounted+1:87*result.mounted+136;
   assert.ok(result.operations-chromeOperations-attachments-shellOperations-refreshRevealOperations<=before.operations+result.mounted-removedOperations,`${mode}/${count}: bounded decoration after removing unmanaged strips and probes`);
   assert.equal(result.elements-chrome.length-shellElements,before.elements-result.mounted-(ordinary?0:6)-removedElements,'Exact PR-row element reduction for hidden labels and the removed verdict chip, with fixed disclosure/footer chrome separate');
   assert.equal(result.probes,before.probes-removedProbes,'Hidden unmanaged labels need no intrinsic probe');

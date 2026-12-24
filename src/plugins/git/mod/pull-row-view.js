@@ -110,8 +110,9 @@ export function pullLine(self,t, id, items, clipOrder = [],rowContext) {
       // A clipped item keeps the default shrink, so a held or stale width
       // never pushes newer text of the others past the line's end.
       const clipped=ready && clipOrder.includes(item.kind);
-      const node = item.render(compact.has(item.kind), false, tooltip)
-        .when(!clipped, el => el.flex_none()).when(clipped, el => el.w(widths[index]))
+      // One sizing call per item, as the row render budget expects.
+      const base = item.render(compact.has(item.kind), false, tooltip);
+      const node = (clipped ? base.w(widths[index]) : base.flex_none())
         .when(Boolean(tooltip),el=>el.tooltip(tooltip));
       return at ? [self.metaSeparator(t), node] : [node];
     }));
