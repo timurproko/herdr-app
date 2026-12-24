@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Usage account tabs
-A Usage provider card SHALL show its accounts as tabs directly under the card header, above the first quota, for every provider reporting several accounts, with one card per provider. Choosing a tab SHALL only change the shown account and SHALL NOT switch a login. A single account SHALL show one quiet non-interactive label instead. The bottom account dropdown SHALL NOT exist.
+A Usage provider card SHALL show its accounts as tabs directly under the card header, above the first quota, with one card per provider. One named account SHALL show the same strip with one active tab; with no known account name there SHALL be no strip. Choosing a tab SHALL only change the shown account and SHALL NOT switch a login. The bottom account dropdown SHALL NOT exist.
 
 #### Scenario: Several Claude accounts
 - **WHEN** Claude reports three accounts on the selected machine
@@ -30,8 +30,13 @@ A Usage provider card SHALL show its accounts as tabs directly under the card he
 - **THEN** every account's pins still show in the sidebar and the merged card takes the saved provider position
 
 #### Scenario: One account
-- **WHEN** a provider reports one account
-- **THEN** its card shows one quiet label under the header with no underline, hairline or chevron
+- **WHEN** a provider reports one named account
+- **THEN** its card shows the same tab strip with that account as the only, active tab: bright label, underline and hairline, at the same height and spacing as several tabs
+- **AND** a sign-in or refresh state already shown in the card adds no dot to the only tab
+
+#### Scenario: No known account name
+- **WHEN** a provider's only account has no name or email
+- **THEN** its card shows no tab strip
 
 ### Requirement: Usage refreshes globally
 Usage cards SHALL NOT offer a per-provider refresh. The dialog's Refresh usage SHALL collect every enabled provider and every account, including accounts in hidden tabs. A card's Refresh required SHALL start that same global refresh. Sign-in and post-reset follow-up reads SHALL remain.

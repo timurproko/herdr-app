@@ -272,17 +272,15 @@ export default class Usage extends View {
         .child(div().flex_1().min_w(0).truncate().text_size(U.meta).text_color(t.muted).tooltip(row.model).child(row.model))
         .child(cell(count(row.used))).child(cell(count(row.discounted))).child(cell(count(row.billed)))));
   }
-  // The provider's accounts as tabs under the header (shared pickerTabs, underline style).
-  // Choosing one only changes what the card shows; it never switches a login. A hidden
-  // account that needs a sign-in or a refresh keeps a dot on its tab.
+  // The provider's accounts as tabs under the header (shared pickerTabs, underline style),
+  // one tab when there is one account, so every card reads the same. Choosing one only
+  // changes what the card shows; it never switches a login. A hidden account that needs a
+  // sign-in or a refresh keeps a dot on its tab. No known account name: no strip.
   accountTabs(t,entry,data,view) {
-    const name=e=>this.accountLabel(e)??`${entry.sourceLabel??'Provider'} account`;
-    if(!view||view.accounts.length<2) {
-      const label=this.accountLabel(entry);
-      return label?div().id(`usage-account-${entry.id}`).min_w(0).truncate().text_size(U.meta).text_color(t.muted).tooltip(label).child(label):null;
-    }
-    const provider=this.providerIcon(entry);
-    const options=view.accounts.map(e=>[e.id,name(e),{note:this.accountNote(e,data)}]);
+    const accounts=view?.accounts?.length?view.accounts:[entry],several=accounts.length>1;
+    if(!several&&!this.accountLabel(entry))return null;
+    const provider=this.providerIcon(entry),name=e=>this.accountLabel(e)??`${entry.sourceLabel??'Provider'} account`;
+    const options=accounts.map(e=>[e.id,name(e),{note:several?this.accountNote(e,data):null}]);
     const pick=(id,cx)=>{
       if(provider==='claude'){this.accountOverride=id;selectClaude(this.machine,id);}
       else {(this.providerOverrides??={})[provider]=id;selectAccount(this.machine,provider,id);}

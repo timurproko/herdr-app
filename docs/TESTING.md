@@ -6,8 +6,8 @@
 `pickerTabs` plain look and its underline strip (accent underline, hairline,
 truncation with tooltip, sideways scroll, keyboard stops, notes). The packaged
 `scripts/usage-summary.test.mjs` renders the real Usage dialog with made-up
-accounts: Claude, Codex and Copilot tabs under the header, one quiet label for one
-account, remembered per-machine choices that never collect or switch a login, dots
+accounts: Claude, Codex and Copilot tabs under the header, one active tab in the same
+strip for one account, remembered per-machine choices that never collect or switch a login, dots
 on hidden accounts that need a sign-in or refresh, pins of every account and a saved
 separate-card order surviving the merge, the grip (hidden with one card, stronger on
 hover, inside the drag source), no Codex credits (also from cached reports) and a

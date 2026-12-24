@@ -220,7 +220,7 @@ view=card(cardEntry);
 assert.equal(text(byId(view,'usage-resets-count-resets-fixture')),'1 available');
 assert.equal(byId(view,'usage-resets-count-resets-fixture').style.text_color,undefined,'Reset counts inherit the same foreground style as credit balances');
 assert.ok(!text(view).includes('applicable'),'Applicability is not displayed');
-assert.equal(view.kids[1].style.id[0],'usage-account-resets-fixture','One account is a quiet label directly under the header');assert.equal(byId(view,'usage-account-resets-fixture').style.role,undefined,'A single account is not a control');
+assert.equal(view.kids[1].style.id[0],'usage-accounts-codex','One account is a single tab directly under the header');assert.equal(text(byId(view,'usage-accounts-codex-resets-fixture')),'fixture-account');
 const resetLink=byId(view,'usage-resets-link-resets-fixture');assert.equal(resetLink.style.role[0],'link');assert.equal(text(resetLink),'1 available');
 const resetCount=byId(view,'usage-resets-count-resets-fixture');
 const dashed=byId(view,'usage-resets-dashed-resets-fixture'),solid=byId(view,'usage-resets-solid-resets-fixture');
@@ -373,10 +373,15 @@ storage.set('custom.usage.local.claudeSelection','claude-one');
 storage.set(key(null,'preferences'),{pins:[quota],claudeAutomatic:true});terminalSnapshot[0].labels['custom.claude.at']='1';view=viewInstance.render();
 assert.ok(byId(view,'usage-report-claude-one'));assert.equal(byId(view,'usage-report-claude-two'),undefined);assert.doesNotMatch(text(view),/Showing|not reported yet|Viewing|Automatic/,'Unknown context silently retains the remembered email, with no session claim');
 storage.set(key(null,'cache'),{version:5,reports:[available,secondClaude],at:Date.now()});view=viewInstance.render();
-assert.equal(byId(view,'usage-accounts-claude'),undefined,'One account has no tab strip');
-const singleEmail=byId(view,'usage-account-claude-two');assert.equal(text(singleEmail),'two@example.test');assert.equal(singleEmail.hoverStyle,null);assert.equal(singleEmail.events.on_click,undefined);
-assert.equal(singleEmail.style.role,undefined,'A single account is plain text, not a disabled dropdown');
-assert.ok(!nodes(singleEmail).some(n=>n.style.asset?.[0]?.endsWith('/chevron-down.svg')),'A single account has no chevron');
+{
+  // One account: the same strip with one tab, in the same active style.
+  const strip=byId(view,'usage-accounts-claude'),only=byId(view,'usage-accounts-claude-claude-two');
+  assert.ok(strip.style.border_b_1,'The hairline runs across the card as with several accounts');assert.equal(byId(view,'usage-report-claude-two').kids[1],strip);
+  assert.deepEqual(nodes(strip).filter(n=>/^usage-accounts-claude-claude-[a-z]+$/.test(n.style.id?.[0]??'')).map(n=>n.style.id[0]),['usage-accounts-claude-claude-two'],'Exactly one tab');
+  assert.equal(text(only),'two@example.test');assert.equal(only.style.border_color[0],context.theme().accent,'The only tab is underlined');assert.equal(only.style.text_color[0],'#fff','Bright like an active tab');
+  assert.equal(byId(view,'usage-account-claude-two'),undefined,'No quiet single-account label');
+  assert.ok(!nodes(strip).some(n=>n.style.asset?.[0]?.endsWith('/chevron-down.svg')),'No chevron');
+}
 // The global refresh updates every saved account, including those behind other tabs.
 for(const host of [null,'pc2'])for(const accountFailure of [false,true]){
   const initial=[available,{...firstClaude,report:available.report},{...secondClaude,report:available.report}];
@@ -646,9 +651,13 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   viewInstance=new context.UsageView();viewInstance.machine=null;view=viewInstance.render();assert.ok(byId(view,'usage-report-codex-two'),'Reopening shows the remembered Codex account');
   storage.set('custom.usage.local.codexSelection','removed');view=viewInstance.render();assert.ok(byId(view,'usage-report-codex-one'),'A removed account falls back to the first');
   assert.equal(storage.get('custom.usage.pc2.codexSelection'),undefined);
-  // One card: nothing to reorder, no grip; one account: a quiet label, no strip.
+  // One card: nothing to reorder, no grip; one account: one tab, no dot even when it needs attention.
   setup({reports:[codexOne]});summaryMode=false;viewInstance.machine=null;view=viewInstance.render();
-  assert.equal(byId(view,'usage-grip-codex-one'),undefined,'No grip with one card');assert.equal(byId(view,'usage-accounts-codex'),undefined);
-  assert.equal(text(byId(view,'usage-account-codex-one')),'alpha@example.test');assert.equal(byId(view,'usage-account-codex-one').style.tooltip[0],'alpha@example.test');
+  assert.equal(byId(view,'usage-grip-codex-one'),undefined,'No grip with one card');assert.ok(byId(view,'usage-accounts-codex'),'One account keeps the strip');
+  assert.equal(text(byId(view,'usage-accounts-codex-codex-one')),'alpha@example.test');assert.equal(byId(view,'usage-accounts-codex-codex-one').style.tooltip[0],'alpha@example.test');
+  setup({reports:[codexTwo]});summaryMode=false;viewInstance.machine=null;view=viewInstance.render();
+  assert.match(text(view),/Refresh required/);assert.equal(byId(view,'usage-accounts-codex-codex-two-note'),undefined,'The card already says it: no dot on the only tab');
+  const nameless={...codexOne,id:'codex-anon',account:{id:'anon'}};setup({reports:[nameless]});summaryMode=false;viewInstance.machine=null;view=viewInstance.render();
+  assert.equal(byId(view,'usage-accounts-codex'),undefined,'No known account name: no strip, as before');
 }
 console.log('PASS: stale widget/dialog navigation, provider recovery, account tabs for every provider, global-only refresh, drag grip, no Codex credits, reset success silence/stable height/refill/refresh, mounted sidebar publication, failure feedback, account context and single-flight refresh');

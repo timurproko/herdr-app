@@ -1700,8 +1700,8 @@ Codex or Copilot logins), account tabs sit directly under the card header, the s
 one underlined over a hairline. Long emails truncate with the full email as the
 tooltip, and many tabs scroll sideways instead of wrapping; every tab is a keyboard
 stop. A hidden account that needs a sign-in or a refresh keeps a small dot on its tab,
-with the reason in its tooltip. One account shows a quiet email label in the same
-place. Choosing a tab changes displayed statistics only, never a login, and is
+with the reason in its tooltip. One account shows the same strip with a single active
+tab, so every card looks alike. Choosing a tab changes displayed statistics only, never a login, and is
 remembered per machine. Pins of every account keep showing in the sidebar.
 
 With two or more cards, a quiet six-dot grip in each card's top-right corner (over

@@ -8,7 +8,7 @@
 ## 2. Usage cards choose accounts with tabs under the header for every multi-account provider
 
 - [x] 2.1 Generalise `claudeView` into a per-provider view in `accounts.js`, keeping Claude's Automatic and remembered selection and adding a machine-local selection for Codex and Copilot.
-- [x] 2.2 Render one card per provider with the tab strip under the header, a quiet label for one account, and remove the bottom dropdown and account label in `main.js`.
+- [x] 2.2 Render one card per provider with the tab strip under the header, one active tab for one account, and remove the bottom dropdown and account label in `main.js`.
 - [x] 2.3 Mark a hidden account that needs a sign-in or refresh with a quiet dot and tooltip on its tab.
 - [x] 2.4 Update Usage account regressions with made-up accounts: several, one, long emails, Codex and Copilot grouping, selection persistence, tab dots, and saved pins and order surviving the merge.
 
