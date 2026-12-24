@@ -94,7 +94,7 @@ scrollTask(panel,tree,cx,0);tree=render();
 assert.ok(find(tree,'pr-timurproko/crew#1'));
 assert.equal(find(tree,'pr-labels-timurproko/crew#1'),undefined,'A large unmanaged inventory creates no card pills or probes');
 assert.ok(!nodes(find(tree,'pr-timurproko/crew#1')).some(node=>String(node.attrs.tooltip?.[0]??'').includes('label-99')),'Hidden labels cannot return in clipping summaries');
-assert.equal(panel.aggregate.entries.get('timurproko/crew#1').pr.labels.length,100,'Bounded rendering retains all raw label facts');
+assert.equal('labels' in panel.aggregate.entries.get('timurproko/crew#1').pr,false,'Rows keep no label facts');
 const timeProbes=nodes(firstTree).filter(n=>String(n.attrs.id?.[0]).includes('-probe-time-full'));
 assert.equal(timeProbes.length,new Set(timeProbes.map(n=>words(n).join(''))).size,'One probe for each distinct time string per snapshot');
 // Resolve a measured string once, then reuse it on later rows/pages. Width

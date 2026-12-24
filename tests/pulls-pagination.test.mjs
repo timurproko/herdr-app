@@ -33,7 +33,7 @@ for(const state of ['open','closed']) {
  v.loadPulls(state,h.cx,true);await h.drain();
  assert.equal(v.pulls[state].length,10);assert.equal(v.pages[state].cursor,'10');assert.equal(v.pages[state].hasMore,true);assert.equal(v.pullLoading,false);
  assert.equal(v.counts.open,51);assert.equal(v.counts.closed,30);
- assert.ok(v.pulls[state].every(pr=>pr.labels[0].name==='label' && pr.checks.label==='1/1'));
+ assert.ok(v.pulls[state].every(pr=>!('labels' in pr) && pr.checks.label==='1/1'));
  const loaded=v.pulls[state];
  h.fail(()=>({code:1,stderr:'HTTP 404: Not Found'}));v.morePulls(state,h.cx);await h.drain();assert.equal(v.pulls[state],loaded);assert.match(v.pageError.message,/not found/);assert.equal(v.pages[state].cursor,'10');
  h.fail(false);v.morePulls(state,h.cx);v.morePulls(state,h.cx);await h.drain();
@@ -49,16 +49,14 @@ for(const state of ['open','closed']) {
 // A label recolour uses the existing page read, not a per-PR label request.
 {
  const h=await harness(),v=h.panel;
- h.data.get(1).labels={nodes:[{name:'ready',color:'1a7f37'}]};
- v.loadPulls('open',h.cx,true);await h.drain();assert.equal(v.pulls.open[0].stage,'ready');
+ v.loadPulls('open',h.cx,true);await h.drain();
  const before=h.calls.length;h.data.get(1).labels={nodes:[{name:'ready',color:'0969da'}]};
  v.loadPulls('open',h.cx,true);await h.drain();
- assert.equal(h.calls.length-before,1,'Colour-only refresh reuses checks and one existing page read');
- assert.equal(v.pulls.open[0].labels[0].color,'#0969da');
+ assert.equal(h.calls.length-before,1,'A refresh reuses checks and one existing page read');
+ assert.equal('labels' in v.pulls.open[0],false,'Rows keep no label facts');
  const rows=v.pulls.open;h.fail(true);v.loadPulls('open',h.cx,true);await h.drain();
- assert.equal(v.pulls.open,rows,'Failed recolour reads retain the exact last-good snapshot');
- assert.equal(v.pulls.open[0].labels[0].color,'#0969da');
- assert.ok(h.calls.filter(args=>args.some(a=>a.includes('pullRequests(first:'))).every(args=>args.some(a=>a.includes('labels(first:100){nodes{name color}}'))));
+ assert.equal(v.pulls.open,rows,'Failed refresh reads retain the exact last-good snapshot');
+ assert.ok(h.calls.filter(args=>args.some(a=>a.includes('pullRequests(first:'))).every(args=>!args.some(a=>/labels|reviewDecision/.test(a))),'List reads ask for no labels');
 }
 // A transient append retains the exact page and retries silently at its deadline.
 for(const state of ['open','closed']) {

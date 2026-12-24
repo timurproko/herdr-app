@@ -7,8 +7,8 @@
 
 ## 2. Pull request reads and webhook handling no longer fetch or react to GitHub labels
 
-- [ ] 2.1 Drop `labels` from `PR_FIELDS` and the GraphQL reads; remove `MANAGED_STAGES`, `pullStage`, `stageLabels`, label-fact ordering, `pullLabelSnapshot`, `projectPullLabels`, `frame.labelFacts` and the aggregate stage focus check, after confirming no CI-fix, notice, monitor or fleet code reads them. Drop `labeled`/`unlabeled` pull request actions in `relay-notice.js`.
-- [ ] 2.2 Update read, request-budget and webhook tests for the label-free query and the ignored label actions.
+- [x] 2.1 Drop `labels` from `PR_FIELDS` and the GraphQL reads; remove `MANAGED_STAGES`, `pullStage`, `stageLabels`, label-fact ordering, `pullLabelSnapshot`, `projectPullLabels`, `frame.labelFacts` and the aggregate stage focus check, after confirming no CI-fix, notice, monitor or fleet code reads them. Drop `labeled`/`unlabeled` pull request actions in `relay-notice.js`.
+- [x] 2.2 Update read, request-budget and webhook tests for the label-free query and the ignored label actions.
 
 ## 3. The build owner and the reviewer stay reachable from the pull request row's right-click menu
 

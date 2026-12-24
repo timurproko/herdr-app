@@ -1,6 +1,6 @@
 // Pull requests for the repo under the panel's folder, read through the GitHub CLI.
 // Pure helpers here; main.js owns exec calls and rendering.
-export const PR_FIELDS = 'number,title,url,state,isDraft,author,createdAt,mergedAt,closedAt,body,statusCheckRollup,reviewDecision,headRefName,headRefOid,mergeable,labels';
+export const PR_FIELDS = 'number,title,url,state,isDraft,author,createdAt,mergedAt,closedAt,body,statusCheckRollup,headRefName,headRefOid,mergeable';
 export const PR_PAGE_SIZE = 10;
 
 // The public host exec API has no env option. Scope GH_REPO in one child only;
@@ -393,7 +393,7 @@ export class ChecksFallback {
 }
 
 // One repository batch for shown open rows (or uncovered pending checks).
-// State and checks travel together; unrelated tasks/labels/reviews stay intact.
+// State and checks travel together; unrelated tasks stay intact.
 // Keep each query comfortably below Windows' 32K argv ceiling, including
 // quoting/remote wrappers. A repository job holds its lease across all chunks.
 export const CHECKS_BATCH_SIZE = 20;
@@ -476,7 +476,7 @@ export function repositoryLabel(repository,...candidates) {
 export function pullListArgs(state, nameWithOwner, after = null) {
   const [owner, name] = String(nameWithOwner).split('/');
   const states = state === 'closed' ? '[CLOSED,MERGED]' : '[OPEN]';
-  let query = `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){nameWithOwner open:pullRequests(states:OPEN){totalCount} closed:pullRequests(states:[CLOSED,MERGED]){totalCount} pullRequests(first:${PR_PAGE_SIZE},after:$after,states:${states},orderBy:{field:CREATED_AT,direction:DESC}){totalCount pageInfo{hasNextPage endCursor} nodes{number title url state isDraft author{login} createdAt mergedAt closedAt body reviewDecision headRefName headRefOid mergeable labels(first:100){nodes{name color}} commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}`;
+  let query = `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){nameWithOwner open:pullRequests(states:OPEN){totalCount} closed:pullRequests(states:[CLOSED,MERGED]){totalCount} pullRequests(first:${PR_PAGE_SIZE},after:$after,states:${states},orderBy:{field:CREATED_AT,direction:DESC}){totalCount pageInfo{hasNextPage endCursor} nodes{number title url state isDraft author{login} createdAt mergedAt closedAt body headRefName headRefOid mergeable commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}`;
   if(state==='closed')query=query.replace(/nodes\{number title[\s\S]*$/, 'nodes{number}}}}');
   return ['api', 'graphql', '--include', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `name=${name}`,
     ...(after ? ['-f', `after=${after}`] : [])];
@@ -505,38 +505,11 @@ export function rememberPull(exec,repository,row,options={}) {
   // View projection keys must never leak from coordinator safety publication
   // into ordinary row IDs/pin measurements when a cached fact is reused.
   const {key:projectionKey,repo:projectionRepo,...candidate}=row;
-  const previous=session.facts.get(key),version=session.versions.get(key)??0,epoch=options.labelEpoch??0;
+  const previous=session.facts.get(key),version=session.versions.get(key)??0;
   const facts=version>generation?{...(previous??candidate)}:candidate;
-  if(options.labelRead && !(previous?.labelRevision?.epoch===epoch && previous.labelRevision.generation>generation)) {
-    // Label-bearing reads order independently of narrow state/check writes.
-    facts.labels=candidate.labels;facts.stage=candidate.stage;facts.labelRevision={epoch,generation};
-  } else if(previous?.labelRevision?.epoch===epoch && (!facts.labelRevision || previous.labelRevision.generation>facts.labelRevision.generation)) {
-    // Narrow publications may carry an older owner's labels. Completing later
-    // neither grants label authority nor restores superseded assignments.
-    facts.labels=previous.labels;facts.stage=previous.stage;facts.labelRevision=previous.labelRevision;
-  }
   session.versions.set(key,Math.max(version,generation));session.facts.delete(key);session.facts.set(key,facts);return facts;
 }
 export function cachedPull(exec,repository,number,options={}) {return gitReads(exec).facts.get(factKey(gitReads(exec),repository,number,options));}
-// Capture accepted label-bearing facts once per native frame. This projects
-// display data only: it neither starts reads nor grants membership/action scope.
-export function pullLabelSnapshot(exec,epoch=0) {
-  const snapshot=new Map();
-  for(const [key,row]of gitReads(exec).facts)if(row.labelRevision?.epoch===epoch) {
-    snapshot.set(key,row);if(snapshot.size>4096)snapshot.delete(snapshot.keys().next().value);
-  }
-  return snapshot;
-}
-const labelProjections=new WeakMap();
-export function projectPullLabels(pr,repository,snapshot,options={}) {
-  if(!pr?.labelRevision || !repository || !snapshot)return pr;
-  const route=JSON.stringify([options.on??null,options.credentialScope??null]);
-  const known=snapshot.get(JSON.stringify([route,repository.toLowerCase(),pr.number]));
-  if(!known || known.labelRevision.epoch!==pr.labelRevision.epoch || known.labelRevision.generation<=pr.labelRevision.generation)return pr;
-  const cached=labelProjections.get(pr);if(cached?.revision===known.labelRevision)return cached.value;
-  const value={...pr,labels:known.labels,stage:known.stage,labelRevision:known.labelRevision};
-  labelProjections.set(pr,{revision:known.labelRevision,value});return value;
-}
 export function finalPull(row) {return ['closed','merged'].includes(row?.state);}
 function successful(result) {
   if(result.code!==0 || result.signal || result.timed_out || result.timedOut)throw Object.assign(new Error(result.stderr||'GitHub read failed'),result);
@@ -562,7 +535,7 @@ export async function completePulls(exec,values,repository,options={}) {
     }
   }
   if(options.current && !options.current())throw obsoleteRead('facts-retired');
-  return rows.map(row=>rememberPull(exec,repository,row,{...options,labelRead:true}));
+  return rows.map(row=>rememberPull(exec,repository,row,options));
 }
 export async function readPullPage(exec,state,repository,after=null,options={}) {
   const session=gitReads(exec),key=JSON.stringify([session.route(options),repository.toLowerCase()]);
@@ -583,7 +556,7 @@ export async function readPullPage(exec,state,repository,after=null,options={}) 
 export function targetPullArgs(numbers,repository) {
   if(!numbers.length || numbers.length>20 || numbers.some(n=>!Number.isSafeInteger(n)||n<1))throw Error('Invalid targeted batch');
   const [owner,name]=repository.split('/');
-  const fields='number title url state isDraft author{login} createdAt mergedAt closedAt body reviewDecision headRefName headRefOid mergeable labels(first:100){nodes{name color}} commits(last:1){nodes{commit{statusCheckRollup{state}}}}';
+  const fields='number title url state isDraft author{login} createdAt mergedAt closedAt body headRefName headRefOid mergeable commits(last:1){nodes{commit{statusCheckRollup{state}}}}';
   return ['api','graphql','--include','-f',`query=query($owner:String!,$name:String!){repository(owner:$owner,name:$name){nameWithOwner ${numbers.map(n=>`pr${n}:pullRequest(number:${n}){${fields}}`).join(' ')}}}`,'-F',`owner=${owner}`,'-F',`name=${name}`];
 }
 // The target lease lives beyond either view's entries. Raw facts carry no worker
@@ -738,51 +711,9 @@ export function checks(rollup) {
   return { ok, bad, pending, total, label: `${ok}/${total}`, state: bad ? 'failure' : pending ? 'pending' : 'success', ...(details.length?{details:details.sort()}:{}) };
 }
 
-// GraphQL connections and gh pr view's arrays share one safe label shape.
-export function pullLabels(value) {
-  const labels = Array.isArray(value) ? value : value?.nodes;
-  if (!Array.isArray(labels)) return [];
-  return labels.filter(label => typeof label?.name === 'string' && label.name.length > 0)
-    .map(label => ({name: label.name, color: /^[a-f\d]{6}$/i.test(label.color ?? '') ? `#${label.color}` : null}));
-}
-
-// Compatibility snapshot of MyWorkflows labels/base.json stable roles. Build
-// is the forward name of review-changes-needed; aliases keep old assignments
-// usable without a manifest request for every panel. Order is conservative if
-// concurrent writers temporarily assign conflicting stages.
-export const MANAGED_STAGES = Object.freeze([
-  {key:'review-changes-needed', stage:'build', name:'Build', previousNames:['Rework','Changes needed']},
-  {key:'under-review', stage:'review', name:'Review', previousNames:['Under review']},
-  {key:'review-approved', stage:'approved', name:'Approved', previousNames:[]},
-  {key:'merge-ready', stage:'ready', name:'Ready', previousNames:[]},
-]);
-const stageName = name => name.trim().replace(/^🤖\s*/u,'').toLowerCase();
-export function pullStage(labels) {
-  // Normalize only for matching; stageLabels owns captions and raw labels stay intact.
-  const names=new Set((labels??[]).filter(label=>typeof label?.name==='string')
-    .map(label=>stageName(label.name)));
-  return MANAGED_STAGES.find(role=>[role.name,...role.previousNames].some(name=>names.has(name.toLowerCase())))?.stage??null;
-}
-
-// Workflow-only card presentation: keep raw GitHub labels intact for refresh.
-export function stageLabels(pr) {
-  const labels=pr.labels??[],role=MANAGED_STAGES.find(role=>role.stage===pr.stage);
-  if(!role)return [];
-  // Choose one exact assignment, not a colour from a competing stage. Current
-  // names beat historical aliases; code-point ties are independent of API order.
-  const compare=(a,b)=>a<b?-1:a>b?1:0;
-  const assigned=labels.filter(label=>pullStage([label])===pr.stage).sort((a,b)=>
-    Number(b.name.trim().toLowerCase()===role.name.toLowerCase())-Number(a.name.trim().toLowerCase()===role.name.toLowerCase()) ||
-    compare(stageName(a.name),stageName(b.name)) || compare(a.name,b.name))[0];
-  return [{
-    ...assigned,name:role.name,stage:role.stage,assignedName:assigned?.name??null,
-    assignedNames:labels.filter(label=>pullStage([label])).map(label=>label.name),
-  }];
-}
-
 // One row's facts from a gh JSON entry. `owner` is the repo owner's login.
 export function pullRow(pr, owner, now = Date.now()) {
-  const login = pr.author?.login ?? '',checkFacts=checks(pr.statusCheckRollup), labels=pullLabels(pr.labels);
+  const login = pr.author?.login ?? '',checkFacts=checks(pr.statusCheckRollup);
   const state = pr.state === 'MERGED' ? 'merged' : pr.state === 'CLOSED' ? 'closed' : pr.isDraft ? 'draft' : 'open';
   const when = state === 'merged' ? `merged ${ago(pr.mergedAt ?? pr.closedAt, now)}`
     : state === 'closed' ? `closed ${ago(pr.closedAt, now)}` : `opened ${ago(pr.createdAt, now)}`;
@@ -798,13 +729,12 @@ export function pullRow(pr, owner, now = Date.now()) {
     checksKnown: Array.isArray(pr.statusCheckRollup),
     checksReadAt:Array.isArray(pr.statusCheckRollup)?now:null,
     owner: Boolean(owner && login && login.toLowerCase() === String(owner).toLowerCase()),
-    tasks: tasks(pr.body), checks: checkFacts, checkSummary:pr.checkSummary??checkFacts?.state??null, labels, stage:pullStage(labels),
-    review: pr.reviewDecision === 'APPROVED' ? 'approved' : pr.reviewDecision === 'CHANGES_REQUESTED' ? 'changes' : null,
+    tasks: tasks(pr.body), checks: checkFacts, checkSummary:pr.checkSummary??checkFacts?.state??null,
   };
 }
 
 // Relative wording is presentation, not a cached GitHub fact. Final rows age
-// locally without rereading their body, labels, state or checks.
+// locally without rereading their body, state or checks.
 export function retimePull(pr,now=Date.now()) {
   if(!pr || !(pr.createdAt || pr.closedAt || pr.mergedAt))return pr;
   const when=pr.state==='merged'?`merged ${ago(pr.mergedAt??pr.closedAt,now)}`:pr.state==='closed'?`closed ${ago(pr.closedAt,now)}`:`opened ${ago(pr.createdAt,now)}`;
@@ -812,7 +742,7 @@ export function retimePull(pr,now=Date.now()) {
   return {...pr,when,byline:`${pr.login?`${pr.login} `:''}${when}`,meta:`#${pr.number} · ${pr.login?`${pr.login} `:''}${when}`,
     compactWhen:when.replace(/^(?:opened|closed|merged) /,'').replace(/ (second|minute|hour|day|month|year)s? ago$/,(_m,unit)=>`${({second:'s',minute:'m',hour:'h',day:'d',month:'mo',year:'y'})[unit]} ago`)};
 }
-// Apply the deliberately narrow safety read without erasing labels/tasks/review.
+// Apply the deliberately narrow safety read without erasing tasks.
 export function refreshPullFacts(pr, value) {
   const {state,meta,byline,when,compactWhen,mergeConflict,headRefName,headRefOid,createdAt,mergedAt,closedAt}=pullRow({...value,createdAt:pr.createdAt,headRefName:pr.headRefName,mergeable:pr.mergeConflict?'CONFLICTING':null,author:{login:pr.login}});
   return {...pr,state,meta,byline,when,compactWhen,mergeConflict,headRefName,headRefOid,createdAt,mergedAt,closedAt,checks:value.checks,checkSummary:value.checkSummary,checksKnown:true,checksReadAt:value.checksReadAt??pr.checksReadAt??null};

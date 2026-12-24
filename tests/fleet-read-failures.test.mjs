@@ -14,7 +14,7 @@ const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
 const host={run(){},exec:async(cmd,args,options)=>{
  if(cmd==='node'){assert.equal(args[2],'example/crew');assert.equal(options.on,'pc2');assert.equal(options.timeout,5000);return {code:0,stdout:'fixture-user'};}
  assert.equal(cmd,'gh');assert.equal(args[0],'pr');assert.equal(args[1],'view');assert.equal(options.on,'pc2');assert.equal(options.timeout,30000);
- const fields=args.at(-1).split(',');for(const f of ['mergedAt','closedAt','labels'])assert.ok(fields.includes(f));
+ const fields=args.at(-1).split(',');for(const f of ['mergedAt','closedAt'])assert.ok(fields.includes(f));assert.ok(!fields.includes('labels'));
  const repo=args[args.indexOf('--repo')+1],k=key(Number(args[2]),repo);assert.ok(facts.has(k));calls.push(k);peak=Math.max(peak,++active);await Promise.resolve();active--;
  const failure=failures.get(k);if(failure instanceof Error)throw failure;if(failure)return failure;
  return {code:0,stdout:JSON.stringify(facts.get(k))};

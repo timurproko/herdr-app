@@ -102,20 +102,21 @@ for(const change of ['disabled','relay','checking','transport']){
  await tick();assert.deepEqual(delivered,['new'],`${change} invalidates queued panel callbacks`);
  store.set('custom.plugins',{git:{enabled:true}});relay='https://relay.test';eager=false;store.set(runtime.RELAY_STATE,saved);
 }
-// Label actions remain PR-fact invalidations on the shared broker, never main
-// update hints. The panel still yields out of render and opens no own socket.
+// Label actions are dropped at the shared broker: rows show no labels, so they
+// advance no revision, deliver no refresh and are never main update hints.
 const labelConsumer=new panel.namespace.GitWebhooks({debounce:0});let labelChanges=0;
 const labelSync=()=>labelConsumer.sync(cx,{enabled:true,scope:'labels',repository:repo,onChange(){cx.notify();labelChanges++;}});
 labelSync();await tick();assert.equal(labelChanges,1);
 const labelsBeforeSockets=sockets.length,labelsBeforeUpdates=invalidations;
 for(const action of ['labeled','unlabeled']) {
  const revision=runtime.relayRevision(store.get(runtime.RELAY_STATE),repo),delivered=labelChanges;
- const message=notice({repository:{full_name:repo},action,label:{name:'🤖 Under review',color:'840479'}},'pull_request',`label-${action}`);
- assert.equal(mainChanged(message,repo),false);
- await send(message);
- assert.notEqual(runtime.relayRevision(store.get(runtime.RELAY_STATE),repo),revision);
- duringRender(()=>{labelSync();labelSync();});assert.equal(labelChanges,delivered,'Label refresh cannot deliver in render');
- await tick();assert.equal(labelChanges,delivered+1,'Label revisions coalesce into one deferred PR refresh');
+ const raw={type:'github',repository:repo,event:'pull_request',delivery:`label-${action}`,action};
+ assert.equal(relayNotice(raw),null,`${action} is not a relay notice`);
+ assert.equal(notice({repository:{full_name:repo},action,label:{name:'review',color:'840479'}},'pull_request',`label-${action}`),null);
+ assert.equal(mainChanged(raw,repo),false);
+ await send(raw);
+ assert.equal(runtime.relayRevision(store.get(runtime.RELAY_STATE),repo),revision,'Label actions advance no repository revision');
+ duringRender(()=>{labelSync();labelSync();});await tick();assert.equal(labelChanges,delivered,'Label actions deliver no PR refresh');
 }
 assert.equal(invalidations,labelsBeforeUpdates,'Label actions do not trigger Custom main checks');
 assert.equal(sockets.length,labelsBeforeSockets,'Labels do not add a socket owner');labelConsumer.stop();

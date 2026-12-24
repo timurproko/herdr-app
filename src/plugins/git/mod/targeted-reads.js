@@ -34,7 +34,7 @@ export function loadRelatedPull(self,cx, force=false, f) {
     try {
       await Promise.resolve();if(!current())return;
       cx.notify();
-      const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,labelEpoch:self.readEpoch(false),timeout:30000,current,skipList:self.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh)})).get(number);
+      const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:self.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh)})).get(number);
       if (!current())return;
       if(result.error)throw Object.assign(new Error(result.error.stderr??result.error.message),result.error);
       self.relatedAbsent=null;self.relatedFailure=null;self.relatedDeferred=null;self.relatedReadDeferral=null;
@@ -143,7 +143,7 @@ export async function readPendingChecks(self,repo,cx,current,retire) {
   try {
     if(!current())return;
     if(pin!=null) {
-      const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,labelEpoch:self.readEpoch(false),timeout:30000,current,skipList:true,fresh:repo.fresh})).get(pin);
+      const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,timeout:30000,current,skipList:true,fresh:repo.fresh})).get(pin);
       if(!current())return;
       if(value.error)throw Object.assign(new Error(),value.error);
       self.relatedPull=self.publishPull(value.row,read,repo.name).value;
@@ -196,7 +196,7 @@ export async function readPendingChecks(self,repo,cx,current,retire) {
       if(!updates.has(pr?.number))return pr;
       const published=order.publish(read,`${repo.name.toLowerCase()}#${pr.number}`,previous=>refreshPullFacts(previous??pr,updates.get(pr.number)));
       accepted=accepted && published.accepted;
-      if(published.accepted)rememberPull(exec,repo.name,published.value,{on,labelEpoch:self.readEpoch(false)});
+      if(published.accepted)rememberPull(exec,repo.name,published.value,{on});
       return published.value??pr;
     };
     if(aggregate) {

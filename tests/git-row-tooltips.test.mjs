@@ -21,7 +21,7 @@ for(const coordinator of [false,true])for(const ghost of [false,true])for(const 
   assert.equal(tip(long.get('title')),long.pr.title);assert.equal(tip(long.get('author')),long.pr.login);
   assert.equal(tip(long.get('tasks')),long.pr.tasks.label);assert.ok(tip(long.get('time')).includes('2026-11-20T10:00:00.000Z'));
   assert.equal(long.get('labels'),undefined);
-  assert.ok(!nodes(long.tree).some(node=>String(tip(node)??'').includes(long.pr.labels[0].name)),'Long unmanaged labels stay absent from tooltip summaries');
+  assert.ok(!nodes(long.tree).some(node=>String(tip(node)??'').includes('A very long label')),'Long labels stay absent from tooltip summaries');
   const omitted=fixture({labels:Array.from({length:5},(_,i)=>({name:`label ${i}`,color:'ff0000'}))},480,zoom,true,ghost);
   assert.equal(omitted.get('labels'),undefined);assert.equal(tip(omitted.get('meta')),undefined,'Verdict controls have no tooltip-bearing metadata ancestor');
   const checks=fixture({statusCheckRollup:[{name:'tests',status:'COMPLETED',conclusion:'FAILURE'},{name:'lint',status:'IN_PROGRESS'}]},480,zoom,coordinator,ghost);
