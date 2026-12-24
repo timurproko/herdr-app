@@ -2,9 +2,9 @@
 
 ## 1. The shared emptyState component draws icon, title and optional hint in compact and roomy sizes with status-bar shortcut text
 
-- [ ] 1.1 Add `hint`, `size` and shortcut formatting to `emptyState` in `src/ui/ui.js`, keeping the default footprint for existing callers and the loading glyph behaviour.
-- [ ] 1.2 Clip and wrap so short sections and narrow sidebars never overlap neighbours.
-- [ ] 1.3 Extend `tests/empty-state.test.mjs` for both sizes, hint colours, shortcut formatting, period stripping and existing consumers.
+- [x] 1.1 Add `hint`, `size` and shortcut formatting to `emptyState` in `src/ui/ui.js`, keeping the default footprint for existing callers and the loading glyph behaviour.
+- [x] 1.2 Clip and wrap so short sections and narrow sidebars never overlap neighbours.
+- [x] 1.3 Extend `tests/empty-state.test.mjs` for both sizes, hint colours, shortcut formatting, period stripping and existing consumers.
 
 ## 2. The Custom main content shows a roomy layers-icon "No space open" state in place of Herdr's placeholder
 
