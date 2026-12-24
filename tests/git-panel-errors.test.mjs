@@ -47,7 +47,7 @@ const host={terminals:()=>[],props:()=>null,theme:()=>theme,settings:()=>({zoom}
  }};
 host.exec=legacyTargetResponses(host.exec);
 const {Main}=await loadMod({mod:'custom-changes',host,globals:{Date:class extends Date{static now(){return clock;}},window:{paint_path:budgetElement},console:{...console,error:(...args)=>errors.push(args.join(' '))},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>{assert.equal(rendering,false);storage.set(k,v);}}},modules:{
- 'main.js':process.env.GIT_PANEL_MAIN??'src/plugins/git/mod/main.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','notices.js':process.env.GIT_PANEL_NOTICES??'src/plugins/git/mod/notices.js','label-colors.js':'src/plugins/git/mod/label-colors.js','enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js','choice-menu.js':'src/ui/choice-menu.js','ui.js':'src/ui/ui.js',
+ 'main.js':process.env.GIT_PANEL_MAIN??'src/plugins/git/mod/main.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','notices.js':process.env.GIT_PANEL_NOTICES??'src/plugins/git/mod/notices.js','enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js','choice-menu.js':'src/ui/choice-menu.js','ui.js':'src/ui/ui.js',
  'gpui-kit':{View:class{},div:budgetElement,svg:asset=>budgetElement().asset(asset),PathBuilder:{}},'gpui-base':{h_flex:budgetElement,v_flex:budgetElement,Popover,Input:{}},
  'plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>context,pluginEvent(){},pluginById:()=>({}),pluginSetting:(_p,k)=>k==='relay'?'https://relay.example':''},
  'location.js':{location:()=>({space:'coordinator',cwd:'/home',on:null,terminal:'owner'})},'agent-links.js':{AgentLinks:class{}},'pin-swap.js':'src/plugins/git/mod/pin-swap.js','webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},'settings-dialog.js':{openSettings(){}},'panel-state.js':{changePanel(){}},'space-color-state.js':{currentSpaceColor:()=>null},'panel-kit.js':'src/ui/panel-kit.js',
@@ -94,7 +94,7 @@ scrollTask(panel,tree,cx,0);tree=render();
 assert.ok(find(tree,'pr-timurproko/crew#1'));
 assert.equal(find(tree,'pr-labels-timurproko/crew#1'),undefined,'A large unmanaged inventory creates no card pills or probes');
 assert.ok(!nodes(find(tree,'pr-timurproko/crew#1')).some(node=>String(node.attrs.tooltip?.[0]??'').includes('label-99')),'Hidden labels cannot return in clipping summaries');
-assert.equal(panel.aggregate.entries.get('timurproko/crew#1').pr.labels.length,100,'Bounded rendering retains all raw label facts');
+assert.equal('labels' in panel.aggregate.entries.get('timurproko/crew#1').pr,false,'Rows keep no label facts');
 const timeProbes=nodes(firstTree).filter(n=>String(n.attrs.id?.[0]).includes('-probe-time-full'));
 assert.equal(timeProbes.length,new Set(timeProbes.map(n=>words(n).join(''))).size,'One probe for each distinct time string per snapshot');
 // Resolve a measured string once, then reuse it on later rows/pages. Width

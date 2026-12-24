@@ -20,7 +20,8 @@ import { sidebarPanelEnabled } from './plugins.js';
 import { pullError, gitReads } from './pulls.js';
 import { VIEWS, VIEW_KEY, LOCAL_CONTEXT_TTL, find, settingsOf, key, ROOT_INTERRUPTED, CONTROLLER_CONTEXT, BASE_CONTEXT } from './view-shared.js';
 import * as PullRow from './pull-row-view.js';
-import * as StageControls from './stage-controls.js';
+import * as RelatedAgent from './related-agent.js';
+import * as LinkedHover from './linked-hover.js';
 import * as PullSelection from './pull-selection.js';
 import * as OrdinaryScroll from './ordinary-scroll.js';
 import * as OrdinaryList from './ordinary-list-view.js';
@@ -165,6 +166,7 @@ export default class Changes extends View {
     if(!sidebarPanelEnabled('changes')) {
       this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();this.enrollmentPicker?.stop();this.selectionOwner().stop();
       this.rootRequest=null;this.pullRequest=null;this.loading=false;this.pullLoading=false;this.resetRepository();this.context=null;
+      this.clearRowLink();
     } else if(!this.syncAggregate(next,frame))this.prepareOrdinary(next,frame);
     this.repositoryOwner().commit();this.publishedEntryIdentity=frame.entryIdentity;
     cx.notify?.();
@@ -186,7 +188,7 @@ export default class Changes extends View {
       this.menuHandle.focus();
       return;
     }
-    this.entryAdapter.start();this.enableReadDiagnostics();
+    this.entryAdapter.start();this.enableReadDiagnostics();this.startLinkHover();
     // Focus outlives render; the host forbids allocating handles in renderAggregate.
     EnrollmentPicker.bindKeys?.(cx);
     this.enrollmentFocus = cx.focus_handle();
@@ -224,6 +226,7 @@ export default class Changes extends View {
 
   close() {
     this.loadingLineState=null;this.paintedLayout.close();
+    this.clearRowLink();
     this.renderClosed=true;this.entryAdapter.close();this.renderAttempt=null;this.agentPresentation=null;this.selectionOwner().stop();
     this.checksFallback?.stop();this.factOrder?.reset();
     this.enrollmentPicker?.stop();this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();
@@ -413,25 +416,38 @@ export default class Changes extends View {
 
   pullIcon(...a){return PullRow.pullIcon(this,...a);}
 
-  beginAgentMotion(...a){return StageControls.beginAgentMotion(this,...a);}
+  beginAgentMotion(...a){return RelatedAgent.beginAgentMotion(this,...a);}
 
-  stageDescriptor(...a){return StageControls.stageDescriptor(this,...a);}
 
-  stageInteraction(...a){return StageControls.stageInteraction(this,...a);}
 
   renderZoom(...a){return PullRow.renderZoom(this,...a);}
 
-  stageBoxStyle(...a){return StageControls.stageBoxStyle(this,...a);}
 
-  stageBoxWidth(...a){return StageControls.stageBoxWidth(this,...a);}
 
-  stageBoxProbe(...a){return StageControls.stageBoxProbe(this,...a);}
 
-  stageChip(...a){return StageControls.stageChip(this,...a);}
 
-  verdictChip(...a){return StageControls.verdictChip(this,...a);}
 
-  relatedAgentAction(...a){return StageControls.relatedAgentAction(this,...a);}
+  relatedAgentAction(...a){return RelatedAgent.relatedAgentAction(this,...a);}
+
+  reviewerAction(...a){return RelatedAgent.reviewerAction(this,...a);}
+
+  linkedAddresses(...a){return LinkedHover.linkedAddresses(this,...a);}
+
+  startLinkHover(...a){return LinkedHover.startLinkHover(this,...a);}
+
+  clearRowLink(...a){return LinkedHover.clearRowLink(this,...a);}
+
+  beginLinkFrame(...a){return LinkedHover.beginLinkFrame(this,...a);}
+
+  endLinkFrame(...a){return LinkedHover.endLinkFrame(this,...a);}
+
+  rowLinkHover(...a){return LinkedHover.rowLinkHover(this,...a);}
+
+  rowLinked(...a){return LinkedHover.rowLinked(this,...a);}
+
+  markLinkRow(...a){return LinkedHover.markLinkRow(this,...a);}
+
+  repositoryLinked(...a){return LinkedHover.repositoryLinked(this,...a);}
 
   taskRing(...a){return PullRow.taskRing(this,...a);}
 
@@ -439,7 +455,6 @@ export default class Changes extends View {
 
   metaSeparator(...a){return PullRow.metaSeparator(this,...a);}
 
-  labelPill(...a){return PullRow.labelPill(this,...a);}
 
   pullLine(...a){return PullRow.pullLine(this,...a);}
 
@@ -543,8 +558,9 @@ export default class Changes extends View {
       try {
         // Explicit presentation capture is never asynchronous read authority.
         this.agentPresentation=this.pullMenu?null:this.captureInput();
+        if(!this.pullMenu)this.beginLinkFrame();
         const tree=this.renderPart('panel',()=>this.renderPanel(cx,this.agentPresentation));
-        if(this.shown()){const probe=this.stageBoxProbe();if(probe)tree.child(probe);}
+        if(!this.pullMenu)this.endLinkFrame(cx);
         return tree;
       } finally {this.agentPresentation=null;}
     });

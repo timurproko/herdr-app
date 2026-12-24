@@ -18,7 +18,7 @@ export function syncAggregate(self,cx,snapshot) {
     previous.stop();self.aggregate=null;self.gitOptions=null;
   }
   const Controller=mode==='all'?CoordinatorPages:AggregatePulls;
-  self.aggregate ??= new Controller({shown:()=>self.shown(),view:()=>self.view,seed,labelEpoch:()=>self.readEpoch(false),readToken:(repo,sync)=>self.groupReadToken(repo,sync),presentationEpoch:()=>mode==='all'?`${host.shared('custom.git.presentation-generation')??0}:all`:host.shared('custom.git.presentation-generation')??0,
+  self.aggregate ??= new Controller({shown:()=>self.shown(),view:()=>self.view,seed,readToken:(repo,sync)=>self.groupReadToken(repo,sync),presentationEpoch:()=>mode==='all'?`${host.shared('custom.git.presentation-generation')??0}:all`:host.shared('custom.git.presentation-generation')??0,
     presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
       || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
   if(!self.aggregate.sync(cx,snapshot)) return false;

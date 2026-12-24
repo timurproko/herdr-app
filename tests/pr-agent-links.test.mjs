@@ -301,14 +301,12 @@ fix.labels['crew.pr']='https://github.com/other/repo/pull/1200';
 assert.equal(links.related(stagePr,'owner/repo',null,'build').address,'builder');
 assert.equal(links.related(stagePr,'owner/repo',null,'review').address,'pc2/reviewer','Base-branch reviewer uses crew.pr only');
 const roleTarget=links.related(stagePr,'owner/repo',null,'review');
-assert.equal(roleTarget.availability,'live');assert.equal(roleTarget.crew.round,1);assert.equal(roleTarget.crew.finding,'first defect second line');assert.equal(roleTarget.crew.approved,'a'.repeat(40));
+assert.equal(roleTarget.availability,'live');assert.deepEqual({...roleTarget.crew},{kind:'review',pr:'https://github.com/owner/repo/pull/1200'},'Only role and PR link are read from Crew metadata');
 assert.equal(links.related(stagePr,'other/repo',null,'review'),null);
 reviewer.labels['crew.pr']='https://github.com/owner/repo/pull/1201';assert.equal(links.related(stagePr,'owner/repo',null,'review'),null);
 delete reviewer.labels['crew.pr'];allPanes.find(p=>p.terminal==='pc2/reviewer').branch='stage-head';
 assert.equal(links.related(stagePr,'owner/repo',null,'review'),null,'Reviewer branch never substitutes for missing crew.pr');
 reviewer.labels['crew.pr']='https://github.com/owner/repo/pull/1200';
-for(const value of ['0','-1','1.5','bad','9007199254740991']){reviewer.labels['crew.round']=value;assert.equal(links.related(stagePr,'owner/repo',null,'review').crew.round,null);}
-reviewer.labels['crew.round']='1';
 reviewer.state='finished';assert.equal(links.related(stagePr,'owner/repo',null,'review').availability,'ended');
 connected=false;assert.equal(links.related(stagePr,'owner/repo',null,'review').availability,'disconnected');
 const remoteReads=()=>calls.filter(c=>c.options?.on==='pc2'||c.cmd==='hc'&&c.args[1]?.startsWith('pc2/')).length;
@@ -319,120 +317,17 @@ const {AggregatePulls}=cache.get(path.join(folder,'aggregate.js')).namespace;
 const aggregate=new AggregatePulls({shown:()=>shown});
 taskContext={scope:'role-home',tasks:[{id:'ship',terminal:'builder'},{id:'review',terminal:'pc2/reviewer'}],links:[{url:stagePr.url.replace('922','1200'),terminal:'builder',task:'ship'}]};
 aggregate.context=taskContext;aggregate.entries.set(stagePr.key,{pr:stagePr,link:{targets:[{terminal:'builder'}]}});
-let scoped=aggregate.stageTarget(stagePr,'review',links);assert.equal(scoped.terminal,'pc2/reviewer','Verified no-PR review task is eligible without adding a PR');
+let scoped=aggregate.roleTarget(stagePr,'review',links);assert.equal(scoped.terminal,'pc2/reviewer','Verified no-PR review task is eligible without adding a PR');
 const beforeScoped=actions.length;aggregate.focus(stagePr,scoped,taskContext.scope,links);assert.equal(actions.at(-1)[1].terminal,'pc2/reviewer');assert.equal(actions.length,beforeScoped+1);
-taskContext.tasks.pop();aggregate.focus(stagePr,scoped,taskContext.scope,links);assert.equal(actions.length,beforeScoped+1,'Lost home membership refuses captured stage focus');assert.equal(aggregate.stageTarget(stagePr,'review',links),null);
+taskContext.tasks.pop();aggregate.focus(stagePr,scoped,taskContext.scope,links);assert.equal(actions.length,beforeScoped+1,'Lost home membership refuses captured stage focus');assert.equal(aggregate.roleTarget(stagePr,'review',links),null);
 taskContext.tasks.push({id:'review',terminal:'pc2/reviewer'});taskContext={...taskContext,stale:true};aggregate.focus(stagePr,scoped,'role-home',links);assert.equal(actions.length,beforeScoped+1,'Stale coordinator has no role-focus authority');
 taskContext=null;
 const noContextFocus=actions.length;aggregate.focus(stagePr,{terminal:'pc2/reviewer',task:'review'},undefined);
 assert.equal(actions.length,noContextFocus,'An absent aggregate context cannot authorize a fallback robot focus');
-// Actual managed chips, their isolated clicks, and existing row/ghost actions.
+// Rows keep the shared fixtures for menu and motion actions below.
 ship.labels['crew.pr']='https://github.com/owner/repo/pull/1200';
 const ordinaryStage={...stagePr,key:undefined};
 view.repo={name:'owner/repo'};view.context=JSON.stringify([place.cwd,place.on]);
-let chipOpened=null;view.openPull=row=>chipOpened=row;
-function chipRow(stage,extra={}) {const row={...ordinaryStage,stage,...extra};view.pulls.open=[row];return view.pullRow(colors,row);}
-for(const [stage,caption,color,address]of [['build','Build','yellow','builder'],['review','Review','purple','pc2/reviewer']]) {
-  const row=chipRow(stage),chip=find(row,'pr-stage-1200');assert.ok(chip);
-  assert.equal(chip.kids[0].kids[0],caption);assert.equal(chip.attrs.h[0],18);assert.equal(chip.attrs.opacity,undefined);assert.equal(chip.attrs.role[0],'button');
-  assert.equal(chip.attrs.tooltip,undefined,'Missing metadata and unknown names add no repeat-only tooltip');
-  const before=actions.length;let stopped=0;const eventCx={stop_propagation(){stopped++;}};
-  chip.attrs.on_mouse_down[1]({},eventCx);chip.attrs.on_click[0]({},eventCx);
-  assert.equal(stopped,2);assert.equal(actions.length,before+1);assert.equal(actions.at(-1)[1].terminal,address);assert.equal(chipOpened,null);
-  const ghost=view.pullRow(colors,{...ordinaryStage,stage},true),preview=find(ghost,'swap-pr-stage-1200');assert.ok(preview);assert.equal(preview.attrs.on_click,undefined);assert.equal(preview.attrs.role,undefined);
-}
-ship.labels['crew.round']='1';ship.labels['crew.finding']='fix the guard';ship.labels['crew.approved']='b'.repeat(40);
-let stageChip=find(chipRow('build'),'pr-stage-1200');assert.equal(stageChip.kids[0].kids[0],'Build');assert.equal(stageChip.attrs.tooltip,undefined,'Supplied round/finding adds no hover popup');
-ship.labels['crew.round']='2';assert.equal(find(chipRow('build'),'pr-stage-1200').kids[0].kids[0],'Build 2');assert.equal(find(chipRow('build'),'pr-stage-1200').attrs.tooltip,undefined);
-delete ship.labels['crew.round'];stageChip=find(chipRow('build'),'pr-stage-1200');assert.equal(stageChip.kids[0].kids[0],'Build');assert.equal(stageChip.attrs.tooltip,undefined);
-for(const stage of ['approved','ready'])for(const state of ['pending','success','failure']) {
-  const row=chipRow(stage,{checks:{state,label:'1/2'}}),chip=find(row,'pr-stage-1200');
-  assert.equal(chip.kids[0].kids[0],stage==='ready'?'Ready':'Approved');assert.ok(chip.attrs.on_click);assert.equal(chip.attrs.role[0],'button');assert.equal(chip.attrs.opacity,undefined);
-  const before=actions.length;chip.attrs.on_click[0]({},cx);assert.equal(chipOpened,null);assert.equal(actions.length,before+1,'Approved navigates like Build, never opens GitHub');assert.equal(actions.at(-1)[1].terminal,'builder');
-  assert.ok(!descendants(row).some(n=>typeof n==='string'&&/CI running|Review.*CI/.test(n)));
-}
-chipOpened=null;
-for(const review of ['approved','changes'])for(const ghost of [false,true]) {
- const row=chipRow('build',{review}),id=`${ghost?'swap-':''}pr-review-1200`,chip=find(ghost?view.pullRow(colors,{...ordinaryStage,stage:'build',review},true):row,id);
- assert.equal(chip.kids[0],review==='approved'?'Approved':'Changes');
- if(review==='changes'){assert.equal(chip.attrs.tooltip[0],'Changes requested');if(!ghost)assert.match(chip.attrs.accessibility_label[0],/^Changes requested\./);}else assert.equal(chip.attrs.tooltip,undefined);
- if(ghost){assert.equal(chip.attrs.on_click,undefined);continue;}
- assert.ok(chip.attrs.hover);assert.ok(chip.attrs.focus);assert.ok(chip.attrs.cursor_pointer);assert.equal(chip.attrs.tab_index[0],0);
- for(const key of ['enter','space']){const before=actions.length;chip.attrs.on_key_down[0]({key},cx);assert.equal(actions.length,before+1);assert.equal(actions.at(-1)[1].terminal,'builder');assert.equal(chipOpened,null);}
- ship.state='finished';const ended=find(chipRow('build',{review}),id);assert.equal(ended.attrs.opacity[0],0.45);const before=actions.length;ended.attrs.on_click[0]({},cx);assert.equal(actions.length,before);assert.equal(chipOpened,null);ship.state='live';
-}
-for(const [stage,terminal,reason]of [['build',ship,'build agent ended - CI failure'],['ready',ship,'build agent ended - CI failure'],['review',reviewer,'reviewer ended without a verdict']]) {
-  terminal.state='finished';const chip=find(chipRow(stage,{checks:{state:'failure',label:'0/1'}}),'pr-stage-1200');
-  assert.equal(chip.attrs.opacity[0],0.45);assert.equal(chip.attrs.tooltip,undefined);assert.equal(chip.attrs.accessibility_label[0],reason);assert.equal(chip.attrs.role,undefined);assert.equal(chip.attrs.cursor_pointer,undefined);
-  const before=actions.length;chip.attrs.on_click[0]({},cx);assert.equal(actions.length,before);assert.equal(chipOpened,null);terminal.state='live';
-}
-connected=false;stageChip=find(chipRow('review'),'pr-stage-1200');assert.equal(stageChip.attrs.tooltip,undefined);assert.equal(stageChip.attrs.accessibility_label[0],'on pc2, not connected');assert.equal(stageChip.attrs.opacity[0],0.45);connected=true;
-const capturedChip=find(chipRow('review'),'pr-stage-1200'),beforeStale=actions.length;
-reviewer.labels['crew.kind']='ship';capturedChip.attrs.on_click[0]({},cx);assert.equal(actions.length,beforeStale,'Changed role refuses stale chip click');reviewer.labels['crew.kind']='review';
-const missing=find(chipRow('review',{number:1209}),'pr-stage-1209');assert.equal(missing.attrs.tooltip,undefined);assert.equal(missing.attrs.accessibility_label[0],'reviewer unavailable');assert.equal(missing.attrs.opacity[0],0.45);
-// The coordinator renderer uses the same chip through its guarded aggregate.
-taskContext={scope:'role-home',tasks:[{id:'ship',terminal:'builder'},{id:'review',terminal:'pc2/reviewer'}],links:[{url:'https://github.com/owner/repo/pull/1200',terminal:'builder',task:'ship'}]};
-aggregate.context=taskContext;view.aggregate=aggregate;aggregate.entries.get(stagePr.key).pr={...stagePr,stage:'review'};
-const aggregateChip=find(view.pullRow(colors,{...stagePr,stage:'review'}),'pr-stage-owner/repo#1200');assert.equal(aggregateChip.kids[0].kids[0],'Review');
-aggregateChip.attrs.on_click[0]({},cx);assert.equal(actions.at(-1)[1].terminal,'pc2/reviewer');
-for(const stage of ['approved','ready'])for(const review of ['approved','changes']) {
- const pr={...stagePr,stage,review};aggregate.entries.get(pr.key).pr=pr;
- for(const id of ['pr-stage-owner/repo#1200','pr-review-owner/repo#1200']) {
-  const chip=find(view.pullRow(colors,pr),id),before=actions.length;
-  if(review==='changes'&&id.includes('pr-review-'))assert.equal(chip.attrs.tooltip[0],'Changes requested');else assert.equal(chip.attrs.tooltip,undefined);
-  chip.attrs.on_key_down[0]({key:'enter'},cx);assert.equal(actions.length,before+1);assert.equal(actions.at(-1)[1].terminal,'builder');
-  taskContext={...taskContext,stale:true};chip.attrs.on_click[0]({},cx);assert.equal(actions.length,before+1,'Stale verdict cannot focus');taskContext={...taskContext,stale:false};
- }
-}
-aggregate.entries.get(stagePr.key).pr={...stagePr,stage:'review'};
-aggregate.entries.get(stagePr.key).link.targets=[{terminal:null,historical:true}];
-assert.equal(aggregate.stageTarget(stagePr,'review',links),null,'Historical-only row gains no focus from a reviewer label');
-aggregate.entries.get(stagePr.key).link.targets=[{terminal:'builder'}];
-taskContext={...taskContext,stale:true};const staleChip=find(view.pullRow(colors,{...stagePr,stage:'review'}),'pr-stage-owner/repo#1200');assert.equal(staleChip.attrs.opacity[0],0.45);
-const beforeStaleHome=actions.length;aggregateChip.attrs.on_click[0]({},cx);assert.equal(actions.length,beforeStaleHome);
-taskContext=null;
-// Initial work never creates a stage from live role or current-round evidence.
-let initialCases=0;
-for(const mode of ['ordinary','coordinator'])for(const state of ['open','draft'])for(const kind of ['ship','fix'])for(const matching of ['pr','branch']) {
- const number=1900+initialCases++,address=`initial-${number}`,url=`https://github.com/owner/repo/pull/${number}`;
- const terminal=roleAgent(address,kind,matching==='pr'?url:null),model=new AgentLinks();
- model.refresh(cx,a=>a===address);await tick();
- const panel=new main.namespace.default();panel.resetRepository();panel.repo={name:'owner/repo'};panel.root='/repo';panel.context=JSON.stringify([place.cwd,place.on]);panel.view='open';panel.agentLinks=model;
- const raw={...ordinaryStage,number,url,state,stage:null,labels:[],title:state==='draft'?'Planning only':'First implementation',...(mode==='coordinator'?{key:`owner/repo#${number}`,repo:'owner/repo'}:{})};
- const group=new AggregatePulls({shown:()=>shown});panel.aggregate=group;
- const context={scope:`initial-${number}`,tasks:[{id:'task',terminal:address}],links:[{url,terminal:address,task:'task'}]};
- taskContext=context;group.context=context;group.entries.set(raw.key,{pr:raw,link:{targets:[{terminal:address}]}});panel.pulls.open=[raw];
- const id=`pr-stage-${raw.key??number}`,render=()=>panel.pullRow(colors,raw),build=()=>find(render(),id);
- const robot=()=>agentAction(panel,raw);
- const reads=calls.length;
- for(const [round,caption]of [[undefined,'Build'],['0','Build'],['invalid','Build'],['1','Build'],['2','Build 2']]) {
-  if(round===undefined)delete terminal.labels['crew.round'];else terminal.labels['crew.round']=round;
-  const row=render();assert.equal(find(row,id),undefined,`No invented ${caption}`);
-  assert.equal(find(row,`pr-agent-${raw.key??number}`),undefined,'No-label rows have no robot');assert.ok(robot(),'No-label rows retain the menu action');assert.equal(raw.stage,null);assert.deepEqual(raw.labels,[]);
- }
- delete terminal.labels['crew.round'];
- const button=robot(),before=actions.length;button.attrs.on_click[0]({},cx);assert.equal(actions.length,before+1);assert.equal(actions.at(-1)[1].terminal,address);
- for(const review of ['approved','changes']){
-  raw.review=review;const row=render(),verdict=find(row,`pr-review-${raw.key??number}`),focuses=actions.length;
-  assert.equal(find(row,id),undefined,'Separate verdict navigation never invents a trailing stage');
-  verdict.attrs.on_key_down[0]({key:'enter'},cx);assert.equal(actions.length,focuses+1);assert.equal(actions.at(-1)[1].terminal,address);
- }
- delete raw.review;
- const count=actions.length;
- if(mode==='ordinary') {
-  terminal.labels['crew.pr']='https://github.com/another/repo/pull/'+number;
-  button.attrs.on_click[0]({},cx);assert.equal(actions.length,count,'Contradictory identity rejects captured robot focus');
-  if(matching==='pr')terminal.labels['crew.pr']=url;else delete terminal.labels['crew.pr'];
-  terminal.state='finished';assert.equal(robot(),undefined);button.attrs.on_click[0]({},cx);assert.equal(actions.length,count);terminal.state='live';
- } else {
-  taskContext={...context,stale:true};assert.equal(robot(),undefined);button.attrs.on_click[0]({},cx);assert.equal(actions.length,count);
-  taskContext=context;group.entries.get(raw.key).link.targets=[{terminal:null,historical:true}];
-  assert.equal(build(),undefined,'Historical membership never invents Build');
-  taskContext={...context,links:[]};button.attrs.on_click[0]({},cx);assert.equal(actions.length,count,'Retired link rejects captured robot focus');
-  taskContext=context;group.entries.get(raw.key).link.targets=[{terminal:address}];
- }
- assert.equal(build(),undefined);assert.ok(robot());assert.equal(calls.length,reads,'Presentation and activation add no reads');
-}
 taskContext=null;
 // Scope retirement while the repository read is held must not start a footer read.
 add('scoped-read',{cwd:'/scoped-read'});let releaseScoped,admitted=true;
@@ -442,115 +337,12 @@ const beforeObsoleteFooter=calls.filter(call=>call.cmd==='hc').length;admitted=f
 releaseScoped({code:0,stdout:JSON.stringify({nameWithOwner:'owner/repo'})});await tick();
 assert.equal(calls.filter(call=>call.cmd==='hc').length,beforeObsoleteFooter,'Retired coordinator membership starts no footer follow-up');
 assert.equal(scopedLinks.entries.size,0);
-// Current Crew's branch-only Build link keeps an explanation after liveness
-// disappears, even after refresh prunes the authorizing live-entry cache.
-const branchOnly=roleAgent('pc2/branch-only','ship',null);
-const branchPane=allPanes.find(p=>p.terminal===branchOnly.address);
-branchPane.branch='branch-only-head';
-const branchPr={...ordinaryStage,number:1800,headRefName:branchPane.branch,stage:'build',checks:{state:'failure',label:'0/1'}};
-const originalLinks=view.agentLinks;
-for(const transition of ['ended','disconnected']) {
-  const branchLinks=new AgentLinks();view.agentLinks=branchLinks;
-  const admit=address=>address===branchOnly.address;
-  const renderBranch=()=>{view.pulls.open=[branchPr];return find(view.pullRow(colors,branchPr),'pr-stage-1800');};
-  branchLinks.refresh(cx,admit);await tick();
-  const live=branchLinks.related(branchPr,'owner/repo',null,'build'),liveChip=renderBranch();
-  assert.equal(live.address,branchOnly.address);assert.equal(live.availability,'live');assert.equal(liveChip.attrs.role[0],'button');
-  assert.ok(branchLinks.branchPresentations.has(branchOnly.address));
-  if(transition==='ended')branchOnly.state='finished';else connected=false;
-  const reads=calls.length,focuses=actions.length;
-  const reason=transition==='ended'?'build agent ended - CI failure':'on pc2, not connected';
-  for(const afterRefresh of [false,true]) {
-    if(afterRefresh){branchLinks.refresh(cx,admit);await tick();assert.equal(branchLinks.entries.has(branchOnly.address),false);}
-    const target=branchLinks.related(branchPr,'owner/repo',null,'build'),chip=renderBranch();
-    assert.equal(target.address,branchOnly.address);assert.equal(target.availability,transition);
-    assert.equal(chip.attrs.tooltip,undefined);assert.equal(chip.attrs.accessibility_label[0],reason);assert.equal(chip.attrs.opacity[0],0.45);assert.equal(chip.attrs.role,undefined);assert.equal(chip.attrs.cursor_pointer,undefined);
-    chip.attrs.on_click[0]({},cx);liveChip.attrs.on_click[0]({},cx);
-    assert.equal(actions.length,focuses,'Neither retained presentation nor a captured live click can focus');
-    assert.equal(calls.length,reads,'Disabled branch presentation starts no remote or repository read');
-    assert.equal(await branchLinks.confirm(live,branchPr,'owner/repo'),false,'Remembered metadata never confirms a live action');
-    assert.equal(branchLinks.related(branchPr,'owner/repo'),null,'Legacy robot never borrows disabled branch history');
-    assert.equal(branchLinks.related(branchPr,'other/repo',null,'build'),null);
-    assert.equal(branchLinks.related({...branchPr,headRefName:'other-head'},'owner/repo',null,'build'),null);
-  }
-  const paneIndex=allPanes.indexOf(branchPane),agentIndex=allAgents.findIndex(a=>a.address===branchOnly.address),knownAgent=allAgents[agentIndex];
-  allPanes.splice(paneIndex,1);allAgents.splice(agentIndex,1);
-  assert.equal(renderBranch().attrs.accessibility_label[0],reason,'The accessible explanation survives absent live pane/agent records');
-  assert.equal(calls.length,reads);assert.equal(actions.length,focuses);
-  allPanes.splice(paneIndex,0,branchPane);allAgents.splice(agentIndex,0,knownAgent);
-  branchOnly.labels['crew.pr']='https://github.com/owner/repo/pull/1801';
-  assert.equal(branchLinks.related(branchPr,'owner/repo',null,'build'),null,'Explicit contradictory PR cannot borrow branch metadata');
-  delete branchOnly.labels['crew.pr'];
-  const oldBranch=branchPane.branch;branchPane.branch='moved-head';
-  assert.equal(branchLinks.related(branchPr,'owner/repo',null,'build'),null,'Changed pane branch cannot borrow the old binding');branchPane.branch=oldBranch;
-  branchOnly.state='live';connected=true;
-  assert.equal(branchLinks.related(branchPr,'owner/repo',null,'build'),null,'Reconnect cannot authorize focus from remembered presentation');
-  assert.equal(renderBranch().attrs.role,undefined);
-  branchLinks.refresh(cx,admit);await tick();assert.equal(branchLinks.related(branchPr,'owner/repo',null,'build').availability,'live');
-}
-view.agentLinks=originalLinks;
-// Whole-plugin availability matrix: the shared ordinary/coordinator row in
-// both tabs and ghost presentation, every role and current-Crew branch fallback.
-let matrixCases=0;
-for(const mode of ['ordinary','coordinator'])for(const state of ['open','closed'])for(const ghost of [false,true])for(const remote of [false,true])for(const variant of ['ship-pr','ship-branch','fix-pr','fix-branch','review-pr']) {
-  const number=2200+matrixCases++,role=variant.startsWith('review')?'review':'build',address=`${remote?'pc2/':''}matrix-${number}`;
-  const url=`https://github.com/owner/repo/pull/${number}`,terminal=roleAgent(address,variant.split('-')[0],variant.endsWith('branch')?null:url);
-  const row={...ordinaryStage,number,state,stage:role,url,headRefName:'stage-head',checks:{state:'failure',label:'0/1'},...(mode==='coordinator'?{repo:'owner/repo',key:`owner/repo#${number}`}:{})};
-  const panel=new main.namespace.default();panel.resetRepository();panel.repo={name:'owner/repo'};panel.root='/repo';panel.context=JSON.stringify([place.cwd,place.on]);panel.view=state;
-  const model=new AgentLinks();panel.agentLinks=model;const admit=a=>a===address;
-  const group=new AggregatePulls({shown:()=>shown});panel.aggregate=group;
-  const liveContext={scope:`matrix-${number}`,machine:remote?'pc2':null,tasks:[{id:'task',terminal:address}],links:[{url,terminal:address,task:'task'}]};
-  taskContext=liveContext;group.context=liveContext;group.entries.set(row.key,{pr:row,link:{targets:[{terminal:address}]}});
-  const chip=()=>{panel.pulls[state]=[row];return find(panel.pullRow(colors,row,ghost),`${ghost?'swap-':''}pr-stage-${row.key??number}`);};
-  const nonAgentChecks=robot=>{
-    const approved=find(panel.pullRow(colors,{...row,stage:'approved'},ghost),`${ghost?'swap-':''}pr-stage-${row.key??number}`);
-    assert.equal(approved.kids[0].kids[0],'Approved');assert.equal(approved.attrs.tooltip,undefined);assert.equal(approved.attrs.opacity?.[0],model.related(row,'owner/repo',null,'build')?.availability==='live'?undefined:0.45);assert.equal(Boolean(approved.attrs.on_click),!ghost);
-    const fallback=find(panel.pullRow(colors,{...row,stage:null},ghost),`${ghost?'swap-':''}pr-agent-${row.key??number}`);
-    assert.equal(fallback,undefined,'No fallback icon in any availability state');
-    assert.equal(find(panel.pullRow(colors,{...row,stage:null},ghost),`${ghost?'swap-':''}pr-stage-${row.key??number}`),undefined,'No-label rows never invent a bottom chip');
-    if(fallback&&ghost)assert.equal(fallback.attrs.on_click,undefined);
-  };
-  model.refresh(cx,admit);await tick();const liveChip=chip();assert.equal(liveChip.attrs.opacity,undefined);nonAgentChecks(true);
-  const focusCount=actions.length;terminal.state='finished';
-  if(mode==='coordinator'){taskContext={...liveContext,tasks:[{id:'task',terminal:null,historical:true}],links:[{url,terminal:null,task:'task',historical:true}]};group.context=taskContext;group.entries.get(row.key).link.targets=[{terminal:null,historical:true}];}
-  model.refresh(cx,admit);await tick();let reads=calls.length;
-  const ended=role==='build'?'build agent ended - CI failure':'reviewer ended without a verdict';
-  let disabled=chip();assert.equal(disabled.attrs.tooltip,undefined);assert.equal(disabled.attrs.accessibility_label[0],ended);assert.equal(disabled.attrs.opacity[0],0.45);assert.equal(disabled.attrs.role,undefined);
-  disabled.attrs.on_click?.[0]({},cx);liveChip.attrs.on_click?.[0]({},cx);nonAgentChecks(false);assert.equal(actions.length,focusCount);assert.equal(calls.length,reads);
-  terminal.state='live';connected=false;
-  if(remote) {
-    if(mode==='coordinator'){taskContext={...liveContext,stale:true};group.context=taskContext;}
-    disabled=chip();assert.equal(disabled.attrs.tooltip,undefined);assert.equal(disabled.attrs.accessibility_label[0],'on pc2, not connected');assert.equal(disabled.attrs.opacity[0],0.45);assert.equal(disabled.attrs.role,undefined);
-    model.refresh(cx,admit);await tick();nonAgentChecks(false);assert.equal(calls.length,reads);liveChip.attrs.on_click?.[0]({},cx);assert.equal(actions.length,focusCount);
-    if(mode==='coordinator'){
-      taskContext={...liveContext,scope:'different-home',stale:true};group.context=taskContext;
-      assert.equal(chip().attrs.accessibility_label[0],role==='build'?'build agent unavailable':'reviewer unavailable','Another scope cannot borrow a remembered target');
-      taskContext={...liveContext,stale:true};group.context=taskContext;
-    }
-  } else {
-    taskContext=liveContext;group.context=liveContext;group.entries.get(row.key).link.targets=[{terminal:address}];
-    model.refresh(cx,admit);await tick();assert.equal(chip().attrs.opacity,undefined,'An unrelated remote disconnect never dims a local target');nonAgentChecks(true);
-  }
-  connected=true;
-  if(mode==='coordinator') {
-    taskContext={...liveContext,stale:true};group.context=taskContext;disabled=chip();assert.equal(disabled.attrs.opacity[0],0.45);
-    assert.equal(disabled.attrs.accessibility_label[0],role==='build'?'build agent unavailable':'reviewer unavailable','Reconnected but unverified remains non-authorizing');
-    liveChip.attrs.on_click?.[0]({},cx);assert.equal(actions.length,focusCount);
-  }
-  taskContext=liveContext;group.context=liveContext;group.entries.get(row.key).link.targets=[{terminal:address}];model.refresh(cx,admit);await tick();reads=calls.length;
-  const restored=chip();assert.equal(restored.kids[0].kids[0],role==='build'?'Build':'Review');assert.equal(restored.attrs.opacity,undefined);assert.equal(Boolean(restored.attrs.on_click),!ghost);assert.equal(Boolean(restored.attrs.role),!ghost);assert.equal(restored.attrs.tooltip,undefined);nonAgentChecks(true);assert.equal(calls.length,reads);
-  if(mode==='coordinator') {
-    assert.ok(group.stagePresentations.size>0);group.presentationGeneration='retired';group.shown=()=>false;group.sync(cx);
-    assert.equal(group.stagePresentations.size,0,'Enable/provider generation replacement clears remembered target explanations');assert.equal(calls.length,reads);
-  }
-  console.log(`REASON_MATRIX ${mode}/${state}/${ghost?'ghost':'row'}/${remote?'pc2':'local'}/${variant}: ended=${ended}; disconnected=${remote?'on pc2, not connected':'not applicable to local machine'}; reconnected=${restored.kids[0].kids[0]}`);
-}
 taskContext=null;
-// Real PinSwap end-to-end for both chips, source view types, tabs and machines.
+// Real PinSwap end-to-end for the row menu, source view types, tabs and machines.
 // A reviewer's base branch/footer must not prevent the destination crew.pr pin.
 Object.assign(modules['./ui.js'].U,{control:28,rowGap:2,gap:8,meta:12,font:13,radius:6});
 const savedPlace={...place};let animationCases=0;
-for(const mode of ['ordinary','coordinator'])for(const role of ['build','review'])for(const state of ['open','closed'])for(const remote of [false,true])for(const zoom of [1,1.3])for(const control of ['chip','menu'])for(const initiallyPinned of mode==='ordinary'?[true,false]:[false]) {
+for(const mode of ['ordinary','coordinator'])for(const role of ['build','review'])for(const state of ['open','closed'])for(const remote of [false,true])for(const zoom of [1,1.3])for(const control of ['menu'])for(const initiallyPinned of mode==='ordinary'?[true,false]:[false]) {
   currentZoom=zoom;
   const number=4000+animationCases++,other=number+100,url=`https://github.com/owner/repo/pull/${number}`;
   const address=`${remote?'pc2/':''}motion-${number}`,terminal=roleAgent(address,role==='review'?'review':'ship',url);
@@ -582,7 +374,7 @@ for(const mode of ['ordinary','coordinator'])for(const role of ['build','review'
   }
   const timers=[],motionCx={...cx,timer:{after:(ms,fn)=>{const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}};
   const isChip=control==='chip';
-  const sourceId=mode==='coordinator'?`owner/repo#${number}`:number,kind=isChip?'stage':'agent',button=isChip?find(source,`pr-stage-${sourceId}`):agentAction(panel,mode==='coordinator'?panel.aggregate.entries.get(`owner/repo#${number}`).pr:plain),before=actions.length,offset=isChip?50:4;
+  const sourceId=mode==='coordinator'?`owner/repo#${number}`:number,kind=isChip?'stage':'agent',button=isChip?find(source,`pr-stage-${sourceId}`):agentAction(panel,mode==='coordinator'?panel.aggregate.entries.get(`owner/repo#${number}`).pr:plain,{reviewer:role==='review'}),before=actions.length,offset=isChip?50:4;
   if(state==='closed'&&control==='menu') {
     assert.equal(button,undefined,'Closed PR has no live-agent fallback action');assert.equal(find(source,`pr-agent-slot-${sourceId}`),undefined);
     assert.equal(actions.length,before);assert.equal(panel.pinMotion?.current??null,null,'Absent closed robot cannot arm pin motion');continue;
@@ -622,7 +414,7 @@ await Promise.all(tasks);
   const reviewer=roleAgent('pc2/frame-review','review',url);
   for(let i=0;i<120;i++)roleAgent(`noise-${i}`,'review','https://github.com/other/repo/pull/1');
   const model=new AgentLinks(),panel=new main.namespace.default();panel.resetRepository();panel.agentLinks=model;panel.repo={name:'owner/repo'};panel.view='open';panel.context=JSON.stringify([place.cwd,place.on]);panel.shown=()=>true;
-  const rows=Array.from({length:30},(_,i)=>({...ordinaryStage,number:number+i,url:`https://github.com/owner/repo/pull/${number+i}`,stage:'review',labels:[{name:'🤖 Review',color:'840479'}]}));
+  const rows=Array.from({length:30},(_,i)=>({...ordinaryStage,number:number+i,url:`https://github.com/owner/repo/pull/${number+i}`}));
   let snapshot;const capture=model.presentationSnapshot.bind(model);model.presentationSnapshot=()=>snapshot=capture();
   panel.renderPanel=()=>element().children(rows.map(pr=>panel.pullRow(colors,pr)));
   for(const key of Object.keys(nativeReads))nativeReads[key]=0;
@@ -639,9 +431,9 @@ await Promise.all(tasks);
   let contextReads=0,verified=true;group.currentContext=()=>{contextReads++;return verified?context:null;};
   const coordinated=rows.map(pr=>({...pr,key:`owner/repo#${pr.number}`,repo:'owner/repo'}));
   for(const pr of coordinated)group.entries.set(pr.key,{pr,link:{targets:[{terminal:'pc2/frame-review'}]}});
-  const frame=model.presentationSnapshot();for(const pr of coordinated)group.stagePresentation(pr,'review',model,frame);
+  const frame=model.presentationSnapshot();for(const pr of coordinated)group.roleTarget(pr,'review',model,frame);
   assert.equal(contextReads,1,'A strict verified context supplies this same frame presentation without a second provider bind');
-  verified=false;assert.equal(group.stageTarget(coordinated[0],'review',model),null,'Action rechecks provider verification outside the frame snapshot');assert.equal(contextReads,2);
+  verified=false;assert.equal(group.roleTarget(coordinated[0],'review',model),null,'Action rechecks provider verification outside the frame snapshot');assert.equal(contextReads,2);
 }
 // The production coordinator scan used to revalidate Crew once per candidate,
 // including every unrelated terminal, before any row could render. Its async

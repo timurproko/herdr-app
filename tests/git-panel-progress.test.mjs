@@ -65,7 +65,7 @@ for(const trigger of ['event','manual','timer']) {
   await f.drain();f.render();await f.drain();
   const row=p.aggregate.presentationRows('open').find(pr=>pr.number===1);
   assert.equal(row.checks.label,'1/1',`${trigger}: expanded checks update beside a folded repository`);
-  if(trigger!=='timer') {assert.equal(row.tasks.done,1);assert.equal(row.stage,'review');}
+  if(trigger!=='timer')assert.equal(row.tasks.done,1);
   assert.ok(calls.length>0);assert.ok(calls.every(call=>call.repo==='owner/repo'),'Folded sibling starts no refresh');
   data.set(2,raw(2));data.set(1,raw(1,'owner/repo','MERGED'));f.links();f.render();f.event('owner/repo');await f.drain();
   assert.deepEqual(Array.from(p.aggregate.presentationRows('open'),pr=>pr.number),[2,101]);

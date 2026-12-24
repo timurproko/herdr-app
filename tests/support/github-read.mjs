@@ -12,7 +12,7 @@ export function legacyTargetResponses(execute) {
     if(!numbers.length)return execute(command,args,options);
     const values={},errors=[];
     for(const n of numbers) {
-      let r;try{r=await execute('gh',['pr','view',String(n),'--repo',repo,'--json','number,title,url,state,isDraft,author,createdAt,mergedAt,closedAt,body,statusCheckRollup,reviewDecision,headRefName,headRefOid,mergeable,labels'],options);}catch(e){r={code:1,stderr:e.message};}
+      let r;try{r=await execute('gh',['pr','view',String(n),'--repo',repo,'--json','number,title,url,state,isDraft,author,createdAt,mergedAt,closedAt,body,statusCheckRollup,headRefName,headRefOid,mergeable'],options);}catch(e){r={code:1,stderr:e.message};}
       if(r.code!==0 || r.signal || r.timed_out || r.timedOut) {
         let message=r.stderr||'cannot start gh';
         if(r.timed_out||r.timedOut)message='GitHub command timed out';

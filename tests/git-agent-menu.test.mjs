@@ -25,4 +25,29 @@ p.showPullMenu(pr,h.cx);assert.equal(overlay.props.pullMenu.agent,false);p.pullM
 live=true;p.showPullMenu({...pr,state:'closed'},h.cx);assert.equal(overlay.props.pullMenu.agent,false,'Closed PR menu has no live-agent action');
 let opened;p.openPull=value=>{opened=value;};row.attrs.on_click[0]();assert.equal(opened,pr,'Ordinary row click still opens GitHub');
 assert.equal(p.pullRow(t,pr,true).mouse?.right,undefined,'Motion ghosts have no menu handler');
-console.log('PASS real PR menu dispatch, text-only agent action, no-label/no-icon row, immediate focus, stale target refusal and unchanged PR opening');
+// Builder and reviewer on one PR: each menu item reaches its own agent, a
+// reviewer is never offered as the related (build) agent, and an ended reviewer
+// drops the item and refuses its captured action.
+{
+  const builder={key:'builder',address:'builder',availability:'live'},reviewer={key:'reviewer',address:'reviewer',availability:'live'};
+  let reviewerLive=true;
+  p.agentLinks={
+    related:(_pr,_repo,_preferred,role)=>role==='review'?(reviewerLive?reviewer:{...reviewer,availability:'ended'}):reviewer,
+    roleMatches:(_pr,_repo,_preferred,role)=>role==='build'?[builder]:[reviewerLive?reviewer:{...reviewer,availability:'ended'}],
+  };
+  p.showPullMenu(pr,h.cx,{position:{x:1,y:1},bounds:{x:0,y:0,width:10,height:10}});
+  assert.equal(overlay.props.pullMenu.agent,true);assert.equal(overlay.props.pullMenu.reviewer,true);
+  p.pullMenu=overlay.props.pullMenu;p.renderPullMenu(t);
+  assert.deepEqual(Array.from(menu.items,item=>item.label),['Open...','Open related agent','Open reviewer','Copy path']);
+  assert.equal(menu.items[2].icon,undefined,'The reviewer menu item is text-only');
+  menu.onChoose(menu.items[2],h.cx);assert.equal(h.focus.at(-1)[0],'custom-changes.open-reviewer');
+  receive('open-reviewer');await tick();assert.equal(h.focus.at(-1)[0],'agent.focus');assert.equal(h.focus.at(-1)[1].terminal,'reviewer');
+  p.showPullMenu(pr,h.cx);receive('open-related-agent');await tick();assert.equal(h.focus.at(-1)[1].terminal,'builder','Open related agent reaches the builder, not the reviewer');
+  const focused=h.focus.length;
+  p.showPullMenu(pr,h.cx);reviewerLive=false;receive('open-reviewer');await tick();assert.equal(h.focus.length,focused,'An ended reviewer cannot be focused from a captured menu');
+  p.showPullMenu(pr,h.cx);assert.equal(overlay.props.pullMenu.reviewer,false,'No reviewer item without a live reviewer');
+  p.agentLinks={related:(_pr,_repo,_preferred,role)=>role==='review'?null:reviewer,roleMatches:(_pr,_repo,_preferred,role)=>role==='review'?[reviewer]:[]};
+  p.showPullMenu(pr,h.cx);assert.equal(overlay.props.pullMenu.agent,false,'A reviewer alone is not offered as the related agent');
+  reviewerLive=true;p.showPullMenu({...pr,state:'closed'},h.cx);assert.equal(overlay.props.pullMenu.reviewer,false,'Closed PR menu has no reviewer action');
+}
+console.log('PASS real PR menu dispatch, Open reviewer,, text-only agent action, no-label/no-icon row, immediate focus, stale target refusal and unchanged PR opening');

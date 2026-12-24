@@ -6,7 +6,8 @@ import {fileURLToPath} from 'node:url';
 export const GIT_VIEW_MODULES=[
  'view-shared.js',
  'pull-row-view.js',
- 'stage-controls.js',
+ 'related-agent.js',
+ 'linked-hover.js',
  'pull-selection.js',
  'ordinary-scroll.js',
  'ordinary-list-view.js',
@@ -38,6 +39,7 @@ const files={
  './sidebar-scroll.js':'../../src/ui/sidebar-scroll.js',
  './scroll-fade.js':'../../src/ui/scroll-fade.js',
  './loading-line.js':'../../src/ui/loading-line.js',
+ './link-hover.js':'../../src/shared/link-hover.js',
  ...Object.fromEntries(GIT_VIEW_MODULES.map(name=>[`./${name}`,`../../src/plugins/git/mod/${name}`])),
 };
 const contexts=new WeakMap();

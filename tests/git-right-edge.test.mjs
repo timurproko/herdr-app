@@ -82,10 +82,10 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
     const prefix=mode==='ghost'?'swap-':'';
     for(const row of rows) {
       const id=row.key??row.number,block=find(tree,`${prefix}pr-${id}`),slot=find(block,`${prefix}pr-agent-slot-${id}`);
-      const robot=geometry.get(slot),pill=geometry.get(find(block,`${prefix}pr-labels-${id}`).kids.at(-1));
+      const robot=geometry.get(slot);
+      assert.equal(find(block,`${prefix}pr-labels-${id}`),undefined,'No label strip at the right edge');
       gitHighlight(geometry,block,width,zoom);
       if(slot)near(inset(geometry,block,slot),expectedInset,'Live robot slot retains its highlight inset');
-      near(right(geometry.get(block))-right(pill),expectedInset+5.5*zoom,'Workflow stage retains its reduced trailing gap');
       if(robot)near(width*zoom-right(robot),9*zoom,'Target ends at the shared inner-panel inset plus border');
       near(geometry.get(find(block,`${prefix}pr-state-slot-${id}`)).x-geometry.get(block).x,
         spacesMeasurements.get(`${width}/${zoom}`).leading,'Git state slot matches actual Spaces highlight-to-badge inset');
@@ -108,7 +108,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       const header=find(tree,'task-repo-header-owner/repo'),slot=header.kids.at(-1),glyph=slot.kids[0],box=geometry.get(slot);
       gitHighlight(geometry,header,width,zoom);
       near(inset(geometry,header,slot),expectedInset,'Header chevron slot shares the Spaces highlight-relative inset');
-      near(right(geometry.get(find(tree,'pr-labels-owner/repo#17').kids.at(-1)))-centre(box),6.5*zoom,'Stage edge keeps its existing half-gap beyond the header icon axis');
+      assert.equal(find(tree,'pr-labels-owner/repo#17'),undefined,'No stage edge beyond the header icon axis');
       near(box.width,24*zoom,'Header chevron reserves 24px');near(box.height,24*zoom,'Header slot remains inside 28px header');
       near(geometry.get(header).height,28*zoom,'Header vertical geometry is unchanged');
       near(centre(geometry.get(glyph)),centre(box),'Chevron glyph is centred in the robot column');
@@ -178,7 +178,7 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
       gitHighlight(geometry,row,width,zoom);
       assert.equal(find(row,`pr-agent-slot-${id}`),undefined,'Paged rows have no robot slot');
       assert.equal(find(row,`pr-agent-${id}`),undefined,'Paged rows have no robot target');
-      near(inset(geometry,row,find(row,`pr-labels-${id}`).kids.at(-1)),expectedInset+5.5*zoom,'Paged workflow stages retain their reduced trailing gap');
+      assert.equal(find(row,`pr-labels-${id}`),undefined,'Paged rows have no label strip');
       near(geometry.get(row).height,74*zoom,'Paged rows preserve their vertical geometry');pagedComparisons++;
     }
     measureTask(panel,tree,h.cx,400,width,zoom);

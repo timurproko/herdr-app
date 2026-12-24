@@ -1,6 +1,6 @@
 // Constants and frame-lookup helpers shared by the Git View and its extracted
 // modules. One definition keeps symbol identities and layout values in step.
-import { U, TRAILING, trailingInset } from './ui.js';
+import { U } from './ui.js';
 import { settings } from './host.js';
 import * as host from './host.js';
 import { location } from './location.js';
@@ -12,11 +12,7 @@ export const NOTICE_FOOTER_MAX = 120;
 // The panel's 1px border plus this padding matches Spaces' 8px outer gutter.
 export const LIST_INSET = 7;
 export const REPOSITORY_LINE_HEIGHT = `${U.font*1.5}px`;
-// Halve the complete stage-to-row gap (row inset + old half-slot padding),
-// without moving any shared header consumer.
-export const STAGE_TRAILING_PADDING = (TRAILING.slot/2 - trailingInset(U.insetControl,LIST_INSET))/2;
 export const TEXT_CACHE_LIMIT = 512;
-export const STAGE_CONTROL_OFFSET = 50; // 6px inset + title/byline and their gaps.
 export function find(node, id) { return node?.id === id ? node : (node?.children ?? []).map(c => find(c, id)).find(Boolean); }
 // Repository data survives agent/tab changes in the same machine and folder.
 // Render passes its one native identity snapshot (`f`, the frame) explicitly

@@ -4,7 +4,7 @@ import { exec, run, spaces } from './host.js';
 import { pluginPullContext, pluginEvent, sidebarPanelEnabled } from './plugins.js';
 import { location } from './location.js';
 import { Publication, PresentationMemory } from './presentations.js';
-import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, actionableRead, READ_RECHECK_INTERVAL, readOutage, PullFactsOrder, gitReads, pullLabelSnapshot, projectPullLabels } from './pulls.js';
+import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, actionableRead, READ_RECHECK_INTERVAL, readOutage, PullFactsOrder, gitReads } from './pulls.js';
 export function taskPullLink(url) {
   const match=/^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)\/?$/.exec(url??'');
   const number=Number(match?.[2]);
@@ -52,7 +52,7 @@ const waitingIdentity=context=>context?.stale?JSON.stringify([context.machine??n
 export class AggregatePulls {
   // Cold scopes admit bounded first reads before saved folds. Failures keep
   // bootstrap admission for their normal retry; successful facts end it once.
-  constructor({shown,onUpdate,view=()=>undefined,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0,labelEpoch=()=>0}) {this.view=view;this.labelEpoch=labelEpoch;this.bootstrap=true;this.bootstrapRepositories=new Set();this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap && (this.published===null || this.bootstrapRepositories.has(repo))?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.stagePresentations=new Map();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
+  constructor({shown,onUpdate,view=()=>undefined,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.view=view;this.bootstrap=true;this.bootstrapRepositories=new Set();this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap && (this.published===null || this.bootstrapRepositories.has(repo))?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
   currentContext({presentation = false,space} = {}) {
     const source=location(), held=source.git;
     if(space===undefined)space=source.space;
@@ -150,7 +150,7 @@ export class AggregatePulls {
     }
     const context=snapshot?(this.frameContext(snapshot)??this.frameContext(snapshot,true)):this.currentContext({presentation:true}), previous=this.context;
     const generation=JSON.stringify([this.presentationEpoch(),context?.presentationGeneration??this.providerGeneration??0]);
-    if(this.presentationGeneration!==undefined && generation!==this.presentationGeneration){this.presentations.clear();this.stagePresentations.clear();}
+    if(this.presentationGeneration!==undefined && generation!==this.presentationGeneration){this.presentations.clear();}
     for(const [scope,saved]of this.presentations)if(!saved.repository && !this.presentationAlive(saved))this.presentations.delete(scope);
     const compatible=this.presentationGeneration===generation;
     this.presentationGeneration=generation;if(context)this.providerGeneration=context.presentationGeneration??0;
@@ -200,7 +200,7 @@ export class AggregatePulls {
     this.presentations.delete(this.context.scope);
     this.presentations.set(this.context.scope,{scope:this.context.scope,bootstrap:this.bootstrap,providerGeneration:this.context.presentationGeneration??0,entries,frozen:[...this.frozen],published:this.published?[...this.published]:null,lastCounts:this.lastCounts?new Map(this.lastCounts):null,parent:this.context.parent,machine:this.context.machine});
   }
-  stop() {this.retireSafety(undefined,new Set([this.fallbackBusy]),false);this.loadingWake=null;this.loadingEpisode=null;this.loadingNotice=null;this.presentations.clear();this.stagePresentations.clear();this.published=null;this.returning=false;this.lastCounts=null;this.fallbackBusy=false;this.serial++;this.factOrder.reset();this.context=null;this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();}
+  stop() {this.retireSafety(undefined,new Set([this.fallbackBusy]),false);this.loadingWake=null;this.loadingEpisode=null;this.loadingNotice=null;this.presentations.clear();this.published=null;this.returning=false;this.lastCounts=null;this.fallbackBusy=false;this.serial++;this.factOrder.reset();this.context=null;this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();}
   readable(entry) {return this.readToken(entry.link.repo)!==null;}
   get deferredUnknown() {return [...this.entries.values()].some(e=>this.unresolved(e) && !this.readable(e));}
   reconcileDisclosure() {
@@ -393,7 +393,7 @@ export class AggregatePulls {
         try {
           await Promise.resolve();if(!current())return;
           view.notify(); // Show pending-work feedback for timer-driven retries too.
-          const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,labelEpoch:this.labelEpoch(),timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
+          const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
           // One fresh verification admits this synchronous commit, not one
           // complete native/Crew rebind per alias. No success below yields;
           // any error path that awaits must acquire fresh membership again.
@@ -435,7 +435,9 @@ export class AggregatePulls {
     if(!contexts.has(presentation))contexts.set(presentation,this.currentContext({presentation,space:location(snapshot).space}));
     return contexts.get(presentation);
   }
-  stageTarget(pr, role, agentLinks, snapshot) {
+  // A role-linked agent (build owner or reviewer) admitted by verified task
+  // membership. Presentation and focus both use it; focus passes no snapshot.
+  roleTarget(pr, role, agentLinks, snapshot) {
     const context=this.frameContext(snapshot);
     const entry=this.entries.get(pr.key);
     if(!context || context.scope!==this.context?.scope || !entry || !liveLink(entry.link))return null;
@@ -447,25 +449,7 @@ export class AggregatePulls {
     const agent=agentLinks?.related?.(pr,pr.repo,location(snapshot).terminal,role,address=>addresses.has(address),snapshot);
     if(!agent)return null;
     const member=members.find(t=>t.terminal===agent.address);
-    const target={terminal:agent.address,task:member.id??member.task,role,agent};
-    if(agent.availability==='live') {
-      const key=JSON.stringify([context.scope,pr.key,role]);
-      this.stagePresentations.delete(key);this.stagePresentations.set(key,target);
-      while(this.stagePresentations.size>256)this.stagePresentations.delete(this.stagePresentations.keys().next().value);
-    }
-    return target;
-  }
-  stagePresentation(pr,role,agentLinks,snapshot) {
-    const fresh=this.stageTarget(pr,role,agentLinks,snapshot);if(fresh)return fresh;
-    const context=this.frameContext(snapshot,true);
-    if(!context || context.scope!==this.context?.scope || !this.entries.has(pr.key))return null;
-    const saved=this.stagePresentations.get(JSON.stringify([context.scope,pr.key,role]));if(!saved)return null;
-    // Same-home last verified identity explains only this retained row. A live
-    // or reconnected terminal without fresh membership remains unavailable;
-    // neither this cache nor its returned descriptor may authorize focus.
-    const current=agentLinks?.related?.(pr,pr.repo,null,role,address=>address===saved.terminal,snapshot);
-    const agent=current??saved.agent;
-    return {...saved,agent:{...agent,availability:['ended','disconnected'].includes(current?.availability)?current.availability:'unavailable'}};
+    return {terminal:agent.address,task:member.id??member.task,role,agent};
   }
   target(pr,snapshot) {
     const context=this.frameContext(snapshot);if(!context || context.scope!==this.context?.scope)return null;
@@ -476,9 +460,9 @@ export class AggregatePulls {
     const context=this.currentContext();
     if(!this.shown() || !context || !target?.terminal || target.historical || context.scope!==scope)return;
     if(target.role) {
-      const latest=projectPullLabels(this.entries.get(pr.key)?.pr,pr.repo,pullLabelSnapshot(exec,this.labelEpoch()),{on:context.machine});
-      if(latest?.stage!==pr.stage)return;
-      const current=this.stageTarget(pr,target.role,agentLinks);
+      const latest=this.entries.get(pr.key)?.pr;
+      if(latest && !['open','draft'].includes(latest.state))return;
+      const current=this.roleTarget(pr,target.role,agentLinks);
       if(current?.terminal===target.terminal && current.task===target.task && current.agent.key===target.agent.key && current.agent.availability==='live') {beforeFocus(current);run('agent.focus',{terminal:target.terminal});}
       return;
     }

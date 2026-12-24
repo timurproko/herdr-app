@@ -51,7 +51,7 @@ for(const machine of [null,'pc2'])for(const full of [false,true]) {
  assert.equal(aggregate.waiting,false);assert.equal(aggregate.hasPresentation,true);assert.equal(aggregate.counts().open,4);assert.equal(aggregate.counts().closed,1);
  assert.deepEqual([...reads].sort(),[1,2,3,4,5]);
  for(const n of [3,4,5])assert.equal(aggregate.target({key:`${repo(n)}#${n}`}),null,'No focus target for reported/closed history');
- assert.deepEqual(Array.from(aggregate.rows('open'),p=>p.stage).sort(),['build','build','review','review']);
+ assert.ok(Array.from(aggregate.rows('open')).every(p=>!('stage' in p)),'Rows carry no stage');
  // One malformed task PR fact must not keep every healthy entry on Loading.
  const discovery=status.tasks[3].prDiscovery;status.tasks[3].prDiscovery={status:'known',url:'https://evil.test/repo/pull/1'};
  await refresh();aggregate.sync(cx);await drain();assert.equal(aggregate.hasPresentation,true);assert.equal(aggregate.waiting,false);assert.equal(aggregate.counts().open,3);assert.equal(aggregate.counts().closed,1);
@@ -69,4 +69,4 @@ for(const machine of [null,'pc2'])for(const full of [false,true]) {
  assert.equal(context.child,null);assert.equal(focus.length,0);
  status.owner.live=false;await refresh();assert.equal(r.pluginPullContext(q('coordinator')),null,'Completed owner loss is not waived');
 }
-console.log('PASS real-shape fleet/full reported ended/removed tasks: local/remote cold publication, managed stages, read-only history and strict working/owner/native guards');
+console.log('PASS real-shape fleet/full reported ended/removed tasks: local/remote cold publication, read-only history and strict working/owner/native guards');

@@ -181,14 +181,13 @@ delivery and same-turn/in-flight coalescing remain; there is no two-second windo
 Each separately dispatched event uses the affected repository's batch. Expanded
 depth is retained and cursors renewed. Stale replies
 cannot overwrite another machine/repository. Failed reads keep the last good data.
-Assigned PR label names and colours travel with those same list/targeted PR reads,
-not additional requests per row. All `pull_request` actions invalidate facts,
-including `labeled` and `unlabeled`; no label bodies or action-specific transport
-are needed. The chrome-owned broker advances repository revisions for both label
-actions, and the panel consumes them through the same deferred, render-guarded
-refresh path. They do not count as main-merge hints for Custom update checks.
-Reconnect and manual Refresh also replace mutable label facts, with no label polling.
-Known final rows retain session-cached labels and checks. See the measured
+Rows show no GitHub labels, so reads request neither labels nor the review
+decision. `pull_request` actions invalidate facts, except `labeled` and
+`unlabeled`: the relay worker acknowledges them without a notice, and the client
+drops them too (`relayNotice` returns nothing), so an older deployed worker that
+still forwards them advances no revision and starts no refresh. They are never
+main-merge hints for Custom update checks. Known final rows retain session-cached
+checks. See the measured
 [request budget and final-cache freshness limits](GIT-REQUEST-BUDGET.md). No relay
 redeployment is required; optional precise numbered hints are deferred.
 

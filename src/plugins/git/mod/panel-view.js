@@ -24,10 +24,10 @@ export function openPull(self,pr) { self.openUrl(pr?.url); }
 export function showPullMenu(self,pr, cx, event, rowContext) {
   if (!pr?.url) return;
   const press=event?{number:pr.number,position:event.position,bounds:event.bounds,at:Date.now()}:null;
-  const agent=self.relatedAgentAction(pr,rowContext,press);
-  const menu = {url:pr.url,agent:Boolean(agent)};
+  const agent=self.relatedAgentAction(pr,rowContext,press),reviewer=self.reviewerAction(pr,rowContext,press);
+  const menu = {url:pr.url,agent:Boolean(agent),reviewer:Boolean(reviewer)};
   // The panel owns actions: closing the popup ends its async tasks.
-  self.menuTarget = {open:menu.url,agent};
+  self.menuTarget = {open:menu.url,agent,reviewer};
   if (!self.listening) {
     self.listening = true;
     cx.spawn(async () => {
@@ -35,6 +35,9 @@ export function showPullMenu(self,pr, cx, event, rowContext) {
         const command = await nextCommand(), targets = self.menuTarget;
         if(command==='open-related-agent' && targets?.agent) {
           self.menuTarget=null;targets.agent(cx);continue;
+        }
+        if(command==='open-reviewer' && targets?.reviewer) {
+          self.menuTarget=null;targets.reviewer(cx);continue;
         }
         const url = command === 'open-external' ? targets?.open : null;
         if (!url) continue;
@@ -44,7 +47,7 @@ export function showPullMenu(self,pr, cx, event, rowContext) {
     });
   }
   // Capture the clicked PR, never a later selection.
-  openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 200, height: menuFootprint(agent?3:2, { separators: 1 }),
+  openOverlay({ mod: 'custom-changes', kind: 'popup', frame: 'none', width: 200, height: menuFootprint(2+Number(Boolean(agent))+Number(Boolean(reviewer)), { separators: 1 }),
     props: { pullMenu: menu } });
 }
 
@@ -53,6 +56,7 @@ export function renderPullMenu(self,t) {
   const items = [
     { id: 'open', label: 'Open...', icon: 'arrow-up-right', run: () => run('custom-changes.open-external') },
     ...(self.pullMenu.agent?[{id:'related-agent',label:'Open related agent',run:()=>run('custom-changes.open-related-agent')}]:[]),
+    ...(self.pullMenu.reviewer?[{id:'reviewer',label:'Open reviewer',run:()=>run('custom-changes.open-reviewer')}]:[]),
     { id: 'copy-path', label: 'Copy path', icon: 'copy', run: cx => {
       cx.write_to_clipboard(url);
       notify({ title: 'Path copied', body: url, level: 'success', timeout: 3000 });

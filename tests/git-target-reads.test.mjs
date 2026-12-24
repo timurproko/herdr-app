@@ -21,8 +21,7 @@ f.rememberPull(exec,'owner/repo',{...b.get(3).row,key:'owner/repo#3',repo:'owner
 const ordinary=(await f.readTargetPulls(exec,[3],'owner/repo')).get(3).row;
 assert.equal(ordinary.key,undefined);assert.equal(ordinary.repo,undefined,'Coordinator projection cannot change ordinary row/pin element IDs');
 const peer=(await f.readTargetPulls(exec,[3],'owner/repo',{on:'peer'})).get(3).row;assert.equal(calls.length,4,'Another machine cannot inherit cached facts');
-assert.equal(ordinary.stage,'ready');assert.equal(ordinary.labels[0].color,'#1a7f37');
-assert.equal(peer.stage,'ready');assert.equal(peer.labels[0].color,'#0969da','Remote routed label colour cannot borrow the local final cache');
+assert.equal('labels' in ordinary,false);assert.equal('labels' in peer,false,'Rows keep no label facts on any machine');
 assert.ok(calls.slice(-2).every(call=>call.on==='peer'));
 assert.ok(calls.every(c=>c.numbers.length<=20));
 assert.throws(()=>f.targetPullArgs(Array.from({length:21},(_,i)=>i+1),'owner/repo'),/Invalid targeted batch/);

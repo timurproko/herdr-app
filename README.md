@@ -461,7 +461,7 @@ missing or offline source never substitutes the current agent. The hold also fix
 folder/coordinator mode and exact coordinator provider, owner and home identity:
 a replacement coordinator in the same space cannot take over its overview.
 While coordinator identity is still being verified, Pin remains unpressed; once
-verification finishes, an explicit press can hold its established scope. Stage/menu
+verification finishes, an explicit press can hold its established scope. Menu
 navigation may select an agent without moving the held sidebar into its context.
 The following agent-entry and selected-PR behavior applies when the header is unpinned.
 
@@ -630,13 +630,11 @@ font unchanged. Titles always retain their full-title tooltip, including fitting
 titles, without width measurement or a resize gate. Every PR block uses the
 same three fixed lines: a 20px title, an
 18px number/author/time line and an 18px metadata line, for a 74px block including
-spacing. Managed stages use one tight plain-text chip on the bottom-right checks line, not title space.
+spacing.
 No PR row shows a fallback robot or reserves its title space, even with a live
 unlabelled agent. Git header Close, bulk disclosure and repository chevrons
 share one centre line, 20 logical pixels from the panel's
-inner right edge. Workflow stage strips use half their previous row-edge gap: 6.5 logical pixels instead of
-13, including the unchanged 1px row inset. Chip width is unchanged. This Git-row-only
-exception does not move header icons. One shared definition
+inner right edge. One shared definition
 owns the 24px trailing slot, 8px slot-right inset and 4px adjacent-tool gap; the
 panel border and nested list gutters are compensated, not copied per row.
 Git and Spaces highlights still sit 8 logical pixels inside their panel/sidebar
@@ -646,21 +644,17 @@ cards share that outer content column, including pinned, scrolling and ghost row
 The outer gutter is 8px at 100% and 10.4px at 130%; the shared icon-centre inset is
 20px / 26px, without changing glyph sizes or existing hit targets. The state icon also stays fixed. The byline flows
 naturally from the left: **number · author · opened 4 hours ago**, with constant
-gaps and unused space at the end. The metadata line keeps **tasks · checks · review
-decision** naturally on the left, while the assigned delivery-workflow stage forms one
-right-aligned control, with no dot before it. That chip uses the reduced row-edge gap,
-independently of the title's full content width. Free space is between the left run
-and stage, so changing or missing task/check values never move its right edge.
-Without a managed workflow label, there is no right-hand placeholder or reservation. Full task and time wording
+gaps and unused space at the end. The metadata line keeps **tasks · checks**
+naturally on the left, with free space after them. Rows show no stage, verdict or
+GitHub label chips and reserve no space for them. Full task and time wording
 stays visible while its whole line fits, including around 390px panel width. Only
 real overflow selects whole task fractions such as **2/2** or a compact time such
-as **27m ago**. If metadata still overflows, separate review-decision text yields
-first, then the bounded label group clips; checks and compact task fractions stay
+as **27m ago**. If metadata still overflows, checks and compact task fractions stay
 complete, without overlap or lone ellipses. Byline overflow clips secondary author
 text only after compacting time. Checks always keep their complete natural icon/count
 width, including realistic three-digit totals. Lower-line tooltips appear only
 when they add information: a clipped author or compact task/time value exposes its full original.
-Managed stages keep their existing tooltip-free policy, except rare long Build rounds. Fully visible lower-line
+Fully visible lower-line
 text has no repeat-only tooltip; titles keep their existing full-title hover. Time may add its exact UTC timestamp,
 checks may name failing/pending jobs, the state icon explains an unstated state or
 conflict. Parent lines do not
@@ -668,28 +662,25 @@ repeat complete visible items. Missing facts are never invented and hover starts
 no reads. Tooltip policy reads the existing renderer's full/compact/clipped
 choices; it adds **no intrinsic probes, native elements, width cache or measurement
 scheduler**. Main's renderer, mounted reveal/caps, fades and geometry stay intact.
-Unrelated GitHub label names never enter card tooltips or measurement probes.
+GitHub label names never enter rows, tooltips or measurement probes.
 See the main-relative mounted-row guards in [testing guidance](docs/TESTING.md).
-Late facts may move left-run neighbors, but never the pill group's right anchor,
+Late facts may move left-run neighbors, but never the
 three line positions, 74px block height or title boundaries. Native post-layout measurements of
 clipped invisible probes choose shortening; there is no guessed character budget,
 percentage allocation, render-time notification or extra visible line.
-PR cards show only the existing **Build / Review / Approved / Ready** workflow
-label control, including its documented aliases. All other GitHub labels, such as
-**dependencies**, **github_actions** and repository-specific labels, are hidden
-from ordinary, coordinator, pinned, held and motion-preview cards. Their raw names
-and colours remain in authoritative PR facts; no GitHub assignment or read changes.
-Mixed assignments retain the same winning stage, colour, caption and guarded action.
-Unmanaged-only assignments create no pill, tooltip, measurement text, placeholder,
-extra separator or horizontal reservation. Label refreshes never add extra row lines
-or horizontal overflow. Metadata separators,
+PR rows show no GitHub labels: not the **Build / Review / Approved / Ready**
+workflow stages or their aliases, not GitHub's review verdict, and no other label, in
+ordinary, coordinator, pinned, held and motion-preview rows. Pull request reads no
+longer request labels or the review decision, and label webhook events (`labeled`,
+`unlabeled`) start no refresh. The workflow's label automation on GitHub is
+unchanged; only this panel stopped showing it. Metadata separators,
 including the number/author dot, share a clearly visible muted 3px round shape,
 vertically centred beside text/icons with equal 6px spacing on both sides.
 Git follows the selected terminal's live shell-reported directory (including remote
 Bash and PowerShell), not its launch folder. Changing locations removes incompatible
 repository data; a compatible destination cache restores immediately while it is
 revalidated. Late Git/GitHub replies cannot restore another context. A
-non-repository home folder shows **Not a git repository**. Panel-origin chip/menu
+non-repository home folder shows **Not a git repository**. Panel-origin menu
 navigation pins its PR above the scrollable rows with a
 divider underneath and a 2px theme-accent rail on the left, even when it is the only
 PR. The rail overlays the outer gutter without shifting content or the hover
@@ -698,7 +689,7 @@ normal neutral hover. The selected row stays above the repository section and
 remains visible when that section is collapsed. Its header counts only the other
 rows beneath it and disappears when there are none; the Open/Closed tabs stay label-only.
 Tab, sidebar and keyboard selection pin the resolved agent PR without motion;
-only label/menu agent actions animate. Switching agents follows the selected PR and a
+only menu agent actions animate. Switching agents follows the selected PR and a
 resolved no-PR terminal clears the pin. Other rows keep their relative order. Empty, zero-count or unverified coordinator seeds never
 replace the worker's own canonical repository and page reads.
 For A1 and Claude Code, the panel
@@ -812,96 +803,45 @@ PR icon with a **red outlined circle and X**, using the same stroke style as PR 
 Unknown mergeability and failing/blocked checks are not conflicts. Closed/merged
 PRs keep their usual icons. Push events also refresh facts after base-branch changes.
 
-Managed review labels supply one tight bottom-right plain chip: **Build**,
-**Review**, **Approved** or **Ready**, independently of CI and GitHub's separate review decision.
-Its text colour comes from the winning assigned label's GitHub hex, on the unchanged subtle raised background, 6px side
-padding, no emoji, outline or hover tooltip, and leaves the entire title content width free.
-Stages share one 18px-high fixed box: the widest native-measured Build, Review,
-Approved, Ready or Build 2–99 caption plus 6px side padding, with shorter captions centred.
-Its bounded cache follows the current interface font/style and zoom, never available
-space or a historical caption. Larger rounds clip inside that box and expose their
-full wording only on overflow. Separate GitHub verdicts stay natural-width in the
-left metadata run: Changes requested reads **Changes**, with the full verdict in its
-tooltip and accessible name; Approved stays unchanged. Verdicts never widen stages. The
-compatibility snapshot follows MyWorkflows `labels/base.json`: stable role
-`review-changes-needed` accepts Build and previous names Rework / Changes needed;
-`under-review` accepts Review / Under review; `review-approved` accepts Approved;
-`merge-ready` accepts Ready. Matching is case-insensitive; each accepts the plain name or its `🤖 ` prefix.
-If assignments conflict, Build wins over Review, then Approved, then Ready. Within
-the winning role a current-name assignment wins over aliases, then normalized/exact
-name ordering selects its colour independently of GitHub's result order. Arbitrary
-renames outside the documented names remain ordinary labels until the compatibility
-snapshot is updated; source-repository label IDs do not identify consumer labels. Unknown labels are not guessed
-from colour or substrings. Managed aliases collapse to the canonical name without
-renaming GitHub labels. Stage aliases, agent names and findings do not create chip or
-parent-label hover popups; unrelated labels keep their names and informative hover.
-Approved means the managed review label is assigned, not that CI passed; the
-existing checks item and GitHub's required checks communicate and gate CI.
-Ready reflects the workflow's finished, approved and required-checks-green label;
-the panel never infers it from green checks, verifies merge readiness or merges.
-Ready has Approved's guarded build-owner action, not reviewer navigation.
-Build resolves `crew.kind=ship` or `fix` terminals through their full `crew.pr`
-URL, or the verified repository and head branch when that label is absent.
-Review resolves only `crew.kind=review` plus the matching full `crew.pr` URL,
-not the reviewer's base branch, footer or tab name. Coordinator actions additionally
-require that exact terminal/task to remain in the freshly verified same-home
-membership; a review task need not have its own recorded PR. Ended, unavailable
-or disconnected targets grant no focus; a disconnected target identifies its
-machine. Optional `crew.round` is the **current** round: absent or 1 shows
-**Build**, 2 shows **Build 2**, and later values use that same number. Spawn,
-plan reports, approval and first implementation do not advance the caption;
-only real requested-changes rework advances Crew's current round. The app must
-not add one again. `crew.finding` remains source metadata, not hover text. Missing metadata
-invents no round or finding. `crew.approved` is read as metadata, never a fourth stage or
-permission to infer Approved from CI.
+The right-click menu reaches the agents tied to a row without any chip. **Open
+related agent** focuses the build owner: a live `crew.kind=ship` or `fix` terminal
+linked by its full `crew.pr` URL or, without that label, by the verified repository
+and head branch; otherwise the agent linked by footer badge, named PR tab or branch.
+A reviewer is never offered as the related agent. **Open reviewer** appears when a
+live `crew.kind=review` terminal carries the row's full `crew.pr` URL; the
+reviewer's base branch, footer and tab name never link it. Coordinator rows also
+require that exact terminal to remain in the freshly verified same-home task
+membership. Both actions recheck the target when chosen: an ended, unavailable or
+disconnected agent is not focused.
 
-The bottom-right **Build** chip focuses the build terminal; **Review** focuses the
-reviewer. **Approved**, **Changes requested** and other review-verdict text use
-the same guarded build-owner action as Build, including Enter/Space, hover,
-focus, pointer cursor and no tooltip; they never fall through to the PR link. There is no approved/CI-running
-stage or Review check CI chip. Stage and verdict labels dim when their exact target
-ends, is unavailable, or its machine is disconnected, and expose why through accessibility labels;
-clicking a dimmed chip does nothing. Coordinator rows retain their last verified
-same-home target only for explanations after membership becomes stale or a task
-finishes. That bounded runtime memory cannot focus an agent, start reads, cross
-homes or restore authority on reconnect; fresh live membership is required.
-Stage text starts with GitHub Primer's lightness-adjusted tint (for example,
-`9a6700` becomes about `f6a400` and `1a7f37` about `2ed45d` on dark palettes).
-A bounded, deterministic black/white contrast correction keeps enabled text at
-least 4.5:1 against the unchanged raised fill, including extreme colours. Missing
-or invalid colour on an assigned managed label uses neutral theme text with that same
-safeguard, never a per-stage colour table. Existing unavailable-target dimming is
-unchanged. Separate review-verdict colours are unchanged; unrelated label pills are hidden.
-A recolour appears on the next successful eligible label-bearing PR refresh,
-without restart or release. Folded/final cached groups and cooldowns keep their
-existing eligibility; narrow check reads do not refresh labels and no new polling
-or per-PR label request is added. There is no duplicate title chip or 80px reservation.
-Motion previews never navigate. No-label agent jumps remain in the existing PR
-menu, without a robot icon, hidden target or title reservation.
+### Linked hover
 
-Without an assigned managed stage label, a PR shows **no stage chip**, including
-Open/Draft plans with live ship/fix owners and repositories without the delivery
-workflow. Ordinary-only labels are hidden without an empty label slot. Agent identity, rounds, CI
-and review decisions never invent Build; a later eligible label-bearing refresh
-shows the real managed chip once GitHub assigns its label. Missing/invalid colour
-on a real managed label still shows that chip in neutral theme text. No linked PR
-means no row. Build rounds decorate an assigned Build chip only; first-round work
-shows Build, current round 2 shows Build 2, and planning/approval never advance it.
-List and pinned cards project the same latest accepted assigned-label facts for
-that machine/repository/PR, including coordinator-to-worker transitions. Newer
-label-bearing reads replace stale cached stage assignments and colours; removing
-the last managed label clears both placements without a fallback icon. Narrow
-state/check reads cannot restore old labels or invent absence. Existing request,
-source-generation and stale-reply guards remain, with no extra label polling.
+Hovering a PR row gives every live agent tied to it (the builder and each reviewer)
+the Agents panel's normal row hover background; a focused agent shows the
+selected-hover blend, so it still reads as selected. Hovering an agent gives its PR
+row the Git row hover background, in the list, as the pinned row or in a coordinator
+list. Matching uses only the links above, from cached link state and the current
+frame; hover starts no reads. Nothing expands or scrolls: an agent in a collapsed
+Agents group tints that group header, the rail tints the compact agent item, and a
+folded Git repository holding the row tints its header. A row or agent scrolled out
+of view shows nothing. Ended agents, agents on a disconnected machine and agents with
+no verified link are never highlighted; an agent that ends while hovered loses the
+highlight at once.
+
+The two panels share one value, `custom.link.hover`, written only when the pointer
+enters or leaves a row and only when it changes. Its writer clears it on leave, when
+the hovered PR leaves the list, on panel close, plugin disable and mod start.
+Readers ignore it while the writing panel is hidden or the Git plugin is off, and
+after two minutes without a refresh. With the Git plugin off or its panel closed,
+the Agents panel looks and behaves exactly as without the feature.
 
 Open/Draft PRs with a verified related live agent offer a text-only **Open related
-agent** action in the existing PR context menu, whether or not a managed stage
-exists. It focuses the captured agent's existing tab without opening GitHub and
+agent** action in the existing PR context menu. It focuses the captured agent's existing tab without opening GitHub and
 rechecks current identity before acting. The original coloured PR icon stays;
 there is no fallback robot, blank hover square or title reservation.
 The row itself still opens GitHub. Right-click any PR (pinned or scrolling,
-Open or Closed) for **Open...**, an eligible **Open related agent**, a divider,
-then **Copy path**.
+Open or Closed) for **Open...**, an eligible **Open related agent** and **Open
+reviewer**, a divider, then **Copy path**.
 Open launches that PR in this computer's browser; Copy path copies its full GitHub
 URL and shows the standard **Path copied** success toast. Escape dismisses, Enter
 opens, and switching selection never retargets the clicked PR.
@@ -916,7 +856,7 @@ agent/folder, plus membership/location changes. No terminal input or history is 
 
 For an explicitly authorized real-agent animation check, coordinate screen time
 with other workers and inspect intermediate positions in **both directions** using
-an actual stage chip or the PR-menu action. A successful tab switch or dummy-fixture
+the PR-menu action. A successful tab switch or dummy-fixture
 pass alone does not prove motion. The old robot-coordinate capture recipe no longer
 applies: no robot target exists. Restore the original agent afterward; never send
 keyboard/terminal input or include live interaction in automated test/deploy runs.
@@ -1319,8 +1259,8 @@ a size callback checks for the next ten; a finite post-layout check fills a view
 that does not yet overflow. Silent thumb/track movement alone cannot trigger it. Counts still cover the
 complete linked inventory; scrolling starts no inventory reads. Each tab retains
 its revealed depth and scroll anchor for that coordinator home. Repeated text uses
-cached native widths rather than duplicate probes; coordinator rows draw at most
-one managed workflow stage, with no unrelated label pills or tooltip inventory. See
+cached native widths rather than duplicate probes; coordinator rows draw no
+labels, stages or tooltip inventory. See
 [the native build measurements and budget](docs/GIT-RENDER-BUDGET.md).
 Names use the released width and truncate with a full-name tooltip only when they
 do not fit. Open and Closed totals remain in the panel's top tabs and still include
@@ -1344,9 +1284,8 @@ Discovery is a bounded snapshot, not a completeness promise or a persistent PR
 record. Older Crew without discovery, or an unknown discovery version, keeps the
 recorded-only list and may omit PRs until tasks report. No generic incomplete-list
 notice is added.
-Stage chips focus the exact live same-home build/review task; the PR menu retains
-the exact live worker action without a robot, including when no managed stage exists. Historical-only and stale rows
-gain no worker navigation from a stage label. PR menus retain their captured URL.
+The PR menu focuses the exact live same-home build or review task, without a robot.
+Historical-only and stale rows gain no worker navigation. PR menus retain their captured URL.
 Malformed task discovery or targeted PR entries cannot poison healthy siblings;
 owner/native identity and per-PR URL checks still fail closed. Caught row failures
 retain a safe 74px fallback and actual diagnostics. A native interrupted frame gets

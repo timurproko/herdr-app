@@ -31,8 +31,8 @@ function assertTextFits(geometry,row) {
   }
 }
 function assertNaturalRun(geometry,line,zoom) {
-  const box=geometry.get(line),right=line.kids.find(n=>n.attrs.id?.[0]?.endsWith('-right'));
-  const left=line.kids.filter(n=>n!==right),labelGroup=right?.kids[0];
+  const box=geometry.get(line),left=line.kids;
+  assert.equal(line.kids.find(n=>n.attrs.id?.[0]?.endsWith('-right')),undefined,'No right-hand label reservation');
   assert.equal(line.attrs.gap[0],6);assert.equal(line.attrs.flex_wrap,undefined);
   let end=box.x;
   for(const [index,node] of left.entries()) {
@@ -44,26 +44,12 @@ function assertNaturalRun(geometry,line,zoom) {
     end=child.x+child.width;
   }
   assert.ok(end<=box.x+box.width+1e-6,'Run stays inside the available line');
-  if(right) {
-    assert.ok(right.attrs.flex_1,'Only the space before labels grows');
-    assert.ok(right.attrs.justify_end && labelGroup.attrs.justify_end,'Both the label group and its clipped pills align right');
-    const labels=geometry.get(labelGroup),last=geometry.get(labelGroup.kids.at(-1));
-    near(labels.x+labels.width,box.x+box.width,'Label group shares the content right edge');
-    const stage=labelGroup.kids.some(node=>/pr-stage-/.test(node.attrs.id?.[0]??''));
-    assert.ok(stage,'Only managed workflow stages create a label strip');
-    near(last.x+last.width,box.x+box.width-5.5*zoom,'Workflow stage strip retains its half-gap');
-    assert.ok(labels.x>=end+(left.length?6*zoom:0)-1e-6,'Labels cannot overlap the left run');
-    assert.ok(left.every((n,i)=>n.attrs.id || (i>0 && i<left.length-1)),'No separator before labels or at a left-run boundary');
-    assert.equal(right.kids.length,1,'No separator or placeholder inside the right slot');
-  }
   // Full natural probes are independent of the allocated visible boxes.
   const probePrefix=`${line.attrs.id[0]}-probe-`;
   const probes=[...geometry.keys()].filter(n=>n?.attrs?.id?.[0]?.startsWith(probePrefix)&&n.attrs.id[0].endsWith('-full'));
-  const hasLabels=probes.some(n=>n.attrs.id[0].endsWith('-labels-full'));
-  const leftCount=probes.length-Number(hasLabels);
-  const needed=probes.reduce((sum,n)=>sum+geometry.get(n).width,0)+(Math.max(0,leftCount-1)*15+(leftCount&&hasLabels?6:0))*zoom;
+  const needed=probes.reduce((sum,n)=>sum+geometry.get(n).width,0)+Math.max(0,probes.length-1)*15*zoom;
   if(needed<=box.width+1e-6) {
-    const groups=[...left.filter(n=>n.attrs.id),...(labelGroup?[labelGroup]:[])];
+    const groups=left.filter(n=>n.attrs.id);
     assert.equal(groups.length,probes.length,'All fitting facts remain visible');
     for(const [index,node] of groups.entries()) {
       near(geometry.get(node).width,geometry.get(probes[index]).width,'Fitting values use full natural widths');
@@ -72,8 +58,7 @@ function assertNaturalRun(geometry,line,zoom) {
         assert.ok(text.x+text.naturalWidth<=geometry.get(node).x+geometry.get(node).width+1e-6,'Fitting text is not clipped');
       }
     }
-    if(!right)near(box.x+box.width-end,box.width-needed,'Without labels unused space stays at the end');
-    else near(geometry.get(labelGroup).x-end-(left.length?6*zoom:0),box.width-needed,'With labels unused space lies between the left run and pills');
+    near(box.x+box.width-end,box.width-needed,'Unused space stays at the end');
   }
 }
 const h=await rowHarness(),{panel,facts,U}=h;panel.foldedRepositories=new Set();
@@ -122,24 +107,17 @@ for(const mode of ['ordinary','pinned','scrolling','coordinator','ghost'])for(co
     near(box.height,74*zoom,'Block height');near(snapshot['title-line'].height,20*zoom,'Title height');near(snapshot.byline.height,18*zoom,'Byline height');near(snapshot.meta.height,18*zoom,'Metadata height');
     near(snapshot.title.x,(box.x/zoom+32)*zoom,'Title left reservation');near(snapshot.title.width,(box.width/zoom-33-(robot?28:0))*zoom,'No related-agent title reservation');
     near(snapshot.title.x+snapshot.title.width,box.x+box.width-zoom-(robot?28*zoom:0),'Default/narrow title ends at the row content edge');
-    const labelStrip=find(row,`${prefix}pr-labels-${id}`);
-    if(labelStrip) {
-      const pill=geometry.get(labelStrip.kids.at(-1));
-      assert.ok(pr.stage,'Unmanaged labels create no strip');
-      near(pill.x+pill.width,box.x+box.width-6.5*zoom,'Stage gap is unchanged without a title reservation');
-    }
+    for(const kind of ['labels','stage','review'])assert.equal(find(row,`${prefix}pr-${kind}-${id}`),undefined,`Labels and verdicts never render a ${kind} element`);
     const button=find(row,`${prefix}pr-agent-${id}`),slot=find(row,`${prefix}pr-agent-slot-${id}`);
-    const chip=find(row,`${prefix}pr-stage-${id}`);
-    assert.equal(Boolean(button),robot);assert.equal(Boolean(chip),Boolean(pr.stage));
+    assert.equal(Boolean(button),robot);
     if(!robot)assert.equal(slot,undefined,'Absent title controls have no placeholder');
-    if(chip){near(geometry.get(chip).height,18*zoom,'Stage shares the metadata label line');assert.equal(chip.attrs.role,undefined,'Unknown stage targets do not become buttons');}
     if(button){assert.equal(geometry.get(button).height,24*zoom);assert.equal(Boolean(button.attrs.on_click),mode!=='ghost');}
     if(pr.checks){const icon=geometry.get(find(row,`${prefix}pr-check-icon-${id}`));assert.equal(icon.width,12*zoom);assert.equal(icon.height,12*zoom);}
     return snapshot;
   };
   const baseline=[build({},false),build({},true)];
   for(const [name,overrides] of cases)for(const agent of [false,true,false]){
-    assert.deepEqual(build(overrides,agent),baseline[Number(agent&&!facts.pullStage(overrides.labels??[]))],`${mode}/${state} width=${width} zoom=${zoom} ${name} agent=${agent}`);comparisons++;
+    assert.deepEqual(build(overrides,agent),baseline[Number(agent)],`${mode}/${state} width=${width} zoom=${zoom} ${name} agent=${agent}`);comparisons++;
   }
 }
 // Screenshot-shaped content: at ~390 logical px, no forced compact forms,
@@ -195,31 +173,13 @@ for(const done of [0,1,2])for(const state of ['success','failure','pending','unk
   }
   assert.notEqual(unshifted.get(icons[0]).y,geometry.get(icons[0]).y,'A missing icon offset is detected');
 }
-// Cross-row screenshot regression: different words and task/check widths,
-// including missing checks, must share the actual pill edge (not just a slot).
-for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,2]) {
-  h.setZoom(zoom);let edge;
-  for(const name of ['🤖 Review','🤖 Rework','🤖 Approved'])for(const total of [0,1,6,11,101])for(const body of ['', '- [ ] one\n- [ ] two', '- [x] one\n- [ ] two', '- [x] one\n- [x] two']) {
-    const pr=facts.pullRow({...source,labels:[{name,color:'840479'}],body,statusCheckRollup:Array.from({length:total},(_,i)=>({name:`CI ${i}`,status:'COMPLETED',conclusion:'SUCCESS'}))},'owner',now);
-    const {tree,geometry}=h.settle(()=>panel.pullRow(t,pr),width,zoom);
-    const meta=find(tree,'pr-meta-17'),strip=find(tree,'pr-labels-17');assert.ok(strip);
-    assertNaturalRun(geometry,meta,zoom);assertChecksFit(geometry,tree);
-    const box=geometry.get(strip.kids[0]),rowBox=geometry.get(find(tree,'pr-17'));
-    edge??=box.x+box.width;near(box.x+box.width,edge,'Pill edges are equal across changing facts and label names');
-    near(edge,rowBox.x+rowBox.width-6.5*zoom,'Stage edge keeps the halved trailing gap without a title placeholder');
-    const probe=find(tree,'pr-meta-17-probe-labels-full');
-    near(geometry.get(strip).width,geometry.get(probe).width,'Review/Rework/Approved retain whole words throughout the supported matrix');
-    assert.equal(strip.attrs.tooltip,undefined,'A complete visible label has no repeat-only tooltip');
-  }
-}
 // Exact whole-line fit thresholds from independent natural probes: one pixel
-// less selects compact wording before sacrificing label/author width.
+// less selects compact wording before sacrificing checks/author width.
 h.setZoom(1);
 for(const [kind,shortKind,textKind] of [['meta','tasks','tasks'],['byline','time','time']]) {
   const wide=h.settle(()=>panel.pullRow(t,screenshot),480),line=find(wide.tree,`pr-${kind}-41`);
   const probes=nodes(wide.tree).filter(n=>n.attrs.id?.[0]?.startsWith(`pr-${kind}-41-probe-`)&&n.attrs.id[0].endsWith('-full'));
-  const leftCount=probes.length-(kind==='meta'?1:0);
-  const needed=probes.reduce((sum,n)=>sum+wide.geometry.get(n).width,0)+Math.max(0,leftCount-1)*15+(kind==='meta'?6:0);
+  const needed=probes.reduce((sum,n)=>sum+wide.geometry.get(n).width,0)+Math.max(0,probes.length-1)*15;
   const rowInset=480-wide.geometry.get(line).width;
   const fits=h.settle(()=>panel.pullRow(t,screenshot),needed+rowInset+1);
   const narrow=h.settle(()=>panel.pullRow(t,screenshot),needed+rowInset-1);
@@ -227,27 +187,8 @@ for(const [kind,shortKind,textKind] of [['meta','tasks','tasks'],['byline','time
   assert.equal(words(find(narrow.tree,`pr-${textKind}-41`)).join(''),kind==='meta'?'2/2':'4h ago');
   const fullProbe=find(narrow.tree,`pr-${kind}-41-probe-${shortKind}-full`);
   assert.ok(narrow.geometry.get(fullProbe).width>narrow.geometry.get(find(narrow.tree,`pr-${textKind}-41`)).width);
-  const retainedKind=kind==='meta'?'labels':'author';
+  const retainedKind=kind==='meta'?'checks':'author';
   near(narrow.geometry.get(find(narrow.tree,`pr-${retainedKind}-41`)).width,wide.geometry.get(find(wide.tree,`pr-${retainedKind}-41`)).width,'Shorten before clipping neighboring content');
-}
-// Fixed-size secondary verdict controls yield as a whole before labels after
-// compaction; they never become a narrower, inconsistent hit box. Only further overflow clips labels, without sacrificing checks.
-{
-  const pr=facts.pullRow({...source,body:'- [x] one\n- [x] two',labels:[{name:'🤖 Approved',color:'1a7f37'}],reviewDecision:'CHANGES_REQUESTED',statusCheckRollup:[{name:'CI',status:'COMPLETED',conclusion:'SUCCESS'}]},'owner',now);
-  const wide=h.settle(()=>panel.pullRow(t,pr),480),measure=kind=>wide.geometry.get(find(wide.tree,`pr-meta-17-probe-${kind}-full`)).width;
-  const compact=wide.geometry.get(find(wide.tree,'pr-meta-17-probe-tasks-compact')).width;
-  const inset=480-wide.geometry.get(find(wide.tree,'pr-meta-17')).width;
-  const compactNeeded=compact+measure('checks')+measure('review')+measure('labels')+36;
-  const reduced=h.settle(()=>panel.pullRow(t,pr),inset+compactNeeded-1);
-  assert.equal(words(find(reduced.tree,'pr-tasks-17')).join(''),'2/2');
-  near(reduced.geometry.get(find(reduced.tree,'pr-labels-17')).width,measure('labels'),'Pill remains whole while review text can yield');
-  assert.equal(find(reduced.tree,'pr-review-17'),undefined,'Fixed-width verdict yields whole before labels rather than shrinking');
-  const clipped=h.settle(()=>panel.pullRow(t,pr),inset+compact+measure('checks')+15+6+measure('labels')-10);
-  assert.equal(find(clipped.tree,'pr-review-17'),undefined,'No empty review group or orphan separator');
-  assert.ok(clipped.geometry.get(find(clipped.tree,'pr-labels-17')).width<measure('labels'));
-  assertNaturalRun(clipped.geometry,find(clipped.tree,'pr-meta-17'),1);assertChecksFit(clipped.geometry,clipped.tree);
-  assert.equal(find(clipped.tree,'pr-meta-17').attrs.tooltip,undefined,'The shared metadata parent cannot cover the stage with a tooltip');
-  assert.doesNotMatch(find(clipped.tree,'pr-tasks-17').attrs.tooltip?.[0]??'',/Changes requested/,'Verdict controls never leak tooltip text through another item');
 }
 // Measurement lifetime follows native IDs, not PR-data resets. Unchanged
 // dimensions must not loop or notify; obsolete-context callbacks cannot publish.
@@ -297,10 +238,8 @@ assert.throws(()=>assertNaturalRun(rowGeometry(row,390),meta,1),/stretched|natur
 delete tasks.attrs.flex_grow;tasks.w(60);
 assert.throws(()=>assertNaturalRun(rowGeometry(row,390),meta,1),/natural widths/);
 delete tasks.attrs.w;
-const right=find(row,'pr-meta-41-right');delete right.attrs.justify_end;
-assert.throws(()=>assertNaturalRun(rowGeometry(row,390),meta,1),/align right|right edge/);right.justify_end();
-meta.kids.splice(meta.kids.indexOf(right),0,element().size(3));
-assert.throws(()=>assertNaturalRun(rowGeometry(row,390),meta,1),/separator before labels/);meta.kids.splice(meta.kids.indexOf(right)-1,1);
+meta.kids.push(element().id('pr-meta-41-right'));
+assert.throws(()=>assertNaturalRun(rowGeometry(row,390),meta,1),/right-hand label reservation/);meta.kids.pop();
 find(row,'pr-checks-41').w(18).overflow_hidden();
 assert.throws(()=>assertChecksFit(rowGeometry(row,390),row),/Full count .* must fit/);
-console.log(`PASS ${comparisons} row comparisons: ordinary/pin/list/coordinator/ghost, Open/Closed/merged, 280/320/360/390/480px, 75–200% zoom including 130%, natural left runs/right-anchored pills without joining dots, priority shortening, complete checks, fixed title/vertical geometry and line-height/clipping mutations (synthetic, not GPUI pixels)`);
+console.log(`PASS ${comparisons} row comparisons: ordinary/pin/list/coordinator/ghost, Open/Closed/merged, 280/320/360/390/480px, 75–200% zoom including 130%, natural left runs without a right-hand label reservation, priority shortening, complete checks, fixed title/vertical geometry and line-height/clipping mutations (synthetic, not GPUI pixels)`);

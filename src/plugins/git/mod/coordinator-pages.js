@@ -28,7 +28,7 @@ export class CoordinatorPages extends AggregatePulls {
   sync(cx,snapshot) {
     const context=this.frameContext(snapshot)??this.frameContext(snapshot,true),previous=this.context;
     const generation=JSON.stringify([this.presentationEpoch(),context?.presentationGeneration??this.providerGeneration??0]);
-    if(this.presentationGeneration!==generation){this.presentations.clear();this.stagePresentations.clear();}
+    if(this.presentationGeneration!==generation){this.presentations.clear();}
     if(context?.scope!==previous?.scope || this.presentationGeneration!==generation) {
       this.retireSafety(cx,new Set([this.fallbackBusy]),false);
       if(previous && this.presentationGeneration===generation)this.rememberPresentation();
@@ -167,7 +167,7 @@ export class CoordinatorPages extends AggregatePulls {
           await Promise.resolve();if(!current())return;view.notify();
           let cursor=append?page.cursor:null,rows=[],last;
           for(let index=0;index<depth;index++){
-            last=await readPullPage(exec,state,repo,cursor,{on:this.context.machine,labelEpoch:this.labelEpoch(),timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
+            last=await readPullPage(exec,state,repo,cursor,{on:this.context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
             if(!current())return;rows.push(...last.rows);cursor=last.cursor;if(!last.hasMore)break;
           }
           if(!current())return;

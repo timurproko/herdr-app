@@ -36,14 +36,17 @@ export function repositoryDisplayName(self,repo) {return self.repositoryDisplayN
 
 export function repositoryDisplayText(self,text) {return text?.replace(/[\w.-]+\/[\w.-]+/g,repo=>self.repositoryDisplayName(repo));}
 
-export function repositoryHeader(self,t,repo,scope,count,loading=false) {
+export function repositoryHeader(self,t,repo,scope,count,loading=false,rows) {
   const folded=self.foldedRepositories.has(repo);
+  // A folded repository holding a row tied to the agent hovered in Agents
+  // tints its header instead; nothing expands.
+  const linked=folded && Boolean(self.repositoryLinked?.(repo,rows));
   return sidebarSectionHeader(t,{id:`task-repo-header-${repo}`,label:self.repositoryDisplayName(repo),open:!folded,trailingSize:U.insetControl,gutter:LIST_INSET,children:[
     self.repositoryNameLabel(repo,scope),
     sidebarNumericSlot(t,`task-repo-count-${repo}`,String(count),{centered:true})
       .accessibility_label(`${count} ${self.view} pull requests${loading?' (loading)':''}`)
       .when(loading,el=>el.tooltip(`Count loading; showing ${count}`)),
-  ]}).cursor_pointer().hover(s=>s.bg(t.selected)).on_click((_e,cx)=>{
+  ]}).when(linked,el=>el.bg(t.hover)).cursor_pointer().hover(s=>s.bg(t.selected)).on_click((_e,cx)=>{
     cx.stop_propagation();if(!self.repositoryScopeCurrent(repo,scope))return;
     self.syncDisclosure();self.disclosureToken(repo);
     self.foldedRepositories.has(repo)?self.foldedRepositories.delete(repo):self.foldedRepositories.add(repo);

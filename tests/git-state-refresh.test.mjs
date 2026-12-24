@@ -63,7 +63,7 @@ for(const coordinator of [false,true])for(const via of ['safety','event']) {
   assert.deepEqual(Array.from(rows('open'),pr=>pr.number),[6,4,3]);
   assert.deepEqual(Array.from(rows('closed'),pr=>pr.number),[5,2,1]);
   let row=rows('closed').find(pr=>pr.number===5);
-  assert.match(row.when,/^merged /);assert.equal(row.labels[0].name,'keep');assert.equal(row.tasks.done,1);assert.equal(row.review,'approved');
+  assert.match(row.when,/^merged /);assert.equal(row.tasks.done,1);
   if(coordinator)assert.equal(panel.aggregate.target(row),null,'Historical rows do not acquire a robot');
 
   // Inject contradictory authoritative evidence for this final fact; generic
