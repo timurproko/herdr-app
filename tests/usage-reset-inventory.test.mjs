@@ -30,7 +30,7 @@ assert.equal(resetChoiceGroups([],[],consent.resetSelections)[1].groups[0].optio
 assert.equal(resetChoiceGroups([],[],['malformed','["codex","fixture",null,"garbage"]'])[1].groups.length,0);
 const state=new Map([['custom.usage.local.preferences',consent]]),jobs=[];let reports=[entry],claims=0;
 const host={shared:k=>state.get(k),setShared:(k,v)=>state.set(k,structuredClone(v)),checking:()=>false,
- spaces:()=>[{active:true,machine:null}],machines:()=>[],window:()=>({active:true}),appHome:()=>'/fixture',readTextFile:async()=>'synthetic collector',notify(){},
+ spaces:()=>[{active:true,machine:null}],machines:()=>[],window:()=>({active:true}),appHome:()=>'/fixture',readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'synthetic collector',notify(){},
  exec:async(_command,args)=>{const request=JSON.parse(args.at(-1));
   if(args[0].endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify({requestId:'fixture-request',observed:true,finished:true})};
   if(request.action){claims++;reports=[{...entry,report:{...entry.report,windows:[{id:'weekly',usedPct:5}]}}];return {code:0,stdout:'{"result":"reset"}'};}
