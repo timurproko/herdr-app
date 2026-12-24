@@ -24,9 +24,12 @@ export function initUpdateCheckFeedback(owner, cx, channels) {
   });
 }
 
-export function updateCheckSlot(owner, theme, { id, slotId = `${id}-slot`, key, checking, checked, label = 'Check now', enabled = true, primary = false, onClick }) {
+// The one action slot of a Settings row: U.rowAction wide, whatever its label or state.
+// `tooltip` also becomes the accessibility label when a short label needs its full wording.
+export function updateCheckSlot(owner, theme, { id, slotId = `${id}-slot`, key, checking, checked, label = 'Check now', enabled = true, primary = false, tooltip = null, onClick }) {
   const confirmed = recentlyAsked(owner, key) && checked && !checking;
-  return h_flex().id(slotId).w(112).h(U.field).flex_none().items_center().justify_center()
-    .child(owner.button(theme, id, checking ? 'Checking…' : confirmed ? '✓ Up to date' : label, onClick,
-      { enabled: enabled && !checking && !confirmed, primary: primary && enabled && !checking && !confirmed }).w_full());
+  let button = owner.button(theme, id, checking ? 'Checking…' : confirmed ? '✓ Up to date' : label, onClick,
+    { enabled: enabled && !checking && !confirmed, primary: primary && enabled && !checking && !confirmed }).w_full();
+  if (tooltip) button = button.tooltip(tooltip).accessibility_label(tooltip);
+  return h_flex().id(slotId).w(U.rowAction).h(U.field).flex_none().items_center().justify_center().child(button);
 }

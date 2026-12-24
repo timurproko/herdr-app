@@ -15,7 +15,7 @@ class Clock extends Date { static now() { return clock; } }
 let revision = null;
 let snapshot = {}, checks = 0, updates = 0, layout = [{ name: 'pc2', layout: 'ready' }];
 const { pluginUpdateRow, pluginUpdateRowState, initUpdateCheckFeedback, beginUpdateCheck, completeUpdateCheck } = await loadMod({ globals: { Date: Clock }, host: { machines: () => layout }, modules: {
-  'gpui-kit': { div: element }, 'gpui-base': { h_flex: element, v_flex: element }, 'ui.js': { U: { field: 28 } },
+  'gpui-kit': { div: element }, 'gpui-base': { h_flex: element, v_flex: element }, 'ui.js': { U: { field: 28, rowAction: 112 } },
   'customization-updates.js': { customizationUpdateSnapshot: () => ({ revision }) },
   'plugins-updates.js': {
     pluginUpdateSnapshot: () => snapshot,
@@ -145,7 +145,7 @@ const real = await loadMod({ globals: { Date: Clock }, host: {
   checking: () => false, machines: () => [],
   hc: async () => { inventoryReads++; return new Promise(resolve => { releaseInventory = resolve; }); },
 }, modules: {
-  'gpui-kit': { div: element }, 'gpui-base': { h_flex: element, v_flex: element }, 'ui.js': { U: { field: 28 } },
+  'gpui-kit': { div: element }, 'gpui-base': { h_flex: element, v_flex: element }, 'ui.js': { U: { field: 28, rowAction: 112 } },
   'plugins/index.js': { default: [] },
 }, entry: "export { pluginUpdateRow } from './plugins-update-row.js'; export * from './plugins-updates.js';" });
 state[real.PLUGIN_UPDATES_KEY] = { rows: [pending] };

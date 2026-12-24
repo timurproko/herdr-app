@@ -64,11 +64,15 @@ const scenarios = {
     updates: {app: {version: '0.1.21', updates: true}, core: {version: '0.1.23'}, checked: Math.floor(now / 1000)},
     custom: {revision: sha, check: {checked: now, attempted: now, available: false}},
     plugins: {check: {checked: now, completed: now, known: true, machines: [null]}, rows: [{id: 'crew', name: 'Crew', machine: null, known: true}]}},
-  machines: {section: 'machines',
-    updates: {app: {version: '0.1.21', updates: true}, core: {version: '0.1.23'}},
-    custom: {revision: sha, check: {checked: now, attempted: now, available: false}},
-    plugins: {check: {checked: now, completed: now, known: true, machines: [null]}, rows: []}},
 };
+const machinesBase = {section: 'machines',
+  updates: {app: {version: '0.1.21', updates: true}, core: {version: '0.1.23'}},
+  custom: {revision: sha, check: {checked: now, attempted: now, available: false}},
+  plugins: {check: {checked: now, completed: now, known: true, machines: [null]}, rows: []}};
+scenarios.machines = machinesBase;
+// Busy: pc2's Update is running (set on the view only; machineAction never runs).
+scenarios['machines-busy'] = {...machinesBase, init: "this.machineBusy={pc2:'update'};"};
+scenarios['machines-remove'] = {...machinesBase, init: "this.machineEdit={machine:'lab',action:'rm',name:'lab'};"};
 const fixture = s => `import * as native from './native-host.js';
 const F=${JSON.stringify(s)};
 const frozen={'custom.customization-update':F.custom,'custom.plugin-updates':F.plugins};
@@ -93,7 +97,7 @@ const quit = async () => { try { app(['do', 'app.quit']); } catch {} await sleep
 try {
   for (const [name, s] of Object.entries(scenarios)) {
     put('mods/custom-settings/fixture.js', fixture(s));
-    put('mods/custom-settings/main.js', `import Production from './production.js';export default class Fixture extends Production{init(p,cx){super.init(p,cx);this.section=${JSON.stringify(s.section)};}}`);
+    put('mods/custom-settings/main.js', `import Production from './production.js';export default class Fixture extends Production{init(p,cx){super.init(p,cx);this.section=${JSON.stringify(s.section)};${s.init ?? ''}}}`);
     await launch(name);
     app(['do', 'mod.open', '--name', 'custom-settings']); await sleep(1800);
     const file = path.join(root, `${name}.png`); app(['shot', file]); receipt.frames.push(file);

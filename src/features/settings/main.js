@@ -31,8 +31,8 @@ import { initCustomizationUpdates, refreshCustomizationUpdates, customizationUpd
 import { pluginUpdateAvailable, pluginUpdateSnapshot } from './plugins-updates.js';
 import { pluginUpdateRow } from './plugins-update-row.js';
 import { customizationUpdateRow } from './customization-update-row.js';
-import { CUSTOMIZATION_UPDATE_KEY, updateSentence } from './customization-update-model.js';
-import { nativeUpdateActions, machineUpdateAction } from './native-update-model.js';
+import { CUSTOMIZATION_UPDATE_KEY } from './customization-update-model.js';
+import { nativeUpdateRows, machineRowActions } from './native-update-model.js';
 import { beginUpdateCheck, pendingUpdateCheck, recentlyAsked, observeUpdateCheck, initUpdateCheckFeedback, updateCheckSlot } from './update-check-feedback.js';
 
 const I = (name) => `mods/custom-settings/${name}.svg`;
@@ -686,22 +686,19 @@ export default class Settings extends View {
     const color = ["connected", "online"].includes(m.state) ? t.ansi2 : ["connecting", "reconnecting"].includes(m.state) ? t.working : t.blocked;
     const result = this.machineResults[m.name];
     const controls = h_flex().gap(6).items_center();
-    if (busy) controls.child(spinner(t.working)).child(div().text_size(12).text_color(t.muted).child(busy === "update" ? "Updating…" : busy === "rename" ? "Renaming…" : "Removing…"));
-    else if (!local) {
-      const update = machineUpdateAction(m, localVersion, busy);
-      if (update) controls.child(this.button(t, `st-m-update-${m.name}`, "Update", (_e, cx) => this.machineAction(m.name, "update", cx), { primary: update.primary }));
-      for (const [action, label] of [["rename", "Rename"], ["rm", "Remove"]]) {
-        controls.child(this.button(t, `st-m-${action}-${m.name}`, label, (_e, cx) => {
-          this.machineEdit = { machine: m.name, action, name: m.name };
-          if (action === "rename") {
-            this.renameInput.set_value(m.name);
-            this.renameInput.set_selected_range({ start: 0, end: encodeURIComponent(m.name).replace(/%[0-9A-F]{2}/g, "_").length });
-            this.renameFocused = true;
-            this.renameInput.focus();
-          }
-          cx.notify();
-        }).w(76));
-      }
+    // Every button keeps one width (U.rowAction) and its place, also while an action runs.
+    for (const a of machineRowActions(m, localVersion, busy)) {
+      controls.child(this.button(t, `st-m-${a.action}-${m.name}`, a.label, (_e, cx) => {
+        if (a.action === "update") return this.machineAction(m.name, "update", cx);
+        this.machineEdit = { machine: m.name, action: a.action, name: m.name };
+        if (a.action === "rename") {
+          this.renameInput.set_value(m.name);
+          this.renameInput.set_selected_range({ start: 0, end: encodeURIComponent(m.name).replace(/%[0-9A-F]{2}/g, "_").length });
+          this.renameFocused = true;
+          this.renameInput.focus();
+        }
+        cx.notify();
+      }, { enabled: a.enabled, primary: a.primary }).w(U.rowAction).flex_none());
     }
     const row = sectionRow(t,v_flex()).id(local ? "st-row-This computer" : `st-machine-${m.name}`).gap(8)
       .child(h_flex().gap(10).items_center()
@@ -712,15 +709,15 @@ export default class Settings extends View {
         .child(controls.flex_none()));
     if (busy === "update") row.child(div().text_size(12.5).text_color(t.dim).child("Copying this computer's herdr-core. Its terminals keep running."));
     if (edit && !busy) {
-      const cancel = this.button(t, `st-m-cancel-${m.name}`, "Cancel", (_e, cx) => { this.machineEdit = null; this.handle.focus(); cx.notify(); }).w(76);
+      const cancel = this.button(t, `st-m-cancel-${m.name}`, "Cancel", (_e, cx) => { this.machineEdit = null; this.handle.focus(); cx.notify(); }).w(U.rowAction).flex_none();
       if (edit.action === "rm") row.child(v_flex().gap(8)
         .child(div().text_size(12.5).text_color(t.muted).child(`Remove ${m.name}? Its terminals keep running there.`))
-        .child(h_flex().gap(6).child(cancel).child(this.button(t, `st-m-confirm-${m.name}`, "Remove machine", (_e, cx) => this.machineAction(m.name, "rm", cx)))));
+        .child(h_flex().gap(6).child(cancel).child(this.button(t, `st-m-confirm-${m.name}`, "Remove", (_e, cx) => this.machineAction(m.name, "rm", cx)).w(U.rowAction).flex_none().tooltip("Remove machine").accessibility_label("Remove machine"))));
       else row.child(v_flex().gap(6)
         .child(div().text_size(12).text_color(t.dim).child("New name (addresses using the old name stop working)"))
         .child(h_flex().gap(6).items_center()
           .child(control(t, Input.new(this.renameInput)).flex_1().min_w(0).px(U.gutter).border_color(this.renameFocused ? t.input : t.border))
-          .child(cancel).child(this.button(t, `st-m-save-${m.name}`, "Save", (_e, cx) => this.machineAction(m.name, "rename", cx, edit.name)).w(76))));
+          .child(cancel).child(this.button(t, `st-m-save-${m.name}`, "Save", (_e, cx) => this.machineAction(m.name, "rename", cx, edit.name)).w(U.rowAction).flex_none())));
     }
     if (result) row.child(div().text_size(12.5).text_color(result.ok ? t.ansi2 : t.blocked).child(result.message));
     return row;
@@ -867,31 +864,29 @@ export default class Settings extends View {
         cx.notify();
       },
     });
-    // The model decides which button installs or applies an update; it uses the kit's primary style.
-    const offer = nativeUpdateActions(u);
-    const action = (a) => this.button(t, a.id, a.label, () => run(a.command), { primary: a.primary });
-    const app = !u.app.updates
-      ? ["A build from source: it updates with git, not here.", null]
-      : offer.app
-        ? [`${u.app.ready} is ready. Restart to switch now; it also switches when you quit.`, action(offer.app)]
-        : [result, check("st-check-app")];
+    // Both rows are drawn from the model alone. Every action sits in the shared slot, so
+    // Restart, Update, Try again, Checking and Updating keep Check now's size and edge.
+    const rows = nativeUpdateRows(u, result);
+    const actionSlot = (key) => {
+      const a = rows[key].action;
+      if (!a) return null;
+      if (a.kind === "check") return check(a.id);
+      return updateCheckSlot(this, t, {
+        id: a.id, key: 'asked', checking: false, checked: false, label: a.label, enabled: a.enabled, primary: a.primary, tooltip: a.tooltip,
+        // Read the model again: a click on a retained node cannot apply an offer that is gone.
+        onClick: () => { if (a.command && nativeUpdateRows(updates(), result)[key].action?.command === a.command) run(a.command); },
+      });
+    };
+    const app = [rows.app.description, actionSlot("app")];
+    const core = [rows.core.description, actionSlot("core")];
     const c = u.core;
-    const core = c.managed
-      ? [`Managed by ${c.managed}: update it there.`, null]
-      : c.updating
-        ? ["Updating\u2026 your terminals keep running.", null]
-        : c.error
-          ? [updateSentence(`The update failed: ${c.error}`), action(offer.core)]
-          : c.ready
-            ? [`${c.ready} is ready. Your terminals keep running through it.`, action(offer.core)]
-            : u.checks
-              ? [result, check("st-check-core")]
-              : ["Not checked: a build from source looks for no updates.", null];
     return v_flex()
       .w_full()
       .child(this.heading(t, "Herdr"))
       .child(this.row(t, `Herdr ${u.app.version}`, app[0], h_flex().gap(8).flex_none()
-        .child(this.button(t, "st-whats-new", "What's new", () => { this.dismiss(); run("app.whats_new"); }))
+        // What's new shares the slot too: every button of the four rows has one size.
+        .child(updateCheckSlot(this, t, { id: "st-whats-new", key: 'asked', checking: false, checked: false, label: "What's new",
+          onClick: () => { this.dismiss(); run("app.whats_new"); } }))
         .when(Boolean(app[1]), (el) => el.child(app[1]))))
       .child(this.row(t, `herdr-core ${c.version ?? ""}`, core[0], core[1] ?? div()))
       .child(customizationUpdateRow(this, t))
