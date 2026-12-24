@@ -10,8 +10,10 @@ Checking, updating, failed, up-to-date and disabled states stay plain. Every but
 four Updates rows (What's new, Restart, Update, Check now, Checking, Updating, Try again) sits
 in the shared `updateCheckSlot`, `U.rowAction` (112) wide. Short labels keep their full wording in
 the tooltip and accessibility label (Restart Herdr to update, Update herdr-core). Machine rows
-keep Update, Rename and Remove, and the Cancel/Save/Remove forms, at the same width, also while
-an action runs. `tests/update-markers.test.mjs` checks the slot width on the real Settings render.
+keep Update, Rename and Remove at the small width `U.smallAction` (76, as Core, Profiles and
+Terminals), also while an action runs: the buttons stay in place, disabled, with their normal
+labels, and Updating…/Renaming…/Removing… shows in the row's description line. The rename and
+remove forms stay as on main. `tests/update-markers.test.mjs` checks the slot width on the real Settings render.
 `node tests/features/update-primary-native.mjs --run --output .artifacts/up/a` (add
 `--baseline <ref>` for before) captures Settings > Updates and Machines in an isolated
 App/Core home with a fixture Settings host: made-up update facts, and a worker and `hc`

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadMod } from '../tools/plugin-harness.mjs';
 import { customizationRowState } from '../src/shared/customization-update-model.js';
-import { nativeUpdateRows, machineRowActions } from '../src/shared/native-update-model.js';
+import { nativeUpdateRows, machineRowActions, machineProgress } from '../src/shared/native-update-model.js';
 
 const ROW_ACTION = Number(/rowAction:\s*(\d+)/.exec(fs.readFileSync('src/ui/ui.js', 'utf8'))?.[1]);
 assert.equal(ROW_ACTION, 112, 'One shared row-action width, the slot herdr-custom and herdr-plugins already used');
@@ -91,25 +91,31 @@ assert.equal(nativeUpdateRows({ app: { updates: false, ready: '0.1.22' }, core: 
 assert.equal(rows({}, { managed: 'winget', ready: '0.1.24' }).core.action, null, 'A managed Core updates elsewhere');
 assert.equal(nativeUpdateRows({ app: { updates: true }, core: {}, checks: false }).core.action, null, 'No checks: no core button');
 
-// Machines: Update, Rename and Remove keep their places and one width, also while busy.
+// Machines: Update, Rename and Remove keep their places and the small width, also while busy.
+const SMALL = Number(/smallAction:\s*(\d+)/.exec(fs.readFileSync('src/ui/ui.js', 'utf8'))?.[1]);
+assert.equal(SMALL, 76, 'The small button width is the existing 76, one named value');
 const labels = list => list.map(a => `${a.label}:${a.enabled ? 'on' : 'off'}:${a.primary ? 'primary' : 'plain'}`);
 assert.deepEqual(labels(machineRowActions({ name: 'pc2', version: '0.1.21' }, '0.1.23')), ['Update:on:primary', 'Rename:on:plain', 'Remove:on:plain']);
 assert.deepEqual(labels(machineRowActions({ name: 'lab', version: '0.1.23' }, '0.1.23')), ['Rename:on:plain', 'Remove:on:plain']);
-assert.deepEqual(labels(machineRowActions({ name: 'pc2', version: '0.1.21' }, '0.1.23', 'update')), ['Updating…:off:plain', 'Rename:off:plain', 'Remove:off:plain']);
-assert.deepEqual(labels(machineRowActions({ name: 'pc2', version: '0.1.21' }, '0.1.23', 'rename')), ['Update:off:plain', 'Renaming…:off:plain', 'Remove:off:plain']);
-assert.deepEqual(labels(machineRowActions({ name: 'lab', version: '0.1.23' }, '0.1.23', 'rm')), ['Rename:off:plain', 'Removing…:off:plain']);
+// Busy: normal labels (Updating… would clip at 76), disabled and plain; progress goes in the description line.
+assert.deepEqual(labels(machineRowActions({ name: 'pc2', version: '0.1.21' }, '0.1.23', 'update')), ['Update:off:plain', 'Rename:off:plain', 'Remove:off:plain']);
+assert.deepEqual(labels(machineRowActions({ name: 'pc2', version: '0.1.21' }, '0.1.23', 'rename')), ['Update:off:plain', 'Rename:off:plain', 'Remove:off:plain']);
+assert.deepEqual(labels(machineRowActions({ name: 'lab', version: '0.1.23' }, '0.1.23', 'rm')), ['Rename:off:plain', 'Remove:off:plain']);
+assert.deepEqual(['update', 'rename', 'rm', null].map(machineProgress), ['Updating…', 'Renaming…', 'Removing…', null]);
 assert.equal(machineRowActions({ name: 'pc2', version: '0.1.23-rc.1' }, '0.1.23')[0].label, 'Update', 'A prerelease is older than its release');
 assert.deepEqual(machineRowActions({ name: null, version: '0.1.21' }, '0.1.23'), [], 'This computer has no buttons');
 assert.equal(machineRowActions({ name: 'pc2', version: null }, '0.1.23')[0].label, 'Rename', 'Unknown version: no Update');
-// Settings draws every machine row action, and the rename/remove forms, at the shared width.
+// Settings draws the row actions and the rename/remove forms at the small width, as on main.
 const settings = fs.readFileSync('src/features/settings/main.js', 'utf8');
 const machineRow = settings.slice(settings.indexOf('  machineRow(t, m, localVersion) {'), settings.indexOf('  machines(t) {'));
-assert.equal((machineRow.match(/\.w\(U\.rowAction\)/g) || []).length, 4, 'Row actions, Cancel, Remove and Save share U.rowAction');
-assert.doesNotMatch(machineRow, /\.w\(76\)|spinner\(/, 'No one-off widths, and busy keeps the buttons instead of a spinner');
+assert.equal((machineRow.match(/\.w\(U\.smallAction\)/g) || []).length, 3, 'Row actions, Cancel and Save share U.smallAction');
+assert.match(machineRow, /"Remove machine"/, 'The remove form keeps its full label, as on main');
+assert.match(machineRow, /machineProgress\(busy\)/, 'Progress shows in the description line');
+assert.doesNotMatch(machineRow, /\.w\(76\)|\.w\(U\.rowAction\)|spinner\(/, 'No literal 76, no Updates slot width, and busy keeps the buttons instead of a spinner');
 const updatesPage = settings.slice(settings.indexOf('  updates(t) {'), settings.indexOf('  // Privacy'));
 assert.doesNotMatch(updatesPage, /solid_foreground|\.u\.core\.(managed|updating|error|ready)/, 'No hand-drawn primary; the core row comes from the model');
 assert.doesNotMatch(updatesPage, /c\.(managed|updating|error|ready)/, 'The core row draws from the model alone');
 assert.match(updatesPage, /updateCheckSlot\(this, t, \{ id: "st-whats-new"/, "What's new uses the shared slot");
 assert.doesNotMatch(updatesPage, /this\.button\(/, 'No Updates row button outside the shared slot');
 
-console.log('PASS: primary only while an update is offered; one shared width and short labels with full tooltips across Updates and Machines rows in every state');
+console.log('PASS: primary only while an update is offered; Updates actions share the 112 slot with short labels and full tooltips; Machines actions share the small width, also while busy');

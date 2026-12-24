@@ -12,8 +12,9 @@ export const U = Object.freeze({
   row: 28, rowGap: 2, subrow: 26, section: 32, control: 28, insetControl: TRAILING.slot, insetRadius: 4, field: 32,
   icon: 16, smallIcon: 14, tinyIcon: 12, statusSize: 7,
   font: 13, meta: 12, radius: 6, dialogRadius: 8, gap: 8, gutter: 12, descriptionGap: 4,
-  // One width for Settings row actions (Updates and Machines), whatever their label or state.
-  rowAction: 112,
+  // Settings row action widths: the Updates slot, and the small button (Machines rows and
+  // their forms, the same 76 Core, Profiles and Terminals use), whatever the label or state.
+  rowAction: 112, smallAction: 76,
 });
 // Compact Spaces and Agents share one rail axis: every collapsed item, its hover and
 // selected fill centre on the rail like the footer's usage icon and three dots.

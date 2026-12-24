@@ -32,7 +32,7 @@ import { pluginUpdateAvailable, pluginUpdateSnapshot } from './plugins-updates.j
 import { pluginUpdateRow } from './plugins-update-row.js';
 import { customizationUpdateRow } from './customization-update-row.js';
 import { CUSTOMIZATION_UPDATE_KEY } from './customization-update-model.js';
-import { nativeUpdateRows, machineRowActions } from './native-update-model.js';
+import { nativeUpdateRows, machineRowActions, machineProgress } from './native-update-model.js';
 import { beginUpdateCheck, pendingUpdateCheck, recentlyAsked, observeUpdateCheck, initUpdateCheckFeedback, updateCheckSlot } from './update-check-feedback.js';
 
 const I = (name) => `mods/custom-settings/${name}.svg`;
@@ -569,7 +569,7 @@ export default class Settings extends View {
             .gap(8)
             .items_center()
             .child(this.stepper(t, "st-zoom", `${Math.round(s.zoom * 100)}%`, () => run("app.zoom_out"), () => run("app.zoom_in")))
-            .child(this.button(t, "st-zoom-reset", "Reset", () => run("app.zoom_reset")).w(76)),
+            .child(this.button(t, "st-zoom-reset", "Reset", () => run("app.zoom_reset")).w(U.smallAction)),
           !isCustom(),
         ),
       )
@@ -579,7 +579,7 @@ export default class Settings extends View {
             .child(this.stepper(t, "st-terminal-spacing", terminalSpacingLabel(),
               (_e, cx) => this.changeTerminalSpacing(-1, cx),
               (_e, cx) => this.changeTerminalSpacing(1, cx)))
-            .child(this.button(t, "st-terminal-spacing-reset", "Reset", (_e, cx) => this.changeTerminalSpacing(null, cx)).w(76)), true))
+            .child(this.button(t, "st-terminal-spacing-reset", "Reset", (_e, cx) => this.changeTerminalSpacing(null, cx)).w(U.smallAction)), true))
         .when(Boolean(this.terminalSpacingError), el => el.child(div().pt(8).text_size(12.5).text_color(t.muted).child(this.terminalSpacingError))))
       .child(div().h(18))
       .child(this.heading(t, "Fonts"))
@@ -686,7 +686,8 @@ export default class Settings extends View {
     const color = ["connected", "online"].includes(m.state) ? t.ansi2 : ["connecting", "reconnecting"].includes(m.state) ? t.working : t.blocked;
     const result = this.machineResults[m.name];
     const controls = h_flex().gap(6).items_center();
-    // Every button keeps one width (U.rowAction) and its place, also while an action runs.
+    // Every button keeps the small width and its place, also while an action runs; progress
+    // goes in the description line, where it fits.
     for (const a of machineRowActions(m, localVersion, busy)) {
       controls.child(this.button(t, `st-m-${a.action}-${m.name}`, a.label, (_e, cx) => {
         if (a.action === "update") return this.machineAction(m.name, "update", cx);
@@ -698,26 +699,26 @@ export default class Settings extends View {
           this.renameInput.focus();
         }
         cx.notify();
-      }, { enabled: a.enabled, primary: a.primary }).w(U.rowAction).flex_none());
+      }, { enabled: a.enabled, primary: a.primary }).w(U.smallAction).flex_none());
     }
     const row = sectionRow(t,v_flex()).id(local ? "st-row-This computer" : `st-machine-${m.name}`).gap(8)
       .child(h_flex().gap(10).items_center()
         .child(div().id(`st-machine-status-${m.name ?? "local"}`).w(7).h(7).flex_none().rounded(4).bg(color))
         .child(v_flex().flex_1().min_w(0).gap(3)
           .child(div().text_size(14).text_color(t.foreground).child(m.name ?? "This computer"))
-          .child(div().text_size(12.5).text_color(t.dim).child(local ? `Connected · ${m.version ? `hc ${m.version}` : "hc version unknown"}` : `${m.target ?? ""} · ${state} · ${m.version ? `hc ${m.version}` : "hc version unknown"}`)))
+          .child(div().text_size(12.5).text_color(t.dim).child(local ? `Connected · ${m.version ? `hc ${m.version}` : "hc version unknown"}` : `${m.target ?? ""} · ${state} · ${m.version ? `hc ${m.version}` : "hc version unknown"}${machineProgress(busy) ? ` · ${machineProgress(busy)}` : ""}`)))
         .child(controls.flex_none()));
     if (busy === "update") row.child(div().text_size(12.5).text_color(t.dim).child("Copying this computer's herdr-core. Its terminals keep running."));
     if (edit && !busy) {
-      const cancel = this.button(t, `st-m-cancel-${m.name}`, "Cancel", (_e, cx) => { this.machineEdit = null; this.handle.focus(); cx.notify(); }).w(U.rowAction).flex_none();
+      const cancel = this.button(t, `st-m-cancel-${m.name}`, "Cancel", (_e, cx) => { this.machineEdit = null; this.handle.focus(); cx.notify(); }).w(U.smallAction);
       if (edit.action === "rm") row.child(v_flex().gap(8)
         .child(div().text_size(12.5).text_color(t.muted).child(`Remove ${m.name}? Its terminals keep running there.`))
-        .child(h_flex().gap(6).child(cancel).child(this.button(t, `st-m-confirm-${m.name}`, "Remove", (_e, cx) => this.machineAction(m.name, "rm", cx)).w(U.rowAction).flex_none().tooltip("Remove machine").accessibility_label("Remove machine"))));
+        .child(h_flex().gap(6).child(cancel).child(this.button(t, `st-m-confirm-${m.name}`, "Remove machine", (_e, cx) => this.machineAction(m.name, "rm", cx)))));
       else row.child(v_flex().gap(6)
         .child(div().text_size(12).text_color(t.dim).child("New name (addresses using the old name stop working)"))
         .child(h_flex().gap(6).items_center()
           .child(control(t, Input.new(this.renameInput)).flex_1().min_w(0).px(U.gutter).border_color(this.renameFocused ? t.input : t.border))
-          .child(cancel).child(this.button(t, `st-m-save-${m.name}`, "Save", (_e, cx) => this.machineAction(m.name, "rename", cx, edit.name)).w(U.rowAction).flex_none())));
+          .child(cancel).child(this.button(t, `st-m-save-${m.name}`, "Save", (_e, cx) => this.machineAction(m.name, "rename", cx, edit.name)).w(U.smallAction))));
     }
     if (result) row.child(div().text_size(12.5).text_color(result.ok ? t.ansi2 : t.blocked).child(result.message));
     return row;

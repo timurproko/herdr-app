@@ -50,15 +50,16 @@ export function olderCore(remote, local) {
   return false;
 }
 
-// A remote machine row's buttons, in order. While one action runs, every button stays in
-// place, disabled, and the running one says what it is doing, so columns never move.
+// A remote machine row's buttons, in order, all at the small width. While one action runs,
+// every button stays in place with its normal label, disabled; `machineProgress` says what
+// is running in the row's description line (Updating… does not fit the small button).
 export function machineRowActions(machine, localVersion, busy = null) {
   if (machine?.name == null) return [];
-  const update = busy === 'update' || olderCore(machine.version, localVersion);
   const idle = !busy;
   return [
-    ...(update ? [{ action: 'update', label: busy === 'update' ? 'Updating\u2026' : 'Update', enabled: idle, primary: idle }] : []),
-    { action: 'rename', label: busy === 'rename' ? 'Renaming\u2026' : 'Rename', enabled: idle, primary: false },
-    { action: 'rm', label: busy === 'rm' ? 'Removing\u2026' : 'Remove', enabled: idle, primary: false },
+    ...(busy === 'update' || olderCore(machine.version, localVersion) ? [{ action: 'update', label: 'Update', enabled: idle, primary: idle }] : []),
+    { action: 'rename', label: 'Rename', enabled: idle, primary: false },
+    { action: 'rm', label: 'Remove', enabled: idle, primary: false },
   ];
 }
+export const machineProgress = busy => ({ update: 'Updating\u2026', rename: 'Renaming\u2026', rm: 'Removing\u2026' })[busy] ?? null;
