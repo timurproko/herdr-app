@@ -38,7 +38,7 @@ async function link(name) {
   let module;
   if (name === './host.js') module = synthetic(name, host);
   else if (name === 'gpui-base') module = synthetic(name, { h_flex: builder });
-  else if (name === './ui.js') module = synthetic(name, { U: { field: 30 } });
+  else if (name === './ui.js') module = synthetic(name, { U: { field: 30, rowAction: 112 } });
   else {
     const file = ['./customization-update-row.js', './update-check-feedback.js'].includes(name) ? `src/features/settings/${name.slice(2)}` : `src/shared/${name.slice(2)}`;
     module = new vm.SourceTextModule(fs.readFileSync(file, 'utf8'), { context, identifier: name });
@@ -546,7 +546,8 @@ clearChrome.customUpdateClosed = true; respond = null;
 const settings = fs.readFileSync('src/features/settings/main.js', 'utf8'), chromeSource = fs.readFileSync('src/features/workspace-chrome/main.js', 'utf8');
 assert.match(settings, /u\.app\.ready \|\| \(u\.core\.ready && !u\.core\.managed\) \|\| customizationUpdateAvailable\(\)/);
 assert.equal((chromeSource.match(/updates\(\)\.app\.ready \|\| customizationUpdateAvailable\(\)/g) || []).length, 2, 'expanded Settings and compact More preserve native predicates');
-for (const command of ['app.check_updates', 'app.update', 'app.update_core', 'app.whats_new']) assert.ok(settings.includes(command));
+const nativeModel = fs.readFileSync('src/shared/native-update-model.js', 'utf8');
+for (const command of ['app.check_updates', 'app.update', 'app.update_core', 'app.whats_new']) assert.ok(settings.includes(command) || nativeModel.includes(command), command);
 assert.equal((settings.match(/\.child\(customizationUpdateRow\(this, t\)\)/g) || []).length, 1);
 const lifecycleSpec = 'openspec/changes/sidebar-updates-polish/specs/customization-lifecycle/spec.md';
 assert.match(fs.readFileSync(fs.existsSync(lifecycleSpec) ? lifecycleSpec : 'openspec/specs/customization-lifecycle/spec.md', 'utf8'), /its description retains named component progress.*with the unchanged disabled Updating… action until a result is known/, 'the reload contract retains named running progress before and after finalization');

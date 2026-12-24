@@ -48,6 +48,7 @@ const realFiles = {
   './plugins-updates.js': 'src/shared/plugins-updates.js',
   './plugins-update-row.js': 'src/features/settings/plugins-update-row.js',
   './plugins-update-model.js': 'src/shared/plugins-update-model.js',
+  './native-update-model.js': 'src/shared/native-update-model.js',
   './update-progress.js': 'src/shared/update-progress.js',
   './plugins-operations.js': 'src/shared/plugins-operations.js',
   './settings-requests.js': 'src/shared/settings-requests.js',
@@ -239,9 +240,10 @@ const nativeCases = [
   { name: 'current', status: { checked: 1700000000 } },
   { name: 'checking', status: { checking: true } },
   { name: 'source builds', status: { app: { updates: false }, core: {}, checks: false } },
-  { name: 'ready', status: { app: { updates: true, ready: '0.1.18' }, core: { ready: '0.1.20' } }, control: 'st-app-update', label: 'Restart to update' },
+  { name: 'ready', status: { app: { updates: true, ready: '0.1.18' }, core: { ready: '0.1.20' } }, control: 'st-app-update', label: 'Restart' },
   { name: 'managed', status: { core: { managed: 'package manager' } } },
-  { name: 'updating', status: { core: { updating: true } } },
+  { name: 'core ready', status: { app: { updates: true }, core: { ready: '0.1.20' } }, control: 'st-core-update', label: 'Update' },
+  { name: 'updating', status: { core: { updating: true } }, control: 'st-core-updating', label: 'Updating…' },
   ...['fixture refusal', 'fixture refusal.', 'fixture refusal...', 'fixture refusal…', 'fixture refusal.  '].map(error => ({
     name: `failed: ${error}`, status: { core: { error } }, expected: 'The update failed: fixture refusal.', control: 'st-core-retry', label: 'Try again',
   })),
@@ -257,6 +259,9 @@ for (const test of nativeCases) {
   }
   if (test.expected) assert.equal(rows[1].description, test.expected);
   if (test.control) assert.ok(find(settings.tree, test.control).kids.includes(test.label), test.name);
+  // Every native action sits in the same slot as Check now: one width and right edge in every state.
+  for (const id of ['st-whats-new', 'st-app-update', 'st-core-update', 'st-core-retry', 'st-core-updating', 'st-check-app', 'st-check-core'])
+    if (find(settings.tree, id)) assert.deepEqual(find(settings.tree, `${id}-slot`)?.attrs.w, [112], `${test.name}: ${id} uses the shared slot`);
   if (test.name === 'updating') assert.equal(rows[1].description, 'Updating… your terminals keep running.');
   if (test.name === 'checking') assert.ok(find(settings.tree, 'st-check-app').kids.includes('Checking…'));
 }

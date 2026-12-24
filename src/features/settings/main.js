@@ -31,7 +31,8 @@ import { initCustomizationUpdates, refreshCustomizationUpdates, customizationUpd
 import { pluginUpdateAvailable, pluginUpdateSnapshot } from './plugins-updates.js';
 import { pluginUpdateRow } from './plugins-update-row.js';
 import { customizationUpdateRow } from './customization-update-row.js';
-import { CUSTOMIZATION_UPDATE_KEY, updateSentence } from './customization-update-model.js';
+import { CUSTOMIZATION_UPDATE_KEY } from './customization-update-model.js';
+import { nativeUpdateRows, machineRowActions, machineProgress } from './native-update-model.js';
 import { beginUpdateCheck, pendingUpdateCheck, recentlyAsked, observeUpdateCheck, initUpdateCheckFeedback, updateCheckSlot } from './update-check-feedback.js';
 
 const I = (name) => `mods/custom-settings/${name}.svg`;
@@ -568,7 +569,7 @@ export default class Settings extends View {
             .gap(8)
             .items_center()
             .child(this.stepper(t, "st-zoom", `${Math.round(s.zoom * 100)}%`, () => run("app.zoom_out"), () => run("app.zoom_in")))
-            .child(this.button(t, "st-zoom-reset", "Reset", () => run("app.zoom_reset")).w(76)),
+            .child(this.button(t, "st-zoom-reset", "Reset", () => run("app.zoom_reset")).w(U.smallAction)),
           !isCustom(),
         ),
       )
@@ -578,7 +579,7 @@ export default class Settings extends View {
             .child(this.stepper(t, "st-terminal-spacing", terminalSpacingLabel(),
               (_e, cx) => this.changeTerminalSpacing(-1, cx),
               (_e, cx) => this.changeTerminalSpacing(1, cx)))
-            .child(this.button(t, "st-terminal-spacing-reset", "Reset", (_e, cx) => this.changeTerminalSpacing(null, cx)).w(76)), true))
+            .child(this.button(t, "st-terminal-spacing-reset", "Reset", (_e, cx) => this.changeTerminalSpacing(null, cx)).w(U.smallAction)), true))
         .when(Boolean(this.terminalSpacingError), el => el.child(div().pt(8).text_size(12.5).text_color(t.muted).child(this.terminalSpacingError))))
       .child(div().h(18))
       .child(this.heading(t, "Fonts"))
@@ -677,24 +678,6 @@ export default class Settings extends View {
     });
   }
 
-  olderCore(remote, local) {
-    const parse = (v) => /^(\d+)\.(\d+)\.(\d+)(?:-([^+]+))?(?:\+.*)?$/.exec(v ?? "");
-    const a = parse(remote), b = parse(local);
-    if (!a || !b) return false;
-    for (let i = 1; i <= 3; i++) {
-      if (+a[i] !== +b[i]) return +a[i] < +b[i];
-    }
-    if (!a[4] || !b[4]) return Boolean(a[4] && !b[4]);
-    const x = a[4].split("."), y = b[4].split(".");
-    for (let i = 0; i < Math.max(x.length, y.length); i++) {
-      if (x[i] === y[i]) continue;
-      if (x[i] === undefined || y[i] === undefined) return x[i] === undefined;
-      const xn = /^\d+$/.test(x[i]), yn = /^\d+$/.test(y[i]);
-      return xn && yn ? +x[i] < +y[i] : xn !== yn ? xn : x[i] < y[i];
-    }
-    return false;
-  }
-
   machineRow(t, m, localVersion) {
     const local = m.name == null;
     const busy = local ? null : this.machineBusy[m.name];
@@ -703,32 +686,31 @@ export default class Settings extends View {
     const color = ["connected", "online"].includes(m.state) ? t.ansi2 : ["connecting", "reconnecting"].includes(m.state) ? t.working : t.blocked;
     const result = this.machineResults[m.name];
     const controls = h_flex().gap(6).items_center();
-    if (busy) controls.child(spinner(t.working)).child(div().text_size(12).text_color(t.muted).child(busy === "update" ? "Updating…" : busy === "rename" ? "Renaming…" : "Removing…"));
-    else if (!local) {
-      if (this.olderCore(m.version, localVersion)) controls.child(this.button(t, `st-m-update-${m.name}`, "Update", (_e, cx) => this.machineAction(m.name, "update", cx)));
-      for (const [action, label] of [["rename", "Rename"], ["rm", "Remove"]]) {
-        controls.child(this.button(t, `st-m-${action}-${m.name}`, label, (_e, cx) => {
-          this.machineEdit = { machine: m.name, action, name: m.name };
-          if (action === "rename") {
-            this.renameInput.set_value(m.name);
-            this.renameInput.set_selected_range({ start: 0, end: encodeURIComponent(m.name).replace(/%[0-9A-F]{2}/g, "_").length });
-            this.renameFocused = true;
-            this.renameInput.focus();
-          }
-          cx.notify();
-        }).w(76));
-      }
+    // Every button keeps the small width and its place, also while an action runs; progress
+    // goes in the description line, where it fits.
+    for (const a of machineRowActions(m, localVersion, busy)) {
+      controls.child(this.button(t, `st-m-${a.action}-${m.name}`, a.label, (_e, cx) => {
+        if (a.action === "update") return this.machineAction(m.name, "update", cx);
+        this.machineEdit = { machine: m.name, action: a.action, name: m.name };
+        if (a.action === "rename") {
+          this.renameInput.set_value(m.name);
+          this.renameInput.set_selected_range({ start: 0, end: encodeURIComponent(m.name).replace(/%[0-9A-F]{2}/g, "_").length });
+          this.renameFocused = true;
+          this.renameInput.focus();
+        }
+        cx.notify();
+      }, { enabled: a.enabled, primary: a.primary }).w(U.smallAction).flex_none());
     }
     const row = sectionRow(t,v_flex()).id(local ? "st-row-This computer" : `st-machine-${m.name}`).gap(8)
       .child(h_flex().gap(10).items_center()
         .child(div().id(`st-machine-status-${m.name ?? "local"}`).w(7).h(7).flex_none().rounded(4).bg(color))
         .child(v_flex().flex_1().min_w(0).gap(3)
           .child(div().text_size(14).text_color(t.foreground).child(m.name ?? "This computer"))
-          .child(div().text_size(12.5).text_color(t.dim).child(local ? `Connected · ${m.version ? `hc ${m.version}` : "hc version unknown"}` : `${m.target ?? ""} · ${state} · ${m.version ? `hc ${m.version}` : "hc version unknown"}`)))
+          .child(div().text_size(12.5).text_color(t.dim).child(local ? `Connected · ${m.version ? `hc ${m.version}` : "hc version unknown"}` : `${m.target ?? ""} · ${state} · ${m.version ? `hc ${m.version}` : "hc version unknown"}${machineProgress(busy) ? ` · ${machineProgress(busy)}` : ""}`)))
         .child(controls.flex_none()));
     if (busy === "update") row.child(div().text_size(12.5).text_color(t.dim).child("Copying this computer's herdr-core. Its terminals keep running."));
     if (edit && !busy) {
-      const cancel = this.button(t, `st-m-cancel-${m.name}`, "Cancel", (_e, cx) => { this.machineEdit = null; this.handle.focus(); cx.notify(); }).w(76);
+      const cancel = this.button(t, `st-m-cancel-${m.name}`, "Cancel", (_e, cx) => { this.machineEdit = null; this.handle.focus(); cx.notify(); }).w(U.smallAction);
       if (edit.action === "rm") row.child(v_flex().gap(8)
         .child(div().text_size(12.5).text_color(t.muted).child(`Remove ${m.name}? Its terminals keep running there.`))
         .child(h_flex().gap(6).child(cancel).child(this.button(t, `st-m-confirm-${m.name}`, "Remove machine", (_e, cx) => this.machineAction(m.name, "rm", cx)))));
@@ -736,7 +718,7 @@ export default class Settings extends View {
         .child(div().text_size(12).text_color(t.dim).child("New name (addresses using the old name stop working)"))
         .child(h_flex().gap(6).items_center()
           .child(control(t, Input.new(this.renameInput)).flex_1().min_w(0).px(U.gutter).border_color(this.renameFocused ? t.input : t.border))
-          .child(cancel).child(this.button(t, `st-m-save-${m.name}`, "Save", (_e, cx) => this.machineAction(m.name, "rename", cx, edit.name)).w(76))));
+          .child(cancel).child(this.button(t, `st-m-save-${m.name}`, "Save", (_e, cx) => this.machineAction(m.name, "rename", cx, edit.name)).w(U.smallAction))));
     }
     if (result) row.child(div().text_size(12.5).text_color(result.ok ? t.ansi2 : t.blocked).child(result.message));
     return row;
@@ -883,31 +865,29 @@ export default class Settings extends View {
         cx.notify();
       },
     });
-    const primary = (id, label, f) =>
-      control(t, div()).id(id).px(U.gutter).flex().items_center().justify_center().cursor_pointer()
-        .bg(t.solid).border_color(t.solid).text_color(t.solid_foreground).hover((s) => s.opacity(0.9)).on_click(f).child(label);
-    const app = !u.app.updates
-      ? ["A build from source: it updates with git, not here.", null]
-      : u.app.ready
-        ? [`${u.app.ready} is ready. Restart to switch now; it also switches when you quit.`, primary("st-app-update", "Restart to update", () => run("app.update"))]
-        : [result, check("st-check-app")];
+    // Both rows are drawn from the model alone. Every action sits in the shared slot, so
+    // Restart, Update, Try again, Checking and Updating keep Check now's size and edge.
+    const rows = nativeUpdateRows(u, result);
+    const actionSlot = (key) => {
+      const a = rows[key].action;
+      if (!a) return null;
+      if (a.kind === "check") return check(a.id);
+      return updateCheckSlot(this, t, {
+        id: a.id, key: 'asked', checking: false, checked: false, label: a.label, enabled: a.enabled, primary: a.primary, tooltip: a.tooltip,
+        // Read the model again: a click on a retained node cannot apply an offer that is gone.
+        onClick: () => { if (a.command && nativeUpdateRows(updates(), result)[key].action?.command === a.command) run(a.command); },
+      });
+    };
+    const app = [rows.app.description, actionSlot("app")];
+    const core = [rows.core.description, actionSlot("core")];
     const c = u.core;
-    const core = c.managed
-      ? [`Managed by ${c.managed}: update it there.`, null]
-      : c.updating
-        ? ["Updating\u2026 your terminals keep running.", null]
-        : c.error
-          ? [updateSentence(`The update failed: ${c.error}`), primary("st-core-retry", "Try again", () => run("app.update_core"))]
-          : c.ready
-            ? [`${c.ready} is ready. Your terminals keep running through it.`, primary("st-core-update", "Update herdr-core", () => run("app.update_core"))]
-            : u.checks
-              ? [result, check("st-check-core")]
-              : ["Not checked: a build from source looks for no updates.", null];
     return v_flex()
       .w_full()
       .child(this.heading(t, "Herdr"))
       .child(this.row(t, `Herdr ${u.app.version}`, app[0], h_flex().gap(8).flex_none()
-        .child(this.button(t, "st-whats-new", "What's new", () => { this.dismiss(); run("app.whats_new"); }))
+        // What's new shares the slot too: every button of the four rows has one size.
+        .child(updateCheckSlot(this, t, { id: "st-whats-new", key: 'asked', checking: false, checked: false, label: "What's new",
+          onClick: () => { this.dismiss(); run("app.whats_new"); } }))
         .when(Boolean(app[1]), (el) => el.child(app[1]))))
       .child(this.row(t, `herdr-core ${c.version ?? ""}`, core[0], core[1] ?? div()))
       .child(customizationUpdateRow(this, t))
