@@ -1,6 +1,7 @@
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex, InputState, Input, Popup } from 'gpui-base';
-import { settings } from './host.js';
+import { settings, window as appWindow } from './host.js';
+import { grabCursor } from './reorder.js';
 import { U, slot, control, description, subtleActionFill, iconButton, startRefreshFeedback, emptyState } from './ui.js';
 import { sectionStack } from './modal-layout.js';
 import { settingsSectionRow as sectionRow } from './settings-kit.js';
@@ -103,15 +104,14 @@ export function terminalsPage(owner,t){
       .on_mouse_up('left',(_e,cx)=>finishTerminalDrag(owner,cx))
       .on_hover((hovered,cx)=>{if(!hovered&&owner.terminalDrag)cancelTerminalDrag(owner,cx);})
       .on_mouse_down_out((_e,cx)=>{if(owner.terminalDrag)cancelTerminalDrag(owner,cx);})
-      .children(items.map((p,i)=>sectionRow(t,h_flex())
-        .id(`st-terminal-${p.key}`).relative().cursor_grab().gap(8).items_center()
-        .when(owner.terminalDrag?.active,el=>el.cursor_grabbing())
+      .children(items.map((p,i)=>grabCursor(sectionRow(t,h_flex()),appWindow()?.platform,Boolean(owner.terminalDrag?.active))
+        .id(`st-terminal-${p.key}`).relative().gap(8).items_center()
         .on_mouse_down('left',(e,cx)=>startTerminalDrag(owner,p,e,cx))
         .on_mouse_move((e,cx)=>overTerminalDrag(owner,i,e,cx))
         .on_mouse_up('left',(e,cx)=>{cx.stop_propagation();overTerminalDrag(owner,i,e,cx);finishTerminalDrag(owner,cx);})
         .when(owner.terminalDrag?.active&&owner.terminalDrag.key===p.key,el=>el.opacity(0.45))
         .when(owner.terminalDrag?.active&&(owner.terminalDrop===i||(i===items.length-1&&owner.terminalDrop===items.length)),el=>el.child(div().id('st-terminal-drop-indicator').absolute().left(0).right(0).h(2).bg(t.accent).when(owner.terminalDrop===i,e=>e.top(0)).when(owner.terminalDrop!==i,e=>e.bottom(0))))
-        .child(div().id(`st-terminal-grip-${p.key}`).size(U.insetControl).flex_none().flex().items_center().justify_center().text_color(t.dim).tooltip('Drag to reorder').child(svg('mods/custom-settings/grip.svg').size(U.smallIcon)))
+        .child(grabCursor(div().id(`st-terminal-grip-${p.key}`),appWindow()?.platform,Boolean(owner.terminalDrag?.active)).size(U.insetControl).flex_none().flex().items_center().justify_center().text_color(t.dim).tooltip('Drag to reorder').child(svg('mods/custom-settings/grip.svg').size(U.smallIcon)))
         .child(svg('mods/custom-settings/terminal.svg').size(U.icon).text_color(t.foreground))
         .child(v_flex().flex_1().min_w(0).gap(4)
           .child(h_flex().gap(8).items_center().child(div().text_size(U.font).text_color(t.foreground).child(p.name))

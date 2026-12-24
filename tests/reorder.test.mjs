@@ -135,6 +135,11 @@ for(const id of ['tab-a','tab-b','tab-c','tab-new','close-a','panel-files']){
 byId(tree,'tab-new-popup').events.on_open_change(true,cx);byId(tree,'tab-new').events.on_key_down({key:'enter'},cx);oldClose.events.on_click({},cx);
 assert.equal(newMenus.length,0);assert.equal(overlays.length,0);assert.equal(calls.length,0,'New/close controls cannot act during a reorder');
 assert.equal(byId(tree,'tab-a').style.opacity[0],0.45);assert.ok(byId(tree,'tab-drop-indicator'));assert.ok(byId(tree,'tab-drag-preview'));
+{ // Terminal tabs keep their look: the line on the tab's edge (no offset), 3px in, and their chip.
+  const line=byId(tree,'tab-drop-indicator'),edge=line.style.left??line.style.right;
+  assert.deepEqual(edge,[0],'On the edge, as before');assert.deepEqual(line.style.top,[3]);assert.deepEqual(line.style.bottom,[3]);assert.deepEqual(line.style.w,[2]);
+  assert.equal(Boolean(line.style.left)&&Boolean(line.style.right),false,'One edge only');
+}
 byId(tree,'tab-b').events.on_mouse_up({},cx);assert.equal(calls.at(-1)[0],'tab.move');assert.equal(calls.at(-1)[1].index,2);
 tree=tabs.render(cx);assert.ok(byId(tree,'tab-new').hoverStyle);assert.ok(byId(tree,'tab-b').style.tooltip,'Normal tooltips return');
 byId(tree,'tab-new-popup').events.on_open_change(true,cx);assert.equal(newMenus.length,1,'Outside a reorder, + opens New');byId(tree,'tab-new-popup').events.on_open_change(false,cx);
@@ -188,7 +193,44 @@ for (const feature of ['tabs','spaces','workspace-chrome']) {
   const ev = x => ({local_position: {x, y: 4}, bounds: {width: 200, height: 32}});
   assert.equal(edgeDirection(ev(5)), -1);assert.equal(edgeDirection(ev(100)), 0);assert.equal(edgeDirection(ev(195)), 1);assert.equal(edgeDirection({}), 0);
 }
+{ // One drag hand for every reorder: the pointing hand on Windows (GPUI shows the arrow for its
+  // open/closed hand there), the real grab hand elsewhere, closed while held.
+  const {grabCursor}=mod.namespace;
+  const styles=el=>Object.keys(el.style).filter(k=>k.startsWith('cursor_'));
+  assert.deepEqual(styles(grabCursor(element(),'windows')),['cursor_pointer']);assert.deepEqual(styles(grabCursor(element(),'windows',true)),['cursor_pointer']);
+  for(const platform of ['macos','linux',undefined]){
+    assert.deepEqual(styles(grabCursor(element(),platform)),['cursor_grab']);assert.deepEqual(styles(grabCursor(element(),platform,true)),['cursor_grabbing']);
+  }
+  for(const platform of ['windows','macos']){
+    const drag=new ReorderDrag({variant:'list',platform}),held=platform==='windows'?'cursor_pointer':'cursor_grabbing';
+    assert.deepEqual(styles(drag.cursor(element())),[platform==='windows'?'cursor_pointer':'cursor_grab'],'At rest');
+    drag.begin('a',press,cx);drag.over(motion,'b',cx);
+    assert.deepEqual(styles(drag.cursor(element())),[held],'Held');assert.deepEqual(styles(drag.cursor(element(),false)),[platform==='windows'?'cursor_pointer':'cursor_grab']);
+    // The surface tracks hover: restyling it mid-drag makes the native shell drop its hover and cancel.
+    assert.deepEqual(styles(drag.surface(element())),[],'The surface itself is never restyled');
+    drag.reset();
+  }
+  // The marker's offset is measured from its edge on both axes: a strip line in a gap stays put.
+  const strip=new ReorderDrag({variant:'strip'});
+  assert.deepEqual(strip.marker('m','accent',{edge:'before',offset:-11}).style.left,[-11]);assert.equal(strip.marker('m','accent',{edge:'before',offset:-11}).style.right,undefined);
+  assert.deepEqual(strip.marker('m','accent',{edge:'after',offset:-5}).style.right,[-5]);assert.equal(strip.marker('m','accent',{edge:'after',offset:-5}).style.left,undefined);
+  assert.deepEqual(strip.marker('m','accent',{edge:'before'}).style.left,[0],'Without offset: on the edge, as before (terminal tabs)');
+  assert.deepEqual(strip.marker('m','accent',{edge:'after'}).style.right,[0]);assert.deepEqual(strip.marker('m','accent').style.left,[0]);
+  assert.deepEqual(strip.marker('m','accent').style.top,[3]);assert.deepEqual(strip.marker('m','accent').style.w,[2]);
+  // Every "Drag to reorder" grip takes its hand from grabCursor, never a raw grab cursor.
+  const grips=['src/plugins/usage/mod/main.js','src/features/settings/profiles-ui.js','src/features/settings/terminals-ui.js'];
+  for(const file of grips){
+    const source=fs.readFileSync(new URL('../'+file,import.meta.url),'utf8');
+    assert.doesNotMatch(source,/cursor_grab(bing)?\(/,`${file} uses the shared drag hand`);
+    for(const line of source.split('\n').filter(l=>l.includes("tooltip('Drag to reorder')")))assert.match(line,/grabCursor\(|hand\(div|tooltip\('Drag to reorder'\)\.accessibility_label/,`${file}: grip with the shared hand`);
+  }
+  assert.match(fs.readFileSync(new URL('../src/features/settings/profiles-ui.js',import.meta.url),'utf8'),/hand=el=>el\.when\([^;]*grabCursor\(el,appWindow\(\)\?\.platform,held\)\)/,'Profiles: one hand rule for the row and its grip');
+  const usage=fs.readFileSync(new URL('../src/plugins/usage/mod/main.js',import.meta.url),'utf8');
+  assert.match(usage,/this\.drag\.cursor\(div\(\)\.id\(`usage-grip-/,'The Usage grip uses the card drag\'s hand');
+  const all=fs.readdirSync(new URL('../src/',import.meta.url),{recursive:true}).filter(f=>/\.js$/.test(f)&&!/native-patches/.test(f));
+  for(const f of all){const src=fs.readFileSync(new URL('../src/'+f.replaceAll('\\','/'),import.meta.url),'utf8');if(src.includes('Drag to reorder'))assert.ok(grips.includes('src/'+f.replaceAll('\\','/')),`New grip ${f} is listed here`);}
+}
 const manifest=JSON.parse(fs.readFileSync(new URL('../customization.json',import.meta.url),'utf8'));
 for(const mod of ['custom-tabs','custom-spaces','custom-workspace-chrome','custom-settings']) assert.equal(manifest.files[`mods/${mod}/reorder.js`],'src/ui/reorder.js');
 assert.equal(JSON.parse(fs.readFileSync(new URL('../src/plugins/usage/panel.json',import.meta.url),'utf8')).shared['reorder.js'],'src/ui/reorder.js','Usage uses the same file');
-console.log('PASS: shared strip/list/icon reorder API, hover/tooltip/action suppression, variants, threshold, slots/groups, zoom/scroll geometry, return phases and actual tabs/+ handlers (no live input/Core)');
+console.log('PASS: shared drag hand (pointing hand on Windows, grab/grabbing elsewhere) on every grip and held drag, edge-relative marker offsets, shared strip/list/icon reorder API, hover/tooltip/action suppression, variants, threshold, slots/groups, zoom/scroll geometry, return phases and actual tabs/+ handlers (no live input/Core)');

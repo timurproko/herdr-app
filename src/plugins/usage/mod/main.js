@@ -344,11 +344,10 @@ export default class Usage extends View {
       cx.notify();
     };
     const scroll=this.tabScroll?.[key]??null;
-    return pickerTabs(t,`usage-accounts-${provider}`,options,entry.id,pick,true,{underline:true,reorder:several?{drag:this.tabDrag,onMove:move,scroll,scale:settings()?.zoom,
-      preview:id=>({icon:svg(I(provider)).size(U.smallIcon).text_color(t.muted),label:name(accounts.find(e=>e.id===id)??entry)})}:null});
+    return pickerTabs(t,`usage-accounts-${provider}`,options,entry.id,pick,true,{underline:true,reorder:several?{drag:this.tabDrag,onMove:move,scroll,scale:settings()?.zoom}:null});
   }
   // Account tabs reorder with their own shared strip drag, apart from the card drag.
-  get tabDrag() { return reorder(this,'strip',{key:'tabs'}); }
+  get tabDrag() { return reorder(this,'strip',{key:'tabs',platform:appWindow()?.platform}); }
   accountLabel(entry) {
     return (this.providerIcon(entry)==='copilot'?(entry.account?.login??entry.account?.label):(entry.account?.email??entry.account?.label))||null;
   }
@@ -361,13 +360,14 @@ export default class Usage extends View {
   // Shown only when there is something to reorder; the whole card stays the drag source,
   // so a press on the grip starts the same drag (Settings' grip, src/ui/reorder.js).
   grip(t,entry,hovered) {
-    return div().id(`usage-grip-${entry.id}`).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
-      .cursor_grab().when(Boolean(this.drag.view),e=>e.cursor_grabbing()).tooltip('Drag to reorder').accessibility_label(`Drag to reorder ${entry.sourceLabel??'provider'}`)
+    // The shared drag hand (reorder.js grabCursor): the pointing hand on Windows.
+    return this.drag.cursor(div().id(`usage-grip-${entry.id}`)).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+      .tooltip('Drag to reorder').accessibility_label(`Drag to reorder ${entry.sourceLabel??'provider'}`)
       .text_color(hovered?t.muted:t.dim).opacity(hovered?1:0.5)
       .child(svg(I('grip')).size(U.smallIcon));
   }
   // Drag a card to reorder the providers; the order is a Usage preference.
-  get drag() { return reorder(this,'list'); }
+  get drag() { return reorder(this,'list',{platform:appWindow()?.platform}); }
   dropCard(keys,cx) {
     const next=this.drag.dropOrder(keys,cx);
     if(!next)return;
@@ -499,7 +499,8 @@ export default class Usage extends View {
       .on_key_down((e,cx)=>{if(e.key!=='escape')return;cx.stop_propagation();if(this.tabDrag.current)this.tabDrag.cancel(cx);else this.close();})
       .child(dialogHeader(t,title,()=>this.close(),tools))
       .child(this.drag.surface(div().id('usage-drag-surface').relative().flex_1().min_h(0).h_full(),{release:(_id,cx)=>this.dropCard(keys,cx)})
-        .child(dialogScrollFrame(div()).id('usage-scroll-frame').absolute().inset_0()
+        // While a card is dragged the hand stays off the grip too (on the frame, not the surface).
+        .child(dialogScrollFrame(div()).id('usage-scroll-frame').absolute().inset_0().when(this.drag.active,e=>this.drag.cursor(e,true))
           .child(v_flex().id('usage-scroll').size_full().overflow_y_scroll().gap(0)
         .child(dialogScrollBody(v_flex()).id('usage-body').pb(0).flex_none().gap(12)
         .when(!p.enabled,e=>e.child(div().text_color(t.muted).child('Usage checking is paused for this machine. Enable it in Usage settings.')))

@@ -37,7 +37,7 @@ disposable instance; they are not committed.
 ## Usage account tab order
 
 `node --experimental-vm-modules tests/picker-tabs.test.mjs` and `tests/reorder.test.mjs`
-cover the shared sideways tab drag (threshold, click, drop line, chip, cancel on leave or
+cover the shared sideways tab drag (threshold, click, drop line, no chip, cancel on leave or
 outside press, edge scrolling, a tab list replaced mid-drag, keyed gestures). Packaged
 `scripts/usage.test.mjs` checks the bounded `accountOrder` preference, `orderAccounts`,
 `nextAccountOrder` (absent accounts keep their place) and the widget rank; packaged
@@ -50,6 +50,30 @@ dialog, widget and narrow widget before and after saved orders in an isolated Ap
 (own `HERDR_APP_HOME`, app ID and Core session, stopped at the end) with three made-up Claude
 accounts, one Codex and one Copilot; `--keep` leaves that window open to drag by hand and
 prints how to stop it.
+
+## Drag feedback: grip hand, tab chip, tooltips and drop line
+
+`tests/reorder.test.mjs` checks `grabCursor` (pointing hand on Windows, grab/grabbing
+elsewhere), `ReorderDrag.cursor`, that `surface()` never restyles its element, edge-relative
+marker offsets on both axes, the unchanged terminal tab line, and that every source file with
+a Drag to reorder grip takes its hand from the shared rule. `tests/picker-tabs.test.mjs`
+covers the draggable strip on Windows, macOS and an unknown platform: no chip, a tooltip only
+for a note or a label measured at its cap, the line 5px outside the first and last label and
+centred in the 20px gap from either side, the 8px room with no layout shift, and the hand on
+the room and tabs while held. `tests/profile-workflow.test.mjs` (Windows host) checks the
+Profiles row and grip hand and no hand during removal confirmation; packaged
+`scripts/usage-summary.test.mjs` checks the Usage grip and its held hand on the scroll frame on
+Windows and elsewhere; `scripts/test.mjs` checks the Terminals grip and row while dragging.
+`node tests/features/drag-feedback-native.mjs --run --output .artifacts/a` (Windows,
+1920x1230 at 144 dpi) runs an isolated App/Core home (own `HERDR_APP_HOME`, app ID and Core
+session, stopped at the end) with made-up accounts. `drag-pointer.ps1` posts mouse messages to
+that window only and reads its cursor (`WM_SETCURSOR`, then `GetCursor` on the window's
+thread) against `IDC_HAND`: Usage grips, a tab, a card drag off its grip, tab drags before the
+first, between and after the last tab, and the Profiles and Terminals grips and a Terminals
+drag. It never moves the real mouse. `--source <checkout>` runs another checkout (a
+`git archive` of the base) for before shots, `--keep` leaves the window open and prints how to
+stop it, and `--probe '<json steps>'` runs one sequence. Keep `--output` short: a long path
+exceeds the control socket's length limit.
 
 ## Copilot CLI token periods
 
