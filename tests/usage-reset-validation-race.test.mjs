@@ -17,7 +17,7 @@ for(const machine of [null,'pc2'])for(const provider of ['claude','codex'])for(c
   state.set(cacheKey,{version:5,reports:[entry,sibling],at:Date.now(),loading:false,...(mode==='current-legacy'?{}:{collectionRequest:origin.request})});
   state.set(cacheKey.replace(/cache$/,'preferences'),{enabled:true,automaticReset:true,resetSelections:[JSON.stringify([provider,account.id,account.organizationId??null,'full'])]});
   const host={shared:k=>state.get(k),setShared:(k,v)=>state.set(k,structuredClone(v)),spaces:()=>[{active:true,machine}],machines:()=>[{name:'pc2',layout:'ready'}],window:()=>({active:true}),
-    appHome:()=>'/fixture',readTextFile:async()=> 'synthetic worker',checking:()=>false,notify(){assert.fail('A failed validation cannot emit a success toast');},
+    appHome:()=>'/fixture',readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'synthetic worker',checking:()=>false,notify(){assert.fail('A failed validation cannot emit a success toast');},
     exec:async(_command,args,options)=>{
       if(args[0].endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify({requestId:'herdr-fixture',observed:true,finished:true})};
       assert.equal(options.on,machine,scope);
