@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {element,find,words} from './support/plugin-forms.mjs';
 const U={control:28,field:32,font:13,meta:12,radius:6};
-const {pickerTabs}=await loadMod({host:{settings:()=>({zoom:1})},modules:{
+const {pickerTabs,ReorderDrag}=await loadMod({host:{settings:()=>({zoom:1})},modules:{
   'settings-kit.js':'src/ui/settings-kit.js',
   'panel-kit.js':{hintTable:(_t,rows)=>element().children(rows.flat())},
   'gpui-kit':{div:element,svg:element},
   'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),HoverCard:{new:id=>element().id(id)},Popup:{new:id=>element().id(id)}},
   'ui.js':{U,subtleActionFill:t=>t.focusFill,...Object.fromEntries(['button','control','spinner','itemHover','description','dropdown','menuRow','collapsible'].map(key=>[key,element])),menuSurface:(_t,e)=>e},
-},entry:"export {pickerTabs} from './settings-kit.js';"});
+},entry:"export {pickerTabs} from './settings-kit.js';export {ReorderDrag} from './reorder.js';"});
 const t={foreground:'#fff',muted:'#aaa',hover:'#333',border:'#444',accent:'#4af',ansi3:'#fc3',focusFill:'#222'};
 const cx={stop_propagation(){}},picks=[];
 const options=[['a','first@example.test'],['b','a.very.long.address.that.must.truncate@example.test',{note:'Sign-in required'}],['c','third@example.test']];
@@ -54,4 +54,55 @@ picks.length=0;b.attrs.on_click[0]({},cx);a.attrs.on_click[0]({},cx);assert.deep
 }
 const off=pickerTabs(t,'off',options,'a',v=>picks.push(v),false,{underline:true});
 assert.equal(find(off,'off-b').attrs.on_click,undefined,'A disabled tab cannot be chosen');assert.equal(find(off,'off-b').attrs.tab_index,undefined);assert.equal(find(off,'off-b').attrs.opacity[0],0.4);
-console.log('PASS: shared pickerTabs keeps the plain look and adds the underline strip: accent underline, hairline, truncation with tooltip, sideways scroll, keyboard stops and notes');
+
+{ // Opt-in sideways reorder with the shared strip drag (reorder.js), apart from any card drag.
+  const timers=[];const cx={notify(){},stop_propagation(){},timer:{after:(ms,fn)=>timers.push(fn)}};
+  const drag=new ReorderDrag({variant:'strip'}),moves=[],chosen=[],revealed=[];
+  const scroll={offset:()=>({x:40,y:0}),viewport_size:()=>({width:200,height:32}),content_size:()=>({width:600,height:32}),scroll_to_item:i=>revealed.push(i)};
+  let opts=options;
+  const render=(value='a')=>pickerTabs(t,'acc',opts,value,v=>chosen.push(v),true,{underline:true,reorder:{drag,onMove:(order,cx)=>moves.push(order),scroll,scale:1,preview:v=>({label:`chip ${v}`})}});
+  const at=(x,w=100)=>({position:{x,y:10},local_position:{x:x%w,y:10},bounds:{x:0,y:0,width:w,height:32}});
+  let strip=render();
+  assert.equal(strip.attrs.on_mouse_down[0],'left','The strip still keeps presses to itself, so the card never drags from a tab');
+  const tab=v=>find(strip,`acc-${v}`);
+  // A press without movement is a click: it selects and saves no order.
+  tab('b').attrs.on_mouse_down[1](at(150),cx);strip=render();
+  strip.attrs.on_mouse_up[1]({},cx);tab('b').attrs.on_click[0]({},cx);
+  assert.deepEqual(chosen,['b']);assert.deepEqual(moves,[]);
+  // Press c, move over a's left half: drop line before a, then release saves [c,a,b].
+  strip=render();tab('c').attrs.on_mouse_down[1](at(250),cx);strip=render();
+  tab('a').attrs.on_mouse_move[0](at(20),cx);strip=render();
+  assert.ok(drag.active,'The drag starts past the threshold');assert.equal(tab('a').attrs.tooltip,undefined,'No tooltips while dragging');
+  assert.ok(find(tab('a'),'acc-drop-line'),'The drop line marks the slot, in the card drag\'s accent');assert.equal(find(tab('a'),'acc-drop-line').attrs.bg[0],t.accent);
+  assert.equal(find(tab('b'),'acc-drop-line'),undefined);
+  assert.equal(tab('c').attrs.opacity[0],0.45,'The dragged tab dims');
+  strip.attrs.on_mouse_move[0](at(20),cx);strip=render();assert.ok(find(strip,'acc-drag-preview'),'A chip follows the pointer');
+  strip.attrs.on_mouse_up[1]({},cx);
+  assert.deepEqual(moves,[['c','a','b']]);
+  chosen.length=0;tab('c').attrs.on_click[0]({},cx);assert.deepEqual(chosen,[],'The release that ends a drag never selects');
+  // Leaving the strip cancels without saving; so does a press elsewhere.
+  moves.length=0;strip=render();tab('a').attrs.on_mouse_down[1](at(20),cx);strip=render();tab('c').attrs.on_mouse_move[0](at(290),cx);
+  strip=render();strip.attrs.on_hover[0](false,cx);assert.equal(drag.current,null);strip=render();strip.attrs.on_mouse_up[1]({},cx);assert.deepEqual(moves,[]);
+  tab('a').attrs.on_mouse_down[1](at(20),cx);strip=render();tab('c').attrs.on_mouse_move[0](at(290),cx);strip=render();
+  strip.attrs.on_mouse_down_out[0]({},cx);assert.equal(drag.current,null,'A press elsewhere cancels');
+  // Near the right edge of an overflowing strip, each tick reveals one more tab and moves the slot.
+  strip=render();tab('a').attrs.on_mouse_down[1](at(20),cx);strip=render();tab('b').attrs.on_mouse_move[0](at(130),cx);strip=render();
+  assert.equal(drag.target,1);timers.length=0;
+  strip.attrs.on_mouse_move[0]({position:{x:198,y:10},local_position:{x:198,y:10},bounds:{x:0,y:0,width:200,height:32}},cx);
+  assert.deepEqual(revealed,[1]);assert.equal(drag.target,2);timers.shift()(cx);assert.deepEqual(revealed,[1,2]);assert.equal(drag.target,3);
+  timers.shift()?.(cx);assert.equal(drag.target,3,'It stops at the end');drag.reset();timers.length=0;
+  // A refresh replaces the accounts mid-drag: the slot keeps its tab, or the drop is cancelled.
+  moves.length=0;strip=render();tab('c').attrs.on_mouse_down[1](at(250),cx);strip=render();tab('b').attrs.on_mouse_move[0](at(120),cx);
+  opts=[['n','new@example.test'],...options];strip=render();strip.attrs.on_mouse_up[1]({},cx);
+  assert.deepEqual(moves,[['n','a','c','b']],'Dropped before the same tab (b) after a new account appeared');
+  moves.length=0;opts=options;strip=render();tab('c').attrs.on_mouse_down[1](at(250),cx);strip=render();tab('b').attrs.on_mouse_move[0](at(120),cx);
+  opts=options.filter(([v])=>v!=='b');strip=render();strip.attrs.on_mouse_up[1]({},cx);assert.deepEqual(moves,[],'The slot\'s tab vanished: nothing is saved');
+  // One drag shared by two strips: the other strip ignores this one's gesture.
+  opts=options;strip=render();tab('a').attrs.on_mouse_down[1](at(20),cx);
+  const other=pickerTabs(t,'other',[['x','x@example.test'],['y','y@example.test']],'x',()=>{},true,{underline:true,reorder:{drag,onMove:o=>moves.push(o)}});
+  assert.equal(find(other,'other-x').attrs.opacity[0],1);other.attrs.on_mouse_up[1]({},cx);assert.ok(drag.current,'Another strip\'s release does not end this gesture');drag.reset();
+  // One account, or no binding: unchanged.
+  const lone=pickerTabs(t,'lone2',[['a','only@example.test']],'a',()=>{},true,{underline:true,reorder:{drag,onMove(){}}});
+  assert.equal(find(lone,'lone2-a').attrs.on_mouse_down,undefined,'Nothing to drag with one account');assert.equal(lone.attrs.on_mouse_up,undefined);
+}
+console.log('PASS: shared pickerTabs keeps the plain look and adds the underline strip: accent underline, hairline, truncation with tooltip, sideways scroll, keyboard stops and notes, and an opt-in sideways tab reorder (threshold, click, drop line, chip, cancel, edge scroll, list change mid-drag)');

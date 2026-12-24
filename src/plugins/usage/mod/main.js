@@ -1,13 +1,13 @@
 // Standalone account quotas from installed CLI logins and official provider APIs.
 import { View, div, svg } from 'gpui-kit';
-import { h_flex, v_flex, Toggle, Scrollbar, HoverCard } from 'gpui-base';
+import { h_flex, v_flex, Toggle, Scrollbar, HoverCard, ScrollHandle } from 'gpui-base';
 import { props, closeOverlay, openOverlay, spaces, machines, layout, settings, window as appWindow } from './host.js';
 import { U, TRAILING, DIALOG_SCROLL, slot, control, button as uiButton, dialogHeader, dialogSurface, dropdown, menuSurface, itemHover, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, startRefreshFeedback, emptyState, collapsible, collapsiblePanel, raisedHover } from './ui.js';
 import { machinePicker } from './machine-picker.js';
 import { tag, hintTable, sidebarFooterSurface, sidebarFooterRow } from './panel-kit.js';
 import { liveTheme as theme } from './look.js';
 import { preferences, updatePreferences, cache, refresh, signIn, claimReset, refreshAfterReset, openPrivate } from './store.js';
-import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports, tokenView, compactTokens, exactTokens, isTokenWindow } from './model.js';
+import { percentage, summaryWindows, windowKey, togglePin, resetInfo, resetChoiceLabel, sidebarUsageVisible, reportDisplayable, providerBlock, loginRequired, fetchedInfo, REFRESH_INTERVAL, orderKey, orderReports, orderAccounts, nextAccountOrder, tokenView, compactTokens, exactTokens, isTokenWindow } from './model.js';
 import { reorder } from './reorder.js';
 import { pluginIsEnabled } from './plugins.js';
 import { claudeSelection, selectClaude, usageOpeningContext, claudeContext, claudeView, providerViews, accountSelection, selectAccount } from './accounts.js';
@@ -28,6 +28,8 @@ export default class Usage extends View {
     // for this exact terminal, never another pane behind the dialog.
     this.opening=props()?.usageContext??usageOpeningContext();
     this.handle=cx.focus_handle();this.hostFocus=cx.focus_handle();
+    // Scroll handles may only be made here: one per provider's account tab strip (edge scrolling while dragging).
+    this.tabScroll=Object.fromEntries(['claude','codex','copilot'].map(provider=>[provider,ScrollHandle.new()]));
     this.pluginWasEnabled=pluginIsEnabled('usage');
     if(this.pluginWasEnabled&&!props()?.summary) this.handle.focus();
     refresh(this.machine,cx);
@@ -323,7 +325,10 @@ export default class Usage extends View {
   // changes what the card shows; it never switches a login. An account behind another tab
   // that needs a sign-in or a refresh keeps a dot on its tab; the shown one never does. No known account name: no strip.
   accountTabs(t,entry,data,view) {
-    const accounts=view?.accounts?.length?view.accounts:[entry],several=accounts.length>1;
+    // Only the tabs follow the saved order: the shown account was chosen before it,
+    // so a reorder never changes it or turns Automatic Claude account off.
+    const key=orderKey(entry),saved=preferences(this.machine).accountOrder[key]??[];
+    const accounts=orderAccounts(view?.accounts?.length?view.accounts:[entry],saved),several=accounts.length>1;
     if(!several&&!this.accountLabel(entry))return null;
     const provider=this.providerIcon(entry),name=e=>this.accountLabel(e)??`${entry.sourceLabel??'Provider'} account`;
     const options=accounts.map(e=>[e.id,name(e),{note:several&&e.id!==entry.id?this.accountNote(e,data):null}]);
@@ -332,8 +337,18 @@ export default class Usage extends View {
       else {(this.providerOverrides??={})[provider]=id;selectAccount(this.machine,provider,id);}
       cx.notify();
     };
-    return pickerTabs(t,`usage-accounts-${provider}`,options,entry.id,pick,true,{underline:true});
+    const ids=accounts.map(e=>e.id);
+    const move=(order,cx)=>{
+      const p=preferences(this.machine),next=nextAccountOrder(p.accountOrder[key]??[],ids,order);
+      if(next)updatePreferences(this.machine,{accountOrder:{...p.accountOrder,[key]:next}});
+      cx.notify();
+    };
+    const scroll=this.tabScroll?.[key]??null;
+    return pickerTabs(t,`usage-accounts-${provider}`,options,entry.id,pick,true,{underline:true,reorder:several?{drag:this.tabDrag,onMove:move,scroll,scale:settings()?.zoom,
+      preview:id=>({icon:svg(I(provider)).size(U.smallIcon).text_color(t.muted),label:name(accounts.find(e=>e.id===id)??entry)})}:null});
   }
+  // Account tabs reorder with their own shared strip drag, apart from the card drag.
+  get tabDrag() { return reorder(this,'strip',{key:'tabs'}); }
   accountLabel(entry) {
     return (this.providerIcon(entry)==='copilot'?(entry.account?.login??entry.account?.label):(entry.account?.email??entry.account?.label))||null;
   }
@@ -480,7 +495,8 @@ export default class Usage extends View {
     const title=h_flex().gap(10).items_center().child(div().child('Usage'))
       .child(div().id('usage-checking').w(120).flex_none().text_size(U.meta).font_normal().text_color(t.muted).opacity(data.loading?1:0).child('Checking usage…')); 
     return dialogSurface(t,v_flex()).id('usage-dialog').h_full().track_focus(this.handle)
-      .on_key_down((e,cx)=>{if(e.key==='escape'){this.close();cx.stop_propagation();}})
+      // Escape during a tab drag cancels only the drag.
+      .on_key_down((e,cx)=>{if(e.key!=='escape')return;cx.stop_propagation();if(this.tabDrag.current)this.tabDrag.cancel(cx);else this.close();})
       .child(dialogHeader(t,title,()=>this.close(),tools))
       .child(this.drag.surface(div().id('usage-drag-surface').relative().flex_1().min_h(0).h_full(),{release:(_id,cx)=>this.dropCard(keys,cx)})
         .child(dialogScrollFrame(div()).id('usage-scroll-frame').absolute().inset_0()

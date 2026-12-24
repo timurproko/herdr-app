@@ -10,6 +10,9 @@ export const REORDER_VARIANTS = Object.freeze({
   icons: { axis: 'x', preview: 'icon', offset: {x: 10, y: -U.control - 10}, markerInset: 5 },
 });
 const ARM = 16, RETURN = 220, FADE = 140;
+// Edge scrolling of an overflowing strip: the band at each end, in logical px, and
+// the pause between revealing one more item.
+export const EDGE_BAND = 24, EDGE_TICK = 120;
 const ease = duration => ({duration, easing: 'ease-out'});
 
 // Convert a pre-removal insertion slot to a one-based final index.
@@ -29,6 +32,20 @@ export function movedOrder(keys, source, target) {
   const from = keys.indexOf(source), to = keys.indexOf(target);
   if (from < 0 || to < 0 || from === to) return null;
   const next = [...keys]; next.splice(from, 1); next.splice(to, 0, source);
+  return next;
+}
+// -1 near the start edge of `axis`, 1 near its end, else 0 (local window px).
+export function edgeDirection(event, axis = 'x', band = EDGE_BAND, scale = 1) {
+  const at = event?.local_position?.[axis], extent = axis === 'x' ? event?.bounds?.width : event?.bounds?.height;
+  if (!Number.isFinite(at) || !(extent > 0)) return 0;
+  const edge = Math.min(band * scale, extent / 4);
+  return at < edge ? -1 : at > extent - edge ? 1 : 0;
+}
+// Moves `source` to a pre-removal insertion slot among `keys`; null when nothing moves.
+export function slotOrder(keys, source, slot) {
+  const to = insertionIndex(keys.indexOf(source), slot, keys.length);
+  if (to === null) return null;
+  const next = keys.filter(key => key !== source); next.splice(to - 1, 0, source);
   return next;
 }
 // Two edge-anchored groups, including an empty side. Coordinates are window px.
@@ -170,6 +187,32 @@ export class ReorderDrag {
     const result = this.take(null, cx);
     return result?.kind === 'drop' ? movedOrder(keys, result.id, result.target) : null;
   }
+  // While a strip drag is held near an edge of its overflowing scroll area, reveal one
+  // more item each tick and move the insertion slot with it. `handle` is the area's
+  // ScrollHandle, `count` its items; slots are insertionSlot's (0..count).
+  edgeScroll(event, handle, count, cx) {
+    const axis = this.options.axis, scale = this.current?.scale ?? 1;
+    this.edge = this.active && handle ? edgeDirection(event, axis, EDGE_BAND, scale) : 0;
+    if (!this.edge || this.edgeTicking) return;
+    this.edgeTicking = true;
+    const gesture = this.current;
+    const room = dir => {
+      const offset = handle.offset?.()?.[axis] ?? 0, size = axis === 'x' ? 'width' : 'height';
+      const view = handle.viewport_size?.()?.[size] ?? 0, content = handle.content_size?.()?.[size] ?? 0;
+      return dir < 0 ? offset > 1 : offset + view < content - 1;
+    };
+    const tick = cx => {
+      const d = this.current, slot = d?.target, next = slot + this.edge;
+      if (d !== gesture || !this.active || !this.edge || !Number.isInteger(slot) || next < 0 || next > count || !room(this.edge)) {
+        this.edgeTicking = false; return;
+      }
+      handle.scroll_to_item(this.edge < 0 ? next : next - 1);
+      d.target = next;
+      cx.notify();
+      cx.timer.after(EDGE_TICK, tick);
+    };
+    tick(cx);
+  }
   preview(id, t, {icon, label}) {
     const d = this.view;
     if (!d) return null;
@@ -178,7 +221,7 @@ export class ReorderDrag {
       .border_1().border_color(t.border).bg(t.popover).shadow_md().text_size(U.font).text_color(t.foreground)
       .when(iconOnly, el => el.w(U.control))
       .when(!iconOnly, el => el.px(8).gap(U.gap))
-      .child(icon).when(!iconOnly && Boolean(label), el => el.child(div().max_w(200).truncate().child(label)));
+      .when(Boolean(icon), el => el.child(icon)).when(!iconOnly && Boolean(label), el => el.child(div().max_w(200).truncate().child(label)));
     if (this.active) return Popup.new(`${id}-preview`, div().size(1)).absolute()
       .left(d.point?.x ?? 8).top(d.point?.y ?? this.options.offset.y).anchor('top_left').content(chip);
     const at = d.phase === 'arm' || !d.home ? d.point : d.home;
@@ -189,6 +232,8 @@ export class ReorderDrag {
 }
 
 // View-local, lazy construction also works for deferred row builders/fixtures.
-export function reorder(owner, variant, options) {
-  return owner.reorderDrag ??= new ReorderDrag({variant, ...options});
+// `key` gives a view a second, independent gesture (Usage: cards and account tabs).
+export function reorder(owner, variant, {key, ...options} = {}) {
+  if (key === undefined) return owner.reorderDrag ??= new ReorderDrag({variant, ...options});
+  return (owner.reorderDrags ??= {})[key] ??= new ReorderDrag({variant, ...options});
 }
