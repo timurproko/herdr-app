@@ -16,7 +16,7 @@ const host={checking:()=>false,shared:key=>state.get(key),setShared:(key,value)=
   window:()=>({active:true,platform:'windows'}),panes:()=>[],home:()=>null,settings:()=>({zoom:1}),props:()=>props,focused:()=>null,terminals:()=>[],appHome:()=>'/fixture',
   run:(name,args)=>{commands.push([name,args]);widget.hidden=name==='layout.hide';},notify(){},
   closeOverlay:id=>closed.push(id),openOverlay(){throw Error('Disabled Usage must not open anything');},
-  readTextFile:()=>new Promise(resolve=>reads.push(resolve)),
+  readTextFile:file=>String(file).endsWith('/tokens.cjs')?Promise.resolve(null):new Promise(resolve=>reads.push(resolve)),
   exec:(...args)=>{
     if(args[1]?.[0]?.endsWith('reset-journal.cjs'))return Promise.resolve({code:0,stdout:JSON.stringify({requestId:'herdr-fixture',observed:true,finished:true})});
     return new Promise(resolve=>executions.push({args,resolve}));},

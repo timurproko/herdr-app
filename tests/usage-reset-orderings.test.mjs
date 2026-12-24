@@ -21,7 +21,7 @@ const modules={'space-color-state.js':{currentSpaceColor(){}}};
 if(process.env.USAGE_STORE_FIXTURE)modules['plugins/usage/store.js']=path.relative(fileURLToPath(new URL('../',import.meta.url)),process.env.USAGE_STORE_FIXTURE);
 const store=await loadMod({modules,host:{
  shared:k=>state.get(k),setShared:(k,v)=>state.set(k,structuredClone(v)),checking:()=>false,
- spaces:()=>[{active:true,machine:scenario.machine}],machines:()=>[{name:'pc2',layout:'ready'}],window:()=>({active:true}),appHome:()=>'/fixture',readTextFile:async()=>'synthetic collector',notify(){},
+ spaces:()=>[{active:true,machine:scenario.machine}],machines:()=>[{name:'pc2',layout:'ready'}],window:()=>({active:true}),appHome:()=>'/fixture',readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'synthetic collector',notify(){},
  exec:async(_command,args,options)=>{
   const request=JSON.parse(args.at(-1));
   if(args[0].endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify({requestId:'fixture-request',observed:true,finished:true})};

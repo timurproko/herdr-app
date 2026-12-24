@@ -1,5 +1,5 @@
 import { shared, setShared, exec, readTextFile, appHome, machines, spaces, window as appWindow, pluginFile, checking, notify } from '../api.js';
-import { machineKey, prefs, TTL, REFRESH_INTERVAL, REFRESH_TIMEOUT, reportFresh, resetTypes, resetWindows, automaticCandidate, resetInventory, summaryHistory } from './model.js';
+import { machineKey, prefs, TTL, REFRESH_INTERVAL, REFRESH_TIMEOUT, reportFresh, resetTypes, resetWindows, automaticCandidate, resetInventory, summaryHistory, tokenPeriodStarts } from './model.js';
 const usageEnabled=()=>shared('custom.plugins')?.usage?.enabled!==false;
 const generation=()=>Number(shared('custom.usage.generation'))||0;
 const key = (machine,part) => `custom.usage.${machineKey(machine)}.${part}`;
@@ -25,7 +25,7 @@ export const cache = machine => {
   const displayReports=[...(reports??[]),...(Array.isArray(value.summaryHistory)?value.summaryHistory:[])
     .filter(f=>typeof f?.entry?.id==='string').map(f=>publishedReport(f.entry,publications)).filter(e=>e?.report&&!(reports??[]).some(r=>r.id===e.id))];
   return {...value,resetInventory:resetInventory(value.reports,value.resetInventory,p.resetSelections),reports,
-    summaryHistory:summaryHistory(displayReports,p.pins,value.summaryHistory)};
+    summaryHistory:summaryHistory(displayReports,p.pins,value.summaryHistory,value.copilotTokens)};
 };
 // All mod graphs observe the same account publication, even while their machine's
 // collector is idle. This is display coherence, never cross-machine spend authority.
@@ -69,7 +69,7 @@ export function updatePreferences(machine,change) {
   const previous=cache(machine);
   setShared(key(machine,'preferences'),{...preferences(machine),...change});
   if(previous.version===VERSION&&(change.pins||change.enabled===false))setShared(key(machine,'cache'),{...previous,
-    summaryHistory:summaryHistory(previous.reports,preferences(machine).pins,previous.summaryHistory),
+    summaryHistory:summaryHistory(previous.reports,preferences(machine).pins,previous.summaryHistory,previous.copilotTokens),
     ...(change.enabled===false?{loading:false,request:null}:{})});
 }
 const usable = entry => entry?.report?.status==='available';
@@ -265,7 +265,10 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
   // Reused accounts (or accounts untouched by a scoped refresh) keep their
   // original fetch time. A recent collector completion must not postpone them.
   const expired=(previous.reports??[]).some(e=>usable(e)&&!reportFresh(e,now));
-  if(!force && !missing && previous.at && now-previous.at<TTL && (previous.error||!expired)) return;
+  // Copilot CLI token periods read before local midnight are stale: collect once
+  // after midnight instead of waiting out the TTL (a failure then waits as usual).
+  const starts=tokenPeriodStarts(now),rolledOver=Boolean(previous.copilotTokens)&&previous.at<Date.parse(starts[0].start);
+  if(!force && !missing && !rolledOver && previous.at && now-previous.at<TTL && (previous.error||!expired)) return;
   const request=`${now}-${Math.random()}`,admitted=resetPublications(),order=(Number(shared('custom.usage.read-sequence'))||0)+1;
   setShared('custom.usage.read-sequence',order);
   // Claude's card represents the provider, including accounts hidden by its picker.
@@ -285,6 +288,18 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
   setShared(key(machine,'cache'),{...previous,version:VERSION,generation:epoch,request,collectionRequest:request,collectionOrder:order,started:now,loading:true,reportId:reportId??null});
   cx.spawn(async cx=>{
     let result;
+    // Copilot CLI tokens: a fact of this machine, read by their own worker beside
+    // the quota bridge (each stays one short command-line argument) and whatever
+    // the quota outcome. A failed read answers null and keeps the previous value.
+    const tokenRead=(async()=>{
+      try {
+        const source=await readTextFile(`${appHome()}/mods/custom-usage/tokens.cjs`);
+        if(!source)return null;
+        const reply=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({tokens:starts})],{on:machine??null,timeout:30000,read:true,current:()=>usageEnabled()&&generation()===epoch&&cache(machine).request===request&&preferences(machine).enabled,sleep:ms=>cx.sleep(ms)});
+        const value=reply.code===0?JSON.parse(reply.stdout):null;
+        return value&&typeof value==='object'&&!value.error?{copilotTokens:value.copilotTokens&&typeof value.copilotTokens==='object'?value.copilotTokens:undefined}:null;
+      } catch {return null;}
+    })();
     try {
       const source=await readTextFile(`${appHome()}/mods/custom-usage/bridge.cjs`);
       if(!source) throw Error('The usage bridge is missing. Reinstall the skin.');
@@ -296,13 +311,14 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
       if(!Array.isArray(result.reports)) throw Error('Unsupported usage response.');
     } catch(e) {
       if(e?.obsolete){
+        await tokenRead;
         const current=cache(machine);
         if(generation()===epoch&&current.request===request){setShared(key(machine,'cache'),{...current,loading:false,request:null});cx.notify();}
         return;
       }
       result={error:String(e.message??e)};
     }
-    const current=cache(machine);
+    const tokens=await tokenRead,current=cache(machine);
     if(!usageEnabled() || generation()!==epoch || current.request!==request || !preferences(machine).enabled) return;
     // checkedAt is this app's clock at the real fetch; a failed account keeps
     // its last good numbers for the "Last known usage" card.
@@ -337,8 +353,11 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
       });
       if(JSON.stringify(pins)!==JSON.stringify(p.pins))updatePreferences(machine,{pins});
     }
-    setShared(key(machine,'cache'),{version:VERSION,reports,
-      summaryHistory:summaryHistory(reports,preferences(machine).pins,current.summaryHistory),
+    // Never from reused reports; a failed read keeps the previous one, whose
+    // period starts gate its display.
+    const copilotTokens=tokens?tokens.copilotTokens:current.copilotTokens;
+    setShared(key(machine,'cache'),{version:VERSION,reports,...(copilotTokens?{copilotTokens}:{}),
+      summaryHistory:summaryHistory(reports,preferences(machine).pins,current.summaryHistory,copilotTokens),
       resetInventory:resetInventory(reports,current.resetInventory,preferences(machine).resetSelections),
       collectionRequest:request,collectionOrder:order,at:Date.now(),loading:false,error:scopedFailure?null:result.error??null});
     cx.notify();

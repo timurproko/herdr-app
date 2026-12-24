@@ -32,7 +32,7 @@ async function fixture(machine,provider){
   const hostApi={checking:()=>false,shared:key=>{reading?.keys.add(key);return state.get(key);},setShared:(key,value)=>{state.set(key,structuredClone(value));for(const c of consumers)if(c.keys.has(key))dirty.add(c);},
    spaces:()=>[{active:true,machine}],machines:()=>[{name:'pc2',layout:'ready'}],window:()=>({active:true}),props:()=>owner.props,layout:()=>({id:'sidebar',size:{px:248}}),settings:()=>({zoom:1}),
    focused:()=>null,terminals:()=>[],panes:()=>[],appHome:()=>'/fixture',home:()=>null,openOverlay(){},closeOverlay(){},notify(){},
-   readTextFile:async()=>'synthetic collector',exec:async(_command,args)=>{
+   readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'synthetic collector',exec:async(_command,args)=>{
     const request=JSON.parse(args.at(-1));
     if(args[0].endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify({requestId:'fixture-request',observed:true,finished:true})};
     if(request.action){claims++;wire=[fresh,sibling];return {code:0,stdout:'{"result":"reset"}'};}

@@ -30,7 +30,7 @@ const context=vm.createContext({
   focused:()=>focusSnapshot,terminals:()=>terminalSnapshot,
   theme:()=>({foreground:'#fff',muted:'#aaa',dim:'#888',hover:'#333',done:'#0f0',border:'#444',accent:'#4af',ansi3:'#fc3'}),
   shared:k=>storage.get(k),setShared:(k,v)=>storage.set(k,v),appWindow:()=>({active:appActive}),appHome:()=>'/fixture',machines:()=>[{name:null},{name:'pc2'}],
-  readTextFile:async()=> 'synthetic collector: never executed',
+  readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'synthetic collector: never executed',
   pluginFile:(id,name)=>`/fixture/plugins/${id}/${name}`,
   exec:async(command,args,options)=>{if(args[0]?.endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify({requestId:'herdr-fixture',observed:true,finished:true})};executions.push({command,args,options});return fail?{code:1}:{code:0,stdout:JSON.stringify({reports:replyReports})};},
   openOverlay:spec=>overlays.push(spec),closeOverlay(){},

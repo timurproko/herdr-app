@@ -75,7 +75,7 @@ try {
  const state=new Map(),jobs=[],timers=[],notifications=[];let active=true,machine=null,connected=true,reads=0,claims=0,reports=[entry],readHook=()=>{},afterClaim=()=>{},claimReply={result:'reset'};
  const runtime=path.join(root,'runtime');
  const host={shared:k=>state.get(k),setShared:(k,v)=>state.set(k,structuredClone(v)),spaces:()=>[{active:true,machine}],machines:()=>[{name:'pc2',layout:connected?'ready':'loading'}],window:()=>({active}),
-  appHome:()=>runtime,readTextFile:async()=>{reads++;readHook();return 'synthetic worker';},notify:n=>notifications.push(n),checking:()=>false,layout:()=>null,
+  appHome:()=>runtime,readTextFile:async file=>{if(String(file).endsWith('/tokens.cjs'))return null;reads++;readHook();return 'synthetic worker';},notify:n=>notifications.push(n),checking:()=>false,layout:()=>null,
   exec:async(_command,args,options)=>{
     const request=JSON.parse(args.at(-1));
     if(args[0].endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify(await transact({...request,root:runtime}))};
