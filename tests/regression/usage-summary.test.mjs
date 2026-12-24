@@ -28,7 +28,7 @@ const context=vm.createContext({
   settings:()=>({zoom:uiZoom}),spaces:()=>[{active:true,machine}],layout:()=>({id:'sidebar',size:{px:width}}),props:()=>({summary:summaryMode}),
   machinePicker:()=>element('machine-picker'),Toggle:{new:()=>element('toggle')},Scrollbar:{vertical:()=>element('scrollbar')},Popover:{new:id=>element('popover').id(id)},HoverCard:{new:id=>element('hovercard').id(id)},
   focused:()=>focusSnapshot,terminals:()=>terminalSnapshot,
-  theme:()=>({foreground:'#fff',muted:'#aaa',dim:'#888',hover:'#333',done:'#0f0',border:'#444'}),
+  theme:()=>({foreground:'#fff',muted:'#aaa',dim:'#888',hover:'#333',done:'#0f0',border:'#444',accent:'#4af',ansi3:'#fc3'}),
   shared:k=>storage.get(k),setShared:(k,v)=>storage.set(k,v),appWindow:()=>({active:appActive}),appHome:()=>'/fixture',machines:()=>[{name:null},{name:'pc2'}],
   readTextFile:async()=> 'synthetic collector: never executed',
   pluginFile:(id,name)=>`/fixture/plugins/${id}/${name}`,
@@ -36,7 +36,7 @@ const context=vm.createContext({
   openOverlay:spec=>overlays.push(spec),closeOverlay(){},
 });
 function loadUsage(context){
-  for(const file of ['lib/ui.js','mods/custom-usage/model.js','mods/custom-usage/plugins/usage/store.js','mods/custom-usage/claude-context.js','mods/custom-usage/accounts.js','mods/custom-usage/panel-kit.js','mods/custom-usage/reorder.js','mods/custom-usage/main.js']){
+  for(const file of ['lib/ui.js','mods/custom-usage/model.js','mods/custom-usage/plugins/usage/store.js','mods/custom-usage/claude-context.js','mods/custom-usage/accounts.js','mods/custom-usage/panel-kit.js','mods/custom-usage/reorder.js','mods/custom-usage/modal-layout.js','mods/custom-usage/settings-kit.js','mods/custom-usage/main.js']){
     const source=fs.readFileSync(new URL(file,root),'utf8').replace(/^import .*;\r?\n/gm,'').replace('export default class Usage','class Usage').replace(/^export \{[^\n]+\r?\n/gm,'').replace(/export /g,'');
     vm.runInContext(source,context);
   }
@@ -65,7 +65,7 @@ for(const sidebar of [248,44])for(const host of [null,'pc2']){
   summaryMode=false;viewInstance.machine=host;view=viewInstance.render();const retry=byId(view,'usage-refresh-required-report');assert.equal(text(retry),'Refresh required');
   retry.events.on_click({},cx);retry.events.on_click({},cx);assert.equal(jobs.length,1,'Dialog retry is single-flight');view=viewInstance.render();assert.equal(text(byId(view,'usage-refresh-required-report')),'Refreshing…');assert.equal(byId(view,'usage-refresh-required-report').style.disabled[0],true);
   await drain();assert.equal(executions.length,1);assert.equal(executions[0].options.on,host);assert.equal(executions[0].options.timeout,120000);
-  const request=JSON.parse(executions[0].args.at(-1));assert.equal(request.refresh,true,'Dialog retry bypasses cache');assert.equal(request.reportId,'report');
+  const request=JSON.parse(executions[0].args.at(-1));assert.equal(request.refresh,true,'Dialog retry bypasses cache');assert.equal(request.reportId,undefined,'Refresh required asks for the global refresh');assert.equal(request.sourceId,undefined);
   view=viewInstance.render();assert.equal(byId(view,'usage-refresh-required-report'),undefined,'A successful provider fetch clears the stale state');
   summaryMode=true;view=viewInstance.render();assert.equal(hasRefresh(view),false);if(sidebar===248)assert.match(text(view),/82%/);assert.equal(JSON.stringify(storage.get(key(host,'preferences')).pins),JSON.stringify([quota]));
 }
@@ -181,7 +181,7 @@ for(const report of [
   assert.doesNotMatch(text(view),/Unavailable|Authenticate|TOKEN|HTTP|fixture-cli|renew|login/i);
   assert.equal(text(view).includes('Last known usage'),cached);
   assert.equal(text(view).includes('1 available'),false,'Copilot has no Codex reset-credit row');
-  assert.ok(byId(view,'usage-refresh-resets-fixture'),'Provider refresh stays available');
+  assert.equal(byId(view,'usage-refresh-resets-fixture'),undefined,'Cards have no per-provider refresh');
 }
 assert.doesNotMatch(text(card(cardEntry)),/Refresh required|Try again after/,'Healthy reports have no warning');
 // A refused Claude refresh token asks for a browser sign-in, not Refresh.
@@ -198,7 +198,7 @@ for(const problem of [{kind:'refresh_failed',reason:'network'},{kind:'refresh_fa
 for(const cached of [false,true]){
   view=card({...cardEntry,sourceLabel:'Claude',report:{status:'unavailable',problem:{kind:'rejected',status:403,code:'oauth_not_allowed_for_organization'}},...(cached?{lastSuccessful:{fetchedAt:'2030-01-01',report:cardEntry.report}}:{})});
   assert.doesNotMatch(text(view),/Refresh required/,'Refresh cannot fix a provider block');assert.match(text(view),/Not allowed/);assert.match(text(view),/does not allow OAuth sign-in for this account’s organization/);
-  assert.equal(text(view).includes('Last known usage'),cached);assert.ok(byId(view,'usage-refresh-resets-fixture'),'Provider refresh stays available');
+  assert.equal(text(view).includes('Last known usage'),cached);assert.equal(byId(view,'usage-refresh-resets-fixture'),undefined,'Cards have no per-provider refresh');
 }
 view=card({...cardEntry,report:{status:'unavailable',problem:{kind:'rejected',status:403,code:'some_other_code'}}});assert.match(text(view),/Refresh required/,'Unknown codes keep the quiet default');
 view=card({...cardEntry,report:{status:'error',error:technical,retryAt:Date.now()+900000}});
@@ -220,7 +220,7 @@ view=card(cardEntry);
 assert.equal(text(byId(view,'usage-resets-count-resets-fixture')),'1 available');
 assert.equal(byId(view,'usage-resets-count-resets-fixture').style.text_color,undefined,'Reset counts inherit the same foreground style as credit balances');
 assert.ok(!text(view).includes('applicable'),'Applicability is not displayed');
-assert.equal(view.kids.at(-1).style.id[0],'usage-account-resets-fixture','Account identity stays last');
+assert.equal(view.kids[1].style.id[0],'usage-account-resets-fixture','One account is a quiet label directly under the header');assert.equal(byId(view,'usage-account-resets-fixture').style.role,undefined,'A single account is not a control');
 const resetLink=byId(view,'usage-resets-link-resets-fixture');assert.equal(resetLink.style.role[0],'link');assert.equal(text(resetLink),'1 available');
 const resetCount=byId(view,'usage-resets-count-resets-fixture');
 const dashed=byId(view,'usage-resets-dashed-resets-fixture'),solid=byId(view,'usage-resets-solid-resets-fixture');
@@ -254,45 +254,44 @@ for(const [resetCredits,label] of [[undefined,'Not reported'],[{available:0,appl
 view=card({...cardEntry,report:{status:'error',error:'Fixture unavailable'},lastSuccessful:{fetchedAt:'2030-01-01',report:cardEntry.report}});
 assert.ok(text(view).includes('Last known usage'));assert.ok(text(view).includes('1 available'),'Cached counts are identified as last known usage');
 for(const sourceLabel of ['Claude','Copilot'])assert.equal(byId(card({...cardEntry,sourceLabel}),'usage-resets-resets-fixture'),undefined,'The reset-credit row is Codex-only');
-// Dialog and provider refreshes disable/dim and rotate only active refresh icons.
+// The dialog's one Refresh usage disables/dims and rotates; cards have no refresh of their own.
 const claude={id:'claude-report',sourceLabel:'Claude',checkedAt:Date.now(),report:{status:'available',windows:[]}};
-for(const reportId of [null,available.id,claude.id])for(const failure of [false,true]) {
+const all=['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`];
+for(const failure of [false,true]) {
   setup({host:'pc2',reports:[available,claude]});replyReports=[available,claude];summaryMode=false;viewInstance.machine=machine;
   view=viewInstance.render();
-  const id=reportId?`usage-refresh-${reportId}`:'usage-refresh';
-  const action=byId(view,id);
+  const id='usage-refresh',action=byId(view,id);
+  assert.deepEqual(all.filter(buttonId=>byId(view,buttonId)),[id],'Only the global refresh exists');
+  assert.equal(nodes(view).filter(n=>n.style.asset?.[0]?.endsWith('/refresh.svg')).length,1,'No card carries a refresh icon');
   assert.equal(action.style.disabled[0],false);
-  const staleButtons=['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`].map(buttonId=>byId(view,buttonId));
   action.events.on_click({},cx);action.events.on_click({},cx);
-  for(const button of staleButtons)button.events.on_click({},cx);
-  assert.equal(timers.length,1,'Stale pre-paint clicks cannot start feedback on another control');
-  assert.equal(jobs.length,1,'All provider buttons share the collector single-flight guard');
-  assert.equal(storage.get(key(machine,'cache')).reportId,reportId);
+  assert.equal(timers.length,1,'Repeated pre-paint clicks start feedback once');
+  assert.equal(jobs.length,1,'Clicks share the collector single-flight guard');
+  assert.equal(storage.get(key(machine,'cache')).reportId,null,'The manual refresh is never scoped to one report');
   view=viewInstance.render();
-  for(const buttonId of ['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`]){
-    const button=byId(view,buttonId);
-    assert.equal(button.style.disabled[0],true);assert.equal(button.style.opacity[0],0.4);assert.equal(button.style.tooltip,undefined);
-    assert.ok(button.style.accessibility_label[0]);
-    assert.equal(button.style.cursor_pointer,undefined);assert.equal(button.hoverStyle,null);
-    const active=buttonId===id;
-    assert.equal(button.kids[0].style.spin?.[0],active?900:undefined,'Only the clicked refresh icon rotates, never the other providers/global icon');
-    button.events.on_click({},cx);assert.equal(jobs.length,1,'Disabled callbacks do not refresh');
-  }
+  const button=byId(view,id);
+  assert.equal(button.style.disabled[0],true);assert.equal(button.style.opacity[0],0.4);assert.equal(button.style.tooltip,undefined);
+  assert.ok(button.style.accessibility_label[0]);
+  assert.equal(button.style.cursor_pointer,undefined);assert.equal(button.hoverStyle,null);
+  assert.equal(button.kids[0].style.spin?.[0],900,'The refresh icon rotates');
+  button.events.on_click({},cx);assert.equal(jobs.length,1,'Disabled callbacks do not refresh');
   assert.equal(byId(view,'usage-options'),undefined,'The dialog has no settings gear');
   assert.equal(byId(view,'usage-header-progress'),undefined,'No moving header line');
   for(const entry of [available,claude])assert.equal(byId(view,`usage-provider-${entry.id}-progress`),undefined);
   fail=failure;await drain({feedback:false});view=viewInstance.render();
+  const request=JSON.parse(executions[0].args.at(-1));
+  assert.equal(request.refresh,true);assert.equal(request.reportId,undefined);assert.equal(request.sourceId,undefined,'Refresh usage asks every provider and account');
   assert.equal(storage.get(key(machine,'cache')).loading,false);assert.equal(byId(view,id).style.disabled[0],true,'Fast refresh feedback lasts 600ms');
-  for(const buttonId of ['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`]){const button=byId(view,buttonId);assert.equal(button.style.disabled[0],true,'All refresh controls stay locked through the feedback floor');assert.equal(button.kids[0].style.spin?.[0],buttonId===id?900:undefined,'Completed fast requests still animate only the initiating icon');}
+  assert.equal(byId(view,id).kids[0].style.spin?.[0],900,'Completed fast requests still animate through the floor');
   finishFeedback();view=viewInstance.render();
   assert.equal(byId(view,id).style.disabled[0],false);assert.equal(byId(view,id).kids[0].style.spin,undefined,'Success or failure stops rotation');
   assert.equal(executions[0].options.on,'pc2','Refresh stays bound to the selected machine');
 }
 // A long request outlives minimum feedback; loading still owns one spinner.
-for(const reportId of [null,available.id]){
-  setup({reports:[available,claude]});replyReports=[available,claude];summaryMode=false;viewInstance.machine=machine;view=viewInstance.render();const id=reportId?`usage-refresh-${reportId}`:'usage-refresh';byId(view,id).events.on_click({},cx);finishFeedback();view=viewInstance.render();
-  for(const buttonId of ['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`]){const button=byId(view,buttonId);assert.equal(button.style.disabled[0],true);assert.equal(button.kids[0].style.spin?.[0],buttonId===id?900:undefined);}
-  await drain();view=viewInstance.render();for(const buttonId of ['usage-refresh',`usage-refresh-${available.id}`,`usage-refresh-${claude.id}`]){assert.equal(byId(view,buttonId).style.disabled[0],false);assert.equal(byId(view,buttonId).kids[0].style.spin,undefined);}
+{
+  setup({reports:[available,claude]});replyReports=[available,claude];summaryMode=false;viewInstance.machine=machine;view=viewInstance.render();byId(view,'usage-refresh').events.on_click({},cx);finishFeedback();view=viewInstance.render();
+  assert.equal(byId(view,'usage-refresh').style.disabled[0],true);assert.equal(byId(view,'usage-refresh').kids[0].style.spin?.[0],900);
+  await drain();view=viewInstance.render();assert.equal(byId(view,'usage-refresh').style.disabled[0],false);assert.equal(byId(view,'usage-refresh').kids[0].style.spin,undefined);
 }
 // Pre-account-integration caches/errors must not suppress a fresh collection.
 setup({reports:[available]});storage.set(key(null,'cache'),{version:4,reports:[available],at:Date.now(),error:'old transport failure'});
@@ -348,21 +347,21 @@ setup({reports:[available,firstClaude,secondClaude]});summaryMode=false;
 focusSnapshot={terminal:'t1'};terminalSnapshot=[{address:'t1',program:{key:'claude'},labels:{'custom.claude.email':'two@example.test','custom.claude.account':'two','custom.claude.organization':'org','custom.claude.at':String(Date.now()),'custom.claude.state':'ok'}}];
 viewInstance=new context.UsageView();viewInstance.init({}, {...cx,focus_handle:()=>({focus:()=>{focusSnapshot=null;}}),timer:{...cx.timer,every(){}}});
 view=viewInstance.render();assert.ok(byId(view,'usage-report-claude-two'));assert.equal(byId(view,'usage-report-claude-one'),undefined);
-assert.equal(text(byId(view,'usage-claude-account')),'two@example.test','Only the original email text appears in the footer');
+const tabs=byId(view,'usage-accounts-claude'),claudeCard=byId(view,'usage-report-claude-two');
+assert.equal(claudeCard.kids[1],tabs,'Account tabs sit directly under the card header, above the quotas');
+assert.ok(tabs.style.border_b_1,'A hairline runs under the tab strip');assert.ok(byId(view,'usage-accounts-claude-strip').style.overflow_x_scrollbar,'Many or long accounts scroll sideways instead of wrapping');
+const tabOne=byId(view,'usage-accounts-claude-claude-one'),tabTwo=byId(view,'usage-accounts-claude-claude-two');
+assert.equal(text(tabTwo),'two@example.test');assert.equal(text(tabOne),'one@example.test');
+assert.equal(tabTwo.style.border_color[0],context.theme().accent,'The shown account is underlined');assert.equal(tabOne.style.border_color[0],'#00000000');
+for(const tab of [tabOne,tabTwo]){assert.equal(tab.style.tab_index[0],0,'Every tab is a keyboard stop');assert.equal(tab.style.role[0],'button');assert.ok(tab.style.max_w,'Long labels truncate at a maximum width');}
+assert.equal(tabOne.style.tooltip[0],'one@example.test','The full email is the tooltip');assert.match(tabTwo.style.accessibility_label[0],/two@example\.test, shown/);
+assert.ok(byId(view,'usage-accounts-claude-claude-one-label').style.truncate);
+assert.equal(byId(view,'usage-claude-account'),undefined,'No bottom account dropdown');
 assert.equal(focusSnapshot,null,'The dialog took focus after capturing the terminal');
-const emailTrigger=byId(view,'usage-claude-account');
-assert.equal(emailTrigger.hoverStyle.style.bg[0],byId(viewInstance.summary(context.theme()),'usage-summary-open').hoverStyle.style.bg[0],'Email hover matches the sidebar Usage hover');
-assert.deepEqual(Object.keys(emailTrigger.hoverStyle.style),['bg'],'Hover changes only the background, not email color');
-assert.equal(emailTrigger.style.border_1,undefined);assert.equal(emailTrigger.style.bg,undefined,'No outlined field or idle fill');
-assert.equal(emailTrigger.style.h[0],28);assert.equal(emailTrigger.style.rounded[0],6);assert.equal(emailTrigger.style.ml[0],-6,'Email stays at its original text inset');
-assert.ok(byId(view,'usage-account-claude-two').style.self_start,'Hitbox is intrinsic, not a full-width form field');
-assert.ok(nodes(emailTrigger).some(n=>n.style.asset?.[0]?.endsWith('/chevron-down.svg')));
 assert.doesNotMatch(text(view),/Automatic|This session|Viewing usage|Showing all|not reported/,'No extra account annotations in Usage');
-byId(view,'usage-claude-account-popup').events.on_open_change(true,cx);view=viewInstance.render();
-assert.equal(byId(view,'usage-claude-choice-auto'),undefined);assert.equal(byId(view,'usage-claude-choice-all'),undefined,'The footer menu contains accounts only');
-assert.equal(text(byId(view,'usage-claude-choice-claude-one')),'one@example.test');
+assert.equal(byId(view,'usage-accounts-claude-auto'),undefined);assert.equal(byId(view,'usage-accounts-claude-all'),undefined,'The tabs contain accounts only');
 const beforeSelectionExec=executions.length,beforeSelectionJobs=jobs.length;
-byId(view,'usage-claude-choice-claude-one').events.on_click({},cx);view=viewInstance.render();
+tabOne.events.on_click({},cx);view=viewInstance.render();
 assert.ok(byId(view,'usage-report-claude-one'));assert.equal(byId(view,'usage-report-claude-two'),undefined);assert.ok(byId(view,'usage-report-report'),'Codex is unaffected');
 assert.equal(executions.length,beforeSelectionExec);assert.equal(jobs.length,beforeSelectionJobs,'Choosing an account never launches a helper or switches a login');
 assert.equal(vm.runInContext('preferences(null).claudeAutomatic',context),true,'Manual inspection does not disable the Automatic setting');
@@ -374,11 +373,11 @@ storage.set('custom.usage.local.claudeSelection','claude-one');
 storage.set(key(null,'preferences'),{pins:[quota],claudeAutomatic:true});terminalSnapshot[0].labels['custom.claude.at']='1';view=viewInstance.render();
 assert.ok(byId(view,'usage-report-claude-one'));assert.equal(byId(view,'usage-report-claude-two'),undefined);assert.doesNotMatch(text(view),/Showing|not reported yet|Viewing|Automatic/,'Unknown context silently retains the remembered email, with no session claim');
 storage.set(key(null,'cache'),{version:5,reports:[available,secondClaude],at:Date.now()});view=viewInstance.render();
-assert.equal(byId(view,'usage-claude-account-popup'),undefined);assert.equal(byId(view,'usage-claude-account'),undefined);
+assert.equal(byId(view,'usage-accounts-claude'),undefined,'One account has no tab strip');
 const singleEmail=byId(view,'usage-account-claude-two');assert.equal(text(singleEmail),'two@example.test');assert.equal(singleEmail.hoverStyle,null);assert.equal(singleEmail.events.on_click,undefined);
 assert.equal(singleEmail.style.role,undefined,'A single account is plain text, not a disabled dropdown');
 assert.ok(!nodes(singleEmail).some(n=>n.style.asset?.[0]?.endsWith('/chevron-down.svg')),'A single account has no chevron');
-// Claude's refresh updates every saved account; only its initiating icon owns feedback.
+// The global refresh updates every saved account, including those behind other tabs.
 for(const host of [null,'pc2'])for(const accountFailure of [false,true]){
   const initial=[available,{...firstClaude,report:available.report},{...secondClaude,report:available.report}];
   setup({host,reports:initial,prefs:{pins:[quota,JSON.stringify(['claude-two','weekly'])]}});summaryMode=false;viewInstance.machine=host;viewInstance.accountOverride='claude-one';
@@ -387,9 +386,10 @@ for(const host of [null,'pc2'])for(const accountFailure of [false,true]){
     {...firstClaude,report:{status:'available',windows:[{id:'weekly',usedPct:45}]}},
     {...secondClaude,report:accountFailure?{status:'error',error:'Fixture failure'}:{status:'available',windows:[{id:'weekly',usedPct:70}]}},
     {...firstClaude,id:'claude-new',account:{id:'new',email:'new@example.test'}}];
-  byId(viewInstance.render(),'usage-refresh-claude-one').events.on_click({},cx);assert.equal(storage.get(key(host,'cache')).reportId,'claude-one');await drain();
-  const request=JSON.parse(executions.at(-1).args.at(-1));assert.equal(request.sourceId,'claude');assert.equal(request.reportId,undefined);assert.equal(executions.at(-1).options.on,host);
-  const reports=storage.get(key(host,'cache')).reports;assert.deepEqual(reports.find(e=>e.id==='report'),available,'Other provider data is preserved, even if an overbroad worker reply includes it');assert.equal(reports.find(e=>e.id==='claude-one').report.windows[0].usedPct,45);assert.ok(reports.some(e=>e.id==='claude-new'),'Provider discovery can add an account absent from the old cache');
+  const shownBefore=viewInstance.render();assert.equal(byId(shownBefore,'usage-refresh-claude-one'),undefined,'No per-provider refresh');
+  byId(shownBefore,'usage-refresh').events.on_click({},cx);assert.equal(storage.get(key(host,'cache')).reportId,null);await drain();
+  const request=JSON.parse(executions.at(-1).args.at(-1));assert.equal(request.sourceId,undefined);assert.equal(request.reportId,undefined,'Hidden tabs are collected too');assert.equal(executions.at(-1).options.on,host);
+  const reports=storage.get(key(host,'cache')).reports;assert.equal(reports.find(e=>e.id==='report').report.windows.length,0,'Every provider is refreshed');assert.equal(reports.find(e=>e.id==='claude-one').report.windows[0].usedPct,45);assert.ok(reports.some(e=>e.id==='claude-new'),'Provider discovery can add an account absent from the old cache');
   const second=reports.find(e=>e.id==='claude-two');if(accountFailure)assert.deepEqual(second.lastSuccessful.report,available.report);else assert.equal(second.report.windows[0].usedPct,70);
   assert.equal(JSON.stringify(storage.get(key(host,'preferences')).pins),beforePins);assert.equal(viewInstance.accountOverride,'claude-one');assert.ok(byId(viewInstance.render(),'usage-report-claude-one'),'Refresh does not change the inspected account');
 }
@@ -592,7 +592,8 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   if(slow&&sourceLabel==='Claude')assert.doesNotMatch(text(dialogTree),/93% left/,'Completion cannot retarget the newly inspected Claude account');
   if(slow&&sourceLabel==='Codex'&&!failure) {
     assert.match(text(byId(dialogTree,'usage-report-reset-target')),/93% left/,'The same Codex account on a peer shows the shared fresh facts without retargeting');
-    assert.match(text(byId(dialogTree,'usage-report-other-account')),/82% left/,'Unrelated peer account stays unchanged');
+    assert.equal(byId(dialogTree,'usage-report-other-account'),undefined,'The peer account sits behind its tab on the same Codex card');assert.ok(byId(dialogTree,'usage-accounts-codex-other-account'));
+    assert.equal(storage.get(key(otherHost,'cache')).reports.find(e=>e.id==='other-account')?.report.windows[0].usedPct??18,18,'Unrelated peer account stays unchanged');
   }
   assert.equal(storage.get(key(otherHost,'cache')),otherCache);
   const retainedSibling=storage.get(key(host,'cache')).reports.find(e=>e.id===sibling.id);
@@ -604,4 +605,50 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   }else assert.deepEqual(retainedSibling,sibling);
   context.setShared=set;context.exec=originalExec;context.Date=Date;
 }
-console.log('PASS: stale widget/dialog navigation, provider recovery, reset success silence/stable height/refill/refresh, mounted sidebar publication, failure feedback, account context and single-flight refresh');
+// Codex and Copilot logins share one card per provider; tabs choose the shown account.
+{
+  const weekly=usedPct=>[{id:'weekly',label:'Weekly',usedPct}];
+  const codexOne={...available,id:'codex-one',sourceId:'codex',account:{id:'c1',label:'alpha@example.test'},report:{status:'available',windows:weekly(10),balances:[{id:'credits',label:'Credits',remaining:0,unit:'credits'}]}};
+  const codexTwo={...available,id:'codex-two',sourceId:'codex',account:{id:'c2',label:'a.really.long.codex.address.for.narrow.panels@example.test'},report:{status:'error',error:'Fixture failure'},
+    lastSuccessful:{fetchedAt:available.fetchedAt,report:{status:'available',windows:weekly(40),balances:[{id:'credits',label:'Credits',remaining:0,unit:'credits'}]}}};
+  const copilotOne={id:'copilot-one',sourceId:'copilot',sourceLabel:'Copilot',checkedAt:Date.now(),fetchedAt:available.fetchedAt,account:{login:'octo-one',label:'octo-one'},
+    report:{status:'available',windows:[],balances:[{id:'ai_credits_used',label:'AI credits',used:5,unit:'credits'}]}};
+  const copilotTwo={...copilotOne,id:'copilot-two',account:{login:'octo-two',label:'octo-two'}};
+  // Pins and the order were saved while each login had its own card.
+  const pins=[JSON.stringify(['codex-one','weekly']),JSON.stringify(['codex-two','weekly'])];
+  let summary=setup({reports:[codexOne,copilotOne,codexTwo,copilotTwo],prefs:{pins,order:['copilot','codex']}});
+  assert.equal((byId(summary,'usage-summary-open').style.accessibility_label[0].match(/Codex · Weekly/g)??[]).length,2,'Pins of every account keep showing in the sidebar');
+  summaryMode=false;viewInstance.machine=null;view=viewInstance.render();
+  const cards=()=>nodes(view).map(n=>n.style.id?.[0]).filter(id=>/^usage-report-[a-z-]+$/.test(id)&&!id.startsWith('usage-report-header'));
+  assert.deepEqual(cards(),['usage-report-copilot-one','usage-report-codex-one'],'One card per provider, in the order saved for separate cards');
+  for(const provider of ['codex','copilot'])assert.ok(byId(view,`usage-accounts-${provider}`),`${provider} accounts are tabs`);
+  assert.equal(byId(view,'usage-report-codex-one').kids[1],byId(view,'usage-accounts-codex'),'Tabs sit under the header');
+  assert.equal(text(byId(view,'usage-accounts-copilot-copilot-two')),'octo-two','Copilot tabs name the login');
+  const hidden=byId(view,'usage-accounts-codex-codex-two');
+  assert.ok(byId(view,'usage-accounts-codex-codex-two-note'),'A hidden account that needs attention keeps a dot on its tab');
+  assert.match(hidden.style.tooltip[0],/: Refresh required$/);assert.equal(byId(view,'usage-accounts-codex-codex-one-note'),undefined);
+  assert.doesNotMatch(text(view),/Credits/,'Codex shows no credits balance');assert.match(text(view),/AI credits/,'Copilot keeps its AI credits');
+  assert.equal(JSON.stringify(storage.get(key(null,'preferences')).pins),JSON.stringify(pins));
+  // The grip: the Settings asset, quiet at rest, stronger on card hover, inside the drag source.
+  const grip=byId(view,'usage-grip-codex-one'),card=byId(view,'usage-report-codex-one');
+  assert.ok(grip.style.cursor_grab);assert.equal(grip.style.tooltip[0],'Drag to reorder');assert.ok(nodes(grip).some(n=>n.style.asset?.[0]?.endsWith('/grip.svg')));
+  assert.equal(grip.style.text_color[0],'#888');assert.equal(byId(view,'usage-report-header-codex-one').kids.at(-1),grip,'The grip ends the header, in the pin column');
+  assert.equal(grip.style.size[0],28,'Same box as a pin');assert.ok(nodes(card).includes(grip));assert.ok(card.events.on_mouse_down,'The card stays the drag source, so a press on the grip drags it');
+  card.events.on_hover(true,cx);view=viewInstance.render();assert.equal(byId(view,'usage-grip-codex-one').style.text_color[0],'#aaa','Card hover strengthens the grip');
+  assert.equal(byId(view,'usage-grip-copilot-one').style.text_color[0],'#888','Only the hovered card');
+  // Choosing a tab shows that account only; nothing is collected or switched.
+  const beforeExec=executions.length,beforeJobs=jobs.length;
+  byId(view,'usage-accounts-codex-codex-two').events.on_click({},cx);view=viewInstance.render();
+  assert.ok(byId(view,'usage-report-codex-two'));assert.equal(byId(view,'usage-report-codex-one'),undefined);assert.ok(byId(view,'usage-report-copilot-one'),'Other providers are unaffected');
+  assert.equal(executions.length,beforeExec);assert.equal(jobs.length,beforeJobs,'Choosing a tab never collects or switches a login');
+  assert.equal(storage.get('custom.usage.local.codexSelection'),'codex-two','The choice is remembered for this machine');
+  assert.doesNotMatch(text(view),/Credits/,'A saved last-known Codex report shows no credits either');assert.match(text(view),/Last known usage/);
+  viewInstance=new context.UsageView();viewInstance.machine=null;view=viewInstance.render();assert.ok(byId(view,'usage-report-codex-two'),'Reopening shows the remembered Codex account');
+  storage.set('custom.usage.local.codexSelection','removed');view=viewInstance.render();assert.ok(byId(view,'usage-report-codex-one'),'A removed account falls back to the first');
+  assert.equal(storage.get('custom.usage.pc2.codexSelection'),undefined);
+  // One card: nothing to reorder, no grip; one account: a quiet label, no strip.
+  setup({reports:[codexOne]});summaryMode=false;viewInstance.machine=null;view=viewInstance.render();
+  assert.equal(byId(view,'usage-grip-codex-one'),undefined,'No grip with one card');assert.equal(byId(view,'usage-accounts-codex'),undefined);
+  assert.equal(text(byId(view,'usage-account-codex-one')),'alpha@example.test');assert.equal(byId(view,'usage-account-codex-one').style.tooltip[0],'alpha@example.test');
+}
+console.log('PASS: stale widget/dialog navigation, provider recovery, account tabs for every provider, global-only refresh, drag grip, no Codex credits, reset success silence/stable height/refill/refresh, mounted sidebar publication, failure feedback, account context and single-flight refresh');

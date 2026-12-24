@@ -13,7 +13,10 @@
     "panel-kit.js": "src/ui/panel-kit.js",
     "reorder.js": "src/ui/reorder.js",
     "chevron-down.svg": "src/shared/chevron-down.svg",
-    "chevron-up.svg": "src/shared/chevron-up.svg"
+    "chevron-up.svg": "src/shared/chevron-up.svg",
+    "settings-kit.js": "src/ui/settings-kit.js",
+    "modal-layout.js": "src/ui/modal-layout.js",
+    "grip.svg": "src/features/settings/grip.svg"
   },
   "extensions": {
     "custom-settings": {

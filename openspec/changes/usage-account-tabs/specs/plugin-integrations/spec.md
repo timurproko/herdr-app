@@ -21,6 +21,14 @@ A Usage provider card SHALL show its accounts as tabs directly under the card he
 - **THEN** each tab truncates with its full label as tooltip and the strip scrolls horizontally without wrapping or widening the card
 - **AND** tabs are reachable by keyboard and selectable with Enter or Space
 
+#### Scenario: Hidden account needs attention
+- **WHEN** an account behind another tab needs a sign-in or a refresh
+- **THEN** its tab shows a small quiet dot and its tooltip names the reason
+
+#### Scenario: Saved pins and order across the merge
+- **WHEN** pins and a card order were saved while each Codex or Copilot login had its own card
+- **THEN** every account's pins still show in the sidebar and the merged card takes the saved provider position
+
 #### Scenario: One account
 - **WHEN** a provider reports one account
 - **THEN** its card shows one quiet label under the header with no underline, hairline or chevron
