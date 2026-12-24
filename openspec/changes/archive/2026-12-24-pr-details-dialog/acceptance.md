@@ -21,7 +21,7 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-12-24-pr-details-dialog/",
   "acceptanceManifest": "openspec/changes/archive/2026-12-24-pr-details-dialog/acceptance.md",
   "finalizedDate": "2026-12-24",
-  "specBaseSha": "875051cfd0616a5a7b02939ece888222ac7a46b0",
+  "specBaseSha": "1226f24e84251a88f60a455a90d084713a453f17",
   "acceptanceScenarios": [
     "A plain click on a pull request row opens its details dialog in Herdr; Ctrl/Cmd+click and the context menu still open the browser.",
     "The dialog shows the panel's facts at once and unknown values as unknown, never as passed or zero.",
@@ -33,7 +33,7 @@ The maintainer integration decision accepts these scenarios:
     "Only the confirmed merge writes to GitHub, never with admin bypass or auto-merge."
   ],
   "archiveDigest": "2b38eb5d76a85814617c3b4805cbf5f8cc7accd2c95d0812db3be4eacd0c25d8",
-  "specDigest": "de6d9f904f89be3e5668e8beb1810d38ff375cdacb36549c94e932268147ae55",
+  "specDigest": "792f19f3f5ff95b5d6cfe51780d516f004cecdafd85cabd2811e2cf8aed042b4",
   "tasksDigest": "2d08c99d500df21d4c3c20015436b0ab1c6d52806ba0168cfffd7caecb92221a",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
