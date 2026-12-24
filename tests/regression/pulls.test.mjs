@@ -34,7 +34,7 @@ assert.deepEqual(m.parseCounts(JSON.stringify({data:{repository:{open:{totalCoun
 assert.equal(m.parseCounts('nope'),null);
 
 assert.equal(m.ago('2026-11-10T16:45:10Z',now),'25 minutes ago');
-assert.equal(m.ago('2026-11-10T17:10:00Z',now),'10 seconds ago');
+assert.equal(m.ago('2026-11-10T17:10:00Z',now),'less than a minute ago');
 assert.equal(m.ago('2026-11-10T16:10:10Z',now),'1 hour ago');
 assert.equal(m.ago('2026-11-01T17:10:10Z',now),'9 days ago');
 assert.equal(m.ago('2026-08-10T17:10:10Z',now),'3 months ago');

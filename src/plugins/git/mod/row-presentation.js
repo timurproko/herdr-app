@@ -22,13 +22,16 @@ export class RowPresentations {
       if(id===undefined){id=`${prefix}pr-${kind}-${pr.key??pr.number}${probe?'-probe':''}`;ids.set(key,id);}return id;
     }};
   }
-  layout(id,sizes,items,clipOrder){
-    const signature=[sizes.available,clipOrder.join('\0'),...items.flatMap(item=>[item.kind,item.measureKey,item.compactKey,sizes[`${item.kind}-full`],sizes[`${item.kind}-compact`]])];
+  // `force` maps an item kind to a held compact choice while its new text is
+  // still being measured (see pullLine); those items are not re-decided.
+  layout(id,sizes,items,clipOrder,force=new Map()){
+    const signature=[sizes.available,clipOrder.join('\0'),[...force].join('\0'),...items.flatMap(item=>[item.kind,item.measureKey,item.compactKey,sizes[`${item.kind}-full`],sizes[`${item.kind}-compact`]])];
     const cached=this.layouts.get(id);if(cached&&signature.every((v,i)=>v===cached.signature[i])&&signature.length===cached.signature.length)return cached.value;
     const widths=items.map(item=>sizes[`${item.kind}-full`]),ready=Number.isFinite(sizes.available)&&widths.every(Number.isFinite),compact=new Set();
     const total=()=>{let shown=0,sum=0;items.forEach((item,i)=>{if(widths[i]>0)shown++;sum+=widths[i];});return sum+Math.max(0,shown-1)*15;};
     if(ready){
-      for(const [i,item]of items.entries()){if(total()<=sizes.available+0.01)break;if(item.compact&&Number.isFinite(sizes[`${item.kind}-compact`])){compact.add(item.kind);widths[i]=sizes[`${item.kind}-compact`];}}
+      for(const [i,item]of items.entries())if(force.get(item.kind)&&Number.isFinite(sizes[`${item.kind}-compact`])){compact.add(item.kind);widths[i]=sizes[`${item.kind}-compact`];}
+      for(const [i,item]of items.entries()){if(total()<=sizes.available+0.01)break;if(!force.has(item.kind)&&item.compact&&Number.isFinite(sizes[`${item.kind}-compact`])){compact.add(item.kind);widths[i]=sizes[`${item.kind}-compact`];}}
       for(const kind of clipOrder){const i=items.findIndex(item=>item.kind===kind);if(i>=0&&total()>sizes.available+0.01)widths[i]=Math.max(0,widths[i]-(total()-sizes.available));}
     }
     const value={widths,ready,compact,visible:items.map((_,i)=>i).filter(i=>!ready||widths[i]>0)};

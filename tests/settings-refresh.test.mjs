@@ -16,7 +16,7 @@ for(const name of ['updateProfile','addProfile','removeProfile','moveProfile','v
 const mocks={
   'gpui-kit':{div:element,svg:element,image:element},
   'gpui-base':{h_flex:element,v_flex:element,Input:{},InputState:{},Popup:{},Popover:{},Scrollbar:{vertical:element}},
-  './host.js':{settings:()=>({}),machines:()=>[],openOverlay:()=>assert.fail('Refresh opens no dialogs'),appHome:()=>'/fixture',shared:()=>null,setShared:()=>assert.fail('Refresh is read-only'),
+  './host.js':{settings:()=>({}),window:()=>({platform:'windows'}),machines:()=>[],openOverlay:()=>assert.fail('Refresh opens no dialogs'),appHome:()=>'/fixture',shared:()=>null,setShared:()=>assert.fail('Refresh is read-only'),
     exec:async(_command,args)=>{assert.equal(JSON.parse(args.at(-1)).request.action,'inspect');return{code:0,stdout:JSON.stringify(facts)};}},
   './profiles.js':profiles,
   './profile-drag.js':Object.fromEntries(['cancelProfileDrag','startProfileDrag','overProfileDrag','finishProfileDrag'].map(name=>[name,noop])),
@@ -29,7 +29,8 @@ function moduleFor(file){if(!cache.has(file))cache.set(file,new vm.SourceTextMod
 const main=new vm.SourceTextModule('import * as p from "./profiles-ui.js"; import * as t from "./terminals-ui.js"; import * as c from "./permissions.js"; import * as ui from "./ui.js"; export {p,t,c,ui};',{context});
 await main.link(name=>{
   if(mocks[name]){const key=`mock:${name}`;if(!cache.has(key))cache.set(key,new vm.SyntheticModule(Object.keys(mocks[name]),function(){for(const[k,v]of Object.entries(mocks[name]))this.setExport(k,v);},{context}));return cache.get(key);}
-  return moduleFor(name==='./ui.js'?path.join(root,'src/ui/ui.js'):path.join(root,'src/features/settings',name));
+  // Shared ui files are packaged into Settings from src/ui (customization.json).
+  return moduleFor(['./ui.js','./reorder.js'].includes(name)?path.join(root,'src/ui',name.slice(2)):path.join(root,'src/features/settings',name));
 });
 await main.evaluate();
 const {p,t,c,ui}=main.namespace;

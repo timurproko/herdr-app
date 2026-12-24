@@ -15,6 +15,15 @@ const ARM = 16, RETURN = 220, FADE = 140;
 export const EDGE_BAND = 24, EDGE_TICK = 120;
 const ease = duration => ({duration, easing: 'ease-out'});
 
+// The hand over a drag source (a grip, a draggable row, card or tab), one rule for every
+// reorder. GPUI on Windows has no open or closed hand and shows the arrow for both, so
+// there the pointing hand stands in; elsewhere the real grab hand, closed while `held`.
+// `platform` is the host window's ('windows', 'macos', 'linux'); this module reads no host.
+export function grabCursor(element, platform, held = false) {
+  if (platform === 'windows') return element.cursor_pointer();
+  return held ? element.cursor_grabbing() : element.cursor_grab();
+}
+
 // Convert a pre-removal insertion slot to a one-based final index.
 export function insertionIndex(from, slot, count) {
   if (from < 0 || from >= count || slot == null) return null;
@@ -142,6 +151,11 @@ export class ReorderDrag {
       .when(Boolean(tooltip), el => el.tooltip(tooltip))
       .when(cursor, el => el.cursor_pointer()));
   }
+  // grabCursor with this drag's `platform` option, closed while a gesture is shown. To keep the
+  // hand while the pointer leaves its source, put cursor(el, true) on an element inside the
+  // surface while `active`, never on the surface itself: restyling the element that tracks
+  // hover mid-drag makes the native shell report it unhovered, which cancels the drag.
+  cursor(element, held = Boolean(this.view)) { return grabCursor(element, this.options.platform, held); }
   dimmed(id) { const d = this.view; return Boolean(d && (d.id === id || d.meta?.sources?.includes(id)) && d.phase !== 'fade'); }
   item(element, id, options) {
     return this.control(element, options)
@@ -160,16 +174,17 @@ export class ReorderDrag {
       .on_hover((hovered, cx) => { if (!hovered) this.cancel(cx); })
       .on_mouse_down_out((_event, cx) => this.cancel(cx));
   }
-  // Vertical lists may draw the line outside the item (`offset`, px: negative is into the gap
-  // before/after it) and in from its sides (`inset`), so it never sits on a card's rounded edge.
+  // The line may sit outside the item (`offset`, px from the item's `edge`: negative is into
+  // the gap before/after it): vertical lists draw it in the gap between cards and in from
+  // their sides (`inset`), so it never sits on a card's rounded edge; a spaced strip centres
+  // it in the gap between tabs. Without `offset` it lies on the item's edge, as before.
   marker(id, color, {edge = 'before', offset, inset: sideInset} = {}) {
     const el = div().id(id).absolute().bg(color), inset = this.options.markerInset;
     if (this.options.axis === 'y') el.left(sideInset ?? 0).right(sideInset ?? 0).h(2).when(sideInset !== undefined, el => el.rounded(1))
       .when(edge === 'before', el => el.top(offset ?? 0)).when(edge === 'after', el => el.bottom(offset ?? 0));
     else el.top(inset).bottom(inset).w(2).rounded(1)
-      .when(offset !== undefined, el => el.left(offset))
-      .when(offset === undefined && edge === 'before', el => el.left(0))
-      .when(offset === undefined && edge === 'after', el => el.right(0));
+      .when(edge === 'before', el => el.left(offset ?? 0))
+      .when(edge === 'after', el => el.right(offset ?? 0));
     return el.transition('opacity', ease(FADE)).opacity(this.view?.phase ? 0 : 1);
   }
   // A card in a vertical list of cards (Usage's providers, Settings' plugins), one interaction

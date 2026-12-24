@@ -868,7 +868,7 @@ for (const scenario of ['priority','grouped','rail','empty']) {
       byId('st-terminal-installed:bash').buttonEvents.on_mouse_down.left({position:{x:0,y:0}},cx);
       byId('st-terminal-installed:powershell').events.on_mouse_move({position:{x:0,y:100},local_position:{y:50},bounds:{height:60}},cx);
       byId('st-terminal-list').events.on_mouse_move({local_position:{x:80,y:100}},cx);view=instance.render(cx);
-      assert.ok(byId('st-terminal-grip-installed:bash'));assert.ok(byId('st-terminal-drop-indicator'));assert.equal(byId('st-terminal-installed:bash').style.opacity[0],0.45);
+      assert.ok(byId('st-terminal-grip-installed:bash'));for(const id of ['st-terminal-grip-installed:bash','st-terminal-installed:bash']){assert.ok(byId(id).style.cursor_pointer,`Windows: the pointing hand on ${id} while dragging`);assert.equal(byId(id).style.cursor_grabbing,undefined);}assert.ok(byId('st-terminal-drop-indicator'));assert.equal(byId('st-terminal-installed:bash').style.opacity[0],0.45);
       const terminalPreview=byId('st-terminal-drag-preview');assert.ok(terminalPreview);assert.equal(terminalPreview.style.left[0],instance.terminalDragPoint.x);assert.equal(nodes(terminalPreview).find(n=>n.style.shadow_md).style.h[0],28);
       byId('st-terminal-installed:powershell').events.on_mouse_up({position:{x:0,y:100},local_position:{y:50},bounds:{height:60}},cx);
       assert.deepEqual([...profileStore.composeTerminals(null,instance.profileShells).map(p=>p.key)],['installed:cmd','installed:powershell','installed:bash']);assert.equal(instance.terminalDrag,null);

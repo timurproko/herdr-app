@@ -45,7 +45,9 @@ feature-local drag implementations. Keep one fixed configuration per instance.
 6. `take(clickedId, cx)` clears the gesture and returns `null`, a `kind: 'click'`
    result, or `kind: 'drop'` with `{id, meta, target}`. Validate fresh domain facts
    and commit at most one action in the adapter. `reset(cx?)` clears immediately.
-7. `marker(id, color, {edge: 'before'|'after', offset?})` draws the variant's line.
+7. `marker(id, color, {edge: 'before'|'after', offset?, inset?})` draws the variant's line.
+   `offset` (logical px, negative is outside the item) is measured from `edge` on both
+   axes; without it the line lies on the edge, as terminal tabs draw it.
    `preview(idPrefix, theme, {icon, label})` renders a native pointer popup or its
    returning retained child. `sourceLayer(element, id)` optionally fades a source
    highlight in sync with the source; it is not a destination hover effect.
@@ -57,12 +59,30 @@ more item per tick (120ms) while a strip drag is held within 24px of an edge of 
 overflowing scroll area, and moves the slot with it; `edgeDirection` is its pure band test.
 
 The shared tab strip (`pickerTabs` underline style in `settings-kit.js`) accepts an opt-in
-`reorder: {drag, onMove, scroll, scale, preview}` binding built on these: the strip is the
+`reorder: {drag, onMove, scroll, scale}` binding built on these: the strip is the
 drag surface, each tab begins/overs with its midpoint slot, the release that ends a drag
 never selects, leaving the strip or a press elsewhere cancels, and a refresh that replaces
-the tabs mid-drag re-anchors the slot before the same tab or cancels. The strip still keeps
+the tabs mid-drag re-anchors the slot before the same tab or cancels. It shows no chip (it
+would cover the next tab): the dimmed tab and the line are the feedback. The line stands in
+the middle of the 20px gap before a tab, the same from either side, and 5px outside the first
+or last label; the strip sits in a room reaching 8px into the card's padding (the native
+scrollbar wrapper clips to it) and pads its tabs back, so nothing moves. A draggable tab has
+a tooltip only for its note or a label measured at its cap. The strip still keeps
 presses to itself, so a reorderable parent card never drags from a tab. Escape belongs to
 the host view: Usage cancels a current tab gesture before it would close the dialog.
+
+## Drag hand
+
+`grabCursor(element, platform, held)` is the one cursor rule for every grip, draggable row,
+card and tab: the pointing hand on Windows (GPUI shows the arrow for its open and closed
+hand there) and `cursor_grab`/`cursor_grabbing` elsewhere. The module reads no host, so
+callers pass `window().platform`; a `ReorderDrag` takes it as its `platform` option and
+`drag.cursor(element, held = Boolean(drag.view))` applies it. To keep the hand while the
+pointer leaves its source, put `drag.cursor(el, true)` on an element inside the surface
+while `drag.active` (Usage: its scroll frame; the tab strip: its room), never on the
+element carrying `surface()`: restyling that element mid-drag makes the native shell
+report it unhovered, which cancels the drag. Usage cards, Settings › Profiles and
+Terminals, and the draggable account tabs use it.
 
 A domain block can pass `meta: {sources: [id, ...], ...binding}` to `begin`.
 All captured sources share dimming/return cleanup; ordinary clicks retain the

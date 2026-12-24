@@ -301,7 +301,9 @@ change the order of that provider's accounts. Both orders are saved per machine,
 sidebar summary follows them: providers in card order, then accounts in tab order, then
 each card's own rows (Session before Weekly, Copilot token periods last). Reordering never
 changes which account a card shows. A new account joins at the end; an account that is
-missing for a while keeps its place.
+missing for a while keeps its place. While a tab is dragged it dims and a line marks the
+drop place, centred in the gap between two tabs or just outside the first or last one; no
+chip follows the pointer.
 
 The complete implementation is owned by `src/plugins/usage/`: `mod/` contains the
 dialog, settings renderer, store and collector; `model.js` owns quota models;
@@ -1684,7 +1686,8 @@ expired Codex/Pi copies; this discovery never changes credentials or starts an a
 Each provider has one card. When it has several saved accounts (Claude, or several
 Codex or Copilot logins), account tabs sit directly under the card header, the shown
 one underlined over a hairline. Long emails truncate with the full email as the
-tooltip, and many tabs scroll sideways instead of wrapping; every tab is a keyboard
+tooltip (with several accounts, only when the email is cut off), and many tabs scroll
+sideways instead of wrapping; every tab is a keyboard
 stop. A hidden account that needs a sign-in or a refresh keeps a small dot on its tab,
 with the reason in its tooltip. One account shows its label in the same strip, bright over
 the hairline but without the underline and not clickable, so every card looks alike. Choosing a tab changes displayed statistics only, never a login, and is
@@ -1692,7 +1695,9 @@ remembered per machine. Pins of every account keep showing in the sidebar.
 
 With two or more cards, a quiet six-dot grip in each card's top-right corner (over
 the pins) shows that cards can be dragged to reorder; it brightens on card hover and
-dragging works from the grip or anywhere on the card. The Codex card shows no Credits
+dragging works from the grip or anywhere on the card. Over the grip, and while dragging, the
+pointer is a hand (the pointing hand on Windows); the grips in Settings › Profiles and
+Terminals do the same. The Codex card shows no Credits
 balance; Copilot keeps its AI credits.
 
 ## Claude account usage

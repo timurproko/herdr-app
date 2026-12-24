@@ -20,7 +20,7 @@ const nodes=(n,out=[])=>{if(n&&typeof n==='object'){out.push(n);for(const child 
 const byId=(view,id)=>nodes(view).find(n=>n.style.id?.[0]===id);
 const text=view=>nodes(view).flatMap(n=>n.style.invisible?[]:n.kids.filter(k=>typeof k==='string')).join('\n');
 const hasRefresh=view=>nodes(view).some(n=>n.style.asset?.[0]?.endsWith('/refresh.svg'));
-let machine=null,width=248,replyReports=[],fail=false,stops=0,summaryMode=true,uiZoom=1,appActive=true,focusSnapshot={terminal:'t1'},terminalSnapshot=[];
+let appPlatform,machine=null,width=248,replyReports=[],fail=false,stops=0,summaryMode=true,uiZoom=1,appActive=true,focusSnapshot={terminal:'t1'},terminalSnapshot=[];
 const storage=new Map(),jobs=[],executions=[],overlays=[],timers=[];
 const context=vm.createContext({
   pluginIsEnabled:()=>true,checking:()=>false,
@@ -29,7 +29,7 @@ const context=vm.createContext({
   machinePicker:()=>element('machine-picker'),Toggle:{new:()=>element('toggle')},Scrollbar:{vertical:()=>element('scrollbar')},Popup:{new:id=>element('popup').id(id)},ScrollHandle:{new:()=>({offset:()=>({x:0,y:0}),viewport_size:()=>({width:0,height:0}),content_size:()=>({width:0,height:0}),scroll_to_item(){}})},Popover:{new:id=>element('popover').id(id)},HoverCard:{new:id=>element('hovercard').id(id)},
   focused:()=>focusSnapshot,terminals:()=>terminalSnapshot,
   theme:()=>({foreground:'#fff',muted:'#aaa',dim:'#888',hover:'#333',done:'#0f0',border:'#444',accent:'#4af',ansi3:'#fc3'}),
-  shared:k=>storage.get(k),setShared:(k,v)=>storage.set(k,v),appWindow:()=>({active:appActive}),appHome:()=>'/fixture',machines:()=>[{name:null},{name:'pc2'}],
+  shared:k=>storage.get(k),setShared:(k,v)=>storage.set(k,v),appWindow:()=>({active:appActive,platform:appPlatform}),appHome:()=>'/fixture',machines:()=>[{name:null},{name:'pc2'}],
   readTextFile:async file=>/\/tokens(-[a-z]+)?\.cjs$/.test(String(file))?null:'synthetic collector: never executed',
   pluginFile:(id,name)=>`/fixture/plugins/${id}/${name}`,
   exec:async(command,args,options)=>{if(args[0]?.endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify({requestId:'herdr-fixture',observed:true,finished:true})};executions.push({command,args,options});return fail?{code:1}:{code:0,stdout:JSON.stringify({reports:replyReports})};},
@@ -362,7 +362,7 @@ const tabOne=byId(view,'usage-accounts-claude-claude-one'),tabTwo=byId(view,'usa
 assert.equal(text(tabTwo),'two@example.test');assert.equal(text(tabOne),'one@example.test');
 assert.equal(tabTwo.style.border_color[0],context.theme().accent,'The shown account is underlined');assert.equal(tabOne.style.border_color[0],'#00000000');
 for(const tab of [tabOne,tabTwo]){assert.equal(tab.style.tab_index[0],0,'Every tab is a keyboard stop');assert.equal(tab.style.role[0],'button');assert.ok(tab.style.max_w,'Long labels truncate at a maximum width');}
-assert.equal(tabOne.style.tooltip[0],'one@example.test','The full email is the tooltip');assert.match(tabTwo.style.accessibility_label[0],/two@example\.test, shown/);
+assert.equal(tabOne.style.tooltip,undefined,'A draggable tab has no tooltip that only repeats its label');assert.match(tabTwo.style.accessibility_label[0],/two@example\.test, shown/);
 assert.ok(byId(view,'usage-accounts-claude-claude-one-label').style.truncate);
 assert.equal(byId(view,'usage-claude-account'),undefined,'No bottom account dropdown');
 assert.equal(focusSnapshot,null,'The dialog took focus after capturing the terminal');
@@ -645,7 +645,17 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   assert.equal(JSON.stringify(storage.get(key(null,'preferences')).pins),JSON.stringify(pins));
   // The grip: the Settings asset, quiet at rest, stronger on card hover, inside the drag source.
   const grip=byId(view,'usage-grip-codex-one'),card=byId(view,'usage-report-codex-one');
-  assert.ok(grip.style.cursor_grab);assert.equal(grip.style.tooltip[0],'Drag to reorder');assert.ok(nodes(grip).some(n=>n.style.asset?.[0]?.endsWith('/grip.svg')));
+  assert.ok(grip.style.cursor_grab);assert.equal(grip.style.cursor_pointer,undefined);assert.equal(grip.style.tooltip[0],'Drag to reorder');
+  { // On Windows GPUI shows the arrow for the grab hand: the grip and the held surface show the pointing hand.
+    appPlatform='windows';delete viewInstance.reorderDrag;let w=viewInstance.render(),g=byId(w,'usage-grip-codex-one');
+    assert.ok(g.style.cursor_pointer,'Windows: the pointing hand on the grip');assert.equal(g.style.cursor_grab,undefined);
+    assert.equal(g.style.size[0],28,'The hover target stays the 28px box around the 14px dots');
+    assert.equal(byId(w,'usage-scroll-frame').style.cursor_pointer,undefined,'No hand on the frame at rest');
+    viewInstance.drag.begin('codex',{position:{x:0,y:0}},cx);viewInstance.drag.over({position:{x:0,y:40}},'copilot',cx);w=viewInstance.render();
+    assert.ok(byId(w,'usage-scroll-frame').style.cursor_pointer,'The hand stays while dragging, off the grip too');assert.ok(byId(w,'usage-grip-codex-one').style.cursor_pointer);
+    assert.equal(byId(w,'usage-drag-surface').style.cursor_pointer,undefined,'The hover-tracking surface is never restyled');
+    viewInstance.drag.reset();appPlatform=undefined;delete viewInstance.reorderDrag;
+  }assert.ok(nodes(grip).some(n=>n.style.asset?.[0]?.endsWith('/grip.svg')));
   assert.equal(grip.style.text_color[0],'#888');assert.equal(byId(view,'usage-report-header-codex-one').kids.at(-1),grip,'The grip ends the header, in the pin column');
   assert.equal(grip.style.size[0],28,'Same box as a pin');assert.ok(nodes(card).includes(grip));assert.ok(card.events.on_mouse_down,'The card stays the drag source, so a press on the grip drags it');
   card.events.on_hover(true,cx);view=viewInstance.render();assert.equal(byId(view,'usage-grip-codex-one').style.text_color[0],'#aaa','Card hover strengthens the grip');
