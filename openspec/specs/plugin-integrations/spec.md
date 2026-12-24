@@ -3012,7 +3012,7 @@ The Codex card SHALL NOT show a Credits balance, whatever its value, including f
 - **AND** Copilot's AI credits still appear
 
 ### Requirement: Usage card drag grip
-When at least two Usage cards can be reordered, each card SHALL show a quiet six-dot grip in its header's trailing slot, aligned with the pin column, stronger on card hover, with a Drag to reorder tooltip. Pressing the grip or the card SHALL start the shared card drag. With one card the grip SHALL NOT show.
+When at least two Usage cards can be reordered, each card SHALL show a quiet six-dot grip in its header's trailing slot, aligned with the pin column, stronger on card hover, with a Drag to reorder tooltip and the shared drag hand cursor. Pressing the grip or the card SHALL start the shared card drag. With one card the grip SHALL NOT show.
 
 #### Scenario: Several cards
 - **WHEN** the Usage dialog shows two or more provider cards
@@ -3022,6 +3022,11 @@ When at least two Usage cards can be reordered, each card SHALL show a quiet six
 #### Scenario: One card
 - **WHEN** only one provider card is shown
 - **THEN** no grip appears
+
+#### Scenario: Hand over the grip
+- **WHEN** the pointer is over a card's grip, anywhere in its control-sized box
+- **THEN** the cursor is a hand: the pointing hand on Windows, where GPUI has no grab hand, and the grab hand elsewhere
+- **AND** while the card is dragged the hand stays, also when the pointer leaves the grip
 
 ### Requirement: Copilot token periods
 The Copilot Usage card SHALL show tokens for Today, Last 7 days and Last 30 days, labelled Copilot CLI and read on every collection from the collected machine's own Copilot CLI usage store, independently of the quota fetch. Periods SHALL use the viewer's local calendar days and include today. Each row SHALL show a compact value with its unit, a pin and no bar. Unknown data SHALL NOT show as zero.
@@ -3131,7 +3136,7 @@ In a Usage card with two or more accounts, the person SHALL be able to drag an a
 
 #### Scenario: Drag a tab
 - **WHEN** the person presses an account tab and moves it past the drag threshold toward another tab
-- **THEN** the shared drop line marks the insertion point and a chip with the account follows the pointer
+- **THEN** the dragged tab dims and the shared drop line marks the insertion point, with no chip under the pointer
 - **AND** on release the tabs take the new order, the shown account stays shown and the order is saved for the machine
 - **AND** Automatic Claude account stays on and no account choice is saved
 
@@ -3150,6 +3155,17 @@ In a Usage card with two or more accounts, the person SHALL be able to drag an a
 - **THEN** the new account is placed after the known ones and the missing account keeps its saved place when it returns, also after the other tabs were reordered
 - **AND** a drop while a refresh replaces the accounts lands before the same tab, or saves nothing when that tab is gone
 - **AND** stored values are bounded and invalid entries are ignored after restart
+
+#### Scenario: Drop line in the gap
+- **WHEN** a dragged tab's insertion point lies between two tabs
+- **THEN** the line stands in the middle of the gap between them, at the same place whether the tab comes from the left or the right
+- **AND** before the first tab or after the last one it stands just outside that label, fully visible and not clipped by the strip
+- **AND** no tab, label or hairline moves while dragging
+
+#### Scenario: Tooltips and cursor of draggable tabs
+- **WHEN** the person points at a draggable account tab
+- **THEN** it shows a tooltip only for its note or a label cut off at its maximum width, and its accessibility label is unchanged
+- **AND** the pointer shows the hand, also during the drag over gaps and other tabs; on Windows it is the pointing hand
 
 ### Requirement: Usage widget follows card and tab order
 The sidebar Usage widget SHALL list pins by provider in card order, then by account in tab order, then in the card's row order, quota windows before Copilot token periods. The full widget, its narrow fallback and its hover list SHALL use this order and SHALL update at once after a card or tab drop.
