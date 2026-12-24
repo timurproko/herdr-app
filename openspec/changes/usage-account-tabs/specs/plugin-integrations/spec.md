@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Usage account tabs
-A Usage provider card SHALL show its accounts as tabs directly under the card header, above the first quota, with one card per provider. One named account SHALL show the same strip with one active tab; with no known account name there SHALL be no strip. Choosing a tab SHALL only change the shown account and SHALL NOT switch a login. The bottom account dropdown SHALL NOT exist.
+A Usage provider card SHALL show its accounts as tabs directly under the card header, above the first quota, with one card per provider. One named account SHALL show its label in the same strip, bright and over the hairline but not underlined or interactive; with no known account name there SHALL be no strip. Choosing a tab SHALL only change the shown account and SHALL NOT switch a login. The bottom account dropdown SHALL NOT exist.
 
 #### Scenario: Several Claude accounts
 - **WHEN** Claude reports three accounts on the selected machine
@@ -33,7 +33,8 @@ A Usage provider card SHALL show its accounts as tabs directly under the card he
 
 #### Scenario: One account
 - **WHEN** a provider reports one named account
-- **THEN** its card shows the same tab strip with that account as the only, active tab: bright label, underline and hairline, at the same height and spacing as several tabs
+- **THEN** its card shows the account in the same strip slot, at the same height and spacing as several tabs, in the active tab's bright colour and weight over the full-width hairline
+- **AND** the label has no accent underline and is not clickable, hoverable or a keyboard stop
 - **AND** a sign-in or refresh state already shown in the card adds no dot to the only tab
 
 #### Scenario: No known account name

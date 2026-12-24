@@ -146,20 +146,23 @@ export function pickerTabs(t, id, options, value, onPick, enabled = true, { unde
 
 // No side padding: the first label starts at the content edge, like the rows below,
 // and each underline spans exactly its label.
+// A lone option is a fixed label in the same slot: bright like a chosen tab, over the same
+// hairline, but with no underline and no hover, focus or click, as there is nothing to choose.
 function underlineTabs(t, id, options, value, onPick, enabled, maxWidth) {
+  const lone = options.length === 1;
   // A press in the strip (a tab or its scrollbar) stays here, so a draggable parent
   // such as a reorderable card does not start a drag from it.
   return div().id(id).w_full().min_w(0).flex_none().border_b_1().border_color(t.border)
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
     .child(h_flex().id(`${id}-strip`).w_full().min_w(0).gap(20).items_center().overflow_x_scrollbar().children(options.map(([v, label, extra]) => {
-      const on = value === v, note = extra?.note ?? null, tip = note ? `${label}: ${note}` : label;
+      const on = value === v || lone, live = enabled && !lone, note = extra?.note ?? null, tip = note ? `${label}: ${note}` : label;
       return h_flex().id(`${id}-${v}`).h(U.control + 4).max_w(maxWidth).min_w(0).flex_none().gap(6).items_center()
-        .border_b_2().border_color(on ? t.accent : '#00000000').rounded_t(U.radius)
-        .role('button').accessibility_label(`${tip}${on ? ', shown' : ''}`).tooltip(tip).disabled(!enabled)
+        .border_b_2().border_color(on && !lone ? t.accent : '#00000000').rounded_t(U.radius)
+        .tooltip(tip).when(!lone, e => e.role('button').accessibility_label(`${tip}${on ? ', shown' : ''}`).disabled(!enabled))
         .text_color(on ? t.foreground : t.muted).when(on, e => e.font_medium())
-        .when(enabled, e => e.tab_index(0).cursor_pointer().hover(e => e.text_color(t.foreground)).focus(s => s.bg(subtleActionFill(t))))
-        .when(!enabled, e => e.opacity(0.4))
-        .on_click((_e, cx) => { if (enabled && !on) onPick(v, cx); })
+        .when(live, e => e.tab_index(0).cursor_pointer().hover(e => e.text_color(t.foreground)).focus(s => s.bg(subtleActionFill(t))))
+        .when(!enabled && !lone, e => e.opacity(0.4))
+        .when(live, e => e.on_click((_e, cx) => { if (!on) onPick(v, cx); }))
         .child(div().id(`${id}-${v}-label`).min_w(0).truncate().whitespace_nowrap().child(label))
         .when(Boolean(note), e => e.child(div().id(`${id}-${v}-note`).size(6).flex_none().rounded_full().bg(t.ansi3 ?? t.muted)));
     })));

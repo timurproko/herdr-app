@@ -374,11 +374,12 @@ storage.set(key(null,'preferences'),{pins:[quota],claudeAutomatic:true});termina
 assert.ok(byId(view,'usage-report-claude-one'));assert.equal(byId(view,'usage-report-claude-two'),undefined);assert.doesNotMatch(text(view),/Showing|not reported yet|Viewing|Automatic/,'Unknown context silently retains the remembered email, with no session claim');
 storage.set(key(null,'cache'),{version:5,reports:[available,secondClaude],at:Date.now()});view=viewInstance.render();
 {
-  // One account: the same strip with one tab, in the same active style.
+  // One account: the same strip slot and hairline, a bright label, no underline and nothing to press.
   const strip=byId(view,'usage-accounts-claude'),only=byId(view,'usage-accounts-claude-claude-two');
   assert.ok(strip.style.border_b_1,'The hairline runs across the card as with several accounts');assert.equal(byId(view,'usage-report-claude-two').kids[1],strip);
   assert.deepEqual(nodes(strip).filter(n=>/^usage-accounts-claude-claude-[a-z]+$/.test(n.style.id?.[0]??'')).map(n=>n.style.id[0]),['usage-accounts-claude-claude-two'],'Exactly one tab');
-  assert.equal(text(only),'two@example.test');assert.equal(only.style.border_color[0],context.theme().accent,'The only tab is underlined');assert.equal(only.style.text_color[0],'#fff','Bright like an active tab');
+  assert.equal(text(only),'two@example.test');assert.equal(only.style.border_color[0],'#00000000','No accent underline with nothing to choose');assert.equal(only.style.text_color[0],'#fff','Bright like an active tab');
+  assert.equal(only.events.on_click,undefined);assert.equal(only.hoverStyle,null);assert.equal(only.style.tab_index,undefined,'Not a keyboard stop');assert.equal(only.style.role,undefined,'Not a control');
   assert.equal(byId(view,'usage-account-claude-two'),undefined,'No quiet single-account label');
   assert.ok(!nodes(strip).some(n=>n.style.asset?.[0]?.endsWith('/chevron-down.svg')),'No chevron');
 }

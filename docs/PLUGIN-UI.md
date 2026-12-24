@@ -342,6 +342,8 @@ belongs to, then Add), the description, and one row per item with **Remove** on 
   account tabs: the chosen tab is underlined in the accent, labels truncate with the full
   text as tooltip, the strip scrolls sideways, every tab is a keyboard stop, and an
   option's third item `{ note }` adds a small dot and says why in the tooltip.
+  A lone option is a fixed label in the same slot: bright, no underline, no hover, focus
+  or click. A press in the strip, its scrollbar included, never reaches a draggable parent.
   `scope.divider: 'items'` draws the scope separator only when added rows exist;
   without that opt-in, scope rows retain their existing separator.
 - `list.recheck: 'plugin'` refreshes all that plugin's prerequisite groups after a

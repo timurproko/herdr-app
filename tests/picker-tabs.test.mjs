@@ -45,6 +45,13 @@ assert.deepEqual(words(strip),options.map(o=>o[1]));
   assert.equal(button,'left');handler({},{stop_propagation(){stopped++;}});assert.equal(stopped,1);
 }
 picks.length=0;b.attrs.on_click[0]({},cx);a.attrs.on_click[0]({},cx);assert.deepEqual(picks,['b'],'Choosing the shown tab again does nothing');
+{ // A lone option: same slot and hairline, bright, but no underline and nothing to press.
+  const lone=pickerTabs(t,'lone',[['a','only@example.test']],'a',v=>picks.push(v),true,{underline:true}),tab=find(lone,'lone-a');
+  assert.ok(lone.attrs.border_b_1,'The hairline stays');assert.equal(tab.attrs.h[0],32,'Same height as several tabs');
+  assert.equal(tab.attrs.border_color[0],'#00000000','No accent underline');assert.equal(tab.attrs.text_color[0],t.foreground);assert.ok(tab.attrs.font_medium);
+  for(const key of ['on_click','tab_index','role','hover','focus','cursor_pointer'])assert.equal(tab.attrs[key],undefined,`A lone option has no ${key}`);
+  assert.equal(tab.attrs.tooltip[0],'only@example.test','A long label still shows in full on its tooltip');
+}
 const off=pickerTabs(t,'off',options,'a',v=>picks.push(v),false,{underline:true});
-picks.length=0;find(off,'off-b').attrs.on_click[0]({},cx);assert.deepEqual(picks,[]);assert.equal(find(off,'off-b').attrs.tab_index,undefined);assert.equal(find(off,'off-b').attrs.opacity[0],0.4);
+assert.equal(find(off,'off-b').attrs.on_click,undefined,'A disabled tab cannot be chosen');assert.equal(find(off,'off-b').attrs.tab_index,undefined);assert.equal(find(off,'off-b').attrs.opacity[0],0.4);
 console.log('PASS: shared pickerTabs keeps the plain look and adds the underline strip: accent underline, hairline, truncation with tooltip, sideways scroll, keyboard stops and notes');
