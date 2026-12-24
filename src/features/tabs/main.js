@@ -15,6 +15,7 @@ import { closeWithConfirmation } from './close-space.js';
 import { startSpaceLifecycle, workTabs } from './space-lifecycle.js';
 import { reorder, insertionIndex, insertionSlot } from './reorder.js';
 import { syncPanelState, contextualPanel } from './panel-state.js';
+import { syncContentEmpty } from './content-empty.js';
 import { panelToggle } from './panel-toggle.js';
 import { sidebarPanels } from './plugins.js';
 import { startSpaceCreations } from './space-creation.js';
@@ -71,6 +72,7 @@ export default class Tabs extends View {
     startProfileLaunches(this, cx);
     syncTabRename(this, cx); // Native editor allocation yields out of the render phase.
     syncPanelState(this, cx);
+    syncContentEmpty(cx);
     const t = theme(), drag = this.drag;
     const inactive = inactiveTabFill(t);
     const space = spaces().find(p => p.active);

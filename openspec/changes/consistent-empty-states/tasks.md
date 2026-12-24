@@ -8,9 +8,9 @@
 
 ## 2. The Custom main content shows a roomy layers-icon "No space open" state in place of Herdr's placeholder
 
-- [ ] 2.1 Wrap the `main` tab block in a stack with a Custom empty block in `src/appearance/layouts/Custom.json`, with packaging mappings and layout-preference migration.
-- [ ] 2.2 Select the empty block from `src/shared/content-empty.js` (Tabs and the empty block) only with no space shown and this computer read, and restore `main` when a space is shown, without changing sidebar suspension.
-- [ ] 2.3 Add projection, layout and deployment tests for transitions, yielded selects, startup and preserved preferences, plus the opt-in native proof.
+- [x] 2.1 Wrap the `main` tab block in a stack with a Custom empty block in `src/appearance/layouts/Custom.json`, with packaging mappings and layout-preference migration.
+- [x] 2.2 Select the empty block from `src/shared/content-empty.js` (Tabs and the empty block) only with no space shown and this computer read, and restore `main` when a space is shown, without changing sidebar suspension.
+- [x] 2.3 Add projection, layout and deployment tests for transitions, yielded selects, startup and preserved preferences, plus the opt-in native proof.
 
 ## 3. Spaces shows one quiet layers-icon empty state when no listed machine has a space
 
