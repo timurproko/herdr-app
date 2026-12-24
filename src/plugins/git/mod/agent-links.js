@@ -23,12 +23,7 @@ const machineOf=address=>address.includes('/')?address.split('/')[0]:null;
 const connected=(on,snapshot)=>!on || Boolean((snapshot?.hosts??host.machines?.())?.some(m=>m.name===on && m.layout==='ready'));
 export function crewMetadata(labels={}) {
   labels??={};
-  const text=value=>typeof value==='string'?value.replace(/[\x00-\x1f\x7f]/g,' ').trim().slice(0,512):'';
-  const round=typeof labels['crew.round']==='string' && /^[1-9]\d*$/.test(labels['crew.round'])?Number(labels['crew.round']):null;
-  return {kind:labels['crew.kind'],pr:labels['crew.pr']??null,
-    round:Number.isSafeInteger(round)&&round<Number.MAX_SAFE_INTEGER?round:null,
-    finding:text(labels['crew.finding'])||null,
-    approved:/^[a-f\d]{40,64}$/i.test(labels['crew.approved']??'')?labels['crew.approved']:null};
+  return {kind:labels['crew.kind'],pr:labels['crew.pr']??null};
 }
 export function crewPull(url) {
   const match=/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d*)\/?$/.exec(url??'');
@@ -54,7 +49,7 @@ export function agentTargets(snapshot,select=()=>true) {
 }
 
 export class AgentLinks {
-  constructor(enabled = () => true, generation=()=>0) { this.enabled = enabled;this.generation=generation;this.epoch=generation(); this.entries = new Map(); this.pending = new Map(); this.repositories=new Map(); this.retries=new Map(); this.branchPresentations=new Map(); }
+  constructor(enabled = () => true, generation=()=>0) { this.enabled = enabled;this.generation=generation;this.epoch=generation(); this.entries = new Map(); this.pending = new Map(); this.repositories=new Map(); this.retries=new Map(); }
 
   presentationSnapshot() {
     return {all:panes(),list:terminals(),groups:spaces(),liveAgents:agents(),hosts:host.machines?.()??[]};
@@ -132,27 +127,14 @@ export class AgentLinks {
       && link?.repo===repoKey(repo)?link.number:null;
   }
 
-  rememberBranch(entry,snapshot) {
-    const crew=crewMetadata((snapshot?.list??terminals()).find(t=>t.address===entry.address)?.labels);
-    if(!entry.repo || !entry.branch || crew.pr!==null || !['ship','fix'].includes(crew.kind))return;
-    // Bounded session-only explanation, never a replacement for live entries.
-    this.branchPresentations.delete(entry.address);
-    this.branchPresentations.set(entry.address,{key:entry.key,repo:entry.repo,branch:entry.branch,cwd:entry.cwd,
-      pane:entry.pane,tab:entry.tab,space:entry.space,kind:crew.kind});
-    while(this.branchPresentations.size>256)this.branchPresentations.delete(this.branchPresentations.keys().next().value);
-  }
-
   refresh(cx, admit=()=>true, {snapshot, select=admit}={}) {
     if (!this.enabled()) return;
     const generation=this.generation();
-    if(this.epoch!==generation){this.epoch=generation;for(const map of [this.entries,this.pending,this.repositories,this.retries,this.branchPresentations])map.clear();}
+    if(this.epoch!==generation){this.epoch=generation;for(const map of [this.entries,this.pending,this.repositories,this.retries])map.clear();}
     // Enumeration may use this frame's pure membership projection. Every
     // continuation still calls fresh `admit` after yielding, never `select`.
     const targets = agentTargets(snapshot,select), keys = new Map(targets.map(t => [t.address,t.key]));
-    for (const [address, entry] of this.entries) {
-      if(keys.get(address)===entry.key)this.rememberBranch(entry,snapshot);
-      else this.entries.delete(address);
-    }
+    for (const [address, entry] of this.entries) if(keys.get(address)!==entry.key)this.entries.delete(address);
     for (const [address, request] of this.pending) if (keys.get(address) !== request.key) this.pending.delete(address);
     for(const [address,retry]of this.retries)if(keys.get(address)!==retry.key)this.retries.delete(address);
     const due = targets.filter(t => !this.pending.has(t.address) && !(this.retries.get(t.address)?.retryAt>Date.now()) && Date.now() - (this.entries.get(t.address)?.at ?? 0) >= TTL);
@@ -198,7 +180,7 @@ export class AgentLinks {
           }
           if (!liveTarget() || this.pending.get(target.address) !== request) return;
           const entry={...target,repo,canonicalRepo:repo,number,at:Date.now()};
-          this.entries.set(target.address,entry);this.rememberBranch(entry);this.retries.delete(target.address);
+          this.entries.set(target.address,entry);this.retries.delete(target.address);
         } catch(error) {
           if(liveTarget() && this.pending.get(target.address)===request && quietRead(error)) {
             this.retries.set(target.address,{key:target.key,retryAt:error.retryAt});
@@ -230,8 +212,7 @@ export class AgentLinks {
     return live()&&(number!=null?number===pr.number:Boolean(pr.headRefName&&target.branch===pr.headRefName));
   }
 
-  // Role links use terminal labels directly, including an ended terminal's
-  // labels for explanation only. No IO, history, saved IDs or inferred reviewer
+  // Role links use terminal labels directly. No IO, history, saved IDs or inferred reviewer
   // branch/footer links. `admit` lets the verified aggregate constrain membership.
   roleMatches(pr, repo, preferred, role, admit=()=>true, snapshot) {
     if(!this.enabled() || !['build','review'].includes(role))return [];
@@ -263,14 +244,7 @@ export class AgentLinks {
       // scan. Only an unlabelled build branch needs the legacy repository cache.
       const current=!explicit&&role==='build'?(generic??=(snapshot?(snapshot.targetMap??=new Map(agentTargets(snapshot).map(t=>[t.address,t]))):new Map(agentTargets().map(t=>[t.address,t])))).get(terminal.address):null;
       const on=machineOf(terminal.address),availability=!connected(on,snapshot)?'disconnected':terminal.state && terminal.state!=='live'?'ended':agent&&pane&&tab&&agent.space===space.id?'live':'unavailable';
-      const saved=this.branchPresentations.get(terminal.address);
-      // Only an ended/offline terminal may borrow its verified old branch for
-      // disabled presentation. A live/reconnected or moved target must earn a
-      // fresh live entry; explicit PR labels and review roles never borrow it.
-      const remembered=!current && ['ended','disconnected'].includes(availability) && saved?.kind===crew.kind
-        && (!pane || pane.pane===saved.pane && pane.tab===saved.tab && pane.branch===saved.branch)
-        && (!space || space.id===saved.space) && (!pane || paneDirectory(pane,list,null).cwd===saved.cwd)?saved:null;
-      const branchEntry=current && entry?.key===current.key?entry:remembered;
+      const branchEntry=current && entry?.key===current.key?entry:null;
       if(explicit?!exact:role==='review'||!branchEntry||branchEntry.repo!==repoKey(repo)||!pr.headRefName||branchEntry.branch!==pr.headRefName)return [];
       const target={address:terminal.address,on,pane:pane?.pane??null,tab:tab?.id??null,space:space?.id??null,
         cwd:current?.cwd??paneDirectory(pane,list,null).cwd,branch:pane?.branch??null,crew};

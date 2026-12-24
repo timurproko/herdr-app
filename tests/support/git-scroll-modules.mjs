@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 export const GIT_VIEW_MODULES=[
  'view-shared.js',
  'pull-row-view.js',
- 'stage-controls.js',
+ 'related-agent.js',
  'pull-selection.js',
  'ordinary-scroll.js',
  'ordinary-list-view.js',

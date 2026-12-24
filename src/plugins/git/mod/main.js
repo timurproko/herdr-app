@@ -20,7 +20,7 @@ import { sidebarPanelEnabled } from './plugins.js';
 import { pullError, gitReads } from './pulls.js';
 import { VIEWS, VIEW_KEY, LOCAL_CONTEXT_TTL, find, settingsOf, key, ROOT_INTERRUPTED, CONTROLLER_CONTEXT, BASE_CONTEXT } from './view-shared.js';
 import * as PullRow from './pull-row-view.js';
-import * as StageControls from './stage-controls.js';
+import * as RelatedAgent from './related-agent.js';
 import * as PullSelection from './pull-selection.js';
 import * as OrdinaryScroll from './ordinary-scroll.js';
 import * as OrdinaryList from './ordinary-list-view.js';
@@ -413,25 +413,18 @@ export default class Changes extends View {
 
   pullIcon(...a){return PullRow.pullIcon(this,...a);}
 
-  beginAgentMotion(...a){return StageControls.beginAgentMotion(this,...a);}
+  beginAgentMotion(...a){return RelatedAgent.beginAgentMotion(this,...a);}
 
-  stageDescriptor(...a){return StageControls.stageDescriptor(this,...a);}
 
-  stageInteraction(...a){return StageControls.stageInteraction(this,...a);}
 
   renderZoom(...a){return PullRow.renderZoom(this,...a);}
 
-  stageBoxStyle(...a){return StageControls.stageBoxStyle(this,...a);}
 
-  stageBoxWidth(...a){return StageControls.stageBoxWidth(this,...a);}
 
-  stageBoxProbe(...a){return StageControls.stageBoxProbe(this,...a);}
 
-  stageChip(...a){return StageControls.stageChip(this,...a);}
 
-  verdictChip(...a){return StageControls.verdictChip(this,...a);}
 
-  relatedAgentAction(...a){return StageControls.relatedAgentAction(this,...a);}
+  relatedAgentAction(...a){return RelatedAgent.relatedAgentAction(this,...a);}
 
   taskRing(...a){return PullRow.taskRing(this,...a);}
 
@@ -439,7 +432,6 @@ export default class Changes extends View {
 
   metaSeparator(...a){return PullRow.metaSeparator(this,...a);}
 
-  labelPill(...a){return PullRow.labelPill(this,...a);}
 
   pullLine(...a){return PullRow.pullLine(this,...a);}
 
@@ -544,7 +536,6 @@ export default class Changes extends View {
         // Explicit presentation capture is never asynchronous read authority.
         this.agentPresentation=this.pullMenu?null:this.captureInput();
         const tree=this.renderPart('panel',()=>this.renderPanel(cx,this.agentPresentation));
-        if(this.shown()){const probe=this.stageBoxProbe();if(probe)tree.child(probe);}
         return tree;
       } finally {this.agentPresentation=null;}
     });

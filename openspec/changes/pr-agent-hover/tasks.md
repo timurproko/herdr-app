@@ -2,8 +2,8 @@
 
 ## 1. Git pull request rows show no stage or verdict chips, keep tasks and checks, and leave no empty reservation
 
-- [ ] 1.1 Remove the `review` and `labels` items from `renderPullRow`, the stage/verdict chips, width probe and constants (`stage-controls.js`, `main.js`, `view-shared.js`), `label-colors.js` and `labelPill`; keep `beginAgentMotion` and `relatedAgentAction` in a renamed module. Update row presentation signature, tooltip and accessibility text.
-- [ ] 1.2 Remove stage/label/verdict tests or rewrite them to assert absence and unchanged row geometry (`git-stage-*`, `git-stages`, `git-row-labels`, `git-workflow-labels`, `git-no-label-stage`, `pr-stage-native-contract` and affected row tests).
+- [x] 1.1 Remove the `review` and `labels` items from `renderPullRow`, the stage/verdict chips, width probe and constants (`stage-controls.js`, `main.js`, `view-shared.js`), `label-colors.js` and `labelPill`; keep `beginAgentMotion` and `relatedAgentAction` in a renamed module. Update row presentation signature, tooltip and accessibility text.
+- [x] 1.2 Remove stage/label/verdict tests or rewrite them to assert absence and unchanged row geometry (`git-stage-*`, `git-stages`, `git-row-labels`, `git-workflow-labels`, `git-no-label-stage`, `pr-stage-native-contract` and affected row tests).
 
 ## 2. Pull request reads and webhook handling no longer fetch or react to GitHub labels
 

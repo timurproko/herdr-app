@@ -58,7 +58,6 @@ export default class Fixture extends Changes {
    this.fixtureLoaded=w.range().revealedRows.length;this.fixtureOffset=w.offset;
  }
  this.profile={pills:0,rows:[]};
- const label=this.labelPill;this.labelPill=(...args)=>{const start=Date.now();const r=label.apply(this,args);this.profile.pills+=Date.now()-start;return r;};
  const row=this.pullRow;this.pullRow=(...args)=>{const start=Date.now();const r=row.apply(this,args);this.profile.rows.push(Date.now()-start);return r;};
  if(${warm}){this.renderAggregate(cx,theme());this.profile={pills:0,rows:[]};}
  }

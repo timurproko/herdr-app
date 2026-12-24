@@ -28,7 +28,7 @@ export class CoordinatorPages extends AggregatePulls {
   sync(cx,snapshot) {
     const context=this.frameContext(snapshot)??this.frameContext(snapshot,true),previous=this.context;
     const generation=JSON.stringify([this.presentationEpoch(),context?.presentationGeneration??this.providerGeneration??0]);
-    if(this.presentationGeneration!==generation){this.presentations.clear();this.stagePresentations.clear();}
+    if(this.presentationGeneration!==generation){this.presentations.clear();}
     if(context?.scope!==previous?.scope || this.presentationGeneration!==generation) {
       this.retireSafety(cx,new Set([this.fallbackBusy]),false);
       if(previous && this.presentationGeneration===generation)this.rememberPresentation();

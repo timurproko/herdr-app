@@ -1,16 +1,14 @@
 // Git pull-request row builders: the three-line row, its lower-line runs,
-// task/check widgets and label pills. Value-driven; the View is passed in
+// task/check widgets. Value-driven; the View is passed in
 // explicitly and only presentation caches are written here.
 import { div, svg, PathBuilder } from 'gpui-kit';
 import { v_flex, h_flex } from 'gpui-base';
 import { RowPresentations } from './row-presentation.js';
-import { U, TRAILING, trailingInset } from './ui.js';
+import { U, trailingInset } from './ui.js';
 import { run, layout, settings } from './host.js';
 import * as host from './host.js';
-import { labelColors } from './label-colors.js';
 import { PIN_SWAP_MS } from './pin-swap.js';
-import { stageLabels, projectPullLabels } from './pulls.js';
-import { LIST_INSET, STAGE_TRAILING_PADDING, TEXT_CACHE_LIMIT, key } from './view-shared.js';
+import { LIST_INSET, TEXT_CACHE_LIMIT, key } from './view-shared.js';
 
 export function pullIcon(self,t, pr) {
   if (pr.mergeConflict && ['open','draft'].includes(pr.state)) return div().size(U.icon).flex_none()
@@ -57,17 +55,8 @@ export function metaSeparator(self,t) {
   return div().size(3).flex_none().rounded_full().bg(t.muted).relative().top(1);
 }
 
-export function labelPill(self,t, label, id) {
-  self.rowPresentations ??= new RowPresentations();
-  const {background,foreground,border} = self.rowPresentations.labelStyle(t,label.color,labelColors);
-  // Border-box: 4px padding + 1px border preserves the original 5px inset.
-  return h_flex().id(id).flex_none().min_w(0).max_w_full().h(18).px(4).border_1().border_color(border).rounded_full()
-    .items_center().overflow_hidden().bg(background).text_color(foreground)
-    .child(div().min_w(0).overflow_hidden().whitespace_nowrap().child(label.name));
-}
-
-// Natural-width runs, with an optional right-anchored final group. Native
-// probes measure both sides together; only whole-line overflow shortens text.
+// Natural-width runs. Native probes measure every item; only whole-line
+// overflow shortens text.
 // Keep geometry by native element ID (not PR-data revision): unchanged sizes
 // need not be reported again by the host after a refresh or context switch.
 export function pullLine(self,t, id, items, clipOrder = [],rowContext) {
@@ -93,28 +82,21 @@ export function pullLine(self,t, id, items, clipOrder = [],rowContext) {
   self.rowPresentations ??= new RowPresentations();
   const {widths,ready,compact,visible}=self.rowPresentations.layout(id,sizes,items,clipOrder);
   const hiddenItems=items.filter((item,index)=>item.omitted||(ready&&widths[index]===0)).map(item=>item.tooltip).filter(Boolean);
-  // A stage must not inherit any popup region, even one about unrelated data.
-  // Move omitted-item summaries to a surviving left-run item in such lines.
-  const scoped=items.some(item=>item.scopedTooltip),summaryAt=scoped?visible.find(index=>!items[index].trailing):null;
   const line = h_flex().id(id).w_full().min_w(0).h(18).flex_none().gap(6).items_center()
     .overflow_hidden().line_height('18px').text_size(11).text_color(t.muted)
     .on_size_change((size, cx) => measure('available', size, cx))
     .children(visible.flatMap((index, at) => {
       const item=items[index];
       const hidden=compact.has(item.kind)||(ready&&widths[index]+0.01<sizes[`${item.kind}-full`])||item.omitted;
-      const ownTooltip=item.info||(hidden?item.tooltip:null);
-      const tooltip=index===summaryAt?[...new Set([ownTooltip,...hiddenItems].filter(Boolean))].join('\n'):ownTooltip;
+      const tooltip=item.info||(hidden?item.tooltip:null);
       const node = item.render(compact.has(item.kind), false, tooltip).flex_none()
         .when(ready && clipOrder.includes(item.kind), el => el.w(widths[index]))
-        .when(Boolean(tooltip&&!item.scopedTooltip),el=>el.tooltip(tooltip));
-      // The flexible slot owns only the free space, never the task/check
-      // cells. There is one normal gap, but no dot, before assigned labels.
-      if (item.trailing) return [h_flex().id(`${id}-right`).flex_1().min_w(0).h(18).justify_end().overflow_hidden().child(node)];
+        .when(Boolean(tooltip),el=>el.tooltip(tooltip));
       return at ? [self.metaSeparator(t), node] : [node];
     }));
   // These absolute invisible children are outside the visible run, so their
   // text never adds a line, gap, hover target or horizontal reservation.
-  if(!scoped&&hiddenItems.length)line.tooltip(hiddenItems.join('\n'));
+  if(hiddenItems.length)line.tooltip(hiddenItems.join('\n'));
   const pending = items.flatMap(item => [false, ...(item.compact ? [true] : [])].flatMap(short => {
       const key = keyed ? textKey(item, short) : null;
       if (key && (self.pullTextWidths.has(key) || self.pullTextPending.has(key))) return [];
@@ -160,16 +142,11 @@ export function pullRow(self,t, pr, ghost = false,rowContext) {
 }
 
 export function renderPullRow(self,t, pr, ghost = false,rowContext) {
-  const frame=rowContext?.frame??self.agentPresentation;
-  pr=projectPullLabels(pr,pr.repo??rowContext?.repository?.repo?.name??self.repo?.name,frame?.labelFacts,{on:rowContext?.repository?(rowContext.repository.on??null):(pr.key?self.aggregate?.context?.machine:self.on)});
   const prefix = ghost ? 'swap-' : '', rowId = pr.key ?? pr.number;
-  const stage=self.stageDescriptor(pr,rowContext);
   // Cache presentation by immutable fact identity; never retain native rows:
   // their event callbacks belong to the current native snapshot build.
   self.rowPresentations ??= new RowPresentations();
-  const labelsFor=row=>stageLabels(stage?{...row,stage:stage.stage}:row).map(label=>label.stage&&stage?stage.label:label);
-  const {facts:presentation,id:groupId}=self.rowPresentations.get(pr,(rowContext?.context??self.context)?.startsWith('tasks:')?3:Infinity,ghost,labelsFor,stage?.label.name);
-  const {labels,labelNames}=presentation;
+  const {facts:presentation,id:groupId}=self.rowPresentations.get(pr,ghost);
   const text = (kind, value, probe) => div().id(groupId(kind, probe)).min_w(0).h(18)
     .overflow_hidden().whitespace_nowrap().child(value);
   const byline = self.pullLine(t, `${prefix}pr-byline-${rowId}`, [
@@ -190,13 +167,8 @@ export function renderPullRow(self,t, pr, ghost = false,rowContext) {
         .child(div().id(groupId('check-icon', probe)).size(U.tinyIcon).flex_none().relative().top(1).flex().items_center().justify_center().child(icon.flex_none()))
         .child(div().flex_none().whitespace_nowrap().underline().child(pr.checks.label));
     }}] : []),
-    ...(pr.review ? [{kind:'review', measureKey:`${pr.review}\0${self.stageBoxWidth()}`,  scopedTooltip:true, render:(_short, probe) => self.verdictChip(t,pr,groupId('review',probe),presentation.review,!ghost&&!probe,probe,rowContext)}] : []),
-    ...(labels.length ? [{kind:'labels', trailing:true, scopedTooltip:Boolean(stage), tooltip:labelNames, omitted:presentation.omittedLabels, measureKey:`${presentation.labelKey}\0${self.stageBoxWidth()}`,  render:(_short, probe, tooltip) => h_flex().id(groupId('labels', probe)).min_w(0).pr(stage?STAGE_TRAILING_PADDING:TRAILING.slot/2).gap(4).items_center().justify_end().overflow_hidden()
-      .children(labels.map((label,index)=>label.stage?self.stageChip(t,pr,!ghost&&!probe,probe,stage):self.labelPill(t,label,`${groupId('label',probe)}-${index}`)
-        .when(Boolean(stage&&!probe&&tooltip),el=>el.tooltip(stage.round>99?`${stage.label.name}\n${tooltip}`:tooltip))))}] : []),
-  ], ['review', 'labels'],rowContext);
-  // Targets end on the shared rail; half-slot label-group padding puts
-  // unmanaged label edge on its icon centre. Stages use the local half-gap.
+  ], [],rowContext);
+  // Content ends on the shared rail used by panel header targets.
   return h_flex().id(`${prefix}pr-${rowId}`).relative().w_full().h(74).flex_none().pl(8).pr(trailingInset(U.insetControl,LIST_INSET)).py(6).gap(U.gap).items_start().rounded(U.radius)
     .when(!ghost, el => el.cursor_pointer().role('button').accessibility_label(presentation.accessibility)
       .hover(s => s.bg(t.hover)).on_click(() => self.openPull(pr))
