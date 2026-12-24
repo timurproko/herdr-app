@@ -2,6 +2,7 @@
   "mod": "custom-changes",
   "shared": {
     "copy.svg": "src/shared/copy.svg",
+    "chevron-down.svg": "src/shared/chevron-down.svg",
     "arrow-up-right.svg": "src/shared/arrow-up-right.svg",
     "directory.js": "src/ui/directory.js",
     "panel-state.js": "src/shared/panel-state.js",

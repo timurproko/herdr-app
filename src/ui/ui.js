@@ -374,12 +374,14 @@ export function textButton(t, id, label, icon, onClick, { color = t.working, ena
     .on_click((e, cx) => { cx.stop_propagation(); if (enabled) onClick(e, cx); })
     .when(Boolean(icon), e => e.child(svg(icon).size(U.smallIcon))).child(label);
 }
-export function button(t, id, label, onClick, { primary = false, danger = false, enabled = true } = {}) {
+export function button(t, id, label, onClick, { primary = false, danger = false, success = false, enabled = true } = {}) {
   return control(t).id(id).px(U.gutter).flex().items_center().justify_center().role("button").cursor_pointer().font_medium()
     .disabled(!enabled).when(!enabled, e => e.opacity(0.4))
-    .when(primary && !danger, e => e.bg(t.solid).border_color(t.solid).text_color(t.solid_foreground))
+    .when(primary && !danger && !success, e => e.bg(t.solid).border_color(t.solid).text_color(t.solid_foreground))
     .when(danger, e => e.bg(t.ansi1).border_color(t.ansi1).text_color("#ffffff"))
-    .when(enabled, e => e.hover(s => primary || danger ? s.opacity(0.88) : s.bg(t.hover)))
+    // Success is GitHub's green go-ahead (a ready merge), from the theme's green.
+    .when(success && !danger, e => e.bg(t.ansi2).border_color(t.ansi2).text_color("#ffffff"))
+    .when(enabled, e => e.hover(s => primary || danger || success ? s.opacity(0.88) : s.bg(t.hover)))
     // Stop the press as well as the click: a button inside a reorderable card must not arm the
     // card's drag, whose release would then be swallowed by this click (see reorder.js `card`).
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
@@ -389,7 +391,7 @@ export function button(t, id, label, onClick, { primary = false, danger = false,
 export function dialogHeader(t, title, close, tools) {
   // The close square keeps even space above, below and to its right ((48 - 28) / 2).
   return div().id("dialog-header").relative().w_full().h(48).flex_none().pl(16).pr((48 - U.control) / 2).flex().items_center().gap(TRAILING.gap).border_b(1).border_color(t.border)
-    .child(div().id("dialog-title").flex_1().text_size(16).font_semibold().text_color(t.foreground).child(title))
+    .child(div().id("dialog-title").flex_1().min_w(0).text_size(16).font_semibold().text_color(t.foreground).child(title))
     .when(Boolean(tools), e => e.child(tools))
     .child(div().id("dialog-close").size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
       .role("button").accessibility_label("Close").text_color(t.muted)
