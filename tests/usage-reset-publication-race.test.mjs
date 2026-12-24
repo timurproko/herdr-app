@@ -14,7 +14,7 @@ async function fixture(machine,provider='codex') {
  const key=m=>`custom.usage.${m===null?'local':'remote:'+m}.cache`,peer=machine===null?'pc2':null;
  for(const m of [machine,peer])state.set(key(m),{version:5,reports:[entry,sibling],at:Date.now(),loading:false});
  const host={shared:k=>state.get(k),setShared:(k,v)=>state.set(k,structuredClone(v)),checking:()=>false,spaces:()=>[{active:true,machine}],machines:()=>[{name:'pc2',layout:'ready'}],window:()=>({active:true}),
-  appHome:()=>'/fixture',readTextFile:async()=>'synthetic collector',notify(){},exec:async(_command,args,options)=>{
+  appHome:()=>'/fixture',readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'synthetic collector',notify(){},exec:async(_command,args,options)=>{
    const request=JSON.parse(args.at(-1));
    if(args[0].endsWith('reset-journal.cjs'))return {code:0,stdout:JSON.stringify({requestId:'fixture-request',observed:true,finished:true})};
    if(request.action){claims++;return {code:0,stdout:'{"result":"reset"}'};}

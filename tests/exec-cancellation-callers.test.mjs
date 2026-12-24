@@ -36,7 +36,7 @@ const base={checking:()=>false,appHome:()=>'/fixture',shared:()=>null,setShared(
 {
  const state=new Map(),jobs=[],reports=[{id:'retained-report'}];let execute=fail;
  state.set('custom.usage.local.cache',{version:5,reports});
- const {refresh,cache}=await loadMod({host:{...base,shared:k=>state.get(k),setShared:(k,v)=>state.set(k,v),window:()=>({active:true}),exec:(...args)=>execute(...args),readTextFile:async()=> 'fixture bridge'},entry:'export {refresh,cache} from "./plugins/usage/store.js";'});
+ const {refresh,cache}=await loadMod({host:{...base,shared:k=>state.get(k),setShared:(k,v)=>state.set(k,v),window:()=>({active:true}),exec:(...args)=>execute(...args),readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'fixture bridge'},entry:'export {refresh,cache} from "./plugins/usage/store.js";'});
  const cx={spawn:fn=>jobs.push(fn(cx)),notify(){},sleep:async()=>{}};
  refresh(null,cx,{force:true});await Promise.all(jobs);
  assert.equal(cache(null).reports,reports);assert.equal(cache(null).error??null,null);assert.equal(cache(null).loading,false,'Cancelled collector releases only its own busy flag');

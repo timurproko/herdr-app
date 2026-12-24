@@ -166,7 +166,7 @@ export function reportDisplayable(entry, data={}, now=Date.now()) {
   if(data.loading)return Number.isFinite(data.started)&&data.started<=now&&now-data.started<REFRESH_TIMEOUT;
   return now-at<=TTL+REFRESH_INTERVAL;
 }
-// Copilot CLI token periods (a machine fact, see bridge.cjs copilotTokens).
+// Copilot CLI token periods (a machine fact, read by mod/tokens.cjs).
 // Periods are local calendar days and both longer ones include today.
 export const TOKEN_PERIODS=[{id:'today',label:'Today',days:0},{id:'7d',label:'Last 7 days',days:6},{id:'30d',label:'Last 30 days',days:29}];
 export const tokenWindowId=id=>`tokens:${id}`;

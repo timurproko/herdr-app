@@ -84,7 +84,8 @@
     }
   ],
   "compressedNodeWorkers": [
-    "mods/custom-usage/bridge.cjs"
+    "mods/custom-usage/bridge.cjs",
+    "mods/custom-usage/tokens.cjs"
   ],
   "plugins": {
     "mods": ["custom-workspace-status", "custom-pane", "custom-palette", "custom-files", "custom-changes", "custom-new-menu", "custom-settings", "custom-spaces", "custom-tabs", "custom-usage", "custom-workspace-chrome", "custom-menu", "custom-agents", "custom-space-start"],

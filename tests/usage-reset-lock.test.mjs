@@ -88,7 +88,7 @@ if(process.argv[2]==='--writer') {
       const cacheKey=`custom.usage.${machine===null?'local':'remote:'+machine}.cache`;
       state.set(cacheKey,{version:5,reports:[entry],at:Date.now(),loading:false,collectionRequest:'seed'});
       state.set(cacheKey.replace(/cache$/,'preferences'),{enabled:true,automaticReset:true,resetSelections:[JSON.stringify([provider,account.id,account.organizationId??null,'full'])]});
-      const host={shared:k=>state.get(k),setShared:(k,v)=>state.set(k,structuredClone(v)),checking:()=>false,appHome:()=>'/fixture',readTextFile:async()=> 'synthetic worker',
+      const host={shared:k=>state.get(k),setShared:(k,v)=>state.set(k,structuredClone(v)),checking:()=>false,appHome:()=>'/fixture',readTextFile:async file=>String(file).endsWith('/tokens.cjs')?null:'synthetic worker',
         window:()=>({active:true}),spaces:()=>[{active:true,machine}],machines:()=>[{name:'pc2',layout:'ready'}],notify(){assert.fail('Manual success has no toast');},
         exec:async(_command,args,options)=>{
           const request=JSON.parse(args.at(-1));

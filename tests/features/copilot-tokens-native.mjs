@@ -2,7 +2,7 @@
 // its own HERDR_APP_HOME, app ID and Core session, stopped in finally. It never
 // touches the person's running Herdr. Quota reports are made up; the token numbers
 // come through the real path: a made-up Copilot CLI store in the isolated home, read
-// by the packaged bridge, merged by the store and drawn by the real card and widget.
+// by the packaged token worker (tokens.cjs, unchanged), merged by the store and drawn by the real card and widget.
 //   node tests/features/copilot-tokens-native.mjs --run --output .artifacts/ct/a
 //   ... --keep   leave one isolated window open for a person; prints how to stop it
 import assert from 'node:assert/strict';
@@ -36,7 +36,7 @@ const version = execFileSync(appBin, ['--version'], {encoding: 'utf8'}).trim();
 const release = version.match(/\d+\.\d+\.\d+/)?.[0];
 if (release) put('update-notes.json', {last_run: release, presented: [release]});
 
-// The packaged bridge, unchanged, with only its quota reports replaced by made-up ones.
+// The packaged quota bridge with only its reports replaced by made-up ones.
 // The deployed copy is a gzip transport of the canonical source; unpack it first.
 const bridge = path.join(home, 'mods/custom-usage/bridge.cjs'), packed = fs.readFileSync(bridge, 'utf8');
 const payload = packed.match(/Buffer\.from\('([A-Za-z0-9+/=]+)','base64'\)/)?.[1];
@@ -46,7 +46,7 @@ assert.equal(source.split(entry).length, 2, 'Bridge entry point found once');
 const days = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const fixture = `
 async function previewCollect(request) {
-  const real = await collect(request), now = Date.now(), at = new Date(now).toISOString();
+  const now = Date.now(), at = new Date(now).toISOString();
   const reports = [
     {id:'claude:preview',sourceId:'claude',sourceLabel:'Claude',account:{id:'claude-sample',email:'sample@example.test',label:'sample@example.test'},fetchedAt:at,
       report:{status:'available',planLabel:'Max',windows:[{id:'session',label:'Session',shortLabel:'5h',usedPct:31,resetsAt:new Date(now+7200000).toISOString()},{id:'weekly',label:'Weekly',shortLabel:'wk',usedPct:12,resetsAt:new Date(now+3*86400000).toISOString()}],balances:[],details:[]}},
@@ -54,7 +54,7 @@ async function previewCollect(request) {
       report:{status:'available',planLabel:'Pro',windows:[{id:'weekly',label:'Weekly',shortLabel:'wk',usedPct:9,resetsAt:new Date(now+5*86400000).toISOString()}],balances:[],details:[]}},
     {id:'copilot:preview',sourceId:'copilot',sourceLabel:'Copilot',account:{id:'octo-sample',login:'octo-sample',label:'octo-sample'},fetchedAt:at,
       report:{status:'available',planLabel:'Business',resetsAt:'${days(8)}',windows:[],balances:[{id:'ai_credits_used',label:'AI credits',used:2157,unit:'credits'}],details:[]}}];
-  return {reports, ...(real.copilotTokens ? {copilotTokens: real.copilotTokens} : {})};
+  return {reports};
 }`;
 // Packed again like the build does: the collector travels as one command-line argument.
 const patched = source.replace(entry, ':previewCollect(request)).then(') + fixture;
@@ -92,7 +92,7 @@ const launch = async () => {
   log = fs.openSync(path.join(root, `app-${receipt.frames.length}.log`), 'w');
   child = spawn(appBin, [], {env, stdio: ['ignore', log, log]});
   for (let n = 0; n < 150; n++) { await sleep(200); assert.equal(child.exitCode, null, 'Disposable app exited'); try { if (status().layout) break; } catch {} }
-  await sleep(6000); // first collection: the bridge reads the made-up store
+  await sleep(6000); // first collection: the token worker reads the made-up store
 };
 const quit = async () => { try { app(['do', 'app.quit']); } catch {} await sleep(1200); if (child && child.exitCode === null) { child.kill(); await sleep(500); } if (log != null) { fs.closeSync(log); log = null; } };
 const shot = async (name, settle = 900) => { await sleep(settle); const file = path.join(root, `${name}.png`); app(['shot', file]); receipt.frames.push(file); return file; };

@@ -288,24 +288,37 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
   setShared(key(machine,'cache'),{...previous,version:VERSION,generation:epoch,request,collectionRequest:request,collectionOrder:order,started:now,loading:true,reportId:reportId??null});
   cx.spawn(async cx=>{
     let result;
+    // Copilot CLI tokens: a fact of this machine, read by their own worker beside
+    // the quota bridge (each stays one short command-line argument) and whatever
+    // the quota outcome. A failed read answers null and keeps the previous value.
+    const tokenRead=(async()=>{
+      try {
+        const source=await readTextFile(`${appHome()}/mods/custom-usage/tokens.cjs`);
+        if(!source)return null;
+        const reply=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({tokens:starts})],{on:machine??null,timeout:30000,read:true,current:()=>usageEnabled()&&generation()===epoch&&cache(machine).request===request&&preferences(machine).enabled,sleep:ms=>cx.sleep(ms)});
+        const value=reply.code===0?JSON.parse(reply.stdout):null;
+        return value&&typeof value==='object'&&!value.error?{copilotTokens:value.copilotTokens&&typeof value.copilotTokens==='object'?value.copilotTokens:undefined}:null;
+      } catch {return null;}
+    })();
     try {
       const source=await readTextFile(`${appHome()}/mods/custom-usage/bridge.cjs`);
       if(!source) throw Error('The usage bridge is missing. Reinstall the skin.');
       if(!usageEnabled() || generation()!==epoch || !preferences(machine).enabled)return;
-      const reply=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({refresh:force,reportId:sourceId?undefined:reportId,sourceId:sourceId??undefined,hold,reuse:[...reuse.keys()],tokens:starts})],{on:machine??null,timeout:120000,read:true,current:()=>usageEnabled()&&generation()===epoch&&cache(machine).request===request&&preferences(machine).enabled,sleep:ms=>cx.sleep(ms)});
+      const reply=await exec('node',['--input-type=commonjs','-e',source,'--',JSON.stringify({refresh:force,reportId:sourceId?undefined:reportId,sourceId:sourceId??undefined,hold,reuse:[...reuse.keys()]})],{on:machine??null,timeout:120000,read:true,current:()=>usageEnabled()&&generation()===epoch&&cache(machine).request===request&&preferences(machine).enabled,sleep:ms=>cx.sleep(ms)});
       if(reply.code!==0) throw Error('Usage requires Node on the selected machine. Its agents and daemons were not restarted.');
       result=JSON.parse(reply.stdout);
       if(result.error) throw Error(result.error);
       if(!Array.isArray(result.reports)) throw Error('Unsupported usage response.');
     } catch(e) {
       if(e?.obsolete){
+        await tokenRead;
         const current=cache(machine);
         if(generation()===epoch&&current.request===request){setShared(key(machine,'cache'),{...current,loading:false,request:null});cx.notify();}
         return;
       }
       result={error:String(e.message??e)};
     }
-    const current=cache(machine);
+    const tokens=await tokenRead,current=cache(machine);
     if(!usageEnabled() || generation()!==epoch || current.request!==request || !preferences(machine).enabled) return;
     // checkedAt is this app's clock at the real fetch; a failed account keeps
     // its last good numbers for the "Last known usage" card.
@@ -340,9 +353,9 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
       });
       if(JSON.stringify(pins)!==JSON.stringify(p.pins))updatePreferences(machine,{pins});
     }
-    // A machine fact from this machine's own bridge run, never from reused reports;
-    // a failed run keeps the previous read, whose period starts gate its display.
-    const copilotTokens=result.error?current.copilotTokens:result.copilotTokens&&typeof result.copilotTokens==='object'?result.copilotTokens:undefined;
+    // Never from reused reports; a failed read keeps the previous one, whose
+    // period starts gate its display.
+    const copilotTokens=tokens?tokens.copilotTokens:current.copilotTokens;
     setShared(key(machine,'cache'),{version:VERSION,reports,...(copilotTokens?{copilotTokens}:{}),
       summaryHistory:summaryHistory(reports,preferences(machine).pins,current.summaryHistory,copilotTokens),
       resetInventory:resetInventory(reports,current.resetInventory,preferences(machine).resetSelections),

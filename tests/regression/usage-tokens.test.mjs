@@ -6,8 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
 const require=createRequire(import.meta.url);
-const collector=require('../mods/custom-usage/bridge.cjs');
+const collector=require('../mods/custom-usage/tokens.cjs'),bridge=require('../mods/custom-usage/bridge.cjs');
 const model=await import('../mods/custom-usage/model.js');
 const { DatabaseSync }=require('node:sqlite');
 const root=new URL('../',import.meta.url);
@@ -76,18 +77,20 @@ for(const [env,why] of [[{GH_TOKEN:'x'},/token/],[{COPILOT_GITHUB_TOKEN:'x'},/to
 assert.equal((await collector.copilotTokens(starts,{home,env:{GH_HOST:'github.com'}})).attribution.login,'Octo-Sample','A github.com host override still attributes');
 assert.equal((await collector.copilotTokens(starts,{home:store('two',{users:[octo,{host:'https://github.com',login:'sample-two'}]}),env:{}})).attribution.login,null,'Several logins: not tied to any');
 assert.equal((await collector.copilotTokens(starts,{home:store('ghe',{users:[{host:'https://ghe.example.test',login:'octo'}]}),env:{}})).attribution.login,null,'Enterprise login: not tied');
-// The collector reads tokens on every run, independent of reused or held quota reports.
+// The quota bridge never reads tokens: they have their own worker, packed and run
+// as its own command-line argument exactly as the store runs it.
 const quotaHome=store('quota',{rows});
 const options={home:quotaHome,env:{},now,readJson:async()=>null,ghToken:async()=>'fixture-secret-github',
   requestJson:async()=>{throw Error('No network in this test');}};
-const [only]=(await collector.discover(options));assert.equal(only.provider,'copilot');
-const id=(await collector.collect({},options)).reports[0].id;
-for(const request of [{reuse:[id]},{hold:{[id]:now+60000}},{}]) {
-  const result=await collector.collect({...request,tokens:starts},options);
-  assert.deepEqual(result.copilotTokens.periods.map(p=>p.tokens),[880,3080,4180],`Tokens are read whatever the quota outcome: ${JSON.stringify(request)}`);
-  assert.equal(result.reports[0].report.copilotTokens,undefined,'Tokens never ride on a quota report');
-}
-assert.equal((await collector.collect({reuse:[id]},options)).copilotTokens,undefined,'Without period starts (reset revalidation) nothing is read');
+const collected=await bridge.collect({tokens:starts},options);
+assert.equal(collected.copilotTokens,undefined,'The quota bridge leaves tokens to their worker');
+assert.ok(collected.reports.every(r=>r.report?.copilotTokens===undefined),'Tokens never ride on a quota report');
+const packed=fs.readFileSync(new URL('../mods/custom-usage/tokens.cjs',import.meta.url),'utf8');
+assert.match(packed,/^\/\/ [^\n]*\neval\(require\('node:zlib'\)\.gunzipSync/,'The token worker ships packed like the bridge');
+const runWorker=userHome=>JSON.parse(execFileSync(process.execPath,['--no-warnings','--input-type=commonjs','-e',packed,'--',JSON.stringify({tokens:starts})],
+  {encoding:'utf8',env:{...Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^(COPILOT_|GH_|GITHUB_TOKEN)/.test(k))),HOME:userHome,USERPROFILE:userHome}}));
+assert.deepEqual(runWorker(quotaHome).copilotTokens.periods.map(p=>p.tokens),[880,3080,4180],'The packed worker reads the store');
+assert.deepEqual(runWorker(path.join(base,'none')),{},'No Copilot CLI on the machine answers an empty fact');
 fs.rmSync(base,{recursive:true,force:true});
 
 // ---- 2. Compact values and pin model ----
@@ -144,8 +147,8 @@ function element(kind='div'){
 const nodes=(n,out=[])=>{if(n&&typeof n==='object'){out.push(n);for(const child of n.kids??[])nodes(child,out);}return out;};
 const byId=(tree,id)=>nodes(tree).find(n=>n.style.id?.[0]===id);
 const text=tree=>nodes(tree).flatMap(n=>n.style.invisible?[]:n.kids.filter(k=>typeof k==='string')).join('\n');
-let summaryMode=true,width=248,reply={reports:[]},fail=false;
-const storage=new Map(),jobs=[],executions=[];
+let summaryMode=true,width=248,reply={reports:[]},fail=false,tokenReply={},tokenFail=false;
+const storage=new Map(),jobs=[],executions=[],tokenExecutions=[];
 const context=vm.createContext({
   pluginIsEnabled:()=>true,checking:()=>false,
   View:class{},div:()=>element(),svg:asset=>element('svg').asset(asset),h_flex:()=>element('hflex'),v_flex:()=>element('vflex'),
@@ -154,8 +157,11 @@ const context=vm.createContext({
   focused:()=>({}),terminals:()=>[],
   theme:()=>({foreground:'#fff',muted:'#aaa',dim:'#888',hover:'#333',done:'#0f0',border:'#444',accent:'#4af',ansi3:'#fc3'}),
   shared:k=>storage.get(k),setShared:(k,v)=>storage.set(k,v),appWindow:()=>({active:true}),appHome:()=>'/fixture',machines:()=>[{name:null},{name:'pc2'}],
-  readTextFile:async()=> 'synthetic collector: never executed',pluginFile:(id,name)=>`/fixture/plugins/${id}/${name}`,
-  exec:async(command,args,options)=>{if(args[0]?.endsWith('reset-journal.cjs'))return {code:0,stdout:'{}'};executions.push({args,options});return fail?{code:1}:{code:0,stdout:JSON.stringify(reply)};},
+  readTextFile:async file=>file.endsWith('/tokens.cjs')?'synthetic token worker: never executed':'synthetic collector: never executed',pluginFile:(id,name)=>`/fixture/plugins/${id}/${name}`,
+  exec:async(command,args,options)=>{
+    if(args[0]?.endsWith('reset-journal.cjs'))return {code:0,stdout:'{}'};
+    if(args[2]?.startsWith('synthetic token worker')){tokenExecutions.push({args,options});return tokenFail?{code:1}:{code:0,stdout:JSON.stringify(tokenReply)};}
+    executions.push({args,options});return fail?{code:1}:{code:0,stdout:JSON.stringify(reply)};},
   openOverlay(){},closeOverlay(){},
 });
 for(const file of ['lib/ui.js','mods/custom-usage/model.js','mods/custom-usage/plugins/usage/store.js','mods/custom-usage/claude-context.js','mods/custom-usage/accounts.js','mods/custom-usage/panel-kit.js','mods/custom-usage/reorder.js','mods/custom-usage/modal-layout.js','mods/custom-usage/settings-kit.js','mods/custom-usage/main.js']){
@@ -169,25 +175,32 @@ const drain=async()=>{while(jobs.length)await jobs.shift()(cx);};
 const key=part=>`custom.usage.local.${part}`;
 let usage;
 function setup({pins=[],cache={}}={}) {
-  storage.clear();jobs.length=executions.length=0;fail=false;
+  storage.clear();jobs.length=executions.length=tokenExecutions.length=0;fail=tokenFail=false;
   storage.set(key('preferences'),{pins});storage.set(key('cache'),{version:5,reports:[claude,copilot],at:Date.now(),loading:false,...cache});
   usage=new context.UsageView();usage.machine=null;
 }
-// Store: every refresh sends ISO starts and keeps the machine fact apart from reports.
+// Store: every refresh runs the token worker beside the bridge, on the same machine,
+// sends ISO starts and keeps the machine fact apart from reports.
 setup();
-reply={reports:[{...copilot,report:{status:'reused'}},{...claude,report:{status:'reused'}}],copilotTokens:machineTokens()};
+reply={reports:[{...copilot,report:{status:'reused'}},{...claude,report:{status:'reused'}}]};tokenReply={copilotTokens:machineTokens()};
 vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
-const request=JSON.parse(executions.at(-1).args.at(-1));
+const request=JSON.parse(tokenExecutions.at(-1).args.at(-1));
 assert.deepEqual(request.tokens.map(p=>p.id),['today','7d','30d']);assert.ok(request.tokens.every(p=>typeof p.start==='string'),'Starts are sent as ISO strings');
+assert.equal(tokenExecutions.at(-1).options.on,executions.at(-1).options.on,'Tokens are read on the machine the quotas come from');
+assert.equal(JSON.parse(executions.at(-1).args.at(-1)).tokens,undefined,'The bridge request carries no token periods');
 let saved=storage.get(key('cache'));
 assert.equal(saved.copilotTokens.periods[1].tokens,6123456,'Tokens land in the machine cache even when every quota report is reused');
 assert.ok(saved.reports.every(r=>r.copilotTokens===undefined&&r.report?.copilotTokens===undefined));
-fail=true;vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
-assert.equal(storage.get(key('cache')).copilotTokens.periods[1].tokens,6123456,'A failed run keeps the previous read');
-fail=false;reply={reports:[copilot]};vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
-assert.equal(storage.get(key('cache')).copilotTokens,undefined,'A successful run without Copilot CLI drops the fact');
+fail=true;tokenReply={copilotTokens:machineTokens({unbilled:3})};vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
+assert.equal(storage.get(key('cache')).copilotTokens.unbilled,3,'A failed quota run still stores the new token read');
+fail=false;tokenFail=true;vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
+assert.equal(storage.get(key('cache')).copilotTokens.unbilled,3,'A failed token read keeps the previous one');
+tokenFail=false;tokenReply={error:'Copilot CLI tokens could not be read.'};vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
+assert.equal(storage.get(key('cache')).copilotTokens.unbilled,3,'A token worker error keeps the previous read');
+tokenReply={};reply={reports:[copilot]};vm.runInContext('refresh(null,testCx,{force:true})',context);await drain();
+assert.equal(storage.get(key('cache')).copilotTokens,undefined,'A machine without Copilot CLI drops the fact');
 // Rollover: a cache collected before local midnight is collected again despite the TTL.
-setup({cache:{copilotTokens:machineTokens(),at:Date.parse(today[0].start)-1000}});reply={reports:[],copilotTokens:machineTokens()};
+setup({cache:{copilotTokens:machineTokens(),at:Date.parse(today[0].start)-1000}});reply={reports:[]};tokenReply={copilotTokens:machineTokens()};
 vm.runInContext('refresh(null,testCx)',context);assert.equal(jobs.length,1,'First refresh after midnight reads tokens again');
 setup({cache:{copilotTokens:machineTokens()}});vm.runInContext('refresh(null,testCx)',context);assert.equal(jobs.length,0,'Otherwise the TTL still guards collection');
 // Card: three rows with value, unit and the shared pin; no bar.
