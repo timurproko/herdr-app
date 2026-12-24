@@ -9,7 +9,8 @@
 ## 2. The details dialog shows title, number, repository, state, checks, updated time, tasks and the PR link with copy
 
 - [ ] 2.1 Render header, number/repository, facts row and the link/copy footer from the row's facts, showing unknown values as unknown.
-- [ ] 2.2 Add the single details read, extend check counting by kind with required/optional flags, and follow the panel's live updates of the open PR.
+- [ ] 2.2 Add the single details read (with `pageInfo` and `viewer{login}`), extend check counting by kind with required/optional flags, and follow the panel's live updates of the open PR.
+- [ ] 2.4 Gate coordinator-row reads on fresh verified aggregate identity and show the reading machine and login.
 - [ ] 2.3 Handle long titles, narrow windows and a PR that leaves the list; add model and read-budget tests.
 
 ## 3. The merge-state block mirrors GitHub's merge box for every merge state
@@ -19,7 +20,7 @@
 
 ## 4. A permitted person can merge from the dialog after an in-dialog confirmation, against the exact head shown
 
-- [ ] 4.1 Add the permission gate, method choice and dropdown, inline confirmation naming PR, target and non-passing checks, and progress without double submit.
+- [ ] 4.1 Add the permission, merge-queue and push-restriction gates, method choice and dropdown, inline confirmation naming PR, target, login and non-passing checks, and progress without double submit.
 - [ ] 4.2 Re-read before merging and send the merge with the shown head as expected head; show the merged state or GitHub's reason; add guard tests.
 
 ## 5. A fake GitHub layer drives tests, the screenshot preview and an isolated live window with one made-up PR per state

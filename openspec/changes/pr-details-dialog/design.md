@@ -21,12 +21,12 @@ Non-goals: stage labels (removed by another task), hover highlighting between PR
 | Tasks (`6 tasks done`) | Browser | Details dialog |
 | Verdict chip (Approved / Changes) | Focuses the related agent | Unchanged |
 | Stage chip | Focuses build/review agent | Untouched here; being removed by the other task |
-| Ctrl+click / Cmd+click on a row | Browser (same as click) | Browser, kept as the direct shortcut |
+| Ctrl+click / Cmd+click on a row | Browser (same as click) | Browser, kept as the direct shortcut (the host's `ClickEvent` carries `modifiers.control` and `modifiers.platform`) |
 | Middle click | Nothing | Nothing |
 | Right click | Menu: Open..., Open related agent, Copy path | Unchanged; Open... still opens the browser |
 | Keyboard | Rows are not tab stops | Unchanged (see decision 6) |
 | Open and Closed tabs | Browser | Dialog in both; closed/merged PRs show their state |
-| Coordinator (task) view rows | Browser | Same dialog; repository comes from the row's own `repo` |
+| Coordinator (task) view rows | Browser | Same dialog; repository from the row's own `repo`; reads and merge need fresh verified identity (decision 3a) |
 | Fallback row ("Row unavailable") | Browser | Dialog with what is known, browser link kept |
 | Pin-swap ghost rows | No action | No action |
 
@@ -57,11 +57,20 @@ Extra reads, each bounded and stated here because the brief asks for "one per op
 - The merge action re-reads once immediately before merging (required by the merge rules).
 - While open, the dialog follows the panel's own live updates of that PR (webhook and refresh results it already receives). Only when those change the head SHA, state or check summary does the merge-state block return to Checking and repeat the read, at most once per change and never on a timer.
 
-The overlay gets the row facts through its open props. Live updates reach it through the host's shared state (`setShared`/`shared`) keyed by the opened PR, written by the panel while the dialog is open. If implementation finds the shared channel unsuitable, the fallback is the `nextCommand` channel the context menu already uses; this is noted for review, not a behaviour change.
+The query requests `pageInfo{hasNextPage}` for the check contexts. With more than 100 checks the count line ends in "(first 100 checks)" and the required/optional split is treated as incomplete: required failures/pending shown are those found, and the block never claims Ready or Able from an incomplete list (it falls back to GitHub's `mergeStateStatus` only).
+
+The overlay gets the row facts through its open props. Live updates reach it through a module-level store in the `custom-changes` mod: module code is shared by every copy of a mod (Herdr AGENTS.md), so the panel publishes the open PR's latest row in memory and the dialog re-renders from it. Nothing is written to persisted shared state.
+
+### 3a. Authority: which machine and login read and merge
+
+- Ordinary rows: the panel's current repository, on the panel's machine (`on`, `cwd` of the captured folder), through the same `GH_REPO`-scoped `gh` routing the panel's reads use (`repositoryRead`).
+- Coordinator rows: the verified coordinator context's machine (`context.machine`) and the row's repository, exactly as the aggregate's own PR reads run.
+- The details read asks GitHub for `viewer{login}`; the dialog shows "Read on <machine> as <login>" in muted text, and the confirmation says "merge as <login>".
+- Before the details read, before each re-read and again before the merge, the dialog asks the panel to re-verify: for ordinary rows the panel's context and repository are unchanged; for coordinator rows the aggregate's strict (not stale, not remembered) context still has the same scope and machine and still lists this PR from a live, non-historical task link — the same test aggregate focus actions use. If verification fails, the dialog shows only the panel's facts and the link: no read, no merge-state block, no button.
 
 ### 4. Merge-state block: GitHub state → headline, detail, button
 
-Evaluated top to bottom; the first match wins. "Required" and "optional" come from GitHub's `isRequired`, not guesses. Button labels follow the method: **Squash and merge**, **Rebase and merge**, or **Merge pull request** (dropdown entry **Create a merge commit**). Wording marked † matches the person's references; ‡ is GitHub's merge-box wording confirmed in a public reference; § is from GitHub's page as remembered and could not be verified in documentation, and is checked against a live GitHub page during implementation.
+Evaluated top to bottom; the first match wins. "Required" and "optional" come from GitHub's `isRequired`, not guesses. Button labels follow the method: **Squash and merge**, **Rebase and merge**, or **Merge pull request** (dropdown entry **Create a merge commit**). Wording marked † matches the person's references; ‡ is GitHub's merge-box wording confirmed in a public reference; § is GitHub's wording as remembered: GitHub's documentation confirms the behaviour (drafts need Ready for review, conflicts need resolving, out-of-date branches need updating, approving reviews may be required) but not the exact text, and no live GitHub page in these states was available to check it, so it stays marked unverified.
 
 | GitHub state | Icon / colour | Headline | Detail | Merge button | GitHub's other button → recommendation |
 |---|---|---|---|---|---|
@@ -79,15 +88,20 @@ Evaluated top to bottom; the first match wins. "Required" and "optional" come fr
 | `BLOCKED`, any other reason | Lock, red | Merging is blocked ‡ | Branch rules block this merge. Open the pull request to see why. § | Visible, disabled | Bypass → out (never) |
 | `UNSTABLE` (GitHub allows merge; an optional check failed or did not finish) | Check, grey | Able to merge † | Some non-required checks were not successful † | Active, neutral (not green) | — |
 | `CLEAN` or `HAS_HOOKS` | Check, green | Ready to merge † | All requirements are met - merge the pull request. † | Active, green | — |
+| Base uses a merge queue (`isMergeQueueEnabled`) | As the state above | As the state above | Adds: This branch uses a merge queue. Use the pull request link to queue it. | No active direct-merge button | **Merge when ready** / queue → browser link |
 
 Mixed case (person's pending reference): the Checks fact says Failed because some checks were cancelled, while the block waits because a required check is still queued. The facts row reports the checks; the block reports GitHub's merge state; both are shown as they are.
 
-Across all rows: no write permission (`viewerPermission` not ADMIN, MAINTAIN or WRITE) hides the button; the block itself is unchanged.
+Across all rows:
+- No write permission (`viewerPermission` not ADMIN, MAINTAIN or WRITE) hides the button; the block itself is unchanged.
+- Base branch with a merge queue (`isMergeQueueEnabled`): GitHub offers "Merge when ready"/queueing instead of a direct merge, so there is no active direct-merge button; the block keeps its state and adds "This branch uses a merge queue. Use the pull request link to queue it." The queue action itself is not built.
+- Push restriction (`baseRef.refUpdateRule.viewerCanPush` false): the login cannot merge into the base, so the button is hidden and the block adds "Branch rules do not let <login> merge into <base>."
+- Coordinator rows without fresh verified identity: no read, so no block and no button (decision 3a).
 
 ### 5. Merge action
 
-1. Click the active button (or choose a method from the dropdown). The block turns into an inline confirmation: "Squash and merge #447 into `main`?", listing any checks that did not pass (always for Able to merge), with **Squash and merge** (same style as the button) and **Cancel**. Esc cancels the confirmation before it closes the dialog.
-2. Confirm: buttons disable (no double submit) and the block shows "Merging…". The dialog re-reads the PR. If the head SHA differs from the one shown, or the state no longer allows merging, it stops and shows the new state with "The pull request changed. Review it again.".
+1. Click the active button (or choose a method from the dropdown). The block turns into an inline confirmation: "Squash and merge #447 into `main` as <login>?", listing any checks that did not pass (always for Able to merge), with **Squash and merge** (same style as the button) and **Cancel**. Esc cancels the confirmation before it closes the dialog.
+2. Confirm: buttons disable (no double submit) and the block shows "Merging…". The dialog re-verifies authority (decision 3a), then re-reads the PR. If the head SHA differs from the one shown, or the state no longer allows merging, it stops and shows the new state with "The pull request changed. Review it again.".
 3. Otherwise it sends `mergePullRequest(input: { pullRequestId, mergeMethod, expectedHeadOid })` with the head SHA that was shown. Never `--admin`, never `enablePullRequestAutoMerge`, never a bypass.
 4. Success: block shows the merged state, and the panel's normal refresh moves the row to Closed. Refusal: block shows GitHub's message (trimmed to one line, full text on hover) and returns to the state the following re-read reports.
 
@@ -95,7 +109,7 @@ Method: squash if allowed, else merge commit, else rebase. The dropdown exists o
 
 ### 6. Behaviour
 
-- Close by Esc, click outside, or the close button. One dialog at a time: opening another PR replaces the dialog's content.
+- Close by Esc, click outside, or the close button. One dialog at a time: rows cannot be clicked while it is open (the click outside closes it first); opening another PR afterwards opens a fresh dialog.
 - Focus: rows are not keyboard tab stops today, and making them so would add per-row work that the mounted-row budget test rejects. On close, focus returns to the Git panel the dialog came from. Keyboard access to rows is left as a follow-up unless the person asks for it here.
 - The PR merges or closes while open: the block follows (merged/closed rows above). The PR leaves the panel's list (scope change, refresh): the dialog keeps the last facts and adds a muted "No longer listed in this panel." line; the link still works.
 - Narrow window and long titles: title wraps then truncates; facts row wraps; merge button moves below the text.
@@ -111,5 +125,5 @@ Method: squash if allowed, else merge commit, else rebase. The dropdown exists o
 
 - Wording marked § may differ from GitHub's current page; implementation checks it against a live GitHub PR page before the preview.
 - `mergeStateStatus` historically needed GitHub's merge-info preview header; the read sends it if the field is refused without it.
-- Merging is a write action. The safeguards are: permission gate, in-dialog confirmation naming PR and target, fresh re-read, `expectedHeadOid`, no admin/auto-merge, no double submit.
+- Merging is a write action and the first Git write. The authority-boundary requirement is modified to allow exactly this confirmed, person-started merge and nothing automated. Safeguards: verified identity, permission gate, merge-queue and push-restriction gates, in-dialog confirmation naming PR, target and login, fresh re-read, `expectedHeadOid`, no admin/auto-merge, no double submit.
 - Re-reading on live changes is more than one read per PR in a long-open dialog; it only happens when the panel already saw a change.

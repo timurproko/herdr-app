@@ -8,6 +8,8 @@ Clicking a pull request in the Git panel sends the person to the browser even wh
 - The dialog shows, in order: the PR title with a close button; `#number` and `owner/repo`; a facts row (State, Checks, Updated, Tasks); a merge-state block that mirrors GitHub's merge box; the full PR URL as a browser link with a copy button.
 - The merge-state block follows GitHub's own merge state (`mergeStateStatus`, `mergeable`, `isDraft`, `reviewDecision`, required/optional checks) with GitHub's headline, detail and button for checking, ready, able (optional checks failed), required checks pending, required checks failing, review required, changes requested, blocked, behind, conflicts, draft, merged, closed and unavailable.
 - A permitted person can merge from the dialog with the repository's allowed method (squash first) after a confirmation inside the dialog that names the PR, the target branch and any check that did not pass. The merge re-reads the state first and sends GitHub the exact head commit that was shown; no admin bypass and no auto-merge.
+- Reads and the merge run on the panel's machine, or the verified coordinator's machine, under a login the dialog names. Coordinator rows with only a remembered or stale attachment show the panel's facts and the link, with no read and no button. The authority-boundary requirement is modified to allow exactly this confirmed, person-started merge and no automation.
+- Merge queues and push restrictions follow GitHub: no active direct-merge button.
 - Facts the panel already has show at once; one GitHub read per opened PR adds the rest. Unknown facts read as unknown.
 - A fake GitHub layer drives tests, the screenshot preview and the isolated live window; none of them can reach a real merge.
 
@@ -17,7 +19,7 @@ Clicking a pull request in the Git panel sends the person to the browser even wh
 
 ### Modified Capabilities
 
-- `plugin-integrations`: adds the PR details dialog, its merge-state block and the confirmed merge action.
+- `plugin-integrations`: adds the PR details dialog, its merge-state block and the confirmed merge action; modifies Git and automation authority boundaries to allow that one confirmed merge.
 
 ## Impact
 
