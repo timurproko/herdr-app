@@ -297,6 +297,7 @@ for (const machine of [null, 'pc2', 'peer']) {
   hcCalls.length = 0;
   const outdated = await statuses();
   same([outdated.crew.status, outdated.crew.statusLabel, outdated.crew.fix.label, outdated.crew.update], ['missing', 'Outdated', 'Update', true]);
+  assert.equal(outdated.crew.fix.primary, true, 'An available Crew update is the primary action of its row');
   assert.equal(outdated.gh.status, 'recommended', 'Genuinely optional tools stay optional beside an update');
   const probes = hcCalls.filter(a => a[0] === 'exec' && a.at(-1).includes("'root=' + $root"));
   assert.ok(probes.length);

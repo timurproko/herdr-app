@@ -26,7 +26,7 @@ export function customizationUpdateRow(owner, theme) {
   }
   const slot = updateCheckSlot(owner, theme, {
     id: 'st-check-customizations', slotId: 'st-customizations-slot', key: 'customUpdateAsked',
-    checking: row.label === 'Checking…', checked: row.current, label: row.label, enabled: row.enabled,
+    checking: row.label === 'Checking…', checked: row.current, label: row.label, enabled: row.enabled, primary: row.primary,
     onClick: (_event, cx) => {
       // Read current state again: retained nodes/duplicate pre-paint clicks cannot
       // launch an update after its availability or lock changed.

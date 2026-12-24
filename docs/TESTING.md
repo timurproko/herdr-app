@@ -1,5 +1,24 @@
 # Testing the repository split
 
+## Update and machine row buttons
+
+`node --experimental-vm-modules tests/update-primary.test.mjs` checks that every update
+button is primary only while it offers an available update: herdr-custom and herdr-plugins
+(their models' `primary` field), Herdr and herdr-core (`src/shared/native-update-model.js`,
+which the two native rows are drawn from alone), and a machine whose Core is older.
+Checking, updating, failed, up-to-date and disabled states stay plain. Every button of the
+four Updates rows (What's new, Restart, Update, Check now, Checking, Updating, Try again) sits
+in the shared `updateCheckSlot`, `U.rowAction` (112) wide. Short labels keep their full wording in
+the tooltip and accessibility label (Restart Herdr to update, Update herdr-core). Machine rows
+keep Update, Rename and Remove at the small width `U.smallAction` (76, as Core, Profiles and
+Terminals), also while an action runs: the buttons stay in place, disabled, with their normal
+labels, and Updating…/Renaming…/Removing… shows in the row's description line. The rename and
+remove forms stay as on main. `tests/update-markers.test.mjs` checks the slot width on the real Settings render.
+`node tests/features/update-primary-native.mjs --run --output .artifacts/up/a` (add
+`--baseline <ref>` for before) captures Settings > Updates and Machines in an isolated
+App/Core home with a fixture Settings host: made-up update facts, and a worker and `hc`
+that never run anything, so no real update can start.
+
 ## Usage account tabs, global refresh and drag grip
 
 `node --experimental-vm-modules tests/picker-tabs.test.mjs` covers the shared

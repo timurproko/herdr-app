@@ -588,7 +588,7 @@ const installCrew = what => async cx => {
 };
 // statusLabel: the word shown beside the row's spinner while the action runs.
 const INSTALL_CREW = Object.freeze({ label: 'Install', statusLabel: 'Installing', run: installCrew('Installing the crew tool') });
-const UPDATE_CREW = Object.freeze({ label: 'Update', statusLabel: 'Updating', run: installCrew('Updating the crew tool') });
+const UPDATE_CREW = Object.freeze({ label: 'Update', statusLabel: 'Updating', primary: true, run: installCrew('Updating the crew tool') });
 
 // --- projects on a machine ---------------------------------------------------------
 // The git folders the crew home on that machine knows. The tool owns the list: it is read

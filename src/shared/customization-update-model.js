@@ -71,5 +71,8 @@ export function customizationRowState(snapshot, { busy = null, error = null, now
     current = check.available === false && !snapshot?.locked && !snapshot?.peerPending && !snapshot?.peerUnknown;
   }
   else description = 'Not checked.';
-  return { title, description, current: current && !snapshot?.clearRecovery, canUpdate: Boolean(canUpdate), canRetry: Boolean(canRetry), canRecover: Boolean(canRecover), action: canRecover ? 'recover' : canRetry ? 'retry' : canUpdate ? 'launch' : 'check', label: running ? 'Updating…' : checking ? 'Checking…' : canRecover ? 'Recover update' : canRetry ? 'Retry update' : canUpdate ? 'Update' : 'Check now', enabled: !busy && !running && !checking };
+  const enabled = !busy && !running && !checking;
+  const action = canRecover ? 'recover' : canRetry ? 'retry' : canUpdate ? 'launch' : 'check';
+  // primary: the button really offers to install an available update right now.
+  return { title, description, current: current && !snapshot?.clearRecovery, canUpdate: Boolean(canUpdate), canRetry: Boolean(canRetry), canRecover: Boolean(canRecover), action, primary: action === 'launch' && enabled, label: running ? 'Updating…' : checking ? 'Checking…' : canRecover ? 'Recover update' : canRetry ? 'Retry update' : canUpdate ? 'Update' : 'Check now', enabled };
 }
