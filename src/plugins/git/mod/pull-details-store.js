@@ -1,6 +1,8 @@
-// In-memory bridge between the Git panel and its details dialog. Module code is
-// shared by every copy of a mod, so the panel publishes the open PR's latest row
-// and an identity check here; nothing is written to persisted shared state.
+// In-memory bridge between the Git panel and its details dialog. Each copy of a
+// mod (the panel, the dialog overlay) gets its own module instances but they run
+// in one script realm, so the single store lives on globalThis under a private
+// key. The panel publishes the open PR's latest row and an identity check here;
+// nothing is written to persisted shared state.
 export class PullDetailsStore {
   constructor() {this.target=null;this.revision=0;this.waiters=[];}
   // The panel opens a dialog: remember what it shows and how to re-verify it.
@@ -33,4 +35,5 @@ export function revisionOf(row) {
 export function mergeFactsOf(row) {
   return row?JSON.stringify([row.state,row.headRefOid,row.checks?.state,row.checks?.label,row.checkSummary,row.mergeConflict]):null;
 }
-export const pullDetailsStore=new PullDetailsStore();
+const STORE=Symbol.for('herdr.git.pull-details-store');
+export const pullDetailsStore=globalThis[STORE]??=new PullDetailsStore();

@@ -14,11 +14,13 @@ const RETRY_MS = [2000, 5000];
 const READ_TIMEOUT = 30000;
 
 // Panel side: open the dialog for one row, remembering how to re-verify it.
-export function openDetails(self, pr, verify, store = pullDetailsStore, open) {
+// `mod` is the copy that renders the dialog: always this mod in production; a
+// disposable preview passes its own sandboxed copy.
+export function openDetails(self, pr, verify, store = pullDetailsStore, open, mod = 'custom-changes') {
   if (!pr?.url || !Number.isSafeInteger(pr.number)) return null;
   const repository = /^https:\/\/github\.com\/([^/\s]+\/[^/\s]+)\/pull\/\d+/.exec(pr.url)?.[1] ?? pr.repo ?? null;
   const target = store.open({ url: pr.url, number: pr.number, repository, key: pr.key ?? null }, pr, verify);
-  open({ mod: 'custom-changes', kind: 'dialog', frame: 'none', width: DETAILS_WIDTH,
+  open({ mod, kind: 'dialog', frame: 'none', width: DETAILS_WIDTH,
     props: { pullDetails: { url: pr.url, number: pr.number, repository, title: typeof pr.title === 'string' ? pr.title : '' } } });
   return target;
 }

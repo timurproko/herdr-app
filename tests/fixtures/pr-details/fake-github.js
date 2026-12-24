@@ -65,11 +65,13 @@ export function createFakeGitHub({ pulls = PULLS, delay = () => 0, sleep = null,
     return { code: 0, stdout: JSON.stringify(reply(spec, merged.has(number))), stderr: '' };
   }
   async function exec(command, argv, options = {}) {
-    // Only the dialog's merge reaches exec; anything else is refused.
+    // Only the dialog's GH_REPO-scoped gh calls reach exec; anything else is refused.
     if (command !== 'node' || argv?.[0] !== '-e') throw Error('Fake GitHub refuses every other command');
     const args = JSON.parse(argv[3]);
     const value = name => /=(.*)$/.exec(args.find(a => a.startsWith(`${name}=`)) ?? '')?.[1];
-    if (!String(args.find(a => a.startsWith('query=')) ?? '').startsWith('query=mutation')) throw Error('Fake GitHub expects only the merge mutation here');
+    const query = String(args.find(a => a.startsWith('query=')) ?? '');
+    if (query.startsWith('query=query(') && query.includes('viewerPermission')) return repositoryRead(null, args, argv[2], options);
+    if (!query.startsWith('query=mutation')) throw Error('Fake GitHub answers only the details read and the merge');
     const number = Number(/^PR_fake_(\d+)$/.exec(value('id') ?? '')?.[1]), spec = byNumber.get(number);
     merges.push({ number, method: value('method'), head: value('head'), repository: argv[2], on: options.on ?? null });
     onMerge(merges.at(-1));

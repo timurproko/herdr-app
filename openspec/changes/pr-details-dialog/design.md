@@ -59,7 +59,7 @@ Extra reads, each bounded and stated here because the brief asks for "one per op
 
 The query requests `pageInfo{hasNextPage}` for the check contexts. With more than 100 checks the count line ends in "(first 100 checks)" and the required/optional split is treated as incomplete: required failures/pending shown are those found, and the block never claims Ready or Able from an incomplete list (it falls back to GitHub's `mergeStateStatus` only).
 
-The overlay gets the row facts through its open props. Live updates reach it through a module-level store in the `custom-changes` mod: module code is shared by every copy of a mod (Herdr AGENTS.md), so the panel publishes the open PR's latest row in memory and the dialog re-renders from it. Nothing is written to persisted shared state.
+The overlay gets the row facts through its open props. Live updates reach it through one in-memory store of the `custom-changes` mod. The panel and the dialog overlay are separate copies of the mod: they get separate module instances but share one script realm (checked in the isolated preview), so the store's single instance sits on `globalThis` under a private `Symbol.for` key. The panel publishes the open PR's latest row there and the dialog re-renders from it. Nothing is written to persisted shared state.
 
 ### 3a. Authority: which machine and login read and merge
 

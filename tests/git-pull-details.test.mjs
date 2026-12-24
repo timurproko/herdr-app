@@ -190,6 +190,17 @@ async function dialog(number, { verify = () => ({ repository: REPOSITORY, on: 'p
   d.render().attrs.on_key_down.at(-1)[0]({ key: 'escape' }, d.cx);
   assert.equal(d.view.pd.confirm, null);assert.equal(closed.length, before);
 }
+// The panel and the dialog are separate copies of the mod with their own module
+// instances in one realm: the store must be the realm's single instance.
+{
+  const vm = await import('node:vm'), fs = await import('node:fs');
+  const source = fs.readFileSync(new URL('../src/plugins/git/mod/pull-details-store.js', import.meta.url), 'utf8');
+  const realm = vm.createContext({});
+  const copy = async () => { const m = new vm.SourceTextModule(source, { context: realm }); await m.link(() => {}); await m.evaluate(); return m.namespace.pullDetailsStore; };
+  const panelCopy = await copy(), dialogCopy = await copy();
+  assert.equal(panelCopy, dialogCopy, 'Two copies of the mod in one realm share one store');
+  panelCopy.open({ url: 'u', number: 1 }, {}, () => null);assert.equal(dialogCopy.current('u').number, 1);
+}
 assert.equal(opened.every(spec => spec.mod === 'custom-changes' && spec.kind === 'dialog' && spec.frame === 'none'), true);
 assert.ok(checkSummary([]).total === 0 && countLine(checkSummary([])) === 'No checks reported.');
 // Shared parts: the success button is GitHub's green from the theme; the dialog
