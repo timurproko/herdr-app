@@ -3106,28 +3106,6 @@ The Copilot Usage card SHALL show uncached input plus output tokens for Today, L
 - **THEN** only per-period sums, counts and an attributed login leave the collectors, never prompts, content, session identifiers, paths or request identifiers, and no secret file is opened
 - **AND** no store's data is modified or copied; only SQLite's own read locks and WAL sidecar files are used
 
-### Requirement: Short Copilot token status and hovers
-The Copilot card SHALL show no line between the divider and its token rows when every source is read and current. Otherwise it SHALL show one short status line naming the first cause and how many more, amber when the total is incomplete, with no tooltip. Every Copilot token tooltip SHALL be one short line; an Unknown value SHALL have none.
-
-#### Scenario: Complete total
-- **WHEN** every source on every connected machine is read in the current period
-- **THEN** Today follows the divider with the card's normal spacing, with no scope or status line
-- **AND** hovering a value shows only its exact total, for example `6,123,456 tokens`, or `At least 6,123,456 tokens` when incomplete
-
-#### Scenario: Several causes
-- **WHEN** one source is still being indexed and a connected machine is offline
-- **THEN** one amber line names the first cause and how many more, for example `Laptop · a1: still being read +1 more`
-- **AND** hovering that line shows no tooltip
-
-#### Scenario: Offline only
-- **WHEN** a machine went offline after a read in the current period and every other source is read
-- **THEN** one muted line names it with the age of its last read, for example `Studio offline, last read 2h ago`
-
-#### Scenario: Failed reader
-- **WHEN** a machine's token reader fails, times out or answers in a format this version cannot read
-- **THEN** its last good read and the time of that read are kept with a short reason, and the line names the tool with that age
-- **AND** a reader that never succeeded is left out with that reason, not as not read yet, and a later successful read replaces it
-
 ### Requirement: Pinned Copilot token periods
 A pinned Copilot token period SHALL use the existing pin model and sidebar widget. It SHALL show only the Copilot icon and the account's compact total over machines, with no period text or percent sign, the same under every machine. Its hover row SHALL give the account, the period and the exact number on one line. Token pins SHALL coexist with percentage pins, keep last-known values within their period, show `---` whenever the card shows Unknown, and leave existing saved pins unchanged.
 
@@ -3335,3 +3313,25 @@ A merge from the dialog SHALL require verified identity, write permission, an ac
 #### Scenario: Fake GitHub layer in tests and previews
 - **WHEN** tests, the screenshot preview or the isolated live window exercise merging
 - **THEN** they use a fake GitHub layer that records the merge and never reaches GitHub
+
+### Requirement: Short Copilot token status and hovers
+The Copilot card SHALL show no line between the divider and its token rows when every source is read and current. Otherwise it SHALL show one short status line naming the first cause and how many more, amber when the total is incomplete, with no tooltip. Every Copilot token tooltip SHALL be one short line; an Unknown value SHALL have none.
+
+#### Scenario: Complete total
+- **WHEN** every source on every connected machine is read in the current period
+- **THEN** Today follows the divider with the card's normal spacing, with no scope or status line
+- **AND** hovering a value shows only its exact total, for example `6,123,456 tokens`, or `At least 6,123,456 tokens` when incomplete
+
+#### Scenario: Several causes
+- **WHEN** one source is still being indexed and a connected machine is offline
+- **THEN** one amber line names the first cause and how many more, for example `Laptop · a1: still being read +1 more`
+- **AND** hovering that line shows no tooltip
+
+#### Scenario: Offline only
+- **WHEN** a machine went offline after a read in the current period and every other source is read
+- **THEN** one muted line names it with the age of its last read, for example `Studio offline, last read 2h ago`
+
+#### Scenario: Failed reader
+- **WHEN** a machine's token reader fails, times out or answers in a format this version cannot read
+- **THEN** its last good read and the time of that read are kept with a short reason, and the line names the tool with that age
+- **AND** a reader that never succeeded is left out with that reason, not as not read yet, and a later successful read replaces it

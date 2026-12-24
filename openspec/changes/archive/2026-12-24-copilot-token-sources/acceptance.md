@@ -7,10 +7,11 @@ The maintainer integration decision accepts these scenarios:
 - Every source counts input without cache plus output, so the Copilot CLI no longer adds cached input to its total
 - Infinitary days are counted once: daily roll-ups only for days before the oldest retained event, in the same time zone
 - Infinitary, a1 and pi calls count for a login only through Infinitary's registry login or the computer's only Copilot login
-- The scope line reads Copilot tools on N computers, and an incomplete total says so in view and shows values with a plus
+- Complete token rows follow the divider with no line; otherwise one short status line names the first cause, amber when incomplete
+- Every Copilot token tooltip is one short line, and an incomplete total shows its values with a plus
 - Unknown replaces 0 for NULL or numeric CLI times, for a partial total of 0, and when credits show use without local records
 - Each computer and worker reads with its own timeout outside the quota job, and the newest good read per worker is kept
-- Token pins show the same account total under every computer, and saved token pins keep resolving
+- Token pins show the same account total under every computer, show --- whenever the card shows Unknown, and saved pins keep resolving
 
 ```openspec-delivery
 {
@@ -21,20 +22,21 @@ The maintainer integration decision accepts these scenarios:
   "archive": "openspec/changes/archive/2026-12-24-copilot-token-sources/",
   "acceptanceManifest": "openspec/changes/archive/2026-12-24-copilot-token-sources/acceptance.md",
   "finalizedDate": "2026-12-24",
-  "specBaseSha": "ed4e1af098b8c1ea01a6dcaec2e2667140279a7c",
+  "specBaseSha": "e02df83c8564559fcfcf3024f69045aedf8b4e8f",
   "acceptanceScenarios": [
     "The Copilot card counts Copilot CLI, Infinitary, a1 and pi calls of the account on this computer and every connected computer",
     "Every source counts input without cache plus output, so the Copilot CLI no longer adds cached input to its total",
     "Infinitary days are counted once: daily roll-ups only for days before the oldest retained event, in the same time zone",
     "Infinitary, a1 and pi calls count for a login only through Infinitary's registry login or the computer's only Copilot login",
-    "The scope line reads Copilot tools on N computers, and an incomplete total says so in view and shows values with a plus",
+    "Complete token rows follow the divider with no line; otherwise one short status line names the first cause, amber when incomplete",
+    "Every Copilot token tooltip is one short line, and an incomplete total shows its values with a plus",
     "Unknown replaces 0 for NULL or numeric CLI times, for a partial total of 0, and when credits show use without local records",
     "Each computer and worker reads with its own timeout outside the quota job, and the newest good read per worker is kept",
-    "Token pins show the same account total under every computer, and saved token pins keep resolving"
+    "Token pins show the same account total under every computer, show --- whenever the card shows Unknown, and saved pins keep resolving"
   ],
-  "archiveDigest": "094b5a6366274c988775201f528101fbd01da8c75ba8689623fcf6caabad765f",
-  "specDigest": "6818f92dfd179ae89ca0713849a13bc534f13110368c03c1d52d9fcf3e877c5d",
-  "tasksDigest": "b5e6791e410944992deeb42b926cd19a3df968f3ee43bc6e5bb537319fd9cfec",
+  "archiveDigest": "bd8659f99b4ab5afc97ef3e2e8f396b5e075d5d48dcd6a5599aa34d18e77cf1e",
+  "specDigest": "2fe68d13bf0f15c4172faac7a3793a846ff30cdc6ff334fc02e69fa175a14805",
+  "tasksDigest": "fb46992e0c7a194aec485e841c1a345c814b0f90e808ff05aa1f33ff646cd61c",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
 }
