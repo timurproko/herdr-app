@@ -14,8 +14,8 @@
 
 ## 3. Spaces shows one quiet layers-icon empty state when no listed machine has a space
 
-- [ ] 3.1 Draw one compact icon-and-title block below the machine headers in `src/features/spaces/main.js` only when no spaces is known (not loading, listing, disconnected or reconnecting), never on the collapsed rail.
-- [ ] 3.2 Add spaces render tests for one machine, several machines expanded and collapsed, loading and the collapsed rail.
+- [x] 3.1 Draw one compact icon-and-title block below the machine headers in `src/features/spaces/main.js` only when no spaces is known (not loading, listing, disconnected or reconnecting), never on the collapsed rail.
+- [x] 3.2 Add spaces render tests for one machine, several machines expanded and collapsed, loading and the collapsed rail.
 
 ## 4. Agents uses the compact empty state titled No agents yet, and the docs describe the shared style
 
