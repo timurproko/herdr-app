@@ -32,15 +32,16 @@ withKitUi(ui,element);
 const deps={
  'gpui-kit':{div:element,svg:()=>element('svg'),image:()=>element('image')},
  'gpui-base':{h_flex:()=>element('row'),v_flex:()=>element('column'),Input:{new:()=>element('input')},InputState:{new:input},Popup:{new:()=>element('popup')},Scrollbar:{vertical:id=>element('scrollbar').target(id)},ScrollHandle:{new:()=>({scroll_to_item(){}})}},
- './host.js':{settings:()=>({zoom:1})},'./ui.js':ui,'./profiles.js':model,'./terminals-ui.js':{showTerminals(){}},
+ './host.js':{settings:()=>({zoom:1}),window:()=>({platform:'windows'})},'./ui.js':ui,'./profiles.js':model,'./terminals-ui.js':{showTerminals(){}},
  './modal-layout.js':{M:{bodyInset:16},sectionAction:x=>x,sectionRow:(_t,x)=>x,sectionStack:x=>x},
  './settings-kit.js':{settingsSectionRow:(_t,x)=>x.pr(14)},
  './plugins.js':{pluginById:()=>null,pluginIsEnabled:()=>false,pluginSetting(){}}};
 const synthetic=values=>new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context});
 async function load(file){
  if(cache.has(file))return cache.get(file);
- const mod=new vm.SourceTextModule(fs.readFileSync(new URL('../src/features/settings/'+file,import.meta.url),'utf8'),{context});cache.set(file,mod);
- await mod.link(name=>name==='./profile-drag.js'?load('profile-drag.js'):synthetic(deps[name]));await mod.evaluate();return mod;
+ const mod=new vm.SourceTextModule(fs.readFileSync(new URL(file==='reorder.js'?'../src/ui/reorder.js':'../src/features/settings/'+file,import.meta.url),'utf8'),{context});cache.set(file,mod);
+ // The real shared drag hand (src/ui/reorder.js), as packaged into custom-settings.
+ await mod.link(name=>name==='./profile-drag.js'?load('profile-drag.js'):name==='./reorder.js'?load('reorder.js'):synthetic(deps[name]));await mod.evaluate();return mod;
 }
 const api=(await load('profiles-ui.js')).namespace,drag=(await load('profile-drag.js')).namespace;
 const cx={notify(){},stop_propagation(){},spawn(){},timer:{after(){}}};
@@ -71,10 +72,13 @@ assert.equal(byId(view,'st-profiles-list-layer').style.invisible,undefined);asse
 // Escape uses the same cancellation entry point as the footer button.
 byId(view,`st-profile-edit-${target.key}`).events.on_click({},cx);api.cancelProfileEdit(owner,cx);view=render();layout(view);assert.equal(offset,-900);
 
+// Windows: GPUI shows the arrow for the grab hand, so the row and its grip show the pointing hand.
+for(const id of [`st-profile-${target.key}`,`st-profile-grip-${target.key}`]){assert.ok(byId(view,id).style.cursor_pointer,`Windows: pointing hand on ${id}`);assert.equal(byId(view,id).style.cursor_grab,undefined);}
 byId(view,`st-profile-delete-${target.key}`).events.on_click({},cx);view=render();
 assert.match(text(byId(view,`st-profile-${target.key}`)),/Remove this profile\?/);
 assert.doesNotMatch(text(view),/Existing tabs keep running/);
 assert.equal(byId(view,`st-profile-${target.key}`).style.cursor_grab,undefined,'Confirmation is not a drag handle');
+for(const id of [`st-profile-${target.key}`,`st-profile-grip-${target.key}`])for(const k of ['cursor_grab','cursor_grabbing','cursor_pointer'])assert.equal(byId(view,id).style[k],undefined,`Confirmation: no drag hand on ${id}`);
 drag.startProfileDrag(owner,target,{position:{x:0,y:0}},cx);assert.equal(owner.profileDrag,null,'The drag controller rejects confirmation-mode row events');
 // Bubble the full button gesture exactly as native mouse-down/up/click would.
 function bubble(tree,id,type,event={}){

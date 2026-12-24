@@ -135,12 +135,14 @@ export function choice(t, id, options, value, onPick, enabled = true) {
 // scrolls sideways instead of wrapping, and every tab is a keyboard stop (the button
 // role dispatches Enter/Space as a click). An option's optional third item
 // `{ note }` adds a small dot and says why in the tooltip and label.
-// `reorder` (underline only, several tabs): `{drag, onMove(order, cx), scroll, scale, preview(v)}`
+// `reorder` (underline only, several tabs): `{drag, onMove(order, cx), scroll, scale}`
 // lets a tab be dragged sideways with the shared strip drag (reorder.js). `drag` is a
-// 'strip' ReorderDrag of the caller's, `onMove` gets the values in their new order,
-// `scroll` an optional ScrollHandle for edge scrolling and `preview(v)` the chip's
-// `{icon, label}`. A press under the threshold is still a click; leaving the strip or a
-// press elsewhere cancels. Without it the strip is as before.
+// 'strip' ReorderDrag of the caller's, `onMove` gets the values in their new order and
+// `scroll` is an optional ScrollHandle for edge scrolling. A press under the threshold is
+// still a click; leaving the strip or a press elsewhere cancels. While dragging there is no
+// chip under the pointer (it would cover the next tab): the dimmed tab and the drop line,
+// centred in the gap, say it all. A draggable tab has a tooltip only when it adds something:
+// its note, or its label cut off at `maxWidth`. Without `reorder` the strip is as before.
 export function pickerTabs(t, id, options, value, onPick, enabled = true, { underline = false, maxWidth = 220, reorder = null } = {}) {
   if (underline) return underlineTabs(t, id, options, value, onPick, enabled, maxWidth, reorder);
   return h_flex().gap(2).items_center().children(options.map(([v, label]) =>
@@ -153,6 +155,15 @@ export function pickerTabs(t, id, options, value, onPick, enabled = true, { unde
 
 // No side padding: the first label starts at the content edge, like the rows below,
 // and each underline spans exactly its label.
+const TAB_GAP = 20;
+// A drop line sits in the middle of the gap between two tabs (the line is 2px wide), and
+// EDGE_LINE outside the first or last label. A draggable strip sits in a room that reaches
+// STRIP_ROOM into the card's padding on each side (the native scrollbar wrapper clips to that
+// room) and pads its content back by as much: the labels and the hairline stay put and the
+// end lines are never clipped.
+const GAP_LINE = -(TAB_GAP / 2 + 1), EDGE_LINE = -5, STRIP_ROOM = 8;
+// Labels measured at their cap, per strip and tab: cut off, so their tooltip says it in full.
+const cutLabels = new Map();
 // A lone option is a fixed label in the same slot: bright like a chosen tab, over the same
 // hairline, but with no underline and no hover, focus or click, as there is nothing to choose.
 function underlineTabs(t, id, options, value, onPick, enabled, maxWidth, binding) {
@@ -161,37 +172,47 @@ function underlineTabs(t, id, options, value, onPick, enabled, maxWidth, binding
   // One drag may serve several strips: only this strip's gesture counts here.
   const mine = d => Boolean(d && d.meta?.strip === id && keys.includes(d.id));
   if (drag && drag.current && !mine(drag.current)) { if (drag.current.meta?.strip === id) drag.reset(); }
-  const held = drag && mine(drag.current) ? drag.current : null, shown = drag && mine(drag.view) ? drag.view : null;
+  const held = drag && mine(drag.current) ? drag.current : null;
   const from = held ? keys.indexOf(held.id) : -1, slot = held?.target;
   const moves = Boolean(held?.active) && insertionIndex(from, slot, keys.length) !== null;
   // A press in the strip (a tab or its scrollbar) stays here, so a draggable parent
   // such as a reorderable card does not start a drag from it.
   let outer = div().id(id).w_full().min_w(0).flex_none().border_b_1().border_color(t.border)
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation());
-  const strip = h_flex().id(`${id}-strip`).w_full().min_w(0).gap(20).items_center().overflow_x_scrollbar()
+  const strip = h_flex().id(`${id}-strip`).w_full().min_w(0).gap(TAB_GAP).items_center().overflow_x_scrollbar()
+    .when(Boolean(drag), e => e.px(STRIP_ROOM))
     .when(Boolean(drag && binding.scroll), e => e.track_scroll(binding.scroll))
     .children(options.map(([v, label, extra], i) => {
       const on = value === v || lone, live = enabled && !lone, note = extra?.note ?? null, tip = note ? `${label}: ${note}` : label;
+      const cutKey = `${id}\u0000${v}`, cut = Boolean(drag && cutLabels.get(cutKey));
       const pick = (_e, cx) => { if (!on) onPick(v, cx); };
       let tab = h_flex().id(`${id}-${v}`).h(U.control + 4).max_w(maxWidth).min_w(0).flex_none().gap(6).items_center()
         .border_b_2().border_color(on && !lone ? t.accent : '#00000000').rounded_t(U.radius)
         .when(!drag, e => e.tooltip(tip)).when(!lone, e => e.role('button').accessibility_label(`${tip}${on ? ', shown' : ''}`).disabled(!enabled))
         .text_color(on ? t.foreground : t.muted).when(on, e => e.font_medium())
-        .when(live, e => e.tab_index(0).cursor_pointer().focus(s => s.bg(subtleActionFill(t))))
+        .when(live, e => e.tab_index(0).focus(s => s.bg(subtleActionFill(t))))
+        // The pointing hand, or the shared drag hand while this strip's drag is held.
+        .when(live, e => held?.active ? drag.cursor(e, true) : e.cursor_pointer())
         .when(live && !drag, e => e.hover(e => e.text_color(t.foreground)))
         .when(!enabled && !lone, e => e.opacity(0.4))
         .when(live, e => e.on_click(drag ? drag.guard(pick) : pick))
-        .child(div().id(`${id}-${v}-label`).min_w(0).truncate().whitespace_nowrap().child(label))
+        .child(div().id(`${id}-${v}-label`).min_w(0).truncate().whitespace_nowrap().child(label)
+          // At the tab's cap (less the note's dot) the label is cut off.
+          .when(Boolean(drag), e => e.on_size_change((size, cx) => {
+            const now = size.width > 0 && size.width + (note ? 12 : 0) >= maxWidth - 0.5;
+            if (now !== Boolean(cutLabels.get(cutKey))) { cutLabels.set(cutKey, now); cx?.notify?.(); }
+          })))
         .when(Boolean(note), e => e.child(div().id(`${id}-${v}-note`).size(6).flex_none().rounded_full().bg(t.ansi3 ?? t.muted)));
       if (!drag) return tab;
       // The shared strip drag: the slot under the pointer is its midpoint insertion,
-      // drawn with the same line as Tabs and the Usage cards.
-      tab = drag.item(tab.relative(), v, {hover: e => e.text_color(t.foreground), tooltip: tip})
+      // drawn with the same line as Tabs and the Usage cards, in the gap before a tab (the
+      // same place from either side) or just outside the first or last label.
+      tab = drag.item(tab.relative(), v, {hover: e => e.text_color(t.foreground), tooltip: note || cut ? tip : undefined})
         .on_mouse_down('left', (e, cx) => drag.begin(v, e, cx, {meta: {strip: id, keys}, target: i, scale: binding.scale ?? 1}))
         // The slot belongs to this render's tabs; remember them with it.
         .on_mouse_move((e, cx) => { if (mine(drag.current)) { drag.current.meta.keys = keys; drag.over(e, insertionSlot(e, i), cx); } });
       return tab.when(moves && (slot === i || (i === keys.length - 1 && slot === keys.length)), e => e.child(
-        drag.marker(`${id}-drop-line`, t.accent, {edge: slot === i ? 'before' : 'after'})));
+        drag.marker(`${id}-drop-line`, t.accent, slot === i ? {edge: 'before', offset: i === 0 ? EDGE_LINE : GAP_LINE} : {edge: 'after', offset: EDGE_LINE})));
     }));
   if (!drag) return outer.child(strip);
   const release = (_id, cx) => {
@@ -205,10 +226,12 @@ function underlineTabs(t, id, options, value, onPick, enabled, maxWidth, binding
     const order = slot < 0 ? null : slotOrder(keys, result.id, slot);
     if (order) binding.onMove(order, cx);
   };
-  outer = drag.surface(outer.relative(), {release})
+  outer = drag.surface(outer.relative().flex().flex_col(), {release})
     .on_mouse_move((e, cx) => { if (mine(drag.current)) drag.edgeScroll(e, binding.scroll, keys.length, cx); });
-  const chip = shown ? drag.preview(`${id}-drag`, t, binding.preview?.(shown.id) ?? {label: options.find(([v]) => v === shown.id)?.[1]}) : null;
-  return outer.child(strip).when(Boolean(chip), e => e.child(chip));
+  // The held hand goes on the room, not on the surface: restyling the element that tracks
+  // hover mid-drag makes the native shell report it unhovered, which cancels the drag.
+  return outer.child(div().id(`${id}-room`).min_w(0).mx(-STRIP_ROOM).flex().flex_col()
+    .when(Boolean(held?.active), e => drag.cursor(e, true)).child(strip));
 }
 
 // One value from a list: an account, say. While `loading` it keeps its place with a

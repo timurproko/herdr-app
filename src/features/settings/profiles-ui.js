@@ -1,6 +1,7 @@
 import { div, svg, image } from 'gpui-kit';
 import { h_flex, v_flex, Input, InputState, Popup, Scrollbar } from 'gpui-base';
-import { settings } from './host.js';
+import { settings, window as appWindow } from './host.js';
+import { grabCursor } from './reorder.js';
 import { U, slot, control, description, subtleActionFill, iconButton, startRefreshFeedback, dialogScrollFrame, dialogScrollBody, dialogScrollbar } from './ui.js';
 import { cancelProfileDrag, startProfileDrag, overProfileDrag, finishProfileDrag } from './profile-drag.js';
 import { applyProfileVisibility, cachedProfiles, composeProfiles, loadProfiles, updateProfile, addProfile, removeProfile, moveProfile, validateProfile } from './profiles.js';
@@ -79,13 +80,13 @@ export function profilesPage(owner,t,cx,listOnly=false) {
     .on_mouse_up('left',(_e,cx)=>finishProfileDrag(owner,cx))
     .on_hover((hovered,cx)=>{if(!hovered&&owner.profileDrag)cancelProfileDrag(owner,cx);})
     .on_mouse_down_out((_e,cx)=>{if(owner.profileDrag)cancelProfileDrag(owner,cx);})
-    .children(owner.profileItems.map((p,i)=>{const removing=owner.profileDelete===p.key;return sectionRow(t,h_flex()).id(`st-profile-${p.key}`).relative().when(!owner.profileLoading&&!owner.profileDelete,el=>el.cursor_grab()).when(owner.profileDrag?.active,el=>el.cursor_grabbing()).gap(8).items_center()
+    .children(owner.profileItems.map((p,i)=>{const removing=owner.profileDelete===p.key,held=Boolean(owner.profileDrag?.active),hand=el=>el.when(!owner.profileLoading&&!owner.profileDelete||held,el=>grabCursor(el,appWindow()?.platform,held));return hand(sectionRow(t,h_flex()).id(`st-profile-${p.key}`).relative()).gap(8).items_center()
     .on_mouse_down('left',(e,cx)=>startProfileDrag(owner,p,e,cx))
     .on_mouse_move((e,cx)=>overProfileDrag(owner,i,e,cx))
     .on_mouse_up('left',(e,cx)=>{cx.stop_propagation();overProfileDrag(owner,i,e,cx);finishProfileDrag(owner,cx);})
     .when(owner.profileDrag?.active&&owner.profileDrag.key===p.key,el=>el.opacity(0.45))
     .when(owner.profileDrag?.active&&(owner.profileDrop===i||(i===owner.profileItems.length-1&&owner.profileDrop===owner.profileItems.length)),el=>el.child(div().id('st-profile-drop-indicator').absolute().left(0).right(0).h(2).bg(t.accent).when(owner.profileDrop===i,e=>e.top(0)).when(owner.profileDrop!==i,e=>e.bottom(0))))
-    .child(div().id(`st-profile-grip-${p.key}`).size(U.insetControl).flex_none().flex().items_center().justify_center().text_color(t.dim).tooltip('Drag to reorder').child(svg('mods/custom-settings/grip.svg').size(U.smallIcon)))
+    .child(hand(div().id(`st-profile-grip-${p.key}`)).size(U.insetControl).flex_none().flex().items_center().justify_center().text_color(t.dim).tooltip('Drag to reorder').child(svg('mods/custom-settings/grip.svg').size(U.smallIcon)))
     .child(p.icon?(p.tint?svg(p.icon).size(U.icon).text_color(t.foreground):image(p.icon).size(U.icon)):svg('icons/shell.svg').size(U.icon).text_color(t.foreground))
     .child(v_flex().flex_1().min_w(0).gap(4).child(h_flex().gap(6).items_center().min_w(0).child(div().min_w(0).truncate().text_size(U.font).text_color(t.foreground).child(p.name))).child(div().text_size(U.meta).text_color(removing?t.foreground:t.dim).truncate().child(removing?'Remove this profile?':`${p.available===true?'Available':p.available===false?'Not found':'Not checked'} · ${p.command||'Default shell'}`)))
     // While a removal is pending, the row's tools give way to its own Cancel/Remove.
