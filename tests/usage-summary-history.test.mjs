@@ -14,8 +14,11 @@ for(const report of [null,{status:'error'},{status:'unavailable'},{status:'avail
  const next=summaryHistory(reports,p.pins,history);
  assert.deepEqual(next,history,'Only a finite numeric replacement changes history');
  const shown=summaryWindows(reports,p,Date.now(),{summaryHistory:next,error:'failed',loading:true,started:0});
- assert.deepEqual(shown.map(f=>f.available),[true,true,false]);assert.equal(percentage(shown[0].window,true),0);
- assert.equal(percentage(summaryWindows(reports,{...p,remaining:false},Date.now(),{summaryHistory:next})[0].window,false),100);
+ // The card's rows first; rows it does not list take the fixed order Session, Weekly, then the rest.
+ const listed=report?.status==='available'&&report.windows.some(w=>w.id==='weekly');
+ assert.deepEqual(shown.map(f=>f.key),listed?[pin,session,unknown]:[session,pin,unknown]);
+ assert.deepEqual(shown.map(f=>f.available),[true,true,false]);assert.equal(percentage(shown.find(f=>f.key===pin).window,true),0);
+ assert.equal(percentage(summaryWindows(reports,{...p,remaining:false},Date.now(),{summaryHistory:next}).find(f=>f.key===pin).window,false),100);
 }
 assert.deepEqual(summaryHistory([],[],history),[],'Unpinned values do not accumulate');
 for(const malformed of [null,{},'bad',[null,{}, {key:pin,entry,window:{id:'other',usedPct:5}},{key:pin,entry,window:{id:'weekly',usedPct:'5'}}]])assert.deepEqual(summaryHistory([],p.pins,malformed),[]);
@@ -41,31 +44,33 @@ for(const machine of [null,'pc2']) {
  const cx={spawn:fn=>jobs.push(fn),sleep:async()=>{},notify(){}};
  const collect=async(options={})=>{store.refresh(machine,cx,{force:true,...options});while(jobs.length)await jobs.shift()(cx);};
  const shown=()=>summaryWindows(store.cache(machine).reports,store.preferences(machine),Date.now(),store.cache(machine));
+ // Rows are found by pin: their order follows the card rows, which these reads change.
+ const row=k=>shown().find(f=>f.key===k);
  state.set(key(machine,'preferences'),p);
  state.set(key(machine,'cache'),{version:5,reports:[entry],at:1});
- assert.equal(shown()[0].window.usedPct,100,'Old v5 reports seed history without migration');
+ assert.equal(row(pin).window.usedPct,100,'Old v5 reports seed history without migration');
  for(const scoped of [{},{reportId:entry.id},{reportId:entry.id,accountOnly:true}]) {
   wire=[entry];await collect();
   for(const next of [[],[{...entry,report:{status:'unavailable'}}],[{...entry,report:{status:'error',error:'Synthetic account refusal'}}],
    [{...entry,report:{status:'available',windows:[]}}],[{...entry,report:{status:'available',windows:[{id:'weekly',usedPct:null}]}}]]) {
-   wire=next;await collect(scoped);assert.equal(shown()[0].window.usedPct,100);assert.equal(shown()[1].window.remainingPct,39);assert.equal(shown()[2].available,false);
+   wire=next;await collect(scoped);assert.equal(row(pin).window.usedPct,100);assert.equal(row(session).window.remainingPct,39);assert.equal(row(unknown).available,false);
   }
-  for(let i=0;i<2;i++){failure=true;await collect(scoped);assert.equal(shown()[0].window.usedPct,100);}failure=false;
+  for(let i=0;i<2;i++){failure=true;await collect(scoped);assert.equal(row(pin).window.usedPct,100);}failure=false;
  }
  wire=[];await collect();assert.equal(store.cache(machine).reports.length,0,'Empty authoritative inventory remains empty, not stale live reports');
  const disk=JSON.stringify([...state]);state.clear();for(const [k,v] of JSON.parse(disk))state.set(k,v);
  ({store}=await load());const before=reads;
- assert.equal(shown()[0].window.usedPct,100,'Independent module graph restores private history before collection');assert.equal(reads,before);
+ assert.equal(row(pin).window.usedPct,100,'Independent module graph restores private history before collection');assert.equal(reads,before);
  assert.equal(store.cache(machine).reports.length,0);assert.equal(claims,0);
  assert.equal(store.cache(machine===null?'pc2':null).summaryHistory,undefined,'Another machine cannot borrow history');
  const sibling={...entry,id:'sibling',account:{id:'sibling',organizationId:'org'},report:{status:'available',windows:[{id:'weekly',usedPct:61}]}};
  store.updatePreferences(machine,{pins:[pin,windowKey(sibling.id,'weekly')]});wire=[sibling];await collect();
- assert.deepEqual(shown().map(f=>f.window.usedPct),[100,61],'Partial success updates only matching pins');
+ assert.deepEqual([row(pin),row(windowKey(sibling.id,'weekly'))].map(f=>f.window.usedPct),[100,61],'Partial success updates only matching pins');assert.equal(shown()[0].key,windowKey(sibling.id,'weekly'),'A reported account ranks before one missing from the reports');
  wire=[{...entry,report:{status:'available',windows:[{id:'weekly',usedPct:17}]}}];await collect();assert.deepEqual(shown().map(f=>f.window.usedPct),[17,61]);
  hook=()=>state.set('custom.usage.generation',1);wire=[{...entry,report:{status:'available',windows:[{id:'weekly',usedPct:5}]}}];await collect();hook=()=>{};
- assert.equal(shown()[0].window.usedPct,17,'Obsolete enable generation cannot overwrite history');
+ assert.equal(row(pin).window.usedPct,17,'Obsolete enable generation cannot overwrite history');
  store.updatePreferences(machine,{pins:[pin]});assert.equal(state.get(key(machine,'cache')).summaryHistory.length,1,'Pin edits prune stored history');
- store.updatePreferences(machine,{enabled:false});assert.equal(shown()[0].window.usedPct,17,'Pausing checks retains values');
+ store.updatePreferences(machine,{enabled:false});assert.equal(row(pin).window.usedPct,17,'Pausing checks retains values');
  assert.equal(claims,0);
 }
 console.log('PASS: pin-scoped numeric retention, empty/scoped/failing collections, identity isolation, saved-cache reconstruction and display-only authority');

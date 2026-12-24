@@ -43,7 +43,7 @@ async function fixture(machine,provider){
    }};
   const modules={
    'gpui-kit':{View:class{},div:element,svg:element,image:element},
-   'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Toggle:{new:element},Scrollbar:{vertical:element},HoverCard:{new:element},Popover:{new:element},Popup:{new:element},Input:{new:element},InputState:{new:element},Textarea:{new:element},TextareaState:{new:element},Checkbox:{new:id=>element().id(id)}},
+   'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Toggle:{new:element},Scrollbar:{vertical:element},ScrollHandle:{new:()=>({scroll_to_item(){}})},HoverCard:{new:element},Popover:{new:element},Popup:{new:element},Input:{new:element},InputState:{new:element},Textarea:{new:element},TextareaState:{new:element},Checkbox:{new:id=>element().id(id)}},
    'ui.js':ui,'look.js':{liveTheme:()=>({foreground:'#fff',muted:'#aaa',surface:'#222',border:'#444',done:'#0f0'})},'machine-picker.js':{machinePicker:element},
    'space-color-state.js':{currentSpaceColor(){}},'plugins-ui.js':'src/features/settings/plugins-ui.js','settings-kit.js':'src/ui/settings-kit.js','modal-layout.js':'src/ui/modal-layout.js',
    'folder-browser.js':{folderBrowser:element,openBrowser(){},closeBrowser(){}},'directory.js':{spaceDirectory:()=>({cwd:null})},

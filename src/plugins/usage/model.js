@@ -319,10 +319,11 @@ function rowRank(entry,period) {
   const token=TOKEN_PERIODS.findIndex(p=>tokenWindowId(p.id)===period);
   if(token>=0)return 10000+token;
   const windows=(entry?.report?.status==='available'?entry.report.windows:entry?.lastSuccessful?.report?.windows)??null;
-  const i=Array.isArray(windows)?windows.findIndex(w=>w?.id===period):-1;
+  const known=Array.isArray(windows)?windows:[],i=known.findIndex(w=>w?.id===period);
   if(i>=0)return i;
+  // Rows the card does not list follow the ones it does, in the fixed order.
   const fixed=FIXED_ROWS.indexOf(period);
-  return fixed>=0?fixed:FIXED_ROWS.length+(Array.isArray(windows)?windows.length:0);
+  return known.length+(fixed>=0?fixed:FIXED_ROWS.length);
 }
 export function summaryWindow(reports, preferences) {
   return summaryWindows(reports,preferences).find(choice=>choice.available)??null;
