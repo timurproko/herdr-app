@@ -16,7 +16,7 @@ export function pluginUpdateRow(owner, theme) {
   const description = owner.pluginUpdateDescription ?? row.description;
   const slot = updateCheckSlot(owner, theme, {
     id: 'st-update-plugins', slotId: 'st-plugins-slot', key: 'pluginUpdateAsked',
-    checking: row.label === 'Checking…', checked: row.current, label: row.label, enabled: row.enabled,
+    checking: row.label === 'Checking…', checked: row.current, label: row.label, enabled: row.enabled, primary: row.primary,
     onClick: (_event, cx) => {
       const current = state();
       if (!current.enabled || current.action !== row.action || (current.current && recentlyAsked(owner, 'pluginUpdateAsked'))) return;

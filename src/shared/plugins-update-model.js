@@ -40,5 +40,7 @@ export function pluginUpdateRowState(snapshot = {}, { machines = [], revision = 
   return { title: `herdr-plugins${installed}`, description, checking, current: current && !checking,
     action: pending.length ? 'update' : 'check',
     label: busy ? 'Updating…' : checking ? 'Checking…' : pending.length ? 'Update' : 'Check now',
-    enabled: !closed && !fixing && !busy && !checking };
+    enabled: !closed && !fixing && !busy && !checking,
+    // The button really offers to install the available updates right now.
+    primary: pending.length > 0 && !closed && !fixing && !busy && !checking };
 }

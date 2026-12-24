@@ -24,9 +24,9 @@ export function initUpdateCheckFeedback(owner, cx, channels) {
   });
 }
 
-export function updateCheckSlot(owner, theme, { id, slotId = `${id}-slot`, key, checking, checked, label = 'Check now', enabled = true, onClick }) {
+export function updateCheckSlot(owner, theme, { id, slotId = `${id}-slot`, key, checking, checked, label = 'Check now', enabled = true, primary = false, onClick }) {
   const confirmed = recentlyAsked(owner, key) && checked && !checking;
   return h_flex().id(slotId).w(112).h(U.field).flex_none().items_center().justify_center()
     .child(owner.button(theme, id, checking ? 'Checking…' : confirmed ? '✓ Up to date' : label, onClick,
-      { enabled: enabled && !checking && !confirmed }).w_full());
+      { enabled: enabled && !checking && !confirmed, primary: primary && enabled && !checking && !confirmed }).w_full());
 }

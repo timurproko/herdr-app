@@ -1,5 +1,17 @@
 # Testing the repository split
 
+## Primary update buttons
+
+`node --experimental-vm-modules tests/update-primary.test.mjs` checks that each update
+button is primary only while it offers an available update: herdr-custom and herdr-plugins
+(from their models' `primary` field, through the shared check slot), Herdr and herdr-core
+(`native-update-model.js`), and a machine whose Core is older. Checking, updating, failed,
+up-to-date and disabled states stay plain. Crew's Update fix declares `primary: true`.
+`node tests/features/update-primary-native.mjs --run --output .artifacts/up/a` (add
+`--baseline <ref>` for before) captures Settings > Updates and Machines in an isolated
+App/Core home with a fixture Settings host: made-up update facts, and a worker and `hc`
+that never run anything, so no real update can start.
+
 ## Usage account tabs, global refresh and drag grip
 
 `node --experimental-vm-modules tests/picker-tabs.test.mjs` covers the shared

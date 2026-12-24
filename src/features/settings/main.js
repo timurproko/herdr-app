@@ -32,6 +32,7 @@ import { pluginUpdateAvailable, pluginUpdateSnapshot } from './plugins-updates.j
 import { pluginUpdateRow } from './plugins-update-row.js';
 import { customizationUpdateRow } from './customization-update-row.js';
 import { CUSTOMIZATION_UPDATE_KEY, updateSentence } from './customization-update-model.js';
+import { nativeUpdateActions, machineUpdateAction } from './native-update-model.js';
 import { beginUpdateCheck, pendingUpdateCheck, recentlyAsked, observeUpdateCheck, initUpdateCheckFeedback, updateCheckSlot } from './update-check-feedback.js';
 
 const I = (name) => `mods/custom-settings/${name}.svg`;
@@ -677,24 +678,6 @@ export default class Settings extends View {
     });
   }
 
-  olderCore(remote, local) {
-    const parse = (v) => /^(\d+)\.(\d+)\.(\d+)(?:-([^+]+))?(?:\+.*)?$/.exec(v ?? "");
-    const a = parse(remote), b = parse(local);
-    if (!a || !b) return false;
-    for (let i = 1; i <= 3; i++) {
-      if (+a[i] !== +b[i]) return +a[i] < +b[i];
-    }
-    if (!a[4] || !b[4]) return Boolean(a[4] && !b[4]);
-    const x = a[4].split("."), y = b[4].split(".");
-    for (let i = 0; i < Math.max(x.length, y.length); i++) {
-      if (x[i] === y[i]) continue;
-      if (x[i] === undefined || y[i] === undefined) return x[i] === undefined;
-      const xn = /^\d+$/.test(x[i]), yn = /^\d+$/.test(y[i]);
-      return xn && yn ? +x[i] < +y[i] : xn !== yn ? xn : x[i] < y[i];
-    }
-    return false;
-  }
-
   machineRow(t, m, localVersion) {
     const local = m.name == null;
     const busy = local ? null : this.machineBusy[m.name];
@@ -705,7 +688,8 @@ export default class Settings extends View {
     const controls = h_flex().gap(6).items_center();
     if (busy) controls.child(spinner(t.working)).child(div().text_size(12).text_color(t.muted).child(busy === "update" ? "Updating…" : busy === "rename" ? "Renaming…" : "Removing…"));
     else if (!local) {
-      if (this.olderCore(m.version, localVersion)) controls.child(this.button(t, `st-m-update-${m.name}`, "Update", (_e, cx) => this.machineAction(m.name, "update", cx)));
+      const update = machineUpdateAction(m, localVersion, busy);
+      if (update) controls.child(this.button(t, `st-m-update-${m.name}`, "Update", (_e, cx) => this.machineAction(m.name, "update", cx), { primary: update.primary }));
       for (const [action, label] of [["rename", "Rename"], ["rm", "Remove"]]) {
         controls.child(this.button(t, `st-m-${action}-${m.name}`, label, (_e, cx) => {
           this.machineEdit = { machine: m.name, action, name: m.name };
@@ -883,13 +867,13 @@ export default class Settings extends View {
         cx.notify();
       },
     });
-    const primary = (id, label, f) =>
-      control(t, div()).id(id).px(U.gutter).flex().items_center().justify_center().cursor_pointer()
-        .bg(t.solid).border_color(t.solid).text_color(t.solid_foreground).hover((s) => s.opacity(0.9)).on_click(f).child(label);
+    // The model decides which button installs or applies an update; it uses the kit's primary style.
+    const offer = nativeUpdateActions(u);
+    const action = (a) => this.button(t, a.id, a.label, () => run(a.command), { primary: a.primary });
     const app = !u.app.updates
       ? ["A build from source: it updates with git, not here.", null]
-      : u.app.ready
-        ? [`${u.app.ready} is ready. Restart to switch now; it also switches when you quit.`, primary("st-app-update", "Restart to update", () => run("app.update"))]
+      : offer.app
+        ? [`${u.app.ready} is ready. Restart to switch now; it also switches when you quit.`, action(offer.app)]
         : [result, check("st-check-app")];
     const c = u.core;
     const core = c.managed
@@ -897,9 +881,9 @@ export default class Settings extends View {
       : c.updating
         ? ["Updating\u2026 your terminals keep running.", null]
         : c.error
-          ? [updateSentence(`The update failed: ${c.error}`), primary("st-core-retry", "Try again", () => run("app.update_core"))]
+          ? [updateSentence(`The update failed: ${c.error}`), action(offer.core)]
           : c.ready
-            ? [`${c.ready} is ready. Your terminals keep running through it.`, primary("st-core-update", "Update herdr-core", () => run("app.update_core"))]
+            ? [`${c.ready} is ready. Your terminals keep running through it.`, action(offer.core)]
             : u.checks
               ? [result, check("st-check-core")]
               : ["Not checked: a build from source looks for no updates.", null];

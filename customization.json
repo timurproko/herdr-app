@@ -215,6 +215,7 @@
     "mods/custom-workspace-chrome/settings-requests.js": "src/shared/settings-requests.js",
     "mods/custom-settings/customization-update-row.js": "src/features/settings/customization-update-row.js",
     "mods/custom-settings/update-check-feedback.js": "src/features/settings/update-check-feedback.js",
+    "mods/custom-settings/native-update-model.js": "src/features/settings/native-update-model.js",
     "mods/custom-settings/update-check-state.js": "src/shared/update-check-state.js",
     "mods/custom-menu/update-check-state.js": "src/shared/update-check-state.js",
     "mods/custom-workspace-chrome/update-check-state.js": "src/shared/update-check-state.js",
