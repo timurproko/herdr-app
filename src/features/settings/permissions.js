@@ -40,13 +40,13 @@ export function initPermissions(owner, cx) {
   if (owner.section === 'core') reloadPermissions(owner, cx);
 }
 export function reloadPermissions(owner, cx, completion = null) {
-  startRefreshFeedback(owner,'st-core-refresh',JSON.stringify(['core',owner.profileMachine]),cx,true);
+  if (!completion) startRefreshFeedback(owner,'st-core-refresh',JSON.stringify(['core',owner.profileMachine]),cx,true);
   const machine = machineOf(owner);
   owner.terminalPermissions ??= new Map();
   const previousEntry = owner.terminalPermissions.get(machine);
   // Completion needs a post-operation inspection, not a read started before restart.
   if (previousEntry?.loading && (!completion || previousEntry.reconciling?.request === completion.request)) return;
-  const entry = { loading: true, result: previousEntry?.result ?? snapshots.get(machine) ?? null, error: null,
+  const entry = { loading: true, background: Boolean(completion), result: previousEntry?.result ?? snapshots.get(machine) ?? null, error: null,
     reconciling: completion?.state === 'complete' ? completion : null };owner.terminalPermissions.set(machine, entry);
   cx.spawn(async cx => {
     try {

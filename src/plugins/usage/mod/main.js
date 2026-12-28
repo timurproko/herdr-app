@@ -38,7 +38,7 @@ export default class Usage extends View {
   close() {closeOverlay(props()?.overlay);}
   refreshState(data, machine=this.machine) {
     const feedback=[...(this.refreshFeedback??[])].find(([id,value])=>value.scope===machine&&id==='usage-refresh');
-    return {busy:Boolean(data.loading||feedback),id:data.loading&&data.manualRefresh?'usage-refresh':feedback?.[0]};
+    return {busy:Boolean(data.loading||feedback),id:data.loading&&data.refreshControl==='dialog'?'usage-refresh':feedback?.[0]};
   }
   // The one manual refresh: every provider and every account, hidden tabs included.
   requestRefresh(machine,cx) {
@@ -46,7 +46,7 @@ export default class Usage extends View {
     // start before the next paint. One action owns motion and the 600ms floor.
     if(!pluginIsEnabled('usage')||!preferences(machine).enabled||this.refreshState(cache(machine),machine).busy)return;
     if(!startRefreshFeedback(this,'usage-refresh',machine,cx))return;
-    refresh(machine,cx,{force:true});
+    refresh(machine,cx,{force:true,refreshControl:'dialog'});
   }
   // Every click opens the browser again (a closed tab must not block a retry);
   // the card collects again once a sign-in is saved.

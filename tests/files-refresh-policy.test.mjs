@@ -151,6 +151,18 @@ assert.ok(batch.args.includes('/other')&&batch.args.includes('/other/src'),'The 
 assert.equal(batch.options.on,'pc2','Batched reads run on the space machine');
 before=listings();find(render(),'files').attrs.on_hover[0](true,cx);await drain();
 assert.equal(listings(),before,'A second hover within seconds does no IO');
+// A stale root and fresh expanded child produce different automatic and manual batches.
+const oldButton=find(render(),'files-refresh'),finishRoot=hold();
+view.freshenedAt=0;view.loadedAt.set('',0);view.loadedAt.set('src',Date.now());
+find(render(),'files').attrs.on_hover[0](true,cx);
+assert.ok(view.pending.has(''));assert.ok(!view.pending.has('src'));
+const pendingButton=find(render(),'files-refresh');
+assert.equal(pendingButton.attrs.opacity,undefined);assert.equal(pendingButton.kids[0].attrs.spin,undefined);
+pendingButton.attrs.on_click[0]({},cx);oldButton.attrs.on_click[0]({},cx);
+finishRoot(listing());await drain();
+assert.equal(listings(),before+1,'A click during hover refresh must not read the root twice');
+for(const timer of timers.splice(0))timer.fn(cx);
+assert.equal(find(render(),'files-refresh').attrs.disabled[0],false,'The next click is available after settlement');
 before=listings();view.toggle('src',cx);await drain();
 assert.equal(listings(),before,'Collapsing right after a read skips the fresh parent');
 for(let i=0;i<100;i++)render();

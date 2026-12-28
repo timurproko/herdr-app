@@ -807,10 +807,12 @@ export default class Settings extends View {
     if (!['core','profiles','terminals'].includes(section)) return tools;
     const busy=this.refreshBusy();
     const enabled=!this.profileEdit&&!this.terminalEdit&&!this.permissionApplying;
+    const background=core && this.terminalPermissions?.get(this.profileMachine)?.background;
     const subject=core?'core':profiles?'profiles':'terminals';
     const label=busy?`Refreshing ${subject}…`:`Refresh ${subject}`;
     return tools.child(refreshButton(t, { id: core?'st-core-refresh':profiles?'st-profile-refresh':'st-terminal-refresh',
-      icon: I('refresh'), label, busy, enabled, owner: this, scope: JSON.stringify([section,this.profileMachine]),
+      icon: I('refresh'), label, busy, spinning:busy&&!background,
+      enabled, owner: this, scope: JSON.stringify([section,this.profileMachine]),
       onClick: (_e,cx)=>{
         if(this.section!==section||this.profileEdit||this.terminalEdit||this.refreshBusy()||!enabled)return;
         if(core)reloadPermissions(this,cx);else if(profiles)reloadProfiles(this,cx);else reloadTerminals(this,cx,true);

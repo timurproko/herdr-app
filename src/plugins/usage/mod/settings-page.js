@@ -14,8 +14,8 @@ export const usagePage = Object.freeze({
     label: 'Refresh usage', busyLabel: 'Refreshing usage…',
     enabled: machine => preferences(machine).enabled,
     busy: machine => Boolean(cache(machine).loading),
-    spinning: machine => Boolean(cache(machine).manualRefresh),
-    run: (machine, cx) => refresh(machine, cx, { force: true }),
+    spinning: machine => cache(machine).refreshControl === 'settings',
+    run: (machine, cx) => refresh(machine, cx, { force: true, refreshControl: 'settings' }),
   }),
   fields: Object.freeze([
     { key: 'enabled', type: 'toggle', label: 'Check usage', about: 'Reads this machine’s CLI account quotas.',

@@ -10,14 +10,19 @@ const shell={key:'bash',name:'Bash',run:['bash']};
 const facts={platform:'windows',running:true,elevated:false,supported:true,savedMode:'standard',remember:false};
 const context=vm.createContext({}),cache=new Map();
 const noop=()=>{};
+let relaunch=null;
 const profiles={applyProfileVisibility:(_machine,items)=>items,cachedProfiles:()=>[],composeProfiles:()=>[],loadProfiles:async()=>[{key:'a1',available:true}],
   cachedTerminalShells:()=>[shell],warmTerminalShells:async()=>[shell],loadTerminalShells:async()=>[shell]};
 for(const name of ['updateProfile','addProfile','removeProfile','moveProfile','validateProfile','composeTerminals','selectedTerminal','updateTerminal','moveTerminal','validateTerminal','profileConfig','selectTerminalShell'])profiles[name]=noop;
 const mocks={
   'gpui-kit':{div:element,svg:element,image:element},
   'gpui-base':{h_flex:element,v_flex:element,Input:{},InputState:{},Popup:{},Popover:{},Scrollbar:{vertical:element}},
-  './host.js':{settings:()=>({}),window:()=>({platform:'windows'}),machines:()=>[],openOverlay:()=>assert.fail('Refresh opens no dialogs'),appHome:()=>'/fixture',shared:()=>null,setShared:()=>assert.fail('Refresh is read-only'),
-    exec:async(_command,args)=>{assert.equal(JSON.parse(args.at(-1)).request.action,'inspect');return{code:0,stdout:JSON.stringify(facts)};}},
+  './host.js':{settings:()=>({}),window:()=>({platform:'windows'}),machines:()=>[],openOverlay:()=>assert.fail('Refresh opens no dialogs'),appHome:()=>'/fixture',shared:()=>relaunch,setShared:(_key,value)=>{assert.ok(relaunch);relaunch=value;},
+    exec:async(_command,args)=>{
+      const {request}=JSON.parse(args.at(-1));
+      if(request.action==='status'&&relaunch)return {code:0,stdout:JSON.stringify({request:request.request,state:relaunch.outcome})};
+      assert.equal(request.action,'inspect');return{code:0,stdout:JSON.stringify(facts)};
+    }},
   './profiles.js':profiles,
   './profile-drag.js':Object.fromEntries(['cancelProfileDrag','startProfileDrag','overProfileDrag','finishProfileDrag'].map(name=>[name,noop])),
   './terminal-drag.js':Object.fromEntries(['cancelTerminalDrag','terminalDragValid','startTerminalDrag','overTerminalDrag','finishTerminalDrag'].map(name=>[name,noop])),
@@ -34,14 +39,16 @@ await main.link(name=>{
 });
 await main.evaluate();
 const {p,t,c,ui}=main.namespace;
+const source=fs.readFileSync(path.join(root,'src/features/settings/main.js'),'utf8').replace(/^import .*\r?\n/gm,'').replace('export default class Settings','class Settings');
+const Settings=vm.runInNewContext(source+'\nSettings',{...ui,...p,...t,...c,View:class{},h_flex:element,settingsSections:()=>[],window:()=>({}),pluginPageRefresh:()=>null});
 for(const [section,id,reload]of [['profiles','st-profile-refresh',p.reloadProfiles],['terminals','st-terminal-refresh',t.reloadTerminals],['core','st-core-refresh',c.reloadPermissions]]){
-  const owner={section,profileMachine:null,profileSerial:0,profileShells:[shell],profileShellMachine:null,profileShellLoading:false,permissionDrafts:new Map(),permissionPolls:new Set()};
+  const owner=Object.assign(new Settings(),{section,profileMachine:null,profileSerial:0,profileShells:[shell],profileShellMachine:null,profileShellLoading:false,permissionDrafts:new Map(),permissionPolls:new Set(),machineSection:()=>true,machinePicker:element});
   let clock=0;const timers=[],jobs=[];
   const cx={notify(){},stop_propagation(){},spawn:fn=>jobs.push(fn),timer:{after:(ms,fn)=>{assert.equal(ms,600);const timer={at:clock+ms,fn,cancelled:false};timers.push(timer);return{cancel:()=>{timer.cancelled=true;}};}}};
   const advance=ms=>{clock+=ms;for(let i=0;i<timers.length;){if(timers[i].at<=clock){const timer=timers.splice(i,1)[0];if(!timer.cancelled)timer.fn(cx);}else i++;}};
   const drain=async()=>{while(jobs.length)await jobs.shift()(cx);};
   const busy=()=>Boolean(section==='profiles'?owner.profileLoading:section==='terminals'?owner.profileShellLoading:owner.terminalPermissions?.get(owner.profileMachine)?.loading);
-  const button=()=>ui.refreshButton({}, {id,icon:'refresh.svg',owner,scope:JSON.stringify([section,owner.profileMachine]),busy:busy(),onClick:()=>reload(owner,cx)});
+  const button=()=>owner.headerTools({}).kids.find(node=>node.attrs.id?.[0]===id);
   const check=expected=>{assert.equal(button().attrs.tooltip,undefined);assert.ok(button().attrs.accessibility_label[0]);assert.equal(button().attrs.disabled[0],expected,section);assert.equal(button().kids[0].attrs.spin?.[0],expected?900:undefined,section);};
 
   // Initial entry, including warm terminal caches which never set the real loading flag.
@@ -66,5 +73,14 @@ for(const [section,id,reload]of [['profiles','st-profile-refresh',p.reloadProfil
   reload(owner,cx);await drain();advance(300);owner.profileMachine='pc2';check(false);
   reload(owner,cx);await drain();advance(300);check(true);advance(300);check(false);
   const scheduled=timers.length;button();button();assert.equal(timers.length,scheduled,'Rendering never schedules a feedback timer');
+  if(section==='core')for(const outcome of ['complete','failed']) {
+    relaunch={request:`poll-${outcome}`,state:'restarting',started:Date.now()-3000,outcome};
+    c.pollPermissionRelaunch(owner,cx);await jobs.shift()(cx);
+    assert.equal(busy(),true,'Poll completion starts a fresh inspection');
+    const quiet=button();assert.equal(quiet.attrs.disabled[0],true);
+    assert.equal(quiet.attrs.opacity,undefined);assert.equal(quiet.kids[0].attrs.spin,undefined);
+    quiet.attrs.on_click[0]({},cx);assert.equal(jobs.length,1);
+    await drain();check(false);assert.equal(timers.length,scheduled,'Reconciliation starts no feedback timer');
+  }
 }
 console.log('PASS: Profiles/Terminals/Core initial entry, cached re-entry, rapid section switching, machine changes, manual clicks and immediate real results');
