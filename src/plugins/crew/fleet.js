@@ -124,10 +124,13 @@ const pullLink = t => ({url:t.pr,terminal:t.terminal,task:t.id,historical:t.hist
 // A status result contains no authoritative GitHub state or completion time.
 // Keep unknown historical links (the PR may still be open), but do not revisit
 // closed task records to establish live Crew membership or rebuild their links.
-function pullIndex(status) {
-  const active=[],history=[],links=[],byPull=new Map(),repositories=new Set();
+function pullIndex(status,machine,live) {
+  const active=[],history=[],links=[],byPull=new Map(),repositories=new Set(),missingReported=Object.create(null);
   for(const task of status.tasks) {
-    if(task.state!=='closed')active.push(task);
+    const address=qualify(task.terminal,machine);
+    const missing=task.state==='reported'&&!live.has(address);
+    if(missing&&address)missingReported[address]=true;
+    if(task.state!=='closed'&&!missing)active.push(task);
     else if(hasHistory(task)) {
       const record=historicalTask(task);history.push(record);
       const match=/^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)\/?$/.exec(record.pr??'');
@@ -136,12 +139,12 @@ function pullIndex(status) {
       const label=`${match[1]}/${match[2]}`,repo=label.toLowerCase(),key=`${repo}#${number}`;
       const link=pullLink(record);
       links.push(link);repositories.add(repo);
-      if(!byPull.has(key))byPull.set(key,{repo,number,key,url:`https://github.com/${label}/pull/${number}`,targets:[]});
+      if(!byPull.has(key))byPull.set(key,{repo,number,key,repositoryName:label,url:`https://github.com/${label}/pull/${number}`,targets:[]});
       byPull.get(key).targets.push({terminal:null,task:record.id,historical:true});
     }
   }
   const facts=history.map(t=>({task:t.id,historical:true,...t.discovery}));
-  return {active,history,links,byPull:[...byPull],repositories:[...repositories],facts,incomplete:history.some(t=>t.discovery?.status==='unavailable')};
+  return {active,history,links,byPull:[...byPull],repositories:[...repositories],missingReported,facts,incomplete:history.some(t=>t.discovery?.status==='unavailable')};
 }
 
 function nativeIndex({groups,all,list}) {
@@ -168,7 +171,10 @@ function bindStatus(status,machine,{live,panes,spacesByTab},prepared) {
   const owner = membership(status.owner.terminal);
   if(!owner) return null;
   const workers=[], fleets=new Map(), tags=new Set();
-  const inventory=prepared??pullIndex(status);
+  const inventory=prepared?.missingReported?prepared:pullIndex(status,machine,live);
+  // Old task records do not become workers if an address reappears. Require
+  // fresh status for the changed membership rather than binding old aliases.
+  for(const address of live.keys())if(Object.hasOwn(inventory.missingReported,address))return null;
   for(const task of inventory.active) {
     const member=membership(task.terminal);
     if(!member) continue;
@@ -562,7 +568,7 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
           const same=previous?.token===entry.token && sourceIdentity(status)===sourceIdentity(previous.verificationStatus??prior);
           const changed=same&&JSON.stringify(status)!==JSON.stringify(prior);
           setShared(FLEET_KEY,{...latest,entries:{...latest.entries,[key]:{...previous,
-            ...(changed?{status,pullIndex:pullIndex(status),statusRevision:token}:same?{}:{attemptAt:0}),discoveryAttemptAt:Date.now()}}});
+            ...(changed?{status,pullIndex:pullIndex(status,machine,nativeIndex(snapshot).live),statusRevision:token}:same?{}:{attemptAt:0}),discoveryAttemptAt:Date.now()}}});
           return;
         }
         observeWorkerHome(machine,status.home);
@@ -572,9 +578,11 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
         if(!fleetDisplayChangeAllowed(evidence))throw fleetError('layout-unready');
         const changedOwner=prior && (prior.home!==status.home || prior.owner.terminal!==status.owner.terminal);
         if(!changedOwner && incompleteMembership(status,machine,snapshot)) throw fleetError('membership-incomplete');
-        const inventory=status===prior&&previous.pullIndex||pullIndex(status);
-        const statusRevision=status===prior?(previous.statusRevision??previous.token):token;
-        const bound=bindStatus(status,machine,nativeIndex(snapshot),inventory), identity=identityOf(bound), at=Date.now();
+        const native=nativeIndex(snapshot),inventory=pullIndex(status,machine,native.live);
+        const missing=Object.keys(inventory.missingReported),previousMissing=previous?.pullIndex?.missingReported;
+        const sameHistory=previousMissing&&Object.keys(previousMissing).length===missing.length&&missing.every(address=>Object.hasOwn(previousMissing,address));
+        const statusRevision=status===prior&&sameHistory?(previous.statusRevision??previous.token):token;
+        const bound=bindStatus(status,machine,native,inventory), identity=identityOf(bound), at=Date.now();
         const display=nextDisplay(machine,bound,snapshot), verifiedSignature=signature(machine,snapshot,identity);
         setShared(FLEET_KEY,{version:1,entries:{...(latest?.version===1?latest.entries:{}),[key]:{
           machine,at,attemptAt:at,token,attemptToken:token,signature:verifiedSignature,attemptSignature:signature(machine,snapshot,display??identity),status,verificationStatus,pullIndex:inventory,statusRevision,discoveryAttemptAt:forced?undefined:previous?.discoveryAttemptAt,binding:bound?.binding??null,identity,members:taskMembership(bound),

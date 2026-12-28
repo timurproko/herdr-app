@@ -421,6 +421,24 @@ The native banner and 50 ms deadline are unchanged. A VM timeout regression
 checks the independent lifecycle's approximately 1/2/4-second replacement
 requests, no retry after success and no dependence on successful layout.
 
+### Review delta: settled paints and cross-tab enrollment
+
+The benchmark now covers Current, All and a returned worker, with both closed
+history and reported history whose terminals no longer exist. Comparing the
+413-reported-task fixture to the first implementation: Current and All task
+state reads went from 848 to 48 per warm paint; the worker went from 424 to 24.
+Current no longer clones and republishes 203 PR facts on every paint; All no
+longer reparses the history URLs for its repository catalog. The worker no
+longer copies the retained coordinator seed after settling into its own folder.
+The benchmark gates these work counts, not noisy wall-clock timing. PR facts
+still needed for aging, paging and cross-tab inventory remain eligible.
+
+Enrollment submits one inventory-wide intent. Newly eligible repositories are
+checked after yielding only when demand, setup or configuration changes, even
+if the repository has no rows in the selected tab. The retry budget also
+follows verified coordinator home identity through a same-terminal replacement;
+that transition is covered with a windowless VM timeout and controlled clock.
+
 ## Measurement lifetime audit
 
 - Notice measurement IDs include text/width/zoom and owner identity; equal-height

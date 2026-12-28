@@ -9,7 +9,7 @@ import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull,
 export function taskPullLink(url) {
   const match=/^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)\/?$/.exec(url??'');
   const number=Number(match?.[2]);
-  return match && !match[1].split('/').some(part=>part==='.' || part==='..') && Number.isSafeInteger(number) ? {repo:match[1].toLowerCase(),number,key:`${match[1].toLowerCase()}#${number}`,url:`https://github.com/${match[1]}/pull/${number}`} : null;
+  return match && !match[1].split('/').some(part=>part==='.' || part==='..') && Number.isSafeInteger(number) ? {repo:match[1].toLowerCase(),number,key:`${match[1].toLowerCase()}#${number}`,repositoryName:match[1],url:`https://github.com/${match[1]}/pull/${number}`} : null;
 }
 // Presentation only: exact verified live task membership, never child names or
 // folder probes. Preserve baseline order for multi-repository/unmatched children.
@@ -111,7 +111,7 @@ export class AggregatePulls {
   resumeDemand(repository=null){for(const entry of this.entries.values())if((!repository||entry.link.repo===repository.toLowerCase())&&!finalPull(entry.pr))entry.dirty=true;}
   hasNoticeRepository(scope,repo) {
     const context=this.currentContext();
-    return Boolean(context&&context.scope===scope&&!context.stale&&context.links.some(link=>taskPullLink(link.url)?.repo===repo));
+    return Boolean(context&&context.scope===scope&&!context.stale&&this.taskLinks(context).repositories.has(repo));
   }
   hintProvider(cx,space=location(undefined,{spaceOnly:true}).space) {
     if(this.hint&&!this.hint.task?.is_done?.()){this.hint.space=space;return;}
@@ -202,13 +202,13 @@ export class AggregatePulls {
     // Freeze the published section before authoritative membership changes.
     // Retained presentation never grants actions to removed live entries.
     const disclosureChanged=this.reconcileDisclosure();
-    const {links}=this.taskLinks(context);
-    for(const key of this.entries.keys()) if(!links.has(key)) {this.entries.delete(key);this.dropPending(key);}
+    const {links}=this.taskLinks(context),published=this.published;
+    let changed=!published||!this.frozen.size&&published.size!==links.size;
+    for(const key of this.entries.keys())if(!links.has(key)){this.entries.delete(key);this.dropPending(key);changed=true;}
     const tab=this.view(),selectedStates=tab==='open'?['open','draft']:tab==='closed'?['closed','merged']:null;
-    const published=this.frozen.size||this.bootstrap?null:this.published;
-    let changed=!published||published.size!==links.size;
     for(const [key,link]of links) {
       let entry=this.entries.get(key);
+      if(this.frozen.has(link.repo))changed ||= entry?.link!==link;
       if(entry)entry.link=link;else{entry={link,dirty:true,pr:null,error:null};this.entries.set(key,entry);}
       const missingAt=missingPulls.get(key);
       if(entry.pr&&(!selectedStates||selectedStates.includes(entry.pr.state)))entry.pr=retimePull(entry.pr);
@@ -217,14 +217,14 @@ export class AggregatePulls {
         // Use the existing shown-panel lifecycle, never a new retry timer.
         if(liveLink(link) && Date.now()-missingAt>=MISSING_LIVE_MS && !this.pending.has(key))entry.dirty=true;
       }
-      if(!changed) {
+      if(!changed&&!this.frozen.has(link.repo)) {
         const prior=published.get(key);
         changed=!prior||prior.link.targets!==link.targets||prior.pr!==entry.pr||!Object.is(prior.completedAt,entry.completedAt)||prior.missing!==entry.missing||
           prior.error!==entry.error||prior.checksFailure!==entry.checksFailure||prior.deferred!==entry.deferred||prior.checksDeferred!==entry.checksDeferred;
       }
     }
     const newDisclosure=this.reconcileDisclosure(this.linkIndex.repositories);
-    if(changed||this.frozen.size||disclosureChanged||newDisclosure)this.rememberCounts(true);
+    if(changed||disclosureChanged||newDisclosure)this.rememberCounts(true);
     if(!shown) {this.serial++;this.factOrder.reset();this.pause();}
     else this.pump(cx,snapshot,context,true);
     return true;
@@ -428,7 +428,7 @@ export class AggregatePulls {
     if(!this.context || this.context.stale || !this.shown(snapshot)) {gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;return;}
     latest??=this.currentContext();
     if(!latest || latest.scope!==this.context.scope || latest.stale || latest.displayOnly) {gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;return;}
-    let deferred;
+    let deferred,changed=retired||!reconciled;
     for(const entry of this.entries.values()) {
       if(entry.failureRetryAt!=null && entry.pr && !this.eligible(entry)){entry.failureRetryAt=null;continue;}
       if(entry.failureRetryAt==null && !(entry.dirty && entry.deferred?.retryAt>Date.now()))continue;
@@ -445,6 +445,7 @@ export class AggregatePulls {
       if(entry.deferred?.retryAt>Date.now() && !manualActive)continue;
       const missingAt=missingPulls.get(key);
       if(missingAt!==undefined && (!liveLink(entry.link) || Date.now()-missingAt<MISSING_LIVE_MS)) {
+        changed ||= !entry.missing||Boolean(entry.pr||entry.error);
         entry.pr=null;entry.error=null;entry.missing=true;entry.dirty=false;continue;
       }
       const group=groups.get(entry.link.repo)??[];group.push(entry);groups.set(entry.link.repo,group);
@@ -524,8 +525,9 @@ export class AggregatePulls {
         if(updated && this.onUpdate && current())this.onUpdate(view);
       });
     }
-    if(!this.pending.size && !this.dirty){gitReads(exec).finishManual(this.manualRead);this.manualRead=null;this.returning=false;}
-    this.rememberCounts();this.syncLoading(cx,snapshot);
+    if(!this.pending.size && !this.dirty){gitReads(exec).finishManual(this.manualRead);this.manualRead=null;changed ||= this.returning;this.returning=false;}
+    if(changed)this.rememberCounts(reconciled);
+    this.syncLoading(cx,snapshot);
   }
   // A render may reuse display facts, never action or read authority.
   frameContext(snapshot,presentation=false) {

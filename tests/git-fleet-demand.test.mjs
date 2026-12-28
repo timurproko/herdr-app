@@ -2,6 +2,7 @@
 // draining paint work, not just calls made synchronously in render.
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import {retryFrame} from '../src/plugins/git/mod/frame-recovery.js';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {element,nodes,svg,Popover} from './support/choice-menu.mjs';
 import {githubInvocation} from './support/github-read.mjs';
@@ -76,7 +77,7 @@ async function fixture(mode,{slow=false,visible=true}={}){
   return {view,paint,step,drain,pluginPullContext:git.pluginPullContext,service,parent,child,repo,
     servicePulse:notify=>view.taskPulse.fn({...cx,notify}),abort:()=>vm.runInNewContext('view.render(cx)',{view,cx},{timeout:25}),
     get writes(){return writes;},get verifications(){return verifications;},get discoveries(){return discoveries;},
-    advance:ms=>now+=ms,setVisible:shown=>visible=shown,select:space=>selected=space,failOnce:()=>failRecorded=true,
+    advance:ms=>now+=ms,time:()=>now,changeHome:async home=>{status.home=home;owner.pluginEvent('spaces.refresh',{cx,force:true});await drain();},setVisible:shown=>visible=shown,select:space=>selected=space,failOnce:()=>failRecorded=true,
     close:async()=>{if(pending){const finished=pending;pending=null;finished.resolve();}await drain();view.close();await drain();}};
 }
 
@@ -151,6 +152,24 @@ for(const order of ['due-during-recorded','first-verification-fails','hide-then-
   assert.equal(wakes,1);
   p.taskTurns.flush=flush;
   await f.close();
+}
+
+// Native selection is unchanged when Crew verifies a replacement home.
+{
+  const f=await fixture('current'),p=f.view;
+  await f.paint();
+  const old=f.pluginPullContext(f.parent).scope,renderPanel=p.renderPanel;
+  p.renderPanel=vm.runInNewContext('(function () { for (;;) {} })');
+  let wakes=0;
+  const abort=()=>assert.throws(f.abort,{code:'ERR_SCRIPT_EXECUTION_TIMEOUT'});
+  const pulse=ms=>{f.advance(ms);retryFrame(p,{notify:()=>wakes++},f.time());};
+  abort();pulse(1000);abort();pulse(2000);abort();pulse(4000);
+  assert.equal(wakes,3);
+  await f.changeHome('/fixture/replacement');
+  assert.notEqual(f.pluginPullContext(f.parent).scope,old);
+  abort();assert.ok(p.renderAttempt.identified);pulse(1000);
+  assert.equal(wakes,4,'The verified replacement home gets its own retry budget');
+  p.renderPanel=renderPanel;await f.close();
 }
 
 // A pulse after a completed force may renew inventory, not force the owner

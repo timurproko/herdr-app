@@ -17,14 +17,16 @@ export function repositoryDisplayNames(self) {
   const frame=self.agentPresentation;
   if(frame?.repositoryDisplayNames)return frame.repositoryDisplayNames;
   const names=new Map(),put=(key,value,canonical=false)=>{
-    if(typeof key!=='string'||repositoryLabel(value)?.toLowerCase()!==key.toLowerCase())return;
-    const display=repositoryLabel(key,value),id=key.toLowerCase();
-    if(canonical||!names.has(id))names.set(id,display);
+    if(typeof key!=='string')return;
+    const id=key.toLowerCase(),known=names.get(id);
+    if(known&&(!canonical||known===value)||repositoryLabel(value)?.toLowerCase()!==id)return;
+    names.set(id,repositoryLabel(key,value));
   };
-  const entries=[...(self.aggregate?.sectionEntries?.()?.values?.()??[]),...(self.aggregate?.entries?.values?.()??[])];
-  for(const entry of entries){put(entry.link.repo,entry.link.url);put(entry.link.repo,entry.pr?.url);}
+  const aggregate=self.aggregate,sections=aggregate?.mode==='all'||aggregate?.frozen?.size?aggregate.sectionEntries?.():null;
+  const sources=[sections,aggregate?.entries];
+  for(const source of sources)if(source)for(const entry of source.values()){put(entry.link.repo,entry.link.repositoryName??entry.link.url);put(entry.link.repo,entry.pr?.url);}
   for(const repo of [frame?.entryProjection?.repository?.repo,self.repo,self.repositoryOwner().published?.repo])if(repo)put(repo.name,repo.name);
-  for(const entry of entries)if(entry.pr?.repositoryName)put(entry.link.repo,entry.pr.repositoryName,true);
+  for(const source of sources)if(source)for(const entry of source.values())if(entry.pr?.repositoryName)put(entry.link.repo,entry.pr.repositoryName,true);
   for(const row of [...(self.pulls.open??[]),...(self.pulls.closed??[]),self.relatedPull,...(frame?.entryProjection?.rows??[])].filter(Boolean))if(row.repositoryName)put(repositoryLabel(row.url),row.repositoryName,true);
   for(const repo of [self.repositoryOwner().published?.repo,self.repo,frame?.entryProjection?.repository?.repo])if(repo?.displayName)put(repo.name,repo.displayName,true);
   for(const [repo,page]of self.aggregate?.pages??[])if(page.repositoryName)put(repo,page.repositoryName,true);
