@@ -13,13 +13,7 @@ export async function rowHarness({host={},modules={},globals={},scope}={}) {
   if(scope)globals={...globals,localStorage:seedScope(globals.localStorage??memoryStorage(),scope)};
   let zoom=1,agent=false,rendering=false,renderOptions,renderPopover,renderMessage,footerSurface,footerRow;
   const panelKit={sidebarFooterSurface:(...args)=>footerSurface(...args),sidebarFooterRow:(...args)=>footerRow(...args),headerTool:element,contextMenu:element,panelMessage:(...args)=>renderMessage(...args),optionsMenu:(...args)=>renderOptions(...args),optionsPopover:(...args)=>renderPopover(...args)};
-  const place={cwd:'/repo',on:null,terminal:'t1',space:'fixture'},focus=[];
-  const plugins=modules['plugins.js'];
-  if(plugins?.pluginPullContext && !plugins.pluginPullPresentations) modules={...modules,'plugins.js':{...plugins,
-    pluginPullPresentations:spaces=>Object.fromEntries(spaces.map(space=>{
-      const context=plugins.pluginPullContext(space,{presentation:true});
-      return [space,context?{...context,kind:'tasks',displayOnly:true}:null];
-    }))}};
+  const place={cwd:'/repo',on:null,terminal:'t1'},focus=[];
   const chain=new Proxy({},{get:(_n,key)=>key==='build'?()=>({}):()=>chain});
   const transport=host.exec?((command,args,options)=>{const call=githubInvocation(command,args,options);return host.exec(call.command,call.args,call.options);}):undefined;
   const {Main,facts,U,AggregatePulls,AgentLinks,optionsMenu,optionsPopover,panelMessage,sidebarFooterSurface,sidebarFooterRow}=await loadMod({mod:'custom-changes',globals:{window:{paint_path:(shape,background)=>element().native_path(shape).background(background)},...globals},

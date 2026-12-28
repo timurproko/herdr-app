@@ -24,7 +24,7 @@ The maintainer integration decision accepts these scenarios:
     "Git batches routine read diagnostics and skips equivalent settled writes; new rate refusals publish promptly without replacing newer phase facts.",
     "Git keeps the native activity line, visible refresh feedback and existing refresh cadence."
   ],
-  "archiveDigest": "16b8cf5d8d67e65efddbfe3b17b5534d0a92c179f86fb6a191030ff0fb39334c",
+  "archiveDigest": "1d4f9a52475de25465c5de94ea5024aa9461ebf030fc0141fb4d820c2dc8eab8",
   "specDigest": "1b8ed9a11e3c82b4102625b42240efe4caa9a446199b9fc43caeaf18ccf6b637",
   "tasksDigest": "7c099f88db543028051f0fea93047321ceef790364927c863c6e8509975ad79b",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",

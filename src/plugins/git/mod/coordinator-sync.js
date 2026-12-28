@@ -1,5 +1,5 @@
 // Coordinator owner reconciliation and loading/cold projections.
-import * as tasks from './aggregate.js';
+import { AggregatePulls } from './aggregate.js';
 import { CoordinatorPages } from './coordinator-pages.js';
 import * as host from './host.js';
 
@@ -17,12 +17,12 @@ export function syncAggregate(self,cx,snapshot) {
       entries:[...(previous.presentationEntries?.()??[])].filter(([,entry])=>entry.pr&&previous.eligible(entry))};
     previous.stop();self.aggregate=null;self.gitOptions=null;
   }
-  const Controller=mode==='all'?CoordinatorPages:tasks.AggregatePulls;
+  const Controller=mode==='all'?CoordinatorPages:AggregatePulls;
   self.aggregate ??= new Controller({shown:frame=>self.shown(frame),view:()=>self.view,seed,readToken:(repo,sync)=>self.groupReadToken(repo,sync),presentationEpoch:frame=>{
     const epoch=frame?.providerEpoch??host.shared('custom.git.presentation-generation')??0;return mode==='all'?`${epoch}:all`:epoch;
   },
-    presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
-      || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
+    presentationAlive:(saved,frame)=>!saved.parent || Boolean(saved.machine && (frame?.hosts??host.machines()).some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
+      || (frame?.groups??host.spaces()).some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
   if(!self.aggregate.sync(cx,snapshot)) return false;
   self.aggregate.syncLoading?.(cx,snapshot);
   const scope=`tasks:${self.aggregate.context.scope}`;
@@ -31,46 +31,17 @@ export function syncAggregate(self,cx,snapshot) {
     self.resetRepository();self.context=scope;self.aggregateGeneration=self.aggregate.presentationGeneration;self.commitRepository();
   }
   self.syncTaskWebhooks(cx,snapshot);
-  const aggregate=self.aggregate,context=aggregate.context;
-  if(self.shown(snapshot) && !context.stale) {
-    const members=new Set((context.tasks??context.links).filter(task=>!task.historical).map(task=>task.terminal));
-    const admit=address=>{
-      const current=self.aggregate===aggregate && aggregate.currentContext();
-      return current?.scope===context.scope && (current.tasks??current.links).some(task=>!task.historical&&task.terminal===address);
-    };
-    self.agentLinks?.refresh?.(cx,admit,{snapshot,select:address=>members.has(address)});
-  }
-  self.resumeDisclosure(cx);
   return true;
 }
 
-// A paint never calls sync. Match its passive identity to already published
-// data, or display the exact saved scope while a fresh controller turn runs.
-export function coordinatorFrame(self,frame) {
-  const owner=self.aggregate,context=tasks.displayPullContext?.(frame,owner?.context,true);
-  if(!context)return null;
-  const mode=frame.mode, generation=JSON.stringify([mode==='all'?`${frame.providerEpoch}:all`:frame.providerEpoch,context.presentationGeneration??0]);
-  const compatible=owner?.presentationGeneration===generation;
-  if(compatible && owner.context?.scope===context.scope)return {context,aggregate:owner};
-  const saved=compatible?owner.presentations.get(context.scope):null;
-  const entries=new Map(saved?.published??[]),ready=Boolean(saved?.published);
-  const totals=new Map(saved?.totals??[]);
-  const stateMatches=pr=>pr && (self.view==='open'?['open','draft']:['closed','merged']).includes(pr.state);
-  const rows=[...entries.values()].flatMap(entry=>stateMatches(entry.pr)?[entry.pr]:[]);
-  const aggregate={mode,context,presentationGeneration:generation,entries,hasPresentation:ready,waiting:true,
-    repositories:()=>tasks.repositorySpaceOrder([...new Set(rows.map(pr=>pr.repo))].sort(),context,entries.values(),frame.groups??[]),
-    presentationRows:()=>rows,readNotice:()=>null,
-    sectionCount:(repo,state)=>totals.get(repo)?.[state]??rows.filter(pr=>pr.repo===repo).length};
-  return {context,aggregate,transition:true};
-}
-
-export function aggregateCold(self,aggregate=self.agentPresentation?.coordinator?.aggregate??self.aggregate) {
+export function aggregateCold(self) {
+  const aggregate=self.aggregate;
   const warm=aggregate.hasPresentation??[...(aggregate.entries?.values()??[])].some(e=>e.pr);
-  return !aggregate.loadingNotice && !warm && Boolean((self.agentPresentation?.coordinator?.context??aggregate.context).stale || aggregate.waiting);
+  return !aggregate.loadingNotice && !warm && Boolean(aggregate.context.stale || aggregate.waiting);
 }
 
 export function repositorySections(self,snapshot) {
-  const aggregate=snapshot?.coordinator?.aggregate??self.aggregate,groups=new Map((snapshot?.repositoryOrder??aggregate.repositories(snapshot)).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,self.view),more:Boolean(aggregate.pageTail?.(repo,self.view)),foldedOnly:Boolean(aggregate.foldedHeader?.(repo,self.view))}]));
+  const aggregate=self.aggregate,groups=new Map((snapshot?.repositoryOrder??aggregate.repositories(snapshot)).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,self.view),more:Boolean(aggregate.pageTail?.(repo,self.view)),foldedOnly:Boolean(aggregate.foldedHeader?.(repo,self.view))}]));
   for(const row of (aggregate.presentationRows?.(self.view)??aggregate.rows(self.view)))groups.get(row.repo)?.rows.push(row);
   return [...groups.values()].filter(section=>section.rows.length || section.error || section.foldedOnly);
 }

@@ -18,6 +18,7 @@ import * as host from './host.js';
 import { EnrollmentPicker } from './enrollment-picker.js';
 import { PinSwap } from './pin-swap.js';
 import { sidebarPanelEnabled } from './plugins.js';
+import * as pluginRuntime from './plugins.js';
 import { pullError, gitReads, clearReadWake } from './pulls.js';
 import { VIEWS, VIEW_KEY, LOCAL_CONTEXT_TTL, find, settingsOf, key, ROOT_INTERRUPTED, CONTROLLER_CONTEXT, BASE_CONTEXT } from './view-shared.js';
 import * as PullRow from './pull-row-view.js';
@@ -169,9 +170,7 @@ export default class Changes extends View {
       this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();this.enrollmentPicker?.stop();this.selectionOwner().stop();
       this.repositoryOwner().pause();this.resetRepository();this.context=null;
       this.clearRowLink();
-    } else if(this.syncAggregate(next,frame)) {
-      this.syncCoordinatorNotices(next,frame);this.syncChecksFallback(next);
-    } else this.prepareOrdinary(next,frame);
+    } else if(!this.syncAggregate(next,frame))this.prepareOrdinary(next,frame);
     this.repositoryOwner().commit();this.publishedEntryIdentity=frame.entryIdentity;
     next.notify?.();
     return this.rootRequest?.task;
@@ -314,8 +313,6 @@ export default class Changes extends View {
   scopeChoice() {this.pullScope??=new PullScope();this.pullScope.sync();return this.pullScope.value;}
 
   syncAggregate(...a){return CoordinatorSync.syncAggregate(this,...a);}
-
-  coordinatorFrame(...a){return CoordinatorSync.coordinatorFrame(this,...a);}
 
   // Only the session PR is agent-specific. Never discard repository rows,
   // pagination or in-flight GitHub requests just because focus moved.
@@ -519,8 +516,6 @@ export default class Changes extends View {
   }
   loadingLine(t,cx) {return loadingLine(this,t,cx,{...this.lineContext(),id:'git-loading-track',pulseId:'git-ci-line',label:'Loading Git'});}
 
-  syncCoordinatorNotices(...a){return CoordinatorView.syncCoordinatorNotices(this,...a);}
-
   enrollmentPresentation(...a){return CoordinatorView.enrollmentPresentation(this,...a);}
 
   repositoryScopeCurrent(...a){return RepositoryHeader.repositoryScopeCurrent(this,...a);}
@@ -565,15 +560,17 @@ export default class Changes extends View {
     this.pullTextPending = new Set();
     const renderTasks=this.controllerContext(this.taskTurns.context(),true);
     return recoverFrame(this,()=>{
-      try {
-        // Explicit presentation capture is never asynchronous read authority.
-        this.agentPresentation=this.pullMenu?null:this.captureInput();
-        if(!this.pullMenu){this.beginLinkFrame();PullDetails.publishDetails(this);}
-        const tree=this.renderPart('panel',()=>this.renderPanel(renderTasks,this.agentPresentation));
-        if(!this.pullMenu)this.endLinkFrame(renderTasks);
-        return tree.when(this.taskTurns.waiting.size>0,el=>el.child(div().id(`git-work-${this.taskTurns.revision}`).absolute().w(1).h(1)
-          .on_size_change((_size,view)=>this.taskTurns.flush(view))));
-      } finally {this.agentPresentation=null;}
+      const paint=(topology,pullToken)=>{
+        try {
+          this.agentPresentation=this.pullMenu?null:this.captureInput({topology,pullToken});
+          if(!this.pullMenu){this.beginLinkFrame();PullDetails.publishDetails(this);}
+          const tree=this.renderPart('panel',()=>this.renderPanel(renderTasks,this.agentPresentation));
+          if(!this.pullMenu)this.endLinkFrame(renderTasks);
+          return tree.when(this.taskTurns.waiting.size>0,el=>el.child(div().id(`git-work-${this.taskTurns.revision}`).absolute().w(1).h(1)
+            .on_size_change((_size,view)=>this.taskTurns.flush(view))));
+        } finally {this.agentPresentation=null;}
+      };
+      return !this.pullMenu&&pluginRuntime.withPullTopology?pluginRuntime.withPullTopology(paint):paint();
     });
   }
 

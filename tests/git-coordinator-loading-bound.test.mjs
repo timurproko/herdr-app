@@ -27,7 +27,7 @@ for(const scope of ['tasks','all'])for(const mode of ['unverified','denied','off
  const f=await setup({scope,remote:mode==='offline'});if(mode==='unverified'||mode==='offline')f.context.stale=true; // provider refuses fresh authority while disconnected
  if(mode==='denied'){
   // Initialized-but-unread admission refusal: no task and no finally can help.
-  f.p.groupReadToken=()=>null;f.p.syncAggregate(f.cx);const owner=f.p.aggregate;
+  f.p.groupReadToken=()=>null;f.render();const owner=f.p.aggregate;
   if(scope==='tasks'){owner.bootstrap=false;owner.pending.clear();for(const e of owner.entries.values())e.dirty=false;}
   else {owner.readToken=()=>null;owner.pending.clear();for(const p of owner.pages.values()){p.initialized=true;p.open.dirty=false;}}
  }

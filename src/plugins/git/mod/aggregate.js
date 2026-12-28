@@ -2,6 +2,7 @@
 // state/check safety reads share this queue, including settled/enrolled open rows.
 import { exec, run, spaces } from './host.js';
 import { pluginPullContext, pluginEvent, sidebarPanelEnabled } from './plugins.js';
+import * as pluginRuntime from './plugins.js';
 import { location } from './location.js';
 import { Publication, PresentationMemory } from './presentations.js';
 import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, clearReadWake, actionableRead, READ_RECHECK_INTERVAL, readOutage, PullFactsOrder, gitReads } from './pulls.js';
@@ -49,38 +50,34 @@ function rememberMissing(entry) {
 
 // Stable identity of a stale (waiting) coordinator context, else null.
 const waitingIdentity=context=>context?.stale?JSON.stringify([context.machine??null,context.parent??null]):null;
-function contextForSource(source,space,context,enabled,presentation,prior) {
-  const held=source.git;
-  if(held) {
-    if(source.space!==space || held.mode==='folder')return null;
-    const identity=held.mode==='tasks' ? held.identity : null;
-    const matches=identity && context?.kind==='tasks' && Object.keys(identity).every(key=>(context[key]??null)===identity[key]);
-    if(!matches) {
-      if(!presentation || !enabled)return null;
-      // A replacement in a held space never inherits its old scope or links.
-      const retained=identity && prior?.scope===identity.scope ? prior : identity;
-      return {...retained,kind:'tasks',parent:source.space,scope:identity?.scope??JSON.stringify(['held-unavailable',source.space,source.terminal]),stale:true,loading:false,links:[]};
-    }
-  }
-  return !presentation && context?.stale ? null : context;
-}
-
-export function displayPullContext(snapshot,prior,presentation=false) {
-  const source=location(snapshot),space=source.space;
-  const enabled=snapshot.panelEnabled!==false;
-  const context=contextForSource(source,space,enabled?snapshot.pullPresentations?.[space]:null,enabled,presentation,prior);
-  return context&&(context.displayOnly?context:{...context,displayOnly:true});
-}
-
+const paintContexts=new WeakMap();
 export class AggregatePulls {
   // Cold scopes admit bounded first reads before saved folds. Failures keep
   // bootstrap admission for their normal retry; successful facts end it once.
   constructor({shown,onUpdate,view=()=>undefined,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.view=view;this.bootstrap=true;this.bootstrapRepositories=new Set();this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap && (this.published===null || this.bootstrapRepositories.has(repo))?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
-  currentContext({presentation = false,space} = {}) {
-    const source=location(),enabled=sidebarPanelEnabled('changes');
+  currentContext({presentation = false,space,snapshot} = {}) {
+    const token=snapshot?.pullToken;
+    if(token && !pluginRuntime.activePullTopology?.(token))return null;
+    const source=location(token?snapshot:undefined),enabled=sidebarPanelEnabled('changes');
     if(space===undefined)space=source.space;
-    const context=enabled ? pluginPullContext(space,{presentation}) : null;
-    return contextForSource(source,space,context,enabled,presentation,this.context);
+    const context=enabled ? (token?pluginRuntime.pluginPaintPullContext(space,{presentation,token}):pluginPullContext(space,{presentation})) : null;
+    return this.contextForSource(source,space,context,enabled,presentation);
+  }
+  contextForSource(source,space,context,enabled,presentation) {
+    const held=source.git;
+    if(held) {
+      if(source.space!==space || held.mode==='folder')return null;
+      const identity=held.mode==='tasks' ? held.identity : null;
+      const matches=identity && context?.kind==='tasks' && Object.keys(identity).every(key=>(context[key]??null)===identity[key]);
+      if(!matches) {
+        if(!presentation || !enabled)return null;
+        // Preserve only the held overview's unavailable/last-good presentation.
+        // A replacement at the same parent never grants its scope or inventory.
+        const retained=identity && this.context?.scope===identity.scope ? this.context : identity;
+        return {...retained,kind:'tasks',parent:source.space,scope:identity?.scope??JSON.stringify(['held-unavailable',source.space,source.terminal]),stale:true,loading:false,links:[]};
+      }
+    }
+    return !presentation && context?.stale ? null : context;
   }
   // A logical deadline, independent of native task completion and finally.
   // It owns no execution capacity and grants no provider/read authority.
@@ -186,10 +183,10 @@ export class AggregatePulls {
       if(snapshot)this.hintProvider(cx,space);
       else pluginEvent('workspace.context.refresh',{cx,space});
     }
-    const context=this.currentContext({presentation:true}), previous=this.context;
+    const context=snapshot?.pullToken?(this.frameContext(snapshot)??this.frameContext(snapshot,true)):this.currentContext({presentation:true}), previous=this.context;
     const generation=JSON.stringify([this.presentationEpoch(snapshot),context?.presentationGeneration??this.providerGeneration??0]);
     if(this.presentationGeneration!==undefined && generation!==this.presentationGeneration){this.presentations.clear();}
-    for(const [scope,saved]of this.presentations)if(!saved.repository && !this.presentationAlive(saved))this.presentations.delete(scope);
+    for(const [scope,saved]of this.presentations)if(!saved.repository && !this.presentationAlive(saved,snapshot))this.presentations.delete(scope);
     const compatible=this.presentationGeneration===generation;
     this.presentationGeneration=generation;if(context)this.providerGeneration=context.presentationGeneration??0;
     if(context?.scope!==previous?.scope || !compatible) {
@@ -474,7 +471,20 @@ export class AggregatePulls {
   // A render may reuse display facts, never action or read authority.
   frameContext(snapshot,presentation=false) {
     if(!snapshot)return this.currentContext({presentation});
-    return displayPullContext(snapshot,this.context,presentation);
+    if(snapshot.pullToken) {
+      if(!pluginRuntime.activePullTopology?.(snapshot.pullToken))return null;
+      let contexts=paintContexts.get(snapshot.pullToken);
+      if(!contexts){contexts=new Map();paintContexts.set(snapshot.pullToken,contexts);}
+      if(presentation && contexts.get(false))return contexts.get(false);
+      if(!contexts.has(presentation))contexts.set(presentation,this.currentContext({presentation,snapshot}));
+      return contexts.get(presentation);
+    }
+    const source=location(snapshot),space=source.space;
+    const enabled=snapshot.panelEnabled??sidebarPanelEnabled('changes');
+    const context=snapshot.pullPresentations
+      ? this.contextForSource(source,space,enabled?snapshot.pullPresentations[space]:null,enabled,presentation)
+      : this.currentContext({presentation});
+    return context&&(context.displayOnly?context:{...context,displayOnly:true});
   }
   // A role-linked agent (build owner or reviewer) admitted by verified task
   // membership. Presentation and focus both use it; focus passes no snapshot.

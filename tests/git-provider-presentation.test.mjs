@@ -39,10 +39,18 @@ release();while(jobs.length)await Promise.all(jobs.splice(0));await consumer.d.f
 const verified=consumer.r.pluginPullContext('coordinator');assert.ok(verified&&!verified.stale);assert.equal(verified.links[0].url,status.tasks[0].pr);
 const warm=consumer.r.pluginPullPresentations(['coordinator'],{snapshot}).coordinator;
 assert.equal(warm.scope,verified.scope);assert.equal(warm.displayOnly,true);
+let paintToken,queued;
+consumer.r.withPullTopology((_topology,token)=>{
+ paintToken=token;
+ assert.equal(consumer.r.pluginPaintPullContext('coordinator',{token}).scope,verified.scope);
+ queued=Promise.resolve().then(()=>consumer.r.pluginPaintPullContext('coordinator',{token}));
+});
+assert.equal(consumer.r.pluginPaintPullContext('coordinator',{token:paintToken}),null,'A later call cannot reuse a paint lease');
 // The public live API deliberately has no prepared-native-input override.
 list[0]={...list[0],address:'replacement'};all[0]={...all[0],terminal:'replacement'};
 assert.equal(consumer.r.pluginPullContext('coordinator'),null);
 assert.equal(consumer.r.pluginPullContext('coordinator',{snapshot}),null,'The registry cannot pass captured collections into a live lookup');
+assert.equal(await queued,null,'A task cannot use the old paint lease after owner replacement');
 assert.equal(consumer.fleetPullContext('coordinator',{snapshot,observe:false,contexts:[warm]}),null,'A captured native model cannot grant later live authority');
 assert.equal(consumer.r.pluginPullPresentations(['coordinator'],{snapshot}).coordinator.scope,warm.scope,'Old captured display remains values only');
 const current=consumer.r.pluginPullPresentations(['coordinator'],{snapshot:freeze(plain({groups,all,list,hosts}))}).coordinator;
