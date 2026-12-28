@@ -464,3 +464,43 @@ error. They are not a verified fix. On a real App window, check:
 3. Ordinary and coordinator panels at 100% and 130% look and respond as on `main`: Refresh, Open/Closed,
    disclosure/options, paging and reveal, the PR menu, related-agent and reviewer navigation, pin motion and scroll
    anchors.
+
+## Plugin-only refresh cost: windowless replay
+
+Three paired 20-second virtual runs compared merged main `1b6816115` with this
+change. Node 24 loaded the real Git, Crew, Tabs creation receiver and host facade
+against fake native APIs and CLI replies. The fixture used 12 PRs in four repos
+with 16 checks each, a scrolled viewport that kept all revealed rows mounted,
+and repeated manual Refresh every 1.2 virtual seconds. The Details run verified
+that changes reached both the worker's pin and open dialog. Changed shared
+writes wake every mounted root in the fixture; it batches wakes on a virtual
+16 ms tick. Work counts were identical across repetitions.
+
+| Workload | Sidebar / Details builds | Git host calls, all phases | Changed shared writes | Sidebar build p95 (Node ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Closed | 0 / 0 → 0 / 0 | 0 → 0 | 32 → 30 | — |
+| Quiet open | 59 / 0 → 39 / 0 | 13,753 → 8,633 | 84 → 55 | 2.22 → 2.50 |
+| Open with synthetic input | 304 / 0 → 285 / 0 | 37,995 → 23,339 | 91 → 63 | 2.06 → 2.18 |
+| Repeated Refresh | 541 / 0 → 466 / 0 | 264,483 → 100,886 | 853 → 447 | 1.96 → 2.08 |
+| Refresh with settled checks | 481 / 0 → 416 / 0 | 228,945 → 74,826 | 599 → 321 | 2.01 → 1.86 |
+| Refresh, worker pin and Details | 485 / 161 → 455 / 146 | 146,507 → 84,347 | 597 → 468 | 1.73 → 1.55 |
+| Refresh with a saturated exec queue | 754 / 0 → 576 / 0 | 202,295 → 96,704 | 1,480 → 759 | 2.02 → 2.01 |
+
+Repeated Refresh reduced Git host calls by 62%, changed shared writes by 48%
+and sidebar builds by 14%. Its typical build made 88 → 64 host calls. Targeted PR
+reads held at 67 and pending-check reads at 66; canonical routing rediscoveries
+fell from 68 to zero. Lease and routine diagnostic chatter was reduced without
+suppressing a genuine rate refusal. The open idle run with synthetic input sent
+19 → 2 fleet requests. `tests/git-fleet-demand.test.mjs` independently drains five
+unchanged paints in Current, All and folder Git and expects zero fleet writes;
+it also exercises expired proof recovery without a paint and retention of inert
+worker routing during a stale paint. Native layout, mounted rows and the Details
+renderer are unchanged.
+
+The p95 column takes the median of the three per-run p95s; refresh and idle build
+tails did not improve in every case. The largest timed fake callback batch in
+repeated Refresh was 7.86 → 4.75 ms. This measures Custom code, not native frame
+cost, input-to-paint or wall-clock UI gaps. The closed-level idle, roughly 10 ms
+refresh and no-gap-over-100-ms native goals remain unverified. No native windows
+were run for this comparison. The first worker paint may still briefly show an
+already-cleared relay setup card; that is a separate presentation follow-up.

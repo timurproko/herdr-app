@@ -103,6 +103,36 @@ console.log('PASS collapsing an in-flight repository retires its publication/saf
 }
 console.log('PASS folding a dispatched safety read releases only its logical busy lease');
 
+{
+  const f=await fixture(),{p,cx}=f;f.render();await f.drain();f.render();await f.drain();
+  const gate=f.hold(call=>call.repo==='other/repo');let wakes=0;
+  cx.notify=()=>{wakes++;};
+  p.aggregate.refresh(cx);
+  for(let i=0;i<200;i++)await Promise.resolve();
+  assert.ok(gate.release&&p.aggregate.busy);
+  assert.equal(wakes,1,'One busy paint; an unchanged prefix cannot repaint the retained list');
+  gate.release();await f.drain();
+  assert.equal(wakes,2,'One settled paint restores idle feedback');
+  assert.equal(p.aggregate.presentationRows('open').length,2);
+}
+
+// A changed visible notice must still get a paint before an unrelated
+// sibling settles, even though unchanged warm-list prefixes are quiet.
+{
+  const f=await fixture(),{p,cx}=f;f.render();await f.drain();f.render();await f.drain();
+  f.setFailure(call=>call.repo==='owner/repo'?{code:1,stdout:'',stderr:'Could not resolve to a Repository with the name fixture/repo'}:null);
+  f.event('owner/repo');await f.drain();
+  let notice=p.aggregate.readNotice('owner/repo','open'),wakes=0;assert.ok(notice);
+  cx.notify=()=>{notice=p.aggregate.readNotice('owner/repo','open');wakes++;};
+  f.setFailure(null);
+  const held=f.hold(call=>call.repo==='other/repo');p.aggregate.refresh(cx);
+  for(let i=0;i<200;i++)await Promise.resolve();
+  assert.ok(held.release&&p.aggregate.busy);
+  assert.equal(notice,null,'Recovery repaints the cleared footer while the sibling is still held');
+  assert.equal(wakes,2,'Only one busy paint and one notice-clear paint');
+  held.release();await f.drain();
+}
+
 // Native app invalidations can redraw Git despite unchanged panel inputs.
 // Safety, enrollment and the visible tree need only one view projection.
 {

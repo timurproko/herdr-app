@@ -57,10 +57,7 @@ export class CoordinatorPages extends AggregatePulls {
     for(const repo of repositories)if(!this.pages.has(repo))this.pages.set(repo,{open:empty(),closed:empty(),initialized:false});
     for(const [key,e]of this.entries){if(!repositories.has(e.link.repo))this.entries.delete(key);else e.link={...e.link,targets:links.get(key)?.targets??[]};}
     this.links=links;this.reconcileDisclosure();
-    if(this.shown(snapshot)) {
-      this.hintProvider(cx,context.parent);
-      this.pump(cx,snapshot,context);
-    }
+    if(this.shown(snapshot))this.pump(cx,snapshot,context);
     return true;
   }
   interruptLoading(cx,cold,tokens) {

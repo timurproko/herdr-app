@@ -25,7 +25,7 @@ for(const mode of ['healthy','stale-frame','retired-read','retired-error']) {
  if(mode==='stale-frame')context=null;
  assert.equal(aggregate.sync(cx,frame),mode!=='stale-frame');
  assert.equal(providerReads,1,'Inventory and demand use one fresh synchronous binding');
- assert.equal(hints,0,'Provider proof/request work yields out of render rather than binding a second time');
+ assert.equal(hints,0,'Paint reconciliation does not request provider verification');
  assert.equal(aggregate.frameContext(frame,true),expected);
  assert.equal(providerReads,1,'Presentation uses its captured display-only context, not a live lookup');
  if(mode==='stale-frame') {
@@ -33,7 +33,7 @@ for(const mode of ['healthy','stale-frame','retired-read','retired-error']) {
   assert.equal(aggregate.entries.size,0,'The old display cannot supply live inventory');
   continue;
  }
- await settle();assert.equal(hints,1);assert.equal(reads,1);assert.ok(providerReads>1,'Dispatch must not borrow the render frame');
+ await settle();assert.equal(hints,0,'Draining paint work does not renew fleet demand');assert.equal(reads,1);assert.ok(providerReads>1,'Dispatch must not borrow the render frame');
  if(mode==='retired-read')context=null;
  hold.resolve();await settle();
  if(mode==='retired-error') {
