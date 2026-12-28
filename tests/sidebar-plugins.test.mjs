@@ -69,7 +69,7 @@ for(const foreground of ['#ffffff','#111111','#81c2e3',null]) {
   assert.equal(agents.attrs.px[0],(spaces.attrs.size[0]-spaces.kids[0].attrs.size[0])/2);
   assert.equal(agents.attrs.px[0]+agents.attrs.mx[0],4,'Wider target preserves both layout edges');
   assert.equal(agents.attrs.gap[0],4);
-  assert.deepEqual(agents.kids.slice(1),open?[]:[String(count)]);
+  assert.deepEqual(agents.kids.slice(1),[String(count)]);
  }
  for(const id of ['files','changes']) {
   const trigger=triggerOf(title.namespace.sidebarTitle(t,id,`${id}-title`,{}));
