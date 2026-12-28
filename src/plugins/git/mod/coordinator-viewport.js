@@ -10,11 +10,10 @@ import { key } from './view-shared.js';
 export function taskSections(self,sections, scope) {
   // Read notices live in the pinned footer, not mounted/revealed row slots.
   sections=sections.filter(section=>section.rows.length||section.foldedOnly).map(section=>({...section,error:null}));
-  const aggregate=self.agentPresentation?.coordinator?.aggregate??self.aggregate;
   const key=`${scope}\0${self.view}`;
   self.taskPresentations ??= new Map();
-  const compatibleEpoch=self.taskPresentationEpoch===aggregate.presentationGeneration;
-  if(!compatibleEpoch){self.taskPresentations.clear();self.taskPresentationEpoch=aggregate.presentationGeneration;}
+  const compatibleEpoch=self.taskPresentationEpoch===self.aggregate.presentationGeneration;
+  if(!compatibleEpoch){self.taskPresentations.clear();self.taskPresentationEpoch=self.aggregate.presentationGeneration;}
   if(self.taskWindowScope!==scope || !compatibleEpoch) {
     for(const [id,window]of compatibleEpoch?(self.taskWindows??[]):[]) {
       const saved={};for(const field of ['start','limit','chunk','items','starts','offset','headerHeight','gap','viewport'])saved[field]=window[field];
@@ -27,7 +26,7 @@ export function taskSections(self,sections, scope) {
   let window=self.taskWindows.get(key);
   if(!window) {
     window=new TaskReveal();
-    if(aggregate.entries?.size)Object.assign(window,self.taskPresentations.get(key)??{});
+    if(self.aggregate.entries?.size)Object.assign(window,self.taskPresentations.get(key)??{});
     if(window.offset>0)window.restoreOffset=window.offset;
     window.key=key;window.metrics=new SidebarScrollState();
     window.measurement=self.taskMeasureSequence=(self.taskMeasureSequence??0)+1;
@@ -51,7 +50,7 @@ export function taskSections(self,sections, scope) {
   }
   window.zoom=zoom;
   if(self.sampleNativeScroll(window.metrics,window.handle,zoom))window.observe(window.metrics.offset/zoom,window.metrics.viewport/zoom,true);
-  window.repositoryCounts=new Map(sections.map(section=>[section.repo,{value:aggregate.sectionCount?.(section.repo,self.view)??section.rows.length,loading:Boolean(aggregate.loading?.(section.repo) || aggregate.mode!=='all' && !self.foldedRepositories?.has(section.repo) && [...(aggregate.entries?.values()??[])].some(e=>e.link?.repo===section.repo && !e.pr && !e.missing))}]));
+  window.repositoryCounts=new Map(sections.map(section=>[section.repo,{value:self.aggregate.sectionCount?.(section.repo,self.view)??section.rows.length,loading:Boolean(self.aggregate.loading?.(section.repo) || self.aggregate.mode!=='all' && !self.foldedRepositories?.has(section.repo) && [...(self.aggregate.entries?.values()??[])].some(e=>e.link?.repo===section.repo && !e.pr && !e.missing))}]));
   window.project(sections,self.foldedRepositories,U.control,U.rowGap,`${zoom}:${window.width??0}`,self.aggregateCold());
   const range=window.range(),visible=[];
   for(const item of range.items) {

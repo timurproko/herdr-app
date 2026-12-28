@@ -49,29 +49,6 @@ function rememberMissing(entry) {
 
 // Stable identity of a stale (waiting) coordinator context, else null.
 const waitingIdentity=context=>context?.stale?JSON.stringify([context.machine??null,context.parent??null]):null;
-function contextForSource(source,space,context,enabled,presentation,prior) {
-  const held=source.git;
-  if(held) {
-    if(source.space!==space || held.mode==='folder')return null;
-    const identity=held.mode==='tasks' ? held.identity : null;
-    const matches=identity && context?.kind==='tasks' && Object.keys(identity).every(key=>(context[key]??null)===identity[key]);
-    if(!matches) {
-      if(!presentation || !enabled)return null;
-      // A replacement in a held space never inherits its old scope or links.
-      const retained=identity && prior?.scope===identity.scope ? prior : identity;
-      return {...retained,kind:'tasks',parent:source.space,scope:identity?.scope??JSON.stringify(['held-unavailable',source.space,source.terminal]),stale:true,loading:false,links:[]};
-    }
-  }
-  return !presentation && context?.stale ? null : context;
-}
-
-export function displayPullContext(snapshot,prior,presentation=false) {
-  const source=location(snapshot),space=source.space;
-  const enabled=snapshot.panelEnabled!==false;
-  const context=contextForSource(source,space,enabled?snapshot.pullPresentations?.[space]:null,enabled,presentation,prior);
-  return context&&(context.displayOnly?context:{...context,displayOnly:true});
-}
-
 export class AggregatePulls {
   // Cold scopes admit bounded first reads before saved folds. Failures keep
   // bootstrap admission for their normal retry; successful facts end it once.
@@ -80,7 +57,23 @@ export class AggregatePulls {
     const source=location(),enabled=sidebarPanelEnabled('changes');
     if(space===undefined)space=source.space;
     const context=enabled ? pluginPullContext(space,{presentation}) : null;
-    return contextForSource(source,space,context,enabled,presentation,this.context);
+    return this.contextForSource(source,space,context,enabled,presentation);
+  }
+  contextForSource(source,space,context,enabled,presentation) {
+    const held=source.git;
+    if(held) {
+      if(source.space!==space || held.mode==='folder')return null;
+      const identity=held.mode==='tasks' ? held.identity : null;
+      const matches=identity && context?.kind==='tasks' && Object.keys(identity).every(key=>(context[key]??null)===identity[key]);
+      if(!matches) {
+        if(!presentation || !enabled)return null;
+        // Preserve only the held overview's unavailable/last-good presentation.
+        // A replacement at the same parent never grants its scope or inventory.
+        const retained=identity && this.context?.scope===identity.scope ? this.context : identity;
+        return {...retained,kind:'tasks',parent:source.space,scope:identity?.scope??JSON.stringify(['held-unavailable',source.space,source.terminal]),stale:true,loading:false,links:[]};
+      }
+    }
+    return !presentation && context?.stale ? null : context;
   }
   // A logical deadline, independent of native task completion and finally.
   // It owns no execution capacity and grants no provider/read authority.
@@ -467,7 +460,12 @@ export class AggregatePulls {
   // A render may reuse display facts, never action or read authority.
   frameContext(snapshot,presentation=false) {
     if(!snapshot)return this.currentContext({presentation});
-    return displayPullContext(snapshot,this.context,presentation);
+    const source=location(snapshot),space=source.space;
+    const enabled=snapshot.panelEnabled??sidebarPanelEnabled('changes');
+    const context=snapshot.pullPresentations
+      ? this.contextForSource(source,space,enabled?snapshot.pullPresentations[space]:null,enabled,presentation)
+      : this.currentContext({presentation});
+    return context&&(context.displayOnly?context:{...context,displayOnly:true});
   }
   // A role-linked agent (build owner or reviewer) admitted by verified task
   // membership. Presentation and focus both use it; focus passes no snapshot.

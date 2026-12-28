@@ -44,7 +44,7 @@ export function prepareOrdinary(self,cx,frame) {
 export function captureInput(self,{live=false}={}) {
   const frame={...(self.agentLinks?.presentationSnapshot?.()??{})};
   frame.settings=settings();frame.providerEpoch=self.readEpoch(false);frame.epoch=self.readEpoch(true,frame.providerEpoch);
-  frame.panelEnabled=sidebarPanelEnabled('changes');frame.panelShown=self.shown?.(frame);frame.mode=self.scopeChoice();
+  frame.panelEnabled=sidebarPanelEnabled('changes');frame.panelShown=self.shown?.(frame);
   frame.noticeConfiguration=self.notices?.configuration?.();frame.noticeScope=frame.noticeConfiguration?.scope;
   frame.providerRevisions=pluginRuntime.pluginPullRevisions?.()??null;
   const hint=placeModel.entryLocation?.(frame)??location(frame);
@@ -62,7 +62,7 @@ export function captureInput(self,{live=false}={}) {
   // Native Task completion can skip JS finally. Observe only its terminal
   // lease state here; the coalesced post-yield turn performs bounded recovery.
   const endedReads=[Boolean(self.loading&&self.rootRequest?.task?.is_done?.()),Boolean(self.pullLoading&&self.pullRequest?.task?.is_done?.())];
-  frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([frame.panelShown,frame.panelEnabled,frame.mode,frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,self.selectedTarget(frame).incarnation,
+  frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([frame.panelShown,frame.panelEnabled,frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,self.selectedTarget(frame).incarnation,
     frame.hosts?.map(m=>[m.name,m.layout]),frame.targets?.map(t=>t.key),frame.groups?.map(s=>[s.id,s.machine,s.tabs?.map(t=>[t.id,t.active,t.name])]),
     frame.list?.map(t=>[t.address,t.state,t.labels?.['crew.kind'],t.labels?.['crew.pr'],t.labels?.['crew.round'],t.labels?.['crew.finding'],t.labels?.['crew.approved']])])});
   return frame;

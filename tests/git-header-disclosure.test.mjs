@@ -64,7 +64,7 @@ const uiStore = storage(), context = {scope:'disclosure', parent:'owner', links:
 const h = await rowHarness({globals:{localStorage:uiStore},
   host:{exec() { reads++; throw Error('Disclosure must not start transport'); }},
   modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js',
-    'plugins.js':{sidebarPanelEnabled:()=>enabled, pluginPullContext:()=>mode==='coordinator'?context:null, pluginEvent(){}}}});
+    'plugins.js':{sidebarPanelEnabled:()=>enabled, pluginPullContext:()=>context, pluginEvent(){}}}});
 const {panel:p, cx, place} = h;
 place.space='fixture-space';
 p.foldedRepositories = new RepositoryDisclosure(uiStore);
@@ -74,7 +74,7 @@ p.enrollmentPicker = {render(){}, stop(){}};
 for (const name of ['syncAgent','loadRelatedPull','syncWebhooks','flushWebhook','syncChecksFallback','syncMotionPreference']) p[name] = () => {};
 p.pullsDue = () => false; p.agentLinks.refresh = () => {}; p.sourceCurrent = () => true;
 p.syncAggregate = () => mode === 'coordinator';
-const aggregate = p.aggregate = new h.AggregatePulls({shown:()=>enabled});aggregate.context=context;aggregate.presentationGeneration='[0,0]';
+const aggregate = p.aggregate = new h.AggregatePulls({shown:()=>enabled});aggregate.context=context;
 const pr = (n, repo='owner/repo', state='OPEN') => h.facts.pullRow({number:n,title:`Fixture ${n}`,state,url:`https://github.com/${repo}/pull/${n}`,headRefName:`branch-${n}`}, 'fixture');
 for (let n=1;n<=80;n++) {
   const repo=n<41?'owner/repo':'owner/other', row={...pr(n,repo),repo,key:`${repo}#${n}`};
