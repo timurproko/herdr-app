@@ -25,7 +25,9 @@ function find(node, id) {
 }
 
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+const sidebarWidth = () => find(layout(), "sidebar")?.size?.px ?? Infinity;
+const narrow = (width = sidebarWidth()) => width < 160;
+const statusWidth = (status, compact) => !compact && status === 'blocked' ? 64 : U.icon;
 
 // To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
 function toggleSidebar() {
@@ -197,24 +199,24 @@ export default class Agents extends View {
     return kids.flatMap((k, i) => {
       const last = i === kids.length - 1;
       return [
-        { t: k, lines: [...lead, last ? "└" : "├"] },
+        { t: k, first: i === 0, lines: [...lead, last ? "└" : "├"] },
         ...this.tree(all, k.address, [...lead, last ? "" : "│"]),
       ];
     });
   }
 
-  subRow(t, s, shown, compact) {
+  subRow(t, s, shown, compact, contentWidth = Infinity) {
     const k = s.t;
     const st = kidStatus(k, this.listed);
     const on = k.address === shown;
     const labelColor = on ? t.foreground : t.muted;
     const pic = programIcon(k.program, t.foreground);
-    return h_flex()
+    const inset = 8, right = 4;
+    const maxIndent = contentWidth - inset - U.icon - U.gap - right;
+    return sidebarChildBranch(t, h_flex(), { lines: s.lines, first: s.first, inset, maxIndent })
       .id(`sub-${k.address}`)
-      .pl(40)
-      .pr(4)
+      .pr(right)
       .rounded(U.radius)
-      .h(U.subrow)
       .flex_none()
       .gap(0)
       .items_center()
@@ -225,9 +227,8 @@ export default class Agents extends View {
       .on_hover((hovered) => this.agentLinkHover(k.address, hovered))
       .on_click(() => this.peek(k.address))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.menu({ address: k.address }); })
-      .children(s.lines.map(l => sidebarChildBranch(t,l)))
       .child(pic.mr(U.gap))
-      .child(div().flex_1().truncate().text_color(labelColor).child(k.name || k.template || k.program?.name || k.address))
+      .child(div().flex_1().min_w(0).truncate().text_color(labelColor).child(k.name || k.template || k.program?.name || k.address))
       .child(this.statusSlot(t, { status: st }, compact));
   }
 
@@ -248,7 +249,7 @@ export default class Agents extends View {
 
   statusSlot(t, a, compact) {
     // Ordinary icons share one rail; only an actual labelled badge needs extra width.
-    return h_flex().w(!compact && a.status === "blocked" ? 64 : U.icon).h(20).flex_none().items_center().justify_center()
+    return h_flex().w(statusWidth(a.status, compact)).h(20).flex_none().items_center().justify_center()
       .child(this.status(t, a, compact));
   }
 
@@ -256,7 +257,8 @@ export default class Agents extends View {
     const t = theme();
     this.groupFolds ??= new GroupDisclosure(globalThis.localStorage, {key:'custom.agents.groups.disclosure'});
     this.groupFolds.sync();
-    const collapsed = narrow();
+    const width = sidebarWidth(), collapsed = narrow(width);
+    const rowWidth = width - 2 * 8; // sidebarScroll's horizontal gutters
     // Match the options hover box's clear top/right gaps without changing its
     // size, the 32px header or Spaces. The compact button stays rail-centred.
     const headerGap = collapsed ? (find(layout(), "sidebar").size.px - U.control) / 2 : trailingInset(U.control);
@@ -341,8 +343,11 @@ export default class Agents extends View {
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
       const r = row(a, i, subs);
-      if (this.folded.has(a.address)) return [r];
-      return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
+      if (!subs.length || this.folded.has(a.address)) return [r];
+      // A wide Needs you badge must limit the whole tree, not just its row:
+      // descendants and sibling stems share their parents' displayed columns.
+      const rail = subs.reduce((max, s) => Math.max(max, statusWidth(kidStatus(s.t, this.listed), byPriority)), 0);
+      return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority, rowWidth - rail))];
     };
 
     // The fold chevron; folded, the count too, colored by the most urgent one.

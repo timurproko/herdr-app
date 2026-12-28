@@ -457,7 +457,7 @@ Expanded connected coordinators SHALL show a far-right chevron aligned with mach
 - **AND** a cross-machine candidate stays independent under its own machine header without a cross-group connector, fold or move
 
 ### Requirement: Connected space badge and connector anchors
-Expanded connected Spaces SHALL use one continuous vertical stem from the coordinator badge centre, intermediate child branches and a last-child corner. Every child badge SHALL align left with the coordinator name. Connectors SHALL retain the Agents stroke, colour and rounded style. Geometry SHALL scale with zoom without changing native numbering, selection, compact membership or whole-block reorder.
+Expanded Spaces and Agents SHALL share a continuous stem under the parent icon centre and a 24px indent aligning each child icon with the parent label. Intermediate branches SHALL continue the stem; the last SHALL turn with a 6px radius. Both SHALL use the Agents 1.5px theme input stroke and 4px gap before the child icon. Geometry SHALL scale with zoom without changing native numbering, selection, compact membership or whole-block reorder.
 
 #### Scenario: Expanded connected row at supported zoom
 - **WHEN** a coordinator and one, two or three children are shown at 100% or 130% zoom
@@ -465,6 +465,12 @@ Expanded connected Spaces SHALL use one continuous vertical stem from the coordi
 - **AND** the left edge of the child numbered badge aligns with the left edge of the coordinator name, rather than sitting farther right
 - **AND** all badges retain ordinary size and native shortcut numbers, shared parent colour, selected/inactive text, hover and row heights
 - **AND** intermediate children connect to the continuing stem and only the last child has the final rounded corner; removing a sibling updates the last-child corner without breaking continuity
+
+#### Scenario: Nested children and sidebar states
+- **WHEN** either list shows one or several children, including nested agents, in light or dark themes at 100% or 130% zoom
+- **THEN** each level uses the same anchors and gap, and ancestor stems continue past descendants only where another sibling follows
+- **AND** selection and hover leave connectors in place, long names truncate without moving counts, times or status dots, and row heights and icons stay unchanged
+- **AND** collapsing the parent hides its children and their lines without changing count behaviour
 
 ### Requirement: Multiple connected project spaces
 One coordinator SHALL support multiple validated same-machine project children through the existing contribution boundary, including legacy single-child links. Children SHALL retain native targets and shortcut numbers. Coordinator drags SHALL move the whole block in saved sibling order; child drags SHALL affect only siblings. Captured membership and acknowledgements SHALL be revalidated. Ambiguous ownership, cross-machine links and uncertain outcomes SHALL fail closed without replay.
@@ -518,7 +524,7 @@ One coordinator SHALL support multiple validated same-machine project children t
 
 #### Scenario: Existing Agents and compact rail
 - **WHEN** the shared connector or fold primitives are used by Agents, or Spaces switches into compact rail
-- **THEN** Agents retains its existing connector geometry and collapsed-count behavior
+- **THEN** Agents uses the same connector placement and style as expanded connected Spaces and retains its collapsed-count behavior
 - **AND** compact Spaces retains the coordinator and every independently selectable child badge in saved sibling order without connector, Crew label, parent disclosure or new dragging
 
 ### Requirement: Shared sidebar trailing grid

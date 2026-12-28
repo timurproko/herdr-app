@@ -5,10 +5,10 @@ import {GroupDisclosure} from '../src/shared/group-disclosure.js';
 import {Popover} from './support/choice-menu.mjs';
 import {element,svg,nodes,find,t as fixtureTheme,rowGeometry} from './support/git-row.mjs';
 const t={...fixtureTheme,done:'#44bb66',working:'#5599ff'};
-let list=[],sort='grouped',sidebarWidth=268;
+let list=[],terminals=[],sort='grouped',sidebarWidth=268;
 const fail=()=>{throw Error('Geometry rendering must not perform host actions');};
 const {Main}=await loadMod({mod:'custom-agents',
-  host:{agents:()=>list,terminals:()=>[],panes:()=>[],focused:()=>null,
+  host:{agents:()=>list,terminals:()=>terminals,panes:()=>[],focused:()=>null,
     spaces:()=>[],theme:()=>t,settings:()=>({zoom:1}),shared:key=>key==='agents.sort'?sort:null,
     setShared:fail,setAgentOrder(){},run:fail,openOverlay:fail,closeOverlay:fail,
     props:()=>({}),window:()=>({platform:'windows'}),layout:()=>({id:'sidebar',size:{px:sidebarWidth}})},
@@ -17,7 +17,7 @@ const {Main}=await loadMod({mod:'custom-agents',
     'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{}},
     'program-icon.js':{programIcon:()=>element().size(16).flex_none()},
     'directory.js':{paneDirectory:()=>({})},'plugins.js':{pluginWorkspaceLinks:()=>[],pluginMenuItems:()=>[]},
-    'sidebar-scroll.js':{sidebarScroll:(_view,id,_t,rows)=>element().id(id).flex().flex_col().children(rows)}},
+    'sidebar-scroll.js':'src/ui/sidebar-scroll.js'},
   entry:'export {default as Main} from "./main.js";'});
 const panel=new Main(),cx={notify:fail};panel.changed={};panel.pendingPins=[];panel.migratingPins=new Set();
 panel.folded=new Set();panel.groupFolds=new GroupDisclosure(undefined,{key:'fixture'});
@@ -31,7 +31,7 @@ const render=(width,zoom)=>{
   // Resolve the margin shorthand used by Done/Idle. The shared box model handles
   // physical margins; forgetting these would miss the original mixed-state bug.
   for(const node of nodes(tree))if(node.attrs.mx){node.attrs.ml??=node.attrs.mx;node.attrs.mr??=node.attrs.mx;}
-  return {tree,boxes:rowGeometry(tree,width,zoom)};
+  return {tree,boxes:rowGeometry(tree,width,zoom,600)};
 };
 const near=(a,b,message)=>assert.ok(Math.abs(a-b)<1e-7,`${message}: ${a} versus ${b}`);
 const center=(boxes,node)=>{const b=boxes.get(node);return b.x+b.width/2;};
@@ -47,7 +47,7 @@ for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
       const bulb=nodes(header).find(n=>n.attrs.size?.[0]===7),count=find(tree,`agent-count-sp-Group ${g}`);
       const disclosure=find(tree,`agent-group-fold-sp-Group ${g}`),target=boxes.get(disclosure);
       near(target.width,24*zoom,'Passive indicator retains disclosure width');near(target.height,24*zoom,'Passive indicator retains disclosure height');
-      near(center(boxes,disclosure),(width-12)*zoom,'Original header-local disclosure centre');
+      near(center(boxes,disclosure),(width-20)*zoom,'Disclosure centre includes the 8px scroller gutter');
       near(boxes.get(header).height,28*zoom,'Group row height remains unchanged');
       const hover=element();header.attrs.hover[0](hover);assert.equal(hover.attrs.bg[0],t.hover,'Only the existing whole-row hover remains');
       for(const node of nodes(disclosure))for(const attr of ['hover','focus','active','pressed','on_click','on_key_down','tab_index','cursor_pointer','role'])assert.equal(node.attrs[attr],undefined,`Indicator has no independent ${attr}`);
@@ -125,6 +125,110 @@ for(const width of [180,220,268,390])for(const zoom of [1,1.3]) {
  assert.deepEqual(idle.attrs,rowDot.attrs,'Header Idle exactly reuses row dot size, margins, rounding, colour and static styling');
  near(center(expanded.boxes,rowDot),center(expanded.boxes,find(expanded.tree,'agent-group-fold-sp-Group 3')),'Idle row retains its ordinary status/chevron axis');
 }
+// Real depth-first rows: continue the outer stem through a subtree only if
+// another sibling follows. The last subtree still reserves the same indent.
+setGroups([1],['idle']);
+const parent=list[0];parent.focused=true;
+const child=(address,owner=parent.address)=>({address,parent:owner,state:'live',status:'idle',name:'Long child name that must truncate before the status dot'});
+for(const zoom of [.75,1,1.3,2])for(const input of ['#565656','#b6bac1'])for(const single of [true,false]) {
+  t.input=input;
+  terminals=single?[child('only')]:[child('first'),child('nested','first'),child('last'),child('leaf','last')];
+  const {tree,boxes}=render(220,zoom),root=find(tree,`ag-${parent.address}`),icon=find(tree,`agent-fold-${parent.address}`);
+  const dot=row=>nodes(row).find(n=>n.attrs.size?.[0]===7);
+  const hover=element();root.attrs.hover[0](hover);assert.ok(hover.attrs.bg);assert.equal(root.attrs.bg[0],t.selected);
+  const age=boxes.get(find(tree,`agent-age-${parent.address}`));
+  let end;
+  for(const k of terminals) {
+    const row=find(tree,`sub-${k.address}`),nested=k.parent!==parent.address;
+    const owner=nested?find(tree,`sub-${k.parent}`):root;
+    const parentIcon=nested?owner.kids.at(-3):icon,parentLabel=owner.kids.find(n=>n.attrs.truncate);
+    const [pic,name,status]=row.kids.slice(-3),arm=row.kids.find(n=>n.attrs.border_b),b=boxes.get(arm);
+    const last=k.address!=='first';
+    near(boxes.get(row).height,26*zoom,'Subrow height');near(boxes.get(pic).width,16*zoom,'Icon size');
+    near(b.x,center(boxes,parentIcon),'Stem below parent icon');
+    near(boxes.get(pic).x,boxes.get(parentLabel).x,'Child icon aligned with parent label');
+    near(boxes.get(pic).x-b.x-b.width,4*zoom,'Gap before each child icon');
+    near(b.y+b.height,boxes.get(pic).y+8*zoom,'Branch at icon midline');
+    assert.equal(arm.attrs.rounded_bl[0],last?6:0);assert.equal(arm.attrs.border_b[0],1.5);
+    const stems=row.kids.filter(n=>n.attrs.border_l);
+    for(const n of stems){assert.equal(n.attrs.border_color[0],input);assert.equal(n.attrs.border_l[0],1.5);}
+    if(k.address!=='last')near(b.y,boxes.get(parentIcon).y+16*zoom,'First branch starts under its parent');
+    if(!single) {
+      const outer=stems.filter(n=>boxes.get(n).x===24*zoom);
+      assert.equal(outer.length,({first:2,nested:1,last:1,leaf:0})[k.address]);
+      for(const n of outer){const segment=boxes.get(n);if(end!=null)assert.ok(segment.y<=end,'No gaps through descendants');end=segment.y+segment.height;}
+    }
+    assert.ok(name.attrs.truncate);assert.ok(boxes.naturalWidths.get(name)>boxes.get(name).width);
+    near(boxes.get(name).x+boxes.get(name).width,boxes.get(status).x,'Label ends before status');
+    near(center(boxes,dot(row)),center(boxes,dot(root)),'Status rail stays fixed');
+  }
+  panel.folded.add(parent.address);const closed=render(220,zoom);
+  assert.equal(find(closed.tree,`sub-${terminals[0].address}`),undefined);
+  assert.equal(find(closed.tree,`fold-${parent.address}`).kids.at(-1),String(terminals.length));
+  near(closed.boxes.get(find(closed.tree,`agent-age-${parent.address}`)).x,age.x,'Time stays fixed across disclosure');
+  panel.folded.clear();
+}
+// Exhaust both status footprints at every node: a six-level chain, then
+// the same chain with siblings at two levels. -1 denotes the listed parent.
+const chain=[-1,0,1,2,3,4];
+let treeCases=0;
+for(const owners of [chain,[...chain,0,0,-1]])for(let mask=0;mask<2**owners.length;mask++) {
+  terminals=owners.map((owner,i)=>{
+    const wide=mask & (1<<i);
+    // Include all-idle, all-blocked and each single blocked level verbatim.
+    const mixed=mask!==2**owners.length-1 && (mask & (mask-1))!==0;
+    const status=wide ? (mixed && i%2?'error':'blocked') : (mixed?['idle','working','done','unknown'][i%4]:'idle');
+    return {...child(`deep${i}`,owner<0?parent.address:`deep${owner}`),status};
+  });
+  for(const mode of ['grouped','priority'])for(const width of [160,180,220,268])for(const zoom of [1,1.3]) {
+    sort=mode;
+    const {tree,boxes}=render(width,zoom),root=find(tree,`ag-${parent.address}`);
+    const rootDot=nodes(root).find(n=>n.attrs.size?.[0]===7);
+    near(center(boxes,rootDot),(width-20)*zoom,'Parent status axis');
+    const icons=new Map([[parent.address,root.kids[0]]]);
+    const wideMask=mode==='grouped'?mask:0; // Priority uses the compact ! tile.
+    const railLeft=(width-12-(wideMask?64:16))*zoom;
+    for(const [i,k] of terminals.entries()) {
+      const row=find(tree,`sub-${k.address}`),[icon,label,slot]=row.kids.slice(-3);
+      const rail=boxes.get(slot),pic=boxes.get(icon),text=boxes.get(label),owner=icons.get(k.parent);
+      const context=`${mode}, ${width}px, ${zoom}x, mask ${mask}, child ${i}`;
+      icons.set(k.address,icon);
+      near(rail.x+rail.width,(width-12)*zoom,`Status right edge: ${context}`);
+      near(rail.width,(wideMask & (1<<i)?64:16)*zoom,`Status width: ${context}`);
+      if(!(mask & (1<<i)))near(center(boxes,slot.kids[0]),center(boxes,rootDot),'All dots share the parent axis');
+      assert.ok(pic.x+pic.width<=rail.x && text.x+text.width<=rail.x+1e-7,`No status overlap: ${context}`);
+      const arm=row.kids.find(n=>n.attrs.border_b),next=boxes.get(owner).x+24*zoom;
+      if(next+24*zoom<=railLeft+1e-7) {
+        near(pic.x,next,`Keep the full step: ${context}`);
+        assert.ok(arm,`Each fitting level has a branch: ${context}`);
+        const b=boxes.get(arm);
+        near(b.x,center(boxes,owner),`Stem under displayed parent icon: ${context}`);
+        near(b.x+b.width+4*zoom,pic.x,`Branch retains the icon gap: ${context}`);
+      } else {
+        near(pic.x,boxes.get(owner).x,`Indent stops at the last fitting level: ${context}`);
+        assert.equal(arm,undefined,`No detached elbow: ${context}`);
+      }
+      // A continuing line belongs to an ancestor with a later sibling, and
+      // must stay at the same displayed axis even through capped descendants.
+      const axes=[];
+      for(let j=owners[i];j>=0;j=owners[j]) {
+        const ancestor=terminals[j],ancestorIcon=icons.get(ancestor.address),above=icons.get(ancestor.parent);
+        if(owners.lastIndexOf(owners[j])>j && boxes.get(ancestorIcon).x>boxes.get(above).x)axes.unshift(center(boxes,above));
+      }
+      const through=row.kids.filter(n=>n.attrs.border_l && !n.attrs.border_b && boxes.get(n).y<boxes.get(row).y);
+      assert.equal(through.length,axes.length,`Continuing stems: ${context}`);
+      through.forEach((n,j)=>near(boxes.get(n).x,axes[j],`Ancestor axis: ${context}`));
+    }
+    panel.folded.add(parent.address);
+    const closed=render(width,zoom),fold=find(closed.tree,`fold-${parent.address}`);
+    assert.equal(fold.kids.at(-1),String(terminals.length));
+    assert.ok(!nodes(closed.tree).some(n=>n.attrs.id?.[0]?.startsWith('sub-')));
+    near(center(closed.boxes,find(closed.tree,`agent-meta-${parent.address}`).kids.at(-1)),(width-20)*zoom,'Folded status axis');
+    panel.folded.clear();treeCases++;
+  }
+}
+console.log(`PASS: ${treeCases} expanded and folded status layouts, depths 1–6, 160–268px, 100/130%`);
+terminals=[];
 // Compact indices share the existing two-digit font, never the larger body font.
 // Keep the original 8/12px number slots, 2px gap and 14px status rail unchanged.
 for(const mode of ['grouped','priority'])for(const width of [44,76])for(const zoom of [1,1.3]) {
