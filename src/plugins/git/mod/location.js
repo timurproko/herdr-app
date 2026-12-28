@@ -11,15 +11,23 @@ export { namedPullNumber } from './panel-context.js';
 // A frame may reuse pure selection/directory facts, never read or action
 // authority. A held source takes precedence over an unheld frame projection;
 // pin events and non-render callers omit the snapshot and resolve live state.
-export function location(snapshot) {
-  const held = panelSource();
-  if (held) return held;
-  return liveLocation(snapshot);
+export function location(snapshot,{spaceOnly=false}={}) {
+  const held = frameSource(snapshot);
+  if(held)return held;
+  if(snapshot?.place)return snapshot.place;
+  // The yielded provider hint needs only the newly selected space, not the
+  // selected pane/terminal/branch or an agent's working-directory report.
+  return spaceOnly?{space:(snapshot?.groups??spaces()).find(s=>s.active)?.id}:liveLocation(snapshot);
 }
 registerPanelSource('changes', liveLocation);
 // Coordinator entry needs selected native identity, not the directories of its
 // owner/unrelated panes. This projection never grants read or action authority.
-export function entryLocation(snapshot) {return panelSource()??liveLocation(snapshot,false,false);}
+export function entryLocation(snapshot) {return frameSource(snapshot)??liveLocation(snapshot,false,false);}
+function frameSource(snapshot) {
+  if(snapshot&&Object.hasOwn(snapshot,'heldSource'))return snapshot.heldSource;
+  const held=panelSource();if(snapshot)snapshot.heldSource=held;
+  return held;
+}
 function liveLocation(snapshot,directory=true,cache=true) {
   if(cache&&snapshot?.place)return snapshot.place;
   const f=snapshot&&Object.hasOwn(snapshot,'focus')?snapshot.focus:focused();
@@ -38,7 +46,7 @@ function liveLocation(snapshot,directory=true,cache=true) {
   const terminal = pane?.mod ? null : pane?.terminal ?? null;
   const on = terminal ? (terminal.includes('/') ? terminal.split('/')[0] : null) : space?.machine ?? null;
   const list = snapshot?.list??terminals();
-  const cwd=directory?paneDirectory(pane,list,matchingFocus?f:null).cwd:null;
+  const cwd=directory?paneDirectory(pane,list,matchingFocus?f:null,{name:false}).cwd:null;
   const app = pane?.app ?? list.find(t => t.address === terminal)?.report?.app ?? null;
   // Agents can switch worktrees internally while their parent shell stays on develop.
   // An explicitly PR-named tab is a stronger link than that shell's branch.

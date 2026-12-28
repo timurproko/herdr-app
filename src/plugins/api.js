@@ -2,7 +2,7 @@
 // file and files in its own folder; tests/architecture.test.mjs enforces that. Packaged
 // as mods/<mod>/plugins/api.js, beside the plugin folders. Node workers instead
 // use ../api.cjs (shared A1 client), explicitly bundled by plugins.nodeWorkers.
-import { appHome, exec, checking } from '../host.js';
+import { appHome, exec, checking, spaces, panes, terminals, machines } from '../host.js';
 import { currentSpaceColor } from '../space-color-state.js';
 import { MOD } from './where.js';
 import { WebSocket } from 'websocket';
@@ -15,6 +15,20 @@ export {nodeRequirement} from './node-requirement.js';
 export { exec, hc, window, spaces, panes, terminals, machines, shared, setShared, appHome, readTextFile, writeTextFile, notify, layout, run, checking } from '../host.js';
 
 export { FLEET_DISPLAY_KEY, fleetDisplayChangeAllowed, updateFleetDisplay } from '../fleet-display.js';
+
+// A fresh topology is available only through the synchronous paint's lease.
+// A saved frame or queued callback cannot extend the lease or supply its own topology.
+let pullPaint=null;
+export function withPullTopology(build) {
+  pullPaint=null;
+  const topology={groups:spaces(),all:panes(),list:terminals(),hosts:machines()},token={};
+  pullPaint={token,topology};
+  const release=()=>{if(pullPaint?.token===token)pullPaint=null;};
+  // Also expire before queued paint work if a native abort skips JS finally.
+  Promise.resolve().then(release);
+  try {return build(topology,token);} finally {release();}
+}
+export const activePullTopology=token=>token&&pullPaint?.token===token?pullPaint.topology:null;
 
 // Declaration discovery never connects. Only a mounted, enabled integration
 // calls this supported native transport; fixtures inject a connection factory.

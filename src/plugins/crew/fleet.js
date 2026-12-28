@@ -1,9 +1,9 @@
 // Crew owns identity and versioned task PR sourcing. Consumers use registry contributions only.
-import { shared, setShared, spaces, panes, terminals, machines, checking, FLEET_DISPLAY_KEY, fleetDisplayChangeAllowed, updateFleetDisplay } from '../api.js';
+import { shared, setShared, spaces, panes, terminals, machines, checking, activePullTopology, FLEET_DISPLAY_KEY, fleetDisplayChangeAllowed, updateFleetDisplay } from '../api.js';
 import { observeWorkerHome } from './worker-space.js';
 import { fleetError, fleetGeneration, recordFleetFailure, resolveFleetFailure, fleetVerification, fleetRetry, deferFleetRetry, clearFleetRetry, clearFleetRetries } from './fleet-diagnostics.js';
 export const FLEET_KEY = 'custom.fleet.links', DISPLAY_KEY = FLEET_DISPLAY_KEY;
-const READS = 'custom.fleet.reads', TTL = 10000, EXPIRY = 30000, READ_LEASE = 45000, PROCESSING_LEASE = 2000;
+const READS = 'custom.fleet.reads', TTL = 10000, EXPIRY = 30000, READ_LEASE = 45000, PROCESSING_LEASE = 2000, RENEW_MARGIN = 1000;
 const readerOwner=`${Date.now()}-${Math.random()}`, activeReads=new Map(), arrivals=new Map(), transports=new Set();
 function retireRead(key) {
   const read=activeReads.get(key);activeReads.delete(key);read?.task?.cancel?.();
@@ -346,27 +346,43 @@ function locallyVerified(key, entry, observe=true) {
   if(observe && entry?.token && pendingTokens.get(key)===entry.token)verifiedTokens.set(key,entry.token);
   return Boolean(entry?.token && (verifiedTokens.get(key)===entry.token || !observe&&pendingTokens.get(key)===entry.token));
 }
-export function fleetWitnessMachines(space) {
+export function fleetWitnessMachines(space,{observe=false}={}) {
   if(!enabled())return [];
+  const state=shared(FLEET_KEY),entries=Object.entries(state?.entries??{});
+  if(observe){
+    observeVerificationReads(state,Date.now());
+    if(state?.version===1)for(const [key,entry]of entries)locallyVerified(key,entry);
+  }
+  // Already witnessed status needs no topology walk just to request proof.
+  // This is a demand hint, not a binding or permission to query GitHub.
+  const unobserved=entries.filter(([key,entry])=>{
+    const token=entry?.attemptToken??entry?.token;return token&&!witnessed(key,token);
+  });
+  if(!unobserved.length)return [];
   const snapshot=model(),hosts=machines(),displays=savedDisplays(),group=space===undefined?null:snapshot.groups.find(s=>s.id===space);
-  return Object.entries(shared(FLEET_KEY)?.entries??{}).flatMap(([key,entry])=> {
-    const token=entry?.attemptToken??entry?.token,machine=entry?.machine??null;
+  return unobserved.flatMap(([key,entry])=> {
+    const machine=entry?.machine??null;
     const candidate=coordinatorCandidate(machine,snapshot),display=displays.find(d=>d.machine===machine);
     const applicable=space===undefined ? candidate || display
       : group && (group.machine??null)===machine && (candidate?.parent===space || [display?.parent,...fleetChildren(display).map(c=>c.child)].includes(space));
-    return applicable && readyLayout(machine,hosts) && token && !witnessed(key,token)?[key]:[];
+    return applicable && readyLayout(machine,hosts)?[key]:[];
   });
 }
 export function fleetContexts({presentation = false} = {}) {
   if(!enabled())return [];
   return fleetContextValues({presentation,snapshot:model(),hosts:machines(),observe:true});
 }
-function fleetContextValues({presentation=false,observe=true,snapshot,hosts}) {
-  const state=shared(FLEET_KEY), now=Date.now();
+function observeVerificationReads(state,now) {
   // Non-owner copies witness a live verification, never a completed persisted
   // token. Native shared changes redraw them before and after publication.
-  if(observe)for(const [key,read] of Object.entries(shared(READS)??{}))
-    if(read.until>now && read.generation===fleetGeneration() && read.kind!=='discovery' && read.token!==state?.entries?.[key]?.attemptToken)pendingTokens.set(key,read.token);
+  const reads=Object.entries(shared(READS)??{});if(!reads.length)return;
+  const generation=fleetGeneration();
+  for(const [key,read] of reads)
+    if(read.until>now && read.generation===generation && read.kind!=='discovery' && read.token!==state?.entries?.[key]?.attemptToken)pendingTokens.set(key,read.token);
+}
+function fleetContextValues({presentation=false,observe=true,snapshot,hosts}) {
+  const state=shared(FLEET_KEY), now=Date.now();
+  if(observe)observeVerificationReads(state,now);
   if(presentation) return savedDisplays().flatMap(record=>{
     if(!inMachine(snapshot,record.parent,record.machine))return [];
     const children=fleetChildren(record).filter(c=>inMachine(snapshot,c.child,record.machine));
@@ -398,7 +414,7 @@ export function fleetColorAllowed(pair) {
   });
 }
 // The injected bounded status reader owns capability fallback, never consumers.
-export function refreshFleets(cx, readStatus, force = false, readDiscovery = null) {
+export function refreshFleets(cx, readStatus, force = false, readDiscovery = null, inventoryCurrent = () => true) {
   if(checking())return;
   // Ready native absence is conclusive even while attachment/Crew is off.
   // This cleanup is layout-only: it must precede every verification/IO gate.
@@ -426,11 +442,11 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
     const running=activeReads.get(key);
     let alive=false;
     try {alive=Boolean(running && running.token===pending?.token && (!running.task?.is_done || !running.task.is_done()));}catch {}
-    if(pending?.owner===readerOwner && pending.phase==='transport' && alive && pending.transportUntil>now && pending.until-now<1750) {
-      // Only the lifecycle owning the actual native task renews transport.
-      // Task cancellation/watchdog completion cannot leave a 45-second lock.
-      pending={...pending,until:Math.min(pending.transportUntil,now+PROCESSING_LEASE)};
-      setShared(READS,{...shared(READS),[key]:pending});
+    if(pending?.owner===readerOwner && pending.phase==='transport' && alive && pending.transportUntil>now && pending.until-now<=RENEW_MARGIN) {
+      // Keep at least a second of margin at renewal, without rewriting the
+      // two-second liveness lease every 250ms. Only its live owner can renew.
+      const until=Math.min(pending.transportUntil,now+PROCESSING_LEASE);
+      if(until>pending.until){pending={...pending,until};setShared(READS,{...shared(READS),[key]:pending});}
     }
     // Pre-liveness leases from a retired build do not block a new runtime for
     // their whole command allowance. They are never witnessed verification.
@@ -459,7 +475,7 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
     const sameAttempt=(entry?.attemptSignature??entry?.signature)===sig, retry=sameAttempt?fleetRetry(machine):null;
     if(!forced && !arrivalDue && !abandoned && retry && now<retry.nextAt)continue;
     const cached=!forced && !arrivalDue && !abandoned && !retry && witnessed(key,entry?.attemptToken) && sameAttempt && now-(entry.attemptAt??entry.at)<TTL;
-    const discovery=Boolean(cached && readDiscovery && shared('custom.plugins')?.git?.enabled!==false && entry?.binding && now-entry.at<EXPIRY && now-(entry.discoveryAttemptAt??-Infinity)>=TTL);
+    const discovery=Boolean(cached && readDiscovery && shared('custom.plugins')?.git?.enabled!==false && entry?.binding && now-entry.at<EXPIRY && now-(entry.discoveryAttemptAt??-Infinity)>=TTL && inventoryCurrent());
     if(cached && !discovery)continue;
     if(running)retireRead(key);
     // Expiring a verification lease is not completion of its native call.
@@ -473,12 +489,14 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
     const runningRead={token,task:null,flight};activeReads.set(key,runningRead);
     try {runningRead.task=cx.spawn(async view=> {
       const obsolete=()=>fleetGeneration()!==generation ? 'obsolete-generation' : !enabled() ? 'disabled' :
+        discovery&&!inventoryCurrent() ? 'inventory-retired' :
         shared(READS)?.[key]?.token!==token ? 'replaced-read' : shared(READS)[key].until<=Date.now() ? 'expired-read' :
         signature(machine,model(),reference)!==sig ? 'obsolete-identity' :
         shared(FLEET_KEY) && shared(FLEET_KEY).version!==1 ? 'replaced-read' : null;
       const current=()=>!obsolete();
       let expiredRead=false;
       const discard=reason=>{
+        if(reason==='inventory-retired')return; // A hidden/expired consumer has no discovery failure or retry timestamp.
         if(reason==='expired-read')expiredRead=true;
         recordFleetFailure(machine,reason,generation,{discard:true,subject});
       };
@@ -486,9 +504,9 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
         await Promise.resolve();if(!current()) {discard(obsolete());return;}
         const progress=phase=>{
           if(!current() || !['transport','processing'].includes(phase))return;
-          const reads=shared(READS), pending=reads[key];
-          setShared(READS,{...reads,[key]:{...pending,phase,
-            until:Math.min(pending.transportUntil,Date.now()+PROCESSING_LEASE)}});
+          const reads=shared(READS), pending=reads[key],now=Date.now(),until=Math.min(pending.transportUntil,now+PROCESSING_LEASE);
+          if(pending.phase===phase && (pending.until===until || phase==='transport' && pending.until-now>RENEW_MARGIN))return;
+          setShared(READS,{...reads,[key]:{...pending,phase,until}});
         };
         flight.started=true;let output;
         try{output=await (discovery?readDiscovery:readStatus)(machine,{current,progress,yieldTurn:()=>new Promise(resolve=>view.timer.after(0,resolve))});}
@@ -560,8 +578,18 @@ export function invalidateFleet() {
   verifiedTokens.clear();pendingTokens.clear();for(const key of activeReads.keys())retireRead(key);
 }
 export function fleetPullContext(space, {presentation=false} = {}) {
+  // Live lookups must bind against fresh native collections. Captured values
+  // are accepted only by fleetPullPresentations, which never grants authority.
   const context=pullContext(space,{presentation});
   return context ? {...context,presentationGeneration:fleetGeneration()} : null;
+}
+// Only the synchronous paint can reconcile from its own fresh native capture.
+// This is not a snapshot override on the public live API.
+export function fleetPaintPullContext(space,{token,presentation=false}={}) {
+  const snapshot=activePullTopology(token);if(!snapshot || !enabled())return null;
+  const input={snapshot,hosts:snapshot.hosts};
+  const context=pullContext(space,{...input,presentation,contexts:fleetContextValues(input)});
+  return context?{...context,presentationGeneration:fleetGeneration()}:null;
 }
 // Presentation-only work evidence. An unverified identity or retry deadline is
 // not an active read, and this boolean grants no read/worker authority.
@@ -575,10 +603,13 @@ function fleetLoading(identity) {
 export function fleetPullPresentations(spaces,snapshot) {
   if(!enabled())return spaces.map(()=>null);
   const input={observe:false,snapshot,hosts:snapshot.hosts};
-  const contexts=fleetContextValues(input),displays=fleetContextValues({...input,presentation:true});
+  const contexts=fleetContextValues(input);
+  const verified=new Set(contexts.filter(context=>context.taskMembershipVerified).map(context=>context.parent));
+  const displays=spaces.every(space=>verified.has(space))?[]:fleetContextValues({...input,presentation:true});
+  const generation=fleetGeneration();
   return spaces.map(space=>{
     const context=pullContext(space,{...input,presentation:true,contexts,displays});
-    return context?{...context,presentationGeneration:fleetGeneration(),displayOnly:true}:null;
+    return context?{...context,presentationGeneration:generation,displayOnly:true}:null;
   });
 }
 function pullContext(space, {presentation = false,observe=true,snapshot:captured=null,contexts=null,displays=null} = {}) {
@@ -590,7 +621,7 @@ function pullContext(space, {presentation = false,observe=true,snapshot:captured
     return {...context,kind:'tasks',scope:context.pullScope,stale:false,loading:fleetLoading(context),links:context.tasks.filter(t=>t.pr).map(t=>({url:t.pr,terminal:t.terminal,task:t.id,historical:t.historical===true,...(t.space?{space:t.space}:{})}))};
   }
   if(!presentation || !enabled())return null;
-  let identity=(displays??fleetContexts({presentation:true})).find(c=>c.parent===space);
+  let identity=(displays??(captured?fleetContextValues({presentation:true,snapshot:captured,hosts:captured.hosts}):fleetContexts({presentation:true}))).find(c=>c.parent===space);
   // In this runtime, retain the same live owner/home independently of the child.
   // No task/PR inventory is loaded from disk to manufacture action context.
   if(!identity) {

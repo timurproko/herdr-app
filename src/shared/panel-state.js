@@ -18,10 +18,10 @@ function sessionWrite(key,value){try{setShared(key,value);return true;}catch{ret
 function contextToken(panel,context){try{const token=panel?.context?.session?.(context)??`${panel?.id}:${context?.pane?.pane}`;return typeof token==='string'&&token.length<=512&&!/[\x00-\x1f\x7f]/.test(token)?token:null;}catch{return null;}}
 // Read-only active-pane projection. The existing yielded reconciliation turn
 // remembers focus, so rendering and provider predicates never persist or do IO.
-export function activePanelContext(){
-  const space=spaces().find(s=>s.active),tab=space?.tabs?.find(t=>t.active);
+export function activePanelContext(frame){
+  const space=(frame?.groups??spaces()).find(s=>s.active),tab=space?.tabs?.find(t=>t.active);
   if(!tab)return {space:null,tab:null,pane:null};
-  const list=(host.panes?.()??[]).filter(p=>p.tab===tab.id);
+  const list=(frame?.all??host.panes?.()??[]).filter(p=>p.tab===tab.id);
   const focused=list.filter(p=>p.focused),remembered=sessionRead(FOCUS)?.[JSON.stringify([space.id,tab.id])];
   const candidate=list.find(p=>p.pane===remembered?.pane);
   const candidateContext={space,tab,pane:candidate},provider=candidate?registry.contextualSidebarPanel?.(candidateContext):null;
@@ -50,11 +50,13 @@ function find(node,id) {
   if (node?.id === id) return node;
   return (node?.children ?? []).map(child=>find(child,id)).find(Boolean);
 }
-export function panelTab() {
-  const space = spaces().find(s=>s.active), tab = space?.tabs?.find(t=>t.active);
-  // A popup or rendered toggle cannot mutate a newer hold on the same tab.
-  const context=activePanelContext();
-  return tab ? {id:tab.id,space:space.id,pin:sessionValue(),pane:context.pane?.pane??null,context:contextualPanel()?.id??null,session:contextToken(contextualPanel(),context)} : null;
+export function panelTab(frame) {
+  // One snapshot for the captured button target. Its callback still compares
+  // this to an uncaptured tab, pane and provider identity before any write.
+  const context=activePanelContext(frame),{space,tab,pane}=context;
+  if(!tab)return null;
+  const provider=registry.contextualSidebarPanel?.(context)??null;
+  return {id:tab.id,space:space.id,pin:sessionValue(),pane:pane?.pane??null,context:provider?.id??null,session:contextToken(provider,context)};
 }
 const sameTab = (a,b) => a == null || b == null ? a === b : a.id === b.id && a.space === b.space && a.pin === b.pin && a.pane === b.pane && a.context === b.context && a.session === b.session;
 export function panelSnapshot() {

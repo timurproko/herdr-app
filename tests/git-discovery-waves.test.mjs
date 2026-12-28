@@ -73,5 +73,22 @@ for(const agents of [20,40])for(const mode of ['crew-same-folder','footer-same-f
  await Promise.all(h.tasks);assert.equal(links.entries.size,0,'Old generation cannot publish a canonical association');
  links.refresh(h.cx);await Promise.all(h.tasks);assert.equal(links.entries.size,1,'Current generation resolves normally');
 }
+// PR refresh supersedes a captured action without restarting ordinary
+// background association for the same verified worker and folder.
+{
+  const h=await harness();h.add('worker',{crew:7});let provider=0,refresh=0;
+  const links=new h.AgentLinks(()=>true,()=>provider,()=>refresh);
+  links.refresh(h.cx);await Promise.all(h.tasks);
+  const target=links.liveTarget('worker'),before=h.calls.length;
+  const action=links.confirm(target,{number:7},'owner/repo');
+  refresh++;links.refresh(h.cx);await Promise.all(h.tasks);
+  assert.equal(await action,false,'An action must still recheck its captured epoch after yielding');
+  assert.equal(h.calls.length,before+1,'Only the action started another native lookup');
+  assert.equal(links.entries.get('worker').canonicalRepo,'owner/repo');
+  links.invalidate();links.refresh(h.cx);await Promise.all(h.tasks);
+  assert.equal(h.calls.length,before+3,'Explicit ordinary routing recovery forces discovery');
+  provider++;links.refresh(h.cx);await Promise.all(h.tasks);
+  assert.equal(h.calls.length,before+5,'Provider invalidation still retires cached associations');
+}
 console.log(JSON.stringify(result));
 console.log('PASS discovery reads one lookup per folder, waves of two on the real shared admission, selection never behind a sweep');

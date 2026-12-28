@@ -14,30 +14,30 @@ let clock = 1000000;
 class Clock extends Date { static now() { return clock; } }
 let revision = null;
 let snapshot = {}, checks = 0, updates = 0, layout = [{ name: 'pc2', layout: 'ready' }];
-const { pluginUpdateRow, pluginUpdateRowState, initUpdateCheckFeedback, beginUpdateCheck, completeUpdateCheck } = await loadMod({ globals: { Date: Clock }, host: { machines: () => layout }, modules: {
-  'gpui-kit': { div: element }, 'gpui-base': { h_flex: element, v_flex: element }, 'ui.js': { U: { field: 28, rowAction: 112 } },
+const { button: uiButton, pluginUpdateRow, pluginUpdateRowState, initUpdateCheckFeedback, beginUpdateCheck, completeUpdateCheck } = await loadMod({ globals: { Date: Clock }, host: { machines: () => layout }, modules: {
+  'gpui-kit': { div: element, svg: element }, 'gpui-base': { h_flex: element, v_flex: element, Input: {} }, 'ui.js': 'src/ui/ui.js',
   'customization-updates.js': { customizationUpdateSnapshot: () => ({ revision }) },
   'plugins-updates.js': {
     pluginUpdateSnapshot: () => snapshot,
     refreshPluginUpdates: (_owner, _cx, options) => { assert.equal(options.force, true); checks++; snapshot.scan = { expires: clock + 90000 }; },
     updatePlugins: () => { updates++; snapshot.batch = { running: true }; },
   },
-}, entry: "export { pluginUpdateRow } from './plugins-update-row.js'; export { pluginUpdateRowState } from './plugins-update-model.js'; export { initUpdateCheckFeedback, beginUpdateCheck, completeUpdateCheck } from './update-check-feedback.js';" });
+}, entry: "export { button } from './ui.js'; export { pluginUpdateRow } from './plugins-update-row.js'; export { pluginUpdateRowState } from './plugins-update-model.js'; export { initUpdateCheckFeedback, beginUpdateCheck, completeUpdateCheck } from './update-check-feedback.js';" });
 const drawn = [], owner = {
   heading() { throw Error('Plugins must not add a heading'); },
-  button: (_t, id, label, click, options) => element().id(id).child(label).on_click(click).options(options),
+  button: uiButton,
   row: (_t, title, about, action) => { drawn.push({ title, about: about.kids[0] }); return element().id(`st-row-${title}`).child(about).child(action); },
 };
 const draw = () => { drawn.length = 0; return pluginUpdateRow(owner, {}); };
 const button = tree => find(tree, 'st-update-plugins');
-const enabled = tree => button(tree).attrs.options[0].enabled;
-const click = tree => button(tree).attrs.on_click[0](null, {});
+const enabled = tree => !button(tree).attrs.disabled[0];
+const click = tree => button(tree).attrs.on_click[0]({}, { stop_propagation() {} });
 const pending = { name: 'Crew', machine: null, pending: true };
 let tree = draw();
 assert.deepEqual(drawn, [{ title: 'herdr-plugins', about: 'Not checked.' }]);
 assert.equal(button(tree).kids[0], 'Check now'); assert.equal(enabled(tree), true);
 assert.deepEqual(find(tree, 'st-plugins-slot').attrs.w, [112]);
-assert.deepEqual(find(tree, 'st-plugins-slot').attrs.h, [28]);
+assert.deepEqual(find(tree, 'st-plugins-slot').attrs.h, [32]);
 assert.deepEqual(tree.kids[0].attrs.max_h, [36], 'status stays within the ordinary two-line description');
 assert.equal(find(tree, 'st-plugin-updates'), undefined, 'no separate section wrapper');
 assert.equal(checks + updates, 0, 'render starts no work');
@@ -87,13 +87,19 @@ tree = draw();
 assert.equal(drawn[0].about, 'Update available.');
 assert.equal(button(tree).kids[0], 'Update'); assert.equal(enabled(tree), true);
 click(tree); click(tree); assert.equal(updates, 1, 'duplicate retained Update callbacks cannot start a second batch');
-assert.equal(button(draw()).kids[0], 'Updating…'); assert.equal(enabled(draw()), false);
+const updating = draw();
+assert.equal(button(updating).kids[0], 'Updating…'); assert.equal(enabled(updating), false);
+assert.ok(button(updating).attrs.cursor_default); assert.equal(button(updating).attrs.cursor_pointer, undefined);
+assert.equal(button(updating).attrs.hover, undefined); assert.equal(button(updating).attrs.tab_stop[0], false);
+assert.equal(button(updating).attrs.opacity[0], 0.4);
+click(updating); assert.equal(updates, 1, 'Clicking the rendered Updating… button starts no second batch');
 snapshot.rows[0].outcome = 'updated'; snapshot.rows[0].pending = false;
 snapshot.rows[1].id='remote';snapshot.rows[1].outcome = 'running'; snapshot.batch.activeRow='remote';draw();
 assert.equal(drawn[0].about, 'Updating herdr-plugins on pc2.');
 snapshot.batch.activeRow='unknown';draw();assert.equal(drawn[0].about,'Updating herdr-plugins.','Unknown active row never fabricates a peer');
 snapshot.batch.running = false; snapshot.rows[1].outcome = 'failed'; snapshot.rows[1].error = 'Permission denied'; draw();
 assert.equal(drawn[0].about, 'Check failed. Try again.');
+assert.ok(button(draw()).attrs.cursor_pointer, 'The next available action immediately restores the hand');
 assert.doesNotMatch(drawn[0].about, /Permission denied/);
 // Older persisted rows must be safe too; a raw error cannot become the row text.
 const hostError = 'cx is no longer valid: it was captured during an earlier call. Use cx.spawn or take cx from the callback.';

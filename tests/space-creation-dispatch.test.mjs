@@ -52,6 +52,14 @@ for(const machine of [null,'pc2'])for(const populated of [false,true])for(const 
  const created=h.world.find(s=>s.id.startsWith('new-'));assert.equal(created.machine,machine);assert.equal(created.tabs.length,1);assert.equal(created.tabs[0].name,'Start');assert.equal(created.folder,populated?'/captured':undefined);assert.equal(h.notices.length,0);
  assert.notEqual(h.sidebar.storage,h.tabs.storage);
 }
+// The 250ms tick need not invalidate other mods while a receiver lease is live.
+{
+ const h=await fixture(),key=h.state.SPACE_CREATION_LEDGER,first=h.data.get(key);
+ for(let i=0;i<4;i++){h.advance(250);h.tick();assert.equal(h.data.get(key),first,'Healthy idle ticks publish no shared state');}
+ h.advance(250);h.tick();const renewed=h.data.get(key);
+ assert.equal(renewed.receiver.id,first.receiver.id);assert.equal(renewed.receiver.until,h.time()+2000);
+ h.click();await h.drain();assert.equal(h.calls.filter(([name])=>name==='space.new').length,1,'Coalescing the idle lease keeps the live receiver usable');
+}
 // OFF (including missing/legacy-true data) is the native pre-Start path.
 for(const machine of [null,'pc2'])for(const populated of [false,true])for(const entry of populated?['header','compact']:['header','row','compact'])for(const absent of [false,true]) {
  const h=await fixture({machine,populated,showStartPage:false,exec:()=>assert.fail('OFF must not probe a platform')});

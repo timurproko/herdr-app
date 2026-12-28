@@ -220,7 +220,7 @@ export default class WorkspaceStatus extends View {
         cx.stop_propagation();
       })
       .child(div().id("preview-menu-heading").px(8).pt(6).pb(8).text_size(U.meta).text_color(t.dim).child("Localhost"))
-      .children(items.map((item, index) => menuItemChrome(t,h_flex(),{highlighted:item.enabled && this.menuKeyboard && index===this.menuIndex}).id(`preview-menu-${item.action}`).h(U.control).px(8).gap(8).items_center().rounded(U.radius)
+      .children(items.map((item, index) => menuItemChrome(t, h_flex(), { enabled: item.enabled, highlighted: this.menuKeyboard && index === this.menuIndex }).id(`preview-menu-${item.action}`).h(U.control).px(8).gap(8).items_center().rounded(U.radius)
         .role("button").accessibility_label(item.label).disabled(!item.enabled).text_color(t.foreground)
         .when(!item.enabled, el => el.opacity(0.4))
         .on_hover((hovered, cx) => { if (hovered && item.enabled) { this.menuIndex = index; this.menuKeyboard=false; cx.notify(); } })

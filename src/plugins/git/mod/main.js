@@ -18,6 +18,7 @@ import * as host from './host.js';
 import { EnrollmentPicker } from './enrollment-picker.js';
 import { PinSwap } from './pin-swap.js';
 import { sidebarPanelEnabled } from './plugins.js';
+import * as pluginRuntime from './plugins.js';
 import { pullError, gitReads, clearReadWake } from './pulls.js';
 import { VIEWS, VIEW_KEY, LOCAL_CONTEXT_TTL, find, settingsOf, key, ROOT_INTERRUPTED, CONTROLLER_CONTEXT, BASE_CONTEXT } from './view-shared.js';
 import * as PullRow from './pull-row-view.js';
@@ -170,6 +171,11 @@ export default class Changes extends View {
       this.repositoryOwner().pause();this.resetRepository();this.context=null;
       this.clearRowLink();
     } else if(!this.syncAggregate(next,frame))this.prepareOrdinary(next,frame);
+    // Reconcile on every paint; request provider proof only on entry or the
+    // existing context pulse. A stable render cannot renew shared fleet demand.
+    const entry=frame.entryIdentity,hint=frame.panelShown?JSON.stringify([entry.space,entry.on,frame.providerEpoch,frame.providerRevisions]):null;
+    if(hint!==null&&hint!==this.fleetHintSource)this.aggregate?.hintProvider?.(next,entry.space??undefined);
+    this.fleetHintSource=hint;
     this.repositoryOwner().commit();this.publishedEntryIdentity=frame.entryIdentity;
     next.notify?.();
     return this.rootRequest?.task;
@@ -201,7 +207,9 @@ export default class Changes extends View {
     this.optionsFocus = cx.focus_handle();
     this.optionsTriggerFocus = cx.focus_handle();
     this.headerHovered = false;
-    this.agentLinks = new AgentLinks(() => this.shown(),()=>this.readEpoch());
+    // A stale coordinator paint has no membership authority to prune cached
+    // worker associations. PR refresh alone also does not change their routing.
+    this.agentLinks = new AgentLinks(frame=>this.shown(frame)&&!(frame&&this.aggregate?.context?.stale),frame=>frame?.providerEpoch??this.readEpoch(false),()=>this.readEpoch());
     let view = null;
     try { view = localStorage.getItem(VIEW_KEY); } catch {}
     this.view = VIEWS.includes(view) ? view : 'open';
@@ -212,22 +220,11 @@ export default class Changes extends View {
     this.refresh(cx);this.syncMotionPreference(this.controllerContext(cx));
     this.notices??=new GitNotices();this.panelNotice=this.notices.sync(this.controllerContext(cx),{enabled:this.shown(),repository:null,pending:true});
     this.contextPulse=cx.timer.every(LOCAL_CONTEXT_TTL, cx => {
-      if (this.shown()) this.refresh(cx);
+      if(this.shown()){this.refresh(cx);this.aggregate?.hintProvider?.(cx);}
     });
   }
 
-  enableReadDiagnostics() {
-    // GitReads invokes this best-effort sink only after yielding. Evidence is
-    // local runtime state, never a preference or read/action authorization.
-    gitReads(exec).onDiagnostic=record=>{
-      const key='custom.git.read-diagnostics',state=host.shared(key);
-      const entries={...(state?.version===1?state.entries:{})},prior=entries[record.key];
-      if(prior && (prior.startedAt>record.startedAt || prior.startedAt===record.startedAt && prior.attempt>record.attempt))return;
-      entries[record.key]=record;
-      const bounded=Object.entries(entries).sort((a,b)=>b[1].at-a[1].at).slice(0,128);
-      host.setShared(key,{version:1,entries:Object.fromEntries(bounded)});
-    };
-  }
+  enableReadDiagnostics() {gitReads(exec).shareDiagnostics(host.shared,host.setShared);}
 
   close() {
     clearLoadingLine(this);this.motionTask?.cancel?.();this.paintedLayout.close();
@@ -242,7 +239,7 @@ export default class Changes extends View {
     for(const handle of this.retiredTaskHandles??[])handle.release();
   }
 
-  readEpoch(includeManual=true) {let epoch=0;try{epoch=host.shared('custom.git.presentation-generation')??0;}catch{}return includeManual&&this.manualEpoch?`${epoch}:${this.manualEpoch}`:epoch;}
+  readEpoch(includeManual=true, providerEpoch) {let epoch=providerEpoch;if(epoch===undefined)try{epoch=host.shared('custom.git.presentation-generation')??0;}catch{epoch=0;}return includeManual&&this.manualEpoch?`${epoch}:${this.manualEpoch}`:epoch;}
 
   requestRefresh(cx) {
     if(!this.shown())return;
@@ -341,8 +338,9 @@ export default class Changes extends View {
   }
 
   // Only a shown Git panel talks to GitHub; a hidden stack child stays quiet.
-  shown() {
-    if (!sidebarPanelEnabled('changes')) return false;
+  shown(frame) {
+    if (frame?.panelShown!==undefined) return frame.panelShown;
+    if (!(frame?.panelEnabled??sidebarPanelEnabled('changes'))) return false;
     const root = layout(), panel = find(root, 'panel'), body = find(root, 'panel-body');
     return Boolean(panel && !panel.hidden && (!body || body.active === 'changes'));
   }
@@ -515,8 +513,12 @@ export default class Changes extends View {
 
   loadingMessage(...a){return OrdinaryList.loadingMessage(this,...a);}
 
-  lineContext() {return {scope:()=>JSON.stringify([this.context,this.view,this.readEpoch(),this.aggregate?.presentationGeneration]),shown:()=>this.shown(),closed:()=>this.renderClosed};}
-  syncLoadingLine(active,cx,cold=false) {return syncLoadingLine(this,active,cx,{...this.lineContext(),cold});}
+  lineScope(frame) {return JSON.stringify([this.context,this.view,frame?.epoch??this.readEpoch(),this.aggregate?.presentationGeneration]);}
+  lineContext() {return {scope:()=>this.lineScope(),shown:()=>this.shown(),closed:()=>this.renderClosed};}
+  syncLoadingLine(active,cx,cold=false,frame) {
+    const initial=frame?{scope:this.lineScope(frame),shown:this.shown(frame)}:undefined;
+    return syncLoadingLine(this,active,cx,{...this.lineContext(),cold,initial});
+  }
   loadingLine(t,cx) {return loadingLine(this,t,cx,{...this.lineContext(),id:'git-loading-track',pulseId:'git-ci-line',label:'Loading Git'});}
 
   enrollmentPresentation(...a){return CoordinatorView.enrollmentPresentation(this,...a);}
@@ -563,15 +565,17 @@ export default class Changes extends View {
     this.pullTextPending = new Set();
     const renderTasks=this.controllerContext(this.taskTurns.context(),true);
     return recoverFrame(this,()=>{
-      try {
-        // Explicit presentation capture is never asynchronous read authority.
-        this.agentPresentation=this.pullMenu?null:this.captureInput();
-        if(!this.pullMenu){this.beginLinkFrame();PullDetails.publishDetails(this);}
-        const tree=this.renderPart('panel',()=>this.renderPanel(renderTasks,this.agentPresentation));
-        if(!this.pullMenu)this.endLinkFrame(renderTasks);
-        return tree.when(this.taskTurns.waiting.size>0,el=>el.child(div().id(`git-work-${this.taskTurns.revision}`).absolute().w(1).h(1)
-          .on_size_change((_size,view)=>this.taskTurns.flush(view))));
-      } finally {this.agentPresentation=null;}
+      const paint=(topology,pullToken)=>{
+        try {
+          this.agentPresentation=this.pullMenu?null:this.captureInput({topology,pullToken});
+          if(!this.pullMenu){this.beginLinkFrame();PullDetails.publishDetails(this);}
+          const tree=this.renderPart('panel',()=>this.renderPanel(renderTasks,this.agentPresentation));
+          if(!this.pullMenu)this.endLinkFrame(renderTasks);
+          return tree.when(this.taskTurns.waiting.size>0,el=>el.child(div().id(`git-work-${this.taskTurns.revision}`).absolute().w(1).h(1)
+            .on_size_change((_size,view)=>this.taskTurns.flush(view))));
+        } finally {this.agentPresentation=null;}
+      };
+      return !this.pullMenu&&pluginRuntime.withPullTopology?pluginRuntime.withPullTopology(paint):paint();
     });
   }
 

@@ -12,7 +12,7 @@ export function directoryName(cwd, userHome = null) {
  if (valid(userHome) && same(path,normalize(userHome))) return '~';
  return path.split('/').pop() || path;
 }
-export function paneDirectory(p, list = terminals(), focus = focused()) {
+export function paneDirectory(p, list = terminals(), focus = focused(), {name=true} = {}) {
  if (!p?.terminal || p.mod) return {cwd:null,name:''};
  const terminal = list.find(t => t.address === p.terminal);
  // Prompt reports win for logical shell locations (PowerShell/MSYS can leave
@@ -27,6 +27,7 @@ export function paneDirectory(p, list = terminals(), focus = focused()) {
  const project = agentProjectDirectory({ terminal, pane: p })?.cwd;
  const reported = [project,foreground,labels.cwd,nativeShell&&terminal?.foreground?.cwd,focusedCwd,p.cwd,terminal?.cwd].find(valid);
  const cwd = reported ? normalize(reported) : null;
+ if (!name) return {cwd,name:''};
  const userHome = valid(labels.home) ? labels.home : p.terminal.includes('/') ? null : home();
  return {cwd,name:directoryName(cwd,userHome)};
 }

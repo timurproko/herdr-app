@@ -18,7 +18,9 @@ export class EnrollmentPicker {
     if(valid)this.onChoose(repository);
   }
   render(t,presentation,zoom=1) {
-    if(this.opening && !this.valid(this.opening))this.stop();
+    // Match the frame's display key during paint. Native callbacks still
+    // validate against the current provider before opening or choosing.
+    if(this.opening && this.opening.key!==presentation?.key)this.stop();
     if(!presentation?.choices.length)return null;
     const opening=this.opening,rows=opening?.choices??presentation.choices;
     const changeOpen=(open,cx)=>{

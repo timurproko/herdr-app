@@ -38,7 +38,7 @@ export function agentTargets(snapshot,select=()=>true) {
     const pane = all.find(p => p.terminal === agent.address && p.tab === agent.tab && !p.mod);
     const space = groups.find(s => s.id === agent.space);
     const tab = space?.tabs?.find(t => t.id === agent.tab);
-    const {cwd} = paneDirectory(pane, list, null);
+    const {cwd} = paneDirectory(pane, list, null, {name:false});
     const terminal=list.find(t=>t.address===agent.address);
     if (!pane || !tab || !cwd || (terminal?.state && terminal.state!=='live') || !connected(machineOf(agent.address),snapshot)) return [];
     const on = agent.address.includes('/') ? agent.address.split('/')[0] : null;
@@ -49,13 +49,13 @@ export function agentTargets(snapshot,select=()=>true) {
 }
 
 export class AgentLinks {
-  constructor(enabled = () => true, generation=()=>0) { this.enabled = enabled;this.generation=generation;this.epoch=generation(); this.entries = new Map(); this.pending = new Map(); this.repositories=new Map(); this.retries=new Map(); }
+  constructor(enabled = () => true, generation=()=>0, actionGeneration=generation) { this.enabled = enabled;this.generation=generation;this.actionGeneration=actionGeneration;this.epoch=generation(); this.entries = new Map(); this.pending = new Map(); this.repositories=new Map(); this.retries=new Map(); }
 
   presentationSnapshot() {
     return {all:panes(),list:terminals(),groups:spaces(),liveAgents:agents(),hosts:host.machines?.()??[]};
   }
 
-  invalidate() {this.repositories.clear();for(const entry of this.entries.values())entry.at=0;}
+  invalidate() {this.stop();this.repositories.clear();this.retries.clear();for(const entry of this.entries.values())entry.at=0;}
 
   stop() {
     for(const request of this.pending.values())request.release?.();
@@ -135,8 +135,8 @@ export class AgentLinks {
   }
 
   refresh(cx, admit=()=>true, {snapshot, select=admit}={}) {
-    if (!this.enabled()) {this.stop();return;}
-    const generation=this.generation();
+    if (!this.enabled(snapshot)) {this.stop();return;}
+    const generation=this.generation(snapshot);
     if(this.epoch!==generation){this.stop();this.epoch=generation;for(const map of [this.entries,this.repositories,this.retries])map.clear();}
     for(const worker of this.workers??[])if(worker.task?.is_done?.()) {
       this.workers.delete(worker);const request=worker.request;
@@ -201,8 +201,8 @@ export class AgentLinks {
   // Fresh action-time verification. Matching stays identical to the robot link,
   // including non-A1 agents linked through explicit tab names or live branches.
   async confirm(target, pr, repo, current = () => true) {
-    const generation=this.generation();
-    const live=()=>this.enabled()&&this.generation()===generation&&current()&&agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
+    const generation=this.actionGeneration();
+    const live=()=>this.enabled()&&this.actionGeneration()===generation&&current()&&agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
     if(!live())return false;
     const result=await repositoryRead(exec,REPO_ARGS,null,{cwd:target.cwd,on:target.on,timeout:15000,current:live}).catch(()=>null);
     if(!live()||!result||result.code!==0||repositoryName(result.stdout)!==repoKey(repo))return false;
@@ -219,7 +219,7 @@ export class AgentLinks {
   // Role links use terminal labels directly. No IO, history, saved IDs or inferred reviewer
   // branch/footer links. `admit` lets the verified aggregate constrain membership.
   roleMatches(pr, repo, preferred, role, admit=()=>true, snapshot) {
-    if(!this.enabled() || !['build','review'].includes(role))return [];
+    if(!this.enabled(snapshot) || !['build','review'].includes(role))return [];
     const all=snapshot?.all??panes(),groups=snapshot?.groups??spaces(),liveAgents=snapshot?.liveAgents??agents(),list=snapshot?.list??terminals();let generic;
     if(snapshot && !snapshot.roles) {
       snapshot.crews??=new Map();
@@ -251,7 +251,7 @@ export class AgentLinks {
       const branchEntry=current && entry?.key===current.key?entry:null;
       if(explicit?!exact:role==='review'||!branchEntry||branchEntry.repo!==repoKey(repo)||!pr.headRefName||branchEntry.branch!==pr.headRefName)return [];
       const target={address:terminal.address,on,pane:pane?.pane??null,tab:tab?.id??null,space:space?.id??null,
-        cwd:current?.cwd??paneDirectory(pane,list,null).cwd,branch:pane?.branch??null,crew};
+        cwd:current?.cwd??paneDirectory(pane,list,null,{name:false}).cwd,branch:pane?.branch??null,crew};
       return [{...target,key:JSON.stringify(target),exact,availability,displayName:displayName(agent)}];
     });
     matches.sort((a,b)=>Number(b.availability==='live')-Number(a.availability==='live') || Number(b.exact)-Number(a.exact) || Number(b.address===preferred)-Number(a.address===preferred));
@@ -262,7 +262,7 @@ export class AgentLinks {
   // agent plus live build and review role links. Reads only cached links and
   // the frame snapshot, never the network; ended or disconnected agents drop out.
   linkedAgents(pr, repo, snapshot, admit=()=>true) {
-    if(!this.enabled() || !pr || !repo)return [];
+    if(!this.enabled(snapshot) || !pr || !repo)return [];
     const found=new Set(),best=this.related(pr,repo,null,null,admit,snapshot);
     if(best && admit(best.address))found.add(best.address);
     for(const role of ['build','review'])for(const match of this.roleMatches(pr,repo,null,role,admit,snapshot))if(match.availability==='live')found.add(match.address);

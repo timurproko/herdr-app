@@ -331,6 +331,10 @@ try{
     assert.equal(find(render(),'st-plugin-list-git-repository-choose').attrs.disabled[0],true,'Nothing picked, nothing to add');
     // The host knows this role as check_box; any other spelling makes Settings fail to draw.
     assert.equal(find(render(),'st-plugin-list-git-repository-item-0').attrs.role[0],'check_box');
+    const blocked=find(render(),'st-plugin-list-git-repository-item-1').attrs;
+    assert.equal(blocked.disabled[0],true);assert.ok(blocked.cursor_default);assert.equal(blocked.tab_stop[0],false);
+    for (const style of ['cursor_pointer','hover','focus']) assert.equal(blocked[style],undefined);
+    assert.ok(find(render(),'st-plugin-list-git-repository-item-0').attrs.hover);
     click('st-plugin-list-git-repository-item-1');assert.equal(view.listPicker.selected.length,0,'Unavailable repositories cannot be picked');
     click('st-plugin-list-git-repository-item-0');{const popup=render(),choose=find(popup,'st-plugin-list-git-repository-choose'),cancel=find(popup,'st-plugin-list-git-repository-cancel');assert.ok(choose.kids.includes('Add'),'The button is just Add');assert.deepEqual([choose.attrs.w[0],choose.attrs.h[0]],[cancel.attrs.w[0],cancel.attrs.h[0]],'Cancel and Add are the same size');}
     click('st-plugin-list-git-repository-choose');assert.equal(view.listPicker,null,'Adding closes the popup');assert.equal(view.pluginFixing,'git:repository');

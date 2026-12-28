@@ -306,6 +306,89 @@ differ in that same box, so it is changing time text, not a rendering change. Ou
 it the frames are identical. Settled frames only: hover, focus and motion phases were
 not captured natively.
 
+## Whole-window responsiveness: first pass
+
+Each Git turn captures visibility, selected/held source, the enable generation and
+native topology once for synchronous rendering and reconciliation. The options
+and pin controls reuse those captured facts, but validate a fresh live target on
+activation. Crew can bind that same native collection snapshot in the synchronous
+frame; a proof hint on already-witnessed status no longer rebuilds the topology.
+Neither the presentation frame nor the hint grants authority to a later read or
+action. The coordinator shares one notice configuration and one mounted-slot
+projection with the check scheduler. Unchanged sections reuse pure reveal slots
+and geometry, never callback-bearing elements. A real fold, list, zoom or notice
+measurement change still rebuilds the relevant slots.
+
+Windows App 0.1.21, disposable App/Core, twelve synthetic workers, four repositories
+and a streaming terminal. One 21-second serial replay per cell after #214/#217
+landed (main `c1cd7bde`); scripted refresh uses the existing manual read path. Metrics
+are CPU frame cost and main-thread callback gaps, not compositor presents or
+key-to-paint. Neither the native pulse nor the refresh cadence was changed.
+
+| Metric | Closed | Idle before → after | Refreshing before → after |
+| --- | ---: | ---: | ---: |
+| Mean native CPU frame cost | 5.0 ms | 15.9 → 11.9 ms | 21.5 → 17.7 ms |
+| Native window draws/sec | 31.1 | 24.6 → 28.3 | 18.0 → 22.3 |
+| UI callback gap p95 | 40 ms | 77 → 60 ms | 119 → 91 ms |
+| Git host wrapper calls/sec | 0 | 1,847 → 866 | 7,233 → 5,316 |
+| Median Git synchronous build | — | 18 → 12 ms | 16 → 9 ms |
+
+This reduces work per redraw, not the number of native invalidations. Some input
+samples remain variable and the panel-closed target has not been reached. Native
+Git options, scope, bulk disclosure and refresh passed with the real ordinary and
+coordinator trees at 100% and 130%; 16 of 19 paired 100% captures are byte-identical.
+The other snapshots caught different hover or in-progress refresh frames. See
+`git-frame-lookups`, `git-panel-progress`, `git-refresh-frame`, `git-scroll-window`,
+`panel-pin-ui` and Crew's `fleet-transport` for deterministic work-count, geometry
+and live-guard regressions; no wall-clock limit was added to CI.
+
+## Whole-window responsiveness: shared invalidations and check traffic
+
+The Tabs Start-page receiver was publishing a changed lease timestamp every 250 ms
+with no space creation pending. It now reuses the unexpired lease until its renewal
+margin; the two-second expiry, lifecycle tick and actual request publications remain.
+Git keeps diagnostics for active read stages in memory, batches the diagnostic of a
+composed safety read, and skips identical settled evidence. The checks scheduler
+resolves one fresh scope projection per guard, not two. No Git interval, native
+pulse, execution reservation, check read gate or UI wording changed.
+
+Serial disposable Windows App 0.1.21 follow-up, measured against the first pass:
+
+| Workload | Mean native CPU frame cost before → after | UI gap p95 / max before → after | Git builds/sec before → after |
+| --- | ---: | ---: | ---: |
+| Closed control (after) | 4.1 ms | 34 / 86 ms | 0 |
+| Loaded, with scripted window input | 14.4 → 9.1 ms | 66 / 110 → 55 / 134 ms | 6.9 → 3.8 |
+| Repeated manual refresh, same input | 28.6 → 26.4 ms | 184 / 321 → 153 / 280 ms | 9.0 → 8.0 |
+| Changing checks, twelve open PRs with sixteen jobs each | 10.4 → 8.8 ms | 55 / 133 → 57 / 163 ms | 7.1 → 3.6 |
+| Recorded GitHub check statuses, isolated subprocess replay | 12.6 → 9.0 ms | 64 / 247 → 58 / 160 ms | 6.7 → 3.8 |
+
+The check replays use real delayed subprocesses, a streamed terminal, the safety
+scheduler, injected relay hints at the production callback, an ordinary pinned
+PR row, and its actual open Details view. The isolated home does not inherit GitHub
+credentials; the recorded replay uses sanitized statuses and measured return time,
+not live GitHub access. The synthetic changing-checks run saw no abandoned read,
+read deadline or task-pressure refusal. These are brief CPU frame and callback-gap
+measurements, not compositor frames or input-to-present latency.
+
+In the separate no-input streaming control, the closed/native panel cost 3.2 ms,
+versus 7.2 ms with the updated panel idle. Stopping terminal output left about
+3.2 full Git builds/sec (3.3 with output). Injecting an unconsumed shared key at
+4 writes/sec raised the same loaded panel to 7.0 builds/sec. A disposable retained
+child cut Git builds to 0.4/sec, but after a real space switch still displayed the
+old coordinator's rows; keeping that stale child is not a fix. App 0.1.21 invalidates
+all mod roots on any changed `setShared` value, whereas ordinary snapshot dependencies
+are tracked at mod-copy granularity. Its render context exposes no invalidation
+reason or cheap revision of the inputs needed to safely skip a build. A retained
+child cannot synchronously accept updated props inside its parent's render.
+
+The smallest native change to try is key-specific shared invalidation: track the
+`shared(key)` dependencies read while building a view and refresh only the views
+that observed a changed key, leaving shared lease/diagnostic access in tasks and
+callbacks live but non-reactive. This should let unrelated Tabs heartbeats and
+exec-ledger updates stop rebuilding Git, Spaces and Agents. Reprofile before
+adding any narrower native topology dependency API. No native changes were made;
+closed-panel parity, manual-refresh cost and the 100 ms tail target remain open.
+
 ## Measurement lifetime audit
 
 - Notice measurement IDs include text/width/zoom and owner identity; equal-height
@@ -381,3 +464,43 @@ error. They are not a verified fix. On a real App window, check:
 3. Ordinary and coordinator panels at 100% and 130% look and respond as on `main`: Refresh, Open/Closed,
    disclosure/options, paging and reveal, the PR menu, related-agent and reviewer navigation, pin motion and scroll
    anchors.
+
+## Plugin-only refresh cost: windowless replay
+
+Three paired 20-second virtual runs compared merged main `1b6816115` with this
+change. Node 24 loaded the real Git, Crew, Tabs creation receiver and host facade
+against fake native APIs and CLI replies. The fixture used 12 PRs in four repos
+with 16 checks each, a scrolled viewport that kept all revealed rows mounted,
+and repeated manual Refresh every 1.2 virtual seconds. The Details run verified
+that changes reached both the worker's pin and open dialog. Changed shared
+writes wake every mounted root in the fixture; it batches wakes on a virtual
+16 ms tick. Work counts were identical across repetitions.
+
+| Workload | Sidebar / Details builds | Git host calls, all phases | Changed shared writes | Sidebar build p95 (Node ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Closed | 0 / 0 → 0 / 0 | 0 → 0 | 32 → 30 | — |
+| Quiet open | 59 / 0 → 39 / 0 | 13,753 → 8,633 | 84 → 55 | 2.22 → 2.50 |
+| Open with synthetic input | 304 / 0 → 285 / 0 | 37,995 → 23,339 | 91 → 63 | 2.06 → 2.18 |
+| Repeated Refresh | 541 / 0 → 466 / 0 | 264,483 → 100,886 | 853 → 447 | 1.96 → 2.08 |
+| Refresh with settled checks | 481 / 0 → 416 / 0 | 228,945 → 74,826 | 599 → 321 | 2.01 → 1.86 |
+| Refresh, worker pin and Details | 485 / 161 → 455 / 146 | 146,507 → 84,347 | 597 → 468 | 1.73 → 1.55 |
+| Refresh with a saturated exec queue | 754 / 0 → 576 / 0 | 202,295 → 96,704 | 1,480 → 759 | 2.02 → 2.01 |
+
+Repeated Refresh reduced Git host calls by 62%, changed shared writes by 48%
+and sidebar builds by 14%. Its typical build made 88 → 64 host calls. Targeted PR
+reads held at 67 and pending-check reads at 66; canonical routing rediscoveries
+fell from 68 to zero. Lease and routine diagnostic chatter was reduced without
+suppressing a genuine rate refusal. The open idle run with synthetic input sent
+19 → 2 fleet requests. `tests/git-fleet-demand.test.mjs` independently drains five
+unchanged paints in Current, All and folder Git and expects zero fleet writes;
+it also exercises expired proof recovery without a paint and retention of inert
+worker routing during a stale paint. Native layout, mounted rows and the Details
+renderer are unchanged.
+
+The p95 column takes the median of the three per-run p95s; refresh and idle build
+tails did not improve in every case. The largest timed fake callback batch in
+repeated Refresh was 7.86 → 4.75 ms. This measures Custom code, not native frame
+cost, input-to-paint or wall-clock UI gaps. The closed-level idle, roughly 10 ms
+refresh and no-gap-over-100-ms native goals remain unverified. No native windows
+were run for this comparison. The first worker paint may still briefly show an
+already-cleared relay setup card; that is a separate presentation follow-up.

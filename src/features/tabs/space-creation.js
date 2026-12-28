@@ -116,15 +116,18 @@ export function startSpaceCreations(_owner,cx) {
   if(checking() || !cx?.spawn) return;
   const now=Date.now(), state=creationProgress();
   if(state.receiver?.id!==RECEIVER && state.receiver?.until>now)return;
-  state.receiver={id:RECEIVER,until:now+2000};
-  let interrupted=false;
+  // Herdr refreshes every mounted mod on a changed shared value. Keep the
+  // receiver live without publishing a new timestamp on every 250ms tick.
+  const renew=state.receiver?.id!==RECEIVER || state.receiver.until-now<=750;
+  if(renew)state.receiver={id:RECEIVER,until:now+2000};
+  const requestCount=state.requests.length;let interrupted=false;
   state.requests=state.requests.filter(j=>pending(j) || j.until>now).map(j=>{
     if(pending(j) && (j.receiver!==RECEIVER || j.until<=now)) {
       interrupted=true;return {...j,phase:'failed',until:now+1000};
     }
     return j;
   });
-  saveCreationProgress(state);
+  if(renew || interrupted || state.requests.length!==requestCount)saveCreationProgress(state);
   if(interrupted)spaceCreationNotice('Opening a space was interrupted. Check spaces before trying again.');
   for(const job of spaceCreations()) {
     if(job.receiver!==RECEIVER || job.phase!=='queued')continue;

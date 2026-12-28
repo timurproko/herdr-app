@@ -18,9 +18,9 @@ export function spacesPage(owner, t) {
     .child(owner.row(t, 'Show Start page in empty spaces', 'New spaces open on a Start page with a Terminal row and your exposed profiles, and a space stays in the sidebar when its last tab closes. Turn off to open a terminal straight away and close the space with its last tab.', toggle('showStartPage', 'st-spaces-close')))
     .child(owner.row(t, 'Connect fleet space to coordinator', 'Attach the Crew fleet in the sidebar and show recorded task PRs in the coordinator’s Git panel.', toggle('connectFleetToCoordinator', 'st-spaces-fleet'), !rows.length));
   rows.forEach((row, index) => page.child(owner.row(t, row.title, row.about,
-      owner.toggle(t, `st-${row.id}`, row.value, (_e, cx) => row.change(!row.value, cx))
-        .disabled(!row.available).when(!row.available, el => el.opacity(0.4))
-        .role('switch').accessibility_label(row.title), index === rows.length - 1,
+      owner.toggle(t, `st-${row.id}`, row.value, (_e, cx) => row.change(!row.value, cx),
+        { enabled: Boolean(row.available), label: row.title })
+        .disabled(!row.available).role('switch').accessibility_label(row.title), index === rows.length - 1,
       row.statuses?.length ? v_flex().gap(4).children(row.statuses.map(status => h_flex().gap(8).items_center()
         .child(div().min_w(0).truncate().text_size(12).text_color(t.muted)
           .tooltip([status.machine, status.detail].filter(Boolean).join(' · '))
