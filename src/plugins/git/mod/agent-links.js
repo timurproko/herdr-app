@@ -2,7 +2,7 @@
 import { agents, panes, spaces, terminals, exec, hc } from './host.js';
 import * as host from './host.js';
 import { paneDirectory } from './directory.js';
-import { agentPullNumber, REPO_ARGS, repositoryRead, localRead, quietRead, retryRead } from './pulls.js';
+import { agentPullNumber, REPO_ARGS, repositoryRead, localRead, quietRead, retryRead, clearReadWake, gitReads } from './pulls.js';
 import { namedPullNumber } from './location.js';
 
 const TTL = 10000;
@@ -57,21 +57,28 @@ export class AgentLinks {
 
   invalidate() {this.repositories.clear();for(const entry of this.entries.values())entry.at=0;}
 
-  // Run one discovery read once a wave slot is free. Work whose `live` check
-  // fails while waiting resolves null without ever reaching exec admission.
-  wave(live, work) {
-    const waves=this.waves??={active:0,waiting:[]};
-    return new Promise((resolve,reject)=>{waves.waiting.push({live,work,resolve,reject});this.pumpWave();});
+  stop() {
+    for(const request of this.pending.values())request.release?.();
+    this.pending.clear();clearReadWake(this);
+    for(const worker of this.workers??[])worker.task?.cancel?.();
+    this.workers?.clear();
   }
 
-  pumpWave() {
-    const waves=this.waves;
-    while(waves.active<DISCOVERY_WAVE && waves.waiting.length) {
-      const next=waves.waiting.shift();let current=false;
-      try{current=next.live();}catch{}
-      if(!current){next.resolve(null);continue;}
-      waves.active++;
-      Promise.resolve().then(next.work).then(next.resolve,next.reject).then(()=>{waves.active--;this.pumpWave();});
+  pump(cx) {
+    const workers=this.workers??=new Set();
+    while(workers.size<DISCOVERY_WAVE && [...this.pending.values()].some(request=>!request.running)) {
+      const worker={};workers.add(worker);
+      try { worker.task=cx.spawn(async view=>{
+        try {
+          await Promise.resolve();
+          for(;;) {
+            if(!workers.has(worker)||!this.enabled())return;
+            const request=[...this.pending.values()].find(r=>!r.running);if(!request)return;
+            request.running=true;worker.request=request;
+            await this.discover(request,view);worker.request=null;
+          }
+        } finally {if(workers.delete(worker))view.notify();}
+      }); } catch(error) {workers.delete(worker);throw error;}
     }
   }
   async repository(target, current=()=>true) {
@@ -79,11 +86,11 @@ export class AgentLinks {
     const live=()=>this.enabled() && current() && this.repositories.get(key)===cached;
     // Effective Git routing is local IO, not a GitHub read. Include gh's
     // default-remote marker (also from inherited config), not just remote URLs.
-    const config=await localRead(exec,'config',{cwd:target.cwd,on:target.on,current:live},active=>exec('git',['config','--get-regexp','^(remote\\..*\\.(url|pushurl|gh-resolved)|branch\\..*\\.(remote|merge))$'],{cwd:target.cwd,on:target.on,timeout:15000,read:true,current:active})).catch(error=>{if(quietRead(error))throw error;return null;});
+    const config=await localRead(exec,'config',{cwd:target.cwd,on:target.on,current:live,lane:'discovery'},active=>exec('git',['config','--get-regexp','^(remote\\..*\\.(url|pushurl|gh-resolved)|branch\\..*\\.(remote|merge))$'],{cwd:target.cwd,on:target.on,timeout:15000,read:true,current:active,key:'git-discovery'})).catch(error=>{if(quietRead(error))throw error;return null;});
     if(!live())return null;
     const fingerprint=config && [0,1].includes(config.code) && !config.signal && !config.timed_out ? config.stdout : null;
     if(fingerprint!=null && cached?.fingerprint===fingerprint)return cached.repo;
-    const result=await repositoryRead(exec,REPO_ARGS,null,{cwd:target.cwd,on:target.on,timeout:15000,current:live});
+    const result=await repositoryRead(exec,REPO_ARGS,null,{cwd:target.cwd,on:target.on,timeout:15000,current:live,lane:'discovery'});
     if(!live())return null;
     const repo=result.code===0?repositoryName(result.stdout):null;
     if(repo && fingerprint!=null)this.repositories.set(key,{fingerprint,repo});
@@ -128,69 +135,66 @@ export class AgentLinks {
   }
 
   refresh(cx, admit=()=>true, {snapshot, select=admit}={}) {
-    if (!this.enabled(snapshot)) return;
+    if (!this.enabled(snapshot)) {this.stop();return;}
     const generation=this.generation(snapshot);
-    if(this.epoch!==generation){this.epoch=generation;for(const map of [this.entries,this.pending,this.repositories,this.retries])map.clear();}
+    if(this.epoch!==generation){this.stop();this.epoch=generation;for(const map of [this.entries,this.repositories,this.retries])map.clear();}
+    for(const worker of this.workers??[])if(worker.task?.is_done?.()) {
+      this.workers.delete(worker);const request=worker.request;
+      if(request&&this.pending.get(request.target.address)===request){this.pending.delete(request.target.address);request.folder.members.delete(request);request.release?.();}
+    }
     // Enumeration may use this frame's pure membership projection. Every
     // continuation still calls fresh `admit` after yielding, never `select`.
     const targets = agentTargets(snapshot,select), keys = new Map(targets.map(t => [t.address,t.key]));
     for (const [address, entry] of this.entries) if(keys.get(address)!==entry.key)this.entries.delete(address);
-    for (const [address, request] of this.pending) if (keys.get(address) !== request.key) this.pending.delete(address);
+    for (const [address, request] of this.pending) if (keys.get(address) !== request.target.key) {this.pending.delete(address);request.release?.();}
     for(const [address,retry]of this.retries)if(keys.get(address)!==retry.key)this.retries.delete(address);
     const due = targets.filter(t => !this.pending.has(t.address) && !(this.retries.get(t.address)?.retryAt>Date.now()) && Date.now() - (this.entries.get(t.address)?.at ?? 0) >= TTL);
-    if (!due.length) return;
+    this.admit=admit;
+    if (!due.length) {this.pump(cx);return;}
     // Use the panel's own canonical GitHub lookup: gh handles SSH host aliases,
     // upstream/fork defaults and worktrees. Parsing origin URLs ourselves misses
     // aliases such as git@github-personal:owner/repo.git. Share one lookup per
     // machine/folder; footer reads remain session-specific, never history.
     // One lookup per machine/folder for every target kind, Crew-labelled too.
     // It stays wanted while any of that folder's due targets is still current.
-    const live=target=>()=>this.enabled() && this.generation()===generation && admit(target.address) && agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key);
-    const groups = new Map();
-    for (const target of due) {
-      const folder=JSON.stringify([target.on,target.cwd]);
-      if(!groups.has(folder))groups.set(folder,[]);
-      groups.get(folder).push(target);
+    const folders=new Map([...this.pending.values()].map(request=>[request.folder.key,request.folder]));
+    for(const target of due) {
+      const key=JSON.stringify([target.on,target.cwd]);
+      const folder=folders.get(key)??{key,members:new Set()};folders.set(key,folder);
+      const request={target,folder,current:()=>this.enabled()&&this.generation()===generation&&this.pending.get(target.address)===request
+        &&this.admit(target.address)&&agentTargets(undefined,address=>address===target.address).some(t=>t.key===target.key)};
+      folder.members.add(request);this.pending.set(target.address,request);
     }
-    const folders = new Map();
-    for (const [folder,members] of groups) {
-      const wanted=()=>members.some(target=>live(target)());
-      folders.set(folder,{lookup:null,start:()=>folders.get(folder).lookup??=this.wave(wanted,()=>this.repository(members[0],wanted))});
-    }
-    for (const target of due) {
-      const liveTarget=live(target);
-      const request = {key:target.key};
-      this.pending.set(target.address,request);
-      cx.spawn(async cx => {
-        try {
-          await Promise.resolve();
-          if(!liveTarget())return;
-          const repo = await folders.get(JSON.stringify([target.on,target.cwd])).start();
-          if (!liveTarget() || this.pending.get(target.address)!==request) return;
-          if(target.crewPr) {
-            this.entries.set(target.address,{...target,repo:target.crewPr.repo,canonicalRepo:repo,number:target.crewPr.number,at:Date.now()});
-            return;
-          }
-          let number = target.number;
-          if (repo && ['a1','claude-code'].includes(target.app)) {
-            const current=()=>liveTarget()&&this.pending.get(target.address)===request;
-            const screen = await this.wave(current,()=>localRead(exec,['footer',target.address],{cwd:target.cwd,on:target.on,current},active=>hc(['read',target.address,'--json','--lines','0'],{read:true,current:active,sleep:ms=>cx.sleep(ms)})));
-            if(screen?.code!==0)throw Object.assign(new Error('Footer read failed'),screen);
-            number = agentPullNumber(screen.stdout, target.app) ?? number;
-          }
-          if (!liveTarget() || this.pending.get(target.address) !== request) return;
-          const entry={...target,repo,canonicalRepo:repo,number,at:Date.now()};
-          this.entries.set(target.address,entry);this.retries.delete(target.address);
-        } catch(error) {
-          if(liveTarget() && this.pending.get(target.address)===request && quietRead(error)) {
-            this.retries.set(target.address,{key:target.key,retryAt:error.retryAt});
-            retryRead(request,cx,error,view=>{if(liveTarget())this.refresh(view,admit);});
-          }
-        } finally {
-          if (this.pending.get(target.address) === request) this.pending.delete(target.address);
-          cx.notify();
-        }
-      });
+    this.pump(cx);
+  }
+
+  async discover(request,cx) {
+    const {target,folder,current}=request;
+    // Retire the subscriber without claiming the held native request ended.
+    const stopped=new Promise((_,reject)=>{request.release=()=>reject(gitReads(exec).interrupted());});
+    const deadline=cx.timer?.after(45000,()=>request.release());
+    const wait=work=>Promise.race([work,stopped]);
+    try {
+      if(!current())return;
+      const repo=await wait(folder.lookup??=this.repository(target,()=>[...folder.members].some(member=>member.current())));
+      if(!current())return;
+      let number=target.crewPr?.number??target.number;
+      if(!target.crewPr&&repo&&['a1','claude-code'].includes(target.app)) {
+        const screen=await wait(localRead(exec,['footer',target.address],{cwd:target.cwd,on:target.on,current,lane:'discovery'},active=>
+          hc(['read',target.address,'--json','--lines','0'],{read:true,current:active,key:'git-discovery',sleep:ms=>cx.sleep(ms)})));
+        if(screen?.code!==0)throw Object.assign(new Error('Footer read failed'),screen);
+        number=agentPullNumber(screen.stdout,target.app)??number;
+      }
+      if(!current())return;
+      this.entries.set(target.address,{...target,repo:target.crewPr?.repo??repo,canonicalRepo:repo,number,at:Date.now()});this.retries.delete(target.address);
+    } catch(error) {
+      if(current()&&quietRead(error)) {
+        this.retries.set(target.address,{key:target.key,retryAt:error.retryAt});
+        retryRead(this,cx,error,view=>{if(this.enabled())this.refresh(view,this.admit);});
+      }
+    } finally {
+      deadline?.cancel?.();request.release=null;folder.members.delete(request);
+      if(this.pending.get(target.address)===request)this.pending.delete(target.address);
     }
   }
 

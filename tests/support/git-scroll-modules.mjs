@@ -27,6 +27,7 @@ const files={
  './entry-adapter.js':'../../src/plugins/git/mod/entry-adapter.js',
  './entry-projection.js':'../../src/plugins/git/mod/entry-projection.js',
  './frame-recovery.js':'../../src/plugins/git/mod/frame-recovery.js',
+ './task-turns.js':'../../src/plugins/git/mod/task-turns.js',
  './repository-controller.js':'../../src/plugins/git/mod/repository-controller.js',
  './selection-controller.js':'../../src/plugins/git/mod/selection-controller.js',
  './painted-layout.js':'../../src/plugins/git/mod/painted-layout.js',

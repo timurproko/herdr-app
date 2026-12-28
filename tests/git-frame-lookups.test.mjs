@@ -36,7 +36,8 @@ async function measure(rows,agentCount,zoom) {
   p.pulls.open=Array.from({length:rows},(_,i)=>h.facts.pullRow({number:i+1,title:'Known PR '+(i+1),state:'OPEN'}));
   p.pullsAt.open=Date.now();p.counts={open:rows,closed:0};p.commitRepository();
   // Fresh discovery facts for every agent, as a warm panel has them.
-  for(const target of p.agentLinks.presentationSnapshot().liveAgents.map(a=>a.address))p.agentLinks.pending.set(target,{key:'held'});
+  const snapshot=p.agentLinks.presentationSnapshot();
+  for(const agent of snapshot.liveAgents)for(const target of p.agentLinks.targetsAt(agent.address,snapshot))p.agentLinks.entries.set(agent.address,{...target,at:Date.now()});
   // Background discovery belongs to the post-render turn, never the frame.
   let renderDemand=0,turnDemand=0;
   const refresh=p.agentLinks.refresh.bind(p.agentLinks);p.agentLinks.refresh=(...args)=>{if(rendering)renderDemand++;else turnDemand++;return refresh(...args);};

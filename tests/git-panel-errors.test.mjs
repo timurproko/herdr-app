@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {rowHarness,t} from './support/git-row.mjs';
 import {legacyTargetResponses} from './support/github-read.mjs';
+import {gitWorkReceipt} from './support/git-paint-receipts.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {MAX_MOUNTED_ROWS} from '../src/plugins/git/mod/task-reveal.js';
 const OP_BUDGET=MAX_MOUNTED_ROWS*300+2000;
@@ -53,7 +54,7 @@ const {Main}=await loadMod({mod:'custom-changes',host,globals:{Date:class extend
  'location.js':{location:()=>({space:'coordinator',cwd:'/home',on:null,terminal:'owner'})},'agent-links.js':{AgentLinks:class{}},'pin-swap.js':'src/plugins/git/mod/pin-swap.js','webhooks.js':{GitWebhooks:class{sync(){}stop(){}}},'panel-pin.js':{panelPin:element},'sidebar-title.js':{sidebarTitle:element},'settings-dialog.js':{openSettings(){}},'panel-state.js':{changePanel(){}},'space-color-state.js':{currentSpaceColor:()=>null},'panel-kit.js':'src/ui/panel-kit.js',
  },entry:'export {default as Main} from "./main.js";'});
 const panel=new Main();panel.init({},cx);await drain();
-const render=()=>{operations=0;rendering=true;try{return panel.render(cx);}finally{rendering=false;peakOperations=Math.max(peakOperations,operations);assert.ok(operations<OP_BUDGET,`Mounted render operation budget: ${operations}`);}};
+const render=()=>{operations=0;rendering=true;let tree;try{tree=panel.render(cx);}finally{rendering=false;peakOperations=Math.max(peakOperations,operations);assert.ok(operations<OP_BUDGET,`Mounted render operation budget: ${operations}`);}return gitWorkReceipt(tree,cx);};
 let tree=render();await drain();tree=render();await drain();
 assert.ok(words(tree).join(' ').includes('Loading'),'A quietly deferred cold history read keeps normal Loading');
 assert.equal(find(tree,'pr-timurproko/crew#1'),undefined,'Cold partial successes stay withheld');

@@ -1,6 +1,6 @@
 // Custom: GitHub pull requests for the repository under the focused folder.
-import { View } from 'gpui-kit';
-import { syncMotionPreference, syncLoadingLine, loadingLine } from './loading-line.js';
+import { View, div } from 'gpui-kit';
+import { syncMotionPreference, syncLoadingLine, loadingLine, clearLoadingLine } from './loading-line.js';
 import * as base from 'gpui-base';
 import { RepositoryDisclosure } from './repository-disclosure.js';
 import { exec, layout, props, notify, window } from './host.js';
@@ -11,13 +11,14 @@ import { RepositoryController } from './repository-controller.js';
 import { SelectionController, selectionTarget as qualifySelection } from './selection-controller.js';
 import { EntryAdapter } from './entry-adapter.js';
 import { PaintedLayout } from './painted-layout.js';
-import { framePart, recoverFrame } from './frame-recovery.js';
+import { framePart, recoverFrame, retryFrame } from './frame-recovery.js';
+import { TaskTurns, servicePanelTasks } from './task-turns.js';
 import { GitNotices } from './notices.js';
 import * as host from './host.js';
 import { EnrollmentPicker } from './enrollment-picker.js';
 import { PinSwap } from './pin-swap.js';
 import { sidebarPanelEnabled } from './plugins.js';
-import { pullError, gitReads } from './pulls.js';
+import { pullError, gitReads, clearReadWake } from './pulls.js';
 import { VIEWS, VIEW_KEY, LOCAL_CONTEXT_TTL, find, settingsOf, key, ROOT_INTERRUPTED, CONTROLLER_CONTEXT, BASE_CONTEXT } from './view-shared.js';
 import * as PullRow from './pull-row-view.js';
 import * as RelatedAgent from './related-agent.js';
@@ -37,7 +38,7 @@ import * as PanelInput from './panel-input.js';
 import * as PullDetails from './pull-details-view.js';
 
 export default class Changes extends View {
-  constructor(...args){super(...args);this.entryAdapter=new EntryAdapter(cx=>this.controllerTurn(cx));this.repositoryOwner();this.selectionOwner();this.paintedLayout=new PaintedLayout();}
+  constructor(...args){super(...args);this.taskTurns=new TaskTurns();this.entryAdapter=new EntryAdapter(cx=>this.controllerTurn(cx));this.repositoryOwner();this.selectionOwner();this.paintedLayout=new PaintedLayout();}
   // Active view integration: existing orchestration/actions forward to the
   // independent owners. These accessors hold no duplicate domain state.
   repositoryOwner() {
@@ -149,11 +150,11 @@ export default class Changes extends View {
       };
     };
     return {[CONTROLLER_CONTEXT]:true,[BASE_CONTEXT]:base,
-      notify:()=>{if(!admission&&this.entryAdapter.started)this.entryAdapter.request(base);return base.notify?.();},
-      spawn:typeof base.spawn==='function'?(handler,...options)=>base.spawn(wrap(handler),...options):undefined,
+      notify:()=>{if(!admission&&this.entryAdapter.started)this.entryAdapter.request(this.controllerContext(base,true));return base.notify?.();},
+      spawn:typeof base.spawn==='function'?(handler,...options)=>this.taskTurns.start(base,'spawn',[wrap(handler),...options]):undefined,
       sleep:typeof base.sleep==='function'?ms=>base.sleep(ms):undefined,
       timer:base.timer?{
-        after:(ms,handler,...options)=>base.timer.after(ms,timerHandler(handler),...options),
+        after:(ms,handler,...options)=>this.taskTurns.start(base,'after',[ms,timerHandler(handler),...options]),
         every:typeof base.timer.every==='function'?(ms,handler,...options)=>base.timer.every(ms,timerHandler(handler),...options):undefined,
       }:undefined,
     };
@@ -161,16 +162,16 @@ export default class Changes extends View {
 
   controllerTurn(cx) {
     if(this.renderClosed)return;
-    this.recoverReadTasks();
+    this.repositoryOwner().expireReads(this.controllerContext(cx,true));this.recoverReadTasks();
     const frame=this.captureInput({live:true}),next=this.controllerContext(cx,true);
     this.resumeRefresh(next,false);this.syncMotionPreference(next,frame);this.syncDisclosure(next);
     if(!sidebarPanelEnabled('changes')) {
       this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();this.enrollmentPicker?.stop();this.selectionOwner().stop();
-      this.rootRequest=null;this.pullRequest=null;this.loading=false;this.pullLoading=false;this.resetRepository();this.context=null;
+      this.repositoryOwner().pause();this.resetRepository();this.context=null;
       this.clearRowLink();
     } else if(!this.syncAggregate(next,frame))this.prepareOrdinary(next,frame);
     this.repositoryOwner().commit();this.publishedEntryIdentity=frame.entryIdentity;
-    cx.notify?.();
+    next.notify?.();
     return this.rootRequest?.task;
   }
 
@@ -192,6 +193,7 @@ export default class Changes extends View {
       return;
     }
     this.entryAdapter.start();this.enableReadDiagnostics();this.startLinkHover();
+    this.taskPulse=cx.timer.every(100,view=>{servicePanelTasks(this,view);retryFrame(this,view);});
     // Focus outlives render; the host forbids allocating handles in renderAggregate.
     EnrollmentPicker.bindKeys?.(cx);
     this.enrollmentFocus = cx.focus_handle();
@@ -209,7 +211,7 @@ export default class Changes extends View {
     this.resetRepository();
     this.refresh(cx);this.syncMotionPreference(this.controllerContext(cx));
     this.notices??=new GitNotices();this.panelNotice=this.notices.sync(this.controllerContext(cx),{enabled:this.shown(),repository:null,pending:true});
-    cx.timer.every(LOCAL_CONTEXT_TTL, cx => {
+    this.contextPulse=cx.timer.every(LOCAL_CONTEXT_TTL, cx => {
       if (this.shown()) this.refresh(cx);
     });
   }
@@ -228,12 +230,12 @@ export default class Changes extends View {
   }
 
   close() {
-    this.loadingLineState=null;this.paintedLayout.close();
+    clearLoadingLine(this);this.motionTask?.cancel?.();this.paintedLayout.close();
     this.clearRowLink();
-    this.renderClosed=true;this.entryAdapter.close();this.renderAttempt=null;this.agentPresentation=null;this.selectionOwner().stop();
+    this.renderClosed=true;this.taskPulse?.cancel?.();this.contextPulse?.cancel?.();this.taskTurns.clear();this.agentLinks?.stop?.();this.entryAdapter.close();this.renderAttempt=null;this.agentPresentation=null;this.selectionOwner().stop();
     this.checksFallback?.stop();this.factOrder?.reset();
     this.enrollmentPicker?.stop();this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();
-    this.rootRequest=null;this.pullRequest=null;this.relatedRequest=null;
+    this.repositoryOwner().pause();
     for(const metrics of this.ordinaryScroll?.values()??[])metrics.handle?.release();
     for(const handle of this.retiredOrdinaryHandles??[])handle.release();
     for(const window of this.taskWindows?.values()??[])window.handle?.release();
@@ -262,8 +264,8 @@ export default class Changes extends View {
     gitReads(exec).finishManual(this.manualRead,false);
     const manual=gitReads(exec).beginManual({on:location().on},()=>this.manualRead===manual && this.context===context
       && this.readEpoch()===epoch && this.shown() && sidebarPanelEnabled('changes'));
-    this.rootRetryAuthorized=true;this.manualRead=manual;this.readWake=null;this.rootReadWake=null;this.agentLinks?.invalidate?.();
-    this.relatedKey=null;this.relatedRetry=null;this.relatedAbsent=null;this.agentRetry=null;
+    this.rootRetryAuthorized=true;this.manualRead=manual;clearReadWake(this);clearReadWake(this.rootReadWake);this.rootReadWake=null;this.agentLinks?.invalidate?.();
+    this.relatedKey=null;clearReadWake(this.relatedRetry);this.relatedRetry=null;this.relatedAbsent=null;this.agentRetry=null;
     if(this.entryVerify){this.entryRefreshing=true;this.entryAttempted=false;}
     this.refresh(cx,notify);this.loadPulls(this.view,cx,true,notify);
   }
@@ -564,22 +566,25 @@ export default class Changes extends View {
   render(cx) {
     if (this.pd) return PullDetails.renderDetails(this, host.theme());
     this.pullTextPending = new Set();
-    return recoverFrame(this,cx,()=>{
+    const renderTasks=this.controllerContext(this.taskTurns.context(),true);
+    return recoverFrame(this,()=>{
       try {
         // Explicit presentation capture is never asynchronous read authority.
         this.agentPresentation=this.pullMenu?null:this.captureInput();
         if(!this.pullMenu){this.beginLinkFrame();PullDetails.publishDetails(this);}
-        const tree=this.renderPart('panel',()=>this.renderPanel(cx,this.agentPresentation));
-        if(!this.pullMenu)this.endLinkFrame(cx);
-        return tree;
+        const tree=this.renderPart('panel',()=>this.renderPanel(renderTasks,this.agentPresentation));
+        if(!this.pullMenu)this.endLinkFrame(renderTasks);
+        return tree.when(this.taskTurns.waiting.size>0,el=>el.child(div().id(`git-work-${this.taskTurns.revision}`).absolute().w(1).h(1)
+          .on_size_change((_size,view)=>this.taskTurns.flush(view))));
       } finally {this.agentPresentation=null;}
     });
   }
 
   // Coalesce background discovery behind current-context lifecycle turns.
   scheduleDiscovery(cx) {
+    if(this.discoveryTurn)return;
     const turn=this.discoveryTurn={};
-    cx.spawn?.(async view=>{
+    turn.task=cx.spawn?.(async view=>{
       await Promise.resolve();
       if(this.discoveryTurn!==turn || this.renderClosed)return;
       this.discoveryTurn=null;

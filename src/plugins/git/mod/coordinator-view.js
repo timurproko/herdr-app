@@ -54,10 +54,13 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
   self.scheduleTaskLayout(taskWindow,scope,cx);
   const anchor=taskWindow.correction??taskWindow.anchorMarker;
   self.notices ??= new GitNotices();
-  const enabled=self.shown(frame) && !aggregate.context.stale,configuration=frame?.noticeConfiguration??self.notices.configuration?.();
+  const noticeContext=self.context,noticeDemand={enabled:self.shown(frame)&&!aggregate.context.stale,repositories,
+    configuration:frame?.noticeConfiguration??self.notices.configuration?.(),
+    isRelevant:repo=>self.shown()&&self.aggregate===aggregate&&self.context===noticeContext
+      && (aggregate.hasNoticeRepository?.(scope,repo)??true)};
   let setup=false;
   for(const repository of repositories.length?repositories:[null]) {
-    if(self.notices.sync(cx,{enabled,configuration,repository})==='setup')setup=true;
+    if(self.notices.sync(cx,{...noticeDemand,repository})==='setup')setup=true;
   }
   self.enrollmentPicker ??= new EnrollmentPicker({focus:self.enrollmentFocus,triggerFocus:self.enrollmentTriggerFocus,current:()=>self.enrollmentPresentation(),displayName:repo=>self.repositoryDisplayName(repo),
     onChoose:repository=>openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository})});

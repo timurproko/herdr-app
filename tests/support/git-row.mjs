@@ -35,10 +35,10 @@ export async function rowHarness({host={},modules={},globals={},scope}={}) {
   panel.aggregate={mode:scope??'tasks',sync:()=>false,recoverTasks(){},stop(){},context:{scope:'home'},target:()=>agent?{terminal:'t2'}:null,focus:(...args)=>focus.push(args)};
   const cx={focus_handle(){if(rendering)throw Error('focus handle during render');return {};},notify(){if(rendering)throw Error('notify during render');},stop_propagation(){},spawn:fn=>fn(cx)};
   const receipts=nativePaintReceipts(tree=>rowGeometry(tree,390,zoom,600));
-  const render=fn=>{
+  const render=(fn,view=cx)=>{
     panel.pullTextPending=new Set();rendering=true;let tree;
     try{tree=fn();}finally{rendering=false;}
-    receipts(tree,cx);return tree;
+    receipts(tree,view);return tree;
   };
   const nativeSizes=new Map();
   const settle=(build,width,zoom=1,height,changedOnly=false)=>{

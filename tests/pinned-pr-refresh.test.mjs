@@ -152,7 +152,9 @@ for(const change of ['folder','machine','hidden','disabled','reset']) {
 {
   const h=await harness(),calls=[];
   h.view.refresh=()=>calls.push('local');h.view.init({},h.cx);calls.length=0;
-  assert.equal(h.timers.length,1);h.timers[0].fn(h.cx);assert.deepEqual(calls,['local'],'Existing timer only tracks shell/agent context');
+  assert.equal(h.timers.length,2,'One scheduler heartbeat and one local context timer');
+  h.timers.find(timer=>timer.ms===100).fn(h.cx);assert.deepEqual(calls,[],'An idle scheduler pulse does not request refresh');
+  h.timers.find(timer=>timer.ms===10000).fn(h.cx);assert.deepEqual(calls,['local'],'Existing context timer only tracks shell/agent context');
 }
 {
   const h=await harness(),t={ansi1:'red',ansi2:'green',ansi5:'purple',dim:'muted'};

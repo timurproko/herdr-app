@@ -1753,6 +1753,17 @@ instances stop in finally; screenshots, logs and receipts stay outside the check
 
 ## Git read-budget and refusal fixtures
 
+`node --experimental-vm-modules tests/git-host-task-lifetime.test.mjs` counts
+adopted script tasks, timers and unsettled transport separately. It drives the
+production ordinary view (including post-layout admission and its heartbeat),
+both coordinator scopes and shared exec admission through held discovery, refresh,
+checks, folder/agent changes and hide/reopen. The simulated scheduler also refuses
+registration at the release's task capacity: the open panel retries and publishes
+new data after capacity returns, without user input. This is a deterministic model
+of host task ownership, not a native paint or process-cancellation test.
+`src/plugins/crew/fleet-transport.test.mjs` counts expired verification task and
+transport lifetimes on the same kind of synthetic clock.
+
 `tests/git-deferred-repositories.test.mjs` runs a sanitized equivalent of the
 reported mixed-fleet case through real Crew verification, aggregate/read modules
 and panel rendering. With herdr-app #74/#76 refused and siblings supplying Open 2 /

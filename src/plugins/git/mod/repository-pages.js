@@ -17,14 +17,15 @@ export function loadRepositoryPage(owner,state,cx,force=false,notify=true,append
   const after=append?owner.pages[state].cursor:null;
   if(append&&(!owner.pages[state].hasMore||!after||state!==api.view()||!api.shown()))return;
   const root=owner.root,on=owner.on,context=owner.context;
-  const request=owner.pullRequest={state},read=owner.factOrder.begin(),epoch=owner.readEpoch(),manual=owner.manualRead;
+  const request=owner.pullRequest={state,deadline:Date.now()+60000},read=owner.factOrder.begin(),epoch=owner.readEpoch(),manual=owner.manualRead;
   let repo=owner.repo,repository=repo?.name,admission,group=false;
   const current=()=>(!group||admission!==null&&admission===api.groupReadToken(repository,true))&&owner.readEpoch()===epoch&&owner.online()&&sidebarPanelEnabled('changes')&&owner.pullRequest===request&&owner.root===root&&owner.context===context&&key()===context&&owner.repo===repo&&owner.repo?.name===repository;
   owner.pullLoading=true;owner.loadingState=state;owner.appending=append;owner.pageError=null;owner.entryAttempted=true;owner.commit();
   if(notify)cx.notify();
   request.task=cx.spawn(async view=>{
     try {
-      const gh=args=>repositoryRead(exec,args,repository,{cwd:root,on,timeout:30000,current:()=>current()&&api.shown(),manual,fresh:Boolean(manual?.fresh)});
+      const onProgress=()=>{request.deadline=Date.now()+60000;};
+      const gh=args=>repositoryRead(exec,args,repository,{cwd:root,on,timeout:30000,current:()=>current()&&api.shown(),manual,fresh:Boolean(manual?.fresh),onProgress});
       if(!repo||owner.entryVerify) {
         const result=await gh(REPO_ARGS);
         if(!current())return;
@@ -47,7 +48,7 @@ export function loadRepositoryPage(owner,state,cx,force=false,notify=true,append
       }
       repository=repo.name;admission=api.groupReadToken(repository);group=true;
       if(!current())return;
-      const page=await readPullPage(exec,state,repository,after,{cwd:root,on,timeout:30000,current:()=>current()&&api.shown(),manual,fresh:Boolean(manual?.fresh)});
+      const page=await readPullPage(exec,state,repository,after,{cwd:root,on,timeout:30000,current:()=>current()&&api.shown(),manual,fresh:Boolean(manual?.fresh),onProgress});
       if(!current())return;
       const countReply=page.counts?null:await gh(countArgs(repository)).catch(error=>{if(quietRead(error))throw error;return null;});
       if(!current())return;

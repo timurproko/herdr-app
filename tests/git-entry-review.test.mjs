@@ -147,8 +147,7 @@ const cases=[
     const h=await cachedHarness(),p=h.panel,linkCalls=[];let forgot=0;
     const {AgentLinks}=await loadMod({host:{machines:()=>[],agents:()=>[],panes:()=>[],spaces:()=>[],terminals:()=>[],
       exec:(cmd,args,options)=>new Promise(resolve=>linkCalls.push({cmd,args,options,resolve}))},
-      modules:{'agent-links.js':'src/plugins/git/mod/agent-links.js','location.js':{namedPullNumber:()=>null},'directory.js':{paneDirectory:()=>({cwd:'/new-worktree'})},
-        'pulls.js':{localRead:(_exec,_key,options,run)=>run(options.current),quietRead:()=>false,retryRead(){},agentPullNumber:()=>null,REPO_ARGS:['repo','view'],repositoryRead:(exec,args,_repo,options)=>exec('gh',args,options)}},
+      modules:{'agent-links.js':'src/plugins/git/mod/agent-links.js','pulls.js':'src/plugins/git/mod/pulls.js','location.js':{namedPullNumber:()=>null},'directory.js':{paneDirectory:()=>({cwd:'/new-worktree'})}},
       entry:'export {AgentLinks} from "./agent-links.js";'});
     const links=p.agentLinks=new AgentLinks();
     links.repositories.set(JSON.stringify([null,'/new-worktree']),{repo:'owner/repo',fingerprint:'old'});

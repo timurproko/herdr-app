@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {agentAction} from './support/git-agent-action.mjs';
 import {legacyTargetResponses} from './support/github-read.mjs';
+import {withGitWorkReceipts} from './support/git-paint-receipts.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
 const element=()=>{const o={kids:[],attrs:{}};let p;return p=new Proxy(o,{get(t,k){if(k in t)return t[k];if(k==='then')return undefined;if(k==='when')return(yes,fn)=>yes?fn(p):p;if(k==='child')return c=>{o.kids.push(c);return p;};if(k==='children')return cs=>{o.kids.push(...cs);return p;};return(...args)=>{o.attrs[k]=args;return p;};}});};
 const find=(n,id)=>n?.attrs?.id?.[0]===id?n:n?.kids?.map(c=>find(c,id)).find(Boolean);
@@ -29,7 +30,7 @@ host.exec=legacyTargetResponses(host.exec);
 const {Main,r,GitWebhooks,gitReads}=await loadMod({host,modules,globals:{URL,Date:class extends Date{static now(){return now;}},localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export * as r from "./plugins.js";export {GitWebhooks} from "./relay-consumer.js";export {gitReads} from "./pulls.js";'});
 const refreshStatus=async()=>{r.pluginEvent('spaces.refresh',{cx,force:true});await drain();};
 await refreshStatus();assert.equal(statusReads,1);
-const panel=new Main();panel.init({},cx);await drain();panel.render(cx);await drain();let tree=panel.render(cx);
+const panel=withGitWorkReceipts(new Main());panel.init({},cx);await drain();panel.render(cx);await drain();let tree=panel.render(cx);
 // Later row-change cases explicitly invalidate cached facts; generic events
 // alone must not reread final rows (see the raw request-budget fixture).
 panel.aggregate.invalidate=(repository=null)=>{for(const key of gitReads(host.exec).facts.keys())if(!repository||JSON.parse(key)[1]===repository)gitReads(host.exec).facts.delete(key);for(const e of panel.aggregate.entries.values())if(!repository||e.link.repo===repository)e.dirty=true;};

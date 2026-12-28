@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {agentAction} from './support/git-agent-action.mjs';
 import {legacyTargetResponses} from './support/github-read.mjs';
+import {gitWorkReceipt,withGitWorkReceipts} from './support/git-paint-receipts.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {projectLinkedRows} from '../src/shared/workspace-links.js';
 const element=()=>{const o={kids:[],attrs:{}};let p;p=new Proxy(o,{get(t,k){if(k in t)return t[k];if(k==='then')return undefined;if(k==='when')return(yes,fn)=>yes?fn(p):p;if(k==='child')return c=>{o.kids.push(c);return p;};if(k==='children')return cs=>{o.kids.push(...cs);return p;};return(...args)=>{o.attrs[k]=args;return p;};}});return p;};
@@ -63,7 +64,7 @@ for(const machine of [null,'pc2']) {
  f.invalidateFleet();f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();
  assert.equal(r.pluginWorkspaceLinks().length,2);assert.equal(r.pluginWorkspaceLinks().find(link=>link.project==='crew:self').name,'core');
  assert.equal(r.pluginPullContext(q('coordinator')).links.length,2);
- const mixed=new Main();mixed.init({},cx);mixed.setView('open',cx);await drain();mixed.render(cx);await drain();const mixedTree=mixed.render(cx);
+ const mixed=withGitWorkReceipts(new Main());mixed.init({},cx);mixed.setView('open',cx);await drain();mixed.render(cx);await drain();const mixedTree=mixed.render(cx);
  assert.equal(mixed.aggregate.entries.size,2);assert.ok(find(mixedTree,'pr-example/a#12'));
  assert.doesNotMatch(text(mixedTree),/Not a git repository|Could not read repository/);
  mixed.setView('closed',cx);assert.ok(find(mixed.render(cx),'pr-example/b#12'));
@@ -73,7 +74,7 @@ fixtureMachine=null;groups.splice(0,groups.length,...original.groups);all.splice
 for(const key of Object.keys(state))if(key.startsWith('custom.fleet.'))delete state[key];
 f.invalidateFleet();calls.length=0;storage.clear();gitReads(host.exec).facts.clear();
 f.refreshFleets(cx,async()=>JSON.stringify(status));await drain();
-const panel=new Main();panel.init({},cx);await drain();let tree=panel.render(cx);await drain();tree=panel.render(cx);
+const panel=withGitWorkReceipts(new Main(),()=>rendering);panel.init({},cx);await drain();let tree=panel.render(cx);await drain();tree=panel.render(cx);
 // Explicit change injection for the existing semantic/race cases below;
 // generic final-cache request budgets are measured without this adapter.
 panel.aggregate.invalidate=(repository=null)=>{gitReads(host.exec).facts.clear();for(const e of panel.aggregate.entries.values())if(!repository||e.link.repo===repository)e.dirty=true;};
@@ -199,7 +200,7 @@ panel.setView('closed',cx);tree=panel.render(cx);assert.equal(find(tree,'task-re
 // quiet read admission without changing the source or saved preferences.
 const restoreCalls=calls.length,savedDisclosure=storage.get('custom.git.repositories.disclosure');
 assert.ok(JSON.parse(savedDisclosure).revision>firstFold.revision,'The next explicit fold advances revision');
-const restored=new Main();restored.init({},cx);await drain();restored.render(cx);await drain();const restoredTree=restored.render(cx);
+const restored=withGitWorkReceipts(new Main());restored.init({},cx);await drain();restored.render(cx);await drain();const restoredTree=restored.render(cx);
 assert.equal(find(restoredTree,'task-repo-body-example/a'),undefined);assert.equal(find(restoredTree,'task-repo-body-example/b'),undefined);
 assert.ok(header('b',restoredTree),'Cold bootstrap restores a real Closed header with its saved fold');nameOnly('b',restoredTree);
 assert.equal(find(restoredTree,'git-task-empty'),undefined);assert.equal(restored.aggregate.bootstrap,false);
@@ -299,6 +300,7 @@ const pendingFacts=new Map([...panel.aggregate.entries].map(([key,e])=>[key,e.pr
 const pendingCounts=JSON.stringify(panel.aggregate.counts()),pendingScope=panel.aggregate.context.scope;
 const retainedFrame=()=>{
  rendering=true;try{tree=panel.render(renderCx);}finally{rendering=false;}
+ gitWorkReceipt(tree,renderCx);
  assert.equal(panel.aggregate.context.scope,pendingScope);assert.equal(JSON.stringify(panel.aggregate.counts()),pendingCounts);
  assert.ok(find(tree,'pr-example/b#12'));assert.equal(find(tree,'git-task-empty'),undefined);
 };
@@ -318,6 +320,7 @@ const lastRobot=agentAction(panel,panel.aggregate.rows('open').find(pr=>pr.repo=
 failStatus=true;now+=2*86400000;defer=false;const staleCalls=calls.length,foldBefore=panel.foldedRepositories.has('example/a'),countsBefore=JSON.stringify(panel.aggregate.counts());
 const lateRelay=websocket.onChange;
 rendering=true;try{tree=panel.render(renderCx);}finally{rendering=false;}
+gitWorkReceipt(tree,renderCx);
 assert.equal(find(tree,'git-task-stale'),undefined,'Header bulb removed');assert.doesNotMatch(text(find(tree,'changes-header')),/Stale/);assert.ok(find(tree,'pr-example/b#12'));assert.equal(find(tree,'pr-agent-example/b#12'),undefined);assert.equal(JSON.stringify(panel.aggregate.counts()),countsBefore);sample();
 assert.equal(websocket.enabled,false,'Stale presentation cannot subscribe for task reads');
 lastRobot.attrs.on_click[0]({},cx);lateRelay({repository:'example/a'},cx);panel.aggregate.refresh(cx);await drain();assert.equal(calls.length,staleCalls);assert.equal(focus.length,1,'Stale callbacks cannot navigate');
@@ -326,14 +329,14 @@ assert.equal(find(tree,'git-task-stale'),undefined,'No replacement header toolti
 // A cold controller/module gets the attached first frame, but no persisted PR inventory or authority.
 const coldState=JSON.parse(JSON.stringify(state));delete coldState[f.FLEET_KEY];
 const cold=await loadMod({host:{...host,shared:k=>coldState[k],setShared:(k,v)=>{assert.equal(rendering,false);coldState[k]=v;}},modules,globals:{URL,localStorage,Date:class extends Date{static now(){return now;}}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export * as r from "./plugins.js";'});
-const coldPanel=new cold.Main();coldPanel.init({},cx);const first=coldPanel.render(cx);
+const coldPanel=withGitWorkReceipts(new cold.Main());coldPanel.init({},cx);const first=coldPanel.render(cx);
 assert.equal(find(first,'git-task-stale'),undefined);assertLoading(first);assert.equal(coldPanel.aggregate.entries.size,0);assert.equal(cold.r.pluginWorkspaceLinks({presentation:true}).length,1);
 await drain();assert.equal(calls.length,staleCalls);coldPanel.close();
 // Cold first failure without display history still routes only waiting feedback,
 // not a guessed pair, folder Git probe, PR inventory or worker authority.
 const candidateState=JSON.parse(JSON.stringify(coldState));delete candidateState[f.DISPLAY_KEY];
 const candidate=await loadMod({host:{...host,shared:k=>candidateState[k],setShared:(k,v)=>{assert.equal(rendering,false);candidateState[k]=v;}},modules,globals:{URL,localStorage,Date:class extends Date{static now(){return now;}}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export * as r from "./plugins.js";'});
-const candidatePanel=new candidate.Main();candidatePanel.init({},cx);const candidateTree=candidatePanel.render(cx);
+const candidatePanel=withGitWorkReceipts(new candidate.Main());candidatePanel.init({},cx);const candidateTree=candidatePanel.render(cx);
 assert.equal(find(candidateTree,'git-task-stale'),undefined);assert.match(find(candidateTree,'git-task-empty').attrs.tooltip[0],/transport-error at/);
 assertLoading(candidateTree);assert.equal(candidatePanel.aggregate.entries.size,0);
 assert.equal(candidate.r.pluginWorkspaceLinks({presentation:true}).length,0);assert.equal(candidate.r.pluginPullContext('coordinator'),null);
@@ -342,7 +345,7 @@ await drain();assert.equal(calls.length,staleCalls);candidatePanel.close();
 // loading component and no extra header text; no role hint grants actions.
 const initialState=JSON.parse(JSON.stringify(candidateState));delete initialState['custom.fleet.diagnostics'];
 const initial=await loadMod({host:{...host,shared:k=>initialState[k],setShared:(k,v)=>initialState[k]=v},modules,globals:{URL,localStorage,Date:class extends Date{static now(){return now;}}},mod:'custom-changes',entry:'export {default as Main} from "./main.js";export * as r from "./plugins.js";'});
-const initialPanel=new initial.Main();initialPanel.init({},cx);const initialTree=initialPanel.render(cx);
+const initialPanel=withGitWorkReceipts(new initial.Main());initialPanel.init({},cx);const initialTree=initialPanel.render(cx);
 assertLoading(initialTree);assert.equal(find(initialTree,'git-task-stale'),undefined);assert.doesNotMatch(text(initialTree),/Not a git repository|Verifying/);assert.equal(initial.r.pluginPullContext('coordinator'),null);
 await drain();const initialLocation=selected;selected={...selected,space:'other'};assert.equal(initialPanel.aggregate.sync(cx),false,'Leaving cold waiting without a cached inventory is safe');assert.equal(initialPanel.aggregate.entries.size,0);selected=initialLocation;initialPanel.close();
 // Fresh same-home verification restores reads/robots, not a new folder/pin context.
