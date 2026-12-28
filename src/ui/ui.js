@@ -440,11 +440,15 @@ export function chevron(t, open) {
 }
 // One icon + label gap per level puts each child icon under its parent's label.
 // A blank level reserves the indent but has no more siblings to connect.
-export function sidebarChildBranch(t, row, { lines, first, inset = 0, branchId, stemId }) {
+export function sidebarChildBranch(t, row, { lines, first, inset = 0, maxIndent = Infinity, branchId, stemId }) {
   const indent = U.icon + U.gap, gap = 4, stroke = 1.5, middle = U.subrow / 2;
   const parentHeight = lines.length === 1 ? U.row : U.subrow;
-  return row.relative().h(U.subrow).pl(inset + lines.length * indent)
-    .children(lines.flatMap((line, level) => {
+  // Fit whole steps only. Keep visible ancestor stems, not an elbow that
+  // would cross the child icon once it stops moving to the right.
+  const levels = Math.max(0, Math.floor(maxIndent / indent));
+  const visible = lines.length > levels ? lines.slice(0, levels) : lines;
+  return row.relative().h(U.subrow).pl(inset + visible.length * indent)
+    .children(visible.flatMap((line, level) => {
       if (!line) return [];
       const left = inset + level * indent + U.icon / 2;
       const stem = () => div().absolute().left(left).w(stroke).border_l(stroke).border_color(t.input);

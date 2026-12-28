@@ -17,7 +17,7 @@ const {Main}=await loadMod({mod:'custom-agents',
     'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{}},
     'program-icon.js':{programIcon:()=>element().size(16).flex_none()},
     'directory.js':{paneDirectory:()=>({})},'plugins.js':{pluginWorkspaceLinks:()=>[],pluginMenuItems:()=>[]},
-    'sidebar-scroll.js':{sidebarScroll:(_view,id,_t,rows)=>element().id(id).flex().flex_col().gap(2).children(rows)}},
+    'sidebar-scroll.js':'src/ui/sidebar-scroll.js'},
   entry:'export {default as Main} from "./main.js";'});
 const panel=new Main(),cx={notify:fail};panel.changed={};panel.pendingPins=[];panel.migratingPins=new Set();
 panel.folded=new Set();panel.groupFolds=new GroupDisclosure(undefined,{key:'fixture'});
@@ -31,7 +31,7 @@ const render=(width,zoom)=>{
   // Resolve the margin shorthand used by Done/Idle. The shared box model handles
   // physical margins; forgetting these would miss the original mixed-state bug.
   for(const node of nodes(tree))if(node.attrs.mx){node.attrs.ml??=node.attrs.mx;node.attrs.mr??=node.attrs.mx;}
-  return {tree,boxes:rowGeometry(tree,width,zoom)};
+  return {tree,boxes:rowGeometry(tree,width,zoom,600)};
 };
 const near=(a,b,message)=>assert.ok(Math.abs(a-b)<1e-7,`${message}: ${a} versus ${b}`);
 const center=(boxes,node)=>{const b=boxes.get(node);return b.x+b.width/2;};
@@ -47,7 +47,7 @@ for(const width of [220,268,300,390])for(const zoom of [.75,1,1.25,1.3,1.5,2]) {
       const bulb=nodes(header).find(n=>n.attrs.size?.[0]===7),count=find(tree,`agent-count-sp-Group ${g}`);
       const disclosure=find(tree,`agent-group-fold-sp-Group ${g}`),target=boxes.get(disclosure);
       near(target.width,24*zoom,'Passive indicator retains disclosure width');near(target.height,24*zoom,'Passive indicator retains disclosure height');
-      near(center(boxes,disclosure),(width-12)*zoom,'Original header-local disclosure centre');
+      near(center(boxes,disclosure),(width-20)*zoom,'Disclosure centre includes the 8px scroller gutter');
       near(boxes.get(header).height,28*zoom,'Group row height remains unchanged');
       const hover=element();header.attrs.hover[0](hover);assert.equal(hover.attrs.bg[0],t.hover,'Only the existing whole-row hover remains');
       for(const node of nodes(disclosure))for(const attr of ['hover','focus','active','pressed','on_click','on_key_down','tab_index','cursor_pointer','role'])assert.equal(node.attrs[attr],undefined,`Indicator has no independent ${attr}`);
@@ -154,7 +154,7 @@ for(const zoom of [.75,1,1.3,2])for(const input of ['#565656','#b6bac1'])for(con
     for(const n of stems){assert.equal(n.attrs.border_color[0],input);assert.equal(n.attrs.border_l[0],1.5);}
     if(k.address!=='last')near(b.y,boxes.get(parentIcon).y+16*zoom,'First branch starts under its parent');
     if(!single) {
-      const outer=stems.filter(n=>boxes.get(n).x===16*zoom);
+      const outer=stems.filter(n=>boxes.get(n).x===24*zoom);
       assert.equal(outer.length,({first:2,nested:1,last:1,leaf:0})[k.address]);
       for(const n of outer){const segment=boxes.get(n);if(end!=null)assert.ok(segment.y<=end,'No gaps through descendants');end=segment.y+segment.height;}
     }
@@ -167,6 +167,32 @@ for(const zoom of [.75,1,1.3,2])for(const input of ['#565656','#b6bac1'])for(con
   assert.equal(find(closed.tree,`fold-${parent.address}`).kids.at(-1),String(terminals.length));
   near(closed.boxes.get(find(closed.tree,`agent-age-${parent.address}`)).x,age.x,'Time stays fixed across disclosure');
   panel.folded.clear();
+}
+// With the real scroller gutters, deep indentation must give way to the
+// status rail, including the wider Needs you badge in grouped mode.
+for(const width of [180,160,268])for(const zoom of [1,1.3])for(const state of ['idle','blocked']) {
+  terminals=Array.from({length:6},(_,i)=>({...child(`deep${i}`,i?`deep${i-1}`:parent.address),status:state}));
+  const {tree,boxes}=render(width,zoom),root=find(tree,`ag-${parent.address}`);
+  const rootDot=nodes(root).find(n=>n.attrs.size?.[0]===7);
+  near(center(boxes,rootDot),(width-20)*zoom,'Parent status axis');
+  for(const [i,k] of terminals.entries()) {
+    const row=find(tree,`sub-${k.address}`),[icon,label,slot]=row.kids.slice(-3);
+    const rail=boxes.get(slot),pic=boxes.get(icon),text=boxes.get(label);
+    near(rail.x+rail.width,(width-12)*zoom,`Status right edge at ${width}px, depth ${i+1}`);
+    if(state==='idle')near(center(boxes,slot.kids[0]),center(boxes,rootDot),'All dots share the parent axis');
+    assert.ok(pic.x+pic.width<=rail.x && text.x+text.width<=rail.x+1e-7,'Neither icon nor name overlaps status');
+    const full=(16+24*(i+1))*zoom, fits=full+24*zoom<=rail.x+1e-7;
+    const arm=row.kids.find(n=>n.attrs.border_b);
+    if(fits) {
+      near(pic.x,full,'Keep the full step where it fits');
+      assert.ok(arm,'Each fitting level still has its branch');
+      const b=boxes.get(arm);near(b.x+b.width+4*zoom,pic.x,'Branch retains the icon gap');
+    } else {
+      const previous=find(tree,`sub-${k.parent}`);
+      near(pic.x,boxes.get(previous.kids.at(-3)).x,'Indent stops at the last fitting level');
+      assert.equal(arm,undefined,'An unfitted branch cannot cross the icon or rail');
+    }
+  }
 }
 terminals=[];
 // Compact indices share the existing two-digit font, never the larger body font.
