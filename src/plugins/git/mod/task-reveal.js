@@ -22,6 +22,21 @@ export class TaskReveal {
   get canTurn(){return this.atCap||(this.start>0&&!this.more);}
   index(y){let lo=this.start,hi=this.end;while(lo<hi){const mid=(lo+hi)>>>1;if(this.position(mid+1)<=y)lo=mid+1;else hi=mid;}return lo;}
   project(sections,folded,headerHeight,gap,geometryKey,noticesOnly=false){
+    const foldKey=[...folded].sort().join('\0');
+    const inputs=[foldKey,headerHeight,gap,geometryKey,noticesOnly,this.chunk,this.start,this.limit,this.maxRows];
+    const previous=this.projected;
+    const noticeHeight=section=>section.error?this.noticeHeights.get(`${geometryKey}\0${section.repo}\0${section.error}`)??28:0;
+    if(previous && inputs.every((value,i)=>value===previous.inputs[i]) && sections.length===previous.sections.length
+      && sections.every((section,i)=>{
+        const prior=previous.sections[i];
+        return section.repo===prior.repo && section.more===prior.more && section.foldedOnly===prior.foldedOnly
+          && section.error===prior.error && noticeHeight(section)===prior.height && section.rows.length===prior.rows.length
+          && section.rows.every((row,index)=>row===prior.rows[index] && row.key===prior.keys[index]);
+      }))return;
+    // Retain pure row and geometry facts only. Native children and handlers
+    // must still belong to the current render even if these slots are reused.
+    this.projected={inputs,sections:sections.map(section=>({repo:section.repo,more:section.more,foldedOnly:section.foldedOnly,
+      error:section.error,rows:section.rows.slice(),keys:section.rows.map(row=>row.key),height:noticeHeight(section)}))};
     let items=[];this.headerHeight=headerHeight;this.gap=gap;this.noticesOnly=noticesOnly;
     for(const section of sections){
       // All may know a positive tab total before its folded first page is read.
@@ -43,7 +58,7 @@ export class TaskReveal {
     const switched=this.projectionChunk!=null&&this.projectionChunk!==this.chunk;
     const tail=switched?null:prior.slice().reverse().find(item=>rawKeys.has(item.key))?.key;
     const startKey=this.start?prior.find(item=>rawKeys.has(item.key))?.key:null;
-    const foldKey=[...folded].sort().join('\0');this.pendingNew=0;
+    this.pendingNew=0;
     if(this.projectionChunk===this.chunk&&this.foldKey===foldKey&&tail){
       const from=startKey?rawKeys.get(startKey):0,to=rawKeys.get(tail),span=items.slice(from,to+1);
       let overflow=Math.max(0,span.filter(item=>item.row).length-this.maxRows);

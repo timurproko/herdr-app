@@ -17,7 +17,8 @@ export function linkedAddresses(self,pr,rowContext,snapshot) {
     const members=new Set((context.tasks??context.links??[]).filter(t=>!t.historical && typeof t.terminal==='string' && t.terminal).map(t=>t.terminal));
     const found=new Set(links.linkedAgents(pr,pr.repo,snapshot,address=>members.has(address)));
     const target=aggregate.target(pr,snapshot);
-    if(target?.terminal && members.has(target.terminal) && links.liveTarget?.(target.terminal))found.add(target.terminal);
+    if(target?.terminal && members.has(target.terminal) && (snapshot&&links.targetsAt
+      ? links.targetsAt(target.terminal,snapshot).length : links.liveTarget?.(target.terminal)))found.add(target.terminal);
     return [...found].sort();
   }
   const repo=rowContext?.repository?.repo?.name??self.repo?.name;
@@ -47,12 +48,12 @@ export function rowLinkHover(self,pr,rowContext,hovered,cx) {
   if(!hovered) {if(self.hoveredLink?.id===id)clearRowLink(self);return;}
   if(!self.shown())return;
   self.hoveredLink={id,pr,rowContext};
-  publish(self,linkedAddresses(self,pr,rowContext,self.agentLinks?.presentationSnapshot?.()),cx);
+  publish(self,linkedAddresses(self,pr,rowContext),cx);
 }
 
 // Once per frame, before the panel is built: the agent hovered in Agents.
 export function beginLinkFrame(self) {
-  self.linkAgent=self.shown()?readLinkHover('git')?.address??null:null;
+  self.linkAgent=self.shown(self.agentPresentation)?readLinkHover('git')?.address??null:null;
   self.linkRows=new Map();self.linkSeen=false;
 }
 
@@ -61,7 +62,7 @@ export function beginLinkFrame(self) {
 export function endLinkFrame(self,cx) {
   const hovered=self.hoveredLink;
   if(!hovered)return;
-  if(!self.shown() || !self.linkSeen) {clearRowLink(self);return;}
+  if(!self.shown(self.agentPresentation) || !self.linkSeen) {clearRowLink(self);return;}
   publish(self,linkedAddresses(self,hovered.pr,hovered.rowContext,self.agentPresentation),cx);
 }
 

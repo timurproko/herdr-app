@@ -49,7 +49,7 @@ export function contextualSidebarPanel(context) {
   matches.sort((a,b)=>b.context.priority-a.context.priority);
   return matches.length && (matches.length===1 || matches[0].context.priority>matches[1].context.priority) ? matches[0] : null;
 }
-export const sidebarPanelEnabled = id => sidebarPanels({scope:'all'}).some(panel => panel.id === id);
+export const sidebarPanelEnabled = id => PANELS.some(panel => panel.id === id && pluginEnabled(pluginById(panel.plugin)));
 
 // Presentation only: one enabled integration may label a mod pane using the shared role pill.
 export function pluginPaneRole(context) {
@@ -180,6 +180,7 @@ export function pluginPullPresentations(spaces,{snapshot}={}) {
   }
   return Object.freeze(Object.fromEntries([...found].map(([space,values])=>[space,values.length===1?values[0]:null])));
 }
+// Resolve live provider authority; only pluginPullPresentations accepts a snapshot.
 export function pluginPullContext(space, {presentation = false} = {}) {
   const found=[];
   for(const plugin of PLUGINS) {

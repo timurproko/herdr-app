@@ -19,24 +19,38 @@ import { LIST_INSET, settingsOf, key } from './view-shared.js';
 
 export function enrollmentPresentation(self,snapshot) {
   const aggregate=self.aggregate,context=aggregate?.frameContext(snapshot,true);
-  if(!self.shown() || !context || context.stale || context.scope!==aggregate.context?.scope)return null;
-  const notice=self.notices?.presentation(aggregate.repositories(snapshot));
+  if(!self.shown(snapshot) || !context || context.stale || context.scope!==aggregate.context?.scope)return null;
+  const notice=self.notices?.presentation(snapshot?.repositoryOrder??aggregate.repositories(snapshot),snapshot?.noticeConfiguration);
   if(!notice)return null;
-  return {choices:notice.choices,key:JSON.stringify([context.scope,{...location(snapshot),cwd:null},self.view,self.readEpoch(false),notice.key])};
+  return {choices:notice.choices,key:JSON.stringify([context.scope,{...location(snapshot),cwd:null},self.view,snapshot?.providerEpoch??self.readEpoch(false),notice.key])};
+}
+
+export function syncCoordinatorNotices(self,cx,frame) {
+  const aggregate=self.aggregate,noticeContext=self.context,scope=aggregate.context.scope;
+  const repositories=aggregate.repositories(frame);
+  self.notices??=new GitNotices();
+  const demand={enabled:self.shown(frame)&&!aggregate.context.stale,repositories,configuration:frame?.noticeConfiguration,
+    isRelevant:repo=>self.shown()&&self.aggregate===aggregate&&self.context===noticeContext
+      && (aggregate.hasNoticeRepository?.(scope,repo)??true)};
+  let setup=false;
+  for(const repository of repositories.length?repositories:[null])if(self.notices.sync(cx,{...demand,repository})==='setup')setup=true;
+  self.panelNotice=setup?'setup':null;
 }
 
 export function renderAggregate(self,cx,t,catchingUp=false) {
   // Dedupe only within this snapshot; unacknowledged probes retry next frame.
   self.pullTextPending = new Set();
   if (self.pullTextScope!==self.context) {self.pullTextRequests=new Map();self.pullTextScope=self.context;}
-  const aggregate=self.aggregate,scope=aggregate.context.scope;
+  const frame=self.agentPresentation,projection=frame?.coordinator;
+  const aggregate=projection?.aggregate??self.aggregate,context=projection?.context??aggregate.context,scope=context.scope;
   const hasInventory=[...aggregate.entries.values()].some(e=>e.pr),warm=aggregate.hasPresentation??hasInventory;
-  const verificationHint='Fleet status is unverified; actions are paused until fresh verification' + (aggregate.context.verification
-    ? `\n${aggregate.context.verification.reason} at ${new Date(aggregate.context.verification.at).toISOString()} (generation ${aggregate.context.verification.generation})` : '');
+  const verificationHint='Fleet status is unverified; actions are paused until fresh verification' + (context.verification
+    ? `\n${context.verification.reason} at ${new Date(context.verification.at).toISOString()} (generation ${context.verification.generation})` : '');
   // Membership is cross-tab: enrollment and updates must retain hidden sections.
-  const repositories=aggregate.repositories(self.agentPresentation);
-  const sections=self.repositorySections(self.agentPresentation);
-  const waiting=Boolean(aggregate.context.stale || aggregate.waiting);
+  const repositories=frame?.repositoryOrder??aggregate.repositories(frame);
+  if(frame)frame.repositoryOrder=repositories;
+  const sections=self.repositorySections(frame);
+  const waiting=Boolean(context.stale || aggregate.waiting);
   if(self.repositoryNameSizes){
     const ids=new Set(repositories.map(repo=>`task-repo-name-${scope}-${repo}`));
     for(const id of self.repositoryNameSizes.keys())if(!ids.has(id))self.repositoryNameSizes.delete(id);
@@ -51,26 +65,28 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
   self.applyTaskAnchor(taskWindow,scope,cx);
   self.scheduleTaskLayout(taskWindow,scope,cx);
   const anchor=taskWindow.correction??taskWindow.anchorMarker;
-  self.notices ??= new GitNotices();
-  const noticeContext=self.context,noticeDemand={enabled:self.shown()&&!aggregate.context.stale,repositories,
-    isRelevant:repo=>self.shown()&&self.aggregate===aggregate&&self.context===noticeContext
-      && (aggregate.hasNoticeRepository?.(scope,repo)??true)};
-  const notices=new Map(repositories.map(repo=>[repo,self.notices.sync(cx,{...noticeDemand,repository:repo})]));
-  const setup=repositories.length ? [...notices.values()].includes('setup') : self.notices.sync(cx,{...noticeDemand,repository:null})==='setup';
+  const setup=!projection?.transition && self.shown(frame) && !context.stale && self.panelNotice==='setup'
+    && (frame?.noticeScope==null || frame.noticeScope===self.notices?.scope);
   self.enrollmentPicker ??= new EnrollmentPicker({focus:self.enrollmentFocus,triggerFocus:self.enrollmentTriggerFocus,current:()=>self.enrollmentPresentation(),displayName:repo=>self.repositoryDisplayName(repo),
     onChoose:repository=>openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository})});
-  const enrollment=self.enrollmentPicker.render(t,setup?null:self.enrollmentPresentation(self.agentPresentation),settingsOf(self.agentPresentation).zoom);
-  self.syncChecksFallback(cx,self.agentPresentation);
-  const loading=self.panelLoading();
+  const enrollment=self.enrollmentPicker.render(t,setup||projection?.transition?null:self.enrollmentPresentation(frame),settingsOf(frame).zoom);
+  // Changed revealed check rows can require a turn even when topology and
+  // the source identity are unchanged. Only the signal crosses paint.
+  if(!projection?.transition && frame) {
+    const demand=JSON.stringify([scope,aggregate.presentationGeneration,self.view,taskWindow.selectionGeneration,repositories,
+      paging.revealedRows.map(pr=>[pr.key,pr.state,pr.checkSummary,pr.checksKnown,pr.checks?.pending])]);
+    if(self.paintedSafetyDemand!==demand) {self.paintedSafetyDemand=demand;self.entryAdapter.request(cx);}
+  }
+  const loading=projection?.transition||context.loading||self.panelLoading(frame);
   return v_flex().id('changes').relative().size_full().min_h(0).on_size_change((size,view)=>self.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
     .child(self.renderPart('panel-header',()=>h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
       .on_hover((hovered,view)=>{self.headerHovered=hovered;view.notify();})
-      .child(sidebarTitle(t,'changes','git-title',self))
+      .child(sidebarTitle(t,'changes','git-title',self,frame))
       .child(panelHeaderTools(h_flex().id('git-actions').bg(t.surface),{
         refresh:self.refreshTool(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:catchingUp,spinning:false,keyboard:true,pointerEnabled:self.headerHovered,
           owner:self,scope:self.context,enabled:true,size:U.insetControl,iconSize:U.tinyIcon,radius:U.insetRadius,color:t.dim,hover:subtleActionFill(t),
           onClick:(_e,view)=>{if(aggregate.context?.scope===scope)self.requestRefresh(view);}}),
-        pin:reveal(panelPin(t,{id:'git-pin',enabled:self.headerHovered}),self.headerHovered),
+        pin:reveal(panelPin(t,{id:'git-pin',enabled:self.headerHovered,frame}),self.headerHovered),
         close:reveal(headerTool(t,{id:'git-close',icon:'mods/custom-pane/close.svg',label:'Close Git panel',enabled:self.headerHovered,onClick:()=>changePanel({open:false})}),self.headerHovered)}))))
     .child(self.renderPart('panel-views',()=>panelStrip(t,h_flex().id('git-views'))
       .child(self.segment(t,'git-view-open','Open',self.view==='open',view=>self.setView('open',view)))
@@ -78,7 +94,7 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
       .child(div().flex_1()).child(self.disclosureButton(t,self.agentPresentation))))
     .when(cold,el=>el.child(div().id('git-task-waiting').flex_none().pt(4).px(LIST_INSET)
       .child(self.loadingMessage(t,sections.length?'git-task-loading':'git-task-empty')
-        .when(aggregate.context.stale,message=>message.tooltip(verificationHint)))))
+        .when(context.stale,message=>message.tooltip(verificationHint)))))
     .child(self.renderPart('coordinator-list',()=>v_flex().id('task-pulls-scroll').relative().flex_1().min_h(0).overflow_hidden()
       .child(v_flex().id(`task-pulls-frame-${scope}-${self.view}-${taskWindow.measurement}`).relative().flex_1().min_h(0).overflow_hidden()
         .on_size_change((size,cx)=>self.taskMeasure(taskWindow,scope,'viewport',size,cx))
@@ -103,14 +119,14 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
     .when(setup,el=>el.child(self.liveCIInfo(t)))
     .when(Boolean(enrollment),el=>el.child(enrollment))
     .when(Boolean(footer),el=>el.child(footer))
-    .when(self.syncLoadingLine(loading && !cold,cx,cold),el=>el.child(self.loadingLine(t,cx).top(U.section)));
+    .when(self.syncLoadingLine(loading && !cold,cx,cold,frame),el=>el.child(self.loadingLine(t,cx).top(U.section)));
 }
 
 export function ordinaryEnrollmentKey(self,repository,snapshot) {
-  if(!repository || !self.shown() || !sidebarPanelEnabled('changes') || self.context?.startsWith('tasks:') || self.repo?.name?.toLowerCase()!==repository.toLowerCase())return null;
-  const notice=self.notices?.presentation?.([repository]);
+  if(!repository || !self.shown(snapshot) || !(snapshot?.panelEnabled??sidebarPanelEnabled('changes')) || self.context?.startsWith('tasks:') || self.repo?.name?.toLowerCase()!==repository.toLowerCase())return null;
+  const notice=self.notices?.presentation?.([repository],snapshot?.noticeConfiguration);
   if(!notice?.choices.includes(repository.toLowerCase()))return null;
-  return JSON.stringify([self.context,location(snapshot),self.readEpoch(false),notice.key]);
+  return JSON.stringify([self.context,location(snapshot),snapshot?.providerEpoch??self.readEpoch(false),notice.key]);
 }
 
 export function liveCIInfo(self,t,kind='setup',capturedRepository=null) {

@@ -112,32 +112,26 @@ export function refreshTool(self,t,options) {
 
 export function renderPanel(self,cx,frame) {
   if(self.pullMenu)return self.renderPullMenu(theme());
-  const f=frame??self.captureInput();
+  const previous=self.agentPresentation,f=frame??previous??self.captureInput();
+  self.agentPresentation=f;
+  try{return renderPanelFrame(self,cx,f);}finally{self.agentPresentation=previous;}
+}
+
+function renderPanelFrame(self,cx,f) {
   const mismatch=self.entryAdapter.observe(f.entryIdentity,self.publishedEntryIdentity,cx);
-  if(!sidebarPanelEnabled('changes'))return div();
-  if (self.renderPart('coordinator-context',()=>self.syncAggregate(cx,f))) {
-    const scope=self.aggregate?.context?.scope;
-    if(self.shown()) {
-      const context=self.aggregate?.frameContext?self.aggregate.frameContext(self.agentPresentation):self.aggregate?.currentContext?.();
-      const members=new Set(context?.scope===scope?(context.tasks??context.links??[]).filter(task=>!task.historical).map(task=>task.terminal):[]);
-      self.agentLinks?.refresh?.(cx,address=>{
-        const current=self.aggregate?.currentContext?.();
-        return Boolean(current && current.scope===scope && (current.tasks??current.links).some(task=>!task.historical && task.terminal===address));
-      },{snapshot:self.agentPresentation,select:address=>members.has(address)});
-    }
-    self.resumeDisclosure(cx);
-    return self.renderPart('coordinator',()=>self.renderAggregate(cx,theme(),mismatch));
-  }
+  if(!(f.panelEnabled??sidebarPanelEnabled('changes')))return div();
+  f.coordinator=self.renderPart('coordinator-context',()=>self.coordinatorFrame(f));
+  if(f.coordinator)return self.renderPart('coordinator',()=>self.renderAggregate(cx,theme(),mismatch));
   const entry=self.entryPresentation(f,mismatch);
   const notice=self.panelNotice==='setup'?'setup':(!entry||entry.context===self.context&&entry.repository?.repo?.name===self.repo?.name)&&f.noticeScope===self.notices?.scope?self.panelNotice:null;
   const t=theme(),busy=entry.busy;
-  const cold=entry?entry.cold:self.pullFeedback(undefined,f).cold,loading=(entry?entry.lineActive:self.panelLoading())&&!cold;
+  const cold=entry?entry.cold:self.pullFeedback(undefined,f).cold,loading=(entry?entry.lineActive:self.panelLoading(f))&&!cold;
   const rootError=entry.rootError;
   const rootRetryable=Boolean(self.rootDeferred||rootError&&rootError!=='Not a git repository');
   return v_flex().id('changes').size_full().min_h(0).on_size_change((size,view)=>self.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
     .child(self.renderPart('panel-header',()=>h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
       .on_hover((hovered, cx) => { self.headerHovered = hovered; cx.notify(); })
-      .child(sidebarTitle(t, 'changes', 'git-title',self))
+      .child(sidebarTitle(t, 'changes', 'git-title',self,f))
       .child(div().flex_1())
       .child(panelHeaderTools(h_flex().id('git-actions').bg(t.surface),{
         refresh:(entry?entry.refresh.visible:Boolean(self.root||self.repo?.name||rootRetryable))?self.refreshTool(t,{id:'git-refresh',icon:'mods/custom-changes/refresh.svg',label:'Refresh',busy:entry.catchingUp,spinning:false,keyboard:true,pointerEnabled:self.headerHovered,owner:self,scope:entry?.context??self.context,
@@ -146,7 +140,7 @@ export function renderPanel(self,cx,frame) {
             if (!self.root && !rootRetryable) return;
             self.requestRefresh(cx);
           } }):null,
-        pin:reveal(panelPin(t,{id:'git-pin',enabled:self.headerHovered}),self.headerHovered),
+        pin:reveal(panelPin(t,{id:'git-pin',enabled:self.headerHovered,frame:f}),self.headerHovered),
         close:reveal(headerTool(t, { id: 'git-close', icon: 'mods/custom-pane/close.svg', label: 'Close Git panel', enabled: self.headerHovered, onClick: () => changePanel({open:false}) }),self.headerHovered)}))))
     .child(v_flex().id('git-panel-body').relative().flex_1().min_h(0)
     .child(self.renderPart('panel-views',()=>panelStrip(t,h_flex().id('git-views'))
@@ -154,5 +148,5 @@ export function renderPanel(self,cx,frame) {
       .child(self.segment(t, 'git-view-closed', 'Closed', self.view === 'closed', cx => self.setView('closed', cx)))
       .child(div().flex_1()).child(self.disclosureButton(t,f))))
     .child(self.renderPart('pull-list',()=>self.renderPulls(t,f,entry,notice)))
-    .when(self.syncLoadingLine(loading,cx,cold), el => el.child(self.loadingLine(t,cx))));
+    .when(self.syncLoadingLine(loading,cx,cold,f), el => el.child(self.loadingLine(t,cx))));
 }

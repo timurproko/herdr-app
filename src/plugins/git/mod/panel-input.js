@@ -15,7 +15,7 @@ import { VIEWS, LOCAL_CONTEXT_TTL, folderKey, key } from './view-shared.js';
 
 export function selectionInput(self,frame,hints=true) {
   const owner=self.repositoryOwner(),target=self.selectedTarget(frame),repository=owner.repo?.name;
-  return {target,context:owner.context,repository,generation:self.readEpoch(false),epoch:self.readEpoch(),root:owner.root,
+  return {target,context:owner.context,repository,generation:frame?.providerEpoch??self.readEpoch(false),epoch:frame?.epoch??self.readEpoch(),root:owner.root,
     loading:owner.loading,error:owner.error,rootPending:owner.rootPending(),branch:owner.branch,
     labelled:hints&&repository?self.agentLinks?.pullNumber?.(target.terminal,repository,frame):null,
     cached:hints&&repository?self.agentLinks?.cachedAssociation?.(target,repository,frame):null};
@@ -43,7 +43,9 @@ export function prepareOrdinary(self,cx,frame) {
 
 export function captureInput(self,{live=false}={}) {
   const frame={...(self.agentLinks?.presentationSnapshot?.()??{})};
-  frame.settings=settings();frame.epoch=self.readEpoch();frame.providerEpoch=self.readEpoch(false);frame.noticeScope=self.notices?.configuration?.().scope;
+  frame.settings=settings();frame.providerEpoch=self.readEpoch(false);frame.epoch=self.readEpoch(true,frame.providerEpoch);
+  frame.panelEnabled=sidebarPanelEnabled('changes');frame.panelShown=self.shown?.(frame);frame.mode=self.scopeChoice();
+  frame.noticeConfiguration=self.notices?.configuration?.();frame.noticeScope=frame.noticeConfiguration?.scope;
   frame.providerRevisions=pluginRuntime.pluginPullRevisions?.()??null;
   const hint=placeModel.entryLocation?.(frame)??location(frame);
   const parents=new Set([hint.space,self.repositoryOwner().published?.source?.parent,self.aggregate?.context?.parent]);
@@ -60,7 +62,7 @@ export function captureInput(self,{live=false}={}) {
   // Native Task completion can skip JS finally. Observe only its terminal
   // lease state here; the coalesced post-yield turn performs bounded recovery.
   const endedReads=[Boolean(self.loading&&self.rootRequest?.task?.is_done?.()),Boolean(self.pullLoading&&self.pullRequest?.task?.is_done?.())];
-  frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([self.shown(),sidebarPanelEnabled('changes'),frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,self.selectedTarget(frame).incarnation,
+  frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([frame.panelShown,frame.panelEnabled,frame.mode,frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,self.selectedTarget(frame).incarnation,
     frame.hosts?.map(m=>[m.name,m.layout]),frame.targets?.map(t=>t.key),frame.groups?.map(s=>[s.id,s.machine,s.tabs?.map(t=>[t.id,t.active,t.name])]),
     frame.list?.map(t=>[t.address,t.state,t.labels?.['crew.kind'],t.labels?.['crew.pr'],t.labels?.['crew.round'],t.labels?.['crew.finding'],t.labels?.['crew.approved']])])});
   return frame;

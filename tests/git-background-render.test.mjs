@@ -6,7 +6,7 @@ let context={scope:'background',parent:'coordinator',stale:false,links:[]};
 const h=await rowHarness({modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js','panel-kit.js':'src/ui/panel-kit.js',
  'plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>context,pluginEvent(){}}}});
 const p=h.panel,a=p.aggregate=new h.AggregatePulls({shown:()=>true});
-p.context='tasks:background';a.context=context;p.shown=()=>true;p.syncAggregate=()=>true;
+p.context='tasks:background';a.context=context;a.presentationGeneration='[0,0]';p.shown=()=>true;p.syncAggregate=()=>true;
 p.syncChecksFallback=()=>{};p.agentLinks.refresh=()=>{};p.notices={sync(){},presentation(){}};p.enrollmentPicker={render(){},stop(){}};
 let frames=0,peak=0;
 for(const zoom of [1,1.3]){

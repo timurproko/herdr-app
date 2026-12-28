@@ -8,8 +8,9 @@ const text=f=>words(f.render()).join(' ');
 for(const scope of ['tasks','all']){
  const f=await setup({scope}),gate=f.hold(c=>c.repo===repos[1]);f.p.syncChecksFallback=()=>{};
  f.setFailure(c=>c.repo===repos[1]?{code:1,stderr:'HTTP 429 secondary rate limit exceeded',headers:{'retry-after':'1200'}}:null);
- f.render();if(scope==='tasks')f.p.aggregate.returning=true; // Interrupted cold snapshot reconciliation has the same publication rule.
- await spin();assert.ok(gate.release);gate.release();await f.drain();await settle(f);
+ f.render();await spin();
+ if(scope==='tasks')f.p.aggregate.returning=true; // Interrupted cold snapshot reconciliation has the same publication rule.
+ assert.ok(gate.release);gate.release();await f.drain();await settle(f);
  const a=f.p.aggregate;assert.equal(a.presentationRows('open').length,3,'Successful siblings publish while failed repository retains retry demand');
  assert.equal(a.dirty,true);assert.equal(a.publicationPending,false);assert.equal(a.counts().open,null,'Partial inventory never becomes complete totals');
  assert.match(text(f),/rate limit/);assert.doesNotMatch(text(f),/Loading|No open pull requests/);

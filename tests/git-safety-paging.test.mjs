@@ -33,7 +33,7 @@ for(const number of [...Array.from({length:25},(_,i)=>i+1),101,102,103,104,105])
  panel.aggregate.entries.set(pr.key,{pr,dirty:false,completedAt:Date.parse(pr.closedAt),link:{key:pr.key,repo,number,targets:[{historical:true,terminal:null}]}});
 }
 panel.checksFallback=new facts.ChecksFallback({now:()=>now,snapshot:()=>panel.fallbackSnapshot(),read:(...args)=>panel.readPendingChecks(...args)});
-const render=()=>h.render(()=>panel.renderAggregate(cx,t));
+const render=()=>{const tree=h.render(()=>panel.renderAggregate(cx,t));panel.syncChecksFallback(cx);return tree;};
 const advance=async ms=>{const end=now+ms;while(true){timers.sort((a,b)=>a.at-b.at);if(!timers.length||timers[0].at>end)break;const timer=timers.shift();now=timer.at;timer.fn(cx);await tick();}now=end;await tick();};
 const mounted=tree=>nodes(tree).filter(node=>/^pr-owner\/[ab]#\d+$/.test(node.attrs.id?.[0]??'')).map(node=>node.attrs.id[0].slice(3));
 const selected=()=>Array.from(panel.fallbackSnapshot().repositories).flatMap(repo=>Array.from(repo.rows,pr=>pr.key));

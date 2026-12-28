@@ -31,8 +31,10 @@ const entries=new Map();
 for(let i=0;i<80;i++){const repo=i%2?'owner/a':'owner/b',key=`${repo}#${i+1}`;entries.set(key,{link:{repo,key},pr:{key,repo,number:i+1,title:`Fixture ${i}`,state:'open',url:`https://github.com/${repo}/pull/${i+1}`,labels:[]},error:null});}
 entries.set('owner/c#1',{link:{repo:'owner/c',key:'owner/c#1'},pr:null,error:'Scoped repository read failed'});
 panel.aggregate={context,entries,readNotice:repo=>entries.get(`${repo}#1`)?.error??null,currentContext:()=>context,frameContext(){return this.currentContext();},repositories:()=>repositories,rows:state=>[...entries.values()].flatMap(e=>e.pr && (state==='open'?['open','draft']:['closed','merged']).includes(e.pr.state)?[e.pr]:[]),counts:()=>({open:80,closed:0}),target:()=>null,refresh(){},busy:false};
-let tree;const render=()=>{rendering=true;try{return tree=panel.renderAggregate(cx,t);}finally{rendering=false;}};
+let tree;const render=()=>{panel.syncCoordinatorNotices(cx);rendering=true;try{return tree=panel.renderAggregate(cx,t);}finally{rendering=false;}};
 render();await drain();render();assert.equal(find(tree,'git-enrollment-footer'),undefined,'Zero confirmed choices');
+const currentEnrollment=panel.enrollmentPicker.current;
+panel.enrollmentPicker.current=()=>{assert.equal(rendering,false,'An open popup does not resolve live authority during paint');return currentEnrollment();};
 const change=members=>{snapshot={...snapshot,revision:snapshot.revision+1,members};render();};
 const popup=()=>{const node=find(tree,'git-enrollment-popup');if(node)assert.equal(node.attrs.track_focus[0],handles[0],'Native Popover reuses the initialization handle');return node;};
 const open=()=>{render();assert.ok(popup(),JSON.stringify({setup:panel.notices.setup,active:panel.notices.active,members:[...panel.notices.members],context,selected,raw,account,notice:panel.enrollmentPresentation()}));popup().attrs.on_open_change[0](true,cx);render();assert.ok(panel.enrollmentPicker.opening);};

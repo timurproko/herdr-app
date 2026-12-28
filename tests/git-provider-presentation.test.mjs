@@ -42,6 +42,7 @@ assert.equal(warm.scope,verified.scope);assert.equal(warm.displayOnly,true);
 // The public live API deliberately has no prepared-native-input override.
 list[0]={...list[0],address:'replacement'};all[0]={...all[0],terminal:'replacement'};
 assert.equal(consumer.r.pluginPullContext('coordinator'),null);
+assert.equal(consumer.r.pluginPullContext('coordinator',{snapshot}),null,'The registry cannot pass captured collections into a live lookup');
 assert.equal(consumer.fleetPullContext('coordinator',{snapshot,observe:false,contexts:[warm]}),null,'A captured native model cannot grant later live authority');
 assert.equal(consumer.r.pluginPullPresentations(['coordinator'],{snapshot}).coordinator.scope,warm.scope,'Old captured display remains values only');
 const current=consumer.r.pluginPullPresentations(['coordinator'],{snapshot:freeze(plain({groups,all,list,hosts}))}).coordinator;

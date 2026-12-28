@@ -175,6 +175,15 @@ for(const coordinator of [false,true]) {
   limiter.stop();limiter.sync(rateCx);assert.ok(rateTimers.at(-1).ms>=1800000,'Account cooldown survives stop/reopen for every repository');
   rateNow=1844999;await limiter.run(rateCx);assert.equal(limitedCalls.length,1);
   allow=true;rateNow=1845000;await limiter.run(rateCx);assert.deepEqual(limitedCalls,['a/repo','a/repo','b/repo']);
+  let nowGuard=0,projections=0,guardScope='initial';const guardEvidence=[];
+  const once=new facts.ChecksFallback({now:()=>nowGuard,snapshot:()=>{projections++;return {enabled:true,scope:guardScope,
+    repositories:[{name:'owner/repo',uncovered:true,rows:[{state:'open',checksKnown:true}]}]};},read:async(_repo,_cx,current)=>{
+    const before=projections;guardEvidence.push(current(),projections-before);
+    await Promise.resolve();guardScope='replacement';guardEvidence.push(current());
+    return {failed:false};
+  }});
+  const guardCx={timer:{after(){}}};once.sync(guardCx);nowGuard=45000;await once.run(guardCx);
+  assert.deepEqual(guardEvidence,[true,1,false],'One native projection per guard, with fresh scope after each await');
   assert.ok(notifications>0);await Promise.all(tasks);
 }
 console.log('PASS ordinary/coordinator state+checks safety: 45s unenrolled / 120s enrolled, settled and empty open rows, bounded 120-row chunks, full publication, retained failures/backoff, visibility/offline/context cancellation and shared queue (synthetic clocks/transport)');

@@ -37,8 +37,10 @@ const tick=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
 const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
 const gate=()=>{let release;const promise=new Promise(resolve=>release=resolve);return {promise,release};};
 const focus=()=>{const space=groups.find(s=>s.id===selected),tab=space?.tabs.find(t=>t.active),pane=all.find(p=>p.tab===tab?.id);return {space:selected,tab:tab?.id,pane:pane?.pane,terminal:pane?.terminal,cwd:pane?.cwd};};
+let topology=null;
+const observe=(key,value)=>{if(topology)topology[key]=(topology[key]??0)+1;return value;};
 const host={shared:k=>state[k],setShared:(k,v)=>state[k]=v,checking:()=>false,
- spaces:()=>groups.map(s=>({...s,active:s.id===selected})),panes:()=>all,terminals:()=>list,machines:()=>hosts,agents:()=>[],focused:focus,home:()=>'/home/fixture',
+ spaces:()=>observe('spaces',groups.map(s=>({...s,active:s.id===selected}))),panes:()=>observe('panes',all),terminals:()=>observe('terminals',list),machines:()=>hosts,agents:()=>[],focused:focus,home:()=>'/home/fixture',
  layout:()=>({id:'panel',children:[{id:'panel-body',active:'changes'}]}),props:()=>null,settings:()=>({zoom:1}),theme:()=>({}),window:()=>({platform:'windows'}),run:(...args)=>focusRuns.push(args),notify(){},closeOverlay(){},openOverlay(){},nextCommand(){return new Promise(()=>{});},
  hc:async args=>{
   assert.equal(args[0],'exec');const machine=args.includes('--on')?args[args.indexOf('--on')+1]:null;
@@ -115,6 +117,23 @@ selected='coordinator';emptyFrame(await render());
 // mode/host switches must not seed pc2's rows into the local empty scope.
 selected='pc2/coordinator';await render();p.pullScope.set('all');await render();
 assert.equal(p.aggregate.presentationRows('open').length,8);
+const counts=[];
+for(const [mode,space] of [['tasks','pc2/coordinator'],['all','pc2/coordinator'],['folder','myconfigs']]) {
+ selected=space;if(mode!=='folder')p.pullScope.set(mode);await render();
+ assert.equal(p.aggregate.mode,mode==='tasks'?undefined:'all','Use the real Current and All controllers');
+ const before=[reads.length,statusReads.length];
+ const controller=p.aggregate,sync=controller.sync;let reconciledInPaint=0;
+ controller.sync=function(...args){if(topology)reconciledInPaint++;return sync.apply(this,args);};
+ for(let frame=0;frame<3;frame++) {
+  topology={};const tree=p.render(cx);counts.push([mode,topology]);topology=null;
+  assert.ok(find(tree,mode==='folder'?'git-empty':'pr-example/crew#46'),`${mode} stays warm`);
+ }
+ controller.sync=sync;
+ assert.deepEqual([reads.length,statusReads.length],before,`${mode} starts no native transport in paint`);
+ assert.equal(reconciledInPaint,0,`${mode} must not enter the fresh inventory controller during paint`);
+ await drain();
+}
+for(const [mode,reads] of counts)assert.deepEqual(reads,{spaces:1,panes:1,terminals:1},`${mode}: one captured native topology per unchanged paint`);
 selected='coordinator';const allReads=reads.length;emptyFrame(await render());assert.equal(reads.length,allReads);
 p.pullScope.set('tasks');emptyFrame(await render());selected='pc2/coordinator';await render();
 assert.equal(p.aggregate.presentationRows('open').length,4);

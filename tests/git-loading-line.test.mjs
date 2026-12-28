@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {rowHarness,find,nodes,t,words,rowGeometry} from './support/git-row.mjs';
 let enabled=true,shown=true,context={scope:'one',parent:'coordinator',stale:false,loading:false,links:[]};
 const h=await rowHarness({modules:{'aggregate.js':'src/plugins/git/mod/aggregate.js',
- 'plugins.js':{sidebarPanelEnabled:()=>enabled,pluginPullContext:()=>context,pluginEvent(){}},'panel-kit.js':'src/ui/panel-kit.js'}});
+ 'plugins.js':{sidebarPanelEnabled:()=>enabled,pluginPullContext:space=>space==='coordinator'?context:null,pluginEvent(){}},'panel-kit.js':'src/ui/panel-kit.js'}});
 const p=h.panel;p.aggregate={context:null};p.shown=()=>enabled&&shown;p.notices={sync(){},presentation(){}};p.enrollmentPicker={render(){},stop(){}};
 for(const name of ['syncAgent','loadRelatedPull','syncWebhooks','syncChecksFallback'])p[name]=()=>{};
 p.pullsDue=()=>false;p.agentLinks.refresh=()=>{};p.syncAggregate=()=>false;
