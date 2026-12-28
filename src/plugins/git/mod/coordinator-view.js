@@ -30,7 +30,7 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
   self.pullTextPending = new Set();
   if (self.pullTextScope!==self.context) {self.pullTextRequests=new Map();self.pullTextScope=self.context;}
   const aggregate=self.aggregate,scope=aggregate.context.scope;
-  const hasInventory=[...aggregate.entries.values()].some(e=>e.pr),warm=aggregate.hasPresentation??hasInventory;
+  const warm=aggregate.hasPresentation??[...aggregate.entries.values()].some(e=>e.pr);
   const verificationHint='Fleet status is unverified; actions are paused until fresh verification' + (aggregate.context.verification
     ? `\n${aggregate.context.verification.reason} at ${new Date(aggregate.context.verification.at).toISOString()} (generation ${aggregate.context.verification.generation})` : '');
   // Membership is cross-tab: enrollment and updates must retain hidden sections.
@@ -54,14 +54,16 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
   self.scheduleTaskLayout(taskWindow,scope,cx);
   const anchor=taskWindow.correction??taskWindow.anchorMarker;
   self.notices ??= new GitNotices();
-  const noticeContext=self.context,noticeDemand={enabled:self.shown(frame)&&!aggregate.context.stale,repositories,
+  const noticeRepositories=[...new Set([...paging.sections.map(section=>section.repo),...sections.filter(section=>section.error).map(section=>section.repo)])];
+  const noticeContext=self.context,noticeDemand={enabled:self.shown(frame)&&!aggregate.context.stale,repositories:noticeRepositories,
     configuration:frame?.noticeConfiguration??self.notices.configuration?.(),
     isRelevant:repo=>self.shown()&&self.aggregate===aggregate&&self.context===noticeContext
       && (aggregate.hasNoticeRepository?.(scope,repo)??true)};
   let setup=false;
-  for(const repository of repositories.length?repositories:[null]) {
+  for(const repository of noticeRepositories.length?noticeRepositories:[null]) {
     if(self.notices.sync(cx,{...noticeDemand,repository})==='setup')setup=true;
   }
+  if(setup||self.panelNotice==='setup'&&self.notices.setup===true)self.panelNotice=setup?'setup':null;
   self.enrollmentPicker ??= new EnrollmentPicker({focus:self.enrollmentFocus,triggerFocus:self.enrollmentTriggerFocus,current:()=>self.enrollmentPresentation(),displayName:repo=>self.repositoryDisplayName(repo),
     onChoose:repository=>openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository})});
   const enrollment=self.enrollmentPicker.render(t,setup?null:self.enrollmentPresentation(self.agentPresentation),settingsOf(self.agentPresentation).zoom);

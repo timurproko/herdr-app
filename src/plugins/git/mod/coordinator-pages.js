@@ -40,8 +40,7 @@ export class CoordinatorPages extends AggregatePulls {
     this.presentationGeneration=generation;this.providerGeneration=context?.presentationGeneration??this.providerGeneration;this.context=context?{...context}:null;
     if(!context){if(!sidebarPanelEnabled('changes'))this.stop();return false;}
     if(context.stale||!this.shown()){if(!previous?.stale||this.pending.size||this.fallbackBusy)this.pause({retainFacts:context.stale});return true;}
-    const links=new Map(),repositories=new Set();
-    for(const source of context.links){const link=taskPullLink(source.url);if(!link)continue;repositories.add(link.repo);const value=links.get(link.key)??{...link,targets:[]};value.targets.push({...source,historical:source.historical===true});links.set(link.key,value);}
+    const {links,repositories}=this.taskLinks(context);
     if(this.seed?.context?.scope===context.scope && (this.seed.context.machine??null)===(context.machine??null)
       && (this.seed.context.presentationGeneration??0)===(context.presentationGeneration??0)) {
       this.entries=new Map(this.seed.entries.map(([key,e])=>[key,{...e,link:{...e.link,targets:[...e.link.targets]}}]));this.published=new Map(this.entries);
@@ -100,7 +99,12 @@ export class CoordinatorPages extends AggregatePulls {
   // tab (seeded task rows or last-good rows) until R's own read replaces them.
   pageKeys(repo,state){const keys=this.pages.get(repo)?.[state]?.keys;return keys??[...this.entries].filter(([,e])=>e.pr&&e.link.repo===repo&&stateOf(e.pr)===state).map(([key])=>key);}
   counts(){return Object.fromEntries(states.map(state=>[state,[...this.pages.values()].every(p=>p[state].count!==null)?[...this.pages.values()].reduce((sum,p)=>sum+p[state].count,0):null]));}
-  readNotice(repo,state){const page=this.pages.get(repo)?.[state];return page?.error?.message??(page?.deferred?.kind==='rate'?'Could not read pull requests: GitHub rate limit exceeded':page?.deferred?readOutage({...page.deferred,since:Math.max(page.deferred.since,this.contextSince??0)}):null)??super.readNotice(repo,state);}
+  noticeRepositories(state,candidates){
+    const repos=new Set(super.noticeRepositories(state,candidates));
+    for(const [repo,record] of this.pages)if(record[state]?.error||record[state]?.deferred)repos.add(repo);
+    return repos;
+  }
+  readNotice(repo,state,candidates){const page=this.pages.get(repo)?.[state];return page?.error?.message??(page?.deferred?.kind==='rate'?'Could not read pull requests: GitHub rate limit exceeded':page?.deferred?readOutage({...page.deferred,since:Math.max(page.deferred.since,this.contextSince??0)}):null)??super.readNotice(repo,state,candidates);}
   sectionEntries(){
     const entries=new Map();
     // Updating a Map's existing value does not update its insertion order.

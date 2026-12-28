@@ -45,7 +45,7 @@ export function prepareOrdinary(self,cx,frame) {
 export function captureInput(self,{live=false,topology,pullToken}={}) {
   const frame=topology?{...topology,pullToken,liveAgents:host.agents?.()??[]}:{...(self.agentLinks?.presentationSnapshot?.()??{})};
   frame.settings=settings();frame.providerEpoch=self.readEpoch(false);frame.epoch=self.readEpoch(true,frame.providerEpoch);
-  frame.panelEnabled=sidebarPanelEnabled('changes');frame.panelShown=self.shown?.(frame);
+  frame.panelEnabled=sidebarPanelEnabled('changes');frame.panelShown=self.shown?.(frame);frame.scopeChoice=self.scopeChoice?.();
   frame.noticeConfiguration=self.notices?.configuration?.();frame.noticeScope=frame.noticeConfiguration?.scope;
   frame.providerRevisions=pluginRuntime.pluginPullRevisions?.()??null;
   const hint=placeModel.entryLocation?.(frame)??location(frame);
@@ -56,16 +56,16 @@ export function captureInput(self,{live=false,topology,pullToken}={}) {
   const coordinator=frame.pullPresentations?frame.pullPresentations[hint.space]?.kind==='tasks':self.context?.startsWith('tasks:')&&(context?.parent??null)===(hint.space??null);
   const target=live||!coordinator?location(frame):hint;frame.place=target;
   if(frame.all&&frame.list&&frame.groups) {
-    const members=coordinator?new Set((context?.tasks??context?.links??[]).filter(task=>!task.historical).map(task=>task.terminal)):null;
+    const members=coordinator?new Set((context?.liveTasks??context?.tasks??context?.links??[]).filter(task=>!task.historical).map(task=>task.terminal)):null;
     frame.targets??=agentModel.agentTargets?.(frame,members?address=>members.has(address):undefined);
     if(frame.targets)frame.targetMap??=new Map(frame.targets.map(target=>[target.address,target]));
   }
   // Native Task completion can skip JS finally. Observe only its terminal
   // lease state here; the coalesced post-yield turn performs bounded recovery.
   const endedReads=[Boolean(self.loading&&self.rootRequest?.task?.is_done?.()),Boolean(self.pullLoading&&self.pullRequest?.task?.is_done?.())];
-  frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([frame.panelShown,frame.panelEnabled,frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,self.selectedTarget(frame).incarnation,
-    frame.hosts?.map(m=>[m.name,m.layout]),frame.targets?.map(t=>t.key),frame.groups?.map(s=>[s.id,s.machine,s.tabs?.map(t=>[t.id,t.active,t.name])]),
-    frame.list?.map(t=>[t.address,t.state,t.labels?.['crew.kind'],t.labels?.['crew.pr'],t.labels?.['crew.round'],t.labels?.['crew.finding'],t.labels?.['crew.approved']])])});
+  frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([frame.panelShown,frame.panelEnabled,frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.linkRevision??context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,self.selectedTarget(frame).incarnation,
+    frame.hosts?.map(m=>[m.name,m.layout]),frame.targets?.map(t=>t.key),
+    frame.list?.find(t=>t.address===target.terminal)?.labels?.['crew.pr']])});
   return frame;
 }
 

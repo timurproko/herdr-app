@@ -117,12 +117,12 @@ export function renderPanel(self,cx,frame) {
   if(!(f.panelEnabled??sidebarPanelEnabled('changes')))return div();
   if (self.renderPart('coordinator-context',()=>self.syncAggregate(cx,f))) {
     const scope=self.aggregate?.context?.scope;
-    if(self.shown(f)) {
-      const context=self.aggregate?.frameContext?self.aggregate.frameContext(self.agentPresentation):self.aggregate?.currentContext?.();
-      const members=new Set(context?.scope===scope?(context.tasks??context.links??[]).filter(task=>!task.historical).map(task=>task.terminal):[]);
+    const context=self.shown(f)?self.aggregate?.frameContext?self.aggregate.frameContext(self.agentPresentation):self.aggregate?.currentContext?.():null;
+    if(context&&!context.stale&&context.scope===scope) {
+      const members=new Set((context.liveTasks??context.tasks??context.links??[]).filter(task=>!task.historical).map(task=>task.terminal));
       self.agentLinks?.refresh?.(cx,address=>{
         const current=self.aggregate?.currentContext?.();
-        return Boolean(current && current.scope===scope && (current.tasks??current.links).some(task=>!task.historical && task.terminal===address));
+        return Boolean(current && current.scope===scope && (current.liveTasks??current.tasks??current.links).some(task=>!task.historical && task.terminal===address));
       },{snapshot:self.agentPresentation,select:address=>members.has(address)});
     }
     self.resumeDisclosure(cx);

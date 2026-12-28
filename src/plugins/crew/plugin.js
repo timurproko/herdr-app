@@ -679,7 +679,7 @@ function gitInventoryShown() {
   try {const root=layout(),panel=find(root,'panel'),body=find(root,'panel-body');return Boolean(panel&&!panel.hidden&&(!body||body.active==='changes'));}
   catch {return false;}
 }
-let fleetLifecycle = null, lastFleetRequest = null, lastFleetGeneration = null, deferredFleetUrgency = [], consumedFleetProof = {};
+let fleetLifecycle = null, consumedFleetForce = null, lastFleetGeneration = null, deferredFleetUrgency = [], consumedFleetProof = {};
 const discoverFleetStatus = (machine,options) => readFleetStatus(machine,{...options,discover:true});
 const refreshFleetContext = ({cx,force}) => {
   if(!cx)return;
@@ -690,9 +690,10 @@ const refreshFleetContext = ({cx,force}) => {
     await Promise.resolve();
     const generation=shared('custom.fleet.generation')??0, request=shared(FLEET_REQUEST), valid=request?.generation===generation;
     const waiting=lastFleetGeneration===generation?deferredFleetUrgency:[];
-    if(lastFleetGeneration!==generation)consumedFleetProof={};
+    if(lastFleetGeneration!==generation){consumedFleetProof={};consumedFleetForce=null;}
     const proof=valid?Object.entries(request.proof??{}).filter(([key,id])=>consumedFleetProof[key]!==id).map(([key])=>key):[];
-    const urgent=force===true || valid && request.id!==lastFleetRequest && request.force===true ? true
+    const forceId=valid&&(request.forceId??(request.force===true?request.id:null));
+    const urgent=force===true || forceId && forceId!==consumedFleetForce ? true
       : [...new Set([...waiting,...proof])];
     const inventory=inventoryWanted(request,generation);
     // The existing per-machine discovery deadline consumes due work after its
@@ -703,7 +704,8 @@ const refreshFleetContext = ({cx,force}) => {
     };
     deferredFleetUrgency=refreshFleets(view,readFleetStatus,urgent,inventory?discoverFleetStatus:null,inventoryCurrent)??[];
     if(valid)consumedFleetProof={...consumedFleetProof,...request.proof};
-    lastFleetRequest=request?.id;lastFleetGeneration=generation;
+    if(forceId)consumedFleetForce=forceId;
+    lastFleetGeneration=generation;
   });
 };
 const requestFleetContext = ({cx,force,space,retainInventory}) => {
@@ -721,7 +723,8 @@ const requestFleetContext = ({cx,force,space,retainInventory}) => {
     if(force===true || !recent || proof.some(key=>!prior.proof?.[key]) || inventory&&!prior.inventory || renew&&inventoryUntil!==prior?.inventoryUntil) {
       const id=`${at}-${Math.random()}`,requests=recent?{...prior.proof}:{};
       for(const key of proof)requests[key]??=id;
-      setShared(FLEET_REQUEST,{id,generation,at,force:force===true || recent && prior.force===true,proof:requests,inventory,...(inventoryUntil!==null?{inventoryUntil}:{})});
+      const forceId=force===true?id:recent?(prior.forceId??(prior.force===true?prior.id:null)):null;
+      setShared(FLEET_REQUEST,{id,generation,at,forceId,proof:requests,inventory,...(inventoryUntil!==null?{inventoryUntil}:{})});
     }
     if(fleetLifecycle)try {refreshFleetContext({cx:fleetLifecycle});}catch {fleetLifecycle=null;}
   });

@@ -4,7 +4,7 @@ import { CoordinatorPages } from './coordinator-pages.js';
 import * as host from './host.js';
 
 export function syncAggregate(self,cx,snapshot) {
-  const mode=self.scopeChoice();let seed;
+  const mode=snapshot?.scopeChoice??self.scopeChoice();let seed;
   if(self.aggregate && (self.aggregate.mode??'tasks')!==mode) {
     const previous=self.aggregate;
     // Repository-wide totals outlive a round trip through task scope, so a
@@ -41,9 +41,19 @@ export function aggregateCold(self) {
 }
 
 export function repositorySections(self,snapshot) {
-  const aggregate=self.aggregate,groups=new Map((snapshot?.repositoryOrder??aggregate.repositories(snapshot)).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,self.view),more:Boolean(aggregate.pageTail?.(repo,self.view)),foldedOnly:Boolean(aggregate.foldedHeader?.(repo,self.view))}]));
-  for(const row of (aggregate.presentationRows?.(self.view)??aggregate.rows(self.view)))groups.get(row.repo)?.rows.push(row);
-  return [...groups.values()].filter(section=>section.rows.length || section.error || section.foldedOnly);
+  const aggregate=self.aggregate,groups=new Map(),view=self.view;
+  for(const row of (aggregate.presentationRows?.(view)??aggregate.rows(view))) {
+    const rows=groups.get(row.repo)??[];rows.push(row);groups.set(row.repo,rows);
+  }
+  const candidates=aggregate.noticeCandidates?.(view);
+  const failures=candidates&&new Set(aggregate.noticeRepositories(view,candidates));
+  const sections=[];
+  for(const repo of snapshot?.repositoryOrder??aggregate.repositories(snapshot)) {
+    const rows=groups.get(repo),foldedOnly=Boolean(aggregate.foldedHeader?.(repo,view));
+    const error=rows?.length||foldedOnly||!failures||failures.has(repo)?aggregate.readNotice(repo,view,candidates):null;
+    if(rows?.length||error||foldedOnly)sections.push({repo,rows:rows??[],error,more:Boolean(aggregate.pageTail?.(repo,view)),foldedOnly});
+  }
+  return sections;
 }
 
 // Pure projection of work, not pending CI, totals or retry history. Native

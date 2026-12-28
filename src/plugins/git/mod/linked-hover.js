@@ -14,7 +14,7 @@ export function linkedAddresses(self,pr,rowContext,snapshot) {
   if(pr.key) {
     const aggregate=self.aggregate,context=aggregate?.frameContext?.(snapshot);
     if(!context || context.scope!==aggregate.context?.scope)return [];
-    const members=new Set((context.tasks??context.links??[]).filter(t=>!t.historical && typeof t.terminal==='string' && t.terminal).map(t=>t.terminal));
+    const members=new Set((context.liveTasks??context.tasks??context.links??[]).filter(t=>!t.historical && typeof t.terminal==='string' && t.terminal).map(t=>t.terminal));
     const found=new Set(links.linkedAgents(pr,pr.repo,snapshot,address=>members.has(address)));
     const target=aggregate.target(pr,snapshot);
     if(target?.terminal && members.has(target.terminal) && (snapshot&&links.targetsAt

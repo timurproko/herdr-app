@@ -135,4 +135,19 @@ for(const order of ['due-during-recorded','first-verification-fails','hide-then-
   if(order==='first-verification-fails')assert.equal(f.verifications,2,'A failed prefix obeys retry timing and does not consume discovery');
   await f.close();
 }
-console.log('PASS no paint-driven fleet demand, slow recorded/force races, failure recovery, hidden admission, one discovery, and retained stale routing');
+// A pulse after a completed force may renew inventory, not force the owner
+// again under the new general request ID.
+{
+  const f=await fixture('current');
+  await f.paint();f.advance(9250);
+  await f.step({refresh:true});await f.drain();
+  await f.step();await f.drain();
+  await f.step();await f.drain();
+  const reads=[f.verifications,f.discoveries],writes=f.writes;
+  await f.step({pulse:true,paint:false});await f.drain();
+  await f.step();await f.drain();
+  assert.ok(f.writes>writes,'The pulse really renews the recent inventory request');
+  assert.deepEqual([f.verifications,f.discoveries],reads,'Renewal cannot replay the consumed manual force');
+  await f.close();
+}
+console.log('PASS no paint-driven fleet demand, slow recorded/force races, failure recovery, hidden admission, one discovery, retained stale routing and no force replay');

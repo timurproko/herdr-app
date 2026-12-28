@@ -1,8 +1,8 @@
 ## 1. Bounded Git paint with coherent first frames
 
-- [ ] 1.1 Verify the local #224 comparison head and rerun the replay baseline. Do not publish until #224's merge is confirmed.
-- [ ] 1.2 Reduce/index Crew facts on status change, compact frame revisions and avoid irrelevant notice checks while keeping synchronous reconciliation. Compare 13 and 413 stored tasks with three mounted rows, including operation counts, cold/switch/warm timings and the 4× slowdown model.
-- [ ] 1.3 Cover #218's first-frame regressions (cold/settled folded return, casing, stale verified worker cache, setup and unchanged-paint demand), both tabs/scope modes, pin motion and fresh post-yield authority in targeted tests.
+- [x] 1.1 Verify the local #224 comparison head and rerun the replay baseline. Do not publish until #224's merge is confirmed.
+- [x] 1.2 Reduce/index Crew facts on status change, compact frame revisions and avoid irrelevant notice checks while keeping synchronous reconciliation. Compare 13 and 413 stored tasks with three mounted rows, including operation counts, cold/switch/warm timings and the 4× slowdown model.
+- [x] 1.3 Cover #218's first-frame regressions (cold/settled folded return, casing, stale verified worker cache, setup and unchanged-paint demand), both tabs/scope modes, pin motion and fresh post-yield authority in targeted tests.
 
 ## 2. Bounded independent interrupted-render recovery
 
