@@ -27,8 +27,13 @@ export class GitNotices {
   pump(cx) {
     if(!this.active)return;
     let running=[...this.jobs].filter(job=>job.flight).length,due=Infinity;
+    const readiness=[...this.jobs].some(job=>job.mode==='notice');
     for(const job of this.jobs) {
       if(job.flight)continue;
+      if(job.mode==='notice-repository') {
+        if(readiness)continue;
+        if(this.setup!==true){this.jobs.delete(job);this.members.delete(job.repository);continue;}
+      }
       if(job.retryAt>Date.now()){due=Math.min(due,job.retryAt);continue;}
       if(running>=2)continue;
       const attempt=job.flight={};running++;
@@ -89,7 +94,7 @@ export class GitNotices {
     if(this.message==='setup')this.message=null;
     const name=repositoryName(repository)?.toLowerCase();
     if(!name)return this.message=null;
-    if(!this.members.has(name)&&![...this.jobs].some(job=>job.mode==='notice')){
+    if(!this.members.has(name)){
       this.members.set(name,'pending');
       this.request(cx,'notice-repository',name,result=>{
         if(result.status==='ready')this.members.set(name,true);

@@ -340,9 +340,17 @@ export const overdueChecks = (pr,now=Date.now()) => needsChecks(pr) && (!Number.
 export class ChecksFallback {
   constructor({snapshot,read,now=()=>Date.now()}) {this.snapshot=snapshot;this.read=read;this.now=now;this.jobs=new Map();this.cooldowns=new Map();}
   clearWake(){this.wakeup?.task?.cancel?.();this.wakeup=null;}
+  abandon(job) {
+    const lease=job.lease;job.lease=null;job.running=false;
+    lease?.abandon?.();lease?.release?.();
+  }
   stop() {
-    for(const job of this.jobs.values())job.release?.();
-    this.jobs.clear();this.clearWake();this.runner?.task?.cancel?.();this.runner=null;
+    const runner=this.runner;this.runner=null;runner?.task?.cancel?.();
+    for(const job of this.jobs.values())this.abandon(job);
+    this.jobs.clear();this.clearWake();
+  }
+  recover(cx) {
+    if(this.runner?.task?.is_done?.()||this.wakeup?.task?.is_done?.()){this.arm(cx);cx.notify();}
   }
   eligible(state=this.snapshot()) {
     return state?.enabled ? {...state,repositories:state.repositories.map(repo=>{
@@ -355,7 +363,7 @@ export class ChecksFallback {
     if(!state) {this.stop();return;}
     for(const [name,until]of this.cooldowns)if(until<=this.now())this.cooldowns.delete(name);
     const wanted=new Set(state.repositories.map(repo=>repo.name));
-    for(const [name,job] of this.jobs)if(job.scope!==state.scope || !wanted.has(name)){this.jobs.delete(name);job.release?.();}
+    for(const [name,job] of this.jobs)if(job.scope!==state.scope || !wanted.has(name)){this.jobs.delete(name);this.abandon(job);}
     for(const repo of state.repositories) {
       const job=this.jobs.get(repo.name);
       if(!job)this.jobs.set(repo.name,{scope:state.scope,interval:repo.interval,due:Math.max(this.now()+repo.interval,this.cooldowns.get(repo.name)??0),failures:0});
@@ -364,20 +372,28 @@ export class ChecksFallback {
     this.arm(cx);
   }
   arm(cx) {
+    if(this.runner?.task?.is_done?.()) {
+      // A stopped host task may skip its entire body or its finally. Revoke
+      // its domain read before another runner can use the same job.
+      this.runner=null;
+      for(const [name,job] of this.jobs)if(job.running){
+        this.abandon(job);job.due=Math.max(this.now()+READ_RECHECK_INTERVAL,this.cooldowns.get(name)??0);
+      }
+    }
     const due=Math.min(Infinity,...[...this.jobs.values()].filter(j=>!j.running).map(j=>Math.max(j.due,this.cooldownUntil??0)));
     if(this.runner||!Number.isFinite(due)){this.clearWake();return;}
-    if(this.wakeup?.due===due)return;
+    if(this.wakeup?.due===due&&!this.wakeup.task?.is_done?.())return;
     this.clearWake();const wakeup=this.wakeup={due};
     wakeup.task=cx.timer?.after(Math.max(0,due-this.now()),view=>{
       if(this.wakeup!==wakeup)return;
       this.wakeup=null;const runner=this.runner={};
       runner.task=view.spawn(async next=>{
         await Promise.resolve();if(this.runner!==runner)return;
-        try{await this.run(next);}finally{if(this.runner===runner){this.runner=null;this.arm(next);}}
+        try{await this.run(next,runner);}finally{if(this.runner===runner){this.runner=null;this.arm(next);}}
       });
     });
   }
-  async run(cx) {
+  async run(cx,runner=this.runner) {
     const state=this.eligible();if(!state) {this.stop();return;}
     if(this.now()<(this.cooldownUntil??0)) {this.arm(cx);return;}
     for(const repo of state.repositories) {
@@ -393,12 +409,12 @@ export class ChecksFallback {
         if(this.jobs.get(repo.name)!==job||job.lease!==lease)return;
         job.lease=null;job.running=false;job.due=Math.max(this.now()+READ_RECHECK_INTERVAL,this.cooldowns.get(repo.name)??0,this.cooldownUntil??0);this.arm(view);
       };
-      const released=new Promise(resolve=>{job.release=()=>resolve({failed:true,retryAfter:READ_RECHECK_INTERVAL});});
-      try {result=await Promise.race([this.read(repo,cx,current,view=>{retire(view);job.release?.();}),released]);}catch {result={failed:true};}
-      job.release=null;
+      const released=new Promise(resolve=>{lease.release=()=>resolve({failed:true,retryAfter:READ_RECHECK_INTERVAL});});
+      try {result=await Promise.race([this.read(repo,cx,current,view=>{retire(view);lease.release();},abandon=>{lease.abandon=abandon;}),released]);}catch {result={failed:true};}
+      if(runner&&this.runner!==runner)return;
       if(this.jobs.get(repo.name)!==job)continue;
       if(job.lease!==lease)return; // Late cleanup cannot retire a replacement flight.
-      job.running=false;
+      job.lease=null;job.running=false;
       if(result?.busy)job.due=this.now()+1000;
       else if(result?.failed) {
         job.failures++;

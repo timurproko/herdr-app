@@ -59,5 +59,7 @@ export function servicePanelTasks(panel,cx) {
   if(wasShown===false){panel.repositoryOwner().rootRetryAuthorized=true;panel.refresh(cx,false);}
   if(wasShown===false||panel.entryAdapter.requested?.task?.is_done?.())panel.entryAdapter.request(panel.controllerContext(cx,true));
   panel.taskTurns.flush(cx);
-  panel.repositoryOwner().expireReads(panel.controllerContext(cx,true));
+  const view=panel.controllerContext(cx,true);
+  panel.checksFallback?.recover?.(view);
+  panel.repositoryOwner().expireReads(view);
 }

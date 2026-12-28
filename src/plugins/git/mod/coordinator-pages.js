@@ -39,7 +39,7 @@ export class CoordinatorPages extends AggregatePulls {
     }
     this.presentationGeneration=generation;this.providerGeneration=context?.presentationGeneration??this.providerGeneration;this.context=context?{...context}:null;
     if(!context){if(!sidebarPanelEnabled('changes'))this.stop();return false;}
-    if(context.stale||!this.shown()){if(!previous?.stale||this.pending.size||this.fallbackBusy)this.pause();return true;}
+    if(context.stale||!this.shown()){if(!previous?.stale||this.pending.size||this.fallbackBusy)this.pause({retainFacts:context.stale});return true;}
     const links=new Map(),repositories=new Set();
     for(const source of context.links){const link=taskPullLink(source.url);if(!link)continue;repositories.add(link.repo);const value=links.get(link.key)??{...link,targets:[]};value.targets.push({...source,historical:source.historical===true});links.set(link.key,value);}
     if(this.seed?.context?.scope===context.scope && (this.seed.context.machine??null)===(context.machine??null)
@@ -136,7 +136,8 @@ export class CoordinatorPages extends AggregatePulls {
     for(const [repo,record]of this.pages){const folded=this.readToken(repo)===null;if(record.folded&&!folded)record[this.view()].dirty=true;record.folded=folded;}
     if(this.fallbackBusy?.repository&&this.readToken(this.fallbackBusy.repository)===null)this.retireSafety(undefined,new Set([this.fallbackBusy]),false);
   }
-  invalidate(repo=null){for(const [name,p]of this.pages)if(!repo||name===repo.toLowerCase())for(const state of states)p[state].dirty=true;}
+  resumeDemand(repo=null){for(const [name,p]of this.pages)if(!repo||name===repo.toLowerCase())for(const state of states)p[state].dirty=true;}
+  invalidate(repo=null){this.resumeDemand(repo);}
   refresh(cx){for(const p of this.pages.values()){p[this.view()].depth=1;p[this.view()].append=false;}super.refresh(cx);}
   pageTail(repo,state){const page=this.pages.get(repo)?.[state];return page?.hasMore?page.keys?.at(-1):null;}
   autoAppend(repo,cx){const page=this.pages.get(repo)?.[this.view()];if(page&&!page.error&&!page.deferred)this.append(repo,cx);}

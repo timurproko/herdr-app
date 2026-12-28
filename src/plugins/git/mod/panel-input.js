@@ -27,7 +27,7 @@ export function prepareOrdinary(self,cx,frame) {
   if(self.repositoryGeneration!==undefined&&self.repositoryGeneration!==self.aggregate?.presentationGeneration
     ||(self.entrySeed||Object.values(self.seedTabs??{}).some(Boolean))&&!self.sourceCurrent(self.entrySource)
     ||key(frame)===self.context&&self.repo&&mappedRepository&&self.repo.name.toLowerCase()!==mappedRepository.toLowerCase()) {
-    self.resetRepository();self.rootRequest=null;self.loading=false;self.context=null;
+    self.resetRepository();self.context=null;
   }
   if(key(frame)!==self.context||self.entryRefreshing&&!self.entryAttempted&&!self.entryRootReady&&!self.error&&!self.loading&&self.shown())self.refresh(cx,false,frame);
   self.repositoryOwner().retime();

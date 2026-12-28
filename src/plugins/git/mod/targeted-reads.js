@@ -113,13 +113,13 @@ export function fallbackSnapshot(self,snapshot) {
 
 export function syncChecksFallback(self,cx,snapshot) {
   cx=self.controllerContext(cx,true);
-  self.checksFallback ??= new ChecksFallback({snapshot:()=>self.fallbackSnapshot(),read:(repo,view,current,retire)=>self.readPendingChecks(repo,view,current,retire)});
+  self.checksFallback ??= new ChecksFallback({snapshot:()=>self.fallbackSnapshot(),read:(repo,view,current,retire,own)=>self.readPendingChecks(repo,view,current,retire,own)});
   // Only synchronous scheduling uses frame facts. The timer/read callbacks
   // retain their original fresh snapshot function, never this frame object.
   self.checksFallback.sync(cx,snapshot?self.checksFallback.eligible(self.fallbackSnapshot(snapshot)):undefined);
 }
 
-export async function readPendingChecks(self,repo,cx,current,retire) {
+export async function readPendingChecks(self,repo,cx,current,retire,own) {
   const aggregate=self.context?.startsWith('tasks:')?self.aggregate:null;
   const token=self.groupReadToken(repo.name),pin=!aggregate && token===null?self.pinNumber():null;
   let request;
@@ -140,6 +140,12 @@ export async function readPendingChecks(self,repo,cx,current,retire) {
     aggregate.fallbackBusy=request;aggregate.syncLoading?.(cx);
   }
   else {self.pullLoading=true;self.pullRequest=request;}
+  own?.(()=>{
+    request.retired=true;
+    if(self.fallbackRequest===request)self.fallbackRequest=null;
+    if(aggregate?.fallbackBusy===request)aggregate.fallbackBusy=false;
+    if(self.pullRequest===request){self.pullRequest=null;self.pullLoading=false;self.commitRepository();}
+  });
   cx.notify();
   let retryAfter=0,rateLimited=false;
   try {

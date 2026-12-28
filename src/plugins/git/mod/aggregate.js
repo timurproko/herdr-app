@@ -92,11 +92,13 @@ export class AggregatePulls {
     for(const token of tokens){token.retired=true;token.task?.cancel?.();}
   }
   clearLoadingWake(){this.loadingWake?.task?.cancel?.();this.loadingWake=null;}
-  pause() {
+  pause({retainFacts=false}={}) {
     this.retireSafety(undefined,new Set([this.fallbackBusy]),false);this.clearLoadingWake();this.loadingEpisode=null;
     clearReadWake(this);this.clearPending();this.hint?.task?.cancel?.();this.hint=null;
-    this.invalidate();gitReads(exec).retireObsolete();
+    if(retainFacts)this.resumeDemand();else this.invalidate();
+    gitReads(exec).retireObsolete();
   }
+  resumeDemand(repository=null){for(const entry of this.entries.values())if((!repository||entry.link.repo===repository.toLowerCase())&&!finalPull(entry.pr))entry.dirty=true;}
   hintProvider(cx,space) {
     if(this.hint){this.hint.space=space;return;}
     const hint=this.hint={space};hint.task=cx.spawn(async view=>{
@@ -185,7 +187,7 @@ export class AggregatePulls {
     this.context=context?{...context}:null;
     if(!context) return false;
     if(context.stale) {
-      if(!previous?.stale) {this.serial++;this.factOrder.reset();this.pause();}
+      if(!previous?.stale) {this.serial++;this.factOrder.reset();this.pause({retainFacts:true});}
       // Retain only already-loaded same-home rows. Empty stale links are not
       // an authoritative deletion, nor permission to read or navigate.
       return true;
@@ -218,7 +220,7 @@ export class AggregatePulls {
     this.presentations.delete(this.context.scope);
     this.presentations.set(this.context.scope,{scope:this.context.scope,bootstrap:this.bootstrap,providerGeneration:this.context.presentationGeneration??0,entries,frozen:[...this.frozen],published:this.published?[...this.published]:null,lastCounts:this.lastCounts?new Map(this.lastCounts):null,parent:this.context.parent,machine:this.context.machine});
   }
-  stop() {this.pause();this.loadingNotice=null;this.presentations.clear();this.published=null;this.returning=false;this.lastCounts=null;this.fallbackBusy=false;this.serial++;this.factOrder.reset();this.context=null;this.entries.clear();this.frozen.clear();this.diagnostics.clear();}
+  stop() {this.pause({retainFacts:true});this.loadingNotice=null;this.presentations.clear();this.published=null;this.returning=false;this.lastCounts=null;this.fallbackBusy=false;this.serial++;this.factOrder.reset();this.context=null;this.entries.clear();this.frozen.clear();this.diagnostics.clear();}
   readable(entry) {return this.readToken(entry.link.repo)!==null;}
   get deferredUnknown() {return [...this.entries.values()].some(e=>this.unresolved(e) && !this.readable(e));}
   reconcileDisclosure() {
@@ -326,7 +328,7 @@ export class AggregatePulls {
     }
     return counts;
   }
-  invalidate(repository=null) {this.rememberCounts();this.diagnostics.clear();for(const e of this.entries.values())if((!repository || e.link.repo===repository.toLowerCase()) && !finalPull(e.pr))e.dirty=true;}
+  invalidate(repository=null) {this.rememberCounts();this.diagnostics.clear();this.resumeDemand(repository);}
   refresh(cx) {
     pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true});
     gitReads(exec).finishManual(this.manualRead,false);

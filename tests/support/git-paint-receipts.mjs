@@ -5,6 +5,11 @@ export function gitWorkReceipt(tree,cx) {
   for(const node of nodes(tree))if(/^git-work-/.test(node.attrs?.id?.[0]??''))node.attrs.on_size_change?.[0]?.({width:1,height:1},cx);
   return tree;
 }
+export function withGitWorkReceipts(panel, building=()=>false) {
+  const render=panel.render.bind(panel);
+  panel.render=cx=>{const tree=render(cx);return building()?tree:gitWorkReceipt(tree,cx);};
+  return panel;
+}
 export function nativePaintReceipts(measure) {
   let previous=new Map();
   return (tree,cx)=>{
