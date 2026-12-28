@@ -5,11 +5,11 @@ import {GroupDisclosure} from '../src/shared/group-disclosure.js';
 import {Popover} from './support/choice-menu.mjs';
 import {element,svg,nodes,find,t as fixtureTheme,rowGeometry} from './support/git-row.mjs';
 const t={...fixtureTheme,done:'#44bb66',working:'#5599ff'};
-let list=[],terminals=[],sort='grouped',sidebarWidth=268;
+let list=[],terminals=[],sort='grouped',sidebarWidth=268,appZoom=1;
 const fail=()=>{throw Error('Geometry rendering must not perform host actions');};
 const {Main}=await loadMod({mod:'custom-agents',
   host:{agents:()=>list,terminals:()=>terminals,panes:()=>[],focused:()=>null,
-    spaces:()=>[],theme:()=>t,settings:()=>({zoom:1}),shared:key=>key==='agents.sort'?sort:null,
+    spaces:()=>[],theme:()=>t,settings:()=>({zoom:appZoom}),shared:key=>key==='agents.sort'?sort:null,
     setShared:fail,setAgentOrder(){},run:fail,openOverlay:fail,closeOverlay:fail,
     props:()=>({}),window:()=>({platform:'windows'}),layout:()=>({id:'sidebar',size:{px:sidebarWidth}})},
   modules:{'main.js':'src/features/agents/main.js','ui.js':'src/ui/ui.js',
@@ -229,6 +229,109 @@ for(const owners of [chain,[...chain,0,0,-1]])for(let mask=0;mask<2**owners.leng
 }
 console.log(`PASS: ${treeCases} expanded and folded status layouts, depths 1–6, 160–268px, 100/130%`);
 terminals=[];
+// Settle the one native intrinsic measurement, then compare painted text runs,
+// not the container edges (the old 32px time slot hid the extra whitespace).
+const settleColumns=(width,zoom,nowLabel=false)=>{
+  appZoom=zoom;
+  for(let pass=0;pass<2;pass++) {
+    const view=render(width,zoom),probe=find(view.tree,`agent-time-width-${zoom}`);
+    // The host currently says <1m. Exercise a literal "now" at the same size too.
+    if(nowLabel) {
+      for(const node of nodes(view.tree))if(node.kids[0]==='<1m')node.kids[0]='now';
+      view.boxes=rowGeometry(view.tree,width,zoom,600);
+    }
+    let changed=false;
+    probe.attrs.on_size_change[0](view.boxes.get(probe),{notify(){changed=true;}});
+    if(!changed)return view;
+  }
+  assert.fail('The shared time width must settle after one update');
+};
+const right=b=>b.x+b.width;
+const hover=node=>{const style=element();node.attrs.hover[0](style);return style.attrs;};
+for(const mode of ['grouped','priority'])for(const width of [160,180,220,268])for(const zoom of [1,1.3]) {
+  sort=mode;Object.assign(t,{blocked:'#db932e',idle:'#717574',foreground:zoom===1?'#fafafa':'#111111'});
+  setGroups([4,4],['idle','done']);list[4].status='blocked';list[0].pinned=true;
+  const counts=[1,2,10,12,123,1,0,1],minutes=[0,6,59,720,4320,6,59,6];
+  panel.folded=new Set(list.slice(0,5).map(a=>a.address));
+  terminals=list.flatMap((a,i)=>Array.from({length:counts[i]},(_,j)=>({...child(`k${i}-${j}`,a.address),status:i===0?'error':'idle'})));
+  terminals.push(child('nested','k5-0'),child('deep','nested'));
+  list.forEach((a,i)=>panel.changed[a.address]={at:Date.now()-minutes[i]*60000});
+  const {tree,boxes}=settleColumns(width,zoom,mode==='priority');
+  const line=node=>boxes.visibleTextLines.find(l=>l.ancestors.includes(node));
+  const folds=list.map(a=>find(tree,`fold-${a.address}`)),target=boxes.get(folds[0]);
+  const times=list.map(a=>line(find(tree,`agent-age-${a.address}`)));
+  assert.deepEqual(times.map(l=>l.text),[mode==='priority'?'now':'<1m','6m','59m','12h','3d','6m','59m','6m']);
+  const dot=boxes.get(find(tree,`agent-meta-${list[0].address}`).kids.at(-1).kids[0]);
+  const countRight=line(folds[0]).x+line(folds[0]).naturalWidth;
+  const timeRight=(width-41)*zoom;
+  near(Math.min(...times.map(l=>l.x))-countRight,dot.x-timeRight,'Equal visible count/time and time/dot gaps');
+  for(const [i,a] of list.entries()) {
+    const fold=folds[i],name=boxes.get(find(tree,`agent-name-${a.address}`));
+    near(times[i].x+times[i].naturalWidth,timeRight,'Common time right edge');
+    near(center(boxes,find(tree,`agent-meta-${a.address}`).kids.at(-1)),(width-20)*zoom,'Status axis including attention rows');
+    if(!counts[i]){assert.equal(fold,undefined);assert.ok(right(name)>right(target));continue;}
+    const b=boxes.get(fold);
+    near(b.x,target.x,'Aligned hover boxes');near(b.width,target.width,'Shared target width');near(b.height,24*zoom,'Full hover height');
+    near(center(boxes,fold.kids[0]),center(boxes,folds[0].kids[0]),'Arrow axis, open or closed');
+    assert.ok(right(name)<b.x && right(b)<times[i].x,'Hover clears the name and time');
+    assert.equal(hover(find(tree,`ag-${a.address}`)).text_color,undefined);
+    assert.equal(hover(fold).text_color[0],fold.attrs.text_color[0]);
+    assert.equal(fold.kids[0].attrs.text_color[0],t.dim);
+    if(i===0)assert.equal(fold.attrs.text_color[0],t.blocked,'Child attention survives hover');
+    if(!panel.folded.has(a.address)){assert.equal(line(fold),undefined);continue;}
+    assert.equal(fold.attrs.font_family[0],'Geist Mono');assert.equal(line(fold).text,String(counts[i]));
+    near(line(fold).x+line(fold).naturalWidth,countRight,'Right-aligned counts');
+    near(boxes.get(fold.kids[0]).x-b.x,right(b)-countRight,'Even target padding');
+  }
+  for(const id of ['k5-0','nested','deep'])near(center(boxes,find(tree,`sub-${id}`).kids.at(-1)),(width-20)*zoom,'Descendant status axis');
+  const blocked=find(tree,`ag-${list[4].address}`);
+  assert.ok(nodes(blocked).some(n=>n.kids.includes(mode==='grouped'&&width===268?'Needs you':'!')));
+}
+// Folding the only parent group must not change a childless blocked row's
+// time axis or badge. Include a pinned blocked row in Priority (no status heading).
+for(const mode of ['grouped','priority'])for(const width of [160,180,220,240,268])for(const zoom of [1,1.3]) {
+  sort=mode;setGroups([1,3],['working',['blocked','idle','blocked']]);list[3].pinned=true;
+  const group=mode==='grouped'?'sp-Group 0':'sec-2';
+  panel.folded=new Set([list[0].address]);
+  list.forEach((a,i)=>panel.changed[a.address]={at:Date.now()-(i?6:59)*60000});
+  for(const count of [1,0,123]) {
+    terminals=Array.from({length:count},(_,i)=>child(`other${i}`,list[0].address));
+    for(const hidden of [false,true]) {
+      hidden?panel.groupFolds.add(group):panel.groupFolds.delete(group);
+      const {tree,boxes}=settleColumns(width,zoom);
+      assert.equal(Boolean(find(tree,'fold-t0-0')),!!count&&!hidden);
+      for(const a of list.slice(1)) {
+        const age=find(tree,`agent-age-${a.address}`);
+        const text=boxes.visibleTextLines.find(l=>l.ancestors.includes(age));
+        near(text.x+text.naturalWidth,(width-41)*zoom,'Time stays aligned without visible parents');
+        if(a.status!=='blocked')continue;
+        const label=width===268&&(mode==='grouped'||a.pinned)?'Needs you':'!';
+        assert.ok(nodes(find(tree,`ag-${a.address}`)).some(n=>n.kids.includes(label)),
+          `Stable ${label} at ${width}px, ${mode}, ${count} children, hidden=${hidden}`);
+      }
+    }
+  }
+  panel.groupFolds.delete(group);
+}
+// All rows move together at a digit boundary. Hidden groups, open counts and
+// absent children contribute no phantom width to a short-time list.
+sort='grouped';setGroups([2,1],['idle','idle']);panel.groupFolds.add('sp-Group 1');
+panel.folded=new Set(list.map(a=>a.address));
+list.forEach((a,i)=>panel.changed[a.address]={at:Date.now()-(i===2?59:6)*60000});
+let previous;
+for(const count of [1,9,10,12,123,1]) {
+  terminals=[...Array.from({length:count},(_,i)=>child(`item${i}`,list[0].address)),child('second',list[1].address),
+    ...Array.from({length:123},(_,i)=>child(`hidden${i}`,list[2].address))];
+  const {tree,boxes}=settleColumns(268,1);
+  const [a,b]=list.slice(0,2).map(agent=>boxes.get(find(tree,`fold-${agent.address}`)));
+  near(a.x,b.x,'All arrows shift together');near(a.width,b.width,'Same column after count update');
+  const time=boxes.visibleTextLines.find(l=>l.text==='6m');
+  near(boxes.get(find(tree,'agent-age-t0-0')).width,time.naturalWidth,'Only the widest visible time reserves space');
+  if(previous)assert.equal(Math.sign(a.width-previous.width),Math.sign(String(count).length-previous.digits));
+  previous={width:a.width,digits:String(count).length};
+}
+console.log('PASS: shared visible fold/count/time columns, attention, nested dots and hover at 160–268px, 100/130%');
+terminals=[];panel.groupFolds.setAll(false);appZoom=1;
 // Compact indices share the existing two-digit font, never the larger body font.
 // Keep the original 8/12px number slots, 2px gap and 14px status rail unchanged.
 for(const mode of ['grouped','priority'])for(const width of [44,76])for(const zoom of [1,1.3]) {

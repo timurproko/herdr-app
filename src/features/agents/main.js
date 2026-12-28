@@ -4,7 +4,7 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { U, MENU, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, chevron, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, subtleActionFill } from "./ui.js";
+import { U, MENU, TRAILING, trailingInset, sidebarCompactItem, slot, itemHover, statusBulb, chevron, emptyState, sidebarNumericSlot, sidebarMachineLabel, sidebarChildBranch, sidebarParentFold, sidebarAgentColumns, subtleActionFill } from "./ui.js";
 import { programIcon } from './program-icon.js';
 import { GroupDisclosure } from './group-disclosure.js';
 import { optionsPopover } from './panel-kit.js';
@@ -28,6 +28,9 @@ function find(node, id) {
 const sidebarWidth = () => find(layout(), "sidebar")?.size?.px ?? Infinity;
 const narrow = (width = sidebarWidth()) => width < 160;
 const statusWidth = (status, compact) => !compact && status === 'blocked' ? 64 : U.icon;
+// Only the badge breakpoint budgets a three-digit fold and the full time rail.
+// Actual columns still fit the visible values, independently of badge choice.
+const badgeGridWidth = sidebarAgentColumns(3).total;
 
 // To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
 function toggleSidebar() {
@@ -241,12 +244,6 @@ export default class Agents extends View {
     return statusBulb(t, a.status).mx(3);
   }
 
-  // Times and counts end under the Spaces rows' + (one column down the sidebar); the
-  // status dot and chevron after them keep their column.
-  numericSlot(t, id, value) {
-    return sidebarNumericSlot(t, id, value);
-  }
-
   statusSlot(t, a, compact) {
     // Ordinary icons share one rail; only an actual labelled badge needs extra width.
     return h_flex().w(statusWidth(a.status, compact)).h(20).flex_none().items_center().justify_center()
@@ -296,7 +293,8 @@ export default class Agents extends View {
     this.track(list, now);
     this.hold(list);
     const byPriority = sort.id === "priority";
-    const urgency = new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))]));
+    const descendants = new Map(list.map(a => [a.address, this.tree(all, a.address)]));
+    const urgency = new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...descendants.get(a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))]));
     const rankOf = (a) => urgency.get(a.address);
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
     const pinned = list.filter((a) => a.pinned);
@@ -340,8 +338,37 @@ export default class Agents extends View {
     list = groups.flatMap((g) => g.members);
     setAgentOrder(list.map((a) => a.address));
 
+    // Size one set of columns from displayed rows only. A folded group's
+    // contents must not reserve space, nor should an expanded parent's count.
+    const ages = new Map();
+    let digits = 0;
+    for (const g of groups) {
+      if (collapsed || this.groupFolds.has(g.id)) continue;
+      for (const a of g.members) {
+        const when = this.since(a), count = descendants.get(a.address).length;
+        ages.set(a.address, when ? duration(now - when) : '');
+        if (count && this.folded.has(a.address)) digits = Math.max(digits, String(count).length);
+      }
+    }
+    const columns = sidebarAgentColumns(digits, this.ageWidth);
+    const left = 8, right = 4, metaGap = 6;
+    // Budget the icon, name gutters and full attention badge before the grid.
+    const compactBadge = rowWidth < left + U.icon + 2 * U.gap +
+      statusWidth('blocked', false) + metaGap + badgeGridWidth + right;
+    const zoom = settings().zoom || 1;
+    // One intrinsic, non-shrinking column lets GPUI measure the widest time
+    // in the current UI font, without guessing widths from string lengths.
+    const probe = ages.size > 0 && h_flex().absolute().left(0).top(0).w(0).h(0).overflow_hidden().invisible()
+      .child(v_flex().id(`agent-time-width-${zoom}`).flex_none().text_size(U.meta)
+        .children([...new Set(ages.values())].map(text => div().whitespace_nowrap().child(text)))
+        .on_size_change(({width}, cx) => {
+          if (width > 0 && width / zoom !== this.ageWidth && (settings().zoom || 1) === zoom) {
+            this.ageWidth = width / zoom;
+            cx.notify();
+          }
+        }));
     const withKids = (a, i) => {
-      const subs = collapsed ? [] : this.tree(all, a.address);
+      const subs = collapsed ? [] : descendants.get(a.address);
       const r = row(a, i, subs);
       if (!subs.length || this.folded.has(a.address)) return [r];
       // A wide Needs you badge must limit the whole tree, not just its row:
@@ -355,7 +382,7 @@ export default class Agents extends View {
       const sts = subs.map((s) => kidStatus(s.t, this.listed));
       const top = sts.reduce((m, s) => ((RANK[s] ?? 0) > (RANK[m] ?? 0) ? s : m), null);
       const open = !this.folded.has(a.address);
-      return sidebarParentFold(t,{id:`fold-${a.address}`,open,count:subs.length,color:open?t.dim:(t[top]??t.dim),onToggle:cx=>{
+      return sidebarParentFold(t,{id:`fold-${a.address}`,open,count:subs.length,width:columns.foldWidth,color:open?t.dim:(t[top]??t.dim),onToggle:cx=>{
         open ? this.folded.add(a.address) : this.folded.delete(a.address);cx.notify();
       }});
     };
@@ -388,18 +415,20 @@ export default class Agents extends View {
           .child(div().w(i >= 9 ? 12 : 8).flex_none().whitespace_nowrap().text_center().text_size(10).text_color(labelColor).child(String(i + 1)))
           .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
-      const when = this.since(a);
-      const isPinned = a.pinned;
+      const parent = subs.length > 0;
+      const compact = (byPriority && !a.pinned) || compactBadge;
+      // Keep the full badge before the fixed columns when there is room.
+      const badge = a.status === 'blocked' && !compact;
       // A generic numeric title falls back to the agent name, never its folder.
       const name = /^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a);
       return h_flex()
         .id(`ag-${a.address}`)
-        .w_full().min_w(0).pl(8).pr(4)
+        .w_full().min_w(0).pl(left).pr(right)
         .h(U.row)
         .flex_none()
         .rounded(U.radius)
         .items_center()
-        .gap(U.gap)
+        .gap(0)
         .when(a.focused, (el) => el.bg(t.selected))
         .when(linked, el => el.bg(itemHover(t, a.focused)))
         .cursor_pointer()
@@ -413,22 +442,27 @@ export default class Agents extends View {
             this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
             cx.notify();
           })))
+        // Let the name's gutters yield only after the name itself runs out.
+        .child(div().w(U.gap).min_w(0))
         .child(div().id(`agent-name-${a.address}`).flex_1().min_w(0).truncate().text_color(labelColor).child(name))
-        .child(h_flex().id(`agent-meta-${a.address}`).flex_none().gap(6).items_center()
-          .when(Boolean(machine), el => el.child(sidebarMachineLabel(t,machine)))
-          .when(subs.length > 0, el => el.child(fold(a, subs)))
-          .child(this.numericSlot(t, `agent-age-${a.address}`, when ? duration(now - when) : ""))
-          .child(this.statusSlot(t, a, byPriority && !isPinned)));
+        .child(div().w(U.gap).min_w(0))
+        .when(Boolean(machine), el => el.child(sidebarMachineLabel(t,machine).min_w(0)).child(div().w(metaGap).min_w(0)))
+        .child(h_flex().id(`agent-meta-${a.address}`).flex_none().gap(metaGap).items_center()
+          .when(badge, el => el.child(this.status(t, a)))
+          .when(parent, el => el.child(fold(a, subs)))
+          .child(sidebarNumericSlot(t, `agent-age-${a.address}`, ages.get(a.address),
+            {gap: metaGap, width: columns.width, foldGap: parent ? columns.foldGap : undefined}))
+          .child(badge ? div().w(U.icon).flex_none() : this.statusSlot(t, a, compact)));
     };
 
     // A folded group's count and one state: Needs you > Working > Done > Idle.
     const header = (g) => {
       const open = !this.groupFolds.has(g.id);
       const present = new Set(!open && !byPriority ? g.members.flatMap(a =>
-        [a.status, ...this.tree(all, a.address).map(s => kidStatus(s.t, this.listed))]) : []);
+        [a.status, ...descendants.get(a.address).map(s => kidStatus(s.t, this.listed))]) : []);
       const top = GROUP_PRIORITY.find(status => present.has(status));
       // A collapsed group holding a linked agent tints its header; it stays collapsed.
-      const linked = !open && Boolean(this.linkedAgents?.size) && g.members.some(a => linkedRow(a, this.tree(all, a.address)) || this.tree(all, a.address).some(s => this.linkedAgents.has(s.t.address)));
+      const linked = !open && Boolean(this.linkedAgents?.size) && g.members.some(a => linkedRow(a, descendants.get(a.address)) || descendants.get(a.address).some(s => this.linkedAgents.has(s.t.address)));
       const toggle = (_e, cx) => {
         this.groupFolds.toggle(g.id);
         cx.notify();
@@ -476,6 +510,7 @@ export default class Agents extends View {
         el.child(emptyState(t,{id:'agents-empty',title:'No agents yet',icon:'mods/custom-settings/agent.svg'}).h(112).flex_none().tooltip('Agents appear when they report status. Older versions and agents inside tmux may not report status')),
       )
       .child(sidebarScroll(this, 'ag-list', t, rows))
+      .when(Boolean(probe), el => el.child(probe))
       // macOS hides the top toggle beneath the traffic lights in rail mode.
       // Only that platform needs a fallback; Windows/Linux use the top icon.
       .when(collapsed && window()?.platform === "macos", (el) =>
