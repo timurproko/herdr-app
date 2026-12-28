@@ -2099,10 +2099,13 @@ coordinator profile is never started as an ordinary agent. `roleLaunch` accepts 
 startup folder, `custom.*` labels and a scoped environment (`PATH`, `CREW_*`, `FM_*`).
 `profile-launch.cjs` revalidates the role request and adds `custom.profile.role` and the
 prepared labels at `terminal.run`. The portable role key remains `firstmate`; Crew owns
-its gate. On an explicit click it checks the machine, tool, profile command and live
-owners, asks the tool to prepare its home and discovers the root from the launch folder.
+its gate. On an explicit click it checks the machine, tool and profile command.
+Models and Start use the same passive `crew home` resolution, including explicit
+homes. Only legacy startup uses the live-terminal label guard and `home --ensure`.
 A known pre-contract tool or `mode:legacy` keeps the literal profile argv, optional
 transforms and legacy account environment. An ambiguous probe is not a legacy decision.
+A shell can outlive `crew end`, so managed starts rely on Crew's planned owner state
+and admission rather than a terminal label.
 
 Managed Start Crew is the only command exception. The gate presents the first choice
 by notification; backups or a changed choice use a one-shot confirmation in the same

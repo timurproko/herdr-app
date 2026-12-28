@@ -283,12 +283,12 @@ async function load(file, deps, context) {
     if (!crew.contract) { assert.ok(args.includes('--capabilities')); return {code:64}; }
     assert.equal(options.on,'pc2');
     const verb = args.includes('--capabilities') ? 'cap' : args.includes('catalog') ? 'catalog' : 'plan';
-    if (verb !== 'cap') assert.ok(args.includes('C:\\Users\\u\\.crew\\crew'));
+    if (verb !== 'cap') assert.ok(args.includes('D:\\Chosen home'));
     const reply = verb === 'cap' ? {capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']}
       : verb === 'catalog' ? {accounts:['one','two'].map((suffix,i)=>({label:`example@${suffix}.invalid`,availability:'saved',accountRef:`ref${i}`}))}
       : plans.shift();
     if (!reply) return {code:1,stderr:'private'};
-    return {code:0,stdout:JSON.stringify({root:'C:\\Users\\u\\.crew',reply:{version:1,ok:true,revision,...reply}})};
+    return {code:0,stdout:JSON.stringify({root:'D:\\Chosen home',folder:'D:\\Chosen home\\coordinator',reply:{version:1,ok:true,revision,...reply}})};
   };
   const host = { shared: k => state[k], setShared: (k, v) => { state[k] = v; }, notify: () => {}, spaces: () => [], exec:modelExec, hc: fakeHc };
   const { r, f } = await loadMod({ host, mod: 'custom-tabs', modules: { 'space-color-state.js': 'src/shared/space-color-state.js' },
@@ -360,12 +360,19 @@ async function load(file, deps, context) {
   assert.ok(hcCalls.every(a => a[0] === 'machine' || a[0] === 'ls' || a[0] === 'exec' && a.includes('powershell')), 'Only existing machine, terminal and PowerShell probes go through hc');
   crew.contract = true;
   plans.push({mode:'legacy',candidates:[],next:null,blocked:null}); g = await gate(); assert.equal(g.ok,true,g.reason); assert.ok(!g.value.managed);
+  // A shell may retain the label after `crew end`. Only legacy uses it as a guard.
+  terminals = [{address:'pc2/old-shell', state:'live',labels:{'custom.crew.home':'1'}}];
+  plans.push({mode:'legacy',candidates:[],next:null,blocked:null}); g=await gate();
+  assert.equal(g.ok,false); assert.match(g.reason,/already running/);
   const start = (accept=true) => gate({presentChoice:(detail,kind)=>{presented.push([detail,kind]);return accept;}});
   const first = {mode:'managed',running:{state:'inactive'},choiceToken:'c'.repeat(64),next:0,
     candidates:[{harness:'claude',model:'opus',status:'next',accountRef:'ref1'}]};
   const backup = {...first,choiceToken:'d'.repeat(64),next:1,candidates:[{status:'skipped'},{harness:'pi',provider:'demo',model:'other',status:'next'}]};
   scripts.length = 0;
+  hcCalls.length=0;
   plans.push(first,first); g = await start(); assert.equal(g.ok,true,g.reason);
+  assert.equal(g.value.cwd,'D:\\Chosen home\\coordinator'); assert.equal(g.value.managed.home,'D:\\Chosen home');
+  assert.ok(!scripts.includes('init')&&!hcCalls.some(args=>args[0]==='ls'));
   same(presented,[['opus · claude · example (2)','first']]); assert.equal(g.value.managed.choiceToken,first.choiceToken);
   assert.ok(!scripts.includes('accounts')); same(Object.keys(g.value.env),['PATH']);
   plans.push(backup); g = await start(false); assert.ok(g.value.managed.cancelled); assert.equal(presented.at(-1)[1],'backup');

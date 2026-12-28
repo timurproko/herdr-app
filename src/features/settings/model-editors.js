@@ -146,7 +146,7 @@ export function editor(t,p) {
     case 'removeRule': title='Remove rule?';note('Remove its list and description from this draft.');confirm('Remove',()=>s.rule(d.number,null));break;
     case 'removeScope': title='Remove this override?';note('This scope will inherit again. Its dependent overrides will also be removed.');confirm('Remove',()=>s.removeScope());break;
     case 'accounts': {
-      title='Accounts on this computer';note(def.accountHelp);
+      title=`Accounts on ${p.machine || 'this computer'}`;note(def.accountHelp);
       const catalog=s.facts.catalog;
       for(const [i,a] of [...catalog.accounts,...(catalog.providers??[]).filter(r=>r.login==='provider-managed')].entries()){
         const label=a.label??a.provider;
@@ -157,7 +157,7 @@ export function editor(t,p) {
     }
     case 'detail': {
       title=d.label;note(def.accountHelp);
-      const facts=s.facts.catalog.quota.filter(q=>d.account.accountRef?q.accountRef===d.account.accountRef:q.provider===d.account.provider&&!q.accountRef);
+      const facts=s.quota().filter(q=>d.account.accountRef?q.accountRef===d.account.accountRef:q.provider===d.account.provider&&!q.accountRef);
       if(!facts.length)note('Quota unknown');
       for(const q of facts)note(`${s.model(q)} · ${q.remaining==null?q.status:q.remaining+'%'}`);
       action('accounts','Accounts',cx=>open(p,cx,'accounts'));break;

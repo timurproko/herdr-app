@@ -4,7 +4,7 @@ import { formsHarness, find, words } from './support/plugin-forms.mjs';
 // Model the host handoff in memory. All identities, machines and receipts here
 // are synthetic. No real process, home or account is touched.
 const requests=[], handoffs=new Map(), codes=[];
-let revision=null, version='missing', during, lastPreview;
+let revision=null, version='missing', during, lastPreview, refusePreview=false, failRead=false;
 const policy={global:{default:null,roles:{},projects:{},rules:[],levels:{}},coordinators:[],coordinatorLaunch:null};
 const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,expected)=>{
   assert.equal(handoffs.get(path)??null,expected);handoffs.set(path,text);
@@ -21,15 +21,17 @@ const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,ex
   if(body)assert.deepEqual(command.slice(-2),['--input','-']);
   const reply={version:1,ok:true,revision};
   if(verb==='--capabilities')Object.assign(reply,{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']});
+  if(verb==='read' && failRead)throw Error('interrupted reread');
   if(verb==='read')Object.assign(reply,{policy,projects:[],policyVersion:version});
   if(verb==='catalog')Object.assign(reply,{accounts:[],models:[],harnesses:[],quota:[]});
   if(verb==='inspect')reply.running={state:'inactive'};
   if(verb==='plan')Object.assign(reply,{mode:'legacy',candidates:[]});
   if(verb==='preview'){lastPreview=body;Object.assign(reply,{policy,changed:true});}
+  if(verb==='preview'&&refusePreview)return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:false,error:{code:'invalid-change'}}})};
   if(verb==='apply'||verb==='restore'){
     const code=codes.shift();
     if(code==='unknown')throw Error('transport failed after submission');
-    if(code)Object.assign(reply,{ok:false,error:{code}});
+    if(code)Object.assign(reply,{ok:false,error:{code,...(code==='verify-storage'?{backup:'receipt-unverified'}:{})}});
     else {
       assert.equal(body.expect,revision);
       if(verb==='apply')assert.deepEqual(body.changes,lastPreview.changes);
@@ -65,6 +67,17 @@ for(const code of ['stale-revision','unknown']){
   assert.deepEqual(verbs().slice(start),['preview','apply','read','catalog','inspect','plan']);assert.match(p.notice,/changed elsewhere|unknown/);
 }
 codes.push('stale-revision');assert.match(await p.session.publish(true),/changed elsewhere/);
+refusePreview=true;change();let from=requests.length;
+assert.match(await p.session.publish(),/could not accept/);assert.deepEqual(verbs().slice(from),['preview','read']);assert.ok(p.session.changes.length);
+revision='elsewhere';from=requests.length;
+assert.match(await p.session.publish(),/changed elsewhere/);assert.deepEqual(verbs().slice(from),['preview','read','catalog','inspect','plan']);
+assert.equal(p.session.facts.saved.revision,revision);assert.equal(p.session.changes.length,0);refusePreview=false;
+change();codes.push('verify-storage');from=requests.length;
+assert.match(await p.session.publish(),/unknown/);assert.deepEqual(verbs().slice(from),['preview','apply','read','catalog','inspect','plan']);
+assert.equal(p.session.receipt,'receipt-unverified');assert.equal(p.session.changes.length,0);
+codes.push('verify-storage');failRead=true;await assert.rejects(p.session.publish(true),/Refresh/);
+assert.ok(p.session.reconcile);assert.equal(p.session.receipt,'receipt-unverified');from=requests.length;
+await p.session.publish(true);assert.equal(requests.length,from);failRead=false;await p.session.refresh();assert.ok(!p.session.reconcile);
 version='legacy';view.settingsMachine='other';p.switchMachine(cx);await flush();p=view.modelPage;
 assert.equal(p.session.receipt,undefined);await p.session.publish(false,true);assert.deepEqual(lastPreview.changes,[{op:'convert'}]);
 change();p.session.reset();assert.equal(p.session.changes.length,0);

@@ -38,11 +38,11 @@ export function scopes(policy) {
 function project(s) {
   const {plan,running,saved,catalog} = s.facts, launch = s.launch;
   const preferred = launch?.preferred, scope = s.scopes.get(s.scope), owner = isOwner(scope.at);
-  const groups = levels.map(([key,label,detail]) => ({key,label,detail,list:scope.lists[key],save(list){
-    if(!list.profiles.length && (key || !owner)) delete scope.lists[key];
+  const groups = levels.map(([key,label,detail]) => ({key,label,detail,list:scope.lists[key],save(list,keepEmpty=false){
+    if(!keepEmpty && !list.profiles.length && (key || !owner)) delete scope.lists[key];
     else scope.lists[key]=list;
   }}));
-  if (owner) groups.splice(1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0], detail:`Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
+  if (owner) groups.splice(1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0] || `Rule ${r.number}`, detail:`Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
   const current = [running.harness, running.accountRef && s.account(running.accountRef),
     running.state === 'live' && (running.model || 'Model unknown'), running.effort].filter(Boolean).join(' · ');
   const next = plan.candidates[plan.next], facts=evidence(catalog,Date.now());
@@ -50,8 +50,17 @@ function project(s) {
   s.changes=actions(s.base,s.scopes,saved.policy.coordinatorLaunch,launch);
   const pending=s.changes.some(c=>c.op==='set-coordinator-launch');
   const invalid=launch && [preferred,...launch.backups].some(p=>p?.harness==='claude' && !s.accounts.some(a=>a.accountRef===p.accountRef));
+  // Crew accepts incomplete stored rules and empty lists. Only validate a
+  // required field when the draft will actually submit its containing edit.
+  const incomplete=s.changes.some(c=>{
+    if(c.op==='create-coordinator')return !c.default.profiles.length;
+    if(c.op==='set-list')return !c.scope.level && isOwner(c.scope) && c.list?.profiles.length===0;
+    if(c.op!=='set-rule'||!c.rule)return false;
+    const rule=s.scopes.get(ownerKey(c)).rules[c.number-1];
+    return !rule.when.trim() || !rule.use?.profiles.length;
+  });
   s.invalid=pending && invalid ? PICK : pending && preferred==='auto' && !launch.backups.length?'Add at least one choice to the fallback order.'
-    : [...s.scopes.values()].some(item=>isOwner(item.at) && (item.lists['']?.profiles.length===0 || item.rules.some(r=>!r.use.profiles.length)))?'Normal and rules need at least one model.':null;
+    : incomplete?'Normal and edited rules need a model. Edited rules also need a description.':null;
   s.content = {
     heading:'Coordinator', current:running.state==='live'?`Running: ${current}`:[title(running.state),current].filter(Boolean).join(' · '), live:running.state==='live', fields:[
       ['Provider, model & agent', !launch?'Profile settings':preferred==='auto'?'Auto · use fallback order':model(preferred)],
@@ -96,7 +105,7 @@ export function modelSession(machine, current, send) {
     if(restore && (!s.receipt||s.changes.length) || convert && (s.facts.saved.policyVersion!=='legacy'||s.changes.length))return;
     if(!restore&&!convert&&(!s.changes.length||s.invalid))return;
     const expect=s.facts.saved.revision,changes=convert?[{op:'convert'}]:copy(s.changes);
-    let sent=false,notice;
+    let sent=false,notice,reloaded;
     s.writing=true;
     try{
       if(!restore){
@@ -113,12 +122,18 @@ export function modelSession(machine, current, send) {
     } catch(e) {
       if(!current())return;
       if(e.backup)s.receipt=e.backup;
-      if(e.code==='stale-revision')notice='Crew settings changed elsewhere. Reloaded the current settings. Nothing was overwritten.';
-      else if(sent&&!e.refused)notice='Write outcome unknown. Check the reloaded settings before trying again.';
+      // Validation can fail against another editor's changes before Preview
+      // returns a revision. Compare a passive read, never retry the preview.
+      if(!sent && e.refused && e.code!=='stale-revision'){
+        try{reloaded=await client.call('read');}
+        catch{ s.writing=false;return 'Could not check the saved revision. Refresh before trying again.'; }
+      }
+      if(e.code==='stale-revision' || (reloaded && reloaded.revision!==expect))notice='Crew settings changed elsewhere. Reloaded the current settings. Nothing was overwritten.';
+      else if(sent&&(!e.refused||e.code==='verify-storage'))notice='Write outcome unknown. Check the reloaded settings before trying again.';
       else {s.writing=false;return e.message;}
     } finally {if(!current())s.writing=false;}
     s.reconcile=true;
-    try{const facts=await client.load();if(current())accept(facts);return notice;}
+    try{const facts=await client.load(reloaded);if(current())accept(facts);return notice;}
     catch{throw Error('Settings may have changed. Refresh before editing again.');}
     finally{s.writing=false;}
   }
@@ -135,7 +150,7 @@ export function modelSession(machine, current, send) {
       for(const item of scopes(saved.policy).values()){
         const label=scopeName(s,item.at);
         for(const [key,name] of levels)if(item.lists[key])lines.push([`${label} · ${name}`,item.lists[key]]);
-        for(const r of item.rules)lines.push([`${label} · Rule ${r.number}: ${r.when}`,r.use]);
+        for(const r of item.rules)lines.push([`${label} · Rule ${r.number}: ${r.when}`,r.use??blank()]);
       }
       const launch=saved.policy.coordinatorLaunch;
       return [launch?`Coordinator: ${launch.preferred==='auto'?'Auto':s.choice(launch.preferred)} · ${title(launch.effort)}`:'Coordinator: profile settings',
@@ -157,7 +172,8 @@ export function modelSession(machine, current, send) {
       if(row===null)items.splice(index,1);else if(index<0)items.splice(pos??items.length,0,row);else items[index]=row;
       group.save(list);project(s);
     },
-    effort(gi,effort){const g=s.content.groups[gi];g.save({...g.list,effort});project(s);},
+    effort(gi,effort){const g=s.content.groups[gi];g.save({...g.list,effort},true);project(s);},
+    quota(){return [...evidence(s.facts.catalog,Date.now()).values()];},
     move(...args){const error=moveRow(s.content.groups,...args);if(!error)project(s);return error;},
     rule(number,when){
       const {scope}=s.content, {rules}=scope;

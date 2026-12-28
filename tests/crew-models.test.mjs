@@ -88,6 +88,10 @@ click(overlay(),'account-0');assert.ok(words(overlay()).includes('sample (1)'));
 assert.equal(h.writes.length,writes);
 view.settingsMachine='other';view.modelPage.switchMachine(cx);await flush();
 assert.equal(calls.at(-1).machine,'other');
+click(render(),'model-accounts');const remote=()=>view.modelPage.overlay({});
+assert.ok(words(remote()).includes('Accounts on other'));
+view.modelPage.session.facts.catalog.quota=[{...observation('opus','ref1','ok',88),observedAt:new Date(Date.now()-121000).toISOString()}];
+click(remote(),'account-0');assert.ok(words(remote()).includes('Quota unknown'));assert.ok(!words(remote()).join(' ').includes('88%'));
 const close=()=>ui.closePluginTextPage(view);
 close();assert.equal(ui.pluginTextOpen(view),false);
 for (const retire of [close,()=>registry.setPluginEnabled(plugin,false),()=>{view.settingsMachine='third';view.modelPage.switchMachine(cx);}]) {
@@ -109,10 +113,27 @@ for(const version of ['missing','legacy']) {
   replies.plan.mode='legacy';open();await flush();assert.ok(show().includes('Profile settings'));assert.ok(!show().includes('opus'));close();
 }
 replies.read=saved;
+// Incomplete stored rules and empty lists do not invalidate unrelated edits.
+global.rules=[{number:1,when:'Design',why:'',use:null},{number:2,when:'',why:'Hint',use:list()}];
+global.levels.hard.default={effort:'high',profiles:[]};
+global.default=list();
+open();await flush();const sparse=view.modelPage.session;
+assert.ok(show().includes('Design'));assert.ok(show().includes('Rule 2'));
+assert.ok((await sparse.original()).some(line=>line.includes('Design')));
+assert.equal(sparse.changes.length,0);assert.equal(sparse.invalid,null);
+sparse.effort(3,'low');assert.equal(sparse.changes.length,1);assert.equal(sparse.invalid,null);
+assert.equal(sparse.changes[0].list.effort,'low');assert.equal(sparse.changes[0].list.profiles.length,0);
+sparse.rule(2,null);sparse.edit(1,-1,worker('opus'));assert.equal(sparse.invalid,null);
+assert.equal(sparse.changes.find(c=>c.number===1).rule.use.profiles[0].model,'opus');
+sparse.rule(1,null);assert.equal(sparse.changes.find(c=>c.number===1).rule,null);close();
+global.rules=Array.from({length:100},(_,i)=>({number:i+1,when:`Design ${i}`,use:list(...Array.from({length:16},(_,j)=>worker(`row-${i}-${j}`)))}));
 global.default.profiles=Array.from({length:128},(_,i)=>worker(`test-${i}`));
 replies.catalog.models=Array.from({length:500},(_,i)=>({harness:'claude',provider:'anthropic',model:`m-${i}`}));
 open();await flush();const before=calls.length;
 const start=performance.now();const tree=render();const elapsed=performance.now()-start;
 assert.ok(elapsed<50);assert.equal(words(tree).filter(x=>x.startsWith('test-')).length,16);
+assert.equal(words(tree).filter(x=>x.startsWith('row-')).length,32);
+click(tree,'rule-show-100');assert.ok(show().includes('row-99-15'));
+click(render(),'rule-show-3');assert.equal(show().filter(x=>x.startsWith('row-')).length,48);assert.ok(!show().includes('row-99-15'));
 assert.equal(calls.length,before);close();await flush();assert.equal(calls.length,before);
 console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);

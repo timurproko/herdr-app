@@ -53,7 +53,7 @@ const card = t => v_flex().w_full().flex_none().gap(U.gap).p(settingsCardInset()
 const heading = (t,str) => text(t,str).flex_1().font_semibold().text_size(16);
 const small = (t,id,label,fn) => button(t,id,label,fn).h(24).text_size(U.meta).px(6);
 const quiet = (t,id,label,fn) => small(t,id,label,fn).border_0().bg('#00000000');
-const batch=16;
+const batch=16, visibleRules=2;
 function coordinator(t,p) {
   const s=p.session,d=s.content, pref=s.launch?.preferred, pin=pref?.harness===p.def.accountAgent;
   const options=[['legacy','Profile settings'],['auto','Auto · use fallback order'],...choices(s)];
@@ -131,11 +131,18 @@ function worker(t,p,g,gi,i,cx) {
 function group(t,p,g,gi,cx) {
   const s=p.session,start=g.rows.length>(p.start[gi]??0)?p.start[gi]??0:0;
   const add=(_e,cx)=>open(p,cx,'add',{gi});
+  // Keep the four levels, first rules and at most one extra rule mounted.
+  // Each collapsed rule stays a direct scroll child for Jump to.
+  const extra=g.number>visibleRules, expanded=p.openRule===g.number;
+  if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(line()
+    .child(text(t,`Rule ${g.number} · ${g.label}`).font_semibold().flex_1().tooltip(g.when))
+    .child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();})));
   const level=({'':2,hard:3,simple:1})[g.key];
   const el=card(t).id(`model-group-${gi}`).child(line().flex_wrap()
     .when(!!level,e=>e.child(h_flex().gap(2).items_end().children([1,2,3].map(n=>div().w(3).h(1+n*4).rounded(1).bg(n>level?t.border:[null,t.done,t.accent,t.ansi3][level])))))
     .when(!level,e=>e.child(text(t,g.number?'✦':'☝').text_color(t.ansi5)))
     .child(text(t,g.label).font_semibold().tooltip(g.when??g.label))
+    .when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();})))
     .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}))))
     .child(description(t,p.narrow?'':g.detail).flex_1().min_w(0).truncate())
     .when(!p.narrow,e=>e.child(description(t,'Default effort')))
@@ -162,7 +169,10 @@ export function modelLists(view,t,cx) {
     .child(v_flex().gap(4).child(line().flex_wrap().child(heading(t,d.workers))
       .child(small(t,'model-accounts',`Accounts ${s.facts.catalog.accounts.length}`,(_e,cx)=>open(p,cx,'accounts')))
       .child(small(t,'model-scope',d.scopeLabel,(_e,cx)=>open(p,cx,'scope',{at:{...d.scope.at}})).max_w(190))
-      .child(div().w(112).child(select(t,p,'model-jump','Jump to',jump.map((label,i)=>[String(i),label]),'',v=>p.scroll?.scroll_to_item(Number(v)+2),{caption:'Jump to…'}))))
+      .child(div().w(112).child(select(t,p,'model-jump','Jump to',jump.map((label,i)=>[String(i),label]),'',v=>{
+        const rule=d.groups[v]?.number;if(rule>visibleRules)p.openRule=rule;
+        p.scroll?.scroll_to_item(Number(v)+2);
+      },{caption:'Jump to…'}))))
       .child(line().flex_wrap().child(description(t,d.hint).min_w(0).max_w_full()).child(quiet(t,'model-picking',p.def.pickingLabel+' ›',(_e,cx)=>open(p,cx,'picking')).text_color(t.accent))))
     .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
     .child(v_flex().gap(8).when(d.owner,e=>e.child(quiet(t,'model-new-rule','+ Add rule',(_e,cx)=>open(p,cx,'rule'))))

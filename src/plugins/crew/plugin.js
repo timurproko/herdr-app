@@ -1027,6 +1027,17 @@ export async function prepareCoordinatorLaunch(launch) {
   if (probe.error) throw new Error(`Could not inspect the crew tool on ${where}: ${probe.error}`);
   if (!probe.tool) throw new Error(`The crew tool is not installed on ${where}. Install it in Settings › Plugins › Crew, then retry.`);
   if (!probe.root || !probe.path) throw new Error(`Could not read the environment the core hands to programs on ${where}.`);
+  const labels = { [ROLE_LABEL.home]: '1', ...(probe.version ? { [ROLE_LABEL.version]: `${probe.version}${probe.revision ? `+${probe.revision}` : ''}`.slice(0, 60) } : {}) };
+  if (typeof cx.profile === 'string' && cx.profile) labels[ROLE_LABEL.profile] = cx.profile.slice(0, 100);
+  const env = { PATH: `${winPath(probe.tool)};${probe.path}` };
+  // A labelled terminal can be just the shell left after `crew end`. Only
+  // the managed plan and Crew's final admission can identify its owner.
+  const client = modelClient(machine, () => cx.isCurrent?.() !== false);
+  const managed = await client.startPlan(cx.presentChoice);
+  if (managed) {
+    observeWorkerHome(machine,client.home.replaceAll('\\','/'));
+    return {cwd:client.folder, labels, env, managed};
+  }
   const owners = await liveCoordinators(machine);
   if (owners.length) throw new Error(`A crew coordinator is already running on ${where} (${owners.map(t => t.address).join(', ')}). Open that tab instead of starting another.`);
   // The tool says where its home is (creating or moving it first when that is due). A tool
@@ -1035,24 +1046,13 @@ export async function prepareCoordinatorLaunch(launch) {
   const answered = asked.code === 0 && /^[A-Za-z]:[\\/]/.test(lastLine(asked.stdout)) ? winPath(lastLine(asked.stdout)) : '';
   if (!answered && !probe.home) throw new Error(`Could not create the crew home on ${where}: ${tail(asked.stderr || asked.stdout) || `exit ${asked.code}`}. Update the crew tool in Settings › Plugins › Crew, then retry.`);
   const homeFolder = answered || `${winPath(probe.root)}\\${probe.legacy ? probe.old || 'home' : 'coordinator'}`;
-  const labels = { [ROLE_LABEL.home]: '1', ...(probe.version ? { [ROLE_LABEL.version]: `${probe.version}${probe.revision ? `+${probe.revision}` : ''}`.slice(0, 60) } : {}) };
-  if (typeof cx.profile === 'string' && cx.profile) labels[ROLE_LABEL.profile] = cx.profile.slice(0, 100);
-  // Windows PATH entries are ';'-separated; the tool's launcher folder goes first so `crew`
-  // resolves in this coordinator's shell. Workers get it from the tool itself.
-  const env = { PATH: `${winPath(probe.tool)};${probe.path}` };
-  // Ask Crew which root owns this launch folder. Old tools may not know;
-  // never infer it by stripping a suffix from the coordinator's cwd.
-  let home;
+  // Legacy initialization may have moved the home. Observe it for worker spaces.
   try {
     const seen = await powershell(machine, workerSpaceScript(crewCommandPrelude(), {kind:'discover',cwd:homeFolder}), {timeout:CHECK_TIMEOUT,read:true});
     if (seen.code === 0 && typeof json(seen.stdout)?.home === 'string') {
-      home = winPath(json(seen.stdout).home);
-      observeWorkerHome(machine,home);
+      observeWorkerHome(machine,json(seen.stdout).home);
     }
-  } catch { /* Only pre-contract tools can start without home discovery. */ }
-  const client = modelClient(machine, () => cx.isCurrent?.() !== false);
-  const managed = await client.startPlan(home, cx.presentChoice);
-  if (managed) return {cwd:homeFolder, labels, env, managed};
+  } catch { /* An observation is not legacy launch authority. */ }
   // CREW_CLAUDE_ACCOUNT reaches the tool through the coordinator's shell; it then starts
   // Claude Code workers through the account switcher's launcher as that account.
   // The chosen one when it is still saved there, else the first saved account (what the

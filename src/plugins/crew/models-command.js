@@ -18,14 +18,15 @@ export const failure = code => Object.assign(Error(messages[code] ?? 'Crew could
 // Resolve the same core/tool layout as the Projects adapter. Keep argv literal;
 // only a successful capability probe can supply the root for subsequent reads.
 const adapter = `
-const {join}=require('node:path'),{existsSync}=require('node:fs');
-const root=join(require('node:os').homedir(),'.crew');
-const main=join(root,existsSync(join(root,'core'))?'core':'tool','crew.mjs');
+const {join,resolve,normalize,basename,dirname}=require('node:path'),{existsSync}=require('node:fs');
+const install=join(require('node:os').homedir(),'.crew');
+const main=join(install,existsSync(join(install,'core'))?'core':'tool','crew.mjs');
 if(!existsSync(main))process.exit(127);
 const {args,input}=process.argv[1]==='--request'?JSON.parse(require('node:fs').readFileSync(0,'utf8')):{args:process.argv.slice(1)};
 if(input && Buffer.byteLength(input)>262144)process.exit(65);
-const r=require('node:child_process').spawnSync(process.execPath,[main,...args],
+const run=(argv,input)=>require('node:child_process').spawnSync(process.execPath,[main,...argv],
   {input,encoding:'utf8',windowsHide:true,maxBuffer:262144,timeout:25000});
+const r=run(args,input);
 if(r.error)process.exit(1);
 let reply;
 try{reply=JSON.parse(r.stdout)}catch{
@@ -33,7 +34,24 @@ try{reply=JSON.parse(r.stdout)}catch{
   if(process.argv.includes('--capabilities') && /usage:|unknown (command|option)|unrecognized/i.test(r.stderr+r.stdout))process.exit(66);
   process.exit(1);
 }
-process.stdout.write(JSON.stringify({root,reply}));`;
+let root=args[args.indexOf('--home')+1],folder;
+if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.explicitHome){
+  // Passive home prints the coordinator directory, which can be the home
+  // itself. An explicit home (including one named coordinator) always wins.
+  const where=run(['home']);
+  if(where.status!==0)process.exit(!process.env.CREW_HOME && /No crew home yet/i.test(where.stderr)?67:68);
+  folder=normalize(where.stdout.trim());
+  root=process.env.CREW_HOME?resolve(process.env.CREW_HOME):folder;
+  if(!process.env.CREW_HOME && basename(folder)==='coordinator'){
+    // Distinguish an unpacked home from a standalone directory bearing
+    // that name. Only an explicit uninitialized-directory reply allows ascent.
+    const check=JSON.parse(run(['coordinator','inspect','--home',folder,'--json']).stdout);
+    if(check.version===1 && !check.ok && check.error?.code==='home-not-initialized')root=dirname(folder);
+    else if(check.version!==1 || !check.ok)process.exit(68);
+  }
+  if(folder!==root && folder!==join(root,'coordinator'))process.exit(68);
+}
+process.stdout.write(JSON.stringify({root,folder,reply}));`;
 
 // The mod host has no stdin option. Transfer edits via a create-only local
 // handoff, consumed and unlinked before dispatch. hc forwards stdin on SSH;
@@ -70,6 +88,8 @@ export async function invoke(machine, current, args, input) {
   if (result.code === 127) throw failure('missing');
   if (result.code === 64) throw Object.assign(failure('unsupported'),{preContract:true});
   if (result.code === 66) throw failure('unsupported');
+  if (result.code === 67) throw Object.assign(failure('home-not-initialized'),{absent:true});
+  if (result.code === 68) throw failure('invalid-home');
   if (result.code !== 0) throw failure('read');
   try { return JSON.parse(result.stdout); } catch { throw failure('read'); }
 }
@@ -90,7 +110,7 @@ export function privateAccounts(accounts) {
 }
 
 export function modelClient(machine, current, send = invoke) {
-  let home, root;
+  let home, root, folder;
   async function request(args,input) {
     if (!current()) throw failure('obsolete');
     const result = await send(machine, current, [...args, '--json',...(input?['--input','-']:[])],input);
@@ -100,32 +120,21 @@ export function modelClient(machine, current, send = invoke) {
     if (reply.ok !== true) throw Object.assign(failure(reply.error?.code ?? 'read'),{refused:true,backup:reply.error?.backup});
     if (root && root !== result.root) throw failure('invalid-home');
     root = result.root;
+    if (args.includes('--capabilities')) folder = result.folder;
     return reply;
   }
   async function probe() {
     const c = await request(['config','dispatch','--capabilities']);
     if (c.capability !== 'dispatch' || !c.explicitHome || !['read','catalog','preview','apply','restore'].every(k => c.actions?.includes(k)) ||
         !['inspect','plan','launch'].every(k => c.coordinator?.includes(k))) throw failure('unsupported');
-    if (!/^(?:[A-Za-z]:[\\/]|\/)/.test(root)) throw failure('invalid-home');
-    return root;
+    if (!/^(?:[A-Za-z]:[\\/]|\/)/.test(root) || /[\0\r\n]/.test(root)) throw failure('invalid-home');
+    home = root;
+    return home;
   }
   const call = (verb, extra = [], input) => request([...(verb === 'plan' || verb === 'inspect' ? ['coordinator'] : ['config','dispatch']), verb, '--home', home, ...extra],input);
-  async function read() {
-    if (home) return call('read');
-    await probe();
-    // Older layouts used these two nested homes. Ask Crew, not the filesystem.
-    for (const candidate of [root, `${root}/crew`, `${root}/home`]) {
-      home = candidate;
-      try { return await call('read'); }
-      catch (e) {
-        home = null;
-        if (!['home-not-initialized','home-not-found'].includes(e.code)) throw e;
-      }
-    }
-    throw failure('home-not-initialized');
-  }
-  async function load() {
-    const saved = await read();
+  async function load(saved) {
+    if (!home) await probe();
+    saved ??= await call('read');
     const catalog = await call('catalog');
     catalog.accounts = privateAccounts(catalog.accounts);
     const inspect = await call('inspect'), plan = await call('plan');
@@ -135,13 +144,11 @@ export function modelClient(machine, current, send = invoke) {
     if ([catalog,inspect,plan].some(r => r.revision !== saved.revision)) throw failure('stale-revision');
     return {saved, catalog, running:inspect.running, plan};
   }
-  // Start Crew already asked the tool to ensure its default home. No layout
-  // guessing or legacy fallback on failed, incomplete or future protocols.
-  async function startPlan(discovered, present) {
+  // Only a positively identified old tool or absent default home can skip
+  // planning. The legacy path retains its own guard and initialization.
+  async function startPlan(present) {
     try { await probe(); }
-    catch (e) { if (e.preContract) return null; throw e; }
-    if (!/^[A-Za-z]:[\\/]/.test(discovered) || /[\0\r\n]/.test(discovered)) throw failure('invalid-home');
-    home = discovered;
+    catch (e) { if (e.preContract || e.absent) return null; throw e; }
     let plan = await call('plan');
     if (plan.mode === 'legacy') {
       if (!Array.isArray(plan.candidates) || plan.candidates.length || plan.next !== null || plan.blocked !== null) throw failure('read');
@@ -175,5 +182,5 @@ export function modelClient(machine, current, send = invoke) {
     }
     throw Error('The coordinator choice changed again. Review Models before starting Crew.');
   }
-  return {load, call, probe, startPlan, get home() { return home; }};
+  return {load, call, probe, startPlan, get home() { return home; }, get folder() { return folder; }};
 }
