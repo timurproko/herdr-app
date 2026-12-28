@@ -46,7 +46,7 @@ function liveLocation(snapshot,directory=true,cache=true) {
   const terminal = pane?.mod ? null : pane?.terminal ?? null;
   const on = terminal ? (terminal.includes('/') ? terminal.split('/')[0] : null) : space?.machine ?? null;
   const list = snapshot?.list??terminals();
-  const cwd=directory?paneDirectory(pane,list,matchingFocus?f:null).cwd:null;
+  const cwd=directory?paneDirectory(pane,list,matchingFocus?f:null,{name:false}).cwd:null;
   const app = pane?.app ?? list.find(t => t.address === terminal)?.report?.app ?? null;
   // Agents can switch worktrees internally while their parent shell stays on develop.
   // An explicitly PR-named tab is a stronger link than that shell's branch.

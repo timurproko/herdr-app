@@ -140,6 +140,13 @@ export class GitReads {
     return {observe:record=>{if(record.outcome!=='queued'&&record.outcome!=='reading')results.set(record.key,record);},
       flush:()=>{for(const record of results.values())try{this.onDiagnostic(record);}catch{}results.clear();}};
   }
+  async composedDiagnostics(options,run) {
+    if(options.observeDiagnostic)return run(options);
+    // Publish one settled diagnostic for list/target plus its checks, not a
+    // shared invalidation for each prefix. Genuine rate refusals bypass this.
+    const batch=this.diagnosticBatch();
+    try{return await run({...options,observeDiagnostic:batch.observe});}finally{batch.flush();}
+  }
   beginDiagnostic(args,repository,options) {
     if(typeof repository!=='string' || repository.length>256 || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split('/').some(p=>p==='.'||p==='..'))return null;
     const machine=options.on??null;if(machine!==null && (typeof machine!=='string'||!/^[A-Za-z0-9_.-]{1,128}$/.test(machine)))return null;
@@ -169,7 +176,18 @@ export class GitReads {
     // A native-aborted owner may never settle its JS promise/finally. Retire
     // only leases whose consumers have all lost authority, never live work,
     // cached facts, rate state or generation ordering.
-    const obsolete=job=>{try{return Boolean(job.consumers?.every(current=>!current()));}catch{return false;}};
+    // A batched target has one promise per alias but the same subscribers.
+    // Recheck each subscriber set once in this synchronous sweep, never across
+    // a yield or at the dispatch/publication gates.
+    const checked=new Map();
+    const obsolete=({consumers})=>{
+      if(!consumers)return false;
+      if(!checked.has(consumers)){
+        let retired=false;try{retired=consumers.every(current=>!current());}catch{}
+        checked.set(consumers,retired);
+      }
+      return checked.get(consumers);
+    };
     const surviving=new Map();
     for(const [key,job]of this.pending)if(obsolete(job))this.pending.delete(key);else if(job.scope)surviving.set(job.scope,job);
     for(const [scope,job]of this.tails)if(obsolete(job)) {
@@ -625,14 +643,14 @@ export async function readPullPage(exec,state,repository,after=null,options={}) 
   const consumers=[options.current??(()=>true)],progressObservers=new Map();
   if(options.onProgress)progressObservers.set(options.onProgress,()=>readProgress(options));
   const shared={...options,generation:++session.generation,current:()=>consumers.some(current=>current()),onProgress:()=>{for(const observer of progressObservers.values())observer();}};
-  const job=(async()=>{
-    const page=parsePullPage(successful(await repositoryRead(exec,pullListArgs(state,repository,after),repository,shared)));
+  const job=session.composedDiagnostics(shared,async active=>{
+    const page=parsePullPage(successful(await repositoryRead(exec,pullListArgs(state,repository,after),repository,active)));
     if(state==='closed') {
-      const values=await readTargetPulls(exec,page.pulls.map(pr=>pr.number),repository,{...shared,skipList:true});
+      const values=await readTargetPulls(exec,page.pulls.map(pr=>pr.number),repository,{...active,skipList:true});
       page.rows=page.pulls.map(pr=>{const value=values.get(pr.number);if(value.error)throw Object.assign(new Error(),value.error);return value.row;});
-    } else page.rows=await completePulls(exec,page.pulls,repository,shared);
+    } else page.rows=await completePulls(exec,page.pulls,repository,active);
     return page;
-  })();
+  });
   job.consumers=consumers;job.progressObservers=progressObservers;session.lists.set(key,job);
   try{return await job;}finally{if(session.lists.get(key)===job)session.lists.delete(key);}
 }
@@ -676,8 +694,8 @@ export async function readTargetPulls(exec,numbers,repository,options={}) {
     const batch=fresh.slice(at,at+20),consumers=[options.current??(()=>true)],progressObservers=new Map();
     if(options.onProgress)progressObservers.set(options.onProgress,()=>readProgress(options));
     const shared={...options,generation:++session.generation,current:()=>consumers.some(current=>current()),onProgress:()=>{for(const observer of progressObservers.values())observer();}};
-    const job=(async()=>{
-      const result=await repositoryRead(exec,targetPullArgs(batch,repository),repository,{...shared,acceptResult:reply=>Boolean(partialTargetReply(reply,batch))});
+    const job=session.composedDiagnostics(shared,async active=>{
+      const result=await repositoryRead(exec,targetPullArgs(batch,repository),repository,{...active,acceptResult:reply=>Boolean(partialTargetReply(reply,batch))});
       const response=partialTargetReply(result,batch)?responsePayload(result):JSON.parse(pullPayload(successful(result)));
       const repo=response.data?.repository,values=[],errors=new Map();
       for(const number of batch) {
@@ -700,9 +718,9 @@ export async function readTargetPulls(exec,numbers,repository,options={}) {
           pullRow(candidate,repository.split('/')[0]);values.push(candidate);
         } catch(error) {errors.set(number,{code:1,stderr:'Invalid pull request entry: '+String(error?.message??error)});}
       }
-      const rows=await completePulls(exec,values,repository,shared);
+      const rows=await completePulls(exec,values,repository,active);
       return new Map(batch.map(number=>[number,errors.has(number)?{error:errors.get(number)}:{row:rows.find(row=>row.number===number)}]));
-    })();
+    });
     for(const number of batch) {
       const key=factKey(session,repository,number,options),value=job.then(rows=>rows.get(number));value.consumers=consumers;value.progressObservers=progressObservers;session.targets.set(key,value);waiting.push([number,value]);
       // Install a rejection handler immediately, including when an earlier chunk fails.

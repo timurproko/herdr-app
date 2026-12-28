@@ -113,11 +113,11 @@ export class AggregatePulls {
     const context=this.currentContext();
     return Boolean(context&&context.scope===scope&&!context.stale&&context.links.some(link=>taskPullLink(link.url)?.repo===repo));
   }
-  hintProvider(cx,space) {
-    if(this.hint){this.hint.space=space;return;}
+  hintProvider(cx,space=location(undefined,{spaceOnly:true}).space) {
+    if(this.hint&&!this.hint.task?.is_done?.()){this.hint.space=space;return;}
     const hint=this.hint={space};hint.task=cx.spawn(async view=>{
       await Promise.resolve();if(this.hint!==hint)return;this.hint=null;
-      if(this.shown()&&location(undefined,{spaceOnly:true}).space===hint.space)pluginEvent('workspace.context.refresh',{cx:view,space:hint.space});
+      if(this.shown()&&location(undefined,{spaceOnly:true}).space===hint.space)pluginEvent('workspace.context.refresh',{cx:view,space:hint.space,retainInventory:true});
     });
   }
   syncLoading(cx,snapshot) {
@@ -175,14 +175,6 @@ export class AggregatePulls {
   }
   sync(cx,snapshot) {
     const shown=this.shown(snapshot),enabled=snapshot?.panelEnabled??sidebarPanelEnabled('changes');
-    if(shown) {
-      const space=location(snapshot).space;
-      // The refresh hint's provider also performs native witness/proof work.
-      // Rendering needs only its own strict binding, not that duplicate bind;
-      // issue the hint after this frame with a fresh visibility/selection guard.
-      if(snapshot)this.hintProvider(cx,space);
-      else pluginEvent('workspace.context.refresh',{cx,space});
-    }
     const context=snapshot?.pullToken?(this.frameContext(snapshot)??this.frameContext(snapshot,true)):this.currentContext({presentation:true}), previous=this.context;
     const generation=JSON.stringify([this.presentationEpoch(snapshot),context?.presentationGeneration??this.providerGeneration??0]);
     if(this.presentationGeneration!==undefined && generation!==this.presentationGeneration){this.presentations.clear();}
@@ -345,7 +337,7 @@ export class AggregatePulls {
   }
   invalidate(repository=null) {this.rememberCounts();this.diagnostics.clear();this.resumeDemand(repository);}
   refresh(cx) {
-    pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true});
+    pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true,retainInventory:true});
     gitReads(exec).finishManual(this.manualRead,false);
     const revision=this.readRevision=(this.readRevision??0)+1,scope=this.context?.scope;
     const manual=gitReads(exec).beginManual({on:this.context?.machine},()=>this.manualRead===manual && this.readRevision===revision
@@ -398,6 +390,7 @@ export class AggregatePulls {
       if(new Set(this.pending.values()).size>=3)return;
       const batch=entries.slice(at,at+20),token={startedAt:Date.now()},read=this.factOrder.begin(),admission=this.readToken(repository,true);
       if(admission===null)continue;
+      const startsWork=!this.busy;
       for(const entry of batch) {entry.dirty=false;this.pending.set(entry.link.key,token);}
       const live=()=>!token.retired && this.serial===serial && this.readRevision===revision && this.shown() && this.presentationEpoch()===epoch && admission!==null && this.readToken(repository,true)===admission;
       const liveContext=()=>{
@@ -406,13 +399,14 @@ export class AggregatePulls {
         return latest?.scope===scope && (latest.presentationGeneration??0)===providerGeneration?latest:null;
       };
       const current=()=>Boolean(liveContext());
-      const admitted=(entry,latest)=>latest && live() && this.pending.get(entry.link.key)===token && this.entries.get(entry.link.key)===entry
+      const admitted=(entry,latest)=>latest && this.pending.get(entry.link.key)===token && this.entries.get(entry.link.key)===entry
         && latest.links.some(l=>taskPullLink(l.url)?.key===entry.link.key);
       const member=entry=>admitted(entry,liveContext());
       token.task=cx.spawn(async view=>{
-        let updated=false;
+        let updated=false,feedbackChanged=false,previousNotice;
         const failed=async(entry,error)=>{
           if(!member(entry))return;
+          feedbackChanged=true;
           gitReads(exec).finishManual(manual,false);
           if(quietRead(error)) {entry.deferred=error;entry.dirty=true;retryRead(this,view,error,next=>this.pump(next));return;}
           if(missingTaskPull(error,entry.link.number)) {
@@ -429,7 +423,7 @@ export class AggregatePulls {
         };
         try {
           await Promise.resolve();if(!current())return;
-          view.notify(); // Show pending-work feedback for timer-driven retries too.
+          if(startsWork)view.notify(); // One busy transition, not one per repository.
           const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
           // One fresh verification admits this synchronous commit, not one
           // complete native/Crew rebind per alias. No success below yields;
@@ -441,21 +435,29 @@ export class AggregatePulls {
             const value=result.row,key=entry.link.key;
             const published=this.factOrder.publish(read,key,()=>({...value,key,repo:repository}));
             if(!published.accepted) {entry.dirty=true;continue;}
+            if(previousNotice===undefined && (entry.error||entry.deferred||entry.checksFailure||entry.checksDeferred))
+              previousNotice=this.readNotice(repository,this.view?.()??'open');
             missingPulls.delete(key);entry.missing=false;entry.pr=published.value;
             const completedAt=Date.parse(value.mergedAt??value.closedAt??'');
             entry.completedAt=completedAt<=Date.now()?completedAt:NaN;entry.error=null;entry.deferred=null;entry.checksFailure=null;entry.checksDeferred=null;entry.failureRetryAt=null;updated=true;this.progressRevision=(this.progressRevision??0)+1;
           }
         }catch(error){for(const entry of batch)await failed(entry,error);}
         finally {
-          for(const entry of batch)if(this.pending.get(entry.link.key)===token) {
-            if(!live() && this.entries.get(entry.link.key)===entry)entry.dirty=true;
+          const owned=batch.filter(entry=>this.pending.get(entry.link.key)===token),wasBusy=this.busy;
+          const stillCurrent=owned.length>0&&live();
+          for(const entry of owned) {
+            if(!stillCurrent && this.entries.get(entry.link.key)===entry)entry.dirty=true;
             this.pending.delete(entry.link.key);
           }
           if(this.serial===serial && this.shown())this.pump(view);
           if(!this.pending.size && !this.dirty) {this.diagnostics.clear();gitReads(exec).finishManual(this.manualRead);this.manualRead=null;this.returning=false;}
-          this.rememberCounts();this.syncLoading(view);view.notify();
+          this.rememberCounts();this.syncLoading(view);
+          // Warm rows are published as a snapshot; settling a prefix with no
+          // visible feedback change does not require repainting that old list.
+          const noticeChanged=previousNotice && previousNotice!==this.readNotice(repository,this.view?.()??'open');
+          if(wasBusy!==this.busy || feedbackChanged || noticeChanged || updated&&!this.publicationPending)view.notify();
         }
-        if(updated && current())this.onUpdate?.(view);
+        if(updated && this.onUpdate && current())this.onUpdate(view);
       });
     }
     if(!this.pending.size && !this.dirty){gitReads(exec).finishManual(this.manualRead);this.manualRead=null;this.returning=false;}

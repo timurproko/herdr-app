@@ -26,7 +26,7 @@ async function measure(rows,agentCount,zoom) {
   const pending=()=>{if(rendering)renderReads++;return new Promise(()=>{});};
   const h=await rowHarness({scope:'all',host:{spaces:()=>count('spaces',spaces),panes:()=>count('panes',panes),terminals:()=>count('terminals',terminals),
     agents:()=>count('agents',agents),focused:()=>count('focused',null),machines:()=>count('machines',[{name:'pc2',layout:'ready'}]),
-    home:()=>'/home/test',shared:()=>null,setShared(){},exec:pending,hc:pending,
+    home:()=>count('home','/home/test'),shared:()=>null,setShared(){},exec:pending,hc:pending,
     layout:()=>count('layout',{id:'panel',children:[{id:'panel-body',active:'changes'}]})},
     modules:{...real,'panel-state.js':{changePanel(){},panelSource:()=>count('heldSource',null)},'plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>null,pluginEvent(){}},
       'notices.js':{GitNotices:class{sync(){return null;}stop(){}retryNow(){}}}}});
@@ -59,6 +59,7 @@ for(const zoom of [1,1.3]) {
     assert.equal([...Array(rows).keys()].filter(i=>find(sample.tree,'pr-'+(i+1))).length,rows);
     for(const name of ['spaces','panes','terminals','agents','focused','machines','layout','heldSource'])
       assert.ok((sample.reads[name]??0)<=1,`${label} @${zoom}: ${name} read ${sample.reads[name]} times in one frame`);
+    assert.equal(sample.reads.home??0,0,`${label}: Git resolves paths, not home-relative captions`);
     assert.equal(sample.renderReads,0,`${label}: no exec/hc dispatched synchronously during render`);
     assert.equal(sample.renderDemand,0,`${label}: render dispatches no agent discovery`);
     assert.ok(sample.turnDemand>0,`${label}: the post-render turn runs agent discovery`);

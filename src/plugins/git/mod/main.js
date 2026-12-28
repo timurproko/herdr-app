@@ -171,6 +171,11 @@ export default class Changes extends View {
       this.repositoryOwner().pause();this.resetRepository();this.context=null;
       this.clearRowLink();
     } else if(!this.syncAggregate(next,frame))this.prepareOrdinary(next,frame);
+    // Reconcile on every paint; request provider proof only on entry or the
+    // existing context pulse. A stable render cannot renew shared fleet demand.
+    const entry=frame.entryIdentity,hint=frame.panelShown?JSON.stringify([entry.space,entry.on,frame.providerEpoch,frame.providerRevisions]):null;
+    if(hint!==null&&hint!==this.fleetHintSource)this.aggregate?.hintProvider?.(next,entry.space??undefined);
+    this.fleetHintSource=hint;
     this.repositoryOwner().commit();this.publishedEntryIdentity=frame.entryIdentity;
     next.notify?.();
     return this.rootRequest?.task;
@@ -202,7 +207,9 @@ export default class Changes extends View {
     this.optionsFocus = cx.focus_handle();
     this.optionsTriggerFocus = cx.focus_handle();
     this.headerHovered = false;
-    this.agentLinks = new AgentLinks(frame=>this.shown(frame),frame=>frame?.epoch??this.readEpoch());
+    // A stale coordinator paint has no membership authority to prune cached
+    // worker associations. PR refresh alone also does not change their routing.
+    this.agentLinks = new AgentLinks(frame=>this.shown(frame)&&!(frame&&this.aggregate?.context?.stale),frame=>frame?.providerEpoch??this.readEpoch(false),()=>this.readEpoch());
     let view = null;
     try { view = localStorage.getItem(VIEW_KEY); } catch {}
     this.view = VIEWS.includes(view) ? view : 'open';
@@ -213,7 +220,7 @@ export default class Changes extends View {
     this.refresh(cx);this.syncMotionPreference(this.controllerContext(cx));
     this.notices??=new GitNotices();this.panelNotice=this.notices.sync(this.controllerContext(cx),{enabled:this.shown(),repository:null,pending:true});
     this.contextPulse=cx.timer.every(LOCAL_CONTEXT_TTL, cx => {
-      if (this.shown()) this.refresh(cx);
+      if(this.shown()){this.refresh(cx);this.aggregate?.hintProvider?.(cx);}
     });
   }
 
