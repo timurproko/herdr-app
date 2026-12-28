@@ -310,17 +310,18 @@ function claudeResets(value) {
     const name=clears.includes('seven_day')&&!g.gives_back_weekly?'Full reset':model?`${model} reset`:'Limit reset';
     const mapped=clears.map(field=>field==='five_hour'?'session':field==='seven_day'?'weekly':/^seven_day_[a-z0-9_-]+$/.test(field)?`model:${field.slice(10)}`:null);
     const covers=mapped.length&&mapped.every(Boolean)&&g.gives_back_weekly!==true?[...new Set(mapped)].sort():[];
-    const typeId=covers.length?JSON.stringify(covers):`unknown:${name.toLowerCase()}`;
+    const typeId=covers.includes('session')&&covers.includes('weekly')?'full':covers.length?JSON.stringify(covers):`unknown:${name.toLowerCase()}`;
     inventory.set(typeId,{id:typeId,label:name});
     if(!value.eligible||left<1||g.paused===true)continue;
     const groupKey=JSON.stringify([name,typeId]);
     const ends=stamp(g.ends_at),group=groups.get(groupKey)??{name,typeId,covers,left:0,endsAt:null,grantId:null,usable:false,needsLimit:false,cooldownUntil:null,reason:null,grants:[]};
+    if(typeId==='full'&&group.grants.some(grant=>grant.grantId===g.id))continue;
     group.grants.push({name,typeId,covers,grantId:g.id,left,endsAt:ends,usable:g.usable_now===true&&!(Array.isArray(g.blocking)&&g.blocking.length),needsLimit:g.use_requires_limit===true,cooldownUntil:stamp(g.cooldown_until??value.cooldown_until)});
     group.left+=left;
     if(ends&&(group.endsAt===null||ends<group.endsAt))group.endsAt=ends;
     const usable=g.usable_now===true&&!(Array.isArray(g.blocking)&&g.blocking.length);
     const better=!group.grantId||(usable&&!group.usable)||(usable===group.usable&&ends&&(!group.grantEnds||ends<group.grantEnds));
-    if(better)Object.assign(group,{grantId:g.id,grantEnds:ends,usable,needsLimit:g.use_requires_limit===true,
+    if(better)Object.assign(group,{grantId:g.id,covers,grantEnds:ends,usable,needsLimit:g.use_requires_limit===true,
       cooldownUntil:stamp(g.cooldown_until??value.cooldown_until),reason:text(g.unavailable_reason,80)??null});
     groups.set(groupKey,group);
   }

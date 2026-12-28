@@ -10,7 +10,7 @@ export const windowKey = (report, window) => JSON.stringify([report, window]);
 export function prefs(value) {
   return { enabled:value?.enabled!==false, summary:value?.summary!==false, remaining:value?.remaining!==false, claudeAutomatic:value?.claudeAutomatic!==false,
     automaticReset:value?.automaticReset===true,
-    resetSelections:Array.isArray(value?.resetSelections)?[...new Set(value.resetSelections.filter(x=>typeof x==='string'&&x.length<=1024))].slice(0,256):[],
+    ...resetPreferences(value),
     pins:Array.isArray(value?.pins)?value.pins.filter(x=>typeof x==='string'):[],
     // Card order in the Usage dialog, by provider (claude, codex, copilot); dragged by the user.
     order:Array.isArray(value?.order)?[...new Set(value.order.filter(x=>typeof x==='string'&&x.length<=64))]:[],
@@ -46,12 +46,48 @@ export function nextAccountOrder(saved=[],shown=[],moved=[]) {
 }
 // Consent identifies a semantic reset, never an expendable grant or an email.
 export const resetSelectionKey = (entry,typeId) => JSON.stringify([entry.sourceId,entry.account?.id,entry.account?.organizationId??null,typeId]);
+// Only the sorted, distinct coverage lists emitted by the old Claude collector
+// identify a Full reset. A label (or an unmapped limit) is never enough.
+function resetTypeId(provider,id) {
+  if(provider!=='claude'||!/^\[(?:"model:[a-z0-9_-]+",)*"session","weekly"\]$/.test(id))return id;
+  return JSON.stringify([...new Set(JSON.parse(id))].sort())===id?'full':id;
+}
+function resetPreferences(value) {
+  const saved=Array.isArray(value?.resetSelections)?[...new Set(value.resetSelections.filter(x=>typeof x==='string'&&x.length<=1024))].slice(0,256):[];
+  // Merge the checkbox, not the authority of a saved tick. Keep its exact
+  // scopes through preference writes until the user unchecks this account.
+  const legacyFullScopes={};
+  const selected=saved.map(key=>{
+    if(!key.startsWith('["claude",'))return key;
+    let parts;try{parts=JSON.parse(key);}catch{return key;}
+    const [provider,account,org,id]=parts;
+    if(parts.length!==4||typeof account!=='string'||!account||!(org===null||typeof org==='string')||
+      typeof id!=='string'||JSON.stringify(parts)!==key||resetTypeId(provider,id)!=='full')return key;
+    if(id==='full') {
+      if(Object.hasOwn(value.legacyFullScopes??{},key)) {
+        const scopes=value.legacyFullScopes[key];
+        legacyFullScopes[key]=Array.isArray(scopes)?scopes.slice(0,256):[];
+      }
+      return key;
+    }
+    const full=JSON.stringify([provider,account,org,'full']);
+    if(!saved.includes(full))(legacyFullScopes[full]??=[]).push(id);
+    return full;
+  });
+  return {resetSelections:[...new Set(selected)],...(Object.keys(legacyFullScopes).length?{legacyFullScopes}:{})};
+}
+export function selectedResetGrants(type,preferences) {
+  if(!preferences.resetSelections.includes(type.key))return [];
+  const scopes=preferences.legacyFullScopes?.[type.key];
+  return scopes?type.grants.filter(g=>scopes.includes(JSON.stringify(g.covers))):type.grants;
+}
 export function resetTypes(entry) {
   const groups=entry?.report?.[entry.sourceId==='claude'?'claudeResets':'codexResets']?.groups??[],types=new Map();
   if(!['claude','codex'].includes(entry?.sourceId)||!entry.account?.id)return [];
   for(const grant of groups) {
     if(typeof grant.typeId!=='string')continue;
-    const type=types.get(grant.typeId)??{id:grant.typeId,label:grant.name,key:resetSelectionKey(entry,grant.typeId),grants:[]};
+    const id=resetTypeId(entry.sourceId,grant.typeId);
+    const type=types.get(id)??{id,label:grant.name,key:resetSelectionKey(entry,id),grants:[]};
     type.grants.push(...(grant.grants??[grant]));types.set(type.id,type);
   }
   return [...types.values()];
@@ -82,14 +118,17 @@ export function resetInventory(reports=[],previous=[],selections=[]) {
     if(!['claude','codex'].includes(entry?.sourceId)||typeof entry.account?.id!=='string'||!entry.account.id||typeof entry.id!=='string')continue;
     const identity=resetIdentity(entry),old=accounts.get(identity),types=new Map((old?.types??[]).map(t=>[t.id,t]));
     for(const type of [...(Array.isArray(entry.types)?entry.types:[]),...(resetList(entry)?.inventory??[]),...resetTypes(entry)])
-      if(knownType(type))types.set(type.id,{id:type.id,label:type.label});
+      if(knownType(type)) {
+        const id=resetTypeId(entry.sourceId,type.id);
+        types.set(id,{id,label:id===type.id?type.label:'Full reset'});
+      }
     accounts.set(identity,{id:entry.id,sourceId:entry.sourceId,account:{id:entry.account.id,organizationId:entry.account.organizationId??null,
       label:entry.account.email??entry.account.label??old?.account.label??entry.account.id},types:[...types.values()].slice(0,64)});
   }
   for(const key of selections)try {
     const [sourceId,id,organizationId,typeId]=JSON.parse(key);
     if(!['claude','codex'].includes(sourceId)||typeof id!=='string'||!id||!(organizationId===null||typeof organizationId==='string')||typeof typeId!=='string')continue;
-    const type=savedResetType(typeId);if(!knownType(type))continue;
+    const type=savedResetType(resetTypeId(sourceId,typeId));if(!knownType(type))continue;
     const identity=JSON.stringify([sourceId,id,organizationId]),entry=accounts.get(identity)??{id:identity,sourceId,account:{id,organizationId,label:id},types:[]};
     if(!entry.types.some(t=>t.id===type.id))entry.types=[...entry.types,type].slice(0,64);
     accounts.set(identity,entry);
@@ -129,8 +168,7 @@ export function automaticCandidate(entry,preferences,now=Date.now()) {
   if(entry.sourceId==='codex'&&!(entry.report.resetCredits?.applicable>0))return null;
   const windows=resetWindows(entry),candidates=[];
   for(const type of resetTypes(entry)) {
-    if(!preferences.resetSelections.includes(type.key))continue;
-    for(const grant of type.grants) {
+    for(const grant of selectedResetGrants(type,preferences)) {
       if(grant.usable!==true||!(grant.left>0)||!grant.grantId||!grant.covers?.length||
         (grant.endsAt&&!(Date.parse(grant.endsAt)>now))||(grant.cooldownUntil&&!(Date.parse(grant.cooldownUntil)<=now)))continue;
       if(!windows.some(w=>grant.covers.includes(w.id)&&typeof w.remaining==='number'&&w.remaining>=0&&w.remaining<=1&&(w.end===null||w.end>now)))continue;
