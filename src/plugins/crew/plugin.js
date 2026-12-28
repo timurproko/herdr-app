@@ -12,6 +12,7 @@ import { fleetError, fleetGeneration } from './fleet-diagnostics.js';
 import { fleetStatusScript } from './fleet-command.js';
 import { workerSpaceRows, WORKER_SPACE_SETTING } from './worker-space-state.js';
 import { refreshWorkerSpaces, invalidateWorkerSpaces, observeWorkerHome } from './worker-space.js';
+import { models } from './models.js';
 import { workerSpaceScript } from './worker-space-command.js';
 import { PROJECT_KINDS, readProjectKinds } from './project-kinds.js';
 import { setProjectKind } from './project-kind-set.js';
@@ -1089,6 +1090,7 @@ export default {
     // Profiles links to it with `addLabel`.
     { key: 'profiles', type: 'profiles', role: 'firstmate', label: 'Profiles', title: 'Crew profiles', addLabel: 'Add a crew profile',
       about: 'Which profiles can start a crew coordinator: Start Crew on their row in + and on the Start page.' },
+    models,
     { key: 'claudeAccount', type: 'select', default: '', label: 'Claude account', about: 'The saved account Claude Code workers start as.',
       empty: 'No saved accounts on this machine', options: cx => knownClaudeAccounts(cx.setting('machine') ?? null) },
     // Lives on the machine, not in this plugin's saved settings: shown where treehouse is

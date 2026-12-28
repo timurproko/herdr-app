@@ -461,6 +461,16 @@ update the projection while group folds/counts/navigation remain independently o
 Group agents by: Priority retains its exact existing ordering and does not request
 attachment presentation facts. The former `agentGroupFirst` contribution is removed.
 
+## Ordered model lists
+
+`type: 'modelLists'` opens a machine-scoped subpage from the plugin card, not a
+portable setting. Its `open(machine, current)` creates a view-local session only
+on entry. `refresh()` supplies `content` (the primary choice, ordered backups,
+scopes and grouped lists); check `current()` before every command and publication.
+The header refresh belongs to this page while open. Switching machine creates a
+fresh session. The renderer owns the shared controls, compact layout and bounded
+row batches. No model discovery belongs in plugin checks or panel renders.
+
 ## A page of its own
 
 For preferences that belong on their own Settings page (Usage), `panel.json` declares

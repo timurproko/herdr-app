@@ -1,0 +1,107 @@
+// The desktop contract runs next to the selected machine's Crew installation.
+// Never run home --ensure, read configuration files or forward CLI diagnostics.
+import { exec } from '../api.js';
+
+export const UPDATE = 'Crew needs an update.';
+export const PICK = 'Pick a Claude account for the coordinator';
+const messages = {
+  unsupported: UPDATE, offline: 'This machine is unavailable.', missing: 'Install Crew on this machine first.',
+  'home-not-found': 'No Crew home found on this machine.', 'home-not-initialized': 'Set up the Crew home first.',
+  'invalid-home': 'Check the Crew home on this machine.', 'unsupported-policy': 'Crew cannot read this policy version.',
+  'invalid-policy': 'Crew could not read the saved policy.', 'stale-revision': 'Crew settings changed. Reload the current settings.',
+  'claude-account-required': PICK, 'unknown-account-ref': 'Refresh accounts and choose a saved account again.',
+  'limit-exceeded': 'The model settings are too large.', 'dispatch-busy': 'Crew is busy. Refresh and try again.',
+  'invalid-change': 'Crew could not accept these changes. Check the selected values.',
+};
+export const failure = code => Object.assign(Error(messages[code] ?? 'Crew could not read the model settings. Try Refresh.'), {code});
+
+// Resolve the same core/tool layout as the Projects adapter. Keep argv literal;
+// only a successful capability probe can supply the root for subsequent reads.
+const adapter = `
+const {join}=require('node:path'),{existsSync}=require('node:fs');
+const root=join(require('node:os').homedir(),'.crew');
+const main=join(root,existsSync(join(root,'core'))?'core':'tool','crew.mjs');
+if(!existsSync(main))process.exit(127);
+const r=require('node:child_process').spawnSync(process.execPath,[main,...process.argv.slice(1)],
+  {encoding:'utf8',windowsHide:true,maxBuffer:262144,timeout:25000});
+if(r.error)process.exit(1);
+let reply;
+try{reply=JSON.parse(r.stdout)}catch{
+  if(process.argv.includes('--capabilities') && /usage:|unknown (command|option)|unrecognized/i.test(r.stderr+r.stdout))process.exit(64);
+  process.exit(1);
+}
+process.stdout.write(JSON.stringify({root,reply}));`;
+
+export async function invoke(machine, current, args) {
+  let result;
+  try { result = await exec('node', ['-e', adapter, '--', ...args], {on:machine, timeout:30000, current, read:true, coalesce:false}); }
+  catch { throw failure('offline'); }
+  if (result.code === 127) throw failure('missing');
+  if (result.code === 64) throw failure('unsupported');
+  if (result.code !== 0) throw failure('read');
+  try { return JSON.parse(result.stdout); } catch { throw failure('read'); }
+}
+
+// Crew may return an address to distinguish two equal local parts. Number the
+// collisions instead. Neither the address nor the opaque key is a UI string.
+export function privateAccounts(accounts) {
+  const counts = new Map(), seen = new Map();
+  const locals = accounts.map(a => a.label.split('@')[0] || 'Account');
+  for (const local of locals) {
+    const key = local.toLowerCase(); counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return accounts.map(({accountRef, availability}, i) => {
+    const local = locals[i], key = local.toLowerCase(), n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    return {accountRef, availability, label:counts.get(key) > 1 ? `${local} (${n})` : local};
+  });
+}
+
+export function modelClient(machine, current, send = invoke) {
+  let home, root;
+  async function request(args) {
+    if (!current()) throw failure('obsolete');
+    const result = await send(machine, current, [...args, '--json']);
+    if (!current()) throw failure('obsolete');
+    const reply = result?.reply;
+    if (reply?.version !== 1) throw failure(args.includes('--capabilities') || reply?.version ? 'unsupported' : 'read');
+    if (reply.ok !== true) throw failure(reply.error?.code ?? 'read');
+    if (root && root !== result.root) throw failure('invalid-home');
+    root = result.root;
+    return reply;
+  }
+  async function probe() {
+    const c = await request(['config','dispatch','--capabilities']);
+    if (c.capability !== 'dispatch' || !c.explicitHome || !['read','catalog','preview','apply','restore'].every(k => c.actions?.includes(k)) ||
+        !['inspect','plan','launch'].every(k => c.coordinator?.includes(k))) throw failure('unsupported');
+    if (!/^(?:[A-Za-z]:[\\/]|\/)/.test(root)) throw failure('invalid-home');
+    return root;
+  }
+  const call = (verb, extra = []) => request([...(verb === 'plan' || verb === 'inspect' ? ['coordinator'] : ['config','dispatch']), verb, '--home', home, ...extra]);
+  async function read() {
+    if (home) return call('read');
+    await probe();
+    // Older layouts used these two nested homes. Ask Crew, not the filesystem.
+    for (const candidate of [root, `${root}/crew`, `${root}/home`]) {
+      home = candidate;
+      try { return await call('read'); }
+      catch (e) {
+        home = null;
+        if (!['home-not-initialized','home-not-found'].includes(e.code)) throw e;
+      }
+    }
+    throw failure('home-not-initialized');
+  }
+  async function load() {
+    const saved = await read();
+    const catalog = await call('catalog');
+    catalog.accounts = privateAccounts(catalog.accounts);
+    const inspect = await call('inspect'), plan = await call('plan');
+    if (!saved.policy?.global || !Array.isArray(saved.policy.coordinators) || !Array.isArray(catalog.models) ||
+        !inspect.running || inspect.policyReadable === false || !['legacy','managed'].includes(plan.mode) || !Array.isArray(plan.candidates) ||
+        !(saved.revision === null || typeof saved.revision === 'string')) throw failure('read');
+    if ([catalog,inspect,plan].some(r => r.revision !== saved.revision)) throw failure('stale-revision');
+    return {saved, catalog, running:inspect.running, plan};
+  }
+  return {load, call, probe, get home() { return home; }};
+}

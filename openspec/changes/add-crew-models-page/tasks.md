@@ -2,10 +2,10 @@
 
 ## 1. Read-only Models page
 
-- [ ] 1.1 Declare Models under Crew and extend the shared Settings subpage renderer, header and navigation as needed. Document the declaration in `docs/PLUGIN-UI.md` and cover entry, Back, machine selection and narrow geometry in targeted renderer tests.
-- [ ] 1.2 Add bounded, machine-routed v1 capability and passive read/catalog/inspect/plan adapters. Exercise fake supported, missing, legacy, incompatible, offline and refused homes; assert no side effects and just the update line for old Crew.
-- [ ] 1.3 Project saved choices, every scoped list, numbered rule and unlisted row in order, distinct from running and planned facts. Cover unknown fields, synthetic label collisions, redactions and absence of sensitive diagnostics in fixtures.
-- [ ] 1.4 Keep work page-local and outside render. Exercise delayed replies after close, switch and disable, unchanged shared values and large-list rendering against the 50 ms budget with windowless fixtures.
+- [x] 1.1 Declare Models under Crew and extend the shared Settings subpage renderer, header and navigation as needed. Document the declaration in `docs/PLUGIN-UI.md` and cover entry, Back, machine selection and narrow geometry in targeted renderer tests.
+- [x] 1.2 Add bounded, machine-routed v1 capability and passive read/catalog/inspect/plan adapters. Exercise fake supported, missing, legacy, incompatible, offline and refused homes; assert no side effects and just the update line for old Crew.
+- [x] 1.3 Project saved choices, every scoped list, numbered rule and unlisted row in order, distinct from running and planned facts. Cover unknown fields, synthetic label collisions, redactions and absence of sensitive diagnostics in fixtures.
+- [x] 1.4 Keep work page-local and outside render. Exercise delayed replies after close, switch and disable, unchanged shared values and large-list rendering against the 50 ms budget with windowless fixtures.
 
 ## 2. Coordinator and worker draft controls
 

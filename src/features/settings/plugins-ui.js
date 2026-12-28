@@ -9,6 +9,7 @@ import { KIT, descriptionHint, badge, statusText, workingStatus, requirementFeed
   disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
+import { openModels, modelLists } from './model-lists.js';
 import { machinePicker } from './machine-picker.js';
 import { M, sectionRow, editorActionButton } from './modal-layout.js';
 import { folderBrowser, openBrowser, closeBrowser } from './folder-browser.js';
@@ -89,6 +90,7 @@ export function initPlugins(view, cx, requested = null, options = {}) {
   view.pluginInputs = {}; // `${plugin}-${key}` -> { state, focused } of a text setting
   view.pluginTextareas = {}; // `${plugin}-${key}` -> { state, focused } of a longtext setting's page
   view.pluginTextPage = null; // { plugin, key } while a longtext or profiles setting's page is open
+  view.modelPage = null;
   view.rolePage = null; // { machine, loading, error, items } of an open profiles page
   view.folderBrowser = null; // the open folder browser (one at a time)
   view.listPicker = null; // the open item picker of a list section (one at a time)
@@ -158,13 +160,13 @@ function openTextPage(view, cx, plugin, def) {
 // use the same page slot, back button and title.
 function openTextDef(view) {
   const page = view.pluginTextPage, plugin = PLUGINS.find(p => p.id === page?.plugin);
-  const def = plugin?.settings?.find(d => d.key === page.key && (d.type === 'longtext' || d.type === 'profiles'));
+  const def = plugin?.settings?.find(d => d.key === page.key && (d.type === 'longtext' || d.type === 'profiles' || d.type === 'modelLists'));
   if (!def || !pluginEnabled(plugin)) return null;
-  if (def.type === 'profiles') return { plugin, def, field: null };
+  if (def.type !== 'longtext') return { plugin, def, field: null };
   const field = view.pluginTextareas[`${plugin.id}-${def.key}`];
   return field ? { plugin, def, field } : null;
 }
-export function closePluginTextPage(view) { view.pluginTextPage = null; view.rolePage = null; }
+export function closePluginTextPage(view) { view.pluginTextPage = null; view.rolePage = null; view.modelPage = null; }
 export function pluginTextOpen(view) { return Boolean(openTextDef(view)); }
 export function pluginTextChanged(view) {
   const open = openTextDef(view);
@@ -230,6 +232,7 @@ function rolePageContent(view, t, plugin, def) {
 export function pluginTextPage(view, t) {
   const open = openTextDef(view);
   if (!open) return div();
+  if (open.def.type === 'modelLists') return modelLists(view, t);
   if (open.def.type === 'profiles') return rolePageContent(view, t, open.plugin, open.def);
   const { plugin, def, field } = open, id = `st-plugin-${plugin.id}-${def.key}`;
   const usesDefault = tidyText(field.state.value()) === tidyText(def.default);
@@ -988,10 +991,10 @@ function settingField(view, t, plugin, def) {
         .when(Boolean(state?.statusLabel), el => el.child(badge(t, 'missing', state.statusLabel)))
         .when(state?.retry === true, el => el.child(actionButton(t, `${id}-retry`, 'Retry', (_e, cx) => apply(state.value, cx), {enabled:current()&&!view.pluginFixing}))) });
   }
-  if (def.type === 'profiles') {
-    // A row that opens the role's profile list, like a longtext row.
+  if (def.type === 'profiles' || def.type === 'modelLists') {
+    // A machine-scoped subpage, not a stored plugin preference.
     return settingsRow(t, id, { tall: Boolean(def.about), context: 'card', label: def.about ? `${def.label}: ${def.about}` : def.label })
-      .on_click((_e, cx) => openRolePage(view, cx, plugin, def))
+      .on_click((_e, cx) => def.type === 'profiles' ? openRolePage(view, cx, plugin, def) : openModels(view, cx, plugin, def))
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().text_size(U.font).text_color(t.foreground).child(def.label))
         .when(Boolean(def.about), e => e.child(description(t, def.about))))

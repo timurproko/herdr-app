@@ -202,6 +202,7 @@ export default class Settings extends View {
 
   selectSection(section) {
     if (this.pluginClosed || !SECTIONS.some(s => s.id === section && sectionAvailable(s))) return;
+    if (this.modelPage) closePluginTextPage(this);
     if (section !== 'plugins') clearPluginForms(this);
     this.section = section;
     this.customUpdateRetry = null;
@@ -219,6 +220,7 @@ export default class Settings extends View {
   close() {
     clearPluginForms(this);
     this.pluginClosed=true;this.pluginConfirm=null;
+    if (this.modelPage) closePluginTextPage(this);
     this.pluginUpdatesClosed = true;
     closeUpdateSettings(this);
     this.customUpdateClosed = true;
@@ -753,7 +755,9 @@ export default class Settings extends View {
   }
   closePluginPage(cx) {
     const from = this.pluginTextFrom; this.pluginTextFrom = null;
+    const models = this.modelPage;
     closePluginTextPage(this);
+    if (models) for (const id of followSettingsMachine(this)) reloadPlugins(this,cx,id);
     if (from === 'profiles') { this.selectSection('profiles'); reloadProfiles(this, cx); }
   }
 
@@ -776,7 +780,8 @@ export default class Settings extends View {
         if(this.section==='profiles')reloadProfiles(this,cx);
         if(this.section==='terminals')reloadTerminals(this,cx);
         if(this.section==='core')reloadPermissions(this,cx);
-        if(this.section==='plugins'){this.listPicker=null;closeBrowser(this);for(const id of followSettingsMachine(this))reloadPlugins(this,cx,id);reloadRolePage(this,cx);}
+        if (this.modelPage) this.modelPage.switchMachine(cx);
+        else if(this.section==='plugins'){this.listPicker=null;closeBrowser(this);for(const id of followSettingsMachine(this))reloadPlugins(this,cx,id);reloadRolePage(this,cx);}
         cx.notify();
       }});
   }
@@ -791,6 +796,12 @@ export default class Settings extends View {
     if (!this.machineSection()) return null;
     const section=this.section, profiles=section==='profiles', core=section==='core';
     const tools=h_flex().id('st-header-tools').gap(12).items_center().child(this.machinePicker(t));
+    if (section==='plugins' && this.modelPage) {
+      const page = this.modelPage;
+      return tools.child(refreshButton(t, {id:'st-models-refresh', icon:I('refresh'), label:page.def.refresh,
+        busy:page.busy, spinning:page.busy, enabled:!page.busy, owner:this, scope:JSON.stringify(['models',page.machine]),
+        onClick:(_e,cx)=>page.refresh(cx)}));
+    }
     // Plugins: re-run every check of every plugin on the header's machine.
     if (section==='plugins') {
       const busy=this.refreshBusy(), enabled=!this.pluginFixing;
@@ -972,6 +983,7 @@ export default class Settings extends View {
     const sections=SECTIONS.filter(sectionAvailable);
     if(!sections.some(s=>s.id===this.section)) {this.section='plugins';this.settingsHostOpen=false;}
     const t = theme();
+    if (this.modelPage && !this.modelPage.current()) closePluginTextPage(this);
     const subpage = this.section === 'look' && this.lookPage ? `look-${this.lookPage}`
       : this.section === 'plugins' && pluginTextOpen(this) ? `plugin-text-${this.pluginTextPage.plugin}-${this.pluginTextPage.key}`
       : this.section === 'plugins' && this.pluginTarget ? `plugin-${this.pluginTarget}` : null;

@@ -19,9 +19,14 @@ Selecting another shell SHALL open a new native tab rather than replace an exist
 - **THEN** existing profile command mapping, arguments, account and resume behavior remain intact with the usual role guards
 
 #### Scenario: Managed new conversation
-- **WHEN** a person explicitly starts Crew from the menu or Start page and accepts the displayed eligible managed plan for that machine and home
-- **THEN** a new Core terminal uses Crew's new-conversation launcher with that exact revision and choice token, preserving shell and presentation but no profile model, prompt, auth or resume arguments
+- **WHEN** a person explicitly starts Crew from the menu or Start page and the eligible managed choice is the first saved choice for that machine and home
+- **THEN** one click shows the model and account and starts without an extra dialog
+- **AND** a new Core terminal uses Crew's new-conversation launcher with that exact revision and choice token, preserving shell and presentation but no profile model, prompt, auth or resume arguments
 - **AND** neither editing nor applying settings starts a coordinator or alters a running conversation
+
+#### Scenario: Backup choice
+- **WHEN** a backup or changed choice would start instead
+- **THEN** Herdr shows the new model and account and asks before launching that exact choice
 
 #### Scenario: No silent substitution
 - **WHEN** the owner blocks startup, the plan is unavailable or changed, resume cannot be verified or startup is uncertain
