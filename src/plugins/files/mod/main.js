@@ -298,8 +298,7 @@ export default class Files extends View {
       this.loading = false; this.refreshing = false;
       if (saved?.file) this.show(saved.file, cx);
     }
-    // A hover may already own the root, even if the click came from an older frame.
-    if (!cwd || this.loading || (manual && this.pending?.has(''))) return;
+    if (!cwd || this.loading) return;
     const context = this.context;
     this.loading = true;
     // Opening/context reads stay quiet; only an explicit Refresh click animates.
@@ -600,7 +599,7 @@ export default class Files extends View {
             .tooltip(this.root??'No folder').child(this.file ?? folderName(this.root, this.on))))
         .child(reveal(panelHeaderTools(h_flex().id('files-actions').bg(t.surface),{
           refresh:refreshButton(t, { id: 'files-refresh', icon: 'mods/custom-files/refresh.svg', label: 'Refresh files', owner: this, scope: this.context?.key,
-            busy: Boolean(this.loading || this.pending?.has('')), spinning: Boolean(this.refreshing), enabled: this.headerHovered, size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius,
+            busy: Boolean(this.loading), spinning: Boolean(this.refreshing), enabled: this.headerHovered, size: U.insetControl, iconSize: U.tinyIcon, radius: U.insetRadius,
             color: t.dim, hover: subtleActionFill(t), onClick: (_e,cx) => this.refresh(cx, true, true) }),
           pin:panelPin(t,{id:'files-pin',enabled:this.headerHovered}),
           close:headerTool(t,{id:'files-close',icon:'mods/custom-pane/close.svg',label:'Close file explorer',enabled:this.headerHovered,onClick:()=>changePanel({open:false})})}),this.headerHovered)))
