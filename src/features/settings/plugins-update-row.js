@@ -23,7 +23,7 @@ export function pluginUpdateRow(owner, theme) {
       if (current.action === 'check') {
         beginUpdateCheck(owner, 'pluginUpdateAsked');
         refreshPluginUpdates(owner, cx, { force: true });
-      } else updatePlugins(owner, cx);
+      } else updatePlugins(owner);
     },
   });
   // Inherit the ordinary row description styling; large inventories cannot turn

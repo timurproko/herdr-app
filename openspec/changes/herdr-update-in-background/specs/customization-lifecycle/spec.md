@@ -102,6 +102,11 @@ An abandoned plugin batch SHALL stop showing as running within 15 seconds of the
 - **THEN** the row reports the submitted action as unknown, preserves confirmed results, and does not restart queued work
 - **AND** the existing write ownership and reconciliation gates prevent a second writer while the submitted outcome remains unresolved
 
+#### Scenario: Live app wakes after the owner lease expires
+- **WHEN** sleep or a blocked UI prevents a live owner from renewing its lease and the foreground runs again
+- **THEN** the resumed owner does not renew or dispatch another write under the abandoned token
+- **AND** a potentially running command still excludes a second writer on its machine, even if a version check sees new files or the original lease expires
+
 #### Scenario: Owner lease expires with Updates open
 - **WHEN** Updates shows a running batch whose owner lease expires before a task exit callback arrives
 - **THEN** the open page redraws to the reconciled result without a page switch, click or reopen

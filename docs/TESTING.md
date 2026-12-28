@@ -2084,6 +2084,15 @@ recently finished jobs are covered together. Only the initiating opening can
 resume Updates, and completed-job hints expire after two minutes. Deliberate
 navigation and explicit dismissal disarm the hint. The update-check fixture
 confirms opening identities/hints are not exported as portable preferences.
+The same fixture drives real Settings callbacks and the mounted chrome handoff
+with fake machines/updaters. It holds inventory, the first write and remote
+preflight across close/reopen, checks one shared run across two windows and a
+failure-only background notice, and drops a native task without a finalizer.
+Fake time covers normal witness renewal, blocked/sleeping foreground expiry with
+an outstanding command, restart before/after dispatch, late receipts and an
+expiry redraw without interaction. A version probe cannot lift an abandoned
+in-flight write fence. Custom launch and confirmed retry likewise survive
+closing the initiating view before the worker receipt.
 These are VM fixtures, not live GPUI reload evidence. The original-source comparison exposes the missing
 More-popup Settings marker, but **does not reproduce** the reported real-app
 expanded-footer missing dot. It proves neither GPUI pixel visibility nor native

@@ -23,7 +23,7 @@ const nodes = el => el && typeof el === 'object' && el.kids ? [el, ...[...el.kid
 const find = (tree, id) => nodes(tree).find(el => el.attrs.id?.[0] === id);
 const marker = (tree, size) => nodes(tree).find(el => el.attrs.bg?.[0] === '#8844cc' && (el.attrs.size?.[0] === size || el.attrs.w?.[0] === size));
 const signature = node => JSON.stringify(node?.attrs);
-const store = new Map(), copies = [], refreshes = new Set(), jobs = [], calls = [];
+const store = new Map(), copies = [], refreshes = new Set(), jobs = [], calls = [], notices = [];
 const subscription = await loadMod({host:{shared:key=>store.get(key),checking:()=>false},globals:{URL},
   modules:{'space-color-state.js':{currentSpaceColor:()=>null}},entry:"export {watchUpdates} from './plugins/git/relay-client.js';"});
 let rendering = false;
@@ -31,9 +31,9 @@ const duringRender = fn => { const before=rendering; rendering=true; try{return 
 let width = 248, nativeReady = false, coreReady = false, managed = false, failExec = false, transport = null;
 let nativeStatus = {}, pluginPending = false, pluginMissing = null, pluginPeers = [];
 const pluginReads = [], pluginWrites = [], nativeCommands = [];
-let pluginHold = null;
+let pluginHold = null, batchFixture = null;
 const updatePlugin = { id: 'probe', name: 'Probe', prerequisites: [{ id: 'tool', updates: true,
-  check: async cx => { pluginReads.push(cx.machine); if (pluginHold) await pluginHold; return { update: pluginMissing ? false : pluginPending, status: pluginMissing ? 'missing' : 'ready', ...(pluginMissing === 'runtime' ? { problem: 'RUNTIME_MISSING' } : {}), fix: { run: async () => pluginWrites.push('update') } }; },
+  check: async cx => { pluginReads.push(cx.machine); if (batchFixture) return batchFixture.check(cx); if (pluginHold) await pluginHold; return { update: pluginMissing ? false : pluginPending, status: pluginMissing ? 'missing' : 'ready', ...(pluginMissing === 'runtime' ? { problem: 'RUNTIME_MISSING' } : {}), fix: { run: async () => pluginWrites.push('update') } }; },
 }] };
 let clock = Date.now();
 class Clock extends Date { static now() { return clock; } }
@@ -46,6 +46,7 @@ const realFiles = {
   './settings-dialog.js': 'src/ui/settings-dialog.js',
   './customization-updates.js': 'src/shared/customization-updates.js',
   './plugins-updates.js': 'src/shared/plugins-updates.js',
+  './update-owner.js': 'src/shared/update-owner.js',
   './plugins-update-row.js': 'src/features/settings/plugins-update-row.js',
   './plugins-update-model.js': 'src/shared/plugins-update-model.js',
   './native-update-model.js': 'src/shared/native-update-model.js',
@@ -60,7 +61,7 @@ const realFiles = {
 };
 async function mount(kind, props) {
   const context = vm.createContext({ Date: Clock, console }), cache = new Map(), requested = new Map();
-  const copy = { kind, props, renders: 0, timers: [], afters:[], openings: [] };
+  const copy = { kind, props, renders: 0, notifies: 0, tasks: [], timers: [], afters:[], openings: [] };
   const clone = value => value === undefined ? undefined : vm.runInContext(`JSON.parse(${JSON.stringify(JSON.stringify(value))})`, context);
   const noop = () => null;
   const host = {
@@ -76,9 +77,12 @@ async function mount(kind, props) {
     },
     exec: async (_command, args) => { assert.equal(rendering,false,'No worker request during render'); const request = JSON.parse(args[1]); calls.push({ kind, ...request }); if (failExec) throw Error('fixture transport unavailable'); return transport ? transport(request) : { code: 0, stdout: JSON.stringify(next) }; },
     keys: () => [], spaces: () => [], terminals: () => [], panes: () => [], agents: () => [], machines: () => clone(pluginPeers),
-    hc: async () => ({ code: 0, stdout: JSON.stringify({ machines: pluginPeers.map(m => ({ name: m.name, state: 'connected' })) }) }),
+    hc: async () => {
+      await batchFixture?.inventory?.();
+      return { code: 0, stdout: JSON.stringify({ machines: pluginPeers.map(m => ({ name: m.name, state: 'connected' })) }) };
+    },
     readTextFile: async () => null,
-    run: command => nativeCommands.push(command), openOverlay: spec => { copy.openings.push(clone(spec)); return 'o1'; },
+    run: command => nativeCommands.push(command), notify: notice => notices.push(clone(notice)), openOverlay: spec => { copy.openings.push(clone(spec)); return 'o1'; },
     closeOverlay: id => calls.push({ kind, action: 'closeOverlay', id }),
   };
   const primitives = { View: class {}, div: element, svg: element, image: element, h_flex: element, v_flex: element,
@@ -115,8 +119,13 @@ async function mount(kind, props) {
   }
   const main = await load('./main.js'); await main.link(load); await main.evaluate();
   copy.view = new main.namespace.default();
-  copy.cx = { sleep: async () => {}, notify: () => {assert.equal(rendering,false,'No synchronous notify from Settings/chrome/menu render');refreshes.add(copy);}, stop_propagation() {}, focus_handle: () => ({ focus() {} }),
-    spawn: fn => jobs.push(fn(copy.cx)), timer: { every: (ms, fn) => copy.timers.push({ ms, fn }), after: (ms,fn)=>copy.afters.push({at:clock+ms,fn}) } };
+  copy.cx = { sleep: async () => {}, notify: () => {assert.equal(rendering,false,'No synchronous notify from Settings/chrome/menu render');copy.notifies++;if(copies.includes(copy))refreshes.add(copy);}, stop_propagation() {}, focus_handle: () => ({ focus() {} }),
+    spawn(fn) {
+      const task = { done: false, is_done: () => task.done };
+      copy.tasks.push(task);
+      jobs.push(fn(copy.cx).finally(() => { task.done = true; }));
+      return task;
+    }, timer: { every: (ms, fn) => copy.timers.push({ ms, fn }), after: (ms,fn)=>copy.afters.push({ms,at:clock+ms,fn}) } };
   copy.render = () => duringRender(() => { copy.tree = copy.view.render(copy.cx); copy.renders++; });
   copies.push(copy);
   if (kind === 'settings') {
@@ -128,6 +137,14 @@ async function mount(kind, props) {
   copy.api = cache.get('./customization-updates.js')?.namespace;
   copy.pluginApi = cache.get('./plugins-updates.js')?.namespace;
   copy.render(); return copy;
+}
+async function until(predicate, message) {
+  for (let i = 0; i < 250 && !predicate(); i++) {
+    const dirty = [...refreshes]; refreshes.clear();
+    for (const copy of dirty) copy.render();
+    await Promise.resolve();
+  }
+  assert.ok(predicate(), message);
 }
 async function settle() {
   while (jobs.length || refreshes.size) {
@@ -450,8 +467,13 @@ find(initiating.tree, 'st-s-updates').attrs.on_click[0]({}, initiating.cx); awai
 let resolveLaunch;
 const launchReceipt = new Promise(resolve => { resolveLaunch = resolve; });
 transport = request => request.action === 'launch' ? launchReceipt : { code: 0, stdout: JSON.stringify(next) };
+const launchBefore = calls.filter(call => call.action === 'launch').length;
 find(initiating.tree, 'st-check-customizations').attrs.on_click[0](null, initiating.cx);
-const discardedJobs = jobs.splice(0); retire(initiating);
+assert.equal(calls.filter(call => call.action === 'launch').length, launchBefore, 'Settings does not dispatch the worker');
+retire(initiating);
+await until(() => calls.filter(call => call.action === 'launch').length > launchBefore, 'chrome sends the accepted launch after Settings closes');
+assert.equal(calls.at(-1).kind, 'workspace-chrome');
+const launchJobs = jobs.splice(0);
 const replacing = await mount('settings', settings.props); await settle();
 const rowButton = copy => find(copy.tree, 'st-check-customizations');
 const text = copy => nodes(copy.tree).flatMap(node => node.kids).filter(value => typeof value === 'string').join(' ');
@@ -462,7 +484,8 @@ const launchCount = calls.filter(call => call.action === 'launch').length;
 rowButton(replacing).attrs.on_click[0](null, replacing.cx); await settle();
 assert.equal(calls.filter(call => call.action === 'launch').length, launchCount);
 const running = { ...available, locked: true, job: { token: 'settings-update', started: clock, state: 'running', deadline: clock + 1800000 } };
-next = running; resolveLaunch({ code: 0, stdout: JSON.stringify(running) }); await Promise.all(discardedJobs);
+next = running; resolveLaunch({ code: 0, stdout: JSON.stringify(running) }); await Promise.all(launchJobs);
+assert.equal(store.get(KEY).job.token, running.job.token, 'chrome records the receipt without the initiating view');
 replacing.timers.find(timer => timer.ms === 1000).fn(replacing.cx); await settle();
 assert.ok(rowButton(replacing).kids.includes('Updating…'));
 retire(replacing);
@@ -527,8 +550,214 @@ for (const badResume of [null, { opening: openingA, started: 'invalid' }, { open
   assert.equal(invalid.view.section, 'look', 'invalid/mismatching resume hints never choose a section'); retire(invalid);
 }
 transport = null;
+next = { revision: 'b'.repeat(40), check: { checked: clock, available: false } };
+const peers = ['fixture-a', 'fixture-b'];
+pluginPeers = peers.map(name => ({ name, layout: 'ready' }));
+const gate = () => { let open; const promise = new Promise(resolve => { open = resolve; }); return { promise, open }; };
+const batch = () => store.get(pluginsKey).batch;
+const batchRow = machine => store.get(pluginsKey).rows.find(row => row.machine === machine);
+const updateButton = copy => find(copy.tree, 'st-update-plugins');
+const pressUpdate = copy => updateButton(copy).attrs.on_click[0]({}, copy.cx);
+const openUpdates = () => mount('settings', { section: 'updates' });
+async function batchOffer() {
+  const pending = new Set([null, ...peers]), writes = [];
+  const fixture = batchFixture = { pending, writes, reads: [], async check(cx) {
+    this.reads.push(cx.machine);
+    await this.preflight?.(cx);
+    return { status: 'ready', update: pending.has(cx.machine), fix: { async run(target) {
+      writes.push(target.machine);
+      await fixture.write?.(target);
+      pending.delete(target.machine);
+    } } };
+  } };
+  store.delete(pluginsKey);
+  const modal = await openUpdates(); await settle();
+  modal.pluginApi.refreshPluginUpdates(modal.view, modal.cx, { force: true }); await settle();
+  assert.ok(updateButton(modal).kids.includes('Update'));
+  return { modal, fixture };
+}
+
+// One reserved batch even when two mounted windows click before a render. Close
+// during its inventory check, the first write, and a peer's checking state.
+{
+  const { modal, fixture } = await batchOffer();
+  const other = await openUpdates(); await settle();
+  const inventory = gate(), firstWrite = gate(), peerCheck = gate();
+  let inventories = 0;
+  fixture.inventory = () => { inventories++; return inventory.promise; };
+  fixture.write = ({ machine }) => machine === null ? firstWrite.promise : undefined;
+  fixture.preflight = ({ machine }) => machine === peers[0] && !fixture.writes.includes(machine) ? peerCheck.promise : undefined;
+  const before = notices.length;
+  pressUpdate(modal); pressUpdate(other);
+  const token = batch().token;
+  assert.deepEqual(fixture.writes, [], 'Settings only reserves the run');
+  await until(() => inventories === 1, 'one chrome claims the inventory request');
+  retire(modal); retire(other);
+  const duringInventory = await openUpdates();
+  assert.equal(batch().token, token);
+  assert.equal(updateButton(duringInventory).attrs.disabled[0], true);
+  inventory.open();
+  await until(() => fixture.writes.length === 1, 'inventory survives closing both initiating windows');
+  assert.deepEqual(fixture.writes, [null]);
+  duringInventory.view.selectSection('privacy');
+  retire(duringInventory);
+  firstWrite.open();
+  await until(() => batchRow(peers[0]).outcome === 'checking', 'first receipt survives closing Settings during the write');
+  const duringPeer = await openUpdates();
+  assert.equal(pluginRowText(duringPeer), `Updating herdr-plugins on ${peers[0]}.`);
+  retire(duringPeer);
+  const reopened = await openUpdates();
+  assert.equal(batch().token, token);
+  assert.equal(pluginRowText(reopened), `Updating herdr-plugins on ${peers[0]}.`);
+  assert.equal(updateButton(reopened).attrs.disabled[0], true);
+  pressUpdate(reopened);
+  peerCheck.open(); await settle();
+  assert.equal(inventories, 1);
+  assert.deepEqual(fixture.writes, [null, ...peers], 'no replay and later targets finish');
+  assert.equal(batch().token, token);
+  assert.match(pluginRowText(reopened), /^Up to date\. Checked at/);
+  retire(reopened);
+  const finalView = await openUpdates(); await settle();
+  assert.match(pluginRowText(finalView), /^Up to date\. Checked at/);
+  assert.equal(notices.length, before, 'a successful batch never raises a notification');
+  retire(finalView);
+}
+
+{
+  const { modal, fixture } = await batchOffer();
+  const release = gate(), before = notices.length;
+  fixture.write = async ({ machine }) => { await release.promise; if (machine !== peers[0]) throw Error('private fixture diagnostic'); };
+  pressUpdate(modal);
+  await until(() => fixture.writes.length === 1, 'first write has started');
+  retire(modal);
+  release.open(); await settle();
+  assert.deepEqual(fixture.writes, [null, ...peers]);
+  assert.equal(batchRow(peers[0]).outcome, 'updated');
+  assert.equal(notices.length, before + 1, 'one native notice for several failures while Settings is closed');
+  assert.equal(notices.at(-1).title, 'herdr-plugins');
+  assert.doesNotMatch(JSON.stringify(notices.at(-1)), /fixture|diagnostic/);
+  const result = await openUpdates(); await settle();
+  assert.equal(pluginRowText(result), 'Update failed. Try again.');
+  retire(result);
+}
+
+// Simulate a live chrome whose foreground loop did not run for longer than
+// both leases. A visible modal must redraw independently; the live old task
+// must not resume a stale turn, and its held machine write must remain fenced.
+{
+  const { modal, fixture } = await batchOffer();
+  const release = gate();
+  fixture.write = ({ machine }) => machine === null ? release.promise : undefined;
+  const before = header.tasks.length;
+  pressUpdate(modal);
+  await until(() => fixture.writes.length === 1, 'the wake test has a live command');
+  const original = batch().token, oldTask = header.tasks.at(-1);
+  assert.ok(header.tasks.length > before && !oldTask.is_done());
+  const observing = await openUpdates(); // takes its first paint before expiry, no feedback tick yet
+  retire(modal);
+  const savedJobs = jobs.splice(0);
+  for (let i = 0; i < 4; i++) {
+    clock += 5000;
+    for (const timer of header.afters.splice(0)) {
+      if (timer.ms === 5000 && timer.at <= clock) timer.fn(header.cx);
+      else header.afters.push(timer);
+    }
+    assert.equal(batch().token, original);
+    assert.ok(batch().ownerUntil > clock, 'a witnessed task may legitimately run longer than the short lease');
+  }
+  clock += 360001; // no timers run while asleep / blocked
+  assert.equal(batch().running, true, 'the owner did not get a turn to settle');
+  const beforeNotify = observing.notifies;
+  observing.timers.find(timer => timer.ms === 300).fn(observing.cx);
+  assert.equal(observing.notifies, beforeNotify + 1, 'expiry itself schedules a final repaint before the first normal tick');
+  observing.render();
+  assert.equal(pluginRowText(observing), 'Update outcome unknown.');
+  assert.equal(updateButton(observing).attrs.disabled[0], false);
+  await settle();
+  assert.equal(batch().running, false);
+  assert.equal(batchRow(peers[0]).error, 'Not updated.');
+  // The fake checkout can already look current while the process still runs.
+  fixture.pending.delete(null);
+  observing.pluginApi.refreshPluginUpdates(observing.view, observing.cx, { force: true }); await settle();
+  assert.equal(batchRow(null).outcome, 'unknown', 'a version probe is not a write receipt');
+  fixture.pending.add(null);
+  pressUpdate(observing); await settle();
+  assert.notEqual(batch().token, original);
+  assert.equal(oldTask.is_done(), false, 'the predecessor is still live but has lost authority');
+  assert.deepEqual(fixture.writes, [null, ...peers], 'a new batch can update other targets but not the held machine');
+  assert.equal(batchRow(null).outcome, 'unknown');
+  release.open(); await Promise.all(savedJobs); await settle();
+  assert.deepEqual(fixture.writes, [null, ...peers], 'the live predecessor must stop before its next write after waking');
+  assert.equal(batchRow(null).outcome, 'unknown', 'late predecessor cannot publish success into the new batch');
+  retire(observing);
+}
+
 const beforeTeardown=calls.length;header.view.close();
 assert.equal(header.view.customUpdateClosed,true);assert.equal(header.view.customAutoTimer,null);
 for(const timer of header.afters.splice(0))timer.fn(header.cx);await settle();
 assert.equal(calls.length,beforeTeardown,'actual chrome teardown cancels automatic timer callbacks');
-console.log('PASS: real Settings init/row/controller replacement; per-opening update-only resume, reused o1 native dismissal/restart, expiry/destination guards and marker parity. No native UI exercised.');
+
+// A fresh app can only observe and retire a persisted batch, not resume it.
+// Dropping native tasks bypasses all close and finally handlers until after
+// restart and expiry observations have been made.
+for (const stage of ['handoff', 'checking', 'running', 'settling']) {
+  // Each crash case starts with a fresh fixture home; within the case the
+  // replacement app sees the predecessor's unchanged durable records.
+  store.delete('custom.plugin-update-actions');
+  const chrome = await mount('workspace-chrome', {}); await settle();
+  const { modal, fixture } = await batchOffer();
+  const release = gate();
+  const written = stage === 'running' || stage === 'settling';
+  let settling = false;
+  if (stage === 'checking') fixture.preflight = () => release.promise;
+  if (stage === 'settling') {
+    fixture.write = async target => { if (target.machine === null) throw Object.assign(Error('No terminal receipt'), { uncertain: true }); };
+    fixture.preflight = target => {
+      if (target.machine === null && fixture.writes.includes(null)) { settling = true; return release.promise; }
+    };
+  }
+  if (stage === 'running') fixture.write = async target => {
+    if (target.machine !== null) return;
+    await release.promise;
+    if (!target.isCurrent()) throw Object.assign(Error('Receipt discarded by transport'), { obsolete: true });
+  };
+  pressUpdate(modal);
+  if (stage !== 'handoff') await until(() => stage === 'settling' ? settling : batchRow(null).outcome === stage, `reached ${stage} before exit`);
+  const token = batch().token, oldJobs = jobs.splice(0);
+  const drop = copy => {
+    copies.splice(copies.indexOf(copy), 1); refreshes.delete(copy);
+    for (const task of copy.tasks) task.done = true;
+  };
+  drop(chrome); drop(modal);
+  const deadline = batch().ownerUntil;
+  clock = deadline - 1;
+  const restarted = await mount('workspace-chrome', {}); await settle();
+  const restored = await openUpdates(); await settle();
+  assert.equal(batch().token, token);
+  assert.ok(updateButton(restored).kids.includes('Updating…'), 'restart does not claim another process’s live lease');
+  clock = deadline;
+  restored.timers.find(timer => timer.ms === 300).fn(restored.cx);
+  await settle();
+  assert.equal(pluginRowText(restored), written ? 'Update outcome unknown.' : 'Check failed. Try again.');
+  for (const timer of restarted.afters.splice(0)) if (timer.at <= clock) timer.fn(restarted.cx);
+  await settle();
+  assert.equal(batch().token, token);
+  assert.equal(batch().running, false);
+  assert.equal(batchRow(null).outcome, written ? 'unknown' : 'failed');
+  assert.ok(peers.every(peer => batchRow(peer).error === 'Not updated.'));
+  assert.deepEqual(fixture.writes, written ? [null] : [], 'restart does not replay the accepted request');
+  release.open(); await Promise.all(oldJobs); await settle();
+  if (written) {
+    // Even beyond the original write lease, revision evidence is not proof
+    // that a discarded native receipt corresponds to an exited command.
+    clock += 360001;
+    fixture.pending.delete(null);
+    restored.pluginApi.refreshPluginUpdates(restored.view, restored.cx, { force: true }); await settle();
+    assert.equal(batchRow(null).outcome, 'unknown');
+    fixture.pending.add(null);
+    pressUpdate(restored); await settle();
+    assert.deepEqual(fixture.writes, [null, ...peers], 'restart and check cannot grant a second writer on the unresolved machine');
+  }
+  retire(restored); retire(restarted);
+}
+console.log('PASS: real Settings/chrome update rows and handoffs, captured progress, two windows, background failure, expiry/sleep, crashed owner, and no uncertain-write replay. No native UI exercised.');

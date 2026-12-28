@@ -1,7 +1,7 @@
 import { h_flex } from 'gpui-base';
 import { beginUpdateCheck, recentlyAsked, updateCheckSlot } from './update-check-feedback.js';
 import { customizationRowState } from './customization-update-model.js';
-import { customizationUpdateSnapshot, refreshCustomizationUpdates } from './customization-updates.js';
+import { customizationUpdateSnapshot, refreshCustomizationUpdates, requestCustomizationUpdate } from './customization-updates.js';
 
 export function customizationUpdateRow(owner, theme) {
   const row = customizationRowState(customizationUpdateSnapshot(), { busy: owner.customUpdatePending, error: owner.customUpdateError });
@@ -18,7 +18,9 @@ export function customizationUpdateRow(owner, theme) {
         const state = customizationRowState(current, { busy: owner.customUpdatePending });
         if (owner.customUpdateClosed || owner.customUpdateRetry !== confirmation || !state.enabled || state.action !== row.action || recoveryIdentity(current) !== confirmation.identity) return;
         owner.customUpdateRetry = null;
-        refreshCustomizationUpdates(owner, cx, row.action, false, false, { identity: confirmation.identity, confirmedStopped: true });
+        const authorization = { identity: confirmation.identity, confirmedStopped: true };
+        if (row.action === 'retry') requestCustomizationUpdate(owner, row.action, authorization);
+        else refreshCustomizationUpdates(owner, cx, row.action, false, false, authorization);
       }, { enabled: true }));
     return owner.row(theme, row.title, row.action === 'recover'
       ? 'No recorded owner or local updater is running. Clear stale locks, status and results only after confirming all local and remote update work has stopped. This does not retry the update.'
@@ -38,8 +40,10 @@ export function customizationUpdateRow(owner, theme) {
         cx.notify(); return;
       }
       owner.customUpdateRetry = null;
-      if (current.action === 'check') beginUpdateCheck(owner, 'customUpdateAsked');
-      refreshCustomizationUpdates(owner, cx, current.action, true);
+      if (current.action === 'check') {
+        beginUpdateCheck(owner, 'customUpdateAsked');
+        refreshCustomizationUpdates(owner, cx, 'check', true);
+      } else requestCustomizationUpdate(owner, current.action);
     },
   });
   return owner.row(theme, row.title, description, slot);

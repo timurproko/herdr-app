@@ -10,8 +10,9 @@ import { initPalettePolicy } from './palette-startup.js';
 import { pluginEvent } from './plugins.js';
 import { contentEmptyView, syncContentEmpty } from './content-empty.js';
 import { reorder, groupedInsertion } from './reorder.js';
-import { initCustomizationUpdates, customizationUpdateAvailable, observeCustomizationUpdates, invalidateCustomizationUpdates } from './customization-updates.js';
-import { refreshPluginUpdates, pluginUpdateAvailable } from './plugins-updates.js';
+import { initCustomizationUpdates, customizationUpdateAvailable, observeCustomizationUpdates, invalidateCustomizationUpdates, customizationUpdateNeedsService, serviceCustomizationUpdate } from './customization-updates.js';
+import { refreshPluginUpdates, pluginUpdateAvailable, pluginUpdateNeedsService, servicePluginUpdates, stopPluginUpdates, watchPluginUpdateExpiry } from './plugins-updates.js';
+import { mountUpdateReceiver, unmountUpdateReceiver } from './update-owner.js';
 import { theme, run, props, window, shared, setShared, updates, layout, openOverlay, closeOverlay, settings } from "./host.js";
 
 function find(node, id) {
@@ -74,6 +75,7 @@ export default class WorkspaceChrome extends View {
       enterCustom(this, cx);
       restoreFrames(cx);
       initPalettePolicy(this, cx);
+      mountUpdateReceiver(this);
       initCustomizationUpdates(this, cx, 'custom-workspace-chrome', { chrome: true, onCheck: cx => refreshPluginUpdates(this, cx) });
     }
   }
@@ -83,6 +85,8 @@ export default class WorkspaceChrome extends View {
     this.paletteTimer?.cancel();
     this.customUpdateClosed = true;
     this.pluginUpdatesClosed = true;
+    stopPluginUpdates(this);
+    unmountUpdateReceiver(this);
     this.customAutoTimer = null;
     this.customAutoDirty = false;
     pluginEvent('sidebar.close', { owner:this });
@@ -194,6 +198,17 @@ export default class WorkspaceChrome extends View {
     if (props()?.empty) { syncContentEmpty(cx); return contentEmptyView(theme()); }
     if (!props()?.footer) {
       observeCustomizationUpdates(this, cx);
+      if (this.updateReceiver) watchPluginUpdateExpiry(this, cx);
+      if (this.updateReceiver && !this.updateWake && (pluginUpdateNeedsService(this) || customizationUpdateNeedsService(this))) {
+        this.updateWake = true;
+        cx.spawn(async task => {
+          await Promise.resolve(); // Share publishes and native work must leave render.
+          this.updateWake = false;
+          if (this.sidebarClosed) return;
+          servicePluginUpdates(this, task);
+          serviceCustomizationUpdate(this, task);
+        });
+      }
       pluginEvent('sidebar.sync',{owner:this,cx});
       pluginEvent('updates.watch',{owner:this,cx,repository:'timurproko/herdr-app',
         onInvalidate:(cx,current)=>invalidateCustomizationUpdates(this,cx,current)});

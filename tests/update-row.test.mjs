@@ -18,7 +18,7 @@ let respond = null;
 let clock = Date.now();
 class Clock extends Date { static now() { return clock; } }
 const host = {
-  appHome: () => '/fixture/home', checking: () => eager, window: () => ({ active }),
+  appHome: () => '/fixture/home', checking: () => eager, window: () => ({ active }), notify() { throw Error('Unexpected notification'); },
   shared: key => state.get(key), setShared: (key, value) => { assert.equal(rendering,false,'No updater publication during render'); state.set(key,value); },
   exec: async (command, args, options) => {
     assert.equal(rendering,false,'No updater worker request during render');
@@ -45,7 +45,7 @@ async function link(name) {
   }
   cache.set(name, module); return module;
 }
-const main = new vm.SourceTextModule('export * from "./customization-update-model.js"; export * from "./customization-updates.js"; export * from "./customization-update-row.js"; export * from "./update-check-feedback.js";', { context });
+const main = new vm.SourceTextModule('export * from "./customization-update-model.js"; export * from "./customization-updates.js"; export * from "./customization-update-row.js"; export * from "./update-check-feedback.js"; export {mountUpdateReceiver} from "./update-owner.js";', { context });
 await main.link(link); await main.evaluate(); return main.namespace;
 }
 const api = await modules();
@@ -328,6 +328,10 @@ function fixture() {
   const view = { ...owner, customUpdatePending: null, customUpdateError: null, customUpdateAsked: null, buttonCalls: [] };
   return { view, cx: localCx, ticks, async settle() { while (tasks.length) await Promise.all(tasks.splice(0)); } };
 }
+const receiver = fixture();
+receiver.view.customUpdateMod = 'custom-workspace-chrome';
+api.mountUpdateReceiver(receiver.view);
+const service = () => api.serviceCustomizationUpdate(receiver.view, receiver.cx);
 const render = (code, f) => { const row = code.customizationUpdateRow(f.view, {}); return { ...row, button: f.view.buttonCalls.at(-1) }; };
 const retire = f => { f.view.customUpdateClosed = true; f.ticks.length = 0; };
 const tick = f => f.ticks.find(t => t.ms === 1000).fn(f.cx);
@@ -339,6 +343,7 @@ render(api, old).button.callback(null, old.cx);
 assert.equal(render(api, old).button.label, 'Updating…');
 assert.equal(render(api, old).description, 'Updating herdr-custom.');
 retire(old);
+service();
 const freshApi = await modules(), fresh = fixture();
 freshApi.initCustomizationUpdates(fresh.view, fresh.cx, 'custom-settings');
 assert.equal(render(freshApi, fresh).button.label, 'Updating…', 'shared intent survives replacement before launch acknowledgement');
@@ -349,7 +354,7 @@ const launches = calls.filter(call => call.action === 'launch').length;
 render(freshApi, fresh).button.callback(null, fresh.cx); await fresh.settle();
 assert.equal(calls.filter(call => call.action === 'launch').length, launches, 'replacement cannot repeat the update');
 const running = { ...available, check: null, locked: true, job: { token: 'replacement-run', started: clock, deadline: clock + 1800000, state: 'running' } };
-receipt.resolve(reply(running)); await old.settle();
+receipt.resolve(reply(running)); await receiver.settle();
 respond = () => reply(running); tick(fresh); await fresh.settle();
 assert.equal(freshApi.customizationUpdateSnapshot().launch, undefined, 'durable job acknowledges provisional feedback');
 assert.equal(render(freshApi, fresh).button.label, 'Updating…');
@@ -401,11 +406,12 @@ const peerRow = render(api, peerOwner);
 assert.equal(peerRow.description, 'Updating herdr-custom.');
 assert.deepEqual(geometry(peerRow.control), geometry(customSlot), 'longer peer description leaves the native action slot unchanged');
 retire(peerOwner);
+service();
 const peerCode = await modules(), peerView = fixture();
 peerCode.initCustomizationUpdates(peerView.view, peerView.cx, 'custom-settings'); await peerView.settle();
 assert.equal(render(peerCode, peerView).description, peerRow.description);
 const peerRunning = { revision: target, locked: true, job: { token: 'peer-run', started: clock, deadline: clock + 30000, state: 'running', activeMachine:'pc2' } };
-peerReceipt.resolve(reply(peerRunning)); await peerOwner.settle();
+peerReceipt.resolve(reply(peerRunning)); await receiver.settle();
 respond = () => reply(peerRunning); tick(peerView); await peerView.settle();
 assert.equal(render(peerCode, peerView).description, 'Updating herdr-custom on pc2.');
 retire(peerView);
@@ -424,7 +430,8 @@ state.set(api.CUSTOMIZATION_UPDATE_KEY, { ...available, check: { ...available.ch
 const laterTarget = deferred(), waiting = fixture(); respond = () => laterTarget.promise;
 render(api, waiting).button.callback(null, waiting.cx);
 assert.equal(render(api, waiting).description, 'Updating herdr-custom.');
-laterTarget.resolve(reply({ ...running, job: { ...running.job, token: 'target-arrives', target } })); await waiting.settle();
+service();
+laterTarget.resolve(reply({ ...running, job: { ...running.job, token: 'target-arrives', target } })); await receiver.settle();
 assert.equal(render(api, waiting).description, 'Updating herdr-custom.');
 retire(waiting);
 for (const [jobState, description] of [['failed', /^Update failed: fixture result\.$/], ['partial', /some machines skipped or failed/], ['unknown', /outcome unknown/]]) {
@@ -495,7 +502,9 @@ const confirming = fixture(); confirming.view.customUpdateClosed = false;
 render(api, confirming).button.callback(null, confirming.cx);
 const confirm = render(api, confirming).button;
 respond = request => { assert.equal(request.action, 'retry'); assert.equal(request.identity, retryable.recovery.identity); assert.equal(request.confirmedStopped, true); return reply(running); };
-confirm.callback(null, confirming.cx); confirm.callback(null, confirming.cx); await confirming.settle();
+confirm.callback(null, confirming.cx); confirm.callback(null, confirming.cx);
+assert.equal(calls.length, beforeRecovery, 'confirmation queues only the chrome handoff');
+retire(confirming); service(); service(); await receiver.settle();
 assert.equal(calls.length, beforeRecovery + 1, 'two confirmation presses dispatch only one request');
 assert.equal(render(api, confirming).button.label, 'Updating…'); retire(confirming);
 const recoveryChrome = {}; respond = () => reply(retryable);

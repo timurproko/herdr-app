@@ -1,17 +1,25 @@
-import { exec, appHome, shared, setShared, checking, window } from './host.js';
+import { exec, appHome, shared, setShared, checking, window, notify } from './host.js';
 import { CUSTOMIZATION_UPDATE_KEY, updateProjection, updateAvailable, customizationRowState, updateTarget, updateLaunchProgress, sameUpdateRun } from './customization-update-model.js';
 
 import { completeUpdateCheck } from './update-check-state.js';
+import { receivesUpdate, updateReceivers } from './update-owner.js';
 
 const BUSY_CHECK_RETRY = 30000;
 export const customizationUpdateSnapshot = () => shared(CUSTOMIZATION_UPDATE_KEY) || null;
 export const customizationUpdateAvailable = () => updateAvailable(customizationUpdateSnapshot());
-async function request(owner, action, force = false, invalidate = false, authorization = null) {
+async function request(owner, action, force = false, invalidate = false, authorization = null, acceptedLaunch = null) {
+  let dispatched = false;
+  const current = () => !owner.customUpdateClosed && (!acceptedLaunch || dispatched ||
+    (acceptedLaunch.deadline > Date.now() && customizationUpdateSnapshot()?.launch?.ticket === acceptedLaunch.ticket));
+  if (!current()) throw Object.assign(Error('Update request expired.'), { obsolete: true });
   const pending = customizationUpdateSnapshot()?.launch;
   const expiredLaunch = pending && Number.isFinite(pending.deadline) && pending.deadline < Date.now()
     ? { started: pending.started, deadline: pending.deadline, ticket: pending.ticket, previousToken: pending.previousToken } : null;
   const reply = await exec('node', [`${appHome()}/mods/${owner.customUpdateMod}/update-worker.cjs`, JSON.stringify({ action, home: appHome(), force, invalidate,
-    ...(expiredLaunch ? { expiredLaunch } : {}), ...(['retry', 'recover'].includes(action) ? authorization : {}) })], { on: null, timeout: 22000, read:['status','check'].includes(action), current:()=>!owner.customUpdateClosed });
+    ...(expiredLaunch ? { expiredLaunch } : {}), ...(['retry', 'recover'].includes(action) ? authorization : {}) })], {
+    on: null, timeout: 22000, read: ['status', 'check'].includes(action), current,
+    ...(acceptedLaunch ? { onDispatch: () => { dispatched = true; } } : {}),
+  });
   let value;
   try { value = JSON.parse(reply.stdout); } catch { throw Error('Update status unavailable. Check now.'); }
   if (reply.code !== 0 || value.error) throw Error(value.error || 'Update status unavailable. Check now.');
@@ -20,18 +28,50 @@ async function request(owner, action, force = false, invalidate = false, authori
 const observesLaunch = (snapshot, launch) => Boolean(snapshot?.job &&
   ((snapshot.job.token && snapshot.job.token !== launch.previousToken) || snapshot.job.started >= launch.started));
 
-export function refreshCustomizationUpdates(owner, cx, action = 'status', force = false, invalidate = false, authorization = null) {
+const launchIntent = (before, ticket) => {
+  const started = Date.now();
+  return { ticket, started, deadline: started + 22000, previousToken: before?.job?.token || null, progress: updateLaunchProgress(before) };
+};
+const resumeIntent = (owner, launch) => owner.settingsOpening ? { opening: owner.settingsOpening, started: launch.started } : null;
+
+export function requestCustomizationUpdate(owner, action, authorization = null) {
+  if (checking() || owner.customUpdateClosed || owner.customUpdatePending || !['launch', 'retry'].includes(action)) return;
+  const before = customizationUpdateSnapshot(), row = customizationRowState(before);
+  if (!row.enabled || row.action !== action || (action === 'retry' &&
+      (!authorization?.confirmedStopped || authorization.identity !== before?.recovery?.identity))) return;
+  const receivers = updateReceivers();
+  if (!receivers.length) return notify({ title: 'Update could not start', body: 'Workspace controls are not ready. Try again shortly.', level: 'warning' });
+  const ticket = (before?.request || 0) + 1, launch = launchIntent(before, ticket);
+  setShared(CUSTOMIZATION_UPDATE_KEY, { ...before, request: ticket, resume: resumeIntent(owner, launch),
+    launch: { ...launch, handoff: { receivers, action, authorization } } });
+}
+
+export function customizationUpdateNeedsService(owner) {
+  const launch = customizationUpdateSnapshot()?.launch;
+  return !checking() && !owner.customUpdateClosed && !owner.customUpdatePending && launch?.deadline > Date.now() && receivesUpdate(owner, launch.handoff);
+}
+export function serviceCustomizationUpdate(owner, cx) {
+  if (!customizationUpdateNeedsService(owner)) return;
+  const before = customizationUpdateSnapshot();
+  const { handoff, ...launch } = before.launch;
+  // Consume the handoff synchronously; status reads and other chrome copies
+  // can observe the intent, but only the claimant may send the worker action.
+  setShared(CUSTOMIZATION_UPDATE_KEY, { ...before, launch });
+  refreshCustomizationUpdates(owner, cx, handoff.action, handoff.action === 'launch', false, handoff.authorization, launch);
+}
+
+export function refreshCustomizationUpdates(owner, cx, action = 'status', force = false, invalidate = false, authorization = null, acceptedLaunch = null) {
   if (checking() || owner.customUpdateClosed || owner.customUpdatePending) return;
   owner.customUpdatePending = action; owner.customUpdateError = null;
   if (action === 'check') owner.customUpdateOnCheck?.(cx);
   const feedback = owner.customUpdateAsked;
-  const before = customizationUpdateSnapshot(), ticket = (before?.request || 0) + 1;
+  const before = customizationUpdateSnapshot(), ticket = acceptedLaunch?.ticket ?? ((before?.request || 0) + 1);
   const launching = action === 'launch' || action === 'retry';
   // Launch intent must survive before exec returns: deployment can replace this
   // copy before its receipt. The transport bound becomes unknown, never success.
-  const launch = launching ? { ticket, started: Date.now(), deadline: Date.now() + 22000, previousToken: before?.job?.token || null, progress: updateLaunchProgress(before) } : before?.launch;
-  setShared(CUSTOMIZATION_UPDATE_KEY, { ...before, request: ticket,
-    ...(launching ? { resume: owner.settingsOpening ? { opening: owner.settingsOpening, started: launch.started } : null } : {}),
+  const launch = launching ? acceptedLaunch ?? launchIntent(before, ticket) : before?.launch;
+  setShared(CUSTOMIZATION_UPDATE_KEY, { ...before, request: Math.max(ticket, before?.request || 0),
+    ...(launching && !acceptedLaunch ? { resume: resumeIntent(owner, launch) } : {}),
     ...(launch ? { launch } : {}), ...(action === 'check' ? { checking: true } : {}) });
   // Shared tickets reject pre-launch/older reads across independent mod copies.
   // A launch receipt may still settle its intent after a newer empty status read.
@@ -58,7 +98,7 @@ export function refreshCustomizationUpdates(owner, cx, action = 'status', force 
   cx.spawn(async cx => {
     let checkedCurrent = false;
     try {
-      let snapshot = await request(owner, action, force, invalidate, authorization);
+      let snapshot = await request(owner, action, force, invalidate, authorization, acceptedLaunch);
       owner.customAutoRetry = 0; owner.customAutoFailures = 0;
       if (invalidate && (snapshot.retryAfter > Date.now() || snapshot.job?.state === 'running')) {
         owner.customAutoDirty = true;

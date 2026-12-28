@@ -16,11 +16,13 @@ const api = await loadMod({ modules: { 'plugins/index.js': { default: [plugin] }
   checking: () => false, machines,
   shared: key => state[key], setShared: (key, value) => { state[key] = JSON.parse(JSON.stringify(value)); },
   hc: async () => ({ code: 0, stdout: JSON.stringify({ machines: [{ name: 'pc2', state: 'connected' }] }) }),
-}, entry: "export * from './plugins-updates.js'; export * from './plugins-operations.js'; export {pluginUpdateRowState} from './plugins-update-model.js';" });
+}, entry: "export * from './plugins-updates.js'; export * from './plugins-operations.js'; export {mountUpdateReceiver} from './update-owner.js'; export {pluginUpdateRowState} from './plugins-update-model.js';" });
+const chrome = {};
+api.mountUpdateReceiver(chrome);
 const snapshot = () => api.pluginUpdateSnapshot();
 const row = () => api.pluginUpdateRowState(snapshot(), { machines: machines() });
 const refresh = async () => { contexts.call(cx => api.refreshPluginUpdates({}, cx, { force: true })); await contexts.drain(); };
-const update = async () => { contexts.call(cx => api.updatePlugins({}, cx)); await contexts.drain(); };
+const update = async () => { api.updatePlugins({}); contexts.call(cx => api.servicePluginUpdates(chrome, cx)); await contexts.drain(); };
 const current = { status: 'ready', update: false };
 const pending = { status: 'missing', update: true, fix };
 const errors = [

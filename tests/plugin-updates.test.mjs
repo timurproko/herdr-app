@@ -34,8 +34,11 @@ const host = {
   hc: async args => { assert.deepEqual([...args], ['machine', 'ls', '--json']); return inventoryError ? { code: 1, stdout: '' } : { code: 0, stdout: JSON.stringify({ machines: inventory }) }; },
 };
 async function load() {
-  return loadMod({ host, globals: { Date: Clock }, modules: { 'plugins/index.js': { default: [plugin] } },
-    entry: "export * from './plugins-updates.js'; export {pluginUpdateRowState} from './plugins-update-model.js'; export * as registry from './plugins.js'; export * as operations from './plugins-operations.js';" });
+  const api = await loadMod({ host, globals: { Date: Clock }, modules: { 'plugins/index.js': { default: [plugin] } },
+    entry: "export * from './plugins-updates.js'; export {mountUpdateReceiver} from './update-owner.js'; export {pluginUpdateRowState} from './plugins-update-model.js'; export * as registry from './plugins.js'; export * as operations from './plugins-operations.js';" });
+  const chrome = {};
+  api.mountUpdateReceiver(chrome);
+  return { ...api, updatePlugins(owner, cx) { api.updatePlugins(owner); api.servicePluginUpdates(chrome, cx); } };
 }
 const api = await load(), other = await load();
 const cx = { notify() {}, sleep: async () => {}, spawn(fn) { const job = { done: false, is_done() { return this.done; } }; jobs.push(Promise.resolve().then(() => fn(cx)).finally(() => { job.done = true; })); return job; } };
@@ -157,11 +160,11 @@ api.updatePlugins(owner, cx);
 for (let i = 0; i < 100 && !writes.length; i++) await Promise.resolve();
 assert.deepEqual(writes, [null]);
 owner.pluginUpdatesClosed = true; releaseWrite(); await drain(); holdWrite = null;
-assert.deepEqual(writes, [null], 'closing retires further dispatch but never kills the running action');
+assert.deepEqual(writes, [null, 'z-peer', 'a-peer'], 'closing Settings neither kills the current write nor stops subsequent targets');
 assert.equal(snapshot().batch.running, false);
 owner.pluginUpdatesClosed = false; await refresh();
 assert.equal(snapshot().rows.find(row => row.machine === null).outcome, 'updated');
-assert.equal(api.pluginUpdateAvailable(), true, 'unattempted peers remain pending');
+assert.equal(api.pluginUpdateAvailable(), false, 'all admitted peers completed');
 
 // Shared executor preserves required enablement/confirmation and original callback.
 const item = { id: 'guarded', updates: true, fix: { ...update, requiresEnabled: true, confirm: { title: 'Confirm' } } };

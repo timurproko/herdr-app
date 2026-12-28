@@ -28,7 +28,10 @@ const api = await loadMod({ globals: { Date: Clock }, modules: { 'plugins/index.
     await Promise.resolve();
     return { code: 0, stdout: JSON.stringify({ revision: 'a'.repeat(40), check: { checked: now, available: false, nextAttempt: now + 120000 } }) };
   },
-}, entry: "export * from './plugins-updates.js'; export {pluginUpdateRowState} from './plugins-update-model.js'; export {initCustomizationUpdates} from './customization-updates.js';" });
+}, entry: "export * from './plugins-updates.js'; export {mountUpdateReceiver} from './update-owner.js'; export {pluginUpdateRowState} from './plugins-update-model.js'; export {initCustomizationUpdates} from './customization-updates.js';" });
+const chrome = {};
+api.mountUpdateReceiver(chrome);
+const update = () => contexts.call(cx => { api.updatePlugins(owner); api.servicePluginUpdates(chrome, cx); });
 const owner = { settingsMachine: 'pc2', get pluginUpdatesClosed() { return closed; } };
 const row = () => api.pluginUpdateRowState(api.pluginUpdateSnapshot(), { machines: [{ name: 'pc2', layout: 'ready' }] });
 const refresh = async () => { contexts.call(cx => api.refreshPluginUpdates(owner, cx, { force: true })); await contexts.drain(); };
@@ -59,18 +62,18 @@ for (const delay of [120000, 3600000]) {
 }
 
 available = true; await refresh();
-contexts.call(cx => api.updatePlugins(owner, cx)); await contexts.drain();
+update(); await contexts.drain();
 assert.deepEqual(writes, [null, 'pc2'], 'preflight, action and recheck keep local-first captured routes');
 assert.equal(api.pluginUpdateSnapshot().batch.running, false);
 assert.ok(api.pluginUpdateSnapshot().rows.every(row => !row.pending && row.outcome === 'updated'));
 assert.equal(api.pluginUpdateSnapshot().check.known, true, 'both successful task-context rechecks establish currency');
 
 installed.clear(); available = true; failWrite = true; await refresh();
-contexts.call(cx => api.updatePlugins(owner, cx)); await contexts.drain();
+update(); await contexts.drain();
 assert.equal(api.pluginUpdateSnapshot().batch.running, false);
 assert.ok(api.pluginUpdateSnapshot().rows.every(row => row.outcome === 'unknown'));
 const submitted = writes.length;
-contexts.call(cx => api.updatePlugins(owner, cx)); await contexts.drain();
+update(); await contexts.drain();
 assert.equal(writes.length, submitted, 'uncertain writes are not replayed');
 closed = true;
 const beforeClosed = reads.length; await refresh();
