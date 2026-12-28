@@ -6,9 +6,9 @@ Prior native measurements put loaded idle at 9.1 ms and repeated Refresh at 26.4
 
 ## What Changes
 
-- Eliminate redundant shared writes and publish one coherent update for facts ready together.
-- Remove repeated render work for unchanged rows, the pin and open Details; yield bounded preparation outside render only where profiling justifies it.
-- Avoid duplicate automatic refresh work while keeping real changes, explicit Refresh, existing safety checks and cooldowns live. Compare the real plugins before and after in a windowless Node replay.
+- Remove redundant exec and Crew lease writes, and publish one changed routine diagnostic for a completed list/target and checks chain.
+- Remove repeated host calls from row/selection path resolution and repeated authority checks within the same synchronous prune. Keep native layout, mounted rows and the Details renderer unchanged.
+- Stop coordinator Refresh from restarting unrelated agent discovery. Keep real changes, explicit Refresh, existing safety checks and cooldowns live. Compare the real plugins before and after in a windowless Node replay.
 
 ## Capabilities
 
@@ -18,8 +18,8 @@ None.
 
 ### Modified Capabilities
 
-- `plugin-integrations`: Coherent, changed-only Git refresh publication with unchanged presentation and freshness.
+- `plugin-integrations`: Changed-only Git refresh diagnostics with unchanged presentation and freshness.
 
 ## Impact
 
-Git panel and Details, shared exec admission, Crew verification/fleet demand and Tabs lease producers as indicated by the replay. No native code, API, relay or deployment changes.
+Git refresh, shared exec admission and Crew verification. Tabs, fleet demand, offscreen mounting and the Details renderer were measured and left unchanged. No native code, API, relay or deployment changes.

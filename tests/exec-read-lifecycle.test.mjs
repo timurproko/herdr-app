@@ -29,4 +29,27 @@ let route;
 const readExec=(command,args,options)=>queue((_args,native)=>{route=native;return {code:0,stdout:'new',stderr:''};},[command,args],options);
 assert.equal((await repositoryRead(readExec,['api','graphql','query=y'],'owner/repo',{on:'pc2',cwd:'/captured',current:()=>true})).stdout,'new');
 assert.deepEqual(route,{on:'pc2',cwd:'/captured',timeout:30000});
-console.log('PASS read coalescing, independent subscribers, non-coalesced actions, real Git queued-current guards and captured routing');
+// Eight held reservations: queue polls do not write every 100ms, but a
+// healthy head keeps its ticket and FIFO position beyond the original expiry.
+{
+  let now=0,ledger,writes=0;const due=[],release=[],dispatch=[];
+  const make=()=>createExecAdmission({read:()=>ledger,write:(_key,value)=>{ledger=structuredClone(value);writes++;},
+    now:()=>now,sleep:ms=>new Promise(resolve=>due.push({at:now+ms,resolve}))});
+  const queue=make(),peer=make(),ok={code:0};
+  const held=Array.from({length:8},(_,i)=>queue(()=>new Promise(resolve=>release[i]=resolve),[i]));
+  const first=queue(()=>{dispatch.push('first');return ok;},['first']);
+  const second=peer(()=>{dispatch.push('second');return ok;},['second']);
+  const ids=ledger.waiting.map(ticket=>ticket.id),before=writes;
+  for(let turn=1;turn<=35;turn++){
+    now+=100;for(const waiter of due.splice(0))if(waiter.at<=now)waiter.resolve();else due.push(waiter);
+    await tick();
+  }
+  assert.deepEqual(ledger.waiting.map(ticket=>ticket.id),ids);
+  assert.equal(writes-before,6,'Two tickets renew only once per second');
+  assert.equal(ledger.active.length,8);
+  release[0](ok);await held[0];
+  now+=100;for(const waiter of due.splice(0))waiter.resolve();await first;
+  now+=100;for(const waiter of due.splice(0))waiter.resolve();await second;
+  assert.deepEqual(dispatch,['first','second']);release.forEach(resolve=>resolve(ok));await Promise.all(held);
+}
+console.log('PASS read coalescing, independent subscribers, non-coalesced actions, real Git queued-current guards, captured routing and bounded FIFO renewal writes');

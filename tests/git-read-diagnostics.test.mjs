@@ -83,6 +83,42 @@ for(const batched of [false,true]) {
   assert.equal(sharedRecord().lastRefusalAt,evidence.lastRefusalAt);assert.equal(sharedRecord().retryAt,evidence.retryAt);
 }
 runtime.now=realNow;
+// Exercise the real target → pending-checks sequence, not just the sink.
+{
+  const repo='fixture/composed',id=JSON.stringify([null,repo]),model={};let writeCount=0,unblock;
+  const pr={number:1,url:`https://github.com/${repo}/pull/1`,title:'Fixture PR',state:'OPEN',isDraft:false,
+    commits:{nodes:[{commit:{statusCheckRollup:{state:'PENDING'}}}]}};
+  const reply=pr=>({code:0,stdout:JSON.stringify({data:{repository:{pr1:pr}}})});
+  const exec=async(_cmd,args)=>{
+    const query=JSON.parse(args[3]).find(arg=>arg.startsWith('query='));
+    if(!query.includes('contexts('))return reply(pr);
+    await new Promise(resolve=>unblock=resolve);
+    return reply({...pr,commits:{nodes:[{commit:{statusCheckRollup:{state:'PENDING',contexts:{nodes:[{name:'CI',status:'IN_PROGRESS'}]}}}}]}});
+  };
+  const reader=f.gitReads(exec);reader.shareDiagnostics(k=>model[k],(k,v)=>{model[k]=v;writeCount++;});
+  let firstCompletion;
+  for(let i=0;i<2;i++){
+    unblock=null;const reads=f.readTargetPulls(exec,[1],repo,{fresh:true});
+    for(let i=0;i<80&&!unblock;i++)await Promise.resolve();
+    assert.ok(unblock,'The first stage really dispatched the checks read');
+    assert.equal(writeCount,i===0?0:1,'Target completion does not publish an intermediate diagnostic');
+    if(i===0)firstCompletion=reader.diagnostics.get(id).attempt;
+    unblock();assert.equal((await reads).get(1).row.checks.state,'pending');await publish();
+    assert.equal(writeCount,1,'Equivalent refreshes publish one settled result in total');
+  }
+  const settled=model['custom.git.read-diagnostics'].entries[id];
+  assert.equal(settled.attempt,firstCompletion);assert.equal(settled.outcome,'success');
+}
+{
+  // Aliases and two indexes for the same flight share one synchronous proof.
+  const reads=new f.GitReads();let checks=0,live=true;
+  const consumers=[()=>{checks++;return live;}],flight={consumers,scope:'batch'};
+  reads.pending.set('one',flight);reads.tails.set('batch',flight);
+  for(let i=0;i<12;i++)reads.targets.set(i,{consumers});
+  reads.retireObsolete();assert.equal(checks,1);assert.equal(reads.targets.size,12);
+  live=false;reads.retireObsolete();assert.equal(checks,2);
+  assert.equal(reads.targets.size+reads.pending.size+reads.tails.size,0,'The next sweep rechecks fresh authority');
+}
 for(let i=0;i<140;i++)await runtime.read('x',`owner/r${i}`,{on:i%2?'peer':null},()=>({code:0}));
 assert.equal(Object.keys(state['custom.git.read-diagnostics'].entries).length,128);
 assert.doesNotMatch(JSON.stringify(state),/C:\/secret|private|stderr/);

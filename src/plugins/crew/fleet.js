@@ -3,7 +3,7 @@ import { shared, setShared, spaces, panes, terminals, machines, checking, FLEET_
 import { observeWorkerHome } from './worker-space.js';
 import { fleetError, fleetGeneration, recordFleetFailure, resolveFleetFailure, fleetVerification, fleetRetry, deferFleetRetry, clearFleetRetry, clearFleetRetries } from './fleet-diagnostics.js';
 export const FLEET_KEY = 'custom.fleet.links', DISPLAY_KEY = FLEET_DISPLAY_KEY;
-const READS = 'custom.fleet.reads', TTL = 10000, EXPIRY = 30000, READ_LEASE = 45000, PROCESSING_LEASE = 2000;
+const READS = 'custom.fleet.reads', TTL = 10000, EXPIRY = 30000, READ_LEASE = 45000, PROCESSING_LEASE = 2000, RENEW_MARGIN = 1000;
 const readerOwner=`${Date.now()}-${Math.random()}`, activeReads=new Map(), arrivals=new Map(), transports=new Set();
 function retireRead(key) {
   const read=activeReads.get(key);activeReads.delete(key);read?.task?.cancel?.();
@@ -442,11 +442,11 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
     const running=activeReads.get(key);
     let alive=false;
     try {alive=Boolean(running && running.token===pending?.token && (!running.task?.is_done || !running.task.is_done()));}catch {}
-    if(pending?.owner===readerOwner && pending.phase==='transport' && alive && pending.transportUntil>now && pending.until-now<1750) {
-      // Only the lifecycle owning the actual native task renews transport.
-      // Task cancellation/watchdog completion cannot leave a 45-second lock.
-      pending={...pending,until:Math.min(pending.transportUntil,now+PROCESSING_LEASE)};
-      setShared(READS,{...shared(READS),[key]:pending});
+    if(pending?.owner===readerOwner && pending.phase==='transport' && alive && pending.transportUntil>now && pending.until-now<=RENEW_MARGIN) {
+      // Keep at least a second of margin at renewal, without rewriting the
+      // two-second liveness lease every 250ms. Only its live owner can renew.
+      const until=Math.min(pending.transportUntil,now+PROCESSING_LEASE);
+      if(until>pending.until){pending={...pending,until};setShared(READS,{...shared(READS),[key]:pending});}
     }
     // Pre-liveness leases from a retired build do not block a new runtime for
     // their whole command allowance. They are never witnessed verification.
@@ -502,9 +502,9 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
         await Promise.resolve();if(!current()) {discard(obsolete());return;}
         const progress=phase=>{
           if(!current() || !['transport','processing'].includes(phase))return;
-          const reads=shared(READS), pending=reads[key];
-          setShared(READS,{...reads,[key]:{...pending,phase,
-            until:Math.min(pending.transportUntil,Date.now()+PROCESSING_LEASE)}});
+          const reads=shared(READS), pending=reads[key],now=Date.now(),until=Math.min(pending.transportUntil,now+PROCESSING_LEASE);
+          if(pending.phase===phase && (pending.until===until || phase==='transport' && pending.until-now>RENEW_MARGIN))return;
+          setShared(READS,{...reads,[key]:{...pending,phase,until}});
         };
         flight.started=true;let output;
         try{output=await (discovery?readDiscovery:readStatus)(machine,{current,progress,yieldTurn:()=>new Promise(resolve=>view.timer.after(0,resolve))});}

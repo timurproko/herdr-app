@@ -203,7 +203,9 @@ export default class Changes extends View {
     this.optionsFocus = cx.focus_handle();
     this.optionsTriggerFocus = cx.focus_handle();
     this.headerHovered = false;
-    this.agentLinks = new AgentLinks(frame=>this.shown(frame),frame=>frame?.epoch??this.readEpoch());
+    // A coordinator PR refresh does not change agents' routing or membership.
+    // Ordinary manual routing recovery still explicitly invalidates discovery.
+    this.agentLinks = new AgentLinks(frame=>this.shown(frame),frame=>frame?.providerEpoch??this.readEpoch(false),()=>this.readEpoch());
     let view = null;
     try { view = localStorage.getItem(VIEW_KEY); } catch {}
     this.view = VIEWS.includes(view) ? view : 'open';

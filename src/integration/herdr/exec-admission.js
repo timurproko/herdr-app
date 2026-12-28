@@ -5,6 +5,7 @@ export const EXEC_LIMIT = 8;
 export const EXEC_MARGIN = 15000;
 export const EXEC_BUSY = 'App is busy. Try again shortly.';
 const WAIT_LEASE = 3000;
+const WAIT_RENEW = 2000; // 1s between writes; keep 2s of foreground wakeup margin.
 const capacityText = value => /\bexecs? are running already\b/i.test(String(value??''));
 const capacityMessage = value => /^(?:(?:Error:\s*)?['"]?herdr\.(?:exec|hc|knownAgents|readTextFile)['"]?:\s*)?\d+ execs are running already\s*$/i.test(String(value??'').trim());
 const envelope = text => {if(typeof text!=='string'||text.length>4096)return null;try{return JSON.parse(text);}catch{return null;}};
@@ -61,9 +62,14 @@ export function createExecAdmission({read,write,sleep,now=()=>Date.now(),onBusy=
       until:raw.until??0,delay:raw.delay??0,noticeAt:raw.noticeAt??null};
   };
   const save = s => write(EXEC_LEDGER,s);
+  const retire = (s,id) => {
+    const before=s.waiting.length+s.active.length;
+    s.waiting=s.waiting.filter(t=>t.id!==id);s.active=s.active.filter(t=>t.id!==id);
+    return s.waiting.length+s.active.length!==before;
+  };
   const remove = id => {
     if(id==null)return;
-    const s=state();s.waiting=s.waiting.filter(t=>t.id!==id);s.active=s.active.filter(t=>t.id!==id);save(s);
+    const s=state();if(retire(s,id))save(s);
   };
   async function perform(run,args,options,job) {
     const timeout=timeoutFor(options.timeout),current=()=>job.consumers.some(live),pause=options.sleep??sleep;
@@ -81,16 +87,17 @@ export function createExecAdmission({read,write,sleep,now=()=>Date.now(),onBusy=
           job.expires=now()+timeout+EXEC_MARGIN;
           // Synchronous claim on the App foreground thread. No await, user
           // predicate or native dispatch splits this read/prune/write block.
-          const s=state(),time=now();let ticket=s.waiting.find(t=>t.id===id);
+          const s=state(),time=now();let ticket=s.waiting.find(t=>t.id===id),changed=false;
           if(!ticket) {
             if(s.waiting.length>=256){await pause(100);continue;}
-            id=`${++s.sequence}:${time}`;ticket={id,expires:time+WAIT_LEASE};s.waiting.push(ticket);
+            id=`${++s.sequence}:${time}`;ticket={id,expires:time+WAIT_LEASE};s.waiting.push(ticket);changed=true;
           }
-          ticket.expires=time+WAIT_LEASE;
           if(s.waiting[0]?.id===id && s.active.length<EXEC_LIMIT && !(s.until>time)) {
             s.waiting.shift();s.active.push({id,expires:time+timeout+EXEC_MARGIN});save(s);break;
           }
-          save(s);await pause(100);
+          if(ticket.expires-time<=WAIT_RENEW){ticket.expires=time+WAIT_LEASE;changed=true;}
+          if(changed)save(s);
+          await pause(100);
         }
         if(!current())throw obsoleteExec();
         const native={...(options.cwd!==undefined?{cwd:options.cwd}:{}),...(options.on!==undefined?{on:options.on}:{}),timeout};
@@ -102,14 +109,20 @@ export function createExecAdmission({read,write,sleep,now=()=>Date.now(),onBusy=
           if(!refused) {if(capacityText(error?.message??error)){reportBusy();throw busy();}throw error;}
         }
         if(!refused) {
-          if(result?.code===0){const s=state();if(!(s.until>now())&&s.delay){s.delay=0;s.until=0;save(s);}}
+          if(result?.code===0){
+            const s=state(),removed=retire(s,id),reset=!(s.until>now())&&Boolean(s.delay);
+            if(reset){s.delay=0;s.until=0;}
+            if(removed||reset)save(s);
+            id=null;
+          }
           const sanitized=sanitizeResult(result);if(sanitized!==result)reportBusy();return sanitized;
         }
-        remove(id);id=null;
-        if(!options.read){reportBusy();throw busy();} // Even proven pre-start actions never replay.
+        if(!options.read){remove(id);id=null;reportBusy();throw busy();} // Even proven pre-start actions never replay.
         if(!current())throw obsoleteExec();
+        // Release and install backoff in the same foreground ledger write.
+        const s=state();retire(s,id);id=null;
+        s.delay=Math.min(2000,Math.max(100,(s.delay||50)*2));s.until=Math.max(s.until??0,now()+s.delay);save(s);
         emit('onWait');job.phase='waiting';
-        const s=state();s.delay=Math.min(2000,Math.max(100,(s.delay||50)*2));s.until=Math.max(s.until??0,now()+s.delay);save(s);
         job.expires=now()+timeout+EXEC_MARGIN;
         await pause(s.delay); // Rejoin the tail; no native reservation during backoff.
       }

@@ -70,7 +70,14 @@ for(const failure of [unsupported,()=>reply('',1,'auth failed'),()=>reply('',nul
 {
  const x=await fixture();x.r.pluginEvent('workspace.context.refresh',{cx:x.cx,force:true});await tick();assert.equal(x.calls.length,0);assert.ok(x.state['custom.fleet.request']);
  let release;x.setAnswer(()=>new Promise(resolve=>release=resolve));x.event();await tick();assert.equal(x.calls.length,1);checkCommand(x.calls[0],null,false);
- for(let i=0;i<24;i++){x.advance(250);x.event();await tick();assert.equal(x.calls.length,1);}
+ const before=x.state['custom.fleet.reads'].local.until;let renewals=0,until=before;
+ for(let i=0;i<24;i++){
+   x.advance(250);x.event();await tick();assert.equal(x.calls.length,1);
+   const next=x.state['custom.fleet.reads'].local.until;
+   if(next!==until)renewals++;
+   assert.ok(next>x.now&&next<=x.now+2000);until=next;
+ }
+ assert.equal(renewals,6,'A healthy lease does not rewrite on every lifecycle tick');
  release(reply(JSON.stringify(legacy)));await x.drain();assert.ok(x.context());assert.equal(x.state[x.f.FLEET_KEY].entries.local.at,x.now);
 }
 // Real Task cancellation leaves its promise permanently pending; owner liveness

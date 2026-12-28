@@ -103,6 +103,19 @@ console.log('PASS collapsing an in-flight repository retires its publication/saf
 }
 console.log('PASS folding a dispatched safety read releases only its logical busy lease');
 
+{
+  const f=await fixture(),{p,cx}=f;f.render();await f.drain();f.render();await f.drain();
+  const gate=f.hold(call=>call.repo==='other/repo');let wakes=0;
+  cx.notify=()=>{wakes++;};
+  p.aggregate.refresh(cx);
+  for(let i=0;i<200;i++)await Promise.resolve();
+  assert.ok(gate.release&&p.aggregate.busy);
+  assert.equal(wakes,1,'One busy paint; an unchanged prefix cannot repaint the retained list');
+  gate.release();await f.drain();
+  assert.equal(wakes,2,'One settled paint restores idle feedback');
+  assert.equal(p.aggregate.presentationRows('open').length,2);
+}
+
 // Native app invalidations can redraw Git despite unchanged panel inputs.
 // Safety, enrollment and the visible tree need only one view projection.
 {

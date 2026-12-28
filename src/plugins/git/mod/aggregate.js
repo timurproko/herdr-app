@@ -401,6 +401,7 @@ export class AggregatePulls {
       if(new Set(this.pending.values()).size>=3)return;
       const batch=entries.slice(at,at+20),token={startedAt:Date.now()},read=this.factOrder.begin(),admission=this.readToken(repository,true);
       if(admission===null)continue;
+      const startsWork=!this.busy;
       for(const entry of batch) {entry.dirty=false;this.pending.set(entry.link.key,token);}
       const live=()=>!token.retired && this.serial===serial && this.readRevision===revision && this.shown() && this.presentationEpoch()===epoch && admission!==null && this.readToken(repository,true)===admission;
       const liveContext=()=>{
@@ -409,13 +410,14 @@ export class AggregatePulls {
         return latest?.scope===scope && (latest.presentationGeneration??0)===providerGeneration?latest:null;
       };
       const current=()=>Boolean(liveContext());
-      const admitted=(entry,latest)=>latest && live() && this.pending.get(entry.link.key)===token && this.entries.get(entry.link.key)===entry
+      const admitted=(entry,latest)=>latest && this.pending.get(entry.link.key)===token && this.entries.get(entry.link.key)===entry
         && latest.links.some(l=>taskPullLink(l.url)?.key===entry.link.key);
       const member=entry=>admitted(entry,liveContext());
       token.task=cx.spawn(async view=>{
-        let updated=false;
+        let updated=false,feedbackChanged=false;
         const failed=async(entry,error)=>{
           if(!member(entry))return;
+          feedbackChanged=true;
           gitReads(exec).finishManual(manual,false);
           if(quietRead(error)) {entry.deferred=error;entry.dirty=true;retryRead(this,view,error,next=>this.pump(next));return;}
           if(missingTaskPull(error,entry.link.number)) {
@@ -432,7 +434,7 @@ export class AggregatePulls {
         };
         try {
           await Promise.resolve();if(!current())return;
-          view.notify(); // Show pending-work feedback for timer-driven retries too.
+          if(startsWork)view.notify(); // One busy transition, not one per repository.
           const results=await readTargetPulls(exec,batch.map(e=>e.link.number),repository,{on:context.machine,timeout:30000,current,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{if(current())this.readProgress(token,view);}});
           // One fresh verification admits this synchronous commit, not one
           // complete native/Crew rebind per alias. No success below yields;
@@ -450,15 +452,20 @@ export class AggregatePulls {
           }
         }catch(error){for(const entry of batch)await failed(entry,error);}
         finally {
-          for(const entry of batch)if(this.pending.get(entry.link.key)===token) {
-            if(!live() && this.entries.get(entry.link.key)===entry)entry.dirty=true;
+          const owned=batch.filter(entry=>this.pending.get(entry.link.key)===token),wasBusy=this.busy;
+          const stillCurrent=owned.length>0&&live();
+          for(const entry of owned) {
+            if(!stillCurrent && this.entries.get(entry.link.key)===entry)entry.dirty=true;
             this.pending.delete(entry.link.key);
           }
           if(this.serial===serial && this.shown())this.pump(view);
           if(!this.pending.size && !this.dirty) {this.diagnostics.clear();gitReads(exec).finishManual(this.manualRead);this.manualRead=null;this.returning=false;}
-          this.rememberCounts();this.syncLoading(view);view.notify();
+          this.rememberCounts();this.syncLoading(view);
+          // Warm rows are published as a snapshot; settling a prefix with no
+          // visible feedback change does not require repainting that old list.
+          if(wasBusy!==this.busy || feedbackChanged || updated&&!this.publicationPending)view.notify();
         }
-        if(updated && current())this.onUpdate?.(view);
+        if(updated && this.onUpdate && current())this.onUpdate(view);
       });
     }
     if(!this.pending.size && !this.dirty){gitReads(exec).finishManual(this.manualRead);this.manualRead=null;this.returning=false;}
