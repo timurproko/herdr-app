@@ -483,12 +483,19 @@ export function sidebarParentFold(t,{id,open,count,width,color=t.dim,onToggle}) 
     .child(chevron(t,open)).when(!open && count != null,el=>el.child(String(count)));
 }
 // The time ends 13px before the 16px status slot. Header counts stay centred.
-export function sidebarNumericSlot(t, id, value, { gap = 6, trailingSize = U.icon, centered = false, width = 32, foldGap } = {}) {
+export function sidebarNumericSlot(t, id, value, { gap = 6, trailingSize = U.icon, centered = false, width = 32, foldGap, samples, onMeasure } = {}) {
   const end = numberGap - gap + (U.icon - trailingSize) / 2;
-  return div().flex().id(id).w(centered?U.insetControl:width).h(centered?U.insetControl:20).flex_none().items_center().justify_end()
+  const slot = div().flex().id(id).h(centered?U.insetControl:20).flex_none().items_center().justify_end()
     .when(foldGap != null, el => el.ml(foldGap - gap))
-    .mr(centered?0:end)
-    .child(div().w_full().when(centered,e=>e.text_center()).when(!centered,e=>e.text_right().whitespace_nowrap()).text_size(U.meta).text_color(t.dim).child(value));
+    .mr(centered?0:end);
+  const label = div().w_full().when(centered,e=>e.text_center()).when(!centered,e=>e.text_right().whitespace_nowrap()).text_size(U.meta).text_color(t.dim).child(value);
+  if (!samples) return slot.w(centered?U.insetControl:width).child(label);
+  // Only the sample stack participates in intrinsic sizing. Overlay the real
+  // label so even the first paint has the same right edge and vertical centre.
+  return slot.relative().when(Boolean(onMeasure), el => el.on_size_change(onMeasure))
+    .child(div().invisible().h(0).overflow_hidden().flex_none().text_size(U.meta)
+      .children(samples.map(text => div().whitespace_nowrap().child(text))))
+    .child(div().absolute().inset_0().flex().items_center().child(label));
 }
 // Sidebar metadata reuses Agents' 32px number rail: text ends 29px before
 // the disclosure centre. 24px controls keep that centre on the 16px glyph slot.
