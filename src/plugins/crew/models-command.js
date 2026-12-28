@@ -38,15 +38,27 @@ const send=(root,folder)=>process.stdout.write(JSON.stringify({root,folder,reply
 if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.explicitHome){
   // Only project list identifies the selected home. Two homes can share a launch folder.
   const read=argv=>new Promise((resolve,reject)=>execFile(process.execPath,[main,...argv],options,
-    (error,stdout)=>error?reject(error):resolve(stdout)));
+    (error,stdout,stderr)=>{
+      if(error && (error.killed || error.signal || error.code!==2))return reject(error);
+      resolve({code:error?2:0,stdout,stderr});
+    }));
   Promise.all([read(['project','list','--json']),read(['home'])]).then(async ([listing,where])=>{
-    const selected=JSON.parse(listing);
-    if(selected.capability!=='project-kinds' || selected.version!==1 || selected.ok!==true ||
+    const selected=JSON.parse(listing.stdout);
+    if(selected.capability!=='project-kinds' || selected.version!==1)process.exit(68);
+    // home-missing also covers a damaged home (e.g. missing tasks/). Only the
+    // independent first-run refusal from passive home confirms absence.
+    if(!process.env.CREW_HOME && listing.code===2 && selected.ok===false && selected.home===null &&
+       selected.error?.code==='home-missing' && where.code===2 && !where.stdout.trim() &&
+       where.stderr.startsWith('crew: No crew home yet.')){
+      process.exitCode=67;return;
+    }
+    if(listing.code!==0 || where.code!==0 || selected.ok!==true ||
        typeof selected.home!=='string' || !isAbsolute(selected.home))process.exit(68);
-    const root=normalize(selected.home),folder=normalize(where.trim());
+    const root=normalize(selected.home),folder=normalize(where.stdout.trim());
     if(folder!==root && folder!==join(root,'coordinator'))process.exit(68);
-    const check=JSON.parse(await read(['coordinator','inspect','--home',root,'--json']));
-    if(check.version!==1 || check.ok!==true)process.exit(68);
+    const inspection=await read(['coordinator','inspect','--home',root,'--json']);
+    const check=JSON.parse(inspection.stdout);
+    if(inspection.code!==0 || check.version!==1 || check.ok!==true)process.exit(68);
     send(root,folder);
   }).catch(()=>process.exit(68));
 }else send(args[args.indexOf('--home')+1]);`;
@@ -86,6 +98,7 @@ export async function invoke(machine, current, args, input) {
   if (result.code === 127) throw failure('missing');
   if (result.code === 64) throw Object.assign(failure('unsupported'),{preContract:true});
   if (result.code === 66) throw failure('unsupported');
+  if (result.code === 67) throw Object.assign(failure('home-not-initialized'),{absent:true});
   if (result.code === 68) throw failure('invalid-home');
   if (result.code !== 0) throw failure('read');
   try { return JSON.parse(result.stdout); } catch { throw failure('read'); }
@@ -141,10 +154,10 @@ export function modelClient(machine, current, send = invoke) {
     if ([catalog,inspect,plan].some(r => r.revision !== saved.revision)) throw failure('stale-revision');
     return {saved, catalog, running:inspect.running, plan};
   }
-  // Only a positively identified pre-contract tool can skip planning.
+  // First launch lets the existing legacy gate create the default home.
   async function startPlan(present) {
     try { await probe(); }
-    catch (e) { if (e.preContract) return null; throw e; }
+    catch (e) { if (e.preContract || e.absent) return null; throw e; }
     let plan = await call('plan');
     if (plan.mode === 'legacy') {
       if (!Array.isArray(plan.candidates) || plan.candidates.length || plan.next !== null || plan.blocked !== null) throw failure('read');

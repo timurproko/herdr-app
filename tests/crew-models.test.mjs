@@ -16,12 +16,13 @@ const replies = {
   inspect:{running:{state:'live',harness:'claude',accountRef:'ref1'}},
   plan:{mode:'managed',candidates:[],next:null,blocked:{code:'claude-account-required'}},
 };
-let during, offline = false;
+let during, offline = false, absent = false;
 const h = await formsHarness({exec:async (name,args,options)=>{
   const command = args.slice(args.indexOf('--')+1), verb = command[0]==='coordinator'?command[1]:command[2];
   calls.push({verb,command,machine:options.on});
   during?.(verb);
   if (offline) throw Error('private transport error');
+  if (absent) return {code:67};
   return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:true,revision:'r1',...replies[verb]}})};
 }});
 const {ui,registry,view,cx,flush}=h, plugin=registry.pluginById('crew');
@@ -112,6 +113,9 @@ for (const retire of [close,()=>registry.setPluginEnabled(plugin,false),()=>{vie
 const cap=replies['--capabilities'];replies['--capabilities']={version:2};open();await flush();
 assert.deepEqual(show(),['Crew needs an update.']);close();replies['--capabilities']=cap;
 offline=true;open();await flush();assert.deepEqual(show(),['This machine is unavailable.']);close();offline=false;
+const fresh=calls.length;
+absent=true;open();await flush();assert.deepEqual(show(),['Set up the Crew home first.']);close();absent=false;
+assert.deepEqual(calls.slice(fresh).map(c=>c.verb),['--capabilities']);
 const saved=replies.read;
 replies.read={ok:false,error:{code:'invalid-home',message:'raw private message'}};open();await flush();assert.match(show().join(''),/^Check the Crew home/);close();
 for(const version of ['missing','legacy']) {

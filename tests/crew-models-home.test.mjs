@@ -15,7 +15,9 @@ for(const [override,folder,root,initialized,invalid] of [
   [null,legacy,legacy,[legacy]], [null,legacy,legacy,[]],
   [chosen,path.join(chosen,'coordinator'),chosen,[chosen]],
   [inner,inner,inner,[install,inner]], [inner,inner,inner,[install]],
-  [null,null,null,[],'no-home'],
+  [null,null,null,[],'no-home'], [chosen,null,null,[],'no-home'],
+  [null,inner,null,[inner],'damaged'], // project list also returns home-missing for a missing tasks/
+  [null,null,null,[],'timeout'], [null,null,null,[],'bad-json'], [null,null,null,[],'other-refusal'],
   [null,legacy,install,[install],'inconsistent-folder'],
   ...['failure','malformed', 'missing', 'relative','version','refused','capability'].map(reason=>[null,inner,install,[install],reason]),
 ]) {
@@ -30,7 +32,10 @@ for(const [override,folder,root,initialized,invalid] of [
     calls.push(args);
     if(args[0]==='project'){
       assert.deepEqual(args,['project','list','--json']);
-      if(!root || invalid==='failure')return {status:1};
+      if(!root)return {status:2,stdout:invalid==='bad-json'?'not JSON':JSON.stringify({
+        capability:'project-kinds',version:1,ok:false,home:null,error:{code:'home-missing'},
+      })};
+      if(invalid==='failure')return {status:1};
       const listing={capability:'project-kinds',version:1,ok:true,home:root.replaceAll('\\','/')};
       if(invalid==='missing')delete listing.home;
       if(invalid==='relative')listing.home='relative';
@@ -41,7 +46,8 @@ for(const [override,folder,root,initialized,invalid] of [
     }
     if(args[0]==='home'){
       assert.deepEqual(args,['home']); // no --ensure
-      if(!folder)return {status:1,stderr:'No crew home yet'};
+      if(!folder)return {status:invalid==='timeout'?'ETIMEDOUT':2,stdout:'',
+        stderr:invalid==='other-refusal'?'crew: damaged registry':'crew: No crew home yet. Run `crew init` once.'};
       return {status:0,stdout:folder.replaceAll('\\','/')+'\n'};
     }
     const verb=args[0]==='coordinator'?args[1]:args[2], target=args[args.indexOf('--home')+1];
@@ -56,19 +62,26 @@ for(const [override,folder,root,initialized,invalid] of [
     let stdout;
     const execFile=(exe,argv,opts,done)=>{
       const result=spawnSync(exe,argv,opts);
-      queueMicrotask(()=>done(result.status?Error('refused'):null,result.stdout));
+      queueMicrotask(()=>done(result.status?{code:result.status}:null,result.stdout,result.stderr));
     };
     const modules={'node:os':{homedir:()=>path.dirname(install)},'node:path':path,'node:fs':{existsSync:()=>true},'node:child_process':{spawnSync,execFile}};
     const exit=code=>{throw {code};};
-    try{await vm.runInNewContext(source,{require:key=>modules[key],process:{exit,argv:['node',...args],env:{CREW_HOME:override},stdout:{write:text=>stdout=text}}});}
+    const process={exit,argv:['node',...args],env:{CREW_HOME:override},stdout:{write:text=>stdout=text}};
+    try{await vm.runInNewContext(source,{require:key=>modules[key],process});}
     catch(e){if(Number.isInteger(e.code))return {code:e.code};throw e;}
-    return {code:0,stdout};
+    return {code:process.exitCode??0,stdout};
   }};
   const {modelClient}=await loadMod({host,entry:`export {modelClient} from './plugins/crew/models-command.js';`});
   const page=modelClient('peer',()=>true), start=modelClient('peer',()=>true);
   const verbs=()=>calls.map(a=>a[0]==='config'?a[2]:a[1]??a[0]);
   const probes=['--capabilities','list','home'];
   if(!invalid)probes.push('inspect');
+  if(invalid==='no-home' && !override){
+    await assert.rejects(page.load(),{code:'home-not-initialized',message:'Set up the Crew home first.'});
+    assert.equal(await start.startPlan(()=>assert.fail('No launch choice')),null);
+    assert.deepEqual(verbs(),[...probes,...probes]);
+    continue;
+  }
   if(invalid || !initialized.includes(root)){
     const refusal={code:'invalid-home',message:'Check the Crew home on this machine.'};
     await assert.rejects(page.load(),refusal);

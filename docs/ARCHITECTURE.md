@@ -2103,9 +2103,10 @@ its gate. On an explicit click it checks the machine, tool and profile command.
 Models and Start take the selected home only from `crew project list --json`
 (project-kinds v1). They run `crew home` alongside it for the launch folder, which
 can be shared by two homes. Both commands inherit the same working directory and
-`CREW_HOME`. A missing or inconsistent result or a failed inspection stops both
-paths before policy reads or planning. Only legacy startup uses the live-terminal
-label guard and `home --ensure`.
+`CREW_HOME`. Only when both commands confirm no home yet and `CREW_HOME` is unset
+can a first Start use legacy `home --ensure` to create one. Models only asks for
+setup. A damaged home, inconsistent result or failed inspection stops both paths
+before policy reads or planning. Only legacy startup uses the live-terminal label guard.
 A known pre-contract tool or `mode:legacy` keeps the literal profile argv, optional
 transforms and legacy account environment. An ambiguous probe is not a legacy decision.
 A shell can outlive `crew end`, so managed starts rely on Crew's planned owner state

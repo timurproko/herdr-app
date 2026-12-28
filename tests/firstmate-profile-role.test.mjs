@@ -283,6 +283,7 @@ async function load(file, deps, context) {
     if (!crew.contract) { assert.ok(args.includes('--capabilities')); return {code:64}; }
     assert.equal(options.on,'pc2');
     const verb = args.includes('--capabilities') ? 'cap' : args.includes('catalog') ? 'catalog' : 'plan';
+    if (verb === 'cap' && crew.homeError) return {code:crew.homeError};
     if (verb !== 'cap') assert.ok(args.includes('D:\\Chosen home'));
     const reply = verb === 'cap' ? {capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']}
       : verb === 'catalog' ? {accounts:['one','two'].map((suffix,i)=>({label:`example@${suffix}.invalid`,availability:'saved',accountRef:`ref${i}`}))}
@@ -359,6 +360,15 @@ async function load(file, deps, context) {
   g = await gate(); assert.equal(g.ok, true); assert.equal(scripts.filter(s => s === 'init').length, 1); assert.equal(crew.home, true);
   assert.ok(hcCalls.every(a => a[0] === 'machine' || a[0] === 'ls' || a[0] === 'exec' && a.includes('powershell')), 'Only existing machine, terminal and PowerShell probes go through hc');
   crew.contract = true;
+  crew.home = false; scripts.length = 0;
+  crew.homeError = 68; // damaged home or missing explicit selection
+  g = await gate(); assert.equal(g.ok,false); assert.match(g.reason,/Check the Crew home/);
+  assert.equal(crew.home,false); assert.ok(!scripts.includes('init'));
+  crew.homeError = 67; // confirmed first run with no explicit home
+  g = await gate(); assert.equal(g.ok,true,g.reason); assert.ok(!g.value.managed);
+  assert.equal(crew.home,true); assert.equal(scripts.filter(s=>s==='init').length,1);
+  assert.equal(g.value.cwd,'C:\\Users\\u\\.crew\\crew'); assert.equal(g.value.labels['custom.crew.home'],'1');
+  delete crew.homeError;
   plans.push({mode:'legacy',candidates:[],next:null,blocked:null}); g = await gate(); assert.equal(g.ok,true,g.reason); assert.ok(!g.value.managed);
   // A shell may retain the label after `crew end`. Only legacy uses it as a guard.
   terminals = [{address:'pc2/old-shell', state:'live',labels:{'custom.crew.home':'1'}}];
