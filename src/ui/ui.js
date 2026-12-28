@@ -68,9 +68,9 @@ export function subtleActionFill(t) {
 // Shared inset chrome for header title triggers and icon tools. Keep content width
 // separate: titles retain their inline padding; square tools centre their glyph.
 // No pressed/focus override: these are ordinary actions, not persistent toggles.
-export function insetActionChrome(t, element, enabled = true) {
+export function insetActionChrome(t, element, enabled = true, hoverColor = t.foreground) {
   return element.h(U.insetControl).rounded(U.insetRadius)
-    .when(enabled, el => el.cursor_pointer().hover(s => s.bg(subtleActionFill(t)).text_color(t.foreground)));
+    .when(enabled, el => el.cursor_pointer().hover(s => s.bg(subtleActionFill(t)).text_color(hoverColor)));
 }
 // A visual minimum only: real results and errors are never delayed.
 export const REFRESH_MIN_MS = 600;
@@ -467,20 +467,31 @@ export function sidebarChildBranch(t, row, { lines, first, inset = 0, maxIndent 
       return [branch, tail.when(Boolean(stemId), el => el.id(stemId))];
     }));
 }
-export function sidebarParentFold(t,{id,open,count,color=t.dim,onToggle}) {
+const foldInset = 4, countGap = 4, countFont = 11, numberGap = 13;
+export function sidebarAgentColumns(digits, width = 32) {
+  // Geist Mono ships with Herdr. Every digit advances by 0.6 em.
+  const foldWidth = U.insetControl + (digits ? countGap + digits * countFont * 0.6 : 0);
+  // Mirror the space to the painted dot, discounting the fold's own inset.
+  // With no counts, the open chevron's stroke ends at x=19 of 24 SVG units.
+  const foldGap = numberGap + (U.icon - U.statusSize) / 2 - foldInset - (digits ? 0 : U.smallIcon * 5 / 24);
+  return {width, foldWidth, foldGap, total: foldWidth + foldGap + width + numberGap + U.icon};
+}
+export function sidebarParentFold(t,{id,open,count,width,color=t.dim,onToggle}) {
   const padding = (U.insetControl - U.smallIcon) / 2;
-  // Grow into the adjacent gaps, keeping the original 4px per side in layout.
-  return insetActionChrome(t, div().id(id)).px(padding).mx(4 - padding).gap(4).flex().items_center()
-    .text_size(11).text_color(color)
+  // Keep the full inset target and the child's status colour even on hover.
+  return insetActionChrome(t, div().id(id), true, color).px(padding).mx(foldInset - padding).gap(countGap).flex().items_center()
+    .when(width != null, el => el.w(width).flex_none().justify_between())
+    .font_family('Geist Mono').text_size(countFont).text_color(color)
     .on_click((_e,cx)=>{cx.stop_propagation();onToggle(cx);})
     .child(chevron(t,open)).when(!open && count != null,el=>el.child(String(count)));
 }
-// Agents' number rail. Compensate differing surrounding gaps/chevron slots so
-// the painted number-to-chevron gap stays identical in repository headers.
-export function sidebarNumericSlot(t, id, value, { gap = 6, trailingSize = U.icon, centered = false } = {}) {
-  return div().flex().id(id).w(centered?U.insetControl:32).h(centered?U.insetControl:20).flex_none().items_center().justify_end()
-    .mr(centered?0:7 + 6 - gap + (U.icon - trailingSize) / 2)
-    .child(div().w_full().when(centered,e=>e.text_center()).when(!centered,e=>e.text_right()).text_size(U.meta).text_color(t.dim).child(value));
+// The time ends 13px before the 16px status slot. Header counts stay centred.
+export function sidebarNumericSlot(t, id, value, { gap = 6, trailingSize = U.icon, centered = false, width = 32, foldGap } = {}) {
+  const end = numberGap - gap + (U.icon - trailingSize) / 2;
+  return div().flex().id(id).w(centered?U.insetControl:width).h(centered?U.insetControl:20).flex_none().items_center().justify_end()
+    .when(foldGap != null, el => el.ml(foldGap - gap))
+    .mr(centered?0:end)
+    .child(div().w_full().when(centered,e=>e.text_center()).when(!centered,e=>e.text_right().whitespace_nowrap()).text_size(U.meta).text_color(t.dim).child(value));
 }
 // Sidebar metadata reuses Agents' 32px number rail: text ends 29px before
 // the disclosure centre. 24px controls keep that centre on the 16px glyph slot.
