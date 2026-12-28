@@ -18,7 +18,7 @@ export const failure = code => Object.assign(Error(messages[code] ?? 'Crew could
 // Resolve the same core/tool layout as the Projects adapter. Keep argv literal;
 // only a successful capability probe can supply the root for subsequent reads.
 const adapter = `
-const {join,normalize,isAbsolute}=require('node:path'),{existsSync}=require('node:fs');
+const {join,normalize,isAbsolute}=require('node:path'),{existsSync,realpathSync}=require('node:fs');
 const install=join(require('node:os').homedir(),'.crew');
 const main=join(install,existsSync(join(install,'core'))?'core':'tool','crew.mjs');
 if(!existsSync(main))process.exit(127);
@@ -36,26 +36,26 @@ try{reply=JSON.parse(r.stdout)}catch{
 }
 const send=(root,folder)=>process.stdout.write(JSON.stringify({root,folder,reply}));
 if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.explicitHome){
-  // Only project list identifies the selected home. Two homes can share a launch folder.
-  const read=argv=>new Promise((resolve,reject)=>execFile(process.execPath,[main,...argv],options,
-    (error,stdout,stderr)=>{
+  // Fleet can write a derived index and run ship cleanup as the owner. Deny
+  // filesystem writes and remove caller identity; Core queries still need hc.
+  const permission=process.allowedNodeEnvironmentFlags.has('--permission')?'--permission':'--experimental-permission';
+  const fleetFlags=['--no-warnings',permission,'--allow-fs-read=*','--allow-child-process'];
+  const fleetEnv={...process.env,CREW_TERMINAL:'',HC_TERMINAL_ID:'',NODE_OPTIONS:''};
+  const read=(argv,flags=[],opts=options)=>new Promise((resolve,reject)=>
+    execFile(process.execPath,[...flags,main,...argv],opts,(error,stdout,stderr)=>{
       if(error && (error.killed || error.signal || error.code!==2))return reject(error);
       resolve({code:error?2:0,stdout,stderr});
     }));
-  Promise.all([read(['project','list','--json']),read(['home'])]).then(async ([listing,where])=>{
-    const selected=JSON.parse(listing.stdout);
-    if(selected.capability!=='project-kinds' || selected.version!==1)process.exit(68);
-    // home-missing also covers a damaged home (e.g. missing tasks/). Only the
-    // independent first-run refusal from passive home confirms absence.
-    if(!process.env.CREW_HOME && listing.code===2 && selected.ok===false && selected.home===null &&
-       selected.error?.code==='home-missing' && where.code===2 && !where.stdout.trim() &&
-       where.stderr.startsWith('crew: No crew home yet.')){
-      process.exitCode=67;return;
-    }
-    if(listing.code!==0 || where.code!==0 || selected.ok!==true ||
-       typeof selected.home!=='string' || !isAbsolute(selected.home))process.exit(68);
-    const root=normalize(selected.home),folder=normalize(where.stdout.trim());
-    if(folder!==root && folder!==join(root,'coordinator'))process.exit(68);
+  const fleet=read(['status','--json','--view','fleet'],fleetFlags,{...options,env:fleetEnv,maxBuffer:8*1024*1024});
+  const absent=r=>r.code===2 && !r.stdout.trim() && r.stderr.startsWith('crew: No crew home yet.');
+  const key=p=>process.platform==='win32'?p.toLowerCase():p;
+  Promise.all([fleet,read(['home'])]).then(async ([status,where])=>{
+    if(!process.env.CREW_HOME && absent(status) && absent(where)){process.exitCode=67;return;}
+    if(status.code!==0 || where.code!==0)process.exit(68);
+    const {view,home}=JSON.parse(status.stdout),folder=normalize(where.stdout.trim());
+    if(view?.name!=='fleet' || view.version!==1 || !isAbsolute(home) || !isAbsolute(folder))process.exit(68);
+    const root=realpathSync(home),launch=key(realpathSync(folder));
+    if(launch!==key(root) && launch!==key(join(root,'coordinator')))process.exit(68);
     const inspection=await read(['coordinator','inspect','--home',root,'--json']);
     const check=JSON.parse(inspection.stdout);
     if(inspection.code!==0 || check.version!==1 || check.ok!==true)process.exit(68);

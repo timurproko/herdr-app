@@ -2100,10 +2100,13 @@ startup folder, `custom.*` labels and a scoped environment (`PATH`, `CREW_*`, `F
 `profile-launch.cjs` revalidates the role request and adds `custom.profile.role` and the
 prepared labels at `terminal.run`. The portable role key remains `firstmate`; Crew owns
 its gate. On an explicit click it checks the machine, tool and profile command.
-Models and Start take the selected home only from `crew project list --json`
-(project-kinds v1). They run `crew home` alongside it for the launch folder, which
-can be shared by two homes. Both commands inherit the same working directory and
-`CREW_HOME`. Only when both commands confirm no home yet and `CREW_HOME` is unset
+Models and Start take the selected home from `crew status --json --view fleet`
+(v1, no PR discovery), not project classification, which can fetch Git objects.
+Fleet runs without owner terminal identity or Node filesystem write permission to
+prevent ship cleanup and index writes. No task data leaves the adapter. In parallel,
+`crew home` supplies the launch folder, which can be shared by two homes. The adapter
+checks canonical paths before inspecting the selected home. Both commands inherit
+the same working directory and `CREW_HOME`. Only when both confirm no home yet and `CREW_HOME` is unset
 can a first Start use legacy `home --ensure` to create one. Models only asks for
 setup. A damaged home, inconsistent result or failed inspection stops both paths
 before policy reads or planning. Only legacy startup uses the live-terminal label guard.
