@@ -160,13 +160,15 @@ for(const failure of [false,true])for(const remoteLayout of ['unavailable','read
  assert.equal(x.topologyReads,before,'A live witnessed lease needs no topology walk for a proof hint');
  release(reply(JSON.stringify(legacy)));await x.drain();
  const warmed=x.topologyReads,frame=snapshot();
- assert.equal(peer.r.pluginPullContext('coordinator',{snapshot:frame}).links[0].url,url);
- assert.equal(x.topologyReads,warmed,'Strict synchronous lookup reuses the supplied native collections');
+ const display=peer.r.pluginPullPresentations(['coordinator'],{snapshot:frame}).coordinator;
+ assert.equal(display.links[0].url,url);assert.equal(display.displayOnly,true);
+ assert.equal(x.topologyReads,warmed,'Presentation lookup reuses the supplied native collections');
  assert.deepEqual(Array.from(peer.f.fleetWitnessMachines('coordinator',{observe:true})),[]);
  assert.equal(x.topologyReads,warmed,'Warmed proof hint rebinds no topology');
  x.list[0].state='ended';
- assert.equal(peer.r.pluginPullContext('coordinator'),null,'Unframed actions reject changed live membership immediately');
- assert.equal(peer.r.pluginPullContext('coordinator',{snapshot:snapshot()}),null,'The next frame rejects the changed membership too');
+ assert.equal(peer.r.pluginPullContext('coordinator',{snapshot:frame}),null,'Live lookup ignores a snapshot that still has the old membership');
+ assert.equal(peer.r.pluginPullPresentations(['coordinator'],{snapshot:frame}).coordinator.displayOnly,true);
+ assert.equal(peer.r.pluginPullPresentations(['coordinator'],{snapshot:snapshot()}).coordinator.links.length,0,'The next frame drops the old links');
 }
 // Explicit verification requested during optional discovery is queued, not lost.
 {

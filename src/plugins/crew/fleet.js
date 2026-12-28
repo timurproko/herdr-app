@@ -575,13 +575,10 @@ export function invalidateFleet() {
   setShared(FLEET_KEY,null);setShared(READS,{}); // Hide, never forget the last verified pair.
   verifiedTokens.clear();pendingTokens.clear();for(const key of activeReads.keys())retireRead(key);
 }
-export function fleetPullContext(space, {presentation=false,snapshot} = {}) {
-  // Reuse collections captured in this synchronous turn. Observing witnesses
-  // and verifying membership still use the same path as an uncaptured query.
-  const captured=snapshot && ['groups','all','list','hosts'].every(key=>Array.isArray(snapshot[key]))?snapshot:null;
-  if(captured&&!enabled())return null;
-  const input=captured?{snapshot:captured,hosts:captured.hosts}:null;
-  const context=pullContext(space,{presentation,...input,contexts:input?fleetContextValues(input):null});
+export function fleetPullContext(space, {presentation=false} = {}) {
+  // Live lookups must bind against fresh native collections. Captured values
+  // are accepted only by fleetPullPresentations, which never grants authority.
+  const context=pullContext(space,{presentation});
   return context ? {...context,presentationGeneration:fleetGeneration()} : null;
 }
 // Presentation-only work evidence. An unverified identity or retry deadline is

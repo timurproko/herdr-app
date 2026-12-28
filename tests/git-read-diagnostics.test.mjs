@@ -21,7 +21,7 @@ const next=reads.read('new','owner/repo',{},()=>({code:0}));const attempt=last()
 finish({code:0});await Promise.all([held,next]);assert.equal(last().attempt,attempt);assert.equal(last().startedAt,now);
 // Even a late genuine refusal keeps evidence without replacing newer phase facts.
 const old=reads.beginDiagnostic(f.targetPullArgs([1],'owner/repo'),'owner/repo',{});now++;
-reads.beginDiagnostic(f.countArgs('owner/repo'),'owner/repo',{});reads.recordDiagnostic(old,'quiet-refusal',{retryAt:now+900000});
+reads.beginDiagnostic(f.countArgs('owner/repo'),'owner/repo',{});reads.recordDiagnostic(old,'quiet-refusal',{quietCause:'refusal',retryAt:now+900000});
 assert.equal(last().phase,'count');assert.equal(last().outcome,'queued');assert.equal(last().lastRefusalAt,now);
 for(let i=0;i<150;i++){now++;await reads.read('a',`owner/repo${i}`,{},()=>({code:0}));}
 assert.equal(reads.diagnostics.size,128);assert.equal(last(),undefined);
@@ -55,6 +55,34 @@ const repeat=runtime.diagnosticBatch();
 await runtime.read(h.facts.pendingChecksArgs([74],'owner/repo'),'owner/repo',{observeDiagnostic:repeat.observe},()=>({code:0}));
 await publish();repeat.flush();await publish();
 assert.equal(writes,startWrites+1,'Identical completed check evidence does not republish a timestamp');
+const realNow=runtime.now;let refusalNow=realNow();runtime.now=()=>refusalNow;
+for(const batched of [false,true]) {
+  const repo='owner/refused',on=batched?'batched':'ordinary',route={on},id=JSON.stringify([on,repo]);
+  const diagnostics=runtime.diagnosticBatch();
+  let refuseTarget,completeCount;
+  const beforeRefusal=writes;
+  const refusal=runtime.read(h.facts.targetPullArgs([74],repo),repo,{...route,...(batched?{observeDiagnostic:diagnostics.observe}:{})},()=>new Promise(resolve=>refuseTarget=resolve));
+  const rejection=assert.rejects(refusal,error=>error.quietCause==='refusal');
+  refusalNow++;
+  const count=runtime.read(h.facts.countArgs(repo),repo,{...route,lane:'safety'},()=>new Promise(resolve=>completeCount=resolve));
+  await publish();
+  const ledger=()=>runtime.diagnostics.get(id),sharedRecord=()=>state['custom.git.read-diagnostics'].entries[id];
+  const newer=ledger();assert.equal(newer.phase,'count');assert.equal(newer.outcome,'reading');
+  assert.equal(writes,beforeRefusal,'Routine queued and reading updates stay private');
+  refusalNow++;
+  refuseTarget({code:1,stdout:'HTTP/2 429 Too Many Requests\r\nRetry-After: 1200\r\n\r\n'});
+  await rejection;
+  const evidence=sharedRecord();
+  assert.equal(writes,beforeRefusal+1,'The refusal publishes while the count is still held and before any batch flush');
+  assert.equal(evidence.phase,'count');assert.equal(evidence.outcome,'reading');assert.equal(evidence.attempt,newer.attempt);
+  assert.equal(evidence.lastRefusalAt,refusalNow);assert.equal(evidence.lastRefusalAt,ledger().lastRefusalAt);
+  assert.equal(evidence.retryAt,evidence.lastRefusalAt+1200000);
+  diagnostics.flush();await publish();assert.equal(writes,beforeRefusal+1,'Flushing does not republish that refusal');
+  completeCount({code:0});await count;await publish();
+  assert.equal(sharedRecord().outcome,'success');assert.equal(sharedRecord().attempt,newer.attempt);
+  assert.equal(sharedRecord().lastRefusalAt,evidence.lastRefusalAt);assert.equal(sharedRecord().retryAt,evidence.retryAt);
+}
+runtime.now=realNow;
 for(let i=0;i<140;i++)await runtime.read('x',`owner/r${i}`,{on:i%2?'peer':null},()=>({code:0}));
 assert.equal(Object.keys(state['custom.git.read-diagnostics'].entries).length,128);
 assert.doesNotMatch(JSON.stringify(state),/C:\/secret|private|stderr/);

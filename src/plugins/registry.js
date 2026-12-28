@@ -180,13 +180,12 @@ export function pluginPullPresentations(spaces,{snapshot}={}) {
   }
   return Object.freeze(Object.fromEntries([...found].map(([space,values])=>[space,values.length===1?values[0]:null])));
 }
-// A synchronous caller may supply its native collection snapshot. Async read
-// guards and action callbacks omit it and resolve the provider against live state.
-export function pluginPullContext(space, {presentation = false,snapshot} = {}) {
+// Resolve live provider authority; only pluginPullPresentations accepts a snapshot.
+export function pluginPullContext(space, {presentation = false} = {}) {
   const found=[];
   for(const plugin of PLUGINS) {
     if(!pluginEnabled(plugin) || !plugin.pullContext) continue;
-    try { const value=plugin.pullContext({space,presentation,snapshot,...pluginContext(plugin)});if(value?.kind==='tasks' && value.displayOnly!==true && typeof value.scope==='string' && Array.isArray(value.links)) found.push({...value,provider:plugin.id}); }
+    try { const value=plugin.pullContext({space,presentation,...pluginContext(plugin)});if(value?.kind==='tasks' && value.displayOnly!==true && typeof value.scope==='string' && Array.isArray(value.links)) found.push({...value,provider:plugin.id}); }
     catch(e) { failed(plugin,'pullContext',e); }
   }
   return found.length===1 ? found[0] : null;

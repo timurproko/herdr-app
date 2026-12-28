@@ -105,26 +105,34 @@ export class GitReads {
   shareDiagnostics(shared,setShared) {
     const key='custom.git.read-diagnostics',queued=new Map();let scheduled=false;
     const newer=(previous,incoming)=>previous&&(previous.startedAt>incoming.startedAt || previous.startedAt===incoming.startedAt&&previous.attempt>incoming.attempt);
-    this.onDiagnostic=record=>{
-      // Queue and transport progress stay available to the read owner. Only
-      // meaningful completed evidence belongs in App's reactive shared store.
+    const newerRefusal=(a,b)=>a?.lastRefusalAt!=null && (b?.lastRefusalAt==null || a.lastRefusalAt>b.lastRefusalAt
+      || a.lastRefusalAt===b.lastRefusalAt && a.retryAt>b.retryAt);
+    const withRefusal=(record,evidence)=>newerRefusal(evidence,record)?{...record,lastRefusalAt:evidence.lastRefusalAt,retryAt:evidence.retryAt}:record;
+    const publish=(records,refusal=false)=>{
+      try {
+        const state=shared(key),entries={...(state?.version===1?state.entries:{})};let changed=false;
+        for(const record of records){
+          const prior=entries[record.key];
+          if(refusal && !newerRefusal(record,prior))continue;
+          const local=this.diagnostics.get(record.key),current=newer(local,record)?local:record;
+          if(!refusal && newer(prior,record))continue;
+          // Late refusal evidence may augment newer phase facts, but cannot
+          // replace them. Routine completions cannot erase published evidence.
+          const value=refusal?withRefusal(newer(prior,current)?prior:current,record):withRefusal(record,prior);
+          if(prior && ['phase','outcome','lastRefusalAt','retryAt'].every(field=>prior[field]===value[field]))continue;
+          entries[record.key]=value;changed=true;
+        }
+        if(changed)setShared(key,{version:1,entries:Object.fromEntries(Object.entries(entries).sort((a,b)=>b[1].at-a[1].at).slice(0,128))});
+      }catch{} // Best-effort diagnostics never affect reads or UI.
+    };
+    this.onDiagnostic=(record,refusal=false)=>{
+      if(refusal){publish([record],true);return;}
+      // Ordinary queue/transport progress stays private to the read owner.
       if(record.outcome==='queued'||record.outcome==='reading'||newer(queued.get(record.key),record)||newer(this.diagnostics.get(record.key),record))return;
       queued.delete(record.key);queued.set(record.key,record);
       if(queued.size>128)queued.delete(queued.keys().next().value);
       if(scheduled)return;scheduled=true;
-      Promise.resolve().then(()=>{
-        scheduled=false;const completed=[...queued.values()];queued.clear();
-        try {
-          const state=shared(key),entries={...(state?.version===1?state.entries:{})};let changed=false;
-          for(const record of completed){
-            const prior=entries[record.key];
-            if(newer(prior,record))continue;
-            if(prior && ['phase','outcome','lastRefusalAt','retryAt'].every(field=>prior[field]===record[field]))continue;
-            entries[record.key]=record;changed=true;
-          }
-          if(changed)setShared(key,{version:1,entries:Object.fromEntries(Object.entries(entries).sort((a,b)=>b[1].at-a[1].at).slice(0,128))});
-        }catch{} // Best-effort diagnostics never affect reads or UI.
-      });
+      Promise.resolve().then(()=>{scheduled=false;const completed=[...queued.values()];queued.clear();publish(completed);});
     };
   }
   diagnosticBatch() {
@@ -147,13 +155,15 @@ export class GitReads {
   recordDiagnostic(record,outcome,error=null,observe) {
     if(!record)return;
     const latest=this.diagnostics.get(record.key);if(!latest)return;
-    const refusal=outcome==='quiet-refusal';
+    const refusal=outcome==='quiet-refusal' && error?.quietCause==='refusal';
     if(latest.attempt!==record.attempt && !refusal)return;
     const value={...latest,...(latest.attempt===record.attempt?{outcome,at:this.now()}:{}),
-      ...(refusal?{lastRefusalAt:this.now(),retryAt:error.retryAt}:outcome==='cooldown-skip'?{retryAt:error.retryAt}:{})};
+      ...(refusal?{lastRefusalAt:this.now(),retryAt:error.retryAt}
+        :(outcome==='cooldown-skip' || outcome==='quiet-refusal') && latest.lastRefusalAt==null?{retryAt:error.retryAt}:{})};
     this.diagnostics.delete(record.key);this.diagnostics.set(record.key,value);
-    // The sink is best-effort, and always runs outside the requesting turn.
-    Promise.resolve().then(()=>{try{(observe??this.onDiagnostic)({...value});}catch{}});
+    // Publish a genuine refusal on this yielded turn, even if a newer phase
+    // is still reading or the composed caller never gets to flush its batch.
+    Promise.resolve().then(()=>{try{if(refusal)this.onDiagnostic({...value},true);else (observe??this.onDiagnostic)({...value});}catch{}});
   }
   retireObsolete() {
     // A native-aborted owner may never settle its JS promise/finally. Retire

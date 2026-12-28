@@ -1101,7 +1101,7 @@ export default {
   guards: { 'spaces.color': ({pair}) => fleetColorAllowed(pair) },
   pullContextRevision: fleetGeneration,
   pullPresentationContexts: ({spaces,snapshot}) => fleetPullPresentations(spaces,snapshot),
-  pullContext: ({space,presentation = false,snapshot}) => fleetPullContext(space,{presentation,snapshot}),
+  pullContext: ({space,presentation = false}) => fleetPullContext(space,{presentation}),
   onEnabledChange: () => { invalidateFleet(); invalidateWorkerSpaces(); },
   // The Spaces sidebar's tag for a space the coordinator or crew workers run in.
   spaceTags: (space, {surface,setting} = {}) => {

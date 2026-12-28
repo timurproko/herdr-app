@@ -14,3 +14,5 @@ Showing or refreshing Git SHALL keep the rest of the window responsive at the pa
 - **WHEN** an unrelated window repaint or an intermediate read stage leaves the visible Git facts unchanged
 - **THEN** unchanged work does not repeatedly delay unrelated controls or terminal paint, and read attempts remain accounted for and inspectable
 - **AND** a real selection, presentation, or authority change is handled promptly; obsolete work cannot publish or act in a newer context
+- **AND** newly observed rate-refusal evidence is published without waiting for another read or batch to finish, without replacing newer phase facts
+- **AND** captured provider collections are display-only; live task membership is resolved from current native collections before granting read or action authority

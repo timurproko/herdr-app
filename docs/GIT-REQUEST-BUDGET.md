@@ -86,13 +86,13 @@ The shown Git panel retains bounded local evidence in shared runtime key
 `custom.git.read-diagnostics` (version 1, at most 128 machine/repository records).
 Each entry has a sanitized read `phase` (list/target/state/count/detail/account/
 repository), settled `outcome`, occurrence `at`, `startedAt` and attempt order.
-Queued and reading phases remain in the bounded in-memory ledger. A composed
-check read publishes its finished diagnostic once, not its successful prefixes;
-identical settled evidence does not republish a new timestamp. `lastRefusalAt` and the
-absolute `retryAt` survive successful recovery, distinguishing an actual refusal
-from a skipped cooldown read. A repository merely skipped because another route
-was refused has no invented own refusal timestamp. Attempt guards prevent late
-completions replacing newer phases; a late genuine refusal can still add evidence.
+Routine queued and reading updates stay in the bounded in-memory ledger. A
+composed check read publishes its finished diagnostic once, not its successful
+prefixes; identical settled evidence does not republish a new timestamp.
+A genuine rate refusal publishes `lastRefusalAt` and absolute `retryAt` on the next
+turn, even if a newer attempt is still running or the batch never completes.
+These fields survive recovery without replacing newer phase facts. Cooldown skips
+and transient failures do not invent a rate-refusal timestamp.
 
 This is diagnostic evidence only, not a freshness/admission/authorization source.
 It adds no UI, account probe or GitHub request. It contains no command/query/output,
