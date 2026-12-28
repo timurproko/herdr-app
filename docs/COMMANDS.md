@@ -356,8 +356,12 @@ Progress says **Updating herdr-plugins.** locally or **Updating herdr-plugins on
 for the captured active remote machine's display name, never the Settings selection.
 A failure does not prevent other machines from being attempted. You can close
 Settings or switch pages: reopening Updates shows the same run or its result.
-A failure while Settings is closed uses Herdr's corner notification once per
-batch; success is quiet. No missing tools are installed by this shortcut. An expired 90-second
+If the window serving the batch closes while another workspace window stays open,
+that window continues the same batch. Crew's updater records one token-scoped
+receipt on its own machine so the surviving window can verify a sent write
+without submitting it again. A failure, including owner expiry while the app
+is still live, uses Herdr's corner notification once per batch if Settings is
+closed; success is quiet. No missing tools are installed by this shortcut. An expired 90-second
 discovery lease cannot strand its actions. A positively identified not-installed
 or not-set-up provider is ordinary and adds no remark, warning, action change or
 dot. Completed checks with only current or absent providers show exactly the plain
@@ -388,9 +392,10 @@ Timed-out or interrupted submitted writes are not automatically replayed. An
 abandoned app-owned batch stops showing as running within 15 seconds of its last
 live-owner witness while the app can process timers; the open page redraws on its
 own. Queued work does not resume after app exit. A paused or sleeping owner cannot
-resume writes once its lease expires. A possibly still-running command from an
-abandoned batch keeps its separate write guard: a version check alone does not
-prove it stopped. Inspect that machine rather than deleting runtime guards or
+resume writes once its lease expires. Preparations that never reached native
+write dispatch and proven pre-start refusals do not block later explicit updates.
+A possibly still-running command from an abandoned batch keeps its separate
+write guard: a version check alone does not prove it stopped. Inspect that machine rather than deleting runtime guards or
 repeatedly clicking. Ordinary uncertain results with a settled action still use
 the existing confirmed current/absent reconciliation. Native Herdr and
 herdr-core actions are unchanged; herdr-custom hands the confirmed launch to

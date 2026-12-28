@@ -488,11 +488,23 @@ if (process.platform === 'win32') {
   const { spawnSync } = await import('node:child_process');
   const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
   const parse = script => spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '$e = $null; [void][System.Management.Automation.Language.Parser]::ParseInput([Console]::In.ReadToEnd(), [ref]$null, [ref]$e); if ($e.Count) { $e | ForEach-Object { $_.Message }; exit 1 }'], { input: script, encoding: 'utf8' });
-  for (const [name, script] of [['probe', f.crewProbeScript({ remote: true })], ['install', f.crewInstallScript()], ['init', f.crewInitScript()], ['project', f.crewProjectScript(['add', 'my-app', "D:\\Git\\it's"])]]) {
+  for (const [name, script] of [['probe', f.crewProbeScript({ remote: true })], ['install', f.crewInstallScript()], ['batch install', f.crewInstallScript({ receipt: '100-0.8' })], ['init', f.crewInitScript()], ['project', f.crewProjectScript(['add', 'my-app', "D:\\Git\\it's"])]]) {
     const p = parse(script); assert.equal(p.status, 0, `${name} script does not parse: ${p.stdout}`);
   }
   const user = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-plugin-'));
   try {
+    // Exercise only the actual result wrapper with synthetic exit codes. Do
+    // not execute any generated Git/installer commands, even in this home.
+    const resultPath = path.join(user, '.crew', '.herdr-plugins-update.receipt');
+    fs.mkdirSync(path.dirname(resultPath));
+    for (const [token, code] of [['100-0.8', 0], ['101-0.8', 7]]) {
+      const script = f.crewInstallScript({ receipt: token });
+      const start = '$updateExit = 1; try {';
+      const fixture = script.slice(0, script.indexOf(start) + start.length) + `\n$updateExit = ${code}; exit $updateExit\n` + script.slice(script.indexOf('} finally { try {'));
+      const closed = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', fixture], { encoding: 'utf8', env: { ...process.env, USERPROFILE: user } });
+      assert.equal(closed.status, code);
+      assert.equal(fs.readFileSync(resultPath, 'utf8'), `${token}:${code}`, 'the completed command replaces one bounded receipt slot');
+    }
     const probe = () => f.parseCrewProbe(spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', f.crewProbeScript()], { encoding: 'utf8', env: { ...process.env, USERPROFILE: user } }).stdout);
     let p = probe();
     same([p.root, p.tool, p.version, p.home], [path.join(user, '.crew'), '', '', false], 'An empty machine reads as not installed');

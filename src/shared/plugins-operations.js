@@ -22,15 +22,24 @@ const operation = key => shared(OPERATIONS)?.[key];
 // clears it. A version probe can observe a changed checkout before exit.
 export const pluginWriteInFlight = machine => Object.values(shared(OPERATIONS) ?? {})
   .some(entry => entry?.batch && entry.machine === machine && ['running', 'abandoned'].includes(entry.state));
-export function protectAbandonedPluginWrites(batch) {
+export function retirePluginWrites(batch, abandoned) {
   const all = { ...shared(OPERATIONS) };
   let changed = false;
   for (const [key, entry] of Object.entries(all)) {
-    if (entry?.batch !== batch || entry.state !== 'unknown') continue;
-    // A nonterminal/uncertain transport reply can precede the owner loss.
-    all[key] = { ...entry, state: 'abandoned' }; changed = true;
+    if (entry?.batch !== batch) continue;
+    // Invalidate only preparations that never crossed native admission. An
+    // old callback cannot dispatch without the live owner and this token.
+    if (entry.state === 'preparing') { delete all[key]; changed = true; }
+    else if (abandoned && entry.state === 'unknown') {
+      all[key] = { ...entry, state: 'abandoned' }; changed = true;
+    }
   }
   if (changed) setShared(OPERATIONS, all);
+}
+export function settlePluginWrite(machine, plugin, pre, token) {
+  const key = pluginOperationId(machine, plugin, pre);
+  if (operation(key)?.token !== token) return;
+  const all = { ...shared(OPERATIONS) }; delete all[key]; setShared(OPERATIONS, all);
 }
 // Errors, malformed results and install-only callbacks never establish update
 // availability or clear uncertain-write ownership. Both Settings entrypoints use
@@ -51,7 +60,7 @@ export function reconcilePluginFix(machine, plugin, pre, result) {
 
 // Both Settings entrypoints invoke this executor, never a copied install command.
 // Uncertain submitted writes remain guarded across view/module replacement.
-export async function runPluginFixes(plugin, items, context, { confirmed = false, onItem = () => {}, recheck = () => {}, batch = null } = {}) {
+export async function runPluginFixes(plugin, items, context, { confirmed = false, onItem = () => {}, onDispatch = () => {}, recheck = () => {}, batch = null } = {}) {
   try {
     for (const item of items) {
       if (!context.isCurrent()) throw Object.assign(Error('Obsolete Settings request.'), { obsolete: true });
@@ -63,22 +72,34 @@ export async function runPluginFixes(plugin, items, context, { confirmed = false
       if (previous) throw Error(previous.state === 'running' && previous.expires > Date.now()
         ? 'An update is already running on this machine.' : 'Previous update outcome unknown. Check this machine before retrying.');
       const token = `${Date.now()}-${Math.random()}`;
-      if (item.updates) setShared(OPERATIONS, { ...shared(OPERATIONS), [key]: { token, state: 'running', expires: Date.now() + 360000,
+      const receipt = batch && typeof item.updateReceipt === 'function';
+      const save = state => setShared(OPERATIONS, { ...shared(OPERATIONS), [key]: { token, state, expires: Date.now() + 360000,
         ...(batch ? { batch, machine: context.machine } : {}) } });
-      let invoked = false;
+      if (item.updates) save(receipt ? 'preparing' : 'running');
+      let dispatched = false;
+      const requireCurrent = () => {
+        if (!context.isCurrent() || (item.updates && operation(key)?.token !== token)) {
+          throw Object.assign(Error('Obsolete Settings request.'), { obsolete: true });
+        }
+      };
+      const dispatch = () => {
+        requireCurrent();
+        if (dispatched) throw Error('Duplicate plugin write dispatch.');
+        dispatched = true;
+        if (receipt) save('running');
+        onDispatch(item, token, Boolean(receipt));
+      };
       try {
         onItem(item);
-        if (!context.isCurrent()) throw Object.assign(Error('Obsolete Settings request.'), { obsolete: true });
-        invoked = true;
-        await item.fix.run(context);
-        if (item.updates && operation(key)?.token === token) {
-          const all = { ...shared(OPERATIONS) }; delete all[key]; setShared(OPERATIONS, all);
-        }
+        requireCurrent();
+        if (!receipt) dispatch(); // Providers without a dispatch witness stay conservative.
+        await item.fix.run(receipt ? { ...context, batchWrite: { token, dispatch } } : context);
+        if (item.updates) settlePluginWrite(context.machine, plugin, item, token);
       } catch (cause) {
         const error = cause && typeof cause === 'object' ? cause : new Error(String(cause));
         if (item.updates && operation(key)?.token === token) {
           const all = { ...shared(OPERATIONS) };
-          if (!invoked) delete all[key];
+          if (!dispatched || error.notStarted === true) delete all[key];
           else if (batch && error.obsolete) {
             // Admission may discard a late receipt after ownership was lost.
             // Do not mistake that cancellation for acknowledgement of exit.

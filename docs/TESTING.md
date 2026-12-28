@@ -2086,12 +2086,17 @@ navigation and explicit dismissal disarm the hint. The update-check fixture
 confirms opening identities/hints are not exported as portable preferences.
 The same fixture drives real Settings callbacks and the mounted chrome handoff
 with fake machines/updaters. It holds inventory, the first write and remote
-preflight across close/reopen, checks one shared run across two windows and a
-failure-only background notice, and drops a native task without a finalizer.
-Fake time covers normal witness renewal, blocked/sleeping foreground expiry with
-an outstanding command, restart before/after dispatch, late receipts and an
-expiry redraw without interaction. A version probe cannot lift an abandoned
-in-flight write fence. Custom launch and confirmed retry likewise survive
+preflight across close/reopen, closes the claiming workspace window with a write
+outstanding, and verifies that the surviving window reads its receipt and runs
+only later targets. Native async receipts are bound to their starting window, so
+the test drops the old promise without a finalizer. Fake time covers witness
+renewal, blocked/sleeping foreground expiry, restart before/after dispatch, and a
+single background expiry notice with no startup replay or success notice. A
+version probe cannot lift an abandoned in-flight write fence. The real Crew
+callback fixture expires a held coordinator lookup before dispatch, verifies
+that a proven pre-start refusal also leaves no fence, and retries explicitly
+with a fake updater. The Windows Crew fixture exercises the receipt wrapper on
+synthetic exit codes only. Custom launch and confirmed retry likewise survive
 closing the initiating view before the worker receipt.
 These are VM fixtures, not live GPUI reload evidence. The original-source comparison exposes the missing
 More-popup Settings marker, but **does not reproduce** the reported real-app

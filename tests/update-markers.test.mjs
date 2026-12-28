@@ -565,6 +565,7 @@ async function batchOffer() {
     this.reads.push(cx.machine);
     await this.preflight?.(cx);
     return { status: 'ready', update: pending.has(cx.machine), fix: { async run(target) {
+      target.batchWrite?.dispatch();
       writes.push(target.machine);
       await fixture.write?.(target);
       pending.delete(target.machine);
@@ -692,10 +693,75 @@ async function batchOffer() {
   retire(observing);
 }
 
+// The liveness deadline is a failure even when no Settings window is open.
+{
+  const { modal, fixture } = await batchOffer();
+  const release = gate(), before = notices.length;
+  fixture.write = () => release.promise;
+  pressUpdate(modal);
+  await until(() => fixture.writes.length === 1, 'expiry case has a submitted write');
+  retire(modal);
+  const abandoned = jobs.splice(0);
+  clock = batch().ownerUntil;
+  for (const timer of header.afters.splice(0)) {
+    if (timer.ms === 5000 && timer.at <= clock) timer.fn(header.cx);
+    else header.afters.push(timer);
+  }
+  await settle();
+  assert.equal(batch().running, false);
+  assert.equal(notices.length, before + 1);
+  assert.equal(notices.at(-1).body, 'Update outcome unknown. Check Settings → Updates.');
+  release.open(); await Promise.all(abandoned); await settle();
+  assert.equal(notices.length, before + 1, 'late completion and repeated expiry cannot notify again');
+  assert.deepEqual(fixture.writes, [null], 'expiry does not resume writes while Settings is closed');
+}
+
 const beforeTeardown=calls.length;header.view.close();
 assert.equal(header.view.customUpdateClosed,true);assert.equal(header.view.customAutoTimer,null);
 for(const timer of header.afters.splice(0))timer.fn(header.cx);await settle();
 assert.equal(calls.length,beforeTeardown,'actual chrome teardown cancels automatic timer callbacks');
+
+// A native command may finish after the claiming window (and its JS promise)
+// are gone. The next window observes its receipt under the same batch token.
+{
+  const first = await mount('workspace-chrome', {}); await settle();
+  const second = await mount('workspace-chrome', {}); await settle();
+  const { modal, fixture } = await batchOffer();
+  const terminal = gate(), receiptReads = [];
+  let originalWrite;
+  const pre = updatePlugin.prerequisites[0];
+  pre.updateReceipt = async (target, token) => {
+    receiptReads.push([target.machine, token]);
+    return terminal.promise;
+  };
+  fixture.write = target => {
+    if (target.machine === null) {
+      originalWrite = target.batchWrite.token;
+      return new Promise(() => {}); // The native window never resolves its JS promise again.
+    }
+  };
+  const beforeNotices = notices.length;
+  pressUpdate(modal);
+  await until(() => originalWrite, 'claimant dispatches the first command');
+  const token = batch().token;
+  assert.equal(batch().owner, first.view.updateReceiver);
+  jobs.splice(0); // Drop native work without finally, as an actual window close does.
+  retire(modal); retire(first);
+  for (const task of first.tasks) task.done = true;
+  await until(() => receiptReads.length, 'the surviving window waits for the same command');
+  assert.equal(batch().token, token);
+  assert.equal(batch().owner, second.view.updateReceiver);
+  assert.deepEqual(receiptReads, [[null, originalWrite]]);
+  assert.deepEqual(fixture.writes, [null], 'the surviving window does not resubmit the old write');
+  fixture.pending.delete(null); terminal.open(0); await settle();
+  assert.deepEqual(fixture.writes, [null, ...peers]);
+  assert.ok(store.get(pluginsKey).rows.every(row => row.outcome === 'updated'));
+  assert.equal(notices.length, beforeNotices, 'a successful handoff stays quiet');
+  const restored = await openUpdates(); await settle();
+  assert.match(pluginRowText(restored), /^Up to date\. Checked at/);
+  retire(restored); retire(second);
+  delete pre.updateReceipt;
+}
 
 // A fresh app can only observe and retire a persisted batch, not resume it.
 // Dropping native tasks bypasses all close and finally handlers until after
@@ -735,6 +801,7 @@ for (const stage of ['handoff', 'checking', 'running', 'settling']) {
   const restored = await openUpdates(); await settle();
   assert.equal(batch().token, token);
   assert.ok(updateButton(restored).kids.includes('Updating…'), 'restart does not claim another process’s live lease');
+  const noticesBeforeRestartExpiry = notices.length;
   clock = deadline;
   restored.timers.find(timer => timer.ms === 300).fn(restored.cx);
   await settle();
@@ -743,6 +810,7 @@ for (const stage of ['handoff', 'checking', 'running', 'settling']) {
   await settle();
   assert.equal(batch().token, token);
   assert.equal(batch().running, false);
+  assert.equal(notices.length, noticesBeforeRestartExpiry, 'a new app does not replay the expired batch notice');
   assert.equal(batchRow(null).outcome, written ? 'unknown' : 'failed');
   assert.ok(peers.every(peer => batchRow(peer).error === 'Not updated.'));
   assert.deepEqual(fixture.writes, written ? [null] : [], 'restart does not replay the accepted request');

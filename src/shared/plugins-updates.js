@@ -1,13 +1,13 @@
 import { hc, machines, shared, setShared, checking, notify } from './host.js';
 import { PLUGINS, pluginSetting } from './plugins.js';
-import { pluginMachineContext, checkPluginUpdate, runPluginFixes, reconcilePluginFix, pluginOperationId, latestPluginUpdateCheck, knownPluginUpdate as knownUpdate, pendingPluginUpdate, pluginWriteInFlight, beginPluginUpdateCheck, protectAbandonedPluginWrites } from './plugins-operations.js';
+import { pluginMachineContext, checkPluginUpdate, runPluginFixes, reconcilePluginFix, pluginOperationId, latestPluginUpdateCheck, knownPluginUpdate as knownUpdate, pendingPluginUpdate, pluginWriteInFlight, beginPluginUpdateCheck, retirePluginWrites, settlePluginWrite } from './plugins-operations.js';
 import { settingsCommands } from './settings-requests.js';
 import { completeUpdateCheck } from './update-check-state.js';
 import { pluginUpdateRowState } from './plugins-update-model.js';
 import { receivesUpdate, updateReceivers, updateSettingsOpen, updateToken } from './update-owner.js';
 
 export const PLUGIN_UPDATES_KEY = 'custom.plugin-updates';
-const INTERVAL = 120000, LEASE = 90000, BATCH_LEASE = 360000, OWNER_LEASE = 15000;
+const INTERVAL = 120000, LEASE = 90000, BATCH_LEASE = 360000, OWNER_LEASE = 15000, RECEIPT_LIMIT = 320000;
 const raw = () => shared(PLUGIN_UPDATES_KEY) ?? {};
 const expired = (batch, now = Date.now()) => batch?.running &&
   (!(batch.expires > now) || (batch.ownerUntil != null && !(batch.ownerUntil > now)));
@@ -76,7 +76,7 @@ export function pluginUpdateRows() {
 
 export function updatePlugins(owner) {
   if (checking() || owner.pluginUpdatesClosed || owner.pluginFixing) return;
-  retireExpired();
+  retireExpired(owner.updateReceiver);
   const before = pluginUpdateSnapshot(), now = Date.now();
   if (before.batch?.running || before.scan?.expires > now) return;
   const targets = (before.rows ?? []).filter(row => row.pending && connected(row.machine)).map(row => row.id);
@@ -90,20 +90,38 @@ export function updatePlugins(owner) {
     rows: before.rows.map(row => targets.includes(row.id) ? { ...row, outcome: 'queued', failure: null, error: null } : row) });
 }
 
-function retire(token, owner = null) {
-  const snapshot = raw();
-  const batch = snapshot.batch;
-  if (batch?.running && batch.token === token && (expired(batch) || (owner && batch.owner === owner))) {
-    if (token) protectAbandonedPluginWrites(token);
-    publish({ ...stopped(snapshot, true), nextCheck: Date.now() + INTERVAL });
-  }
+function publishResult(snapshot, failure = null) {
+  const announce = failure && !snapshot.batch.notified && !updateSettingsOpen();
+  publish(announce ? { ...snapshot, batch: { ...snapshot.batch, notified: true } } : snapshot);
+  if (!announce) return;
+  try { notify({ title: 'herdr-plugins', body: failure === 'unknown' ? 'Update outcome unknown. Check Settings → Updates.'
+    : 'An update did not finish. Check Settings → Updates.', level: 'warning' }); } catch {}
 }
-function retireExpired() {
+function retire(token, receiver = null, force = false, quiet = false) {
+  const snapshot = raw(), { batch } = snapshot;
+  if (!batch?.running || batch.token !== token || !(expired(batch) || (force && batch.owner === receiver))) return;
+  if (token) retirePluginWrites(token, true);
+  // Only a receiver from this app run may announce expiry. Persisted state
+  // discovered on startup is visible in the row, not a notification replay.
+  const interrupted = snapshot.rows?.filter(row => ['queued', 'checking', 'running'].includes(row.outcome)) ?? [];
+  const failed = !quiet && interrupted.length && batch.receivers?.includes(receiver) ?
+    (interrupted.some(row => row.outcome === 'running') ? 'unknown' : 'failed') : null;
+  publishResult({ ...stopped(snapshot, true), nextCheck: Date.now() + INTERVAL }, failed);
+}
+function retireExpired(receiver) {
   const { batch } = raw();
-  if (expired(batch)) retire(batch.token);
+  if (expired(batch)) retire(batch.token, receiver);
 }
 export function stopPluginUpdates(owner) {
-  if (owner.updateReceiver) retire(raw().batch?.token, owner.updateReceiver);
+  const snapshot = raw(), { batch } = snapshot, receiver = owner.updateReceiver;
+  if (!receiver || !batch?.running || batch.owner !== receiver) return;
+  const receivers = updateReceivers().filter(id => id !== receiver);
+  if (expired(batch)) return retire(batch.token, receiver, false, !receivers.length);
+  if (!receivers.length) return retire(batch.token, receiver, true, true);
+  // A normal window close hands the existing run to another mounted chrome.
+  // It can repeat reads, but a submitted row is a receipt wait, never a write.
+  retirePluginWrites(batch.token, false);
+  publish({ ...snapshot, batch: { ...batch, owner: null, receivers } });
 }
 export function pluginUpdateNeedsService(owner) {
   const batch = raw().batch;
@@ -117,11 +135,13 @@ export function watchPluginUpdateExpiry(owner, cx) {
   if (!owner.updateReceiver || !batch?.running || expired(batch) || batch.owner === owner.updateReceiver ||
       owner.pluginUpdateWatch?.token === batch.token) return;
   const watch = owner.pluginUpdateWatch = { token: batch.token };
-  const arm = (batch, cx) => cx.timer.after(Math.max(0, Math.min(batch.ownerUntil ?? Infinity, batch.expires) - Date.now()), cx => {
+  const arm = (batch, cx) => cx.timer.after(Math.min(5000, Math.max(0,
+    Math.min(batch.ownerUntil ?? Infinity, batch.expires) - Date.now())), cx => {
     if (owner.pluginUpdatesClosed || owner.pluginUpdateWatch !== watch) return;
     const current = raw().batch;
     if (!current?.running || current.token !== watch.token || current.owner === owner.updateReceiver) return;
-    if (expired(current)) retire(current.token);
+    if (expired(current)) retire(current.token, owner.updateReceiver);
+    else if (!current.owner && receivesUpdate(owner, current)) servicePluginUpdates(owner, cx);
     else arm(current, cx);
   });
   arm(batch, cx);
@@ -130,12 +150,11 @@ export function servicePluginUpdates(owner, cx) {
   if (!owner.updateReceiver || owner.pluginUpdatesClosed || checking()) return;
   const before = raw(), { batch } = before;
   if (!batch?.running) return;
-  if (expired(batch)) return retire(batch.token);
+  if (expired(batch)) return retire(batch.token, owner.updateReceiver);
   if (batch.owner || !receivesUpdate(owner, batch)) return;
-  const { receivers, ...claim } = batch;
-  const { token, targets: targetKeys } = claim;
+  const { token, targets: targetKeys } = batch;
   const chrome = owner.updateReceiver, rows = before.rows.filter(row => targetKeys.includes(row.id));
-  publish({ ...before, batch: { ...claim, owner: chrome, ownerUntil: Date.now() + OWNER_LEASE } });
+  publish({ ...before, batch: { ...batch, owner: chrome, ownerUntil: Date.now() + OWNER_LEASE } });
   let task;
   const done = () => { try { return Boolean(task?.is_done?.()); } catch { return true; } };
   const owns = snapshot => snapshot.batch?.running && snapshot.batch.token === token && snapshot.batch.owner === chrome;
@@ -146,26 +165,21 @@ export function servicePluginUpdates(owner, cx) {
   const witness = cx => cx.timer?.after(5000, cx => {
     const snapshot = raw();
     if (!owns(snapshot)) return;
-    if (!current()) return retire(token, chrome);
+    if (!current()) return retire(token, chrome, !expired(snapshot.batch));
     publish({ ...snapshot, batch: { ...snapshot.batch, ownerUntil: Date.now() + OWNER_LEASE } });
     witness(cx);
   });
   const runBatch = async taskContext => {
     await Promise.resolve();
     const change = (key, values) => {
-      if (!current()) return;
+      if (!current()) return false;
       const snapshot = raw();
-      const failure = ['failed', 'unknown'].includes(values.outcome);
-      const announce = failure && !snapshot.batch.notified && !updateSettingsOpen();
-      publish({ ...snapshot, batch: { ...snapshot.batch, expires: Date.now() + BATCH_LEASE,
-        ...(announce ? { notified: true } : {}),
+      publishResult({ ...snapshot, batch: { ...snapshot.batch, expires: Date.now() + BATCH_LEASE,
         ...('outcome' in values ? { activeRow: ['checking', 'running'].includes(values.outcome) ? key : null } : {}) },
-        rows: snapshot.rows.map(row => row.id === key ? { ...row, ...values } : row) });
-      if (announce) {
-        try { notify({ title: 'herdr-plugins', body: values.outcome === 'unknown' ? 'Update outcome unknown. Check Settings → Updates.'
-          : 'An update did not finish. Check Settings → Updates.', level: 'warning' }); } catch {}
-      }
+        rows: snapshot.rows.map(row => row.id === key ? { ...row, ...values } : row) },
+      ['failed', 'unknown'].includes(values.outcome) ? values.outcome : null);
       taskContext.notify();
+      return true;
     };
     let targets;
     try {
@@ -175,23 +189,27 @@ export function servicePluginUpdates(owner, cx) {
       publish({ ...pluginUpdateSnapshot(), machines: targets });
       for (const machine of [...targets, ...(before.machines ?? []).filter(name => !targets.includes(name))]) {
         const selected = rows.filter(row => row.machine === machine);
-        let failed = false;
-        for (const row of selected) {
+        let failed = selected.some(row => ['failed', 'unknown'].includes(row.outcome));
+        for (const row of selected.filter(row => ['queued', 'checking', 'running'].includes(row.outcome))) {
           if (!current()) return;
-          if (pluginWriteInFlight(machine)) {
+          if (row.outcome !== 'running' && pluginWriteInFlight(machine)) {
             failed = true;
             change(row.id, { outcome: 'unknown', failure: 'unknown', error: 'Update outcome unknown.' }); continue;
           }
           if (!targets.includes(machine) || !connected(machine)) {
-            change(row.id, { outcome: 'failed', error: 'Machine not connected.' }); continue;
+            change(row.id, row.outcome === 'running' ? { outcome: 'unknown', failure: 'unknown', error: 'Update outcome unknown.' }
+              : { outcome: 'failed', error: 'Machine not connected.' }); continue;
           }
           if (failed) { change(row.id, { outcome: 'failed', error: 'Not updated after this machine failed.' }); continue; }
           const provider = providers().find(({ plugin, pre }) => plugin.id === row.plugin && pre.id === row.prerequisite);
-          if (!provider) { change(row.id, { outcome: 'failed', error: 'Update is unavailable.' }); continue; }
+          if (!provider) {
+            change(row.id, row.outcome === 'running' ? { outcome: 'unknown', failure: 'unknown', error: 'Update outcome unknown.' }
+              : { outcome: 'failed', error: 'Update is unavailable.' }); continue;
+          }
           const { plugin, pre } = provider;
           const captured = generation(plugin);
           const context = pluginMachineContext(plugin, { machine, current: () => current() && connected(machine) && generation(plugin) === captured, task: taskContext, done });
-          let result, attempted = false;
+          let result, attempted = row.outcome === 'running';
           const recheck = async () => {
             result = await checkPluginUpdate(plugin, pre, { ...context, session: {} }, taskContext, done, { exclusive: true });
             if (!current()) return;
@@ -200,14 +218,29 @@ export function servicePluginUpdates(owner, cx) {
               problem: problem(result), absent: knownUpdate(result) && result.update === false && result.status === 'missing' });
           };
           try {
-            change(row.id, { outcome: 'checking', failure: null });
-            await recheck();
-            if (!current()) return;
-            if (knownUpdate(result) && result.update === false) { change(row.id, { outcome: result.status === 'ready' ? 'updated' : null, error: null }); continue; }
-            if (!pendingPluginUpdate(result)) throw Error('Could not verify the pending update.');
-            await runPluginFixes(plugin, [result], context, {
-              batch: token, onItem: () => { attempted = true; change(row.id, { outcome: 'running' }); }, recheck,
-            });
+            if (attempted) {
+              // The old window's native exec can finish, but its JS promise
+              // cannot resume there. Only the matching target receipt settles it.
+              const receipt = await observeReceipt(pre, context, taskContext, row.sent);
+              if (!current()) return;
+              settlePluginWrite(machine, plugin, pre, row.sent.token);
+              await recheck();
+              if (receipt !== 0) throw Error('Updater reported failure.');
+            } else {
+              change(row.id, { outcome: 'checking', failure: null });
+              await recheck();
+              if (!current()) return;
+              if (knownUpdate(result) && result.update === false) { change(row.id, { outcome: result.status === 'ready' ? 'updated' : null, error: null }); continue; }
+              if (!pendingPluginUpdate(result)) throw Error('Could not verify the pending update.');
+              await runPluginFixes(plugin, [result], context, {
+                batch: token, onDispatch: (_item, writeToken, receipt) => {
+                  attempted = true;
+                  if (!change(row.id, { outcome: 'running', sent: receipt ? { token: writeToken, deadline: Date.now() + RECEIPT_LIMIT } : null })) {
+                    throw Object.assign(Error('Update request expired.'), { obsolete: true, notStarted: true });
+                  }
+                }, recheck,
+              });
+            }
             if (!current()) return;
             const verified = knownUpdate(result) && result.update === false && result.status === 'ready';
             failed = !verified;
@@ -226,7 +259,10 @@ export function servicePluginUpdates(owner, cx) {
         }
       }
     } catch (error) {
-      for (const row of rows) change(row.id, { outcome: 'failed', failure: 'check', error: 'Could not check connected machines.' });
+      for (const row of rows) {
+        if (row.outcome === 'running') change(row.id, { outcome: 'unknown', failure: 'unknown', error: 'Update outcome unknown.' });
+        else if (['queued', 'checking'].includes(row.outcome)) change(row.id, { outcome: 'failed', failure: 'check', error: 'Could not check connected machines.' });
+      }
     } finally {
       if (current()) {
         const snapshot = stopped(raw());
@@ -240,16 +276,29 @@ export function servicePluginUpdates(owner, cx) {
         publish({ ...snapshot, nextCheck: Date.now() + INTERVAL,
           ...(checked ? { error: null, check: { ...snapshot.check, completed: Date.now(), checked: Date.now(), known: true, machines: targets, error: null } } : {}) });
         taskContext.notify();
-      } else retire(token, chrome);
+      } else if (owns(raw())) retire(token, chrome);
     }
   };
-  try { task = cx.spawn(runBatch); } catch { retire(token, chrome); return; }
+  try { task = cx.spawn(runBatch); } catch { retire(token, chrome, true); return; }
   witness(cx);
+}
+
+async function observeReceipt(pre, context, task, sent) {
+  if (sent && typeof pre.updateReceipt === 'function') {
+    while (context.isCurrent() && Date.now() < sent.deadline) {
+      try {
+        const code = await pre.updateReceipt(context, sent.token);
+        if (Number.isInteger(code)) return code;
+      } catch (error) { if (error?.obsolete) break; }
+      if (context.isCurrent()) await task.sleep(1000);
+    }
+  }
+  throw Object.assign(Error('Missing update receipt.'), { uncertain: true });
 }
 
 export function refreshPluginUpdates(owner, cx, { force = false } = {}) {
   if (checking() || owner.pluginUpdatesClosed) return;
-  retireExpired();
+  retireExpired(owner.updateReceiver);
   const before = pluginUpdateSnapshot(), now = Date.now();
   const captured = configuration();
   if (before.batch?.running || (before.scan?.expires > now && before.scan.configuration === captured) || (!force && before.nextCheck > now)) return;

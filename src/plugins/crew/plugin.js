@@ -85,11 +85,12 @@ const json = text => { try { return JSON.parse(String(text ?? '').trim()); } cat
 
 // Runs one program on the chosen machine (null: this computer) without a terminal.
 // { code, stdout, stderr, missing } — missing: the program is not on that machine's PATH.
-export async function on(machine, argv, { timeout = 60, received = () => {}, decode = decodeBase64, request, read=false, current=()=>true } = {}) {
+export async function on(machine, argv, { timeout = 60, received = () => {}, decode = decodeBase64, request, read=false, current=()=>true, onDispatch } = {}) {
   const args = ['exec', ...(machine ? ['--on', machine] : []), '--timeout', String(timeout), '--json', '--', ...argv];
   let r;
-  try { r = await (request ? request(()=>hc(args,{read,current}), {timeout:(timeout+2)*1000}) : hc(args,{read,current})); }
-  catch (error) { if(error?.obsolete)throw error;throw Object.assign(new Error(String(error?.message ?? error)), { uncertain: true }); }
+  const submit = () => hc(args, { read, current, ...(onDispatch ? { onDispatch } : {}) });
+  try { r = await (request ? request(submit, { timeout: (timeout+2)*1000, ...(onDispatch ? { retry: false } : {}) }) : submit()); }
+  catch (error) { if(error?.obsolete || error?.notStarted)throw error;throw Object.assign(new Error(String(error?.message ?? error)), { uncertain: true }); }
   // A native watchdog interrupt is uncatchable. Publish receipt before ANY
   // synchronous JSON/Base64 work, so lifecycle recovery does not need finally.
   received();
@@ -180,7 +181,7 @@ async function mustSucceed(r, what) {
 }
 
 const readOptions = cx => ({read:true,current:()=>cx.isCurrent?.()!==false});
-const ps = (cx, script, timeout = CHECK_TIMEOUT, read=false) => on(machineOf(cx), ['powershell', '-NoProfile', '-NonInteractive', '-Command', script], { timeout, request:cx.request, current:()=>cx.isCurrent?.()!==false, read });
+const ps = (cx, script, timeout = CHECK_TIMEOUT, read=false) => on(machineOf(cx), ['powershell', '-NoProfile', '-NonInteractive', '-Command', script], { timeout, request:cx.request, current:()=>cx.isCurrent?.()!==false, read, onDispatch: read ? undefined : cx.batchWrite?.dispatch });
 const DISCONNECTED = { status: 'missing', detail: 'Machine not connected.', fix: null };
 // Every requirement is checked on the chosen machine, so it waits until that is reachable.
 const reachable = check => async cx => (await connected(cx)).ready ? check(cx) : DISCONNECTED;
@@ -504,11 +505,15 @@ export function parseCrewProbe(stdout) {
 // has crew.mjs at its root). Either is moved to the published history.
 // Git runs with ErrorActionPreference Continue: under Windows PowerShell 5.1, Stop turns
 // git's stderr into a NativeCommandError and the person sees that instead of our message.
-export function crewInstallScript({ move = false } = {}) {
+const UPDATE_RECEIPT = '.herdr-plugins-update.receipt';
+const receiptToken = token => typeof token === 'string' && /^[0-9][0-9.e+-]{1,63}$/.test(token);
+export function crewInstallScript({ move = false, receipt = null } = {}) {
+  if (receipt !== null && !receiptToken(receipt)) throw Error('Invalid update receipt token.');
   const url = psQuote(CREW_SOURCE.url), branch = psQuote(CREW_SOURCE.branch);
   return [
     "$ErrorActionPreference = 'Stop'",
     `$root = ${CREW_ROOT}; ${PICK_TOOL}`,
+    receipt ? '$updateExit = 1; try {' : '',
     move ? "if ((Split-Path -Leaf $tool) -eq 'tool') { try { Rename-Item -LiteralPath $tool -NewName 'core' -ErrorAction Stop; $tool = Join-Path $root 'core' } catch { } }" : '',
     'function Fail($m) { [Console]::Error.WriteLine($m); exit 1 }',
     "if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Fail 'Git is not installed on this machine.' }",
@@ -545,8 +550,30 @@ export function crewInstallScript({ move = false } = {}) {
     "$main = Join-Path $tool 'crew.mjs'",
     "if (-not (Test-Path -LiteralPath $main -PathType Leaf)) { Fail 'The clone has no crew tool in it.' }",
     '& node $main --version',
-    'exit $LASTEXITCODE',
+    receipt ? '$updateExit = $LASTEXITCODE; exit $updateExit' : 'exit $LASTEXITCODE',
+    // Native exec starts the process independently of its window-bound JS
+    // promise. An immutable token/result lets a surviving window observe it.
+    ...(receipt ? [
+      '} finally { try {',
+      `  $receipt = Join-Path $root ${psQuote(UPDATE_RECEIPT)}; $temp = "$receipt.tmp"`,
+      "  foreach ($p in @($receipt, $temp)) { if ((Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Update receipt path is redirected' } }",
+      `  [IO.File]::WriteAllText($temp, (${psQuote(`${receipt}:`)} + $updateExit), [Text.Encoding]::ASCII)`,
+      '  if ([IO.File]::Exists($receipt)) { [IO.File]::Replace($temp, $receipt, [NullString]::Value) } else { [IO.File]::Move($temp, $receipt) }',
+      '} catch {} }',
+    ] : []),
   ].filter(Boolean).join('\n');
+}
+async function readCrewUpdateReceipt(cx, token) {
+  if (!receiptToken(token)) throw Error('Invalid update receipt token.');
+  const r = await ps(cx, [
+    `$root = ${CREW_ROOT}; $receipt = Join-Path $root ${psQuote(UPDATE_RECEIPT)}`,
+    '$f = Get-Item -LiteralPath $receipt -Force -ErrorAction SilentlyContinue',
+    'if ($f -and !$f.PSIsContainer -and $f.Length -le 96 -and !($f.Attributes -band [IO.FileAttributes]::ReparsePoint)) { Get-Content -LiteralPath $receipt -Raw }',
+    'exit 0',
+  ].join('\n'), CHECK_TIMEOUT, true);
+  await mustSucceed(r, 'Reading the plugin update receipt');
+  const value = r.stdout.trim(), prefix = `${token}:`;
+  return value.startsWith(prefix) && /^-?\d{1,10}$/.test(value.slice(prefix.length)) ? Number(value.slice(prefix.length)) : null;
 }
 // Asks the installed tool where its coordinator starts and prints that folder (stdout's last
 // line). The tool creates the default home (~/.crew) when there is none, and unpacks a home
@@ -584,7 +611,8 @@ const UNSUPPORTED = 'Automatic setup supports Windows machines for now.';
 // The clone is renamed from its old folder only when no coordinator is running on that machine.
 const installCrew = what => async cx => {
   const move = await liveCoordinators(machineOf(cx)).then(list => list.length === 0, () => false);
-  await mustSucceed(await ps(cx, crewInstallScript({ move }), INSTALL_TIMEOUT), what);
+  if (cx.batchWrite && !cx.isCurrent()) throw Object.assign(Error('Update request expired.'), { obsolete: true });
+  await mustSucceed(await ps(cx, crewInstallScript({ move, receipt: cx.batchWrite?.token ?? null }), INSTALL_TIMEOUT), what);
 };
 // statusLabel: the word shown beside the row's spinner while the action runs.
 const INSTALL_CREW = Object.freeze({ label: 'Install', statusLabel: 'Installing', run: installCrew('Installing the crew tool') });
@@ -1059,7 +1087,7 @@ export default {
       probe:cx=>checkedTool(cx,'node'),wrap:reachable,status:toolStatus}),
     { id: 'hc', versionTool:'hc', label: 'herdr-core', about: '`hc` 0.1.14 or newer on that machine.',
       check: reachable(async cx => toolStatus(await checkedTool(cx, 'hc'), { min: '0.1.14' })) },
-    { id: 'crew', updates: true, label: 'Crew tool', about: `A clone of ${CREW_SOURCE.url} in ~/.crew/core on that machine.`,
+    { id: 'crew', updates: true, updateReceipt: readCrewUpdateReceipt, label: 'Crew tool', about: `A clone of ${CREW_SOURCE.url} in ~/.crew/core on that machine.`,
       check: reachable(async cx => {
         const p = await crewProbe(cx, true);
         if (!cx.updateCheck) {
