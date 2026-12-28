@@ -7,13 +7,13 @@ const find=(n,id)=>walk(n).find(e=>e.attrs.id?.[0]===id);
 const text=n=>typeof n==='string'?n:[...(n?.kids??[]),...(n?.attrs?.trigger??[]),...(n?.attrs?.content??[])].map(text).join(' ');
 let visible=true,enabled=true,context={scope:'machine/coordinator/home/owner',stale:false},selected={space:'coordinator',terminal:'t1',tab:'c',on:null,cwd:'/home'},rendering=false;
 let raw='https://relay.example',account='fixture',snapshot={version:1,relay:raw,revision:1,members:{'owner/a':true,'owner/b':true,'owner/c':true}};
-let repositories=['owner/c','owner/a','owner/b','owner/a'];
+let repositories=['owner/c','owner/a','owner/b','owner/a'],liveMembership;
 const reads=[],settings=[],jobs=[],handles=[];let notifications=0;
 const cx={focus_handle(){assert.equal(rendering,false,'Never create a focus handle inside render');const handle={};handles.push(handle);return handle;},notify(){assert.equal(rendering,false,'Never notify inside render');notifications++;},stop_propagation(){},spawn(fn){jobs.push(Promise.resolve().then(()=>fn(cx)));}};
 const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
 const host={terminals:()=>[],checking:()=>false,props:()=>null,closeOverlay(){},openOverlay(){},nextCommand(){},notify(){},settings:()=>({zoom:1}),theme:()=>t,run(){},layout:()=>({id:'panel',hidden:!visible,children:[{id:'panel-body',active:'changes'}]}),
  appHome:()=>'/fixture',shared:()=>snapshot,setShared(){throw Error('No shared writes from presentation');},
- exec:async(command,args)=>{assert.equal(rendering,false);reads.push([command,args]);assert.equal(command,'node','No GitHub read or enrollment');assert.ok(['notice','notice-repository','notice-repositories'].includes(args[1]),'Only existing readiness reads, never enrollment');return {code:0,stdout:JSON.stringify(args[1]==='notice'?{setup:'ready'}:args[1]==='notice-repositories'?{members:Object.fromEntries(JSON.parse(args[4]).map(name=>[name,{status:snapshot.members[name]===false?'missing':snapshot.members[name]===true?'ready':'error'}]))}:{status:snapshot.members[args[4]]===false?'missing':snapshot.members[args[4]]===true?'ready':'error'})};}};
+ exec:async(command,args)=>{assert.equal(rendering,false);reads.push([command,args]);assert.equal(command,'node','No GitHub read or enrollment');assert.ok(['notice','notice-repository','notice-repositories'].includes(args[1]),'Only existing readiness reads, never enrollment');return {code:0,stdout:JSON.stringify(args[1]==='notice'?{setup:'ready'}:args[1]==='notice-repositories'?{members:Object.fromEntries(JSON.parse(args[4]).map(name=>[name,{status:snapshot.members[name]===false?'missing':snapshot.members[name]===true?'ready':'error'}]))}:{status:(liveMembership??snapshot.members)[args[4]]===false?'missing':(liveMembership??snapshot.members)[args[4]]===true?'ready':'error'})};}};
 const modules={...choiceModules,'gpui-kit':{View:class{},div:element,svg,PathBuilder:{}},'gpui-base':{Popover,Input:{},h_flex:element,v_flex:element},
  'main.js':'src/plugins/git/mod/main.js','enrollment-picker.js':'src/plugins/git/mod/enrollment-picker.js','notices.js':'src/plugins/git/mod/notices.js','pulls.js':'src/plugins/git/mod/pulls.js',
  'location.js':{location:()=>selected},'plugins.js':{sidebarPanelEnabled:()=>enabled,pluginById:()=>({}),pluginSetting:(_p,key)=>key==='relay'?raw:account},
@@ -71,6 +71,46 @@ for(const entry of entries.values())if(entry.pr?.repo==='owner/b')entry.pr.state
 render();assert.equal(find(tree,'task-repo-owner/b'),undefined);assert.ok(find(tree,'task-repo-owner/a'));open();
 assert.deepEqual([...panel.enrollmentPicker.opening.choices],['owner/b','owner/a','owner/c'],'Hidden-tab repositories remain enrollment choices in inventory order');key('escape');
 panel.view='closed';render();assert.ok(find(tree,'task-repo-owner/b'));assert.equal(find(tree,'task-repo-owner/a'),undefined);assert.equal(find(tree,'task-repo-body-owner/b'),undefined,'Hidden sections keep their fold when eligible again');assert.equal(find(tree,'git-task-empty'),undefined);
+// There is no cached enrollment for B. Discover it from Open while it only
+// has Closed rows, without another paint to start the check after readiness.
+panel.view='open';liveMembership={'owner/b':false};
+const beforeDiscovery=reads.length;
+change({'owner/a':true,'owner/c':true});await drain();
+const probes=reads.slice(beforeDiscovery).filter(([,args])=>args[1]==='notice-repository');
+assert.deepEqual(probes.map(([,args])=>args[4]),['owner/b']);
+render();assert.equal(find(tree,'task-repo-owner/b'),undefined);open();
+assert.deepEqual([...panel.enrollmentPicker.opening.choices],['owner/b']);key('escape');
+const settledReads=reads.length;panel.view='closed';render();await drain();assert.equal(reads.length,settledReads,'Changing the tab does not probe enrollment again');
+// Discard twice without confirming any membership, including across a tab
+// change. Recovery of the same inventory must not re-probe confirmed A or C.
+let relevant=false,rejected=0;
+panel.aggregate.hasNoticeRepository=(_scope,repo)=>{
+ if(repo==='owner/b'&&!relevant){rejected++;return false;}
+ return true;
+};
+const repositoryReads=since=>reads.slice(since).filter(([,args])=>args[1]==='notice-repository').map(([,args])=>args[4]);
+const beforeLoss=reads.length;
+change({'owner/a':true,'owner/c':true});await drain();
+assert.equal(rejected,1);assert.equal(panel.notices.members.has('owner/b'),false);
+panel.view='open';render();await drain();
+assert.equal(rejected,2);assert.equal(panel.notices.members.has('owner/b'),false);
+assert.equal(panel.notices.jobs.size,0,'A reverted dispatch does not keep a retry running');
+assert.deepEqual(repositoryReads(beforeLoss),[]);
+relevant=true;render();await drain();render();
+assert.ok(find(tree,'git-enrollment-footer'));
+assert.deepEqual(repositoryReads(beforeLoss),['owner/b']);
+render();await drain();assert.deepEqual(repositoryReads(beforeLoss),['owner/b'],'Confirmed results are not retried');
+
+// A rejected repository that really leaves the inventory must never be probed.
+relevant=false;const beforeRemoval=reads.length;
+change({'owner/a':true,'owner/c':true});await drain();assert.equal(rejected,3);
+const originalRepositories=repositories;
+repositories=repositories.filter(repo=>repo!=='owner/b');relevant=true;
+render();await drain();render();assert.equal(find(tree,'git-enrollment-footer'),undefined);
+assert.deepEqual(repositoryReads(beforeRemoval),[]);
+assert.equal(panel.notices.members.has('owner/b'),false);
+repositories=originalRepositories;delete panel.aggregate.hasNoticeRepository;
+liveMembership=undefined;
 for(const entry of entries.values())if(entry.pr)entry.pr.state='open';panel.view='open';render();assert.ok(find(tree,'task-repo-owner/a'));assert.ok(find(tree,'task-repo-owner/b'));
 raw='';render();assert.ok(find(tree,'git-live-ci-footer'));assert.equal(find(tree,'git-enrollment-footer'),undefined,'Global missing setup takes precedence');
 // Header name uses the count-strip width; tooltips require measured real overflow.

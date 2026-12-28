@@ -74,6 +74,19 @@ for(const trigger of ['event','manual','timer']) {
 }
 console.log('PASS shown mixed-fold coordinator timer/event/manual progress and new/merged membership');
 
+// A confirmed global setup result survives the very first ordinary-folder paint.
+{
+  const f=await fixture(),{p}=f;
+  p.notices.setup=false;p.notices.sync=()=>p.notices.setup?null:'setup';
+  const setup=()=>words(f.render()).join(' ').includes('Set up Git in');
+  assert.ok(setup());
+  p.notices.setup=true;
+  assert.equal(setup(),false);
+  f.setCoordinator(false);f.place.space='worker';
+  assert.equal(setup(),false,'Setup does not flash on first worker paint');
+  await f.drain();
+}
+
 // A folded group's dispatched read may finish later; it must no longer gate
 // coherent publication or safety admission for the expanded sibling.
 {

@@ -1,6 +1,8 @@
 // Exercise the real panel and Crew provider. Count shared requests after
 // draining paint work, not just calls made synchronously in render.
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {retryFrame} from '../src/plugins/git/mod/frame-recovery.js';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {element,nodes,svg,Popover} from './support/choice-menu.mjs';
 import {githubInvocation} from './support/github-read.mjs';
@@ -73,8 +75,9 @@ async function fixture(mode,{slow=false,visible=true}={}){
     for(let i=0;i<100;i++)await Promise.resolve();
   };
   return {view,paint,step,drain,pluginPullContext:git.pluginPullContext,service,parent,child,repo,
+    servicePulse:notify=>view.taskPulse.fn({...cx,notify}),abort:()=>vm.runInNewContext('view.render(cx)',{view,cx},{timeout:25}),
     get writes(){return writes;},get verifications(){return verifications;},get discoveries(){return discoveries;},
-    advance:ms=>now+=ms,setVisible:shown=>visible=shown,select:space=>selected=space,failOnce:()=>failRecorded=true,
+    advance:ms=>now+=ms,time:()=>now,changeHome:async home=>{status.home=home;owner.pluginEvent('spaces.refresh',{cx,force:true});await drain();},setVisible:shown=>visible=shown,select:space=>selected=space,failOnce:()=>failRecorded=true,
     close:async()=>{if(pending){const finished=pending;pending=null;finished.resolve();}await drain();view.close();await drain();}};
 }
 
@@ -135,4 +138,53 @@ for(const order of ['due-during-recorded','first-verification-fails','hide-then-
   if(order==='first-verification-fails')assert.equal(f.verifications,2,'A failed prefix obeys retry timing and does not consume discovery');
   await f.close();
 }
-console.log('PASS no paint-driven fleet demand, slow recorded/force races, failure recovery, hidden admission, one discovery, and retained stale routing');
+// A failed task flush cannot suppress a due render retry. No successful paint
+// or size callback can run between the abort and this lifecycle pulse.
+{
+  const f=await fixture('current'),p=f.view;let wakes=0;
+  await f.paint();
+  p.renderPanel=vm.runInNewContext('(function () { for (;;) {} })');
+  assert.throws(f.abort,{code:'ERR_SCRIPT_EXECUTION_TIMEOUT'});
+  assert.ok(p.renderAttempt);
+  const flush=p.taskTurns.flush;p.taskTurns.flush=()=>{throw Error('fixture flush failure');};
+  f.advance(1000);
+  assert.throws(()=>f.servicePulse(()=>wakes++),/fixture flush failure/);
+  assert.equal(wakes,1);
+  p.taskTurns.flush=flush;
+  await f.close();
+}
+
+// Native selection is unchanged when Crew verifies a replacement home.
+{
+  const f=await fixture('current'),p=f.view;
+  await f.paint();
+  const old=f.pluginPullContext(f.parent).scope,renderPanel=p.renderPanel;
+  p.renderPanel=vm.runInNewContext('(function () { for (;;) {} })');
+  let wakes=0;
+  const abort=()=>assert.throws(f.abort,{code:'ERR_SCRIPT_EXECUTION_TIMEOUT'});
+  const pulse=ms=>{f.advance(ms);retryFrame(p,{notify:()=>wakes++},f.time());};
+  abort();pulse(1000);abort();pulse(2000);abort();pulse(4000);
+  assert.equal(wakes,3);
+  await f.changeHome('/fixture/replacement');
+  assert.notEqual(f.pluginPullContext(f.parent).scope,old);
+  abort();assert.ok(p.renderAttempt.identified);pulse(1000);
+  assert.equal(wakes,4,'The verified replacement home gets its own retry budget');
+  p.renderPanel=renderPanel;await f.close();
+}
+
+// A pulse after a completed force may renew inventory, not force the owner
+// again under the new general request ID.
+{
+  const f=await fixture('current');
+  await f.paint();f.advance(9250);
+  await f.step({refresh:true});await f.drain();
+  await f.step();await f.drain();
+  await f.step();await f.drain();
+  const reads=[f.verifications,f.discoveries],writes=f.writes;
+  await f.step({pulse:true,paint:false});await f.drain();
+  await f.step();await f.drain();
+  assert.ok(f.writes>writes,'The pulse really renews the recent inventory request');
+  assert.deepEqual([f.verifications,f.discoveries],reads,'Renewal cannot replay the consumed manual force');
+  await f.close();
+}
+console.log('PASS no paint-driven fleet demand, slow recorded/force races, failure recovery, hidden admission, one discovery, retained stale routing and no force replay');

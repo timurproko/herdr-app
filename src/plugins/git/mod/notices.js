@@ -9,7 +9,7 @@ import {relayURL,credentialPath,repositoryName} from './plugins/git/relay-config
 import {noticeState} from './plugins/git/notice-state.js';
 export class GitNotices {
   constructor(){this.serial=0;this.message=null;this.members=new Map();this.jobs=new Set();}
-  retire() {for(const job of this.jobs){job.flight?.task?.cancel?.();job.flight?.deadline?.cancel?.();}this.jobs.clear();clearReadWake(this);}
+  retire() {this.enrollmentTurn=null;this.enrollmentIncomplete=false;for(const job of this.jobs){job.flight?.task?.cancel?.();job.flight?.deadline?.cancel?.();}this.jobs.clear();clearReadWake(this);}
   stop(){if(this.active){this.serial++;this.scope=null;}this.active=false;this.retire();}
   retryNow(){this.force=(this.force??0)+1;}
   configuration(){
@@ -25,11 +25,17 @@ export class GitNotices {
   }
   discard(job) {
     this.jobs.delete(job);
-    if(this.members.get(job.repository)==='pending')this.members.delete(job.repository);
+    if(this.members.get(job.repository)==='pending') {
+      this.members.delete(job.repository);
+      // A refused dispatch is not a result. Only the next paint may offer
+      // still-wanted enrollment again; never wake or poll from this guard.
+      if(this.enrollAll&&this.demand.has(job.repository))this.enrollmentIncomplete=true;
+    }
   }
   setDemand(source,isRelevant) {
     this.isRelevant=isRelevant;
-    if(this.demand&&this.demandSource===source)return false;
+    const previous=this.demandSource;
+    if(this.demand&&(previous===source||Array.isArray(previous)&&Array.isArray(source)&&previous.length===source.length&&source.every((repo,i)=>repo===previous[i])))return false;
     this.demandSource=source;
     this.demand=new Set((Array.isArray(source)?source:[source]).flatMap(repo=>{
       const name=repositoryName(repo)?.toLowerCase();return name?[name]:[];
@@ -42,6 +48,29 @@ export class GitNotices {
     return pruned;
   }
   request(cx,mode,repository,callback){this.jobs.add({mode,repository,callback});this.pump(cx);}
+  queueEnrollment(cx) {
+    if(!this.enrollAll||!this.active||this.setup!==true||this.enrollmentTurn)return;
+    const turn=this.enrollmentTurn={};
+    cx.spawn(async view=>{
+      await Promise.resolve();
+      if(this.enrollmentTurn!==turn)return;
+      this.enrollmentTurn=null;
+      if(!this.active||!this.enrollAll||this.setup!==true)return;
+      this.enrollmentIncomplete=false;
+      for(const name of this.demand)this.addEnrollment(name);
+      this.pump(view);
+    });
+  }
+  addEnrollment(name) {
+    if(this.members.has(name))return false;
+    this.members.set(name,'pending');
+    this.jobs.add({mode:'notice-repository',repository:name,callback:result=>{
+      if(result.status==='ready')this.members.set(name,true);
+      else if(result.status==='missing'&&result.fix!==null)this.members.set(name,false);
+      else {this.members.set(name,'unknown');if(result.status==='missing'&&result.fix===null)this.setup=false;}
+    }});
+    return true;
+  }
   pump(cx) {
     if(!this.active)return;
     let running=[...this.jobs].filter(job=>job.flight).length,due=Infinity;
@@ -90,20 +119,23 @@ export class GitNotices {
       attempt.deadline?.cancel?.();
       if(owned()) {
         const publish=result&&current();job.flight=null;
-        if(publish){this.jobs.delete(job);callback(result);cx.notify();}
+        if(publish){this.jobs.delete(job);callback(result,cx);cx.notify();}
         else if(!wanted())this.discard(job);
         this.pump(cx);
       }
     }
   }
-  sync(cx,{enabled,repository,repositories,isRelevant,configuration}){
+  sync(cx,{enabled,repository,repositories,isRelevant,configuration,enrollAll=false}){
     if(!enabled||checking()){this.stop();return null;}this.active=true;
+    const enrollmentChanged=this.enrollAll!==enrollAll,previousDemand=this.demand;
+    this.enrollAll=enrollAll;
     const pruned=this.setDemand(repositories??repository,isRelevant);
     // Enrollment belongs only to the currently resolved repository. Never carry
     // its banner through another folder's root lookup or membership check.
     if(this.message==='repository')this.message=null;
     const {raw,account,relay,snapshot,scope}=configuration??this.configuration();
-    if(scope!==this.scope){
+    const newScope=scope!==this.scope;
+    if(newScope){
       this.retire();this.scope=scope;this.serial++;this.relay=relay;this.account=account;this.members=new Map();
       // Preserve the last confirmed global result while rechecking. Unknown
       // initialization is quiet; it must not briefly claim setup is missing.
@@ -111,8 +143,8 @@ export class GitNotices {
       this.previousRelay=raw;
       const forced=(this.force??0)!==(this.checkedForce??0);this.checkedForce=this.force??0;
       if(snapshot&&!forced)for(const [name,value]of Object.entries(snapshot.members??{}))if(repositoryName(name)&&typeof value==='boolean')this.members.set(name,value);
-      if(relay)this.request(cx,'notice',null,result=>{
-        if(result.setup==='ready')this.setup=true;
+      if(relay)this.request(cx,'notice',null,(result,view)=>{
+        if(result.setup==='ready'){this.setup=true;this.queueEnrollment(view);}
         else if(result.setup==='missing')this.setup=false;
       });
     }
@@ -120,16 +152,13 @@ export class GitNotices {
     if(!relay||this.setup===false){this.message='setup';return this.message;}
     if(this.setup!==true)return this.message;
     if(this.message==='setup')this.message=null;
+    if(enrollAll) {
+      if(newScope||enrollmentChanged||previousDemand!==this.demand||this.enrollmentIncomplete)this.queueEnrollment(cx);
+      return this.message=null;
+    }
     const name=repositoryName(repository)?.toLowerCase();
     if(!name)return this.message=null;
-    if(!this.members.has(name)){
-      this.members.set(name,'pending');
-      this.request(cx,'notice-repository',name,result=>{
-        if(result.status==='ready')this.members.set(name,true);
-        else if(result.status==='missing'&&result.fix!==null)this.members.set(name,false);
-        else {this.members.set(name,'unknown');if(result.status==='missing'&&result.fix===null)this.setup=false;}
-      });
-    }
+    if(this.addEnrollment(name))this.pump(cx);
     // Pending/unknown enrollment stays quiet. Cached results for the same repo
     // still render synchronously, without another check or an empty frame.
     return this.message=this.members.get(name)===false?'repository':null;

@@ -42,10 +42,19 @@ export function prepareOrdinary(self,cx,frame) {
   self.syncChecksFallback(cx,frame);
 }
 
+export function frameRecoveryScope(self,frame) {
+  const place=location(frame);
+  const context=place.git?.mode==='folder'?null:frame
+    ? frame.pullPresentations?.[place.space]
+    : place.space?pluginRuntime.pluginPullContext?.(place.space,{presentation:true}):null;
+  const taskScope=place.git?.identity?.scope??(context?.kind==='tasks'?[context.provider,context.scope,context.presentationGeneration]:null);
+  return {key:JSON.stringify([place.on,place.space,place.tab,place.terminal,taskScope,self.view,frame?.scopeChoice??self.scopeChoice(),frame?.providerEpoch??self.readEpoch(false)]),folder:place.cwd};
+}
+
 export function captureInput(self,{live=false,topology,pullToken}={}) {
   const frame=topology?{...topology,pullToken,liveAgents:host.agents?.()??[]}:{...(self.agentLinks?.presentationSnapshot?.()??{})};
   frame.settings=settings();frame.providerEpoch=self.readEpoch(false);frame.epoch=self.readEpoch(true,frame.providerEpoch);
-  frame.panelEnabled=sidebarPanelEnabled('changes');frame.panelShown=self.shown?.(frame);
+  frame.panelEnabled=sidebarPanelEnabled('changes');frame.panelShown=self.shown?.(frame);frame.scopeChoice=self.scopeChoice?.();
   frame.noticeConfiguration=self.notices?.configuration?.();frame.noticeScope=frame.noticeConfiguration?.scope;
   frame.providerRevisions=pluginRuntime.pluginPullRevisions?.()??null;
   const hint=placeModel.entryLocation?.(frame)??location(frame);
@@ -56,27 +65,22 @@ export function captureInput(self,{live=false,topology,pullToken}={}) {
   const coordinator=frame.pullPresentations?frame.pullPresentations[hint.space]?.kind==='tasks':self.context?.startsWith('tasks:')&&(context?.parent??null)===(hint.space??null);
   const target=live||!coordinator?location(frame):hint;frame.place=target;
   if(frame.all&&frame.list&&frame.groups) {
-    const members=coordinator?new Set((context?.tasks??context?.links??[]).filter(task=>!task.historical).map(task=>task.terminal)):null;
+    const members=coordinator?new Set((context?.liveTasks??context?.tasks??context?.links??[]).filter(task=>!task.historical).map(task=>task.terminal)):null;
     frame.targets??=agentModel.agentTargets?.(frame,members?address=>members.has(address):undefined);
     if(frame.targets)frame.targetMap??=new Map(frame.targets.map(target=>[target.address,target]));
   }
   // Native Task completion can skip JS finally. Observe only its terminal
   // lease state here; the coalesced post-yield turn performs bounded recovery.
   const endedReads=[Boolean(self.loading&&self.rootRequest?.task?.is_done?.()),Boolean(self.pullLoading&&self.pullRequest?.task?.is_done?.())];
-  frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([frame.panelShown,frame.panelEnabled,frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,self.selectedTarget(frame).incarnation,
-    frame.hosts?.map(m=>[m.name,m.layout]),frame.targets?.map(t=>t.key),frame.groups?.map(s=>[s.id,s.machine,s.tabs?.map(t=>[t.id,t.active,t.name])]),
-    frame.list?.map(t=>[t.address,t.state,t.labels?.['crew.kind'],t.labels?.['crew.pr'],t.labels?.['crew.round'],t.labels?.['crew.finding'],t.labels?.['crew.approved']])])});
+  frame.entryIdentity=entryIdentity({...target,cwd:coordinator?null:target.cwd,revision:JSON.stringify([frame.panelShown,frame.panelEnabled,frame.providerEpoch,frame.providerRevisions,Object.entries(frame.pullPresentations??{}).map(([space,context])=>[space,context?.scope,context?.presentationGeneration,context?.stale,context?.loading,context?.verification,context?.linkRevision??context?.links?.map(link=>[link.url,link.terminal,link.task,link.historical,link.space])]),frame.noticeScope,endedReads,target.app,target.pullNumber,target.git,self.selectedTarget(frame).incarnation,
+    frame.hosts?.map(m=>[m.name,m.layout]),frame.targets?.map(t=>t.key),
+    frame.list?.find(t=>t.address===target.terminal)?.labels?.['crew.pr']])});
   return frame;
 }
 
 export function entryPresentation(self,frame=self.captureInput(),catchingUp=true) {
   if(frame.entryProjection?.catchingUp===catchingUp)return frame.entryProjection;
   const owner=self.repositoryOwner(),aggregate=self.aggregate,target=location(frame),scope=folderKey(target);
-  const memory=new PresentationMemory();
-  for(const [id,saved]of aggregate?.presentations??[])memory.set(id,saved);
-  if(aggregate?.context&&aggregate.published)memory.set(aggregate.context.scope,{scope:aggregate.context.scope,parent:aggregate.context.parent,machine:aggregate.context.machine,
-    providerGeneration:aggregate.context.presentationGeneration??0,entries:[...aggregate.entries],published:[...aggregate.published],
-    ...(aggregate.mode==='all'?{allScope:true,totals:[...aggregate.pages].map(([repo,p])=>[repo,{open:p.open.count,closed:p.closed.count}])}:{})});
   const validGeneration=aggregate?.presentationGeneration===undefined||aggregate.presentationGeneration===JSON.stringify([aggregate?.mode==='all'?`${frame.providerEpoch}:all`:frame.providerEpoch,aggregate.providerGeneration??0]);
   const validSource=source=>{
     const context=frame.pullPresentations?.[source?.parent];
@@ -89,17 +93,27 @@ export function entryPresentation(self,frame=self.captureInput(),catchingUp=true
   const current=validGeneration&&(!seeded(self.view)||sourceValid)?{...state,
     pulls:Object.fromEntries(VIEWS.map(tab=>[tab,!seeded(tab)||sourceValid?state.pulls[tab]:null])),
     committed:Boolean(owner.repositoryPublication.value)}:null;
-  // Project the same remember-before-restore order without touching the
-  // bounded controller cache. The real turn performs the actual transfer.
-  const published=owner.repositoryPublication.value;
-  if(validGeneration&&published?.root&&published.repo?.name&&!published.context?.startsWith('tasks:')&&published.generation===aggregate?.presentationGeneration)
-    memory.set(JSON.stringify(['repository',published.on??null,published.repo.name.toLowerCase()]),published);
-  const name=self.agentLinks?.cachedRepository?.(target,frame)??aggregate?.presentations?.name?.(target.cwd,target.on);
-  const saved=validGeneration?memory.repository(target.on,name,validSource):null;
   const swap=self.pinMotion?.current;
   const carry=Boolean(validGeneration&&current&&swap&&swap.folder===scope&&swap.target===target.terminal&&swap.repo===current.repo?.name);
   const motion=carry&&(swap.snapshot.arrival||current.pulls?.[self.view]===null||current.pulls?.[self.view]?.some(pr=>pr.number===swap.number));
   const handoff=carry?{motion,rows:swap.snapshot.rows,pinned:swap.snapshot.pinned}:null;
+  // Same-folder paints already have their repository. Project the
+  // remember-before-restore order only when the destination needs a seed.
+  let saved=null;
+  if(validGeneration&&target.cwd&&current?.context!==scope&&!carry) {
+    const name=self.agentLinks?.cachedRepository?.(target,frame)??aggregate?.presentations?.name?.(target.cwd,target.on);
+    if(name) {
+      const memory=new PresentationMemory();
+      for(const [id,value]of aggregate?.presentations??[])memory.set(id,value);
+      if(aggregate?.context&&aggregate.published)memory.set(aggregate.context.scope,{scope:aggregate.context.scope,parent:aggregate.context.parent,machine:aggregate.context.machine,
+        providerGeneration:aggregate.context.presentationGeneration??0,entries:[...aggregate.entries],published:[...aggregate.published],
+        ...(aggregate.mode==='all'?{allScope:true,totals:[...aggregate.pages].map(([repo,p])=>[repo,{open:p.open.count,closed:p.closed.count}])}:{})});
+      const published=owner.repositoryPublication.value;
+      if(published?.root&&published.repo?.name&&!published.context?.startsWith('tasks:')&&published.generation===aggregate?.presentationGeneration)
+        memory.set(JSON.stringify(['repository',published.on??null,published.repo.name.toLowerCase()]),published);
+      saved=memory.repository(target.on,name,validSource);
+    }
+  }
   const repo=(current?.context===scope||carry?current:saved)?.repo?.name;
   const labelled=repo?self.agentLinks?.pullNumber?.(target.terminal,repo,frame):null;
   const cached=repo?self.agentLinks?.cachedAssociation?.(target,repo,frame):null;

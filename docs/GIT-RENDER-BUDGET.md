@@ -389,6 +389,56 @@ exec-ledger updates stop rebuilding Git, Spaces and Agents. Reprofile before
 adding any narrower native topology dependency API. No native changes were made;
 closed-panel parity, manual-refresh cost and the 100 ms tail target remain open.
 
+## Small list with a large Crew history
+
+`node --experimental-vm-modules tools/measure-git-panel-render.mjs --check`
+replays three mounted Open PRs in two repositories at 130%, with 15 agents,
+45 terminals and two machines. It compares 13 and 413 stored Crew tasks with
+identical topology. The 400 historical tasks have PR links: the first verified
+build still needs to consider unresolved links, and the fixture keeps known
+recent Closed history available to the other tab. It does not discard unknown,
+still-open or eligible historical PRs to meet the budget.
+
+Against main after #224, three serial Node samples per case gave these medians
+(warm p95 over 70 builds per sample). Both versions build 97 elements when warm.
+
+| Work on the 413-task fleet | Before | After |
+| --- | ---: | ---: |
+| First verified cold build | 14.85 ms | 11.17 ms |
+| First warm return with all three rows | 4.72 ms | 2.72 ms |
+| Warm p95 | 4.39 ms | 2.53 ms |
+| Warm Crew task-state reads | 2,530 | 48 |
+| Warm JSON calls / characters | 157 / 36,738 | 68 / 9,842 |
+| Warm relay notice checks | 18 | 2 |
+
+Warm after counts for 13 and 413 stored tasks match except for a small
+repository-scope JSON suffix. The timing goal of halving cold build and warm
+p95 was not met. Applying 4× cost to the cold median gives 44.66 ms, not a
+native margin guarantee. A separate `--jitless` run moved the 413-task warm
+p95 from 7.43 to 4.03 ms. These are Node/VM timings with a fake host, not evidence
+for native topology conversion, QuickJS GC, preemption or presentation latency.
+The native banner and 50 ms deadline are unchanged. A VM timeout regression
+checks the independent lifecycle's approximately 1/2/4-second replacement
+requests, no retry after success and no dependence on successful layout.
+
+### Review delta: settled paints and cross-tab enrollment
+
+The benchmark now covers Current, All and a returned worker, with both closed
+history and reported history whose terminals no longer exist. Comparing the
+413-reported-task fixture to the first implementation: Current and All task
+state reads went from 848 to 48 per warm paint; the worker went from 424 to 24.
+Current no longer clones and republishes 203 PR facts on every paint; All no
+longer reparses the history URLs for its repository catalog. The worker no
+longer copies the retained coordinator seed after settling into its own folder.
+The benchmark gates these work counts, not noisy wall-clock timing. PR facts
+still needed for aging, paging and cross-tab inventory remain eligible.
+
+Enrollment submits one inventory-wide intent. Newly eligible repositories are
+checked after yielding only when demand, setup or configuration changes, even
+if the repository has no rows in the selected tab. The retry budget also
+follows verified coordinator home identity through a same-terminal replacement;
+that transition is covered with a windowless VM timeout and controlled clock.
+
 ## Measurement lifetime audit
 
 - Notice measurement IDs include text/width/zoom and owner identity; equal-height

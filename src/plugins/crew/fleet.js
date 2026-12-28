@@ -117,21 +117,65 @@ function disclosureScope(binding) {
 }
 export const fleetLinks = context => fleetChildren(context).map(child=>({...context,...child,binding:context.binding,
   disclosure:{key:context.pullScope,restore:disclosureScope}}));
-export function bindFleet(status, machine, {groups, all, list}) {
+const historicalTask = t => ({id:t.id,state:t.state,pr:t.pr,terminal:null,historical:true,...(t.discovery?{discovery:t.discovery}:{})});
+const hasHistory = t => typeof t.id==='string' && t.id.length>0 && t.id.length<=128 && (typeof t.pr==='string' && t.pr.length>0 || t.discovery);
+const pullLink = t => ({url:t.pr,terminal:t.terminal,task:t.id,historical:t.historical===true,...(t.space?{space:t.space}:{})});
+
+// A status result contains no authoritative GitHub state or completion time.
+// Keep unknown historical links (the PR may still be open), but do not revisit
+// closed task records to establish live Crew membership or rebuild their links.
+function pullIndex(status,machine,live) {
+  const active=[],history=[],links=[],byPull=new Map(),repositories=new Set(),missingReported=Object.create(null);
+  for(const task of status.tasks) {
+    const address=qualify(task.terminal,machine);
+    const missing=task.state==='reported'&&!live.has(address);
+    if(missing&&address)missingReported[address]=true;
+    if(task.state!=='closed'&&!missing)active.push(task);
+    else if(hasHistory(task)) {
+      const record=historicalTask(task);history.push(record);
+      const match=/^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)\/?$/.exec(record.pr??'');
+      const number=Number(match?.[3]);
+      if(!match||!Number.isSafeInteger(number)||[match[1],match[2]].some(part=>part==='.'||part==='..'))continue;
+      const label=`${match[1]}/${match[2]}`,repo=label.toLowerCase(),key=`${repo}#${number}`;
+      const link=pullLink(record);
+      links.push(link);repositories.add(repo);
+      if(!byPull.has(key))byPull.set(key,{repo,number,key,repositoryName:label,url:`https://github.com/${label}/pull/${number}`,targets:[]});
+      byPull.get(key).targets.push({terminal:null,task:record.id,historical:true});
+    }
+  }
+  const facts=history.map(t=>({task:t.id,historical:true,...t.discovery}));
+  return {active,history,links,byPull:[...byPull],repositories:[...repositories],missingReported,facts,incomplete:history.some(t=>t.discovery?.status==='unavailable')};
+}
+
+function nativeIndex({groups,all,list}) {
+  const live=new Map(),panes=new Map(),spacesByTab=new Map();
+  for(const t of list)if(t.state==='live' && !live.has(t.address))live.set(t.address,t);
+  for(const pane of all)if(!pane.mod)panes.set(pane.terminal,panes.has(pane.terminal)?null:pane);
+  for(const group of groups) {
+    const machine=group.machine??null;
+    const tabs=spacesByTab.get(machine)??new Map();spacesByTab.set(machine,tabs);
+    for(const id of new Set(group.tabs?.map(tab=>tab.id)))tabs.set(id,tabs.has(id)?null:group);
+  }
+  return {live,panes,spacesByTab};
+}
+
+export function bindFleet(status, machine, snapshot) {
+  return bindStatus(status,machine,nativeIndex(snapshot));
+}
+function bindStatus(status,machine,{live,panes,spacesByTab},prepared) {
   if(!status?.owner?.live || !Array.isArray(status.tasks)) return null;
   const membership = address => {
-    const terminal = list.find(t=>t.address===qualify(address,machine) && t.state==='live');
-    if(!terminal || machineOf(terminal.address)!==machine) return null;
-    const found = all.filter(p=>p.terminal===terminal.address && !p.mod);
-    if(found.length!==1) return null;
-    const group = groups.filter(s=>(s.machine??null)===machine && s.tabs?.some(t=>t.id===found[0].tab));
-    return group.length===1 ? {terminal,space:group[0].id,tab:found[0].tab,pane:found[0].pane} : null;
+    const id=qualify(address,machine),terminal=live.get(id),pane=panes.get(id),space=spacesByTab.get(machine)?.get(pane?.tab);
+    return terminal && pane && space && machineOf(id)===machine ? {terminal,space:space.id,tab:pane.tab,pane:pane.pane} : null;
   };
   const owner = membership(status.owner.terminal);
   if(!owner) return null;
   const workers=[], fleets=new Map(), tags=new Set();
-  for(const task of status.tasks) {
-    if(task.state==='closed') continue;
+  const inventory=prepared?.missingReported?prepared:pullIndex(status,machine,live);
+  // Old task records do not become workers if an address reappears. Require
+  // fresh status for the changed membership rather than binding old aliases.
+  for(const address of live.keys())if(Object.hasOwn(inventory.missingReported,address))return null;
+  for(const task of inventory.active) {
     const member=membership(task.terminal);
     if(!member) continue;
     const labels=member.terminal.labels??{}, tag=labels['crew.home'];
@@ -139,7 +183,7 @@ export function bindFleet(status, machine, {groups, all, list}) {
     const child=placement(labels,task,tag);
     if(!child || member.space.split('/').at(-1)!==child.child || labels['herdr.space']!==child.child || member.space===owner.space) return null;
     const record={...child,child:member.space},prior=fleets.get(member.space);
-    if(prior && JSON.stringify(prior)!==JSON.stringify(record))return null;
+    if(prior && (prior.adoption!==record.adoption||prior.mode!==record.mode||prior.project!==record.project||prior.name!==record.name))return null;
     fleets.set(member.space,record);tags.add(tag);
     if(['working','reported'].includes(task.state)) workers.push({id:task.id,terminal:member.terminal.address,space:member.space,tab:member.tab,pane:member.pane,state:task.state,pr:task.pr,
       ...(task.discovery?{discovery:task.discovery}:{})});
@@ -152,14 +196,14 @@ export function bindFleet(status, machine, {groups, all, list}) {
   // Completed records belong to this freshly verified status home, not to a
   // former live terminal. Reported tasks can outlive their terminal indefinitely
   // before being closed. They contribute links only, never adoption or focus.
-  const liveTerminals=new Set(list.filter(t=>t.state==='live').map(t=>t.address));
-  const history=status.tasks.filter(t=>(t.state==='closed' || t.state==='reported' && !liveTerminals.has(qualify(t.terminal,machine))) && typeof t.id==='string' && t.id.length>0 && t.id.length<=128 && (typeof t.pr==='string' && t.pr.length>0 || t.discovery))
-    .map(t=>({id:t.id,state:t.state,pr:t.pr,terminal:null,historical:true,...(t.discovery?{discovery:t.discovery}:{})}));
-  const tasks=[...workers,...history];
+  const reported=inventory.active.filter(t=>t.state==='reported' && !live.has(qualify(t.terminal,machine)) && hasHistory(t)).map(historicalTask);
+  const tasks=[...workers,...inventory.history,...reported];
   return {parent:owner.space,child,...extra,machine,binding,pullScope,home:status.home,owner:owner.terminal.address,
-    ownerTab:owner.tab??null,ownerPane:owner.pane??null,adoption:[...tags][0]??null,tasks,
-    ...(status.discovery?.version===1?{discovery:{version:1,tasks:tasks.map(t=>({task:t.id,historical:t.historical===true,...t.discovery}))}}:{}),
-    incomplete:status.discovery?.version===1?tasks.some(t=>t.discovery?.status==='unavailable'):workers.some(t=>t.state==='working')};
+    ownerTab:owner.tab??null,ownerPane:owner.pane??null,adoption:[...tags][0]??null,tasks,liveTasks:workers,
+    liveLinks:workers.filter(t=>t.pr).map(pullLink),historyLinks:inventory.links,historicalByPull:inventory.byPull,historicalRepositories:inventory.repositories,
+    reportedLinks:reported.filter(t=>t.pr).map(pullLink),
+    ...(status.discovery?.version===1?{discovery:{version:1,tasks:[...workers.map(t=>({task:t.id,historical:false,...t.discovery})),...inventory.facts,...reported.map(t=>({task:t.id,historical:true,...t.discovery}))]}}:{}),
+    incomplete:status.discovery?.version===1?inventory.incomplete||[...workers,...reported].some(t=>t.discovery?.status==='unavailable'):workers.some(t=>t.state==='working')};
 }
 const identityOf = bound => bound ? Object.fromEntries(['machine','parent','child','home','owner','ownerTab','ownerPane','adoption',...(bound.children?['children']:[])].map(key=>[key,bound[key]])) : null;
 const identityParts = identity => [identity.machine,identity.home,identity.owner,identity.parent,identity.ownerTab,identity.ownerPane];
@@ -243,7 +287,7 @@ function pendingLinks(snapshot,hosts) {
 export function fleetPendingLinks() {
   return enabled()?pendingLinks(model(),machines()):[];
 }
-const taskMembership = bound => JSON.stringify((bound?.tasks??[]).filter(t=>!t.historical).map(t=>[t.id,t.terminal,t.space,t.tab,t.pane]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+const taskMembership = bound => `[${(bound?.liveTasks??[]).map(t=>JSON.stringify([t.id,t.terminal,t.space,t.tab,t.pane])).sort((a,b)=>a.localeCompare(b)).join(',')}]`;
 const withScopes = identity => ({...identity,pullScope:JSON.stringify(identityParts(identity)),binding:JSON.stringify([...identityParts(identity),identity.children??identity.child])});
 const text = (value, max = 512) => typeof value==='string' && value.length>0 && value.length<=max && !/[\u0000-\u001f\u007f]/.test(value);
 const inMachine = (snapshot, id, machine) => snapshot.groups.some(s=>s.id===id && (s.machine??null)===machine);
@@ -380,7 +424,7 @@ function observeVerificationReads(state,now) {
   for(const [key,read] of reads)
     if(read.until>now && read.generation===generation && read.kind!=='discovery' && read.token!==state?.entries?.[key]?.attemptToken)pendingTokens.set(key,read.token);
 }
-function fleetContextValues({presentation=false,observe=true,snapshot,hosts}) {
+function fleetContextValues({presentation=false,observe=true,snapshot,hosts,parents}) {
   const state=shared(FLEET_KEY), now=Date.now();
   if(observe)observeVerificationReads(state,now);
   if(presentation) return savedDisplays().flatMap(record=>{
@@ -389,12 +433,15 @@ function fleetContextValues({presentation=false,observe=true,snapshot,hosts}) {
     return children.length?[withScopes({...identityOf(record),child:children[0].child,...(record.children?{children}:{})})]:[];
   });
   if(state?.version!==1) return [];
+  let index;
   return Object.entries(state.entries??{}).flatMap(([key,entry])=> {
+    if(parents&&entry.identity?.parent&&!parents.has(entry.identity.parent))return [];
     const age=now-entry.at;
     if(!locallyVerified(key,entry,observe) || !Number.isFinite(age) || age<0 || age>=EXPIRY) return [];
     if(!readyLayout(entry.machine,hosts) || signature(entry.machine,snapshot,entry.identity)!==entry.signature) return [];
-    const bound=bindFleet(entry.status,entry.machine,snapshot);
-    return bound && bound.binding===entry.binding ? [{...bound,taskMembershipVerified:taskMembership(bound)===entry.members}] : [];
+    const bound=bindStatus(entry.status,entry.machine,index??=nativeIndex(snapshot),entry.pullIndex);
+    return bound && bound.binding===entry.binding ? [{...bound,taskMembershipVerified:taskMembership(bound)===entry.members,
+      snapshotRevision:entry.statusRevision??entry.token}] : [];
   });
 }
 // Colour edits need the verified displayed relationship, not live worker membership.
@@ -519,8 +566,9 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
           // Enrichment cannot renew verification or change a pair. Changed
           // membership is handed back to the higher-priority verifier.
           const same=previous?.token===entry.token && sourceIdentity(status)===sourceIdentity(previous.verificationStatus??prior);
+          const changed=same&&JSON.stringify(status)!==JSON.stringify(prior);
           setShared(FLEET_KEY,{...latest,entries:{...latest.entries,[key]:{...previous,
-            ...(same?{status}: {attemptAt:0}),discoveryAttemptAt:Date.now()}}});
+            ...(changed?{status,pullIndex:pullIndex(status,machine,nativeIndex(snapshot).live),statusRevision:token}:same?{}:{attemptAt:0}),discoveryAttemptAt:Date.now()}}});
           return;
         }
         observeWorkerHome(machine,status.home);
@@ -530,10 +578,14 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
         if(!fleetDisplayChangeAllowed(evidence))throw fleetError('layout-unready');
         const changedOwner=prior && (prior.home!==status.home || prior.owner.terminal!==status.owner.terminal);
         if(!changedOwner && incompleteMembership(status,machine,snapshot)) throw fleetError('membership-incomplete');
-        const bound=bindFleet(status,machine,snapshot), identity=identityOf(bound), at=Date.now();
+        const native=nativeIndex(snapshot),inventory=pullIndex(status,machine,native.live);
+        const missing=Object.keys(inventory.missingReported),previousMissing=previous?.pullIndex?.missingReported;
+        const sameHistory=previousMissing&&Object.keys(previousMissing).length===missing.length&&missing.every(address=>Object.hasOwn(previousMissing,address));
+        const statusRevision=status===prior&&sameHistory?(previous.statusRevision??previous.token):token;
+        const bound=bindStatus(status,machine,native,inventory), identity=identityOf(bound), at=Date.now();
         const display=nextDisplay(machine,bound,snapshot), verifiedSignature=signature(machine,snapshot,identity);
         setShared(FLEET_KEY,{version:1,entries:{...(latest?.version===1?latest.entries:{}),[key]:{
-          machine,at,attemptAt:at,token,attemptToken:token,signature:verifiedSignature,attemptSignature:signature(machine,snapshot,display??identity),status,verificationStatus,discoveryAttemptAt:forced?undefined:previous?.discoveryAttemptAt,binding:bound?.binding??null,identity,members:taskMembership(bound),
+          machine,at,attemptAt:at,token,attemptToken:token,signature:verifiedSignature,attemptSignature:signature(machine,snapshot,display??identity),status,verificationStatus,pullIndex:inventory,statusRevision,discoveryAttemptAt:forced?undefined:previous?.discoveryAttemptAt,binding:bound?.binding??null,identity,members:taskMembership(bound),
           displayIdentity:identityOf(display),displaySignature:signature(machine,snapshot,display),arrivalSignature:JSON.stringify(arrivalMembers(machine,snapshot))}}});
         verifiedTokens.set(key,token);publishDisplay(machine,display,evidence);
         if(bound && (bound.child || display))resolveFleetFailure(machine);
@@ -587,7 +639,7 @@ export function fleetPullContext(space, {presentation=false} = {}) {
 // This is not a snapshot override on the public live API.
 export function fleetPaintPullContext(space,{token,presentation=false}={}) {
   const snapshot=activePullTopology(token);if(!snapshot || !enabled())return null;
-  const input={snapshot,hosts:snapshot.hosts};
+  const input={snapshot,hosts:snapshot.hosts,parents:new Set([space])};
   const context=pullContext(space,{...input,presentation,contexts:fleetContextValues(input)});
   return context?{...context,presentationGeneration:fleetGeneration()}:null;
 }
@@ -602,7 +654,7 @@ function fleetLoading(identity) {
 // Reuse its captured native collections and one strict binding for every space.
 export function fleetPullPresentations(spaces,snapshot) {
   if(!enabled())return spaces.map(()=>null);
-  const input={observe:false,snapshot,hosts:snapshot.hosts};
+  const input={observe:false,snapshot,hosts:snapshot.hosts,parents:new Set(spaces)};
   const contexts=fleetContextValues(input);
   const verified=new Set(contexts.filter(context=>context.taskMembershipVerified).map(context=>context.parent));
   const displays=spaces.every(space=>verified.has(space))?[]:fleetContextValues({...input,presentation:true});
@@ -618,7 +670,9 @@ function pullContext(space, {presentation = false,observe=true,snapshot:captured
     // Fresh owner/home and native membership verification establish the scope,
     // even without a child, remembered display or task PR. Empty links are
     // authoritative emptiness, never permission to fall back to folder Git.
-    return {...context,kind:'tasks',scope:context.pullScope,stale:false,loading:fleetLoading(context),links:context.tasks.filter(t=>t.pr).map(t=>({url:t.pr,terminal:t.terminal,task:t.id,historical:t.historical===true,...(t.space?{space:t.space}:{})}))};
+    const volatileLinks=[...context.liveLinks,...context.reportedLinks];
+    return {...context,kind:'tasks',scope:context.pullScope,stale:false,loading:fleetLoading(context),
+      linkRevision:JSON.stringify([context.snapshotRevision,volatileLinks]),links:[...context.liveLinks,...context.historyLinks,...context.reportedLinks]};
   }
   if(!presentation || !enabled())return null;
   let identity=(displays??(captured?fleetContextValues({presentation:true,snapshot:captured,hosts:captured.hosts}):fleetContexts({presentation:true}))).find(c=>c.parent===space);

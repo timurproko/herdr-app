@@ -1,23 +1,30 @@
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import {rowHarness,element,find,nodes,words,t} from './support/git-row.mjs';
 import {retryFrame} from '../src/plugins/git/mod/frame-recovery.js';
-const h=await rowHarness(),p=h.panel,logs=[],jobs=[],timers=[];let notifications=0,captured;
+let now=1000,notifications=0;
+const h=await rowHarness({globals:{Date:class extends Date{static now(){return now;}}}}),p=h.panel,jobs=[],timers=[];
 const cx={spawn(fn){jobs.push(Promise.resolve().then(()=>fn(cx)));},timer:{after(ms,fn){timers.push({ms,fn});return {cancel(){}};}},notify(){notifications++;}};
 const flush=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
 const rows=[1,2,3].map(number=>h.facts.pullRow({number,title:`Row ${number}`,state:'OPEN'}));
-p.renderPanel=()=>{captured=p.renderAttempt;return element().children(rows.map(pr=>p.pullRow(t,pr)));};
+const healthy=()=>element().children(rows.map(pr=>p.pullRow(t,pr)));
+p.renderPanel=healthy;
 let tree=p.render(cx);await flush();assert.equal(p.renderAttempt,null);assert.equal(timers.length,0,'Successful frames allocate no retry timer');assert.equal(notifications,0,'Successful frames need no extra render');
-// Model the surviving marker of an uncatchable native abort, not a JS throw.
-p.renderAttempt=captured;
-p.renderPanel=()=>{captured=p.renderAttempt;return element().children(rows.map(pr=>p.pullRow(t,pr)));};
-p.render(cx);p.renderAttempt=captured;await flush();
-retryFrame(p,cx,captured.at+63);assert.equal(notifications,0);
-retryFrame(p,cx,captured.at+64);assert.equal(notifications,1);assert.equal(p.renderRetryPending,true);
-p.render(cx);await flush();assert.equal(captured.retry,true);p.renderAttempt=captured;
-retryFrame(p,cx,captured.at+1000);assert.equal(notifications,1,'A repeatedly aborted frame cannot create a retry loop');
+const hang=vm.runInNewContext('(function () { for (;;) {} })');
+const script=new vm.Script('p.render(cx)');
+const abort=()=>{p.renderPanel=hang;assert.throws(()=>script.runInNewContext({p,cx},{timeout:25}),{code:'ERR_SCRIPT_EXECUTION_TIMEOUT'});assert.ok(p.renderAttempt,'Timeout bypassed catch/finally');};
+const pulse=(at,wakes)=>{now=at;retryFrame(p,cx,now);retryFrame(p,cx,now);assert.equal(notifications,wakes);};
+abort();pulse(1600,0);abort();pulse(1999,0);pulse(2000,1); // No other native invalidation or layout.
+abort();pulse(3999,1);pulse(4000,2);
+abort();pulse(7999,2);pulse(8000,3);
+abort();pulse(30000,3); // Repeated failure is quiet after the budget.
+const capture=p.captureInput;
+h.place.cwd='/different';p.captureInput=hang;abort(); // Abort before scope capture, after exhausting the old scope.
+p.captureInput=capture;pulse(30999,3);pulse(31000,4);
+p.renderPanel=healthy;tree=p.render(cx);pulse(40000,4); // Success cancels the next wake.
+abort();h.place.cwd='/yet-another';pulse(41000,4); // An obsolete wake is discarded.
+p.renderPanel=healthy;
 assert.equal(timers.length,0,'Rendering never registers a retry timer');
-// An external change can render cleanly and clear the host's last-frame error.
-p.renderAttempt=null;p.renderRetryPending=false;
 let remove=true;const renderRow=p.renderPullRow;
 p.renderPullRow=function(theme,pr,ghost){if(remove&&pr.number===1){remove=false;rows.splice(1,1);}return renderRow.call(this,theme,pr,ghost);};
 tree=p.render(cx);await flush();assert.ok(find(tree,'pr-1'));assert.ok(find(tree,'pr-3'));assert.equal(find(tree,'pr-2'),undefined);assert.equal(p.renderAttempt,null);
@@ -34,5 +41,5 @@ for(const phase of ['waiting','moving']) {
  tree=p.renderPulls(t);assert.equal(p.pinMotion.current,null);assert.equal(find(tree,`pr-${b.number}`),undefined);assert.equal(nodes(tree).some(n=>String(n.attrs?.id?.[0]).startsWith('pin-swap-')),false);assert.equal(h.focus.length,0);
 }
 // A queued incomplete-frame check cannot notify a closed panel.
-p.renderPanel=()=>{captured=p.renderAttempt;return element();};p.render(cx);p.renderAttempt=captured;await flush();p.aggregate=null;p.close();retryFrame(p,cx,captured.at+64);assert.equal(notifications,1);
-console.log('PASS row-local fallback, publication removal during build, pin removal in waiting/moving, one deferred native-abort-marker retry and closed-panel isolation (native deadline separately exercised)');
+abort();p.aggregate=null;p.close();pulse(now+1000,4);
+console.log('PASS real VM abort, three bounded retries, no wake after success, new scope, close, row fallback and coherent pin removal');

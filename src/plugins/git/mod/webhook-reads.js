@@ -9,7 +9,9 @@ import { VIEWS, key } from './view-shared.js';
 export function syncTaskWebhooks(self,cx,snapshot) {
   self.webhooks ??= new GitWebhooks();
   const aggregate=self.aggregate,scope=aggregate.context.scope;
-  const repositories=aggregate.repositories(snapshot).slice().sort();
+  const order=snapshot?.repositoryOrder??aggregate.repositories(snapshot);
+  if(snapshot)snapshot.repositoryOrder=order;
+  const repositories=order.slice().sort();
   self.webhooks.sync(cx,{enabled:self.shown(snapshot) && !aggregate.context.stale && repositories.length>0,scope:JSON.stringify(['tasks',scope,repositories]),repositories,
     isCurrent:()=>self.shown() && !aggregate.context.stale && aggregate.currentContext()?.scope===scope && self.context===`tasks:${scope}`,
     onChange:(event,view)=> {
