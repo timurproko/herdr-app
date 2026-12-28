@@ -465,9 +465,10 @@ export function sidebarChildBranch(t, row, { lines, first, inset = 0, maxIndent 
     }));
 }
 export function sidebarParentFold(t,{id,open,count,color=t.dim,onToggle}) {
-  return div().id(id).h(20).px(4).gap(4).flex().items_center().rounded(4)
-    .text_size(11).text_color(color).cursor_pointer()
-    .hover(s=>s.bg(subtleActionFill(t)).text_color(t.foreground))
+  const padding = (U.insetControl - U.smallIcon) / 2;
+  // Grow into the adjacent gaps, keeping the original 4px per side in layout.
+  return insetActionChrome(t, div().id(id)).px(padding).mx(4 - padding).gap(4).flex().items_center()
+    .text_size(11).text_color(color)
     .on_click((_e,cx)=>{cx.stop_propagation();onToggle(cx);})
     .child(chevron(t,open)).when(!open && count != null,el=>el.child(String(count)));
 }
