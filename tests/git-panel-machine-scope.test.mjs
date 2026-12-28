@@ -9,7 +9,7 @@ import {gitWorkReceipt} from './support/git-paint-receipts.mjs';
 const state={'custom.plugins':{crew:{enabled:true},git:{enabled:true}},'custom.spaces.preferences':{connectFleetToCoordinator:true}};
 const groups=[],all=[],list=[],statuses=new Map(),reads=[],statusReads=[],focusRuns=[],jobs=[];
 const urls=['crew','MyWorkflows','xrbuild','herdr-app'].map((repo,i)=>`https://github.com/example/${repo}/pull/${[46,67,209,192][i]}`);
-let selected='pc2/coordinator',held=null,statusGate=null,pullGate=null,now=Date.now();
+let selected='pc2/coordinator',held=null,statusGate=null,pullGate=null,emptyTab=null,now=Date.now();
 const hosts=[{name:null,layout:'ready'},{name:'pc2',layout:'ready'}];
 for(const machine of [null,'pc2']) {
  const q=id=>machine?`${machine}/${id}`:id;
@@ -59,11 +59,13 @@ const host={shared:k=>state[k],setShared:(k,v)=>state[k]=v,checking:()=>false,
   if(args[0]==='api'){
    const repo=options.env?.GH_REPO,url=on==='pc2'?urls.find(url=>url.toLowerCase().includes(`/${repo.toLowerCase()}/pull/`)):null;
    const node=(number,url)=>({number,title:`${on} ${repo}`,url,state:'OPEN',author:{login:'same-author'},body:'',labels:[],statusCheckRollup:[]});
-   const nodes=url?[node(Number(url.split('/').at(-1)),url),node(999,`https://github.com/${repo}/pull/999`)]:[];
-   return {code:0,stdout:JSON.stringify({data:{repository:{open:{totalCount:nodes.length},closed:{totalCount:0},pullRequests:{nodes,totalCount:nodes.length,pageInfo:{hasNextPage:false,endCursor:null}}}}})};
+   const open=url&&emptyTab!=='open'?[node(Number(url.split('/').at(-1)),url),node(999,`https://github.com/${repo}/pull/999`)]:[];
+   const closed=url&&emptyTab!=='closed'?[{number:1000}]:[];
+   const nodes=args.some(arg=>arg.includes('after:$after,states:[CLOSED,MERGED]'))?closed:open;
+   return {code:0,stdout:JSON.stringify({data:{repository:{open:{totalCount:open.length},closed:{totalCount:closed.length},pullRequests:{nodes,totalCount:nodes.length,pageInfo:{hasNextPage:false,endCursor:null}}}}})};
   }
   const repo=args[args.indexOf('--repo')+1],number=Number(args[2]);
-  return {code:0,stdout:JSON.stringify({number,title:`${on??'local'} ${repo}`,url:`https://github.com/${repo}/pull/${number}`,state:'OPEN',author:{login:'same-author'},body:'',labels:[],statusCheckRollup:[]})};
+  return {code:0,stdout:JSON.stringify({number,title:`${on??'local'} ${repo}`,url:`https://github.com/${repo}/pull/${number}`,state:number===1000?'MERGED':'OPEN',author:{login:'same-author'},body:'',labels:[],statusCheckRollup:[]})};
  })};
 const storage=new Map(),localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
 const modules={'main.js':'src/plugins/git/mod/main.js','aggregate.js':'src/plugins/git/mod/aggregate.js','pulls.js':'src/plugins/git/mod/pulls.js','location.js':'src/plugins/git/mod/location.js',
@@ -117,6 +119,55 @@ selected='coordinator';emptyFrame(await render());
 // mode/host switches must not seed pc2's rows into the local empty scope.
 selected='pc2/coordinator';await render();p.pullScope.set('all');await render();
 assert.equal(p.aggregate.presentationRows('open').length,8);
+// Return via a worker to the same All scope without waiting for the controller.
+// A positive folded count is not a PR row; a positive unfolded unread page is
+// still Loading, while a genuinely read zero remains empty on either tab.
+for(const view of ['closed','open'])for(const kind of ['folded','unfolded','empty']) {
+ const savedTab=kind==='empty'?view:view==='open'?'closed':'open';
+ emptyTab=kind==='empty'?view:null;selected='pc2/coordinator';storage.set('custom.git.view',savedTab);
+ const panel=new Main();panel.init({},cx);
+ panel.foldedRepositories.setAll(false);panel.invalidateDisclosure(cx);
+ const paintReturn=()=>gitWorkReceipt(panel.render(cx),cx);
+ const settleReturn=async()=>{paintReturn();await drain();const tree=paintReturn();await drain();return tree;};
+ await settleReturn();
+ const repo='example/crew',scope=panel.aggregate.context.scope,count=kind==='empty'?0:view==='open'?2:1;
+ assert.equal(panel.aggregate.mode,'all');
+ assert.equal(panel.aggregate.pages.get(repo)[view].count,count);
+ const keys=panel.aggregate.pages.get(repo)[view].keys;
+ if(kind==='empty')assert.equal(keys?.length,0,'The empty control has a confirmed empty page');
+ else assert.equal(keys,null,'Destination tab was never loaded');
+ if(kind==='folded'){panel.foldedRepositories.setAll(true);panel.invalidateDisclosure(cx);await settleReturn();}
+ selected='myconfigs';await settleReturn();panel.setView(view,cx);await settleReturn();
+ assert.equal(panel.aggregate.context,null);
+ assert.equal(new Map(panel.aggregate.presentations.get(scope).totals).get(repo)[view],count);
+ selected='pc2/coordinator';const before=[reads.length,statusReads.length];
+ const first=paintReturn(),header=`task-repo-header-${repo}`,body=`task-repo-body-${repo}`;
+ assert.equal(panel.aggregate.context,null,'The first paint cannot reconcile the saved inventory');
+ assert.deepEqual([reads.length,statusReads.length],before,'The first paint starts no transport');
+ if(kind==='folded') {
+  assert.ok(find(first,header),`${view}: the first paint retains the count-only folded header`);
+  assert.equal(words(find(first,`task-repo-count-${repo}`)).join(''),String(count));
+  assert.equal(find(first,body),undefined);assert.equal(find(first,'git-task-empty'),undefined);
+ } else if(kind==='unfolded') {
+  assert.equal(find(first,header),undefined,'An unread expanded section has no invented rows or header');
+  assert.equal(words(find(first,'git-task-empty')).join(''),'Loading');
+ } else {
+  assert.equal(find(first,header),undefined);
+  assert.equal(words(find(first,'git-task-empty')).join(''),`No ${view} pull requests`);
+ }
+ await drain();const settled=await settleReturn();
+ if(kind==='folded') {
+  assert.equal(words(find(settled,`task-repo-count-${repo}`)).join(''),String(count));
+  assert.equal(panel.aggregate.pages.get(repo)[view].keys,null,'Folded count remains display-only even after the turn');
+  assert.equal(reads.length,before[0],'The folded return starts no page read');
+ } else if(kind==='unfolded') {
+  assert.ok(find(settled,body),'The turn loads the expanded section normally');
+  selected='myconfigs';await settleReturn();selected='pc2/coordinator';
+  assert.ok(find(paintReturn(),body),'Already loaded expanded rows return on the first paint');
+ }
+ panel.close();await drain();
+}
+emptyTab=null;selected='pc2/coordinator';storage.set('custom.git.view','open');
 const counts=[];
 for(const [mode,space] of [['tasks','pc2/coordinator'],['all','pc2/coordinator'],['folder','myconfigs']]) {
  selected=space;if(mode!=='folder')p.pullScope.set(mode);await render();

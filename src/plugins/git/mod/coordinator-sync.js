@@ -53,13 +53,23 @@ export function coordinatorFrame(self,frame) {
   const compatible=owner?.presentationGeneration===generation;
   if(compatible && owner.context?.scope===context.scope)return {context,aggregate:owner};
   const saved=compatible?owner.presentations.get(context.scope):null;
-  const entries=new Map(saved?.published??[]),ready=Boolean(saved?.published);
+  const view=self.view,entries=new Map(saved?.published??[]);
   const totals=new Map(saved?.totals??[]);
-  const stateMatches=pr=>pr && (self.view==='open'?['open','draft']:['closed','merged']).includes(pr.state);
+  const stateMatches=pr=>pr && (view==='open'?['open','draft']:['closed','merged']).includes(pr.state);
   const rows=[...entries.values()].flatMap(entry=>stateMatches(entry.pr)?[entry.pr]:[]);
+  const foldedHeaders=new Set();let ready=Boolean(saved?.published);
+  if(saved?.allScope) {
+    // Another tab's publication cannot establish absence here. Keep positive
+    // count-only folds without treating them as rows or reopening their read.
+    for(const [repo,record]of saved.pages) {
+      const page=record[view];
+      if(record.initialized && page.keys===null && page.count>0 && self.foldedRepositories.has(repo))foldedHeaders.add(repo);
+    }
+    ready=rows.length>0 || foldedHeaders.size>0 || (ready && saved.pages.every(([,record])=>record[view].count===0));
+  }
   const aggregate={mode,context,presentationGeneration:generation,entries,hasPresentation:ready,waiting:true,
-    repositories:()=>tasks.repositorySpaceOrder([...new Set(rows.map(pr=>pr.repo))].sort(),context,entries.values(),frame.groups??[]),
-    presentationRows:()=>rows,readNotice:()=>null,
+    repositories:()=>tasks.repositorySpaceOrder([...new Set([...rows.map(pr=>pr.repo),...foldedHeaders])].sort(),context,entries.values(),frame.groups??[]),
+    presentationRows:()=>rows,foldedHeader:repo=>foldedHeaders.has(repo),readNotice:()=>null,
     sectionCount:(repo,state)=>totals.get(repo)?.[state]??rows.filter(pr=>pr.repo===repo).length};
   return {context,aggregate,transition:true};
 }
