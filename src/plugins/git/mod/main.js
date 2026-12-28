@@ -11,7 +11,7 @@ import { RepositoryController } from './repository-controller.js';
 import { SelectionController, selectionTarget as qualifySelection } from './selection-controller.js';
 import { EntryAdapter } from './entry-adapter.js';
 import { PaintedLayout } from './painted-layout.js';
-import { framePart, recoverFrame, retryFrame } from './frame-recovery.js';
+import { framePart, identifyFrame, recoverFrame, retryFrame } from './frame-recovery.js';
 import { TaskTurns, servicePanelTasks } from './task-turns.js';
 import { GitNotices } from './notices.js';
 import * as host from './host.js';
@@ -199,7 +199,7 @@ export default class Changes extends View {
       return;
     }
     this.entryAdapter.start();this.enableReadDiagnostics();this.startLinkHover();
-    this.taskPulse=cx.timer.every(100,view=>{servicePanelTasks(this,view);retryFrame(this,view);});
+    this.taskPulse=cx.timer.every(100,view=>{retryFrame(this,view);servicePanelTasks(this,view);});
     // Focus outlives render; the host forbids allocating handles in renderAggregate.
     EnrollmentPicker.bindKeys?.(cx);
     this.enrollmentFocus = cx.focus_handle();
@@ -229,7 +229,7 @@ export default class Changes extends View {
   close() {
     clearLoadingLine(this);this.motionTask?.cancel?.();this.paintedLayout.close();
     this.clearRowLink();
-    this.renderClosed=true;this.taskPulse?.cancel?.();this.contextPulse?.cancel?.();this.taskTurns.clear();this.agentLinks?.stop?.();this.entryAdapter.close();this.renderAttempt=null;this.agentPresentation=null;this.selectionOwner().stop();
+    this.renderClosed=true;this.taskPulse?.cancel?.();this.contextPulse?.cancel?.();this.taskTurns.clear();this.agentLinks?.stop?.();this.entryAdapter.close();this.renderAttempt=null;this.failedFrame=null;this.agentPresentation=null;this.selectionOwner().stop();
     this.checksFallback?.stop();this.factOrder?.reset();
     this.enrollmentPicker?.stop();this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();
     this.repositoryOwner().pause();
@@ -560,15 +560,17 @@ export default class Changes extends View {
 
   liveCIInfo(...a){return CoordinatorView.liveCIInfo(this,...a);}
 
+  frameRecoveryScope(...a){return PanelInput.frameRecoveryScope(this,...a);}
+
   render(cx) {
     if (this.pd) return PullDetails.renderDetails(this, host.theme());
-    this.pullTextPending = new Set();
-    const renderTasks=this.controllerContext(this.taskTurns.context(),true);
     return recoverFrame(this,()=>{
+      this.pullTextPending = new Set();
+      const renderTasks=this.controllerContext(this.taskTurns.context(),true);
       const paint=(topology,pullToken)=>{
         try {
           this.agentPresentation=this.pullMenu?null:this.captureInput({topology,pullToken});
-          if(!this.pullMenu){this.beginLinkFrame();PullDetails.publishDetails(this);}
+          if(!this.pullMenu){identifyFrame(this,this.frameRecoveryScope(this.agentPresentation));this.beginLinkFrame();PullDetails.publishDetails(this);}
           const tree=this.renderPart('panel',()=>this.renderPanel(renderTasks,this.agentPresentation));
           if(!this.pullMenu)this.endLinkFrame(renderTasks);
           return tree.when(this.taskTurns.waiting.size>0,el=>el.child(div().id(`git-work-${this.taskTurns.revision}`).absolute().w(1).h(1)

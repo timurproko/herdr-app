@@ -42,6 +42,11 @@ export function prepareOrdinary(self,cx,frame) {
   self.syncChecksFallback(cx,frame);
 }
 
+export function frameRecoveryScope(self,frame) {
+  const place=location(frame);
+  return {key:JSON.stringify([place.on,place.space,place.tab,place.terminal,place.git?.identity?.scope,self.view,frame?.scopeChoice??self.scopeChoice(),frame?.providerEpoch??self.readEpoch(false)]),folder:place.cwd};
+}
+
 export function captureInput(self,{live=false,topology,pullToken}={}) {
   const frame=topology?{...topology,pullToken,liveAgents:host.agents?.()??[]}:{...(self.agentLinks?.presentationSnapshot?.()??{})};
   frame.settings=settings();frame.providerEpoch=self.readEpoch(false);frame.epoch=self.readEpoch(true,frame.providerEpoch);

@@ -6,4 +6,4 @@
 
 ## 2. Bounded independent interrupted-render recovery
 
-- [ ] 2.1 Recover independently of task flushing, layout receipts and refreshes. Use a windowless VM timeout and controlled clock to show three coalesced retries at about one, two and four seconds apart, then no wake until success or a new scope, and no notification after retirement or supersession. Preserve native diagnostics and fresh authority guards.
+- [x] 2.1 Recover independently of task flushing, layout receipts and refreshes. Use a windowless VM timeout and controlled clock to show three coalesced retries at about one, two and four seconds apart, then no wake until success or a new scope, and no notification after retirement or supersession. Preserve native diagnostics and fresh authority guards.

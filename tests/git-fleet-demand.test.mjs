@@ -1,6 +1,7 @@
 // Exercise the real panel and Crew provider. Count shared requests after
 // draining paint work, not just calls made synchronously in render.
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {element,nodes,svg,Popover} from './support/choice-menu.mjs';
 import {githubInvocation} from './support/github-read.mjs';
@@ -73,6 +74,7 @@ async function fixture(mode,{slow=false,visible=true}={}){
     for(let i=0;i<100;i++)await Promise.resolve();
   };
   return {view,paint,step,drain,pluginPullContext:git.pluginPullContext,service,parent,child,repo,
+    servicePulse:notify=>view.taskPulse.fn({...cx,notify}),abort:()=>vm.runInNewContext('view.render(cx)',{view,cx},{timeout:25}),
     get writes(){return writes;},get verifications(){return verifications;},get discoveries(){return discoveries;},
     advance:ms=>now+=ms,setVisible:shown=>visible=shown,select:space=>selected=space,failOnce:()=>failRecorded=true,
     close:async()=>{if(pending){const finished=pending;pending=null;finished.resolve();}await drain();view.close();await drain();}};
@@ -135,6 +137,22 @@ for(const order of ['due-during-recorded','first-verification-fails','hide-then-
   if(order==='first-verification-fails')assert.equal(f.verifications,2,'A failed prefix obeys retry timing and does not consume discovery');
   await f.close();
 }
+// A failed task flush cannot suppress a due render retry. No successful paint
+// or size callback can run between the abort and this lifecycle pulse.
+{
+  const f=await fixture('current'),p=f.view;let wakes=0;
+  await f.paint();
+  p.renderPanel=vm.runInNewContext('(function () { for (;;) {} })');
+  assert.throws(f.abort,{code:'ERR_SCRIPT_EXECUTION_TIMEOUT'});
+  assert.ok(p.renderAttempt);
+  const flush=p.taskTurns.flush;p.taskTurns.flush=()=>{throw Error('fixture flush failure');};
+  f.advance(1000);
+  assert.throws(()=>f.servicePulse(()=>wakes++),/fixture flush failure/);
+  assert.equal(wakes,1);
+  p.taskTurns.flush=flush;
+  await f.close();
+}
+
 // A pulse after a completed force may renew inventory, not force the owner
 // again under the new general request ID.
 {
