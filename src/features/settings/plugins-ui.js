@@ -997,6 +997,7 @@ function settingField(view, t, plugin, def) {
     // A machine-scoped subpage, not a stored plugin preference.
     return settingsRow(t, id, { tall: Boolean(def.about), context: 'card', label: def.about ? `${def.label}: ${def.about}` : def.label })
       .on_click((_e, cx) => def.type === 'profiles' ? openRolePage(view, cx, plugin, def) : openModels(view, cx, plugin, def))
+      .when(Boolean(def.icon), e => e.child(slot(svg(I(def.icon)).size(U.icon).text_color(t.muted), U.icon)))
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().text_size(U.font).text_color(t.foreground).child(def.label))
         .when(Boolean(def.about), e => e.child(description(t, def.about))))

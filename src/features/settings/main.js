@@ -996,10 +996,7 @@ export default class Settings extends View {
     const subpage = this.section === 'look' && this.lookPage ? `look-${this.lookPage}`
       : this.section === 'plugins' && pluginTextOpen(this) ? `plugin-text-${this.pluginTextPage.plugin}-${this.pluginTextPage.key}`
       : this.section === 'plugins' && this.pluginTarget ? `plugin-${this.pluginTarget}` : null;
-    if (this.modelPage) {
-      this.modelPage.scroll = settingsPageScroll(this, subpage);
-      this.modelPage.zoom = settings().zoom || 1;
-    }
+    if (this.modelPage) this.modelPage.zoom = settings().zoom || 1;
     const bodyId = this.section === 'look' && this.lookPage ? `st-body-${this.lookPage}` : 'st-body';
     const u = updates();
     const waiting = Boolean(u.app.ready || (u.core.ready && !u.core.managed) || customizationUpdateAvailable() || pluginUpdateAvailable());

@@ -463,8 +463,10 @@ attachment presentation facts. The former `agentGroupFirst` contribution is remo
 
 ## Ordered model lists
 
-`type: 'modelLists'` opens a machine-scoped subpage from the plugin card, not a
-portable setting. Its `open(machine, current)` creates a view-local session only
+`type: 'modelLists'` opens a machine-scoped subpage from one row inside the
+plugin card’s Settings disclosure, not a portable setting. `label`, `about` and
+`icon` describe the row; `title` names the page. Back preserves the disclosure
+and the parent scroll position. Its `open(machine, current)` creates a view-local session only
 on entry. `refresh()` supplies `content` (the primary choice, ordered backups,
 scopes and grouped lists); check `current()` before every command and publication.
 The header refresh belongs to this page while open. Switching machine creates a

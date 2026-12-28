@@ -25,7 +25,10 @@ export function settingsBackButton(owner, t, {id, parent, onBack}) {
 // and every newly opened subpage starts at the top.
 // Call in init(); then attach .track_scroll(settingsPageScroll(owner, subpage)).
 export function initSettingsPageScroll(owner) {
-  owner.settingsPageScroll = { parent: ScrollHandle.new(), child: ScrollHandle.new(), open: null };
+  // A page opened inside an already targeted plugin can own a fresh handle
+  // for its lifetime without disturbing either existing navigation depth.
+  const newPage = () => ScrollHandle.new();
+  owner.settingsPageScroll = { parent: newPage(), child: newPage(), open: null, newPage };
 }
 /** `subpage` is a stable key for the open subpage, or null on a parent page. */
 export function settingsPageScroll(owner, subpage) {

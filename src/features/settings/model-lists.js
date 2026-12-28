@@ -15,6 +15,7 @@ export function openModels(view,cx,plugin,def) {
   const current = () => view.modelPage === page && !view.pluginClosed && view.section === 'plugins' &&
     (view.settingsMachine ?? null) === machine && pluginEnabled(plugin);
   const page = view.modelPage = {view,def,machine,current,session:def.open(machine,current),busy:false,start:{},
+    scroll:view.settingsPageScroll?.newPage(),
     menuFocus:cx.focus_handle(),dialogFocus:cx.focus_handle(),gripFocus:cx.focus_handle(),
     switchMachine(next) { if (view.modelPage === page && (view.settingsMachine ?? null) !== machine) openModels(view,next,plugin,def); },
     overlay(t){return editor(t,page);},
@@ -161,9 +162,12 @@ function group(t,p,g,gi,cx) {
 }
 export function modelLists(view,t,cx) {
   const p=view.modelPage,s=p.session,d=s.content;
-  if(p.error||!d)return dialogScrollBody(v_flex()).pl(16).py(12).child(description(t,p.error||p.def.loading));
+  const stack=dialogScrollBody(v_flex()).w_full().pl(16).py(12);
+  if(p.error)return stack.child(description(t,p.error));
+  stack.child(view.heading(t,p.def.title??p.def.label));
+  if(!d)return stack.child(description(t,p.def.loading));
   const jump=[...d.groups.map(g=>g.label),'Not in use','Reset…'];
-  const stack=dialogScrollBody(v_flex()).w_full().gap(12).pl(16).py(12)
+  stack.gap(12)
     .on_size_change(({width},cx)=>{const narrow=width/(p.zoom??1)<660;if(p.current()&&narrow!==!!p.narrow){p.narrow=narrow;cx.notify();}})
     .child(coordinator(t,p))
     .child(v_flex().gap(4).child(line().flex_wrap().child(heading(t,d.workers))
@@ -171,7 +175,7 @@ export function modelLists(view,t,cx) {
       .child(small(t,'model-scope',d.scopeLabel,(_e,cx)=>open(p,cx,'scope',{at:{...d.scope.at}})).max_w(190))
       .child(div().w(112).child(select(t,p,'model-jump','Jump to',jump.map((label,i)=>[String(i),label]),'',v=>{
         const rule=d.groups[v]?.number;if(rule>visibleRules)p.openRule=rule;
-        p.scroll?.scroll_to_item(Number(v)+2);
+        p.scroll?.scroll_to_item(Number(v)+3);
       },{caption:'Jump to…'}))))
       .child(line().flex_wrap().child(description(t,d.hint).min_w(0).max_w_full()).child(quiet(t,'model-picking',p.def.pickingLabel+' ›',(_e,cx)=>open(p,cx,'picking')).text_color(t.accent))))
     .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
