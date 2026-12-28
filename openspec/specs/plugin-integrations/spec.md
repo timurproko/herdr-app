@@ -930,7 +930,7 @@ A GitHub access refusal SHALL identify the refused canonical repository and the 
 - **AND** it does not assume a wrapper's owner mapping proves the server-authenticated login
 
 ### Requirement: Diagnosable coordinator render failures
-Caught Git row failures SHALL log the actual error and failing component and show a fixed-height row-local fallback without blocking healthy rows. Other caught panel failures SHALL preserve native last-frame diagnostics. A native abort's surviving marker SHALL remain distinguishable from a caught exception. An incomplete frame SHALL receive at most one deferred retry; repeated failure SHALL NOT create a render loop or new read/focus authority.
+Caught Git row failures SHALL log the actual error and show a fixed-height row-local fallback. Other panel failures SHALL preserve native diagnostics. A native abort's marker SHALL remain distinct from a caught exception. While the view remains eligible and the host services callbacks, an unfinished paint SHALL get up to three coalesced retries independent of other invalidations. Repeated failure SHALL NOT loop or grant read or focus authority.
 
 #### Scenario: Caught failure while rendering mixed history
 - **WHEN** Closed contains two repositories with mixed rows and notices and one row renderer throws
@@ -940,7 +940,12 @@ Caught Git row failures SHALL log the actual error and failing component and sho
 #### Scenario: Native interruption leaves a surviving marker
 - **WHEN** a native abort bypasses JavaScript catch/finally and a later render observes the prior component marker
 - **THEN** the log identifies an incomplete render rather than inventing an exception or row-removal cause
-- **AND** a deferred once-only retry can replace the stale frame after the interruption settles; repeated failure or view retirement cannot keep notifying
+- **AND** a bounded deferred retry can replace the stale frame after the interruption settles; view retirement cancels recovery
+
+#### Scenario: No further native invalidation after interruption
+- **WHEN** a shown Git frame aborts before completion and no later user input, refresh or layout receipt arrives
+- **THEN** the eligible panel requests replacement paint after about one second, then at most twice more after approximately two and four seconds while unfinished, without masking the native message or changing its deadline
+- **AND** an intervening successful paint or retirement cancels recovery; exhausting the budget stops retries until success or a new scope
 
 #### Scenario: Synchronous notice transport refusal
 - **WHEN** the host begins a notice request inline during render and its transport fails synchronously
@@ -3414,3 +3419,15 @@ Current, All and folder Git panels SHALL send provider verification hints from e
 - **WHEN** a settled panel paints again with unchanged inputs, including after its old request is no longer recent
 - **THEN** draining the work queued by the paints publishes no new fleet request
 - **AND** the existing lifecycle still requests verification after proof expires, without waiting for another paint or user action
+
+### Requirement: Git paint work excludes irrelevant Crew history
+Git SHALL retain live reconciliation and use only Git-relevant Crew history. Paint SHALL NOT reprocess task history that cannot contribute rows, errors or existing refresh behavior. The first frame SHALL use compatible qualified facts or existing cold feedback without granting authority from display facts.
+
+#### Scenario: Small displayed list with large history
+- **WHEN** a Git redraw still displays the same PRs while unrelated tabs, terminals or historical tasks increase
+- **THEN** paint retains fresh native checks but does not reduce or serialize the whole Crew inventory again, and an unchanged frame starts no new verification demand
+
+#### Scenario: Cold and warm paths on the first frame after navigation
+- **WHEN** a worker or coordinator is entered, returned to or changes tab, scope or disclosure before deferred work runs
+- **THEN** compatible current rows, pin, counts, canonical casing and setup status appear together where known; unresolved destinations use the existing Loading presentation without partial or incompatible sections
+- **AND** a temporary verification lapse preserves compatible display facts without granting read or action authority to stale targets
