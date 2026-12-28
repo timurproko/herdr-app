@@ -1,0 +1,14 @@
+## ADDED Requirements
+
+### Requirement: Bounded Git host task lifetime
+Git SHALL keep host tasks bounded independently of accumulated refreshes and view lifetimes. Git SHALL register no host tasks during render. Obsolete work SHALL lose authority and release owned handles without waiting for transport settlement; native calls without completion acknowledgement SHALL remain bounded separately.
+
+#### Scenario: Discovery during repeated navigation
+- **WHEN** many agents become due and the selected repository, space, or coordinator scope changes repeatedly
+- **THEN** discovery has at most two host workers, obsolete queued demand is discarded, and the selected-agent read retains priority
+- **AND** healthy repository and check work retains existing batching and refresh cadence
+
+#### Scenario: Stalled reads and superseded wakes
+- **WHEN** a read never settles, a retry deadline is replaced, or the Git panel is hidden or closed
+- **THEN** retired jobs and timers do not accumulate host tasks or publish late data
+- **AND** healthy siblings continue, last confirmed facts are preserved, and a timed-out script task is not reported as native process completion
