@@ -60,6 +60,11 @@ for(const foreground of ['#ffffff','#111111','#81c2e3',null]) {
  const t={foreground,hover:'#334455',dim:'#8899aa',muted:'#667788',input:'#556677',selected:'#223344'};
  const icon=ui.namespace.iconButton(t,{id:'close',icon:'close.svg',label:'Close',onClick(){}});
  const unpinned=pin.namespace.panelPin(t,{id:'pin',enabled:true});
+ for(const open of [false,true]) {
+  const agents=ui.namespace.sidebarParentFold(t,{id:'agents',open,count:1,onToggle(){}});
+  const spaces=ui.namespace.sidebarDisclosure(t,{id:'spaces',open,label:'Fold',onClick(){}});
+  assert.deepEqual(hoverStyle(agents).bg,hoverStyle(spaces).bg,'Agents child disclosure shares the Spaces inset tint');
+ }
  for(const id of ['files','changes']) {
   const trigger=triggerOf(title.namespace.sidebarTitle(t,id,`${id}-title`,{}));
   assert.equal(trigger.attrs.h[0],icon.attrs.size[0],'Sidebar title and icon button share 24px hover height');
