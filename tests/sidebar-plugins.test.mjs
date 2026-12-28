@@ -60,10 +60,16 @@ for(const foreground of ['#ffffff','#111111','#81c2e3',null]) {
  const t={foreground,hover:'#334455',dim:'#8899aa',muted:'#667788',input:'#556677',selected:'#223344'};
  const icon=ui.namespace.iconButton(t,{id:'close',icon:'close.svg',label:'Close',onClick(){}});
  const unpinned=pin.namespace.panelPin(t,{id:'pin',enabled:true});
- for(const open of [false,true]) {
-  const agents=ui.namespace.sidebarParentFold(t,{id:'agents',open,count:1,onToggle(){}});
+ for(const open of [false,true])for(const count of [1,12,123]) {
+  const agents=ui.namespace.sidebarParentFold(t,{id:'agents',open,count,onToggle(){}});
   const spaces=ui.namespace.sidebarDisclosure(t,{id:'spaces',open,label:'Fold',onClick(){}});
   assert.deepEqual(hoverStyle(agents).bg,hoverStyle(spaces).bg,'Agents child disclosure shares the Spaces inset tint');
+  assert.equal(agents.attrs.h[0],spaces.attrs.size[0]);
+  assert.equal(agents.attrs.rounded[0],spaces.attrs.rounded[0]);
+  assert.equal(agents.attrs.px[0],(spaces.attrs.size[0]-spaces.kids[0].attrs.size[0])/2);
+  assert.equal(agents.attrs.px[0]+agents.attrs.mx[0],4,'Wider target preserves both layout edges');
+  assert.equal(agents.attrs.gap[0],4);
+  assert.deepEqual(agents.kids.slice(1),open?[]:[String(count)]);
  }
  for(const id of ['files','changes']) {
   const trigger=triggerOf(title.namespace.sidebarTitle(t,id,`${id}-title`,{}));
