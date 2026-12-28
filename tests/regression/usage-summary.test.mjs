@@ -420,8 +420,35 @@ assert.equal(byId(view,'usage-summary-open').style.tooltip,undefined,'The hover 
   assert.equal(columns.length,6);
   assert.deepEqual(cells(0),['Codex','Claude','Claude']);assert.deepEqual(cells(3),['·','·','·']);assert.deepEqual(cells(5),['','(one)','(two)']);
 }
-// Reset buttons use the header label's natural-width box, not its wider column
-// or the chevron. Both providers/count widths retain the same slot and hover gate.
+// Compare the value's right inset from the card content edge, including the
+// disclosure's bleed. The pin itself is the reference, not a copied pixel offset.
+function valueInset(row,bleed=0) {
+  const slot=row.kids.at(-1);
+  assert.ok(row.style.items_center && slot.style.flex_none);
+  return bleed+(row.style.pr??row.style.px??[0])[0]+row.style.gap[0]+slot.style.size[0];
+}
+for(const zoom of [1,1.3]) {
+  uiZoom=zoom;
+  const copilot=card({...cardEntry,sourceId:'copilot',sourceLabel:'Copilot',account:{id:'octo-sample'},
+    report:{status:'available',windows:[],balances:[{id:'ai_credits_used',label:'AI credits',used:56900}],
+      premiumUsage:{used:2,byModel:[{model:'Sample',used:2,discounted:1,billed:1}]}}});
+  const tokens=byId(copilot,`usage-tokens-${cardEntry.id}`),period=tokens.kids.at(-1);
+  const group=nodes(copilot).find(n=>n.kids.includes(tokens)),credits=group.kids.at(-1);
+  assert.equal(text(credits.kids[0]),'AI credits');assert.equal(credits.kids[1],'56900 used');
+  assert.equal(group.style.gap[0],tokens.style.gap[0],'Credits follow the token row rhythm');
+  const codex=card({...cardEntry,report:{...available.report,resetCredits:{available:0}}});
+  const weekly=nodes(codex).find(n=>n.kids.at(-1)?.kind==='toggle');
+  const resets=byId(codex,`usage-resets-${cardEntry.id}`);
+  const premium=byId(copilot,`usage-premium-${cardEntry.id}`);
+  for(const row of [weekly,credits,resets,...premium.kids]) {
+    assert.equal(valueInset(row)*zoom,valueInset(period)*zoom);
+    assert.equal(row.kids.at(-1).style.size[0],period.kids.at(-1).style.size[0]);
+    if(row!==weekly)assert.equal(nodes(row).some(n=>n.kind==='toggle'),false,'No extra pin');
+  }
+}
+uiZoom=1;
+// Both providers/count widths keep the button right-aligned under the count,
+// with a stable slot even when the button is hidden.
 for(const sourceLabel of ['Claude','Codex'])for(const available of [2,12]) {
   const field=sourceLabel==='Claude'?'claudeResets':'codexResets';
   const group={name:'Full reset',left:1,grantId:'centre',usable:true};
@@ -429,18 +456,20 @@ for(const sourceLabel of ['Claude','Codex'])for(const available of [2,12]) {
     report:{status:'available',windows:[],[field]:{available,groups:[group]}}};
   setup({reports:[entry]});summaryMode=false;viewInstance.machine=null;viewInstance.resetsOpen=new Set([entry.id]);
   const render=()=>card(entry),rid=`usage-claude-reset-line-${entry.id}:centre`,bid=`usage-claude-reset-${entry.id}:centre`;
-  assert.equal(byId(render(),bid),undefined,'Button remains hidden off hover');
-  byId(render(),rid).events.on_hover(true,cx);
-  const tree=render(),slot=byId(tree,`${rid}-slot`),anchor=slot.kids[0],copy=anchor.kids[0],overlay=anchor.kids[1],button=byId(tree,bid);
+  const hidden=render();assert.equal(byId(hidden,bid),undefined,'Button remains hidden off hover');
+  byId(hidden,rid).events.on_hover(true,cx);
+  const tree=render(),slot=byId(tree,`${rid}-slot`),button=byId(tree,bid);
+  const block=byId(tree,`usage-claude-resets-${entry.id}`),header=byId(block,`usage-claude-resets-${entry.id}-toggle`);
+  const line=byId(tree,rid),bleed=block.style.mx[0],plain=byId(card(cardEntry),`usage-resets-${cardEntry.id}`);
   assert.equal(text(byId(tree,`usage-claude-resets-count-${entry.id}`)),`${available} available`);
-  assert.equal(copy.kids[0],`${available} available`);assert.ok(copy.style.invisible);
-  assert.ok(anchor.style.relative);assert.ok(anchor.style.flex_none);assert.equal(anchor.style.w,undefined);
-  assert.ok(overlay.style.absolute);assert.ok(overlay.style.inset_0);assert.ok(overlay.style.justify_center);
+  assert.equal(valueInset(header,bleed),valueInset(plain));assert.equal(valueInset(line,bleed),valueInset(plain));
+  assert.equal(header.style.h[0],line.style.h[0]);assert.ok(slot.style.justify_end);
+  assert.equal(slot.kids[0],button);assert.equal(byId(hidden,`${rid}-slot`).style.w[0],slot.style.w[0]);
   assert.equal(slot.style.w[0],80);assert.equal(slot.style.h[0],28);
   assert.equal(byId(tree,rid).kids.at(-1).style.size[0],28,'Same trailing chevron box and gap as the header');
   for(const property of ['w','min_w','max_w'])assert.equal(button.style[property][0],80);
   for(const property of ['h','min_h','max_h'])assert.equal(button.style[property][0],24);
-  assert.equal(nodes(anchor).some(n=>n.events.on_size_change),false,'Alignment has no measurement callbacks');
+  assert.equal(nodes(slot).some(n=>n.events.on_size_change),false,'Alignment has no measurement callbacks');
   byId(tree,rid).events.on_hover(false,cx);assert.equal(byId(render(),bid),undefined);
 }
 // Dialog and Settings share names even for cached raw provider names. Formatting
