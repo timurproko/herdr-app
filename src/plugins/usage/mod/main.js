@@ -16,6 +16,7 @@ const I = name => `mods/custom-usage/${name}.svg`;
 // Hover on the card (ui.js raisedHover); inside the open Resets panel, on that panel.
 const cardHover = (t, base = t.surface) => raisedHover(t, base);
 const resetsHover = (t, open) => cardHover(t, open ? collapsiblePanel(t) : t.surface);
+const VALUE_GAP = 6; // Vertical gap within a group of usage values
 const RESET_OUTCOME = 18; // failure feedback only; success adds no line or height
 const RESET_BUTTON = 80, RESET_BUTTON_HEIGHT = 24; // Settings' row buttons (settings-kit KIT.action)
 const RESET_NAME = 132; // the reset names column, so every expiry starts at one edge
@@ -187,7 +188,7 @@ export default class Usage extends View {
   codexResets(t,entry,credits) {
     const available=credits?.available;
     const label=available==null?'Not reported':`${available} available`;
-    return h_flex().id(`usage-resets-${entry.id}`).gap(8).items_center()
+    return h_flex().id(`usage-resets-${entry.id}`).gap(U.gap).items_center()
       .child(div().flex_1().child('Resets'))
       .child(h_flex().id(`usage-resets-link-${entry.id}`).h(U.control).flex_none().items_center()
         .cursor_pointer().role('link').accessibility_label(`${label} — open ChatGPT usage settings`)
@@ -199,7 +200,8 @@ export default class Usage extends View {
           .when(available>0,e=>e
             .child(div().id(`usage-resets-dashed-${entry.id}`).absolute().inset_0().border_b_1().border_dashed().border_color(t.foreground))
             .child(div().id(`usage-resets-solid-${entry.id}`).absolute().inset_0().border_b_1().border_color('#00000000')
-              .hover(e=>e.border_color(t.foreground))))));
+              .hover(e=>e.border_color(t.foreground))))))
+      .child(this.pinSlot(t));
   }
   // Limit resets (Claude, Codex): a row that expands into one line per reset, each with its
   // own button. A click asks once more, then uses it for exactly this account. `page` is the
@@ -232,13 +234,13 @@ export default class Usage extends View {
     }
     const lines=targets.length,height=lines*U.control+(lines-1)*2+(outcome?2+RESET_OUTCOME:0);
     return collapsible(t,{id:`usage-claude-resets-${entry.id}`,title:'Resets',open,onToggle:toggle,chevron:'end',trailing:count,
-      label:`Resets: ${label}. ${open?'Hide':'Show'} them`,on:t.surface,bodyInset:0,bodyHeight:height},
+      label:`Resets: ${label}. ${open?'Hide':'Show'} them`,on:t.surface,height:U.control,inset:U.gap,endInset:U.gap,bodyInset:0,bodyHeight:height},
       ()=>v_flex().id(`usage-claude-resets-rows-${entry.id}`).gap(2)
-        .children(targets.map(g=>this.resetLine(t,entry,g,date,open,label)))
+        .children(targets.map(g=>this.resetLine(t,entry,g,date,open)))
         .when(Boolean(outcome),e=>e.child(div().id(`usage-claude-reset-outcome-${entry.id}`).h(RESET_OUTCOME).flex_none().px(8).flex().items_center()
           .text_size(U.meta).text_color(t.muted).child(outcome))));
   }
-  resetLine(t,entry,g,date,open=true,label='') {
+  resetLine(t,entry,g,date,open=true) {
     const key=`${entry.id}:${g.grantId}`,busy=Boolean(this.claiming),mine=this.claiming===key,confirming=this.resetConfirm===key;
     const why=g.usable?null:g.reason==='plan'?'Not included in this plan':g.needsLimit?'Available once you hit a limit':g.cooldownUntil?`Available after ${date(g.cooldownUntil)}`:'Not available right now';
     const enabled=g.usable&&!busy,name=resetChoiceLabel(g.name,entry.sourceId,g.typeId);
@@ -255,20 +257,16 @@ export default class Usage extends View {
       .on_mouse_down('left',(_e,cx)=>cx.stop_propagation());
     // One line that highlights on hover (like Settings' repository rows); the button shows
     // only then, or while it asks to confirm or is resetting. Its slot keeps its width.
-    // Keep the same trailing column as the header; an invisible copy of its natural-width
-    // label centres the unchanged button under the text, excluding the chevron.
     const rid=`usage-claude-reset-line-${key}`,shown=open&&(this.resetHover===rid||confirming||mine);
-    return h_flex().id(rid).h(U.control).flex_none().px(8).gap(8).items_center().rounded(U.radius)
+    return h_flex().id(rid).h(U.control).flex_none().px(U.gap).gap(U.gap).items_center().rounded(U.radius)
       .when(shown,e=>e.bg(resetsHover(t,true)))
       .on_hover((hovered,cx)=>{if(hovered&&open)this.resetHover=rid;else if(this.resetHover===rid)this.resetHover=null;cx.notify();})
       .child(div().w(RESET_NAME).flex_none().truncate().child(g.left>1?`${name} · ${g.left}`:name))
       .child(div().flex_1().min_w(0).truncate().text_size(U.meta).text_color(t.muted)
         .child(g.endsAt?`${g.left>1?'All expire':'Expires'} ${date(g.endsAt)}`:''))
       .child(div().id(`${rid}-slot`).w(RESET_BUTTON).h(U.control).flex_none().flex().items_center().justify_end()
-        .child(div().relative().flex_none()
-          .child(div().invisible().child(label))
-          .when(shown,e=>e.child(div().absolute().inset_0().flex().items_center().justify_center().child(button)))))
-      .child(div().size(U.control).flex_none());
+        .when(shown,e=>e.child(button)))
+      .child(this.pinSlot(t));
   }
   // Claims, then keeps every reset button off until the card has collected again, so the
   // same reset can't be clicked twice; the bars then slide to their refilled values.
@@ -286,8 +284,9 @@ export default class Usage extends View {
       this.claiming=null;cx.notify();
     });
   }
-  // The quota rows' pin, shared by Copilot token periods.
-  pinToggle(t,key,pinned,label,tip) {
+  // Rows without a pinnable value reserve the same space, with no hit target.
+  pinSlot(t,key=null,pinned,label,tip) {
+    if(key===null)return div().size(U.control).flex_none();
     return Toggle.new(`usage-pin-${key}`).id(`usage-pin-${key}`).pressed(pinned)
       .size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).cursor_pointer()
       .border_1().border_color(pinned?t.input:'#00000000').bg(pinned?t.selected:'#00000000').text_color(pinned?t.foreground:t.dim)
@@ -304,25 +303,25 @@ export default class Usage extends View {
       .child(view.others.length?`Copilot tools here record calls of ${view.others.join(', ')}`:'Copilot tools can’t tie their calls to this account');
     // No line when the rows are complete and current; otherwise one short reason, no tooltip.
     const status=tokenStatus(view);
-    return v_flex().id(`usage-tokens-${entry.id}`).gap(6)
+    return v_flex().id(`usage-tokens-${entry.id}`).gap(VALUE_GAP)
       .when(Boolean(status),e=>e.child(div().id(`usage-tokens-status-${entry.id}`).text_size(U.meta).text_color(status.incomplete?t.ansi3:t.muted).child(status.text)))
       .children(view.rows.map(row=>{
         const key=windowKey(entry.id,row.windowId),pinned=p.pins.includes(key),value=row.value;
         const text=value?`${shownTokens(value.tokens,value.incomplete)} tokens`:row.stale?'Not read since midnight':'Unknown';
-        return h_flex().id(`usage-window-${key}`).items_center().gap(8).child(div().flex_1().font_medium().child(row.label))
+        return h_flex().id(`usage-window-${key}`).items_center().gap(U.gap).child(div().flex_1().font_medium().child(row.label))
           .child(div().id(`usage-token-value-${key}`).text_color(value?t.foreground:t.muted).when(Boolean(value),e=>e.tooltip(tokenValueTip(row))).child(text))
-          .child(this.pinToggle(t,key,pinned,`Copilot ${row.label}`,'Show these tokens in sidebar'));
+          .child(this.pinSlot(t,key,pinned,`Copilot ${row.label}`,'Show these tokens in sidebar'));
       }));
   }
   premiumBreakdown(t,entry,usage) {
     const count=value=>typeof value==='number'&&Number.isFinite(value)?String(Number(value.toFixed(4))):'—';
     const cell=(value,heading=false)=>div().w(64).flex_none().text_right().text_size(U.meta).text_color(heading?t.dim:t.muted).child(value);
-    return v_flex().id(`usage-premium-${entry.id}`).gap(6)
-      .child(h_flex().gap(8).items_center().child(div().flex_1().font_medium().child('Monthly premium requests')).child(`${count(usage.used)} used`))
-      .child(h_flex().gap(8).items_center().child(div().flex_1().text_size(U.meta).text_color(t.muted).child('By model')).child(cell('Used',true)).child(cell('Discounted',true)).child(cell('Billed',true)))
-      .children(usage.byModel.map(row=>h_flex().gap(8).items_center()
+    return v_flex().id(`usage-premium-${entry.id}`).gap(VALUE_GAP)
+      .child(h_flex().gap(U.gap).items_center().child(div().flex_1().font_medium().child('Monthly premium requests')).child(`${count(usage.used)} used`).child(this.pinSlot(t)))
+      .child(h_flex().gap(U.gap).items_center().child(div().flex_1().text_size(U.meta).text_color(t.muted).child('By model')).child(cell('Used',true)).child(cell('Discounted',true)).child(cell('Billed',true)).child(this.pinSlot(t)))
+      .children(usage.byModel.map(row=>h_flex().gap(U.gap).items_center()
         .child(div().flex_1().min_w(0).truncate().text_size(U.meta).text_color(t.muted).tooltip(row.model).child(row.model))
-        .child(cell(count(row.used))).child(cell(count(row.discounted))).child(cell(count(row.billed)))));
+        .child(cell(count(row.used))).child(cell(count(row.discounted))).child(cell(count(row.billed))).child(this.pinSlot(t))));
   }
   // The provider's accounts as tabs under the header (shared pickerTabs, underline style),
   // one tab when there is one account, so every card reads the same. Choosing one only
@@ -402,6 +401,7 @@ export default class Usage extends View {
     const provider=this.providerIcon(entry),tabs=provider==='claude'?accountView:accountView?.providers?.[provider];
     const hovered=reorder&&this.hoveredCard===entry.id,accountRow=this.accountTabs(t,entry,data,tabs);
     const tokens=tokenView(entry,data.tokenReads);
+    const balances=(shown?.balances??[]).filter(balance=>!(provider==='codex'&&balance.id==='credits'));
     return v_flex().id(`usage-report-${entry.id}`).p(16).gap(12).rounded(8).border_1().border_color(t.border).bg(t.surface)
       .when(reorder,e=>e.on_hover((on,cx)=>{const next=on?entry.id:this.hoveredCard===entry.id?null:this.hoveredCard;if(next!==this.hoveredCard){this.hoveredCard=next;cx.notify();}}))
       // No right nudge: the grip ends at the card's content edge, in one column with
@@ -436,14 +436,19 @@ export default class Usage extends View {
       .children((shown?.windows??[]).map(window=>{
         const value=percentage(window,p.remaining),key=windowKey(entry.id,window.id),pinned=p.pins.includes(key),reset=resetInfo(window.resetsAt);
         return v_flex().id(`usage-window-${key}`).gap(5)
-          .child(h_flex().items_center().gap(8).child(div().flex_1().font_medium().child(window.label))
+          .child(h_flex().items_center().gap(U.gap).child(div().flex_1().font_medium().child(window.label))
             .child(value===null?'Not reported':`${Math.round(value)}% ${p.remaining?'left':'used'}`)
-            .child(this.pinToggle(t,key,pinned,`${entry.sourceLabel} ${window.label}`,'Show this quota in sidebar')))
+            .child(this.pinSlot(t,key,pinned,`${entry.sourceLabel} ${window.label}`,'Show this quota in sidebar')))
           .child(this.progress(t,window,p.remaining,key))
           .when(Boolean(reset),e=>e.child(this.resetCaption(t,`usage-reset-${key}`,reset)));
       }))
-      .when(Boolean(tokens),e=>e.child(this.tokenRows(t,entry,tokens,p)))
-      .children((shown?.balances??[]).filter(balance=>!(provider==='codex'&&balance.id==='credits')).map(balance=>h_flex().gap(8).child(div().flex_1().child(balance.label)).child(balance.remaining!=null?`${balance.remaining} left`:balance.used!=null?`${balance.used} used`:'Not reported')))
+      // Balances continue the token rows, with an empty slot instead of a pin.
+      .when(Boolean(tokens||balances.length),e=>e.child(v_flex().gap(VALUE_GAP)
+        .when(Boolean(tokens),el=>el.child(this.tokenRows(t,entry,tokens,p)))
+        .children(balances.map(balance=>h_flex().items_center().gap(U.gap)
+          .child(div().flex_1().child(balance.label))
+          .child(balance.remaining!=null?`${balance.remaining} left`:balance.used!=null?`${balance.used} used`:'Not reported')
+          .child(this.pinSlot(t))))))
       // Codex keeps its plain count row until its reset list has been read.
       .when(this.providerIcon(entry)==='codex'&&!(shown?.codexResets?.available>0),e=>e.child(this.codexResets(t,entry,shown?.resetCredits)))
       .when(this.providerIcon(entry)==='codex'&&shown?.codexResets?.available>0,e=>e.child(this.resetsBlock(t,entry,shown.codexResets,'https://chatgpt.com/settings/usage?tab=overview')))
