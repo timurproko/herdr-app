@@ -26,12 +26,13 @@ async function measure(rows,agentCount,zoom) {
   const pending=()=>{if(rendering)renderReads++;return new Promise(()=>{});};
   const h=await rowHarness({scope:'all',host:{spaces:()=>count('spaces',spaces),panes:()=>count('panes',panes),terminals:()=>count('terminals',terminals),
     agents:()=>count('agents',agents),focused:()=>count('focused',null),machines:()=>count('machines',[{name:'pc2',layout:'ready'}]),
-    home:()=>'/home/test',shared:()=>null,setShared(){},exec:pending,hc:pending},
-    modules:{...real,'panel-state.js':{changePanel(){},panelSource:()=>null},'plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>null,pluginEvent(){}},
+    home:()=>'/home/test',shared:()=>null,setShared(){},exec:pending,hc:pending,
+    layout:()=>count('layout',{id:'panel',children:[{id:'panel-body',active:'changes'}]})},
+    modules:{...real,'panel-state.js':{changePanel(){},panelSource:()=>count('heldSource',null)},'plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>null,pluginEvent(){}},
       'notices.js':{GitNotices:class{sync(){return null;}stop(){}retryNow(){}}}}});
-  const p=h.panel;h.setZoom(zoom);p.shown=()=>true;p.sectionEntry=true;
+  const p=h.panel;h.setZoom(zoom);p.sectionEntry=true;
   h.cx.timer={after:()=>({cancel(){}}),every(){}};h.cx.sleep=()=>new Promise(()=>{});
-  p.aggregate.sync=()=>false;p.agentLinks=new h.AgentLinks(()=>true);
+  p.aggregate.sync=()=>false;p.agentLinks=new h.AgentLinks(frame=>p.shown(frame),frame=>frame?.epoch??p.readEpoch());
   p.pulls.open=Array.from({length:rows},(_,i)=>h.facts.pullRow({number:i+1,title:'Known PR '+(i+1),state:'OPEN'}));
   p.pullsAt.open=Date.now();p.counts={open:rows,closed:0};p.commitRepository();
   // Fresh discovery facts for every agent, as a warm panel has them.
@@ -55,7 +56,7 @@ for(const zoom of [1,1.3]) {
   for(const [label,sample,rows] of [['9/20',small,9],['15/40',large,15]]) {
     assert.ok(find(sample.tree,'pr-1'),`${label}: the list is drawn`);
     assert.equal([...Array(rows).keys()].filter(i=>find(sample.tree,'pr-'+(i+1))).length,rows);
-    for(const name of ['spaces','panes','terminals','agents','focused','machines'])
+    for(const name of ['spaces','panes','terminals','agents','focused','machines','layout','heldSource'])
       assert.ok((sample.reads[name]??0)<=1,`${label} @${zoom}: ${name} read ${sample.reads[name]} times in one frame`);
     assert.equal(sample.renderReads,0,`${label}: no exec/hc dispatched synchronously during render`);
     assert.equal(sample.renderDemand,0,`${label}: render dispatches no agent discovery`);

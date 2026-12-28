@@ -15,11 +15,12 @@ async function fixture(machine=null) {
  const list=[{address:q('owner'),state:'live',labels:{'custom.crew.home':'1'}},{address:q('worker'),state:'live',labels:{'crew.task':'ship','crew.home':'home','herdr.space':'fm-crew-home'}}];
  const state={'custom.plugins':{crew:{enabled:true},git:{enabled:true}},'custom.spaces.preferences':{connectFleetToCoordinator:true}},calls=[],jobs=[],handles=[];
  const hosts=[{name:machine,layout:'ready'}];
- const host={shared:k=>state[k],setShared:(k,v)=>state[k]=v,spaces:()=>groups,panes:()=>all,terminals:()=>list,machines:()=>hosts,checking:()=>false,hc:async args=>{calls.push(args);return answer(args);}};
+ let topologyReads=0;const topology=value=>()=>{topologyReads++;return value;};
+ const host={shared:k=>state[k],setShared:(k,v)=>state[k]=v,spaces:topology(groups),panes:topology(all),terminals:topology(list),machines:topology(hosts),checking:()=>false,hc:async args=>{calls.push(args);return answer(args);}};
  const load=()=>loadMod({host,mod:'custom-changes',globals:{Date:class extends Date{static now(){return now;}}},modules:{'space-color-state.js':'src/shared/space-color-state.js'},entry:'export * as f from "./plugins/crew/fleet.js";export * as p from "./plugins/crew/plugin.js";export * as r from "./plugins.js";'});
  const {f,p,r}=await load(),cx={spawn(fn){const handle={done:false,is_done(){return this.done;},cancel(){this.done=true;}};handles.push(handle);jobs.push(Promise.resolve().then(()=>fn(cx)).finally(()=>handle.done=true));return handle;},notify(){},timer:{after(_ms,fn){Promise.resolve().then(()=>fn(cx));}}};
  const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
- return {f,p,r,load,cx,drain,calls,state,groups,all,list,hosts,handles,get now(){return now;},advance:ms=>now+=ms,setAnswer:fn=>answer=fn,
+ return {f,p,r,load,cx,drain,calls,state,groups,all,list,hosts,handles,get now(){return now;},get topologyReads(){return topologyReads;},advance:ms=>now+=ms,setAnswer:fn=>answer=fn,
   event:(force=false)=>r.pluginEvent('spaces.refresh',{cx,force}),context:()=>r.pluginPullContext(q('coordinator'))};
 }
 const command=call=>call.at(-1),timeout=call=>call[call.indexOf('--timeout')+1];
@@ -148,6 +149,24 @@ for(const failure of [false,true])for(const remoteLayout of ['unavailable','read
  let release;x.setAnswer(()=>new Promise(resolve=>release=resolve));x.event(true);await tick();
  peer.r.pluginWorkspaceLinks({presentation:true});assert.equal(peer.r.pluginPullContext('coordinator'),null);
  release(reply(JSON.stringify(legacy)));await x.drain();assert.equal(peer.r.pluginPullContext('coordinator').links[0].url,url);
+}
+// Git presentation carries its synchronous native collections; a yielded proof
+// hint can witness the lease without binding a warmed fleet a second time.
+{
+ const x=await fixture(),peer=await x.load();
+ let release;x.setAnswer(()=>new Promise(resolve=>release=resolve));x.event();await tick();
+ const snapshot=()=>copy({all:x.all,groups:x.groups,list:x.list,hosts:x.hosts});
+ const before=x.topologyReads;assert.deepEqual(Array.from(peer.f.fleetWitnessMachines('coordinator',{observe:true})),[]);
+ assert.equal(x.topologyReads,before,'A live witnessed lease needs no topology walk for a proof hint');
+ release(reply(JSON.stringify(legacy)));await x.drain();
+ const warmed=x.topologyReads,frame=snapshot();
+ assert.equal(peer.r.pluginPullContext('coordinator',{snapshot:frame}).links[0].url,url);
+ assert.equal(x.topologyReads,warmed,'Strict synchronous lookup reuses the supplied native collections');
+ assert.deepEqual(Array.from(peer.f.fleetWitnessMachines('coordinator',{observe:true})),[]);
+ assert.equal(x.topologyReads,warmed,'Warmed proof hint rebinds no topology');
+ x.list[0].state='ended';
+ assert.equal(peer.r.pluginPullContext('coordinator'),null,'Unframed actions reject changed live membership immediately');
+ assert.equal(peer.r.pluginPullContext('coordinator',{snapshot:snapshot()}),null,'The next frame rejects the changed membership too');
 }
 // Explicit verification requested during optional discovery is queued, not lost.
 {

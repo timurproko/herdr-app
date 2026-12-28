@@ -53,16 +53,17 @@ export class AggregatePulls {
   // Cold scopes admit bounded first reads before saved folds. Failures keep
   // bootstrap admission for their normal retry; successful facts end it once.
   constructor({shown,onUpdate,view=()=>undefined,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.view=view;this.bootstrap=true;this.bootstrapRepositories=new Set();this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap && (this.published===null || this.bootstrapRepositories.has(repo))?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
-  currentContext({presentation = false,space} = {}) {
-    const source=location(), held=source.git;
+  currentContext({presentation = false,space,snapshot} = {}) {
+    const source=location(snapshot), held=source.git;
     if(space===undefined)space=source.space;
-    const context=sidebarPanelEnabled('changes') ? pluginPullContext(space,{presentation}) : null;
+    const enabled=snapshot?.panelEnabled??sidebarPanelEnabled('changes');
+    const context=enabled ? pluginPullContext(space,{presentation,snapshot}) : null;
     if(held) {
       if(source.space!==space || held.mode==='folder')return null;
       const identity=held.mode==='tasks' ? held.identity : null;
       const matches=identity && context?.kind==='tasks' && Object.keys(identity).every(key=>(context[key]??null)===identity[key]);
       if(!matches) {
-        if(!presentation || !sidebarPanelEnabled('changes'))return null;
+        if(!presentation || !enabled)return null;
         // Preserve only the held overview's unavailable/last-good presentation.
         // A replacement at the same parent never grants its scope or inventory.
         const retained=identity && this.context?.scope===identity.scope ? this.context : identity;
@@ -83,8 +84,8 @@ export class AggregatePulls {
     const request=this.fallbackBusy;
     if(request&&tokens.has(request)){request.retired=true;this.fallbackBusy=false;request.retire?.(cx,failed);gitReads(exec).retireObsolete();}
   }
-  syncLoading(cx) {
-    if(!this.context || !this.shown()){this.retireSafety(cx,new Set([this.fallbackBusy]),false);this.loadingWake=null;this.loadingEpisode=null;return;}
+  syncLoading(cx,snapshot) {
+    if(!this.context || !this.shown(snapshot)){this.retireSafety(cx,new Set([this.fallbackBusy]),false);this.loadingWake=null;this.loadingEpisode=null;return;}
     // A waiting (stale) coordinator keeps one bounded episode per machine and
     // parent: its provisional scope id can churn with owner/pane candidates or
     // provider generations, and restarting on each churn left Loading forever.
@@ -137,33 +138,34 @@ export class AggregatePulls {
     this.retireSafety(cx,tokens);
   }
   sync(cx,snapshot) {
-    if(this.shown()) {
+    const shown=this.shown(snapshot),enabled=snapshot?.panelEnabled??sidebarPanelEnabled('changes');
+    if(shown) {
       const space=location(snapshot).space;
       // The refresh hint's provider also performs native witness/proof work.
       // Rendering needs only its own strict binding, not that duplicate bind;
       // issue the hint after this frame with a fresh visibility/selection guard.
       if(snapshot)cx.spawn(async view=>{
         await Promise.resolve();
-        if(this.shown() && location().space===space)pluginEvent('workspace.context.refresh',{cx:view,space});
+        if(this.shown() && location(undefined,{spaceOnly:true}).space===space)pluginEvent('workspace.context.refresh',{cx:view,space});
       });
       else pluginEvent('workspace.context.refresh',{cx,space});
     }
     const context=snapshot?(this.frameContext(snapshot)??this.frameContext(snapshot,true)):this.currentContext({presentation:true}), previous=this.context;
-    const generation=JSON.stringify([this.presentationEpoch(),context?.presentationGeneration??this.providerGeneration??0]);
+    const generation=JSON.stringify([this.presentationEpoch(snapshot),context?.presentationGeneration??this.providerGeneration??0]);
     if(this.presentationGeneration!==undefined && generation!==this.presentationGeneration){this.presentations.clear();}
     for(const [scope,saved]of this.presentations)if(!saved.repository && !this.presentationAlive(saved))this.presentations.delete(scope);
     const compatible=this.presentationGeneration===generation;
     this.presentationGeneration=generation;if(context)this.providerGeneration=context.presentationGeneration??0;
     if(context?.scope!==previous?.scope || !compatible) {
       this.retireSafety(cx,new Set([this.fallbackBusy]),false);
-      if(previous && compatible && sidebarPanelEnabled('changes') && (context || location(snapshot).space!==previous.parent))this.rememberPresentation();
+      if(previous && compatible && enabled && (context || location(snapshot).space!==previous.parent))this.rememberPresentation();
       else if(previous && !context)this.presentations.delete(previous.scope);
       this.contextSince=Date.now();this.readWake=null;this.manualRead=null;this.serial++;this.factOrder.reset();this.entries.clear();this.frozen.clear();this.pending.clear();this.diagnostics.clear();this.lastCounts=null;this.returning=false;this.published=null;this.bootstrap=true;this.bootstrapRepositories.clear();this.fallbackBusy=false;gitReads(exec).retireObsolete();
       if(context && !context.stale && context.parent)for(const [scope,saved]of this.presentations)if(scope!==context.scope && saved.parent===context.parent && saved.machine===context.machine)this.presentations.delete(scope);
       const saved=context && this.presentations.get(context.scope);
       if(saved){this.bootstrap=saved.bootstrap??!saved.published;this.returning=true;this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link},dirty:true}]));this.bootstrapRepositories=new Set([...this.entries.values()].filter(e=>this.unresolved(e)).map(e=>e.link.repo));this.lastCounts=saved.lastCounts;this.frozen=new Map(saved.frozen??[]);this.published=saved.published?new Map(saved.published):null;this.presentations.delete(context.scope);}
     }
-    if(!sidebarPanelEnabled('changes'))this.presentations.clear();
+    if(!enabled)this.presentations.clear();
     this.context=context?{...context}:null;
     if(!context) return false;
     if(context.stale) {
@@ -189,7 +191,7 @@ export class AggregatePulls {
       }
     }
     this.reconcileDisclosure();this.rememberCounts();
-    if(!this.shown()) {this.retireSafety(cx,new Set([this.fallbackBusy]),false);this.serial++;this.factOrder.reset();this.fallbackBusy=false;this.pending.clear();this.diagnostics.clear();for(const e of this.entries.values())e.dirty=true;}
+    if(!shown) {this.retireSafety(cx,new Set([this.fallbackBusy]),false);this.serial++;this.factOrder.reset();this.fallbackBusy=false;this.pending.clear();this.diagnostics.clear();for(const e of this.entries.values())e.dirty=true;}
     else this.pump(cx,snapshot);
     return true;
   }
@@ -334,7 +336,7 @@ export class AggregatePulls {
     if(this.fallbackBusy)return;
     // A frame may project demand once; the spawned read always revalidates
     // live provider identity after yielding before dispatch or publication.
-    if(!this.context || this.context.stale || !this.shown() || this.frameContext(snapshot)?.scope!==this.context.scope) {gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;return;}
+    if(!this.context || this.context.stale || !this.shown(snapshot) || this.frameContext(snapshot)?.scope!==this.context.scope) {gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;return;}
     let deferred;
     for(const entry of this.entries.values()) {
       if(entry.failureRetryAt!=null && entry.pr && !this.eligible(entry)){entry.failureRetryAt=null;continue;}
@@ -422,7 +424,7 @@ export class AggregatePulls {
       });
     }
     if(!this.pending.size && !this.dirty){gitReads(exec).finishManual(this.manualRead);this.manualRead=null;this.returning=false;}
-    this.rememberCounts();this.syncLoading(cx);
+    this.rememberCounts();this.syncLoading(cx,snapshot);
   }
   // A render may reuse read-only context, never action authority. Click/focus
   // paths pass no snapshot and therefore resolve the current provider again.
@@ -432,7 +434,7 @@ export class AggregatePulls {
     // A strict witnessed context already supplies the same frame's display.
     // Only unavailable strict identity needs the retained presentation query.
     if(presentation && contexts.get(false))return contexts.get(false);
-    if(!contexts.has(presentation))contexts.set(presentation,this.currentContext({presentation,space:location(snapshot).space}));
+    if(!contexts.has(presentation))contexts.set(presentation,this.currentContext({presentation,snapshot}));
     return contexts.get(presentation);
   }
   // A role-linked agent (build owner or reviewer) admitted by verified task

@@ -199,7 +199,7 @@ export default class Changes extends View {
     this.optionsFocus = cx.focus_handle();
     this.optionsTriggerFocus = cx.focus_handle();
     this.headerHovered = false;
-    this.agentLinks = new AgentLinks(() => this.shown(),()=>this.readEpoch());
+    this.agentLinks = new AgentLinks(frame=>this.shown(frame),frame=>frame?.epoch??this.readEpoch());
     let view = null;
     try { view = localStorage.getItem(VIEW_KEY); } catch {}
     this.view = VIEWS.includes(view) ? view : 'open';
@@ -240,7 +240,7 @@ export default class Changes extends View {
     for(const handle of this.retiredTaskHandles??[])handle.release();
   }
 
-  readEpoch(includeManual=true) {let epoch=0;try{epoch=host.shared('custom.git.presentation-generation')??0;}catch{}return includeManual&&this.manualEpoch?`${epoch}:${this.manualEpoch}`:epoch;}
+  readEpoch(includeManual=true, providerEpoch) {let epoch=providerEpoch;if(epoch===undefined)try{epoch=host.shared('custom.git.presentation-generation')??0;}catch{epoch=0;}return includeManual&&this.manualEpoch?`${epoch}:${this.manualEpoch}`:epoch;}
 
   requestRefresh(cx) {
     if(!this.shown())return;
@@ -339,8 +339,9 @@ export default class Changes extends View {
   }
 
   // Only a shown Git panel talks to GitHub; a hidden stack child stays quiet.
-  shown() {
-    if (!sidebarPanelEnabled('changes')) return false;
+  shown(frame) {
+    if (frame?.panelShown!==undefined) return frame.panelShown;
+    if (!(frame?.panelEnabled??sidebarPanelEnabled('changes'))) return false;
     const root = layout(), panel = find(root, 'panel'), body = find(root, 'panel-body');
     return Boolean(panel && !panel.hidden && (!body || body.active === 'changes'));
   }
@@ -513,8 +514,12 @@ export default class Changes extends View {
 
   loadingMessage(...a){return OrdinaryList.loadingMessage(this,...a);}
 
-  lineContext() {return {scope:()=>JSON.stringify([this.context,this.view,this.readEpoch(),this.aggregate?.presentationGeneration]),shown:()=>this.shown(),closed:()=>this.renderClosed};}
-  syncLoadingLine(active,cx,cold=false) {return syncLoadingLine(this,active,cx,{...this.lineContext(),cold});}
+  lineScope(frame) {return JSON.stringify([this.context,this.view,frame?.epoch??this.readEpoch(),this.aggregate?.presentationGeneration]);}
+  lineContext() {return {scope:()=>this.lineScope(),shown:()=>this.shown(),closed:()=>this.renderClosed};}
+  syncLoadingLine(active,cx,cold=false,frame) {
+    const initial=frame?{scope:this.lineScope(frame),shown:this.shown(frame)}:undefined;
+    return syncLoadingLine(this,active,cx,{...this.lineContext(),cold,initial});
+  }
   loadingLine(t,cx) {return loadingLine(this,t,cx,{...this.lineContext(),id:'git-loading-track',pulseId:'git-ci-line',label:'Loading Git'});}
 
   enrollmentPresentation(...a){return CoordinatorView.enrollmentPresentation(this,...a);}

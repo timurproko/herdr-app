@@ -17,8 +17,8 @@ export class GitNotices {
     return {raw,account,relay,snapshot,scope:JSON.stringify([raw,account,snapshot?.revision??0,this.force??0])};
   }
   // Pure cached presentation, also safe inside a popup callback. Never starts a check.
-  presentation(repositories){
-    if(!this.active || checking() || this.configuration().scope!==this.scope)return null;
+  presentation(repositories,configuration){
+    if(!this.active || checking() || (configuration??this.configuration()).scope!==this.scope)return null;
     const choices=this.setup===true && this.relay ? [...new Set(repositories.map(repo=>repositoryName(repo)?.toLowerCase()).filter(name=>name&&this.members.get(name)===false))] : [];
     return {choices,key:JSON.stringify([this.scope,this.serial,this.setup,choices])};
   }
@@ -46,12 +46,12 @@ export class GitNotices {
       callback(result);if(this.active)cx.notify();
     });
   }
-  sync(cx,{enabled,repository}){
+  sync(cx,{enabled,repository,configuration}){
     if(!enabled||checking()){this.stop();return null;}this.active=true;
     // Enrollment belongs only to the currently resolved repository. Never carry
     // its banner through another folder's root lookup or membership check.
     if(this.message==='repository')this.message=null;
-    const {raw,account,relay,snapshot,scope}=this.configuration();
+    const {raw,account,relay,snapshot,scope}=configuration??this.configuration();
     if(scope!==this.scope){
       this.scope=scope;this.serial++;this.relay=relay;this.account=account;this.members=new Map();
       // Preserve the last confirmed global result while rechecking. Unknown

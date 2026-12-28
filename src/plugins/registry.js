@@ -49,7 +49,7 @@ export function contextualSidebarPanel(context) {
   matches.sort((a,b)=>b.context.priority-a.context.priority);
   return matches.length && (matches.length===1 || matches[0].context.priority>matches[1].context.priority) ? matches[0] : null;
 }
-export const sidebarPanelEnabled = id => sidebarPanels({scope:'all'}).some(panel => panel.id === id);
+export const sidebarPanelEnabled = id => PANELS.some(panel => panel.id === id && pluginEnabled(pluginById(panel.plugin)));
 
 // Presentation only: one enabled integration may label a mod pane using the shared role pill.
 export function pluginPaneRole(context) {
@@ -180,11 +180,13 @@ export function pluginPullPresentations(spaces,{snapshot}={}) {
   }
   return Object.freeze(Object.fromEntries([...found].map(([space,values])=>[space,values.length===1?values[0]:null])));
 }
-export function pluginPullContext(space, {presentation = false} = {}) {
+// A synchronous caller may supply its native collection snapshot. Async read
+// guards and action callbacks omit it and resolve the provider against live state.
+export function pluginPullContext(space, {presentation = false,snapshot} = {}) {
   const found=[];
   for(const plugin of PLUGINS) {
     if(!pluginEnabled(plugin) || !plugin.pullContext) continue;
-    try { const value=plugin.pullContext({space,presentation,...pluginContext(plugin)});if(value?.kind==='tasks' && value.displayOnly!==true && typeof value.scope==='string' && Array.isArray(value.links)) found.push({...value,provider:plugin.id}); }
+    try { const value=plugin.pullContext({space,presentation,snapshot,...pluginContext(plugin)});if(value?.kind==='tasks' && value.displayOnly!==true && typeof value.scope==='string' && Array.isArray(value.links)) found.push({...value,provider:plugin.id}); }
     catch(e) { failed(plugin,'pullContext',e); }
   }
   return found.length===1 ? found[0] : null;

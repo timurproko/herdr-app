@@ -18,11 +18,13 @@ export function syncAggregate(self,cx,snapshot) {
     previous.stop();self.aggregate=null;self.gitOptions=null;
   }
   const Controller=mode==='all'?CoordinatorPages:AggregatePulls;
-  self.aggregate ??= new Controller({shown:()=>self.shown(),view:()=>self.view,seed,readToken:(repo,sync)=>self.groupReadToken(repo,sync),presentationEpoch:()=>mode==='all'?`${host.shared('custom.git.presentation-generation')??0}:all`:host.shared('custom.git.presentation-generation')??0,
+  self.aggregate ??= new Controller({shown:frame=>self.shown(frame),view:()=>self.view,seed,readToken:(repo,sync)=>self.groupReadToken(repo,sync),presentationEpoch:frame=>{
+    const epoch=frame?.providerEpoch??host.shared('custom.git.presentation-generation')??0;return mode==='all'?`${epoch}:all`:epoch;
+  },
     presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
       || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
   if(!self.aggregate.sync(cx,snapshot)) return false;
-  self.aggregate.syncLoading?.(cx);
+  self.aggregate.syncLoading?.(cx,snapshot);
   const scope=`tasks:${self.aggregate.context.scope}`;
   if(self.context!==scope || self.aggregateGeneration!==self.aggregate.presentationGeneration) {
     self.rememberRepository();
@@ -39,15 +41,15 @@ export function aggregateCold(self) {
 }
 
 export function repositorySections(self,snapshot) {
-  const aggregate=self.aggregate,groups=new Map(aggregate.repositories(snapshot).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,self.view),more:Boolean(aggregate.pageTail?.(repo,self.view)),foldedOnly:Boolean(aggregate.foldedHeader?.(repo,self.view))}]));
+  const aggregate=self.aggregate,groups=new Map((snapshot?.repositoryOrder??aggregate.repositories(snapshot)).map(repo=>[repo,{repo,rows:[],error:aggregate.readNotice(repo,self.view),more:Boolean(aggregate.pageTail?.(repo,self.view)),foldedOnly:Boolean(aggregate.foldedHeader?.(repo,self.view))}]));
   for(const row of (aggregate.presentationRows?.(self.view)??aggregate.rows(self.view)))groups.get(row.repo)?.rows.push(row);
   return [...groups.values()].filter(section=>section.rows.length || section.error || section.foldedOnly);
 }
 
 // Pure projection of work, not pending CI, totals or retry history. Native
 // motion owns every frame; removing the track stops the animation.
-export function panelLoading(self) {
-  if (!self.shown()) return false;
+export function panelLoading(self,snapshot) {
+  if (!self.shown(snapshot)) return false;
   if (self.context?.startsWith('tasks:')) {
     const aggregate=self.aggregate;
     return Boolean(aggregate?.busy || aggregate?.context?.loading

@@ -128,8 +128,8 @@ export class AgentLinks {
   }
 
   refresh(cx, admit=()=>true, {snapshot, select=admit}={}) {
-    if (!this.enabled()) return;
-    const generation=this.generation();
+    if (!this.enabled(snapshot)) return;
+    const generation=this.generation(snapshot);
     if(this.epoch!==generation){this.epoch=generation;for(const map of [this.entries,this.pending,this.repositories,this.retries])map.clear();}
     // Enumeration may use this frame's pure membership projection. Every
     // continuation still calls fresh `admit` after yielding, never `select`.
@@ -215,7 +215,7 @@ export class AgentLinks {
   // Role links use terminal labels directly. No IO, history, saved IDs or inferred reviewer
   // branch/footer links. `admit` lets the verified aggregate constrain membership.
   roleMatches(pr, repo, preferred, role, admit=()=>true, snapshot) {
-    if(!this.enabled() || !['build','review'].includes(role))return [];
+    if(!this.enabled(snapshot) || !['build','review'].includes(role))return [];
     const all=snapshot?.all??panes(),groups=snapshot?.groups??spaces(),liveAgents=snapshot?.liveAgents??agents(),list=snapshot?.list??terminals();let generic;
     if(snapshot && !snapshot.roles) {
       snapshot.crews??=new Map();
@@ -258,7 +258,7 @@ export class AgentLinks {
   // agent plus live build and review role links. Reads only cached links and
   // the frame snapshot, never the network; ended or disconnected agents drop out.
   linkedAgents(pr, repo, snapshot, admit=()=>true) {
-    if(!this.enabled() || !pr || !repo)return [];
+    if(!this.enabled(snapshot) || !pr || !repo)return [];
     const found=new Set(),best=this.related(pr,repo,null,null,admit,snapshot);
     if(best && admit(best.address))found.add(best.address);
     for(const role of ['build','review'])for(const match of this.roleMatches(pr,repo,null,role,admit,snapshot))if(match.availability==='live')found.add(match.address);

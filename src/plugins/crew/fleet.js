@@ -342,27 +342,43 @@ function locallyVerified(key, entry, observe=true) {
   if(observe && entry?.token && pendingTokens.get(key)===entry.token)verifiedTokens.set(key,entry.token);
   return Boolean(entry?.token && (verifiedTokens.get(key)===entry.token || !observe&&pendingTokens.get(key)===entry.token));
 }
-export function fleetWitnessMachines(space) {
+export function fleetWitnessMachines(space,{observe=false}={}) {
   if(!enabled())return [];
+  const state=shared(FLEET_KEY),entries=Object.entries(state?.entries??{});
+  if(observe){
+    observeVerificationReads(state,Date.now());
+    if(state?.version===1)for(const [key,entry]of entries)locallyVerified(key,entry);
+  }
+  // Already witnessed status needs no topology walk just to request proof.
+  // This is a demand hint, not a binding or permission to query GitHub.
+  const unobserved=entries.filter(([key,entry])=>{
+    const token=entry?.attemptToken??entry?.token;return token&&!witnessed(key,token);
+  });
+  if(!unobserved.length)return [];
   const snapshot=model(),hosts=machines(),displays=savedDisplays(),group=space===undefined?null:snapshot.groups.find(s=>s.id===space);
-  return Object.entries(shared(FLEET_KEY)?.entries??{}).flatMap(([key,entry])=> {
-    const token=entry?.attemptToken??entry?.token,machine=entry?.machine??null;
+  return unobserved.flatMap(([key,entry])=> {
+    const machine=entry?.machine??null;
     const candidate=coordinatorCandidate(machine,snapshot),display=displays.find(d=>d.machine===machine);
     const applicable=space===undefined ? candidate || display
       : group && (group.machine??null)===machine && (candidate?.parent===space || [display?.parent,...fleetChildren(display).map(c=>c.child)].includes(space));
-    return applicable && readyLayout(machine,hosts) && token && !witnessed(key,token)?[key]:[];
+    return applicable && readyLayout(machine,hosts)?[key]:[];
   });
 }
 export function fleetContexts({presentation = false} = {}) {
   if(!enabled())return [];
   return fleetContextValues({presentation,snapshot:model(),hosts:machines(),observe:true});
 }
-function fleetContextValues({presentation=false,observe=true,snapshot,hosts}) {
-  const state=shared(FLEET_KEY), now=Date.now();
+function observeVerificationReads(state,now) {
   // Non-owner copies witness a live verification, never a completed persisted
   // token. Native shared changes redraw them before and after publication.
-  if(observe)for(const [key,read] of Object.entries(shared(READS)??{}))
-    if(read.until>now && read.generation===fleetGeneration() && read.kind!=='discovery' && read.token!==state?.entries?.[key]?.attemptToken)pendingTokens.set(key,read.token);
+  const reads=Object.entries(shared(READS)??{});if(!reads.length)return;
+  const generation=fleetGeneration();
+  for(const [key,read] of reads)
+    if(read.until>now && read.generation===generation && read.kind!=='discovery' && read.token!==state?.entries?.[key]?.attemptToken)pendingTokens.set(key,read.token);
+}
+function fleetContextValues({presentation=false,observe=true,snapshot,hosts}) {
+  const state=shared(FLEET_KEY), now=Date.now();
+  if(observe)observeVerificationReads(state,now);
   if(presentation) return savedDisplays().flatMap(record=>{
     if(!inMachine(snapshot,record.parent,record.machine))return [];
     const children=fleetChildren(record).filter(c=>inMachine(snapshot,c.child,record.machine));
@@ -541,8 +557,13 @@ export function invalidateFleet() {
   setShared(FLEET_KEY,null);setShared(READS,{}); // Hide, never forget the last verified pair.
   verifiedTokens.clear();pendingTokens.clear();activeReads.clear();
 }
-export function fleetPullContext(space, {presentation=false} = {}) {
-  const context=pullContext(space,{presentation});
+export function fleetPullContext(space, {presentation=false,snapshot} = {}) {
+  // Reuse collections captured in this synchronous turn. Observing witnesses
+  // and verifying membership still use the same path as an uncaptured query.
+  const captured=snapshot && ['groups','all','list','hosts'].every(key=>Array.isArray(snapshot[key]))?snapshot:null;
+  if(captured&&!enabled())return null;
+  const input=captured?{snapshot:captured,hosts:captured.hosts}:null;
+  const context=pullContext(space,{presentation,...input,contexts:input?fleetContextValues(input):null});
   return context ? {...context,presentationGeneration:fleetGeneration()} : null;
 }
 // Presentation-only work evidence. An unverified identity or retry deadline is
@@ -557,10 +578,13 @@ function fleetLoading(identity) {
 export function fleetPullPresentations(spaces,snapshot) {
   if(!enabled())return spaces.map(()=>null);
   const input={observe:false,snapshot,hosts:snapshot.hosts};
-  const contexts=fleetContextValues(input),displays=fleetContextValues({...input,presentation:true});
+  const contexts=fleetContextValues(input);
+  const verified=new Set(contexts.filter(context=>context.taskMembershipVerified).map(context=>context.parent));
+  const displays=spaces.every(space=>verified.has(space))?[]:fleetContextValues({...input,presentation:true});
+  const generation=fleetGeneration();
   return spaces.map(space=>{
     const context=pullContext(space,{...input,presentation:true,contexts,displays});
-    return context?{...context,presentationGeneration:fleetGeneration(),displayOnly:true}:null;
+    return context?{...context,presentationGeneration:generation,displayOnly:true}:null;
   });
 }
 function pullContext(space, {presentation = false,observe=true,snapshot:captured=null,contexts=null,displays=null} = {}) {
@@ -572,7 +596,7 @@ function pullContext(space, {presentation = false,observe=true,snapshot:captured
     return {...context,kind:'tasks',scope:context.pullScope,stale:false,loading:fleetLoading(context),links:context.tasks.filter(t=>t.pr).map(t=>({url:t.pr,terminal:t.terminal,task:t.id,historical:t.historical===true,...(t.space?{space:t.space}:{})}))};
   }
   if(!presentation || !enabled())return null;
-  let identity=(displays??fleetContexts({presentation:true})).find(c=>c.parent===space);
+  let identity=(displays??(captured?fleetContextValues({presentation:true,snapshot:captured,hosts:captured.hosts}):fleetContexts({presentation:true}))).find(c=>c.parent===space);
   // In this runtime, retain the same live owner/home independently of the child.
   // No task/PR inventory is loaded from disk to manufacture action context.
   if(!identity) {

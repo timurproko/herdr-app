@@ -87,19 +87,18 @@ export function loadRelatedPull(self,cx, force=false, f) {
   });
 }
 
-export function fallbackSnapshot(self,snapshot) {
+export function fallbackSnapshot(self,snapshot,projected) {
   const aggregate=self.aggregate,task=self.context?.startsWith('tasks:');
   const on=task?aggregate?.context?.machine:self.on;
   let online=!on;
   if(on)try {online=machinesOf(snapshot).some(m=>m.name===on && m.layout==='ready');}catch {}
-  const enabled=self.shown() && online && (task
+  const enabled=self.shown(snapshot) && online && (task
     ? !aggregate?.context?.stale && aggregate?.frameContext(snapshot)?.scope===aggregate?.context?.scope
     : key(snapshot)===self.context && !self.entryVerify && !self.loading && Boolean(self.root && self.repo));
   const uncovered=name=>Boolean(self.notices?.active && self.notices.members?.get(name.toLowerCase())!==true);
   if(task) {
-    const repositories=aggregate?.repositories(snapshot)??[];
-    const sections=self.repositorySections(snapshot);
-    const paging=self.taskSections(sections,aggregate.context.scope);
+    const repositories=projected?.repositories??aggregate?.repositories(snapshot)??[];
+    const paging=projected?.paging??self.taskSections(self.repositorySections(snapshot),aggregate.context.scope);
     // The native host cannot reliably notify viewport motion. Safety covers
     // the entire revealed unfolded batch, never guessed pixel intersections.
     const shownRows=paging.revealedRows;
@@ -110,12 +109,12 @@ export function fallbackSnapshot(self,snapshot) {
   return {enabled,scope:JSON.stringify([self.context,on,self.view,self.repo?.name,admission,self.disclosureReads?.get(self.repo?.name?.toLowerCase())?.epoch]),repositories:self.repo?[{name:self.repo.name,uncovered:uncovered(self.repo.name),rows:admission===null?(selection.active?[selection.active]:[]):[...(self.pulls[self.view]??[]),...(selection.active?[selection.active]:[])]}]:[]};
 }
 
-export function syncChecksFallback(self,cx,snapshot) {
+export function syncChecksFallback(self,cx,snapshot,projected) {
   cx=self.controllerContext(cx,true);
   self.checksFallback ??= new ChecksFallback({snapshot:()=>self.fallbackSnapshot(),read:(repo,view,current,retire)=>self.readPendingChecks(repo,view,current,retire)});
   // Only synchronous scheduling uses frame facts. The timer/read callbacks
   // retain their original fresh snapshot function, never this frame object.
-  self.checksFallback.sync(cx,snapshot?self.checksFallback.eligible(self.fallbackSnapshot(snapshot)):undefined);
+  self.checksFallback.sync(cx,snapshot?self.checksFallback.eligible(self.fallbackSnapshot(snapshot,projected)):undefined);
 }
 
 export async function readPendingChecks(self,repo,cx,current,retire) {
