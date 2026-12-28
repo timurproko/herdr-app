@@ -313,10 +313,11 @@ function claudeResets(value) {
     const typeId=covers.includes('session')&&covers.includes('weekly')?'full':covers.length?JSON.stringify(covers):`unknown:${name.toLowerCase()}`;
     inventory.set(typeId,{id:typeId,label:name});
     if(!value.eligible||left<1||g.paused===true)continue;
-    const groupKey=JSON.stringify([name,typeId]);
+    // A Full choice is shared in Settings, but each manual target has its own expiry.
+    const groupKey=typeId==='full'?JSON.stringify([typeId,g.id]):JSON.stringify([name,typeId]);
+    if(typeId==='full'&&groups.has(groupKey))continue;
     const ends=stamp(g.ends_at),group=groups.get(groupKey)??{name,typeId,covers,left:0,endsAt:null,grantId:null,usable:false,needsLimit:false,cooldownUntil:null,reason:null,grants:[]};
-    if(typeId==='full'&&group.grants.some(grant=>grant.grantId===g.id))continue;
-    group.grants.push({name,typeId,covers,grantId:g.id,left,endsAt:ends,usable:g.usable_now===true&&!(Array.isArray(g.blocking)&&g.blocking.length),needsLimit:g.use_requires_limit===true,cooldownUntil:stamp(g.cooldown_until??value.cooldown_until)});
+    group.grants.push({name,typeId,covers,grantId:g.id,left,endsAt:ends,usable:g.usable_now===true&&!(Array.isArray(g.blocking)&&g.blocking.length),needsLimit:g.use_requires_limit===true,cooldownUntil:stamp(g.cooldown_until??value.cooldown_until),reason:text(g.unavailable_reason,80)??null});
     group.left+=left;
     if(ends&&(group.endsAt===null||ends<group.endsAt))group.endsAt=ends;
     const usable=g.usable_now===true&&!(Array.isArray(g.blocking)&&g.blocking.length);

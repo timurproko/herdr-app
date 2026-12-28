@@ -93,7 +93,8 @@ export function resetTypes(entry) {
   return [...types.values()];
 }
 // Display only: never rewrite provider facts or the semantic consent key.
-export function resetChoiceLabel(name) {
+export function resetChoiceLabel(name,provider,typeId) {
+  if(provider==='claude'&&typeId==='unknown:full reset')return 'Unverified reset';
   const words=typeof name==='string'?name.replace(/_/g,' ').replace(/\s+/g,' ').trim().toLowerCase():'';
   const known={'full reset':'Full reset','limit reset':'Limit reset','fable reset':'Fable reset',
     // The provider's overage-included grants name the Fable weekly limit.
@@ -157,7 +158,7 @@ export function resetChoiceGroups(reports,inventory=[],selections=[],now=Date.no
   return ['claude','codex'].map(provider=>({id:provider,label:provider==='claude'?'Claude':'Codex',groups:known.filter(e=>e.sourceId===provider).map(entry=>({
     id:entry.id,label:entry.account.label,options:entry.types.map(type=>{
       const available=resetAvailability((reports??[]).find(e=>resetIdentity(e)===resetIdentity(entry)),type.id,now);
-      return {key:resetSelectionKey(entry,type.id),label:resetChoiceLabel(type.label),...(available===undefined?{}:{trailing:`${available} available`})};}),
+      return {key:resetSelectionKey(entry,type.id),label:resetChoiceLabel(type.label,provider,type.id),...(available===undefined?{}:{trailing:`${available} available`})};}),
   }))}));
 }
 export function resetWindows(entry) {
@@ -175,8 +176,11 @@ export function automaticCandidate(entry,preferences,now=Date.now()) {
       candidates.push({type,grant});
     }
   }
+  // Keep the pre-migration coverage tie-break ahead of grant ID, even when
+  // several differently scoped grants now share the same Settings key.
+  const scope=({type,grant})=>entry.sourceId==='claude'&&type.id==='full'?JSON.stringify(grant.covers):type.id;
   return candidates.sort((a,b)=>a.grant.covers.length-b.grant.covers.length||
-    (Date.parse(a.grant.endsAt)||Infinity)-(Date.parse(b.grant.endsAt)||Infinity)||a.type.id.localeCompare(b.type.id)||a.grant.grantId.localeCompare(b.grant.grantId))[0]??null;
+    (Date.parse(a.grant.endsAt)||Infinity)-(Date.parse(b.grant.endsAt)||Infinity)||scope(a).localeCompare(scope(b))||a.grant.grantId.localeCompare(b.grant.grantId))[0]??null;
 }
 // A card's place in the user's order: one per provider, so Claude keeps its
 // spot whichever saved account the card shows.

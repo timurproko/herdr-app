@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {createRequire} from 'node:module';
 const root=new URL('../',import.meta.url);
 function element(kind='div'){
   const node={kind,kids:[],style:{},events:{},hoverStyle:null};let el;
@@ -419,6 +420,28 @@ assert.equal(byId(view,'usage-summary-open').style.tooltip,undefined,'The hover 
   const columns=byId(view,'usage-summary-hint').kids[1].kids,cells=i=>columns[i].kids.map(row=>row.kids[0]);
   assert.equal(columns.length,6);
   assert.deepEqual(cells(0),['Codex','Claude','Claude']);assert.deepEqual(cells(3),['·','·','·']);assert.deepEqual(cells(5),['','(one)','(two)']);
+}
+// One Settings choice must not remove a manual target or borrow its expiry.
+{
+  const {claudeReport}=createRequire(import.meta.url)('../mods/custom-usage/bridge.cjs');
+  const grant=(id,day,extra=[])=>({id,ends_at:new Date(2035,0,day,12).toISOString(),usable_now:true,resets_left:1,
+    clears:['five_hour','seven_day','seven_day_overage_included',...extra]});
+  const report=claudeReport({cedar_ember:{eligible:true,grants:[grant('narrow',10),grant('wide',20,['seven_day_cowork','seven_day_oauth_apps'])]}});
+  const groups=report.claudeResets.groups;
+  const cached=[{...groups[0],left:2,grants:[...groups.flatMap(g=>g.grants),...groups[0].grants]}];
+  for(const rows of [groups,cached]) {
+    const entry={...cardEntry,sourceId:'claude',sourceLabel:'Claude',report:{...report,claudeResets:{available:2,groups:rows}}};
+    setup({reports:[entry]});summaryMode=false;viewInstance.machine=null;viewInstance.resetsOpen=new Set([entry.id]);
+    assert.equal(byId(card(entry),`usage-claude-resets-rows-${entry.id}`).kids.length,2);
+    for(const [id,day] of [['narrow',10],['wide',20]]) {
+      const target=`${entry.id}:${id}`,line=byId(card(entry),`usage-claude-reset-line-${target}`);
+      assert.equal(text(line.kids[0]),'Full reset');
+      assert.equal(text(line.kids[1]),`Expires Jan ${day}${new Date().getFullYear()===2035?'':', 2035'}`);
+      line.events.on_hover(true,cx);
+      assert.equal(text(byId(card(entry),`usage-claude-reset-${target}`)),'Reset');
+    }
+    assert.equal(executions.length,0);
+  }
 }
 // Reset buttons use the header label's natural-width box, not its wider column
 // or the chevron. Both providers/count widths retain the same slot and hover gate.

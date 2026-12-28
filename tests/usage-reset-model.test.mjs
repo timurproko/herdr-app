@@ -78,14 +78,17 @@ const small={id:'small',resets_left:2,usable_now:true,clears:['five_hour','seven
 const large={...small,id:'large',resets_left:1,clears:[...small.clears,'seven_day_cowork','seven_day_oauth_apps']};
 const live=(...grants)=>({...entry,checkedAt:Date.now(),report:bridge.claudeReport({five_hour:{utilization:99},cedar_ember:{eligible:true,grants}})});
 const both=live(large,small,small),full=both.report.claudeResets;
-assert.equal(full.groups.length,1);assert.equal(full.groups[0].typeId,'full');assert.equal(full.available,3);
-assert.deepEqual(full.groups[0].grants.map(g=>g.covers),[wide,narrow]);
-assert.deepEqual(live({...large,usable_now:false},small).report.claudeResets.groups[0].covers,narrow);
+assert.deepEqual(full.groups.map(g=>[g.typeId,g.grantId,g.covers]),[['full','large',wide],['full','small',narrow]]);
+assert.equal(full.available,3);
+assert.deepEqual(resetTypes(both)[0].grants.map(g=>g.covers),[wide,narrow]);
+const manual=live({...small,resets_left:1,ends_at:'2035-01-10T12:00:00Z'},{...large,ends_at:'2035-01-20T12:00:00Z'});
+assert.deepEqual(manual.report.claudeResets.groups.map(g=>[g.grantId,g.left,g.endsAt]),[
+ ['small',1,'2035-01-10T12:00:00.000Z'],['large',1,'2035-01-20T12:00:00.000Z']]);
 const remembered=[{...entry,report:undefined,types:oldIds.map(id=>({id,label:'Full reset'}))}];
 const row=(reports,keys=[])=>resetChoiceGroups(reports,remembered,keys)[0].groups[0].options;
 assert.deepEqual(row([]),[{key:fullKey,label:'Full reset'}]);
 const cached={...both,report:{...both.report,claudeResets:{available:3,inventory:remembered[0].types,
- groups:full.groups[0].grants.map((g,i)=>({...g,typeId:oldIds[i]}))}}};
+ groups:full.groups.map((g,i)=>({...g,typeId:oldIds[i]}))}}};
 for(const [reading,count] of [[live(large),1],[live(small),2],[both,3],[cached,3],[live(),0]])
  assert.deepEqual(row([reading]),[{key:fullKey,label:'Full reset',trailing:`${count} available`}]);
 const consentFor=resetSelections=>prefs({automaticReset:true,resetSelections});
@@ -103,6 +106,12 @@ for(const keys of [[],[oldKeys[0]],[oldKeys[1]],oldKeys]) {
  assert.equal(automaticCandidate(both,off),null);
  for(const grant of [large,small])assert.equal(automaticCandidate(live(grant),on).grant.grantId,grant.id);
 }
+// Equal coverage size and expiry: exact coverage sorts before grant ID.
+const tied=(id,field)=>({...small,id,clears:[...small.clears,field],ends_at:'2035-01-10T12:00:00Z'});
+const z=tied('z-cowork','seven_day_cowork'),a=tied('a-oauth','seven_day_oauth_apps');
+const tiedKeys=['model:cowork','model:oauth_apps'].map(scope=>resetSelectionKey(entry,JSON.stringify([scope,...narrow])));
+for(const reading of [live(a,z),live(z,a)])for(const keys of [tiedKeys,[fullKey]])
+ assert.equal(automaticCandidate(reading,consentFor(keys)).grant.grantId,'z-cowork');
 const cowork={...both,report:{...both.report,windows:[{id:'model:cowork',remainingPct:0}]}};
 assert.equal(automaticCandidate(cowork,consentFor([fullKey])).grant.grantId,'large','Never combine grant coverage');
 assert.equal(automaticCandidate(cowork,consentFor([oldKeys[1]])),null);
@@ -110,6 +119,10 @@ const otherKinds=live(large,{...small,id:'fable',clears:['five_hour','seven_day_
  {...small,id:'limited',clears:['five_hour']},{...small,id:'partial',gives_back_weekly:true},
  {...small,id:'unmapped',clears:[...small.clears,'unmapped']});
 assert.deepEqual(resetTypes(otherKinds).map(t=>t.id),['full',fableType.id,'["session"]','unknown:overage_included reset','unknown:full reset']);
+const unverified={key:resetSelectionKey(entry,'unknown:full reset'),label:'Unverified reset'};
+assert.deepEqual(row([otherKinds]).at(-1),{...unverified,trailing:'0 available'});
+assert.deepEqual(row([],[unverified.key]).at(-1),unverified);
+assert.equal(automaticCandidate(otherKinds,consentFor([unverified.key])),null);
 const unrelated=[resetSelectionKey({...entry,sourceId:'codex'},oldIds[0]),resetSelectionKey(entry,'["future","session","weekly"]'),
  resetSelectionKey(entry,'unknown:full reset'),fableOption.key,JSON.stringify([...JSON.parse(oldKeys[0]),null])];
 assert.deepEqual(consentFor(unrelated).resetSelections,unrelated);
