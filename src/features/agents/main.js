@@ -197,7 +197,7 @@ export default class Agents extends View {
     return kids.flatMap((k, i) => {
       const last = i === kids.length - 1;
       return [
-        { t: k, lines: [...lead, last ? "└" : "├"] },
+        { t: k, first: i === 0, lines: [...lead, last ? "└" : "├"] },
         ...this.tree(all, k.address, [...lead, last ? "" : "│"]),
       ];
     });
@@ -209,12 +209,10 @@ export default class Agents extends View {
     const on = k.address === shown;
     const labelColor = on ? t.foreground : t.muted;
     const pic = programIcon(k.program, t.foreground);
-    return h_flex()
+    return sidebarChildBranch(t, h_flex(), { lines: s.lines, first: s.first, inset: 8 })
       .id(`sub-${k.address}`)
-      .pl(40)
       .pr(4)
       .rounded(U.radius)
-      .h(U.subrow)
       .flex_none()
       .gap(0)
       .items_center()
@@ -225,9 +223,8 @@ export default class Agents extends View {
       .on_hover((hovered) => this.agentLinkHover(k.address, hovered))
       .on_click(() => this.peek(k.address))
       .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.menu({ address: k.address }); })
-      .children(s.lines.map(l => sidebarChildBranch(t,l)))
       .child(pic.mr(U.gap))
-      .child(div().flex_1().truncate().text_color(labelColor).child(k.name || k.template || k.program?.name || k.address))
+      .child(div().flex_1().min_w(0).truncate().text_color(labelColor).child(k.name || k.template || k.program?.name || k.address))
       .child(this.statusSlot(t, { status: st }, compact));
   }
 

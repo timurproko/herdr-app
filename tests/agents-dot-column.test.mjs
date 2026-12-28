@@ -5,10 +5,10 @@ import {GroupDisclosure} from '../src/shared/group-disclosure.js';
 import {Popover} from './support/choice-menu.mjs';
 import {element,svg,nodes,find,t as fixtureTheme,rowGeometry} from './support/git-row.mjs';
 const t={...fixtureTheme,done:'#44bb66',working:'#5599ff'};
-let list=[],sort='grouped',sidebarWidth=268;
+let list=[],terminals=[],sort='grouped',sidebarWidth=268;
 const fail=()=>{throw Error('Geometry rendering must not perform host actions');};
 const {Main}=await loadMod({mod:'custom-agents',
-  host:{agents:()=>list,terminals:()=>[],panes:()=>[],focused:()=>null,
+  host:{agents:()=>list,terminals:()=>terminals,panes:()=>[],focused:()=>null,
     spaces:()=>[],theme:()=>t,settings:()=>({zoom:1}),shared:key=>key==='agents.sort'?sort:null,
     setShared:fail,setAgentOrder(){},run:fail,openOverlay:fail,closeOverlay:fail,
     props:()=>({}),window:()=>({platform:'windows'}),layout:()=>({id:'sidebar',size:{px:sidebarWidth}})},
@@ -17,7 +17,7 @@ const {Main}=await loadMod({mod:'custom-agents',
     'gpui-base':{h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Popover,Input:{}},
     'program-icon.js':{programIcon:()=>element().size(16).flex_none()},
     'directory.js':{paneDirectory:()=>({})},'plugins.js':{pluginWorkspaceLinks:()=>[],pluginMenuItems:()=>[]},
-    'sidebar-scroll.js':{sidebarScroll:(_view,id,_t,rows)=>element().id(id).flex().flex_col().children(rows)}},
+    'sidebar-scroll.js':{sidebarScroll:(_view,id,_t,rows)=>element().id(id).flex().flex_col().gap(2).children(rows)}},
   entry:'export {default as Main} from "./main.js";'});
 const panel=new Main(),cx={notify:fail};panel.changed={};panel.pendingPins=[];panel.migratingPins=new Set();
 panel.folded=new Set();panel.groupFolds=new GroupDisclosure(undefined,{key:'fixture'});
@@ -125,6 +125,50 @@ for(const width of [180,220,268,390])for(const zoom of [1,1.3]) {
  assert.deepEqual(idle.attrs,rowDot.attrs,'Header Idle exactly reuses row dot size, margins, rounding, colour and static styling');
  near(center(expanded.boxes,rowDot),center(expanded.boxes,find(expanded.tree,'agent-group-fold-sp-Group 3')),'Idle row retains its ordinary status/chevron axis');
 }
+// Real depth-first rows: continue the outer stem through a subtree only if
+// another sibling follows. The last subtree still reserves the same indent.
+setGroups([1],['idle']);
+const parent=list[0];parent.focused=true;
+const child=(address,owner=parent.address)=>({address,parent:owner,state:'live',status:'idle',name:'Long child name that must truncate before the status dot'});
+for(const zoom of [.75,1,1.3,2])for(const input of ['#565656','#b6bac1'])for(const single of [true,false]) {
+  t.input=input;
+  terminals=single?[child('only')]:[child('first'),child('nested','first'),child('last'),child('leaf','last')];
+  const {tree,boxes}=render(220,zoom),root=find(tree,`ag-${parent.address}`),icon=find(tree,`agent-fold-${parent.address}`);
+  const dot=row=>nodes(row).find(n=>n.attrs.size?.[0]===7);
+  const hover=element();root.attrs.hover[0](hover);assert.ok(hover.attrs.bg);assert.equal(root.attrs.bg[0],t.selected);
+  const age=boxes.get(find(tree,`agent-age-${parent.address}`));
+  let end;
+  for(const k of terminals) {
+    const row=find(tree,`sub-${k.address}`),nested=k.parent!==parent.address;
+    const owner=nested?find(tree,`sub-${k.parent}`):root;
+    const parentIcon=nested?owner.kids.at(-3):icon,parentLabel=owner.kids.find(n=>n.attrs.truncate);
+    const [pic,name,status]=row.kids.slice(-3),arm=row.kids.find(n=>n.attrs.border_b),b=boxes.get(arm);
+    const last=k.address!=='first';
+    near(boxes.get(row).height,26*zoom,'Subrow height');near(boxes.get(pic).width,16*zoom,'Icon size');
+    near(b.x,center(boxes,parentIcon),'Stem below parent icon');
+    near(boxes.get(pic).x,boxes.get(parentLabel).x,'Child icon aligned with parent label');
+    near(boxes.get(pic).x-b.x-b.width,4*zoom,'Gap before each child icon');
+    near(b.y+b.height,boxes.get(pic).y+8*zoom,'Branch at icon midline');
+    assert.equal(arm.attrs.rounded_bl[0],last?6:0);assert.equal(arm.attrs.border_b[0],1.5);
+    const stems=row.kids.filter(n=>n.attrs.border_l);
+    for(const n of stems){assert.equal(n.attrs.border_color[0],input);assert.equal(n.attrs.border_l[0],1.5);}
+    if(k.address!=='last')near(b.y,boxes.get(parentIcon).y+16*zoom,'First branch starts under its parent');
+    if(!single) {
+      const outer=stems.filter(n=>boxes.get(n).x===16*zoom);
+      assert.equal(outer.length,({first:2,nested:1,last:1,leaf:0})[k.address]);
+      for(const n of outer){const segment=boxes.get(n);if(end!=null)assert.ok(segment.y<=end,'No gaps through descendants');end=segment.y+segment.height;}
+    }
+    assert.ok(name.attrs.truncate);assert.ok(boxes.naturalWidths.get(name)>boxes.get(name).width);
+    near(boxes.get(name).x+boxes.get(name).width,boxes.get(status).x,'Label ends before status');
+    near(center(boxes,dot(row)),center(boxes,dot(root)),'Status rail stays fixed');
+  }
+  panel.folded.add(parent.address);const closed=render(220,zoom);
+  assert.equal(find(closed.tree,`sub-${terminals[0].address}`),undefined);
+  assert.equal(find(closed.tree,`fold-${parent.address}`).kids.at(-1),String(terminals.length));
+  near(closed.boxes.get(find(closed.tree,`agent-age-${parent.address}`)).x,age.x,'Time stays fixed across disclosure');
+  panel.folded.clear();
+}
+terminals=[];
 // Compact indices share the existing two-digit font, never the larger body font.
 // Keep the original 8/12px number slots, 2px gap and 14px status rail unchanged.
 for(const mode of ['grouped','priority'])for(const width of [44,76])for(const zoom of [1,1.3]) {

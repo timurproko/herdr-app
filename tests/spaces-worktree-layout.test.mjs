@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {captureSpaceBlock,planBlockDrop} from '../src/shared/workspace-links.js';
-import {element,svg,find,nodes,t,rowGeometry} from './support/git-row.mjs';
+import {element,svg,find,nodes,t as fixtureTheme,rowGeometry} from './support/git-row.mjs';
+const t={...fixtureTheme,input:'#565656'};
 let all=[],links=[],tags=[],moves=[],selects=[],take=null,echoMoves=false;
 const store=new Map(),storage=new Map();
 const drag={view:null,active:false,control:(e,o)=>{e.controlOptions=o;return e;},item:(e,id,o)=>{e.itemOptions=o;return e;},sourceLayer:e=>e,guard:fn=>(...args)=>{if(!drag.active)return fn(...args);},take:()=>take,preview:(_id,_t,data)=>data};
@@ -24,6 +25,8 @@ for(const machine of [null,'pc2']) {
  setSpaces(machine);tags=[{plugin:'crew',label:'Crew',tooltip:'Crew role'},{plugin:'other',label:'Other',tooltip:'Other role'}];
  assert.deepEqual([...view.ordered()].map(r=>r.w.id),['parent','child','other']);assert.deepEqual([...view.ordered()].map(r=>r.i),[0,2,1]);
  const p=row('parent'),c=row('child');
+ const hover=element();p.itemOptions.hover(hover);
+ assert.equal(p.attrs.bg[0],t.selected);assert.ok(hover.attrs.bg);assert.equal(hover.attrs.pl,undefined);
  assert.equal(find(p,'space-link-parent'),undefined);assert.equal(find(c,'space-link-child'),undefined);
  const crew=find(p,'space-tag-parent-crew-0'),parentContent=content(p,'parent');
  assert.ok(crew);assert.equal(crew.kids[0],'crew','Only Spaces lowercases the coordinator label');assert.equal(tags[0].label,'Crew','Shared provider label is not rewritten');assert.equal(crew.attrs.tooltip[0],'Crew role');assert.equal(find(p,'space-meta-parent').kids.at(-1),find(p,'space-fold-parent'),'Disclosure is after Crew at the far right');
@@ -31,9 +34,16 @@ for(const machine of [null,'pc2']) {
  assert.equal(nodes(c).some(n=>String(n.attrs.id?.[0]).includes('-crew-')),false);
  assert.ok(nodes(c).some(n=>String(n.attrs.id?.[0]).includes('-other-')),'Unrelated child tags remain');
  assert.equal(badge(c).kids[0],'3');assert.equal(badge(p).kids[0],'1');assert.equal(c.attrs.h[0],26);assert.equal(p.attrs.h[0],28);
- const cb=find(c,'space-branch-child'),reference=branch(t,'└');
+ const cb=find(c,'space-branch-child'),reference=branch(t,element(),{lines:['└'],first:true}).kids[0];
  for(const k of ['border_l','border_b','border_color','rounded_bl'])assert.deepEqual(cb.attrs[k],reference.attrs[k]);
- for(const zoom of [.75,1,1.3,2]){const boxes=rowGeometry(c,268,zoom),b=boxes.get(badge(c));assert.equal(b.x,32*zoom,'Child badge aligns with coordinator name');assert.equal(b.width,16*zoom);assert.equal(boxes.get(cb).x,16*zoom,'Stem aligns with parent badge centre');}
+ assert.equal(cb.attrs.border_color[0],t.input);assert.equal(cb.attrs.border_l[0],1.5);assert.equal(cb.attrs.border_b[0],1.5);
+ for(const zoom of [.75,1,1.3,2]) {
+  const boxes=rowGeometry(c,268,zoom),b=boxes.get(badge(c)),arm=boxes.get(cb);
+  assert.equal(b.x,32*zoom,'Child badge aligns with coordinator name');assert.equal(b.width,16*zoom);
+  assert.equal(arm.x,16*zoom,'Stem aligns with parent badge centre');
+  near(b.x-arm.x-arm.width,4*zoom,'Same gap before the badge as before an agent icon');
+  near(arm.y+arm.height,b.y+b.height/2,'Branch reaches the child midline');
+ }
  const button=find(p,'space-fold-parent');assert.equal(button.attrs.size[0],24);
  assert.equal(find(p,'space-count-parent').kids[0].kids[0],'1','Expanded count stays visible');assert.equal(fold(t,{id:'agents',open:false,count:3,onToggle(){}}).kids.at(-1),'3','Agents still shows collapsed counts');
  for(const zoom of [1,1.3]) {
@@ -47,6 +57,7 @@ for(const machine of [null,'pc2']) {
   near(right(find(tree,'space-fold-parent')),268*zoom,'24px hover ends on the row edge (outer gutter is supplied by scroller)');
  }
  button.attrs.on_click[0]({},cx);const collapsedTree=element().children(view.grouped(t,false));assert.equal(find(collapsedTree,'space-count-parent').kids[0].kids[0],'1','Collapsed count is connected spaces, excluding coordinator');
+ assert.equal(find(collapsedTree,'space-branch-child'),undefined);
  assert.deepEqual(Array.from(view.visibleRows(false),r=>r.w.id),['parent','other']);assert.deepEqual(Array.from(view.visibleRows(true),r=>r.w.id),['parent','child','other']);
  assert.equal(selects.length,0);assert.equal(moves.length,0,'Folding cannot select or reorder');
  const reloaded=new Main();assert.deepEqual([...reloaded.connectedFolds()],[...view.connectedFolds()]);
@@ -111,8 +122,16 @@ for(const count of [1,2,3])for(const zoom of [1,1.3]) {
  near(right(find(collapsed,'space-count-parent'))-12*zoom,228*zoom,'Count is centred on shared plus/approve axis');
  near(right(find(collapsed,'space-tag-parent-crew-0')),195*zoom,'Collapsed Crew stays before the shared count/disclosure rail');
  view.connectedFolds().clear();
+ const group=element().flex().flex_col().gap(2).children(ordered.map(r=>view.row(r,t)));
+ const layout=rowGeometry(group,268,zoom),parentBadge=layout.get(badge(find(group,'space-parent')));
+ let bottom=parentBadge.y+parentBadge.height;
  for(let i=0;i<count;i++) {
-  const rec=record(`child${i}`),tree=row(rec.w.id),boxes=rowGeometry(tree,268,zoom),branch=find(tree,`space-branch-${rec.w.id}`);
+  const rec=record(`child${i}`),tree=find(group,`space-${rec.w.id}`),boxes=layout,branch=find(tree,`space-branch-${rec.w.id}`);
+  const arm=boxes.get(branch),stem=boxes.get(find(tree,`space-stem-${rec.w.id}`));
+  if(i===0)near(arm.y,bottom,'First stem starts under the coordinator badge');
+  else assert.ok(arm.y<=bottom,'Sibling branches meet');
+  near(boxes.get(badge(tree)).x-arm.x-arm.width,4*zoom,'Every sibling leaves the icon gap');
+  if(stem){near(stem.x,arm.x,'Continuous stem axis');assert.ok(stem.y<=arm.y+arm.height);bottom=stem.y+stem.height;}
   assert.equal(rec.w.name,`project${i}`);assert.equal(boxes.get(badge(tree)).x,32*zoom);assert.equal(boxes.get(branch).x,16*zoom);
   assert.equal(branch.attrs.rounded_bl[0],i===count-1?6:0);assert.equal(Boolean(find(tree,`space-stem-${rec.w.id}`)),i<count-1);
   view.connectedFolds().add(view.parentKey(record('parent')));assert.deepEqual(Array.from(view.visibleRows(false),r=>r.w.id),['parent','other']);
@@ -145,6 +164,12 @@ for(const machine of [null,'pc2'])for(const width of [160,180,220,268,360])for(c
   const tree=element().flex().flex_col().children(view.grouped(t,false)),boxes=rowGeometry(tree,width,zoom),box=id=>boxes.get(find(tree,id));
   const axis=id=>{const b=box(id);return b.x+b.width/2;},crew=box('space-tag-parent-crew-0');
   anchor??=crew.x;near(crew.x,anchor,'Crew never moves');
+  if(!folded) {
+   const title=content(tree,'child0').kids.find(n=>n.attrs.truncate),label=boxes.get(title);
+   near(label.x,56*zoom,'Child text follows its icon and gap');
+   assert.ok(label.x+label.width<=width*zoom,'Child label stays inside the row');
+   if(width===160)assert.ok(boxes.naturalWidths.get(title)>label.width,'Narrow child name truncates');
+  }
   assert.equal(find(tree,'space-count-parent').kids[0].kids[0],String(count));
   near(axis('space-count-parent'),axis(`machine-add-${machine??'local'}`),'Count/plus inner centres at every width');
   near(axis('space-fold-parent'),axis(`machine-fold-${machine??'local'}`),'Outer centres at every width');
