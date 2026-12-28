@@ -146,11 +146,12 @@ export async function readPendingChecks(self,repo,cx,current,retire,own) {
     if(self.pullRequest===request){self.pullRequest=null;self.pullLoading=false;self.commitRepository();}
   });
   cx.notify();
+  const diagnostics=gitReads(exec).diagnosticBatch();
   let retryAfter=0,rateLimited=false;
   try {
     if(!current())return;
     if(pin!=null) {
-      const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,timeout:30000,current,skipList:true,fresh:repo.fresh,onProgress})).get(pin);
+      const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,timeout:30000,current,skipList:true,fresh:repo.fresh,onProgress,observeDiagnostic:diagnostics.observe})).get(pin);
       if(!current())return;
       if(value.error)throw Object.assign(new Error(),value.error);
       self.relatedPull=self.publishPull(value.row,read,repo.name).value;
@@ -160,7 +161,7 @@ export async function readPendingChecks(self,repo,cx,current,retire,own) {
     const updates=new Map(),previous=new Map(repo.rows.map(pr=>[pr.number,pr]));let counts=null;
     const gh=async args=>{
       if(!current())throw Error('Obsolete safety read');
-      const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh,onProgress});
+      const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh,onProgress,observeDiagnostic:diagnostics.observe});
       if(!current())throw Error('Obsolete safety read');
       retryAfter=Math.max(retryAfter,pullRetryAfter(result));
       if(result.code!==0 || result.timed_out || result.timedOut || result.signal) {
@@ -228,6 +229,7 @@ export async function readPendingChecks(self,repo,cx,current,retire,own) {
     }
     return {failed:true,rateLimited:rateLimited || error.kind==='rate',retryAt:error.retryAt,retryAfter:Math.max(retryAfter,(error.retryAt??0)-Date.now())};
   } finally {
+    diagnostics.flush();
     if(self.fallbackRequest===request)self.fallbackRequest=null;
     if(aggregate) {if(aggregate.fallbackBusy===request)aggregate.fallbackBusy=false;aggregate.pump(cx);cx.notify();}
     else if(self.pullRequest===request) {self.pullLoading=false;self.commitRepository();self.flushWebhook(cx);self.resumeRefresh(cx);cx.notify();}

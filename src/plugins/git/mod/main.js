@@ -216,18 +216,7 @@ export default class Changes extends View {
     });
   }
 
-  enableReadDiagnostics() {
-    // GitReads invokes this best-effort sink only after yielding. Evidence is
-    // local runtime state, never a preference or read/action authorization.
-    gitReads(exec).onDiagnostic=record=>{
-      const key='custom.git.read-diagnostics',state=host.shared(key);
-      const entries={...(state?.version===1?state.entries:{})},prior=entries[record.key];
-      if(prior && (prior.startedAt>record.startedAt || prior.startedAt===record.startedAt && prior.attempt>record.attempt))return;
-      entries[record.key]=record;
-      const bounded=Object.entries(entries).sort((a,b)=>b[1].at-a[1].at).slice(0,128);
-      host.setShared(key,{version:1,entries:Object.fromEntries(bounded)});
-    };
-  }
+  enableReadDiagnostics() {gitReads(exec).shareDiagnostics(host.shared,host.setShared);}
 
   close() {
     clearLoadingLine(this);this.motionTask?.cancel?.();this.paintedLayout.close();

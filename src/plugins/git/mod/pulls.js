@@ -102,6 +102,36 @@ export class GitReads {
     const ticket={lane,scope};this.transports.set(ticket,ticket);
     try{return await run();}finally{this.transports.delete(ticket);}
   }
+  shareDiagnostics(shared,setShared) {
+    const key='custom.git.read-diagnostics',queued=new Map();let scheduled=false;
+    const newer=(previous,incoming)=>previous&&(previous.startedAt>incoming.startedAt || previous.startedAt===incoming.startedAt&&previous.attempt>incoming.attempt);
+    this.onDiagnostic=record=>{
+      // Queue and transport progress stay available to the read owner. Only
+      // meaningful completed evidence belongs in App's reactive shared store.
+      if(record.outcome==='queued'||record.outcome==='reading'||newer(queued.get(record.key),record)||newer(this.diagnostics.get(record.key),record))return;
+      queued.delete(record.key);queued.set(record.key,record);
+      if(queued.size>128)queued.delete(queued.keys().next().value);
+      if(scheduled)return;scheduled=true;
+      Promise.resolve().then(()=>{
+        scheduled=false;const completed=[...queued.values()];queued.clear();
+        try {
+          const state=shared(key),entries={...(state?.version===1?state.entries:{})};let changed=false;
+          for(const record of completed){
+            const prior=entries[record.key];
+            if(newer(prior,record))continue;
+            if(prior && ['phase','outcome','lastRefusalAt','retryAt'].every(field=>prior[field]===record[field]))continue;
+            entries[record.key]=record;changed=true;
+          }
+          if(changed)setShared(key,{version:1,entries:Object.fromEntries(Object.entries(entries).sort((a,b)=>b[1].at-a[1].at).slice(0,128))});
+        }catch{} // Best-effort diagnostics never affect reads or UI.
+      });
+    };
+  }
+  diagnosticBatch() {
+    const results=new Map();
+    return {observe:record=>{if(record.outcome!=='queued'&&record.outcome!=='reading')results.set(record.key,record);},
+      flush:()=>{for(const record of results.values())try{this.onDiagnostic(record);}catch{}results.clear();}};
+  }
   beginDiagnostic(args,repository,options) {
     if(typeof repository!=='string' || repository.length>256 || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split('/').some(p=>p==='.'||p==='..'))return null;
     const machine=options.on??null;if(machine!==null && (typeof machine!=='string'||!/^[A-Za-z0-9_.-]{1,128}$/.test(machine)))return null;
@@ -112,9 +142,9 @@ export class GitReads {
       ...(previous?.lastRefusalAt!=null?{lastRefusalAt:previous.lastRefusalAt,retryAt:previous.retryAt}:{})};
     this.diagnostics.delete(key);this.diagnostics.set(key,record);
     while(this.diagnostics.size>128)this.diagnostics.delete(this.diagnostics.keys().next().value);
-    this.recordDiagnostic(record,'queued');return record;
+    this.recordDiagnostic(record,'queued',null,options.observeDiagnostic);return record;
   }
-  recordDiagnostic(record,outcome,error=null) {
+  recordDiagnostic(record,outcome,error=null,observe) {
     if(!record)return;
     const latest=this.diagnostics.get(record.key);if(!latest)return;
     const refusal=outcome==='quiet-refusal';
@@ -123,7 +153,7 @@ export class GitReads {
       ...(refusal?{lastRefusalAt:this.now(),retryAt:error.retryAt}:outcome==='cooldown-skip'?{retryAt:error.retryAt}:{})};
     this.diagnostics.delete(record.key);this.diagnostics.set(record.key,value);
     // The sink is best-effort, and always runs outside the requesting turn.
-    Promise.resolve().then(()=>{try{this.onDiagnostic({...value});}catch{}});
+    Promise.resolve().then(()=>{try{(observe??this.onDiagnostic)({...value});}catch{}});
   }
   retireObsolete() {
     // A native-aborted owner may never settle its JS promise/finally. Retire
@@ -205,7 +235,7 @@ export class GitReads {
     const diagnostic=this.beginDiagnostic(key,repository,options);
     if(state.until>this.now() && !bypass) {
       const error=Object.assign(new Error('GitHub read deferred'),{kind:'rate',quiet:true,quietCause:'cooldown',retryAt:state.until});
-      this.recordDiagnostic(diagnostic,'cooldown-skip',error);throw error;
+      this.recordDiagnostic(diagnostic,'cooldown-skip',error,options.observeDiagnostic);throw error;
     }
     const failureScope=this.failureScope(repository,options),operation=JSON.stringify([failureScope,key]),recovery=options.manual?.recovery;
     const manualCurrent=()=>this.manualCurrent(options.manual,options);
@@ -215,7 +245,7 @@ export class GitReads {
         && cooldown?.serverRetryAt<=this.now();
     };
     const deferred=()=>{const error=this.cooldowns.get(failureScope);return error?.retryAt>this.now()?Object.assign(new Error('Git read deferred'),error,{quietCause:'cooldown'}):null;};
-    const skipped=!permits()&&deferred();if(skipped){this.recordDiagnostic(diagnostic,'cooldown-skip',skipped);throw skipped;}
+    const skipped=!permits()&&deferred();if(skipped){this.recordDiagnostic(diagnostic,'cooldown-skip',skipped,options.observeDiagnostic);throw skipped;}
     const scope=repository?JSON.stringify([this.route(options),repository.toLowerCase(),options.lane??null]):null,previous=scope?this.tails.get(scope):null;
     const job=(async()=>{
       if(previous)await previous.catch(()=>{});
@@ -223,7 +253,7 @@ export class GitReads {
       if(!current())throw obsoleteRead('request-retired',this.now());
       if(!permits() && deferred())throw deferred();
       if(manualCurrent())recovery.attempts.add(operation);
-      this.recordDiagnostic(diagnostic,'reading');
+      this.recordDiagnostic(diagnostic,'reading',null,options.observeDiagnostic);
       const admitted=state.version??0,failureId=JSON.stringify([failureScope,key]);
       const failure=this.failures.get(failureId),cooldown=this.cooldowns.get(failureScope);let result;
       try{result=await this.transport(failureScope,options,()=>run(current));}catch(error){throw this.defer(error,key,repository,options)??error;}
@@ -244,12 +274,12 @@ export class GitReads {
     try{const result=await job;
       const accepted=acceptedRead(result,options);if(accepted)readProgress(options);
       if(!options.local && manualCurrent() && !accepted)recovery.failed=true;
-      this.recordDiagnostic(diagnostic,accepted?'success':'failure');return result;}
+      this.recordDiagnostic(diagnostic,accepted?'success':'failure',null,options.observeDiagnostic);return result;}
     catch(error){
       const failed=!options.local && !error?.obsolete && !['obsolete','cooldown'].includes(error?.quietCause)
         && (!quietRead(error)||['remote','transport','rate'].includes(error.kind));
       if(failed && manualCurrent())recovery.failed=true;
-      this.recordDiagnostic(diagnostic,error?.quietCause==='refusal'?'quiet-refusal':error?.quietCause==='cooldown'?'cooldown-skip':error?.quietCause==='transient'?'quiet-refusal':quietRead(error)?'obsolete':'failure',error);throw error;
+      this.recordDiagnostic(diagnostic,error?.quietCause==='refusal'?'quiet-refusal':error?.quietCause==='cooldown'?'cooldown-skip':error?.quietCause==='transient'?'quiet-refusal':quietRead(error)?'obsolete':'failure',error,options.observeDiagnostic);throw error;
     }
     finally{if(this.pending.get(id)===job)this.pending.delete(id);if(scope && this.tails.get(scope)===job)this.tails.delete(scope);}
   }
@@ -279,7 +309,7 @@ export function rateRefusal(result) {
 }
 export function repositoryRead(exec, args, repository, options = {}) {
   if(args[0]==='api' && (typeof repository!=='string' || repository.trim()!==repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split('/').some(p=>p==='.'||p==='..')))throw Error('Invalid GitHub repository');
-  const {current,manual,credentialScope,skipList,generation,fresh,acceptResult,onProgress,lane,...transport}=options;
+  const {current,manual,credentialScope,skipList,generation,fresh,acceptResult,onProgress,observeDiagnostic,lane,...transport}=options;
   return gitReads(exec).read(args,repository,options,active=>{
     const native={...transport,read:true,current:active,coalesce:!fresh,...(lane==='discovery'?{key:'git-discovery'}:{})};
     if(args[0]!=='api')return exec('gh',args,native);
@@ -400,8 +430,11 @@ export class ChecksFallback {
       const job=this.jobs.get(repo.name);
       if(!job || job.running || job.due>this.now())continue;
       const lease=job.lease={};
-      const current=()=>this.jobs.get(repo.name)===job && job.lease===lease && this.eligible()?.scope===job.scope
-        && this.eligible()?.repositories.some(r=>r.name===repo.name && r.rows.length);
+      const current=()=>{
+        if(this.jobs.get(repo.name)!==job || job.lease!==lease)return false;
+        const live=this.eligible();
+        return live?.scope===job.scope && live.repositories.some(r=>r.name===repo.name && r.rows.length);
+      };
       if(!current())continue;
       job.running=true;
       let result;
