@@ -10,7 +10,7 @@ const context={Map,Set,Date,Math,startRefreshFeedback(){},div:el,svg:el,h_flex:e
 const text=fs.readFileSync(new URL('../mods/custom-settings/permissions.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,'')+'\nglobalThis.api={initPermissions,reloadPermissions,pollPermissionRelaunch,corePage,coreAction,coreHasChanges,coreNeedsRelaunch,coreChangeNotice,coreEditorActions};';
 const modal=fs.readFileSync(new URL('../mods/custom-settings/modal-layout.js',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/export /g,'');
 vm.runInNewContext(modal,context);vm.runInNewContext(text,context);const p=context.api;
-const owner={profileMachine:'pc2',section:'look',handle:{focus(){}},heading:(_t,title)=>el().child(title),row:(_t,title,about,control)=>el().child(title).child(about).child(control),button:(_t,id,label,click,options)=>el().id(id).child(label).on_click(click).disabled(options?.enabled===false),toggle:(_t,id,on,click)=>el().id(id).on_click(click)};
+const owner={profileMachine:'pc2',section:'look',handle:{focus(){}},heading:(_t,title)=>el().child(title),row:(_t,title,about,control)=>el().child(title).child(about).child(control),button:(_t,id,label,click,options)=>el().id(id).child(label).on_click(click).disabled(options?.enabled===false),toggle:(_t,id,on,click,options)=>el().id(id).on_click(click).disabled(options?.enabled===false)};
 const cx={focus_handle:()=>({}),timer:{every(){}},spawn:f=>jobs.push(f),notify(){}};p.initPermissions(owner,cx);
 const run=async()=>{while(jobs.length)await jobs.shift()(cx);};
 const nodes=e=>e&&typeof e==='object'?[e,...e.kids.flatMap(nodes)]:[];
@@ -130,7 +130,11 @@ const afterFailure={...owner,terminalPermissions:undefined};p.initPermissions(af
   const controls=disabled=>{
     for(const id of ['st-permission-mode','st-core-power','st-core-reboot'])assert.equal(get(id).style.disabled[0],disabled,id);
     const toggleParent=nodes(p.corePage(o,{})).find(n=>n.style.disabled && nodes(n).some(k=>k.style.id?.[0]==='st-permission-remember'));
-    assert.equal(toggleParent.style.disabled[0],disabled,'Sign-in toggle');
+    assert.equal(toggleParent.style.disabled[0],disabled,'Sign-in wrapper');
+    if (o.terminalPermissions.get(o.profileMachine)?.result?.supported) {
+      assert.equal(get('st-permission-remember').style.disabled[0],disabled,'Sign-in toggle');
+      assert.equal(toggleParent.style.opacity,undefined,'Only the switch dims');
+    } else assert.equal(toggleParent.style.opacity[0],0.4,'The loading placeholder still dims');
   };
   const buttons=disabled=>{for(const id of ['st-core-discard','st-core-apply'])assert.equal(nodes(footer()).find(n=>n.style.id?.[0]===id).style.disabled[0],disabled,id);};
   const ack=input=>reply(input.request.action==='autostart'?{configured:true,request:input.request.request}:{queued:true,request:input.request.request});

@@ -35,7 +35,8 @@ export function inlineRename(t,{id,target,input,inputLabel,applyId,cancelId,onAp
       .child(Input.new(input).id(`${id}-input-${target}`).flex_1().min_w(0).h_full().text_size(U.font).accessibility_label(inputLabel)))
     .child(div().id(`${id}-actions-${target}`).flex().gap(INLINE_RENAME.actionGap).items_center().flex_none()
       .children([[applyId,'mods/custom-workspace-chrome/check.svg','Apply rename','Enter',onApply],[cancelId,'mods/custom-pane/close.svg','Cancel rename','Escape',onCancel]].map(([id,icon,label,key,onClick])=>
-        iconButton(t,{id,icon,label,tooltip:`${label} (${key})`,color:t.muted,enabled,onClick}).tab_index(0).focus(s=>s.bg(subtleActionFill(t))))));
+        iconButton(t,{id,icon,label,tooltip:`${label} (${key})`,color:t.muted,enabled,onClick})
+          .when(enabled, el => el.tab_index(0).focus(s => s.bg(subtleActionFill(t)))))));
 }
 // Shared inline working feedback: Plugins Checking and sidebar Loading.
 export const WORKING_STATUS = Object.freeze({ gap: 4 });
@@ -59,6 +60,9 @@ export function spaceBadgeColor(t, space, colors = {}) {
   const color = colors[space.id] ?? "ansi6";
   return color.startsWith("#") ? color : (SPACE_MARK[color] ?? t[color]);
 }
+// Native disabled blocks activation, not an inherited hand or an explicit Tab stop.
+// Keep hit testing for tooltips. Apply after tab_index, which sets a stop itself.
+export function inactiveButton(el) { return el.cursor_default().tab_stop(false); }
 // The same soft, opaque hover fill for every icon, independent of its surface.
 export function interactionFill(t) { return t.hover; }
 // Inset tools tint their actual parent rather than painting a dark tile over selection.
@@ -94,7 +98,7 @@ export function startRefreshFeedback(owner, id, scope, cx, restart = false) {
 export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, spinning = busy, enabled = true, onClick, owner, scope,
   size = U.control, iconSize = U.smallIcon, radius = U.radius, color = t.muted, hover = t.hover, animate = true, interruptible = false, keyboard = interruptible, pointerEnabled = true }) {
   const feedback = Boolean(owner && refreshFeedbackActive(owner, id, scope));
-  // Background reads can block duplicate requests without changing the icon or its hover.
+  // Background reads can block duplicate requests without dimming or spinning the icon.
   const active = enabled && (interruptible || !busy && !feedback);
   const showFeedback = feedback || (busy && spinning);
   const dim = !enabled || (!interruptible && showFeedback);
@@ -108,9 +112,9 @@ export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, sp
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
     .on_click(activate)
     .child(svg(icon).size(iconSize).when(Boolean(enabled && animate && showFeedback), e => e.spin(900)));
-  if(dim)button.opacity(0.4);else button.cursor_pointer().hover(s=>s.bg(hover));
+  if (dim) button.opacity(0.4);
   if(keyboard)button.tab_index(dim?-1:0).on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key))activate(event,cx);});
-  return button;
+  return active ? button.cursor_pointer().hover(s => s.bg(hover)) : inactiveButton(button);
 }
 // Pane and panel tools share exact anchors, glyph geometry and hover motion.
 export function headerTools(element = div()) {
@@ -133,9 +137,12 @@ export function panelOptionsSlot(element = div()) {
 // terminal pane's (its shell menu). `icon` is an asset path or a ready element (a
 // program icon); `shrink` lets a long label truncate inside a narrow header.
 export function switchControl(t,id,on,onClick,{enabled=true,label=id}={}) {
-  return div().id(id).w(36).h(20).rounded(10).relative().flex_none().role('button').tab_index(0)
-    .accessibility_label(`${label}: ${on?'on':'off'}`).disabled(!enabled).when(enabled,e=>e.cursor_pointer()).when(!enabled,e=>e.opacity(0.4))
-    .bg(on?t.accent:t.hover).on_click(onClick).on_key_down((event,cx)=>{if(enabled&&['enter','space',' '].includes(event.key)){cx.stop_propagation();onClick(event,cx);}})
+  return div().id(id).w(36).h(20).rounded(10).relative().flex_none().role('button')
+    .accessibility_label(`${label}: ${on?'on':'off'}`).disabled(!enabled)
+    .bg(on?t.accent:t.hover).when(!enabled, e => inactiveButton(e).opacity(0.4))
+    .when(enabled, e => e.tab_index(0).cursor_pointer().on_click(onClick).on_key_down((event, cx) => {
+      if (['enter', 'space', ' '].includes(event.key)) { cx.stop_propagation(); onClick(event, cx); }
+    }))
     .child(div().id(`${id}-thumb`).absolute().left(on?18:2).top(2).size(16).rounded(8).bg(on?t.accent_foreground:t.muted).transition('left',{duration:140,easing:'ease-out'}));
 }
 export function panelTitle(t, { id, icon, label, labelId = null, labelColor = t.foreground, medium = true, shrink = false, menuLabel = 'Switch panel', iconFirst = true, nativeMenu = false }, onOpen) {
@@ -155,7 +162,7 @@ export function panelTitle(t, { id, icon, label, labelId = null, labelColor = t.
 export function iconButton(t, { id, icon, label, enabled = true, available = true, onClick, iconSize = U.smallIcon, tooltip = null, color = t.dim, large = false }) {
   const live = enabled && available;
   return div().id(id).size(large ? U.control : U.insetControl).flex_none().flex().items_center().justify_center().rounded(large ? U.radius : U.insetRadius)
-    .role('button').accessibility_label(label).disabled(!live).text_color(color)
+    .role('button').accessibility_label(label).disabled(!live).when(!live, inactiveButton).text_color(color)
     .when(Boolean(tooltip), el => el.tooltip(tooltip))
     .when(!large, el => insetActionChrome(t, el, live))
     .when(large && live, el => el.cursor_pointer().hover(s => s.bg(interactionFill(t)).text_color(t.foreground)))
@@ -168,15 +175,16 @@ export function iconButton(t, { id, icon, label, enabled = true, available = tru
 // trailing element. `highlighted` is the keyboard's choice; the pointer hovers on its own.
 // `pointer` false suspends the pointer's highlight while the keyboard is choosing.
 // `dim` false keeps an inert row looking normal (a Start row waiting on its launch).
-export function menuItemChrome(t, element, { highlighted = false, pointer = true } = {}) {
+export function menuItemChrome(t, element, { enabled = true, highlighted = false, pointer = true } = {}) {
+  if (!enabled) return inactiveButton(element);
   return element.cursor_pointer().hover(s => pointer ? s.bg(t.selected) : s)
     .focus(s => s.bg(t.selected)).when(highlighted, el => el.bg(t.selected));
 }
 export function menuRow(t, { id, icon = null, label, hint = null, detail = null, trailing = null, reserveCheck = false, highlighted = false, enabled = true, dim = true, pointer = true, danger = false, onClick, onHover = null, accessibility = label }) {
-  return div().id(id).flex().h(U.row).flex_none().px(8).gap(U.gap).items_center().rounded(U.radius)
+  return menuItemChrome(t, div().id(id), { enabled, highlighted, pointer })
+    .flex().h(U.row).flex_none().px(8).gap(U.gap).items_center().rounded(U.radius)
     .role('button').accessibility_label(accessibility).when(danger,el=>el.text_color(t.ansi1))
     .when(!enabled && dim, el => el.disabled(true).opacity(0.4))
-    .when(enabled, el => menuItemChrome(t, el, { highlighted, pointer }))
     .when(Boolean(onHover), el => el.on_hover((over, cx) => onHover(over, cx)))
     .on_click((e, cx) => { cx?.stop_propagation(); if (enabled) onClick(e, cx); })
     .when(icon !== null, el => el.child(slot(typeof icon === 'string' ? svg(icon).size(U.smallIcon).text_color(t.muted) : icon)))
@@ -393,19 +401,20 @@ export function groupHeading(t, text, element = div()) {
 }
 export function textButton(t, id, label, icon, onClick, { color = t.working, enabled = true } = {}) {
   return div().id(id).h(U.field).px(8).flex_none().flex().gap(5).items_center().justify_center().rounded(U.radius)
-    .role("button").accessibility_label(label).text_size(U.font).text_color(color).cursor_pointer().disabled(!enabled)
-    .when(!enabled, e => e.opacity(0.4)).when(enabled, e => e.hover(s => s.bg(interactionFill(t))))
+    .role("button").accessibility_label(label).text_size(U.font).text_color(color).disabled(!enabled)
+    .when(!enabled, e => inactiveButton(e).opacity(0.4))
+    .when(enabled, e => e.cursor_pointer().hover(s => s.bg(interactionFill(t))))
     .on_click((e, cx) => { cx.stop_propagation(); if (enabled) onClick(e, cx); })
     .when(Boolean(icon), e => e.child(svg(icon).size(U.smallIcon))).child(label);
 }
 export function button(t, id, label, onClick, { primary = false, danger = false, success = false, enabled = true } = {}) {
-  return control(t).id(id).px(U.gutter).flex().items_center().justify_center().role("button").cursor_pointer().font_medium()
-    .disabled(!enabled).when(!enabled, e => e.opacity(0.4))
+  return control(t).id(id).px(U.gutter).flex().items_center().justify_center().role("button").font_medium()
+    .disabled(!enabled).when(!enabled, e => inactiveButton(e).opacity(0.4))
     .when(primary && !danger && !success, e => e.bg(t.solid).border_color(t.solid).text_color(t.solid_foreground))
     .when(danger, e => e.bg(t.ansi1).border_color(t.ansi1).text_color("#ffffff"))
     // Success is GitHub's green go-ahead (a ready merge), from the theme's green.
     .when(success && !danger, e => e.bg(t.ansi2).border_color(t.ansi2).text_color("#ffffff"))
-    .when(enabled, e => e.hover(s => primary || danger || success ? s.opacity(0.88) : s.bg(t.hover)))
+    .when(enabled, e => e.cursor_pointer().hover(s => primary || danger || success ? s.opacity(0.88) : s.bg(t.hover)))
     // Stop the press as well as the click: a button inside a reorderable card must not arm the
     // card's drag, whose release would then be swallowed by this click (see reorder.js `card`).
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
@@ -647,7 +656,7 @@ export function rolePill(t, label, { status = false } = {}) {
 export function rolePillButton(t, { id, label, tooltip = null, enabled = true, revealed = true, onClick }) {
   return control(t).id(id).h(20).min_h(20).max_h(20).px(6).flex().items_center().justify_center()
     .whitespace_nowrap().text_size(11).font_medium().child(label)
-    .role('button').accessibility_label(tooltip ?? label).disabled(!enabled).tab_index(enabled?0:-1)
+    .role('button').accessibility_label(tooltip ?? label).disabled(!enabled).tab_index(enabled?0:-1).when(!enabled, inactiveButton)
     // Retain the target in Tab order; native focus reveals it even after pointer exit.
     .opacity(revealed ? (enabled?1:0.4) : 0)
     .when(Boolean(tooltip), el => el.tooltip(tooltip))

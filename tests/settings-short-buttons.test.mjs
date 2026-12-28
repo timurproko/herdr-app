@@ -17,6 +17,11 @@ const Settings=vm.runInNewContext(main+'\nSettings',context),owner=new Settings(
 owner.person={sounds:{enabled:true}};
 const t=new Proxy({},{get:()=>'#123456'});
 const width=(tree,id,text)=>{const b=find(tree,id);assert.ok(b,`${id} renders`);assert.equal(label(b),text);return b.attrs.w?.[0];};
+const wrapper=owner.toggle(t,'busy',true,()=>assert.fail('Busy switch activated'),{enabled:false});
+const busy=find(wrapper,'busy');
+assert.equal(wrapper.attrs.opacity,undefined);assert.equal(busy.attrs.opacity[0],0.4);
+assert.equal(busy.attrs.disabled[0],true);assert.ok(busy.attrs.cursor_default);assert.equal(busy.attrs.tab_stop[0],false);
+assert.equal(busy.attrs.on_click,undefined);assert.equal(busy.attrs.on_key_down,undefined);
 const alerts=owner.alerts(t);
 for(const id of ['st-play-blocked','st-play-done'])assert.equal(width(alerts,id,'Play'),ui.U.shortAction,`${id} is as wide as Show`);
 assert.deepEqual(played,[],'Rendering plays nothing');

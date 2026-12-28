@@ -192,7 +192,7 @@ export function corePage(owner, t) {
   const canPower = enabled && info.desktop && (stop ? typeof info.elevated === 'boolean' : info.running === false && !coreHasChanges(owner));
   const power = owner.button(t, 'st-core-power', stop ? 'Stop' : info?.running === false ? 'Start' : cold ? skeleton(t, 'st-core-power-loading', 26) : 'Unknown', (_e, cx) => coreAction(owner, stop ? 'stop' : 'start', cx), { enabled: canPower }).w(76).when(cold, e => e.accessibility_label('Loading core controls'))
     .tooltip(stop ? 'Ends running commands and agents. Attached clients may start core again.' : coreHasChanges(owner) ? 'Apply changes first.' : 'Requires this user to be signed in on that machine.');
-  const autostart = ready ? owner.toggle(t, 'st-permission-remember', d.remember, (_e, cx) => { if (!enabled) return;d.remember = !d.remember;cx.notify(); })
+  const autostart = ready ? owner.toggle(t, 'st-permission-remember', d.remember, (_e, cx) => { if (!enabled) return;d.remember = !d.remember;cx.notify(); }, { enabled })
     : h_flex().h(U.field).items_center().child(skeleton(t, 'st-permission-remember', 36, 20).accessibility_label('Loading autostart setting'));
   // Restarting the whole machine asks first, in its own dialog (custom-confirm), which
   // sends the restart through this page's bridge. Needs a reachable Windows machine.
@@ -208,7 +208,7 @@ export function corePage(owner, t) {
     .child(owner.row(t, 'Status', null, statusInfo).id('st-core-status-row'))
     .child(owner.row(t, 'Permissions', null, modePicker(owner, t, enabled)))
     .child(owner.row(t, 'Start at Windows sign-in', d?.remember && d.mode === 'administrator' ? 'Runs elevated without another UAC prompt.' : 'Starts after you sign in on this machine.',
-      div().disabled(!enabled).when(!enabled, e => e.opacity(0.4)).tooltip('No password is stored. SSH startup before sign-in is not covered.').child(autostart)))
+      div().disabled(!enabled).when(!ready && !enabled, e => e.opacity(0.4)).tooltip('No password is stored. SSH startup before sign-in is not covered.').child(autostart)))
     .child(owner.row(t, 'Herdr Core', !away && info?.supported && !info.desktop ? 'Sign in on this machine to enable Start and Stop.'
       : stop ? 'Stops Herdr Core, ending its running commands and agents.' : 'Starts Herdr Core with the applied permissions.', power).id('st-core-control-row'));
   // Page-wide notes sit below a closing line, like Updates' note, not under the last row.

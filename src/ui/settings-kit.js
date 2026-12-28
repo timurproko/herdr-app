@@ -8,7 +8,7 @@ import { hintTable } from './panel-kit.js';
 import { insertionIndex, insertionSlot, slotOrder } from './reorder.js';
 import { settings } from './host.js';
 import { sectionRow } from './modal-layout.js';
-import { U, WORKING_STATUS, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover, subtleActionFill } from './ui.js';
+import { U, WORKING_STATUS, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, inactiveButton, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover, subtleActionFill } from './ui.js';
 
 // Keep Settings geometry here: the generic modal helper is also deployed as
 // custom-modal-layout.js in the Feedback frame, without a sibling ui.js.
@@ -105,14 +105,14 @@ export function actionButton(t, id, label, onClick, { enabled = true, primary = 
 export function actionTrigger(t, id, label, enabled) {
   return control(t).id(id).w(KIT.action).min_w(KIT.action).max_w(KIT.action).h(KIT.actionHeight).min_h(KIT.actionHeight).max_h(KIT.actionHeight)
     .px(6).flex_none().flex().items_center().justify_center().role('button').whitespace_nowrap().text_size(12).font_medium()
-    .disabled(!enabled).when(!enabled, e => e.opacity(0.4)).when(enabled, e => e.cursor_pointer().hover(s => s.bg(t.hover))).child(label);
+    .disabled(!enabled).when(!enabled, e => inactiveButton(e).opacity(0.4)).when(enabled, e => e.cursor_pointer().hover(s => s.bg(t.hover))).child(label);
 }
 // A section's Add: a plus icon like the sidebar's New space, its label as the tooltip. The
 // popup that owns it handles the click.
 export function addTrigger(t, id, label, enabled) {
   return div().id(id).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
     .role('button').accessibility_label(label).tooltip(label).text_color(t.muted)
-    .disabled(!enabled).when(!enabled, e => e.opacity(0.4))
+    .disabled(!enabled).when(!enabled, e => inactiveButton(e).opacity(0.4))
     .when(enabled, e => e.cursor_pointer().hover(s => s.bg(t.hover).text_color(t.foreground)))
     .child(svg('mods/custom-workspace-chrome/plus.svg').size(U.smallIcon));
 }
@@ -259,7 +259,7 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
       if (!off && ['enter', 'space', ' ', 'down', 'up'].includes(e.key)) { cx.stop_propagation(); onOpen(true, cx, true); }
     });
   // Same trigger and focus target at rest; only its chrome changes.
-  if (off) return trigger;
+  if (off) return inactiveButton(trigger);
   // A row's menu stays compact: wide enough for its options, not a full menu width.
   const list = (compact ? menuSurface(t, v_flex()).w(KIT.action + 10 + KIT.badge) : menuWidth(menuSurface(t, v_flex()))).track_focus(focus)
     .when(Boolean(row), el => el.id(`${id}-options`).on_key_down((e, cx) => {
@@ -336,7 +336,7 @@ export function removableRow(state, t, rid, label, onRemove, enabled, resting = 
   const removeId = rid.replace(/-row-(\d+)$/, '-remove-$1');
   // Remove is an x icon in the header chevron's column, shown on hover like a space row's chevron.
   const remove = div().id(removeId).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
-    .role('button').accessibility_label('Remove').tooltip('Remove').text_color(t.muted).disabled(!enabled)
+    .role('button').accessibility_label('Remove').tooltip('Remove').text_color(t.muted).disabled(!enabled).when(!enabled, inactiveButton)
     // The row is already hover-filled, so the icon's own hover is raised one step above it.
     .when(enabled, e => e.cursor_pointer().hover(s => s.bg(raisedHover(t, t.hover)).text_color(t.foreground)))
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
@@ -354,7 +354,7 @@ export function removableRow(state, t, rid, label, onRemove, enabled, resting = 
     // On hover Remove takes the resting status's place, as before.
     .when(!rowChoice && !shown && Boolean(resting), el => el.child(div().flex_none().child(resting)))
     .child(div().id(`${rid}-rail`).flex_none().w(U.control).ml(U.gap - 10).child(rowChoice
-      ? remove.track_focus(rowChoice.remove).tab_index(0).opacity(shown ? 1 : 0)
+      ? remove.track_focus(rowChoice.remove).when(enabled, e => e.tab_index(0)).opacity(shown ? 1 : 0)
         .on_key_down((e, cx) => { if (enabled && ['enter', 'space', ' '].includes(e.key)) { cx.stop_propagation(); onRemove(e, cx); } })
       : shown ? remove : div().id(`${rid}-remove-slot`).size(U.control)));
 }
