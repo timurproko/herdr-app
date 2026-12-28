@@ -205,14 +205,14 @@ export default class Agents extends View {
     });
   }
 
-  subRow(t, s, shown, compact, rowWidth) {
+  subRow(t, s, shown, compact, contentWidth = Infinity) {
     const k = s.t;
     const st = kidStatus(k, this.listed);
     const on = k.address === shown;
     const labelColor = on ? t.foreground : t.muted;
     const pic = programIcon(k.program, t.foreground);
     const inset = 8, right = 4;
-    const maxIndent = rowWidth - inset - U.icon - U.gap - statusWidth(st, compact) - right;
+    const maxIndent = contentWidth - inset - U.icon - U.gap - right;
     return sidebarChildBranch(t, h_flex(), { lines: s.lines, first: s.first, inset, maxIndent })
       .id(`sub-${k.address}`)
       .pr(right)
@@ -343,8 +343,11 @@ export default class Agents extends View {
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
       const r = row(a, i, subs);
-      if (this.folded.has(a.address)) return [r];
-      return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority, rowWidth))];
+      if (!subs.length || this.folded.has(a.address)) return [r];
+      // A wide Needs you badge must limit the whole tree, not just its row:
+      // descendants and sibling stems share their parents' displayed columns.
+      const rail = subs.reduce((max, s) => Math.max(max, statusWidth(kidStatus(s.t, this.listed), byPriority)), 0);
+      return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority, rowWidth - rail))];
     };
 
     // The fold chevron; folded, the count too, colored by the most urgent one.

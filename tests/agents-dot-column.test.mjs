@@ -168,32 +168,66 @@ for(const zoom of [.75,1,1.3,2])for(const input of ['#565656','#b6bac1'])for(con
   near(closed.boxes.get(find(closed.tree,`agent-age-${parent.address}`)).x,age.x,'Time stays fixed across disclosure');
   panel.folded.clear();
 }
-// With the real scroller gutters, deep indentation must give way to the
-// status rail, including the wider Needs you badge in grouped mode.
-for(const width of [180,160,268])for(const zoom of [1,1.3])for(const state of ['idle','blocked']) {
-  terminals=Array.from({length:6},(_,i)=>({...child(`deep${i}`,i?`deep${i-1}`:parent.address),status:state}));
-  const {tree,boxes}=render(width,zoom),root=find(tree,`ag-${parent.address}`);
-  const rootDot=nodes(root).find(n=>n.attrs.size?.[0]===7);
-  near(center(boxes,rootDot),(width-20)*zoom,'Parent status axis');
-  for(const [i,k] of terminals.entries()) {
-    const row=find(tree,`sub-${k.address}`),[icon,label,slot]=row.kids.slice(-3);
-    const rail=boxes.get(slot),pic=boxes.get(icon),text=boxes.get(label);
-    near(rail.x+rail.width,(width-12)*zoom,`Status right edge at ${width}px, depth ${i+1}`);
-    if(state==='idle')near(center(boxes,slot.kids[0]),center(boxes,rootDot),'All dots share the parent axis');
-    assert.ok(pic.x+pic.width<=rail.x && text.x+text.width<=rail.x+1e-7,'Neither icon nor name overlaps status');
-    const full=(16+24*(i+1))*zoom, fits=full+24*zoom<=rail.x+1e-7;
-    const arm=row.kids.find(n=>n.attrs.border_b);
-    if(fits) {
-      near(pic.x,full,'Keep the full step where it fits');
-      assert.ok(arm,'Each fitting level still has its branch');
-      const b=boxes.get(arm);near(b.x+b.width+4*zoom,pic.x,'Branch retains the icon gap');
-    } else {
-      const previous=find(tree,`sub-${k.parent}`);
-      near(pic.x,boxes.get(previous.kids.at(-3)).x,'Indent stops at the last fitting level');
-      assert.equal(arm,undefined,'An unfitted branch cannot cross the icon or rail');
+// Exhaust both status footprints at every node: a six-level chain, then
+// the same chain with siblings at two levels. -1 denotes the listed parent.
+const chain=[-1,0,1,2,3,4];
+let treeCases=0;
+for(const owners of [chain,[...chain,0,0,-1]])for(let mask=0;mask<2**owners.length;mask++) {
+  terminals=owners.map((owner,i)=>{
+    const wide=mask & (1<<i);
+    // Include all-idle, all-blocked and each single blocked level verbatim.
+    const mixed=mask!==2**owners.length-1 && (mask & (mask-1))!==0;
+    const status=wide ? (mixed && i%2?'error':'blocked') : (mixed?['idle','working','done','unknown'][i%4]:'idle');
+    return {...child(`deep${i}`,owner<0?parent.address:`deep${owner}`),status};
+  });
+  for(const mode of ['grouped','priority'])for(const width of [160,180,220,268])for(const zoom of [1,1.3]) {
+    sort=mode;
+    const {tree,boxes}=render(width,zoom),root=find(tree,`ag-${parent.address}`);
+    const rootDot=nodes(root).find(n=>n.attrs.size?.[0]===7);
+    near(center(boxes,rootDot),(width-20)*zoom,'Parent status axis');
+    const icons=new Map([[parent.address,root.kids[0]]]);
+    const wideMask=mode==='grouped'?mask:0; // Priority uses the compact ! tile.
+    const railLeft=(width-12-(wideMask?64:16))*zoom;
+    for(const [i,k] of terminals.entries()) {
+      const row=find(tree,`sub-${k.address}`),[icon,label,slot]=row.kids.slice(-3);
+      const rail=boxes.get(slot),pic=boxes.get(icon),text=boxes.get(label),owner=icons.get(k.parent);
+      const context=`${mode}, ${width}px, ${zoom}x, mask ${mask}, child ${i}`;
+      icons.set(k.address,icon);
+      near(rail.x+rail.width,(width-12)*zoom,`Status right edge: ${context}`);
+      near(rail.width,(wideMask & (1<<i)?64:16)*zoom,`Status width: ${context}`);
+      if(!(mask & (1<<i)))near(center(boxes,slot.kids[0]),center(boxes,rootDot),'All dots share the parent axis');
+      assert.ok(pic.x+pic.width<=rail.x && text.x+text.width<=rail.x+1e-7,`No status overlap: ${context}`);
+      const arm=row.kids.find(n=>n.attrs.border_b),next=boxes.get(owner).x+24*zoom;
+      if(next+24*zoom<=railLeft+1e-7) {
+        near(pic.x,next,`Keep the full step: ${context}`);
+        assert.ok(arm,`Each fitting level has a branch: ${context}`);
+        const b=boxes.get(arm);
+        near(b.x,center(boxes,owner),`Stem under displayed parent icon: ${context}`);
+        near(b.x+b.width+4*zoom,pic.x,`Branch retains the icon gap: ${context}`);
+      } else {
+        near(pic.x,boxes.get(owner).x,`Indent stops at the last fitting level: ${context}`);
+        assert.equal(arm,undefined,`No detached elbow: ${context}`);
+      }
+      // A continuing line belongs to an ancestor with a later sibling, and
+      // must stay at the same displayed axis even through capped descendants.
+      const axes=[];
+      for(let j=owners[i];j>=0;j=owners[j]) {
+        const ancestor=terminals[j],ancestorIcon=icons.get(ancestor.address),above=icons.get(ancestor.parent);
+        if(owners.lastIndexOf(owners[j])>j && boxes.get(ancestorIcon).x>boxes.get(above).x)axes.unshift(center(boxes,above));
+      }
+      const through=row.kids.filter(n=>n.attrs.border_l && !n.attrs.border_b && boxes.get(n).y<boxes.get(row).y);
+      assert.equal(through.length,axes.length,`Continuing stems: ${context}`);
+      through.forEach((n,j)=>near(boxes.get(n).x,axes[j],`Ancestor axis: ${context}`));
     }
+    panel.folded.add(parent.address);
+    const closed=render(width,zoom),fold=find(closed.tree,`fold-${parent.address}`);
+    assert.equal(fold.kids.at(-1),String(terminals.length));
+    assert.ok(!nodes(closed.tree).some(n=>n.attrs.id?.[0]?.startsWith('sub-')));
+    near(center(closed.boxes,find(closed.tree,`agent-meta-${parent.address}`).kids.at(-1)),(width-20)*zoom,'Folded status axis');
+    panel.folded.clear();treeCases++;
   }
 }
+console.log(`PASS: ${treeCases} expanded and folded status layouts, depths 1–6, 160–268px, 100/130%`);
 terminals=[];
 // Compact indices share the existing two-digit font, never the larger body font.
 // Keep the original 8/12px number slots, 2px gap and 14px status rail unchanged.
