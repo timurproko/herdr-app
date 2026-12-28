@@ -81,6 +81,35 @@ assert.deepEqual(probes.map(([,args])=>args[4]),['owner/b']);
 render();assert.equal(find(tree,'task-repo-owner/b'),undefined);open();
 assert.deepEqual([...panel.enrollmentPicker.opening.choices],['owner/b']);key('escape');
 const settledReads=reads.length;panel.view='closed';render();await drain();assert.equal(reads.length,settledReads,'Changing the tab does not probe enrollment again');
+// Discard twice without confirming any membership, including across a tab
+// change. Recovery of the same inventory must not re-probe confirmed A or C.
+let relevant=false,rejected=0;
+panel.aggregate.hasNoticeRepository=(_scope,repo)=>{
+ if(repo==='owner/b'&&!relevant){rejected++;return false;}
+ return true;
+};
+const repositoryReads=since=>reads.slice(since).filter(([,args])=>args[1]==='notice-repository').map(([,args])=>args[4]);
+const beforeLoss=reads.length;
+change({'owner/a':true,'owner/c':true});await drain();
+assert.equal(rejected,1);assert.equal(panel.notices.members.has('owner/b'),false);
+panel.view='open';render();await drain();
+assert.equal(rejected,2);assert.equal(panel.notices.members.has('owner/b'),false);
+assert.equal(panel.notices.jobs.size,0,'A reverted dispatch does not keep a retry running');
+assert.deepEqual(repositoryReads(beforeLoss),[]);
+relevant=true;render();await drain();render();
+assert.ok(find(tree,'git-enrollment-footer'));
+assert.deepEqual(repositoryReads(beforeLoss),['owner/b']);
+render();await drain();assert.deepEqual(repositoryReads(beforeLoss),['owner/b'],'Confirmed results are not retried');
+
+// A rejected repository that really leaves the inventory must never be probed.
+relevant=false;const beforeRemoval=reads.length;
+change({'owner/a':true,'owner/c':true});await drain();assert.equal(rejected,3);
+const originalRepositories=repositories;
+repositories=repositories.filter(repo=>repo!=='owner/b');relevant=true;
+render();await drain();render();assert.equal(find(tree,'git-enrollment-footer'),undefined);
+assert.deepEqual(repositoryReads(beforeRemoval),[]);
+assert.equal(panel.notices.members.has('owner/b'),false);
+repositories=originalRepositories;delete panel.aggregate.hasNoticeRepository;
 liveMembership=undefined;
 for(const entry of entries.values())if(entry.pr)entry.pr.state='open';panel.view='open';render();assert.ok(find(tree,'task-repo-owner/a'));assert.ok(find(tree,'task-repo-owner/b'));
 raw='';render();assert.ok(find(tree,'git-live-ci-footer'));assert.equal(find(tree,'git-enrollment-footer'),undefined,'Global missing setup takes precedence');

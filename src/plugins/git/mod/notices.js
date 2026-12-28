@@ -9,7 +9,7 @@ import {relayURL,credentialPath,repositoryName} from './plugins/git/relay-config
 import {noticeState} from './plugins/git/notice-state.js';
 export class GitNotices {
   constructor(){this.serial=0;this.message=null;this.members=new Map();this.jobs=new Set();}
-  retire() {this.enrollmentTurn=null;for(const job of this.jobs){job.flight?.task?.cancel?.();job.flight?.deadline?.cancel?.();}this.jobs.clear();clearReadWake(this);}
+  retire() {this.enrollmentTurn=null;this.enrollmentIncomplete=false;for(const job of this.jobs){job.flight?.task?.cancel?.();job.flight?.deadline?.cancel?.();}this.jobs.clear();clearReadWake(this);}
   stop(){if(this.active){this.serial++;this.scope=null;}this.active=false;this.retire();}
   retryNow(){this.force=(this.force??0)+1;}
   configuration(){
@@ -25,7 +25,12 @@ export class GitNotices {
   }
   discard(job) {
     this.jobs.delete(job);
-    if(this.members.get(job.repository)==='pending')this.members.delete(job.repository);
+    if(this.members.get(job.repository)==='pending') {
+      this.members.delete(job.repository);
+      // A refused dispatch is not a result. Only the next paint may offer
+      // still-wanted enrollment again; never wake or poll from this guard.
+      if(this.enrollAll&&this.demand.has(job.repository))this.enrollmentIncomplete=true;
+    }
   }
   setDemand(source,isRelevant) {
     this.isRelevant=isRelevant;
@@ -51,6 +56,7 @@ export class GitNotices {
       if(this.enrollmentTurn!==turn)return;
       this.enrollmentTurn=null;
       if(!this.active||!this.enrollAll||this.setup!==true)return;
+      this.enrollmentIncomplete=false;
       for(const name of this.demand)this.addEnrollment(name);
       this.pump(view);
     });
@@ -147,7 +153,7 @@ export class GitNotices {
     if(this.setup!==true)return this.message;
     if(this.message==='setup')this.message=null;
     if(enrollAll) {
-      if(newScope||enrollmentChanged||previousDemand!==this.demand)this.queueEnrollment(cx);
+      if(newScope||enrollmentChanged||previousDemand!==this.demand||this.enrollmentIncomplete)this.queueEnrollment(cx);
       return this.message=null;
     }
     const name=repositoryName(repository)?.toLowerCase();
