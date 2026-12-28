@@ -2100,8 +2100,12 @@ startup folder, `custom.*` labels and a scoped environment (`PATH`, `CREW_*`, `F
 `profile-launch.cjs` revalidates the role request and adds `custom.profile.role` and the
 prepared labels at `terminal.run`. The portable role key remains `firstmate`; Crew owns
 its gate. On an explicit click it checks the machine, tool and profile command.
-Models and Start use the same passive `crew home` resolution, including explicit
-homes. Only legacy startup uses the live-terminal label guard and `home --ensure`.
+Models and Start take the selected home only from `crew project list --json`
+(project-kinds v1). They run `crew home` alongside it for the launch folder, which
+can be shared by two homes. Both commands inherit the same working directory and
+`CREW_HOME`. A missing or inconsistent result or a failed inspection stops both
+paths before policy reads or planning. Only legacy startup uses the live-terminal
+label guard and `home --ensure`.
 A known pre-contract tool or `mode:legacy` keeps the literal profile argv, optional
 transforms and legacy account environment. An ambiguous probe is not a legacy decision.
 A shell can outlive `crew end`, so managed starts rely on Crew's planned owner state
