@@ -282,8 +282,8 @@ export default class Settings extends View {
       .child(b("plus", "+", onPlus));
   }
 
-  toggle(t, id, on, onClick) {
-    return h_flex().h(U.field).items_center().child(switchControl(t,id,on,onClick));
+  toggle(t, id, on, onClick, options) {
+    return h_flex().h(U.field).items_center().child(switchControl(t, id, on, onClick, options));
   }
 
   // Look -----------------------------------------------------------------

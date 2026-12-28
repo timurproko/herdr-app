@@ -39,6 +39,19 @@ const seed=(extra={status:'ready',statusLabel:'2 projects',usable:true,rows:two}
 const render=()=>ui.pluginsPage(view,palette),P='st-plugin-list-crew-projects';
 const runJob=async()=>{assert.equal(jobs.length,1,'One action at a time');await jobs.shift()(cx);};
 
+// The busy state belongs to the switch, not just its Settings row.
+{
+  const {switchControl}=realUi(element);
+  state['custom.crew.pooled-copies']={pc2:{workflow:true,installed:true,enabled:true}};
+  const pooled=()=>find(ui.pluginsPage({...view,toggle:(...args)=>element().child(switchControl(...args))},palette),'st-plugin-crew-pooledCopies');
+  view.pluginFixing='crew:tool';
+  const busy=pooled();
+  assert.equal(busy.attrs.disabled[0],true);assert.ok(busy.attrs.cursor_default);assert.equal(busy.attrs.tab_stop[0],false);
+  assert.equal(busy.attrs.on_click,undefined);assert.equal(busy.attrs.on_key_down,undefined);
+  view.pluginFixing=null;
+  assert.ok(pooled().attrs.cursor_pointer);assert.equal(pooled().attrs.tab_index[0],0);
+  delete state['custom.crew.pooled-copies'];
+}
 // Collapsed until opened; its summary and Check button show either way.
 seed();let tree=render();
 assert.equal(clipH(tree,'st-plugin-crew-projects'),0,'Projects start collapsed');

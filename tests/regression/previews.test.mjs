@@ -142,7 +142,7 @@ test('metadata-only rendering, zero background reads, uniform geometry and expli
   const records = [{address:'pc2/t44',labels:{'custom.preview.url':'http://127.0.0.1:5182/path?q=1#x'}}];
   const element = asset => {
     const o = {kids:[],style:{},asset}; let p;
-    p = new Proxy(o, {get:(o,k)=>k in o ? o[k] : k==='when' ? (yes,fn)=>yes?fn(p):p : k==='child' ? v=>{o.kids.push(v);return p;} : k==='children' ? vs=>{o.kids.push(...vs);return p;} : k==='hover' ? ()=>p : (...args)=>{o.style[k]=args;return p;}});
+    p = new Proxy(o, {get:(o,k)=>k in o ? o[k] : k==='when' ? (yes,fn)=>yes?fn(p):p : k==='child' ? v=>{o.kids.push(v);return p;} : k==='children' ? vs=>{o.kids.push(...vs);return p;} : (...args)=>{o.style[k]=args;return p;}});
     return p;
   };
   const native = {
@@ -174,6 +174,13 @@ test('metadata-only rendering, zero background reads, uniform geometry and expli
   focus = {terminal:'t1',cwd:'C:/me'};
   assert.ok(!draw().includes('localhost:5182'),'Metadata never leaks to another terminal');
   assert.ok(!draw().includes('Preview'),'Unknown URLs never add a placeholder to the status bar');
+  view.showPreviewMenu(focus,null);
+  const noLink = new mod.namespace.default();
+  noLink.menuProps = overlays.at(-1).props;
+  const reconnect = noLink.renderPreviewMenu().kids.find(n=>n?.style?.id?.[0]==='preview-menu-reconnect').style;
+  assert.equal(reconnect.disabled[0],true);assert.ok(reconnect.cursor_default);assert.equal(reconnect.tab_stop[0],false);
+  for(const style of ['cursor_pointer','hover','focus'])assert.equal(reconnect[style],undefined);
+  reconnect.on_click[0]({},cx);assert.equal(commands.length,0);assert.equal(closed.length,0);
   assert.ok(!view.render(cx).kids.some(n=>n?.style?.id?.[0]==='preview-0'));
   focus = {terminal:null,cwd:null};
   assert.ok(!draw().includes('Preview'),'File-only panes have no preview action');

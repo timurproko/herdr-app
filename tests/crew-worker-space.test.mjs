@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {loadMod} from '../tools/plugin-harness.mjs';
+import {realUi} from './support/panel-kit.mjs';
 import {syncPreferences} from '../tools/runtime/preferences.mjs';
 import {element,find,words} from './support/choice-menu.mjs';
 const key='custom.crew.worker-space', setting='separateProjectSpaces';
@@ -10,17 +11,24 @@ const host={shared:k=>state[k],setShared:(k,v)=>{assert.equal(rendering,false);s
 const modules={'space-color-state.js':'src/shared/space-color-state.js','space-preferences.js':'src/shared/space-preferences.js','fleet-display.js':'src/shared/fleet-display.js','spaces-ui.js':'src/features/settings/spaces-ui.js','gpui-kit':{div:element},'gpui-base':{v_flex:element,h_flex:element},'settings-kit.js':{badge:(_t,s,label)=>element().child(label)}};
 const load=()=>loadMod({host,modules,entry:'export * as r from "./plugins.js";export {spacesPage} from "./spaces-ui.js";'});
 let api=await load(), crew=api.r.pluginById('crew');
-const owner={heading:()=>element(),row:(_t,title,about,control,last,detail)=>element().id(title).child(about).child(control).child(detail).last(last),toggle:(_t,id,on,fn)=>element().id(id).on_click(fn).value(on)};
+const {switchControl}=realUi(element);
+const owner={heading:()=>element(),row:(_t,title,about,control,last,detail)=>element().id(title).child(about).child(control).child(detail).last(last),
+ toggle:(...args)=>element().child(switchControl(...args))};
 const draw=()=>{rendering=true;try{return api.spacesPage(owner,{});}finally{rendering=false;}};
 assert.equal(api.r.pluginSetting(crew,setting),false);
 let tree=draw(), toggle=find(tree,'st-crew-separateProjectSpaces');
 assert.ok(words(tree).join(' ').includes('Give each project its own space'));
 assert.deepEqual(tree.kids.slice(1).map(n=>n.attrs.id[0]),['Confirm before closing the last tab','Show Start page in empty spaces','Connect fleet space to coordinator','Separate space per project']);
-assert.deepEqual(toggle.attrs.disabled,[true]);toggle.attrs.on_click[0](null,{notify(){}});assert.equal(api.r.pluginSetting(crew,setting),false);
+assert.deepEqual(toggle.attrs.disabled,[true]);assert.ok(toggle.attrs.cursor_default);assert.equal(toggle.attrs.cursor_pointer,undefined);
+assert.equal(toggle.attrs.tab_stop[0],false);assert.equal(toggle.attrs.on_click,undefined);assert.equal(toggle.attrs.on_key_down,undefined);
+assert.equal(toggle.attrs.opacity[0],0.4);assert.equal(tree.kids.at(-1).kids[1].attrs.opacity,undefined,'The wrapper does not dim twice');
+api.r.pluginSettingsRows('spaces').find(row=>row.id==='crew-separateProjectSpaces').change(true,{notify(){}});
+assert.equal(api.r.pluginSetting(crew,setting),false,'The unavailable row also rejects direct changes');
 state[key]={available:true,statuses:[{machine:'pc2',label:'Pending',status:'recommended',detail:'Applying current choice'}]};
 assert.ok(!words(draw()).join(' ').includes('Applying current choice'),'legacy persisted progress stays hidden');
 state[key].statuses=[];tree=draw();toggle=find(tree,'st-crew-separateProjectSpaces');
-assert.deepEqual(toggle.attrs.accessibility_label,['Separate space per project']);
+assert.deepEqual(toggle.attrs.accessibility_label,['Separate space per project: off']);
+assert.ok(toggle.attrs.cursor_pointer);assert.equal(toggle.attrs.tab_index[0],0);
 toggle.attrs.on_click[0](null,{notify(){}});assert.equal(api.r.pluginSetting(crew,setting),true);
 // A stale enabled control cannot save after support or plugin enablement changes.
 state[key].available=false;toggle.attrs.on_click[0](null,{notify(){}});assert.equal(api.r.pluginSetting(crew,setting),true);

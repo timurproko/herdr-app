@@ -714,7 +714,7 @@ function itemsAdd(view, t, plugin, item, canAdd) {
     const ready = !picker.loading && !picker.error;
     const line = (row) => {
       const on = picked.includes(row.id), off = Boolean(row.disabled);
-      return menuItemChrome(t,h_flex()).id(`${id}-item-${picker.items.indexOf(row)}`).w_full().flex_none().px(8).py(6).gap(8).items_center().rounded(U.radius)
+      return menuItemChrome(t, h_flex(), { enabled: !off }).id(`${id}-item-${picker.items.indexOf(row)}`).w_full().flex_none().px(8).py(6).gap(8).items_center().rounded(U.radius)
         // The host knows this role as check_box; any other spelling makes Settings fail to draw.
         .role('check_box').accessibility_label(row.label).when(off, e => e.opacity(0.5))
         .when(off, e => e.disabled(true))
@@ -980,8 +980,9 @@ function settingField(view, t, plugin, def) {
       runFixes(view, cx, plugin, [{ id: `live-${def.key}`, fix: { requiresEnabled: true, confirm: typeof def.live.confirm==='function'?def.live.confirm(next,state):def.live.confirm, run: context => def.live.set(context, next, state) } }]);
     };
     const refused = view.pluginFixError[`${plugin.id}:live-${def.key}`];
-    const widget = def.type === 'toggle' ? view.toggle(t, id, state?.value === true, (_e, cx) => apply(!state?.value, cx)).disabled(!current()||Boolean(view.pluginFixing))
-      : choice(t, id, def.options, state?.value, apply, current() && !view.pluginFixing);
+    const enabled = current() && !view.pluginFixing;
+    const widget = def.type === 'toggle' ? view.toggle(t, id, state?.value === true, (_e, cx) => apply(!state?.value, cx), { enabled, label: def.label })
+      : choice(t, id, def.options, state?.value, apply, enabled);
     return fieldRow(t, { label: def.label, about: refused ?? state?.detail ?? def.about,
       widget: h_flex().gap(8).items_center().child(widget)
         .when(Boolean(state?.statusLabel), el => el.child(badge(t, 'missing', state.statusLabel)))
