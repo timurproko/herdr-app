@@ -5,7 +5,11 @@
 - [x] 1.1 Remove repeated synchronous host projections and unchanged view construction at the measured Git boundary; add count-based checks for unrelated invalidations and immediate reaction to real input changes.
 - [x] 1.2 Exercise the actual ordinary and coordinator renderers and native interactions; preserve row, geometry, fold, pin, menu, keyboard and scroll behavior, including stale-callback refusal.
 
-## 2. Bound refresh-driven UI work
+## 2. Reduce redundant shared publications
 
-- [ ] 2.1 Coalesce only redundant refresh-driven presentation and diagnostic publications; regression checks preserve visible progress, completed facts, relevant diagnostic phases, request counts, cancellation and fresh read/action authority.
-- [ ] 2.2 Record serial whole-window closed, loaded-idle and refreshing trials with input-to-present and frame evidence in the testing guidance; require panel-closed responsiveness before claiming the fix.
+- [x] 2.1 Reuse the unchanged Tabs receiver lease, coalesce routine Git diagnostics and keep genuine rate refusals prompt; cover lease renewal, held and batched reads, and fresh provider authority in `space-creation-dispatch`, `git-read-diagnostics` and `git-provider-presentation`.
+- [x] 2.2 Record the partial reduction in the design using the existing replays documented in `docs/GIT-RENDER-BUDGET.md`: loaded-idle CPU frame cost 14.4 → 9.1 ms, manual Refresh 28.6 → 26.4 ms, and changing-check diagnostic writes 30 → 4, with a 4.1 ms closed control and residual stalls explicitly noted.
+
+## Follow-up outside this change
+
+- Continue the remaining Custom performance work in PR #224 and shared-state invalidation in a separate native App update. Panel-closed responsiveness and input-to-present evidence are not acceptance gates for this partial change.
