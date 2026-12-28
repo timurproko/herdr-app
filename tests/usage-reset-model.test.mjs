@@ -63,11 +63,68 @@ assert.deepEqual(fableType.grants[0].covers,['model:overage_included','session']
 assert.equal(automaticCandidate(fable,prefs({automaticReset:true,resetSelections:[fableOption.key]})),null,
  'Matching display names do not infer coverage or authorize a previously inapplicable reset');
 assert.deepEqual(fable,fableBefore);
-assert.equal(types[0].id,'["session","weekly"]');
+assert.equal(types[0].id,'full');
 assert.equal(types[2].id,'unknown:fable reset','Unknown consent identities stay raw and unchanged');
 const unknown={...entry,sourceId:'codex',report:{status:'available',resetCredits:{applicable:1},windows:[{id:'weekly',usedPct:99}],
  codexResets:{groups:[{...codex.groups[2],name:'FUTURE_MODEL_reset'}]}}};
 const unknownOption=resetChoiceGroups([unknown]).find(group=>group.id==='codex').groups[0].options[0];
 assert.equal(unknownOption.label,'Future model reset');assert.equal(unknownOption.key,resetTypes(unknown)[0].key);
 assert.equal(automaticCandidate(unknown,prefs({automaticReset:true,resetSelections:[unknownOption.key]})),null,'A humanized unknown type still has no applicability');
-console.log('PASS: reset metadata, exact-account consent, readable choice labels and unchanged reset authority');
+// The same Claude Full reset has appeared with different extra model limits.
+const wide=['model:cowork','model:oauth_apps','model:overage_included','session','weekly'];
+const narrow=wide.slice(2),oldIds=[wide,narrow].map(covers=>JSON.stringify(covers));
+const oldKeys=oldIds.map(id=>resetSelectionKey(entry,id)),fullKey=resetSelectionKey(entry,'full');
+const small={id:'small',resets_left:2,usable_now:true,clears:['five_hour','seven_day','seven_day_overage_included']};
+const large={...small,id:'large',resets_left:1,clears:[...small.clears,'seven_day_cowork','seven_day_oauth_apps']};
+const live=(...grants)=>({...entry,checkedAt:Date.now(),report:bridge.claudeReport({five_hour:{utilization:99},cedar_ember:{eligible:true,grants}})});
+const both=live(large,small,small),full=both.report.claudeResets;
+assert.deepEqual(full.groups.map(g=>[g.typeId,g.grantId,g.covers]),[['full','large',wide],['full','small',narrow]]);
+assert.equal(full.available,3);
+assert.deepEqual(resetTypes(both)[0].grants.map(g=>g.covers),[wide,narrow]);
+const manual=live({...small,resets_left:1,ends_at:'2035-01-10T12:00:00Z'},{...large,ends_at:'2035-01-20T12:00:00Z'});
+assert.deepEqual(manual.report.claudeResets.groups.map(g=>[g.grantId,g.left,g.endsAt]),[
+ ['small',1,'2035-01-10T12:00:00.000Z'],['large',1,'2035-01-20T12:00:00.000Z']]);
+const remembered=[{...entry,report:undefined,types:oldIds.map(id=>({id,label:'Full reset'}))}];
+const row=(reports,keys=[])=>resetChoiceGroups(reports,remembered,keys)[0].groups[0].options;
+assert.deepEqual(row([]),[{key:fullKey,label:'Full reset'}]);
+const cached={...both,report:{...both.report,claudeResets:{available:3,inventory:remembered[0].types,
+ groups:full.groups.map((g,i)=>({...g,typeId:oldIds[i]}))}}};
+for(const [reading,count] of [[live(large),1],[live(small),2],[both,3],[cached,3],[live(),0]])
+ assert.deepEqual(row([reading]),[{key:fullKey,label:'Full reset',trailing:`${count} available`}]);
+const consentFor=resetSelections=>prefs({automaticReset:true,resetSelections});
+for(const keys of [[],[oldKeys[0]],[oldKeys[1]],oldKeys]) {
+ const migrated=consentFor(keys);
+ assert.deepEqual(migrated.resetSelections,keys.length?[fullKey]:[]);
+ assert.deepEqual(prefs(structuredClone(migrated)),migrated,'Saving other preferences preserves the old scopes');
+ assert.deepEqual(row([both],keys),row([both]));
+ if(keys.length)assert.deepEqual(resetChoiceGroups([],[],keys)[0].groups[0].options,row([]));
+ for(const [i,grant] of [large,small].entries())
+  assert.equal(Boolean(automaticCandidate(live(grant),migrated)),keys.includes(oldKeys[i]),'Migration cannot broaden a tick');
+ assert.equal(automaticCandidate({...both,account:{...entry.account,organizationId:'other'}},migrated),null);
+ assert.equal(automaticCandidate({...both,account:{...entry.account,id:'other'}},migrated),null);
+ const off=prefs({...migrated,resetSelections:[]}),on=prefs({...off,resetSelections:[fullKey]});
+ assert.equal(automaticCandidate(both,off),null);
+ for(const grant of [large,small])assert.equal(automaticCandidate(live(grant),on).grant.grantId,grant.id);
+}
+// Equal coverage size and expiry: exact coverage sorts before grant ID.
+const tied=(id,field)=>({...small,id,clears:[...small.clears,field],ends_at:'2035-01-10T12:00:00Z'});
+const z=tied('z-cowork','seven_day_cowork'),a=tied('a-oauth','seven_day_oauth_apps');
+const tiedKeys=['model:cowork','model:oauth_apps'].map(scope=>resetSelectionKey(entry,JSON.stringify([scope,...narrow])));
+for(const reading of [live(a,z),live(z,a)])for(const keys of [tiedKeys,[fullKey]])
+ assert.equal(automaticCandidate(reading,consentFor(keys)).grant.grantId,'z-cowork');
+const cowork={...both,report:{...both.report,windows:[{id:'model:cowork',remainingPct:0}]}};
+assert.equal(automaticCandidate(cowork,consentFor([fullKey])).grant.grantId,'large','Never combine grant coverage');
+assert.equal(automaticCandidate(cowork,consentFor([oldKeys[1]])),null);
+const otherKinds=live(large,{...small,id:'fable',clears:['five_hour','seven_day_overage_included']},
+ {...small,id:'limited',clears:['five_hour']},{...small,id:'partial',gives_back_weekly:true},
+ {...small,id:'unmapped',clears:[...small.clears,'unmapped']});
+assert.deepEqual(resetTypes(otherKinds).map(t=>t.id),['full',fableType.id,'["session"]','unknown:overage_included reset','unknown:full reset']);
+const unverified={key:resetSelectionKey(entry,'unknown:full reset'),label:'Unverified reset'};
+assert.deepEqual(row([otherKinds]).at(-1),{...unverified,trailing:'0 available'});
+assert.deepEqual(row([],[unverified.key]).at(-1),unverified);
+assert.equal(automaticCandidate(otherKinds,consentFor([unverified.key])),null);
+const unrelated=[resetSelectionKey({...entry,sourceId:'codex'},oldIds[0]),resetSelectionKey(entry,'["future","session","weekly"]'),
+ resetSelectionKey(entry,'unknown:full reset'),fableOption.key,JSON.stringify([...JSON.parse(oldKeys[0]),null])];
+assert.deepEqual(consentFor(unrelated).resetSelections,unrelated);
+assert.equal(automaticCandidate(both,consentFor(unrelated)),null);
+console.log('PASS: distinct Claude Full grants, remembered rows, exact saved scopes, fresh consent and separate reset kinds');

@@ -1,5 +1,5 @@
 import { shared, setShared, exec, readTextFile, appHome, machines, spaces, window as appWindow, pluginFile, checking, notify } from '../api.js';
-import { machineKey, prefs, TTL, REFRESH_INTERVAL, REFRESH_TIMEOUT, reportFresh, resetTypes, resetWindows, automaticCandidate, resetInventory, summaryHistory, tokenPeriodStarts, TOKEN_WORKERS } from './model.js';
+import { machineKey, prefs, TTL, REFRESH_INTERVAL, REFRESH_TIMEOUT, reportFresh, resetTypes, selectedResetGrants, resetWindows, automaticCandidate, resetInventory, summaryHistory, tokenPeriodStarts, TOKEN_WORKERS } from './model.js';
 const usageEnabled=()=>shared('custom.plugins')?.usage?.enabled!==false;
 const generation=()=>Number(shared('custom.usage.generation'))||0;
 const key = (machine,part) => `custom.usage.${machineKey(machine)}.${part}`;
@@ -195,7 +195,8 @@ function automaticCurrent(machine,entry,epoch,automatic) {
   if(manualFence(entry?.sourceId,entry?.account?.id,entry?.account?.organizationId)||checking()||!usageEnabled()||generation()!==epoch||!appWindow()?.active||selectedMachine()!==machine||!ready(machine)||data.error||!read||
     read.machine!==machine||read.epoch!==epoch||read.receivedAt>Date.now()||Date.now()-read.receivedAt>=TTL||live?.actionRead?.request!==read.request)return false;
   const candidate=automaticCandidate(live,preferences(machine));
-  return candidate?.type.id===automatic.typeId&&candidate?.grant.grantId===automatic.grantId;
+  return candidate?.type.id===automatic.typeId&&candidate?.grant.grantId===automatic.grantId&&
+    JSON.stringify(candidate.grant.covers)===JSON.stringify(automatic.covers);
 }
 async function evaluateAutomatic(machine,cx,fetched,epoch) {
   for(const entry of fetched) {
@@ -356,7 +357,7 @@ export function refresh(machine,cx,{force=false,refreshControl=null,reportId,mis
   }
   // Consented accounts must be read on this machine; cross-host reuse stays display-only.
   const p=preferences(machine);
-  if(p.automaticReset)for(const [id,entry] of reuse)if(resetTypes(entry).some(type=>p.resetSelections.includes(type.key)))reuse.delete(id);
+  if(p.automaticReset)for(const [id,entry] of reuse)if(resetTypes(entry).some(type=>selectedResetGrants(type,p).length))reuse.delete(id);
   setShared(key(machine,'cache'),{...previous,version:VERSION,generation:epoch,request,collectionRequest:request,collectionOrder:order,started:now,loading:true,refreshControl,reportId:reportId??null});
   cx.spawn(async cx=>{
     let result;

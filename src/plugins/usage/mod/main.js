@@ -223,18 +223,27 @@ export default class Usage extends View {
       .child(div().id(`usage-claude-resets-count-${entry.id}`).relative().child(label)
         .child(div().id(`usage-claude-resets-dashed-${entry.id}`).absolute().inset_0().border_b_1().border_dashed().border_color(t.foreground))
         .child(div().id(`usage-claude-resets-solid-${entry.id}`).absolute().inset_0().border_b_1().border_color('#00000000').hover(e=>e.border_color(t.foreground))));
-    const lines=resets.groups.length,height=lines*U.control+(lines-1)*2+(outcome?2+RESET_OUTCOME:0);
+    // A cached group can hold several grants. The group’s earliest expiry and
+    // preferred target cannot stand in for the individual manual buttons.
+    let targets=resets.groups;
+    if(entry.sourceId==='claude'&&targets.some(g=>g.grants?.length>1)) {
+      const distinct=new Map();
+      for(const group of targets)for(const grant of group.grants?.length>1?group.grants:[group])
+        if(!distinct.has(grant.grantId))distinct.set(grant.grantId,grant);
+      targets=[...distinct.values()];
+    }
+    const lines=targets.length,height=lines*U.control+(lines-1)*2+(outcome?2+RESET_OUTCOME:0);
     return collapsible(t,{id:`usage-claude-resets-${entry.id}`,title:'Resets',open,onToggle:toggle,chevron:'end',trailing:count,
       label:`Resets: ${label}. ${open?'Hide':'Show'} them`,on:t.surface,height:U.control,inset:U.gap,endInset:U.gap,bodyInset:0,bodyHeight:height},
       ()=>v_flex().id(`usage-claude-resets-rows-${entry.id}`).gap(2)
-        .children(resets.groups.map(g=>this.resetLine(t,entry,g,date,open)))
+        .children(targets.map(g=>this.resetLine(t,entry,g,date,open)))
         .when(Boolean(outcome),e=>e.child(div().id(`usage-claude-reset-outcome-${entry.id}`).h(RESET_OUTCOME).flex_none().px(8).flex().items_center()
           .text_size(U.meta).text_color(t.muted).child(outcome))));
   }
   resetLine(t,entry,g,date,open=true) {
     const key=`${entry.id}:${g.grantId}`,busy=Boolean(this.claiming),mine=this.claiming===key,confirming=this.resetConfirm===key;
     const why=g.usable?null:g.reason==='plan'?'Not included in this plan':g.needsLimit?'Available once you hit a limit':g.cooldownUntil?`Available after ${date(g.cooldownUntil)}`:'Not available right now';
-    const enabled=g.usable&&!busy,name=resetChoiceLabel(g.name);
+    const enabled=g.usable&&!busy,name=resetChoiceLabel(g.name,entry.sourceId,g.typeId);
     const click=(_e,cx)=>{
       if(!enabled)return;
       if(!confirming){this.resetConfirm=key;cx.notify();cx.spawn(async cx=>{await cx.sleep(4000);if(this.resetConfirm===key){this.resetConfirm=null;cx.notify();}});return;}
