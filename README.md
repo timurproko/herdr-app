@@ -1127,10 +1127,13 @@ ordinary agent time/status rails remain unchanged. These axes scale together at 
 identity-scoped and restored on reload, never portable preferences. Adding, removing
 or reordering verified children preserves that coordinator's fold; replacing its
 owner or home does not inherit it. Exact child membership still guards drag/drop.
-Selecting a
-hidden child through native shortcuts/navigation discloses its parent without
-changing the native selection target. Explicit folding itself never selects the
-parent. The compact rail ignores these folds and keeps both numbered badges.
+Selecting a child through Agents, tabs, shortcuts, the palette, a notification
+or Core focus leaves its parent collapsed. The child stays active; the parent
+is not highlighted in its place. Returning to the coordinator selects its row
+without opening it. Spaces, computer and Agents groups keep their folds across
+navigation and restart until you explicitly expand them. Renaming a hidden
+space uses the native prompt instead of opening the group. The compact rail
+ignores parent-space folds and keeps both numbered badges.
 Only inactive names are muted; selected child names keep ordinary foreground,
 weight, hover and selected backgrounds. Counts/worktree metadata stays before
 trailing tags; renaming hides markers/tags, and Worktree visibility does not hide

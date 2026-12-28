@@ -176,14 +176,17 @@ for(const machine of [null,'pc2']) {
  let release;const oldStatus=JSON.stringify(status);
  f.refreshFleets(cx,()=>new Promise(resolve=>release=resolve),true);
  for(let tick=0;!release && tick<10;tick++)await Promise.resolve();assert.ok(release);
- v.toggleConnected(parent(),cx);v.connectedSelection=q('owner');groups[0].active=true;
+ v.toggleConnected(parent(),cx);groups[0].active=true;v.due=()=>new Set();v.checkNew(cx);
  const third=add('three');v.shown.add(third);render(v);release(oldStatus);await Promise.all(jobs.splice(0));
  assert.deepEqual(ids(v.visibleRows(false)),[q('owner')],'An obsolete pre-enrollment read cannot release the pending child');
- // Selection can precede the relation, but must be honored once verified.
- groups[0].active=false;groups.at(-1).active=true;v.syncConnectedSelection(cx);render(v);
- await verify(status);v.syncConnectedSelection(cx);
- assert.ok(ids(v.visibleRows(false)).includes(third),'Delayed attachment honors the earlier native selection transition');
- v.toggleConnected(parent(),cx);v.syncConnectedSelection(cx);
+ // Pre-verification selection must not queue a reveal when attachment completes.
+ groups[0].active=false;groups.at(-1).active=true;v.checkNew(cx);render(v);
+ await verify(status);v.checkNew(cx);
+ assert.ok(v.ordered().find(row=>row.w.id===third).linked);
+ assert.deepEqual(ids(v.visibleRows(false)),[q('owner')],'Delayed attachment preserves the fold');
+ v.toggleConnected(parent(),cx);
+ assert.equal(find(render(v),`space-${third}`).attrs.bg[0],t.selected,'Expansion reveals the selected child');
+ v.toggleConnected(parent(),cx);v.checkNew(cx);
  assert.deepEqual(ids(v.visibleRows(false)),[q('owner')],'Explicit folding of the selected child is not immediately undone');
  for(let i=0;i<4;i++){v.toggleConnected(parent(),cx);render(v);}
  const complete=groups;groups=groups.filter(s=>s.id!==q('owner'));render(v);

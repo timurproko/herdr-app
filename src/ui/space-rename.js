@@ -18,13 +18,16 @@ export function requestInlineSpaceRename(p) {
   setShared(SPACE_REQUEST, { token: `${Date.now()}-${Math.random()}`, id, active: active?.id, expiresAt: Date.now() + 5000 });
   return true;
 }
+function renameRowHidden(owner, id, machine) {
+  return owner.folded?.has(machine) || owner.visibleRows?.(false).some(row => row.w.id === id) === false;
+}
 function currentSpaceRename(owner, edit) {
   const all = spaces(), index = all.findIndex(s => s.id === edit.id), space = all[index];
   const sidebar = renameSidebar();
   return spaceRenameLayout() && sidebar && (sidebar.size?.px ?? Infinity) >= 160
     && space && index === edit.index && (space.machine ?? null) === edit.machine
     && spaceRenameValue(space) === edit.original && all.find(s => s.active)?.id === edit.returnSpace
-    && !owner.folded?.has(edit.machine);
+    && !renameRowHidden(owner, edit.id, edit.machine);
 }
 export function cancelSpaceRename(owner, cx, edit = owner.rename, restoreFocus = false) {
   if (!edit || owner.rename !== edit) return false;
@@ -48,8 +51,12 @@ export function beginSpaceRename(owner, id, cx) {
   if (owner.rename?.id === id) return true;
   cancelSpaceRename(owner, cx);owner.cancelDrag?.(cx);
   const space = all[index], machine = space.machine ?? null;
-  if (owner.folded?.delete(machine)) localStorage.setItem('machines.folded', JSON.stringify([...owner.folded]));
   owner.shown?.add(id); // A rename request need not wait for Git discovery.
+  if (renameRowHidden(owner, id, machine)) {
+    // Use Herdr's prompt rather than expanding an ancestor or focusing a hidden input.
+    run('space.rename', { id });
+    return true;
+  }
   if (!owner.spaceRenameKeysBound && typeof cx.bind_keys === 'function') {
     cx.bind_keys(['f2', 'shift-f2'].map(keystroke => ({ keystroke, action: 'custom-space-rename.ignore', context: 'CustomSpaceRename' })));
     owner.spaceRenameKeysBound = true;

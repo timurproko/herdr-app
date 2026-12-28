@@ -48,7 +48,7 @@ if(withSpaces){
  fs.renameSync(path.join(home,'mods/custom-spaces/plugins.js'),path.join(home,'mods/custom-spaces/native-plugins.js'));
  put('mods/custom-spaces/plugins.js',`export * from './native-plugins.js';import {links} from './fixture.js';export const pluginWorkspaceLinks=()=>links;export const pluginSpaceTags=()=>[{plugin:'crew',label:'Crew'}];export const pluginEvent=()=>{};`);
  fs.renameSync(path.join(home,'mods/custom-spaces/main.js'),path.join(home,'mods/custom-spaces/spaces-view.js'));
- put('mods/custom-spaces/main.js',`import Spaces from './spaces-view.js';import {ScrollHandle} from 'gpui-base';import {readTextFile,setShared} from './host.js';import {all,run,setCompact} from './fixture.js';export default class Fixture extends Spaces{init(_p,cx){this.git={};this.shown=new Set(all.map(s=>s.id));this.born={};this.folded=new Set();this.machines=[];this.reconnecting={};this.rename=null;this.listScroll=ScrollHandle.new();this.connectedSelection='parent';cx.timer.every(250,cx=>cx.spawn(async view=>{const action=Number(await readTextFile(${JSON.stringify(control)}));if(this.action!==action){this.action=action;if(action===6)setCompact(true);if(action===7){setCompact(false);this.connectedFolds().clear();this.drag.begin('child',{position:{x:80,y:85},bounds:{x:8,y:70,width:344,height:26}},view,{meta:{sources:this.ordered().find(r=>r.w.id==='child').block,binding:this.ordered().find(r=>r.w.id==='child').binding}});this.drag.track({position:{x:100,y:100},local_position:{x:100,y:100},bounds:{height:400}},view);}if(action===8){this.drag.over({position:{x:100,y:150}},'other',view);}if(action===9)this.drop('other',view);if(action>=30&&action<33){setCompact(false);run('space.select',{id:${JSON.stringify(childIds)}[(action-30)%${childCount}]});this.syncConnectedSelection(view);}if(action>=10&&action<30){if(action%4===2||action%4===1)this.toggleConnected(this.ordered()[0],view);if(action%4===3)run('space.select',{id:'child'});if(action%4===0)run('space.select',{id:'parent'});this.syncConnectedSelection(view);}view.notify();}this.blockCommit?.observe();setShared('fixture.spaces',{order:all.map(s=>s.id),folds:[...this.connectedFolds()],visible:this.visibleRows(false).map(r=>r.w.id),selected:all.find(s=>s.active)?.id});}));}}`);
+ put('mods/custom-spaces/main.js',`import Spaces from './spaces-view.js';import {ScrollHandle} from 'gpui-base';import {readTextFile,setShared} from './host.js';import {all,run,setCompact} from './fixture.js';export default class Fixture extends Spaces{init(_p,cx){this.git={};this.shown=new Set(all.map(s=>s.id));this.born={};this.folded=new Set();this.machines=[];this.reconnecting={};this.rename=null;this.listScroll=ScrollHandle.new();this.due=()=>new Set();cx.timer.every(250,cx=>cx.spawn(async view=>{const action=Number(await readTextFile(${JSON.stringify(control)}));if(this.action!==action){this.action=action;if(action===6)setCompact(true);if(action===7){setCompact(false);this.connectedFolds().clear();this.drag.begin('child',{position:{x:80,y:85},bounds:{x:8,y:70,width:344,height:26}},view,{meta:{sources:this.ordered().find(r=>r.w.id==='child').block,binding:this.ordered().find(r=>r.w.id==='child').binding}});this.drag.track({position:{x:100,y:100},local_position:{x:100,y:100},bounds:{height:400}},view);}if(action===8){this.drag.over({position:{x:100,y:150}},'other',view);}if(action===9)this.drop('other',view);if(action>=30&&action<33){setCompact(false);run('space.select',{id:${JSON.stringify(childIds)}[(action-30)%${childCount}]});}if(action>=10&&action<30){if(action%4===2||action%4===1)this.toggleConnected(this.ordered()[0],view);if(action%4===3)run('space.select',{id:'child'});if(action%4===0)run('space.select',{id:'parent'});}view.notify();}this.checkNew(view);setShared('fixture.spaces',{order:all.map(s=>s.id),folds:[...this.connectedFolds()],visible:this.visibleRows(false).map(r=>r.w.id),selected:all.find(s=>s.active)?.id});}));}}`);
  fs.renameSync(path.join(home,'mods/custom-agents/host.js'),path.join(home,'mods/custom-agents/native-host.js'));
  put('mods/custom-agents/host.js',`export * from './native-host.js';const counts=[${Math.ceil(count/2)},${Math.floor(count/2)}];export const agents=()=>counts.flatMap((count,g)=>Array.from({length:count},(_,i)=>({address:'fixture-'+g+'-'+i,space:'s'+g,space_name:g?'fixture/herdr-app':'fixture/crew',pane:'p'+g+'-'+i,title:'Synthetic agent',program:{key:'a1',name:'A1'},seq:g*100+i,status:'done'})));export const spaces=()=>counts.map((count,g)=>({id:'s'+g,name:g?'fixture/herdr-app':'fixture/crew',named:true}));export const terminals=()=>[];export const panes=()=>[];export const focused=()=>null;export const props=()=>({});export const layout=()=>({id:'sidebar',size:{px:360}});export const shared=key=>key==='agents.sort'?'grouped':null;export const setShared=()=>{};export const setAgentOrder=()=>{};export const exec=()=>{throw Error('No live IO');};export const hc=exec;export const run=exec;`);
  fs.renameSync(path.join(home,'mods/custom-agents/main.js'),path.join(home,'mods/custom-agents/agents-view.js'));
@@ -61,14 +61,36 @@ try{
  for(let i=0;i<100;i++){await sleep(200);assert.equal(child.exitCode,null);if(fs.existsSync(path.join(home,'shared.json'))){try{if(JSON.parse(fs.readFileSync(path.join(home,'shared.json')))['fixture.snapshot'])break;}catch{}}}
  const capture=name=>{const file=path.join(root,name+'.png');app(['shot',file]);receipt.frames.push(file);receipt.status=JSON.parse(app(['status']));receipt.snapshot=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))['fixture.snapshot'];receipt.spaces=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))['fixture.spaces'];};
  capture('initial');fs.writeFileSync(control,'1');await sleep(1500);capture('revealed');
- for(let i=10;i<30;i++){fs.writeFileSync(control,String(i));await sleep(300);if(i%4===1)capture('fold-'+i);}
+ for(let i=10;i<30;i++){
+  fs.writeFileSync(control,String(i));await sleep(300);
+  if(i%4===1)capture('fold-'+i);
+  // Action 10 folds the selected parent. Exercise each hidden target before
+  // the drag fixture clears disclosure, waiting for the Spaces view's own tick.
+  if(withSpaces && i===10){
+   const captureFolded=async (name,selected)=>{
+    for(let n=0;n<40;n++){
+     const snapshot=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))['fixture.spaces'];
+     if(snapshot?.selected===selected && snapshot.folds.length===1)break;
+     await sleep(100);
+    }
+    capture(name);
+    assert.equal(receipt.spaces.selected,selected);
+    assert.equal(receipt.spaces.folds.length,1);
+    assert.deepEqual(receipt.spaces.visible,['parent','other']);
+   };
+   await captureFolded('folded-parent','parent');
+   for(const [index,id] of childIds.entries()){
+    fs.writeFileSync(control,String(30+index));
+    await captureFolded('selected-child-'+index,id);
+   }
+  }
+ }
  receipt.foldProof='Exact production on_click callback driven outside render; not a native mouse hit-test';
  // Native pointer clicks are deliberately not automated on the person's display.
  // In --interactive mode the operator clicks this disposable window; all sessions
  // still have guaranteed cleanup. Programmatic render proof is labelled as such.
  if(process.argv.includes('--interactive'))await sleep(30000);
  for(const [a,name]of [[2,'pending'],[3,'failure'],[6,'compact'],[7,'drag-child'],[8,'drag-target'],[9,'reordered'],[4,'away'],[5,'returned']]){fs.writeFileSync(control,String(a));await sleep(1200);capture(name);}
- if(withSpaces)for(let i=0;i<childCount;i++){fs.writeFileSync(control,String(30+i));await sleep(500);capture('selected-child-'+i);}
  for(const [action,name]of [[40,'cold-loading'],[41,'cold-partial-hidden'],[42,'cold-complete'],[43,'background-active'],[44,'background-complete'],[49,'warm-return-active'],[44,'warm-return-complete'],[48,'unverified-retained'],[46,'cold-mixed-failure'],[47,'settled-failure'],[50,'cold-cooldown'],[51,'cooldown-recovered']]){fs.writeFileSync(control,String(action));await sleep(500);capture(name);if(action===43){await sleep(350);capture(name+'-phase2');}}
  assert.deepEqual(receipt.status.errors,[]);
 }finally{

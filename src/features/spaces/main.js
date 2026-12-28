@@ -88,7 +88,6 @@ export default class Spaces extends View {
     for (const state of Object.values(this.reconnecting)) state.busy = false;
     this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]"));
     this.connectedFolds();
-    this.connectedSelection=spaces().find(space=>space.active)?.id;
     startTabArrivals(this, cx);
     this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
@@ -120,7 +119,6 @@ export default class Spaces extends View {
     pluginEvent('spaces.refresh', { owner: this, cx });
     pluginEvent('workspace.settings.refresh', { owner: this, cx });
     this.blockCommit?.observe();
-    this.syncConnectedSelection(cx);
     const now = Date.now();
     const sp = spaces();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
@@ -212,8 +210,6 @@ export default class Spaces extends View {
         if (machine.session) args.push("--session", machine.session);
         if (machine.temporary) args.push("--temp");
         await ask(args);
-        this.folded.delete(name);
-        localStorage.setItem("machines.folded", JSON.stringify([...this.folded]));
         delete this.reconnecting[name];
       } catch (e) {
         state.error = String(e.message ?? e);
@@ -356,16 +352,6 @@ export default class Spaces extends View {
   visibleRows(collapsed,rows=this.ordered()) {
     return rows.filter(row=>collapsed || !row.pending && (!row.linked || !this.connectedFolds().has(this.parentKey(row)))).map((row,position)=>({...row,position}));
   }
-  syncConnectedSelection(cx) {
-    const selected=spaces().find(space=>space.active)?.id;
-    if(selected!==this.connectedSelection){this.connectedSelection=selected;this.connectedSelectionAwaiting=selected;}
-    if(!selected || this.connectedSelectionAwaiting!==selected)return;
-    const row=this.ordered().find(row=>row.w.id===selected);
-    if(row?.linked){
-      this.connectedSelectionAwaiting=null;
-      if(this.connectedFolds().delete(this.parentKey(row))){this.saveConnectedFolds();cx.notify();}
-    }
-  }
   parentDisclosure(row,t) {
     const key=this.parentKey(row),open=!this.connectedFolds().has(key);
     return this.drag.control(sidebarDisclosure(t,{id:`space-fold-${row.w.id}`,open,label:`${open?'Collapse':'Expand'} ${row.w.name}`,enabled:!this.drag.active,
@@ -375,7 +361,6 @@ export default class Spaces extends View {
   toggleConnected(row,cx) {
     const key=this.parentKey(row);
     if(this.drag.active || this.rename || this.blockCommit?.pending || !this.ordered().some(current=>current.w.id===row.w.id && this.parentKey(current)===key))return;
-    this.connectedSelectionAwaiting=null; // An explicit choice wins over pending selection disclosure.
     this.connectedFolds().has(key)?this.connectedFolds().delete(key):this.connectedFolds().add(key);
     this.saveConnectedFolds();cx.notify();
   }
@@ -397,7 +382,8 @@ export default class Spaces extends View {
     this.spans = {};
     // One quiet block below every header, and only when "no spaces" is known.
     const none = !collapsed && this.knownEmpty(remote) ? [this.emptyBlock(t)] : [];
-    if (!remote.length && !collapsed) {
+    // A folded local computer still needs its toggle when the last remote disappears.
+    if (!remote.length && !collapsed && !this.folded?.has(null)) {
       if (rows.length) this.spans.null = [0, rows.length - 1];
       return loading(null) && !rows.length ? [loadingRow(null)] : [...rows.map(draw), ...none];
     }
@@ -466,6 +452,8 @@ export default class Spaces extends View {
         disclosure:sidebarDisclosure(t,{id:`machine-fold-${m ?? 'local'}`,open:!folded,label:`${folded?'Expand':'Collapse'} ${m ?? 'This computer'}`,enabled:!this.drag.active,
           onClick:this.drag.guard((_e,cx)=>{folded?this.folded.delete(m):this.folded.add(m);localStorage.setItem('machines.folded',JSON.stringify([...this.folded]));cx.notify();})})}),
         {hover: s => s.bg(t.selected), cursor: true, tooltip: collapsed ? m ?? 'This computer' : null})
+        // Compact machines have no separate chevron; the icon is the disclosure.
+        .when(collapsed && !this.drag.active, el => el.tab_index(0).focus(s => s.bg(subtleActionFill(t))))
         .when(!this.drag.active && this.addHovered === (m ?? "local"), el => el.bg(t.selected))
         .on_click(this.drag.guard((_e, cx) => {
           folded ? this.folded.delete(m) : this.folded.add(m);

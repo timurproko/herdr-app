@@ -506,7 +506,9 @@ export function sidebarMachineLabel(t, value, element = div()) {
   return element.max_w(48).truncate().text_size(U.meta).text_color(t.dim).child(value);
 }
 export function sidebarDisclosure(t, { id, open, label, onClick, enabled = true }) {
-  return iconButton(t, { id, icon: chevron(t, open), label, onClick, enabled });
+  // As in Agents, the native button role turns Enter/Space into a single click.
+  return iconButton(t, { id, icon: chevron(t, open), label, onClick, enabled })
+    .when(enabled, el => el.tab_index(0).focus(s => s.bg(subtleActionFill(t))));
 }
 // Machine and repository sections share the same shell and trailing chevron.
 // Callers own click/hover guards and persistence; compact machines retain their icon.

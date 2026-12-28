@@ -432,7 +432,7 @@ After apply, Core Settings SHALL restore eligible runtime controls as soon as fr
 - **AND** existing error and offline behavior is preserved
 
 ### Requirement: Connected space parent disclosure
-Expanded connected coordinators SHALL show a far-right chevron aligned with machine headers, default expanded. Both expanded and collapsed coordinators SHALL show their connected child-space count on a fixed inner column without shifting Crew. Disclosure SHALL remain local, identity-scoped and nonportable, without changing native selection, shortcuts, paired reorder or compact membership.
+Expanded connected coordinators SHALL show a far-right chevron aligned with machine headers, default expanded. Both expanded and collapsed coordinators SHALL show their connected child-space count on a fixed inner column without shifting Crew. Disclosure SHALL remain local, identity-scoped and nonportable, without changing native selection, shortcuts, paired reorder or compact membership. Only explicit disclosure actions SHALL open collapsed parent spaces, computer groups or Agents groups.
 
 #### Scenario: Parent toggle and collapsed count
 - **WHEN** the user activates the coordinator's fold control
@@ -443,8 +443,22 @@ Expanded connected coordinators SHALL show a far-right chevron aligned with mach
 
 #### Scenario: Keyboard navigation to a hidden child
 - **WHEN** native keyboard or external navigation selects a child hidden by a collapsed parent
-- **THEN** its parent is disclosed so the selected row is visible without changing the native target or shortcut mapping
+- **THEN** the parent remains collapsed and unselected, with no proxy indicator or change to the native target or shortcut mapping
 - **AND** explicit folding does not itself select the parent, and disclosure controls remain separate from row selection and reorder
+
+#### Scenario: Navigate from a collapsed coordinator to a child agent and back
+- **WHEN** the person collapses a coordinator, selects its row and then selects an agent in a child project from Agents
+- **THEN** the child becomes active without opening the coordinator or highlighting it in Spaces
+- **AND** returning to the coordinator selects only its row and leaves its children hidden
+
+#### Scenario: Saved folds across navigation and restart
+- **WHEN** a tab, shortcut, palette action, notification click or focus change from Core targets a member of a collapsed space, computer or Agents group
+- **THEN** the target receives focus and each group retains its own saved state across navigation and App restart
+- **AND** activating the relevant disclosure control by pointer or keyboard, or an existing Expand all command, reveals the corresponding rows without changing focus to the parent
+
+#### Scenario: Computer remains folded during other operations
+- **WHEN** a folded computer reconnects or a rename is requested for a space hidden in that group
+- **THEN** the computer remains folded and no invisible editor receives input
 
 #### Scenario: Reorder a collapsed connected block
 - **WHEN** the user drags the collapsed parent within its machine group
@@ -478,7 +492,7 @@ One coordinator SHALL support multiple validated same-machine project children t
 #### Scenario: One, two and three project children
 - **WHEN** validated contributions identify one, two or three children under one coordinator
 - **THEN** all appear under that coordinator with shared connector anchors, independently selectable native numbers, and one parent fold hiding all children with the child-space count visible in both expanded and collapsed states
-- **AND** selecting any hidden child discloses the parent without selecting another child or remapping shortcuts
+- **AND** selecting any hidden child leaves the parent collapsed and unselected without selecting another child or remapping shortcuts
 - **AND** validated project children show the supplied safe repository display name rather than a task worktree basename or placement project key, while explicit user-renamed space titles take precedence
 
 #### Scenario: Combined and project populations
@@ -942,8 +956,8 @@ With fleet attachment enabled, newly recognized Crew spaces SHALL wait for verif
 
 #### Scenario: Explicit selection of a hidden child
 - **WHEN** native navigation selects a connected child hidden by the parent's fold
-- **THEN** existing selection-driven disclosure still reveals the selected native target
-- **AND** mere child arrival without a selection transition does not unfold the coordinator
+- **THEN** the child remains the native target and the coordinator remains collapsed, even if selection precedes verified attachment
+- **AND** child arrival alone does not unfold the coordinator either
 
 ### Requirement: Safe sidebar topology transitions
 Spaces and Agents SHALL render intermediate space, pane, terminal and relationship snapshots without exceptions or duplicate row identities. Native numbers and captured targets SHALL remain truthful. Agents SHALL retain its independent grouping and folds, ordered by the full connected-space projection rather than Spaces' currently visible rows.

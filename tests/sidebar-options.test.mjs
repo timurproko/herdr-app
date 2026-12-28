@@ -16,7 +16,7 @@ a.storage={getItem:()=>null,setItem:()=>{throw Error('refused');}};a.setAll(fals
 values.clear();
 let sort='grouped',width=268,list=[['t1','Project',false],['pc2/t2','Remote',false],['t3','Pinned',true]].map(([address,space_name,pinned],seq)=>({address,space_name,space:space_name,pane:address,status:'idle',pinned,seq,title:address}));
 const order=[],writes=[];const cx={focus_handle:()=>({focus(){}}),timer:{every(){},after:(_ms,fn)=>fn()},notify(){},stop_propagation(){}};
-const {Main,optionsPopover}=await loadMod({mod:'custom-agents',globals:{localStorage:storage,window:{viewport_size:()=>({height:300})}},host:{agents:()=>list,terminals:()=>[{address:'kid',parent:'t1',state:'live',status:'idle'}],panes:()=>[],focused:()=>null,
+const {Main,optionsPopover}=await loadMod({mod:'custom-agents',globals:{localStorage:storage,window:{viewport_size:()=>({height:300})}},host:{agents:()=>list,terminals:()=>[{address:'kid',parent:'t1',state:'live',status:'idle'}],panes:()=>[],focused:()=>list.find(a=>a.focused)??null,
   spaces:()=>list.map(a=>({id:a.space,name:a.space_name,named:true})),theme:()=>t,settings:()=>({zoom:1}),shared:()=>sort,
   setShared:(key,value)=>{writes.push([key,value]);sort=value;},setAgentOrder:value=>order.splice(0,order.length,...value),props:()=>({}),layout:()=>({id:'sidebar',size:{px:width}}),
   run:()=>{throw Error('Menu cannot navigate');},openOverlay:()=>{throw Error('No overlay menu');}},modules:{
@@ -32,9 +32,16 @@ for(const mode of ['grouped','priority']) {
   choose.attrs.on_click[0]({},cx);assert.equal(panel.groupFolds.revision,revision,'Retained callback applies once');
   tree=render();assert.equal(panel.options,null);assert.ok(panel.groupIds.every(id=>panel.groupFolds.has(id)));assert.deepEqual(order,before);
   assert.ok(!find(tree,'ag-t1'));assert.ok(!panel.folded.has('t1'),'Bulk groups do not fold sub-agents');
+  for(const agent of list) {
+    agent.focused=true;
+    assert.ok(!find(render(),`ag-${agent.address}`),'Native focus does not expand a folded Agents group');
+    agent.focused=false;
+  }
+  assert.equal(panel.groupFolds.revision,revision);
   const id=panel.groupIds.find(id=>id!=='pinned');find(tree,id).attrs.on_click[0]({},cx);assert.equal(panel.groupFolds.has(id),false);
   tree=open();assert.equal(words(find(tree,'agents-options-disclosure')).join(''),'Expand all');find(tree,'agents-options-disclosure').attrs.on_click[0]({},cx);
   assert.equal(panel.groupFolds.collapsed,false);assert.equal(panel.groupFolds.exceptions.size,0);
+  assert.ok(find(render(),'ag-t3'),'Expand all reveals the pinned agent again');
   panel.groupFolds.toggle(id);panel=new Main();panel.init({},cx);render();assert.equal(panel.groupFolds.has(id),true,'Recreation restores individual choice');panel.groupFolds.setAll(false);
 }
 let tree=open();find(tree,'agents-options-priority').attrs.on_click[0]({},cx);assert.equal(sort,'priority');assert.equal(panel.options,null);
