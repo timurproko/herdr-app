@@ -7,6 +7,7 @@ export const PICK = 'Pick a Claude account for the coordinator';
 const messages = {
   unsupported: UPDATE, offline: 'This machine is unavailable.', missing: 'Install Crew on this machine first.',
   'home-not-found': 'No Crew home found on this machine.', 'home-not-initialized': 'Set up the Crew home first.',
+  'ambiguous-home': 'Two Crew homes were found.',
   'invalid-home': 'Check the Crew home on this machine.', 'unsupported-policy': 'Crew cannot read this policy version.',
   'invalid-policy': 'Crew could not read the saved policy.', 'stale-revision': 'Crew settings changed. Reload the current settings.',
   'claude-account-required': PICK, 'unknown-account-ref': 'Refresh accounts and choose a saved account again.',
@@ -43,11 +44,15 @@ if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.exp
   folder=normalize(where.stdout.trim());
   root=process.env.CREW_HOME?resolve(process.env.CREW_HOME):folder;
   if(!process.env.CREW_HOME && basename(folder)==='coordinator'){
-    // Distinguish an unpacked home from a standalone directory bearing
-    // that name. Only an explicit uninitialized-directory reply allows ascent.
-    const check=JSON.parse(run(['coordinator','inspect','--home',folder,'--json']).stdout);
-    if(check.version===1 && !check.ok && check.error?.code==='home-not-initialized')root=dirname(folder);
-    else if(check.version!==1 || !check.ok)process.exit(68);
+    // The launch directory alone cannot identify which home Crew chose.
+    const initialized=dir=>{
+      const check=JSON.parse(run(['coordinator','inspect','--home',dir,'--json']).stdout);
+      if(check.version===1 && check.ok===true)return true;
+      if(check.version===1 && check.ok===false && check.error?.code==='home-not-initialized')return false;
+      process.exit(68);
+    };
+    if(!initialized(folder))root=dirname(folder);
+    else if(initialized(dirname(folder)))process.exit(69);
   }
   if(folder!==root && folder!==join(root,'coordinator'))process.exit(68);
 }
@@ -90,6 +95,7 @@ export async function invoke(machine, current, args, input) {
   if (result.code === 66) throw failure('unsupported');
   if (result.code === 67) throw Object.assign(failure('home-not-initialized'),{absent:true});
   if (result.code === 68) throw failure('invalid-home');
+  if (result.code === 69) throw failure('ambiguous-home');
   if (result.code !== 0) throw failure('read');
   try { return JSON.parse(result.stdout); } catch { throw failure('read'); }
 }
