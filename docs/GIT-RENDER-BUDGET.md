@@ -306,6 +306,42 @@ differ in that same box, so it is changing time text, not a rendering change. Ou
 it the frames are identical. Settled frames only: hover, focus and motion phases were
 not captured natively.
 
+## Whole-window responsiveness: first pass
+
+Each Git turn captures visibility, selected/held source, the enable generation and
+native topology once for synchronous rendering and reconciliation. The options
+and pin controls reuse those captured facts, but validate a fresh live target on
+activation. Crew can bind that same native collection snapshot in the synchronous
+frame; a proof hint on already-witnessed status no longer rebuilds the topology.
+Neither the presentation frame nor the hint grants authority to a later read or
+action. The coordinator shares one notice configuration and one mounted-slot
+projection with the check scheduler. Unchanged sections reuse pure reveal slots
+and geometry, never callback-bearing elements. A real fold, list, zoom or notice
+measurement change still rebuilds the relevant slots.
+
+Windows App 0.1.21, disposable App/Core, twelve synthetic workers, four repositories
+and a streaming terminal. One 21-second serial replay per cell after #214/#217
+landed (main `c1cd7bde`); scripted refresh uses the existing manual read path. Metrics
+are CPU frame cost and main-thread callback gaps, not compositor presents or
+key-to-paint. Neither the native pulse nor the refresh cadence was changed.
+
+| Metric | Closed | Idle before → after | Refreshing before → after |
+| --- | ---: | ---: | ---: |
+| Mean native CPU frame cost | 5.0 ms | 15.9 → 11.9 ms | 21.5 → 17.7 ms |
+| Native window draws/sec | 31.1 | 24.6 → 28.3 | 18.0 → 22.3 |
+| UI callback gap p95 | 40 ms | 77 → 60 ms | 119 → 91 ms |
+| Git host wrapper calls/sec | 0 | 1,847 → 866 | 7,233 → 5,316 |
+| Median Git synchronous build | — | 18 → 12 ms | 16 → 9 ms |
+
+This reduces work per redraw, not the number of native invalidations. Some input
+samples remain variable and the panel-closed target has not been reached. Native
+Git options, scope, bulk disclosure and refresh passed with the real ordinary and
+coordinator trees at 100% and 130%; 16 of 19 paired 100% captures are byte-identical.
+The other snapshots caught different hover or in-progress refresh frames. See
+`git-frame-lookups`, `git-panel-progress`, `git-refresh-frame`, `git-scroll-window`,
+`panel-pin-ui` and Crew's `fleet-transport` for deterministic work-count, geometry
+and live-guard regressions; no wall-clock limit was added to CI.
+
 ## Measurement lifetime audit
 
 - Notice measurement IDs include text/width/zoom and owner identity; equal-height

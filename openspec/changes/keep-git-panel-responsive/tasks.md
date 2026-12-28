@@ -2,8 +2,8 @@
 
 ## 1. Bound unchanged Git presentation work
 
-- [ ] 1.1 Remove repeated synchronous host projections and unchanged view construction at the measured Git boundary; add count-based checks for unrelated invalidations and immediate reaction to real input changes.
-- [ ] 1.2 Exercise the actual ordinary and coordinator renderers and native interactions; preserve row, geometry, fold, pin, menu, keyboard and scroll behavior, including stale-callback refusal.
+- [x] 1.1 Remove repeated synchronous host projections and unchanged view construction at the measured Git boundary; add count-based checks for unrelated invalidations and immediate reaction to real input changes.
+- [x] 1.2 Exercise the actual ordinary and coordinator renderers and native interactions; preserve row, geometry, fold, pin, menu, keyboard and scroll behavior, including stale-callback refusal.
 
 ## 2. Bound refresh-driven UI work
 
