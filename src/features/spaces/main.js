@@ -452,6 +452,8 @@ export default class Spaces extends View {
         disclosure:sidebarDisclosure(t,{id:`machine-fold-${m ?? 'local'}`,open:!folded,label:`${folded?'Expand':'Collapse'} ${m ?? 'This computer'}`,enabled:!this.drag.active,
           onClick:this.drag.guard((_e,cx)=>{folded?this.folded.delete(m):this.folded.add(m);localStorage.setItem('machines.folded',JSON.stringify([...this.folded]));cx.notify();})})}),
         {hover: s => s.bg(t.selected), cursor: true, tooltip: collapsed ? m ?? 'This computer' : null})
+        // Compact machines have no separate chevron; the icon is the disclosure.
+        .when(collapsed && !this.drag.active, el => el.tab_index(0).focus(s => s.bg(subtleActionFill(t))))
         .when(!this.drag.active && this.addHovered === (m ?? "local"), el => el.bg(t.selected))
         .on_click(this.drag.guard((_e, cx) => {
           folded ? this.folded.delete(m) : this.folded.add(m);

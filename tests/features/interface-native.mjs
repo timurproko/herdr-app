@@ -61,14 +61,36 @@ try{
  for(let i=0;i<100;i++){await sleep(200);assert.equal(child.exitCode,null);if(fs.existsSync(path.join(home,'shared.json'))){try{if(JSON.parse(fs.readFileSync(path.join(home,'shared.json')))['fixture.snapshot'])break;}catch{}}}
  const capture=name=>{const file=path.join(root,name+'.png');app(['shot',file]);receipt.frames.push(file);receipt.status=JSON.parse(app(['status']));receipt.snapshot=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))['fixture.snapshot'];receipt.spaces=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))['fixture.spaces'];};
  capture('initial');fs.writeFileSync(control,'1');await sleep(1500);capture('revealed');
- for(let i=10;i<30;i++){fs.writeFileSync(control,String(i));await sleep(300);if(i%4===1)capture('fold-'+i);}
+ for(let i=10;i<30;i++){
+  fs.writeFileSync(control,String(i));await sleep(300);
+  if(i%4===1)capture('fold-'+i);
+  // Action 10 folds the selected parent. Exercise each hidden target before
+  // the drag fixture clears disclosure, waiting for the Spaces view's own tick.
+  if(withSpaces && i===10){
+   const captureFolded=async (name,selected)=>{
+    for(let n=0;n<40;n++){
+     const snapshot=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))['fixture.spaces'];
+     if(snapshot?.selected===selected && snapshot.folds.length===1)break;
+     await sleep(100);
+    }
+    capture(name);
+    assert.equal(receipt.spaces.selected,selected);
+    assert.equal(receipt.spaces.folds.length,1);
+    assert.deepEqual(receipt.spaces.visible,['parent','other']);
+   };
+   await captureFolded('folded-parent','parent');
+   for(const [index,id] of childIds.entries()){
+    fs.writeFileSync(control,String(30+index));
+    await captureFolded('selected-child-'+index,id);
+   }
+  }
+ }
  receipt.foldProof='Exact production on_click callback driven outside render; not a native mouse hit-test';
  // Native pointer clicks are deliberately not automated on the person's display.
  // In --interactive mode the operator clicks this disposable window; all sessions
  // still have guaranteed cleanup. Programmatic render proof is labelled as such.
  if(process.argv.includes('--interactive'))await sleep(30000);
  for(const [a,name]of [[2,'pending'],[3,'failure'],[6,'compact'],[7,'drag-child'],[8,'drag-target'],[9,'reordered'],[4,'away'],[5,'returned']]){fs.writeFileSync(control,String(a));await sleep(1200);capture(name);}
- if(withSpaces)for(let i=0;i<childCount;i++){fs.writeFileSync(control,String(30+i));await sleep(500);capture('selected-child-'+i);}
  for(const [action,name]of [[40,'cold-loading'],[41,'cold-partial-hidden'],[42,'cold-complete'],[43,'background-active'],[44,'background-complete'],[49,'warm-return-active'],[44,'warm-return-complete'],[48,'unverified-retained'],[46,'cold-mixed-failure'],[47,'settled-failure'],[50,'cold-cooldown'],[51,'cooldown-recovered']]){fs.writeFileSync(control,String(action));await sleep(500);capture(name);if(action===43){await sleep(350);capture(name+'-phase2');}}
  assert.deepEqual(receipt.status.errors,[]);
 }finally{

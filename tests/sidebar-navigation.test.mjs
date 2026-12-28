@@ -48,7 +48,7 @@ function start() {
 }
 let view = start();
 const agents = new Agents();agents.init({},cx);
-const render = () => { view.checkNew(cx); return element().children(view.grouped(t,false)); };
+const render = (compact=false) => { view.checkNew(cx); return element().children(view.grouped(t,compact)); };
 const click = node => node.attrs.on_click[0]({},cx);
 function selectCoordinator() {
   const row = find(render(),'space-coordinator');
@@ -88,12 +88,41 @@ const compact = element().children(view.grouped(t,true));
 assert.equal(find(compact,'space-project').attrs.bg[0],t.selected);
 assert.equal(find(compact,'space-badge-project').kids[0],'2');
 assertHidden('Return from compact rail');
+
+// Like Agents, GPUI sends one native click for Enter/Space on a tabbable button.
+// A second key handler, or bubbling into a machine header, would toggle twice.
+function keyboardDisclosure(id, compact=false) {
+  const target = active().id;
+  for (const key of ['enter','space',' ']) for (const opening of [true,false]) {
+    const tree = render(compact), button = find(tree,id);
+    assert.equal(button.attrs.role[0],'button');
+    assert.equal(button.attrs.tab_index?.[0],0,`${id} must be reachable by Tab`);
+    assert.equal(typeof button.attrs.focus?.[0],'function');
+    assert.equal(button.attrs.on_key_down,undefined,'Do not duplicate native button activation');
+    assert.ok(button.attrs.accessibility_label[0].startsWith(opening?'Expand':'Collapse'));
+    if (!compact && id.startsWith('machine-fold-'))
+      assert.equal(find(tree,id.replace('-fold-','-')).attrs.tab_index,undefined,'Only the chevron owns the focus stop');
+    let notifications=0, stopped=false;
+    const eventCx = {...cx, notify(){notifications++;}, stop_propagation(){stopped=true;}};
+    button.attrs.on_click[0]({key,click_count:1},eventCx);
+    assert.equal(notifications,1,`${id}: ${key} toggles once`);
+    if (!compact) assert.ok(stopped,'Disclosure click cannot reach the surrounding row');
+    assert.equal(active().id,target,'Disclosure never selects the parent');
+    const row = find(render(compact),`space-${target}`);
+    assert.equal(Boolean(row),opening);
+    if (opening) assert.equal(row.attrs.bg[0],t.selected);
+  }
+}
+keyboardDisclosure('space-fold-coordinator');
+assertHidden('Keyboard collapse restores the fold');
 click(find(render(),'space-fold-coordinator'));
 assert.equal(find(render(),'space-project').attrs.bg[0],t.selected);
 assert.equal(active().id,'project');
 
 // Machine folds are independent of project folds and survive changing inventory.
 click(find(render(),'machine-fold-local'));
+keyboardDisclosure('machine-fold-local');
+keyboardDisclosure('machine-local',true);
 view.machines = [];
 select('other');
 assert.ok(!find(render(),'space-other'),'Losing the last remote must not expose local spaces');
@@ -113,6 +142,8 @@ assert.equal(storage.get('machines.folded'),machineFolds);
 view = start();
 assert.ok(!find(render(),'space-remote/work'));
 assert.ok(!find(render(),'space-project'));
+keyboardDisclosure('machine-fold-remote');
+keyboardDisclosure('machine-remote',true);
 click(find(render(),'machine-fold-remote'));
 assert.equal(find(render(),'space-remote/work').attrs.bg[0],t.selected);
 assert.ok(!find(render(),'space-project'),'Opening one machine leaves the other folded');
