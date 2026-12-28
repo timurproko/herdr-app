@@ -5,11 +5,11 @@ import {GroupDisclosure} from '../src/shared/group-disclosure.js';
 import {Popover} from './support/choice-menu.mjs';
 import {element,svg,nodes,find,t as fixtureTheme,rowGeometry} from './support/git-row.mjs';
 const t={...fixtureTheme,done:'#44bb66',working:'#5599ff'};
-let list=[],terminals=[],sort='grouped',sidebarWidth=268,appZoom=1;
+let list=[],terminals=[],sort='grouped',sidebarWidth=268,appZoom=1,font='Geist';
 const fail=()=>{throw Error('Geometry rendering must not perform host actions');};
 const {Main}=await loadMod({mod:'custom-agents',
   host:{agents:()=>list,terminals:()=>terminals,panes:()=>[],focused:()=>null,
-    spaces:()=>[],theme:()=>t,settings:()=>({zoom:appZoom}),shared:key=>key==='agents.sort'?sort:null,
+    spaces:()=>[],theme:()=>t,settings:()=>({zoom:appZoom,ui_font_family:font}),shared:key=>key==='agents.sort'?sort:null,
     setShared:fail,setAgentOrder(){},run:fail,openOverlay:fail,closeOverlay:fail,
     props:()=>({}),window:()=>({platform:'windows'}),layout:()=>({id:'sidebar',size:{px:sidebarWidth}})},
   modules:{'main.js':'src/features/agents/main.js','ui.js':'src/ui/ui.js',
@@ -26,12 +26,18 @@ const setGroups=(counts,statuses)=>{
   list=counts.flatMap((count,g)=>Array.from({length:count},(_,i)=>({address:`t${g}-${i}`,space:`s${g}`,
     space_name:`Group ${g}`,title:'Copy toast not showing',status:Array.isArray(statuses[g])?statuses[g][i%statuses[g].length]:statuses[g],seq:g*1000+i})));
 };
-const render=(width,zoom)=>{
-  sidebarWidth=width;const tree=panel.render(cx);
+const render=(width,zoom,nowLabel=false)=>{
+  sidebarWidth=width;appZoom=zoom;const tree=panel.render(cx);
   // Resolve the margin shorthand used by Done/Idle. The shared box model handles
   // physical margins; forgetting these would miss the original mixed-state bug.
   for(const node of nodes(tree))if(node.attrs.mx){node.attrs.ml??=node.attrs.mx;node.attrs.mr??=node.attrs.mx;}
-  return {tree,boxes:rowGeometry(tree,width,zoom,600)};
+  // Resolve the very first paint, not a second render after a corrective notify.
+  if(nowLabel)for(const node of nodes(tree))if(node.kids[0]==='<1m')node.kids[0]='now';
+  const boxes=rowGeometry(tree,width,zoom,600);
+  const measured=nodes(tree).filter(n=>n.attrs.id?.[0]?.startsWith('agent-age-')&&n.attrs.on_size_change);
+  assert.ok(measured.length<=1,'Only one time slot records the shared intrinsic width');
+  for(const slot of measured)slot.attrs.on_size_change[0](boxes.get(slot),cx);
+  return {tree,boxes,measured:measured.length};
 };
 const near=(a,b,message)=>assert.ok(Math.abs(a-b)<1e-7,`${message}: ${a} versus ${b}`);
 const center=(boxes,node)=>{const b=boxes.get(node);return b.x+b.width/2;};
@@ -229,23 +235,7 @@ for(const owners of [chain,[...chain,0,0,-1]])for(let mask=0;mask<2**owners.leng
 }
 console.log(`PASS: ${treeCases} expanded and folded status layouts, depths 1–6, 160–268px, 100/130%`);
 terminals=[];
-// Settle the one native intrinsic measurement, then compare painted text runs,
-// not the container edges (the old 32px time slot hid the extra whitespace).
-const settleColumns=(width,zoom,nowLabel=false)=>{
-  appZoom=zoom;
-  for(let pass=0;pass<2;pass++) {
-    const view=render(width,zoom),probe=find(view.tree,`agent-time-width-${zoom}`);
-    // The host currently says <1m. Exercise a literal "now" at the same size too.
-    if(nowLabel) {
-      for(const node of nodes(view.tree))if(node.kids[0]==='<1m')node.kids[0]='now';
-      view.boxes=rowGeometry(view.tree,width,zoom,600);
-    }
-    let changed=false;
-    probe.attrs.on_size_change[0](view.boxes.get(probe),{notify(){changed=true;}});
-    if(!changed)return view;
-  }
-  assert.fail('The shared time width must settle after one update');
-};
+// Compare the count and dot ink gaps at the full time column's boundaries.
 const right=b=>b.x+b.width;
 const hover=node=>{const style=element();node.attrs.hover[0](style);return style.attrs;};
 for(const mode of ['grouped','priority'])for(const width of [160,180,220,268])for(const zoom of [1,1.3]) {
@@ -256,7 +246,7 @@ for(const mode of ['grouped','priority'])for(const width of [160,180,220,268])fo
   terminals=list.flatMap((a,i)=>Array.from({length:counts[i]},(_,j)=>({...child(`k${i}-${j}`,a.address),status:i===0?'error':'idle'})));
   terminals.push(child('nested','k5-0'),child('deep','nested'));
   list.forEach((a,i)=>panel.changed[a.address]={at:Date.now()-minutes[i]*60000});
-  const {tree,boxes}=settleColumns(width,zoom,mode==='priority');
+  const {tree,boxes}=render(width,zoom,mode==='priority');
   const line=node=>boxes.visibleTextLines.find(l=>l.ancestors.includes(node));
   const folds=list.map(a=>find(tree,`fold-${a.address}`)),target=boxes.get(folds[0]);
   const times=list.map(a=>line(find(tree,`agent-age-${a.address}`)));
@@ -264,7 +254,9 @@ for(const mode of ['grouped','priority'])for(const width of [160,180,220,268])fo
   const dot=boxes.get(find(tree,`agent-meta-${list[0].address}`).kids.at(-1).kids[0]);
   const countRight=line(folds[0]).x+line(folds[0]).naturalWidth;
   const timeRight=(width-41)*zoom;
-  near(Math.min(...times.map(l=>l.x))-countRight,dot.x-timeRight,'Equal visible count/time and time/dot gaps');
+  const timeLeft=boxes.get(find(tree,'agent-age-t0-0')).x;
+  near(timeLeft-countRight,dot.x-timeRight,'Equal count/time and time/dot gaps at the reserved width');
+  near(Math.min(...times.map(l=>l.x)),timeLeft,'The widest ordinary fixture time fits the rail exactly');
   for(const [i,a] of list.entries()) {
     const fold=folds[i],name=boxes.get(find(tree,`agent-name-${a.address}`));
     near(times[i].x+times[i].naturalWidth,timeRight,'Common time right edge');
@@ -298,14 +290,14 @@ for(const mode of ['grouped','priority'])for(const width of [160,180,220,240,268
     terminals=Array.from({length:count},(_,i)=>child(`other${i}`,list[0].address));
     for(const hidden of [false,true]) {
       hidden?panel.groupFolds.add(group):panel.groupFolds.delete(group);
-      const {tree,boxes}=settleColumns(width,zoom);
+      const {tree,boxes}=render(width,zoom);
       assert.equal(Boolean(find(tree,'fold-t0-0')),!!count&&!hidden);
       for(const a of list.slice(1)) {
         const age=find(tree,`agent-age-${a.address}`);
         const text=boxes.visibleTextLines.find(l=>l.ancestors.includes(age));
         near(text.x+text.naturalWidth,(width-41)*zoom,'Time stays aligned without visible parents');
         if(a.status!=='blocked')continue;
-        const label=width===268&&(mode==='grouped'||a.pinned)?'Needs you':'!';
+        const label=width>=220&&(mode==='grouped'||a.pinned)?'Needs you':'!';
         assert.ok(nodes(find(tree,`ag-${a.address}`)).some(n=>n.kids.includes(label)),
           `Stable ${label} at ${width}px, ${mode}, ${count} children, hidden=${hidden}`);
       }
@@ -313,24 +305,72 @@ for(const mode of ['grouped','priority'])for(const width of [160,180,220,240,268
   }
   panel.groupFolds.delete(group);
 }
-// All rows move together at a digit boundary. Hidden groups, open counts and
-// absent children contribute no phantom width to a short-time list.
-sort='grouped';setGroups([2,1],['idle','idle']);panel.groupFolds.add('sp-Group 1');
-panel.folded=new Set(list.map(a=>a.address));
-list.forEach((a,i)=>panel.changed[a.address]={at:Date.now()-(i===2?59:6)*60000});
-let previous;
-for(const count of [1,9,10,12,123,1]) {
-  terminals=[...Array.from({length:count},(_,i)=>child(`item${i}`,list[0].address)),child('second',list[1].address),
-    ...Array.from({length:123},(_,i)=>child(`hidden${i}`,list[2].address))];
-  const {tree,boxes}=settleColumns(268,1);
-  const [a,b]=list.slice(0,2).map(agent=>boxes.get(find(tree,`fold-${agent.address}`)));
-  near(a.x,b.x,'All arrows shift together');near(a.width,b.width,'Same column after count update');
-  const time=boxes.visibleTextLines.find(l=>l.text==='6m');
-  near(boxes.get(find(tree,'agent-age-t0-0')).width,time.naturalWidth,'Only the widest visible time reserves space');
-  if(previous)assert.equal(Math.sign(a.width-previous.width),Math.sign(String(count).length-previous.digits));
-  previous={width:a.width,digits:String(count).length};
+// Keep one reference row in view. Independently fold both other groups and
+// every parent, including the only two-digit parent. Compare across modes too.
+setGroups([1,1,1],['idle','working','done']);
+terminals=list.flatMap((a,i)=>Array.from({length:[1,10,1][i]},(_,j)=>child(`kid${i}-${j}`,a.address)));
+const axes=({tree,boxes},a)=>{
+  const fold=find(tree,`fold-${a.address}`),age=find(tree,`agent-age-${a.address}`);
+  const count=boxes.visibleTextLines.find(l=>l.ancestors.includes(fold));
+  const time=boxes.visibleTextLines.find(l=>l.ancestors.includes(age));
+  assert.ok(time.x>=boxes.get(age).x-1e-7,`${time.text} fits its reserved column`);
+  return {arrow:center(boxes,fold.kids[0]),target:boxes.get(fold).width,
+    count:count&&count.x+count.naturalWidth,time:time.x+time.naturalWidth,left:boxes.get(age).x,
+    dot:center(boxes,find(tree,`agent-meta-${a.address}`).kids.at(-1).kids[0])};
+};
+let combinations=0;
+for(const width of [160,180,220,268])for(const zoom of [1,1.3])for(const light of [false,true]) {
+  Object.assign(t,light?{foreground:'#111111',dim:'#555555',chrome:'#ffffff'}:{foreground:'#fafafa',dim:'#aaaaaa',chrome:'#222222'});
+  panel.ageWidths.clear();let reference;
+  for(const mode of ['grouped','priority'])for(const pin of [false,true])for(const minutes of [9,10,59,60])for(let mask=0;mask<32;mask++) {
+    sort=mode;list[1].pinned=pin;
+    list.forEach((a,i)=>panel.changed[a.address]={at:Date.now()-[minutes,34,2][i]*60000});
+    panel.groupFolds.setAll(false);
+    if(mask&1)panel.groupFolds.add(pin?'pinned':mode==='grouped'?'sp-Group 1':'sec-2');
+    if(mask&2)panel.groupFolds.add(mode==='grouped'?'sp-Group 2':'sec-3');
+    panel.folded=new Set(list.filter((_,i)=>!(mask&(4<<i))).map(a=>a.address));
+    const view=render(width,zoom),current=axes(view,list[0]);
+    assert.equal(view.measured,reference?0:1,'First paint sizes intrinsically; later frames reuse the cache');
+    reference??=current;
+    for(const [key,x] of Object.entries(current))if(x!=null)near(x,reference[key],`${key} at ${width}px ${zoom}x ${mode} pin=${pin} mask=${mask} ${minutes}m`);
+    assert.equal(current.count==null,Boolean(mask&4));
+    assert.equal(Boolean(find(view.tree,'fold-t1-0')),!(mask&1));
+    assert.equal(Boolean(find(view.tree,'fold-t2-0')),!(mask&2));
+    combinations++;
+  }
 }
-console.log('PASS: shared visible fold/count/time columns, attention, nested dots and hover at 160–268px, 100/130%');
+// Only real digit boundaries change the disclosure width, even when the
+// widest parent is open and its group is folded. Long days also size globally.
+sort='grouped';list[1].pinned=false;panel.groupFolds.setAll(false);panel.groupFolds.add('sp-Group 1');
+panel.folded=new Set([list[0].address]);let previous;
+for(const count of [1,9,10,12,99,100,123,1]) {
+  terminals=[child('reference'),...Array.from({length:count},(_,i)=>child(`hidden${i}`,list[1].address))];
+  const current=axes(render(268,1),list[0]);
+  if(previous)assert.equal(Math.sign(current.target-previous.target),Math.sign(String(count).length-previous.digits));
+  previous={...current,digits:String(count).length};
+}
+// Neither scroll fades nor ordinary time boundaries can move a row,
+// even after the whole list folds.
+terminals.push(...Array.from({length:8},(_,i)=>child(`more${i}`,list[1].address)));
+panel.groupFolds.setAll(true);assert.equal(find(render(268,1).tree,'fold-t0-0'),undefined);
+panel.groupFolds.setAll(false);
+for(const [minutes,label,offset] of [[0,'<1m',0],[59,'59m',60],[23*60,'23h',120],[99*1440,'99d',0]]) {
+  panel.sidebarScroll.setMetrics({content:480,viewport:360,offset});
+  panel.changed[list[0].address]={at:Date.now()-minutes*60000};
+  const view=render(268,1),age=find(view.tree,'agent-age-t0-0');
+  assert.ok(view.boxes.visibleTextLines.some(l=>l.ancestors.includes(age)&&l.text===label));
+  const current=axes(view,list[0]);
+  for(const [key,x] of Object.entries(current))near(x,previous[key],`${key} at ${label}, offset ${offset}`);
+}
+panel.groupFolds.add('sp-Group 1');
+for(const [family,zoom,expected] of [['Another font',1,1],['Another font',1.3,1],['Another font',1,0]]) {
+  font=family;assert.equal(render(268,zoom).measured,expected,'Cache uses both font and zoom');
+}
+panel.changed[list[1].address]={at:Date.now()-888*86400000};
+const long=axes(render(268,1),list[0]);assert.ok(long.left<previous.left);
+panel.groupFolds.setAll(false);
+const shown=render(268,1);near(axes(shown,list[1]).left,long.left,'Long hidden time grows every row before expansion');
+console.log(`PASS: ${combinations} stable fold/count/time/dot layouts, attention and hover at 160–268px, 100/130%, dark/light`);
 terminals=[];panel.groupFolds.setAll(false);appZoom=1;
 // Compact indices share the existing two-digit font, never the larger body font.
 // Keep the original 8/12px number slots, 2px gap and 14px status rail unchanged.
