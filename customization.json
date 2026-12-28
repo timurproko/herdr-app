@@ -578,6 +578,7 @@
     "VALIDATION.md": "docs/VALIDATION.md",
     "mods/custom-settings/plugins-ui.js": "src/features/settings/plugins-ui.js",
     "mods/custom-settings/model-lists.js": "src/features/settings/model-lists.js",
+    "mods/custom-settings/model-editors.js": "src/features/settings/model-editors.js",
     "mods/custom-settings/folder-browser.js": "src/features/settings/folder-browser.js",
     "mods/custom-settings/puzzle.svg": "src/features/settings/puzzle.svg",
     "mods/custom-settings/plug.svg": "src/shared/plug.svg",

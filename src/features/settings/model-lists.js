@@ -1,10 +1,11 @@
-// Ordered model lists use the same subpage, card insets and controls as other
-// plugin settings. Data, choices and command lifetimes belong to the declaration.
-import { div } from 'gpui-kit';
+// One Settings subpage. Keep all page work behind entry, never a render hook.
+import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, description, control } from './ui.js';
+import { U, description, button, dialogScrollBody } from './ui.js';
 import { settingsCardInset, actionButton } from './settings-kit.js';
 import { pluginEnabled } from './plugins.js';
+import { reorder, insertionSlot } from './reorder.js';
+import { line, text, icon, select, choices, accounts, editor, editRow, open, dismiss } from './model-editors.js';
 
 export function openModels(view,cx,plugin,def) {
   if (view.pluginClosed || !pluginEnabled(plugin)) return;
@@ -12,57 +13,148 @@ export function openModels(view,cx,plugin,def) {
   const machine = view.settingsMachine ?? null;
   const current = () => view.modelPage === page && !view.pluginClosed && view.section === 'plugins' &&
     (view.settingsMachine ?? null) === machine && pluginEnabled(plugin);
-  const page = view.modelPage = {def,machine,current,session:def.open(machine,current),busy:false,
+  const page = view.modelPage = {view,def,machine,current,session:def.open(machine,current),busy:false,start:{},
+    menuFocus:cx.focus_handle(),dialogFocus:cx.focus_handle(),gripFocus:cx.focus_handle(),
     switchMachine(next) { if (view.modelPage === page && (view.settingsMachine ?? null) !== machine) openModels(view,next,plugin,def); },
-    refresh(cx) {
-      if (!current() || page.busy) return;
-      page.busy = true; page.error = null;
-      cx.spawn(async cx => {
-        if (!current()) return;
-        try { await page.session.refresh(); }
-        catch (e) { page.error = e.code ? e.message : def.failed; }
-        if (current()) { page.busy = false; cx.notify(); }
+    overlay(t){return editor(t,page);},
+    escape(cx){
+      if(page.menu)page.menu=null;
+      else if(page.dialog)dismiss(page,cx);
+      else if(page.drag.current)page.drag.reset(cx);
+      else return false;
+      cx.notify();return true;
+    },
+    refresh(cx){page.run(cx,()=>page.session.refresh());},
+    run(cx,fn){
+      if(!current()||page.busy)return;
+      page.busy=true;page.error=page.notice=null;
+      cx.spawn(async cx=>{
+        if(!current())return;
+        try{page.notice=await fn();page.start={};}
+        catch(e){page.error=e.code?e.message:def.failed;}
+        if(current()){page.busy=false;cx.notify();}
       });
       cx.notify();
     }};
+  page.drag=reorder(page,'list',{cancel:'reset',platform:view.modelPlatform});
   page.refresh(cx);
 }
 
-const line = () => h_flex().w_full().items_center().gap(U.gap);
-const card = t => v_flex().w_full().gap(U.gap).p(settingsCardInset()).rounded(8).border_1().border_color(t.border);
-const text = (t,str) => div().min_w(0).truncate().text_size(U.meta).text_color(t.foreground).child(str);
+const card = t => v_flex().w_full().flex_none().gap(U.gap).p(settingsCardInset()).rounded(8).border_1().border_color(t.border);
 const heading = (t,str) => text(t,str).flex_1().font_semibold().text_size(16);
-const batch = 16;
-function rows(t,page,g,gi) {
-  const start = page.start?.[gi] ?? 0;
-  const cell = (r,i,w) => text(t,r[i]).tooltip(r[i]).when(!w,e=>e.flex_1()).when(!!w,e=>e.w(w).flex_none());
-  const row = r => page.narrow ? v_flex().gap(4).py(4)
-    .child(line().child(cell(r,0,20)).child(cell(r,1)).child(cell(r,6,78)))
-    .child(line().pl(28).child(cell(r,3)).child(cell(r,4,50)).child(cell(r,5,80)))
-    : line().h(U.field).children([20,0,46,118,42,90,78].map((w,i)=>cell(r,i,w)));
-  const move = delta => (_e,cx) => { (page.start ??= {})[gi] = start + delta; cx.notify(); };
-  return v_flex().w_full().when(!page.narrow,e=>e.child(row(page.session.content.columns).h(22).opacity(0.7)))
-    .children(g.rows.slice(start,start+batch).map(row))
-    .when(g.rows.length>batch,e=>e.child(line().child(actionButton(t,`prev-${gi}`,'Previous',move(-batch),{enabled:start>0}))
-      .child(description(t,`${start+1}–${Math.min(start+batch,g.rows.length)} / ${g.rows.length}`))
-      .child(actionButton(t,`next-${gi}`,'Next',move(batch),{enabled:start+batch<g.rows.length}))));
+const small = (t,id,label,fn) => button(t,id,label,fn).h(24).text_size(U.meta).px(6);
+const quiet = (t,id,label,fn) => small(t,id,label,fn).border_0().bg('#00000000');
+const batch=16;
+function coordinator(t,p) {
+  const s=p.session,d=s.content, pref=s.launch?.preferred, pin=pref?.harness===p.def.accountAgent;
+  const options=[['legacy','Profile settings'],['auto','Auto · use fallback order'],...choices(s)];
+  const fields=[
+    select(t,p,'model-primary',d.fields[0][0],options,!pref?'legacy':pref==='auto'?'auto':String(s.coordinatorModels.findIndex(m=>s.model(m)===s.model(pref))),v=>{
+      s.setLaunch(v==='legacy'?null:{preferred:v==='auto'?'auto':{...s.coordinatorModels[v]}});
+    },{caption:d.fields[0][1]}),
+    select(t,p,'model-login','Account',accounts(s),pref?.accountRef,v=>s.setLaunch({preferred:{...pref,accountRef:v}}),{disabled:!pin,caption:d.fields[1][1]}),
+    select(t,p,'model-reason','Effort',s.efforts(pref?.harness),s.launch?.effort,v=>s.setLaunch({effort:v}),{disabled:!s.launch,caption:d.fields[2][1]}),
+  ].map((item,i)=>v_flex().min_w(0).gap(4).when(p.narrow||i===0,e=>e.flex_1()).when(!p.narrow&&i>0,e=>e.w(i===1?168:140))
+    .child(description(t,d.fields[i][0])).child(item));
+  return card(t).child(line().child(svg('mods/custom-settings/agent.svg').size(16).text_color(t.accent)).child(heading(t,d.heading))
+    .child(quiet(t,'model-help','How it works ›',(_e,cx)=>open(p,cx,'help'))))
+    .child(description(t,d.current))
+    .when(p.narrow,e=>e.child(line().child(fields[0])))
+    .child(line().children(p.narrow?fields.slice(1):fields))
+    .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
+    .child(line().border_t(1).border_color(t.border).pt(6).child(text(t,d.order).font_semibold().flex_1())
+      .child(quiet(t,'model-order','Edit order ›',(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]})).text_color(t.accent)))
+    .when(d.backups.length>0,e=>e.child(description(t,d.backups.join(' → '))))
+    .children(d.skipped.map(reason=>description(t,reason).text_color(t.blocked))).child(description(t,d.next));
 }
-export function modelLists(view,t) {
-  const p = view.modelPage, data = p.session.content;
-  if (p.error || !data) return description(t,p.error || p.def.loading);
-  const field = ([label,value]) => v_flex().flex_1().min_w(0).gap(4).child(description(t,label))
-    .child(control(t,h_flex()).px(10).items_center().child(text(t,value).tooltip(value)));
-  return v_flex().id('model-lists').w_full().gap(12).pr(16).on_size_change(({width},cx)=>{
-    const narrow = width < 610;
-    if(p.current() && narrow!==Boolean(p.narrow)){p.narrow=narrow;cx.notify();}
-  }).child(card(t).child(heading(t,data.heading)).child(description(t,data.current))
-    .child((p.narrow?v_flex():line()).gap(U.gap).children(data.fields.map(field)))
-    .child(text(t,data.order).font_semibold()).when(data.backups.length>0,e=>e.child(description(t,data.backups.join(' → '))))
-    .children(data.skipped.map(reason=>description(t,reason).text_color(t.blocked))).child(description(t,data.next)))
-    .child(heading(t,data.workers)).child(description(t,data.hint))
-    .when(data.scopes.length>1,e=>e.child(line().flex_wrap().children(data.scopes.map((label,i)=>
-      actionButton(t,`scope-${i}`,label,(_e,cx)=>{p.start={};p.session.select(i);cx.notify();}).w_auto()))))
-    .children(data.groups.map((g,i)=>card(t).child(line().child(text(t,g.label).font_semibold().flex_1().tooltip(g.when??g.label))
-      .when(!!g.detail,e=>e.child(description(t,g.detail))).child(description(t,g.effort)))
-      .child(g.rows.length?rows(t,p,g,i):description(t,g.empty))));
+
+function destination(element,p,gi,i,t,empty=false){
+  const {drag,session:s}=p, slot=e=>empty?0:insertionSlot(e,i,'y');
+  const active=drag.active && drag.target?.gi===gi && drag.target?.i===i;
+  return element.relative().when(active,e=>e.child(drag.marker(`model-drop-${gi}-${i}`,t.accent,{edge:drag.target.slot===i?'before':'after'})))
+    .on_mouse_move((e,cx)=>{if(drag.current)drag.over(e,{gi,i,slot:slot(e)},cx);})
+    .on_mouse_up('left',(e,cx)=>{
+      if(!drag.current)return;
+      const drop=drag.take(drag.current.id,cx);
+      if(!p.current()||p.busy||drop?.kind!=='drop')return;
+      if(drop.meta.pool)editRow(p,cx,gi,-1,s.workerModel(drop.meta.pool),slot(e));
+      else p.notice=s.move(drop.meta.gi,drop.meta.i,gi,slot(e),!!e.modifiers?.alt);
+      cx.stop_propagation();cx.notify();
+    });
+}
+function worker(t,p,g,gi,i,cx) {
+  const r=g.rows[i], profile=g.list.profiles[i], s=p.session, id=`model-${gi}-${i}`, drag=p.drag;
+  const edit=drag.guard((_e,cx)=>editRow(p,cx,gi,i,profile));
+  const move=drag.guard((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:gi?0:1}));
+  const grip=drag.cursor(icon(t,id+'-move','grip','Move or copy',move).tab_index(0)
+    .when(p.moved===id,e=>e.track_focus(p.gripFocus))
+    .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();})
+    .on_key_down((e,cx)=>{
+      if(!p.current()||p.busy)return;
+      if(e.key==='enter'||e.key==='space')move(e,cx);
+      else if(e.modifiers?.alt&&['up','down'].includes(e.key)){
+        const to=i+(e.key==='up'?-1:1);
+        if(to>=0&&to<g.rows.length){s.move(gi,i,gi,to>i?i+2:i-1);p.start[gi]=Math.floor(to/batch)*batch;p.moved=`model-${gi}-${to}`;p.gripFocus.focus();}
+      }else return;
+      cx.stop_propagation();cx.notify();
+    }));
+  const chip=h_flex().flex_1().min_w(0).h(24).rounded(U.radius).border_1().border_color(t.border).bg(t.surface).items_center()
+    .child(quiet(t,id+'-edit',text(t,r[1]),edit).flex_1().min_w(0).tooltip(r[1])
+      .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
+    .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy){s.edit(gi,i,null);cx.notify();}}));
+  const state=g.effective.states[i];
+  const status=text(t,`${state.next?'Next · ':''}${r[6]}`).w(87).text_size(11).text_color(state.bad?t.blocked:state.known?t.done:t.muted).tooltip(r[6]);
+  const tools=[quiet(t,id+'-login',text(t,r[3]),edit).tooltip(r[3]).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(110)),
+    quiet(t,id+'-floor',r[4],edit).w(42).tooltip('Quota floor'),
+    div().w(92).child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:r[5]}))];
+  const row=line().gap(5).h(U.field).child(grip).child(text(t,r[0]).w(16)).child(chip);
+  if(!p.narrow)row.child(text(t,r[2]).w(46).text_color(t.muted)).children(tools);
+  row.child(status);
+  const block=p.narrow?v_flex().py(4).child(row).child(line().pl(30).children(tools)):row;
+  return destination(drag.item(block.id(id),id),p,gi,i,t);
+}
+function group(t,p,g,gi,cx) {
+  const s=p.session,start=g.rows.length>(p.start[gi]??0)?p.start[gi]??0:0;
+  const add=(_e,cx)=>open(p,cx,'add',{gi});
+  const el=card(t).id(`model-group-${gi}`).child(line().flex_wrap()
+    .child(text(t,g.label).font_semibold().tooltip(g.when??g.label))
+    .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}))))
+    .child(description(t,p.narrow?'':g.detail).flex_1().min_w(0).truncate())
+    .when(!p.narrow,e=>e.child(description(t,'Default effort')))
+    .child(div().w(98).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
+    .child(quiet(t,`group-${gi}-add`,'+ Add model',add)));
+  if(!g.rows.length)return el.child(destination(quiet(t,`group-${gi}-empty`,g.empty,add).w_full().text_color(t.muted),p,gi,0,t,true));
+  if(!p.narrow)el.child(line().gap(5).pl(29).border_t(1).border_color(t.border).pt(4).children([16,0,46,110,42,92,87].map((w,i)=>
+    text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w)).when(!w,e=>e.flex_1()))));
+  el.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start,cx))));
+  const move=delta=>(_e,cx)=>{p.start[gi]=start+delta;cx.notify();};
+  if(g.rows.length>batch)el.child(line().child(actionButton(t,`prev-${gi}`,'Previous',move(-batch),{enabled:start>0}))
+    .child(description(t,`${start+1}–${Math.min(start+batch,g.rows.length)} / ${g.rows.length}`))
+    .child(actionButton(t,`next-${gi}`,'Next',move(batch),{enabled:start+batch<g.rows.length})));
+  if(g.hint)el.child(description(t,g.hint));
+  return el;
+}
+export function modelLists(view,t,cx) {
+  const p=view.modelPage,s=p.session,d=s.content;
+  if(p.error||!d)return description(t,p.error||p.def.loading);
+  const jump=[...d.groups.map(g=>g.label),'Not in use'];
+  const stack=dialogScrollBody(v_flex()).w_full().gap(12).pl(16).py(12)
+    .on_size_change(({width},cx)=>{const narrow=width/(p.zoom??1)<660;if(p.current()&&narrow!==!!p.narrow){p.narrow=narrow;cx.notify();}})
+    .child(coordinator(t,p))
+    .child(v_flex().gap(4).child(line().flex_wrap().child(heading(t,d.workers))
+      .child(small(t,'model-accounts',`Accounts ${s.facts.catalog.accounts.length}`,(_e,cx)=>open(p,cx,'accounts')))
+      .child(small(t,'model-scope',d.scopeLabel,(_e,cx)=>open(p,cx,'scope',{at:{...d.scope.at}})).max_w(190))
+      .child(div().w(112).child(select(t,p,'model-jump','Jump to',jump.map((label,i)=>[String(i),label]),'',v=>p.scroll?.scroll_to_item(Number(v)+2),{caption:'Jump to…'}))))
+      .child(line().flex_wrap().child(description(t,d.hint)).child(quiet(t,'model-picking','How to pick ›',(_e,cx)=>open(p,cx,'picking')).text_color(t.accent)))
+      .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked))))
+    .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
+    .child(v_flex().gap(8).when(d.owner,e=>e.child(quiet(t,'model-new-rule','+ Add rule',(_e,cx)=>open(p,cx,'rule'))))
+      .child(text(t,`Not in use · ${d.unused.length}`).font_semibold()).child(description(t,'Drag a model to a list or select it to choose where it goes.'))
+      .child(line().flex_wrap().children(d.unused.slice(p.pool??0,(p.pool??0)+batch).map((m,i)=>{
+        const id=`unused-${i}`;
+        return small(t,id,s.model(m),p.drag.guard((_e,cx)=>editRow(p,cx,0,-1,s.workerModel(m),null,true)))
+          .on_mouse_down('left',(e,cx)=>{p.drag.begin(id,e,cx,{meta:{pool:m}});cx.stop_propagation();});
+      }))).when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{p.pool=(p.pool??0)+batch;if(p.pool>=d.unused.length)p.pool=0;cx.notify();})))
+      .when(s.scopes.keys().next().value!==s.scope,e=>e.child(quiet(t,'model-remove-scope','Remove override',(_e,cx)=>open(p,cx,'removeScope')).text_color(t.blocked))));
+  return p.drag.surface(stack,{release:(_,cx)=>p.drag.reset(cx)});
 }

@@ -9,10 +9,10 @@
 
 ## 2. Coordinator and worker draft controls
 
-- [ ] 2.1 Implement the approved Coordinator fields, help and fallback editor. Cover ordered changes, provider-managed login, exact Claude selection, saved Auto warning and separate model/effort Auto behavior in interaction tests.
-- [ ] 2.2 Wire worker levels, search, custom IDs, Not in use, Jump and row editing with shared controls. Exercise drag, Alt-copy, keyboard moves and grip menu, duplicate protection, worker Auto, effort and floor handling.
-- [ ] 2.3 Implement scoped overrides and numbered rules including Creative work. Cover inheritance, explicit copies, independent lists, removal confirmation, last-rule deletion and masked text preservation with typed draft fixtures.
-- [ ] 2.4 Connect Accounts, details, explicit catalog discovery, optional attributable Usage evidence and help. Check unknown, exhausted, unavailable, signed-out and below-floor ordering without changing stored positions or logins. Document worker and coordinator differences in README.md.
+- [x] 2.1 Implement the approved Coordinator fields, help and fallback editor. Cover ordered changes, provider-managed login, exact Claude selection, saved Auto warning and separate model/effort Auto behavior in interaction tests.
+- [x] 2.2 Wire worker levels, search, custom IDs, Not in use, Jump and row editing with shared controls. Exercise drag, Alt-copy, keyboard moves and grip menu, duplicate protection, worker Auto, effort and floor handling.
+- [x] 2.3 Implement scoped overrides and numbered rules including Creative work. Cover inheritance, explicit copies, independent lists, removal confirmation, last-rule deletion and masked text preservation with typed draft fixtures.
+- [x] 2.4 Connect Accounts, details, explicit catalog discovery, optional attributable Usage evidence and help. Check unknown, exhausted, unavailable, signed-out and below-floor ordering without changing stored positions or logins. Document worker and coordinator differences in README.md.
 
 ## 3. Revision-checked Apply and recovery
 

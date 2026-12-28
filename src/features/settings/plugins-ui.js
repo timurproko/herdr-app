@@ -229,10 +229,10 @@ function rolePageContent(view, t, plugin, def) {
         })))));
 }
 
-export function pluginTextPage(view, t) {
+export function pluginTextPage(view, t, cx) {
   const open = openTextDef(view);
   if (!open) return div();
-  if (open.def.type === 'modelLists') return modelLists(view, t);
+  if (open.def.type === 'modelLists') return modelLists(view, t, cx);
   if (open.def.type === 'profiles') return rolePageContent(view, t, open.plugin, open.def);
   const { plugin, def, field } = open, id = `st-plugin-${plugin.id}-${def.key}`;
   const usesDefault = tidyText(field.state.value()) === tidyText(def.default);

@@ -149,6 +149,23 @@ core privileges are **not** part of `npm test` and require separate approval.
 - Keep service operations out of appearance code. Settings may compose feature UIs without owning their worker implementations.
 - No hot-reload watcher, daemon, desktop restart or terminal-input injection is installed.
 
+## Crew models
+
+Open **Settings → Plugins → Crew → Models** to see the selected machine’s saved
+choices. The running coordinator, Crew’s next-start plan and your edits are
+separate. Model Auto uses the ordered backups. Each Claude coordinator choice
+needs one saved account, including a backup. A previously saved account Auto
+stays visible but is skipped until corrected. Workers can still use Auto.
+
+Under **Worker models**, drag between lists, Alt-drop to copy, or use the grip
+menu and Alt + Up/Down. Default effort belongs to a list. A row’s Auto inherits
+it. A quota floor moves a low choice behind the others without changing saved
+positions. Unknown quota is not exhaustion. On demand never runs automatically.
+Use **Overrides** for a coordinator, project or role and **Jump to** for a list.
+Only the last numbered rule can be removed. **Accounts → Refresh** asks Crew
+for model discovery; the page uses only exact quota evidence from Crew, not a
+provider-wide estimate. **Open Usage** handles account help.
+
 ## Crew project delivery kinds
 
 **Settings → Plugins → Crew → Projects** shows **Delivery**, **Plain** or

@@ -6,7 +6,7 @@ import { v_flex, h_flex, Scrollbar, InputState, Input } from "gpui-base";
 import { U, switchControl, DIALOG_SCROLL, control, slot, itemHover, spinner, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState, menuItemChrome } from "./ui.js";
 import { initDesign, accentControl } from "./design.js";
 import { isCustom, refreshLook, watchSettingsLayout, liveTheme as theme } from "./look.js";
-import { hc, run, themes, fonts, updates, telemetry, settings, layouts, shared, setShared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, window, spaces, machines } from "./host.js";
+import { hc, run, themes, fonts, updates, telemetry, settings, layouts, shared, setShared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, openOverlay, window, spaces, machines } from "./host.js";
 import { pluginIsEnabled } from './plugins.js';
 import { renderPluginSettings, pluginPageRefresh } from './plugin-pages.js';
 import { previewFont, previewFontPreference, setPreviewFont, adjustPreviewFontSize } from './preview-font.js';
@@ -753,6 +753,10 @@ export default class Settings extends View {
     followSettingsMachine(this); reloadPlugins(this, cx);
     openPluginRoleLink(this, cx, link); cx.notify();
   }
+  get modelPlatform() { return window()?.platform; }
+  openModelUsage({plugin,mod},machine) {
+    if (pluginIsEnabled(plugin)) openOverlay({mod,kind:'dialog',frame:'none',width:680,height:560,props:{usageMachine:machine}});
+  }
   closePluginPage(cx) {
     const from = this.pluginTextFrom; this.pluginTextFrom = null;
     const models = this.modelPage;
@@ -987,6 +991,10 @@ export default class Settings extends View {
     const subpage = this.section === 'look' && this.lookPage ? `look-${this.lookPage}`
       : this.section === 'plugins' && pluginTextOpen(this) ? `plugin-text-${this.pluginTextPage.plugin}-${this.pluginTextPage.key}`
       : this.section === 'plugins' && this.pluginTarget ? `plugin-${this.pluginTarget}` : null;
+    if (this.modelPage) {
+      this.modelPage.scroll = settingsPageScroll(this, subpage);
+      this.modelPage.zoom = settings().zoom || 1;
+    }
     const bodyId = this.section === 'look' && this.lookPage ? `st-body-${this.lookPage}` : 'st-body';
     const u = updates();
     const waiting = Boolean(u.app.ready || (u.core.ready && !u.core.managed) || customizationUpdateAvailable() || pluginUpdateAvailable());
@@ -1048,6 +1056,7 @@ export default class Settings extends View {
       .overflow_hidden()
       .on_key_down((e, cx) => {
         const k = e.key;
+        if (k === 'escape' && this.modelPage?.escape(cx)) { cx.stop_propagation(); return; }
         if (k === 'escape' && this.profileDrag) { cancelProfileDrag(this, cx); cx.stop_propagation(); return; }
         if (k === 'escape' && this.terminalDrag) { cancelTerminalDrag(this, cx); cx.stop_propagation(); return; }
         if (this.section === 'terminals' && this.terminalEdit) {
@@ -1092,7 +1101,7 @@ export default class Settings extends View {
           .child(this.section==='profiles'?profilesSurface(this,t,cx):div().relative().flex_1().min_w(0).min_h(0).h_full()
           .child(dialogScrollFrame(div()).id('st-scroll-frame').absolute().inset_0()
           .child(
-            div()
+            this.modelPage ? pluginTextPage(this,t,cx).id(bodyId).size_full().overflow_y_scroll().track_scroll(this.modelPage.scroll) : div()
               .id(bodyId)
               .size_full()
               .overflow_y_scroll()
@@ -1131,6 +1140,7 @@ export default class Settings extends View {
             modalFooter(t,h_flex()).id('st-editor-footer').justify_end().bg(t.background)
               .child(this.section==='core'?coreEditorActions(this,t):this.section==='plugins'?pluginTextActions(this,t):this.section==='profiles'?profileEditorActions(this,t):terminalEditorActions(this,t)))),
       ))
+      .when(Boolean(this.modelPage?.dialog),el=>el.child(this.modelPage.overlay(t)))
       .when(this.section==='plugins'&&Boolean(this.pluginConfirm)&&pluginIsEnabled(this.pluginConfirm.plugin),el=>el.child(pluginConfirmation(this,t)));
   }
 }
