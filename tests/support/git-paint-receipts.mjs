@@ -1,6 +1,10 @@
 // Native-like mount/changed-size delivery after one accepted tree. Not a
 // controller tick or direct painted-layout setter; execute the real callbacks.
 import {nodes} from './choice-menu.mjs';
+export function gitWorkReceipt(tree,cx) {
+  for(const node of nodes(tree))if(/^git-work-/.test(node.attrs?.id?.[0]??''))node.attrs.on_size_change?.[0]?.({width:1,height:1},cx);
+  return tree;
+}
 export function nativePaintReceipts(measure) {
   let previous=new Map();
   return (tree,cx)=>{
@@ -13,6 +17,6 @@ export function nativePaintReceipts(measure) {
       const size=geometry.get(node),stamp=JSON.stringify([size.width,size.height]);next.set(id,stamp);
       if(previous.get(id)!==stamp)callback({width:size.width,height:size.height},cx);
     }
-    previous=next;
+    previous=next;gitWorkReceipt(tree,cx);
   };
 }

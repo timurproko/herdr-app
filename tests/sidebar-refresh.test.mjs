@@ -1,6 +1,7 @@
 import {githubInvocation} from './support/github-read.mjs';
 import assert from 'node:assert/strict';
 import {ordinaryContent} from './support/git-scroll.mjs';
+import {gitWorkReceipt} from './support/git-paint-receipts.mjs';
 import {realUi} from './support/panel-kit.mjs';
 import {scrollModule,Background} from './support/git-scroll-modules.mjs';
 import fs from 'node:fs';
@@ -104,20 +105,20 @@ async function harness(feature, pluginOn = true) {
   const view = new main.namespace.default();
   const cx = {spawn: fn => {const task=fn(cx);tasks.push(task);return task;}, notify: () => { assert.equal(rendering,false,'Never notify synchronously during native render'); notify++; },
     focus_handle: () => { assert.equal(rendering,false,'Never allocate focus during native render'); return {}; }, timer: {every() {}, after: (ms, fn) => timers.push({ms,fn})}, stop_propagation() {}};
+  const render = () => { rendering=true;let tree;try{tree=view.render(cx);}finally{rendering=false;}return gitWorkReceipt(tree,cx); };
   view.init({}, cx);
   await tasks.shift();
   view.headerHovered = true;
   if (feature === 'changes' && pluginOn) {
     assert.equal(view.view, 'open', 'A remembered Changes tab falls back to Open');
-    assert.equal(find(view.render(cx), 'git-view-changes'), undefined);
-    assert.equal(find(view.render(cx), 'commit'), undefined);
+    assert.equal(find(render(), 'git-view-changes'), undefined);
+    assert.equal(find(render(), 'commit'), undefined);
     assert.equal(calls.filter(([cmd]) => cmd === 'git').length, 2, 'Git resolves only the repository and active branch; no status/diff reads');
   }
   // Visible Git can start its page during the initial render; settle that
   // finite setup before exercising each independently held Refresh request.
   while(tasks.length)await Promise.all(tasks.splice(0));
   const id = feature === 'files' ? 'files-refresh' : 'git-refresh';
-  const render = () => { rendering = true; try { return view.render(cx); } finally { rendering = false; } };
   return {view, cx, tasks, calls, timers, render,
     enablePlugin: value => { pluginOn = value; },
     finishFeedback: () => { for(let i=0;i<timers.length;) { if(timers[i].ms===600){const [timer]=timers.splice(i,1);timer.fn(cx);}else i++; } },

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {loadMod} from '../tools/plugin-harness.mjs';
 import {element,find,words,Popover} from './support/choice-menu.mjs';
 import {legacyTargetResponses,githubInvocation} from './support/github-read.mjs';
+import {gitWorkReceipt} from './support/git-paint-receipts.mjs';
 
 // Exercise the real location, native frame capture, registry, Crew reader/binder
 // and Git controllers together. Native collections/exec are inert host fixtures.
@@ -77,7 +78,8 @@ const empty=r.pluginPullContext('coordinator');
 assert.ok(empty,'A witnessed coordinator without a child, remembered display or PR is still a task scope');
 assert.equal(empty.machine,null);assert.equal(empty.links.length,0);assert.equal(empty.stale,false);
 const p=new Main();p.init({},cx);p.setView('open',cx);await drain();
-const render=async()=>{p.render(cx);await drain();const tree=p.render(cx);await drain();return tree;};
+const paint=()=>gitWorkReceipt(p.render(cx),cx);
+const render=async()=>{paint();await drain();const tree=paint();await drain();return tree;};
 const emptyFrame=tree=>{
  assert.equal(words(find(tree,'git-task-empty')).join(''),'No open pull requests');
  assert.equal(p.aggregate.context.machine,null);assert.equal(p.aggregate.entries.size,0);
@@ -126,11 +128,11 @@ held=null;emptyFrame(await render());
 selected='pc2/coordinator';await render();const pendingPull=gate();pullGate=pendingPull;
 const remoteAggregate=p.aggregate,remoteScope=p.aggregate.context.scope,remotePR=p.aggregate.presentationRows('open')[0],remoteTarget=p.aggregate.target(remotePR);
 p.aggregate.refresh(cx);await tick();assert.equal(pullGate,null,'Remote read was dispatched');
-selected='coordinator';p.render(cx);await tick();remoteAggregate.focus(remotePR,remoteTarget,remoteScope,p.agentLinks);assert.equal(focusRuns.length,0,'Old-host callbacks cannot focus a worker from the local scope');pendingPull.release();await drain();emptyFrame(await render());
+selected='coordinator';paint();await tick();remoteAggregate.focus(remotePR,remoteTarget,remoteScope,p.agentLinks);assert.equal(focusRuns.length,0,'Old-host callbacks cannot focus a worker from the local scope');pendingPull.release();await drain();emptyFrame(await render());
 // Cold local verification must not reuse pc2 rows or allow old read completions.
 f.invalidateFleet();const pendingStatus=gate();statusGate={...pendingStatus,machine:null};
 f.refreshFleets(cx,readFleetStatus,true);await tick();
-const waiting=p.render(cx);assert.equal(words(find(waiting,'git-task-empty')).join(''),'Loading');
+const waiting=paint();assert.equal(words(find(waiting,'git-task-empty')).join(''),'Loading');
 assert.equal(p.aggregate.entries.size,0);assert.equal(r.pluginPullContext('coordinator'),null);
 pendingStatus.release();await drain();emptyFrame(await render());
 // Scope ownership changes are distinct even when the native space survives.

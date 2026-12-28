@@ -12,8 +12,9 @@ for(const scope of ['tasks','all'])for(const remote of [false,true])for(const wa
  await f.advance(60001,{settle:false});await spin();
  assert.equal(f.p.aggregateCold(),false,'Finite bound does not require task completion/finally');
  assert.match(text(f),/interrupted; refresh to retry/);assert.doesNotMatch(text(f),/No open pull requests|Loading/);
- assert.equal(owner.busy,false,'Only logical flights retire');assert.equal(token.retired,true);
- assert.equal(token.task.is_done(),false,'Retirement does not forge native completion');
+ assert.equal(owner.busy,false,'Expired flights release their presentation lease');assert.equal(token.retired,true);
+ assert.equal(token.task.is_done(),true,'Retirement cancels the adopted script task');
+ assert.ok(gate.release,'The independent transport remains held until explicitly settled');
  assert.equal(owner.presentationRows('open').length,warm?4:3,'Good siblings/last-good rows remain');
  // Replacement must not serialize behind the never-settling obsolete flight.
  f.data.get(1).title='Newer replacement';f.p.requestRefresh(f.cx);await spin();
@@ -21,7 +22,7 @@ for(const scope of ['tasks','all'])for(const remote of [false,true])for(const wa
  gate.release();await f.drain();await settle(f);assert.equal(owner.entries.get(repos[0]+'#1').pr.title,'Newer replacement');
  assert.doesNotMatch(text(f),/interrupted|Loading/);
 }
-console.log('PASS cold/warm never-settling native reads retire logical ownership, keep rows, recover and reject late cleanup in both scopes/routes');
+console.log('PASS cold/warm never-settling native reads retire script tasks, keep rows, recover and reject late cleanup in both scopes/routes');
 for(const scope of ['tasks','all'])for(const mode of ['unverified','denied','offline']){
  const f=await setup({scope,remote:mode==='offline'});if(mode==='unverified'||mode==='offline')f.context.stale=true; // provider refuses fresh authority while disconnected
  if(mode==='denied'){

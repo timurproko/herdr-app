@@ -77,19 +77,31 @@ export function readRetryDelay(result,now=Date.now()) {
 // Obsolete snapshots are concurrency control, not actionable failures.
 // Reuse bounded scheduling and never publish their partial facts.
 export const obsoleteRead = (cause,now=Date.now()) => Object.assign(new Error('GitHub snapshot superseded'),{quiet:true,quietCause:'obsolete',cause,retryAt:now+10000});
+export function clearReadWake(owner) {owner?.readWake?.task?.cancel?.();if(owner)owner.readWake=null;}
 export function retryRead(owner, cx, error, run) {
   if(!quietRead(error))return false;
   const due=error.retryAt??Date.now()+900000;
-  if(owner.readWake && owner.readWake.due<=due)return true;
+  if(owner.readWake&&owner.readWake.due<=due&&!owner.readWake.task?.is_done?.())return true;
+  clearReadWake(owner);
   const wake=owner.readWake={due};
-  cx.timer?.after(Math.max(1,due-Date.now()),view=>{
+  wake.task=cx.timer?.after(Math.max(1,due-Date.now()),view=>{
     if(owner.readWake!==wake)return;
     owner.readWake=null;run(view);view.notify();
   });
   return true;
 }
 export class GitReads {
-  constructor({now=()=>Date.now(),random=()=>Math.random(),debug=line=>console.log(`[custom-changes:debug] ${line}`),log=line=>console.log(line),onDiagnostic=()=>{}}={}) {this.now=now;this.random=random;this.debug=debug;this.debugEntries=[];this.failures=new Map();this.cooldowns=new Map();this.log=log;this.onDiagnostic=onDiagnostic;this.diagnostics=new Map();this.diagnosticSequence=0;this.routes=new Map();this.pending=new Map();this.tails=new Map();this.facts=new Map();this.targets=new Map();this.lists=new Map();this.generation=0;this.versions=new Map();}
+  constructor({now=()=>Date.now(),random=()=>Math.random(),debug=line=>console.log(`[custom-changes:debug] ${line}`),log=line=>console.log(line),onDiagnostic=()=>{}}={}) {this.now=now;this.random=random;this.debug=debug;this.debugEntries=[];this.failures=new Map();this.cooldowns=new Map();this.log=log;this.onDiagnostic=onDiagnostic;this.diagnostics=new Map();this.diagnosticSequence=0;this.routes=new Map();this.pending=new Map();this.tails=new Map();this.facts=new Map();this.targets=new Map();this.lists=new Map();this.generation=0;this.versions=new Map();this.transports=new Map();}
+  interrupted() {return Object.assign(new Error('Git read interrupted'),{quiet:true,quietCause:'host-pending',retryAt:this.now()+READ_RECHECK_INTERVAL});}
+  async transport(scope,options,run) {
+    // This counts unsettled facade calls, not visible requests or native exec
+    // leases. A deadline must not free a slot while the host promise is held.
+    const lane=options.lane??'foreground',limit=lane==='foreground'?16:2;
+    const flights=[...this.transports.values()].filter(flight=>flight.lane===lane);
+    if(flights.length>=limit||flights.filter(flight=>flight.scope===scope).length>=2)throw this.interrupted();
+    const ticket={lane,scope};this.transports.set(ticket,ticket);
+    try{return await run();}finally{this.transports.delete(ticket);}
+  }
   beginDiagnostic(args,repository,options) {
     if(typeof repository!=='string' || repository.length>256 || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split('/').some(p=>p==='.'||p==='..'))return null;
     const machine=options.on??null;if(machine!==null && (typeof machine!=='string'||!/^[A-Za-z0-9_.-]{1,128}$/.test(machine)))return null;
@@ -163,9 +175,10 @@ export class GitReads {
     while(this.debugEntries.length>1 && (this.debugEntries.length>64 || size>1048576))size-=this.debugEntries.shift().text.length;
     try{this.debug(text);}catch{} // Private debug sink cannot affect recovery.
   }
-  failureScope(repository,options) {return JSON.stringify([this.route(options),repository?.toLowerCase()??options.cwd??'',options.local??false]);}
+  failureScope(repository,options) {return JSON.stringify([this.route(options),repository?.toLowerCase()??options.cwd??'',options.local??false,options.lane??null]);}
   defer(result,key,repository,options={}) {
     if(quietRead(result))return result;
+    if(/\bexceeded the per-runtime outstanding host task limit of \d+\b/.test(result?.message??''))return this.interrupted();
     this.recordFailure(result);
     const kind=readFailureKind(result);if(!kind)return null;
     if(kind==='rate')return this.refusal(result,repository,options);
@@ -180,7 +193,8 @@ export class GitReads {
   }
   async read(key,repository,options,run) {
     if(options.current && !options.current())throw obsoleteRead('request-retired',this.now());
-    const state=this.state(options),id=JSON.stringify([this.route(options),repository?.toLowerCase()??[options.cwd??'',++this.generation],key,...(options.fresh?[++this.generation]:[])]);
+    this.retireObsolete();
+    const state=this.state(options),id=JSON.stringify([this.route(options),repository?.toLowerCase()??[options.cwd??'',++this.generation],options.lane??null,key,...(options.fresh?[++this.generation]:[])]);
     const bypass=options.manual?.remaining>0 && (options.manual.expires==null || options.manual.expires>=this.now())
       && (!options.manual.recovery || this.manualCurrent(options.manual,options));
     if(bypass && !options.local)options.manual.remaining--; // An earlier healthy click is not a future bypass credit.
@@ -202,7 +216,7 @@ export class GitReads {
     };
     const deferred=()=>{const error=this.cooldowns.get(failureScope);return error?.retryAt>this.now()?Object.assign(new Error('Git read deferred'),error,{quietCause:'cooldown'}):null;};
     const skipped=!permits()&&deferred();if(skipped){this.recordDiagnostic(diagnostic,'cooldown-skip',skipped);throw skipped;}
-    const scope=repository?JSON.stringify([this.route(options),repository.toLowerCase()]):null,previous=scope?this.tails.get(scope):null;
+    const scope=repository?JSON.stringify([this.route(options),repository.toLowerCase(),options.lane??null]):null,previous=scope?this.tails.get(scope):null;
     const job=(async()=>{
       if(previous)await previous.catch(()=>{});
       if(state.until>this.now() && !bypass)throw Object.assign(new Error('GitHub read deferred'),{kind:'rate',quiet:true,quietCause:'cooldown',retryAt:state.until});
@@ -212,7 +226,7 @@ export class GitReads {
       this.recordDiagnostic(diagnostic,'reading');
       const admitted=state.version??0,failureId=JSON.stringify([failureScope,key]);
       const failure=this.failures.get(failureId),cooldown=this.cooldowns.get(failureScope);let result;
-      try{result=await run(current);}catch(error){throw this.defer(error,key,repository,options)??error;}
+      try{result=await this.transport(failureScope,options,()=>run(current));}catch(error){throw this.defer(error,key,repository,options)??error;}
       const error=this.defer(result,key,repository,options);if(error)throw error;
       const success=acceptedRead(result,options);
       if(success && current()) {
@@ -265,9 +279,9 @@ export function rateRefusal(result) {
 }
 export function repositoryRead(exec, args, repository, options = {}) {
   if(args[0]==='api' && (typeof repository!=='string' || repository.trim()!==repository || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.split('/').some(p=>p==='.'||p==='..')))throw Error('Invalid GitHub repository');
-  const {current,manual,credentialScope,skipList,generation,fresh,acceptResult,onProgress,...transport}=options;
+  const {current,manual,credentialScope,skipList,generation,fresh,acceptResult,onProgress,lane,...transport}=options;
   return gitReads(exec).read(args,repository,options,active=>{
-    const native={...transport,read:true,current:active,coalesce:!fresh};
+    const native={...transport,read:true,current:active,coalesce:!fresh,...(lane==='discovery'?{key:'git-discovery'}:{})};
     if(args[0]!=='api')return exec('gh',args,native);
     return exec('node',['-e',GH_REPOSITORY_ENV,repository,JSON.stringify(args),String(Math.max(1,Math.min(native.timeout??30000,30000)-1000))],native);
   });
@@ -325,7 +339,11 @@ export const needsChecks = pr => Boolean(pr && (pr.checkSummary==='pending' || p
 export const overdueChecks = (pr,now=Date.now()) => needsChecks(pr) && (!Number.isFinite(pr.checksReadAt) || now-pr.checksReadAt>CHECKS_CONFIRMATION_LIMIT);
 export class ChecksFallback {
   constructor({snapshot,read,now=()=>Date.now()}) {this.snapshot=snapshot;this.read=read;this.now=now;this.jobs=new Map();this.cooldowns=new Map();}
-  stop() {this.jobs.clear();this.wakeup=null;}
+  clearWake(){this.wakeup?.task?.cancel?.();this.wakeup=null;}
+  stop() {
+    for(const job of this.jobs.values())job.release?.();
+    this.jobs.clear();this.clearWake();this.runner?.task?.cancel?.();this.runner=null;
+  }
   eligible(state=this.snapshot()) {
     return state?.enabled ? {...state,repositories:state.repositories.map(repo=>{
       const rows=repo.rows.filter(pr=>['open','draft'].includes(pr?.state));
@@ -337,7 +355,7 @@ export class ChecksFallback {
     if(!state) {this.stop();return;}
     for(const [name,until]of this.cooldowns)if(until<=this.now())this.cooldowns.delete(name);
     const wanted=new Set(state.repositories.map(repo=>repo.name));
-    for(const [name,job] of this.jobs)if(job.scope!==state.scope || !wanted.has(name))this.jobs.delete(name);
+    for(const [name,job] of this.jobs)if(job.scope!==state.scope || !wanted.has(name)){this.jobs.delete(name);job.release?.();}
     for(const repo of state.repositories) {
       const job=this.jobs.get(repo.name);
       if(!job)this.jobs.set(repo.name,{scope:state.scope,interval:repo.interval,due:Math.max(this.now()+repo.interval,this.cooldowns.get(repo.name)??0),failures:0});
@@ -347,12 +365,16 @@ export class ChecksFallback {
   }
   arm(cx) {
     const due=Math.min(Infinity,...[...this.jobs.values()].filter(j=>!j.running).map(j=>Math.max(j.due,this.cooldownUntil??0)));
-    if(!Number.isFinite(due) || (this.wakeup && this.wakeup.due<=due))return;
-    const wakeup=this.wakeup={due};
-    cx.timer?.after(Math.max(0,due-this.now()),view=>{
+    if(this.runner||!Number.isFinite(due)){this.clearWake();return;}
+    if(this.wakeup?.due===due)return;
+    this.clearWake();const wakeup=this.wakeup={due};
+    wakeup.task=cx.timer?.after(Math.max(0,due-this.now()),view=>{
       if(this.wakeup!==wakeup)return;
-      this.wakeup=null;
-      view.spawn(async view=>{await Promise.resolve();await this.run(view);});
+      this.wakeup=null;const runner=this.runner={};
+      runner.task=view.spawn(async next=>{
+        await Promise.resolve();if(this.runner!==runner)return;
+        try{await this.run(next);}finally{if(this.runner===runner){this.runner=null;this.arm(next);}}
+      });
     });
   }
   async run(cx) {
@@ -371,7 +393,9 @@ export class ChecksFallback {
         if(this.jobs.get(repo.name)!==job||job.lease!==lease)return;
         job.lease=null;job.running=false;job.due=Math.max(this.now()+READ_RECHECK_INTERVAL,this.cooldowns.get(repo.name)??0,this.cooldownUntil??0);this.arm(view);
       };
-      try {result=await this.read(repo,cx,current,retire);}catch {result={failed:true};}
+      const released=new Promise(resolve=>{job.release=()=>resolve({failed:true,retryAfter:READ_RECHECK_INTERVAL});});
+      try {result=await Promise.race([this.read(repo,cx,current,view=>{retire(view);job.release?.();}),released]);}catch {result={failed:true};}
+      job.release=null;
       if(this.jobs.get(repo.name)!==job)continue;
       if(job.lease!==lease)return; // Late cleanup cannot retire a replacement flight.
       job.running=false;

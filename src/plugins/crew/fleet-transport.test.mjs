@@ -174,4 +174,18 @@ for(const change of ['plugin','preference','generation','read','owner']){
  const x=await fixture();x.setAnswer(async()=>reply('{malformed'));x.event();await x.drain();assert.equal(x.context(),null);assert.equal(x.state[x.f.FLEET_KEY].entries.local.status,undefined);
  await assert.rejects(x.p.readFleetStatus(null,{current:()=>false}),e=>e.reason==='obsolete-generation');assert.equal(x.calls.length,1);
 }
+{
+ const x=await fixture(),held=[];x.setAnswer(()=>new Promise(resolve=>held.push(resolve)));
+ let peak=0;
+ for(let cycle=0;cycle<150;cycle++){
+  x.advance(45001);x.event(true);await tick();
+  peak=Math.max(peak,x.handles.filter(task=>!task.is_done()).length);
+ }
+ assert.equal(peak,1,'Fleet replacement cancels the previous adopted task');
+ assert.equal(held.length,2,'Expired leases do not admit an unbounded number of unresolved status calls');
+ assert.equal(x.handles.filter(task=>!task.is_done()).length,0,'Expired owners are cancelled even while transport is full');
+ x.setAnswer(async()=>reply(JSON.stringify(legacy)));for(const release of held)release(reply('{}',1));await x.drain();
+ x.advance(250);x.event();await x.drain();assert.ok(x.context(),'The existing Spaces lifecycle recovers without a new action');
+ assert.equal(x.calls.length,3);console.log(`PASS Crew host-task pressure: ${peak} live task, ${held.length} unsettled calls, automatic recovery`);
+}
 console.log('PASS recorded-first fleet transport, installation capability cache, isolated discovery, stable lifecycle ownership, native task death, cross-instance two-second recovery and stale-reply guards');

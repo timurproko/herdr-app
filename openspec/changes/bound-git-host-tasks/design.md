@@ -8,6 +8,8 @@ Release 0.1.21's `herdr-shell` counts scheduler entries by runtime pointer, not 
 - Retain and retire handles for obsolete or expired work and replaced wakes. Cleanup must not rely on a cancelled promise settling. A view can be hidden without being unmounted; close, hide, fold and scope changes revoke the relevant jobs. Use finite deadlines for reads and a bounded accounting path for genuinely unresolved native calls across replacements. Retiring a JavaScript task does not stop `herdr.exec`: the release can wait indefinitely on a descendant-held output pipe after direct child exit. Keep native admission and completion semantics intact; do not allow hung discovery to starve unrelated healthy work or replay any action.
 - Count timers, adopted tasks, and outstanding transport separately. Compare the same synthetic load before and after, including normal completion, held transport, repeated refresh, navigation, Open/Closed and hide/reopen. Preserve batching, selected-read priority, prompt healthy refreshes, the existing last-good UI, and current watchdog/host settings.
 
+A follow-up report showed Crew refusals at the same ceiling. The Spaces-owned Crew verifier also replaced expired leases without cancelling the previous adopted task. Its matching small fix retires the handle and separately bounds unresolved verification and optional discovery transport. The normal Spaces lifecycle retries after settlement; explicit actions are never replayed.
+
 ## Out of scope
 
 Native scheduler per-owner telemetry, completion-acknowledged process cancellation and pipe-drain deadlines need a separate Herdr change. Other panels that would need a separate lifecycle refactor are not included.

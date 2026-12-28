@@ -20,11 +20,12 @@ export class EntryAdapter {
   }
 
   request(cx) {
+    if(this.requested?.task?.is_done?.())this.retire();
     if(this.closed||this.requested)return false;
     this.started=true;
     const request=this.requested={};
     try {
-      cx.spawn(async view=>{
+      request.task=cx.spawn(async view=>{
         // Native spawn may call its body inline. Absolutely no controller
         // access, admission or dispatch is allowed before this await.
         await Promise.resolve();
@@ -41,5 +42,6 @@ export class EntryAdapter {
     return true;
   }
 
-  close() { this.closed=true;this.requested=null; }
+  retire() {this.requested?.task?.cancel?.();this.requested=null;}
+  close() {this.closed=true;this.retire();}
 }

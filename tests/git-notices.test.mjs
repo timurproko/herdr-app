@@ -4,11 +4,11 @@ import {loadMod} from '../tools/plugin-harness.mjs';
 const rates=await loadMod({host:{},modules:{'pulls.js':'src/plugins/git/mod/pulls.js'},entry:'export * from "./pulls.js";'});
 import {relayURL,repositoryName,credentialPath} from '../src/plugins/git/relay-config.js';
 async function harness(){let relay='',account='',snapshot=null;const pending=[],tasks=[];
- const timers=[],cx={notify(){},spawn:fn=>tasks.push(fn(cx)),timer:{after:(ms,fn)=>timers.push({ms,fn})}},context=vm.createContext({});
+ const timers=[],cx={notify(){},spawn:fn=>tasks.push(fn(cx)),timer:{after(ms,fn){const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}},context=vm.createContext({});
  const modules={'./pulls.js':{...rates},'./host.js':{checking:()=>false,exec:(_cmd,args)=>new Promise(resolve=>pending.push({args,resolve}))},'./plugins.js':{pluginById:()=>({}),pluginSetting:(_p,key)=>key==='relay'?relay:account},'./plugins/api.js':{appHome:()=>'/fixture',pluginFile:()=>'/fixture/setup.cjs'},'./plugins/git/relay-config.js':{relayURL,repositoryName,credentialPath},'./plugins/git/notice-state.js':{noticeState:()=>snapshot}};
  const m=new vm.SourceTextModule(fs.readFileSync(new URL('../src/plugins/git/mod/notices.js',import.meta.url),'utf8'),{context});await m.link(name=>new vm.SyntheticModule(Object.keys(modules[name]),function(){for(const[k,v]of Object.entries(modules[name]))this.setExport(k,v);},{context}));await m.evaluate();const n=new m.namespace.GitNotices();
  const sync=(repository=null,pending=false,enabled=true)=>n.sync(cx,{enabled,repository,pending});
- const reply=async value=>{await Promise.resolve();const item=pending.shift();assert.ok(item,'Expected a readiness/enrollment check');item.resolve({code:0,stdout:JSON.stringify(value)});for(let i=0;i<10;i++)await Promise.resolve();return item;};
+ const reply=async value=>{await Promise.resolve();const item=pending.shift();assert.ok(item,'Expected a readiness/enrollment check');item.resolve({code:0,stdout:JSON.stringify(value)});for(let i=0;i<40;i++)await Promise.resolve();return item;};
  return {n,sync,pending,reply,timers,cx,reads:rates.gitReads(modules['./host.js'].exec),setRelay:v=>relay=v,setAccount:v=>account=v,setState:v=>snapshot=v};
 }
 {
@@ -63,14 +63,14 @@ async function harness(){let relay='',account='',snapshot=null;const pending=[],
 {
  const h=await harness();h.setRelay('https://relay.example');h.sync();await h.reply({setup:'ready'});
  h.sync('owner/a');await h.reply({rateLimited:true,retryAfter:900000});
- h.sync('owner/b');for(let i=0;i<20;i++)await Promise.resolve();
+ h.sync('owner/b');for(let i=0;i<40;i++)await Promise.resolve();
  assert.equal(h.pending.length,0,'A second membership is quiet during the shared cooldown');
- assert.equal(h.timers.length,2,'Each unresolved repository reuses one quiet-read wake without a new scheduler');
+ assert.equal(h.timers.filter(timer=>!timer.cancelled).length,1,'All unresolved repositories share one quiet-read wake');
  assert.equal(h.n.members.get('owner/a'),'pending');assert.equal(h.n.members.get('owner/b'),'pending');
  for(const state of h.reads.routes.values())state.until=0;
  h.sync('owner/a');assert.equal(h.pending.length,0,'Renders do not schedule enrollment retries');
  h.n.retryNow();h.sync('owner/a');await h.reply({setup:'ready'});h.sync('owner/a');await h.reply({status:'ready'});
- assert.equal(h.sync('owner/a'),null);assert.equal(h.timers.length,2);
+ assert.equal(h.sync('owner/a'),null);assert.equal(h.timers.filter(timer=>!timer.cancelled).length,0);
  for(const timer of h.timers)timer.fn(h.cx);await Promise.resolve();assert.equal(h.pending.length,0,'Superseded retry callbacks cannot restart enrollment');
 }
 console.log('PASS: stable global setup, immediate repo-switch dismissal, quiet pending enrollment, cached repo results, quiet rate recovery with guarded shared-helper wakes, Settings updates and stale/disabled guards');

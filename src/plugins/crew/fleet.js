@@ -4,7 +4,11 @@ import { observeWorkerHome } from './worker-space.js';
 import { fleetError, fleetGeneration, recordFleetFailure, resolveFleetFailure, fleetVerification, fleetRetry, deferFleetRetry, clearFleetRetry, clearFleetRetries } from './fleet-diagnostics.js';
 export const FLEET_KEY = 'custom.fleet.links', DISPLAY_KEY = FLEET_DISPLAY_KEY;
 const READS = 'custom.fleet.reads', TTL = 10000, EXPIRY = 30000, READ_LEASE = 45000, PROCESSING_LEASE = 2000;
-const readerOwner=`${Date.now()}-${Math.random()}`, activeReads=new Map(), arrivals=new Map();
+const readerOwner=`${Date.now()}-${Math.random()}`, activeReads=new Map(), arrivals=new Map(), transports=new Set();
+function retireRead(key) {
+  const read=activeReads.get(key);activeReads.delete(key);read?.task?.cancel?.();
+  if(read?.flight&&!read.flight.started)transports.delete(read.flight);
+}
 const sourceIdentity = status => JSON.stringify([status?.home,status?.owner,status?.tasks?.map(t=>[t.id,t.state,t.terminal,t.project])]);
 // Only reads witnessed by this running mod can authorize actions. Persisted
 // timestamps/tokens alone are display history, not cold-start verification.
@@ -402,14 +406,16 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
   // This local admission is independent of the attachment gate below.
   if(shared('custom.plugins')?.crew?.enabled===true)for(const {machine,home}of knownFleetHomes())observeWorkerHome(machine,home);
   const snapshot=model(), hosts=machines();pruneDisplays(snapshot,hosts);
-  if(!enabled()) {clearFleetRetries();return;}
+  if(!enabled()) {for(const key of activeReads.keys())retireRead(key);clearFleetRetries();return;}
   if(shared(FLEET_KEY) && shared(FLEET_KEY).version!==1)return;
   const deferred=[];
   const displays=savedDisplays(), candidates=pendingLinks(snapshot,hosts), present=new Set(snapshot.groups.map(s=>s.id));
   for(const [id]of arrivals)if(!present.has(id))arrivals.delete(id);
   for(const link of candidates)if((arrivals.has(link.child) || arrivals.size<4096) && arrivals.get(link.child)?.scope!==link.arrival)arrivals.set(link.child,{scope:link.arrival,at:Date.now(),retry:0});
   const relevant=new Set([...snapshot.list.filter(t=>t.state==='live' && (t.labels?.['custom.crew.home']==='1' || t.labels?.['crew.task'])).map(t=>machineOf(t.address)),...displays.map(d=>d.machine)]);
-  clearFleetRetries(new Set([...relevant].map(machine=>machine??'local')));
+  const keys=new Set([...relevant].map(machine=>machine??'local'));
+  clearFleetRetries(keys);
+  for(const key of activeReads.keys())if(!keys.has(key)||key!=='local'&&!hosts.some(m=>m.name===key&&m.layout==='ready'))retireRead(key);
   for(const machine of relevant) {
     if(machine && !hosts.some(m=>m.name===machine && m.layout==='ready')) continue;
     const key=machine??'local', state=shared(FLEET_KEY), entry=state?.entries?.[key];
@@ -455,12 +461,17 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
     const cached=!forced && !arrivalDue && !abandoned && !retry && witnessed(key,entry?.attemptToken) && sameAttempt && now-(entry.attemptAt??entry.at)<TTL;
     const discovery=Boolean(cached && readDiscovery && shared('custom.plugins')?.git?.enabled!==false && entry?.binding && now-entry.at<EXPIRY && now-(entry.discoveryAttemptAt??-Infinity)>=TTL);
     if(cached && !discovery)continue;
+    if(running)retireRead(key);
+    // Expiring a verification lease is not completion of its native call.
+    // Keep room for a verification while any discovery call is held.
+    if(transports.size>=16||[...transports].filter(flight=>flight.key===key&&flight.discovery===discovery).length>=(discovery?1:2))continue;
     if(pending && pending.until<=now)recordFleetFailure(machine,'expired-read',pending.generation??fleetGeneration(),{discard:true,subject:pending.subject??coordinatorCandidate(machine,snapshot)});
     const token=`${now}-${Math.random()}`, generation=fleetGeneration(), subject=coordinatorCandidate(machine,snapshot);
     pendingTokens.set(key,token);
     setShared(READS,{...shared(READS),[key]:{token,owner:readerOwner,until:now+PROCESSING_LEASE,transportUntil:now+READ_LEASE,phase:'transport',kind:discovery?'discovery':'verification',generation,subject}});
-    const runningRead={token,task:null};activeReads.set(key,runningRead);
-    runningRead.task=cx.spawn(async view=> {
+    const flight={key,discovery,started:false};transports.add(flight);
+    const runningRead={token,task:null,flight};activeReads.set(key,runningRead);
+    try {runningRead.task=cx.spawn(async view=> {
       const obsolete=()=>fleetGeneration()!==generation ? 'obsolete-generation' : !enabled() ? 'disabled' :
         shared(READS)?.[key]?.token!==token ? 'replaced-read' : shared(READS)[key].until<=Date.now() ? 'expired-read' :
         signature(machine,model(),reference)!==sig ? 'obsolete-identity' :
@@ -479,7 +490,9 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
           setShared(READS,{...reads,[key]:{...pending,phase,
             until:Math.min(pending.transportUntil,Date.now()+PROCESSING_LEASE)}});
         };
-        const output=await (discovery?readDiscovery:readStatus)(machine,{current,progress,yieldTurn:()=>new Promise(resolve=>view.timer.after(0,resolve))});
+        flight.started=true;let output;
+        try{output=await (discovery?readDiscovery:readStatus)(machine,{current,progress,yieldTurn:()=>new Promise(resolve=>view.timer.after(0,resolve))});}
+        finally{transports.delete(flight);}
         if(!current()) {discard(obsolete());return;}
         let status;
         try {status=recordedSource(output);} catch {throw fleetError('invalid-status');}
@@ -528,10 +541,15 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
         // A late continuation must leave its expired lease as a recovery marker
         // even if it resumes before the lifecycle, inside a prior success TTL.
         if(shared(READS)?.[key]?.token===token && !expiredRead) {const reads={...shared(READS)};delete reads[key];setShared(READS,reads);}
+        if(!flight.started)transports.delete(flight);
         if(activeReads.get(key)?.token===token)activeReads.delete(key);
         view.notify();
       }
-    });
+    });}catch(error){
+      retireRead(key);
+      if(shared(READS)?.[key]?.token===token){const reads={...shared(READS)};delete reads[key];setShared(READS,reads);}
+      throw error;
+    }
   }
   return deferred;
 }
@@ -539,7 +557,7 @@ export function invalidateFleet() {
   clearFleetRetries();
   setShared('custom.fleet.generation',(shared('custom.fleet.generation')??0)+1);
   setShared(FLEET_KEY,null);setShared(READS,{}); // Hide, never forget the last verified pair.
-  verifiedTokens.clear();pendingTokens.clear();activeReads.clear();
+  verifiedTokens.clear();pendingTokens.clear();for(const key of activeReads.keys())retireRead(key);
 }
 export function fleetPullContext(space, {presentation=false} = {}) {
   const context=pullContext(space,{presentation});
