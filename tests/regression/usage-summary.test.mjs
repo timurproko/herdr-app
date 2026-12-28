@@ -124,6 +124,9 @@ for(const host of [null,'pc2'])for(const sidebar of [248,44]){
   assert.doesNotMatch(text(view),/---/);
   summaryMode=false;viewInstance.machine=host;view=viewInstance.render();
   assert.equal(byId(view,'usage-refresh-required-report'),undefined,'Automatic collection does not demand a manual refresh');
+  const button=byId(view,'usage-refresh');
+  assert.equal(button.style.opacity,undefined);assert.equal(button.kids[0].style.spin,undefined);
+  button.events.on_click({},cx);assert.equal(jobs.length,1,'Quiet collection still blocks duplicate requests');
   replyReports=[{...available,report:{...available.report,windows:[{id:'weekly',label:'Weekly',usedPct:25}]}}];
   await drain();summaryMode=true;view=viewInstance.render();
   assert.match(byId(view,'usage-summary-open').style.accessibility_label[0],/75%/,'Completion swaps directly to the new quota');

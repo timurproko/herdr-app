@@ -791,26 +791,28 @@ export default class Settings extends View {
     const tools=h_flex().id('st-header-tools').gap(12).items_center().child(this.machinePicker(t));
     // Plugins: re-run every check of every plugin on the header's machine.
     if (section==='plugins') {
-      const busy=this.refreshBusy(), enabled=!busy&&!this.pluginFixing;
+      const busy=this.refreshBusy(), enabled=!this.pluginFixing;
       return tools.child(refreshButton(t, { id:'st-plugins-refresh', icon:I('refresh'), label:busy?'Checking plugins…':'Check all plugins',
-        busy, enabled, owner:this, scope:JSON.stringify(['plugins',this.settingsMachine??null]),
+        busy, spinning:busy&&pluginsChecking(this,true), enabled, owner:this, scope:JSON.stringify(['plugins',this.settingsMachine??null]),
         onClick:(_e,cx)=>{ if(this.section!=='plugins'||!enabled)return; recheckAllPlugins(this,cx); cx.notify(); } }));
     }
     // A plugin page may declare a Refresh for the header's machine (Usage: every provider).
     const pageRefresh=pluginPageRefresh(section);
     if (pageRefresh) {
-      const machine=this.settingsMachine??null, busy=Boolean(pageRefresh.busy?.(machine)), enabled=!busy&&pageRefresh.enabled?.(machine)!==false;
+      const machine=this.settingsMachine??null, busy=Boolean(pageRefresh.busy?.(machine)), enabled=pageRefresh.enabled?.(machine)!==false;
       return tools.child(refreshButton(t, { id:`st-${section}-refresh`, icon:I('refresh'), label:busy?pageRefresh.busyLabel??pageRefresh.label:pageRefresh.label,
-        busy, enabled, owner:this, scope:JSON.stringify([section,machine]),
+        busy, spinning:busy&&pageRefresh.spinning?.(machine)!==false, enabled, owner:this, scope:JSON.stringify([section,machine]),
         onClick:(_e,cx)=>{ if(this.section!==section||(this.settingsMachine??null)!==machine||pluginPageRefresh(section)!==pageRefresh)return; pageRefresh.run(machine,cx); cx.notify(); } }));
     }
     if (!['core','profiles','terminals'].includes(section)) return tools;
     const busy=this.refreshBusy();
-    const enabled=!busy&&!this.profileEdit&&!this.terminalEdit&&!this.permissionApplying;
+    const enabled=!this.profileEdit&&!this.terminalEdit&&!this.permissionApplying;
+    const background=core && this.terminalPermissions?.get(this.profileMachine)?.background;
     const subject=core?'core':profiles?'profiles':'terminals';
     const label=busy?`Refreshing ${subject}…`:`Refresh ${subject}`;
     return tools.child(refreshButton(t, { id: core?'st-core-refresh':profiles?'st-profile-refresh':'st-terminal-refresh',
-      icon: I('refresh'), label, busy, enabled, owner: this, scope: JSON.stringify([section,this.profileMachine]),
+      icon: I('refresh'), label, busy, spinning:busy&&!background,
+      enabled, owner: this, scope: JSON.stringify([section,this.profileMachine]),
       onClick: (_e,cx)=>{
         if(this.section!==section||this.profileEdit||this.terminalEdit||this.refreshBusy()||!enabled)return;
         if(core)reloadPermissions(this,cx);else if(profiles)reloadProfiles(this,cx);else reloadTerminals(this,cx,true);

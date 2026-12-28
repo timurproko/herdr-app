@@ -420,7 +420,7 @@ for (const scenario of ['priority','grouped','rail','empty']) {
       assert.ok(nodes(byId('dialog-title')).includes(byId('usage-checking')),'Loading status stays beside the title');
       assert.equal(JSON.stringify(byId('usage-body').kids.map(n=>n.style?.id?.[0])),JSON.stringify(bodyIds),'Refresh adds no rows above quota cards');
       assert.equal(byId('dialog-header').style.gap[0],byId('usage-header-actions').style.gap[0],'Refresh and close share an even gap');
-      assert.equal(byId('usage-refresh').style.disabled[0],true);assert.equal(byId('usage-refresh').style.opacity[0],0.4);assert.equal(Object.hasOwn(byId('usage-refresh'),'hoverStyle'),false);assert.equal(byId('usage-refresh').kids[0].style.spin[0],900);assert.equal(byId('usage-header-progress'),undefined);
+      assert.equal(byId('usage-refresh').style.disabled[0],true);assert.equal(byId('usage-refresh').style.opacity,undefined);assert.equal(byId('usage-refresh').hoverStyle.style.bg[0],usageHover);assert.equal(byId('usage-refresh').kids[0].style.spin,undefined);assert.equal(byId('usage-header-progress'),undefined);
       shared['custom.usage.local.cache'].loading=false;view=instance.render(cx);assert.equal(byId('usage-header-progress-line'),undefined);
       shared['custom.usage.local.preferences']={...shared['custom.usage.local.preferences'],pins:[codexKey]};
       props={summary:true};view=instance.render(cx);assert.ok(byId('usage-summary-open'));

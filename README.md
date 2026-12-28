@@ -321,7 +321,8 @@ session account switching remains independent of optional Usage statistics.
 
 ## Refresh feedback and Git
 
-Refresh icons dim/disable and rotate while their request runs, except Git:
+Automatic background reads keep Refresh at its normal contrast and position,
+without rotation. Manual refreshes still dim and rotate the initiating icon.
 Git reveals Refresh on header hover like Pin and Close, or on keyboard focus.
 Once revealed it stays static, enabled and at normal contrast during background
 work, with its stationary under-header breathing line for warm loading. A manual

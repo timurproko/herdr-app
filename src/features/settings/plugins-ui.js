@@ -410,13 +410,16 @@ function groupState(check,group){
 }
 const itemState=(view,plugin,id)=>groupState(view.pluginChecks[plugin.id],checkGroup(plugin,id));
 // The Settings header's refresh on the Plugins page: every check of every plugin, again.
-export const pluginsChecking = view => PLUGINS.some(plugin => view.pluginChecks?.[plugin.id]?.loading === true);
+export const pluginsChecking = (view, headerOnly = false) => PLUGINS.some(plugin => {
+  const check=view.pluginChecks?.[plugin.id];
+  return check?.loading === true && (!headerOnly || Object.values(check.groups??{}).some(group=>group.loading&&group.headerRefresh));
+});
 export function recheckAllPlugins(view, cx) {
   if (view.pluginClosed || view.pluginFixing || pluginsChecking(view)) return;
   for (const key of Object.keys(view.pluginFixError ?? {})) delete view.pluginFixError[key];
-  reloadPlugins(view, cx);
+  reloadPlugins(view, cx, null, null, {headerRefresh:true});
 }
-export function reloadPlugins(view, cx, only = null, checkingTarget = null, {reason = 'automatic', refreshLists = true} = {}) {
+export function reloadPlugins(view, cx, only = null, checkingTarget = null, {reason = 'automatic', refreshLists = true, headerRefresh = false} = {}) {
   if(view.pluginClosed)return;
   for (const plugin of PLUGINS) {
     if (!plugin.prerequisites?.length || (only && plugin.id !== only)) continue;
@@ -426,7 +429,7 @@ export function reloadPlugins(view, cx, only = null, checkingTarget = null, {rea
       const selected=plugin.prerequisites.filter(pre=>(pre.section?pre.id:'requirements')===group);
       if(!selected.length)continue;
       const machine=view.settingsMachine??null,session=view.pluginSessions?.[plugin.id];
-      const previous=view.pluginChecks[plugin.id],round={loading:true,target:checkingTarget??group,
+      const previous=view.pluginChecks[plugin.id],round={loading:true,headerRefresh,target:checkingTarget??group,
         refreshList:refreshLists && selected.some(pre=>pre.list?.refreshOnOpen === true && (checkingTarget === pre.id || view.pluginOpen[`${plugin.id}-${pre.id}`] === true))};
       const groups={...previous?.groups,[group]:round};
       view.pluginChecks[plugin.id]={...previous,loading:true,serial:(previous?.serial??0)+1,groups,

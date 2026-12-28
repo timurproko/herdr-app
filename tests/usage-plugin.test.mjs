@@ -69,6 +69,18 @@ assert.equal(flatten(pages.renderPluginSettings('usage',owner,{})).some(n=>n.att
 state.set('custom.usage.local.preferences',structuredClone(preferences));state.delete('custom.usage.local.cache');
 const pageRefresh=pages.pluginPageRefresh('usage');assert.ok(pageRefresh,'Usage declares a header Refresh for the Settings machine');
 assert.equal(pageRefresh.label,'Refresh usage');assert.equal(typeof pageRefresh.run,'function');assert.equal(pages.pluginPageRefresh('look'),null);
+// Both surfaces see the held collection; only its initiating control owns motion.
+for(const fromSettings of [true,false]) {
+  const usage=new Usage(),held=[],view={...cx,spawn:fn=>{if(fn.name!=='usageTokenReads')held.push(fn);}};
+  if(fromSettings)pageRefresh.run(null,view);else usage.requestRefresh(null,view);
+  const feedback=usage.refreshState(store.cache(null),null);
+  assert.ok(feedback.busy&&pageRefresh.busy(null));
+  assert.equal(feedback.id==='usage-refresh',!fromSettings);
+  assert.equal(pageRefresh.spinning(null),fromSettings);
+  usage.requestRefresh(null,view);pageRefresh.run(null,view);
+  assert.equal(held.length,1,'The other surface cannot dispatch a second collection');
+  state.delete('custom.usage.local.cache');
+}
 r.setPluginEnabled(plugin,false);const saved=JSON.stringify([...state].filter(([key])=>key.endsWith('.preferences')));
 assert.equal(footer.footerVisible('usage'),false);assert.ok(!footer.footerItems().some(item=>item.id==='usage'));
 assert.equal(pages.renderPluginSettings('usage',owner,{}),null);

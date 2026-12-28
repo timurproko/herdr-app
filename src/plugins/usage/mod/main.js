@@ -36,12 +36,9 @@ export default class Usage extends View {
     cx.timer.every(REFRESH_INTERVAL,cx=>{refresh(props()?.summary?activeMachine():this.machine,cx);cx.notify();});
   }
   close() {closeOverlay(props()?.overlay);}
-  iconButton(t,id,icon,label,action,busy=false,spinning=busy) {
-    return refreshButton(t,{id,icon,label,onClick:action,busy,spinning,hover:t.hover});
-  }
   refreshState(data, machine=this.machine) {
     const feedback=[...(this.refreshFeedback??[])].find(([id,value])=>value.scope===machine&&id==='usage-refresh');
-    return {busy:Boolean(data.loading||feedback),id:data.loading?(data.reportId?`usage-refresh-${data.reportId}`:'usage-refresh'):feedback?.[0]};
+    return {busy:Boolean(data.loading||feedback),id:data.loading&&data.refreshControl==='dialog'?'usage-refresh':feedback?.[0]};
   }
   // The one manual refresh: every provider and every account, hidden tabs included.
   requestRefresh(machine,cx) {
@@ -49,7 +46,7 @@ export default class Usage extends View {
     // start before the next paint. One action owns motion and the 600ms floor.
     if(!pluginIsEnabled('usage')||!preferences(machine).enabled||this.refreshState(cache(machine),machine).busy)return;
     if(!startRefreshFeedback(this,'usage-refresh',machine,cx))return;
-    refresh(machine,cx,{force:true});
+    refresh(machine,cx,{force:true,refreshControl:'dialog'});
   }
   // Every click opens the browser again (a closed tab must not block a retry);
   // the card collects again once a sign-in is saved.
@@ -488,7 +485,8 @@ export default class Usage extends View {
     if(this.drag.current&&!keys.includes(this.drag.current.id))this.drag.reset();
     const preview=this.dragPreview(t,shown);
     const actions=h_flex().id('usage-header-actions').gap(TRAILING.gap).items_center()
-      .child(this.iconButton(t,'usage-refresh',I('refresh'),'Refresh usage',refreshAll,state.busy,state.id==='usage-refresh'));
+      .child(refreshButton(t,{id:'usage-refresh',icon:I('refresh'),label:'Refresh usage',onClick:refreshAll,
+        enabled:p.enabled,busy:state.busy,spinning:state.id==='usage-refresh'}));
     const tools=h_flex().id('usage-header-tools').gap(12).items_center().child(this.hostPicker(t)).child(actions);
     const title=h_flex().gap(10).items_center().child(div().child('Usage'))
       .child(div().id('usage-checking').w(120).flex_none().text_size(U.meta).font_normal().text_color(t.muted).opacity(data.loading?1:0).child('Checking usage…')); 

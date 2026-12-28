@@ -101,8 +101,11 @@ export function segment(self,t, id, label, on, onClick) {
 }
 
 export function refreshTool(self,t,options) {
-  const dim=!options.enabled || options.busy || refreshFeedbackActive(self,options.id,options.scope);
-  return reveal(refreshButton(t,{...options,pointerEnabled:Boolean(self.headerHovered)}),self.headerHovered)
+  // Catch-up guards stale actions, not the hover/focus reveal.
+  const frame=self.agentPresentation,on=frame?.place?.on;
+  const enabled=options.enabled && (!on || !frame.hosts || frame.hosts.some(host=>host.name===on && host.layout==='ready'));
+  const dim=!enabled || refreshFeedbackActive(self,options.id,options.scope);
+  return reveal(refreshButton(t,{...options,enabled,pointerEnabled:Boolean(self.headerHovered)}),self.headerHovered)
     .when(Boolean(self.headerHovered&&dim),el=>el.opacity(0.4))
     .focus(s=>s.opacity(dim?0.4:1));
 }

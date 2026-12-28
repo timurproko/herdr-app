@@ -94,7 +94,10 @@ export function startRefreshFeedback(owner, id, scope, cx, restart = false) {
 export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, spinning = busy, enabled = true, onClick, owner, scope,
   size = U.control, iconSize = U.smallIcon, radius = U.radius, color = t.muted, hover = t.hover, animate = true, interruptible = false, keyboard = interruptible, pointerEnabled = true }) {
   const feedback = Boolean(owner && refreshFeedbackActive(owner, id, scope));
+  // Background reads can block duplicate requests without changing the icon or its hover.
   const active = enabled && (interruptible || !busy && !feedback);
+  const showFeedback = feedback || (busy && spinning);
+  const dim = !enabled || (!interruptible && showFeedback);
   const activate=(e,cx)=>{
     cx.stop_propagation();
     if (!active || (!pointerEnabled && !e?.key) || (owner && !startRefreshFeedback(owner, id, scope, cx) && !interruptible)) return;
@@ -104,9 +107,9 @@ export function refreshButton(t, { id, icon, label = 'Refresh', busy = false, sp
     .role('button').accessibility_label(label).disabled(!active)
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
     .on_click(activate)
-    .child(svg(icon).size(iconSize).when(Boolean(animate && ((busy && spinning) || feedback)), e => e.spin(900)));
-  if(active)button.cursor_pointer().hover(s=>s.bg(hover));else button.opacity(0.4);
-  if(keyboard)button.tab_index(active?0:-1).on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key))activate(event,cx);});
+    .child(svg(icon).size(iconSize).when(Boolean(enabled && animate && showFeedback), e => e.spin(900)));
+  if(dim)button.opacity(0.4);else button.cursor_pointer().hover(s=>s.bg(hover));
+  if(keyboard)button.tab_index(dim?-1:0).on_key_down((event,cx)=>{if(['enter','space',' '].includes(event.key))activate(event,cx);});
   return button;
 }
 // Pane and panel tools share exact anchors, glyph geometry and hover motion.

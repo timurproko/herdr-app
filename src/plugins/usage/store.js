@@ -329,7 +329,7 @@ export async function refreshAfterReset(machine,cx,reportId,epoch) {
 // collect anyway; returns false when another collection is still running.
 // Reset continuations keep the captured enable epoch and one account's scope;
 // ordinary Claude card refreshes still collect all of that provider's accounts.
-export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=false,accountOnly=false,epoch:expectedEpoch}={}) {
+export function refresh(machine,cx,{force=false,refreshControl=null,reportId,missing=false,signedIn=false,accountOnly=false,epoch:expectedEpoch}={}) {
   if(!usageEnabled() || (expectedEpoch!==undefined&&expectedEpoch!==generation()) || !(signedIn||appWindow()?.active) || !preferences(machine).enabled) return true;
   const epoch=generation(),previous=cache(machine),now=Date.now();
   if(previous.loading && now-previous.started<REFRESH_TIMEOUT) return false;
@@ -344,7 +344,7 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
   const request=`${now}-${Math.random()}`,admitted=resetPublications(),order=(Number(shared('custom.usage.read-sequence'))||0)+1;
   setShared('custom.usage.read-sequence',order);
   // Claude's card represents the provider, including accounts hidden by its picker.
-  // Keep reportId as the feedback owner, but collect/merge all Claude identities.
+  // reportId scopes the read; refreshControl only identifies the initiating header.
   const sourceId=!accountOnly&&reportId&&(previous.reports??[]).find(e=>e.id===reportId)?.sourceId==='claude'?'claude':null;
   // A manual refresh asks the provider again, except inside its Retry-After window:
   // asking then only prolongs the limit. The collector compares with its own clock.
@@ -357,7 +357,7 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
   // Consented accounts must be read on this machine; cross-host reuse stays display-only.
   const p=preferences(machine);
   if(p.automaticReset)for(const [id,entry] of reuse)if(resetTypes(entry).some(type=>p.resetSelections.includes(type.key)))reuse.delete(id);
-  setShared(key(machine,'cache'),{...previous,version:VERSION,generation:epoch,request,collectionRequest:request,collectionOrder:order,started:now,loading:true,reportId:reportId??null});
+  setShared(key(machine,'cache'),{...previous,version:VERSION,generation:epoch,request,collectionRequest:request,collectionOrder:order,started:now,loading:true,refreshControl,reportId:reportId??null});
   cx.spawn(async cx=>{
     let result;
     try {
