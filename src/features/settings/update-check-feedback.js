@@ -3,9 +3,13 @@ import { U } from './ui.js';
 
 import { pendingUpdateCheck, recentlyAsked, observeUpdateCheck } from './update-check-state.js';
 export { beginUpdateCheck, completeUpdateCheck, recentlyAsked, pendingUpdateCheck, observeUpdateCheck } from './update-check-state.js';
-export function initUpdateCheckFeedback(owner, cx, channels) {
-  const watched = new Set();
+export function initUpdateCheckFeedback(owner, cx, channels, onTick = () => {}) {
+  // Seed the last-active edge on mount, even if the lease ends before the
+  // first timer callback. Expiry still needs exactly one final redraw.
+  const watched = new Set(channels.filter(channel => channel.watching?.() === true).map(channel => channel.key));
+  onTick();
   cx.timer.every(300, cx => {
+    onTick();
     let active = false;
     for (const { key, checking, watching, observation } of channels) {
       // Reuse this cadence for expiring shared work, including one final redraw

@@ -16,7 +16,7 @@ export function executionCapacityRefusal(value) {
   const replies=[value,envelope(value?.stdout),envelope(value?.stderr)];
   return replies.some(r=>r?.error?.kind==='unavailable' && capacityMessage(r.error.message));
 }
-const busy = () => Object.assign(new Error(EXEC_BUSY),{kind:'capacity'});
+const busy = (notStarted = false) => Object.assign(new Error(EXEC_BUSY),{kind:'capacity', ...(notStarted ? {notStarted:true} : {})});
 export const obsoleteExec = () => Object.assign(new Error('Read superseded'), {obsolete:true,quiet:true,quietCause:'obsolete',retryAt:Date.now()+10000});
 const live = consumer => {
   try { return !consumer.signal?.aborted && !consumer.done?.() && consumer.current?.() !== false; } catch { return false; }
@@ -73,7 +73,7 @@ export function createExecAdmission({read,write,sleep,now=()=>Date.now(),onBusy=
   };
   async function perform(run,args,options,job) {
     const timeout=timeoutFor(options.timeout),current=()=>job.consumers.some(live),pause=options.sleep??sleep;
-    const emit=key=>{for(const consumer of job.consumers)if(live(consumer))consumer[key]?.();};
+    const emit=key=>{let accepted=false;for(const consumer of job.consumers)if(live(consumer)){accepted=true;consumer[key]?.();}return accepted;};
     const reportBusy=()=>{
       if(options.read)return;
       const s=state();if(s.noticeAt==null || now()-s.noticeAt>=5000){s.noticeAt=now();save(s);try{onBusy(EXEC_BUSY);}catch{}}
@@ -101,7 +101,8 @@ export function createExecAdmission({read,write,sleep,now=()=>Date.now(),onBusy=
         }
         if(!current())throw obsoleteExec();
         const native={...(options.cwd!==undefined?{cwd:options.cwd}:{}),...(options.on!==undefined?{on:options.on}:{}),timeout};
-        job.phase='dispatched';emit('onDispatch');
+        job.phase='dispatched';
+        if(!emit('onDispatch'))throw obsoleteExec();
         let result,refused=false;
         try {result=await run(args,native);refused=executionCapacityRefusal(result);}
         catch(error) {
@@ -117,7 +118,7 @@ export function createExecAdmission({read,write,sleep,now=()=>Date.now(),onBusy=
           }
           const sanitized=sanitizeResult(result);if(sanitized!==result)reportBusy();return sanitized;
         }
-        if(!options.read){remove(id);id=null;reportBusy();throw busy();} // Even proven pre-start actions never replay.
+        if(!options.read){remove(id);id=null;reportBusy();throw busy(true);} // Even proven pre-start actions never replay.
         if(!current())throw obsoleteExec();
         // Release and install backoff in the same foreground ledger write.
         const s=state();retire(s,id);id=null;

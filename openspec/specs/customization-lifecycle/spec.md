@@ -305,6 +305,11 @@ The row's explicit Update SHALL use only a managed desktop clone at ~/.local/sha
 ### Requirement: Reload-independent bounded update result
 An update SHALL run independently of the mod it replaces, with a finite deadline and one latest durable status/result/log under the selected Herdr home. Reload, closing Settings or duplicate clicks SHALL NOT cancel or repeat it. Missing results SHALL NOT imply success or automatic replay. No daemon, scheduler or job history SHALL be introduced. Replacement of an open Updates view SHALL preserve that section and reconcile truthful row feedback without exporting navigation state as preferences.
 
+#### Scenario: Settings closes before the customization launch receipt
+- **WHEN** Settings closes after the person starts or confirms a herdr-custom update but before the updater acknowledges launch
+- **THEN** the app-owned handoff still submits the accepted action once and records its receipt independently of Settings
+- **AND** a missing receipt retains the existing deadline, unknown-outcome and recovery rules
+
 #### Scenario: Page replaced during deploy
 - **WHEN** deployment replaces Settings or the user closes and reopens it
 - **THEN** the same update continues independently and the row reattaches to its status
@@ -853,7 +858,7 @@ Confirmed pending plugin updates on connected machines SHALL contribute to the e
 - **AND** disconnecting a peer excludes it from connected-machine availability without claiming it was updated
 
 ### Requirement: One explicit local-first plugin batch update
-The row's explicit Update SHALL use existing per-plugin actions and safety rules, processing this computer first and connected peers sequentially in inventory order. Running status SHALL name herdr-plugins and any known active remote machine using shared update wording. Completion, failure and unknown outcomes SHALL remain quiet plain feedback. Failures SHALL NOT prevent remaining machines being attempted; uncertain writes SHALL NOT replay automatically.
+The row's explicit Update SHALL use existing per-plugin actions and safety rules, processing this computer first and connected peers sequentially in inventory order. Running status SHALL name herdr-plugins and any known active remote machine using shared update wording. The row SHALL retain plain completion, failure and unknown feedback. Failures SHALL NOT prevent remaining machines being attempted; uncertain writes SHALL NOT replay automatically.
 
 #### Scenario: Multiple pending updates
 - **WHEN** Update is activated with pending updates on this computer and two connected peers
@@ -1098,3 +1103,47 @@ The owned palette and Jump picker SHALL follow Settings and Usage's native windo
 - **WHEN** the window cannot fit the palette's normal height within its 85% height cap
 - **THEN** its surface fits the available bounded height while retaining the ordinary modal positioning rule
 - **AND** the search header and scrollable results remain usable without restoring the fixed 60px top offset
+
+### Requirement: Settings-independent plugin batch ownership
+An explicitly accepted herdr-plugins batch SHALL run for the lifetime of its app owner, independent of Settings navigation and dismissal. Settings windows SHALL show the same current run or final result and SHALL NOT start or replay it on entry. Only failures recorded while Settings is closed SHALL use the existing corner notification for this background run, at most once per batch.
+
+#### Scenario: Settings closes during a batch check
+- **WHEN** the person closes Settings during the batch's inventory read or a remote target's preflight check and opens Updates again
+- **THEN** the same batch continues, shows the captured active machine while that target is in progress, and publishes its final result
+- **AND** neither reopening nor the abandoned Settings view starts another write
+
+#### Scenario: Settings closes during a write or between machines
+- **WHEN** the person closes Settings or changes section during the first write or between two targets
+- **THEN** the app receives and verifies that write's result and attempts the later targets in order, independently of the section, window and selected machine
+
+#### Scenario: Two Settings windows
+- **WHEN** Settings opens in a second window during a batch or both windows try to activate Update
+- **THEN** both windows reflect one shared run with one writer per target and the same final result
+
+#### Scenario: Failure with Settings closed
+- **WHEN** a batch records one or more failures or uncertain outcomes while no Settings window is open
+- **THEN** the existing corner notification reports a short batch failure or uncertainty once, without raw diagnostics
+- **AND** the result stays visible on reopen; a successful background batch creates no success notification
+
+### Requirement: Expiring plugin batch owner without write replay
+An abandoned plugin batch SHALL stop showing as running within 15 seconds of the last live-owner witness for newly started batches while the app can process timers. This shorter owner bound SHALL NOT replace the existing operation deadlines or lift uncertain-write protection. Expiry SHALL redraw an open Updates page without interaction and SHALL NOT dispatch or resume any write.
+
+#### Scenario: App exits or crashes before dispatch
+- **WHEN** the batch owner is gone during a preflight check or with queued targets
+- **THEN** no further target dispatches under that batch, including after app restart or late callbacks
+- **AND** the row stops showing running at owner expiry and distinguishes not attempted work from any confirmed results
+
+#### Scenario: App exits or crashes with a write in flight
+- **WHEN** the app owner stops before it can verify a submitted write and a later app instance observes the expired owner record
+- **THEN** the row reports the submitted action as unknown, preserves confirmed results, and does not restart queued work
+- **AND** the existing write ownership and reconciliation gates prevent a second writer while the submitted outcome remains unresolved
+
+#### Scenario: Live app wakes after the owner lease expires
+- **WHEN** sleep or a blocked UI prevents a live owner from renewing its lease and the foreground runs again
+- **THEN** the resumed owner does not renew or dispatch another write under the abandoned token
+- **AND** a potentially running command still excludes a second writer on its machine, even if a version check sees new files or the original lease expires
+
+#### Scenario: Owner lease expires with Updates open
+- **WHEN** Updates shows a running batch whose owner lease expires before a task exit callback arrives
+- **THEN** the open page redraws to the reconciled result without a page switch, click or reopen
+- **AND** an obsolete owner cannot renew its lease, publish late progress, or dispatch another action

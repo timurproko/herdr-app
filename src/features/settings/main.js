@@ -29,6 +29,7 @@ import { M, sectionAction, modalFooter } from './modal-layout.js';
 import { settingsSectionRow as sectionRow } from './settings-kit.js';
 import { initCustomizationUpdates, refreshCustomizationUpdates, customizationUpdateAvailable, customizationUpdateSnapshot } from './customization-updates.js';
 import { pluginUpdateAvailable, pluginUpdateSnapshot } from './plugins-updates.js';
+import { witnessUpdateSettings, closeUpdateSettings } from './update-owner.js';
 import { pluginUpdateRow } from './plugins-update-row.js';
 import { customizationUpdateRow } from './customization-update-row.js';
 import { CUSTOMIZATION_UPDATE_KEY } from './customization-update-model.js';
@@ -142,7 +143,7 @@ export default class Settings extends View {
       { key: 'customUpdateAsked', checking: () => this.customUpdatePending === 'check' || customizationUpdateSnapshot()?.checking },
       { key: 'pluginUpdateAsked', checking: () => pluginUpdateSnapshot().scan?.expires > Date.now(),
         watching: () => { const snapshot = pluginUpdateSnapshot(); return Boolean(snapshot.scan || snapshot.batch?.running); } },
-    ]);
+    ], () => witnessUpdateSettings(this));
     cx.timer.every(3000, (cx) => {
       if (this.section !== "machines") return;
       cx.spawn(async (cx) => {
@@ -219,6 +220,7 @@ export default class Settings extends View {
     clearPluginForms(this);
     this.pluginClosed=true;this.pluginConfirm=null;
     this.pluginUpdatesClosed = true;
+    closeUpdateSettings(this);
     this.customUpdateClosed = true;
     this.customUpdateRetry = null;
   }

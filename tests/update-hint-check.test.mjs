@@ -14,7 +14,7 @@ class Clock extends Date{static now(){return clock;}}
 const state=new Map(),timers=[],jobs=[],calls=[];
 const cx={notify(){},spawn:fn=>jobs.push(fn(cx)),timer:{after:(ms,fn)=>timers.push({at:clock+ms,fn})}};
 const options={now:()=>clock,random:()=>0.5,run(program,args){reads++;assert.equal(program,'git');assert.deepEqual(args,['ls-remote','--',worker.REPOSITORY,'refs/heads/main']);return {code:fail?1:0,stdout:`${target}\trefs/heads/main\n`};}};
-const host={appHome:()=>home,checking:()=>false,window:()=>({active:true}),shared:key=>state.get(key),setShared:(key,value)=>state.set(key,value),
+const host={appHome:()=>home,checking:()=>false,window:()=>({active:true}),shared:key=>state.get(key),setShared:(key,value)=>state.set(key,value),notify(){ throw Error('Unexpected notification'); },
   exec:async(program,args)=>{assert.equal(program,'node');const request=JSON.parse(args[1]);calls.push(request);assert.equal(request.action,'check','automatic observer cannot launch or inspect peers');return {code:0,stdout:JSON.stringify(worker.checkMain(home,{...options,force:request.force,invalidate:request.invalidate}))};}};
 const context=vm.createContext({Date:Clock,console}),modules=new Map();
 const load=name=>{

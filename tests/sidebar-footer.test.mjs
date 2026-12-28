@@ -37,10 +37,11 @@ const exports = {
   './palette-startup.js': { initPalettePolicy() {} },
   './look.js': { enterCustom: () => boot++ }, './startup.js': { restoreFrames: () => boot++ },
   './sidebar-usage.js': { syncSidebarUsage: () => boot++ },
-  './customization-updates.js': { initCustomizationUpdates() {}, customizationUpdateAvailable: () => customReady, observeCustomizationUpdates() {}, invalidateCustomizationUpdates() {} },
+  './customization-updates.js': { initCustomizationUpdates() {}, customizationUpdateAvailable: () => customReady, observeCustomizationUpdates() {}, invalidateCustomizationUpdates() {}, customizationUpdateNeedsService: () => false, serviceCustomizationUpdate() {} },
   './plugins.js': {pluginIsEnabled:()=>true,pluginEvent:()=>boot++},
   './content-empty.js':{syncContentEmpty(){},contentEmptyView:()=>null},
-  './plugins-updates.js': {pluginUpdateAvailable:()=>false,refreshPluginUpdates:()=>boot++},
+  './plugins-updates.js': {pluginUpdateAvailable:()=>false,refreshPluginUpdates:()=>boot++,pluginUpdateNeedsService:()=>false,servicePluginUpdates(){},stopPluginUpdates(){},watchPluginUpdateExpiry(){}},
+  './update-owner.js': {mountUpdateReceiver(){},unmountUpdateReceiver(){}},
 };
 const cache = new Map();
 async function load(name) {
