@@ -29,7 +29,8 @@ const r=require('node:child_process').spawnSync(process.execPath,[main,...args],
 if(r.error)process.exit(1);
 let reply;
 try{reply=JSON.parse(r.stdout)}catch{
-  if(process.argv.includes('--capabilities') && /usage:|unknown (command|option)|unrecognized/i.test(r.stderr+r.stdout))process.exit(64);
+  if(process.argv.includes('--capabilities') && /usage: crew config worker-space|a small crew tool on Herdr Core|unknown command:? (config|dispatch)/i.test(r.stderr+r.stdout))process.exit(64);
+  if(process.argv.includes('--capabilities') && /usage:|unknown (command|option)|unrecognized/i.test(r.stderr+r.stdout))process.exit(66);
   process.exit(1);
 }
 process.stdout.write(JSON.stringify({root,reply}));`;
@@ -67,7 +68,8 @@ export async function invoke(machine, current, args, input) {
   catch { throw failure('offline'); }
   if (result.code === 65) throw failure('limit-exceeded');
   if (result.code === 127) throw failure('missing');
-  if (result.code === 64) throw failure('unsupported');
+  if (result.code === 64) throw Object.assign(failure('unsupported'),{preContract:true});
+  if (result.code === 66) throw failure('unsupported');
   if (result.code !== 0) throw failure('read');
   try { return JSON.parse(result.stdout); } catch { throw failure('read'); }
 }
@@ -133,5 +135,45 @@ export function modelClient(machine, current, send = invoke) {
     if ([catalog,inspect,plan].some(r => r.revision !== saved.revision)) throw failure('stale-revision');
     return {saved, catalog, running:inspect.running, plan};
   }
-  return {load, call, probe, get home() { return home; }};
+  // Start Crew already asked the tool to ensure its default home. No layout
+  // guessing or legacy fallback on failed, incomplete or future protocols.
+  async function startPlan(discovered, present) {
+    try { await probe(); }
+    catch (e) { if (e.preContract) return null; throw e; }
+    if (!/^[A-Za-z]:[\\/]/.test(discovered) || /[\0\r\n]/.test(discovered)) throw failure('invalid-home');
+    home = discovered;
+    let plan = await call('plan');
+    if (plan.mode === 'legacy') {
+      if (!Array.isArray(plan.candidates) || plan.candidates.length || plan.next !== null || plan.blocked !== null) throw failure('read');
+      return null;
+    }
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (plan.mode !== 'managed' || !Array.isArray(plan.candidates)) throw failure('read');
+      if (!['unowned','inactive'].includes(plan.running?.state)) throw Error('Check the current Crew owner before starting a coordinator.');
+      if (plan.blocked?.code === 'claude-account-required') throw failure('claude-account-required');
+      const {revision, choiceToken, next} = plan, row = plan.candidates[next];
+      if (plan.blocked || !Number.isInteger(next) || next < 0 || row?.status !== 'next' ||
+          ![revision,choiceToken].every(v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)) ||
+          !['claude','a1','pi'].includes(row.harness) || typeof row.model !== 'string' || !row.model ||
+          (row.harness !== 'claude' && (!row.provider || row.accountRef != null))) throw Error('Check the coordinator choices in Crew → Models.');
+      let account = 'Provider login';
+      if (row.harness === 'claude') {
+        if (!row.accountRef || row.accountRef === 'auto') throw failure('claude-account-required');
+        const catalog = await call('catalog');
+        if (catalog.revision !== revision || !Array.isArray(catalog.accounts)) throw failure('stale-revision');
+        account = privateAccounts(catalog.accounts).find(a => a.accountRef === row.accountRef && a.availability === 'saved')?.label;
+        if (!account) throw failure('claude-account-required');
+      }
+      const detail = [row.provider, row.model, row.harness, account, row.effort].filter(Boolean).join(' · ');
+      if (!await present(detail, attempt ? 'changed' : next ? 'backup' : 'first')) return {cancelled:true};
+      // Check once more after presentation, especially if a dialog was open.
+      // Final admission (including races after this check) belongs to Crew.
+      plan = await call('plan');
+      if (plan.mode !== 'managed' || !['unowned','inactive'].includes(plan.running?.state)) throw failure('stale-revision');
+      if (!plan.blocked && plan.choiceToken === choiceToken && plan.revision === revision && plan.next === next &&
+          plan.candidates?.[next]?.status === 'next') return {home,revision,choiceToken};
+    }
+    throw Error('The coordinator choice changed again. Review Models before starting Crew.');
+  }
+  return {load, call, probe, startPlan, get home() { return home; }};
 }

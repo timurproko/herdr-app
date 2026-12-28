@@ -23,5 +23,5 @@
 
 ## 4. Explicit Start Crew routing
 
-- [ ] 4.1 Route existing Start Crew actions through the captured machine's plan on demand. Test ordinary profiles, pre-contract and legacy paths with fake gates to retain literal arguments, account behavior and existing prerequisites.
-- [ ] 4.2 Present managed choices and bind the fixed new-terminal launcher to the displayed revision and token. With fake Core and harness adapters assert no inherited profile flags, silent substitution, replay or launch on Apply, including blocked, changed and uncertain plans. Document the role exception in the architecture guide and README.md.
+- [x] 4.1 Route existing Start Crew actions through the captured machine's plan on demand. Test ordinary profiles, pre-contract and legacy paths with fake gates to retain literal arguments, account behavior and existing prerequisites.
+- [x] 4.2 Present managed choices and bind the fixed new-terminal launcher to the displayed revision and token. With fake Core and harness adapters assert no inherited profile flags, silent substitution, replay or launch on Apply, including blocked, changed and uncertain plans. Document the role exception in the architecture guide and README.md.

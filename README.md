@@ -175,6 +175,14 @@ Crew backup. Conversion and restoring a backup require separate confirmation.
 Backup actions are available only for receipts from this home in this page
 session. An older Crew without the contract shows just an update message.
 
+**Start Crew** in **+** and on the Start page uses the saved choice on the
+profile’s machine. One click shows the first eligible saved model and account
+and starts it. If Crew needs a backup or the choice changes, review the new
+choice and confirm first. A managed start opens a new conversation without the
+profile’s prompts, login flags or resume arguments. If startup is uncertain,
+check the terminal before trying again. Ordinary profiles, older Crew and homes
+using **Profile settings** keep their existing launch behavior.
+
 ## Crew project delivery kinds
 
 **Settings → Plugins → Crew → Projects** shows **Delivery**, **Plain** or
@@ -1410,14 +1418,14 @@ startup-profile execution and the transient first-space terminal.
   grouped in a softly rounded card with a faint outline and barely tinted background:
   no large heading, content icon or Edit profiles action. Manage profiles through
   **+ → Edit profiles** or Settings. While the Crew plugin is on, the profiles added in
-  **Settings › Plugins › Crew › Profiles** follow under a **Crew** heading, as in **+**:
-  launched from there they start a crew coordinator, and under **Profiles** the same
-  profile launches as itself. Crew profiles have no copy of their own in Settings ›
+  **Settings › Plugins › Crew › Profiles** offer a **Start Crew** action, as in **+**.
+  The action starts a coordinator; the profile row launches the profile as itself. Crew profiles have no copy of their own in Settings ›
   Profiles. Hidden profiles stay out; unavailable choices
   remain visible but ignore clicks. Pending launches also ignore clicks without
   dimming text/icons, adding an “Opening…” line, or shifting content.
   The tab bar's **+** stays available. Both launch paths use
-  the same configured commands, selected-machine profiles and startup worker.
+  the same selected-machine profiles and startup worker. A [managed Crew start](#crew-models)
+  uses Crew’s chosen command instead of the profile’s arguments.
 
 Empty spaces remember the last observed live working directory, including remote
 folders, rather than returning to their original HOME folder. Closing a last tab

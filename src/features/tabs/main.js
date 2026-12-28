@@ -42,7 +42,7 @@ export const moveIndex = insertionIndex;
 export default class Tabs extends View {
   init(_props, cx) {
     startProfileWarm(cx);
-    startRenameKeys(cx);
+    startRenameKeys(cx, this);
     startSpaceLifecycle(this, cx, currentCx => startSpaceCreations(this, currentCx));
     this.actionHovered = null;
     this.rename = null;

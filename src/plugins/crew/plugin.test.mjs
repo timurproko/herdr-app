@@ -340,10 +340,16 @@ crew.legacy = false;
 // The prominent requirement notice does not introduce a revision-age action gate.
 crew.latest = 'bbbbbbbbbbbb';
 assert.equal((await statuses()).crew.statusLabel, 'Outdated');
+const originalExec = impl.exec;
+impl.exec = async (command, args) => {
+  assert.equal(command,'node'); assert.ok(args.includes('--capabilities'));
+  return {code:64}; // known pre-contract usage response
+};
 for (const machine of [null, 'pc2']) {
   const launch = await f.prepareCoordinatorLaunch({ machine, argv: ['a1'], setting: () => '' });
   assert.equal(launch.labels['custom.crew.home'], '1', 'An otherwise valid old installation can still launch');
 }
+impl.exec = originalExec;
 crew.latest = '';
 
 // --- Projects: the tool's own list on that machine, read and changed through `crew project` ---

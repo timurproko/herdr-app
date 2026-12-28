@@ -13,6 +13,7 @@ import { fleetStatusScript } from './fleet-command.js';
 import { workerSpaceRows, WORKER_SPACE_SETTING } from './worker-space-state.js';
 import { refreshWorkerSpaces, invalidateWorkerSpaces, observeWorkerHome } from './worker-space.js';
 import { models } from './models.js';
+import { modelClient } from './models-command.js';
 import { workerSpaceScript } from './worker-space-command.js';
 import { PROJECT_KINDS, readProjectKinds } from './project-kinds.js';
 import { setProjectKind } from './project-kind-set.js';
@@ -1038,6 +1039,20 @@ export async function prepareCoordinatorLaunch(launch) {
   if (typeof cx.profile === 'string' && cx.profile) labels[ROLE_LABEL.profile] = cx.profile.slice(0, 100);
   // Windows PATH entries are ';'-separated; the tool's launcher folder goes first so `crew`
   // resolves in this coordinator's shell. Workers get it from the tool itself.
+  const env = { PATH: `${winPath(probe.tool)};${probe.path}` };
+  // Ask Crew which root owns this launch folder. Old tools may not know;
+  // never infer it by stripping a suffix from the coordinator's cwd.
+  let home;
+  try {
+    const seen = await powershell(machine, workerSpaceScript(crewCommandPrelude(), {kind:'discover',cwd:homeFolder}), {timeout:CHECK_TIMEOUT,read:true});
+    if (seen.code === 0 && typeof json(seen.stdout)?.home === 'string') {
+      home = winPath(json(seen.stdout).home);
+      observeWorkerHome(machine,home);
+    }
+  } catch { /* Only pre-contract tools can start without home discovery. */ }
+  const client = modelClient(machine, () => cx.isCurrent?.() !== false);
+  const managed = await client.startPlan(home, cx.presentChoice);
+  if (managed) return {cwd:homeFolder, labels, env, managed};
   // CREW_CLAUDE_ACCOUNT reaches the tool through the coordinator's shell; it then starts
   // Claude Code workers through the account switcher's launcher as that account.
   // The chosen one when it is still saved there, else the first saved account (what the
@@ -1045,14 +1060,8 @@ export async function prepareCoordinatorLaunch(launch) {
   const saved = (await claudeAccounts(cx)).accounts.map(a => a.email);
   const stored = String(cx.setting?.('claudeAccount') ?? '').trim();
   const account = saved.includes(stored) ? stored : saved[0] ?? '';
-  // Ask Crew for the actual root from its returned launch folder, rather than
-  // guessing it by stripping a cwd suffix. Observation failure cannot authorize
-  // anything or change the existing coordinator launch decision.
-  try {
-    const seen = await powershell(machine, workerSpaceScript(crewCommandPrelude(), {kind:'discover',cwd:homeFolder}), {timeout:CHECK_TIMEOUT,read:true});
-    if(seen.code===0)observeWorkerHome(machine,json(seen.stdout)?.home);
-  } catch { /* A later successful inspection/status can supply the root. */ }
-  return { cwd: homeFolder, labels, env: { PATH: `${winPath(probe.tool)};${probe.path}`, ...(account ? { CREW_CLAUDE_ACCOUNT: account } : {}) } };
+  if (account) env.CREW_CLAUDE_ACCOUNT = account;
+  return { cwd: homeFolder, labels, env };
 }
 
 // What crew runs in a space: 'coordinator' when one of its tabs holds a live terminal that a

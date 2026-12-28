@@ -190,6 +190,39 @@ async function load(file, deps, context) {
   same(sent.argv, ['a1', '--session-color', 'cyan'], 'A gate cannot replace the literal command; optional transforms remain independent');
   assert.equal(state.get('custom.profile-launches')[0].phase, 'done');
 
+  // A managed gate supplies plan facts, never replacement argv, transforms or login flags.
+  const managed = {home:'D:\\Crew Home', revision:'a'.repeat(64), choiceToken:'b'.repeat(64)};
+  const value = {cwd:managed.home+'\\coordinator', managed, env:{PATH:'C:\\crew-bin', CREW_CLAUDE_ACCOUNT:'unused'}};
+  setup('firstmate'); gateResult = {ok:true, plugin:'crew', value};
+  state.get('custom.profile-launches')[0].argv.push('--resume','old','--model','old','--auth','old','prompt');
+  context.start({},cx); await drain();
+  same(payload().argv,['crew','coordinator','launch','--home',managed.home,'--expect',managed.revision,'--new','--choice',managed.choiceToken]);
+  same(payload().env,{PATH:value.env.PATH}); same(payload().shell,['bash']);
+  assert.ok(!JSON.stringify(state.get('custom.profile-launches')).includes(managed.choiceToken));
+  for (const bad of [{cancelled:true},{...managed,home:'D:\\elsewhere'},{...managed,choiceToken:'bad'}]) {
+    setup('firstmate'); gateResult = {ok:true, plugin:'crew', value:{...value,managed:bad}};
+    context.start({},cx); await drain(); assert.equal(execs.length,0);
+  }
+  setup('firstmate'); gateResult = {ok:true, plugin:'crew', value};
+  const oldExec = api.exec;
+  api.exec = async () => { execs.push('uncertain'); throw Error('Connection lost'); };
+  context.start({},cx); await drain(); context.start({},cx); await drain();
+  assert.equal(execs.length,1); assert.equal(state.get('custom.profile-launches')[0].phase,'failed');
+  api.exec = oldExec;
+  assert.match(notifications.at(-1).body,/Check the terminal/);
+  const dialogs = [], owner = {}, synthetic = {token:'job'};
+  api.overlays = { openOverlay:spec=>dialogs.push(spec), closeOverlay:()=>{} };
+  cx.timer = {after:()=>({cancel(){}})};
+  assert.equal(context.presentChoice(owner,cx,synthetic,'model · account','first'),true);
+  assert.equal(dialogs.length,0); assert.equal(notifications.at(-1).body,'model · account');
+  for (const kind of ['backup','changed']) {
+    const answer = context.presentChoice(owner,cx,synthetic,'model · account',kind);
+    const {request,changed} = dialogs.at(-1).props;
+    assert.equal(changed,kind==='changed');
+    owner.profileDecisions.get(request)(changed);
+    assert.equal(await answer,changed); assert.equal(owner.profileDecisions.size,0);
+  }
+
   // Malformed gate output is a refusal too.
   for (const value of [{ cwd: '' }, { cwd: 'D:/x', labels: { 'herdr.space': 'hijack' } }, { cwd: 'D:/x', labels: { 'custom.firstmate.home': 'bad\nvalue' } }, { cwd: 'D:/x', env: { HOME: 'C:/elsewhere' } }, { cwd: 'D:/x', env: { PATH: 'a\nb' } }, null]) {
     setup('firstmate'); gateResult = { ok: true, plugin: 'firstmate', value };
@@ -240,10 +273,24 @@ async function load(file, deps, context) {
       scripts.push('probe'); assert.ok(!/ls-remote|clone|pull/.test(script), 'A launch never touches the network or installs');
       return ran([`root=C:\\Users\\u\\.crew`, `tool=${crew.tool}`, `version=${crew.version}`, `revision=${crew.revision}`, 'latest=', `home=${crew.home ? '1' : ''}`, `legacy=${crew.legacy ? '1' : ''}`, `old=${crew.legacy ? crew.old ?? 'home' : ''}`, `path=${crew.path}`].join('\r\n'));
     }
+    if (/status --json --view fleet/.test(script)) return ran(JSON.stringify({home:'C:/Users/u/.crew/crew'}));
     if (/session-dir\.js/.test(script)) { scripts.push('accounts'); return ran(crew.accounts); }
     assert.fail('The gate never runs installers: ' + script.slice(0, 60));
   };
-  const host = { shared: k => state[k], setShared: (k, v) => { state[k] = v; }, notify: () => {}, spaces: () => [], exec: async () => { throw Error('exec is never used by the gate'); }, hc: fakeHc };
+  const plans = [], presented = [], revision = 'a'.repeat(64);
+  const modelExec = async (command,args,options) => {
+    assert.equal(command,'node');
+    if (!crew.contract) { assert.ok(args.includes('--capabilities')); return {code:64}; }
+    assert.equal(options.on,'pc2');
+    const verb = args.includes('--capabilities') ? 'cap' : args.includes('catalog') ? 'catalog' : 'plan';
+    if (verb !== 'cap') assert.ok(args.includes('C:\\Users\\u\\.crew\\crew'));
+    const reply = verb === 'cap' ? {capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']}
+      : verb === 'catalog' ? {accounts:['one','two'].map((suffix,i)=>({label:`example@${suffix}.invalid`,availability:'saved',accountRef:`ref${i}`}))}
+      : plans.shift();
+    if (!reply) return {code:1,stderr:'private'};
+    return {code:0,stdout:JSON.stringify({root:'C:\\Users\\u\\.crew',reply:{version:1,ok:true,revision,...reply}})};
+  };
+  const host = { shared: k => state[k], setShared: (k, v) => { state[k] = v; }, notify: () => {}, spaces: () => [], exec:modelExec, hc: fakeHc };
   const { r, f } = await loadMod({ host, mod: 'custom-tabs', modules: { 'space-color-state.js': 'src/shared/space-color-state.js' },
     entry: 'import * as r from "./plugins.js"; import * as f from "./plugins/crew/plugin.js"; export {r,f};' });
   const plugin = r.pluginById('crew');
@@ -310,7 +357,25 @@ async function load(file, deps, context) {
   g = await gate(); assert.equal(g.ok, false); assert.match(g.reason, /Could not create the crew home on pc2: disk full/);
   crew.initFails = null; scripts.length = 0;
   g = await gate(); assert.equal(g.ok, true); assert.equal(scripts.filter(s => s === 'init').length, 1); assert.equal(crew.home, true);
-  assert.ok(hcCalls.every(a => a[0] === 'machine' || a[0] === 'ls' || a[0] === 'exec' && a.includes('powershell')), 'The gate asks only: machine list, labelled terminals, and PowerShell probes on that machine');
+  assert.ok(hcCalls.every(a => a[0] === 'machine' || a[0] === 'ls' || a[0] === 'exec' && a.includes('powershell')), 'Only existing machine, terminal and PowerShell probes go through hc');
+  crew.contract = true;
+  plans.push({mode:'legacy',candidates:[],next:null,blocked:null}); g = await gate(); assert.equal(g.ok,true,g.reason); assert.ok(!g.value.managed);
+  const start = (accept=true) => gate({presentChoice:(detail,kind)=>{presented.push([detail,kind]);return accept;}});
+  const first = {mode:'managed',running:{state:'inactive'},choiceToken:'c'.repeat(64),next:0,
+    candidates:[{harness:'claude',model:'opus',status:'next',accountRef:'ref1'}]};
+  const backup = {...first,choiceToken:'d'.repeat(64),next:1,candidates:[{status:'skipped'},{harness:'pi',provider:'demo',model:'other',status:'next'}]};
+  scripts.length = 0;
+  plans.push(first,first); g = await start(); assert.equal(g.ok,true,g.reason);
+  same(presented,[['opus · claude · example (2)','first']]); assert.equal(g.value.managed.choiceToken,first.choiceToken);
+  assert.ok(!scripts.includes('accounts')); same(Object.keys(g.value.env),['PATH']);
+  plans.push(backup); g = await start(false); assert.ok(g.value.managed.cancelled); assert.equal(presented.at(-1)[1],'backup');
+  plans.push(backup,first,first); g = await start(); assert.equal(g.value.managed.choiceToken,first.choiceToken);
+  same(presented.slice(-2).map(p=>p[1]),['backup','changed']);
+  assert.ok(!JSON.stringify(presented).includes('@'));
+  for (const bad of [{...first,running:{state:'live'}},{...first,blocked:{code:'claude-account-required'}},{...first,choiceToken:null},{mode:'unknown'},{mode:'legacy'},null]) {
+    plans.push(bad); g = await start(); assert.equal(g.ok,false); assert.doesNotMatch(g.reason,/private/);
+  }
+  assert.ok(!scripts.includes('accounts'),'No failed plan falls back to the profile account');
 }
 
 // --- 4b. Crew: its profiles are a Settings page (not a section); gate readiness; space tags -------
@@ -374,6 +439,12 @@ async function load(file, deps, context) {
   assert.throws(() => roleEnvironment({ role: 'firstmate', env: { USERPROFILE: 'C:/x' } }), /Invalid role environment/);
   same(roleEnvironment({}), {});
   assert.ok(!calls.some(c => ['terminal.send', 'terminal.keys'].includes(c[0])), 'No startup instructions are typed into the terminal');
+  calls.length = 0;
+  const launch = ['crew','coordinator','launch','--home','D:\\Crew Home','--expect','a'.repeat(64),'--new','--choice','b'.repeat(64)];
+  reply = await launchProfile({space:'space',profile:'claude',shell:bash,role:'firstmate',cwd:'D:\\Crew Home\\coordinator',argv:launch},rpc);
+  assert.ok(reply.ok);
+  const terminal = calls.filter(c=>c[0]==='terminal.run'); assert.equal(terminal.length,1);
+  assert.ok(terminal[0][1].argv.at(-1).startsWith(launch.map(word=>`'${word}'`).join(' ')));
   calls.length = 0;
   reply = await launchProfile({ space: 'space', shell: bash, argv: ['a1'], cwd: '', role: 'firstmate', labels: {} }, rpc);
   assert.equal(reply.ok, false); assert.equal(calls.filter(c => c[0] === 'terminal.run').length, 0, 'A role launch without its home never starts an ordinary agent');
