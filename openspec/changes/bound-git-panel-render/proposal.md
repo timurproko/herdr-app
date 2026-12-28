@@ -4,8 +4,8 @@ The native render deadline can be hit even with three visible PRs: unchanged coo
 
 ## What Changes
 
-- Move fleet and repository work off paint; keep the first frame correct on selection, tab, fold, or scope changes.
-- Give an unfinished Git paint one independent, coalesced retry, without relying on a new invalidation or changing the native deadline/banner.
+- Keep synchronous reconciliation and one fresh topology capture. Reduce and index Git-relevant Crew facts when the source changes, use a compact frame revision, and skip irrelevant notice checks without losing rows or errors.
+- Give an unfinished Git paint independent, coalesced retries after about one, two, then four seconds, without changing the native deadline/banner.
 
 ## Capabilities
 
@@ -15,4 +15,4 @@ The native render deadline can be hit even with three visible PRs: unchanged coo
 
 ## Impact
 
-Git panel and its Crew presentation inputs only. Build on #224 after its merge and the maintainer's approval; leave other panels, native code and refresh authority unchanged. Use windowless evidence only.
+Git panel and its Crew presentation inputs only. Develop against a verified local merge of #224; publish only after its merge is confirmed. Leave other panels, native code and refresh authority unchanged. Use windowless evidence only.

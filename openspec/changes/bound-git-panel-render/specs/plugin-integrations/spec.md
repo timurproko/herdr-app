@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Diagnosable coordinator render failures
-Caught Git row failures SHALL log the actual error and show a fixed-height row-local fallback. Other panel failures SHALL preserve native diagnostics. A native abort's marker SHALL remain distinct from a caught exception. While the view remains eligible and the host services callbacks, an unfinished paint SHALL get one coalesced retry within about one second, independent of other invalidations. Repeated failure SHALL NOT loop or grant read or focus authority.
+Caught Git row failures SHALL log the actual error and show a fixed-height row-local fallback. Other panel failures SHALL preserve native diagnostics. A native abort's marker SHALL remain distinct from a caught exception. While the view remains eligible and the host services callbacks, an unfinished paint SHALL get up to three coalesced retries independent of other invalidations. Repeated failure SHALL NOT loop or grant read or focus authority.
 
 #### Scenario: Caught failure while rendering mixed history
 - **WHEN** Closed contains two repositories with mixed rows and notices and one row renderer throws
@@ -11,12 +11,12 @@ Caught Git row failures SHALL log the actual error and show a fixed-height row-l
 #### Scenario: Native interruption leaves a surviving marker
 - **WHEN** a native abort bypasses JavaScript catch/finally and a later render observes the prior component marker
 - **THEN** the log identifies an incomplete render rather than inventing an exception or row-removal cause
-- **AND** a deferred once-only retry can replace the stale frame after the interruption settles; repeated failure or view retirement cannot keep notifying
+- **AND** a bounded deferred retry can replace the stale frame after the interruption settles; view retirement cancels recovery
 
 #### Scenario: No further native invalidation after interruption
 - **WHEN** a shown Git frame aborts before completion and no later user input, refresh or layout receipt arrives
-- **THEN** the eligible panel requests one replacement paint within about one second once callbacks can run, without masking the native message or changing the native deadline
-- **AND** an intervening successful paint or view retirement makes the obsolete retry unnecessary, and an interrupted retry does not schedule another for the same failure
+- **THEN** the eligible panel requests replacement paint after about one second, then at most twice more after approximately two and four seconds while unfinished, without masking the native message or changing its deadline
+- **AND** an intervening successful paint or retirement cancels recovery; exhausting the budget stops retries until success or a new scope
 
 #### Scenario: Synchronous notice transport refusal
 - **WHEN** the host begins a notice request inline during render and its transport fails synchronously
@@ -37,12 +37,12 @@ Caught Git row failures SHALL log the actual error and show a fixed-height row-l
 
 ## ADDED Requirements
 
-### Requirement: Git paint cost is bounded by the displayed projection
-Git SHALL prepare fleet verification and repository-inventory reconciliation outside paint. Constructing a view SHALL NOT scan unrelated Crew history or reconcile hidden repositories. The first frame SHALL use compatible qualified facts or existing cold feedback, without treating display facts as read or action authority.
+### Requirement: Git paint work excludes irrelevant Crew history
+Git SHALL retain live reconciliation and use only Git-relevant Crew history. Paint SHALL NOT reprocess task history that cannot contribute rows, errors or existing refresh behavior. The first frame SHALL use compatible qualified facts or existing cold feedback without granting authority from display facts.
 
 #### Scenario: Small displayed list with large history
 - **WHEN** a Git redraw still displays the same PRs while unrelated tabs, terminals or historical tasks increase
-- **THEN** paint does not repeat verification, full-inventory sorting, notice preparation, or serialization of whole-fleet state, and an unchanged frame starts no new verification demand
+- **THEN** paint retains fresh native checks but does not reduce or serialize the whole Crew inventory again, and an unchanged frame starts no new verification demand
 
 #### Scenario: Cold and warm paths on the first frame after navigation
 - **WHEN** a worker or coordinator is entered, returned to or changes tab, scope or disclosure before deferred work runs
