@@ -4,7 +4,7 @@
 // particular plugin: wording comes from the declarations, geometry from the kit.
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
-import { U, slot, description, button, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
+import { U, slot, description, button, inactiveButton, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
 import { KIT, descriptionHint, badge, statusText, workingStatus, requirementFeedback, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
   disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
@@ -753,7 +753,7 @@ function itemsAdd(view, t, plugin, item, canAdd) {
           });
         } }));
   };
-  return dropdown(`${id}-add-popup`, addTrigger(t, `${id}-add`, spec.picker.label ?? 'Add', canAdd), picker ? content() : div(), { open: Boolean(picker), openFill:t.hover, focus, align: 'right',
+  return dropdown(`${id}-add-popup`, addTrigger(t, `${id}-add`, spec.picker.label ?? 'Add', canAdd), picker ? content() : div(), { open: Boolean(picker), openFill: canAdd ? t.hover : null, focus, align: 'right',
     onOpen: (open, cx) => { if (open && canAdd) openListPicker(view, cx, plugin, item); else close(cx); } });
 }
 
@@ -902,10 +902,11 @@ function multiselectField(view, t, plugin, def, id, value) {
   const alive = () => !view.pluginClosed && pluginEnabled(plugin) && !view.pluginFixing;
   const summary = def.options.filter(([v]) => value.includes(v)).map(([,label]) => label).join(', ') || 'None';
   const trigger = control(t, h_flex()).id(id).w(200).px(10).gap(6).items_center().role('button')
-    .accessibility_label(def.label).disabled(!alive()).cursor_pointer()
+    .accessibility_label(def.label).disabled(!alive())
     .child(div().flex_1().min_w(0).truncate().child(summary))
     .child(chevron(t,true));
-  if (!alive()) return trigger;
+  if (!alive()) return inactiveButton(trigger);
+  trigger.cursor_pointer();
   const list = menuWidth(menuSurface(t, v_flex())).track_focus(view.pluginFocus[key])
     .children(def.options.map(([v,label]) => menuItemChrome(t,Checkbox.new(`${id}-${v}`)).checked(value.includes(v)).w_full()
       .px(8).py(6).rounded(U.radius).flex().gap(8).items_center()
@@ -942,10 +943,11 @@ function selectField(view, t, plugin, def, id, value) {
   const longest = Math.max(0, ...options.map(([, label]) => String(label).length), options.length ? 0 : loading ? 18 : String(def.empty ?? 'Nothing to choose').length);
   const width = Math.round(Math.min(360, Math.max(140, longest * 7.4 + 46)));
   const trigger = control(t, h_flex()).id(id).w(width).px(10).gap(6).items_center().role('button')
-    .accessibility_label(def.label).disabled(!usable()).cursor_pointer()
+    .accessibility_label(def.label).disabled(!usable())
     .child(div().flex_1().min_w(0).truncate().text_color(current ? t.foreground : t.muted).child(current ? current[1] : loading ? skeleton(t, `${id}-loading`, 120).accessibility_label(`Loading ${def.label}`) : (def.empty ?? 'Nothing to choose')))
     .child(chevron(t,true));
-  if (!usable()) return trigger;
+  if (!usable()) return inactiveButton(trigger);
+  trigger.cursor_pointer();
   const list = menuWidth(menuSurface(t, v_flex())).track_focus(view.pluginFocus[key])
     .children(options.map(([v,label],index) => menuRow(t,{id:`${id}-option-${index}`,label,
       trailing:current?.[0]===v?svg(I('check')).size(U.smallIcon).flex_none().text_color(t.foreground):null,

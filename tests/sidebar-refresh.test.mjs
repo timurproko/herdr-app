@@ -40,8 +40,12 @@ function state(node, busy, spinning = busy) {
   assert.equal(node.attrs.disabled[0], disabled);
   assert.equal(node.attrs.opacity?.[0], spinning ? 0.4 : node.attrs.id[0]==='git-refresh'?1:undefined);
   assert.equal(node.kids[0].attrs.spin?.[0], spinning ? 900 : undefined,'Manual feedback shares native rotation; background Git stays static');
-  assert.equal(Boolean(node.attrs.cursor_pointer), !spinning);
-  assert.equal(Boolean(node.attrs.hover), !spinning);
+  assert.equal(Boolean(node.attrs.cursor_pointer), !disabled);
+  assert.equal(Boolean(node.attrs.hover), !disabled);
+  if (disabled) {
+    assert.ok(node.attrs.cursor_default);
+    assert.equal(node.attrs.tab_stop[0], false);
+  }
 }
 async function harness(feature, pluginOn = true) {
   const context = vm.createContext({window:{paint_path:()=>element()},localStorage: {getItem: () => 'changes', setItem() {}}});
