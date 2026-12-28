@@ -1,5 +1,5 @@
 // Crew owns identity and versioned task PR sourcing. Consumers use registry contributions only.
-import { shared, setShared, spaces, panes, terminals, machines, checking, FLEET_DISPLAY_KEY, fleetDisplayChangeAllowed, updateFleetDisplay } from '../api.js';
+import { shared, setShared, spaces, panes, terminals, machines, checking, activePullTopology, FLEET_DISPLAY_KEY, fleetDisplayChangeAllowed, updateFleetDisplay } from '../api.js';
 import { observeWorkerHome } from './worker-space.js';
 import { fleetError, fleetGeneration, recordFleetFailure, resolveFleetFailure, fleetVerification, fleetRetry, deferFleetRetry, clearFleetRetry, clearFleetRetries } from './fleet-diagnostics.js';
 export const FLEET_KEY = 'custom.fleet.links', DISPLAY_KEY = FLEET_DISPLAY_KEY;
@@ -580,6 +580,14 @@ export function fleetPullContext(space, {presentation=false} = {}) {
   // are accepted only by fleetPullPresentations, which never grants authority.
   const context=pullContext(space,{presentation});
   return context ? {...context,presentationGeneration:fleetGeneration()} : null;
+}
+// Only the synchronous paint can reconcile from its own fresh native capture.
+// This is not a snapshot override on the public live API.
+export function fleetPaintPullContext(space,{token,presentation=false}={}) {
+  const snapshot=activePullTopology(token);if(!snapshot || !enabled())return null;
+  const input={snapshot,hosts:snapshot.hosts};
+  const context=pullContext(space,{...input,presentation,contexts:fleetContextValues(input)});
+  return context?{...context,presentationGeneration:fleetGeneration()}:null;
 }
 // Presentation-only work evidence. An unverified identity or retry deadline is
 // not an active read, and this boolean grants no read/worker authority.

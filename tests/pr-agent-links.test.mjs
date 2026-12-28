@@ -68,7 +68,8 @@ const modules={
   './ci-fix.js':{CIFix:class {sync(){}stop(){}}},
   './notices.js':{GitNotices:class {sync(){return null;}stop(){}retryNow(){}}},
   './webhooks.js':{GitWebhooks:class {sync(){} stop(){}}},
-  './plugins.js':{pluginPullContext:()=>taskContext,pluginEvent(){},sidebarPanelEnabled:()=>true},'./sidebar-title.js':{sidebarTitle:element},
+  './plugins.js':{pluginPullContext:()=>taskContext,pluginEvent(){},sidebarPanelEnabled:()=>true,
+    pluginPullPresentations:spaces=>Object.fromEntries(spaces.map(space=>[space,taskContext?{...taskContext,kind:'tasks',displayOnly:true}:null]))},'./sidebar-title.js':{sidebarTitle:element},
   './panel-pin.js':{panelPin:(_t,{id})=>element().id(id)},'./panel-state.js':{changePanel(){}},
   './host.js':host,'gpui-kit':{View:class{},div:element,svg:element,PathBuilder:{},Background},
   'gpui-base':{h_flex:element,v_flex:element},
@@ -432,9 +433,12 @@ await Promise.all(tasks);
   let contextReads=0,verified=true;group.currentContext=()=>{contextReads++;return verified?context:null;};
   const coordinated=rows.map(pr=>({...pr,key:`owner/repo#${pr.number}`,repo:'owner/repo'}));
   for(const pr of coordinated)group.entries.set(pr.key,{pr,link:{targets:[{terminal:'pc2/frame-review'}]}});
-  const frame=model.presentationSnapshot();for(const pr of coordinated)group.roleTarget(pr,'review',model,frame);
-  assert.equal(contextReads,1,'A strict verified context supplies this same frame presentation without a second provider bind');
-  verified=false;assert.equal(group.roleTarget(coordinated[0],'review',model),null,'Action rechecks provider verification outside the frame snapshot');assert.equal(contextReads,2);
+  place.space='coordinator';
+  const frame={...model.presentationSnapshot(),pullPresentations:{coordinator:{...context,displayOnly:true}}};
+  assert.equal(group.roleTarget(coordinated[0],'review',model,frame)?.terminal,'pc2/frame-review');
+  for(const pr of coordinated.slice(1))assert.equal(group.roleTarget(pr,'review',model,frame),null);
+  assert.equal(contextReads,0,'The captured display provider facts require no live binds for these rows');
+  verified=false;assert.equal(group.roleTarget(coordinated[0],'review',model),null,'Action rechecks provider verification outside the frame snapshot');assert.equal(contextReads,1);
 }
 // The production coordinator scan used to revalidate Crew once per candidate,
 // including every unrelated terminal, before any row could render. Its async
@@ -443,7 +447,7 @@ await Promise.all(tasks);
   shown=true;connected=true;
   const model=new AgentLinks(),panel=new main.namespace.default();panel.resetRepository();panel.agentLinks=model;panel.view='open';panel.shown=()=>true;
   const group=panel.aggregate=new AggregatePulls({shown:()=>true}),member='pc2/frame-review';
-  const context={scope:'scan-frame',tasks:[{id:'review',terminal:member}],links:[]};group.context=context;panel.context='tasks:scan-frame';
+  const context={scope:'scan-frame',tasks:[{id:'review',terminal:member}],links:[]};group.context=context;taskContext=context;panel.context='tasks:scan-frame';
   let reads=0,verified=true;group.currentContext=()=>{reads++;return verified?context:null;};
   panel.syncAggregate=()=>true;panel.syncMotionPreference=()=>{};panel.renderAggregate=()=>element();
   const jobs=[],scanCx={...cx,spawn:fn=>{jobs.push(fn);}};
@@ -455,7 +459,7 @@ await Promise.all(tasks);
   for(const key of Object.keys(nativeReads))nativeReads[key]=0;
   const tree=panel.render(scanCx);
   assert.equal(jobs.length,0,'The coordinator frame registers no host tasks');
-  assert.equal(reads,1,'Candidate enumeration reads the verified provider once, not once per unrelated agent');
+  assert.equal(reads,0,'Candidate enumeration uses only captured display membership');
   for(const key of ['agents','panes','spaces','terminals','machines'])assert.equal(nativeReads[key],1,`Enumeration reuses frame ${key}`);
   assert.deepEqual([...model.pending.keys()],[member],'Only exact same-home live membership is selected');
   assert.equal(panel.agentPresentation,null);
@@ -465,7 +469,7 @@ await Promise.all(tasks);
   model.entries.clear();
   const before=calls.length;verified=false;gitWorkReceipt(tree,scanCx);
   await Promise.all(jobs.map(fn=>fn(scanCx)));await tick();
-  assert.ok(reads>1,'Async continuation resolves fresh provider authority after yielding');
+  assert.ok(reads>0,'Async continuation resolves fresh provider authority after yielding');
   assert.equal(calls.length,before,'Retired membership starts no canonical repository or footer read');
   assert.equal(model.entries.size,0,'The old frame cannot publish an association after verification retires');
   assert.equal(model.pending.size,0);

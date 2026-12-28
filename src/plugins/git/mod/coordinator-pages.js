@@ -26,7 +26,7 @@ export class CoordinatorPages extends AggregatePulls {
     this.foldedProbe=repo=>{const record=this.pages.get(repo);return Boolean(record?.initialized&&readToken(repo)===null&&record[this.view()].count===null);};
   }
   sync(cx,snapshot) {
-    const context=this.currentContext({presentation:true}),previous=this.context;
+    const context=snapshot?.pullToken?(this.frameContext(snapshot)??this.frameContext(snapshot,true)):this.currentContext({presentation:true}),previous=this.context;
     const generation=JSON.stringify([this.presentationEpoch(snapshot),context?.presentationGeneration??this.providerGeneration??0]);
     if(this.presentationGeneration!==generation){this.presentations.clear();}
     if(context?.scope!==previous?.scope || this.presentationGeneration!==generation) {

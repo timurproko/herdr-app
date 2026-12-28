@@ -37,7 +37,7 @@ const tick=async()=>{for(let i=0;i<100;i++)await Promise.resolve();};
 const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};
 const gate=()=>{let release;const promise=new Promise(resolve=>release=resolve);return {promise,release};};
 const focus=()=>{const space=groups.find(s=>s.id===selected),tab=space?.tabs.find(t=>t.active),pane=all.find(p=>p.tab===tab?.id);return {space:selected,tab:tab?.id,pane:pane?.pane,terminal:pane?.terminal,cwd:pane?.cwd};};
-let topology=null;
+let topology=null,pageGate=null;
 const observe=(key,value)=>{if(topology)topology[key]=(topology[key]??0)+1;return value;};
 const host={shared:k=>state[k],setShared:(k,v)=>state[k]=v,checking:()=>false,
  spaces:()=>observe('spaces',groups.map(s=>({...s,active:s.id===selected}))),panes:()=>observe('panes',all),terminals:()=>observe('terminals',list),machines:()=>hosts,agents:()=>[],focused:focus,home:()=>'/home/fixture',
@@ -58,11 +58,12 @@ const host={shared:k=>state[k],setShared:(k,v)=>state[k]=v,checking:()=>false,
   if(args[0]==='repo')return {code:0,stdout:JSON.stringify({nameWithOwner:'example/myconfigs'})};
   if(args[0]==='api'){
    const repo=options.env?.GH_REPO,url=on==='pc2'?urls.find(url=>url.toLowerCase().includes(`/${repo.toLowerCase()}/pull/`)):null;
+   if(pageGate&&args.some(arg=>arg.includes('after:$after'))&&repo.toLowerCase()!=='example/crew')await pageGate.promise;
    const node=(number,url)=>({number,title:`${on} ${repo}`,url,state:'OPEN',author:{login:'same-author'},body:'',labels:[],statusCheckRollup:[]});
    const open=url&&emptyTab!=='open'?[node(Number(url.split('/').at(-1)),url),node(999,`https://github.com/${repo}/pull/999`)]:[];
    const closed=url&&emptyTab!=='closed'?[{number:1000}]:[];
    const nodes=args.some(arg=>arg.includes('after:$after,states:[CLOSED,MERGED]'))?closed:open;
-   return {code:0,stdout:JSON.stringify({data:{repository:{open:{totalCount:open.length},closed:{totalCount:closed.length},pullRequests:{nodes,totalCount:nodes.length,pageInfo:{hasNextPage:false,endCursor:null}}}}})};
+   return {code:0,stdout:JSON.stringify({data:{repository:{nameWithOwner:url?.split('/').slice(3,5).join('/'),open:{totalCount:open.length},closed:{totalCount:closed.length},pullRequests:{nodes,totalCount:nodes.length,pageInfo:{hasNextPage:false,endCursor:null}}}}})};
   }
   const repo=args[args.indexOf('--repo')+1],number=Number(args[2]);
   return {code:0,stdout:JSON.stringify({number,title:`${on??'local'} ${repo}`,url:`https://github.com/${repo}/pull/${number}`,state:number===1000?'MERGED':'OPEN',author:{login:'same-author'},body:'',labels:[],statusCheckRollup:[]})};
@@ -142,11 +143,12 @@ for(const view of ['closed','open'])for(const kind of ['folded','unfolded','empt
  assert.equal(new Map(panel.aggregate.presentations.get(scope).totals).get(repo)[view],count);
  selected='pc2/coordinator';const before=[reads.length,statusReads.length];
  const first=paintReturn(),header=`task-repo-header-${repo}`,body=`task-repo-body-${repo}`;
- assert.equal(panel.aggregate.context,null,'The first paint cannot reconcile the saved inventory');
+ assert.equal(panel.aggregate.context.scope,scope,'The first paint reconciles the saved coordinator synchronously');
  assert.deepEqual([reads.length,statusReads.length],before,'The first paint starts no transport');
  if(kind==='folded') {
   assert.ok(find(first,header),`${view}: the first paint retains the count-only folded header`);
   assert.equal(words(find(first,`task-repo-count-${repo}`)).join(''),String(count));
+  assert.equal(find(first,'task-repo-header-example/myworkflows')?.attrs.accessibility_label[0],'Expand example/MyWorkflows','Saved canonical casing is present on the first paint');
   assert.equal(find(first,body),undefined);assert.equal(find(first,'git-task-empty'),undefined);
  } else if(kind==='unfolded') {
   assert.equal(find(first,header),undefined,'An unread expanded section has no invented rows or header');
@@ -168,6 +170,24 @@ for(const view of ['closed','open'])for(const kind of ['folded','unfolded','empt
  panel.close();await drain();
 }
 emptyTab=null;selected='pc2/coordinator';storage.set('custom.git.view','open');
+{
+ // A positive hidden-tab total from just one completed page is not a warm
+ // publication. Held siblings must not flash a count-only section on return.
+ const panel=new Main();pageGate=gate();panel.init({},cx);
+ panel.foldedRepositories.setAll(true);panel.invalidateDisclosure(cx);
+ const draw=()=>gitWorkReceipt(panel.render(cx),cx);
+ draw();for(let i=0;i<20&&!panel.aggregate.pages.get('example/crew')?.initialized;i++)await tick();
+ const repo='example/crew',scope=panel.aggregate.context.scope;
+ assert.equal(panel.aggregate.pages.get(repo).closed.count,1);
+ assert.equal(panel.aggregate.published,null,'Other first pages are still pending');
+ selected='myconfigs';draw();panel.setView('closed',cx);draw();
+ assert.equal(panel.aggregate.presentations.get(scope).published,null);
+ selected='pc2/coordinator';const first=draw();
+ assert.ok(find(first,'git-task-waiting'),'Cold return shows Loading on the first paint');
+ assert.equal(find(first,`task-repo-header-${repo}`),undefined,'No partial folded header flashes before Loading');
+ pageGate.release();pageGate=null;panel.close();await drain();
+ storage.delete('custom.git.repositories.disclosure');storage.set('custom.git.view','open');
+}
 const counts=[];
 for(const [mode,space] of [['tasks','pc2/coordinator'],['all','pc2/coordinator'],['folder','myconfigs']]) {
  selected=space;if(mode!=='folder')p.pullScope.set(mode);await render();
@@ -181,7 +201,7 @@ for(const [mode,space] of [['tasks','pc2/coordinator'],['all','pc2/coordinator']
  }
  controller.sync=sync;
  assert.deepEqual([reads.length,statusReads.length],before,`${mode} starts no native transport in paint`);
- assert.equal(reconciledInPaint,0,`${mode} must not enter the fresh inventory controller during paint`);
+ assert.equal(reconciledInPaint,3,`${mode} reconciles each paint from its one capture`);
  await drain();
 }
 for(const [mode,reads] of counts)assert.deepEqual(reads,{spaces:1,panes:1,terminals:1},`${mode}: one captured native topology per unchanged paint`);

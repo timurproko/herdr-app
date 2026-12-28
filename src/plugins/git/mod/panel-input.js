@@ -1,6 +1,7 @@
 // Frame input capture: one native identity snapshot per render and the
 // ordinary entry projection built from it.
 import { settings } from './host.js';
+import * as host from './host.js';
 import { location } from './location.js';
 import * as placeModel from './location.js';
 import * as agentModel from './agent-links.js';
@@ -41,8 +42,8 @@ export function prepareOrdinary(self,cx,frame) {
   self.syncChecksFallback(cx,frame);
 }
 
-export function captureInput(self,{live=false}={}) {
-  const frame={...(self.agentLinks?.presentationSnapshot?.()??{})};
+export function captureInput(self,{live=false,topology,pullToken}={}) {
+  const frame=topology?{...topology,pullToken,liveAgents:host.agents?.()??[]}:{...(self.agentLinks?.presentationSnapshot?.()??{})};
   frame.settings=settings();frame.providerEpoch=self.readEpoch(false);frame.epoch=self.readEpoch(true,frame.providerEpoch);
   frame.panelEnabled=sidebarPanelEnabled('changes');frame.panelShown=self.shown?.(frame);
   frame.noticeConfiguration=self.notices?.configuration?.();frame.noticeScope=frame.noticeConfiguration?.scope;

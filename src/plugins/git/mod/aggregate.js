@@ -2,6 +2,7 @@
 // state/check safety reads share this queue, including settled/enrolled open rows.
 import { exec, run, spaces } from './host.js';
 import { pluginPullContext, pluginEvent, sidebarPanelEnabled } from './plugins.js';
+import * as pluginRuntime from './plugins.js';
 import { location } from './location.js';
 import { Publication, PresentationMemory } from './presentations.js';
 import { pullFailure, repositoryFailure, readTargetPulls, finalPull, retimePull, quietRead, retryRead, clearReadWake, actionableRead, READ_RECHECK_INTERVAL, readOutage, PullFactsOrder, gitReads } from './pulls.js';
@@ -49,14 +50,17 @@ function rememberMissing(entry) {
 
 // Stable identity of a stale (waiting) coordinator context, else null.
 const waitingIdentity=context=>context?.stale?JSON.stringify([context.machine??null,context.parent??null]):null;
+const paintContexts=new WeakMap();
 export class AggregatePulls {
   // Cold scopes admit bounded first reads before saved folds. Failures keep
   // bootstrap admission for their normal retry; successful facts end it once.
   constructor({shown,onUpdate,view=()=>undefined,presentationEpoch=()=>0,presentationAlive=()=>true,readToken=()=>0}) {this.view=view;this.bootstrap=true;this.bootstrapRepositories=new Set();this.readToken=(repo,sync)=>{const token=readToken(repo,sync);return this.bootstrap && (this.published===null || this.bootstrapRepositories.has(repo))?0:token;};this.frozen=new Map();this.shown=shown;this.onUpdate=onUpdate;this.presentationEpoch=presentationEpoch;this.presentationAlive=presentationAlive;this.presentations=new PresentationMemory();this.publication=new Publication();this.entries=new Map();this.pending=new Map();this.diagnostics=new Map();this.serial=0;this.factOrder=new PullFactsOrder();}
-  currentContext({presentation = false,space} = {}) {
-    const source=location(),enabled=sidebarPanelEnabled('changes');
+  currentContext({presentation = false,space,snapshot} = {}) {
+    const token=snapshot?.pullToken;
+    if(token && !pluginRuntime.activePullTopology?.(token))return null;
+    const source=location(token?snapshot:undefined),enabled=sidebarPanelEnabled('changes');
     if(space===undefined)space=source.space;
-    const context=enabled ? pluginPullContext(space,{presentation}) : null;
+    const context=enabled ? (token?pluginRuntime.pluginPaintPullContext(space,{presentation,token}):pluginPullContext(space,{presentation})) : null;
     return this.contextForSource(source,space,context,enabled,presentation);
   }
   contextForSource(source,space,context,enabled,presentation) {
@@ -179,10 +183,10 @@ export class AggregatePulls {
       if(snapshot)this.hintProvider(cx,space);
       else pluginEvent('workspace.context.refresh',{cx,space});
     }
-    const context=this.currentContext({presentation:true}), previous=this.context;
+    const context=snapshot?.pullToken?(this.frameContext(snapshot)??this.frameContext(snapshot,true)):this.currentContext({presentation:true}), previous=this.context;
     const generation=JSON.stringify([this.presentationEpoch(snapshot),context?.presentationGeneration??this.providerGeneration??0]);
     if(this.presentationGeneration!==undefined && generation!==this.presentationGeneration){this.presentations.clear();}
-    for(const [scope,saved]of this.presentations)if(!saved.repository && !this.presentationAlive(saved))this.presentations.delete(scope);
+    for(const [scope,saved]of this.presentations)if(!saved.repository && !this.presentationAlive(saved,snapshot))this.presentations.delete(scope);
     const compatible=this.presentationGeneration===generation;
     this.presentationGeneration=generation;if(context)this.providerGeneration=context.presentationGeneration??0;
     if(context?.scope!==previous?.scope || !compatible) {
@@ -460,6 +464,14 @@ export class AggregatePulls {
   // A render may reuse display facts, never action or read authority.
   frameContext(snapshot,presentation=false) {
     if(!snapshot)return this.currentContext({presentation});
+    if(snapshot.pullToken) {
+      if(!pluginRuntime.activePullTopology?.(snapshot.pullToken))return null;
+      let contexts=paintContexts.get(snapshot.pullToken);
+      if(!contexts){contexts=new Map();paintContexts.set(snapshot.pullToken,contexts);}
+      if(presentation && contexts.get(false))return contexts.get(false);
+      if(!contexts.has(presentation))contexts.set(presentation,this.currentContext({presentation,snapshot}));
+      return contexts.get(presentation);
+    }
     const source=location(snapshot),space=source.space;
     const enabled=snapshot.panelEnabled??sidebarPanelEnabled('changes');
     const context=snapshot.pullPresentations

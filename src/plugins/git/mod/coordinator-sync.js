@@ -21,8 +21,8 @@ export function syncAggregate(self,cx,snapshot) {
   self.aggregate ??= new Controller({shown:frame=>self.shown(frame),view:()=>self.view,seed,readToken:(repo,sync)=>self.groupReadToken(repo,sync),presentationEpoch:frame=>{
     const epoch=frame?.providerEpoch??host.shared('custom.git.presentation-generation')??0;return mode==='all'?`${epoch}:all`:epoch;
   },
-    presentationAlive:saved=>!saved.parent || Boolean(saved.machine && host.machines().some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
-      || host.spaces().some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
+    presentationAlive:(saved,frame)=>!saved.parent || Boolean(saved.machine && (frame?.hosts??host.machines()).some(machine=>machine.name===saved.machine && machine.layout!=='ready'))
+      || (frame?.groups??host.spaces()).some(space=>space.id===saved.parent && (space.machine??null)===(saved.machine??null))});
   if(!self.aggregate.sync(cx,snapshot)) return false;
   self.aggregate.syncLoading?.(cx,snapshot);
   const scope=`tasks:${self.aggregate.context.scope}`;

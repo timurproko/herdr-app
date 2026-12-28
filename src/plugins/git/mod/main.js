@@ -18,6 +18,7 @@ import * as host from './host.js';
 import { EnrollmentPicker } from './enrollment-picker.js';
 import { PinSwap } from './pin-swap.js';
 import { sidebarPanelEnabled } from './plugins.js';
+import * as pluginRuntime from './plugins.js';
 import { pullError, gitReads, clearReadWake } from './pulls.js';
 import { VIEWS, VIEW_KEY, LOCAL_CONTEXT_TTL, find, settingsOf, key, ROOT_INTERRUPTED, CONTROLLER_CONTEXT, BASE_CONTEXT } from './view-shared.js';
 import * as PullRow from './pull-row-view.js';
@@ -557,15 +558,17 @@ export default class Changes extends View {
     this.pullTextPending = new Set();
     const renderTasks=this.controllerContext(this.taskTurns.context(),true);
     return recoverFrame(this,()=>{
-      try {
-        // Explicit presentation capture is never asynchronous read authority.
-        this.agentPresentation=this.pullMenu?null:this.captureInput();
-        if(!this.pullMenu){this.beginLinkFrame();PullDetails.publishDetails(this);}
-        const tree=this.renderPart('panel',()=>this.renderPanel(renderTasks,this.agentPresentation));
-        if(!this.pullMenu)this.endLinkFrame(renderTasks);
-        return tree.when(this.taskTurns.waiting.size>0,el=>el.child(div().id(`git-work-${this.taskTurns.revision}`).absolute().w(1).h(1)
-          .on_size_change((_size,view)=>this.taskTurns.flush(view))));
-      } finally {this.agentPresentation=null;}
+      const paint=(topology,pullToken)=>{
+        try {
+          this.agentPresentation=this.pullMenu?null:this.captureInput({topology,pullToken});
+          if(!this.pullMenu){this.beginLinkFrame();PullDetails.publishDetails(this);}
+          const tree=this.renderPart('panel',()=>this.renderPanel(renderTasks,this.agentPresentation));
+          if(!this.pullMenu)this.endLinkFrame(renderTasks);
+          return tree.when(this.taskTurns.waiting.size>0,el=>el.child(div().id(`git-work-${this.taskTurns.revision}`).absolute().w(1).h(1)
+            .on_size_change((_size,view)=>this.taskTurns.flush(view))));
+        } finally {this.agentPresentation=null;}
+      };
+      return !this.pullMenu&&pluginRuntime.withPullTopology?pluginRuntime.withPullTopology(paint):paint();
     });
   }
 
