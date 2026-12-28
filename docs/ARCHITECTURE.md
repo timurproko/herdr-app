@@ -379,9 +379,11 @@ no empty count/disclosure rails; connected parents retain their label/count/chev
 grid across folding. A separate local `custom.spaces.parents.folded` set is bounded to 256 exact
 machine/block/binding keys and is never exported. Full block order remains the
 reorder authority; only drawing/drop geometry filters hidden children. A folded
-parent moves its hidden child too, and native selection transitions disclose a
-hidden selected child on the existing lifecycle. Compact rail membership and
-native shortcuts are unchanged. Cross-machine candidates remain independent.
+parent moves its hidden child too. Selection and delayed attachment never write
+fold state or highlight a parent for its hidden child. Computer reconnect keeps
+`machines.folded`; a hidden rename target uses the native prompt rather than an
+invisible inline editor. Compact rail membership and native shortcuts are unchanged.
+Cross-machine candidates remain independent.
 
 Cold worker arrival does not require a saved child: Crew's pure pending contribution
 recognizes its reserved automatic-ID grammar against a unique routed live coordinator

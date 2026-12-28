@@ -1338,13 +1338,19 @@ only an eventual-link assertion. Fake-clock cases cover early preparing tasks wi
 addresses, automatic arrival demand at 500/1500 ms, retained failure backoff, hung
 read coalescing, lifecycle-driven three-second fallback, late labels not renewing the
 hold, immediate disablement, removal/recreation, authoritative absence and rejected
-cold identities. The updated fixture passes 248 full Spaces renders, also retaining
+cold identities. The fixture exercises full Spaces renders, also retaining
 missing/duplicate endpoints, obsolete replies, rapid disclosure and selection preceding
 attachment. `fleet-toggle-live.test.mjs` accepts this bounded cold-row deferral while
 preserving its existing separate-sandbox toggles, native-index/colour guards and
 failure-recovery timing assertions. Duplicate native identities retain
-one row and their first native badge index. Explicit folding still wins over a
-pending selection-driven reveal.
+one row and their first native badge index. A selection that precedes attachment
+leaves the parent folded even after verification.
+
+`tests/sidebar-navigation.test.mjs` collapses a parent, selects it, then clicks a
+child agent using the real Spaces and Agents row handlers. It exercises tab,
+shortcut, palette, notification and external focus changes at the native snapshot
+boundary, checks restart and compact rail behavior, and covers local and remote
+computer folds through inventory changes and reconnect.
 
 `tests/agents-grouping.test.mjs` appends local/pc2 split-arrival checks with distinct
 names, independent folds, full structural order, pins and unchanged Priority.
@@ -2893,7 +2899,7 @@ while preserving ordinary worktree order. The packaged Spaces layout regression
 now compares the actual Agents branch/disclosure helpers: indented 16px numbered
 child badges, 1.5px rounded connector, parent-only Crew and collapsed child count.
 It covers both machine groups, truthful native indices, local fold restoration,
-selection-transition disclosure, compact rail membership, unrelated child tags,
+folds surviving selection changes, compact rail membership, unrelated child tags,
 colour inheritance, previews, metadata/rename and independent cross-machine rows.
 These are render-tree/geometry checks, not native hit-testing or pixels. Existing
 Crew provider tests still assert its generic tag contributions; Spaces filters

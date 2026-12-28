@@ -61,8 +61,12 @@ for(const machine of [null,'pc2']) {
  assert.deepEqual(Array.from(view.visibleRows(false),r=>r.w.id),['parent','other']);assert.deepEqual(Array.from(view.visibleRows(true),r=>r.w.id),['parent','child','other']);
  assert.equal(selects.length,0);assert.equal(moves.length,0,'Folding cannot select or reorder');
  const reloaded=new Main();assert.deepEqual([...reloaded.connectedFolds()],[...view.connectedFolds()]);
- // A real native selection transition reveals its hidden child, without retargeting it.
- view.connectedSelection='parent';all.forEach(s=>s.active=s.id==='child');view.syncConnectedSelection(cx);assert.equal(view.connectedFolds().size,0);assert.equal(selects.length,0);
+ // Native focus belongs to the hidden child, not its parent. Only the chevron reveals it.
+ view.due=()=>new Set();all.forEach(s=>s.active=s.id==='child');view.checkNew(cx);
+ const hidden=element().children(view.grouped(t,false));
+ assert.ok(!find(hidden,'space-child'));assert.notEqual(find(hidden,'space-parent').attrs.bg?.[0],t.selected);
+ find(hidden,'space-fold-parent').attrs.on_click[0]({},cx);
+ assert.equal(find(element().children(view.grouped(t,false)),'space-child').attrs.bg[0],t.selected);assert.equal(selects.length,0);
  drag.active=true;find(row('parent'),'space-fold-parent').attrs.on_click[0]({},cx);assert.equal(view.connectedFolds().size,0,'Disclosure is inert during drag');drag.active=false;
  // Worktree/rename controls remain independent from connector and tag choice.
  store.set('spaces.show.worktree',false);assert.ok(find(row('child'),'space-branch-child'));store.delete('spaces.show.worktree');
@@ -135,7 +139,8 @@ for(const count of [1,2,3])for(const zoom of [1,1.3]) {
   assert.equal(rec.w.name,`project${i}`);assert.equal(boxes.get(badge(tree)).x,32*zoom);assert.equal(boxes.get(branch).x,16*zoom);
   assert.equal(branch.attrs.rounded_bl[0],i===count-1?6:0);assert.equal(Boolean(find(tree,`space-stem-${rec.w.id}`)),i<count-1);
   view.connectedFolds().add(view.parentKey(record('parent')));assert.deepEqual(Array.from(view.visibleRows(false),r=>r.w.id),['parent','other']);
-  view.connectedSelection='parent';all.forEach(s=>s.active=s.id===rec.w.id);view.syncConnectedSelection(cx);assert.equal(view.connectedFolds().size,0);
+  all.forEach(s=>s.active=s.id===rec.w.id);view.checkNew(cx);
+  assert.deepEqual(Array.from(view.visibleRows(false),r=>r.w.id),['parent','other'],'Switching projects keeps all siblings folded');
   assert.equal(view.compact(rec,t).kids.length,1);assert.equal(badge(view.compact(rec,t)).kids[0],String(i+3));
  }
  for(const id of ['parent',...all.slice(2).map(s=>s.id)]) {
