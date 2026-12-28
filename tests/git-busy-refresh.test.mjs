@@ -1,6 +1,33 @@
 import assert from 'node:assert/strict';
-import {find} from './support/git-row.mjs';
+import {element,find} from './support/git-row.mjs';
 import {fixture,raw} from './git-panel-progress.test.mjs';
+
+// Provider revisions can put even a warm, already visible panel one frame behind.
+for(const coordinator of [true,false])for(const view of ['open','closed']) {
+  const f=await fixture({coordinator}),{p,cx}=f;
+  for(let i=0;i<4;i++){f.render();await f.drain();}
+  if(view==='closed'){p.setView(view,cx);await f.drain();f.render();await f.drain();}
+  const appearance=button=>{
+    const focus=element();button.attrs.focus[0](focus);
+    return [button.attrs.text_color,button.attrs.opacity,focus.attrs.opacity,button.attrs.tab_index,button.attrs.size,button.attrs.tooltip,
+      button.kids[0].attrs.asset,button.kids[0].attrs.size,button.kids[0].attrs.spin];
+  };
+  const idle=appearance(find(f.render(),'git-refresh'));
+  for(let i=0;i<3;i++) {
+    p.publishedEntryIdentity={...p.publishedEntryIdentity,revision:`previous-${i}`};
+    const pending=find(f.render(),'git-refresh');
+    assert.equal(pending.attrs.disabled[0],true,'Stale actions remain guarded during catch-up');
+    assert.deepEqual(appearance(pending),idle,'Catch-up never flashes the revealed or focused icon');
+    pending.attrs.on_click[0]({},cx);assert.equal(p.refreshFeedback?.size??0,0);
+    await f.drain();assert.deepEqual(appearance(find(f.render(),'git-refresh')),idle);
+  }
+  p.agentPresentation={place:{on:'remote'},hosts:[{name:'remote',layout:'offline'}]};
+  for(const busy of [false,true,false]) {
+    const button=p.refreshTool({},{id:'git-refresh',enabled:true,busy,spinning:false,onClick:()=>assert.fail('Offline')});
+    assert.equal(button.attrs.opacity[0],0.4);assert.equal(button.kids[0].attrs.spin,undefined);
+    button.attrs.on_click[0]({},cx);
+  }
+}
 
 for(const coordinator of [true,false]) {
   const f=await fixture({coordinator}),{p,cx,calls,data}=f;
@@ -8,13 +35,15 @@ for(const coordinator of [true,false]) {
   const gate=f.hold(call=>call.repo==='owner/repo'&&call.query.includes('title'));
   if(coordinator)f.event('owner/repo');else p.loadPulls('open',cx,true);
   for(let i=0;i<100&&!gate.release;i++)await Promise.resolve();assert.ok(gate.release);
-  const refresh=find(f.render(),'git-refresh');
+  const tree=f.render(),refresh=find(tree,'git-refresh');
+  assert.ok(find(tree,'git-ci-line'),'Warm refresh is signalled by the line');
   assert.equal(refresh.attrs.disabled[0],false,'Busy Git Refresh stays enabled');assert.equal(refresh.attrs.opacity[0],1,'Revealed busy Git Refresh keeps normal contrast');
   for(let i=0;i<3;i++)refresh.attrs.on_click[0]({},cx);
   refresh.attrs.on_key_down[0]({key:'enter'},cx);
   assert.equal(calls.length,1,'Repeated busy clicks do not dispatch duplicate native reads');
   const feedback=find(f.render(),'git-refresh');assert.equal(feedback.attrs.disabled[0],true);
   assert.equal(feedback.kids[0].attrs.spin[0],900,'Manual feedback uses the shared native rotation');
+  assert.equal(feedback.attrs.opacity[0],0.4,'Manual feedback still dims the control');
   data.set(1,{...raw(1),body:'- [x] task'});
   gate.release();const replacement=f.hold(call=>call.repo==='owner/repo'&&call.query.includes('title'));
   for(let i=0;i<300&&!replacement.release;i++){await Promise.resolve();if(i%30===29)f.render();}

@@ -252,13 +252,17 @@ assert.ok(find(tree,`${P}-row-0`));assert.equal(find(tree,`${P}-remove-0`).attrs
 // The Settings header's refresh: every group of every plugin is checked again, old refusals
 // are cleared, and it waits while checks or an action are still running.
 {
+  seed();assert.equal(ui.pluginsChecking(view),false);
+  ui.reloadPlugins(view,cx,'crew');
+  assert.equal(ui.pluginsChecking(view),true);
+  assert.equal(ui.pluginsChecking(view,true),false,'Automatic checks do not animate header Refresh');
   seed();view.pluginFixError['crew:projects']='old refusal';
-  assert.equal(ui.pluginsChecking(view),false);
   ui.recheckAllPlugins(view,cx);
   assert.equal(view.pluginFixError['crew:projects'],undefined,'Old refusals are cleared');
   const groups=new Set(crew.prerequisites.map(p=>p.section?p.id:'requirements'));
   assert.ok(jobs.length>=groups.size,'Crew’s requirements and every section are re-checked');
   assert.equal(ui.pluginsChecking(view),true,'Checking until they answer');
+  assert.equal(ui.pluginsChecking(view,true),true,'A header click owns its feedback until its groups settle');
   const queued=jobs.length;ui.recheckAllPlugins(view,cx);
   assert.equal(jobs.length,queued,'A second click while checking starts nothing');
   seed();view.pluginFixing='crew:projects';ui.recheckAllPlugins(view,cx);

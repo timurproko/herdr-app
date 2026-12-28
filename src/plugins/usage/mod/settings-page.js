@@ -14,6 +14,7 @@ export const usagePage = Object.freeze({
     label: 'Refresh usage', busyLabel: 'Refreshing usage…',
     enabled: machine => preferences(machine).enabled,
     busy: machine => Boolean(cache(machine).loading),
+    spinning: machine => Boolean(cache(machine).manualRefresh),
     run: (machine, cx) => refresh(machine, cx, { force: true }),
   }),
   fields: Object.freeze([

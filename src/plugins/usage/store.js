@@ -357,7 +357,7 @@ export function refresh(machine,cx,{force=false,reportId,missing=false,signedIn=
   // Consented accounts must be read on this machine; cross-host reuse stays display-only.
   const p=preferences(machine);
   if(p.automaticReset)for(const [id,entry] of reuse)if(resetTypes(entry).some(type=>p.resetSelections.includes(type.key)))reuse.delete(id);
-  setShared(key(machine,'cache'),{...previous,version:VERSION,generation:epoch,request,collectionRequest:request,collectionOrder:order,started:now,loading:true,reportId:reportId??null});
+  setShared(key(machine,'cache'),{...previous,version:VERSION,generation:epoch,request,collectionRequest:request,collectionOrder:order,started:now,loading:true,manualRefresh:force&&!reportId,reportId:reportId??null});
   cx.spawn(async cx=>{
     let result;
     try {

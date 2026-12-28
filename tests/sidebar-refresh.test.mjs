@@ -37,10 +37,10 @@ function state(node, busy, spinning = busy) {
   assert.ok(node.attrs.accessibility_label[0], 'Refresh retains its accessibility label');
   const disabled=busy;
   assert.equal(node.attrs.disabled[0], disabled);
-  assert.equal(node.attrs.opacity?.[0], disabled ? 0.4 : node.attrs.id[0]==='git-refresh'?1:undefined);
+  assert.equal(node.attrs.opacity?.[0], spinning ? 0.4 : node.attrs.id[0]==='git-refresh'?1:undefined);
   assert.equal(node.kids[0].attrs.spin?.[0], spinning ? 900 : undefined,'Manual feedback shares native rotation; background Git stays static');
-  assert.equal(Boolean(node.attrs.cursor_pointer), !disabled);
-  assert.equal(Boolean(node.attrs.hover), !disabled);
+  assert.equal(Boolean(node.attrs.cursor_pointer), !spinning);
+  assert.equal(Boolean(node.attrs.hover), !spinning);
 }
 async function harness(feature, pluginOn = true) {
   const context = vm.createContext({window:{paint_path:()=>element()},localStorage: {getItem: () => 'changes', setItem() {}}});
