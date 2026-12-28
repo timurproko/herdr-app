@@ -28,6 +28,9 @@ function find(node, id) {
 const sidebarWidth = () => find(layout(), "sidebar")?.size?.px ?? Infinity;
 const narrow = (width = sidebarWidth()) => width < 160;
 const statusWidth = (status, compact) => !compact && status === 'blocked' ? 64 : U.icon;
+// Only the badge breakpoint budgets a three-digit fold and the full time rail.
+// Actual columns still fit the visible values, independently of badge choice.
+const badgeGridWidth = sidebarAgentColumns(3).total;
 
 // To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
 function toggleSidebar() {
@@ -338,26 +341,24 @@ export default class Agents extends View {
     // Size one set of columns from displayed rows only. A folded group's
     // contents must not reserve space, nor should an expanded parent's count.
     const ages = new Map();
-    let digits = 0, hasParents = false;
+    let digits = 0;
     for (const g of groups) {
       if (collapsed || this.groupFolds.has(g.id)) continue;
       for (const a of g.members) {
         const when = this.since(a), count = descendants.get(a.address).length;
         ages.set(a.address, when ? duration(now - when) : '');
-        if (!count) continue;
-        hasParents = true;
-        if (this.folded.has(a.address)) digits = Math.max(digits, String(count).length);
+        if (count && this.folded.has(a.address)) digits = Math.max(digits, String(count).length);
       }
     }
-    const columns = sidebarAgentColumns(digits, hasParents ? this.ageWidth : undefined);
+    const columns = sidebarAgentColumns(digits, this.ageWidth);
     const left = 8, right = 4, metaGap = 6;
     // Budget the icon, name gutters and full attention badge before the grid.
-    const compactBadge = hasParents && rowWidth < left + U.icon + 2 * U.gap +
-      statusWidth('blocked', false) + metaGap + columns.total + right;
+    const compactBadge = rowWidth < left + U.icon + 2 * U.gap +
+      statusWidth('blocked', false) + metaGap + badgeGridWidth + right;
     const zoom = settings().zoom || 1;
     // One intrinsic, non-shrinking column lets GPUI measure the widest time
     // in the current UI font, without guessing widths from string lengths.
-    const probe = hasParents && h_flex().absolute().left(0).top(0).w(0).h(0).overflow_hidden().invisible()
+    const probe = ages.size > 0 && h_flex().absolute().left(0).top(0).w(0).h(0).overflow_hidden().invisible()
       .child(v_flex().id(`agent-time-width-${zoom}`).flex_none().text_size(U.meta)
         .children([...new Set(ages.values())].map(text => div().whitespace_nowrap().child(text)))
         .on_size_change(({width}, cx) => {
@@ -417,7 +418,7 @@ export default class Agents extends View {
       const parent = subs.length > 0;
       const compact = (byPriority && !a.pinned) || compactBadge;
       // Keep the full badge before the fixed columns when there is room.
-      const badge = hasParents && a.status === 'blocked' && !compact;
+      const badge = a.status === 'blocked' && !compact;
       // A generic numeric title falls back to the agent name, never its folder.
       const name = /^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a);
       return h_flex()
@@ -427,7 +428,7 @@ export default class Agents extends View {
         .flex_none()
         .rounded(U.radius)
         .items_center()
-        .gap(hasParents ? 0 : U.gap)
+        .gap(0)
         .when(a.focused, (el) => el.bg(t.selected))
         .when(linked, el => el.bg(itemHover(t, a.focused)))
         .cursor_pointer()
@@ -442,12 +443,11 @@ export default class Agents extends View {
             cx.notify();
           })))
         // Let the name's gutters yield only after the name itself runs out.
-        .when(hasParents, el => el.child(div().w(U.gap).min_w(0)))
+        .child(div().w(U.gap).min_w(0))
         .child(div().id(`agent-name-${a.address}`).flex_1().min_w(0).truncate().text_color(labelColor).child(name))
-        .when(hasParents, el => el.child(div().w(U.gap).min_w(0)))
-        .when(hasParents && machine, el => el.child(sidebarMachineLabel(t,machine).min_w(0)).child(div().w(metaGap).min_w(0)))
+        .child(div().w(U.gap).min_w(0))
+        .when(Boolean(machine), el => el.child(sidebarMachineLabel(t,machine).min_w(0)).child(div().w(metaGap).min_w(0)))
         .child(h_flex().id(`agent-meta-${a.address}`).flex_none().gap(metaGap).items_center()
-          .when(!hasParents && machine, el => el.child(sidebarMachineLabel(t,machine)))
           .when(badge, el => el.child(this.status(t, a)))
           .when(parent, el => el.child(fold(a, subs)))
           .child(sidebarNumericSlot(t, `agent-age-${a.address}`, ages.get(a.address),
@@ -510,7 +510,7 @@ export default class Agents extends View {
         el.child(emptyState(t,{id:'agents-empty',title:'No agents yet',icon:'mods/custom-settings/agent.svg'}).h(112).flex_none().tooltip('Agents appear when they report status. Older versions and agents inside tmux may not report status')),
       )
       .child(sidebarScroll(this, 'ag-list', t, rows))
-      .when(hasParents, el => el.child(probe))
+      .when(Boolean(probe), el => el.child(probe))
       // macOS hides the top toggle beneath the traffic lights in rail mode.
       // Only that platform needs a fallback; Windows/Linux use the top icon.
       .when(collapsed && window()?.platform === "macos", (el) =>

@@ -287,6 +287,32 @@ for(const mode of ['grouped','priority'])for(const width of [160,180,220,268])fo
   const blocked=find(tree,`ag-${list[4].address}`);
   assert.ok(nodes(blocked).some(n=>n.kids.includes(mode==='grouped'&&width===268?'Needs you':'!')));
 }
+// Folding the only parent group must not change a childless blocked row's
+// time axis or badge. Include a pinned blocked row in Priority (no status heading).
+for(const mode of ['grouped','priority'])for(const width of [160,180,220,240,268])for(const zoom of [1,1.3]) {
+  sort=mode;setGroups([1,3],['working',['blocked','idle','blocked']]);list[3].pinned=true;
+  const group=mode==='grouped'?'sp-Group 0':'sec-2';
+  panel.folded=new Set([list[0].address]);
+  list.forEach((a,i)=>panel.changed[a.address]={at:Date.now()-(i?6:59)*60000});
+  for(const count of [1,0,123]) {
+    terminals=Array.from({length:count},(_,i)=>child(`other${i}`,list[0].address));
+    for(const hidden of [false,true]) {
+      hidden?panel.groupFolds.add(group):panel.groupFolds.delete(group);
+      const {tree,boxes}=settleColumns(width,zoom);
+      assert.equal(Boolean(find(tree,'fold-t0-0')),!!count&&!hidden);
+      for(const a of list.slice(1)) {
+        const age=find(tree,`agent-age-${a.address}`);
+        const text=boxes.visibleTextLines.find(l=>l.ancestors.includes(age));
+        near(text.x+text.naturalWidth,(width-41)*zoom,'Time stays aligned without visible parents');
+        if(a.status!=='blocked')continue;
+        const label=width===268&&(mode==='grouped'||a.pinned)?'Needs you':'!';
+        assert.ok(nodes(find(tree,`ag-${a.address}`)).some(n=>n.kids.includes(label)),
+          `Stable ${label} at ${width}px, ${mode}, ${count} children, hidden=${hidden}`);
+      }
+    }
+  }
+  panel.groupFolds.delete(group);
+}
 // All rows move together at a digit boundary. Hidden groups, open counts and
 // absent children contribute no phantom width to a short-time list.
 sort='grouped';setGroups([2,1],['idle','idle']);panel.groupFolds.add('sp-Group 1');
