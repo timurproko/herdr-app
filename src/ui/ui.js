@@ -483,7 +483,7 @@ export function sidebarParentFold(t,{id,open,count,width,color=t.dim,onToggle}) 
     .when(width != null, el => el.w(width).flex_none().justify_between())
     .font_family('Geist Mono').text_size(countFont).text_color(color)
     .on_click((_e,cx)=>{cx.stop_propagation();onToggle(cx);})
-    .child(chevron(t,open)).when(!open && count != null,el=>el.child(String(count)));
+    .child(chevron(t,open)).when(count != null,el=>el.child(String(count)));
 }
 // The time ends 13px before the 16px status slot. Header counts stay centred.
 export function sidebarNumericSlot(t, id, value, { gap = 6, trailingSize = U.icon, centered = false, width = 32, foldGap, samples, onMeasure } = {}) {

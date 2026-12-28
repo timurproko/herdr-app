@@ -190,6 +190,7 @@ for(const owners of [chain,[...chain,0,0,-1]])for(let mask=0;mask<2**owners.leng
     sort=mode;
     const {tree,boxes}=render(width,zoom),root=find(tree,`ag-${parent.address}`);
     const rootDot=nodes(root).find(n=>n.attrs.size?.[0]===7);
+    assert.equal(find(root,`fold-${parent.address}`).kids.at(-1),String(terminals.length),'Expanded count includes all nested descendants');
     near(center(boxes,rootDot),(width-20)*zoom,'Parent status axis');
     const icons=new Map([[parent.address,root.kids[0]]]);
     const wideMask=mode==='grouped'?mask:0; // Priority uses the compact ! tile.
@@ -270,12 +271,27 @@ for(const mode of ['grouped','priority'])for(const width of [160,180,220,268])fo
     assert.equal(hover(fold).text_color[0],fold.attrs.text_color[0]);
     assert.equal(fold.kids[0].attrs.text_color[0],t.dim);
     if(i===0)assert.equal(fold.attrs.text_color[0],t.blocked,'Child attention survives hover');
-    if(!panel.folded.has(a.address)){assert.equal(line(fold),undefined);continue;}
-    assert.equal(fold.attrs.font_family[0],'Geist Mono');assert.equal(line(fold).text,String(counts[i]));
+    const total=counts[i]+(i===5?2:0); // Two more descendants below k5-0.
+    assert.equal(fold.attrs.font_family[0],'Geist Mono');assert.equal(line(fold).text,String(total));
     near(line(fold).x+line(fold).naturalWidth,countRight,'Right-aligned counts');
     near(boxes.get(fold.kids[0]).x-b.x,right(b)-countRight,'Even target padding');
   }
   for(const id of ['k5-0','nested','deep'])near(center(boxes,find(tree,`sub-${id}`).kids.at(-1)),(width-20)*zoom,'Descendant status axis');
+  // Toggle each parent in place, including the attention and nested cases.
+  for(const [i,fold] of folds.entries())if(fold) {
+    const {address}=list[i],wasFolded=panel.folded.has(address);
+    fold.attrs.on_click[0]({}, {stop_propagation(){},notify(){}});
+    const next=render(width,zoom,mode==='priority'),other=find(next.tree,`fold-${address}`);
+    assert.equal(other.kids[0].attrs.asset[0],`mods/custom-workspace-chrome/chevron-${wasFolded?'down':'right'}.svg`);
+    assert.deepEqual(hover(other),hover(fold));
+    assert.deepEqual(other.attrs.text_color,fold.attrs.text_color);
+    const count=next.boxes.visibleTextLines.find(l=>l.ancestors.includes(other));
+    assert.equal(count.text,line(fold).text);assert.equal(count.fontSize,line(fold).fontSize);
+    near(count.x,line(fold).x,'Count stays fixed across disclosure');
+    const rowBoxes=(tree,boxes)=>nodes(find(tree,`ag-${address}`)).map(n=>boxes.get(n));
+    assert.deepEqual(rowBoxes(next.tree,next.boxes),rowBoxes(tree,boxes),'Only the chevron direction changes in the parent row');
+    wasFolded?panel.folded.add(address):panel.folded.delete(address);
+  }
   const blocked=find(tree,`ag-${list[4].address}`);
   assert.ok(nodes(blocked).some(n=>n.kids.includes(mode==='grouped'&&width===268?'Needs you':'!')));
 }
@@ -315,7 +331,7 @@ const axes=({tree,boxes},a)=>{
   const time=boxes.visibleTextLines.find(l=>l.ancestors.includes(age));
   assert.ok(time.x>=boxes.get(age).x-1e-7,`${time.text} fits its reserved column`);
   return {arrow:center(boxes,fold.kids[0]),target:boxes.get(fold).width,
-    count:count&&count.x+count.naturalWidth,time:time.x+time.naturalWidth,left:boxes.get(age).x,
+    count:count.x+count.naturalWidth,time:time.x+time.naturalWidth,left:boxes.get(age).x,
     dot:center(boxes,find(tree,`agent-meta-${a.address}`).kids.at(-1).kids[0])};
 };
 let combinations=0;
@@ -332,8 +348,7 @@ for(const width of [160,180,220,268])for(const zoom of [1,1.3])for(const light o
     const view=render(width,zoom),current=axes(view,list[0]);
     assert.equal(view.measured,reference?0:1,'First paint sizes intrinsically; later frames reuse the cache');
     reference??=current;
-    for(const [key,x] of Object.entries(current))if(x!=null)near(x,reference[key],`${key} at ${width}px ${zoom}x ${mode} pin=${pin} mask=${mask} ${minutes}m`);
-    assert.equal(current.count==null,Boolean(mask&4));
+    for(const [key,x] of Object.entries(current))near(x,reference[key],`${key} at ${width}px ${zoom}x ${mode} pin=${pin} mask=${mask} ${minutes}m`);
     assert.equal(Boolean(find(view.tree,'fold-t1-0')),!(mask&1));
     assert.equal(Boolean(find(view.tree,'fold-t2-0')),!(mask&2));
     combinations++;

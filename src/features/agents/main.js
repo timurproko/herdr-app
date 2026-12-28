@@ -382,12 +382,12 @@ export default class Agents extends View {
       return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority, rowWidth - rail))];
     };
 
-    // The fold chevron; folded, the count too, colored by the most urgent one.
+    // The most urgent descendant colors the count in both fold states.
     const fold = (a, subs) => {
       const sts = subs.map((s) => kidStatus(s.t, this.listed));
       const top = sts.reduce((m, s) => ((RANK[s] ?? 0) > (RANK[m] ?? 0) ? s : m), null);
       const open = !this.folded.has(a.address);
-      return sidebarParentFold(t,{id:`fold-${a.address}`,open,count:subs.length,width:columns.foldWidth,color:open?t.dim:(t[top]??t.dim),onToggle:cx=>{
+      return sidebarParentFold(t,{id:`fold-${a.address}`,open,count:subs.length,width:columns.foldWidth,color:t[top]??t.dim,onToggle:cx=>{
         open ? this.folded.add(a.address) : this.folded.delete(a.address);cx.notify();
       }});
     };
