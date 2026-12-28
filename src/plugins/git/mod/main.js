@@ -169,7 +169,9 @@ export default class Changes extends View {
       this.aggregate?.stop();this.webhooks?.stop();this.notices?.stop();this.enrollmentPicker?.stop();this.selectionOwner().stop();
       this.repositoryOwner().pause();this.resetRepository();this.context=null;
       this.clearRowLink();
-    } else if(!this.syncAggregate(next,frame))this.prepareOrdinary(next,frame);
+    } else if(this.syncAggregate(next,frame)) {
+      this.syncCoordinatorNotices(next,frame);this.syncChecksFallback(next);
+    } else this.prepareOrdinary(next,frame);
     this.repositoryOwner().commit();this.publishedEntryIdentity=frame.entryIdentity;
     next.notify?.();
     return this.rootRequest?.task;
@@ -310,6 +312,8 @@ export default class Changes extends View {
   scopeChoice() {this.pullScope??=new PullScope();this.pullScope.sync();return this.pullScope.value;}
 
   syncAggregate(...a){return CoordinatorSync.syncAggregate(this,...a);}
+
+  coordinatorFrame(...a){return CoordinatorSync.coordinatorFrame(this,...a);}
 
   // Only the session PR is agent-specific. Never discard repository rows,
   // pagination or in-flight GitHub requests just because focus moved.
@@ -512,6 +516,8 @@ export default class Changes extends View {
     return syncLoadingLine(this,active,cx,{...this.lineContext(),cold,initial});
   }
   loadingLine(t,cx) {return loadingLine(this,t,cx,{...this.lineContext(),id:'git-loading-track',pulseId:'git-ci-line',label:'Loading Git'});}
+
+  syncCoordinatorNotices(...a){return CoordinatorView.syncCoordinatorNotices(this,...a);}
 
   enrollmentPresentation(...a){return CoordinatorView.enrollmentPresentation(this,...a);}
 

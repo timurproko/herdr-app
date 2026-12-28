@@ -48,7 +48,7 @@ export function rowLinkHover(self,pr,rowContext,hovered,cx) {
   if(!hovered) {if(self.hoveredLink?.id===id)clearRowLink(self);return;}
   if(!self.shown())return;
   self.hoveredLink={id,pr,rowContext};
-  publish(self,linkedAddresses(self,pr,rowContext,self.agentLinks?.presentationSnapshot?.()),cx);
+  publish(self,linkedAddresses(self,pr,rowContext),cx);
 }
 
 // Once per frame, before the panel is built: the agent hovered in Agents.

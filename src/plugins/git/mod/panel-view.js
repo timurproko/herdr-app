@@ -112,22 +112,16 @@ export function refreshTool(self,t,options) {
 
 export function renderPanel(self,cx,frame) {
   if(self.pullMenu)return self.renderPullMenu(theme());
-  const f=frame??self.captureInput();
+  const previous=self.agentPresentation,f=frame??previous??self.captureInput();
+  self.agentPresentation=f;
+  try{return renderPanelFrame(self,cx,f);}finally{self.agentPresentation=previous;}
+}
+
+function renderPanelFrame(self,cx,f) {
   const mismatch=self.entryAdapter.observe(f.entryIdentity,self.publishedEntryIdentity,cx);
   if(!(f.panelEnabled??sidebarPanelEnabled('changes')))return div();
-  if (self.renderPart('coordinator-context',()=>self.syncAggregate(cx,f))) {
-    const scope=self.aggregate?.context?.scope;
-    if(self.shown(f)) {
-      const context=self.aggregate?.frameContext?self.aggregate.frameContext(self.agentPresentation):self.aggregate?.currentContext?.();
-      const members=new Set(context?.scope===scope?(context.tasks??context.links??[]).filter(task=>!task.historical).map(task=>task.terminal):[]);
-      self.agentLinks?.refresh?.(cx,address=>{
-        const current=self.aggregate?.currentContext?.();
-        return Boolean(current && current.scope===scope && (current.tasks??current.links).some(task=>!task.historical && task.terminal===address));
-      },{snapshot:self.agentPresentation,select:address=>members.has(address)});
-    }
-    self.resumeDisclosure(cx);
-    return self.renderPart('coordinator',()=>self.renderAggregate(cx,theme(),mismatch));
-  }
+  f.coordinator=self.renderPart('coordinator-context',()=>self.coordinatorFrame(f));
+  if(f.coordinator)return self.renderPart('coordinator',()=>self.renderAggregate(cx,theme(),mismatch));
   const entry=self.entryPresentation(f,mismatch);
   const notice=self.panelNotice==='setup'?'setup':(!entry||entry.context===self.context&&entry.repository?.repo?.name===self.repo?.name)&&f.noticeScope===self.notices?.scope?self.panelNotice:null;
   const t=theme(),busy=entry.busy;

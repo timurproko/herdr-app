@@ -25,20 +25,32 @@ export function enrollmentPresentation(self,snapshot) {
   return {choices:notice.choices,key:JSON.stringify([context.scope,{...location(snapshot),cwd:null},self.view,snapshot?.providerEpoch??self.readEpoch(false),notice.key])};
 }
 
+export function syncCoordinatorNotices(self,cx,frame) {
+  const aggregate=self.aggregate,noticeContext=self.context,scope=aggregate.context.scope;
+  const repositories=aggregate.repositories(frame);
+  self.notices??=new GitNotices();
+  const demand={enabled:self.shown(frame)&&!aggregate.context.stale,repositories,configuration:frame?.noticeConfiguration,
+    isRelevant:repo=>self.shown()&&self.aggregate===aggregate&&self.context===noticeContext
+      && (aggregate.hasNoticeRepository?.(scope,repo)??true)};
+  let setup=false;
+  for(const repository of repositories.length?repositories:[null])if(self.notices.sync(cx,{...demand,repository})==='setup')setup=true;
+  self.panelNotice=setup?'setup':null;
+}
+
 export function renderAggregate(self,cx,t,catchingUp=false) {
   // Dedupe only within this snapshot; unacknowledged probes retry next frame.
   self.pullTextPending = new Set();
   if (self.pullTextScope!==self.context) {self.pullTextRequests=new Map();self.pullTextScope=self.context;}
-  const aggregate=self.aggregate,scope=aggregate.context.scope;
+  const frame=self.agentPresentation,projection=frame?.coordinator;
+  const aggregate=projection?.aggregate??self.aggregate,context=projection?.context??aggregate.context,scope=context.scope;
   const hasInventory=[...aggregate.entries.values()].some(e=>e.pr),warm=aggregate.hasPresentation??hasInventory;
-  const verificationHint='Fleet status is unverified; actions are paused until fresh verification' + (aggregate.context.verification
-    ? `\n${aggregate.context.verification.reason} at ${new Date(aggregate.context.verification.at).toISOString()} (generation ${aggregate.context.verification.generation})` : '');
+  const verificationHint='Fleet status is unverified; actions are paused until fresh verification' + (context.verification
+    ? `\n${context.verification.reason} at ${new Date(context.verification.at).toISOString()} (generation ${context.verification.generation})` : '');
   // Membership is cross-tab: enrollment and updates must retain hidden sections.
-  const frame=self.agentPresentation;
   const repositories=frame?.repositoryOrder??aggregate.repositories(frame);
   if(frame)frame.repositoryOrder=repositories;
   const sections=self.repositorySections(frame);
-  const waiting=Boolean(aggregate.context.stale || aggregate.waiting);
+  const waiting=Boolean(context.stale || aggregate.waiting);
   if(self.repositoryNameSizes){
     const ids=new Set(repositories.map(repo=>`task-repo-name-${scope}-${repo}`));
     for(const id of self.repositoryNameSizes.keys())if(!ids.has(id))self.repositoryNameSizes.delete(id);
@@ -53,22 +65,19 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
   self.applyTaskAnchor(taskWindow,scope,cx);
   self.scheduleTaskLayout(taskWindow,scope,cx);
   const anchor=taskWindow.correction??taskWindow.anchorMarker;
-  self.notices ??= new GitNotices();
-  const noticeContext=self.context,noticeDemand={enabled:self.shown(frame)&&!aggregate.context.stale,repositories,
-    configuration:frame?.noticeConfiguration??self.notices.configuration?.(),
-    isRelevant:repo=>self.shown()&&self.aggregate===aggregate&&self.context===noticeContext
-      && (aggregate.hasNoticeRepository?.(scope,repo)??true)};
-  let setup=false;
-  for(const repository of repositories.length?repositories:[null]) {
-    if(self.notices.sync(cx,{...noticeDemand,repository})==='setup')setup=true;
-  }
+  const setup=!projection?.transition && self.shown(frame) && !context.stale && self.panelNotice==='setup'
+    && (frame?.noticeScope==null || frame.noticeScope===self.notices?.scope);
   self.enrollmentPicker ??= new EnrollmentPicker({focus:self.enrollmentFocus,triggerFocus:self.enrollmentTriggerFocus,current:()=>self.enrollmentPresentation(),displayName:repo=>self.repositoryDisplayName(repo),
     onChoose:repository=>openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository})});
-  const enrollment=self.enrollmentPicker.render(t,setup?null:self.enrollmentPresentation(self.agentPresentation),settingsOf(self.agentPresentation).zoom);
-  // Safety observes the same revealed slots we just projected. Its timer and
-  // continuations still compute independent live facts, without this frame.
-  self.syncChecksFallback(cx,frame,{repositories,paging});
-  const loading=self.panelLoading(frame);
+  const enrollment=self.enrollmentPicker.render(t,setup||projection?.transition?null:self.enrollmentPresentation(frame),settingsOf(frame).zoom);
+  // Changed revealed check rows can require a turn even when topology and
+  // the source identity are unchanged. Only the signal crosses paint.
+  if(!projection?.transition && frame) {
+    const demand=JSON.stringify([scope,aggregate.presentationGeneration,self.view,taskWindow.selectionGeneration,repositories,
+      paging.revealedRows.map(pr=>[pr.key,pr.state,pr.checkSummary,pr.checksKnown,pr.checks?.pending])]);
+    if(self.paintedSafetyDemand!==demand) {self.paintedSafetyDemand=demand;self.entryAdapter.request(cx);}
+  }
+  const loading=projection?.transition||context.loading||self.panelLoading(frame);
   return v_flex().id('changes').relative().size_full().min_h(0).on_size_change((size,view)=>self.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
     .child(self.renderPart('panel-header',()=>h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
       .on_hover((hovered,view)=>{self.headerHovered=hovered;view.notify();})
@@ -85,7 +94,7 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
       .child(div().flex_1()).child(self.disclosureButton(t,self.agentPresentation))))
     .when(cold,el=>el.child(div().id('git-task-waiting').flex_none().pt(4).px(LIST_INSET)
       .child(self.loadingMessage(t,sections.length?'git-task-loading':'git-task-empty')
-        .when(aggregate.context.stale,message=>message.tooltip(verificationHint)))))
+        .when(context.stale,message=>message.tooltip(verificationHint)))))
     .child(self.renderPart('coordinator-list',()=>v_flex().id('task-pulls-scroll').relative().flex_1().min_h(0).overflow_hidden()
       .child(v_flex().id(`task-pulls-frame-${scope}-${self.view}-${taskWindow.measurement}`).relative().flex_1().min_h(0).overflow_hidden()
         .on_size_change((size,cx)=>self.taskMeasure(taskWindow,scope,'viewport',size,cx))
