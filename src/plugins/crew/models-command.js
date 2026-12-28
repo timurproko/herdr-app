@@ -7,7 +7,6 @@ export const PICK = 'Pick a Claude account for the coordinator';
 const messages = {
   unsupported: UPDATE, offline: 'This machine is unavailable.', missing: 'Install Crew on this machine first.',
   'home-not-found': 'No Crew home found on this machine.', 'home-not-initialized': 'Set up the Crew home first.',
-  'ambiguous-home': 'Two Crew homes were found.',
   'invalid-home': 'Check the Crew home on this machine.', 'unsupported-policy': 'Crew cannot read this policy version.',
   'invalid-policy': 'Crew could not read the saved policy.', 'stale-revision': 'Crew settings changed. Reload the current settings.',
   'claude-account-required': PICK, 'unknown-account-ref': 'Refresh accounts and choose a saved account again.',
@@ -37,24 +36,19 @@ try{reply=JSON.parse(r.stdout)}catch{
 }
 let root=args[args.indexOf('--home')+1],folder;
 if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.explicitHome){
-  // Passive home prints the coordinator directory, which can be the home
-  // itself. An explicit home (including one named coordinator) always wins.
+  // Passive home prints the launch folder. Never try a second home if the
+  // selected one is incomplete, even if the launch folder is also a home.
   const where=run(['home']);
   if(where.status!==0)process.exit(!process.env.CREW_HOME && /No crew home yet/i.test(where.stderr)?67:68);
   folder=normalize(where.stdout.trim());
-  root=process.env.CREW_HOME?resolve(process.env.CREW_HOME):folder;
-  if(!process.env.CREW_HOME && basename(folder)==='coordinator'){
-    // The launch directory alone cannot identify which home Crew chose.
-    const initialized=dir=>{
-      const check=JSON.parse(run(['coordinator','inspect','--home',dir,'--json']).stdout);
-      if(check.version===1 && check.ok===true)return true;
-      if(check.version===1 && check.ok===false && check.error?.code==='home-not-initialized')return false;
-      process.exit(68);
-    };
-    if(!initialized(folder))root=dirname(folder);
-    else if(initialized(dirname(folder)))process.exit(69);
-  }
+  root=process.env.CREW_HOME?resolve(process.env.CREW_HOME):basename(folder)==='coordinator'?dirname(folder):folder;
   if(folder!==root && folder!==join(root,'coordinator'))process.exit(68);
+  const inspection=run(['coordinator','inspect','--home',root,'--json']);
+  if(inspection.status!==0)process.exit(68);
+  try{
+    const check=JSON.parse(inspection.stdout);
+    if(check.version!==1 || check.ok!==true)process.exit(68);
+  }catch{process.exit(68);}
 }
 process.stdout.write(JSON.stringify({root,folder,reply}));`;
 
@@ -95,7 +89,6 @@ export async function invoke(machine, current, args, input) {
   if (result.code === 66) throw failure('unsupported');
   if (result.code === 67) throw Object.assign(failure('home-not-initialized'),{absent:true});
   if (result.code === 68) throw failure('invalid-home');
-  if (result.code === 69) throw failure('ambiguous-home');
   if (result.code !== 0) throw failure('read');
   try { return JSON.parse(result.stdout); } catch { throw failure('read'); }
 }
