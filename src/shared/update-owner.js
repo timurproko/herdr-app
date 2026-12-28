@@ -1,4 +1,4 @@
-import { checking, shared, setShared } from './host.js';
+import { appHome, checking, exec, shared, setShared } from './host.js';
 
 // A new chrome instance cannot consume a request addressed to a past app run.
 // IDs name live receivers, not commands or restartable jobs.
@@ -16,7 +16,23 @@ export function unmountUpdateReceiver(owner) {
   setShared(RECEIVERS, updateReceivers().filter(id => id !== owner.updateReceiver));
   owner.updateReceiver = null;
 }
-export const receivesUpdate = (owner, request) => Boolean(owner.updateReceiver && request?.receivers?.includes(owner.updateReceiver));
+export const receivesUpdate = (owner, request) => Boolean(owner?.updateReceiver && request?.receivers?.includes(owner.updateReceiver));
+
+// A fresh desktop binds a new control socket for this home; all its windows
+// see the same filesystem identity. sessionStorage is scoped to a mod copy.
+const appStampSource = `const s = require('node:fs').lstatSync(require('node:path').join(process.argv[1], 'herdr-app.sock'), {bigint: true});
+if (!s.isSymbolicLink() && (s.birthtimeNs || s.ctimeNs)) process.stdout.write([s.dev,s.ino,s.birthtimeNs || s.ctimeNs].join(':'));`;
+export function identifyUpdateApp(owner) {
+  return owner.updateAppLookup ??= (async () => {
+    try {
+      const reply = await exec('node', ['-e', appStampSource, appHome()], { on: null, timeout: 3000, read: true,
+        current: () => !owner.pluginUpdatesClosed });
+      const stamp = reply.stdout?.trim();
+      if (reply.code === 0 && /^\d{1,24}:\d{1,24}:\d{1,24}$/.test(stamp)) owner.updateAppStamp = stamp;
+    } catch {} // No process identity from an unavailable or unsupported socket.
+    return owner.updateAppStamp;
+  })();
+}
 
 const liveSettings = now => Object.fromEntries(Object.entries(shared(SETTINGS) ?? {}).filter(([, until]) => until > now));
 export const updateSettingsOpen = () => Object.keys(liveSettings(Date.now())).length > 0;

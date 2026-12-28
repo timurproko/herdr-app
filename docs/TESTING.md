@@ -2096,7 +2096,11 @@ version probe cannot lift an abandoned in-flight write fence. The real Crew
 callback fixture expires a held coordinator lookup before dispatch, verifies
 that a proven pre-start refusal also leaves no fence, and retries explicitly
 with a fake updater. The Windows Crew fixture exercises the receipt wrapper on
-synthetic exit codes only. Custom launch and confirmed retry likewise survive
+synthetic exit codes only. `plugin-update-handoff.test.mjs` uses real Crew
+callbacks and fake native admission to hold a verification probe after a known
+refusal and close the claimant. It checks refusal after handoff too, late-window
+and owner expiry in either order, and a distinct app identity after restart.
+Custom launch and confirmed retry likewise survive
 closing the initiating view before the worker receipt.
 These are VM fixtures, not live GPUI reload evidence. The original-source comparison exposes the missing
 More-popup Settings marker, but **does not reproduce** the reported real-app

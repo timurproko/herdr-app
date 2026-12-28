@@ -359,9 +359,11 @@ Settings or switch pages: reopening Updates shows the same run or its result.
 If the window serving the batch closes while another workspace window stays open,
 that window continues the same batch. Crew's updater records one token-scoped
 receipt on its own machine so the surviving window can verify a sent write
-without submitting it again. A failure, including owner expiry while the app
-is still live, uses Herdr's corner notification once per batch if Settings is
-closed; success is quiet. No missing tools are installed by this shortcut. An expired 90-second
+without submitting it again. A proven refusal is recorded before verification;
+a surviving window skips that machine without waiting for a receipt. A failure,
+including owner expiry while the app is still live, uses Herdr's corner
+notification once per batch if Settings is closed. A late-opened window in
+that same app can report it; a restart never replays the notice. Success is quiet. No missing tools are installed by this shortcut. An expired 90-second
 discovery lease cannot strand its actions. A positively identified not-installed
 or not-set-up provider is ordinary and adds no remark, warning, action change or
 dot. Completed checks with only current or absent providers show exactly the plain

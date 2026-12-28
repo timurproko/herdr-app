@@ -60,7 +60,7 @@ export function reconcilePluginFix(machine, plugin, pre, result) {
 
 // Both Settings entrypoints invoke this executor, never a copied install command.
 // Uncertain submitted writes remain guarded across view/module replacement.
-export async function runPluginFixes(plugin, items, context, { confirmed = false, onItem = () => {}, onDispatch = () => {}, recheck = () => {}, batch = null } = {}) {
+export async function runPluginFixes(plugin, items, context, { confirmed = false, onItem = () => {}, onDispatch = () => {}, onNotStarted = () => {}, recheck = () => {}, batch = null } = {}) {
   try {
     for (const item of items) {
       if (!context.isCurrent()) throw Object.assign(Error('Obsolete Settings request.'), { obsolete: true });
@@ -109,6 +109,7 @@ export async function runPluginFixes(plugin, items, context, { confirmed = false
             if (!batch || context.isCurrent()) all[key] = { ...all[key], state: 'unknown' };
           } else delete all[key];
           setShared(OPERATIONS, all);
+          if (dispatched && error.notStarted === true) onNotStarted(item, token);
         }
         throw error;
       }

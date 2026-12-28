@@ -38,7 +38,11 @@ const api = await loadMod({ globals: { Date: Clock }, modules: {
     const output = probe ? `root=X:/fixture/crew\ntool=X:/fixture/crew/core/bin\nversion=0.12.1\nrevision=6c415ab3d68c\nlatest=${mode === 'available' && !installed.has(machine) ? '111111111111' : '6c415ab3d68c'}\nhome=\n` : 'AMD64';
     return { code: 0, stdout: JSON.stringify({ code: mode === 'failed' ? 1 : 0, stdout: b64(output), stderr: b64(mode === 'failed' ? 'Probe unavailable.' : '') }) };
   }, [...args], { read: args[0] === 'machine' || args[0] === 'ls', ...options }),
-  exec: async () => { throw Error('No plugin update provider may start a local worker'); },
+  exec: async (_program, args, options) => {
+    assert.equal(args[0], '-e', 'only the read-only app identity probe runs locally');
+    assert.equal(options.read, true);
+    return { code: 0, stdout: '1:2:3' };
+  },
 }, entry: "export * from './plugins-updates.js'; export {mountUpdateReceiver} from './update-owner.js'; export {pluginUpdateRowState} from './plugins-update-model.js';" });
 const refresh = async () => {
   clock += 1000;

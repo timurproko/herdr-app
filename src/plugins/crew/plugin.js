@@ -176,7 +176,7 @@ function toolStatus(r, { min = null, optional = false, label = '' } = {}) {
 // --- installs --------------------------------------------------------------
 
 async function mustSucceed(r, what) {
-  if (r.missing) throw new Error(`${what}: PowerShell is not available on that machine.`);
+  if (r.missing) throw Object.assign(new Error(`${what}: PowerShell is not available on that machine.`), { notStarted: true });
   if (r.code !== 0) throw Object.assign(new Error(tail(r.stderr || r.stdout) || `${what} failed (exit ${r.code}).`), { uncertain: Boolean(r.timedOut) });
 }
 

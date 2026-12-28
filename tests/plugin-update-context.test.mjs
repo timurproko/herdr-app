@@ -23,7 +23,8 @@ const api = await loadMod({ globals: { Date: Clock }, modules: { 'plugins/index.
   machines: () => [{ name: 'pc2', layout: 'ready' }],
   shared: key => state[key], setShared: (key, value) => { state[key] = JSON.parse(JSON.stringify(value)); },
   hc: async () => ({ code: 0, stdout: JSON.stringify({ machines: [{ name: 'pc2', state: 'connected' }] }) }),
-  exec: async (_program, args) => {
+  exec: async (_program, args, options) => {
+    if (args[0] === '-e') { assert.equal(options.read, true); return { code: 0, stdout: '1:2:3' }; }
     assert.equal(JSON.parse(args[1]).action, 'check', 'passive scheduling is read-only');
     await Promise.resolve();
     return { code: 0, stdout: JSON.stringify({ revision: 'a'.repeat(40), check: { checked: now, available: false, nextAttempt: now + 120000 } }) };

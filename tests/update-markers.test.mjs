@@ -35,7 +35,7 @@ let pluginHold = null, batchFixture = null;
 const updatePlugin = { id: 'probe', name: 'Probe', prerequisites: [{ id: 'tool', updates: true,
   check: async cx => { pluginReads.push(cx.machine); if (batchFixture) return batchFixture.check(cx); if (pluginHold) await pluginHold; return { update: pluginMissing ? false : pluginPending, status: pluginMissing ? 'missing' : 'ready', ...(pluginMissing === 'runtime' ? { problem: 'RUNTIME_MISSING' } : {}), fix: { run: async () => pluginWrites.push('update') } }; },
 }] };
-let clock = Date.now();
+let clock = Date.now(), appGeneration = 3;
 class Clock extends Date { static now() { return clock; } }
 let next = { revision: 'a'.repeat(40), check: { checked: 1000, available: false } };
 const theme = Object.fromEntries(['accent', 'chrome', 'muted', 'foreground', 'dim', 'border', 'selected', 'solid', 'solid_foreground'].map((key, i) => [key, i === 0 ? '#8844cc' : `#${String(i).repeat(6)}`]));
@@ -75,7 +75,7 @@ async function mount(kind, props) {
       store.set(key, JSON.parse(encoded));
       for (const root of copies) refreshes.add(root);
     },
-    exec: async (_command, args) => { assert.equal(rendering,false,'No worker request during render'); const request = JSON.parse(args[1]); calls.push({ kind, ...request }); if (failExec) throw Error('fixture transport unavailable'); return transport ? transport(request) : { code: 0, stdout: JSON.stringify(next) }; },
+    exec: async (_command, args) => { assert.equal(rendering,false,'No worker request during render'); if (args[0] === '-e') return { code: 0, stdout: `1:2:${appGeneration}` }; const request = JSON.parse(args[1]); calls.push({ kind, ...request }); if (failExec) throw Error('fixture transport unavailable'); return transport ? transport(request) : { code: 0, stdout: JSON.stringify(next) }; },
     keys: () => [], spaces: () => [], terminals: () => [], panes: () => [], agents: () => [], machines: () => clone(pluginPeers),
     hc: async () => {
       await batchFixture?.inventory?.();
@@ -794,7 +794,7 @@ for (const stage of ['handoff', 'checking', 'running', 'settling']) {
     copies.splice(copies.indexOf(copy), 1); refreshes.delete(copy);
     for (const task of copy.tasks) task.done = true;
   };
-  drop(chrome); drop(modal);
+  drop(chrome); drop(modal); appGeneration++;
   const deadline = batch().ownerUntil;
   clock = deadline - 1;
   const restarted = await mount('workspace-chrome', {}); await settle();
