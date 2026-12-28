@@ -63,7 +63,7 @@ export function optionsKey(self,frame) {
   // guards must use that same identity: this menu belongs to the task home,
   // not its owner's cwd. Ordinary folder menus still guard the exact cwd.
   const target=self.context?.startsWith('tasks:')?{...source,cwd:null}:source;
-  return JSON.stringify([self.context,self.view,target,self.readEpoch(false),self.shown(),self.pullScope?.value]);
+  return JSON.stringify([self.context,self.view,target,frame?.providerEpoch??self.readEpoch(false),self.shown(frame),self.pullScope?.value]);
 }
 
 // A specific agent selected in ordinary Git: the pane reports an agent app.

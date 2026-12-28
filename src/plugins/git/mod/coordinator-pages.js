@@ -26,8 +26,8 @@ export class CoordinatorPages extends AggregatePulls {
     this.foldedProbe=repo=>{const record=this.pages.get(repo);return Boolean(record?.initialized&&readToken(repo)===null&&record[this.view()].count===null);};
   }
   sync(cx,snapshot) {
-    const context=this.frameContext(snapshot)??this.frameContext(snapshot,true),previous=this.context;
-    const generation=JSON.stringify([this.presentationEpoch(),context?.presentationGeneration??this.providerGeneration??0]);
+    const context=snapshot?.pullToken?(this.frameContext(snapshot)??this.frameContext(snapshot,true)):this.currentContext({presentation:true}),previous=this.context;
+    const generation=JSON.stringify([this.presentationEpoch(snapshot),context?.presentationGeneration??this.providerGeneration??0]);
     if(this.presentationGeneration!==generation){this.presentations.clear();}
     if(context?.scope!==previous?.scope || this.presentationGeneration!==generation) {
       this.retireSafety(cx,new Set([this.fallbackBusy]),false);
@@ -57,9 +57,9 @@ export class CoordinatorPages extends AggregatePulls {
     for(const repo of repositories)if(!this.pages.has(repo))this.pages.set(repo,{open:empty(),closed:empty(),initialized:false});
     for(const [key,e]of this.entries){if(!repositories.has(e.link.repo))this.entries.delete(key);else e.link={...e.link,targets:links.get(key)?.targets??[]};}
     this.links=links;this.reconcileDisclosure();
-    if(this.shown()) {
+    if(this.shown(snapshot)) {
       this.hintProvider(cx,context.parent);
-      this.pump(cx,snapshot);
+      this.pump(cx,snapshot,context);
     }
     return true;
   }
@@ -82,7 +82,7 @@ export class CoordinatorPages extends AggregatePulls {
   }
   stop(){super.stop();this.pages?.clear();this.presentedViews?.clear();this.seed=null;}
   eligible(entry){return Boolean(entry.pr);}
-  online(){return !this.context?.machine||(host.machines?.()??[]).some(machine=>machine.name===this.context.machine&&machine.layout==='ready');}
+  online(snapshot){return !this.context?.machine||(snapshot?.hosts??host.machines?.()??[]).some(machine=>machine.name===this.context.machine&&machine.layout==='ready');}
   repositories(snapshot){return repositorySpaceOrder([...this.pages.keys()].sort(),this.context,this.entries.values(),snapshot?.groups??spaces());}
   get dirty(){return [...this.pages].some(([repo,p])=>this.readToken(repo)!==null&&p[this.view()].dirty);}
   get busy(){return this.pending.size>0||Boolean(this.fallbackBusy);}
@@ -142,13 +142,14 @@ export class CoordinatorPages extends AggregatePulls {
   pageTail(repo,state){const page=this.pages.get(repo)?.[state];return page?.hasMore?page.keys?.at(-1):null;}
   autoAppend(repo,cx){const page=this.pages.get(repo)?.[this.view()];if(page&&!page.error&&!page.deferred)this.append(repo,cx);}
   append(repo,cx){const record=this.pages.get(repo),page=record?.[this.view()];if(!page?.hasMore||!page.cursor||this.pending.has(repo)||this.readToken(repo)===null)return;page.append=true;page.dirty=true;page.deferred=null;page.retryAt=null;this.pump(cx);}
-  pump(cx,snapshot){
+  pump(cx,snapshot,latest){
     this.reconcileDisclosure();
     let retired=false;
     for(const [repo,token]of this.pending)if(token.task?.is_done?.()) {retired=true;token.retired=true;this.pending.delete(repo);const page=this.pages.get(repo)?.[token.state];if(page){page.dirty=false;page.error={kind:'read',message:'Pull request read interrupted; refresh to retry'};page.retryAt=Date.now()+READ_RECHECK_INTERVAL;}}
     if(retired){gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;gitReads(exec).retireObsolete();}
-    const latest=this.frameContext(snapshot);
-    if(!this.context||this.context.stale||!this.shown()||!this.online()||latest?.scope!==this.context.scope
+    if(!this.context||this.context.stale||!this.shown(snapshot)||!this.online(snapshot)){gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;return;}
+    latest??=this.currentContext();
+    if(!latest||latest.scope!==this.context.scope||latest.stale||latest.displayOnly
       || (latest.presentationGeneration??0)!==(this.context.presentationGeneration??0)){gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;return;}
     // Retry/finally can run before another render. Current provider membership,
     // not the last painted catalog, must gate every dependent page read too.
@@ -197,6 +198,6 @@ export class CoordinatorPages extends AggregatePulls {
       });
     }
     if(!this.pending.size&&!this.dirty){gitReads(exec).finishManual(this.manualRead);this.manualRead=null;}
-    this.rememberCounts();this.syncLoading(cx);
+    this.rememberCounts();this.syncLoading(cx,snapshot);
   }
 }

@@ -4,6 +4,8 @@
 // Only their on/off state and settings are shared at run time.
 import { shared, setShared, notify } from './host.js';
 import list from './plugins/index.js';
+import { activePullTopology } from './plugins/api.js';
+export { withPullTopology, activePullTopology } from './plugins/api.js';
 
 export const PLUGINS = Object.freeze([...list]);
 export const PLUGINS_KEY = 'custom.plugins';
@@ -49,7 +51,7 @@ export function contextualSidebarPanel(context) {
   matches.sort((a,b)=>b.context.priority-a.context.priority);
   return matches.length && (matches.length===1 || matches[0].context.priority>matches[1].context.priority) ? matches[0] : null;
 }
-export const sidebarPanelEnabled = id => sidebarPanels({scope:'all'}).some(panel => panel.id === id);
+export const sidebarPanelEnabled = id => PANELS.some(panel => panel.id === id && pluginEnabled(pluginById(panel.plugin)));
 
 // Presentation only: one enabled integration may label a mod pane using the shared role pill.
 export function pluginPaneRole(context) {
@@ -180,11 +182,22 @@ export function pluginPullPresentations(spaces,{snapshot}={}) {
   }
   return Object.freeze(Object.fromEntries([...found].map(([space,values])=>[space,values.length===1?values[0]:null])));
 }
+// Public authority always binds current native state and ignores snapshots.
 export function pluginPullContext(space, {presentation = false} = {}) {
+  return resolvePullContext(space,presentation);
+}
+export function pluginPaintPullContext(space,{presentation=false,token}={}) {
+  return activePullTopology(token)?resolvePullContext(space,presentation,token):null;
+}
+function resolvePullContext(space,presentation,token) {
   const found=[];
   for(const plugin of PLUGINS) {
     if(!pluginEnabled(plugin) || !plugin.pullContext) continue;
-    try { const value=plugin.pullContext({space,presentation,...pluginContext(plugin)});if(value?.kind==='tasks' && value.displayOnly!==true && typeof value.scope==='string' && Array.isArray(value.links)) found.push({...value,provider:plugin.id}); }
+    try {
+      const args={space,presentation,...pluginContext(plugin)};
+      const value=token&&plugin.pullPaintContext?plugin.pullPaintContext({...args,token}):plugin.pullContext(args);
+      if(value?.kind==='tasks' && value.displayOnly!==true && typeof value.scope==='string' && Array.isArray(value.links)) found.push({...value,provider:plugin.id});
+    }
     catch(e) { failed(plugin,'pullContext',e); }
   }
   return found.length===1 ? found[0] : null;

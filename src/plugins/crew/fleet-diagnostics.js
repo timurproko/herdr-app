@@ -5,7 +5,7 @@ export const LOG_NAME = 'fleet-verification.log';
 const REASONS = new Set(['transport-error','status-timeout','status-exit','invalid-status','layout-unready','membership-incomplete',
   'no-owner','identity-mismatch','no-fleet','disabled','obsolete-generation','obsolete-identity','replaced-read','expired-read']);
 const integer = value => Number.isSafeInteger(value) && value >= 0;
-export const fleetGeneration = () => integer(shared('custom.fleet.generation')) ? shared('custom.fleet.generation') : 0;
+export const fleetGeneration = () => {const generation=shared('custom.fleet.generation');return integer(generation)?generation:0;};
 export const fleetError = (reason, details = {}) => Object.assign(new Error(reason), { reason, ...details });
 const entries = () => {
   const value=shared(DIAGNOSTICS_KEY);

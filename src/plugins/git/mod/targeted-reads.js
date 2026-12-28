@@ -88,19 +88,18 @@ export function loadRelatedPull(self,cx, force=false, f) {
   });
 }
 
-export function fallbackSnapshot(self,snapshot) {
+export function fallbackSnapshot(self,snapshot,projected) {
   const aggregate=self.aggregate,task=self.context?.startsWith('tasks:');
   const on=task?aggregate?.context?.machine:self.on;
   let online=!on;
   if(on)try {online=machinesOf(snapshot).some(m=>m.name===on && m.layout==='ready');}catch {}
-  const enabled=self.shown() && online && (task
+  const enabled=self.shown(snapshot) && online && (task
     ? !aggregate?.context?.stale && aggregate?.frameContext(snapshot)?.scope===aggregate?.context?.scope
     : key(snapshot)===self.context && !self.entryVerify && !self.loading && Boolean(self.root && self.repo));
   const uncovered=name=>Boolean(self.notices?.active && self.notices.members?.get(name.toLowerCase())!==true);
   if(task) {
-    const repositories=aggregate?.repositories(snapshot)??[];
-    const sections=self.repositorySections(snapshot);
-    const paging=self.taskSections(sections,aggregate.context.scope);
+    const repositories=projected?.repositories??aggregate?.repositories(snapshot)??[];
+    const paging=projected?.paging??self.taskSections(self.repositorySections(snapshot),aggregate.context.scope);
     // The native host cannot reliably notify viewport motion. Safety covers
     // the entire revealed unfolded batch, never guessed pixel intersections.
     const shownRows=paging.revealedRows;
@@ -111,12 +110,12 @@ export function fallbackSnapshot(self,snapshot) {
   return {enabled,scope:JSON.stringify([self.context,on,self.view,self.repo?.name,admission,self.disclosureReads?.get(self.repo?.name?.toLowerCase())?.epoch]),repositories:self.repo?[{name:self.repo.name,uncovered:uncovered(self.repo.name),rows:admission===null?(selection.active?[selection.active]:[]):[...(self.pulls[self.view]??[]),...(selection.active?[selection.active]:[])]}]:[]};
 }
 
-export function syncChecksFallback(self,cx,snapshot) {
+export function syncChecksFallback(self,cx,snapshot,projected) {
   cx=self.controllerContext(cx,true);
   self.checksFallback ??= new ChecksFallback({snapshot:()=>self.fallbackSnapshot(),read:(repo,view,current,retire,own)=>self.readPendingChecks(repo,view,current,retire,own)});
   // Only synchronous scheduling uses frame facts. The timer/read callbacks
   // retain their original fresh snapshot function, never this frame object.
-  self.checksFallback.sync(cx,snapshot?self.checksFallback.eligible(self.fallbackSnapshot(snapshot)):undefined);
+  self.checksFallback.sync(cx,snapshot?self.checksFallback.eligible(self.fallbackSnapshot(snapshot,projected)):undefined);
 }
 
 export async function readPendingChecks(self,repo,cx,current,retire,own) {
@@ -147,11 +146,12 @@ export async function readPendingChecks(self,repo,cx,current,retire,own) {
     if(self.pullRequest===request){self.pullRequest=null;self.pullLoading=false;self.commitRepository();}
   });
   cx.notify();
+  const diagnostics=gitReads(exec).diagnosticBatch();
   let retryAfter=0,rateLimited=false;
   try {
     if(!current())return;
     if(pin!=null) {
-      const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,timeout:30000,current,skipList:true,fresh:repo.fresh,onProgress})).get(pin);
+      const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,timeout:30000,current,skipList:true,fresh:repo.fresh,onProgress,observeDiagnostic:diagnostics.observe})).get(pin);
       if(!current())return;
       if(value.error)throw Object.assign(new Error(),value.error);
       self.relatedPull=self.publishPull(value.row,read,repo.name).value;
@@ -161,7 +161,7 @@ export async function readPendingChecks(self,repo,cx,current,retire,own) {
     const updates=new Map(),previous=new Map(repo.rows.map(pr=>[pr.number,pr]));let counts=null;
     const gh=async args=>{
       if(!current())throw Error('Obsolete safety read');
-      const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh,onProgress});
+      const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh,onProgress,observeDiagnostic:diagnostics.observe});
       if(!current())throw Error('Obsolete safety read');
       retryAfter=Math.max(retryAfter,pullRetryAfter(result));
       if(result.code!==0 || result.timed_out || result.timedOut || result.signal) {
@@ -229,6 +229,7 @@ export async function readPendingChecks(self,repo,cx,current,retire,own) {
     }
     return {failed:true,rateLimited:rateLimited || error.kind==='rate',retryAt:error.retryAt,retryAfter:Math.max(retryAfter,(error.retryAt??0)-Date.now())};
   } finally {
+    diagnostics.flush();
     if(self.fallbackRequest===request)self.fallbackRequest=null;
     if(aggregate) {if(aggregate.fallbackBusy===request)aggregate.fallbackBusy=false;aggregate.pump(cx);cx.notify();}
     else if(self.pullRequest===request) {self.pullLoading=false;self.commitRepository();self.flushWebhook(cx);self.resumeRefresh(cx);cx.notify();}

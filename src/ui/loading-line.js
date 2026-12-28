@@ -21,10 +21,10 @@ export function syncMotionPreference(owner,cx,{explicit,shown,closed,platform,ex
   });
 }
 export function clearLoadingLine(owner){owner.loadingLineState?.task?.cancel?.();owner.loadingLineState=null;}
-export function syncLoadingLine(owner,active,cx,{scope,shown,closed,cold=false}){
-  const key=scope();
-  if(cold||!shown()||owner.loadingLineScope!==key||owner.motionReduced){clearLoadingLine(owner);owner.loadingLineScope=key;}
-  if(cold||!shown())return false;if(owner.motionReduced)return active;
+export function syncLoadingLine(owner,active,cx,{scope,shown,closed,cold=false,initial}){
+  const key=initial?.scope??scope(),visible=initial?.shown??shown();
+  if(cold||!visible||owner.loadingLineScope!==key||owner.motionReduced){clearLoadingLine(owner);owner.loadingLineScope=key;}
+  if(cold||!visible)return false;if(owner.motionReduced)return active;
   let line=owner.loadingLineState;
   const current=()=>!closed()&&shown()&&owner.loadingLineState===line&&scope()===key;
   if(active){if(!line){line=owner.loadingLineState={phase:'hidden',exit:null,scope:key};line.task=cx.timer?.after(16,arm=>{if(!current())return;line.phase='armed';arm.notify();});}

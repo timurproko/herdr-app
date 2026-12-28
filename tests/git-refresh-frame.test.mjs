@@ -4,10 +4,10 @@ import {loadMod} from '../tools/plugin-harness.mjs';
 const {PullFactsOrder,gitReads,clearReadWake}=await loadMod({host:{},modules:{'pulls.js':'src/plugins/git/mod/pulls.js'},entry:'export {PullFactsOrder,gitReads,clearReadWake} from "./pulls.js";'});
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve};};
-for(const mode of ['healthy','retired-read','retired-error']) {
+for(const mode of ['healthy','stale-frame','retired-read','retired-error']) {
  const hold=deferred(),failure=deferred(),jobs=[];let reads=0,providerReads=0,diagnoses=0,hints=0;
  let context={scope:'frame',presentationGeneration:1,parent:'owner',links:Array.from({length:14},(_,i)=>({url:`https://github.com/fixture/repo/pull/${i+1}`,terminal:`worker-${i+1}`,task:`task-${i+1}`}))};
- const expected=context;
+ const expected={...context,displayOnly:true};
  const {AggregatePulls}=await loadMod({mod:'custom-changes',host:{spaces:()=>[],exec:()=>{throw Error('No live IO');}},modules:{
   'aggregate.js':'src/plugins/git/mod/aggregate.js',
   'location.js':{location:()=>({space:'owner'})},
@@ -20,13 +20,19 @@ for(const mode of ['healthy','retired-read','retired-error']) {
     return new Map(numbers.map(number=>[number,mode==='retired-error'&&number===1?{error:{stderr:'Synthetic failure'}}:{row:{number,state:'open',url:`https://github.com/fixture/repo/pull/${number}`,title:`PR ${number}`}}]));
    }},
  },entry:'export {AggregatePulls} from "./aggregate.js";'});
- const aggregate=new AggregatePulls({shown:()=>true}),frame={groups:[]};
+ const aggregate=new AggregatePulls({shown:()=>true}),frame={groups:[],pullPresentations:{owner:expected}};
  const cx={notify(){},spawn(fn){const job=fn(cx);jobs.push(job);return job;}};
- aggregate.sync(cx,frame);
- assert.equal(providerReads,1,'A frame binds once for inventory, demand and presentation');
+ if(mode==='stale-frame')context=null;
+ assert.equal(aggregate.sync(cx,frame),mode!=='stale-frame');
+ assert.equal(providerReads,1,'Inventory and demand use one fresh synchronous binding');
  assert.equal(hints,0,'Provider proof/request work yields out of render rather than binding a second time');
  assert.equal(aggregate.frameContext(frame,true),expected);
- assert.equal(providerReads,1,'Strict identity is also the same-frame presentation context');
+ assert.equal(providerReads,1,'Presentation uses its captured display-only context, not a live lookup');
+ if(mode==='stale-frame') {
+  await Promise.all(jobs);assert.equal(reads,0,'The old display cannot start a read');
+  assert.equal(aggregate.entries.size,0,'The old display cannot supply live inventory');
+  continue;
+ }
  await settle();assert.equal(hints,1);assert.equal(reads,1);assert.ok(providerReads>1,'Dispatch must not borrow the render frame');
  if(mode==='retired-read')context=null;
  hold.resolve();await settle();

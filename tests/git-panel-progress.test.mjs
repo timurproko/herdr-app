@@ -50,7 +50,7 @@ async function fixture({store=new Map(),collapsed=false,coordinator=true,queryFa
   const render=()=>h.render(()=>p.renderPanel(cx));
   const advance=async (ms,{settle=true}={})=>{now+=ms;const due=timers.filter(timer=>!timer.cancelled&&timer.at<=now);for(const timer of due){timer.cancelled=true;timer.fn(cx);}if(settle)await drain();};
   const fold=repo=>{folds.toggle(repo);p.invalidateDisclosure(cx);};
-  return {...h,p,cx,data,calls,folds,tasks,timers,context,links,render,drain,advance,fold,hold:when=>hold={when},event:repo=>webhook.onChange({repository:repo},cx),setFailure:value=>failure=value,setGeneration:value=>generation=value,setShown:value=>shown=value,setEnabled:value=>enabled=value,setCoordinator:value=>coordinator=value};
+  return {...h,p,cx,data,calls,folds,tasks,timers,context,links,render,renderTree:h.render,drain,advance,fold,hold:when=>hold={when},event:repo=>webhook.onChange({repository:repo},cx),setFailure:value=>failure=value,setGeneration:value=>generation=value,setShown:value=>shown=value,setEnabled:value=>enabled=value,setCoordinator:value=>coordinator=value};
 }
 
 // Exercise the actual shown coordinator lifecycle, not only aggregate.pump.
@@ -102,5 +102,32 @@ console.log('PASS collapsing an in-flight repository retires its publication/saf
   assert.equal(p.aggregate.busy,false);gate.release();await pending;await f.drain();
 }
 console.log('PASS folding a dispatched safety read releases only its logical busy lease');
+
+// Native app invalidations can redraw Git despite unchanged panel inputs.
+// Safety, enrollment and the visible tree need only one view projection.
+{
+  const f=await fixture(),{p,cx}=f;
+  f.render();await f.drain();f.render();await f.drain();
+  const configuration={scope:'fixture'},checks=p.taskSections.bind(p),options=p.notices;
+  let configs=0,projections=0;
+  options.configuration=()=>{configs++;return configuration;};
+  options.sync=(_cx,input)=>{assert.equal(input.configuration,configuration);};
+  options.presentation=(_repositories,config)=>{assert.equal(config,configuration);return null;};
+  p.taskSections=(...args)=>{projections++;return checks(...args);};
+  const render=()=>f.renderTree(()=>p.render(cx));
+  render();await f.drain();
+  render();await f.drain();
+  const retained=p.selectedTaskWindow.items;
+  configs=0;projections=0;
+  const tree=render();
+  assert.equal(configs,1,'One notice configuration for all repositories');
+  assert.equal(projections,1,'Safety uses the real visible mounted-slot projection');
+  assert.equal(p.selectedTaskWindow.items,retained,'Unchanged inputs reuse pure slots and geometry, not an element tree');
+  assert.ok(find(tree,'task-repo-header-other/repo'));
+  f.fold('other/repo');render();
+  assert.notEqual(p.selectedTaskWindow.items,retained,'Actual disclosure invalidates slots on the next render');
+  assert.ok(p.selectedTaskWindow.items.find(item=>item.repo==='other/repo').folded);
+}
+console.log('PASS unchanged render shares the notice and mounted view projections; fold changes rebuild the slots');
 
 export {fixture,raw};
