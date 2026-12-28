@@ -3,7 +3,7 @@
 ## 1. Fewer redraw triggers and coherent publication
 
 - [ ] 1.1 Record the baseline on the local merge of PR #218, then repeat against merged `origin/main` before publication with the same windowless 12-PR/four-repository replay.
-- [x] 1.2 Remove measured exec/Crew lease writes and routine Git diagnostics churn; replay unchanged and changing facts and cover FIFO/lease expiry, stale owner/reply, a held sibling, and a 429 arriving behind a newer read with targeted tests.
+- [x] 1.2 Remove measured exec/Crew lease writes, unchanged paint fleet requests and routine Git diagnostics churn; cover FIFO/lease expiry, lifecycle recovery without a paint, stale owner/reply, a held sibling, and a 429 arriving behind a newer read with targeted tests.
 
 ## 2. Cheaper panel builds
 

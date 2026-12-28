@@ -17,3 +17,11 @@ A composed Git list or targeted read and its dependent checks SHALL publish only
 - **WHEN** navigation or disablement retires work, or a confirmed rate refusal occurs while another read is active
 - **THEN** retired results cannot update the replacement view, and applicable refusals and retry deadlines remain effective and observable
 - **AND** explicit Refresh and pre-action identity and safety rechecks remain independent of cached presentation facts
+
+### Requirement: Lifecycle-owned Git verification demand
+Current, All and folder Git panels SHALL send provider verification hints from entry, the existing context lifecycle or explicit refresh, not from unchanged paints. A stale coordinator paint SHALL NOT discard last-good worker routing or grant read or action authority.
+
+#### Scenario: Repeated paints and expired verification
+- **WHEN** a settled panel paints again with unchanged inputs, including after its old request is no longer recent
+- **THEN** draining the work queued by the paints publishes no new fleet request
+- **AND** the existing lifecycle still requests verification after proof expires, without waiting for another paint or user action

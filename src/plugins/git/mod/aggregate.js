@@ -113,8 +113,8 @@ export class AggregatePulls {
     const context=this.currentContext();
     return Boolean(context&&context.scope===scope&&!context.stale&&context.links.some(link=>taskPullLink(link.url)?.repo===repo));
   }
-  hintProvider(cx,space) {
-    if(this.hint){this.hint.space=space;return;}
+  hintProvider(cx,space=location(undefined,{spaceOnly:true}).space) {
+    if(this.hint&&!this.hint.task?.is_done?.()){this.hint.space=space;return;}
     const hint=this.hint={space};hint.task=cx.spawn(async view=>{
       await Promise.resolve();if(this.hint!==hint)return;this.hint=null;
       if(this.shown()&&location(undefined,{spaceOnly:true}).space===hint.space)pluginEvent('workspace.context.refresh',{cx:view,space:hint.space});
@@ -175,14 +175,6 @@ export class AggregatePulls {
   }
   sync(cx,snapshot) {
     const shown=this.shown(snapshot),enabled=snapshot?.panelEnabled??sidebarPanelEnabled('changes');
-    if(shown) {
-      const space=location(snapshot).space;
-      // The refresh hint's provider also performs native witness/proof work.
-      // Rendering needs only its own strict binding, not that duplicate bind;
-      // issue the hint after this frame with a fresh visibility/selection guard.
-      if(snapshot)this.hintProvider(cx,space);
-      else pluginEvent('workspace.context.refresh',{cx,space});
-    }
     const context=snapshot?.pullToken?(this.frameContext(snapshot)??this.frameContext(snapshot,true)):this.currentContext({presentation:true}), previous=this.context;
     const generation=JSON.stringify([this.presentationEpoch(snapshot),context?.presentationGeneration??this.providerGeneration??0]);
     if(this.presentationGeneration!==undefined && generation!==this.presentationGeneration){this.presentations.clear();}
