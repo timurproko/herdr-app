@@ -447,7 +447,7 @@ export function sidebarChildBranch(t, line) {
 export function sidebarParentFold(t,{id,open,count,color=t.dim,onToggle}) {
   return div().id(id).h(20).px(4).gap(4).flex().items_center().rounded(4)
     .text_size(11).text_color(color).cursor_pointer()
-    .hover(s=>s.bg(t.hover).text_color(t.foreground))
+    .hover(s=>s.bg(subtleActionFill(t)).text_color(t.foreground))
     .on_click((_e,cx)=>{cx.stop_propagation();onToggle(cx);})
     .child(chevron(t,open)).when(!open && count != null,el=>el.child(String(count)));
 }
