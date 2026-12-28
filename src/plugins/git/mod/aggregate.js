@@ -117,7 +117,7 @@ export class AggregatePulls {
     if(this.hint&&!this.hint.task?.is_done?.()){this.hint.space=space;return;}
     const hint=this.hint={space};hint.task=cx.spawn(async view=>{
       await Promise.resolve();if(this.hint!==hint)return;this.hint=null;
-      if(this.shown()&&location(undefined,{spaceOnly:true}).space===hint.space)pluginEvent('workspace.context.refresh',{cx:view,space:hint.space});
+      if(this.shown()&&location(undefined,{spaceOnly:true}).space===hint.space)pluginEvent('workspace.context.refresh',{cx:view,space:hint.space,retainInventory:true});
     });
   }
   syncLoading(cx,snapshot) {
@@ -337,7 +337,7 @@ export class AggregatePulls {
   }
   invalidate(repository=null) {this.rememberCounts();this.diagnostics.clear();this.resumeDemand(repository);}
   refresh(cx) {
-    pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true});
+    pluginEvent('workspace.context.refresh',{cx,space:location().space,force:true,retainInventory:true});
     gitReads(exec).finishManual(this.manualRead,false);
     const revision=this.readRevision=(this.readRevision??0)+1,scope=this.context?.scope;
     const manual=gitReads(exec).beginManual({on:this.context?.machine},()=>this.manualRead===manual && this.readRevision===revision
@@ -403,7 +403,7 @@ export class AggregatePulls {
         && latest.links.some(l=>taskPullLink(l.url)?.key===entry.link.key);
       const member=entry=>admitted(entry,liveContext());
       token.task=cx.spawn(async view=>{
-        let updated=false,feedbackChanged=false;
+        let updated=false,feedbackChanged=false,previousNotice;
         const failed=async(entry,error)=>{
           if(!member(entry))return;
           feedbackChanged=true;
@@ -435,6 +435,8 @@ export class AggregatePulls {
             const value=result.row,key=entry.link.key;
             const published=this.factOrder.publish(read,key,()=>({...value,key,repo:repository}));
             if(!published.accepted) {entry.dirty=true;continue;}
+            if(previousNotice===undefined && (entry.error||entry.deferred||entry.checksFailure||entry.checksDeferred))
+              previousNotice=this.readNotice(repository,this.view?.()??'open');
             missingPulls.delete(key);entry.missing=false;entry.pr=published.value;
             const completedAt=Date.parse(value.mergedAt??value.closedAt??'');
             entry.completedAt=completedAt<=Date.now()?completedAt:NaN;entry.error=null;entry.deferred=null;entry.checksFailure=null;entry.checksDeferred=null;entry.failureRetryAt=null;updated=true;this.progressRevision=(this.progressRevision??0)+1;
@@ -452,7 +454,8 @@ export class AggregatePulls {
           this.rememberCounts();this.syncLoading(view);
           // Warm rows are published as a snapshot; settling a prefix with no
           // visible feedback change does not require repainting that old list.
-          if(wasBusy!==this.busy || feedbackChanged || updated&&!this.publicationPending)view.notify();
+          const noticeChanged=previousNotice && previousNotice!==this.readNotice(repository,this.view?.()??'open');
+          if(wasBusy!==this.busy || feedbackChanged || noticeChanged || updated&&!this.publicationPending)view.notify();
         }
         if(updated && this.onUpdate && current())this.onUpdate(view);
       });

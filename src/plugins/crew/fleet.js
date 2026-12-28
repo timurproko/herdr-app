@@ -414,7 +414,7 @@ export function fleetColorAllowed(pair) {
   });
 }
 // The injected bounded status reader owns capability fallback, never consumers.
-export function refreshFleets(cx, readStatus, force = false, readDiscovery = null) {
+export function refreshFleets(cx, readStatus, force = false, readDiscovery = null, inventoryCurrent = () => true) {
   if(checking())return;
   // Ready native absence is conclusive even while attachment/Crew is off.
   // This cleanup is layout-only: it must precede every verification/IO gate.
@@ -475,7 +475,7 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
     const sameAttempt=(entry?.attemptSignature??entry?.signature)===sig, retry=sameAttempt?fleetRetry(machine):null;
     if(!forced && !arrivalDue && !abandoned && retry && now<retry.nextAt)continue;
     const cached=!forced && !arrivalDue && !abandoned && !retry && witnessed(key,entry?.attemptToken) && sameAttempt && now-(entry.attemptAt??entry.at)<TTL;
-    const discovery=Boolean(cached && readDiscovery && shared('custom.plugins')?.git?.enabled!==false && entry?.binding && now-entry.at<EXPIRY && now-(entry.discoveryAttemptAt??-Infinity)>=TTL);
+    const discovery=Boolean(cached && readDiscovery && shared('custom.plugins')?.git?.enabled!==false && entry?.binding && now-entry.at<EXPIRY && now-(entry.discoveryAttemptAt??-Infinity)>=TTL && inventoryCurrent());
     if(cached && !discovery)continue;
     if(running)retireRead(key);
     // Expiring a verification lease is not completion of its native call.
@@ -489,12 +489,14 @@ export function refreshFleets(cx, readStatus, force = false, readDiscovery = nul
     const runningRead={token,task:null,flight};activeReads.set(key,runningRead);
     try {runningRead.task=cx.spawn(async view=> {
       const obsolete=()=>fleetGeneration()!==generation ? 'obsolete-generation' : !enabled() ? 'disabled' :
+        discovery&&!inventoryCurrent() ? 'inventory-retired' :
         shared(READS)?.[key]?.token!==token ? 'replaced-read' : shared(READS)[key].until<=Date.now() ? 'expired-read' :
         signature(machine,model(),reference)!==sig ? 'obsolete-identity' :
         shared(FLEET_KEY) && shared(FLEET_KEY).version!==1 ? 'replaced-read' : null;
       const current=()=>!obsolete();
       let expiredRead=false;
       const discard=reason=>{
+        if(reason==='inventory-retired')return; // A hidden/expired consumer has no discovery failure or retry timestamp.
         if(reason==='expired-read')expiredRead=true;
         recordFleetFailure(machine,reason,generation,{discard:true,subject});
       };

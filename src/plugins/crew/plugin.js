@@ -6,7 +6,7 @@
 // `hc exec`. The launch gate prepares the coordinator (crew home as cwd, `crew` on PATH,
 // identity labels) or refuses with the reason; the only thing it ever writes is the crew
 // home itself, the first time.
-import { hc, shared, setShared, panes, terminals, pluginMod, nodeRequirement } from '../api.js';
+import { hc, shared, setShared, panes, terminals, layout, pluginMod, nodeRequirement } from '../api.js';
 import { refreshFleets, fleetContexts, fleetWitnessMachines, fleetPullContext, fleetPaintPullContext, fleetPullPresentations, fleetColorAllowed, fleetLinks, fleetPendingLinks, invalidateFleet, knownFleetHomes } from './fleet.js';
 import { fleetError, fleetGeneration } from './fleet-diagnostics.js';
 import { fleetStatusScript } from './fleet-command.js';
@@ -665,7 +665,20 @@ export const readFleetStatus = async (machine, {current = () => true, progress =
   if(result.code!==0) throw fleetError('status-exit',{code:result.code});
   return result.stdout;
 };
-const FLEET_REQUEST = 'custom.fleet.request';
+const FLEET_REQUEST = 'custom.fleet.request', INVENTORY_LEASE = 15000;
+const inventoryDeadline=(request,generation,now)=>request?.generation===generation && Number.isFinite(request.inventoryUntil)
+  && request.inventoryUntil>now && request.inventoryUntil-now<=INVENTORY_LEASE ? request.inventoryUntil : null;
+function inventoryWanted(request,generation) {
+  if(request?.generation!==generation||request.inventory!==true)return false;
+  if(request.inventoryUntil==null)return Date.now()-request.at<1000; // Older, one-turn hints.
+  return inventoryDeadline(request,generation,Date.now())!==null;
+}
+function gitInventoryShown() {
+  // Check visibility only when discovery is due or in flight, not every tick.
+  const find=(node,id)=>node?.id===id?node:node?.children?.map(child=>find(child,id)).find(Boolean);
+  try {const root=layout(),panel=find(root,'panel'),body=find(root,'panel-body');return Boolean(panel&&!panel.hidden&&(!body||body.active==='changes'));}
+  catch {return false;}
+}
 let fleetLifecycle = null, lastFleetRequest = null, lastFleetGeneration = null, deferredFleetUrgency = [], consumedFleetProof = {};
 const discoverFleetStatus = (machine,options) => readFleetStatus(machine,{...options,discover:true});
 const refreshFleetContext = ({cx,force}) => {
@@ -681,26 +694,34 @@ const refreshFleetContext = ({cx,force}) => {
     const proof=valid?Object.entries(request.proof??{}).filter(([key,id])=>consumedFleetProof[key]!==id).map(([key])=>key):[];
     const urgent=force===true || valid && request.id!==lastFleetRequest && request.force===true ? true
       : [...new Set([...waiting,...proof])];
-    const inventory=valid && request.inventory===true && Date.now()-request.at<1000;
-    // Only machines blocked by discovery retain urgency; never force another
-    // machine repeatedly while waiting for that lower-priority read.
-    deferredFleetUrgency=refreshFleets(view,readFleetStatus,urgent,inventory?discoverFleetStatus:null)??[];
+    const inventory=inventoryWanted(request,generation);
+    // The existing per-machine discovery deadline consumes due work after its
+    // own read, not after a recorded prefix. Refresh only renews one intent.
+    // Only machines blocked by discovery retain deferred verification urgency.
+    const inventoryCurrent=request?.inventoryUntil==null?undefined:()=>{
+      const current=shared(FLEET_REQUEST);return current?.inventoryUntil!=null&&inventoryWanted(current,generation)&&gitInventoryShown();
+    };
+    deferredFleetUrgency=refreshFleets(view,readFleetStatus,urgent,inventory?discoverFleetStatus:null,inventoryCurrent)??[];
     if(valid)consumedFleetProof={...consumedFleetProof,...request.proof};
     lastFleetRequest=request?.id;lastFleetGeneration=generation;
   });
 };
-const requestFleetContext = ({cx,force,space}) => {
+const requestFleetContext = ({cx,force,space,retainInventory}) => {
   // A cold consumer must witness current verification, not a persisted success.
   const proof=fleetWitnessMachines(space,{observe:true}); // Failed witnessed status obeys its machine's backoff.
   return cx?.spawn(async ()=> {
     await Promise.resolve(); // This transient task only publishes intent, never IO.
     const generation=shared('custom.fleet.generation')??0, at=Date.now(), prior=shared(FLEET_REQUEST);
     const recent=prior?.generation===generation && at-prior.at<1000;
-    const inventory=pluginMod==='custom-changes' || recent && prior.inventory===true;
-    if(force===true || !recent || proof.some(key=>!prior.proof?.[key]) || inventory&&!prior.inventory) {
+    // Git's existing 10s lifecycle renews this bounded lease. Non-Git proof
+    // requests may carry it forward but cannot renew it.
+    const renew=pluginMod==='custom-changes'&&retainInventory===true;
+    const inventoryUntil=renew?at+INVENTORY_LEASE:inventoryDeadline(prior,generation,at);
+    const inventory=pluginMod==='custom-changes'||inventoryUntil!==null||recent&&prior.inventoryUntil==null&&prior.inventory===true;
+    if(force===true || !recent || proof.some(key=>!prior.proof?.[key]) || inventory&&!prior.inventory || renew&&inventoryUntil!==prior?.inventoryUntil) {
       const id=`${at}-${Math.random()}`,requests=recent?{...prior.proof}:{};
       for(const key of proof)requests[key]??=id;
-      setShared(FLEET_REQUEST,{id,generation,at,force:force===true || recent && prior.force===true,proof:requests,inventory});
+      setShared(FLEET_REQUEST,{id,generation,at,force:force===true || recent && prior.force===true,proof:requests,inventory,...(inventoryUntil!==null?{inventoryUntil}:{})});
     }
     if(fleetLifecycle)try {refreshFleetContext({cx:fleetLifecycle});}catch {fleetLifecycle=null;}
   });
