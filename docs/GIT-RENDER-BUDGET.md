@@ -342,6 +342,53 @@ The other snapshots caught different hover or in-progress refresh frames. See
 `panel-pin-ui` and Crew's `fleet-transport` for deterministic work-count, geometry
 and live-guard regressions; no wall-clock limit was added to CI.
 
+## Whole-window responsiveness: shared invalidations and check traffic
+
+The Tabs Start-page receiver was publishing a changed lease timestamp every 250 ms
+with no space creation pending. It now reuses the unexpired lease until its renewal
+margin; the two-second expiry, lifecycle tick and actual request publications remain.
+Git keeps diagnostics for active read stages in memory, batches the diagnostic of a
+composed safety read, and skips identical settled evidence. The checks scheduler
+resolves one fresh scope projection per guard, not two. No Git interval, native
+pulse, execution reservation, check read gate or UI wording changed.
+
+Serial disposable Windows App 0.1.21 follow-up, measured against the first pass:
+
+| Workload | Mean native CPU frame cost before → after | UI gap p95 / max before → after | Git builds/sec before → after |
+| --- | ---: | ---: | ---: |
+| Closed control (after) | 4.1 ms | 34 / 86 ms | 0 |
+| Loaded, with scripted window input | 14.4 → 9.1 ms | 66 / 110 → 55 / 134 ms | 6.9 → 3.8 |
+| Repeated manual refresh, same input | 28.6 → 26.4 ms | 184 / 321 → 153 / 280 ms | 9.0 → 8.0 |
+| Changing checks, twelve open PRs with sixteen jobs each | 10.4 → 8.8 ms | 55 / 133 → 57 / 163 ms | 7.1 → 3.6 |
+| Recorded GitHub check statuses, isolated subprocess replay | 12.6 → 9.0 ms | 64 / 247 → 58 / 160 ms | 6.7 → 3.8 |
+
+The check replays use real delayed subprocesses, a streamed terminal, the safety
+scheduler, injected relay hints at the production callback, an ordinary pinned
+PR row, and its actual open Details view. The isolated home does not inherit GitHub
+credentials; the recorded replay uses sanitized statuses and measured return time,
+not live GitHub access. The synthetic changing-checks run saw no abandoned read,
+read deadline or task-pressure refusal. These are brief CPU frame and callback-gap
+measurements, not compositor frames or input-to-present latency.
+
+In the separate no-input streaming control, the closed/native panel cost 3.2 ms,
+versus 7.2 ms with the updated panel idle. Stopping terminal output left about
+3.2 full Git builds/sec (3.3 with output). Injecting an unconsumed shared key at
+4 writes/sec raised the same loaded panel to 7.0 builds/sec. A disposable retained
+child cut Git builds to 0.4/sec, but after a real space switch still displayed the
+old coordinator's rows; keeping that stale child is not a fix. App 0.1.21 invalidates
+all mod roots on any changed `setShared` value, whereas ordinary snapshot dependencies
+are tracked at mod-copy granularity. Its render context exposes no invalidation
+reason or cheap revision of the inputs needed to safely skip a build. A retained
+child cannot synchronously accept updated props inside its parent's render.
+
+The smallest native change to try is key-specific shared invalidation: track the
+`shared(key)` dependencies read while building a view and refresh only the views
+that observed a changed key, leaving shared lease/diagnostic access in tasks and
+callbacks live but non-reactive. This should let unrelated Tabs heartbeats and
+exec-ledger updates stop rebuilding Git, Spaces and Agents. Reprofile before
+adding any narrower native topology dependency API. No native changes were made;
+closed-panel parity, manual-refresh cost and the 100 ms tail target remain open.
+
 ## Measurement lifetime audit
 
 - Notice measurement IDs include text/width/zoom and owner identity; equal-height

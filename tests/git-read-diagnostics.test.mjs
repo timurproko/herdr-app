@@ -45,6 +45,7 @@ let finishCheck;const startWrites=writes,batch=runtime.diagnosticBatch();
 const options={observeDiagnostic:batch.observe};
 const stateRead=runtime.read(h.facts.countArgs('owner/repo'),'owner/repo',options,()=>new Promise(resolve=>finishCheck=resolve));
 await publish();assert.equal(writes,startWrites,'A queued or running stage does not invalidate the App');
+assert.equal(runtime.diagnostics.get(key).outcome,'reading','The current runtime still retains progress evidence');
 finishCheck({code:0});await stateRead;await publish();
 assert.equal(writes,startWrites,'A completed prefix is still private to the composed read');
 await runtime.read(h.facts.pendingChecksArgs([74],'owner/repo'),'owner/repo',options,()=>({code:0}));
