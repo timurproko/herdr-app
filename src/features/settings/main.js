@@ -757,7 +757,11 @@ export default class Settings extends View {
   openModelUsage({plugin,mod},machine) {
     if (pluginIsEnabled(plugin)) openOverlay({mod,kind:'dialog',frame:'none',width:680,height:560,props:{usageMachine:machine}});
   }
-  closePluginPage(cx) {
+  leaveModels(cx,proceed) {
+    return this.modelPage?.leave(cx,proceed)??false;
+  }
+  closePluginPage(cx,confirmed=false) {
+    if (!confirmed && this.leaveModels(cx,next=>this.closePluginPage(next,true))) return;
     const from = this.pluginTextFrom; this.pluginTextFrom = null;
     const models = this.modelPage;
     closePluginTextPage(this);
@@ -774,8 +778,9 @@ export default class Settings extends View {
     const busy=Boolean(this.profileEdit||this.terminalEdit||this.permissionApplying||(this.section==='plugins'&&this.pluginFixing));
     return machinePicker(t,{id:'st-settings-host',selected:this.settingsMachine,open:this.settingsHostOpen,focus:this.settingsHostFocus,disabled:busy,
       onOpen:(open,cx)=>{this.settingsHostOpen=open;cx.notify();},
-      onSelect:(machine,cx)=>{
+      onSelect: function pick(machine,cx,confirmed=false){
         if(busy||this.profileEdit||this.terminalEdit||this.permissionApplying||(this.section==='plugins'&&this.pluginFixing)||!this.machineSection())return;
+        if (!confirmed && machine!==this.settingsMachine && this.leaveModels(cx,next=>pick.call(this,machine,next,true))) {this.settingsHostOpen=false;return;}
         if(machine!==this.settingsMachine)this.pluginFixError={};
         cancelProfileDrag(this);cancelTerminalDrag(this);this.settingsMachine=machine;this.settingsHostOpen=false;
         this.profileSerial++;this.profileLoading=false;this.profileError=null;this.profileDelete=null;this.profileShells=[];this.profileShellOpen=false;
@@ -787,7 +792,7 @@ export default class Settings extends View {
         if (this.modelPage) this.modelPage.switchMachine(cx);
         else if(this.section==='plugins'){this.listPicker=null;closeBrowser(this);for(const id of followSettingsMachine(this))reloadPlugins(this,cx,id);reloadRolePage(this,cx);}
         cx.notify();
-      }});
+      }.bind(this)});
   }
 
   refreshBusy() {
@@ -1019,8 +1024,9 @@ export default class Settings extends View {
             .cursor_pointer()
             .bg(on ? t.selected : "#00000000")
             .hover((st) => st.bg(itemHover(t, on)))
-            .on_click((_e, cx) => {
+            .on_click(function navigate(_e, cx, confirmed=false) {
               if(!sectionAvailable(s))return;
+              if(!confirmed && this.leaveModels(cx,next=>navigate.call(this,null,next,true)))return;
               cancelProfileDrag(this);cancelTerminalDrag(this);
               this.selectSection(s.id);
               this.pluginTarget = null; this.pluginTextFrom = null;
@@ -1041,7 +1047,7 @@ export default class Settings extends View {
               if (s.id === 'terminals' && !this.terminalEdit) reloadTerminals(this, cx);
               if (s.id === 'plugins') { followSettingsMachine(this); reloadPlugins(this, cx); }
               cx.notify();
-            })
+            }.bind(this))
             .child(slot(svg(I(s.icon)).size(U.icon).text_color(on ? t.foreground : t.muted)))
             .child(div().flex_1().text_size(U.font).text_color(on ? t.foreground : t.muted).child(s.title))
             .when(s.id === "updates" && waiting, (el) => el.child(div().w(7).h(7).rounded(4).bg(t.accent)));
@@ -1087,14 +1093,14 @@ export default class Settings extends View {
         cx.stop_propagation();
         cx.notify();
       })
-      .child(dialogHeader(t, "Settings", () => this.dismiss(), this.headerTools(t))
+      .child(dialogHeader(t, "Settings", (_e,cx) => {if(!this.leaveModels(cx,()=>this.dismiss()))this.dismiss();}, this.headerTools(t))
         .when((this.section === 'look' && Boolean(this.lookPage)) || (this.section === 'plugins' && (Boolean(this.pluginTarget) || pluginTextOpen(this))), el => el.child(
           (this.section === 'plugins' && pluginTextOpen(this) ? settingsBackButton(this, t, {id:'st-plugin-text-back',parent:this.pluginTextFrom==='profiles'?'Profiles':'Plugins',onBack:cx=>this.closePluginPage(cx)})
             : this.section === 'plugins' ? settingsBackButton(this, t, {id:'st-plugin-back',parent:'Plugins',onBack:cx=>this.backToPlugins(cx)})
             : lookBackButton(this, t)).absolute().top(8)
             .left(SETTINGS_NAV_WIDTH + DIALOG_SCROLL.inset + SETTINGS_CONTENT_INSET - LOOK_BACK_LABEL_INSET))))
       .child(h_flex().w_full().flex_1().min_h(0)
-      .child(nav.h_full().child(div().flex_1()).child(this.button(t, "st-feedback", "Send feedback", () => { this.dismiss(); run("app.feedback"); })))
+      .child(nav.h_full().child(div().flex_1()).child(this.button(t, "st-feedback", "Send feedback", (_e,cx) => { const send=()=>{this.dismiss();run('app.feedback');};if(!this.leaveModels(cx,send))send(); })))
       .child(
         // Shared modal edge/rail spacing, with content padding kept inside.
         v_flex().id('st-content').flex_1().min_w(0).min_h(0).h_full()

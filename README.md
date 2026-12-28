@@ -166,6 +166,15 @@ Only the last numbered rule can be removed. **Accounts → Refresh** asks Crew
 for model discovery; the page uses only exact quota evidence from Crew, not a
 provider-wide estimate. **Open Usage** handles account help.
 
+**Apply** previews your edits and saves them only if the home still has the
+revision you started with. A conflict reloads the latest settings without
+retrying the write. **Discard** only drops your draft. Reset returns the current
+scope’s worker lists and rules to their opening values, not the coordinator or
+other scopes. **Original setup** shows the opening settings or the retained
+Crew backup. Conversion and restoring a backup require separate confirmation.
+Backup actions are available only for receipts from this home in this page
+session. An older Crew without the contract shows just an update message.
+
 ## Crew project delivery kinds
 
 **Settings → Plugins → Crew → Projects** shows **Delivery**, **Plain** or

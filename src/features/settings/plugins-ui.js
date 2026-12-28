@@ -9,7 +9,7 @@ import { KIT, descriptionHint, badge, statusText, workingStatus, requirementFeed
   disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
-import { openModels, modelLists } from './model-lists.js';
+import { openModels, modelLists, modelActions } from './model-lists.js';
 import { machinePicker } from './machine-picker.js';
 import { M, sectionRow, editorActionButton } from './modal-layout.js';
 import { folderBrowser, openBrowser, closeBrowser } from './folder-browser.js';
@@ -169,6 +169,7 @@ function openTextDef(view) {
 export function closePluginTextPage(view) { view.pluginTextPage = null; view.rolePage = null; view.modelPage = null; }
 export function pluginTextOpen(view) { return Boolean(openTextDef(view)); }
 export function pluginTextChanged(view) {
+  if (view.modelPage) return !view.modelPage.error && view.modelPage.session.changes.length>0;
   const open = openTextDef(view);
   return Boolean(open?.field) && tidyText(open.field.state.value()) !== tidyText(longtextValue(open.plugin, open.def));
 }
@@ -265,6 +266,7 @@ export function pluginTextPage(view, t, cx) {
       .child(button(t, `${id}-default`, 'Restore default', (_e, cx) => { field.state.set_value(def.default); cx.notify(); }).h(28))));
 }
 export function pluginTextActions(view, t) {
+  if (view.modelPage) return modelActions(view,t);
   const open = openTextDef(view);
   if (!open) return div();
   const { plugin, def, field } = open, value = tidyText(field.state.value());

@@ -41,12 +41,12 @@ export function editor(t,p) {
   const body=dialogBody(v_flex()).gap(10).min_h(0).max_h(400).id('model-editor-body').overflow_y_scroll();
   const actions=[];
   let title;
-  const live=()=>p.current()&&p.dialog===d&&!p.busy;
+  const live=()=>p.current()&&p.dialog===d&&(!p.busy||d.kind==='leave');
   const action=(id,label,fn,primary=false,enabled=true)=>actions.push(button(t,`model-${id}`,label,(_e,cx)=>{
     if(!live()||!enabled)return;
     const error=fn(cx);
     if(error){d.error=error;cx.notify();}else if(p.dialog===d)dismiss(p,cx);
-  },{primary,enabled:enabled&&!p.busy}));
+  },{primary,enabled:enabled&&(!p.busy||d.kind==='leave')}));
   const note=str=>body.child(description(t,str));
   const field=(id,label,options,value,apply,caption)=>body.child(v_flex().gap(4).child(description(t,label))
     .child(select(t,p,`model-${id}`,label,options,value,apply,{caption})));
@@ -55,6 +55,24 @@ export function editor(t,p) {
   const confirm=(label,fn)=>action('save',label,fn,true);
   const pick=(id,label,fn)=>menuRow(t,{id,label,onClick:(_e,cx)=>{if(live())fn(cx);}});
   switch(d.kind){
+    case 'leave':
+      title='Discard changes?';note('Leaving drops the local draft. A write already sent to the machine cannot be cancelled.');
+      confirm('Discard',cx=>{dismiss(p,cx);d.proceed(cx);});break;
+    case 'reset':
+      title='Reset to starting levels?';note('Reset the lists and rules in this scope to the opening snapshot. Other overrides and the coordinator stay unchanged.');
+      confirm('Reset levels',()=>s.reset());break;
+    case 'original':
+      title=s.receipt?'Original setup · backup':'Original setup';d.lines.forEach(note);
+      if(s.changes.length)note('Apply or discard your draft before conversion or restore.');
+      else if(s.receipt)action('restore','Restore…',cx=>open(p,cx,'restore'));
+      else if(s.facts.saved.policyVersion==='legacy')action('convert','Convert…',cx=>open(p,cx,'convert'));
+      break;
+    case 'restore': case 'convert': {
+      const restore=d.kind==='restore';
+      title=restore?'Restore this backup?':'Convert original setup?';
+      note(restore?'Replace the saved setup with this backup. The current version will be backed up.':'Keep the saved choices and convert them to the new format.');
+      confirm(restore?'Restore':'Convert',cx=>{p.run(cx,()=>s.publish(restore,!restore));});break;
+    }
     case 'help': title='How it works';note(def.help);break;
     case 'picking':
       title='How to pick a worker';note(def.picking);

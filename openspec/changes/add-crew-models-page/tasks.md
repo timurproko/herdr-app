@@ -16,10 +16,10 @@
 
 ## 3. Revision-checked Apply and recovery
 
-- [ ] 3.1 Bind the draft footer, Refresh and navigation confirmation to page-local snapshots. Exercise Discard, Escape, Close, Back and machine changes without writes or cross-home reuse.
-- [ ] 3.2 Preview frozen typed edits, check the source revision, apply once and reread. Use disposable homes and fake adapters to cover missing revisions, concurrent changes before and after preview, double clicks, refusals and uncertain writes without replay.
-- [ ] 3.3 Add Original setup, scoped reset, explicit conversion and confirmed receipt-based restore. Document recovery in README.md and cover backup isolation, expected revision, stale restore and unrelated override preservation.
-- [ ] 3.4 Compare real windowless Settings renders against the approved layout and deliver the ignored `.artifacts/` gallery with the supplied zoom snippet for normal, narrow, empty, stale and old Crew. Fix any shared component defect in its owner with a regression test.
+- [x] 3.1 Bind the draft footer, Refresh and navigation confirmation to page-local snapshots. Exercise Discard, Escape, Close, Back and machine changes without writes or cross-home reuse.
+- [x] 3.2 Preview frozen typed edits, check the source revision, apply once and reread. Use disposable homes and fake adapters to cover missing revisions, concurrent changes before and after preview, double clicks, refusals and uncertain writes without replay.
+- [x] 3.3 Add Original setup, scoped reset, explicit conversion and confirmed receipt-based restore. Document recovery in README.md and cover backup isolation, expected revision, stale restore and unrelated override preservation.
+- [x] 3.4 Compare real windowless Settings renders against the approved layout and deliver the ignored `.artifacts/` gallery with the supplied zoom snippet for normal, narrow, empty, stale and old Crew. Fix any shared component defect in its owner with a regression test.
 
 ## 4. Explicit Start Crew routing
 

@@ -1,6 +1,6 @@
 // The desktop contract runs next to the selected machine's Crew installation.
 // Never run home --ensure, read configuration files or forward CLI diagnostics.
-import { exec } from '../api.js';
+import { exec, appHome, writeTextFile } from '../api.js';
 
 export const UPDATE = 'Crew needs an update.';
 export const PICK = 'Pick a Claude account for the coordinator';
@@ -22,8 +22,10 @@ const {join}=require('node:path'),{existsSync}=require('node:fs');
 const root=join(require('node:os').homedir(),'.crew');
 const main=join(root,existsSync(join(root,'core'))?'core':'tool','crew.mjs');
 if(!existsSync(main))process.exit(127);
-const r=require('node:child_process').spawnSync(process.execPath,[main,...process.argv.slice(1)],
-  {encoding:'utf8',windowsHide:true,maxBuffer:262144,timeout:25000});
+const {args,input}=process.argv[1]==='--request'?JSON.parse(require('node:fs').readFileSync(0,'utf8')):{args:process.argv.slice(1)};
+if(input && Buffer.byteLength(input)>262144)process.exit(65);
+const r=require('node:child_process').spawnSync(process.execPath,[main,...args],
+  {input,encoding:'utf8',windowsHide:true,maxBuffer:262144,timeout:25000});
 if(r.error)process.exit(1);
 let reply;
 try{reply=JSON.parse(r.stdout)}catch{
@@ -32,10 +34,38 @@ try{reply=JSON.parse(r.stdout)}catch{
 }
 process.stdout.write(JSON.stringify({root,reply}));`;
 
-export async function invoke(machine, current, args) {
+// The mod host has no stdin option. Transfer edits via a create-only local
+// handoff, consumed and unlinked before dispatch. hc forwards stdin on SSH;
+// neither typed text nor receipts become process arguments or shared state.
+const forward = `
+const fs=require('node:fs'),path=process.argv[1],machine=process.argv[2];
+const input=fs.readFileSync(path);fs.unlinkSync(path);
+const argv=['-e',${JSON.stringify(adapter)},'--','--request'];
+const child=require('node:child_process').spawnSync(machine?'hc':process.execPath,
+  machine?['exec','--on',machine,'-i','--timeout','30','node',...argv]:argv,
+  {input,timeout:35000,maxBuffer:600000,windowsHide:true});
+if(child.error)process.exit(1);process.stdout.write(child.stdout);process.exitCode=child.status??1;`;
+async function viaInput(machine,current,args,input){
+  const path=`${appHome()}/.customizations/models-${Date.now()}-${Math.random().toString(36).slice(2)}.json`;
+  const data=JSON.stringify({args,input:JSON.stringify(input)});
+  await writeTextFile(path,data,null);
+  try {
+    if(!current())throw failure('obsolete');
+    const result=await exec('node',['-e',forward,'--',path,machine??''],{current,timeout:40000});
+    if(result.code===0||result.code===65)return result;
+    throw failure('read');
+  } catch(e) {
+    // Admission may have retired the request before the adapter ran.
+    try{await writeTextFile(path,'',data);}catch{}
+    throw e;
+  }
+}
+export async function invoke(machine, current, args, input) {
   let result;
-  try { result = await exec('node', ['-e', adapter, '--', ...args], {on:machine, timeout:30000, current, read:true, coalesce:false}); }
+  try { result = input || args.includes('--backup') ? await viaInput(machine,current,args,input)
+    : await exec('node', ['-e', adapter, '--', ...args], {on:machine, timeout:30000, current, read:!args.includes('--refresh'), coalesce:false}); }
   catch { throw failure('offline'); }
+  if (result.code === 65) throw failure('limit-exceeded');
   if (result.code === 127) throw failure('missing');
   if (result.code === 64) throw failure('unsupported');
   if (result.code !== 0) throw failure('read');
@@ -59,13 +89,13 @@ export function privateAccounts(accounts) {
 
 export function modelClient(machine, current, send = invoke) {
   let home, root;
-  async function request(args) {
+  async function request(args,input) {
     if (!current()) throw failure('obsolete');
-    const result = await send(machine, current, [...args, '--json']);
+    const result = await send(machine, current, [...args, '--json',...(input?['--input','-']:[])],input);
     if (!current()) throw failure('obsolete');
     const reply = result?.reply;
     if (reply?.version !== 1) throw failure(args.includes('--capabilities') || reply?.version ? 'unsupported' : 'read');
-    if (reply.ok !== true) throw failure(reply.error?.code ?? 'read');
+    if (reply.ok !== true) throw Object.assign(failure(reply.error?.code ?? 'read'),{refused:true,backup:reply.error?.backup});
     if (root && root !== result.root) throw failure('invalid-home');
     root = result.root;
     return reply;
@@ -77,7 +107,7 @@ export function modelClient(machine, current, send = invoke) {
     if (!/^(?:[A-Za-z]:[\\/]|\/)/.test(root)) throw failure('invalid-home');
     return root;
   }
-  const call = (verb, extra = []) => request([...(verb === 'plan' || verb === 'inspect' ? ['coordinator'] : ['config','dispatch']), verb, '--home', home, ...extra]);
+  const call = (verb, extra = [], input) => request([...(verb === 'plan' || verb === 'inspect' ? ['coordinator'] : ['config','dispatch']), verb, '--home', home, ...extra],input);
   async function read() {
     if (home) return call('read');
     await probe();
