@@ -26,7 +26,7 @@ export function syncAggregate(self,cx,snapshot) {
   const scope=`tasks:${self.aggregate.context.scope}`;
   if(self.context!==scope || self.aggregateGeneration!==self.aggregate.presentationGeneration) {
     self.rememberRepository();
-    self.resetRepository();self.rootRequest=null;self.loading=false;self.context=scope;self.aggregateGeneration=self.aggregate.presentationGeneration;self.commitRepository();
+    self.resetRepository();self.context=scope;self.aggregateGeneration=self.aggregate.presentationGeneration;self.commitRepository();
   }
   self.syncTaskWebhooks(cx,snapshot);
   return true;

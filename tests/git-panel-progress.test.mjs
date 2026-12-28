@@ -43,7 +43,7 @@ async function fixture({store=new Map(),collapsed=false,coordinator=true,queryFa
   p.agentLinks={refresh(){},related(){return null;},cachedRepository(){return null;},pullNumber(){return null;}};
   p.notices={sync(){return null;},stop(){},retryNow(){},presentation(){return null;}};p.enrollmentPicker={render(){},stop(){}};p.syncMotionPreference=()=>{};
   const cx={notify(){},stop_propagation(){},focus_handle:()=>({focus(){}}),spawn(fn){
-    const task={done:false,is_done(){return this.done;}};tasks.push(task);
+    const task={done:false,is_done(){return this.done;},cancel(){this.done=true;}};tasks.push(task);
     const job=Promise.resolve().then(()=>fn(cx)).finally(()=>task.done=true);jobs.push(job);return task;
   },timer:{after(ms,fn){const timer={at:now+ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;},every(){}}};
   const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0));};

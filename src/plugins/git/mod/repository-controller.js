@@ -4,7 +4,7 @@ import {exec} from './host.js';
 import * as host from './host.js';
 import {location} from './location.js';
 import {sidebarPanelEnabled} from './plugins.js';
-import {PullFactsOrder,retimePull,PR_PAGE_SIZE,gitReads,localRead,quietRead,retryRead,actionableRead,READ_RECHECK_INTERVAL} from './pulls.js';
+import {PullFactsOrder,retimePull,PR_PAGE_SIZE,gitReads,localRead,quietRead,retryRead,clearReadWake,actionableRead,READ_RECHECK_INTERVAL} from './pulls.js';
 import {loadRepositoryPage} from './repository-pages.js';
 import {snapshotValue as own} from './snapshot-values.js';
 
@@ -35,11 +35,12 @@ export class RepositoryController {
     return Boolean(!(this.readWake?.due>Date.now())&&this.root&&!this.pullLoading&&!this.rootPending()&&(this.entryRefreshing&&!this.entryAttempted||this.pulls[state]===null&&this.pullErrors[state]==null||due));
   }
   clearPullRead(state) {
-    this.pullDeferrals[state]=null;this.pullRechecks[state]=null;
+    this.pullDeferrals[state]=null;clearReadWake(this.pullRechecks[state]);this.pullRechecks[state]=null;
     if(this.pageError?.state===state)this.pageError=null;this.setPullError(state,null);
   }
   recheckPullRead(state,failure,cx,{append=false,event=false}={}) {
     if(!actionableRead(failure))return;
+    clearReadWake(this.pullRechecks[state]);
     const recheck=this.pullRechecks[state]={retryAt:Date.now()+READ_RECHECK_INTERVAL,context:this.context,epoch:this.readEpoch(false),append,event};
     retryRead(recheck,cx,{quiet:true,retryAt:recheck.retryAt},view=>{
       if(this.pullRechecks[state]!==recheck||recheck.context!==this.context||recheck.epoch!==this.readEpoch(false)||!this.adapters.shown()||!this.online()||this.adapters.view()!==state)return;
@@ -71,7 +72,62 @@ export class RepositoryController {
   }
   readEpoch(includeManual=true){if(this.adapters.readEpoch)return this.adapters.readEpoch(includeManual);try{return host.shared('custom.git.presentation-generation')??0;}catch{return 0;}}
   online(frame){if(!this.on)return true;try{return (frame?.hosts??host.machines()).some(m=>m.name===this.on&&m.layout==='ready');}catch{return false;}}
+  retirePages() {
+    for(const request of new Set([this.pullRequest,this.relatedRequest,this.fallbackRequest])) {
+      if(!request)continue;request.retired=true;request.task?.cancel?.();request.retire?.();
+    }
+    this.pullRequest=null;this.relatedRequest=null;this.fallbackRequest=null;
+    this.pullLoading=false;this.loadingState=null;this.appending=false;
+    clearReadWake(this);clearReadWake(this.relatedRetry);
+    for(const recheck of Object.values(this.pullRechecks??{}))clearReadWake(recheck);
+  }
+  retireRoot() {
+    const request=this.rootRequest;this.rootRequest=null;this.loading=false;
+    this.rootRetryAuthorized=false;clearReadWake(this.rootReadWake);this.rootReadWake=null;
+    request?.task?.cancel?.();
+  }
+  recheckRoot(cx,error,context=this.context,epoch=this.readEpoch()) {
+    this.rootReadWake??={};
+    return retryRead(this.rootReadWake,cx,error,view=>{
+      if(this.context!==context||this.readEpoch()!==epoch||!this.adapters.shown()||folderKey(location())!==context)return;
+      this.rootRetryAuthorized=true;this.refresh(view);
+    });
+  }
+  pause() {
+    if(this.relatedRequest)this.relatedKey=null;
+    if(this.pullLoading&&!this.entrySeed)this.webhookDirty=Boolean(this.repo);
+    this.retirePages();this.retireRoot();this.commit();gitReads(exec).retireObsolete();
+  }
+  expireReads(cx,now=Date.now()) {
+    const root=this.rootRequest,page=this.pullRequest,rootExpired=this.loading&&root?.deadline<=now;
+    const pageExpired=this.pullLoading&&page?.deadline<=now;
+    if(!rootExpired&&!pageExpired)return;
+    const context=this.context;
+    if(rootExpired) {
+      this.retireRoot();this.error=ROOT_INTERRUPTED;
+      this.recheckRoot(cx,{quiet:true,retryAt:now+READ_RECHECK_INTERVAL});
+    }
+    if(pageExpired) {
+      const state=page.state??this.adapters.view(),related=page===this.relatedRequest,checks=page===this.fallbackRequest;
+      page.retired=true;page.task?.cancel?.();page.retire?.(cx,true);
+      this.pullRequest=null;this.pullLoading=false;this.loadingState=null;this.appending=false;
+      if(related) {this.relatedRequest=null;this.relatedKey=null;this.relatedFailure={scope:page.scope,message:'Could not read linked pull request; refresh to retry'};}
+      if(!related&&!checks)this.setPullError(state,'Pull request read interrupted; refresh to retry');
+      retryRead(this,cx,{quiet:true,retryAt:now+READ_RECHECK_INTERVAL},view=>{
+        if(this.context!==context||!this.adapters.shown())return;
+        if(related)this.adapters.refreshPin(view,true);
+        else if(!checks&&this.pulls[state]!==null){this.webhookDirty=true;this.adapters.flushWebhook(view);}
+        else if(!checks)this.loadPulls(this.adapters.view(),view,true);
+      });
+    }
+    gitReads(exec).finishManual(this.manualRead,false);this.manualRead=null;
+    gitReads(exec).retireObsolete();this.commit();this.adapters.resumeRefresh?.(cx);cx.notify();
+  }
   reset({preserveRootRetry=false}={}) {
+    // Only the accepted root continuation may reset pages while keeping its
+    // own root/branch task. All context resets retire the old root and wake.
+    if(!preserveRootRetry)this.retireRoot();
+    this.retirePages();
     const retryingRoot=preserveRootRetry&&this.orphanReadRetries?.has('root');
     this.orphanReadRetries=new Set(retryingRoot?['root']:[]);this.rootRetryAuthorized=false;
     this.factOrder??=new PullFactsOrder();this.factOrder.reset();this.ciRevision=(this.ciRevision??0)+1;
@@ -140,9 +196,8 @@ export class RepositoryController {
     if(context!==this.context) {
       const retained=this.adapters.retainsDestination(target,context,this.repo?.name);
       this.remember();
-      this.context=context;this.on=on;this.error=null;this.rootReadWake=null;this.orphanReadRetries.clear();this.rootRetryAuthorized=false;
+      this.pause();this.context=context;this.on=on;this.error=null;this.orphanReadRetries.clear();
       this.entryCwd=cwd;this.repositoryGeneration=this.adapters.presentationSource().generation;
-      this.rootRequest=null;this.loading=false;
       this.adapters.enterContext(target,context,retained);
       if(retained) {
         this.root=null;this.factOrder.reset();this.pullRequest=null;this.pullLoading=false;
@@ -156,8 +211,8 @@ export class RepositoryController {
     if(this.adapters.refreshPending?.())return;
     if(this.error===ROOT_INTERRUPTED&&!this.rootRetryAuthorized)return;
     if(!this.adapters.shown()||!cwd||this.loading||this.rootReadWake?.readWake?.due>Date.now()||!this.online(frame))return;
-    this.rootRetryAuthorized=false;
-    const request=this.rootRequest={},epoch=this.readEpoch(),manual=this.manualRead;
+    this.rootRetryAuthorized=false;clearReadWake(this.rootReadWake);
+    const request=this.rootRequest={deadline:Date.now()+60000},epoch=this.readEpoch(),manual=this.manualRead;
     const current=()=>this.adapters.shown()&&this.readEpoch()===epoch&&this.online()&&sidebarPanelEnabled('changes')&&this.rootRequest===request&&this.context===context&&folderKey(location())===context;
     this.loading=true;this.commit();if(notify)cx.notify();
     request.task=cx.spawn(async view=>{
@@ -167,6 +222,7 @@ export class RepositoryController {
         if(!current())return;
         const top=await localRead(exec,'root',{cwd,on,current,manual,acceptResult:absentRoot},active=>exec('git',['rev-parse','--show-toplevel'],{cwd,on,timeout:15000,read:true,current:active,coalesce:!this.manualRead?.fresh,sleep:ms=>view.sleep(ms)}));
         if(!current())return;
+        request.deadline=Date.now()+60000;
         const abnormal=top.timed_out||top.timedOut||top.signal||top.code<0||top.code>=0x80000000;
         const root=!abnormal&&top.code===0?top.stdout.trim():null;
         const absent=absentRoot(top);
@@ -187,8 +243,8 @@ export class RepositoryController {
       } catch(error) {
         gitReads(exec).finishManual(manual,false);
         if(!error?.obsolete&&current()) {
-          this.rootReadWake??={};if(quietRead(error))this.rootDeferred=true;
-          if(!retryRead(this.rootReadWake,view,error,next=>{if(this.context===context&&this.readEpoch()===epoch)this.refresh(next);}))this.error='Could not read repository; refresh to retry';
+          if(quietRead(error))this.rootDeferred=true;
+          if(!this.recheckRoot(view,error,context,epoch))this.error='Could not read repository; refresh to retry';
         }
       } finally {
         if(this.rootRequest===request) {

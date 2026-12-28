@@ -10,7 +10,7 @@ import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const folder = path.join(root, 'dist/mods/custom-changes');
+const folder = path.join(path.resolve(root,process.env.HERDR_TEST_DIST??'dist'), 'mods/custom-changes');
 assert.equal(fs.readFileSync(path.join(folder,'main.js'),'utf8'),fs.readFileSync(path.join(root,'src/plugins/git/mod/main.js'),'utf8'),'Run npm run build before this packaged-controller fixture; stale output cannot validate current read admission');
 const home = 'C:/Users/me', repo = 'D:/Git/xrbuild';
 const space = {id:'pc2/space', active:true, machine:'pc2', folder:repo, tabs:[{id:'pc2/tab',active:true}]};

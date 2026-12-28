@@ -34,16 +34,19 @@ let spawns=0;const cx={...h.cx,timer:{after:()=>({cancel(){}})},spawn(fn){spawns
 Object.assign(h.place,{cwd:'/first-destination',terminal:'first',space:'destination-space'});
 let request,tree;
 for(let frame=0;frame<12;frame++) {
-  tree=h.render(()=>{building=true;try{return p.render(cx);}finally{building=false;}});
+  tree=(()=>{building=true;try{return p.render(cx);}finally{building=false;}})();
   assert.ok(find(tree,'git-refresh').attrs.disabled[0]);
   assert.equal(find(tree,'pr-1'),undefined,'A different folder cannot borrow its source list');
   request??=p.entryAdapter.requested;assert.equal(p.entryAdapter.requested,request,'Duplicate frames keep one entry wake');
 }
-assert.equal(spawns,13,'Twelve unchanged diagnostic checks and exactly one entry wake');
+assert.equal(spawns,0,'Neither entry nor diagnostic recovery registers tasks during render');
+assert.equal(p.taskTurns.waiting.size,1,'Duplicate frames describe one post-layout job');
 assert.equal(calls.length,0);assert.equal(p.context,JSON.stringify(['/source',null]));assert.equal(p.repositoryPublication.value,prior);
 // The queued turn must re-read native identity, not replay a captured frame.
 Object.assign(h.place,{cwd:'/latest-destination',terminal:'latest'});
-for(let i=0;i<32;i++)await Promise.resolve();
+find(tree,`git-work-${p.taskTurns.revision}`).attrs.on_size_change[0]({width:1,height:1},cx);
+assert.equal(spawns,1,'The accepted same-size layout registers exactly one entry wake');
+for(let i=0;i<64;i++)await Promise.resolve();
 assert.equal(calls.length,1);assert.equal(calls[0].options.cwd,'/latest-destination');
 releaseRoot({code:0,stdout:'/latest-destination'});
 // No additional render and no direct controller tick: actual completion hooks

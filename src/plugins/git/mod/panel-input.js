@@ -27,7 +27,7 @@ export function prepareOrdinary(self,cx,frame) {
   if(self.repositoryGeneration!==undefined&&self.repositoryGeneration!==self.aggregate?.presentationGeneration
     ||(self.entrySeed||Object.values(self.seedTabs??{}).some(Boolean))&&!self.sourceCurrent(self.entrySource)
     ||key(frame)===self.context&&self.repo&&mappedRepository&&self.repo.name.toLowerCase()!==mappedRepository.toLowerCase()) {
-    self.resetRepository();self.rootRequest=null;self.loading=false;self.context=null;
+    self.resetRepository();self.context=null;
   }
   if(key(frame)!==self.context||self.entryRefreshing&&!self.entryAttempted&&!self.entryRootReady&&!self.error&&!self.loading&&self.shown())self.refresh(cx,false,frame);
   self.repositoryOwner().retime();
@@ -35,7 +35,9 @@ export function prepareOrdinary(self,cx,frame) {
   if(self.shown()&&self.pullsDue(self.view))self.loadPulls(self.view,cx,false,false,false,frame);
   self.loadRelatedPull(cx,false,frame);self.settleManualRefresh();self.syncWebhooks(cx);self.scheduleDiscovery(cx);
   if(!self.shown())self.pinMotion?.cancel();
-  self.notices??=new GitNotices();self.panelNotice=self.notices.sync(cx,{enabled:self.shown(),repository:self.repo?.name,pending:Boolean(self.loading||(self.root&&!self.repo&&!self.pullError))});
+  const noticeContext=self.context;
+  self.notices??=new GitNotices();self.panelNotice=self.notices.sync(cx,{enabled:self.shown(),repository:self.repo?.name,pending:Boolean(self.loading||(self.root&&!self.repo&&!self.pullError)),
+    isRelevant:repo=>self.shown()&&self.context===noticeContext&&key()===noticeContext&&self.repo?.name?.toLowerCase()===repo});
   self.syncChecksFallback(cx,frame);
 }
 

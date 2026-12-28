@@ -4,7 +4,7 @@ import { exec, notify } from './host.js';
 import { selectionKey as agentKey } from './selection-controller.js';
 import * as host from './host.js';
 import { sidebarPanelEnabled } from './plugins.js';
-import { parseCounts, pullFailure, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, readTargetPulls, rememberPull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
+import { parseCounts, pullFailure, gitReads, repositoryRead, repositoryFailure, quietRead, retryRead, clearReadWake, readTargetPulls, rememberPull, pendingChecksArgs, parsePendingChecks, refreshPullFacts, pullStateArgs, parsePullStates, pullPayload, pullRetryAfter, ChecksFallback, CHECKS_BATCH_SIZE, stateBatches, needsChecks } from './pulls.js';
 import { VIEWS, LOCAL_CONTEXT_TTL, machinesOf, key } from './view-shared.js';
 
 export function loadRelatedPull(self,cx, force=false, f) {
@@ -25,7 +25,7 @@ export function loadRelatedPull(self,cx, force=false, f) {
   const known = [...(self.pulls.open ?? []), ...(self.pulls.closed ?? [])].find(pr => pr.number === number);
   if (known && !force) {self.relatedPull=known;self.relatedFailure=null;self.relatedDeferred=null;return;}
   const context = self.context, repo = self.repo, root = self.root, on = self.on;
-  const request = self.pullRequest = self.relatedRequest = {scope,selection:selected},read=self.factOrder.begin(),epoch=self.readEpoch(),manual=self.manualRead;
+  const request = self.pullRequest = self.relatedRequest = {scope,selection:selected,deadline:Date.now()+60000},read=self.factOrder.begin(),epoch=self.readEpoch(),manual=self.manualRead;
   self.pullLoading=true;
   const current = () => self.readEpoch()===epoch && self.repositoryOnline() && sidebarPanelEnabled('changes') && self.pullRequest===request && self.relatedRequest === request && self.relatedKey === scope && self.context === context
     && key() === context && agentKey(self.selectedTarget())===request.selection && self.shown() && self.pinNumber() === number;
@@ -34,7 +34,7 @@ export function loadRelatedPull(self,cx, force=false, f) {
     try {
       await Promise.resolve();if(!current())return;
       cx.notify();
-      const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:self.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh)})).get(number);
+      const result = (await readTargetPulls(exec,[number],repo.name,{cwd:root,on,timeout:30000,current,skipList:self.groupReadToken(repo.name)===null,manual,fresh:Boolean(manual?.fresh),onProgress:()=>{request.deadline=Date.now()+60000;}})).get(number);
       if (!current())return;
       if(result.error)throw Object.assign(new Error(result.error.stderr??result.error.message),result.error);
       self.relatedAbsent=null;self.relatedFailure=null;self.relatedDeferred=null;self.relatedReadDeferral=null;
@@ -75,7 +75,8 @@ export function loadRelatedPull(self,cx, force=false, f) {
           self.relatedKey=null;
           // A released cache key permits retry, not a render-driven hot loop.
           const retry=self.relatedRetry?.scope===scope && self.relatedRetry.until>Date.now() ? self.relatedRetry : (self.relatedRetry={scope,until:Date.now()+LOCAL_CONTEXT_TTL});
-          cx.timer?.after(Math.max(LOCAL_CONTEXT_TTL,retry.until-Date.now()),view=>{
+          clearReadWake(retry);
+          retryRead(retry,cx,{quiet:true,retryAt:Math.max(Date.now()+LOCAL_CONTEXT_TTL,retry.until)},view=>{
             if(self.relatedRetry!==retry)return;
             self.relatedRetry=null;if(self.shown())view.notify();
           });
@@ -112,13 +113,13 @@ export function fallbackSnapshot(self,snapshot) {
 
 export function syncChecksFallback(self,cx,snapshot) {
   cx=self.controllerContext(cx,true);
-  self.checksFallback ??= new ChecksFallback({snapshot:()=>self.fallbackSnapshot(),read:(repo,view,current,retire)=>self.readPendingChecks(repo,view,current,retire)});
+  self.checksFallback ??= new ChecksFallback({snapshot:()=>self.fallbackSnapshot(),read:(repo,view,current,retire,own)=>self.readPendingChecks(repo,view,current,retire,own)});
   // Only synchronous scheduling uses frame facts. The timer/read callbacks
   // retain their original fresh snapshot function, never this frame object.
   self.checksFallback.sync(cx,snapshot?self.checksFallback.eligible(self.fallbackSnapshot(snapshot)):undefined);
 }
 
-export async function readPendingChecks(self,repo,cx,current,retire) {
+export async function readPendingChecks(self,repo,cx,current,retire,own) {
   const aggregate=self.context?.startsWith('tasks:')?self.aggregate:null;
   const token=self.groupReadToken(repo.name),pin=!aggregate && token===null?self.pinNumber():null;
   let request;
@@ -127,23 +128,30 @@ export async function readPendingChecks(self,repo,cx,current,retire) {
   if(!current())return;
   if(self.refreshDemand || self.pullLoading || self.relatedRequest || aggregate?.busy)return {busy:true};
   const root=self.root,on=aggregate?aggregate.context.machine:self.on;
-  request=self.fallbackRequest={startedAt:Date.now()};const order=aggregate?aggregate.factOrder:self.factOrder,read=order.begin();
+  request=self.fallbackRequest={startedAt:Date.now(),deadline:Date.now()+60000};const order=aggregate?aggregate.factOrder:self.factOrder,read=order.begin();
+  request.retire=(view,failed)=>{
+    if(self.fallbackRequest===request)self.fallbackRequest=null;
+    if(failed&&aggregate)for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name)entry.checksFailure={kind:'read',message:'Pull request read interrupted; refresh to retry'};
+    retire?.(view);
+  };
+  const onProgress=()=>{request.deadline=Date.now()+60000;if(current())aggregate?.readProgress?.(request,cx);};
   if(aggregate) {
     aggregate.rememberCounts();request.repository=repo.name;
-    request.retire=(view,failed)=>{
-      if(self.fallbackRequest===request)self.fallbackRequest=null;
-      if(failed)for(const entry of aggregate.entries.values())if(entry.link.repo===repo.name)entry.checksFailure={kind:'read',message:'Pull request read interrupted; refresh to retry'};
-      retire?.(view);
-    };
     aggregate.fallbackBusy=request;aggregate.syncLoading?.(cx);
   }
   else {self.pullLoading=true;self.pullRequest=request;}
+  own?.(()=>{
+    request.retired=true;
+    if(self.fallbackRequest===request)self.fallbackRequest=null;
+    if(aggregate?.fallbackBusy===request)aggregate.fallbackBusy=false;
+    if(self.pullRequest===request){self.pullRequest=null;self.pullLoading=false;self.commitRepository();}
+  });
   cx.notify();
   let retryAfter=0,rateLimited=false;
   try {
     if(!current())return;
     if(pin!=null) {
-      const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,timeout:30000,current,skipList:true,fresh:repo.fresh})).get(pin);
+      const value=(await readTargetPulls(exec,[pin],repo.name,{cwd:root,on,timeout:30000,current,skipList:true,fresh:repo.fresh,onProgress})).get(pin);
       if(!current())return;
       if(value.error)throw Object.assign(new Error(),value.error);
       self.relatedPull=self.publishPull(value.row,read,repo.name).value;
@@ -153,7 +161,7 @@ export async function readPendingChecks(self,repo,cx,current,retire) {
     const updates=new Map(),previous=new Map(repo.rows.map(pr=>[pr.number,pr]));let counts=null;
     const gh=async args=>{
       if(!current())throw Error('Obsolete safety read');
-      const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh,onProgress:()=>{if(current())aggregate?.readProgress?.(request,cx);}});
+      const result=await repositoryRead(exec,args,repo.name,{...(root?{cwd:root}:{}),on,timeout:30000,current,fresh:repo.fresh,onProgress});
       if(!current())throw Error('Obsolete safety read');
       retryAfter=Math.max(retryAfter,pullRetryAfter(result));
       if(result.code!==0 || result.timed_out || result.timedOut || result.signal) {

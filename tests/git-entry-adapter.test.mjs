@@ -97,7 +97,8 @@ assert.equal(continued,2,'A completion wake inside a turn is not lost');
 // Strict entry-shell contract: exactly the two approved effect categories.
 // The builder gets frozen facts; any domain write, read scheduling, persistence
 // or notify during construction fails rather than being hidden by the shell.
-const allowedMarkers=new Set(['renderAttempt','renderRetryPending','reportedRenderError','renderComponent']);
+const allowedMarkers=new Set(['renderAttempt','renderRetryPending','reportedRenderError','renderComponent','failedFrame']);
+const {TaskTurns}=await import('../src/plugins/git/mod/task-turns.js');const taskTurns=new TaskTurns();
 const contractJobs=[],effects=[];
 let category=null,inFrame=false,controllerRuns=0;
 const within=(name,fn)=>{const previous=category;category=name;try{return fn();}finally{category=previous;}};
@@ -107,15 +108,15 @@ const owner=new Proxy({view:'open',shown:()=>true},{set(target,key,value){
   effects.push({category,key});target[key]=value;return true;
 }});
 const contractCx={spawn(fn){
-  assert.ok(['frame-recovery','entry-wake'].includes(category),'Builder cannot schedule work');
+  assert.equal(inFrame,false,'No host task is registered during render');
   effects.push({category,operation:'spawn'});
   const task=fn(contractCx);contractJobs.push(task);return task;
 },notify(){assert.equal(inFrame,false,'Render cannot notify');},timer:{after(){throw Error('Healthy frame armed a retry timer');}}};
 const contractEntry=new EntryAdapter(()=>{assert.equal(inFrame,false);controllerRuns++;});
 const contractRender=()=>{
   inFrame=true;
-  try{return within('frame-recovery',()=>recoverFrame(owner,contractCx,()=>framePart(owner,'panel',()=>within('builder',()=>{
-    within('entry-wake',()=>contractEntry.observe(next,published.identity,contractCx));
+  try{return within('frame-recovery',()=>recoverFrame(owner,()=>framePart(owner,'panel',()=>within('builder',()=>{
+    within('entry-wake',()=>{contractEntry.observe(next,published.identity,taskTurns.context());effects.push({category});});
     return catchingUp(published,next);
   }))));}finally{inFrame=false;}
 };
@@ -123,8 +124,10 @@ assert.equal(contractRender().refresh.disabled,true);
 assert.equal(controllerRuns,0);
 assert.deepEqual([...new Set(effects.map(effect=>effect.category))].sort(),['entry-wake','frame-recovery']);
 assert.equal(effects.filter(effect=>effect.category==='entry-wake').length,1);
-assert.equal(effects.filter(effect=>effect.category==='frame-recovery'&&effect.operation==='spawn').length,1);
+assert.equal(effects.filter(effect=>effect.operation==='spawn').length,0);
 assert.equal(owner.renderAttempt,null);
+assert.equal(taskTurns.waiting.size,1);
+taskTurns.flush(contractCx);
 while(contractJobs.length)await Promise.all(contractJobs.splice(0));
 assert.equal(controllerRuns,1);
-console.log('PASS entry contract permits only unchanged frame instrumentation and one coalesced identity wake; controller work waits, one-render completion and immutable context-safe feedback hold');
+console.log('PASS entry contract permits only frame instrumentation and one coalesced post-layout identity wake; controller work waits, one-render completion and immutable context-safe feedback hold');

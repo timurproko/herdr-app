@@ -1,6 +1,6 @@
 // Selected/held association only: no page inventory, native geometry or renderer.
 import { hc,exec } from './host.js';
-import { agentPullNumber,gitReads,localRead,retryRead,pullError } from './pulls.js';
+import { agentPullNumber,gitReads,localRead,retryRead,clearReadWake,pullError } from './pulls.js';
 import { snapshotValue } from './snapshot-values.js';
 
 export const ASSOCIATION_TTL = 10000;
@@ -33,8 +33,13 @@ export class SelectionController {
     this.adapters=adapters;this.history=new Map();this.revision=0;this.reset();
   }
 
+  pause() {
+    const request=this.request;this.request=null;request?.timeout?.cancel?.();request?.task?.cancel?.();
+    clearReadWake(this);this.retry=null;
+  }
+
   reset() {
-    this.request?.timeout?.cancel?.();this.request=null;
+    this.pause();
     this.scope=null;this.identity=null;this.resolved=null;this.number=null;this.branchHint=null;
     this.pending=null;this.refresh=null;this.failure=null;this.retry=null;this.evidence=null;
     this.admitted={target:{},context:null,repository:null,generation:null};this.commit(this.admitted);
@@ -64,13 +69,14 @@ export class SelectionController {
   fail(request,error,cx) {
     if(!this.current(request))return false;
     request.timeout?.cancel?.();this.request=null;this.pending=null;
+    if(error===undefined)request.task?.cancel?.();
     gitReads(exec).finishManual(request.manual,false);
     const target=request.target;
     const deferred=gitReads(exec).defer(error??{timed_out:true},['footer',target.terminal],null,{cwd:target.cwd,on:target.on,local:true});
     this.retry={selection:request.selection,until:deferred?.retryAt??Date.now()+ASSOCIATION_TTL};this.pending=request.selection;
     if(deferred) {
       this.failure=null;
-      retryRead(request,cx,deferred,next=>{const live=this.adapters.current();if(this.adapters.enabled()&&live.context===request.context&&selectionKey(live.target)===request.selection&&(live.generation??null)===request.generation&&live.epoch===request.epoch)this.sync(next,true);});
+      retryRead(this,cx,deferred,next=>{const live=this.adapters.current();if(this.adapters.enabled()&&live.context===request.context&&selectionKey(live.target)===request.selection&&(live.generation??null)===request.generation&&live.epoch===request.epoch)this.sync(next,true);});
     } else {const message=pullError(error);this.failure=message?{selection:request.selection,message}:null;}
     this.commit(this.admitted);return true;
   }
@@ -82,7 +88,7 @@ export class SelectionController {
     const raw=this.adapters.input(frame),target=snapshotValue(raw.target),input={...raw,target},selection=selectionKey(target),context=input.context;
     if(folderKey(target)!==context)return;
     const scope=JSON.stringify([context,input.repository??null,input.generation??null]);
-    if(scope!==this.scope){this.scope=scope;this.resolved=null;this.branchHint=null;this.request?.timeout?.cancel?.();this.request=null;}
+    if(scope!==this.scope){this.scope=scope;this.resolved=null;this.branchHint=null;this.pause();}
     this.admitted={target,context,repository:input.repository??null,generation:input.generation??null,branch:input.branch??null};
     try {
       if(this.request?.task?.is_done?.())this.fail(this.request,undefined,cx);
@@ -94,10 +100,11 @@ export class SelectionController {
       if(!force && !evidenceChanged && selection===this.identity && this.resolved===selection)return;
       if(evidenceChanged)this.resolved=null;
       if(force){this.refresh={selection,context};this.branchHint=null;}
-      if(selection!==this.identity){this.resolved=null;this.branchHint=null;this.request?.timeout?.cancel?.();this.request=null;}
+      if(selection!==this.identity){this.resolved=null;this.branchHint=null;this.pause();}
       this.identity=selection;
       const resolve=(number,preserveQueued=false)=>{
-        this.request?.timeout?.cancel?.();this.request=null;this.number=number;this.resolved=selection;
+        if(preserveQueued){this.request?.timeout?.cancel?.();this.request=null;clearReadWake(this);}else this.pause();
+        this.number=number;this.resolved=selection;
         this.pending=null;if(!preserveQueued)this.refresh=null;this.failure=null;
       };
       if(!target.cwd){resolve(null);return;}

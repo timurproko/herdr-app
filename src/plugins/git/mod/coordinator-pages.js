@@ -2,9 +2,9 @@
 // the sole source of repository identity and worker action authority.
 import {exec,spaces} from './host.js';
 import * as host from './host.js';
-import {pluginEvent,sidebarPanelEnabled} from './plugins.js';
+import {sidebarPanelEnabled} from './plugins.js';
 import {AggregatePulls,taskPullLink,repositorySpaceOrder} from './aggregate.js';
-import {gitReads,readPullPage,repositoryFailure,quietRead,retryRead,actionableRead,readOutage,READ_RECHECK_INTERVAL} from './pulls.js';
+import {gitReads,readPullPage,repositoryFailure,quietRead,retryRead,clearReadWake,actionableRead,readOutage,READ_RECHECK_INTERVAL} from './pulls.js';
 const states=['open','closed'];
 const empty=()=>({keys:null,count:null,cursor:null,hasMore:false,depth:1,dirty:true});
 const stateOf=pr=>['open','draft'].includes(pr.state)?'open':'closed';
@@ -32,14 +32,14 @@ export class CoordinatorPages extends AggregatePulls {
     if(context?.scope!==previous?.scope || this.presentationGeneration!==generation) {
       this.retireSafety(cx,new Set([this.fallbackBusy]),false);
       if(previous && this.presentationGeneration===generation)this.rememberPresentation();
-      this.serial++;this.pending.clear();this.pages.clear();this.entries.clear();this.frozen.clear();this.presentedViews.clear();this.published=null;this.factOrder.reset();this.fallbackBusy=false;gitReads(exec).retireObsolete();
-      this.contextSince=Date.now();this.readWake=null;this.readRevision=(this.readRevision??0)+1;
+      this.serial++;this.clearPending();this.pages.clear();this.entries.clear();this.frozen.clear();this.presentedViews.clear();this.published=null;this.factOrder.reset();this.fallbackBusy=false;gitReads(exec).retireObsolete();
+      this.contextSince=Date.now();clearReadWake(this);this.readRevision=(this.readRevision??0)+1;
       const saved=context&&this.presentations.get(context.scope);
       if(saved){this.presentedViews=new Map(saved.presentedViews??[]);this.pages=new Map(saved.pages.map(([repo,pages])=>[repo,{...pages,open:{...pages.open,dirty:true},closed:{...pages.closed,dirty:true}}]));this.entries=new Map(saved.entries.map(([key,e])=>[key,{...e,link:{...e.link,targets:[...e.link.targets]}}]));this.published=saved.published?new Map(saved.published):null;}
     }
     this.presentationGeneration=generation;this.providerGeneration=context?.presentationGeneration??this.providerGeneration;this.context=context?{...context}:null;
     if(!context){if(!sidebarPanelEnabled('changes'))this.stop();return false;}
-    if(context.stale){this.retireSafety(cx,new Set([this.fallbackBusy]),false);return true;}
+    if(context.stale||!this.shown()){if(!previous?.stale||this.pending.size||this.fallbackBusy)this.pause({retainFacts:context.stale});return true;}
     const links=new Map(),repositories=new Set();
     for(const source of context.links){const link=taskPullLink(source.url);if(!link)continue;repositories.add(link.repo);const value=links.get(link.key)??{...link,targets:[]};value.targets.push({...source,historical:source.historical===true});links.set(link.key,value);}
     if(this.seed?.context?.scope===context.scope && (this.seed.context.machine??null)===(context.machine??null)
@@ -53,12 +53,12 @@ export class CoordinatorPages extends AggregatePulls {
     }
     if(this.seed)for(const state of states)if([...this.entries.values()].some(entry=>entry.pr&&stateOf(entry.pr)===state))this.presentedViews.set(state,'rows');
     this.seed=null;
-    for(const repo of this.pages.keys())if(!repositories.has(repo)){this.pages.delete(repo);this.pending.delete(repo);}
+    for(const repo of this.pages.keys())if(!repositories.has(repo)){this.pages.delete(repo);this.dropPending(repo);}
     for(const repo of repositories)if(!this.pages.has(repo))this.pages.set(repo,{open:empty(),closed:empty(),initialized:false});
     for(const [key,e]of this.entries){if(!repositories.has(e.link.repo))this.entries.delete(key);else e.link={...e.link,targets:links.get(key)?.targets??[]};}
     this.links=links;this.reconcileDisclosure();
     if(this.shown()) {
-      cx.spawn(async view=>{await Promise.resolve();if(this.shown()&&this.context?.scope===context.scope)pluginEvent('workspace.context.refresh',{cx:view,space:context.parent});});
+      this.hintProvider(cx,context.parent);
       this.pump(cx,snapshot);
     }
     return true;
@@ -67,7 +67,7 @@ export class CoordinatorPages extends AggregatePulls {
     for(const [repo,record]of this.pages){
       const token=this.pending.get(repo),page=record[token?.state??this.view()];
       if(!(cold&&page.keys===null) && !tokens.has(token))continue;
-      if(token)token.retired=true;this.pending.delete(repo);page.dirty=false;
+      this.dropPending(repo);page.dirty=false;
       page.error={kind:'read',inventory:page.keys===null,message:'Pull request read interrupted; refresh to retry'};
       page.retryAt=Math.max(Date.now(),page.deferred?.retryAt??Date.now()+READ_RECHECK_INTERVAL);
       retryRead(this,cx,{quiet:true,retryAt:page.retryAt},next=>this.pump(next));
@@ -130,11 +130,14 @@ export class CoordinatorPages extends AggregatePulls {
     }
   }
   reconcileDisclosure(){
-    for(const [repo,token]of this.pending)if(!this.pages.has(repo)||this.readToken(repo)===null){token.retired=true;this.pending.delete(repo);}
+    for(const [repo,token]of this.pending)if(!this.pages.has(repo)||token.state!==this.view()||this.readToken(repo)===null){
+      const page=this.pages.get(repo)?.[token.state];if(page)page.dirty=true;this.dropPending(repo);
+    }
     for(const [repo,record]of this.pages){const folded=this.readToken(repo)===null;if(record.folded&&!folded)record[this.view()].dirty=true;record.folded=folded;}
     if(this.fallbackBusy?.repository&&this.readToken(this.fallbackBusy.repository)===null)this.retireSafety(undefined,new Set([this.fallbackBusy]),false);
   }
-  invalidate(repo=null){for(const [name,p]of this.pages)if(!repo||name===repo.toLowerCase())for(const state of states)p[state].dirty=true;}
+  resumeDemand(repo=null){for(const [name,p]of this.pages)if(!repo||name===repo.toLowerCase())for(const state of states)p[state].dirty=true;}
+  invalidate(repo=null){this.resumeDemand(repo);}
   refresh(cx){for(const p of this.pages.values()){p[this.view()].depth=1;p[this.view()].append=false;}super.refresh(cx);}
   pageTail(repo,state){const page=this.pages.get(repo)?.[state];return page?.hasMore?page.keys?.at(-1):null;}
   autoAppend(repo,cx){const page=this.pages.get(repo)?.[this.view()];if(page&&!page.error&&!page.deferred)this.append(repo,cx);}
@@ -150,7 +153,7 @@ export class CoordinatorPages extends AggregatePulls {
     // Retry/finally can run before another render. Current provider membership,
     // not the last painted catalog, must gate every dependent page read too.
     const repositories=new Set(latest.links.flatMap(link=>{const value=taskPullLink(link.url);return value?[value.repo]:[];}));
-    for(const repo of this.pages.keys())if(!repositories.has(repo)){const token=this.pending.get(repo);if(token)token.retired=true;this.pending.delete(repo);this.pages.delete(repo);for(const [key,e]of this.entries)if(e.link.repo===repo)this.entries.delete(key);}
+    for(const repo of this.pages.keys())if(!repositories.has(repo)){this.dropPending(repo);this.pages.delete(repo);for(const [key,e]of this.entries)if(e.link.repo===repo)this.entries.delete(key);}
     const state=this.view(),scope=this.context.scope,serial=this.serial,revision=this.readRevision,generation=this.context.presentationGeneration??0,manual=this.manualRead;
     for(const [repo,record]of this.pages){
       const page=record[state];if(page.retryAt&&page.retryAt<=Date.now()){page.retryAt=null;page.dirty=true;}

@@ -56,18 +56,26 @@ for(const seed of ['none','empty','unverified'])for(const orphan of [false,'root
 // A root task includes branch resolution: rev-parse alone must not reset its
 // retry budget, including when repository reset occurs inside that same task.
 for(const entryRefreshing of [false,true]) {
- const calls=[],h=await rowHarness({scope:'all',host:{exec:(cmd,args)=>new Promise(resolve=>calls.push({cmd,args,resolve}))}}),p=h.panel;
- h.cx.spawn=fn=>{const task={done:false,is_done(){return this.done;}};Promise.resolve().then(()=>fn(h.cx)).finally(()=>task.done=true);return task;};h.cx.timer={after(){return {cancel(){}};}};
+ const calls=[],held=[],timers=[];let now=Date.now();
+ const h=await rowHarness({scope:'all',globals:{Date:class extends Date{static now(){return now;}}},host:{exec:(cmd,args)=>new Promise(resolve=>calls.push({cmd,args,resolve}))}}),p=h.panel;
+ h.cx.spawn=fn=>{const task={done:false,is_done(){return this.done;}};Promise.resolve().then(()=>fn(h.cx)).finally(()=>task.done=true);return task;};
+ h.cx.timer={after(ms,fn){const timer={due:now+ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}};
  p.syncAggregate=()=>false;p.syncAgent=()=>{};p.syncWebhooks=()=>{};p.syncChecksFallback=()=>{};p.loadPulls=()=>{};p.loadRelatedPull=()=>{};p.agentLinks={refresh(){}};p.notices={sync(){},retryNow(){}};p.enrollmentPicker={stop(){}};p.root=null;p.repo=null;p.loading=false;p.entryRefreshing=entryRefreshing;
  p.refresh(h.cx);await tick();
  for(let attempt=0;attempt<2;attempt++){
-  const top=calls.shift();assert.equal(top.args[0],'rev-parse');if(attempt)p.entryRefreshing=false;top.resolve({code:0,stdout:'/root-'+attempt});await tick();assert.equal(calls.shift().args[0],'symbolic-ref');
+  const top=calls.shift();assert.equal(top.args[0],'rev-parse');if(attempt)p.entryRefreshing=false;top.resolve({code:0,stdout:'/root-'+attempt});await tick();const branch=calls.shift();assert.equal(branch.args[0],'symbolic-ref');held.push(branch);
   p.rootRequest.task.done=true;p.refresh(h.cx);await tick();
  }
  assert.match(p.error,/interrupted; refresh to retry/);assert.equal(calls.length,0,'Two abandoned branch reads exhaust automatic root recovery');
  for(const credit of [{remaining:1,expires:Date.now()-1},{remaining:1,expires:Date.now()+30000}]){p.manualRead=credit;p.refresh(h.cx);await tick();assert.equal(calls.length,0,'Rate credits are not root retry authorization');}
  p.publishedEntryIdentity=p.captureInput().entryIdentity;
- p.headerHovered=true;find(p.renderPanel(h.cx),'git-refresh').attrs.on_click[0]({},h.cx);await tick();assert.equal(calls.shift().args[0],'rev-parse');assert.equal(p.rootRetryAuthorized,false,'Explicit Refresh consumes one root authorization');
+ p.headerHovered=true;find(p.renderPanel(h.cx),'git-refresh').attrs.on_click[0]({},h.cx);await tick();
+ assert.equal(calls.length,0,'Explicit Refresh cannot dispatch through two unsettled branch transports');
+ assert.equal(p.rootRetryAuthorized,false,'The admitted attempt consumes one root authorization');
+ const wake=p.rootReadWake.readWake.task;assert.ok(wake&&!wake.cancelled,'The refusal owns an automatic recheck');
+ for(const branch of held)branch.resolve({code:0,stdout:'obsolete'});await tick();assert.notEqual(p.branch,'obsolete');
+ now=wake.due;wake.fn(h.cx);await tick();assert.equal(calls.shift().args[0],'rev-parse','The same interrupted root retries after transport settles without another click');
+ assert.equal(p.rootRetryAuthorized,false,'The wake grants only one attempt');
  p.rootRequest.task.done=true;p.refresh(h.cx);await tick();assert.equal(calls.length,0,'Abandoning the manual attempt cannot start another automatic attempt');assert.match(p.error,/interrupted/);
  for(let i=0;i<4;i++){p.refresh(h.cx);await tick();assert.equal(calls.length,0,'Retained manual rate credit cannot loop root retries');}
 }
