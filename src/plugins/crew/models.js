@@ -214,7 +214,7 @@ export function modelSession(machine, current, send) {
   return s;
 }
 
-export const models={key:'models',type:'modelLists',label:'Models',title:'Crew models',about:'Coordinator, worker levels, rules and fallback order',
+export const models={key:'models',type:'modelLists',place:'card',label:'Models',title:'Crew models',
   open:modelSession,refresh:'Refresh models',loading:'Loading models…',failed:'Could not read Crew settings. Try Refresh.',
   pickingLabel:'How Crew picks',
   help:'Auto follows the ordered list. A preferred choice goes first. Each Claude choice needs one saved account. Other agents use the provider login. Auto effort leaves reasoning to the agent. Changes never switch a running conversation.',

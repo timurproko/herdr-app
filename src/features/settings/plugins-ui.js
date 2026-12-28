@@ -975,6 +975,7 @@ const liveState = (view, plugin, def) => def.live.state(viewContext(view, plugin
 // A machine setting is never a field: the Settings header's machine picker sets it.
 const shownSettings = (view, plugin) => (plugin.settings ?? []).filter(d => !d.hidden && d.type !== 'machine' && d.place !== 'requirements' && (!d.live || liveState(view, plugin, d)?.shown === true));
 
+const cardPage = def => def.place === 'card' && (def.type === 'profiles' || def.type === 'modelLists' || (def.type === 'longtext' && !def.toggle));
 function settingField(view, t, plugin, def) {
   const value = pluginSetting(plugin, def.key), id = `st-plugin-${plugin.id}-${def.key}`;
   if (def.live && ['toggle', 'choice'].includes(def.type)) {
@@ -992,6 +993,17 @@ function settingField(view, t, plugin, def) {
       widget: h_flex().gap(8).items_center().child(widget)
         .when(Boolean(state?.statusLabel), el => el.child(badge(t, 'missing', state.statusLabel)))
         .when(state?.retry === true, el => el.child(actionButton(t, `${id}-retry`, 'Retry', (_e, cx) => apply(state.value, cx), {enabled:current()&&!view.pluginFixing}))) });
+  }
+  if (cardPage(def)) {
+    const onOpen = cx => {
+      if (view.pluginClosed || !pluginEnabled(plugin) || setupUnavailable(view,plugin)) return;
+      if (def.type === 'profiles') openRolePage(view,cx,plugin,def);
+      else if (def.type === 'longtext') openTextPage(view,cx,plugin,def);
+      else openModels(view,cx,plugin,def);
+    };
+    return settingsRow(t,id,{label:def.label,context:'card',onOpen})
+      .child(div().flex_1().min_w(0).truncate().text_size(U.font).text_color(t.foreground).child(def.label))
+      .child(chevronSlot(t,'right',`${id}-chevron`));
   }
   if (def.type === 'profiles' || def.type === 'modelLists') {
     // A machine-scoped subpage, not a stored plugin preference.
@@ -1047,10 +1059,10 @@ function settingsAction(view,t,plugin,action) {
     runFixes(view,cx,plugin,[{id:key,fix:{label:action.label,requiresEnabled:true,confirm:action.confirm,run:context=>action.run(context,snapshot)}}]);
   },{enabled:available()})});
 }
-function settingsBlock(view, t, plugin) {
+function settingsBlock(view, t, plugin, fields) {
   // Settings has no header summary: its switches end at the card edge, under the plugin's own switch.
   return disclosure(view, t, `${plugin.id}-settings`, 'Settings', { endColumn: false }, () => v_flex().w_full().gap(10)
-    .children(shownSettings(view, plugin).map(def => settingField(view, t, plugin, def)))
+    .children(fields.map(def => settingField(view, t, plugin, def)))
     .children((plugin.settingsActions??[]).map(action=>settingsAction(view,t,plugin,action))));
 }
 
@@ -1142,7 +1154,8 @@ export function pluginConfirmation(view,t) {
 }
 
 function card(view, t, plugin) {
-  const on = pluginEnabled(plugin);
+  const on = pluginEnabled(plugin), available = on && !setupUnavailable(view,plugin);
+  const fields = available ? shownSettings(view,plugin) : [], settings = fields.filter(def => !cardPage(def));
   return v_flex().id(`st-plugin-${plugin.id}`).w_full().p(settingsCardInset()).gap(10).rounded(8)
     .border_1().border_color(t.border).bg(t.background)
     .child(h_flex().w_full().gap(12).items_center()
@@ -1173,7 +1186,8 @@ function card(view, t, plugin) {
           .on_click((_e,cx)=>cx.open_url(link.url)))))
     .when(Boolean(plugin.prerequisites?.some(item=>!item.section)), el => el.child(requirements(view, t, plugin)))
     .when(on,el=>el.children(prerequisiteSections(view,t,plugin)))
-    .when(on && !setupUnavailable(view,plugin) && (shownSettings(view, plugin).length > 0 || plugin.settingsActions?.length > 0), el => el.child(settingsBlock(view, t, plugin)));
+    .children(fields.filter(cardPage).map(def => settingField(view,t,plugin,def)))
+    .when(available && (settings.length || plugin.settingsActions?.length), el => el.child(settingsBlock(view,t,plugin,settings)));
 }
 
 // Cards are reordered the way Usage's are (reorder.js `card`): press a card and drag it.

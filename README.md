@@ -151,8 +151,9 @@ core privileges are **not** part of `npm test` and require separate approval.
 
 ## Crew models
 
-Open **Settings → Plugins → Crew → Models** to see the selected machine’s saved
-choices. The running coordinator, Crew’s next-start plan and your edits are
+In **Settings → Plugins**, click **Models** on the Crew card, between Projects
+and Settings. You don’t need to expand Settings. **Plugins** takes you back to
+the same scroll position. The page shows the selected machine’s saved choices. The running coordinator, Crew’s next-start plan and your edits are
 separate. Model Auto uses the ordered backups. Each Claude coordinator choice
 needs one saved account, including a backup. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
