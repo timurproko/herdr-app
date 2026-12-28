@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {rowHarness} from './support/git-row.mjs';
+import {loadMod} from '../tools/plugin-harness.mjs';
 import {servicePanelTasks} from '../src/plugins/git/mod/task-turns.js';
 
 const spin=async()=>{for(let i=0;i<120;i++)await Promise.resolve();};
@@ -107,4 +108,37 @@ for(const stage of ['before-body','in-flight'])test(`an ended safety runner rear
   assert.equal(p.pulls.open[0].checks.label,'2/2',`${stage}: ${calls.length} read(s); running=${Boolean(fallback.runner)}; due=${fallback.jobs.get('owner/repo')?.due}`);
   held?.();await spin();assert.equal(p.pulls.open[0].checks.label,'2/2','Late settlement cannot replace newer check results');
   assert.equal(calls.length,stage==='before-body'?1:2);
+});
+
+test('regained verification replaces the account probe without clearing confirmed PR facts',async()=>{
+  const clock=scheduler(),repo='example/guarded',good='example/confirmed';let held,identities=0,probes=0;
+  let context={kind:'tasks',scope:'fixture-home',parent:'coordinator',machine:null,links:[repo,good].map(repository=>({
+    url:`https://github.com/${repository}/pull/1`,terminal:`builder-${repository}`,task:`task-${repository}`,
+  }))};
+  const exec=async(_cmd,args)=>{
+    const repository=args[2],query=JSON.parse(args[3]);
+    if(query[1]==='user') {
+      if(++identities===1)return await new Promise(resolve=>{held=resolve;});
+      return {code:0,stdout:'current-account'};
+    }
+    if(repository===good)return {code:0,stdout:JSON.stringify({data:{repository:{pr1:{number:1,title:'Confirmed',state:'OPEN',isDraft:false,
+      url:`https://github.com/${good}/pull/1`,commits:{nodes:[]}}}}})};
+    assert.equal(repository,repo);probes++;return {code:1,stderr:'HTTP 401: Bad credentials',stdout:''};
+  };
+  const {AggregatePulls,gitReads}=await loadMod({mod:'custom-changes',host:{exec,spaces:()=>[],machines:()=>[]},globals:{Date:clock.Date},
+    modules:{'location.js':{location:()=>({space:'coordinator'})},'plugins.js':{sidebarPanelEnabled:()=>true,pluginPullContext:()=>context,pluginEvent(){}}},
+    entry:'export {AggregatePulls} from "./aggregate.js"; export {gitReads} from "./pulls.js";'});
+  const aggregate=new AggregatePulls({shown:()=>true,view:()=> 'open'});
+  aggregate.sync(clock.cx);await spin();
+  const confirmed=aggregate.entries.get(`${good}#1`).pr;assert.ok(confirmed);
+  const abandoned=aggregate.pending.get(`${repo}#1`).task;assert.equal(identities,1);assert.equal(probes,1);
+  context={...context,stale:true};aggregate.sync(clock.cx);await spin();
+  assert.equal(abandoned.is_done(),true);assert.equal(gitReads(exec).transports.size,1);
+  assert.equal(aggregate.entries.get(`${good}#1`).pr,confirmed,'Pausing does not invalidate confirmed rows');
+  context={...context,stale:false};aggregate.sync(clock.cx);await spin();
+  assert.equal(probes,2);assert.equal(identities,2,'A new reader starts a fresh account probe while the old one is held');
+  assert.match(aggregate.readNotice(repo,'open'),/current-account.*sign in/);
+  held({code:0,stdout:'obsolete-account'});await spin();
+  assert.match(aggregate.readNotice(repo,'open'),/current-account/,'Late account replies cannot replace current diagnostics');
+  aggregate.stop();
 });

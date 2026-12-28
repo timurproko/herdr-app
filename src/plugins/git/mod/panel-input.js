@@ -35,7 +35,9 @@ export function prepareOrdinary(self,cx,frame) {
   if(self.shown()&&self.pullsDue(self.view))self.loadPulls(self.view,cx,false,false,false,frame);
   self.loadRelatedPull(cx,false,frame);self.settleManualRefresh();self.syncWebhooks(cx);self.scheduleDiscovery(cx);
   if(!self.shown())self.pinMotion?.cancel();
-  self.notices??=new GitNotices();self.panelNotice=self.notices.sync(cx,{enabled:self.shown(),repository:self.repo?.name,pending:Boolean(self.loading||(self.root&&!self.repo&&!self.pullError))});
+  const noticeContext=self.context;
+  self.notices??=new GitNotices();self.panelNotice=self.notices.sync(cx,{enabled:self.shown(),repository:self.repo?.name,pending:Boolean(self.loading||(self.root&&!self.repo&&!self.pullError)),
+    isRelevant:repo=>self.shown()&&self.context===noticeContext&&key()===noticeContext&&self.repo?.name?.toLowerCase()===repo});
   self.syncChecksFallback(cx,frame);
 }
 

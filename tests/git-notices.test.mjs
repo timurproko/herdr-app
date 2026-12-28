@@ -7,7 +7,7 @@ async function harness(){let relay='',account='',snapshot=null;const pending=[],
  const timers=[],cx={notify(){},spawn:fn=>tasks.push(fn(cx)),timer:{after(ms,fn){const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}}},context=vm.createContext({});
  const modules={'./pulls.js':{...rates},'./host.js':{checking:()=>false,exec:(_cmd,args)=>new Promise(resolve=>pending.push({args,resolve}))},'./plugins.js':{pluginById:()=>({}),pluginSetting:(_p,key)=>key==='relay'?relay:account},'./plugins/api.js':{appHome:()=>'/fixture',pluginFile:()=>'/fixture/setup.cjs'},'./plugins/git/relay-config.js':{relayURL,repositoryName,credentialPath},'./plugins/git/notice-state.js':{noticeState:()=>snapshot}};
  const m=new vm.SourceTextModule(fs.readFileSync(new URL('../src/plugins/git/mod/notices.js',import.meta.url),'utf8'),{context});await m.link(name=>new vm.SyntheticModule(Object.keys(modules[name]),function(){for(const[k,v]of Object.entries(modules[name]))this.setExport(k,v);},{context}));await m.evaluate();const n=new m.namespace.GitNotices();
- const sync=(repository=null,pending=false,enabled=true)=>n.sync(cx,{enabled,repository,pending});
+ const sync=(repository=null,pending=false,enabled=true,demand)=>n.sync(cx,{enabled,repository,pending,...demand});
  const reply=async value=>{await Promise.resolve();const item=pending.shift();assert.ok(item,'Expected a readiness/enrollment check');item.resolve({code:0,stdout:JSON.stringify(value)});for(let i=0;i<40;i++)await Promise.resolve();return item;};
  return {n,sync,pending,reply,timers,cx,reads:rates.gitReads(modules['./host.js'].exec),setRelay:v=>relay=v,setAccount:v=>account=v,setState:v=>snapshot=v};
 }
@@ -45,7 +45,9 @@ async function harness(){let relay='',account='',snapshot=null;const pending=[],
  await h.reply({status:'ready'});assert.equal(h.sync('owner/new'),null);
  assert.equal(h.sync('owner/missing'),'repository');assert.equal(h.sync('owner/unknown'),null);
  await h.reply({status:'missing'});assert.equal(h.sync('owner/unknown'),'repository','Show enrollment only after the destination is confirmed unconfigured');
- assert.equal(h.sync('owner/late'),null);assert.equal(h.sync(null,true),null);
+ assert.equal(h.sync('owner/late'),null);await Promise.resolve();
+ assert.equal(h.pending[0]?.args[4],'owner/late','The late reply comes from transport already started');
+ assert.equal(h.sync(null,true),null);
  await h.reply({status:'missing'});assert.equal(h.sync('owner/ready'),null,'A late reply for the previous repo cannot restore its notice');
  assert.equal(h.sync('owner/late'),'repository','The late result remains cached for its own repository');
  assert.equal(h.sync(null,false),null,'Non-repository folders clear enrollment notices too');
@@ -62,15 +64,41 @@ async function harness(){let relay='',account='',snapshot=null;const pending=[],
 }
 {
  const h=await harness();h.setRelay('https://relay.example');h.sync();await h.reply({setup:'ready'});
- h.sync('owner/a');await h.reply({rateLimited:true,retryAfter:900000});
- h.sync('owner/b');for(let i=0;i<40;i++)await Promise.resolve();
+ const demand={repositories:['owner/a','owner/b']};
+ h.sync('owner/a',false,true,demand);await h.reply({rateLimited:true,retryAfter:900000});
+ h.sync('owner/b',false,true,demand);for(let i=0;i<40;i++)await Promise.resolve();
  assert.equal(h.pending.length,0,'A second membership is quiet during the shared cooldown');
  assert.equal(h.timers.filter(timer=>!timer.cancelled).length,1,'All unresolved repositories share one quiet-read wake');
  assert.equal(h.n.members.get('owner/a'),'pending');assert.equal(h.n.members.get('owner/b'),'pending');
  for(const state of h.reads.routes.values())state.until=0;
- h.sync('owner/a');assert.equal(h.pending.length,0,'Renders do not schedule enrollment retries');
+ h.sync('owner/a',false,true,demand);assert.equal(h.pending.length,0,'Renders do not schedule enrollment retries');
  h.n.retryNow();h.sync('owner/a');await h.reply({setup:'ready'});h.sync('owner/a');await h.reply({status:'ready'});
  assert.equal(h.sync('owner/a'),null);assert.equal(h.timers.filter(timer=>!timer.cancelled).length,0);
  for(const timer of h.timers)timer.fn(h.cx);await Promise.resolve();assert.equal(h.pending.length,0,'Superseded retry callbacks cannot restart enrollment');
+}
+{
+ const h=await harness();h.setRelay('https://relay.example');h.sync();await h.reply({setup:'ready'});
+ h.n.retryNow();for(const repo of ['owner/a','owner/b','owner/current'])h.sync(repo);
+ await Promise.resolve();assert.deepEqual(h.pending.map(item=>item.args[1]),['notice'],'Membership waits for readiness');
+ await h.reply({setup:'ready'});
+ assert.deepEqual(h.pending.map(item=>item.args[4]),['owner/current'],'Abandoned folders never occupy the notice transports');
+ assert.equal(h.n.members.has('owner/a'),false);assert.equal(h.n.members.has('owner/b'),false);
+ await h.reply({status:'missing'});assert.equal(h.sync('owner/current'),'repository','The current repository can show Add this repo immediately');
+}
+{
+ const h=await harness();h.setRelay('https://relay.example');h.sync();await h.reply({setup:'ready'});
+ let live;
+ const inventory=repositories=>{
+  live=new Set(repositories);
+  for(const name of repositories)h.sync(name,false,true,{repositories,isRelevant:repo=>live.has(repo)});
+ };
+ h.n.retryNow();inventory(['owner/old','owner/a','owner/b']);inventory(['owner/a','owner/b','owner/disappeared','owner/c']);
+ await h.reply({setup:'ready'});
+ assert.deepEqual(h.pending.map(item=>item.args[4]),['owner/a','owner/b'],'Refreshing the full coordinator inventory keeps both current lanes');
+ live.delete('owner/disappeared'); // Native membership changed before the next render.
+ await h.reply({status:'missing'});
+ assert.deepEqual(h.pending.map(item=>item.args[4]),['owner/b','owner/c'],'Dispatch rechecks membership and still admits the remaining coordinator repository');
+ await h.reply({status:'ready'});await h.reply({status:'missing'});
+ assert.deepEqual([...h.n.presentation(['owner/a','owner/b','owner/c']).choices],['owner/a','owner/c']);
 }
 console.log('PASS: stable global setup, immediate repo-switch dismissal, quiet pending enrollment, cached repo results, quiet rate recovery with guarded shared-helper wakes, Settings updates and stale/disabled guards');

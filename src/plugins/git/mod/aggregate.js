@@ -95,10 +95,16 @@ export class AggregatePulls {
   pause({retainFacts=false}={}) {
     this.retireSafety(undefined,new Set([this.fallbackBusy]),false);this.clearLoadingWake();this.loadingEpisode=null;
     clearReadWake(this);this.clearPending();this.hint?.task?.cancel?.();this.hint=null;
+    // Account probes belong to retired reads, not to the confirmed PR facts.
+    this.diagnostics.clear();
     if(retainFacts)this.resumeDemand();else this.invalidate();
     gitReads(exec).retireObsolete();
   }
   resumeDemand(repository=null){for(const entry of this.entries.values())if((!repository||entry.link.repo===repository.toLowerCase())&&!finalPull(entry.pr))entry.dirty=true;}
+  hasNoticeRepository(scope,repo) {
+    const context=this.currentContext();
+    return Boolean(context&&context.scope===scope&&!context.stale&&context.links.some(link=>taskPullLink(link.url)?.repo===repo));
+  }
   hintProvider(cx,space) {
     if(this.hint){this.hint.space=space;return;}
     const hint=this.hint={space};hint.task=cx.spawn(async view=>{

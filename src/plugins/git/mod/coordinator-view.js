@@ -52,8 +52,11 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
   self.scheduleTaskLayout(taskWindow,scope,cx);
   const anchor=taskWindow.correction??taskWindow.anchorMarker;
   self.notices ??= new GitNotices();
-  const notices=new Map(repositories.map(repo=>[repo,self.notices.sync(cx,{enabled:self.shown() && !aggregate.context.stale,repository:repo})]));
-  const setup=repositories.length ? [...notices.values()].includes('setup') : self.notices.sync(cx,{enabled:self.shown() && !aggregate.context.stale,repository:null})==='setup';
+  const noticeContext=self.context,noticeDemand={enabled:self.shown()&&!aggregate.context.stale,repositories,
+    isRelevant:repo=>self.shown()&&self.aggregate===aggregate&&self.context===noticeContext
+      && (aggregate.hasNoticeRepository?.(scope,repo)??true)};
+  const notices=new Map(repositories.map(repo=>[repo,self.notices.sync(cx,{...noticeDemand,repository:repo})]));
+  const setup=repositories.length ? [...notices.values()].includes('setup') : self.notices.sync(cx,{...noticeDemand,repository:null})==='setup';
   self.enrollmentPicker ??= new EnrollmentPicker({focus:self.enrollmentFocus,triggerFocus:self.enrollmentTriggerFocus,current:()=>self.enrollmentPresentation(),displayName:repo=>self.repositoryDisplayName(repo),
     onChoose:repository=>openSettings({section:'plugins',plugin:'git',pluginSection:'repository',pluginSearch:repository})});
   const enrollment=self.enrollmentPicker.render(t,setup?null:self.enrollmentPresentation(self.agentPresentation),settingsOf(self.agentPresentation).zoom);

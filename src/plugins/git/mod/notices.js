@@ -23,6 +23,24 @@ export class GitNotices {
     const choices=this.setup===true && this.relay ? [...new Set(repositories.map(repo=>repositoryName(repo)?.toLowerCase()).filter(name=>name&&this.members.get(name)===false))] : [];
     return {choices,key:JSON.stringify([this.scope,this.serial,this.setup,choices])};
   }
+  discard(job) {
+    this.jobs.delete(job);
+    if(this.members.get(job.repository)==='pending')this.members.delete(job.repository);
+  }
+  setDemand(source,isRelevant) {
+    this.isRelevant=isRelevant;
+    if(this.demand&&this.demandSource===source)return false;
+    this.demandSource=source;
+    this.demand=new Set((Array.isArray(source)?source:[source]).flatMap(repo=>{
+      const name=repositoryName(repo)?.toLowerCase();return name?[name]:[];
+    }));
+    let pruned=false;
+    for(const job of this.jobs)if(job.repository&&!this.demand.has(job.repository)&&!job.flight?.dispatched){
+      this.discard(job);job.flight?.task?.cancel?.();job.flight?.deadline?.cancel?.();pruned=true;
+    }
+    if(pruned)clearReadWake(this);
+    return pruned;
+  }
   request(cx,mode,repository,callback){this.jobs.add({mode,repository,callback});this.pump(cx);}
   pump(cx) {
     if(!this.active)return;
@@ -31,8 +49,8 @@ export class GitNotices {
     for(const job of this.jobs) {
       if(job.flight)continue;
       if(job.mode==='notice-repository') {
+        if(!this.demand.has(job.repository)||this.setup!==true){this.discard(job);continue;}
         if(readiness)continue;
-        if(this.setup!==true){this.jobs.delete(job);this.members.delete(job.repository);continue;}
       }
       if(job.retryAt>Date.now()){due=Math.min(due,job.retryAt);continue;}
       if(running>=2)continue;
@@ -44,15 +62,22 @@ export class GitNotices {
     if(Number.isFinite(due))retryRead(this,cx,{quiet:true,retryAt:due},view=>this.pump(view));else clearReadWake(this);
   }
   async read(job,attempt,cx) {
-    const current=()=>this.active&&this.jobs.has(job)&&job.flight===attempt;
-    if(!current())return;
     const {mode,repository,callback}=job,account=this.account;
+    const owned=()=>this.active&&this.jobs.has(job)&&job.flight===attempt;
+    const wanted=()=>!repository||this.demand.has(repository)&&this.isRelevant?.(repository)!==false;
+    const current=()=>owned()&&(attempt.dispatched||wanted());
+    if(!owned())return;
+    if(!wanted()){this.discard(job);this.pump(cx);return;}
     const reads=gitReads(exec),deadline=new Promise((_,reject)=>{attempt.deadline=cx.timer?.after(60000,()=>reject(reads.interrupted()));});
     let result;
     try {
       const args=[pluginFile('git','setup.cjs'),mode,credentialPath(appHome()),this.relay,repository??'',account];
       const read=async()=>{
-        const reply=await exec('node',args,{timeout:45000,read:true,current,sleep:ms=>cx.sleep(ms)});
+        // A dispatched read can still populate its repository cache. The
+        // facade's waiting phase must keep checking current demand, though.
+        attempt.dispatched=true;
+        const reply=await exec('node',args,{timeout:45000,read:true,current,sleep:ms=>cx.sleep(ms),
+          onWait:()=>{attempt.dispatched=false;},onDispatch:()=>{attempt.dispatched=true;}});
         let payload;try{payload=JSON.parse(reply.stdout);}catch{}
         return payload?.readFailure??reply;
       };
@@ -63,15 +88,17 @@ export class GitNotices {
       result=mode==='notice'?{setup:'unknown'}:{};
     } finally {
       attempt.deadline?.cancel?.();
-      if(current()) {
-        job.flight=null;
-        if(result){this.jobs.delete(job);callback(result);cx.notify();}
+      if(owned()) {
+        const publish=result&&current();job.flight=null;
+        if(publish){this.jobs.delete(job);callback(result);cx.notify();}
+        else if(!wanted())this.discard(job);
         this.pump(cx);
       }
     }
   }
-  sync(cx,{enabled,repository}){
+  sync(cx,{enabled,repository,repositories,isRelevant}){
     if(!enabled||checking()){this.stop();return null;}this.active=true;
+    const pruned=this.setDemand(repositories??repository,isRelevant);
     // Enrollment belongs only to the currently resolved repository. Never carry
     // its banner through another folder's root lookup or membership check.
     if(this.message==='repository')this.message=null;
@@ -89,6 +116,7 @@ export class GitNotices {
         else if(result.setup==='missing')this.setup=false;
       });
     }
+    if(pruned)this.pump(cx);
     if(!relay||this.setup===false){this.message='setup';return this.message;}
     if(this.setup!==true)return this.message;
     if(this.message==='setup')this.message=null;
