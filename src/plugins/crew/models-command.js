@@ -7,6 +7,7 @@ export const PICK = 'Pick a Claude account for the coordinator';
 const messages = {
   unsupported: UPDATE, offline: 'This machine is unavailable.', missing: 'Install Crew on this machine first.',
   'home-not-found': 'No Crew home found on this machine.', 'home-not-initialized': 'Set up the Crew home first.',
+  'ambiguous-home': 'Two Crew homes were found.',
   'invalid-home': 'Check the Crew home on this machine.', 'unsupported-policy': 'Crew cannot read this policy version.',
   'invalid-policy': 'Crew could not read the saved policy.', 'stale-revision': 'Crew settings changed. Reload the current settings.',
   'claude-account-required': PICK, 'unknown-account-ref': 'Refresh accounts and choose a saved account again.',
@@ -18,15 +19,15 @@ export const failure = code => Object.assign(Error(messages[code] ?? 'Crew could
 // Resolve the same core/tool layout as the Projects adapter. Keep argv literal;
 // only a successful capability probe can supply the root for subsequent reads.
 const adapter = `
-const {join,normalize,isAbsolute}=require('node:path'),{existsSync,realpathSync}=require('node:fs');
+const {join,normalize,isAbsolute,resolve,dirname,basename}=require('node:path'),{existsSync}=require('node:fs');
 const install=join(require('node:os').homedir(),'.crew');
 const main=join(install,existsSync(join(install,'core'))?'core':'tool','crew.mjs');
 if(!existsSync(main))process.exit(127);
 const {args,input}=process.argv[1]==='--request'?JSON.parse(require('node:fs').readFileSync(0,'utf8')):{args:process.argv.slice(1)};
 if(input && Buffer.byteLength(input)>262144)process.exit(65);
-const {spawnSync,execFile}=require('node:child_process');
-const options={encoding:'utf8',windowsHide:true,maxBuffer:262144,timeout:25000};
-const r=spawnSync(process.execPath,[main,...args],{...options,input});
+const run=(argv,input)=>require('node:child_process').spawnSync(process.execPath,[main,...argv],
+  {input,encoding:'utf8',windowsHide:true,maxBuffer:262144,timeout:25000});
+const r=run(args,input);
 if(r.error)process.exit(1);
 let reply;
 try{reply=JSON.parse(r.stdout)}catch{
@@ -36,31 +37,29 @@ try{reply=JSON.parse(r.stdout)}catch{
 }
 const send=(root,folder)=>process.stdout.write(JSON.stringify({root,folder,reply}));
 if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.explicitHome){
-  // Fleet can write a derived index and run ship cleanup as the owner. Deny
-  // filesystem writes and remove caller identity; Core queries still need hc.
-  const permission=process.allowedNodeEnvironmentFlags.has('--permission')?'--permission':'--experimental-permission';
-  const fleetFlags=['--no-warnings',permission,'--allow-fs-read=*','--allow-child-process'];
-  const fleetEnv={...process.env,CREW_TERMINAL:'',HC_TERMINAL_ID:'',NODE_OPTIONS:''};
-  const read=(argv,flags=[],opts=options)=>new Promise((resolve,reject)=>
-    execFile(process.execPath,[...flags,main,...argv],opts,(error,stdout,stderr)=>{
-      if(error && (error.killed || error.signal || error.code!==2))return reject(error);
-      resolve({code:error?2:0,stdout,stderr});
-    }));
-  const fleet=read(['status','--json','--view','fleet'],fleetFlags,{...options,env:fleetEnv,maxBuffer:8*1024*1024});
-  const absent=r=>r.code===2 && !r.stdout.trim() && r.stderr.startsWith('crew: No crew home yet.');
-  const key=p=>process.platform==='win32'?p.toLowerCase():p;
-  Promise.all([fleet,read(['home'])]).then(async ([status,where])=>{
-    if(!process.env.CREW_HOME && absent(status) && absent(where)){process.exitCode=67;return;}
-    if(status.code!==0 || where.code!==0)process.exit(68);
-    const {view,home}=JSON.parse(status.stdout),folder=normalize(where.stdout.trim());
-    if(view?.name!=='fleet' || view.version!==1 || !isAbsolute(home) || !isAbsolute(folder))process.exit(68);
-    const root=realpathSync(home),launch=key(realpathSync(folder));
-    if(launch!==key(root) && launch!==key(join(root,'coordinator')))process.exit(68);
-    const inspection=await read(['coordinator','inspect','--home',root,'--json']);
-    const check=JSON.parse(inspection.stdout);
-    if(inspection.code!==0 || check.version!==1 || check.ok!==true)process.exit(68);
-    send(root,folder);
-  }).catch(()=>process.exit(68));
+  const where=run(['home']),explicit=process.env.CREW_HOME;
+  if(where.error)process.exit(68);
+  if(!explicit && where.status===2 && !where.stdout.trim() && where.stderr.startsWith('crew: No crew home yet.'))process.exit(67);
+  if(where.status!==0)process.exit(68);
+  const folder=normalize(where.stdout.trim());
+  if(!isAbsolute(folder))process.exit(68);
+  let root;
+  if(explicit)root=resolve(explicit);
+  else {
+    // Invert Crew's home(): it prints the home itself only if it has no
+    // coordinator child. Check marker existence, never registry contents.
+    const self=existsSync(join(folder,'crew.json')) && !existsSync(join(folder,'coordinator'));
+    const parent=basename(folder)==='coordinator' && existsSync(join(dirname(folder),'crew.json'));
+    if(self && parent)process.exit(69);
+    if(!self && !parent)process.exit(68);
+    root=self?folder:dirname(folder);
+  }
+  const inspection=run(['coordinator','inspect','--home',root,'--json']);
+  if(inspection.error || inspection.status!==0)process.exit(68);
+  let check;
+  try{check=JSON.parse(inspection.stdout)}catch{process.exit(68);}
+  if(check?.version!==1 || check.ok!==true)process.exit(68);
+  send(root,folder);
 }else send(args[args.indexOf('--home')+1]);`;
 
 // The mod host has no stdin option. Transfer edits via a create-only local
@@ -100,6 +99,7 @@ export async function invoke(machine, current, args, input) {
   if (result.code === 66) throw failure('unsupported');
   if (result.code === 67) throw Object.assign(failure('home-not-initialized'),{absent:true});
   if (result.code === 68) throw failure('invalid-home');
+  if (result.code === 69) throw failure('ambiguous-home');
   if (result.code !== 0) throw failure('read');
   try { return JSON.parse(result.stdout); } catch { throw failure('read'); }
 }

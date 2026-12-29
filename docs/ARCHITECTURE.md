@@ -2100,16 +2100,17 @@ startup folder, `custom.*` labels and a scoped environment (`PATH`, `CREW_*`, `F
 `profile-launch.cjs` revalidates the role request and adds `custom.profile.role` and the
 prepared labels at `terminal.run`. The portable role key remains `firstmate`; Crew owns
 its gate. On an explicit click it checks the machine, tool and profile command.
-Models and Start take the selected home from `crew status --json --view fleet`
-(v1, no PR discovery), not project classification, which can fetch Git objects.
-Fleet runs without owner terminal identity or Node filesystem write permission to
-prevent ship cleanup and index writes. No task data leaves the adapter. In parallel,
-`crew home` supplies the launch folder, which can be shared by two homes. The adapter
-checks canonical paths before inspecting the selected home. Both commands inherit
-the same working directory and `CREW_HOME`. Only when both confirm no home yet and `CREW_HOME` is unset
-can a first Start use legacy `home --ensure` to create one. Models only asks for
-setup. A damaged home, inconsistent result or failed inspection stops both paths
-before policy reads or planning. Only legacy startup uses the live-terminal label guard.
+Models and Start run passive `crew home` once for the launch folder. Explicit
+`CREW_HOME` wins, resolved in the same working directory as Crew. Otherwise the
+folder can be the home if it has a `crew.json` marker and no `coordinator` child.
+Its parent can be the home if the folder is named `coordinator` and the parent
+has a `crew.json` marker. Only existence is checked, never registry contents.
+Two candidates stop both paths with “Two Crew homes were found.” No candidate or
+a failed `coordinator inspect` of the one selected home also stops both before
+policy reads or planning. Resolution never lists projects, scans tasks or asks
+Fleet about terminals. Only Crew's explicit no-home-yet refusal with `CREW_HOME`
+unset lets first Start use legacy `home --ensure`; Models only asks for setup.
+Only legacy startup uses the live-terminal label guard.
 A known pre-contract tool or `mode:legacy` keeps the literal profile argv, optional
 transforms and legacy account environment. An ambiguous probe is not a legacy decision.
 A shell can outlive `crew end`, so managed starts rely on Crew's planned owner state
