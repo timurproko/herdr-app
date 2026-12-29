@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import { formsHarness, find, words } from './support/plugin-forms.mjs';
+
+const worker = (model,accountRef=null) => ({harness:'claude',model,accountRef,effort:'auto',floor:null,quotaFamily:null});
+const list = (...profiles) => ({effort:'medium',profiles});
+const global = {default:list(worker('unlisted','ref2'),worker('opus','ref1')),roles:{},projects:{},
+  rules:[{number:1,when:'Design: visuals',why:'[private]',use:list(worker('sonnet'))}],
+  levels:{hard:{roles:{},projects:{demo:{roles:{ship:list(worker('special'))}}}}}};
+const policy = {global,coordinators:[],coordinatorLaunch:{preferred:{harness:'claude',model:'opus',accountRef:'auto'},backups:[],effort:'high'}};
+const calls = [];
+const replies = {
+  '--capabilities':{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']},
+  read:{policy,policyVersion:1,projects:['demo']},
+  catalog:{accounts:['one','two'].map((suffix,i)=>({accountRef:`ref${i+1}`,availability:'saved',label:`sample@${suffix}.invalid`})),
+    quota:[],models:[{harness:'claude',provider:'anthropic',model:'opus',coordinator:'supported'}],harnesses:[]},
+  inspect:{running:{state:'live',harness:'claude',accountRef:'ref1'}},
+  plan:{mode:'managed',candidates:[],next:null,blocked:{code:'claude-account-required'}},
+};
+let during, offline = false, absent = false;
+const h = await formsHarness({exec:async (name,args,options)=>{
+  const command = args.slice(args.indexOf('--')+1), verb = command[0]==='coordinator'?command[1]:command[2];
+  calls.push({verb,command,machine:options.on});
+  during?.(verb);
+  if (offline) throw Error('private transport error');
+  if (absent) return {code:67};
+  return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:true,revision:'r1',...replies[verb]}})};
+}});
+const {ui,registry,view,cx,flush}=h, plugin=registry.pluginById('crew');
+registry.setPluginEnabled(plugin,true);
+view.section='plugins';ui.initPlugins(view,cx,'crew');
+const render=()=>ui.pluginTextPage(view,{},cx), show=()=>words(render()), open=()=>h.click('st-plugin-crew-models');
+const entry=find(h.render(),'st-plugin-crew-models');
+registry.setPluginEnabled(plugin,false);
+assert.ok(!find(h.render(),'st-plugin-crew-models'));entry.attrs.on_click[0]({},cx);
+registry.setPluginEnabled(plugin,true);
+view.pluginChecks.crew={items:[{unavailable:{detail:'Unavailable'}}]};
+assert.ok(!find(h.render(),'st-plugin-crew-models'));entry.attrs.on_click[0]({},cx);
+assert.equal(view.modelPage,null);delete view.pluginChecks.crew;
+const writes=h.writes.length;
+assert.equal(calls.length,0);
+open();await flush();
+assert.deepEqual(calls.map(c=>c.verb),['--capabilities','read','catalog','inspect','plan']);
+assert.ok(calls.slice(1).every(c=>c.command.includes('/fake/home')&&!c.command.includes('--refresh')));
+assert.ok(show().includes('Pick a Claude account for the coordinator'));
+assert.match(show().join(' '),/sample \(1\).*Model unknown.*unlisted.*sample \(2\).*opus.*sample \(1\).*Design/);
+assert.doesNotMatch(show().join(' '),/@|ref1|ref2/);
+assert.deepEqual(view.modelPage.session.content.groups[0].rows.map(r=>r[1]).join(','),'unlisted,opus');
+render().attrs.on_size_change[0]({width:410},cx);assert.equal(view.modelPage.narrow,true);
+assert.ok(show().includes('unlisted'));
+const page=view.modelPage, s=page.session;
+const click=(tree,id)=>find(tree,id).attrs.on_click[0]({},cx);
+click(render(),'model-scope');click(page.overlay({}),'scope-1');assert.ok(show().includes('special'));
+s.select(0);
+const menu=(tree,id)=>find(tree,id+'-popup').attrs.on_open_change[0](true,cx);
+menu(render(),'model-login');
+const loginWords=words(find(render(),'model-login-popup'));
+assert.ok(!loginWords.includes('Auto'));assert.ok(loginWords.includes('sample (1)'));
+click(render(),'model-login-0');assert.equal(s.launch.preferred.accountRef,'ref1');
+click(render(),'model-order');const overlay=()=>page.overlay({});
+menu(overlay(),'model-backup');click(overlay(),'model-backup-0');
+assert.equal(find(overlay(),'backup-add').attrs.disabled[0],true);
+menu(overlay(),'model-backup-account');click(overlay(),'model-backup-account-1');
+click(overlay(),'backup-add');click(overlay(),'model-save');assert.equal(s.launch.backups[0].accountRef,'ref2');
+assert.equal(s.backups([...s.launch.backups,...s.launch.backups]),'That choice is already in the list.');
+s.setLaunch({preferred:'auto'});assert.match(s.backups([]),/Auto/);
+click(render(),'model-0-0-edit');menu(overlay(),'model-account');assert.ok(words(overlay()).includes('Auto'));
+click(overlay(),'model-account-0');page.dialog.input.set_value('0');click(overlay(),'model-save');
+assert.equal(s.content.groups[0].list.profiles[0].floor,0);assert.equal(s.content.groups[0].list.profiles[0].accountRef,null);
+const grip=find(render(),'model-0-0-move');grip.attrs.on_key_down[0]({key:'down',modifiers:{alt:true}},cx);
+assert.equal(s.content.groups[0].rows[1][1],'unlisted');
+const press=find(render(),'model-0-1-move').attrs.on_mouse_down[1];press({position:{x:1,y:1}},cx);
+const target=find(render(),'group-2-empty'), over={position:{x:1,y:20},modifiers:{alt:true}};
+target.attrs.on_mouse_move[0](over,cx);target.attrs.on_mouse_up[1](over,cx);
+assert.equal(s.content.groups[0].rows.length,2);assert.equal(s.content.groups[2].rows[0][1],'unlisted');
+assert.match(s.move(0,1,2,1),/already/);assert.equal(s.content.groups[0].rows.length,2);
+s.effort(2,'low');assert.equal(s.content.groups[0].effort,'Medium');
+s.move(2,0,3,0);assert.equal(s.content.groups[2].list,undefined);assert.equal(s.content.groups[3].rows.length,1);
+click(render(),'group-4-add');page.dialog.input.set_value('no result');assert.match(words(overlay()).join(' '),/No matching/);
+click(overlay(),'model-custom');page.dialog.input.set_value('provider/custom');click(overlay(),'model-save');click(overlay(),'model-save');
+assert.equal(s.content.groups[4].rows[0][1],'provider/custom');
+s.rule(null,'Later');assert.match(s.rule(1,null),/last/);s.rule(2,null);s.rule(1,'Changed');
+assert.deepEqual(Object.keys(s.changes.find(c=>c.op==='set-rule').rule),['when']);
+s.openScope({project:'demo'});assert.equal(s.content.groups[0].rows.length,2);assert.equal(s.content.groups[1].list,undefined);
+s.removeScope();s.openScope({coordinatorRef:'ref1'});s.openScope({coordinatorRef:'ref1',role:'ship'});assert.ok(s.changes.some(c=>c.op==='create-coordinator'));
+s.openScope({coordinatorRef:'ref1'});s.removeScope();assert.ok(!s.changes.some(c=>c.op==='create-coordinator'));
+assert.equal(calls.length,5,'No edit or search requests');
+const observation=(model,accountRef,status,remaining)=>({harness:'claude',model,accountRef,provider:'anthropic',observedAt:new Date().toISOString(),status,remaining});
+replies.catalog.quota=[observation('opus','ref1','ok',15),observation('unlisted','ref2','exhausted',0)];
+s.edit(0,0,{...s.content.groups[0].list.profiles[0],floor:20});
+click(render(),'model-accounts');click(overlay(),'model-discover');await flush();assert.ok(calls.at(-1).command.includes('--refresh'));
+assert.equal(s.content.groups[0].effective.sequence.join(','),'1,0','Auto does not borrow a pinned account quota');
+for(const state of ['exhausted','unavailable','signed-out']){
+  replies.catalog.quota=[observation('opus','ref1',state,null)];await s.discover();assert.equal(s.content.groups[0].effective.sequence.join(','),'1');
+}
+click(overlay(),'account-0');assert.ok(words(overlay()).includes('sample (1)'));page.escape(cx);
+assert.equal(h.writes.length,writes);
+view.settingsMachine='other';view.modelPage.switchMachine(cx);await flush();
+assert.equal(calls.at(-1).machine,'other');
+click(render(),'model-accounts');const remote=()=>view.modelPage.overlay({});
+assert.ok(words(remote()).includes('Accounts on other'));
+view.modelPage.session.facts.catalog.quota=[{...observation('opus','ref1','ok',88),observedAt:new Date(Date.now()-121000).toISOString()}];
+click(remote(),'account-0');assert.ok(words(remote()).includes('Quota unknown'));assert.ok(!words(remote()).join(' ').includes('88%'));
+const close=()=>ui.closePluginTextPage(view);
+close();assert.equal(ui.pluginTextOpen(view),false);
+for (const retire of [close,()=>registry.setPluginEnabled(plugin,false),()=>{view.settingsMachine='third';view.modelPage.switchMachine(cx);}]) {
+  registry.setPluginEnabled(plugin,true);
+  const before=calls.length;
+  during=verb=>{if(verb==='read'){during=null;retire();}};
+  open();await flush();
+  assert.deepEqual(calls.slice(before,before+3).map(c=>c.verb),retire===close || !registry.pluginEnabled(plugin)?['--capabilities','read']:['--capabilities','read','--capabilities']);
+  close();
+}
+const cap=replies['--capabilities'];replies['--capabilities']={version:2};open();await flush();
+assert.deepEqual(show(),['Crew needs an update.']);close();replies['--capabilities']=cap;
+offline=true;open();await flush();assert.deepEqual(show(),['This machine is unavailable.']);close();offline=false;
+const fresh=calls.length;
+absent=true;open();await flush();assert.deepEqual(show(),['Set up the Crew home first.']);close();absent=false;
+assert.deepEqual(calls.slice(fresh).map(c=>c.verb),['--capabilities']);
+const saved=replies.read;
+replies.read={ok:false,error:{code:'invalid-home',message:'raw private message'}};open();await flush();assert.match(show().join(''),/^Check the Crew home/);close();
+for(const version of ['missing','legacy']) {
+  replies.read={policyVersion:version,revision:version==='missing'?null:'r1',policy:{global:{...global,default:null,rules:[],levels:{}},coordinators:[],coordinatorLaunch:null}};
+  for(const key of ['catalog','inspect','plan'])replies[key].revision=replies.read.revision;
+  replies.plan.mode='legacy';open();await flush();assert.ok(show().includes('Profile settings'));assert.ok(!show().includes('opus'));close();
+}
+replies.read=saved;
+// Incomplete stored rules and empty lists do not invalidate unrelated edits.
+global.rules=[{number:1,when:'Design',why:'',use:null},{number:2,when:'',why:'Hint',use:list()}];
+global.levels.hard.default={effort:'high',profiles:[]};
+global.default=list();
+open();await flush();const sparse=view.modelPage.session;
+assert.ok(show().includes('Design'));assert.ok(show().includes('Rule 2'));
+assert.ok((await sparse.original()).some(line=>line.includes('Design')));
+assert.equal(sparse.changes.length,0);assert.equal(sparse.invalid,null);
+sparse.effort(3,'low');assert.equal(sparse.changes.length,1);assert.equal(sparse.invalid,null);
+assert.equal(sparse.changes[0].list.effort,'low');assert.equal(sparse.changes[0].list.profiles.length,0);
+sparse.rule(2,null);sparse.edit(1,-1,worker('opus'));assert.equal(sparse.invalid,null);
+assert.equal(sparse.changes.find(c=>c.number===1).rule.use.profiles[0].model,'opus');
+sparse.rule(1,null);assert.equal(sparse.changes.find(c=>c.number===1).rule,null);close();
+global.rules=Array.from({length:100},(_,i)=>({number:i+1,when:`Design ${i}`,use:list(...Array.from({length:16},(_,j)=>worker(`row-${i}-${j}`)))}));
+global.default.profiles=Array.from({length:128},(_,i)=>worker(`test-${i}`));
+replies.catalog.models=Array.from({length:500},(_,i)=>({harness:'claude',provider:'anthropic',model:`m-${i}`}));
+open();await flush();const before=calls.length;
+const start=performance.now();const tree=render();const elapsed=performance.now()-start;
+assert.ok(elapsed<50);assert.equal(words(tree).filter(x=>x.startsWith('test-')).length,16);
+assert.equal(words(tree).filter(x=>x.startsWith('row-')).length,32);
+click(tree,'rule-show-100');assert.ok(show().includes('row-99-15'));
+click(render(),'rule-show-3');assert.equal(show().filter(x=>x.startsWith('row-')).length,48);assert.ok(!show().includes('row-99-15'));
+assert.equal(calls.length,before);close();await flush();assert.equal(calls.length,before);
+console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);

@@ -237,14 +237,14 @@ function underlineTabs(t, id, options, value, onPick, enabled, maxWidth, binding
 // One value from a list: an account, say. While `loading` it keeps its place with a
 // placeholder inside, so whatever sits beside it never moves.
 // `compact` (always on in a row): a row button's size, a compact menu ending at its right edge.
-export function optionDropdown(t, { id, label = 'Choose', value = '', options = [], loading = false, disabled = false, open = false, focus, onOpen, onSelect, row = null, compact = Boolean(row) }) {
+export function optionDropdown(t, { id, label = 'Choose', value = '', options = [], loading = false, disabled = false, open = false, focus, onOpen, onSelect, row = null, compact = Boolean(row), fit = false, caption = null }) {
   const known = options.find(([v]) => v.toLowerCase() === String(value ?? '').toLowerCase());
   const off = disabled || loading || !options.length;
   const trigger = control(t, h_flex()).id(id).w(KIT.dropdown).px(10).gap(6).items_center().role('button')
     .accessibility_label(label).disabled(off)
     .when(!off, e => e.cursor_pointer()).when(off && !loading, e => e.opacity(0.4))
     .child(div().flex_1().min_w(0).truncate().whitespace_nowrap().text_color(known && !row?.quiet ? t.foreground : t.muted)
-      .child(loading ? skeleton(t, `${id}-loading`, 80).accessibility_label(`Loading ${label}`) : known?.[1] ?? (options.length ? 'Choose' : 'None')))
+      .child(loading ? skeleton(t, `${id}-loading`, 80).accessibility_label(`Loading ${label}`) : caption ?? known?.[1] ?? (options.length ? 'Choose' : 'None')))
     .child(svg('mods/custom-workspace-chrome/chevron-down.svg').size(U.smallIcon).text_color(t.muted).when(Boolean(row?.quiet), el => el.opacity(0)));
   // Compact, the choice is a row button: Add's size, so it reads as something to click.
   // Compact keeps the standard dropdown look (the Settings machine picker's) and only fits its label.
@@ -253,6 +253,7 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
   // Inside a list row it is a row button's size, so it fits the line.
   // It spans the header's Check and badge columns (80 + 10 + 72), from Check's left edge.
   if (row) trigger.w(KIT.action + 10 + KIT.badge).min_w(KIT.action + 10 + KIT.badge).max_w(KIT.action + 10 + KIT.badge).h(KIT.actionHeight).px(8).gap(6).text_size(12);
+  if (fit) trigger.w_full().min_w(0).max_w_full().h(compact ? KIT.actionHeight : U.field).gap(4).px(compact ? 6 : 10).text_size(compact ? U.meta : U.font);
   if (row) trigger.track_focus(row.trigger).tab_index(0)
     .when(row.quiet, e => e.bg('#00000000').border_color('#00000000').text_color(t.muted))
     .on_key_down((e, cx) => {
@@ -261,6 +262,8 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
   // Same trigger and focus target at rest; only its chrome changes.
   if (off) return inactiveButton(trigger);
   // A row's menu stays compact: wide enough for its options, not a full menu width.
+  // Dense list pages can have many closed fields. Only build a menu on open.
+  if (fit && !open) return dropdown(`${id}-popup`, trigger, null, { open, onOpen, openFill:t.hover });
   const list = (compact ? menuSurface(t, v_flex()).w(KIT.action + 10 + KIT.badge) : menuWidth(menuSurface(t, v_flex()))).track_focus(focus)
     .when(Boolean(row), el => el.id(`${id}-options`).on_key_down((e, cx) => {
       if (e.key === 'down' || e.key === 'up') row.move(e.key === 'down' ? 1 : -1, cx);
@@ -269,7 +272,8 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
       else return;
       cx.stop_propagation(); cx.notify();
     }))
-    .children(options.map(([v, text], index) => menuRow(t, { id: `${id}-${v}`, label: text, onClick: (_e, cx) => onSelect(v, cx),
+    .when(fit, e => e.id(`${id}-options`).max_h(280).overflow_y_scroll())
+    .children(options.map(([v, text], index) => menuRow(t, { id: `${id}-${fit ? index : v}`, label: text, onClick: (_e, cx) => onSelect(v, cx),
       highlighted: Boolean(row?.keyboard && row.index === index),
       onHover: (over, cx) => { if (over) row?.hover?.(index, cx); },
       trailing: v === known?.[0] ? svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).text_color(t.muted) : null })));

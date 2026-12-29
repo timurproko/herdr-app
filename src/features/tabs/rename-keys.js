@@ -56,11 +56,13 @@ export function routePanel(command) {
   return true;
 }
 
-export function startRenameKeys(cx) {
+export function startRenameKeys(cx, owner) {
   startWorkspaceKeys({},cx);
   cx.spawn(async cx => {
     for (;;) {
       const command = await nextCommand();
+      const answer = /^profile-decision:(yes|no):(.+)$/.exec(command);
+      if (answer) { owner?.profileDecisions?.get(answer[2])?.(answer[1] === 'yes'); continue; }
       if (routeSpaceCreation(command, cx) || routeTabMove(command, cx) || routeRename(command) || routeClose(command) || routeNewTab(command) || routePanel(command) || routeNewSpace(command)) cx.notify();
     }
   });

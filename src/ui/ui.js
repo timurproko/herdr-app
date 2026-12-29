@@ -571,12 +571,20 @@ export const settingsChevronInset = (context = 'page') => settingsControlInset(c
 // The clickable row shell: hover fill bleeds 8px left; on the right it stops where a
 // trailing chevron's visible glyph ends (Lucide's chevron leaves its right third blank).
 // `tall`: the row has a description under its label and sizes to it instead.
-export function settingsRow(t, id, { label, tall = false, context = 'page' } = {}) {
+export function settingsRow(t, id, { label, tall = false, context = 'page', onOpen = null } = {}) {
+  const hover = onOpen && context === 'card' ? raisedHover(t, t.background) : t.hover;
   // The hover reaches 8px past the content on both sides, like a section header's; the
   // chevron (chevronSlot) ends at the content edge, under the section's own chevron.
   return div().id(id).flex().items_center().w_auto().self_stretch().ml(-8).mr(-8).flex_none()
     .px(8).pr(8 + settingsChevronInset(context)).when(tall, el => el.py(6)).when(!tall, el => el.h(SETTINGS_ROW)).gap(U.gap).rounded(U.radius)
-    .cursor_pointer().hover(el => el.bg(t.hover)).role("button").accessibility_label(label);
+    .cursor_pointer().hover(el => el.bg(hover)).role("button").accessibility_label(label)
+    .when(Boolean(onOpen), el => el.tab_index(0).focus(e => e.bg(hover))
+      .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => onOpen(cx))
+      .on_key_down((e, cx) => {
+        if (!['enter', 'space', ' '].includes(e.key)) return;
+        cx.stop_propagation(); onOpen(cx);
+      }));
 }
 // The chevron at the right edge of a row: a collapsible section's (up/down) and a row that opens
 // a page (right) share it, so every one in a column sits on the same centre at the same size.

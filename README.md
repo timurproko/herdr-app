@@ -149,6 +149,41 @@ core privileges are **not** part of `npm test` and require separate approval.
 - Keep service operations out of appearance code. Settings may compose feature UIs without owning their worker implementations.
 - No hot-reload watcher, daemon, desktop restart or terminal-input injection is installed.
 
+## Crew models
+
+In **Settings → Plugins**, click **Models** on the Crew card, between Projects
+and Settings. You don’t need to expand Settings. **Plugins** takes you back to
+the same scroll position. The page shows the selected machine’s saved choices. The running coordinator, Crew’s next-start plan and your edits are
+separate. Model Auto uses the ordered backups. Each Claude coordinator choice
+needs one saved account, including a backup. A previously saved account Auto
+stays visible but is skipped until corrected. Workers can still use Auto.
+
+Under **Worker models**, drag between lists, Alt-drop to copy, or use the grip
+menu and Alt + Up/Down. Default effort belongs to a list. A row’s Auto inherits
+it. A quota floor moves a low choice behind the others without changing saved
+positions. Unknown quota is not exhaustion. On demand never runs automatically.
+Use **Overrides** for a coordinator, project or role and **Jump to** for a list.
+Only the last numbered rule can be removed. **Accounts → Refresh** asks Crew
+for model discovery; the page uses only exact quota evidence from Crew, not a
+provider-wide estimate. **Open Usage** handles account help.
+
+**Apply** previews your edits and saves them only if the home still has the
+revision you started with. A conflict reloads the latest settings without
+retrying the write. **Discard** only drops your draft. Reset returns the current
+scope’s worker lists and rules to their opening values, not the coordinator or
+other scopes. **Original setup** shows the opening settings or the retained
+Crew backup. Conversion and restoring a backup require separate confirmation.
+Backup actions are available only for receipts from this home in this page
+session. An older Crew without the contract shows just an update message.
+
+**Start Crew** in **+** and on the Start page uses the saved choice on the
+profile’s machine. One click shows the first eligible saved model and account
+and starts it. If Crew needs a backup or the choice changes, review the new
+choice and confirm first. A managed start opens a new conversation without the
+profile’s prompts, login flags or resume arguments. If startup is uncertain,
+check the terminal before trying again. Ordinary profiles, older Crew and homes
+using **Profile settings** keep their existing launch behavior.
+
 ## Crew project delivery kinds
 
 **Settings → Plugins → Crew → Projects** shows **Delivery**, **Plain** or
@@ -1384,14 +1419,14 @@ startup-profile execution and the transient first-space terminal.
   grouped in a softly rounded card with a faint outline and barely tinted background:
   no large heading, content icon or Edit profiles action. Manage profiles through
   **+ → Edit profiles** or Settings. While the Crew plugin is on, the profiles added in
-  **Settings › Plugins › Crew › Profiles** follow under a **Crew** heading, as in **+**:
-  launched from there they start a crew coordinator, and under **Profiles** the same
-  profile launches as itself. Crew profiles have no copy of their own in Settings ›
+  **Settings › Plugins › Crew › Profiles** offer a **Start Crew** action, as in **+**.
+  The action starts a coordinator; the profile row launches the profile as itself. Crew profiles have no copy of their own in Settings ›
   Profiles. Hidden profiles stay out; unavailable choices
   remain visible but ignore clicks. Pending launches also ignore clicks without
   dimming text/icons, adding an “Opening…” line, or shifting content.
   The tab bar's **+** stays available. Both launch paths use
-  the same configured commands, selected-machine profiles and startup worker.
+  the same selected-machine profiles and startup worker. A [managed Crew start](#crew-models)
+  uses Crew’s chosen command instead of the profile’s arguments.
 
 Empty spaces remember the last observed live working directory, including remote
 folders, rather than returning to their original HOME folder. Closing a last tab

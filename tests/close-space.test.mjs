@@ -205,6 +205,18 @@ for (const invalid of [false, true]) {
   view.confirm(); assert.equal(calls.length, before, 'Missing/removed targets cannot close the focused space');
 }
 assert.ok(focused && stopped);
+for (const key of ['enter','escape']) {
+  const before = calls.length;
+  p = {action:'start-crew',request:'fixture',detail:'demo · Example',changed:key==='enter',overlay:'start'};
+  const view = new Confirm(); view.init({},cx);
+  const tree = view.render();
+  assert.ok(find(tree,'confirm-start-crew'));
+  tree.attrs.on_key_down[0]({key},cx);
+  tree.attrs.on_key_down[0]({key},cx);
+  assert.equal(calls.length,before+1);
+  assert.equal(calls.at(-1)[0],`custom-tabs.profile-decision:${key==='enter'?'yes':'no'}:fixture`);
+  assert.equal(closed.at(-1),'start');
+}
 // Opting into last-tab confirmation is independent of keeping the space.
 world = [{ id: 'pc2/space', machine: 'pc2', active: true, tabs: [{ id: 'pc2/tab', active: true }, { id: 'pc2/start' }] }];
 paneList = [{ pane: 'pc2/pane', tab: 'pc2/tab', terminal: 'pc2/t1' }, { pane: 'pc2/start-pane', tab: 'pc2/start', mod: 'custom-space-start' }];

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { formsHarness } from './support/plugin-forms.mjs';
 const read = rel => fs.readFileSync(new URL('../src/' + rel, import.meta.url), 'utf8');
 const sources = {
   './settings.js': read('features/settings/main.js'),
@@ -25,7 +26,10 @@ function element(asset) {
 const nodes = el => el && typeof el === 'object' ? [el, ...el.kids.flatMap(nodes)] : [];
 const find = (el, id) => nodes(el).find(n => n.attrs.id?.[0] === id);
 const noop = () => {};
+let pluginUI;
 const values = {
+  settings:()=>({zoom:1}),
+  ...Object.fromEntries(['pluginsPage','pluginTextOpen','pluginTextPage','closePluginTextPage','followSettingsMachine'].map(key=>[key,(...args)=>pluginUI?.[key](...args)])),
   View: class {}, div: element, svg: element, image: element, h_flex: element, v_flex: element,
   U: { field: 32, control: 28, icon: 16, smallIcon: 14, font: 13, meta: 12, gap: 8, radius: 6, rowGap: 2 },
   DIALOG_SCROLL: { inset: 8, gutter: 8 },
@@ -128,4 +132,39 @@ let navigated=0;const extra=component(view,{}, {id:'another-parent',parent:'Prof
 assert.deepEqual(find(extra,'another-parent-label').kids,['Profiles']);assert.equal(extra.attrs.accessibility_label[0],'Back to Profiles');
 extra.attrs.on_click[0]({},cx);assert.equal(navigated,1,'New callers automatically follow the same parent-label convention');
 assert.throws(()=>component(view,{}, {id:'invalid-parent',onBack(){}}),/parent section name/);
+// Use the real plugin card, disclosure and page entry. Test both a full
+// catalog and a plugin reached by a deep link (already at child depth).
+const h=await formsHarness();pluginUI=h.ui;
+h.registry.setPluginEnabled(h.registry.pluginById('crew'),true);
+for(const target of [null,'crew']){
+  const page=new main.namespace.default();
+  Object.assign(page,{section:'plugins',heading:view.heading,toggle:view.toggle,button:view.button,handle:view.handle});
+  pluginUI.initPlugins(page,h.cx,target);
+  const parent=page.render(h.cx), settingsOpen=!!page.pluginOpen['crew-settings'];
+  if(!target){
+    assert.equal(settingsOpen,false);assert.ok(find(parent,'st-plugin-git'));
+    assert.equal(find(parent,'st-plugin-back'),undefined);
+  }
+  const scroll=scrollOf(parent,'st-body'),resets=scroll.resets;scroll.offset=175;
+  const card=find(parent,'st-plugin-crew'), item=find(card,'st-plugin-crew-models');
+  assert.ok(card.kids.includes(item));assert.equal(nodes(parent).filter(n=>n.attrs.id?.[0]==='st-plugin-crew-models').length,1);
+  assert.equal(find(find(card,'st-plugin-crew-settings-body'),'st-plugin-crew-models'),undefined);
+  const rows=['requirements-toggle','projects-toggle','models','settings-toggle'].map(id=>find(card,'st-plugin-crew-'+id));
+  assert.ok(rows.every((row,i)=>row&&row.attrs.h[0]===item.attrs.h[0]&&(!i||nodes(card).indexOf(rows[i-1])<nodes(card).indexOf(row))));
+  assert.equal(item.attrs.px[0],rows[0].attrs.px[0]);assert.equal(item.attrs.pr[0],rows[0].attrs.pr[0]);
+  assert.equal(item.attrs.accessibility_label[0],'Models');assert.ok(item.attrs.hover&&item.attrs.focus);
+  assert.equal(item.kids.length,2);assert.equal(item.kids[0].kids[0],'Models');assert.equal(item.kids[1],find(item,'st-plugin-crew-models-chevron'));
+  if(target)item.attrs.on_key_down[0]({key:'enter'},h.cx);else item.attrs.on_click[0]({},h.cx);
+  assert.equal(page.pluginTarget,target);
+  const child=page.render(h.cx),back=find(child,'st-plugin-text-back');
+  assert.deepEqual(find(back,'st-plugin-text-back-label').kids,['Plugins']);
+  assert.ok(nodes(find(child,'st-body')).some(n=>n.kids.includes('Crew models')));
+  assert.notEqual(scrollOf(child,'st-body'),scroll);
+  back.attrs.on_click[0]({},h.cx);await h.flush();
+  const returned=page.render(h.cx);
+  assert.equal(page.pluginTarget,target);assert.equal(!!page.pluginOpen['crew-settings'],settingsOpen);
+  assert.ok(find(returned,'st-plugin-crew-models'));assert.equal(scrollOf(returned,'st-body'),scroll);
+  if(!target){assert.ok(find(returned,'st-plugin-git'));assert.equal(find(returned,'st-plugin-back'),undefined);}
+  assert.equal(scroll.offset,175);assert.equal(scroll.resets,resets);
+}
 console.log('PASS: shared parent-section header component derives destination/accessibility labels, preserves geometry and supports click/Escape navigation');

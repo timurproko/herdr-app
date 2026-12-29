@@ -6,7 +6,7 @@ import { v_flex, h_flex, Scrollbar, InputState, Input } from "gpui-base";
 import { U, switchControl, DIALOG_SCROLL, control, slot, itemHover, spinner, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState, menuItemChrome } from "./ui.js";
 import { initDesign, accentControl } from "./design.js";
 import { isCustom, refreshLook, watchSettingsLayout, liveTheme as theme } from "./look.js";
-import { hc, run, themes, fonts, updates, telemetry, settings, layouts, shared, setShared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, window, spaces, machines } from "./host.js";
+import { hc, run, themes, fonts, updates, telemetry, settings, layouts, shared, setShared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, openOverlay, window, spaces, machines } from "./host.js";
 import { pluginIsEnabled } from './plugins.js';
 import { renderPluginSettings, pluginPageRefresh } from './plugin-pages.js';
 import { previewFont, previewFontPreference, setPreviewFont, adjustPreviewFontSize } from './preview-font.js';
@@ -202,6 +202,7 @@ export default class Settings extends View {
 
   selectSection(section) {
     if (this.pluginClosed || !SECTIONS.some(s => s.id === section && sectionAvailable(s))) return;
+    if (this.modelPage) closePluginTextPage(this);
     if (section !== 'plugins') clearPluginForms(this);
     this.section = section;
     this.customUpdateRetry = null;
@@ -219,6 +220,7 @@ export default class Settings extends View {
   close() {
     clearPluginForms(this);
     this.pluginClosed=true;this.pluginConfirm=null;
+    if (this.modelPage) closePluginTextPage(this);
     this.pluginUpdatesClosed = true;
     closeUpdateSettings(this);
     this.customUpdateClosed = true;
@@ -751,9 +753,19 @@ export default class Settings extends View {
     followSettingsMachine(this); reloadPlugins(this, cx);
     openPluginRoleLink(this, cx, link); cx.notify();
   }
-  closePluginPage(cx) {
+  get modelPlatform() { return window()?.platform; }
+  openModelUsage({plugin,mod},machine) {
+    if (pluginIsEnabled(plugin)) openOverlay({mod,kind:'dialog',frame:'none',width:680,height:560,props:{usageMachine:machine}});
+  }
+  leaveModels(cx,proceed) {
+    return this.modelPage?.leave(cx,proceed)??false;
+  }
+  closePluginPage(cx,confirmed=false) {
+    if (!confirmed && this.leaveModels(cx,next=>this.closePluginPage(next,true))) return;
     const from = this.pluginTextFrom; this.pluginTextFrom = null;
+    const models = this.modelPage;
     closePluginTextPage(this);
+    if (models) for (const id of followSettingsMachine(this)) reloadPlugins(this,cx,id);
     if (from === 'profiles') { this.selectSection('profiles'); reloadProfiles(this, cx); }
   }
 
@@ -766,8 +778,9 @@ export default class Settings extends View {
     const busy=Boolean(this.profileEdit||this.terminalEdit||this.permissionApplying||(this.section==='plugins'&&this.pluginFixing));
     return machinePicker(t,{id:'st-settings-host',selected:this.settingsMachine,open:this.settingsHostOpen,focus:this.settingsHostFocus,disabled:busy,
       onOpen:(open,cx)=>{this.settingsHostOpen=open;cx.notify();},
-      onSelect:(machine,cx)=>{
+      onSelect: function pick(machine,cx,confirmed=false){
         if(busy||this.profileEdit||this.terminalEdit||this.permissionApplying||(this.section==='plugins'&&this.pluginFixing)||!this.machineSection())return;
+        if (!confirmed && machine!==this.settingsMachine && this.leaveModels(cx,next=>pick.call(this,machine,next,true))) {this.settingsHostOpen=false;return;}
         if(machine!==this.settingsMachine)this.pluginFixError={};
         cancelProfileDrag(this);cancelTerminalDrag(this);this.settingsMachine=machine;this.settingsHostOpen=false;
         this.profileSerial++;this.profileLoading=false;this.profileError=null;this.profileDelete=null;this.profileShells=[];this.profileShellOpen=false;
@@ -776,9 +789,10 @@ export default class Settings extends View {
         if(this.section==='profiles')reloadProfiles(this,cx);
         if(this.section==='terminals')reloadTerminals(this,cx);
         if(this.section==='core')reloadPermissions(this,cx);
-        if(this.section==='plugins'){this.listPicker=null;closeBrowser(this);for(const id of followSettingsMachine(this))reloadPlugins(this,cx,id);reloadRolePage(this,cx);}
+        if (this.modelPage) this.modelPage.switchMachine(cx);
+        else if(this.section==='plugins'){this.listPicker=null;closeBrowser(this);for(const id of followSettingsMachine(this))reloadPlugins(this,cx,id);reloadRolePage(this,cx);}
         cx.notify();
-      }});
+      }.bind(this)});
   }
 
   refreshBusy() {
@@ -791,6 +805,12 @@ export default class Settings extends View {
     if (!this.machineSection()) return null;
     const section=this.section, profiles=section==='profiles', core=section==='core';
     const tools=h_flex().id('st-header-tools').gap(12).items_center().child(this.machinePicker(t));
+    if (section==='plugins' && this.modelPage) {
+      const page = this.modelPage;
+      return tools.child(refreshButton(t, {id:'st-models-refresh', icon:I('refresh'), label:page.def.refresh,
+        busy:page.busy, spinning:page.busy, enabled:!page.busy, owner:this, scope:JSON.stringify(['models',page.machine]),
+        onClick:(_e,cx)=>page.refresh(cx)}));
+    }
     // Plugins: re-run every check of every plugin on the header's machine.
     if (section==='plugins') {
       const busy=this.refreshBusy(), enabled=!this.pluginFixing;
@@ -972,9 +992,11 @@ export default class Settings extends View {
     const sections=SECTIONS.filter(sectionAvailable);
     if(!sections.some(s=>s.id===this.section)) {this.section='plugins';this.settingsHostOpen=false;}
     const t = theme();
+    if (this.modelPage && !this.modelPage.current()) closePluginTextPage(this);
     const subpage = this.section === 'look' && this.lookPage ? `look-${this.lookPage}`
       : this.section === 'plugins' && pluginTextOpen(this) ? `plugin-text-${this.pluginTextPage.plugin}-${this.pluginTextPage.key}`
       : this.section === 'plugins' && this.pluginTarget ? `plugin-${this.pluginTarget}` : null;
+    if (this.modelPage) this.modelPage.zoom = settings().zoom || 1;
     const bodyId = this.section === 'look' && this.lookPage ? `st-body-${this.lookPage}` : 'st-body';
     const u = updates();
     const waiting = Boolean(u.app.ready || (u.core.ready && !u.core.managed) || customizationUpdateAvailable() || pluginUpdateAvailable());
@@ -999,8 +1021,9 @@ export default class Settings extends View {
             .cursor_pointer()
             .bg(on ? t.selected : "#00000000")
             .hover((st) => st.bg(itemHover(t, on)))
-            .on_click((_e, cx) => {
+            .on_click(function navigate(_e, cx, confirmed=false) {
               if(!sectionAvailable(s))return;
+              if(!confirmed && this.leaveModels(cx,next=>navigate.call(this,null,next,true)))return;
               cancelProfileDrag(this);cancelTerminalDrag(this);
               this.selectSection(s.id);
               this.pluginTarget = null; this.pluginTextFrom = null;
@@ -1021,7 +1044,7 @@ export default class Settings extends View {
               if (s.id === 'terminals' && !this.terminalEdit) reloadTerminals(this, cx);
               if (s.id === 'plugins') { followSettingsMachine(this); reloadPlugins(this, cx); }
               cx.notify();
-            })
+            }.bind(this))
             .child(slot(svg(I(s.icon)).size(U.icon).text_color(on ? t.foreground : t.muted)))
             .child(div().flex_1().text_size(U.font).text_color(on ? t.foreground : t.muted).child(s.title))
             .when(s.id === "updates" && waiting, (el) => el.child(div().w(7).h(7).rounded(4).bg(t.accent)));
@@ -1036,6 +1059,7 @@ export default class Settings extends View {
       .overflow_hidden()
       .on_key_down((e, cx) => {
         const k = e.key;
+        if (k === 'escape' && this.modelPage?.escape(cx)) { cx.stop_propagation(); return; }
         if (k === 'escape' && this.profileDrag) { cancelProfileDrag(this, cx); cx.stop_propagation(); return; }
         if (k === 'escape' && this.terminalDrag) { cancelTerminalDrag(this, cx); cx.stop_propagation(); return; }
         if (this.section === 'terminals' && this.terminalEdit) {
@@ -1066,21 +1090,21 @@ export default class Settings extends View {
         cx.stop_propagation();
         cx.notify();
       })
-      .child(dialogHeader(t, "Settings", () => this.dismiss(), this.headerTools(t))
+      .child(dialogHeader(t, "Settings", (_e,cx) => {if(!this.leaveModels(cx,()=>this.dismiss()))this.dismiss();}, this.headerTools(t))
         .when((this.section === 'look' && Boolean(this.lookPage)) || (this.section === 'plugins' && (Boolean(this.pluginTarget) || pluginTextOpen(this))), el => el.child(
           (this.section === 'plugins' && pluginTextOpen(this) ? settingsBackButton(this, t, {id:'st-plugin-text-back',parent:this.pluginTextFrom==='profiles'?'Profiles':'Plugins',onBack:cx=>this.closePluginPage(cx)})
             : this.section === 'plugins' ? settingsBackButton(this, t, {id:'st-plugin-back',parent:'Plugins',onBack:cx=>this.backToPlugins(cx)})
             : lookBackButton(this, t)).absolute().top(8)
             .left(SETTINGS_NAV_WIDTH + DIALOG_SCROLL.inset + SETTINGS_CONTENT_INSET - LOOK_BACK_LABEL_INSET))))
       .child(h_flex().w_full().flex_1().min_h(0)
-      .child(nav.h_full().child(div().flex_1()).child(this.button(t, "st-feedback", "Send feedback", () => { this.dismiss(); run("app.feedback"); })))
+      .child(nav.h_full().child(div().flex_1()).child(this.button(t, "st-feedback", "Send feedback", (_e,cx) => { const send=()=>{this.dismiss();run('app.feedback');};if(!this.leaveModels(cx,send))send(); })))
       .child(
         // Shared modal edge/rail spacing, with content padding kept inside.
         v_flex().id('st-content').flex_1().min_w(0).min_h(0).h_full()
           .child(this.section==='profiles'?profilesSurface(this,t,cx):div().relative().flex_1().min_w(0).min_h(0).h_full()
           .child(dialogScrollFrame(div()).id('st-scroll-frame').absolute().inset_0()
           .child(
-            div()
+            this.modelPage ? pluginTextPage(this,t,cx).id(bodyId).size_full().overflow_y_scroll().track_scroll(this.modelPage.scroll) : div()
               .id(bodyId)
               .size_full()
               .overflow_y_scroll()
@@ -1119,6 +1143,7 @@ export default class Settings extends View {
             modalFooter(t,h_flex()).id('st-editor-footer').justify_end().bg(t.background)
               .child(this.section==='core'?coreEditorActions(this,t):this.section==='plugins'?pluginTextActions(this,t):this.section==='profiles'?profileEditorActions(this,t):terminalEditorActions(this,t)))),
       ))
+      .when(Boolean(this.modelPage?.dialog),el=>el.child(this.modelPage.overlay(t)))
       .when(this.section==='plugins'&&Boolean(this.pluginConfirm)&&pluginIsEnabled(this.pluginConfirm.plugin),el=>el.child(pluginConfirmation(this,t)));
   }
 }

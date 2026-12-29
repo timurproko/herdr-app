@@ -1263,7 +1263,8 @@ src/plugins/
     must claim it and return a prepared object, otherwise the result is a refusal with a
     reason and the feature must stop. Nothing is swallowed and there is no "carry on
     without it". Gates: `profile.role.firstmate` (`{ machine, space, profile, argv, cwd,
-    token }` captured at the click; returns `{ cwd, labels }`). Use a gate only where a
+    token }` captured at the click plus lifetime and choice-presentation callbacks;
+    returns `{ cwd, labels, env }` and, for managed Crew, a bound plan). Use a gate only where a
     silent fallback would be wrong; everything else stays a hook/event/transform.
 - Add a hook only where a feature can fall back cleanly. Integration plugins keep
   their hooks free of UI; Settings draws their controls from their declaration
@@ -2095,18 +2096,35 @@ Terminal row never has one. The editor's checkbox is separate from **Show in + m
 role job per machine. `tabs/profile-launches.js` runs `pluginGate('profile.role.<role>')`
 before reading the worker source and treats any refusal as the job's failure: a
 coordinator profile is never started as an ordinary agent. `roleLaunch` accepts only a
-startup folder, `custom.*` labels and a scoped environment (`PATH` and `FM_*` keys) from the
-gate; argv remains the profile's literal command, with optional transforms (A1 colors)
-applied afterwards. The Firstmate gate prepends A1's `pi`-compatible launcher directory to
-that terminal's `PATH` so Firstmate spawns A1 workers instead of stock Pi, and refuses when
-the launcher is not installed on the clone's machine. `profile-launch.cjs`
-re-validates the role request and adds `custom.profile.role` plus the gate's labels to
-the `terminal.run` labels. The Firstmate plugin's gate (`prepareCoordinatorLaunch`) only
-reads: configured machine/folder equality with the captured machine, machine state,
-repository root, A1-only executable grammar, a label-filtered live-owner check and the
-exact clone revision/dirty state. It installs, fixes, pulls or unlocks nothing, and its
-labels record what was launched, not Firstmate readiness or ownership (Firstmate's own
-session lock stays authoritative). The role is an allow-listed portable preference.
+startup folder, `custom.*` labels and a scoped environment (`PATH`, `CREW_*`, `FM_*`).
+`profile-launch.cjs` revalidates the role request and adds `custom.profile.role` and the
+prepared labels at `terminal.run`. The portable role key remains `firstmate`; Crew owns
+its gate. On an explicit click it checks the machine, tool and profile command.
+Models and Start run passive `crew home` once for the launch folder. Explicit
+`CREW_HOME` wins, resolved in the same working directory as Crew. Otherwise the
+folder can be the home if it has a `crew.json` marker and no `coordinator` child.
+Its parent can be the home if the folder is named `coordinator` and the parent
+has a `crew.json` marker. Only existence is checked, never registry contents.
+Two candidates stop both paths with “Two Crew homes were found.” No candidate or
+a failed `coordinator inspect` of the one selected home also stops both before
+policy reads or planning. Resolution never lists projects, scans tasks or asks
+Fleet about terminals. Only Crew's explicit no-home-yet refusal with `CREW_HOME`
+unset lets first Start use legacy `home --ensure`; Models only asks for setup.
+Only legacy startup uses the live-terminal label guard.
+A known pre-contract tool or `mode:legacy` keeps the literal profile argv, optional
+transforms and legacy account environment. An ambiguous probe is not a legacy decision.
+A shell can outlive `crew end`, so managed starts rely on Crew's planned owner state
+and admission rather than a terminal label.
+
+Managed Start Crew is the only command exception. The gate presents the first choice
+by notification; backups or a changed choice use a one-shot confirmation in the same
+Tabs job. Only the decision returns through the existing command pump. Neither the
+revision nor the choice token goes into shared settings. Tabs validates the home and
+plan identifiers and constructs `crew coordinator launch --home HOME --expect REVISION
+--new --choice CHOICE_TOKEN`, not arbitrary gate argv. The normal shell, role labels
+and PATH remain; profile transforms, arguments and account overrides do not. Crew
+rechecks ownership and eligibility at admission. A terminal start is not proof of
+harness success: preflight refusals stay in the terminal and Herdr never retries.
 
 The built-in Claude profile now carries its profile ID through the startup queue.
 At explicit launch time, the worker routes a configured `claude` executable through

@@ -218,7 +218,10 @@ for (const feature of ['tabs','spaces','workspace-chrome']) {
   assert.deepEqual(strip.marker('m','accent',{edge:'after'}).style.right,[0]);assert.deepEqual(strip.marker('m','accent').style.left,[0]);
   assert.deepEqual(strip.marker('m','accent').style.top,[3]);assert.deepEqual(strip.marker('m','accent').style.w,[2]);
   // Every "Drag to reorder" grip takes its hand from grabCursor, never a raw grab cursor.
-  const grips=['src/plugins/usage/mod/main.js','src/features/settings/profiles-ui.js','src/features/settings/terminals-ui.js'];
+  // Crew declares the drag hint; the shared Settings page renders its grip.
+  const models='src/features/settings/model-lists.js';
+  const grips=['src/plugins/usage/mod/main.js','src/features/settings/profiles-ui.js','src/features/settings/terminals-ui.js',
+    'src/plugins/crew/models.js',models];
   for(const file of grips){
     const source=fs.readFileSync(new URL('../'+file,import.meta.url),'utf8');
     assert.doesNotMatch(source,/cursor_grab(bing)?\(/,`${file} uses the shared drag hand`);
@@ -227,6 +230,9 @@ for (const feature of ['tabs','spaces','workspace-chrome']) {
   assert.match(fs.readFileSync(new URL('../src/features/settings/profiles-ui.js',import.meta.url),'utf8'),/hand=el=>el\.when\([^;]*grabCursor\(el,appWindow\(\)\?\.platform,held\)\)/,'Profiles: one hand rule for the row and its grip');
   const usage=fs.readFileSync(new URL('../src/plugins/usage/mod/main.js',import.meta.url),'utf8');
   assert.match(usage,/this\.drag\.cursor\(div\(\)\.id\(`usage-grip-/,'The Usage grip uses the card drag\'s hand');
+  const lists=fs.readFileSync(new URL('../'+models,import.meta.url),'utf8');
+  assert.match(lists,/page\.drag=reorder\(page,'list',\{[^}]*platform:view\.modelPlatform/,'Models uses the shared platform-aware list drag');
+  assert.match(lists,/drag\.cursor\(icon\(t,id\+'-move','grip'/,'The Models grip uses the list drag’s hand');
   const all=fs.readdirSync(new URL('../src/',import.meta.url),{recursive:true}).filter(f=>/\.js$/.test(f)&&!/native-patches/.test(f));
   for(const f of all){const src=fs.readFileSync(new URL('../src/'+f.replaceAll('\\','/'),import.meta.url),'utf8');if(src.includes('Drag to reorder'))assert.ok(grips.includes('src/'+f.replaceAll('\\','/')),`New grip ${f} is listed here`);}
 }
