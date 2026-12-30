@@ -71,3 +71,7 @@
 ## 18. Match compact select styling
 
 - [ ] 18.1 Use the worker Effort compact select variant for Model, Account and Effort. Compare trigger attributes and above-field labels in windowless tests.
+
+## 19. Rename the worker section
+
+- [ ] 19.1 Use Workers as the heading and accessible name, update the README and assert both labels in the rendered fixture.

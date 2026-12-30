@@ -10,7 +10,7 @@ Keep one settings page, its navigation state and its stored choices. No new layo
 
 ## Decisions
 
-- Use `label: 'Intelligence'` and `title: 'Crew Intelligence'` in the existing declaration. Preserve `models`, element IDs and the Plugins back destination. Update launch messages that direct people to the page, not model terminology such as Worker models.
+- Use `label: 'Intelligence'` and `title: 'Crew Intelligence'` in the existing declaration. Preserve `models`, element IDs and the Plugins back destination. Update launch messages that direct people to the page, not internal keys. Use one Workers string for the section heading and accessible name.
 - Remove the two obsolete link targets and their text rather than hiding buttons. Keep the existing worker toolbar as one scroll child and preserve per-list warnings and reordering.
 - Drop the running display fields and dot, not the underlying coordinator inspection. Make the fallback message optional: pending edits take priority; otherwise omit routine managed and legacy summaries and keep blocked guidance. Render no blank description when absent.
 - Remove the display-only harness cell and its width together with the Agent heading. Update account, floor, effort and quota lookups together. Use the original profile for agent-dependent edits and dispatch, never the projected cells.

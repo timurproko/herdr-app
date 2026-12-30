@@ -27,6 +27,8 @@ Crew’s settings page covers coordinator and worker choices, not just models. C
 
 - Match all three coordinator fields to the compact worker Effort select and retain labels above them.
 
+- Name the worker section Workers visually and for assistive technology.
+
 ## Capabilities
 
 ### New Capabilities

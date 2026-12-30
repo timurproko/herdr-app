@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Read the selected home's saved settings
-Settings → Plugins → Crew → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the Coordinator card above Worker models, with usable narrow layouts and a draft-only Apply/Discard footer.
+Settings → Plugins → Crew → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the Coordinator card above Workers, with usable narrow layouts and a draft-only Apply/Discard footer.
 
 #### Scenario: Open the renamed page
 - **WHEN** a person navigates from the Crew card by pointer or keyboard
@@ -12,7 +12,7 @@ Settings → Plugins → Crew → Intelligence SHALL use the selected machine's 
 
 #### Scenario: Shared page insets
 - **WHEN** Intelligence is shown at the same width and zoom as Plugins, including a narrow layout
-- **THEN** the Coordinator card, Worker models heading and controls, and list cards use the same left and right content boundaries as Plugins cards
+- **THEN** the Coordinator card, Workers heading, and list cards use the same left and right content boundaries as Plugins cards
 - **AND** content stays clear of the scrollbar and every list remains reachable by scrolling
 
 #### Scenario: Configured home
@@ -101,7 +101,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 #### Scenario: Find choices
 - **WHEN** the person uses search, custom worker ID entry or Not in use
 - **THEN** results and navigation use the selected scope and local catalog without per-keystroke calls, and saved unlisted rows remain editable without claiming availability
-- **AND** the Worker models heading leads directly into the lists without Accounts, Overrides, Jump to, the drag hint row, How Crew picks link or a gap for them
+- **AND** the heading reads Workers visually and accessibly and leads directly into the lists without Accounts, Overrides, Jump to, the drag hint row, How Crew picks link or a gap for them
 
 #### Scenario: Scroll a long Add model list
 - **WHEN** a person opens Add model for a tier with more choices than fit in the dialog
