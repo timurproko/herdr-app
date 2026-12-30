@@ -4,12 +4,16 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import net from 'node:net';
+import http from 'node:http';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
 import vm from 'node:vm';
 import {createRequire} from 'node:module';
 import nodeFs from 'node:fs';
 // The real ui.js basics (dist/lib/ui.js) on this test's element: shared rows/buttons as shipped.
 const uiReal=(el,svgEl=el)=>{const src=nodeFs.readFileSync(new URL('../lib/ui.js',import.meta.url),'utf8').replace(/^import [^\n]*\n/gm,'');const names=[...src.matchAll(/^export (?:function|const) (\w+)/gm)].map(m=>m[1]);return vm.runInNewContext(src.replace(/^export /gm,'')+`\n({${names.join(',')}})`,{div:el,svg:svgEl,Popover:{new:el},Input:{new:el}});};
 const require = createRequire(import.meta.url);
+const run = promisify(execFile);
 const helper = require('../mods/custom-workspace-status/previews.cjs');
 const root = new URL('../mods/custom-workspace-status/', import.meta.url);
 
@@ -62,6 +66,39 @@ test('metadata validation accepts only loopback previews and preserves query-bea
   assert.equal(previewEndpoint('pc2','http://localhost:5182/a'),previewEndpoint('pc2','https://127.0.0.1:5182/b'));
   assert.notEqual(previewEndpoint('pc2','http://localhost:5182/'),previewEndpoint('pc3','http://localhost:5182/'));
   assert.notEqual(previewEndpoint('pc2','http://localhost:5182/'),previewEndpoint('pc2','http://[::1]:5182/'));
+});
+
+test('only a named Lavish session page is checked', async () => {
+  const {lavishPage} = await import(new URL('preview-link.js', root));
+  const url = 'http://127.0.0.1:4387/session/d849b898fa86dff9';
+  const labels = {'custom.preview.url':url,'custom.preview.label':'Lavish'};
+  assert.equal(lavishPage(labels).url, url);
+  assert.equal(lavishPage({...labels,'custom.preview.label':'Docs'}), null);
+  assert.equal(lavishPage({'custom.preview.url':url}), null);
+  assert.equal(lavishPage({...labels,'custom.preview.url':'http://localhost:5173/'}), null);
+});
+
+test('the Lavish probe reports an answering server, an unreachable one and an ended session', async () => {
+  const {LAVISH_PROBE} = await import(new URL('preview-link.js', root));
+  const state = await fs.mkdtemp(path.join(os.tmpdir(), 'lavish-probe-'));
+  const requests = [];
+  const server = http.createServer((request, response) => { requests.push(request.url); response.end('{"ok":true}'); });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${server.address().port}/session/abc123`;
+  const probe = async () => (await run(process.execPath, ['-e', LAVISH_PROBE, url], {windowsHide:true,env:{...process.env,LAVISH_AXI_STATE_DIR:state}})).stdout.trim();
+  try {
+    assert.equal(await probe(), 'alive', 'No state file: the server answering is enough');
+    assert.deepEqual(requests, ['/health'], 'The session page itself is never requested');
+    await fs.writeFile(path.join(state,'state.json'), JSON.stringify({sessions:{abc123:{status:'ended'}}}));
+    assert.equal(await probe(), 'ended');
+    await fs.writeFile(path.join(state,'state.json'), JSON.stringify({sessions:{abc123:{status:'open'}}}));
+    assert.equal(await probe(), 'alive');
+    server.closeAllConnections(); await new Promise(resolve => server.close(resolve));
+    assert.equal(await probe(), 'gone');
+  } finally {
+    if (server.listening) server.close();
+    await fs.rm(state, {recursive:true,force:true});
+  }
 });
 
 test('screen discovery is passive; never request history or accept option-shaped addresses', () => {
@@ -294,4 +331,60 @@ test('metadata-only rendering, zero background reads, uniform geometry and expli
   const closing = owningView.close(); assert.equal(pending[0].args[1],'release');
   pending.shift().resolve({code:0,stdout:'{}'}); await closing;
   assert.ok(notifications>0);
+
+  // A Lavish link is checked when shown and on a timer, and removed once its page is gone.
+  const lavish = 'http://127.0.0.1:4387/session/abc123';
+  const publish = stamp => { records[0].labels = {'custom.preview.url':lavish,'custom.preview.label':'Lavish','custom.preview.open':stamp}; };
+  const answer = async state => { pending.shift().resolve({code:0,stdout:`${state}\n`}); await new Promise(setImmediate); };
+  const tick = () => view.checkLavish(cx);
+  focus = {terminal:'pc2/t44',cwd:'D:/repo'};
+  publish('1000000000001'); draw(); draw();
+  assert.equal(pending.length,1,'Shown once: one check');
+  assert.deepEqual([pending[0].cmd, pending[0].args.at(-1), pending[0].options.on], ['node', lavish, 'pc2']);
+  await answer('gone');
+  assert.equal(pending.length,0,'One silent answer keeps the link');
+  tick(); await answer('alive'); tick(); await answer('gone');
+  assert.equal(pending.length,0,'An answer in between starts the count again');
+  tick(); pending.shift().resolve({code:1,stdout:''}); await new Promise(setImmediate);
+  assert.equal(pending.length,0,'A check that could not run removes nothing');
+  tick(); publish('1000000000002'); await answer('gone');
+  tick(); await answer('gone');
+  assert.equal(pending.length,0,'Publishing again starts the count again');
+  tick(); await answer('gone');
+  const labelled = () => Array.from(pending[0].args);
+  assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.url='],'Two silent answers in a row remove the item, without a disconnect');
+  records[0].labels['custom.preview.url']=''; await answer('');
+  assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.label=']);
+  records[0].labels['custom.preview.label']=''; await answer('');
+  assert.ok(!draw().includes('Lavish'),'The status bar item is gone');
+  tick(); assert.equal(pending.length,0,'Nothing left to check');
+  publish('1000000000003'); assert.ok(draw().includes('Lavish'),'A new page brings the item back');
+  await answer('ended');
+  assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.url='],'An ended session needs no second check');
+  // Published again while the address is being cleared: the new page keeps its name.
+  publish('1000000000004'); await answer('');
+  assert.equal(pending.length,0);
+
+  // Two terminals on one machine share the Lavish port, so its forward and cached link stay.
+  const other = 'http://127.0.0.1:4387/session/def456';
+  records.push({address:'pc2/t45',labels:{'custom.preview.url':other,'custom.preview.label':'Lavish'}});
+  view.previewConnections = new Map([[JSON.stringify(['pc2',other]),'http://127.0.0.1:55400/session/def456']]);
+  view.previewHasTunnel = true;
+  for (const states of [['ended'],['gone','gone']]) {
+    publish(`200000000000${states.length}`);
+    for (const state of states) { tick(); await answer(state); }
+    assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.url=']);
+    await answer(''); await answer('');
+    assert.equal(pending.length,0,'No disconnect');
+    assert.equal(view.previewConnections.size,1,'The other terminal keeps its connection');
+    assert.equal(records[1].labels['custom.preview.url'],other);
+  }
+
+  // Manual Close removes the name too.
+  publish('1000000000005');
+  view.closePreview(cx,{terminal:'pc2/t44',on:'pc2'},{url:lavish});
+  assert.equal(pending[0].args[1],'disconnect'); await answer('{}');
+  assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.url=']); await answer('');
+  assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.label=']); await answer('');
+  await Promise.all(tasks);
 });

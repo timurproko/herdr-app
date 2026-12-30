@@ -4,7 +4,7 @@ import { h_flex } from "gpui-base";
 import { U, MENU, slot, hotkey, menuSurface, menuItemChrome } from "./ui.js";
 import { terminals, theme, run, exec, keys, nextCommand, shared, setShared, appHome, notify, props, openOverlay, closeOverlay, spaces, panes } from "./host.js";
 import { statusLocation } from "./location.js";
-import { previewLink, previewEndpoint, previewName, previewOpenRequests } from "./preview-link.js";
+import { previewLink, previewEndpoint, previewName, previewOpenRequests, lavishPage, LAVISH_PROBE } from "./preview-link.js";
 import { ClaudeAccount } from "./claude-account.js";
 import { StatusReveal } from "./status-reveal.js";
 import { runPluginHook } from './plugins.js';
@@ -26,6 +26,8 @@ export default class WorkspaceStatus extends View {
     cx.timer.every(15000, cx => this.keepPreviewAlive(cx));
     // A page a tool just published (crew show) opens by itself, here, where the person is.
     cx.timer.every(2000, cx => this.openRequestedPreviews(cx));
+    // A Lavish link outlives its server; only the one on screen is checked.
+    cx.timer.every(10000, cx => this.checkLavish(cx));
     // Copy from a queued mod command, outside the originating key dispatch.
     // The native key-bound copy action otherwise forwards Ctrl+C when selection is empty.
     cx.spawn(async cx => {
@@ -116,6 +118,35 @@ export default class WorkspaceStatus extends View {
     const space=source?spaces().find(s=>s.tabs?.some(t=>t.id===source.tab))?.id:null;
     this.openPreview(cx, request.link, request.machine, false, space);
   }
+  // The status-bar item for a page `crew show` published, or null.
+  shownLavish(target) {
+    const labels = target.terminal ? terminals().find(t => t.address === target.terminal)?.labels : null;
+    const link = lavishPage(labels);
+    return link && {link, id: JSON.stringify([target.terminal, link.url, labels["custom.preview.open"] ?? null])};
+  }
+  // Ask the machine that serves the page. An ended session removes the link at once, a
+  // silent server after two checks in a row. A check that could not run decides nothing.
+  checkLavish(cx, target = statusLocation()) {
+    const page = this.shownLavish(target);
+    if (!page || this.lavishChecking) return;
+    if (this.lavishMissed?.id !== page.id) this.lavishMissed = null;
+    this.lavishChecking = true;
+    cx.spawn(async cx => {
+      try {
+        const result = await exec("node", ["-e", LAVISH_PROBE, page.link.url], {on: target.on, timeout: 8000, read: true});
+        const state = result.code === 0 ? result.stdout.trim() : "";
+        // Published again while it was being checked: that answer is about the old page.
+        if (this.shownLavish(target)?.id !== page.id) return;
+        if (state === "alive") this.lavishMissed = null;
+        else if (state === "ended" || (state === "gone" && this.lavishMissed)) {
+          // Only this terminal's item. Connections and SSH forwards are per machine and
+          // port, which other Lavish pages there share, so they are left alone.
+          await this.clearPreviewLabels(target.terminal);
+        } else if (state === "gone") this.lavishMissed = {id: page.id};
+      } catch { /* Offline machine or busy host: keep the link. */ }
+      finally { this.lavishChecking = false; }
+    });
+  }
   dropPreviewConnections(machine, link) {
     const endpoint = previewEndpoint(machine, link.url);
     for (const key of this.previewConnections?.keys() ?? []) {
@@ -173,12 +204,23 @@ export default class WorkspaceStatus extends View {
         this.previewHasTunnel = Array.from(this.previewConnections?.keys() ?? []).some(key => Boolean(JSON.parse(key)[0]));
         const latest = previewLink(terminals().find(t => t.address === target.terminal)?.labels?.["custom.preview.url"]);
         if (latest?.url !== link.url) return;
-        const saved = await exec("hc", ["label", target.terminal, "custom.preview.url="], {timeout: 5000});
-        if (saved.code !== 0) throw new Error(saved.stderr || "Cannot remove preview URL");
+        await this.clearPreviewLabels(target.terminal);
       } catch (error) {
         notify({title: "Could not close preview", body: String(error.message).slice(0, 1400), level: "error"});
       } finally { this.previewClosing = null; cx.notify(); }
     });
+  }
+  // Removes a terminal's preview item: its address, then the name it was published under.
+  async clearPreviewLabels(terminal) {
+    const labels = () => terminals().find(t => t.address === terminal)?.labels;
+    const stamp = labels()?.["custom.preview.open"], named = Boolean(labels()?.["custom.preview.label"]);
+    const clear = async key => {
+      const saved = await exec("hc", ["label", terminal, `${key}=`], {timeout: 5000});
+      if (saved.code !== 0) throw new Error(saved.stderr || "Cannot remove preview URL");
+    };
+    await clear("custom.preview.url");
+    // Published again meanwhile: the name now belongs to the new page.
+    if (named && labels()?.["custom.preview.open"] === stamp) await clear("custom.preview.label");
   }
   showPreviewMenu(target, link, itemOnly = false) {
     const request = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -252,6 +294,9 @@ export default class WorkspaceStatus extends View {
     const previewTitle = link ? previewName(record?.labels?.["custom.preview.label"]) ?? link.label : null;
     const connectionKey = link ? JSON.stringify([target.on ?? null, link.url]) : null;
     const connected = link && this.previewConnections?.has(connectionKey);
+    // Check a Lavish link as soon as it comes on screen, not only at the next tick.
+    const lavishId = this.shownLavish(target)?.id ?? null;
+    if (lavishId !== this.lavishShown) { this.lavishShown = lavishId; if (lavishId) this.checkLavish(cx, target); }
     if (this.branchContext !== target.key) this.refreshBranch(cx, target);
     const current = this.branchContext === target.key;
     const branch = current ? this.branch : null;

@@ -44,3 +44,26 @@ export function previewOpenRequests(terminals, handled, now, maxAge = 15 * 60000
   }
   return requests;
 }
+
+// A Lavish session page published under that name, or null. Other localhost links are
+// never probed or removed: a dev server that restarts keeps its link.
+export function lavishPage(labels) {
+  if (previewName(labels?.['custom.preview.label']) !== 'Lavish') return null;
+  const link = previewLink(labels['custom.preview.url']);
+  return link && /^http:\/\/[^/?#]+\/session\/[A-Za-z0-9_-]+(?:[?#].*)?$/i.test(link.url) ? link : null;
+}
+
+// `node -e` program, run on the machine that serves the page. Prints `ended` when Lavish
+// recorded the session as ended, `alive` when the server answers, else `gone`. It asks
+// /health only: requesting the session page itself would register a reviewer.
+export const LAVISH_PROBE = [
+  "const fs=require('fs'),os=require('os'),path=require('path'),http=require('http');",
+  "const page=new URL(process.argv[1]),key=page.pathname.split('/').pop();",
+  "let ended=false;",
+  "try{const dir=process.env.LAVISH_AXI_STATE_DIR||path.join(os.homedir(),'.lavish-axi');",
+  "ended=JSON.parse(fs.readFileSync(path.join(dir,'state.json'),'utf8')).sessions?.[key]?.status==='ended'}catch{}",
+  "if(ended)console.log('ended');",
+  "else{const request=http.get(new URL('/health',page),{agent:false},response=>{console.log('alive');response.destroy()});",
+  "request.setTimeout(3000,()=>request.destroy(new Error('timeout')));",
+  "request.on('error',()=>console.log('gone'))}",
+].join('');
