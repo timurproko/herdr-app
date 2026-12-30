@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { formsHarness, find, words } from './support/plugin-forms.mjs';
+import { element, formsHarness, words } from './support/plugin-forms.mjs';
+import { find } from './support/choice-menu.mjs';
 
 const worker = (model,accountRef=null) => ({harness:'claude',model,accountRef,effort:'auto',floor:null,quotaFamily:null});
 const list = (...profiles) => ({effort:'medium',profiles});
@@ -24,7 +25,7 @@ const h = await formsHarness({exec:async (name,args,options)=>{
   if (offline) throw Error('private transport error');
   if (absent) return {code:67};
   return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:true,revision:'r1',...replies[verb]}})};
-}});
+}},null,{'ui.js':'src/ui/ui.js'});
 const {ui,registry,view,cx,flush}=h, plugin=registry.pluginById('crew');
 registry.setPluginEnabled(plugin,true);
 view.section='plugins';ui.initPlugins(view,cx,'crew');
@@ -108,12 +109,41 @@ const click=(tree,id)=>find(tree,id).attrs.on_click[0]({},cx);
 for(const id of ['model-accounts','model-scope','model-jump','model-remove-scope'])assert.ok(!find(render(),id));
 assert.ok(!show().includes('special'));
 const menu=(tree,id)=>find(tree,id+'-popup').attrs.on_open_change[0](true,cx);
+const options=(tree,id)=>find(tree,id+'-popup').attrs.content[0];
+const overlay=()=>page.overlay({});
+// Mount the page and its modal together through the ownership-checking fake,
+// with the production controls (including native trigger/content slots).
+const renderFrame=()=>element().child(render()).when(Boolean(view.modelPage.dialog),el=>el.child(view.modelPage.overlay({})));
+const dialog=()=>find(renderFrame(),'model-dialog');
+for(const width of [900,410]){
+  render().attrs.on_size_change[0]({width},cx);
+  const rowFrame=renderFrame(), model=find(rowFrame,'model-2-1-edit');
+  const pointer={position:{x:1,y:1}};
+  assert.match(words(model).join(' '),/Opus/i);
+  model.mouse.left(pointer,cx);
+  find(rowFrame,'model-2-1').attrs.on_mouse_up[1](pointer,cx);
+  model.attrs.on_click[0](pointer,cx);
+  const first=dialog(), second=dialog();
+  for(const tree of [first,second]){
+    assert.deepEqual(words(find(tree,'dialog-title')),['Edit model']);
+    const viewport=find(tree,'model-editor-body');
+    assert.ok(viewport.attrs.overflow_y_scroll);
+    assert.ok(find(viewport,'model-account')&&find(viewport,'model-effort')&&find(viewport,'model-input'));
+    assert.ok(find(tree,'model-save'));
+  }
+  assert.notEqual(find(first,'model-editor-body'),find(second,'model-editor-body'));
+  for(const id of ['model-account','model-effort']){
+    menu(dialog(),id);assert.ok(words(options(dialog(),id)).includes('Auto'));
+  }
+  click(dialog(),'model-cancel');assert.equal(page.dialog,null);
+  assert.equal(s.changes.length,0);
+}
 menu(render(),'model-login');
-const loginWords=words(find(render(),'model-login-popup'));
+const loginWords=words(options(render(),'model-login'));
 assert.ok(!loginWords.includes('Auto'));assert.ok(loginWords.includes('sample (1)'));
 click(render(),'model-login-0');assert.equal(s.launch.preferred.accountRef,'ref1');
 assert.ok(show().includes('Apply to update the next start.'));
-click(render(),'model-order');const overlay=()=>page.overlay({});
+click(render(),'model-order');
 const firstOrder=overlay(), nextOrder=overlay();
 for(const tree of [firstOrder,nextOrder]){
   assert.ok(words(tree).includes('Coordinator fallback order'));
@@ -130,7 +160,7 @@ assert.deepEqual({...s.launch.backups[0]},{harness:'claude',model:'opus',account
 assert.equal(s.backups([...s.launch.backups,...s.launch.backups]),'That choice is already in the list.');
 s.setLaunch({preferred:'auto'});assert.match(s.backups([]),/Auto/);
 click(render(),'model-2-0-login');assert.equal(page.dialog.kind,'edit');page.escape(cx);
-click(render(),'model-2-0-edit');menu(overlay(),'model-account');assert.ok(words(overlay()).includes('Auto'));
+click(render(),'model-2-0-edit');menu(overlay(),'model-account');assert.ok(words(options(overlay(),'model-account')).includes('Auto'));
 click(overlay(),'model-account-0');page.dialog.input.set_value('0');click(overlay(),'model-save');
 assert.equal(s.content.groups[2].list.profiles[0].floor,0);assert.equal(s.content.groups[2].list.profiles[0].accountRef,null);
 const grip=find(render(),'model-2-0-move');grip.attrs.on_key_down[0]({key:'down',modifiers:{alt:true}},cx);
@@ -205,7 +235,7 @@ for(const width of [900,410]){
   assert.match(words(card.kids.at(-1)).join(' '),/signed out/,'No summary or spacer follows skipped reasons');
   assert.doesNotMatch(words(card).join(' '),/Running:|Next start:/);
 }
-const picker=()=>view.modelPage.overlay({}), draft=view.modelPage.session;
+const picker=dialog, draft=view.modelPage.session;
 const pickModel=()=>click(render(),'model-primary');
 pickModel();assert.ok(words(picker()).includes('Add model'));
 assert.ok(find(picker(),'model-search')&&find(picker(),'model-editor-body').attrs.overflow_y_scroll);
@@ -229,7 +259,11 @@ assert.ok(draft.invalid);assert.equal(draft.launch.backups.length,1);
 for(const width of [900,410]){
   render().attrs.on_size_change[0]({width},cx);
   for(const trigger of ['model-primary','group-4-add']){
-    key(render(),trigger,'enter');
+    click(renderFrame(),trigger);
+    const viewport=find(picker(),'model-editor-body');
+    assert.deepEqual(words(find(picker(),'dialog-title')),['Add model']);
+    assert.ok(viewport.kids.includes(find(viewport,'model-search')));
+    assert.ok(viewport.kids.includes(find(viewport,'model-pick-0')));
     view.modelPage.dialog.input.set_value('anthropic/claude-opus-4-7');
     assert.ok(words(find(picker(),'model-pick-0')).some(v=>v.includes('Opus 4.7')),`${trigger} at ${width}px`);
     assert.ok(!find(picker(),'model-pick-1'));
@@ -238,7 +272,8 @@ for(const width of [900,410]){
       assert.deepEqual({...draft.launch.preferred},{harness:'claude',model:'claude-opus-4-7',accountRef:null});
     }else{
       assert.equal(view.modelPage.dialog.row.model,'claude-opus-4-7');
-      click(picker(),'model-cancel');
+      assert.ok(find(dialog(),'model-input'),'Selecting a tier result renders its row editor');
+      click(dialog(),'model-cancel');
     }
   }
 }

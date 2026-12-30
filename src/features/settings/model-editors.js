@@ -55,8 +55,7 @@ export function editRow(p,cx,gi,i,row,pos,pool=false) {
 export function editor(t,p) {
   const d=p.dialog, s=p.session, data=s.content, def=p.def;
   const bodyId='model-editor-body';
-  const body=dialogScrollBody(v_flex()).w_full().gap(10);
-  const actions=[];
+  const rows=[], actions=[];
   let title;
   const live=()=>p.current()&&p.dialog===d&&(!p.busy||d.kind==='leave');
   const action=(id,label,fn,primary=false,enabled=true)=>{
@@ -69,10 +68,10 @@ export function editor(t,p) {
     const control=button(t,`model-${id}`,label,activate,{primary,enabled:available});
     actions.push(available?keyboardAction(control,t,activate):control);
   };
-  const note=str=>body.child(description(t,str));
-  const field=(id,label,options,value,apply,caption)=>body.child(v_flex().gap(4).child(description(t,label))
+  const note=str=>rows.push(description(t,str));
+  const field=(id,label,options,value,apply,caption)=>rows.push(v_flex().gap(4).child(description(t,label))
     .child(select(t,p,`model-${id}`,label,options,value,apply,{caption})));
-  const input=label=>body.child(actionInput(t,{id:'model-input',label,widget:Input.new(d.input)}));
+  const input=label=>rows.push(actionInput(t,{id:'model-input',label,widget:Input.new(d.input)}));
   const target=()=>field('target','Destination',data.groups.map((g,i)=>[String(i),g.label]),String(d.gi),v=>d.gi=Number(v));
   const confirm=(label,fn)=>action('save',label,fn,true);
   switch(d.kind){
@@ -87,7 +86,7 @@ export function editor(t,p) {
       note('A preferred choice goes first and is not retried. Auto starts at row 1.');
       d.rows.forEach((row,i)=>{
         function shift(by){return (_e,cx)=>{if(!live())return;d.rows.splice(i,1);if(by)d.rows.splice(i+by,0,row);cx.notify();};}
-        body.child(line().child(text(t,String(i+1))).child(v_flex().flex_1().min_w(0).child(text(t,s.model(row)))
+        rows.push(line().child(text(t,String(i+1))).child(v_flex().flex_1().min_w(0).child(text(t,s.model(row)))
           .when(row.harness===def.accountAgent,e=>e.child(select(t,p,`backup-login-${i}`,'Account',accounts(s),row.accountRef,v=>d.rows[i]={...row,accountRef:v},{caption:s.login(row,true)}))))
           .child(icon(t,`backup-up-${i}`,'arrow-up','Move up',shift(-1),i>0))
           .child(icon(t,`backup-down-${i}`,'arrow-down','Move down',shift(1),i+1<d.rows.length))
@@ -95,13 +94,13 @@ export function editor(t,p) {
       });
       field('backup','Provider, model & agent',choices(s),d.index,v=>{d.index=v;d.choice=s.launchModel(s.coordinatorModels[v]);});
       if(d.choice?.harness===def.accountAgent)field('backup-account','Account',accounts(s),d.choice.accountRef,v=>d.choice.accountRef=v);
-      body.child(button(t,'backup-add','Add',(_e,cx)=>{if(!live()||!d.choice)return;d.rows.push(d.choice);d.choice=d.index=null;cx.notify();},
+      rows.push(button(t,'backup-add','Add',(_e,cx)=>{if(!live()||!d.choice)return;d.rows.push(d.choice);d.choice=d.index=null;cx.notify();},
         {enabled:!!d.choice && (d.choice.harness!==def.accountAgent || !!d.choice.accountRef) && d.rows.length<32}));
       confirm('Use order',()=>s.backups(d.rows));break;
     }
     case 'move': {
       const g=data.groups[d.from];title='Move or copy';note(`${g.rows[d.i][1]} · ${g.label} · ${d.i+1} of ${g.rows.length}`);
-      for(const by of [-1,1]) body.child(button(t,`model-move-${by}`,by<0?'Move up':'Move down',(_e,cx)=>{
+      for(const by of [-1,1]) rows.push(button(t,`model-move-${by}`,by<0?'Move up':'Move down',(_e,cx)=>{
         if(live()){s.move(d.from,d.i,d.from,d.i+(by<0?-1:2));dismiss(p,cx);}
       },{enabled:by<0?d.i>0:d.i+1<g.rows.length}));
       target();const send=copy=>s.move(d.from,d.i,d.gi,data.groups[d.gi].rows.length,copy);
@@ -128,21 +127,21 @@ export function editor(t,p) {
             cx.stop_propagation();cx.notify();
           });
       };
-      body.child(searchField(t,d.input,{id:'model-search'}).flex_none().on_key_down((e,cx)=>{
+      rows.push(searchField(t,d.input,{id:'model-search'}).flex_none().on_key_down((e,cx)=>{
         if(live()&&e.key==='down'&&count){focus(0);cx.stop_propagation();cx.notify();}
       }));
       const launch=(cx,choice)=>{s.setLaunch(choice);dismiss(p,cx);};
-      if(d.coordinator&&!q)body
-        .child(pick('model-profile','Profile settings',cx=>launch(cx,null)))
-        .child(pick('model-auto','Auto · use fallback order',cx=>launch(cx,{preferred:'auto'})));
+      if(d.coordinator&&!q)rows.push(
+        pick('model-profile','Profile settings',cx=>launch(cx,null)),
+        pick('model-auto','Auto · use fallback order',cx=>launch(cx,{preferred:'auto'})));
       const models=d.coordinator?s.coordinatorModels:s.facts.catalog.models;
       const matches=models.filter(m=>`${s.model(m)} ${m.provider??''}/${m.model}`.toLowerCase().includes(q));
       if(!matches.length)note('No matching model. Try a custom ID.');
-      body.children(matches.slice(0,limit).map((m,i)=>pick(`model-pick-${i}`,s.model(m),cx=>{
+      rows.push(...matches.slice(0,limit).map((m,i)=>pick(`model-pick-${i}`,s.model(m),cx=>{
         if(d.coordinator)launch(cx,{preferred:s.launchModel(m)});
         else editRow(p,cx,d.gi,-1,s.workerModel(m));
       })));
-      if(matches.length>limit)body.child(pick('model-more','Show more',cx=>{pickerPage(d,cx,limit+pageSize);cx.notify();}));
+      if(matches.length>limit)rows.push(pick('model-more','Show more',cx=>{pickerPage(d,cx,limit+pageSize);cx.notify();}));
       action('custom','Enter model ID',cx=>open(p,cx,'custom',{gi:d.gi,coordinator:d.coordinator,agent:def.agents[0]}));break;
     }
     case 'custom':
@@ -170,8 +169,9 @@ export function editor(t,p) {
       confirm('Done',()=>s.rule(d.number,d.input.value()));break;
     case 'removeRule': title='Remove rule?';note('Remove its list and description from this draft.');confirm('Remove',()=>s.rule(d.number,null));break;
   }
-  // Attach only after filling the body: GPUI consumes it on insertion.
-  // Picker rows are direct scroll children so keyboard focus can reveal them.
+  // GPUI consumes a builder on attachment. Assemble the whole body from fresh
+  // rows; the picker uses that body as its viewport for keyboard scroll reveal.
+  const body=dialogScrollBody(v_flex()).w_full().gap(10).children(rows);
   const viewport=(d.kind==='add'?body:div().child(body.flex_none()))
     .id(bodyId).w_full().min_h(0).max_h(400).overflow_y_scroll()
     .when(!!d.scroll,el=>el.track_scroll(d.scroll));
