@@ -99,13 +99,15 @@ function project(s) {
     workers:'Workers',normal,
     scope,
     uses, unused:s.workerChoices.filter(c=>!uses.has(c.key)).map(c=>c.entry),
-    columns:['Model','Account','Floor','Effort','#'],
+    columns:['Model','Account','Floor','Effort'],
     groups:groups.map(g=>{
       const profiles=g.list?.profiles??[], effective=order(profiles,facts);
-      const hint=g.key==='on-demand' || !profiles.length ? '' : !effective.sequence.length?'No usable candidate. Crew stops and asks for help.':effective.below?`Below-floor choices go last. Order now: ${effective.sequence.map(i=>i+1).join(' → ')}.`:'';
+      const hint=g.key==='on-demand' || !profiles.length ? '' :
+        !effective.sequence.length?'No usable candidate. Crew stops and asks for help.':
+        effective.below?`Below-floor choices go last: ${effective.sequence.map(i=>s.model(profiles[i])).join(', then ')}.`:'';
       return {...g,moveTarget:g.key===''?alternate:normal,effort:title(g.list?.effort),hint,effective,
         empty:g.number?'Add a model to keep this rule.':null,
-        rows:profiles.map((p,i)=>[String(i+1),p.model??'Agent default',s.login(p),p.floor==null?'—':`${p.floor}%`,title(p.effort)])};
+        rows:profiles.map(p=>[p.model??'Agent default',s.login(p),p.floor==null?'—':`${p.floor}%`,title(p.effort)])};
     }),
   };
 }

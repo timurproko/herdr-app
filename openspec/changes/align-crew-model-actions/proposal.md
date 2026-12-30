@@ -7,6 +7,7 @@ Row numbers take space from model names, and the Edit model pencil pushes the ro
 ## What Changes
 
 - Remove the `#` heading, row numbers and their space from every worker list, including On demand and rules. Keep the remaining columns aligned with Coordinator.
+- Name models in the below-floor order hint instead of referring to removed row numbers.
 - Place Edit model immediately before the rightmost row grip at both wide and narrow widths. Leave Edit rule beside its title.
 
 ## Capabilities

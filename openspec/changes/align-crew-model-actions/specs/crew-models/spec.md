@@ -85,5 +85,6 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 #### Scenario: Effective order and account refresh
 - **WHEN** account or model availability is displayed or explicitly refreshed
 - **THEN** only recent, attributable evidence affects order; known exhausted, signed-out or unavailable choices are skipped, unknown quota retains position and below-floor choices come last in relative order
+- **AND** the below-floor hint lists usable models in effective order using their displayed names instead of row numbers
 - **AND** the display never reorders stored rows, auto-selects On demand or substitutes another list when none is usable
 - **AND** the page uses passive evidence and offers no account discovery dialog
