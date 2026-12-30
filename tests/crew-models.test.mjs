@@ -48,10 +48,6 @@ const session=view.modelPage.session, plan=session.facts.plan;
 assert.equal(session.content.next,'Pick a Claude account for the coordinator');
 plan.blocked=null;session.select(0);
 assert.ok(show().includes('No usable choice. Review the coordinator choices.'));
-plan.candidates=[{...worker('opus','ref1'),status:'skipped',reason:'signed-out'},worker('opus','ref2')];
-plan.next=1;session.select(0);
-assert.equal(session.content.next,null);assert.ok(show().some(v=>v.includes('signed out')));
-assert.doesNotMatch(show().join(' '),/Next start:/);
 assert.doesNotMatch(show().join(' '),/@|ref1|ref2/);
 assert.deepEqual(view.modelPage.session.content.groups[0].rows.map(r=>r[1]).join(','),'unlisted,opus');
 assert.deepEqual([...session.content.columns],['#','Model','Account','Floor','Effort']);
@@ -151,6 +147,21 @@ view.modelPage.session.facts.catalog.quota=[{...observation('opus','ref1','ok',8
 click(remote(),'account-0');assert.ok(words(remote()).includes('Quota unknown'));assert.ok(!words(remote()).join(' ').includes('88%'));
 const close=()=>ui.closePluginTextPage(view);
 close();assert.equal(ui.pluginTextOpen(view),false);
+const blockedPlan=replies.plan, storedLaunch=policy.coordinatorLaunch;
+const preferred={harness:'claude',model:'opus',accountRef:'ref1'}, backup={...preferred,accountRef:'ref2'};
+policy.coordinatorLaunch={preferred,backups:[backup],effort:'auto'};
+replies.plan={mode:'managed',blocked:null,next:1,candidates:[{...preferred,status:'skipped',reason:'signed-out'},{...backup,status:'next'}]};
+open();await flush();
+for(const width of [900,410]){
+  render().attrs.on_size_change[0]({width},cx);
+  const card=render().kids[1];
+  assert.ok(find(card.kids[1],'model-primary'),'Fields immediately follow the heading, without a running row');
+  const nodes=n=>n?.kids?[n,...n.kids.flatMap(nodes)]:[];
+  assert.ok(!nodes(card).some(n=>n.attrs.rounded_full&&n.attrs.size?.[0]===7),'No live dot');
+  assert.match(words(card.kids.at(-1)).join(' '),/signed out/,'No summary or spacer follows skipped reasons');
+  assert.doesNotMatch(words(card).join(' '),/Running:|Next start:/);
+}
+close();replies.plan=blockedPlan;policy.coordinatorLaunch=storedLaunch;
 for (const retire of [close,()=>registry.setPluginEnabled(plugin,false),()=>{view.settingsMachine='third';view.modelPage.switchMachine(cx);}]) {
   registry.setPluginEnabled(plugin,true);
   const before=calls.length;
