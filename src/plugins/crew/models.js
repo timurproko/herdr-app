@@ -106,7 +106,7 @@ function project(s) {
     workers:'Workers',normal,
     scope,
     uses, unused:s.workerChoices.filter(c=>!uses.has(c.key)).map(c=>c.entry),
-    columns:['Model','Account','Floor','Effort'],
+    columns:['Model','Account','Effort','Floor'],
     groups:groups.map(g=>{
       const profiles=g.list?.profiles??[], effective=order(profiles,facts);
       const hint=g.key==='on-demand' || !profiles.length ? '' :
@@ -114,7 +114,7 @@ function project(s) {
         effective.below?floorHint(s,profiles,effective.sequence):'';
       return {...g,moveTarget:g.key===''?alternate:normal,effort:title(g.list?.effort),hint,effective,
         empty:g.number?'Add a model to keep this rule.':null,
-        rows:profiles.map(p=>[p.model??'Agent default',s.login(p),p.floor==null?'—':`${p.floor}%`,title(p.effort)])};
+        rows:profiles.map(p=>[p.model??'Agent default',s.login(p),title(p.effort),p.floor==null?'—':`${p.floor}%`])};
     }),
   };
 }

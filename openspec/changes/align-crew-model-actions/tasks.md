@@ -16,4 +16,4 @@
 
 ## 4. Align Effort with Default effort
 
-- [ ] 4.1 Place Effort before Floor in the display data and shared grid. Check the rendered widths and positions against Default effort, Add model and wide Coordinator fields, plus the narrow layout, using `node --experimental-vm-modules tests/crew-models.test.mjs`.
+- [x] 4.1 Place Effort before Floor in the display data and shared grid. Check the rendered widths and positions against Default effort, Add model and wide Coordinator fields, plus the narrow layout, using `node --experimental-vm-modules tests/crew-models.test.mjs`.
