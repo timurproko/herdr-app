@@ -20,7 +20,7 @@ const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,ex
   if(during) during(verb);
   if(body)assert.deepEqual(command.slice(-2),['--input','-']);
   const reply={version:1,ok:true,revision};
-  if(verb==='--capabilities')Object.assign(reply,{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']});
+  if(verb==='--capabilities')Object.assign(reply,{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply'],coordinator:['inspect','plan','launch']});
   if(verb==='read' && failRead)throw Error('interrupted reread');
   if(verb==='read')Object.assign(reply,{policy,projects:[],policyVersion:version});
   if(verb==='catalog')Object.assign(reply,{accounts:[],models:[],harnesses:[],quota:[]});

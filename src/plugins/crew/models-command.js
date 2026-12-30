@@ -64,7 +64,7 @@ if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.exp
 
 // The mod host has no stdin option. Transfer edits via a create-only local
 // handoff, consumed and unlinked before dispatch. hc forwards stdin on SSH;
-// neither typed text nor receipts become process arguments or shared state.
+// typed text never becomes process arguments or shared state.
 const forward = `
 const fs=require('node:fs'),path=process.argv[1],machine=process.argv[2];
 const input=fs.readFileSync(path);fs.unlinkSync(path);
@@ -90,7 +90,7 @@ async function viaInput(machine,current,args,input){
 }
 export async function invoke(machine, current, args, input) {
   let result;
-  try { result = input || args.includes('--backup') ? await viaInput(machine,current,args,input)
+  try { result = input ? await viaInput(machine,current,args,input)
     : await exec('node', ['-e', adapter, '--', ...args], {on:machine, timeout:30000, current, read:!args.includes('--refresh'), coalesce:false}); }
   catch { throw failure('offline'); }
   if (result.code === 65) throw failure('limit-exceeded');
@@ -135,7 +135,7 @@ export function modelClient(machine, current, send = invoke) {
   }
   async function probe() {
     const c = await request(['config','dispatch','--capabilities']);
-    if (c.capability !== 'dispatch' || !c.explicitHome || !['read','catalog','preview','apply','restore'].every(k => c.actions?.includes(k)) ||
+    if (c.capability !== 'dispatch' || !c.explicitHome || !['read','catalog','preview','apply'].every(k => c.actions?.includes(k)) ||
         !['inspect','plan','launch'].every(k => c.coordinator?.includes(k))) throw failure('unsupported');
     if (!/^(?:[A-Za-z]:[\\/]|\/)/.test(root) || /[\0\r\n]/.test(root)) throw failure('invalid-home');
     home = root;
