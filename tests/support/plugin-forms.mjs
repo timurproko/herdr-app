@@ -1,6 +1,6 @@
-import {loadMod} from '../../tools/plugin-harness.mjs';
+import {element,loadMod} from '../../tools/plugin-harness.mjs';
 import {realUi} from './panel-kit.mjs';
-export function element(){const n={attrs:{},kids:[]};let p;return p=new Proxy(n,{get:(n,k)=>k in n?n[k]:k==='when'?(yes,fn)=>yes?fn(p):p:k==='child'?c=>{n.kids.push(c);return p;}:k==='children'?c=>{n.kids.push(...c);return p;}:(...a)=>{n.attrs[k]=a;return p;}});}
+export {element};
 export const find=(n,id)=>n?.attrs?.id?.[0]===id?n:n?.kids?.map(c=>find(c,id)).find(Boolean);
 export const words=n=>typeof n==='string'?[n]:(n?.kids??[]).flatMap(words);
 export async function formsHarness(host={},plugins=null,extraModules={}){

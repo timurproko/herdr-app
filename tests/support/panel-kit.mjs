@@ -14,17 +14,52 @@ export function loadingLineModule(context) {
 export function kitModule(context) {
   return new vm.SourceTextModule(source, { context, identifier: 'panel-kit.js' });
 }
-const chain = () => { const node = { kids: [], attrs: {} }; let p; return p = new Proxy(node, { get: (n, k) => k in n ? n[k] : k === 'when' ? (yes, fn) => yes ? fn(p) : p : k === 'child' ? c => { n.kids.push(c); return p; } : k === 'children' ? c => { n.kids.push(...c); return p; } : (...a) => { n.attrs[k] = a; return p; } }); };
+// Like GPUI, attachment transfers the builder. Keep the recorded tree readable
+// for assertions, but reject reattachment and further builder calls on it.
+const attached = new WeakMap();
+const slots = new Set(['trigger', 'content', 'image', 'fallback', 'header', 'footer', 'panel', 'editor']);
+function assertAvailable(el) {
+  if (attached.get(el)) throw Error('element was already added to a parent; elements are single-use values');
+}
+function attach(el) {
+  assertAvailable(el);
+  if (attached.has(el)) attached.set(el, true);
+}
+export function element() {
+  const node = { kids: [], attrs: {}, mouse: {}, actions: {} };
+  const el = new Proxy(node, { get(n, key) {
+    if (key in n) return n[key];
+    if (key === 'then') return undefined;
+    return (...args) => {
+      assertAvailable(el);
+      if (key === 'when') return args[0] ? args[1](el) : el;
+      if (key === 'child' || key === 'children') {
+        for (const child of key === 'child' ? args : args[0]) {
+          attach(child);
+          n.kids.push(child);
+        }
+      } else {
+        if (slots.has(key)) attach(args[0]);
+        if (key === 'on_mouse_down') n.mouse[args[0]] = args[1];
+        if (key === 'on_action') n.actions[args[0]] = args[1];
+        n.attrs[key] = args;
+      }
+      return el;
+    };
+  } });
+  attached.set(el, false);
+  return el;
+}
 // The real ui.js, evaluated with the test's element for every native element.
-export function realUi(element = chain, source = uiSource) {
+export function realUi(makeElement = element, source = uiSource) {
   const exports = {};
   const body = source.replace(/^import [^\n]*\n/gm, '').replace(/^export (function|const|let|class) (\w+)/gm, (_m, kind, name) => { exports[name] = true; return `${kind} ${name}`; });
   const names = Object.keys(exports);
-  const context = { div: element, svg: element, Popover: { new: id => element().id(id) }, Input: { new: element } };
+  const context = { div: makeElement, svg: makeElement, Popover: { new: id => makeElement().id(id) }, Input: { new: makeElement } };
   return vm.runInNewContext(`${body}\n({${names.join(',')}})`, context);
 }
-export function withKitUi(ui, element = chain) {
-  const real = realUi(element);
+export function withKitUi(ui, makeElement = element) {
+  const real = realUi(makeElement);
   for (const [name, value] of Object.entries(real)) if (!(name in ui)) ui[name] = value;
   return ui;
 }

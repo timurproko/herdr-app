@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { formsHarness, find, words } from './support/plugin-forms.mjs';
+import { element, formsHarness, words } from './support/plugin-forms.mjs';
+import { find } from './support/choice-menu.mjs';
 
 const worker = (model,accountRef=null) => ({harness:'claude',model,accountRef,effort:'auto',floor:null,quotaFamily:null});
 const list = (...profiles) => ({effort:'medium',profiles});
@@ -24,7 +25,7 @@ const h = await formsHarness({exec:async (name,args,options)=>{
   if (offline) throw Error('private transport error');
   if (absent) return {code:67};
   return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:true,revision:'r1',...replies[verb]}})};
-}});
+}},null,{'ui.js':'src/ui/ui.js'});
 const {ui,registry,view,cx,flush}=h, plugin=registry.pluginById('crew');
 registry.setPluginEnabled(plugin,true);
 view.section='plugins';ui.initPlugins(view,cx,'crew');
@@ -96,6 +97,7 @@ function checkHeading(tree){
   for(const [i,g] of session.content.groups.entries())assert.ok(words(tree.kids[3+i]).includes(g.label));
   assert.ok(find(tree.kids[3+session.content.groups.length],'model-unused'));
   assert.doesNotMatch(words(tree).join(' '),/New workers only|How Crew picks/);
+  // Help was removed from Intelligence; it has no dialog entry point.
   assert.ok(!find(tree,'model-next')&&!find(tree,'model-help'));
   assert.ok(!words(tree).some(v=>v==='Next start'||v.startsWith('How it works')));
 }
@@ -108,21 +110,92 @@ const click=(tree,id)=>find(tree,id).attrs.on_click[0]({},cx);
 for(const id of ['model-accounts','model-scope','model-jump','model-remove-scope'])assert.ok(!find(render(),id));
 assert.ok(!show().includes('special'));
 const menu=(tree,id)=>find(tree,id+'-popup').attrs.on_open_change[0](true,cx);
-menu(render(),'model-login');
-const loginWords=words(find(render(),'model-login-popup'));
+const options=(tree,id)=>find(tree,id+'-popup').attrs.content[0];
+const overlay=()=>page.overlay({});
+// Mount the page and its modal together through the ownership-checking fake,
+// with the production controls (including native trigger/content slots).
+const renderFrame=()=>element().child(render())
+  .when(ui.pluginTextChanged(view),el=>el.child(ui.pluginTextActions(view,{})))
+  .when(Boolean(view.modelPage.dialog),el=>el.child(view.modelPage.overlay({})));
+const dialog=()=>find(renderFrame(),'model-dialog');
+const expectDialog=(title,...ids)=>{
+  const tree=dialog();
+  assert.deepEqual(words(find(tree,'dialog-title')),[title]);
+  assert.ok(find(tree,'model-editor-body').attrs.overflow_y_scroll);
+  for(const id of ids)assert.ok(find(tree,id),`${title} renders ${id}`);
+  return tree;
+};
+for(const width of [900,410]){
+  render().attrs.on_size_change[0]({width},cx);
+  click(renderFrame(),'rule-3');
+  const first=expectDialog('Edit rule','model-input','model-save','model-remove');
+  assert.equal(page.dialog.input.value(),'Design: visuals');
+  page.dialog.input.set_value('A draft rule');
+  const second=expectDialog('Edit rule','model-input','model-save','model-remove');
+  assert.notEqual(find(first,'model-input'),find(second,'model-input'));
+  click(second,'model-remove');
+  click(expectDialog('Remove rule?','model-save'),'model-cancel');
+  assert.equal(page.dialog,null);
+  assert.equal(s.content.scope.rules[0].when,'Design: visuals');
+  assert.equal(s.changes.length,0);
+}
+for(const width of [900,410]){
+  render().attrs.on_size_change[0]({width},cx);
+  const rowFrame=renderFrame(), model=find(rowFrame,'model-2-1-edit');
+  const pointer={position:{x:1,y:1}};
+  assert.match(words(model).join(' '),/Opus/i);
+  model.mouse.left(pointer,cx);
+  find(rowFrame,'model-2-1').attrs.on_mouse_up[1](pointer,cx);
+  model.attrs.on_click[0](pointer,cx);
+  const first=dialog(), second=dialog();
+  for(const tree of [first,second]){
+    assert.deepEqual(words(find(tree,'dialog-title')),['Edit model']);
+    const viewport=find(tree,'model-editor-body');
+    assert.ok(viewport.attrs.overflow_y_scroll);
+    assert.ok(find(viewport,'model-account')&&find(viewport,'model-effort')&&find(viewport,'model-input'));
+    assert.ok(find(tree,'model-save'));
+  }
+  assert.notEqual(find(first,'model-editor-body'),find(second,'model-editor-body'));
+  for(const id of ['model-account','model-effort']){
+    menu(dialog(),id);assert.ok(words(options(dialog(),id)).includes('Auto'));
+  }
+  click(dialog(),'model-cancel');assert.equal(page.dialog,null);
+  assert.equal(s.changes.length,0);
+}
+for(const id of ['model-reason','group-2-effort','model-2-1-effort']){
+  menu(renderFrame(),id);
+  assert.ok(find(options(renderFrame(),id),`${id}-0`),`${id} opens its option rows`);
+}
+menu(renderFrame(),'model-login');
+const loginWords=words(options(renderFrame(),'model-login'));
 assert.ok(!loginWords.includes('Auto'));assert.ok(loginWords.includes('sample (1)'));
 click(render(),'model-login-0');assert.equal(s.launch.preferred.accountRef,'ref1');
 assert.ok(show().includes('Apply to update the next start.'));
-click(render(),'model-order');const overlay=()=>page.overlay({});
+assert.equal(page.leave(cx,()=>assert.fail('Cancel must not leave the page')),true);
+click(expectDialog('Discard changes?','model-save'),'model-cancel');
+assert.equal(s.launch.preferred.accountRef,'ref1');
+click(renderFrame(),'model-order');
+const firstOrder=dialog(), nextOrder=dialog();
+for(const tree of [firstOrder,nextOrder]){
+  assert.ok(words(tree).includes('Coordinator fallback order'));
+  const viewport=find(tree,'model-editor-body');
+  assert.ok(viewport.attrs.overflow_y_scroll&&find(viewport,'model-backup')&&find(viewport,'backup-add'));
+  assert.ok(find(tree,'model-save'));
+}
+assert.notEqual(find(firstOrder,'model-backup'),find(nextOrder,'model-backup'));
 menu(overlay(),'model-backup');click(overlay(),'model-backup-0');
 assert.equal(find(overlay(),'backup-add').attrs.disabled[0],true);
 menu(overlay(),'model-backup-account');click(overlay(),'model-backup-account-1');
 click(overlay(),'backup-add');click(overlay(),'model-save');
 assert.deepEqual({...s.launch.backups[0]},{harness:'claude',model:'opus',accountRef:'ref2'});
+click(renderFrame(),'model-order');
+menu(expectDialog('Coordinator fallback order','backup-login-0'),'backup-login-0');
+assert.ok(words(options(dialog(),'backup-login-0')).includes('sample (2)'));
+click(dialog(),'model-cancel');
 assert.equal(s.backups([...s.launch.backups,...s.launch.backups]),'That choice is already in the list.');
 s.setLaunch({preferred:'auto'});assert.match(s.backups([]),/Auto/);
 click(render(),'model-2-0-login');assert.equal(page.dialog.kind,'edit');page.escape(cx);
-click(render(),'model-2-0-edit');menu(overlay(),'model-account');assert.ok(words(overlay()).includes('Auto'));
+click(render(),'model-2-0-edit');menu(overlay(),'model-account');assert.ok(words(options(overlay(),'model-account')).includes('Auto'));
 click(overlay(),'model-account-0');page.dialog.input.set_value('0');click(overlay(),'model-save');
 assert.equal(s.content.groups[2].list.profiles[0].floor,0);assert.equal(s.content.groups[2].list.profiles[0].accountRef,null);
 const grip=find(render(),'model-2-0-move');grip.attrs.on_key_down[0]({key:'down',modifiers:{alt:true}},cx);
@@ -135,7 +208,10 @@ assert.match(s.move(2,1,1,1),/already/);assert.equal(s.content.groups[2].rows.le
 s.effort(1,'low');assert.equal(s.content.groups[2].effort,'Medium');
 s.move(1,0,4,0);assert.equal(s.content.groups[1].list,undefined);assert.equal(s.content.groups[4].rows.length,1);
 click(render(),'group-0-add');assert.ok(words(overlay()).includes('Add model'));page.dialog.input.set_value('no result');assert.match(words(overlay()).join(' '),/No matching/);
-click(overlay(),'model-custom');page.dialog.input.set_value('provider/custom');click(overlay(),'model-save');click(overlay(),'model-save');
+click(overlay(),'model-custom');
+menu(expectDialog('Enter model ID','model-agent','model-input','model-save'),'model-agent');
+assert.ok(find(options(dialog(),'model-agent'),'model-agent-0'));
+page.dialog.input.set_value('provider/custom');click(dialog(),'model-save');click(expectDialog('Add model','model-input'),'model-save');
 assert.equal(s.content.groups[0].rows[0][1],'provider/custom');
 assert.equal(s.content.groups[0].list.profiles[0].harness,'a1');
 assert.equal(s.changes.find(c=>c.scope?.level==='on-demand').list.profiles[0].model,'provider/custom');
@@ -158,7 +234,9 @@ for(const state of ['exhausted','unavailable','signed-out']){
 }
 replies.catalog.quota=[{...observation('opus','ref1','exhausted',0),observedAt:new Date(Date.now()-121000).toISOString()}];
 await s.refresh();assert.equal(s.content.groups[2].effective.sequence.join(','),'0,1','Expired evidence is ignored');
-s.reset();assert.equal(s.facts.saved.policy.global.levels.hard.projects.demo.roles.ship.profiles[0].model,'special');
+click(renderFrame(),'model-reset');
+click(expectDialog('Reset to starting levels?','model-save'),'model-save');
+assert.equal(s.facts.saved.policy.global.levels.hard.projects.demo.roles.ship.profiles[0].model,'special');
 assert.ok(!s.changes.some(c=>c.op==='set-list'||c.op==='set-rule'));
 assert.equal(h.writes.length,writes);
 view.settingsMachine='other';view.modelPage.switchMachine(cx);await flush();
@@ -170,8 +248,9 @@ global.levels.hard.default=list(worker('hard-only'));
 open();await flush();
 const moving=view.modelPage;
 find(render(),'model-1-0-move').attrs.on_key_down[0]({key:'enter'},cx);
-assert.deepEqual(words(find(moving.overlay({}),'model-target')),['Normal']);
-click(moving.overlay({}),'model-save');
+assert.deepEqual(words(find(expectDialog('Move or copy','model-copy','model-save'),'model-target')),['Normal']);
+menu(dialog(),'model-target');assert.ok(find(options(dialog(),'model-target'),'model-target-0'));
+click(dialog(),'model-save');
 const moves=moving.session.changes.filter(c=>c.op==='set-list');
 assert.equal(moves.length,2);
 assert.equal(moves.find(c=>c.scope.level==='hard').list,null);
@@ -197,7 +276,7 @@ for(const width of [900,410]){
   assert.match(words(card.kids.at(-1)).join(' '),/signed out/,'No summary or spacer follows skipped reasons');
   assert.doesNotMatch(words(card).join(' '),/Running:|Next start:/);
 }
-const picker=()=>view.modelPage.overlay({}), draft=view.modelPage.session;
+const picker=dialog, draft=view.modelPage.session;
 const pickModel=()=>click(render(),'model-primary');
 pickModel();assert.ok(words(picker()).includes('Add model'));
 assert.ok(find(picker(),'model-search')&&find(picker(),'model-editor-body').attrs.overflow_y_scroll);
@@ -221,7 +300,11 @@ assert.ok(draft.invalid);assert.equal(draft.launch.backups.length,1);
 for(const width of [900,410]){
   render().attrs.on_size_change[0]({width},cx);
   for(const trigger of ['model-primary','group-4-add']){
-    key(render(),trigger,'enter');
+    click(renderFrame(),trigger);
+    const viewport=find(picker(),'model-editor-body');
+    assert.deepEqual(words(find(picker(),'dialog-title')),['Add model']);
+    assert.ok(viewport.kids.includes(find(viewport,'model-search')));
+    assert.ok(viewport.kids.includes(find(viewport,'model-pick-0')));
     view.modelPage.dialog.input.set_value('anthropic/claude-opus-4-7');
     assert.ok(words(find(picker(),'model-pick-0')).some(v=>v.includes('Opus 4.7')),`${trigger} at ${width}px`);
     assert.ok(!find(picker(),'model-pick-1'));
@@ -230,7 +313,8 @@ for(const width of [900,410]){
       assert.deepEqual({...draft.launch.preferred},{harness:'claude',model:'claude-opus-4-7',accountRef:null});
     }else{
       assert.equal(view.modelPage.dialog.row.model,'claude-opus-4-7');
-      click(picker(),'model-cancel');
+      assert.ok(find(dialog(),'model-input'),'Selecting a tier result renders its row editor');
+      click(dialog(),'model-cancel');
     }
   }
 }
@@ -299,7 +383,9 @@ for(const key of ['p','gap','rounded','border_1','border_color','bg'])assert.dee
 assert.deepEqual(unused.kids[0].attrs,tier.kids[0].attrs);
 assert.ok(words(unused).includes('Not in use · 500'));
 click(unused,'model-more-unused');click(render(),'unused-0');
-assert.equal(longPage.dialog.gi,2);assert.equal(longPage.dialog.row.model,'m-16');longPage.escape(cx);
+assert.equal(longPage.dialog.gi,2);assert.equal(longPage.dialog.row.model,'m-16');
+assert.deepEqual(words(find(expectDialog('Add model','model-target','model-input'),'model-target')),['Normal']);
+longPage.escape(cx);
 longPage.scroll={offset:185};
 click(tree,'group-0-add');
 const modal=longPage.overlay({}), viewport=find(modal,'model-editor-body');
