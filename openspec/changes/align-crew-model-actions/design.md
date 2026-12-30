@@ -16,7 +16,7 @@
 - Map the effective sequence to the same provider and model captions displayed in rows. For captions that repeat in the list, include the safe account label, never an address or account reference. Do not change the order calculation.
 - Attach the pencil to Model and keep the grip last on the same line. Leave Edit rule beside its title. Remove the provider-login note rather than reserving a blank row; keep the account selector for Claude.
 - Use the Default effort and Add model widths for Effort and Floor respectively. Anchor them to the same right edge and grip slot in every card. On wide cards, align Coordinator fields with Model, Account and Effort while allowing for the pencil, Floor and grip. On narrow cards, wrap Account, Effort and Floor together below Model and leave the compact Coordinator layout intact.
-- The white border comes from the chosen-row override in `model-editors.js`, not the checkbox or focus ring. Remove that override for all picker callers. Reuse the shared menu highlight and apply a subtle theme-based fill on native focus so keyboard users can distinguish the focused row among several checks. Leave unrelated menus and checkbox borders alone.
+- The white border comes from the chosen-row override in `model-editors.js`, not the checkbox or focus ring. Remove that override for all picker callers. Reuse the shared menu highlight and use native focus to tint a reserved leading mark as well as the fill. Hover can replace the fill without hiding the mark or shifting labels. Leave unrelated menus and checkbox borders alone.
 
 ## Risks / Trade-offs
 

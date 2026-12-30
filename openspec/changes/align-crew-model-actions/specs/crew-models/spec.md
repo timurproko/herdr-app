@@ -110,7 +110,7 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 #### Scenario: Distinguish selection from focus
 - **WHEN** a result is selected for Coordinator or replacement, or models are checked or pinned in a worker picker
 - **THEN** selected rows show a subtle background without a row outline and keep their accessible selection state; multi-select rows also show the checked checkbox
-- **AND** only the currently focused row has additional subtle focus feedback, even among multiple checked rows
+- **AND** only the currently focused row has additional subtle focus feedback, even among multiple checked rows or beneath a resting pointer
 
 #### Scenario: Check models across searches
 - **WHEN** a person opens + Add model for a tier or numbered rule

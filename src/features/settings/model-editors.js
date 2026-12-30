@@ -174,8 +174,10 @@ export function editor(t,p) {
             activate(i,cx,!chosen);
           }})
           .on_mouse_down('left',()=>{d.enterRow=null;})
-          .hover(el=>el.bg(chosen?t.selected:t.hover))
-          .track_focus(d.focusRows[i]).tab_index(0).focus(el=>el.bg(itemHover(t,chosen))).on_key_down(keys(i)));
+          // Hover can replace the focus fill. Reserve a quiet focus mark without shifting the row.
+          .border_l(2).border_color('#00000000').hover(el=>el.bg(chosen?t.selected:t.hover))
+          .track_focus(d.focusRows[i]).tab_index(0)
+          .focus(el=>el.bg(itemHover(t,chosen)).border_color(t.muted)).on_key_down(keys(i)));
       });
       if(!matches.length)note('No matching models');
       break;

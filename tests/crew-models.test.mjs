@@ -202,7 +202,7 @@ const renderFrame=()=>element().child(render())
   .when(Boolean(view.modelPage.dialog),el=>el.child(view.modelPage.overlay({})));
 const dialog=()=>find(renderFrame(),'model-dialog');
 function checkPickerSelection(ids){
-  const theme={selected:'#444444',foreground:'#ffffff',accent:'#ffffff',hover:'#333333'};
+  const theme={selected:'#444444',foreground:'#ffffff',accent:'#ffffff',hover:'#333333',muted:'#999999'};
   const tree=view.modelPage.overlay(theme), {itemHover}=realUi(element);
   for(const row of find(tree,'model-editor-body').kids){
     const id=row.attrs.id?.[0];
@@ -210,12 +210,19 @@ function checkPickerSelection(ids){
     const selected=ids.includes(id);
     assert.equal(row.attrs.accessibility_label[0].endsWith(', selected'),selected,id);
     assert.equal(row.attrs.bg?.[0],selected?theme.selected:undefined,id);
-    assert.ok(!row.attrs.border_1&&!row.attrs.border_color,`${id} has no selection outline`);
-    assert.equal(row.attrs.hover[0](element()).attrs.bg[0],selected?theme.selected:theme.hover);
+    assert.ok(!row.attrs.border_1,`${id} has no selection outline`);
+    assert.equal(row.attrs.border_l[0],2);
+    assert.equal(row.attrs.border_color[0],'#00000000');
+    const hover=row.attrs.hover[0](element());
+    assert.equal(hover.attrs.bg[0],selected?theme.selected:theme.hover);
+    assert.ok(!hover.attrs.border_color,'Hover alone never paints a focus mark');
     const focus=row.attrs.focus[0](element());
     assert.equal(focus.attrs.bg[0],itemHover(theme,selected));
     assert.notEqual(focus.attrs.bg[0],row.attrs.bg?.[0]);
-    assert.ok(!focus.attrs.border_1&&!focus.attrs.border_color);
+    assert.equal(focus.attrs.border_color[0],theme.muted);
+    const combined=row.attrs.hover[0](focus);
+    assert.equal(combined.attrs.border_color[0],theme.muted,'Focus stays visible under the pointer');
+    assert.ok(!combined.attrs.border_1);
   }
   for(const id of ids)assert.ok(find(tree,id),`${id} is visible`);
 }
