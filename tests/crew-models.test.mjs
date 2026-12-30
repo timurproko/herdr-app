@@ -193,6 +193,22 @@ open();await flush();const before=calls.length;
 const start=performance.now();const tree=render();const elapsed=performance.now()-start;
 assert.ok(elapsed<50);assert.equal(words(tree).filter(x=>x.startsWith('test-')).length,16);
 assert.equal(words(tree).filter(x=>x.startsWith('row-')).length,32);
+const longPage=view.modelPage;
+longPage.scroll={offset:185};
+click(tree,'group-0-add');
+const modal=longPage.overlay({}), viewport=find(modal,'model-editor-body');
+const frame=find(modal,'model-dialog').kids.find(child=>child.kids.includes(viewport));
+assert.ok(viewport.attrs.overflow_y_scroll&&viewport.attrs.max_h&&viewport.kids[0].attrs.flex_none);
+assert.ok(find(viewport,'model-pick-23'));
+const rail=frame.kids.find(child=>child.attrs.target?.[0]==='model-editor-body');
+assert.equal(rail.attrs.mode[0],'always');
+assert.equal(viewport.attrs.on_scroll_wheel,undefined,'The native list handles the wheel first');
+for(const target of [viewport,modal])for(const delta of [-1,1]){
+  let stopped=false;
+  modal.attrs.on_scroll_wheel[0]({target,delta},{stop_propagation(){stopped=true;}});
+  assert.ok(stopped,'No wheel propagation at list edges or over the backdrop');
+}
+click(modal,'model-cancel');assert.equal(longPage.dialog,null);assert.equal(longPage.scroll.offset,185);
 click(tree,'rule-show-100');assert.ok(show().includes('row-99-15'));
 click(render(),'rule-show-3');assert.equal(show().filter(x=>x.startsWith('row-')).length,48);assert.ok(!show().includes('row-99-15'));
 assert.equal(calls.length,before);close();await flush();assert.equal(calls.length,before);

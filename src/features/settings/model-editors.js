@@ -1,6 +1,6 @@
 import { div } from 'gpui-kit';
-import { h_flex, v_flex, InputState, Input } from 'gpui-base';
-import { U, description, button, iconButton, menuRow, dialogSurface, dialogHeader, dialogBody, searchField } from './ui.js';
+import { h_flex, v_flex, InputState, Input, Scrollbar } from 'gpui-base';
+import { U, description, button, iconButton, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
 import { actionInput, optionDropdown } from './settings-kit.js';
 import { modalFooter } from './modal-layout.js';
 import { pluginIsEnabled } from './plugins.js';
@@ -38,7 +38,8 @@ export function editRow(p,cx,gi,i,row,pos,pool=false) {
 // One local editor at a time; cancelling never mutates the selected list.
 export function editor(t,p) {
   const d=p.dialog, s=p.session, data=s.content, def=p.def;
-  const body=dialogBody(v_flex()).gap(10).min_h(0).max_h(400).id('model-editor-body').overflow_y_scroll();
+  const body=dialogScrollBody(v_flex()).w_full().flex_none().gap(10);
+  const bodyId='model-editor-body';
   const actions=[];
   let title;
   const live=()=>p.current()&&p.dialog===d&&(!p.busy||d.kind==='leave');
@@ -160,8 +161,13 @@ export function editor(t,p) {
   }
   if(['accounts','detail'].includes(d.kind)&&pluginIsEnabled(def.usage.plugin))confirm('Open Usage',()=>{p.view.openModelUsage(def.usage,p.machine);});
   return div().absolute().inset_0().bg('#00000077').flex().items_center().justify_center().on_mouse_down('left',(_e,cx)=>cx.stop_propagation())
+    // Native list scrolling runs first. Don't pass edge or backdrop wheel events to Settings.
+    .on_scroll_wheel((_e,cx)=>cx.stop_propagation())
     .child(dialogSurface(t,v_flex()).id('model-dialog').track_focus(p.dialogFocus).w(480).max_w_full().overflow_hidden()
       .child(dialogHeader(t,title,(_e,cx)=>dismiss(p,cx)))
-      .child(body).when(Boolean(d.error),e=>e.child(description(t,d.error).px(16).text_color(t.blocked)))
+      .child(dialogScrollFrame(div())
+        .child(div().id(bodyId).w_full().min_h(0).max_h(400).overflow_y_scroll().child(body))
+        .child(dialogScrollbar(Scrollbar.vertical(bodyId),{mode:'always'})))
+      .when(Boolean(d.error),e=>e.child(description(t,d.error).px(16).text_color(t.blocked)))
       .child(modalFooter(t,h_flex()).gap(8).justify_end().child(button(t,'model-cancel',actions.length?'Cancel':'Done',(_e,cx)=>dismiss(p,cx))).children(actions)));
 }

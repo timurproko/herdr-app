@@ -34,7 +34,7 @@
 
 ## 9. Contain modal scrolling
 
-- [ ] 9.1 Reuse the Settings scroll frame and visible scrollbar in the shared model dialog and contain wheel input without intercepting native list scrolling. Add a windowless long-catalog test for scrollbar binding, modal wheel containment including boundaries and backdrop, and unchanged background position on dismissal.
+- [x] 9.1 Reuse the Settings scroll frame and visible scrollbar in the shared model dialog and contain wheel input without intercepting native list scrolling. Add a windowless long-catalog test for scrollbar binding, modal wheel containment including boundaries and backdrop, and unchanged background position on dismissal.
 
 ## 10. Present Not in use as a tier card
 
