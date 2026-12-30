@@ -1,6 +1,6 @@
 import { div } from 'gpui-kit';
 import { h_flex, v_flex, InputState, Input, Scrollbar, Checkbox } from 'gpui-base';
-import { U, description, button, iconButton, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
+import { U, description, button, iconButton, itemHover, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
 import { actionInput, checkboxMark, optionDropdown } from './settings-kit.js';
 import { M, modalFooter } from './modal-layout.js';
 
@@ -174,8 +174,8 @@ export function editor(t,p) {
             activate(i,cx,!chosen);
           }})
           .on_mouse_down('left',()=>{d.enterRow=null;})
-          .when(chosen,e=>e.bg(t.selected).border_1().border_color(t.accent))
-          .track_focus(d.focusRows[i]).tab_index(0).focus(el=>el.bg(chosen?t.selected:t.hover)).on_key_down(keys(i)));
+          .hover(el=>el.bg(chosen?t.selected:t.hover))
+          .track_focus(d.focusRows[i]).tab_index(0).focus(el=>el.bg(itemHover(t,chosen))).on_key_down(keys(i)));
       });
       if(!matches.length)note('No matching models');
       break;

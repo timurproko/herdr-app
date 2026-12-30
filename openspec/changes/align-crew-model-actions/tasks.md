@@ -8,4 +8,4 @@
 
 ## 2. Remove selection outlines from the shared model picker
 
-- [ ] 2.1 Use the shared row highlight without an accent border in `src/features/settings/model-editors.js`. Check selected, unselected, pinned and focused rows in single- and multi-select modes with `node --experimental-vm-modules tests/crew-models.test.mjs`.
+- [x] 2.1 Use the shared row highlight without an accent border in `src/features/settings/model-editors.js`. Check selected, unselected, pinned and focused rows in single- and multi-select modes with `node --experimental-vm-modules tests/crew-models.test.mjs`.

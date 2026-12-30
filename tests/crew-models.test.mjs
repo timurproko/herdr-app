@@ -201,6 +201,24 @@ const renderFrame=()=>element().child(render())
   .when(ui.pluginTextChanged(view),el=>el.child(ui.pluginTextActions(view,{})))
   .when(Boolean(view.modelPage.dialog),el=>el.child(view.modelPage.overlay({})));
 const dialog=()=>find(renderFrame(),'model-dialog');
+function checkPickerSelection(ids){
+  const theme={selected:'#444444',foreground:'#ffffff',accent:'#ffffff',hover:'#333333'};
+  const tree=view.modelPage.overlay(theme), {itemHover}=realUi(element);
+  for(const row of find(tree,'model-editor-body').kids){
+    const id=row.attrs.id?.[0];
+    if(!/^model-(pick|pinned)-/.test(id))continue;
+    const selected=ids.includes(id);
+    assert.equal(row.attrs.accessibility_label[0].endsWith(', selected'),selected,id);
+    assert.equal(row.attrs.bg?.[0],selected?theme.selected:undefined,id);
+    assert.ok(!row.attrs.border_1&&!row.attrs.border_color,`${id} has no selection outline`);
+    assert.equal(row.attrs.hover[0](element()).attrs.bg[0],selected?theme.selected:theme.hover);
+    const focus=row.attrs.focus[0](element());
+    assert.equal(focus.attrs.bg[0],itemHover(theme,selected));
+    assert.notEqual(focus.attrs.bg[0],row.attrs.bg?.[0]);
+    assert.ok(!focus.attrs.border_1&&!focus.attrs.border_color);
+  }
+  for(const id of ids)assert.ok(find(tree,id),`${id} is visible`);
+}
 const expectDialog=(title,...ids)=>{
   const tree=dialog();
   assert.deepEqual(words(find(tree,'dialog-title')),[title]);
@@ -330,7 +348,7 @@ for(const [width,zoom] of [[900,1],[410,1],[660,1.3],[510,1.3]]){
   find(rowFrame,'model-2-1').attrs.on_mouse_up[1](pointer,cx);
   model.attrs.on_click[0](pointer,cx);
   const current=expectDialog('Add model','model-search','model-pick-0');
-  assert.ok(find(current,'model-pick-0').attrs.border_1);
+  checkPickerSelection(['model-pick-0']);
   assert.ok(find(current,'model-accept').attrs.disabled[0]);click(current,'model-cancel');
   click(renderFrame(),'model-2-1-edit');
   const first=dialog(), second=dialog();
@@ -506,7 +524,7 @@ assert.equal(find(picker(),'model-accept').attrs.disabled[0],true);
 assert.deepEqual(words(find(picker(),'model-pick-0')),['Codex','GPT-6.2 Sol','not in use']);
 assert.deepEqual(words(find(picker(),'model-pick-1')),['Claude','Opus 4.7','not in use']);
 assert.ok(!find(picker(),'model-pick-2'),'No alias or runner duplicates');
-click(picker(),'model-pick-0');assert.ok(find(picker(),'model-pick-0').attrs.border_1);
+click(picker(),'model-pick-0');checkPickerSelection(['model-pick-0']);
 assert.equal(find(picker(),'model-accept').attrs.disabled[0],false);assert.equal(draft.changes.length,0);
 const staleAccept=picker();click(picker(),'model-cancel');click(staleAccept,'model-accept');assert.equal(draft.changes.length,0);
 pickModel();view.modelPage.dialog.input.set_value('github-copilot/claude-haiku-5-5');
@@ -648,9 +666,11 @@ for(const gi of [2,3]){
   pressRow('model-pick-2','space');countChecks(1);
   const checkbox=find(picker(),'model-check-pick-0');assert.equal(checkbox.attrs.checked[0],false);
   checkbox.attrs.on_change[0](true,cx);countChecks(2);
+  checkPickerSelection(['model-pick-0','model-pick-2']);
   filter('');filter('opus');assert.ok(find(picker(),'model-check-pinned-0').attrs.checked[0]);
   assert.ok(find(picker(),'model-check-pinned-1').attrs.checked[0]);
   click(picker(),'model-pick-0');countChecks(3);
+  checkPickerSelection(['model-pinned-0','model-pinned-1','model-pick-0']);
   click(picker(),'model-pinned-1');countChecks(2);filter('astra');
   assert.equal(find(picker(),'model-check-pick-0').attrs.checked[0],false);
   assert.equal(find(picker(),'model-check-pick-2').attrs.checked[0],true);
@@ -673,7 +693,7 @@ pickModel();assert.ok(!find(picker(),'model-check-pick-0'));click(picker(),'mode
 assert.deepEqual(words(find(renderFrame(),'model-2-0-model')),['Claude Unlisted']);
 click(renderFrame(),'model-2-0-remove');assert.equal(profiles(2).length,1);replacing.discard();
 replaceAt(2,0);
-assert.ok(!words(picker()).includes('Unlisted')&&!find(picker(),'model-pick-0').attrs.border_1);
+assert.ok(!words(picker()).includes('Unlisted'));checkPickerSelection([]);
 assert.ok(!find(picker(),'model-check-pick-0'));
 key(picker(),'model-search','enter');assert.ok(view.modelPage.dialog);
 filter('unlisted');noMatches(picker());
@@ -797,7 +817,7 @@ assert.equal(longPage.dialog.gi,2);assert.equal(longPage.dialog.row.model,'m-16'
 assert.deepEqual(words(find(expectDialog('Add model','model-target','model-input'),'model-target')),['Normal']);
 longPage.escape(cx);
 longPage.session.edit(2,0,worker('m-401'));replaceAt(2,0);
-const initial=picker();assert.ok(find(initial,'model-pick-0').attrs.border_1);
+const initial=picker();checkPickerSelection(['model-pick-0']);
 assert.ok(words(find(initial,'model-pick-0')).includes('M 401'));
 assert.equal(words(initial).filter(x=>x==='M 401').length,1);assert.ok(!find(initial,'model-pick-24'));
 click(initial,'model-cancel');
