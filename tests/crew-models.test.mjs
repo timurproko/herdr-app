@@ -79,10 +79,11 @@ function checkHeading(tree){
   assert.ok(!words(tree).includes('Quota left'));
   if(view.modelPage.narrow)assert.equal(row.kids[0].kids.length,3);
   else {
-    assert.equal(row.kids.length,6); // grip plus five columns
+    assert.equal(row.kids.length,7); // grip, five fields and pencil
     const header=find(tree,'model-group-2').kids[1].kids[0];
     assert.deepEqual(words(header),[...session.content.columns]);
-    assert.deepEqual(header.kids.map(cell=>cell.attrs.w?.[0]),row.kids.slice(1).map(cell=>cell.attrs.w?.[0]));
+    const widths=cell=>cell.attrs.w?.[0]??cell.attrs.size?.[0];
+    assert.deepEqual(header.kids.map(widths),row.kids.slice(1).map(widths));
   }
   checkAccount(find(row,'model-2-0-login'),'sample (2)');
   assert.deepEqual(words(find(row,'model-2-0-floor')),['37%']);
@@ -166,12 +167,25 @@ for(const width of [900,410]){
 }
 for(const width of [900,410]){
   render().attrs.on_size_change[0]({width},cx);
-  const rowFrame=renderFrame(), model=find(rowFrame,'model-2-1-edit');
+  const rowFrame=renderFrame(), model=find(rowFrame,'model-2-1-model');
+  for(const id of ['model-2-0','model-2-1','model-3-0']){
+    const row=find(rowFrame,id), cells=page.narrow?row.kids[1].kids:row.kids;
+    const pencil=find(row,id+'-edit'),rule=find(rowFrame,'rule-3');
+    assert.equal(cells.at(-1),pencil);assert.ok(find(cells.at(-2),id+'-effort'));
+    assert.equal(pencil.attrs.accessibility_label[0],'Edit model');
+    assert.deepEqual(pencil.attrs.size,rule.attrs.size);
+    assert.deepEqual(pencil.kids[0].attrs,rule.kids[0].attrs);
+    for(const field of ['-login','-floor'])assert.ok(!find(row,id+field).attrs.on_click);
+  }
   const pointer={position:{x:1,y:1}};
   assert.match(words(model).join(' '),/Opus/i);
   model.mouse.left(pointer,cx);
   find(rowFrame,'model-2-1').attrs.on_mouse_up[1](pointer,cx);
   model.attrs.on_click[0](pointer,cx);
+  const current=expectDialog('Add model','model-search','model-pick-0');
+  assert.ok(find(current,'model-pick-0').attrs.border_1);
+  assert.ok(find(current,'model-accept').attrs.disabled[0]);click(current,'model-cancel');
+  click(renderFrame(),'model-2-1-edit');
   const first=dialog(), second=dialog();
   for(const tree of [first,second]){
     assert.deepEqual(words(find(tree,'dialog-title')),['Edit model']);
@@ -219,7 +233,6 @@ assert.ok(words(options(dialog(),'backup-login-0')).includes('sample (2)'));
 click(dialog(),'model-cancel');
 assert.equal(s.backups([...s.launch.backups,...s.launch.backups]),'That choice is already in the list.');
 s.setLaunch({preferred:'auto'});assert.match(s.backups([]),/Auto/);
-click(render(),'model-2-0-login');assert.equal(page.dialog.kind,'edit');page.escape(cx);
 click(render(),'model-2-0-edit');menu(overlay(),'model-account');assert.ok(words(options(overlay(),'model-account')).includes('Auto'));
 click(overlay(),'model-account-0');page.dialog.input.set_value('0');click(overlay(),'model-save');
 assert.equal(s.content.groups[2].list.profiles[0].floor,0);assert.equal(s.content.groups[2].list.profiles[0].accountRef,null);
@@ -416,6 +429,33 @@ for(const trigger of ['model-primary','group-1-add']){
   assert.equal((trigger==='model-primary'?session.launch.preferred:session.content.groups[1].list.profiles[0]).model,'other-model');
 }
 close();
+// Replacement shares the picker and its single-use builders, not the row editor.
+open();await flush();
+const replacing=view.modelPage.session, profiles=gi=>replacing.content.groups[gi].list.profiles;
+const search=query=>view.modelPage.dialog.input.set_value(query);
+const chooseId=id=>{search(id);click(picker(),'model-custom');};
+const replaceAt=(gi,i)=>click(renderFrame(),`model-${gi}-${i}-model`);
+const rowBefore=JSON.stringify(profiles(2));
+replaceAt(2,0);
+assert.ok(words(find(picker(),'model-pick-0')).includes('Claude unlisted'));
+key(picker(),'model-search','enter');assert.ok(view.modelPage.dialog);
+chooseId('unlisted');assert.ok(find(picker(),'model-accept').attrs.disabled[0]);
+chooseId('anthropic/unlisted');assert.ok(find(picker(),'model-accept').attrs.disabled[0]);
+search('astra');click(picker(),'model-pick-0');const canceled=picker();
+click(canceled,'model-cancel');click(canceled,'model-accept');assert.equal(JSON.stringify(profiles(2)),rowBefore);
+replaceAt(2,0);search('claude-opus-4-7');click(picker(),'model-pick-0');click(picker(),'model-accept');
+assert.deepEqual({...profiles(2)[0]},{harness:'claude',model:'claude-opus-4-7',floor:37,effort:'high',accountRef:'ref2'});
+assert.deepEqual({...profiles(2)[1]},JSON.parse(rowBefore)[1]);
+assert.deepEqual([...replacing.content.uses.get(replacing.modelLabel(profiles(2)[0]).key)],['normal tasks']);
+replaceAt(2,0);search('astra');key(picker(),'model-search','down');key(picker(),'model-pick-0','enter');
+assert.deepEqual({...profiles(2)[0]},{harness:'a1',model:'openai-codex/astra-0',floor:37,effort:'high',accountRef:null});
+replaceAt(2,1);search('astra');click(picker(),'model-pick-0');click(picker(),'model-accept');
+assert.match(view.modelPage.dialog.error,/already/);assert.equal(profiles(2)[1].model,'opus');click(picker(),'model-cancel');
+replacing.edit(3,0,{...profiles(3)[0],accountRef:'unavailable',floor:0});
+key(renderFrame(),'model-3-0-model','enter');chooseId('other-claude');click(picker(),'model-accept');
+assert.deepEqual({...profiles(3)[0]},{harness:'claude',model:'other-claude',floor:0,effort:'auto',accountRef:null});
+replaceAt(3,0);chooseId('more');const obsolete=picker();replacing.effort(2,'low');
+click(obsolete,'model-accept');assert.equal(profiles(3)[0].model,'other-claude');view.modelPage.escape(cx);close();
 replies.catalog.models=catalogBefore.filter(m=>m.harness!=='pi');
 for(const [binding,query,id] of [
   [{harness:'pi',provider:'openai-codex',model:'gpt-6.2-sol'},'openai-codex/gpt-6.2-sol','model-pick-0'],
@@ -493,6 +533,11 @@ click(unused,'model-more-unused');click(render(),'unused-0');
 assert.equal(longPage.dialog.gi,2);assert.equal(longPage.dialog.row.model,'m-16');
 assert.deepEqual(words(find(expectDialog('Add model','model-target','model-input'),'model-target')),['Normal']);
 longPage.escape(cx);
+longPage.session.edit(2,0,worker('m-401'));replaceAt(2,0);
+const initial=picker();assert.ok(find(initial,'model-pick-0').attrs.border_1);
+assert.ok(words(find(initial,'model-pick-0')).includes('m-401'));
+assert.equal(words(initial).filter(x=>x==='m-401').length,1);assert.ok(!find(initial,'model-pick-24'));
+click(initial,'model-cancel');
 longPage.scroll={offset:185};
 click(tree,'group-0-add');
 const modal=longPage.overlay({}), viewport=find(modal,'model-editor-body');
@@ -591,13 +636,17 @@ assert.deepEqual(shown(),reordered);assert.deepEqual([...h.shared[orderKey]],reo
 assert.equal(JSON.stringify(ordered.changes),pending);assert.equal(calls.length,count);
 assert.ok(find(find(render(),'model-card-normal'),'model-group-3'));
 assert.equal(ordered.content.groups[1].list.profiles[0].model,'hard');
-for(const id of ['group-1-effort','group-1-add','model-1-0-effort','model-1-0-login','model-1-0-move','model-1-0-edit','unused-0']){
+for(const id of ['group-1-effort','group-1-add','model-1-0-effort','model-1-0-login','model-1-0-move','model-1-0-model','model-1-0-edit','unused-0']){
   const root=cards.cardSurface({},element().child(render())),control=find(root,id);
   bubble(root,control,'on_mouse_down',down);
   assert.equal(cards.cards.current,null,`${id} must not arm a card`);
-  if(['model-1-0-move','model-1-0-edit','unused-0'].includes(id))assert.ok(cards.drag.current);
+  if(['model-1-0-move','model-1-0-model','unused-0'].includes(id))assert.ok(cards.drag.current);
   bubble(root,control,'on_mouse_up',{});assert.equal(cards.drag.current,null);
 }
+const dragFrame=renderFrame(), dragModel=find(dragFrame,'model-1-0-model');
+dragModel.mouse.left(down,cx);find(dragFrame,'model-1-0').attrs.on_mouse_move[0](over,cx);
+assert.ok(cards.drag.active);cards.drag.take('model-1-0',cx);dragModel.attrs.on_click[0](over,cx);
+assert.ok(!cards.dialog);cards.drag.suppressClickUntil=0;
 click(render(),'model-1-0-move');assert.deepEqual(words(find(cards.overlay({}),'model-target')),['Normal']);cards.escape(cx);
 click(render(),'model-1-0-edit');cards.dialog.input.set_value('21');click(cards.overlay({}),'model-save');
 const scopes=ordered.changes.filter(c=>c.op==='set-list');

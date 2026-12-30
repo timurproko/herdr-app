@@ -142,21 +142,20 @@ export function modelSession(machine, current, send) {
     choice(p){return `${model(p)} · ${s.login(p,true)}`;}, model, modelLabel, workerModel, launchModel, title,
     efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
-    acceptModel(coordinator,gi,choice){
-      let entry=choice.entry;
-      if(choice.custom){
-        const id=choice.custom, slash=id.indexOf('/');
-        if(s.catalogIds.has(id))return 'Choose an available model from the list.';
-        if(/\s/.test(id)||slash===0||slash===id.length-1)return 'Enter a valid model ID.';
-        entry=slash<0?{harness:models.accountAgent,model:id}:
-          {harness:models.agents[0],provider:id.slice(0,slash),model:id.slice(slash+1)};
-        const key=modelLabel(entry).key;
-        const listed=s.facts.catalog.models.filter(m=>modelLabel(m).key===key);
-        if(listed.length){
-          entry=listed.find(m=>!coordinator||m.coordinator==='supported');
-          if(!entry)return 'This model cannot run the coordinator.';
-        }
-      }
+    customChoice(id,coordinator){
+      const slash=id.indexOf('/');
+      if(s.catalogIds.has(id))return {error:'Choose an available model from the list.'};
+      if(/\s/.test(id)||slash===0||slash===id.length-1)return {error:'Enter a valid model ID.'};
+      const candidate=slash<0?{harness:models.accountAgent,model:id}:
+        {harness:models.agents[0],provider:id.slice(0,slash),model:id.slice(slash+1)};
+      const key=modelLabel(candidate).key;
+      const listed=s.facts.catalog.models.filter(m=>modelLabel(m).key===key);
+      const entry=listed.length?listed.find(m=>!coordinator||m.coordinator==='supported'):candidate;
+      return entry?{key,entry}:{error:'This model cannot run the coordinator.'};
+    },
+    acceptModel(coordinator,gi,choice,index){
+      if(choice.error)return choice.error;
+      const {entry}=choice;
       if(coordinator){
         const current=s.launch?.preferred;
         // Reselecting a model is not consent to change its runner or account,
@@ -164,7 +163,15 @@ export function modelSession(machine, current, send) {
         if(current && current!=='auto' && modelLabel(current).key===modelLabel(entry).key)return;
         return s.setLaunch({preferred:launchModel(entry)});
       }
-      return s.edit(gi,-1,workerModel(entry));
+      const next=workerModel(entry);
+      if(index===undefined)return s.edit(gi,-1,next);
+      const previous=s.content.groups[gi].list.profiles[index];
+      if(modelLabel(previous).key===choice.key)return 'Choose a different model.';
+      next.effort=previous.effort;
+      next.floor=previous.floor;
+      if(next.harness===models.accountAgent && previous.harness===models.accountAgent &&
+        s.accounts.some(a=>a.accountRef===previous.accountRef))next.accountRef=previous.accountRef;
+      return s.edit(gi,index,next);
     },
     backups(rows){if((s.launch?.preferred??'auto')==='auto'&&!rows.length)return 'Auto needs at least one choice.';
       if(new Set(rows.map(identity)).size!==rows.length)return 'That choice is already in the list.';

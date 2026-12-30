@@ -166,7 +166,11 @@ until you change it. Auto uses the ordered backups. Each Claude coordinator choi
 needs one saved account, including a backup. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 
-Under **Workers**, drag the top-right grip to arrange the cards. This saves the
+Under **Workers**, click a row’s Model field to replace it. The current model
+is selected until you choose another. Replacing keeps position, effort, floor
+and a valid account; otherwise it uses Auto for Claude or the provider login.
+The pencil after Effort edits row settings. The × removes the row.
+Drag the top-right grip to arrange the cards. This saves the
 view per machine, not model order or routing. Numbered rules move with Normal.
 To move a model, drag between lists, Alt-drop to copy, or use the row grip
 menu and Alt + Up/Down. Under **Not in use**, select a pill to choose a list or

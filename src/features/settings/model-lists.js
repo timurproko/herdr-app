@@ -63,7 +63,7 @@ const card = t => v_flex().w_full().flex_none().gap(U.gap).p(settingsCardInset()
 const heading = (t,str) => line().child(text(t,str).flex_1().font_semibold().text_size(16).accessibility_label(str));
 const small = (t,id,label,fn) => button(t,id,label,fn).h(24).text_size(U.meta).px(6);
 const quiet = (t,id,label,fn) => small(t,id,label,fn).border_0().bg('#00000000');
-const textCell = (t,id,label,edit) => quiet(t,id,text(t,label),edit).min_w(0).px(0).justify_start();
+const textCell = (t,id,label) => text(t,label).id(id).px(0).justify_start();
 const batch=16, visibleRules=2;
 function coordinator(t,p) {
   const s=p.session,d=s.content, pref=s.launch?.preferred, pin=pref?.harness===p.def.accountAgent;
@@ -102,6 +102,9 @@ function destination(element,p,gi,i,t,empty=false){
 }
 function worker(t,p,g,gi,i) {
   const [number,,account,floor,effort]=g.rows[i], profile=g.list.profiles[i], s=p.session, model=s.model(profile), id=`model-${gi}-${i}`, drag=p.drag;
+  const replace=drag.guard((_e,cx)=>{
+    if(!p.dialog&&s.content.groups[gi]===g)open(p,cx,'add',{gi,i,replace:profile});
+  });
   const edit=drag.guard((_e,cx)=>editRow(p,cx,gi,i,profile));
   const move=drag.guard((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:g.moveTarget}));
   const grip=drag.cursor(icon(t,id+'-move','grip','Move or copy',move).tab_index(0)
@@ -117,12 +120,13 @@ function worker(t,p,g,gi,i) {
       cx.stop_propagation();cx.notify();
     }));
   const chip=h_flex().flex_1().min_w(0).h(24).rounded(U.radius).border_1().border_color(t.border).bg(t.surface).items_center()
-    .child(textCell(t,id+'-edit',model,edit).flex_1().tooltip(model)
+    .child(keyboardAction(quiet(t,id+'-model',text(t,model),replace),t,replace).min_w(0).px(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`)
       .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
     .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy){s.edit(gi,i,null);cx.notify();}}));
-  const tools=[textCell(t,id+'-login',account,edit).tooltip(account).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(110)),
-    textCell(t,id+'-floor',floor,edit).w(42).tooltip('Quota floor'),
-    div().w(92).child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort}))];
+  const tools=[textCell(t,id+'-login',account).tooltip(account).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(110)),
+    textCell(t,id+'-floor',floor).w(42).tooltip('Quota floor'),
+    div().w(92).child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort})),
+    keyboardAction(icon(t,id+'-edit','pencil','Edit model',edit),t,edit)];
   const row=line().gap(5).h(U.field).child(grip).child(text(t,number).w(16)).child(chip);
   if(!p.narrow)row.children(tools);
   const block=p.narrow?v_flex().py(4).child(row).child(line().pl(30).children(tools)):row;
@@ -159,7 +163,7 @@ function group(t,p,g,gi,key) {
   // Compact controls are centered in a taller hit row. Count its top inset once.
   const table=v_flex().w_full().gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
   if(!p.narrow)table.child(line().gap(5).pl(29).border_t(1).border_color(t.border).pt(4).children([16,0,110,42,92].map((w,i)=>
-    text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w)).when(!w,e=>e.flex_1()))));
+    text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w)).when(!w,e=>e.flex_1()))).child(div().size(U.insetControl).flex_none()));
   el.child(table.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start)))));
   const move=delta=>(_e,cx)=>{p.start[gi]=start+delta;cx.notify();};
   if(g.rows.length>batch)el.child(line().child(actionButton(t,`prev-${gi}`,'Previous',move(-batch),{enabled:start>0}))

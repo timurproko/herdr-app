@@ -12,9 +12,9 @@
 
 ## 3. Worker replacement and editing
 
-- [ ] 3.1 Route tier and rule Model activation through Add model. In strict page-plus-modal renders check preselection, including paged and unlisted rows, changed-only Accept and Enter, custom IDs, cancellation, stale events and drag suppression.
-- [ ] 3.2 Use indexed draft replacement with fresh-add choice resolution. Check unchanged neighbors, order, effort, floor, valid account retention, invalid account fallback, duplicate refusal, usage and ordinary Add behavior with targeted Crew fixtures.
-- [ ] 3.3 Reuse the Edit rule pencil after Effort as the sole Edit model trigger. Document both row actions in README. In strict wide and narrow renders check one pencil per row, unchanged editor fields, independent removal, inline Effort and rule editing.
+- [x] 3.1 Route tier and rule Model activation through Add model. In strict page-plus-modal renders check preselection, including paged and unlisted rows, changed-only Accept and Enter, custom IDs, cancellation, stale events and drag suppression.
+- [x] 3.2 Use indexed draft replacement with fresh-add choice resolution. Check unchanged neighbors, order, effort, floor, valid account retention, invalid account fallback, duplicate refusal, usage and ordinary Add behavior with targeted Crew fixtures.
+- [x] 3.3 Reuse the Edit rule pencil after Effort as the sole Edit model trigger. Document both row actions in README. In strict wide and narrow renders check one pencil per row, unchanged editor fields, independent removal, inline Effort and rule editing.
 
 ## 4. Multi-select worker adds
 
