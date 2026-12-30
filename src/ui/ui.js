@@ -254,8 +254,8 @@ export function dialogScrollArea(element = div(), options) {
 export function dialogScrollRow(element) { return element.mr(DIALOG_SCROLL.gutter); }
 // Apply to an inner content stack, not the scrolling viewport: padding must not
 // manufacture an overflow range for otherwise fitting pages.
-export function dialogScrollBody(element = div()) {
-  return element.pl(DIALOG_SCROLL.inset).pr(2 * DIALOG_SCROLL.gutter).py(DIALOG_SCROLL.inset);
+export function dialogScrollBody(element = div(), { trailingInset = 0 } = {}) {
+  return element.pl(DIALOG_SCROLL.inset).pr(2 * DIALOG_SCROLL.gutter + trailingInset).py(DIALOG_SCROLL.inset);
 }
 export function description(t, text) {
   return div().text_size(U.meta).line_height("18px").text_color(t.muted).child(text);

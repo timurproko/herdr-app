@@ -2,7 +2,6 @@
 // lists and the selection order shown by quota hints are not interchangeable.
 export const copy = value => JSON.parse(JSON.stringify(value));
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
-export const scopeKey = ({coordinatorRef, project, role}) => JSON.stringify([coordinatorRef,project,role]);
 export const identity = p => JSON.stringify([p.harness,p.provider??null,p.model,p.accountRef??null]);
 export const blank = () => ({effort:'auto',profiles:[]});
 export const workerModel = ({harness,provider,model}) => ({harness,model:harness==='claude'||!provider?model:`${provider}/${model}`,effort:'auto',floor:null,accountRef:null});
@@ -10,40 +9,18 @@ export const launchModel = ({harness,provider,model}) => ({harness,model,...(har
 export const actions = (base, draft, oldLaunch, launch) => {
   const changes = [];
   if (!same(oldLaunch,launch)) changes.push({op:'set-coordinator-launch',value:launch});
-  for(const [key,scope] of base) {
-    const {coordinatorRef,project,role}=scope.at;
-    if(coordinatorRef && !project && !role && !draft.has(key)) changes.push({op:'remove-coordinator',accountRef:coordinatorRef});
+  for(const level of new Set([...Object.keys(base.lists),...Object.keys(draft.lists)])) {
+    const list=draft.lists[level]??null;
+    if(!same(base.lists[level]??null,list))changes.push({op:'set-list',scope:level?{level}:{},list});
   }
-  for(const key of new Set([...draft.keys(),...base.keys()])) {
-    const old = base.get(key), next = draft.get(key), at = (next??old).at;
-    const {coordinatorRef,project,role}=at;
-    if(coordinatorRef && !draft.has(scopeKey({coordinatorRef}))) continue;
-    const created = coordinatorRef && !project && !role && !old;
-    if(created) changes.push({op:'create-coordinator',accountRef:coordinatorRef,default:next.lists['']});
-    for(const level of new Set([...Object.keys(old?.lists??{}),...Object.keys(next?.lists??{})])) {
-      const list=next?.lists[level]??null;
-      if((!level && created) || same(old?.lists[level]??null,list)) continue;
-      changes.push({op:'set-list',scope:{...at,...(level?{level}:{})},list});
-    }
-    const rules=next?.rules??[], prior=old?.rules??[];
-    for(let n=prior.length;n>rules.length;n--) changes.push({op:'set-rule',coordinatorRef,number:n,rule:null});
-    rules.forEach((r,i)=>{
-      const rule={};
-      for(const field of ['when','why','use']) if(!same(r[field],prior[i]?.[field])) rule[field]=r[field];
-      if(Object.keys(rule).length) changes.push({op:'set-rule',coordinatorRef,number:i+1,rule});
-    });
-  }
+  for(let n=base.rules.length;n>draft.rules.length;n--)changes.push({op:'set-rule',number:n,rule:null});
+  draft.rules.forEach((r,i)=>{
+    const rule={};
+    for(const field of ['when','why','use']) if(!same(r[field],base.rules[i]?.[field]))rule[field]=r[field];
+    if(Object.keys(rule).length)changes.push({op:'set-rule',number:i+1,rule});
+  });
   return changes;
 };
-
-export function inherited(scopes,at,level) {
-  const {coordinatorRef,project,role}=at;
-  for(const target of [at,{coordinatorRef,project},{coordinatorRef,role},{coordinatorRef}]) {
-    const list=scopes.get(scopeKey(target))?.lists[level];
-    if(list?.profiles.length) return list;
-  }
-  return level && level!=='on-demand' ? inherited(scopes,at,'') : null;
-}
 
 // A move is validated before either source or destination is changed.
 export function moveRow(groups,from,index,to,slot,duplicate=false) {
@@ -65,16 +42,13 @@ export function evidence(catalog,now) {
   }
   return facts;
 }
-export function order(profiles,facts,manual) {
+export function order(profiles,facts) {
   const first=[], last=[];
-  const states=profiles.map((p,i)=>{
+  profiles.forEach((p,i)=>{
     const fact=facts.get(identity(p));
-    if(['exhausted','signed-out','unavailable'].includes(fact?.status)) return {text:({'signed-out':'Signed out',exhausted:'Exhausted',unavailable:'Unavailable'})[fact.status],bad:true};
+    if(['exhausted','signed-out','unavailable'].includes(fact?.status)) return;
     const known=fact?.status==='ok' && fact.remaining>0, low=known && p.floor!=null && fact.remaining<p.floor;
     (low?last:first).push(i);
-    return {text:known?`${low?'Low · ':''}${fact.remaining}%`:'Unknown',low,known};
   });
-  const sequence=[...first,...last];
-  if(!manual && sequence.length) states[sequence[0]].next=true;
-  return {states,sequence,below:!!last.length};
+  return {sequence:[...first,...last],below:!!last.length};
 }

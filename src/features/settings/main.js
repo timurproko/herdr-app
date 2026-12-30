@@ -6,7 +6,7 @@ import { v_flex, h_flex, Scrollbar, InputState, Input } from "gpui-base";
 import { U, switchControl, DIALOG_SCROLL, control, slot, itemHover, spinner, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState, menuItemChrome } from "./ui.js";
 import { initDesign, accentControl } from "./design.js";
 import { isCustom, refreshLook, watchSettingsLayout, liveTheme as theme } from "./look.js";
-import { hc, run, themes, fonts, updates, telemetry, settings, layouts, shared, setShared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, openOverlay, window, spaces, machines } from "./host.js";
+import { hc, run, themes, fonts, updates, telemetry, settings, layouts, shared, setShared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, window, spaces, machines } from "./host.js";
 import { pluginIsEnabled } from './plugins.js';
 import { renderPluginSettings, pluginPageRefresh } from './plugin-pages.js';
 import { previewFont, previewFontPreference, setPreviewFont, adjustPreviewFontSize } from './preview-font.js';
@@ -754,9 +754,6 @@ export default class Settings extends View {
     openPluginRoleLink(this, cx, link); cx.notify();
   }
   get modelPlatform() { return window()?.platform; }
-  openModelUsage({plugin,mod},machine) {
-    if (pluginIsEnabled(plugin)) openOverlay({mod,kind:'dialog',frame:'none',width:680,height:560,props:{usageMachine:machine}});
-  }
   leaveModels(cx,proceed) {
     return this.modelPage?.leave(cx,proceed)??false;
   }

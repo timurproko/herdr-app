@@ -10,7 +10,7 @@ const messages = {
   'ambiguous-home': 'Two Crew homes were found.',
   'invalid-home': 'Check the Crew home on this machine.', 'unsupported-policy': 'Crew cannot read this policy version.',
   'invalid-policy': 'Crew could not read the saved policy.', 'stale-revision': 'Crew settings changed. Reload the current settings.',
-  'claude-account-required': PICK, 'unknown-account-ref': 'Refresh accounts and choose a saved account again.',
+  'claude-account-required': PICK, 'unknown-account-ref': 'Refresh models and choose a saved account again.',
   'limit-exceeded': 'The model settings are too large.', 'dispatch-busy': 'Crew is busy. Refresh and try again.',
   'invalid-change': 'Crew could not accept these changes. Check the selected values.',
 };
@@ -64,7 +64,7 @@ if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.exp
 
 // The mod host has no stdin option. Transfer edits via a create-only local
 // handoff, consumed and unlinked before dispatch. hc forwards stdin on SSH;
-// neither typed text nor receipts become process arguments or shared state.
+// typed text never becomes process arguments or shared state.
 const forward = `
 const fs=require('node:fs'),path=process.argv[1],machine=process.argv[2];
 const input=fs.readFileSync(path);fs.unlinkSync(path);
@@ -90,7 +90,7 @@ async function viaInput(machine,current,args,input){
 }
 export async function invoke(machine, current, args, input) {
   let result;
-  try { result = input || args.includes('--backup') ? await viaInput(machine,current,args,input)
+  try { result = input ? await viaInput(machine,current,args,input)
     : await exec('node', ['-e', adapter, '--', ...args], {on:machine, timeout:30000, current, read:!args.includes('--refresh'), coalesce:false}); }
   catch { throw failure('offline'); }
   if (result.code === 65) throw failure('limit-exceeded');
@@ -127,7 +127,7 @@ export function modelClient(machine, current, send = invoke) {
     if (!current()) throw failure('obsolete');
     const reply = result?.reply;
     if (reply?.version !== 1) throw failure(args.includes('--capabilities') || reply?.version ? 'unsupported' : 'read');
-    if (reply.ok !== true) throw Object.assign(failure(reply.error?.code ?? 'read'),{refused:true,backup:reply.error?.backup});
+    if (reply.ok !== true) throw Object.assign(failure(reply.error?.code ?? 'read'),{refused:true});
     if (root && root !== result.root) throw failure('invalid-home');
     root = result.root;
     if (args.includes('--capabilities')) folder = result.folder;
@@ -135,7 +135,7 @@ export function modelClient(machine, current, send = invoke) {
   }
   async function probe() {
     const c = await request(['config','dispatch','--capabilities']);
-    if (c.capability !== 'dispatch' || !c.explicitHome || !['read','catalog','preview','apply','restore'].every(k => c.actions?.includes(k)) ||
+    if (c.capability !== 'dispatch' || !c.explicitHome || !['read','catalog','preview','apply'].every(k => c.actions?.includes(k)) ||
         !['inspect','plan','launch'].every(k => c.coordinator?.includes(k))) throw failure('unsupported');
     if (!/^(?:[A-Za-z]:[\\/]|\/)/.test(root) || /[\0\r\n]/.test(root)) throw failure('invalid-home');
     home = root;
@@ -171,7 +171,7 @@ export function modelClient(machine, current, send = invoke) {
       if (plan.blocked || !Number.isInteger(next) || next < 0 || row?.status !== 'next' ||
           ![revision,choiceToken].every(v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)) ||
           !['claude','a1','pi'].includes(row.harness) || typeof row.model !== 'string' || !row.model ||
-          (row.harness !== 'claude' && (!row.provider || row.accountRef != null))) throw Error('Check the coordinator choices in Crew → Models.');
+          (row.harness !== 'claude' && (!row.provider || row.accountRef != null))) throw Error('Check the coordinator choices in Crew → Intelligence.');
       let account = 'Provider login';
       if (row.harness === 'claude') {
         if (!row.accountRef || row.accountRef === 'auto') throw failure('claude-account-required');
@@ -189,7 +189,7 @@ export function modelClient(machine, current, send = invoke) {
       if (!plan.blocked && plan.choiceToken === choiceToken && plan.revision === revision && plan.next === next &&
           plan.candidates?.[next]?.status === 'next') return {home,revision,choiceToken};
     }
-    throw Error('The coordinator choice changed again. Review Models before starting Crew.');
+    throw Error('The coordinator choice changed again. Review Crew Intelligence before starting Crew.');
   }
   return {load, call, probe, startPlan, get home() { return home; }, get folder() { return folder; }};
 }

@@ -472,7 +472,7 @@ rules. Back retains the parent scroll position and disclosure state.
 `type: 'modelLists'` opens a machine-scoped subpage, not a portable setting.
 `label` names the row and `title` names the page. Its `open(machine, current)` creates a view-local session only
 on entry. `refresh()` supplies `content` (the primary choice, ordered backups,
-scopes and grouped lists); check `current()` before every command and publication.
+and grouped worker lists); check `current()` before every command and publication.
 The header refresh belongs to this page while open. Switching machine creates a
 fresh session. The renderer owns the shared controls, compact layout and bounded
 row batches. No model discovery belongs in plugin checks or panel renders.

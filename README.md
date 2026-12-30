@@ -149,32 +149,34 @@ core privileges are **not** part of `npm test` and require separate approval.
 - Keep service operations out of appearance code. Settings may compose feature UIs without owning their worker implementations.
 - No hot-reload watcher, daemon, desktop restart or terminal-input injection is installed.
 
-## Crew models
+## Crew Intelligence
 
-In **Settings → Plugins**, click **Models** on the Crew card, between Projects
+In **Settings → Plugins**, click **Intelligence** on the Crew card, between Projects
 and Settings. You don’t need to expand Settings. **Plugins** takes you back to
-the same scroll position. The page shows the selected machine’s saved choices. The running coordinator, Crew’s next-start plan and your edits are
-separate. Model Auto uses the ordered backups. Each Claude coordinator choice
+the same scroll position. The page shows the selected machine’s saved choices.
+The Coordinator card shows skipped choices and tells you when to apply edits or
+fix a blocked choice. Edits do not change running sessions. Click **Model** or
+a tier’s **+ Add model** to search the catalog or enter a model ID. Use Tab or
+the arrow keys to reach a result and Enter to select it.
+Model Auto uses the ordered backups. Each Claude coordinator choice
 needs one saved account, including a backup. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 
-Under **Worker models**, drag between lists, Alt-drop to copy, or use the grip
+Under **Workers**, drag between lists, Alt-drop to copy, or use the grip
 menu and Alt + Up/Down. Default effort belongs to a list. A row’s Auto inherits
 it. A quota floor moves a low choice behind the others without changing saved
 positions. Unknown quota is not exhaustion. On demand never runs automatically.
-Use **Overrides** for a coordinator, project or role and **Jump to** for a list.
-Only the last numbered rule can be removed. **Accounts → Refresh** asks Crew
-for model discovery; the page uses only exact quota evidence from Crew, not a
-provider-wide estimate. **Open Usage** handles account help.
+You can edit existing global numbered rules but not create new ones here.
+Only the last rule can be removed. Saved coordinator, project and role overrides
+still apply to dispatch and aren’t edited here. The page uses exact quota
+evidence from Crew, not a provider-wide estimate.
 
 **Apply** previews your edits and saves them only if the home still has the
 revision you started with. A conflict reloads the latest settings without
-retrying the write. **Discard** only drops your draft. Reset returns the current
-scope’s worker lists and rules to their opening values, not the coordinator or
-other scopes. **Original setup** shows the opening settings or the retained
-Crew backup. Conversion and restoring a backup require separate confirmation.
-Backup actions are available only for receipts from this home in this page
-session. An older Crew without the contract shows just an update message.
+retrying the write. **Discard** only drops your draft. Reset returns global worker
+lists and rules to their opening values, not the coordinator or overrides.
+Crew still makes its normal backup on Apply. An older Crew
+without the contract shows just an update message.
 
 **Start Crew** in **+** and on the Start page uses the saved choice on the
 profile’s machine. One click shows the first eligible saved model and account

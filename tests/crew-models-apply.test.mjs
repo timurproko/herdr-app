@@ -3,7 +3,7 @@ import { formsHarness, find, words } from './support/plugin-forms.mjs';
 
 // Model the host handoff in memory. All identities, machines and receipts here
 // are synthetic. No real process, home or account is touched.
-const requests=[], handoffs=new Map(), codes=[];
+const requests=[], handoffs=new Map(), codes=[], backups=['prior-receipt'];
 let revision=null, version='missing', during, lastPreview, refusePreview=false, failRead=false;
 const policy={global:{default:null,roles:{},projects:{},rules:[],levels:{}},coordinators:[],coordinatorLaunch:null};
 const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,expected)=>{
@@ -20,7 +20,7 @@ const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,ex
   if(during) during(verb);
   if(body)assert.deepEqual(command.slice(-2),['--input','-']);
   const reply={version:1,ok:true,revision};
-  if(verb==='--capabilities')Object.assign(reply,{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']});
+  if(verb==='--capabilities')Object.assign(reply,{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply'],coordinator:['inspect','plan','launch']});
   if(verb==='read' && failRead)throw Error('interrupted reread');
   if(verb==='read')Object.assign(reply,{policy,projects:[],policyVersion:version});
   if(verb==='catalog')Object.assign(reply,{accounts:[],models:[],harnesses:[],quota:[]});
@@ -28,13 +28,15 @@ const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,ex
   if(verb==='plan')Object.assign(reply,{mode:'legacy',candidates:[]});
   if(verb==='preview'){lastPreview=body;Object.assign(reply,{policy,changed:true});}
   if(verb==='preview'&&refusePreview)return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:false,error:{code:'invalid-change'}}})};
-  if(verb==='apply'||verb==='restore'){
+  assert.notEqual(verb,'restore');assert.ok(!command.includes('--backup'));
+  if(verb==='apply'){
     const code=codes.shift();
     if(code==='unknown')throw Error('transport failed after submission');
     if(code)Object.assign(reply,{ok:false,error:{code,...(code==='verify-storage'?{backup:'receipt-unverified'}:{})}});
     else {
       assert.equal(body.expect,revision);
-      if(verb==='apply')assert.deepEqual(body.changes,lastPreview.changes);
+      assert.deepEqual(body,{expect:revision,changes:lastPreview.changes});
+      backups.push(`receipt-r${requests.length}`);
       revision=`r${requests.length}`;version=1;Object.assign(reply,{revision,backup:`receipt-${revision}`,changed:true});
     }
   }
@@ -44,7 +46,7 @@ const {view,ui,cx,registry,flush}=h, plugin=registry.pluginById('crew');
 registry.setPluginEnabled(plugin,true);view.section='plugins';ui.initPlugins(view,cx,'crew');
 async function open(){h.click('st-plugin-crew-models');await flush();return view.modelPage;}
 let p=await open();
-const change=()=>p.session.edit(0,-1,{harness:'pi',model:'provider/secret-model',effort:'auto'});
+const change=()=>p.session.edit(p.session.content.normal,-1,{harness:'pi',model:'provider/secret-model',effort:'auto'});
 const footer=()=>ui.pluginTextActions(view,{});
 const click=(node,id)=>find(node,id).attrs.on_click[0]({},cx);
 const verbs=()=>requests.map(r=>r.verb);
@@ -54,9 +56,8 @@ p.escape(cx);assert.equal(left,0);assert.ok(ui.pluginTextChanged(view));
 const f=footer();click(f,'models-apply');click(f,'models-apply');await flush();
 assert.equal(verbs().filter(x=>x==='apply').length,1);assert.equal(requests.find(r=>r.verb==='apply').body.expect,null);
 assert.ok(!p.session.changes.length);assert.equal(handoffs.size,0);
-const backup=p.session.receipt;await p.session.original();assert.ok(requests.at(-1).command.includes(backup));
-const first=revision;await p.session.publish(true);assert.deepEqual(requests.find(r=>r.verb==='restore').body,{expect:first,backup});
-assert.notEqual(p.session.receipt,backup);
+assert.deepEqual(backups,['prior-receipt',`receipt-${revision}`],'Apply keeps normal Crew backup behavior');
+assert.ok(!find(ui.pluginTextPage(view,{},cx),'model-original'));
 change();const base=p.session.facts.saved.revision;revision='changed';p.refresh(cx);await flush();
 assert.equal(p.session.facts.saved.revision,base);assert.ok(p.session.changes.length);
 const before=requests.length;click(footer(),'models-apply');await flush();
@@ -66,7 +67,9 @@ for(const code of ['stale-revision','unknown']){
   codes.push(code);const start=requests.length;change();click(footer(),'models-apply');await flush();
   assert.deepEqual(verbs().slice(start),['preview','apply','read','catalog','inspect','plan']);assert.match(p.notice,/changed elsewhere|unknown/);
 }
-codes.push('stale-revision');assert.match(await p.session.publish(true),/changed elsewhere/);
+codes.push('unknown-account-ref');change();
+assert.equal(await p.session.publish(),'Refresh models and choose a saved account again.');
+p.session.discard();
 refusePreview=true;change();let from=requests.length;
 assert.match(await p.session.publish(),/could not accept/);assert.deepEqual(verbs().slice(from),['preview','read']);assert.ok(p.session.changes.length);
 revision='elsewhere';from=requests.length;
@@ -74,12 +77,13 @@ assert.match(await p.session.publish(),/changed elsewhere/);assert.deepEqual(ver
 assert.equal(p.session.facts.saved.revision,revision);assert.equal(p.session.changes.length,0);refusePreview=false;
 change();codes.push('verify-storage');from=requests.length;
 assert.match(await p.session.publish(),/unknown/);assert.deepEqual(verbs().slice(from),['preview','apply','read','catalog','inspect','plan']);
-assert.equal(p.session.receipt,'receipt-unverified');assert.equal(p.session.changes.length,0);
-codes.push('verify-storage');failRead=true;await assert.rejects(p.session.publish(true),/Refresh/);
-assert.ok(p.session.reconcile);assert.equal(p.session.receipt,'receipt-unverified');from=requests.length;
-await p.session.publish(true);assert.equal(requests.length,from);failRead=false;await p.session.refresh();assert.ok(!p.session.reconcile);
+assert.equal(p.session.changes.length,0);
+change();codes.push('verify-storage');failRead=true;await assert.rejects(p.session.publish(),/Refresh/);
+assert.ok(p.session.reconcile);from=requests.length;
+await p.session.publish();assert.equal(requests.length,from);failRead=false;await p.session.refresh();assert.ok(!p.session.reconcile);
 version='legacy';view.settingsMachine='other';p.switchMachine(cx);await flush();p=view.modelPage;
-assert.equal(p.session.receipt,undefined);await p.session.publish(false,true);assert.deepEqual(lastPreview.changes,[{op:'convert'}]);
+assert.ok(!words(ui.pluginTextPage(view,{},cx)).includes('Original setup'));
+assert.equal(p.session.changes.length,0);
 change();p.session.reset();assert.equal(p.session.changes.length,0);
 for(const retire of [()=>ui.closePluginTextPage(view),()=>registry.setPluginEnabled(plugin,false),()=>{view.settingsMachine='third';p.switchMachine(cx);}]){
   change();const start=requests.length;

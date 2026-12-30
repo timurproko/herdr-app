@@ -237,13 +237,13 @@ function underlineTabs(t, id, options, value, onPick, enabled, maxWidth, binding
 // One value from a list: an account, say. While `loading` it keeps its place with a
 // placeholder inside, so whatever sits beside it never moves.
 // `compact` (always on in a row): a row button's size, a compact menu ending at its right edge.
-export function optionDropdown(t, { id, label = 'Choose', value = '', options = [], loading = false, disabled = false, open = false, focus, onOpen, onSelect, row = null, compact = Boolean(row), fit = false, caption = null }) {
+export function optionDropdown(t, { id, label = 'Choose', value = '', options = [], loading = false, disabled = false, open = false, focus, onOpen, onSelect, row = null, compact = Boolean(row), fit = false, caption = null, onPick = null }) {
   const known = options.find(([v]) => v.toLowerCase() === String(value ?? '').toLowerCase());
-  const off = disabled || loading || !options.length;
+  const off = disabled || loading || (!onPick && !options.length);
   const trigger = control(t, h_flex()).id(id).w(KIT.dropdown).px(10).gap(6).items_center().role('button')
     .accessibility_label(label).disabled(off)
     .when(!off, e => e.cursor_pointer()).when(off && !loading, e => e.opacity(0.4))
-    .child(div().flex_1().min_w(0).truncate().whitespace_nowrap().text_color(known && !row?.quiet ? t.foreground : t.muted)
+    .child(div().flex_1().min_w(0).truncate().whitespace_nowrap().text_color((known || onPick) && !row?.quiet ? t.foreground : t.muted)
       .child(loading ? skeleton(t, `${id}-loading`, 80).accessibility_label(`Loading ${label}`) : caption ?? known?.[1] ?? (options.length ? 'Choose' : 'None')))
     .child(svg('mods/custom-workspace-chrome/chevron-down.svg').size(U.smallIcon).text_color(t.muted).when(Boolean(row?.quiet), el => el.opacity(0)));
   // Compact, the choice is a row button: Add's size, so it reads as something to click.
@@ -261,6 +261,12 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
     });
   // Same trigger and focus target at rest; only its chrome changes.
   if (off) return inactiveButton(trigger);
+  // A searchable picker uses the same trigger, but owns its own dialog rather than a popup.
+  if (onPick) return trigger.track_focus(focus).tab_index(0).hover(e => e.bg(t.hover))
+    .on_click((_e,cx) => onPick(cx))
+    .on_key_down((e,cx) => {
+      if (['enter','space',' ','down','up'].includes(e.key)) { cx.stop_propagation(); onPick(cx); }
+    });
   // A row's menu stays compact: wide enough for its options, not a full menu width.
   // Dense list pages can have many closed fields. Only build a menu on open.
   if (fit && !open) return dropdown(`${id}-popup`, trigger, null, { open, onOpen, openFill:t.hover });

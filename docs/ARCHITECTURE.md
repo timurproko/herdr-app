@@ -2107,7 +2107,7 @@ startup folder, `custom.*` labels and a scoped environment (`PATH`, `CREW_*`, `F
 `profile-launch.cjs` revalidates the role request and adds `custom.profile.role` and the
 prepared labels at `terminal.run`. The portable role key remains `firstmate`; Crew owns
 its gate. On an explicit click it checks the machine, tool and profile command.
-Models and Start run passive `crew home` once for the launch folder. Explicit
+Crew Intelligence and Start run passive `crew home` once for the launch folder. Explicit
 `CREW_HOME` wins, resolved in the same working directory as Crew. Otherwise the
 folder can be the home if it has a `crew.json` marker and no `coordinator` child.
 Its parent can be the home if the folder is named `coordinator` and the parent
@@ -2116,7 +2116,7 @@ Two candidates stop both paths with “Two Crew homes were found.” No candidat
 a failed `coordinator inspect` of the one selected home also stops both before
 policy reads or planning. Resolution never lists projects, scans tasks or asks
 Fleet about terminals. Only Crew's explicit no-home-yet refusal with `CREW_HOME`
-unset lets first Start use legacy `home --ensure`; Models only asks for setup.
+unset lets first Start use legacy `home --ensure`; Crew Intelligence only asks for setup.
 Only legacy startup uses the live-terminal label guard.
 A known pre-contract tool or `mode:legacy` keeps the literal profile argv, optional
 transforms and legacy account environment. An ambiguous probe is not a legacy decision.
