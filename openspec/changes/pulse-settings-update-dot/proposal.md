@@ -6,9 +6,9 @@ The sidebar Settings gear shows when an update is available, but not when Herdr 
 
 ## What Changes
 
-- Pulse the gear’s existing six-pixel accent dot in place during update checks, downloads and installation reported by Settings → Updates. Only opacity changes, never color.
+- Pulse the existing six-pixel accent dot on the gear and collapsed More trigger for explicit checks and reported update runs. Only opacity changes, never color. Scheduled checks stay quiet.
 - Hide the dot once updated. If an update is merely available, keep the same steady dot. Failure stops the pulse without adding an error marker or changing the availability rules.
-- Leave the compact More trigger, menu entries, Settings navigation and update actions unchanged.
+- Leave menu entries, Settings navigation and update actions unchanged.
 
 ## Capabilities
 
@@ -18,7 +18,7 @@ None.
 
 ### Modified Capabilities
 
-- `customization-lifecycle`: distinguish activity from availability on the expanded sidebar Settings gear.
+- `customization-lifecycle`: distinguish activity from availability on the Settings gear and collapsed More trigger.
 
 ## Impact
 
