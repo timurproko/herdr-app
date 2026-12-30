@@ -162,7 +162,7 @@ function group(t,p,g,gi,key) {
   const add=(_e,cx)=>open(p,cx,'add',{gi});
   // Keep the four levels, first rules and at most one extra rule mounted.
   const extra=g.number>visibleRules, expanded=p.openRule===g.number;
-  if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(line().when(p.narrow,e=>e.pl(modelInset))
+  if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(line()
     .child(groupTitle(t,g.collapsedLabel).flex_1().tooltip(g.when||g.collapsedLabel))
     .child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();},!p.busy)));
   const level=({'':2,hard:3,simple:1})[g.key];
@@ -176,8 +176,8 @@ function group(t,p,g,gi,key) {
     .child(keyboardAction(small(t,`group-${gi}-add`,'+ Add model',add,!p.busy).w(effortWidth),t,add))
     .when(!g.number,e=>e.child(grip(t,p,key)));
   const el=card(t).id(`model-group-${gi}`).child(groupHeader()
-    .child(p.narrow?h_flex().w(modelInset-columnGap).flex_none().justify_end().child(mark):mark)
-    .child(h_flex().flex_1().min_w(p.narrow?104:72).items_center().gap(U.descriptionGap)
+    .child(mark)
+    .child(h_flex().flex_1().min_w(72).items_center().gap(U.descriptionGap)
       .child(groupTitle(t,g.label).flex_shrink(1).tooltip(g.when||g.label))
       .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}),!p.busy))))
     .child(controls).when(!!g.number,e=>e.pr(actionInset)));

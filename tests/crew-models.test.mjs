@@ -98,10 +98,8 @@ function checkHeading(tree){
     const controls=bar.kids.at(-1);
     assert.equal(bar.attrs.gap[0],columnGap);assert.equal(controls.attrs.gap[0],columnGap);
     assert.ok(controls.attrs.flex_none&&controls.attrs.items_center&&bar.attrs.flex_wrap);
-    if(view.modelPage.narrow){
-      assert.ok(!coordinatorLine.attrs.pl&&!coordinatorLine.attrs.pr);
-      assert.deepEqual(words(bar.kids[1].kids[0]),[g.label]);
-    }
+    assert.ok(!bar.attrs.pl&&!bar.kids[0].attrs.justify_end,'No inset before the tier or rule icon');
+    assert.deepEqual(words(bar.kids[1].kids[0]),[g.label]);
     if(g.number){
       assert.ok(find(bar,`rule-${gi}`)&&!words(bar).includes(`Rule ${g.number}`));
       assert.equal(controls.kids.at(-1),add);assert.equal(bar.attrs.pr[0],rail);
@@ -262,17 +260,18 @@ for(const width of [900,410]){
     assert.ok(cells.at(-3).attrs.justify_end,'Floor text ends at its column edge');
     assert.equal(cells.at(-3).attrs.w[0],42);assert.equal(cells.at(-2).attrs.w[0],92);
     const group=find(rowFrame,'model-group-'+id.split('-')[1]);
-    const columns=tracks(group,tools);
+    const columns=tracks(group,tools), [grip,number,modelCell]=tracks(group,modelLine);
+    const bar=group.kids[0], mark=bar.kids[0];
+    const markX=rowFrame.kids[0].attrs.pl[0]+group.attrs.p[0]+1+(bar.attrs.pl?.[0]??0)+(mark.attrs.ml?.[0]??0);
+    assert.equal(markX,grip.x,`${id} header icon starts at the grip at ${width}px`);
     assert.ok(find(row,id+'-effort').attrs.w_full);
     if(page.narrow){
-      const bar=group.kids[0], [grip,number,model]=tracks(group,modelLine);
-      assert.ok(grip.x<number.x&&number.x<model.x&&cells.at(-4).attrs.flex_1);
-      assert.equal(grip.x+bar.kids[0].attrs.w[0]+bar.attrs.gap[0],model.x,'Title starts at Model');
-      assert.equal(columns.at(-4).x,model.x,'Wrapped Account starts at Model, beyond grip and number');
+      assert.ok(grip.x<number.x&&number.x<modelCell.x&&cells.at(-4).attrs.flex_1);
+      assert.equal(columns.at(-4).x,modelCell.x,'Wrapped Account starts at Model, beyond grip and number');
       assert.ok(columns.at(-4).width>=90,'Room for a typical account prefix at 410px');
     }else{
       assert.equal(cells.at(-4).attrs.w[0],156);
-      assert.deepEqual(tracks(group,modelLine)[2],coordinatorModel,`${id} Model at ${width}px`);
+      assert.deepEqual(modelCell,coordinatorModel,`${id} Model at ${width}px`);
       assert.deepEqual(columns.at(-2),effort,`${id} Effort at ${width}px`);
       assert.equal(account.x,columns.at(-4).x,`${id} Account left edge at ${width}px`);
       assert.equal(account.width,columns.at(-4).width+gap+columns.at(-3).width,

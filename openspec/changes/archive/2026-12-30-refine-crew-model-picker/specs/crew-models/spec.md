@@ -139,7 +139,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 #### Scenario: Space and actions in worker rows
 - **WHEN** a populated tier or numbered rule renders at wide or narrow width
 - **THEN** the Model field including × is separated from Account by the same gap as Floor from Effort, including when controls wrap to the next line
-- **AND** when wrapped, the tier or rule title and Account line start at Model, leaving the grip and number in their own gutter
+- **AND** the tier or rule header icon starts at the row grip at both widths; only the wrapped controls line starts at Model, leaving the grip and number in their own gutter
 - **AND** one plain outline Edit model pencil matching Edit rule occupies a narrow aligned column at the far right after Effort, with no other row edit affordance for that dialog
 - **AND** the pencil opens Edit model for applicable account, reasoning effort and quota floor settings, while × removes the row and Effort remains directly adjustable
 
