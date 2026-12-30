@@ -76,7 +76,7 @@ function coordinator(t,p) {
     select(t,p,'model-reason','Effort',s.efforts(pref?.harness),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
   ].map((item,i)=>v_flex().min_w(0).gap(U.descriptionGap).when(p.narrow||i===0,e=>e.flex_1()).when(!p.narrow&&i>0,e=>e.w(i===1?168:140))
     .child(description(t,d.fields[i][0])).child(item));
-  return v_flex().w_full().flex_none().gap(U.gap)
+  return card(t).id('model-coordinator')
     .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
     .when(p.narrow,e=>e.child(line().child(fields[0])))
     .child(line().children(p.narrow?fields.slice(1):fields))

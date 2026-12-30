@@ -40,7 +40,7 @@
 
 ## 9. Coordinator card
 
-- [ ] 9.1 Reuse the worker tier card for Coordinator fields and fallback order. In strict wide and narrow renders compare card styles, inset, heading placement and heading-to-card spacing to Workers.
+- [x] 9.1 Reuse the worker tier card for Coordinator fields and fallback order. In strict wide and narrow renders compare card styles, inset, heading placement and heading-to-card spacing to Workers.
 
 ## 10. Immediate Intelligence layout and faster reads
 

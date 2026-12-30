@@ -96,7 +96,11 @@ function checkHeading(tree){
     assert.ok(heading.kids[0].attrs.font_semibold);
   }
   assert.deepEqual(coordinator.attrs,workers.attrs);
-  for(const attr of ['border_1','bg','p','rounded'])assert.equal(content.attrs[attr],undefined);
+  assert.equal(content,find(tree,'model-coordinator'));
+  assert.ok(tree.attrs.gap[0]>0);assert.equal(find(tree.kids[4],'model-group-0'),tree.kids[4].kids[0]);
+  const tier=find(tree,'model-group-0');
+  for(const attr of ['border_1','border_color','bg','p','rounded','gap','w_full'])assert.deepEqual(content.attrs[attr],tier.attrs[attr]);
+  assert.ok(content.attrs.border_1&&content.attrs.p[0]>0);
   assert.ok(words(content).includes('Fallback order'));
   const fields=content.kids.slice(0,view.modelPage.narrow?2:1).flatMap(line=>line.kids);
   const reference=find(row,'model-2-0-effort');
