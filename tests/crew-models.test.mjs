@@ -117,7 +117,8 @@ click(render(),'model-order');const overlay=()=>page.overlay({});
 menu(overlay(),'model-backup');click(overlay(),'model-backup-0');
 assert.equal(find(overlay(),'backup-add').attrs.disabled[0],true);
 menu(overlay(),'model-backup-account');click(overlay(),'model-backup-account-1');
-click(overlay(),'backup-add');click(overlay(),'model-save');assert.equal(s.launch.backups[0].accountRef,'ref2');
+click(overlay(),'backup-add');click(overlay(),'model-save');
+assert.deepEqual({...s.launch.backups[0]},{harness:'claude',model:'opus',accountRef:'ref2'});
 assert.equal(s.backups([...s.launch.backups,...s.launch.backups]),'That choice is already in the list.');
 s.setLaunch({preferred:'auto'});assert.match(s.backups([]),/Auto/);
 click(render(),'model-2-0-login');assert.equal(page.dialog.kind,'edit');page.escape(cx);
@@ -182,7 +183,9 @@ replies.plan={...blockedPlan,blocked:null};open();await flush();
 assert.ok(show().includes('No usable choice. Review the coordinator choices.'));close();
 const preferred={harness:'claude',model:'opus',accountRef:'ref1'}, backup={...preferred,accountRef:'ref2'};
 policy.coordinatorLaunch={preferred,backups:[backup],effort:'auto'};
-replies.catalog.models.push({harness:'a1',provider:'openai-codex',model:'gpt-6.2-sol',coordinator:'supported'});
+replies.catalog.models.push(
+  {harness:'a1',provider:'openai-codex',model:'gpt-6.2-sol',coordinator:'supported'},
+  {harness:'claude',provider:'anthropic',model:'claude-opus-4-7',coordinator:'supported'});
 replies.plan={mode:'managed',blocked:null,next:1,candidates:[{...preferred,status:'skipped',reason:'signed-out'},{...backup,status:'next'}]};
 open();await flush();
 for(const width of [900,410]){
@@ -215,6 +218,22 @@ key(picker(),'model-pick-0','enter');assert.equal(view.modelPage.dialog,null);
 cx.focus_handle=previousFocus;
 assert.equal(draft.launch.preferred.model,'opus');assert.equal(draft.launch.preferred.accountRef,null);
 assert.ok(draft.invalid);assert.equal(draft.launch.backups.length,1);
+for(const width of [900,410]){
+  render().attrs.on_size_change[0]({width},cx);
+  for(const trigger of ['model-primary','group-4-add']){
+    key(render(),trigger,'enter');
+    view.modelPage.dialog.input.set_value('anthropic/claude-opus-4-7');
+    assert.ok(words(find(picker(),'model-pick-0')).some(v=>v.includes('Opus 4.7')),`${trigger} at ${width}px`);
+    assert.ok(!find(picker(),'model-pick-1'));
+    key(picker(),'model-pick-0','enter');
+    if(trigger==='model-primary'){
+      assert.deepEqual({...draft.launch.preferred},{harness:'claude',model:'claude-opus-4-7',accountRef:null});
+    }else{
+      assert.equal(view.modelPage.dialog.row.model,'claude-opus-4-7');
+      click(picker(),'model-cancel');
+    }
+  }
+}
 key(render(),'model-primary','enter');
 view.modelPage.dialog.input.set_value('openai-codex/gpt-6.2-sol');
 assert.ok(words(find(picker(),'model-pick-0')).some(v=>v.includes('GPT-6.2 Sol')));

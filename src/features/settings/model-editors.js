@@ -97,7 +97,7 @@ export function editor(t,p) {
           .child(icon(t,`backup-down-${i}`,'arrow-down','Move down',shift(1),i+1<d.rows.length))
           .child(icon(t,`backup-remove-${i}`,'close','Remove',shift(0))));
       });
-      field('backup','Provider, model & agent',choices(s),d.index,v=>{d.index=v;d.choice={...s.coordinatorModels[v]};});
+      field('backup','Provider, model & agent',choices(s),d.index,v=>{d.index=v;d.choice=s.launchModel(s.coordinatorModels[v]);});
       if(d.choice?.harness===def.accountAgent)field('backup-account','Account',accounts(s),d.choice.accountRef,v=>d.choice.accountRef=v);
       body.child(button(t,'backup-add','Add',(_e,cx)=>{if(!live()||!d.choice)return;d.rows.push(d.choice);d.choice=d.index=null;cx.notify();},
         {enabled:!!d.choice && (d.choice.harness!==def.accountAgent || !!d.choice.accountRef) && d.rows.length<32}));
@@ -143,7 +143,7 @@ export function editor(t,p) {
       const matches=models.filter(m=>`${s.model(m)} ${m.provider??''}/${m.model}`.toLowerCase().includes(q));
       if(!matches.length)note('No matching model. Try a custom ID.');
       body.children(matches.slice(0,limit).map((m,i)=>pick(`model-pick-${i}`,s.model(m),cx=>{
-        if(d.coordinator)launch(cx,{preferred:{...m}});
+        if(d.coordinator)launch(cx,{preferred:s.launchModel(m)});
         else editRow(p,cx,d.gi,-1,s.workerModel(m));
       })));
       if(matches.length>limit)body.child(pick('model-more','Show more',cx=>{pickerPage(d,cx,limit+pageSize);cx.notify();}));

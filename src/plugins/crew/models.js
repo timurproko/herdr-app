@@ -74,7 +74,8 @@ function indexCatalog(s) {
   const {catalog}=s.facts;
   s.names=new Map(catalog.accounts.map(a=>[a.accountRef,a.label]));
   s.accounts=catalog.accounts.filter(a=>a.availability==='saved');
-  s.coordinatorModels=catalog.models.filter(p=>p.coordinator==='supported').map(launchModel);
+  // Keep the catalog provider searchable even when the launch format omits it.
+  s.coordinatorModels=catalog.models.filter(p=>p.coordinator==='supported');
 }
 export function modelSession(machine, current, send) {
   const client=modelClient(machine,current,send);
@@ -119,7 +120,7 @@ export function modelSession(machine, current, send) {
     reset(){s.draft=copy(globalDefaults(s.opening.policy));project(s);},
     account(ref){return s.names.get(ref)??'Account unavailable';},
     login(p,coordinator=false){return p.harness!=='claude'?'Provider login':!p.accountRef||p.accountRef==='auto'?coordinator?PICK:'Auto':s.account(p.accountRef);},
-    choice(p){return `${model(p)} · ${s.login(p,true)}`;}, model, display, workerModel, title,
+    choice(p){return `${model(p)} · ${s.login(p,true)}`;}, model, display, workerModel, launchModel, title,
     efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
     customLaunch(harness,id){
