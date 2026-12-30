@@ -246,10 +246,30 @@ assert.ok(find(viewport,'model-pick-23'));
 const rail=frame.kids.find(child=>child.attrs.target?.[0]==='model-editor-body');
 assert.equal(rail.attrs.mode[0],'always');
 assert.equal(viewport.attrs.on_scroll_wheel,undefined,'The native list handles the wheel first');
-for(const target of [viewport,modal])for(const delta of [-1,1]){
-  let stopped=false;
-  modal.attrs.on_scroll_wheel[0]({target,delta},{stop_propagation(){stopped=true;}});
-  assert.ok(stopped,'No wheel propagation at list edges or over the backdrop');
+// Windowless host: wheel bubbles from the hit row. Native overflow consumes
+// movement within its limits; an unhandled edge event reaches the page.
+const listScroll={offset:0,max:600};
+function wheel(target,delta){
+  function path(node){
+    if(node===target)return [node];
+    for(const child of node.kids??[]){const hit=path(child);if(hit)return [...hit,node];}
+  }
+  for(const node of path(modal)){
+    if(node.attrs.overflow_y_scroll){
+      const next=Math.max(0,Math.min(listScroll.max,listScroll.offset+delta));
+      if(next!==listScroll.offset){listScroll.offset=next;return;}
+    }
+    let stopped=false;
+    node.attrs.on_scroll_wheel?.[0]({delta},{stop_propagation(){stopped=true;}});
+    if(stopped)return;
+  }
+  longPage.scroll.offset+=delta;
+}
+const hit=find(viewport,'model-pick-0');
+for(const [target,delta,expected] of [[hit,-40,0],[hit,40,40],[modal,40,40],[hit,600,600],[hit,40,600],[hit,-40,560],[modal,-40,560]]){
+  wheel(target,delta);
+  assert.equal(listScroll.offset,expected);
+  assert.equal(longPage.scroll.offset,185,'Modal wheel must never reach the page');
 }
 click(modal,'model-cancel');assert.equal(longPage.dialog,null);assert.equal(longPage.scroll.offset,185);
 click(tree,'rule-show-102');assert.ok(show().includes('row-99-15'));
