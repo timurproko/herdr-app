@@ -10,7 +10,7 @@ const messages = {
   'ambiguous-home': 'Two Crew homes were found.',
   'invalid-home': 'Check the Crew home on this machine.', 'unsupported-policy': 'Crew cannot read this policy version.',
   'invalid-policy': 'Crew could not read the saved policy.', 'stale-revision': 'Crew settings changed. Reload the current settings.',
-  'claude-account-required': PICK, 'unknown-account-ref': 'Refresh accounts and choose a saved account again.',
+  'claude-account-required': PICK, 'unknown-account-ref': 'Refresh models and choose a saved account again.',
   'limit-exceeded': 'The model settings are too large.', 'dispatch-busy': 'Crew is busy. Refresh and try again.',
   'invalid-change': 'Crew could not accept these changes. Check the selected values.',
 };

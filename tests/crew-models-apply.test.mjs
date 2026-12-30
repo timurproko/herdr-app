@@ -67,6 +67,9 @@ for(const code of ['stale-revision','unknown']){
   codes.push(code);const start=requests.length;change();click(footer(),'models-apply');await flush();
   assert.deepEqual(verbs().slice(start),['preview','apply','read','catalog','inspect','plan']);assert.match(p.notice,/changed elsewhere|unknown/);
 }
+codes.push('unknown-account-ref');change();
+assert.equal(await p.session.publish(),'Refresh models and choose a saved account again.');
+p.session.discard();
 refusePreview=true;change();let from=requests.length;
 assert.match(await p.session.publish(),/could not accept/);assert.deepEqual(verbs().slice(from),['preview','read']);assert.ok(p.session.changes.length);
 revision='elsewhere';from=requests.length;
