@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {createExecAdmission} from '../src/integration/herdr/exec-admission.js';
 import {loadMod} from '../tools/plugin-harness.mjs';
-import {rowHarness,element} from './support/git-row.mjs';
+import {rowHarness,element,find} from './support/git-row.mjs';
 const tick=()=>new Promise(r=>setImmediate(r));
 function budget(held=0) {
  const store=new Map(),sleepers=[],releases=[];let sequence=0;
@@ -10,23 +10,41 @@ function budget(held=0) {
  const admit=createExecAdmission({read:k=>store.get(k),write:(k,v)=>store.set(k,structuredClone(v)),sleep});
  const fill=n=>{for(let i=0;i<n;i++)void admit(()=>new Promise(resolve=>releases.push(resolve)),['hold',++sequence]);};
  fill(held);
- return {admit,sleep,fill,releases,release(){releases.splice(0).forEach(r=>r({code:0}));},async wake(){sleepers.splice(0).forEach(r=>r());await tick();}};
+ return {admit,sleep,fill,releases,get waiting(){return sleepers.length;},release(){releases.splice(0).forEach(r=>r({code:0}));},async wake(){sleepers.splice(0).forEach(r=>r());await tick();}};
 }
-async function filesFixture(b,native) {
+async function filesFixture(b,native,sidebar) {
  const jobs=[],calls=[],noop=()=>{};
  const exec=(command,args,options)=>b.admit(()=>{calls.push({command,args});return native(command,args);},[command,args],options);
- const {Files,directories}=await loadMod({mod:'custom-files',host:{exec,window:()=>({platform:'linux'}),home:()=>'/home',focused:()=>null,settings:()=>({}),theme:()=>({}),props:()=>({}),openOverlay:noop,closeOverlay:noop,nextCommand:noop},modules:{
+ const {Files,directories}=await loadMod({mod:'custom-files',host:{exec,terminals:()=>[],layout:()=>({id:'files',hidden:sidebar?.hidden}),window:()=>({platform:'linux'}),home:()=>'/home',focused:()=>null,settings:()=>({}),theme:()=>({}),props:()=>({}),openOverlay:noop,closeOverlay:noop,nextCommand:noop},modules:{
   'main.js':'src/plugins/files/mod/main.js','gpui-kit':{View:class{},div:element,svg:element,image:element},'gpui-base':{v_flex:element,h_flex:element,Editor:{},EditorState:{}},
   'ui.js':{U:{},slot:noop,headerTools:noop,reveal:noop,subtleActionFill:noop,refreshButton:noop},'file-icons.js':{fileIconAsset:noop},
   'file-header.js':Object.fromEntries(['fullFilePath','fileHeader','publishFileHeader','fileViewerRoute','beginFileViewerOpen','cancelFileViewerOpen','acknowledgeFileViewers','fileReloadStamp','finishFileReload'].map(k=>[k,noop])),
-  'preview-font.js':{previewFont:()=>({})},'location.js':{location:()=>({cwd:'/repo',on:null})},'plugins.js':{runPluginHook:noop,sidebarPanelEnabled:()=>true},
+  'preview-font.js':{previewFont:()=>({})},'location.js':{location:()=>({cwd:'/repo',on:null})},'plugins.js':{runPluginHook:noop,sidebarPanelEnabled:()=>!sidebar?.disabled},
   'sidebar-title.js':{sidebarTitle:noop},'panel-pin.js':{panelPin:noop},'panel-state.js':{changePanel:noop},'delete-entry.js':{deleteEntry:noop},'panel-kit.js':{headerTool:noop,contextMenu:noop,confirmDialog:noop,panelMessage:noop},
  },entry:'export {default as Files,directories} from "./main.js";'});
  const f=new Files(),root=[{name:'src',dir:true}];
+ const cx={spawn:fn=>jobs.push(fn(cx)),notify(){},sleep:b.sleep};
+ if(sidebar){f.init({},cx);return {f,cx,calls,jobs};}
  Object.assign(f,{context:{cwd:'/repo',on:null},folders:new Set(),entries:new Map([['',root]]),pending:new Set(),loadedAt:new Map([['',Date.now()]]),marksAt:Date.now(),error:null});
  f.current=c=>c===f.context;f.shown=()=>true;
- const cx={spawn:fn=>jobs.push(fn(cx)),notify(){},sleep:b.sleep};
  return {f,cx,calls,jobs,root,directories};
+}
+// With no intervening render, the queued dispatch itself must recheck the
+// plugin switch and native visibility, not rely on a cached panelShown flag.
+for(const mode of ['disabled','hidden','visible']) {
+ const b=budget(8),sidebar={};
+ const {f,cx,calls,jobs}=await filesFixture(b,command=>({code:0,stdout:command==='gsettings'?'true':''}),sidebar);
+ const header=find(f.render(cx),'files-header-progress');
+ assert.equal(header.attrs.opacity[0],0.35,'Cold Files stays static pending the local motion read');
+ await tick();assert.equal(b.waiting,2,'Directory and motion reads both reached the full queue');
+ assert.equal(calls.length,0);sidebar[mode]=true;
+ b.release();await b.wake();await Promise.all(jobs);
+ if(mode==='visible') {
+  assert.equal(calls.filter(call=>call.command==='gsettings').length,1);assert.equal(f.motionReduced,false);
+ }else {
+  assert.deepEqual(calls,[],`${mode} Files must not dispatch queued work`);assert.equal(f.motionReduced,true);
+ }
+ f.close();
 }
 for(const mode of ['queued','dispatched','reread']) {
  const b=budget(mode==='dispatched'?0:8);let finish;
@@ -81,4 +99,4 @@ for(const mode of ['hidden-entry','before-task','queued-root','dispatched-root',
  assert.equal(Boolean(p.loading),false,`${mode}: early cancellation retires the busy latch`);assert.equal(p.error??null,null);
  if(mode==='queued-root') {shown=true;p.refresh(cx);await Promise.all(jobs);assert.equal(calls.length,2,'Showing again can start a fresh root and branch read');}
 }
-console.log('PASS Files queued/dispatched collapse, typed batch cancellation, sibling retention and real failures; Git hidden admission/follow-ups and latch recovery');
+console.log('PASS Files queued motion disable/hide, queued/dispatched collapse, typed batch cancellation, sibling retention and real failures; Git hidden admission/follow-ups and latch recovery');
