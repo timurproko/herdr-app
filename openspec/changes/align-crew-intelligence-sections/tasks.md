@@ -25,7 +25,7 @@
 - [x] 4.3 Group eligible variants before search and paging. Test runner and alias deduplication, preserved versions and providers, hidden-agent and qualified-ID search, supported defaults, and unchanged saved runners, accounts and order.
 - [x] 4.4 Render muted provider, readable model and right-aligned draft use with shared row controls. Cover each tier, multiple uses, unused and rule models.
 - [x] 4.5 Implement local single selection and Cancel/Accept in both callers. Test initial disabled state, highlighting, keyboard and pointer selection, Enter, filtering, pagination, cancellation, stale events, duplicate rejection and exactly one draft edit on acceptance with no follow-up dialog.
-- [ ] 4.6 Replace Enter model ID with the selectable unmatched query and retain validation without a runner selector. Test both targets with mixed-case and qualified IDs, invalid and unsupported choices, Profile settings, Auto, and Claude account requirements.
+- [x] 4.6 Replace Enter model ID with a selectable literal for all nonexact queries (including partial matches) and retain validation without a runner selector. Test both targets with mixed-case and qualified IDs, invalid and unsupported choices, Profile settings, Auto, and Claude account requirements.
 - [x] 4.7 Update the README and check that picker directions describe selection, explicit acceptance and custom search without suggesting a runner choice.
 
 ## 5. Wrapping Not in use pills

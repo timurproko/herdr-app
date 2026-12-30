@@ -122,7 +122,9 @@ export function editor(t,p) {
       if(d.coordinator&&!q)rows.push({mode:'profile',caption:'Profile settings'},{mode:'auto',caption:'Auto · use fallback order'});
       matches.slice(0,limit).forEach((choice,i)=>rows.push({...choice,id:`pick-${i}`}));
       if(matches.length>limit)rows.push({more:true,id:'more',caption:'Show more'});
-      if(query&&!matches.length)rows.push({custom:query,id:'custom',caption:`Use ${query}`});
+      // A prefix can itself be a valid unlisted ID. Only exact IDs belong exclusively to the catalog.
+      if(query&&!s.catalogIds.has(query))rows.push({custom:query,id:'custom',caption:`Use ${query}`});
+      else if(query&&!matches.length)note('This model is not available for this choice.');
       const identity=row=>row.key??(row.mode?`mode:${row.mode}`:`custom:${row.custom}`);
       const selected=rows.find(row=>!row.more&&identity(row)===d.selected);
       const current=()=>live()&&d.input.value().trim()===query;

@@ -235,7 +235,8 @@ click(picker(),'model-pick-0');assert.ok(find(picker(),'model-pick-0').attrs.bor
 assert.equal(find(picker(),'model-accept').attrs.disabled[0],false);assert.equal(draft.changes.length,0);
 const staleAccept=picker();click(picker(),'model-cancel');click(staleAccept,'model-accept');assert.equal(draft.changes.length,0);
 pickModel();view.modelPage.dialog.input.set_value('github-copilot/claude-haiku-5-5');
-click(picker(),'model-custom');click(picker(),'model-accept');assert.match(view.modelPage.dialog.error,/cannot run/);click(picker(),'model-cancel');
+assert.ok(!find(picker(),'model-custom'));assert.ok(find(picker(),'model-accept').attrs.disabled[0]);
+assert.match(words(picker()).join(' '),/not available/);click(picker(),'model-cancel');
 const key=(root,id,key)=>find(root,id).attrs.on_key_down[0]({key},cx);
 let focused;
 const previousFocus=cx.focus_handle;
@@ -256,7 +257,7 @@ for(const width of [900,410]){
     key(render(),trigger,'enter');
     view.modelPage.dialog.input.set_value('anthropic/claude-opus-4-7');
     assert.ok(words(find(picker(),'model-pick-0')).some(v=>v.includes('Opus 4.7')),`${trigger} at ${width}px`);
-    assert.ok(!find(picker(),'model-pick-1'));
+    assert.ok(!find(picker(),'model-pick-1'));assert.ok(!find(picker(),'model-custom'));
     key(picker(),'model-pick-0','space');key(picker(),'model-pick-0','enter');
     assert.equal(view.modelPage.dialog,null);
     if(trigger==='model-primary'){
@@ -284,6 +285,18 @@ key(render(),'group-1-add','enter');assert.ok(words(find(picker(),'model-pick-0'
 click(picker(),'model-pick-0');click(picker(),'model-accept');assert.match(view.modelPage.dialog.error,/already/);
 click(picker(),'model-cancel');
 assert.equal(draft.changes.find(c=>c.scope?.level==='hard').list.profiles[0].model,'openai-codex/gpt-6.2-sol');
+for(const trigger of ['model-primary','group-4-add']){
+  click(render(),trigger);
+  const literal='openai-codex/gpt-6.2';view.modelPage.dialog.input.set_value(literal);
+  const list=find(picker(),'model-editor-body');
+  assert.ok(words(find(list,'model-pick-0')).includes('GPT-6.2 Sol'));
+  assert.deepEqual(words(list.kids.at(-1)),[`Use ${literal}`]);
+  click(picker(),'model-custom');click(picker(),'model-accept');assert.equal(view.modelPage.dialog,null);
+  if(trigger==='model-primary')assert.deepEqual({...draft.launch.preferred},{harness:'a1',provider:'openai-codex',model:'gpt-6.2'});
+  else assert.equal(draft.content.groups[4].list.profiles[0].model,literal);
+}
+pickModel();view.modelPage.dialog.input.set_value('example/Mixed/Case');click(picker(),'model-custom');click(picker(),'model-accept');
+assert.equal(draft.launch.preferred.model,'Mixed/Case');
 close();replies.plan=blockedPlan;policy.coordinatorLaunch=storedLaunch;
 for (const retire of [close,()=>registry.setPluginEnabled(plugin,false),()=>{view.settingsMachine='third';view.modelPage.switchMachine(cx);}]) {
   registry.setPluginEnabled(plugin,true);
@@ -335,6 +348,12 @@ const unused=find(tree,'model-unused'),tier=find(tree,'model-group-0');
 for(const key of ['p','gap','rounded','border_1','border_color','bg'])assert.deepEqual(unused.attrs[key],tier.attrs[key]);
 assert.deepEqual(unused.kids[0].attrs,tier.kids[0].attrs);
 assert.ok(words(unused).includes('Not in use · 500'));
+for(const width of [410,900]){
+  render().attrs.on_size_change[0]({width},cx);
+  const page=render(),pool=find(page,'model-unused').kids[1];
+  assert.ok(find(pool.kids[1],'unused-0'));
+  assert.equal(pool.attrs.gap[0],page.kids[2].kids[0].kids[0].attrs.gap[0]);
+}
 click(unused,'model-more-unused');click(render(),'unused-0');
 assert.equal(longPage.dialog.gi,2);assert.equal(longPage.dialog.row.model,'m-16');longPage.escape(cx);
 longPage.scroll={offset:185};

@@ -9,7 +9,7 @@ Crew Intelligence is buried in Plugins, inconsistent spacing makes it hard to sc
 - Present Coordinator and Workers as peer headings. Remove the Coordinator card and icon, keeping its controls, fallback order and feedback in place.
 - Match the gap below worker column labels to the existing Coordinator label-to-control gap. Use the same spacing from the Not in use hint to its first line of chips; it has no table columns.
 - Let people drag On demand, Hard, Normal, Simple and Not in use like Usage cards. Remember the display order per machine, keep numbered rules with Normal and leave every model in its original tier.
-- Fit the shared Add model dialog inside Settings, keep its actions visible and separate selection from acceptance for both callers. Show provider, readable name and current use, hide duplicate aliases, and offer unmatched custom IDs in the results.
+- Fit the shared Add model dialog inside Settings, keep its actions visible and separate selection from acceptance for both callers. Show provider, readable name and current use, hide duplicate aliases, and offer custom IDs beneath results even for partial matches.
 - Use one provider and model label everywhere a person chooses a model, including fallback choices. Collapse runner variants into one choice without changing dispatch configuration.
 - Show unused models as compact wrapping pills. Keep click-to-add, drag-to-tier and removal from a tier.
 - Move Intelligence to the Settings sidebar after Usage with the Lucide brain icon. Hide it when the Crew plugin is absent or disabled. Remove the Crew card link and Plugins back action.

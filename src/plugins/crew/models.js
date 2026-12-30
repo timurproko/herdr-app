@@ -79,6 +79,7 @@ function indexCatalog(s) {
   s.names=new Map(catalog.accounts.map(a=>[a.accountRef,a.label]));
   s.accounts=catalog.accounts.filter(a=>a.availability==='saved');
   // Keep the catalog provider searchable even when the launch format omits it.
+  s.catalogIds=new Set(catalog.models.flatMap(m=>m.provider?[m.model,`${m.provider}/${m.model}`]:[m.model]));
   s.workerChoices=modelChoices(catalog.models);
   s.coordinatorChoices=modelChoices(catalog.models.filter(p=>p.coordinator==='supported'));
   s.coordinatorModels=s.coordinatorChoices.map(c=>c.entry);
@@ -143,6 +144,7 @@ export function modelSession(machine, current, send) {
       let entry=choice.entry;
       if(choice.custom){
         const id=choice.custom, slash=id.indexOf('/');
+        if(s.catalogIds.has(id))return 'Choose an available model from the list.';
         if(/\s/.test(id)||slash===0||slash===id.length-1)return 'Enter a valid model ID.';
         entry=slash<0?{harness:models.accountAgent,model:id}:
           {harness:models.agents[0],provider:id.slice(0,slash),model:id.slice(slash+1)};

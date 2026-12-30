@@ -165,9 +165,10 @@ The Coordinator Model field and each worker Add model action SHALL open the same
 - **THEN** the draft is unchanged and a stale selection cannot be applied later
 
 #### Scenario: Enter a custom ID in search
-- **WHEN** nonempty search text matches no result
+- **WHEN** nonempty search text is not an exact raw or qualified catalog ID, even if it matches part of a listed ID
 - **THEN** a selectable “Use <text>” row replaces the separate Enter model ID action, retaining the original ID and validation for both callers without an agent selector
-- **AND** an empty query offers no custom row, and unsupported coordinator choices cannot bypass eligibility through custom input
+- **AND** the row follows any real matches so either caller can choose openai-codex/gpt-6.2 even when openai-codex/gpt-6.2-sol is listed
+- **AND** an empty query or an exact catalog ID offers no custom row, and unsupported coordinator choices cannot bypass eligibility through custom input
 
 #### Scenario: Read and search the catalog
 - **WHEN** the person browses results
