@@ -3,7 +3,7 @@ import { element, formsHarness, find, words } from './support/plugin-forms.mjs';
 
 // Model the host handoff in memory. All identities, machines and receipts here
 // are synthetic. No real process, home or account is touched.
-const requests=[], handoffs=new Map(), codes=[], backups=['prior-receipt'];
+const requests=[], handoffs=new Map(), codes=[], backups=['prior-receipt'], previewErrors=[];
 let changed=true, revision=null, version='missing', during, lastPreview, refusePreview=false, failRead=false;
 const policy={global:{default:null,roles:{},projects:{},rules:[],levels:{}},coordinators:[],coordinatorLaunch:null};
 const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,expected)=>{
@@ -23,10 +23,11 @@ const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,ex
   if(verb==='--capabilities')Object.assign(reply,{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply'],coordinator:['inspect','plan','launch']});
   if(verb==='read' && failRead)throw Error('interrupted reread');
   if(verb==='read')Object.assign(reply,{policy,projects:[],policyVersion:version});
-  if(verb==='catalog')Object.assign(reply,{accounts:[],models:[],harnesses:[],quota:[]});
+  if(verb==='catalog')Object.assign(reply,{accounts:[{accountRef:'saved',availability:'saved',label:'demo'}],models:[],harnesses:[],quota:[]});
   if(verb==='inspect')reply.running={state:'inactive'};
   if(verb==='plan')Object.assign(reply,{mode:'legacy',candidates:[]});
   if(verb==='preview'){lastPreview=body;Object.assign(reply,{policy,changed:true});}
+  if(verb==='preview'&&previewErrors.length)Object.assign(reply,{ok:false,error:{code:previewErrors.shift()}});
   if(verb==='preview'&&refusePreview)return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:false,error:{code:'invalid-change'}}})};
   assert.notEqual(verb,'restore');assert.ok(!command.includes('--backup'));
   if(verb==='apply'){
@@ -93,6 +94,82 @@ assert.equal(p.session.changes.length,0);
 change();codes.push('verify-storage');failRead=true;await assert.rejects(p.session.publish(),/Refresh/);
 assert.ok(p.session.reconcile);from=requests.length;
 await p.session.publish();assert.equal(requests.length,from);failRead=false;await p.session.refresh();assert.ok(!p.session.reconcile);
+const savedBackups=['first','second'].map(model=>({harness:'a1',provider:'openai-codex',model}));
+for(const preferred of ['auto',savedBackups[0]]){
+  policy.coordinatorLaunch={preferred,backups:savedBackups,effort:'auto'};
+  await p.session.refresh();
+  change();click(footer(),'models-apply');await flush();
+  assert.deepEqual(lastPreview.changes.map(c=>c.op),['set-list']);
+  p.session.setLaunch({effort:'high'});click(footer(),'models-apply');await flush();
+  assert.deepEqual(lastPreview.changes,[{op:'set-coordinator-launch',value:{preferred,backups:savedBackups,effort:'high'}}]);
+}
+const claude=accountRef=>({harness:'claude',model:'opus',accountRef});
+const mixed=[savedBackups[0],claude('auto'),claude('saved'),claude('gone'),savedBackups[1]];
+policy.coordinatorLaunch={preferred:savedBackups[0],backups:mixed,effort:'auto'};
+await p.session.refresh();
+for(const errors of [[],['claude-account-required'],['claude-account-required','unknown-account-ref'],['invalid-change']]){
+  p.session.setLaunch({effort:'high'});
+  assert.equal(find(footer(),'models-apply').attrs.disabled[0],false);
+  const start=requests.length;previewErrors.push(...errors);
+  click(footer(),'models-apply');await flush();
+  const sent=requests.slice(start), writes=sent.filter(r=>r.verb==='apply');
+  assert.deepEqual(sent[0].body.changes[0].value.backups,mixed);
+  if(errors[0]==='invalid-change'){
+    assert.equal(writes.length,0);assert.deepEqual(verbs().slice(start),['preview','read']);p.session.discard();
+  }else{
+    assert.equal(writes.length,1);
+    const withoutAuto=[mixed[0],mixed[2],mixed[3],mixed[4]];
+    if(errors.length)assert.deepEqual(sent.filter(r=>r.verb==='preview')[1].body.changes[0].value.backups,withoutAuto);
+    assert.deepEqual(writes[0].body.changes[0].value.backups,[mixed,withoutAuto,[mixed[0],mixed[2],mixed[4]]][errors.length]);
+  }
+}
+policy.coordinatorLaunch={preferred:'auto',backups:[claude('auto')],effort:'auto'};
+await p.session.refresh();p.session.setLaunch({effort:'high'});
+previewErrors.push('claude-account-required');from=requests.length;
+click(footer(),'models-apply');await flush();
+assert.ok(words(frame()).includes('Choose a coordinator model.'));
+assert.ok(!verbs().slice(from).includes('apply'));assert.equal(p.session.launch.backups.length,1);
+for(const code of ['invalid-change','unknown-account-ref']){
+  change();previewErrors.push(code);if(code==='unknown-account-ref')previewErrors.push(code);
+  from=requests.length;click(footer(),'models-apply');await flush();
+  assert.match(p.notice,code==='invalid-change'?/could not accept/:/choose a saved account/);
+  assert.ok(!verbs().slice(from).includes('apply'));assert.equal(p.session.launch.backups.length,1);
+  p.session.discard();p.session.setLaunch({effort:'high'});
+}
+policy.coordinatorLaunch={preferred:'auto',backups:[],effort:'auto'};
+p.session.discard();await p.session.refresh();
+for(const workerRefused of [true,false]){
+  change();p.session.setLaunch({effort:'high'});
+  previewErrors.push('invalid-change');if(workerRefused)previewErrors.push('invalid-change');
+  from=requests.length;click(footer(),'models-apply');await flush();
+  assert.match(p.notice,workerRefused?/could not accept/:/^Choose a coordinator model\.$/);
+  assert.deepEqual(verbs().slice(from),['preview','preview','read']);p.session.discard();
+}
+policy.coordinatorLaunch=null;
+const orderKey='custom.crew.local.modelCardOrder';
+const rules=Array.from({length:3},(_,i)=>({number:i+1,when:`Rule ${i+1}`,use:null}));
+const withThree=['on-demand','hard','normal','rule-1','rule-2','rule-3','simple','unused'];
+const dragLast=['on-demand','hard','normal','rule-1','simple','unused','rule-2'];
+for(const removal of ['apply','external','persisted']){
+  ui.closePluginTextPage(view);
+  policy.global.rules=rules.slice(0,removal==='persisted'?2:3);
+  h.shared[orderKey]=[...withThree];const writes=h.writes.length;
+  p=await open();const session=p.session;
+  if(removal==='apply'){
+    session.rule(3,null);assert.ok(session.changes.some(c=>c.op==='set-rule'&&c.number===3));
+    during=verb=>{if(verb==='apply')policy.global.rules=rules.slice(0,2);};
+    click(footer(),'models-apply');await flush();during=null;assert.equal(session.changes.length,0);
+  }else if(removal==='external'){
+    policy.global.rules=rules.slice(0,2);revision+='-other';await session.refresh();
+  }
+  assert.equal(h.writes.length,writes,'Reads do not rewrite preferences');
+  assert.ok(!session.cardOrder.includes('rule-3'));
+  assert.ok(session.canDropCards(dragLast),`${removal}: rule 2 can move below Not in use`);
+  session.reorderCards(dragLast);assert.deepEqual([...h.shared[orderKey]],dragLast);
+  policy.global.rules=rules;await session.refresh();
+  assert.deepEqual([...session.cardOrder],[...dragLast,'rule-3'],'A new rule joins in numeric order');
+}
+policy.global.rules=[];
 version='legacy';view.settingsMachine='other';p.switchMachine(cx);await flush();p=view.modelPage;
 assert.ok(!words(ui.pluginTextPage(view,{},cx)).includes('Original setup'));
 assert.equal(p.session.changes.length,0);

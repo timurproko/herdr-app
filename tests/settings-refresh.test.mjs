@@ -83,4 +83,28 @@ for(const [section,id,reload]of [['profiles','st-profile-refresh',p.reloadProfil
     await drain();check(false);assert.equal(timers.length,scheduled,'Reconciliation starts no feedback timer');
   }
 }
-console.log('PASS: Profiles/Terminals/Core initial entry, cached re-entry, rapid section switching, machine changes, manual clicks and immediate real results');
+// Intelligence opens immediately, with busy controlled by the active read.
+{
+  const owner=Object.assign(new Settings(),{section:'intelligence',machineSection:()=>true,machinePicker:element});
+  const timers=[];let calls=0;
+  const cx={notify(){},stop_propagation(){},timer:{after(ms,fn){assert.equal(ms,600);timers.push(fn);}}};
+  const enter=machine=>owner.modelPage={machine,def:{refresh:'Refresh models'},busy:true,refresh(){calls++;this.busy=true;}};
+  const button=()=>owner.headerTools({}).kids.find(n=>n.attrs.id?.[0]==='st-models-refresh');
+  const click=node=>node.attrs.on_click[0]({},cx);
+  function check(busy){
+    const node=button();assert.equal(node.attrs.disabled[0],busy);
+    assert.equal(node.kids[0].attrs.spin?.[0],busy?900:undefined);
+    assert.equal(node.attrs.accessibility_label[0],'Refresh models');
+  }
+  const first=enter(null);check(true);click(button());assert.equal(calls,0);
+  first.busy=false;check(false);assert.equal(timers.length,0);
+  const original=button();click(original);click(original);check(true);assert.equal(calls,1);
+  first.busy=false;check(true);timers.shift()(cx);check(false);
+  click(button());timers.shift()(cx);check(true); // Slow read outlives the minimum.
+  const second=enter('remote');first.busy=false;check(true);
+  second.error='Read failed';second.busy=false;check(false);
+  click(button());check(true);
+  const reopened=enter('remote');reopened.busy=false;check(false);
+  timers.shift()(cx);check(false);
+}
+console.log('PASS: Intelligence, Profiles/Terminals/Core entry, cached re-entry, machine changes, manual clicks and immediate real results');

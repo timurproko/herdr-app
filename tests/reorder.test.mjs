@@ -182,6 +182,12 @@ for (const feature of ['tabs','spaces','workspace-chrome']) {
   assert.equal(drag.current, null);
   drag.card(element(), 'git', keys, tt, {id:'st-plugin'}).events.on_mouse_down(press, cx);
   assert.equal(drag.dropOrder(keys, cx), null, 'A click is not a move');
+  b.events.on_mouse_down(press,cx);
+  target.events.on_mouse_move(motion,cx);assert.equal(drag.target,'crew');
+  const restricted=()=>drag.card(element(),'files',keys,tt,{id:'st-plugin',canDrop:next=>next[0]==='files'});
+  restricted().events.on_mouse_move(motion,cx);
+  assert.equal(drag.target,null);assert.equal(byId(restricted(),'st-plugin-drop-line-files'),undefined);
+  assert.equal(drag.dropOrder(keys,cx),null,'No stale valid drop after entering a forbidden target');
 }
 { // A second keyed gesture per view, slot moves and edge bands for strips.
   const {reorder, slotOrder, edgeDirection} = mod.namespace, owner = {};

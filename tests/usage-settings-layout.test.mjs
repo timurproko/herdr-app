@@ -218,6 +218,8 @@ for(const provider of ['claude','codex'])for(const zoom of [1,1.3]) {
  const block=find(tree,blockId(provider)),boxes=rowGeometry(block,740,zoom);
  const count=flatten(block).find(n=>n.kids.includes('2 available'));
  const selected=flatten(block).find(n=>n.kids.includes('1 selected'));
+ assert.equal(selected.attrs.text_size[0],ui.U.meta);assert.ok(!selected.attrs.font_semibold);
+ assert.deepEqual(selected.attrs.text_color,count.attrs.text_color);
  assert.equal(count.attrs.text_size[0],ui.U.meta);assert.equal(count.attrs.text_right,undefined);
  const a=boxes.textLines.find(line=>line.ancestors.includes(count));
  const b=boxes.textLines.find(line=>line.ancestors.includes(selected));

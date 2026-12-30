@@ -1,9 +1,8 @@
 // One Settings subpage. Keep all page work behind entry, never a render hook.
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, description, button, dialogScrollBody, tag } from './ui.js';
-import { KIT, settingsCardInset, actionButton } from './settings-kit.js';
-import { panelMessage } from './panel-kit.js';
+import { U, description, button, control, slot, dialogScrollBody, tag } from './ui.js';
+import { KIT, settingsCardInset, actionButton, countLabel } from './settings-kit.js';
 import { M, editorActionButton } from './modal-layout.js';
 import { PLUGINS, pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
@@ -62,14 +61,14 @@ export function openModels(view,cx,plugin,def) {
 
 const card = t => v_flex().w_full().flex_none().gap(U.gap).p(settingsCardInset()).rounded(8).border_1().border_color(t.border);
 const heading = (t,str) => line().child(text(t,str).flex_1().font_semibold().text_size(16).accessibility_label(str));
-const small = (t,id,label,fn,enabled=true) => button(t,id,label,fn,{enabled}).h(KIT.actionHeight).text_size(U.meta).px(6);
+const small = (t,id,label,fn,enabled=true) => button(t,id,label,fn,{enabled}).h(KIT.actionHeight).text_size(U.meta).px(KIT.compactPadding);
 const quiet = (t,id,label,fn,enabled=true) => small(t,id,label,fn,enabled).border_0().bg('#00000000');
 const textCell = (t,id,label) => text(t,label).id(id).px(0).justify_start();
 const batch=16, visibleRules=2;
 // Wide Coordinator shares the worker grid; Account also spans Floor. On narrow
 // cards there is no worker gutter: Model fills its line, Account and Effort split the next.
 const columnGap=U.gap, actionInset=U.insetControl+columnGap;
-const numberWidth=16, modelInset=actionInset+numberWidth+columnGap;
+const numberWidth=16, trailingWidth=numberWidth+columnGap+2*actionInset;
 const accountWidth=156, floorWidth=42, effortWidth=92;
 const columns=()=>line().gap(columnGap);
 const accountColumn=(cell,narrow)=>narrow?cell.flex_1():cell.w(accountWidth).flex_none();
@@ -88,19 +87,10 @@ function coordinator(t,p) {
     .when(!p.narrow&&i===1,e=>e.w(accountWidth+columnGap+floorWidth).flex_none())
     .when(!p.narrow&&i===2,e=>e.w(effortWidth).flex_none())
     .child(description(t,d.fields[i][0])).child(item));
-  const editOrder=(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]});
-  const pencil=icon(t,'model-order','pencil','Edit order',editOrder,!p.busy);
   return card(t).id('model-coordinator')
-    .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
     .when(p.narrow,e=>e.child(columns().child(fields[0])))
-    .child(columns().when(!p.narrow,e=>e.pl(modelInset).pr(actionInset).child(fields[0]))
-      .child(fields[1]).child(fields[2]))
-    .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
-    .child(line().border_t(1).border_color(t.border).pt(6).child(text(t,d.order).font_semibold().flex_1())
-      .child(p.busy?pencil:keyboardAction(pencil,t,editOrder)))
-    .when(d.backups.length>0,e=>e.child(description(t,d.backups.join(' → '))))
-    .children(d.skipped.map(reason=>description(t,reason).text_color(t.blocked)))
-    .when(!!d.next,e=>e.child(description(t,d.next)));
+    .child(columns().when(!p.narrow,e=>e.pr(trailingWidth).child(fields[0]))
+      .child(fields[1]).child(fields[2]));
 }
 
 function destination(element,p,gi,i,t,empty=false){
@@ -139,57 +129,66 @@ function worker(t,p,g,gi,i) {
       }else return;
       cx.stop_propagation();cx.notify();
     });
-  const chip=h_flex().flex_1().min_w(0).overflow_hidden().h(U.insetControl).rounded(U.radius).border_1().border_color(t.border).bg(t.surface).items_center()
-    .child(keyboardAction(quiet(t,id+'-model',text(t,model).flex_1(),replace,!p.busy),t,replace).min_w(0).px(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`)
+  const chip=control(t,h_flex()).flex_1().min_w(0).overflow_hidden().h(KIT.actionHeight).items_center()
+    .child(keyboardAction(quiet(t,id+'-model',text(t,model).flex_1(),replace,!p.busy),t,replace).min_w(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`)
       .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
     .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy&&p.current()&&s.content.groups[gi]===g){s.edit(gi,i,null);cx.notify();}},!p.busy));
   const tools=[accountColumn(textCell(t,id+'-login',account).tooltip(account),p.narrow),
     floorCell(text(t,floor)).id(id+'-floor').tooltip('Quota floor'),
-    div().w(effortWidth).flex_none().child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort})),
-    keyboardAction(icon(t,id+'-edit','pencil','Edit model',edit,!p.busy),t,edit)];
-  const row=columns().h(p.narrow?U.insetControl:U.field).child(grip).child(text(t,number).w(numberWidth).flex_none()).child(chip);
+    div().w(effortWidth).flex_none().child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort}))];
+  const pencil=keyboardAction(icon(t,id+'-edit','pencil','Edit model',edit,!p.busy),t,edit);
+  const row=columns().h(p.narrow?KIT.actionHeight:U.field).child(chip);
   if(!p.narrow)row.children(tools);
-  const block=p.narrow?v_flex().w_full().py(4).gap(columnGap).child(row).child(columns().pl(modelInset).children(tools)):row;
+  row.child(text(t,number).w(numberWidth).flex_none()).child(grip);
+  const block=p.narrow?v_flex().w_full().py(4).gap(columnGap).child(row).child(columns().children(tools).child(pencil)):row.child(pencil);
   // Row controls own a press, but plain column headings still drag the card.
   block.on_mouse_down('left',(_e,cx)=>cx.stop_propagation());
   return destination(drag.item(block.id(id),id),p,gi,i,t);
 }
-const groupHeader = () => columns().flex_wrap().justify_end();
-const groupTitle = (t,label) => text(t,label).font_semibold();
+const cardBody=t=>v_flex().w_full().border_t(1).border_color(t.border).pt(U.descriptionGap);
+function groupHeader(t,key,label,controls,{hint,edit,count}={}){
+  const level=({normal:2,hard:3,simple:1})[key];
+  const unused=key==='unused';
+  const asset=unused?'custom-workspace-chrome/archive':key==='on-demand'?'custom-settings/pointer':'custom-workspace-chrome/star-filled';
+  const mark=level?h_flex().gap(2).items_end().children([1,2,3].map(n=>div().w(3).h(1+n*4).rounded(1).bg(n>level?t.border:[null,t.done,t.accent,t.ansi3][level])))
+    :svg(`mods/${asset}.svg`).size(U.smallIcon).text_color(unused?t.muted:t.ansi5);
+  const title=h_flex().flex_1().min_w(72).items_center().gap(U.descriptionGap)
+    .child(text(t,label).font_semibold().flex_shrink(1).when(!!hint,e=>e.tooltip(hint)))
+    .when(!!edit,e=>e.child(edit))
+    .when(count!=null,e=>e.child(countLabel(t,`${count} ${count===1?'model':'models'}`).flex_none()));
+  return line().flex_wrap().justify_end()
+    .child(h_flex().flex_1().min_w(72+U.smallIcon+columnGap).items_center().gap(columnGap)
+      .child(slot(mark,U.smallIcon)).child(title))
+    .child(controls);
+}
 const grip=(t,p,key)=>p.cards.cardGrip(t,`model-grip-${key}`,p.labels.get(key),svg('mods/custom-settings/grip.svg'),p.hovered===key,!p.busy).size(U.insetControl);
 function group(t,p,g,gi,key) {
   const s=p.session,start=g.rows.length>(p.start[gi]??0)?p.start[gi]??0:0;
   const add=(_e,cx)=>open(p,cx,'add',{gi});
   // Keep the four levels, first rules and at most one extra rule mounted.
   const extra=g.number>visibleRules, expanded=p.openRule===g.number;
-  if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(line()
-    .child(groupTitle(t,g.collapsedLabel).flex_1().tooltip(g.when||g.collapsedLabel))
-    .child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();},!p.busy)));
-  const level=({'':2,hard:3,simple:1})[g.key];
-  const mark=level?h_flex().gap(2).items_end().children([1,2,3].map(n=>div().w(3).h(1+n*4).rounded(1).bg(n>level?t.border:[null,t.done,t.accent,t.ansi3][level])))
-    :text(t,g.number?'✦':'☝').text_color(t.ansi5);
   // Wrap the controls together rather than stranding the grip on its own line.
-  const controls=h_flex().items_center().gap(columnGap).flex_none()
-    .when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();},!p.busy)))
+  const controls=h_flex().items_center().gap(columnGap).flex_none();
+  if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(groupHeader(t,key,g.collapsedLabel,
+    controls.child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();},!p.busy))
+      .child(grip(t,p,key)),{hint:g.when||g.collapsedLabel}));
+  controls.when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();},!p.busy)))
     .when(!p.narrow,e=>e.child(description(t,'Default effort')))
     .child(div().w(98).on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
     .child(keyboardAction(small(t,`group-${gi}-add`,'+ Add model',add,!p.busy).w(effortWidth),t,add))
-    .when(!g.number,e=>e.child(grip(t,p,key)));
-  const el=card(t).id(`model-group-${gi}`).child(groupHeader()
-    .child(mark)
-    .child(h_flex().flex_1().min_w(72).items_center().gap(U.descriptionGap)
-      .child(groupTitle(t,g.label).flex_shrink(1).tooltip(g.when||g.label))
-      .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}),!p.busy))))
-    .child(controls).when(!!g.number,e=>e.pr(actionInset)));
+    .child(grip(t,p,key));
+  const edit=g.number&&icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}),!p.busy);
+  const el=card(t).id(`model-group-${gi}`).child(groupHeader(t,key,g.label,controls,{hint:g.when||g.label,edit}));
   if(!g.rows.length){
     if(g.empty)el.child(quiet(t,`group-${gi}-empty`,g.empty,add,!p.busy).w_full().text_color(t.muted));
     return destination(el,p,gi,0,t,true);
   }
   // Compact controls are centered in a taller hit row. Count its top inset once.
-  const table=v_flex().w_full().gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
-  if(!p.narrow)table.child(columns().pl(actionInset).border_t(1).border_color(t.border).pt(4).children([numberWidth,0,accountWidth,floorWidth,effortWidth].map((w,i)=>
-    i===3?floorCell(text(t,s.content.columns[i]).text_color(t.muted)):
-    text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w).flex_none()).when(!w,e=>e.flex_1()))).child(div().size(U.insetControl).flex_none()));
+  const table=cardBody(t).gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
+  if(!p.narrow)table.child(columns().children([0,accountWidth,floorWidth,effortWidth,numberWidth].map((w,i)=>
+    i===2?floorCell(text(t,s.content.columns[i]).text_color(t.muted)):
+    text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w).flex_none()).when(!w,e=>e.flex_1())))
+    .child(div().size(U.insetControl).flex_none()).child(div().size(U.insetControl).flex_none()));
   el.child(table.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start)))));
   const move=delta=>(_e,cx)=>{p.start[gi]=start+delta;cx.notify();};
   if(g.rows.length>batch)el.child(line().child(actionButton(t,`prev-${gi}`,'Previous',move(-batch),{enabled:!p.busy&&start>0}))
@@ -215,8 +214,8 @@ function unused(t,p,d){
     return p.drag.cursor(p.drag.item(keyboardAction(pill,t,add),id,{hover:e=>e.bg(t.selected),tooltip:caption}));
   };
   return card(t).id('model-unused')
-      .child(groupHeader().child(groupTitle(t,d.columns?`Not in use · ${d.unused.length}`:'Not in use').flex_1()).child(grip(t,p,'unused')))
-      .child(v_flex().w_full().gap(U.descriptionGap)
+      .child(groupHeader(t,'unused','Not in use',grip(t,p,'unused'),{count:d.columns?d.unused.length:null}))
+      .child(cardBody(t).gap(U.descriptionGap)
       .child(description(t,'Drag a model to a list or select it to choose where it goes.'))
       .child(line().flex_wrap().children(d.unused.slice(start,start+batch).map(chip))))
       .when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{
@@ -230,16 +229,13 @@ function workerCards(t,p,d){
   p.accountLabels=PLUGINS.find(plugin=>plugin.modelAccountLabels&&pluginEnabled(plugin))?.modelAccountLabels(p.machine);
   p.labels=new Map([['unused','Not in use']]);
   d.groups.forEach((g,i)=>{
-    const key=g.number?'normal':g.key||'normal';
-    if(!g.number){
-      p.labels.set(key,g.label);
-      blocks.set(key,v_flex().w_full().flex_none().gap(U.gutter));
-    }
-    blocks.get(key).child(group(t,p,g,i,key));
+    const key=g.key||'normal';
+    p.labels.set(key,g.label);
+    blocks.set(key,v_flex().w_full().flex_none().child(group(t,p,g,i,key)));
   });
   blocks.set('unused',v_flex().w_full().flex_none().child(unused(t,p,d)));
   return keys.map(key=>p.cards.card(blocks.get(key).id(`model-card-${key}`),key,keys,t,{
-    id:'model-card',scale:p.zoom,canStart:()=>p.current()&&!p.busy&&!p.dialog&&!p.drag.current&&keys===p.session.cardOrder
+    id:'model-card',scale:p.zoom,canDrop:p.session.canDropCards,canStart:()=>p.current()&&!p.busy&&!p.dialog&&!p.drag.current&&keys===p.session.cardOrder
   }).on_hover((over,cx)=>{
     const next=over?key:p.hovered===key?null:p.hovered;
     if(p.hovered!==next){p.hovered=next;cx.notify();}
@@ -255,10 +251,10 @@ export function modelLists(view,t,cx) {
   if(p.error)return stack.child(description(t,p.error));
   stack.child(view.heading(t,p.def.title??p.def.label));
   stack.gap(U.gutter)
-    .when(!s.content,e=>e.child(panelMessage(t,'model-refreshing',{loading:true})))
     .on_size_change(({width},cx)=>{const narrow=width/(page.zoom??1)<660;if(page.current()&&narrow!==!!page.narrow){page.narrow=narrow;cx.notify();}})
     .child(heading(t,d.heading))
     .child(coordinator(t,p))
+    .children([...new Set([p.notice,d.warning,...d.skipped,d.next].filter(Boolean))].map(message=>description(t,message).w_full().text_color(t.blocked)))
     .child(heading(t,d.workers))
     .children(workerCards(t,p,d))
     .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'),!p.busy)));

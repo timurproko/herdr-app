@@ -197,12 +197,17 @@ export class ReorderDrag {
   // A card in a vertical list of cards (Usage's providers, Settings' plugins), one interaction
   // for all of them: press anywhere on the card and drag; a line in the gap shows where it
   // lands. `keys` are the cards' keys in shown order; `id` prefixes the line's element ids.
-  card(element, key, keys, t, {id, scale = 1, offset = -8, inset = 12, canStart = () => true} = {}) {
+  card(element, key, keys, t, {id, scale = 1, offset = -8, inset = 12, canStart = () => true, canDrop} = {}) {
     const d = this.view, from = d ? keys.indexOf(d.id) : -1, at = keys.indexOf(key);
     return this.item(element.relative(), key)
       .when(Boolean(d) && d.target === key && d.id !== key, el => el.child(this.marker(`${id}-drop-line-${key}`, t.accent, {edge: from < at ? 'after' : 'before', offset, inset})))
       .on_mouse_down('left', (e, cx) => { if (canStart()) this.begin(key, e, cx, {scale, scrollOffset:this.scrollOffset?.() ?? 0}); })
-      .on_mouse_move((e, cx) => { if (this.current) this.over(e, key, cx); });
+      .on_mouse_move((e, cx) => {
+        if (!this.current) return;
+        // Clear any previous valid target on entering a forbidden slot.
+        const next = canDrop && movedOrder(keys, this.current.id, key);
+        this.over(e, next && !canDrop(next) ? null : key, cx);
+      });
   }
   // On release: the cards' new order, or null when it was a click or nothing moved.
   dropOrder(keys, cx) {

@@ -152,12 +152,13 @@ core privileges are **not** part of `npm test` and require separate approval.
 ## Crew Intelligence
 
 Open **Settings → Intelligence** in the sidebar after Usage. The entry appears
-when the Crew plugin is enabled. While refreshing, the cards show the selected
+when the Crew plugin is enabled. While refreshing, the Settings header’s Refresh
+icon spins without adding a loading line above the cards. The cards show the selected
 machine’s last confirmed choices from this session or placeholders on first use.
 Editing starts only when fresh reads agree on the saved revision. Opening the
 page does not refresh model discovery.
-The Coordinator section shows skipped choices and tells you when to apply edits or
-fix a blocked choice. Edits do not change running sessions. Click **Model** or
+The Coordinator card contains Model, Account and Effort. Skipped choices and
+blocked-choice messages appear below the card. Edits do not change running sessions. Click **Model** or
 a tier’s **+ Add model** to search by provider, model or qualified ID. Each model
 appears once per provider with its current use. For Coordinator or replacement,
 select one model by click or arrow keys, then use Enter or **Accept**.
@@ -170,9 +171,12 @@ by typing its ID. If nothing matches, you’ll see **No matching models**.
 Previously saved models outside the catalog still appear in your settings,
 where you can replace or remove them. **Cancel** makes no change.
 The Coordinator picker offers models only. A saved **Profile settings** or
-**Auto · use fallback order** still appears in the field and stays in effect
-until you change it. Auto uses the ordered backups. Each Claude coordinator choice
-needs one saved account, including a backup. A previously saved account Auto
+**Auto** still appears in the field and stays in effect until you change it.
+Auto uses Crew’s saved backups. Intelligence no longer edits them. If Crew
+rejects a launch preview for unusable Claude accounts, Apply previews again
+without Claude Auto backups. It omits missing accounts only if Crew still
+rejects them. If Auto has no usable choices, pick a model. Worker edits
+alone never change the launch. A Claude coordinator needs a saved account. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 
 Under **Workers**, click a row’s Model field to replace it. If the current
@@ -183,7 +187,9 @@ prefix or Copilot GitHub login. Otherwise it keeps **Provider login**. This
 doesn't change the login or fetch usage. Claude Auto stays Auto.
 The pencil after Effort edits row settings. The × removes the row.
 Drag the top-right grip to arrange the cards. This saves the
-view per machine, not model order or routing. Numbered rules move with Normal.
+view per machine, not model order or routing. Each numbered rule, including
+Creative work, has its own grip. Move it among the tiers independently of Normal;
+rules cannot cross one another because their numbers determine priority.
 To move a model, drag between lists, Alt-drop to copy, or use the row grip
 menu and Alt + Up/Down. Under **Not in use**, select a pill to choose a list or
 drag it to a row or empty tier. Removing the last use returns the pill to the pool.

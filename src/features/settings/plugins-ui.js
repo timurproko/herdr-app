@@ -6,7 +6,7 @@ import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
 import { U, slot, description, button, inactiveButton, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
 import { KIT, descriptionHint, badge, statusText, workingStatus, requirementFeedback, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
-  checkboxMark, disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
+  checkboxMark, disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, countLabel, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
 import { openModels, modelLists, modelActions } from './model-lists.js';
@@ -1122,7 +1122,7 @@ export function pluginPage(owner, t, page) {
             .child(chevronSlot(t,'down').invisible()));
         const count=new Set(group.groups.flatMap(account=>account.options)
           .filter(option=>selected.includes(option.key)).map(option=>option.key)).size;
-        const summary=div().w_full().text_size(U.meta).text_color(t.muted).child(`${count} selected`);
+        const summary=countLabel(t,`${count} selected`).w_full();
         // Page-level rows: the fill is the toggle-content column (no bleed into the scrollbar).
         return disclosure(state,t,groupId,group.label,{keyboard:true,summary,bleed:false,
           // Its rows keep their own chevron spacer; -4 follows the header's half-inset chevron.

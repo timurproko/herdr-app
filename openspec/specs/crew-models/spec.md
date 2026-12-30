@@ -11,8 +11,14 @@ Settings → Intelligence SHALL use the selected machine's existing absolute hom
 
 #### Scenario: Immediate, read-only first paint
 - **WHEN** Intelligence opens before fresh data arrives
-- **THEN** the Coordinator card, Workers heading and tier cards appear immediately with muted refreshing feedback, using the machine's last confirmed in-memory display or disabled placeholders on first use, never a bare loading line
+- **THEN** the Coordinator card, Workers heading and tier cards appear immediately using the machine's last confirmed in-memory display or disabled placeholders on first use
+- **AND** the existing header Refresh icon spins without adding a status line, placeholder or extra gap above the cards
 - **AND** cached data cannot stage edits, reorder, publish, leak another machine's choices or supply the write revision; only a fresh consistent response enables editing in place
+
+#### Scenario: Header-only refresh feedback
+- **WHEN** Intelligence refreshes on entry, machine change or a manual request
+- **THEN** the header Refresh icon rotates while the read is pending, rejects duplicate requests and stops on completion or failure, respecting the shared minimum feedback interval for manual clicks
+- **AND** a previous page or machine cannot stop a later refresh or leave an unrelated page spinning; genuine failures still show their normal recovery message
 
 #### Scenario: Passive concurrent reads
 - **WHEN** the selected home has been validated
@@ -40,7 +46,8 @@ Settings → Intelligence SHALL use the selected machine's existing absolute hom
 
 #### Scenario: Configured home
 - **WHEN** the person opens Intelligence on a supported machine
-- **THEN** the saved preference, backups, effort, global lists and rules remain accessible, including unlisted choices, with saved row order preserved within each list; card order is presentation-only
+- **THEN** the saved preference, effort, global lists and rules remain accessible, including unlisted choices, with saved row order preserved within each list; card order is presentation-only
+- **AND** saved coordinator backups remain in Crew without a list or editor in Intelligence
 - **AND** no effective fallback, current session, fixture or guessed default replaces saved values
 - **AND** opening neither writes nor refreshes discovery, signs in, starts work or creates a home
 
@@ -64,41 +71,55 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 #### Scenario: Coordinator card without routine status
 - **WHEN** the section renders at any width, including with a live coordinator
 - **THEN** the Coordinator heading has no Next start tag or How it works link and no running status row or live dot follows it
-- **AND** a usable saved choice or profile settings alone produce no next-start line or reserved space under Fallback order
+- **AND** a usable saved choice or profile settings alone produce no next-start line or reserved space
 
 #### Scenario: Coordinator needs attention
 - **WHEN** launch edits are pending or the saved plan is blocked
-- **THEN** pending edits prompt the person to apply them for the next start, otherwise an account requirement prompts account selection and other unusable choices prompt review
-- **AND** skipped choices still show their reasons
+- **THEN** pending Coordinator edits show Apply and Discard without “Apply to update the next start.” or any replacement line or gap in the card or footer
+- **AND** required account and invalid draft messages remain visible; without pending Coordinator edits an account requirement prompts account selection and other unusable choices prompt review
+- **AND** skipped reasons and actionable notices remain available outside the three-field card, without presenting the fallback list or directing the person to a removed editor
 
 #### Scenario: Compact coordinator controls
 - **WHEN** the Coordinator section is displayed
 - **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing above their cards, without a Coordinator icon
-- **AND** the Coordinator heading remains outside its card, which frames the fields and Fallback order with the same border, radius, background and padding as a worker tier at every width
-- **AND** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls and Fallback order below the fields
+- **AND** the Coordinator heading remains outside its card, which frames only Model, Account and Effort with the same border, radius, background and padding as a worker tier at every width
+- **AND** all three fields use the same compact select appearance and inner horizontal padding as worker row Effort, with labels above the controls
+- **AND** the Model heading and field border start at the left content edge of the card at every width
 - **AND** at wide widths each field starts at its worker column: Model and Effort match their worker widths, while Account spans Account and Floor up to the shared gap before Effort
-- **AND** at narrow widths Model fills the card content width from the left edge of Fallback order; Account and Effort evenly split the next line with the shared gap and no worker gutter
-- **AND** the Edit order pencil occupies the same trailing column as Edit model
+- **AND** at narrow widths Model fills the card content width; Account and Effort evenly split the next line with the shared gap and no worker gutter
+- **AND** there is no Fallback order row, divider, summary, Edit order pencil, reserved vertical space or fallback editor, even with cached data or saved backups
 
 #### Scenario: Choose a coordinator model
 - **WHEN** a person activates the coordinator field labelled and accessible as Model
 - **THEN** it opens the same Add model dialog as the worker tiers, with search, scrolling results, Cancel and Accept
-- **AND** neither Profile settings nor Auto · use fallback order is a picker entry; accepting a model changes the launch draft only and cancellation changes nothing
+- **AND** neither Profile settings nor Auto is a picker entry; accepting a model changes the launch draft only and cancellation changes nothing
 
 #### Scenario: Saved coordinator mode
 - **WHEN** the saved choice uses the profile or automatic fallback order
-- **THEN** the Model field reads “Profile settings” or “Auto · use fallback order” respectively, with no model substituted or draft created
+- **THEN** the Model field reads “Profile settings” or “Auto” respectively, with no model substituted or draft created
 - **AND** opening and dismissing the picker or applying worker-only changes leaves that mode and its launch behavior intact
 
 #### Scenario: Exact accounts and ordered backups
-- **WHEN** selecting a coordinator model, adding or changing backups, removing or reordering them, or setting effort
-- **THEN** Claude requires an explicitly selected saved account for each row and never offers account Auto, while provider-managed choices cannot pin a login
-- **AND** model Auto follows approved order and effort Auto remains independent
+- **WHEN** selecting a coordinator model, changing its account or setting effort with saved backups present
+- **THEN** Claude requires an explicitly selected saved account and never offers account Auto, while provider-managed choices cannot pin a login
+- **AND** saved model Auto shows “Automatic” for Account, follows Crew’s order and leaves effort Auto independent; no caption or remedy references the removed list
+- **AND** Herdr validates only the visible Coordinator choice; hidden backups never disable Apply or change on worker-only edits
+
+#### Scenario: Crew rejects an unusable hidden account
+- **WHEN** a person applies a valid launch edit with saved backups
+- **THEN** the original backups are submitted unchanged for preview, including their identities, account bindings and order
+- **AND** on account refusal Apply omits Claude Auto backups first, previews again and preserves signed-out accounts if accepted; only a remaining account refusal permits omitting no-longer-saved Claude accounts
+- **AND** all other backups stay in order and a successful preview at the same revision is required before a single write
+- **AND** an unrelated refusal, uncertain result or changed revision cannot cause a cleanup write or write replay
+
+#### Scenario: Auto with no usable choices
+- **WHEN** a saved Auto launch edit would leave no usable choice after rejected backups are excluded
+- **THEN** no write occurs and the person sees “Choose a coordinator model.” instead of a generic refusal or a reference to the removed list
+- **AND** opening a blocked Auto choice points to Model, not the disabled Account; unrelated worker refusals retain their own messages
 
 #### Scenario: Saved Claude Auto
 - **WHEN** an existing preferred choice or backup has a Claude Auto account
-- **THEN** the row stays visible as skipped with “Pick a Claude account for the coordinator” and no account is silently selected
-- **AND** submitting a changed launch list requires correcting or removing invalid rows, without rewriting launch choices on unrelated worker edits
+- **THEN** no account is silently selected; an invalid preferred choice prompts “Pick a Claude account for the coordinator” but a valid preferred choice remains editable and applicable despite a Claude Auto backup
 
 #### Scenario: Account display and remediation
 - **WHEN** accounts appear in a row, menu, detail, tooltip or accessible name
@@ -111,14 +132,16 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 
 #### Scenario: Navigate worker cards
 - **WHEN** a person views worker lists or navigates them by keyboard or drag
-- **THEN** the default order is On demand, Hard, Normal, Simple, Not in use; a saved display order replaces that default, with numbered rules always grouped immediately after Normal
-- **AND** Not in use presents its heading, hint and chips in the same bordered card layout as the tiers
+- **THEN** the default order is On demand, Hard, Normal, numbered rules, Simple, Not in use; a saved display order replaces that default, with rules independently placed but still in numeric order
+- **AND** Not in use presents its heading, hint and chips in the same bordered card layout as the tiers, with a muted archive mark matching the tier marks in size, spacing and vertical alignment and retaining the model count
 - **AND** the display order alone changes neither saved configuration nor dispatch or fallback order
 
 #### Scenario: Tier and rule headings
 - **WHEN** a person views a worker tier or numbered rule, including empty or collapsed cards
 - **THEN** the header keeps its title and applicable controls without a description beside the title or space reserved for one
 - **AND** rule titles, saved conditions, editing and dispatch semantics are unchanged
+- **AND** On demand has a manual pointer mark, Creative and other numbered rules a star, and Hard, Normal and Simple retain their level bars
+- **AND** each mark precedes the title, followed by any edit pencil and then the right-side controls, and is a flat theme-tinted graphic with the same visual size and vertical alignment as Hard, never a font or emoji symbol
 
 #### Scenario: Empty tier
 - **WHEN** a tier has no models
@@ -127,7 +150,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 
 #### Scenario: Read a worker list
 - **WHEN** a worker list has rows
-- **THEN** the wide table shows #, Model, Account, Floor and Effort in order, with account values left-aligned to the Account heading
+- **THEN** the wide table shows Model, Account, Floor, Effort and # in order, with account values left-aligned to the Account heading and row positions under #
 - **AND** the visible gap from column labels to the first model controls matches the Coordinator label-to-dropdown gap in every populated table, including numbered rules
 - **AND** neither wide nor narrow rows display Agent or Quota left cells, their Next marker or space for those columns; the remaining values and controls stay aligned with their fields
 - **AND** new model choices retain the resolved agent internally and editing settings without changing the model preserves its configured agent for dispatch
@@ -145,7 +168,8 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 #### Scenario: Space and actions in worker rows
 - **WHEN** a populated tier or numbered rule renders at wide or narrow width
 - **THEN** the Model field including × is separated from Account by the same gap as Floor from Effort, including when controls wrap to the next line
-- **AND** the tier or rule header icon starts at the row grip at both widths; only the wrapped controls line starts at Model, leaving the grip and number in their own gutter
+- **AND** the leading header mark, Model heading when shown, Model field border and wrapped controls line start at the same left card inset as Coordinator fields, not at the title text after the mark; the row number and grip remain visible on the trailing side
+- **AND** Model text and Add model use the same horizontal padding as compact Effort; long names truncate without obscuring × or interfering with its separate action
 - **AND** one plain outline Edit model pencil matching Edit rule occupies a narrow aligned column at the far right after Effort, with no other row edit affordance for that dialog
 - **AND** the pencil opens Edit model for applicable account, reasoning effort and quota floor settings, while × removes the row and Effort remains directly adjustable
 
@@ -159,6 +183,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 #### Scenario: Not in use spacing
 - **WHEN** Not in use has models
 - **THEN** its hint sits the same distance above the first chip row as Coordinator labels above their controls, without adding table columns
+- **AND** a single divider between header and hint matches a populated tier’s line, insets and spacing at wide and narrow widths, including when the count later reaches zero
 
 #### Scenario: Edit and move rows
 - **WHEN** a person adds, edits, removes, drags, Alt-copies, reorders with Alt plus arrows or uses the grip menu to move or copy a row
@@ -213,7 +238,7 @@ Each draft SHALL retain its machine, home and original source revision. Apply SH
 All model selection surfaces SHALL present a consistent provider and readable model name without a runner label or selector. Each eligible provider and model pair SHALL appear once in a choice list even when multiple agents can run it. The saved dispatch configuration SHALL retain the required agent information.
 
 #### Scenario: Consistent model captions
-- **WHEN** a person sees the Coordinator field, worker rows, Add model, Not in use, model editing or move dialogs, fallback summaries, the fallback editor or a launch choice confirmation
+- **WHEN** a person sees the Coordinator field, worker rows, Add model, Not in use, model editing or move dialogs, skipped-choice notices or a launch choice confirmation
 - **THEN** the same provider and model use the same readable naming, with no agent suffix or runner in tooltips or accessible names
 - **AND** provider or model branding such as Claude remains visible, and account, effort and skipped-choice information remain distinct from the model name
 
@@ -227,6 +252,7 @@ All model selection surfaces SHALL present a consistent provider and readable mo
 - **WHEN** the person views Not in use
 - **THEN** compact rounded pills wrap across lines in the normal app font with muted provider followed by model name, for example Claude Opus 5.6, Copilot GPT-6 Luna, Copilot Claude Haiku 5.5 or Codex GPT-6.2 Sol
 - **AND** the count and pages reflect unique unused models; use by any variant in a worker list removes the chip until the last use is removed
+- **AND** the known count follows the title without a dot as a separate “0 models”, “1 model” or “N models” label matching the selected count’s muted color, size and regular weight; an unknown count is not reported as zero
 
 #### Scenario: Act on an unused chip
 - **WHEN** a person activates a chip or drags it onto a populated or empty tier
@@ -234,17 +260,32 @@ All model selection surfaces SHALL present a consistent provider and readable mo
 - **AND** cancel changes nothing, adding updates just the intended list and removing the last worker occurrence makes the chip available again
 
 ### Requirement: Reorder worker cards for display
-People SHALL be able to reorder On demand, Hard, Normal, Simple and Not in use with the Usage card drag interaction. A changed order SHALL persist immediately per selected machine by stable card identity, independently of Crew policy, drafts, model order and routing.
+People SHALL be able to reorder On demand, Hard, Normal, Simple, each numbered rule and Not in use with the Usage card drag interaction while keeping numbered rules in their original relative order. A changed order SHALL persist immediately per selected machine by stable card identity, independently of Crew policy, drafts, model order and routing.
 
 #### Scenario: Drag a card
 - **WHEN** the person drags a top-right six-dot grip or a noninteractive part of a worker card, including an empty tier
 - **THEN** the grip, hover emphasis, hand cursor, dimmed source, floating label and insertion line match Usage
-- **AND** dropping moves the card before an earlier target or after a later target as indicated, moving Normal with its numbered rules as one unit
+- **AND** dropping moves only the dragged card before an earlier target or after a later target as indicated; Normal and its numbered rules move independently
+
+#### Scenario: Place a rule independently
+- **WHEN** a person drags Creative work or another expanded, empty or collapsed rule by its trailing grip or noninteractive surface
+- **THEN** it can move relative to tiers and Not in use without changing its number, content, conditions, draft, routing or priority
+- **AND** the grip occupies the same trailing slot as a tier grip, after Add model when shown
+- **AND** a target that would invert numbered rules shows no insertion line and releasing there makes no change or preference write
 
 #### Scenario: Reopen for the same or another machine
 - **WHEN** the person returns after a drop, including after restarting or discarding draft edits
 - **THEN** each machine shows its own saved order without requiring Apply; unknown or duplicate keys are ignored and missing cards follow in default order
 - **AND** opening alone never writes the preference
+- **AND** a legacy order without rule positions places rules after Normal, missing rules leave no blank cards and newly visible rules enter in numeric order without duplicating cards or disturbing saved tier order
+
+#### Scenario: A staged deletion is discarded after another card moves
+- **WHEN** the last rule is moved below Simple, its deletion is staged, another visible card is moved and the draft is discarded
+- **THEN** the restored rule retains its saved slot and the other move persists because drops replace only visible slots in the full order
+
+#### Scenario: A rule has left the saved policy
+- **WHEN** a deletion is applied or an external deletion is loaded, including with a stale saved placement
+- **THEN** the removed key cannot block a remaining rule’s drag and the next saved drop omits the key; a later rule of that number joins in numeric order
 
 #### Scenario: Tier identity survives a move
 - **WHEN** Hard is moved above On demand and Normal and Not in use change position
@@ -312,7 +353,7 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 #### Scenario: Read and search the catalog
 - **WHEN** the person browses results
 - **THEN** each model shows a narrow muted provider column such as Claude, Codex or Copilot, a readable name such as Claude Opus 5.5 or GPT-6.2 Sol, and muted right-aligned current worker use
-- **AND** rows, chips, editors, fallback lists and launch confirmations share the provider and catalog display name or a humanized ID such as GPT-6 Astra Mini or Claude Fable 5.2; trailing date stamps are omitted unless needed to distinguish same-provider names, in which case a suffix such as (2025-05-14) identifies the dated choice
+- **AND** rows, chips, editors, skipped-choice notices and launch confirmations share the provider and catalog display name or a humanized ID such as GPT-6 Astra Mini or Claude Fable 5.2; trailing date stamps are omitted unless needed to distinguish same-provider names, in which case a suffix such as (2025-05-14) identifies the dated choice
 - **AND** a provider-managed start uses matching known names or a readable fallback without depending on an extra catalog read; Claude still requires validated saved account data
 - **AND** use reflects the draft, including hard tasks, normal tasks, simple tasks, on demand or not in use, without hiding additional memberships or treating a rule model as unused
 - **AND** the agent is not printed as part of the row but search still matches provider, readable name, raw model, agent and qualified IDs such as anthropic/claude-opus-4-7

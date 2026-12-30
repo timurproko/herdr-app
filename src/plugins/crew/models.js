@@ -6,10 +6,38 @@ import { actions, blank, copy, evidence, identity, launchModel, moveRow, order, 
 // Presentation order only. Draft reads and writes use the stored level key.
 const levels = [['on-demand','On demand'],['hard','Hard'],['','Normal'],['simple','Simple']];
 const cardKeys = [...levels.map(([key])=>key||'normal'),'unused'];
-function cardOrder(value) {
-  const saved=Array.isArray(value)?value.filter(key=>cardKeys.includes(key)):[];
-  return [...new Set([...saved,...cardKeys])];
+const ruleKey=key=>typeof key==='string' && /^rule-[1-9]\d*$/.test(key);
+function numericRules(keys){
+  let last=0;
+  for(const key of keys)if(ruleKey(key)){
+    const number=Number(key.slice(5));
+    if(number<=last)return false;
+    last=number;
+  }
+  return true;
 }
+function cardOrder(value,groups,savedRules=[]){
+  const rules=groups.filter(g=>g.number).map(g=>g.key);
+  const visible=new Set([...cardKeys,...rules]);
+  // Only a draft deletion can leave a hidden slot. Once the saved policy
+  // loses a rule its old preference must not constrain the remaining cards.
+  const known=new Set([...visible,...savedRules.map(r=>`rule-${r.number}`)]);
+  const saved=Array.isArray(value)?value.filter(key=>known.has(key)):[];
+  // Old preferences have no rule positions. Ignore malformed rule ordering
+  // without throwing away the person's tier order.
+  const keys=[...new Set([...(numericRules(saved)?saved:saved.filter(key=>!ruleKey(key))),...cardKeys])];
+  let previous='normal';
+  for(const key of rules){
+    if(!keys.includes(key)){
+      const later=keys.findIndex(k=>ruleKey(k)&&Number(k.slice(5))>Number(key.slice(5)));
+      const after=keys.indexOf(previous)+1;
+      keys.splice(later<0?after:Math.min(after,later),0,key);
+    }
+    previous=key;
+  }
+  return {full:keys,visible:keys.filter(key=>visible.has(key))};
+}
+const chooseModel='Choose a coordinator model.';
 const title = s => s==='xhigh'?'Extra high':s?s[0].toUpperCase()+s.slice(1):'Auto';
 
 // Only global defaults enter the draft. Project, role and coordinator overrides
@@ -36,13 +64,14 @@ function project(s) {
     return {key:`rule-${r.number}`,label:prefix||number,collapsedLabel:prefix?`${number} · ${prefix}`:number,
       when:r.when,number:r.number,list:r.use,save(list){r.use=list;}};
   }));
+  s.syncCards(groups);
   // Preserve the original move defaults independently of presentation order.
   const alternate=groups.findIndex(g=>g.key===(scope.rules.length?'rule-1':'hard'));
   const next = plan.candidates[plan.next], facts=evidence(catalog,Date.now());
   const uses=workerUses(groups);
   s.changes=actions(s.base,s.draft,saved.policy.coordinatorLaunch,launch);
   const pending=s.changes.some(c=>c.op==='set-coordinator-launch');
-  const invalid=launch && [preferred,...launch.backups].some(p=>p?.harness==='claude' && !s.accounts.some(a=>a.accountRef===p.accountRef));
+  const warning=preferred?.harness==='claude' && !s.accounts.some(a=>a.accountRef===preferred.accountRef)?PICK:null;
   // Crew accepts incomplete stored rules and empty lists. Only validate a
   // required field when the draft will actually submit its containing edit.
   const incomplete=s.changes.some(c=>{
@@ -51,22 +80,26 @@ function project(s) {
     const rule=scope.rules[c.number-1];
     return !rule.when.trim() || !rule.use?.profiles.length;
   });
-  s.invalid=pending && invalid ? PICK : pending && preferred==='auto' && !launch.backups.length?'Add at least one choice to the fallback order.'
+  s.invalid=pending && warning ? warning
     : incomplete?'Normal and edited rules need a model. Edited rules also need a description.':null;
   s.content = {
     heading:'Coordinator', fields:[
-      ['Model', !launch?'Profile settings':preferred==='auto'?'Auto · use fallback order':s.model(preferred)],
-      ['Account', !launch?'From profile':preferred==='auto'?'From ordered list':s.login(preferred,true)],
+      ['Model', !launch?'Profile settings':preferred==='auto'?'Auto':s.model(preferred)],
+      ['Account', !launch?'From profile':preferred==='auto'?'Automatic':s.login(preferred,true)],
       ['Effort', launch?title(launch.effort):'From profile'],
     ],
-    warning:invalid?PICK:null, order:'Fallback order', backups:launch?.backups.map(p=>s.choice(p)) ?? [],
-    skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>`${s.choice(p)} · ${p.reason===PICK?PICK:p.reason?.replace(/-/g,' ')}`),
-    next:pending?'Apply to update the next start.':plan.mode==='legacy'||next?null:
+    warning,
+    skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>{
+      const login=s.login(p,true);
+      const reason=p.reason===PICK?'Account unavailable':p.reason?.replace(/-/g,' ');
+      return [s.model(p),login===PICK?null:login,reason].filter(Boolean).join(' · ');
+    }),
+    next:pending||plan.mode==='legacy'||next?null:preferred==='auto'?chooseModel:
       plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
     workers:'Workers',normal,
     scope,
     uses, unused:s.workerChoices.filter(c=>!uses.has(c.key)).map(c=>c.entry),
-    columns:['#','Model','Account','Floor','Effort'],
+    columns:['Model','Account','Floor','Effort','#'],
     groups:groups.map(g=>{
       const profiles=g.list?.profiles??[], effective=order(profiles,facts);
       const hint=g.key==='on-demand' || !profiles.length ? '' : !effective.sequence.length?'No usable candidate. Crew stops and asks for help.':effective.below?`Below-floor choices go last. Order now: ${effective.sequence.map(i=>i+1).join(' → ')}.`:'';
@@ -84,17 +117,16 @@ function indexCatalog(s) {
   s.modelNames=s.facts.names;
   s.workerChoices=modelChoices(catalog.models,s.modelNames);
   s.coordinatorChoices=modelChoices(catalog.models.filter(p=>p.coordinator==='supported'),s.modelNames);
-  s.coordinatorModels=s.coordinatorChoices.map(c=>c.entry);
 }
 // A first frame is display data only. Keep neither a live session nor any
 // policy, revision, account reference, command payload or edit callback here.
 const displays=new Map();
 export const clearModelDisplays=()=>{displays.clear();clearLaunchNames();};
-const placeholder={heading:'Coordinator',workers:'Workers',order:'Fallback order',
-  fields:['Model','Account','Effort'].map(label=>[label,'—']),backups:[],skipped:[],unused:[],
+const placeholder={heading:'Coordinator',workers:'Workers',
+  fields:['Model','Account','Effort'].map(label=>[label,'—']),skipped:[],unused:[],
   groups:levels.map(([key,label])=>({key,label,effort:'—',rows:[]}))};
 function remember(machine,d,names){
-  const {heading,workers,fields,order,backups,skipped,warning,next,columns,unused}=d;
+  const {heading,workers,fields,skipped,warning,next,columns,unused}=d;
   const displayModel=row=>({harness:row.harness,provider:row.provider,model:row.model,effort:row.effort,
     displayName:names.size?names.get(modelLabel(row).key):undefined});
   const groups=d.groups.map(({key,number,label,collapsedLabel,effort,rows,list,hint,empty})=>({
@@ -102,7 +134,7 @@ function remember(machine,d,names){
     list:list&&{effort:list.effort,profiles:list.profiles.map(displayModel)}
   }));
   displays.delete(machine);
-  displays.set(machine,{heading,workers,fields,order,backups,skipped,warning,next,columns,groups,unused:unused.map(displayModel)});
+  displays.set(machine,{heading,workers,fields,skipped,warning,next,columns,groups,unused:unused.map(displayModel)});
   if(displays.size>8)displays.delete(displays.keys().next().value);
 }
 export function modelSession(machine, current, send) {
@@ -113,13 +145,50 @@ export function modelSession(machine, current, send) {
     s.reconcile=false;indexCatalog(s);project(s);
     remember(machine,s.content,s.modelNames);s.pending=null;
   }
+  async function previewLaunch(changes,expect){
+    const preview=()=>client.call('preview',[],{changes});
+    const launch=changes.find(c=>c.op==='set-coordinator-launch')?.value;
+    if(!launch)return preview();
+    // Only prune the submission copy after a refused preview. Crew may still
+    // accept a signed-out account, so try removing Auto alone first.
+    let saved;
+    for(;;){
+      try{return await preview();}
+      catch(error){
+        if(!error.refused)throw error;
+        const emptyAuto=launch.preferred==='auto'&&!launch.backups?.length;
+        if(!['claude-account-required','unknown-account-ref'].includes(error.code)&&!(emptyAuto&&error.code==='invalid-change'))throw error;
+        if(!saved){
+          // A combined preview may instead have rejected a worker account.
+          const workers=changes.filter(c=>c.op!=='set-coordinator-launch');
+          if(workers.length){
+            const check=await client.call('preview',[],{changes:workers});
+            if(check.revision!==expect)throw failure('stale-revision');
+            if(!check.policy||typeof check.changed!=='boolean')throw failure('read');
+          }
+          if(emptyAuto){error.message=chooseModel;throw error;}
+          if(!launch.backups?.length)throw error;
+          const catalog=await client.call('catalog');
+          if(catalog.revision!==expect)throw failure('stale-revision');
+          saved=new Set(catalog.accounts.filter(a=>a.availability==='saved').map(a=>a.accountRef));
+          if(launch.preferred.harness==='claude'&&!saved.has(launch.preferred.accountRef))throw error;
+        }
+        const automatic=row=>row.harness==='claude'&&(!row.accountRef||row.accountRef==='auto');
+        const remove=launch.backups.some(automatic)?automatic:row=>row.harness==='claude'&&!saved.has(row.accountRef);
+        const kept=launch.backups.filter(row=>!remove(row));
+        if(kept.length===launch.backups.length)throw error;
+        if(!kept.length&&launch.preferred==='auto'){error.message=chooseModel;throw error;}
+        launch.backups=kept;
+      }
+    }
+  }
   async function publish(){
     if(s.writing||s.reconcile||!current()||!s.facts||!s.changes.length||s.invalid)return;
     const expect=s.facts.saved.revision,changes=copy(s.changes);
     let sent=false,notice,reloaded;
     s.writing=true;
     try{
-      const preview=await client.call('preview',[],{changes});
+      const preview=await previewLaunch(changes,expect);
       if(!current())return;
       if(preview.revision!==expect)throw failure('stale-revision');
       if(!preview.policy||typeof preview.changed!=='boolean')throw failure('read');
@@ -130,7 +199,7 @@ export function modelSession(machine, current, send) {
     } catch(e) {
       if(!current())return;
       // Validation can fail against another editor's changes before Preview
-      // returns a revision. Compare a passive read, never retry the preview.
+      // returns a revision. Compare a passive read before reporting the error.
       if(!sent && e.refused && e.code!=='stale-revision'){
         try{reloaded=await client.call('read');}
         catch{ s.writing=false;return 'Could not check the saved revision. Refresh before trying again.'; }
@@ -145,20 +214,33 @@ export function modelSession(machine, current, send) {
     finally{s.writing=false;}
   }
   const orderKey=`custom.crew.${machine==null?'local':`remote:${machine}`}.modelCardOrder`;
-  const s={changes:[],publish,pending:displays.get(machine)??placeholder,
-    cardOrder:cardOrder(shared(orderKey)),
+  const pending=displays.get(machine)??placeholder;
+  // Placeholders and cached groups are not authoritative for pruning.
+  const stored=shared(orderKey);
+  let order={full:stored,visible:cardOrder(stored,pending.groups).visible};
+  // A staged deletion hides a rule but must not discard its saved position.
+  function mergeCards(keys){
+    const visible=new Set(order.visible);
+    if(keys.length!==visible.size||new Set(keys).size!==visible.size||!keys.every(key=>visible.has(key)))return null;
+    let i=0;
+    const full=order.full.map(key=>visible.has(key)?keys[i++]:key);
+    return numericRules(full)?full:null;
+  }
+  const s={changes:[],publish,pending,
+    get cardOrder(){return order.visible;},
+    syncCards(groups){order=cardOrder(order.full,groups,s.base.rules);},
+    canDropCards:keys=>!!mergeCards(keys),
     reorderCards(keys){
-      if(!current())return;
-      const next=cardOrder(keys);
-      if(next.every((key,i)=>s.cardOrder[i]===key))return;
-      setShared(orderKey,next);s.cardOrder=next;
+      if(!current()||!s.content||keys.every((key,i)=>order.visible[i]===key))return;
+      const full=mergeCards(keys);
+      if(!full)return;
+      setShared(orderKey,full);order={full,visible:keys};
     },
     discard(){if(!s.writing&&!s.reconcile)accept(s.latest??s.facts);s.latest=null;},
     reset(){s.draft=copy(globalDefaults(s.opening.policy));project(s);},
     account(ref){return s.names.get(ref)??'Account unavailable';},
     login(p,coordinator=false){return p.harness!=='claude'?'Provider login':!p.accountRef||p.accountRef==='auto'?coordinator?PICK:'Auto':s.account(p.accountRef);},
-    choice(p){return `${s.model(p)} · ${s.login(p,true)}`;},
-    modelLabel:p=>modelLabel(p,s.modelNames), model:p=>s.modelLabel(p).caption, workerModel, launchModel, title,
+    modelLabel:p=>modelLabel(p,s.modelNames), model:p=>s.modelLabel(p).caption, workerModel, title,
     efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
     addModels(gi,choices){
@@ -191,9 +273,6 @@ export function modelSession(machine, current, send) {
         s.accounts.some(a=>a.accountRef===previous.accountRef))next.accountRef=previous.accountRef;
       return s.edit(gi,index,next);
     },
-    backups(rows){if((s.launch?.preferred??'auto')==='auto'&&!rows.length)return 'Auto needs at least one choice.';
-      if(new Set(rows.map(identity)).size!==rows.length)return 'That choice is already in the list.';
-      s.setLaunch({backups:rows});},
     edit(gi,index,row,pos){
       const group=s.content.groups[gi], list=copy(group.list??blank()), items=list.profiles;
       if(row && items.some((v,i)=>i!==index&&identity(row)===identity(v)))return 'This model and account are already in that list.';
