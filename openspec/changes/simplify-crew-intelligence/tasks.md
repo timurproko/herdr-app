@@ -18,7 +18,7 @@
 
 ## 5. Align Account text
 
-- [ ] 5.1 Use shared table text-cell alignment rather than offsets. Assert the start alignment of provider and named account labels and that clicking still opens the editor in the windowless fixture.
+- [x] 5.1 Use shared table text-cell alignment rather than offsets. Assert the start alignment of provider and named account labels and that clicking still opens the editor in the windowless fixture.
 
 ## 6. Remove the worker hint row
 

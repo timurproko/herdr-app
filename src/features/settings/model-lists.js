@@ -54,6 +54,7 @@ const card = t => v_flex().w_full().flex_none().gap(U.gap).p(settingsCardInset()
 const heading = (t,str) => text(t,str).flex_1().font_semibold().text_size(16);
 const small = (t,id,label,fn) => button(t,id,label,fn).h(24).text_size(U.meta).px(6);
 const quiet = (t,id,label,fn) => small(t,id,label,fn).border_0().bg('#00000000');
+const textCell = (t,id,label,edit) => quiet(t,id,text(t,label),edit).min_w(0).px(0).justify_start();
 const batch=16, visibleRules=2;
 function coordinator(t,p) {
   const s=p.session,d=s.content, pref=s.launch?.preferred, pin=pref?.harness===p.def.accountAgent;
@@ -109,7 +110,7 @@ function worker(t,p,g,gi,i,cx) {
       cx.stop_propagation();cx.notify();
     }));
   const chip=h_flex().flex_1().min_w(0).h(24).rounded(U.radius).border_1().border_color(t.border).bg(t.surface).items_center()
-    .child(quiet(t,id+'-edit',text(t,s.display(model)),edit).flex_1().min_w(0).tooltip(model)
+    .child(textCell(t,id+'-edit',s.display(model),edit).flex_1().tooltip(model)
       .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
     .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy){s.edit(gi,i,null);cx.notify();}}));
   const state=g.effective.states[i];
@@ -118,8 +119,8 @@ function worker(t,p,g,gi,i,cx) {
     .when(state.next&&state.known,e=>e.child(div().size(6).rounded_full().bg(color)))
     .when(!state.next&&state.known&&!state.low,e=>e.child(div().w(27).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).w(quota).bg(color))))
     .child(text(t,`${state.next?'Next · ':''}${quota}`).text_size(11).text_color(color));
-  const tools=[quiet(t,id+'-login',text(t,account),edit).tooltip(account).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(110)),
-    quiet(t,id+'-floor',floor,edit).w(42).tooltip('Quota floor'),
+  const tools=[textCell(t,id+'-login',account,edit).tooltip(account).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(110)),
+    textCell(t,id+'-floor',floor,edit).w(42).tooltip('Quota floor'),
     div().w(92).child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort}))];
   const row=line().gap(5).h(U.field).child(grip).child(text(t,number).w(16)).child(chip);
   if(!p.narrow)row.children(tools);

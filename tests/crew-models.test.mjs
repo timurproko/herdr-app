@@ -56,10 +56,14 @@ assert.doesNotMatch(show().join(' '),/@|ref1|ref2/);
 assert.deepEqual(view.modelPage.session.content.groups[0].rows.map(r=>r[1]).join(','),'unlisted,opus');
 assert.deepEqual([...session.content.columns],['#','Model','Account','Floor','Effort','Quota left']);
 assert.deepEqual([...session.content.groups[0].rows[0]],['1','unlisted','sample (2)','—','Auto','Unknown']);
+function checkAccount(cell,label){
+  assert.deepEqual(words(cell),[label]);
+  assert.ok(cell.attrs.justify_start);assert.equal(cell.attrs.px[0],0);
+}
 function checkHeading(tree){
   const row=find(tree,'model-0-0');
   assert.ok(!words(row).includes('claude'));
-  assert.deepEqual(words(find(row,'model-0-0-login')),['sample (2)']);
+  checkAccount(find(row,'model-0-0-login'),'sample (2)');
   assert.deepEqual(words(find(row,'model-0-0-floor')),['—']);
   assert.ok(words(tree).includes('Coordinator'));
   assert.ok(!find(tree,'model-next')&&!find(tree,'model-help'));
@@ -86,6 +90,7 @@ menu(overlay(),'model-backup-account');click(overlay(),'model-backup-account-1')
 click(overlay(),'backup-add');click(overlay(),'model-save');assert.equal(s.launch.backups[0].accountRef,'ref2');
 assert.equal(s.backups([...s.launch.backups,...s.launch.backups]),'That choice is already in the list.');
 s.setLaunch({preferred:'auto'});assert.match(s.backups([]),/Auto/);
+click(render(),'model-0-0-login');assert.equal(page.dialog.kind,'edit');page.escape(cx);
 click(render(),'model-0-0-edit');menu(overlay(),'model-account');assert.ok(words(overlay()).includes('Auto'));
 click(overlay(),'model-account-0');page.dialog.input.set_value('0');click(overlay(),'model-save');
 assert.equal(s.content.groups[0].list.profiles[0].floor,0);assert.equal(s.content.groups[0].list.profiles[0].accountRef,null);
@@ -102,6 +107,7 @@ click(render(),'group-4-add');page.dialog.input.set_value('no result');assert.ma
 click(overlay(),'model-custom');page.dialog.input.set_value('provider/custom');click(overlay(),'model-save');click(overlay(),'model-save');
 assert.equal(s.content.groups[4].rows[0][1],'provider/custom');
 assert.equal(s.content.groups[4].list.profiles[0].harness,'a1');
+checkAccount(find(render(),'model-4-0-login'),'Provider login');
 assert.equal(s.content.groups[0].list.profiles[1].harness,'claude');
 s.rule(null,'Later');assert.match(s.rule(1,null),/last/);s.rule(2,null);s.rule(1,'Changed');
 assert.deepEqual(Object.keys(s.changes.find(c=>c.op==='set-rule').rule),['when']);
