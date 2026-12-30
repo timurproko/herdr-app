@@ -153,7 +153,7 @@ core privileges are **not** part of `npm test` and require separate approval.
 
 In **Settings → Plugins**, click **Intelligence** on the Crew card, between Projects
 and Settings. You don’t need to expand Settings. **Plugins** takes you back to
-the same scroll position. The page shows the selected machine’s saved choices. The Coordinator card shows skipped choices and tells you when to apply edits or fix a blocked choice. Edits do not change running sessions. Model Auto uses the ordered backups. Each Claude coordinator choice
+the same scroll position. The page shows the selected machine’s saved choices. The Coordinator card shows skipped choices and tells you when to apply edits or fix a blocked choice. Edits do not change running sessions. Click the coordinator choice or a tier’s **+ Add model** to search the catalog or enter a model ID in **Add model**. Model Auto uses the ordered backups. Each Claude coordinator choice
 needs one saved account, including a backup. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 

@@ -50,7 +50,7 @@
 
 ## 13. Share the Add model picker
 
-- [ ] 13.1 Open the shared Add model dialog from Coordinator and tiers. Cover title, search, cancellation, custom IDs, scroll binding, launch-only selection and legacy/Auto modes with windowless tests.
+- [x] 13.1 Open the shared Add model dialog from Coordinator and tiers. Cover title, search, cancellation, custom IDs, scroll binding, launch-only selection and legacy/Auto modes with windowless tests.
 
 ## 14. Shorten the coordinator field label
 

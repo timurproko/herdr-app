@@ -164,6 +164,14 @@ export function modelSession(machine, current, send) {
     efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
     select(index){s.scope=[...s.scopes.keys()][index];project(s);},
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
+    customLaunch(harness,id){
+      const slash=id.indexOf('/');
+      const preferred=launchModel(harness==='claude'?{harness,model:id}:
+        {harness,provider:id.slice(0,slash),model:id.slice(slash+1)});
+      const listed=s.facts.catalog.models.find(m=>identity(launchModel(m))===identity(preferred));
+      if(listed && listed.coordinator!=='supported')return 'This model cannot run the coordinator.';
+      s.setLaunch({preferred});
+    },
     backups(rows){if((s.launch?.preferred??'auto')==='auto'&&!rows.length)return 'Auto needs at least one choice.';
       if(new Set(rows.map(identity)).size!==rows.length)return 'That choice is already in the list.';
       s.setLaunch({backups:rows});},

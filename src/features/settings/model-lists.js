@@ -6,7 +6,7 @@ import { settingsCardInset, actionButton } from './settings-kit.js';
 import { M, editorActionButton } from './modal-layout.js';
 import { pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
-import { line, text, icon, select, choices, accounts, editor, editRow, open, dismiss } from './model-editors.js';
+import { line, text, icon, select, accounts, editor, editRow, open, dismiss } from './model-editors.js';
 
 export function openModels(view,cx,plugin,def) {
   if (view.pluginClosed || !pluginEnabled(plugin)) return;
@@ -16,7 +16,7 @@ export function openModels(view,cx,plugin,def) {
     (view.settingsMachine ?? null) === machine && pluginEnabled(plugin);
   const page = view.modelPage = {view,def,machine,current,session:def.open(machine,current),busy:false,start:{},
     scroll:view.settingsPageScroll?.newPage(),
-    menuFocus:cx.focus_handle(),dialogFocus:cx.focus_handle(),gripFocus:cx.focus_handle(),
+    menuFocus:cx.focus_handle(),pickerFocus:cx.focus_handle(),dialogFocus:cx.focus_handle(),gripFocus:cx.focus_handle(),
     switchMachine(next) { if (view.modelPage === page && (view.settingsMachine ?? null) !== machine) openModels(view,next,plugin,def); },
     overlay(t){return editor(t,page);},
     leave(cx,proceed){
@@ -58,11 +58,9 @@ const textCell = (t,id,label,edit) => quiet(t,id,text(t,label),edit).min_w(0).px
 const batch=16, visibleRules=2;
 function coordinator(t,p) {
   const s=p.session,d=s.content, pref=s.launch?.preferred, pin=pref?.harness===p.def.accountAgent;
-  const options=[['legacy','Profile settings'],['auto','Auto · use fallback order'],...choices(s)];
   const fields=[
-    select(t,p,'model-primary',d.fields[0][0],options,!pref?'legacy':pref==='auto'?'auto':String(s.coordinatorModels.findIndex(m=>s.model(m)===s.model(pref))),v=>{
-      s.setLaunch(v==='legacy'?null:{preferred:v==='auto'?'auto':{...s.coordinatorModels[v]}});
-    },{caption:d.fields[0][1]}),
+    select(t,p,'model-primary',d.fields[0][0],[],null,null,{caption:d.fields[0][1],
+      onPick:cx=>open(p,cx,'add',{coordinator:true})}),
     select(t,p,'model-login','Account',accounts(s),pref?.accountRef,v=>s.setLaunch({preferred:{...pref,accountRef:v}}),{disabled:!pin,caption:d.fields[1][1]}),
     select(t,p,'model-reason','Effort',s.efforts(pref?.harness),s.launch?.effort,v=>s.setLaunch({effort:v}),{disabled:!s.launch,caption:d.fields[2][1]}),
   ].map((item,i)=>v_flex().min_w(0).gap(4).when(p.narrow||i===0,e=>e.flex_1()).when(!p.narrow&&i>0,e=>e.w(i===1?168:140))

@@ -121,7 +121,7 @@ assert.equal(s.content.groups[2].rows.length,2);assert.equal(s.content.groups[1]
 assert.match(s.move(2,1,1,1),/already/);assert.equal(s.content.groups[2].rows.length,2);
 s.effort(1,'low');assert.equal(s.content.groups[2].effort,'Medium');
 s.move(1,0,4,0);assert.equal(s.content.groups[1].list,undefined);assert.equal(s.content.groups[4].rows.length,1);
-click(render(),'group-0-add');page.dialog.input.set_value('no result');assert.match(words(overlay()).join(' '),/No matching/);
+click(render(),'group-0-add');assert.ok(words(overlay()).includes('Add model'));page.dialog.input.set_value('no result');assert.match(words(overlay()).join(' '),/No matching/);
 click(overlay(),'model-custom');page.dialog.input.set_value('provider/custom');click(overlay(),'model-save');click(overlay(),'model-save');
 assert.equal(s.content.groups[0].rows[0][1],'provider/custom');
 assert.equal(s.content.groups[0].list.profiles[0].harness,'a1');
@@ -168,6 +168,21 @@ for(const width of [900,410]){
   assert.match(words(card.kids.at(-1)).join(' '),/signed out/,'No summary or spacer follows skipped reasons');
   assert.doesNotMatch(words(card).join(' '),/Running:|Next start:/);
 }
+const picker=()=>view.modelPage.overlay({}), draft=view.modelPage.session;
+const pickModel=()=>click(render(),'model-primary');
+pickModel();assert.ok(words(picker()).includes('Add model'));
+assert.ok(find(picker(),'model-search')&&find(picker(),'model-editor-body').attrs.overflow_y_scroll);
+assert.ok(words(picker()).includes('Enter model ID'));
+click(picker(),'model-cancel');assert.equal(draft.changes.length,0);
+find(render(),'model-primary').attrs.on_key_down[0]({key:'enter'},cx);
+view.modelPage.dialog.input.set_value('opus');click(picker(),'model-pick-0');
+assert.equal(draft.launch.preferred.model,'opus');assert.equal(draft.launch.preferred.accountRef,null);
+assert.ok(draft.invalid);assert.equal(draft.launch.backups.length,1);
+pickModel();click(picker(),'model-custom');view.modelPage.dialog.input.set_value('provider/custom/v1');click(picker(),'model-save');
+assert.deepEqual({...draft.launch.preferred},{harness:'a1',provider:'provider',model:'custom/v1'});
+assert.deepEqual(Array.from(draft.changes,c=>c.op),['set-coordinator-launch']);
+pickModel();click(picker(),'model-auto');assert.equal(draft.launch.preferred,'auto');
+pickModel();click(picker(),'model-profile');assert.equal(draft.launch,null);
 close();replies.plan=blockedPlan;policy.coordinatorLaunch=storedLaunch;
 for (const retire of [close,()=>registry.setPluginEnabled(plugin,false),()=>{view.settingsMachine='third';view.modelPage.switchMachine(cx);}]) {
   registry.setPluginEnabled(plugin,true);

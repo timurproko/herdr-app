@@ -10,11 +10,12 @@ export const text = (t,str) => div().min_w(0).truncate().text_size(U.meta).text_
 export const icon = (t,id,name,label,onClick,available=true) => iconButton(t,{id,icon:`mods/custom-settings/${name}.svg`,label,tooltip:label,onClick,available});
 export const pairs = values => values.map(v=>[v,v]);
 export const accounts = (s,auto=false) => [...(auto?[['','Auto']]:[]),...s.accounts.map(a=>[a.accountRef,a.label])];
-export const choices = s => s.coordinatorModels.map((p,i)=>[String(i),s.model(p)]);
-export function select(t,p,id,label,options,value,apply,{compact=false,caption,disabled=false}={}) {
+const choices = s => s.coordinatorModels.map((p,i)=>[String(i),s.model(p)]);
+export function select(t,p,id,label,options,value,apply,{compact=false,caption,disabled=false,onPick}={}) {
   const open=p.menu===id, modal=p.dialog;
   const live=()=>p.current() && modal===p.dialog && !p.busy;
-  return optionDropdown(t,{id,label,options,value,open,compact,fit:true,caption,disabled:disabled||p.busy,focus:p.menuFocus,
+  return optionDropdown(t,{id,label,options,value,open,compact,fit:true,caption,disabled:disabled||p.busy,focus:onPick?p.pickerFocus:p.menuFocus,
+    onPick:onPick && (cx=>{if(live()&&!modal)onPick(cx);}),
     onOpen:(yes,cx)=>{if(!live())return;if(yes || p.menu===id)p.menu=yes?id:null;cx.notify();},
     onSelect:(v,cx)=>{if(live()&&p.menu===id){p.menu=null;apply(v,cx);cx.notify();}}});
 }
@@ -100,20 +101,29 @@ export function editor(t,p) {
       action('copy','Copy here',()=>send(true));confirm('Move here',()=>send(false));break;
     }
     case 'add': {
-      title=`Add to ${data.groups[d.gi].label}`;
+      title='Add model';
       body.child(searchField(t,d.input,{id:'model-search'}));
       const q=d.input.value().trim().toLowerCase(), limit=d.limit??24;
-      const matches=s.facts.catalog.models.filter(m=>s.model(m).toLowerCase().includes(q));
+      const launch=(cx,choice)=>{s.setLaunch(choice);dismiss(p,cx);};
+      if(d.coordinator&&!q)body
+        .child(pick('model-profile','Profile settings',cx=>launch(cx,null)))
+        .child(pick('model-auto','Auto · use fallback order',cx=>launch(cx,{preferred:'auto'})));
+      const models=d.coordinator?s.coordinatorModels:s.facts.catalog.models;
+      const matches=models.filter(m=>`${s.model(m)} ${m.provider??''} ${m.model}`.toLowerCase().includes(q));
       if(!matches.length)note('No matching model. Try a custom ID.');
-      body.children(matches.slice(0,limit).map((m,i)=>pick(`model-pick-${i}`,s.model(m),cx=>editRow(p,cx,d.gi,-1,s.workerModel(m)))));
+      body.children(matches.slice(0,limit).map((m,i)=>pick(`model-pick-${i}`,s.model(m),cx=>{
+        if(d.coordinator)launch(cx,{preferred:{...m}});
+        else editRow(p,cx,d.gi,-1,s.workerModel(m));
+      })));
       if(matches.length>limit)body.child(pick('model-more','Show more',cx=>{d.limit=limit+24;cx.notify();}));
-      action('custom','Enter model ID',cx=>open(p,cx,'custom',{gi:d.gi,agent:def.agents[0]}));break;
+      action('custom','Enter model ID',cx=>open(p,cx,'custom',{gi:d.gi,coordinator:d.coordinator,agent:def.agents[0]}));break;
     }
     case 'custom':
       title='Enter model ID';field('agent','Agent',pairs(def.agents),d.agent,v=>d.agent=v);input('Model ID');
       confirm('Continue',cx=>{
         const model=d.input.value().trim();
         if(!model || /\s/.test(model) || (d.agent!==def.accountAgent&&!/^[^/]+\/.+/.test(model)))return 'Enter a model ID, including provider/ for provider logins.';
+        if(d.coordinator)return s.customLaunch(d.agent,model);
         editRow(p,cx,d.gi,-1,{harness:d.agent,model,effort:'auto'});
       });break;
     case 'edit': {
