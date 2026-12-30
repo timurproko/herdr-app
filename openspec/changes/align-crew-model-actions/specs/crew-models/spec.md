@@ -25,7 +25,8 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 
 #### Scenario: Read a worker list
 - **WHEN** a worker list has rows
-- **THEN** the wide table shows only Model, Account, Floor and Effort as column headings in that order, with account values left-aligned to the Account heading
+- **THEN** the wide table shows only Model, Account, Effort and Floor as column headings in that order, with account values left-aligned to the Account heading
+- **AND** the Effort heading and dropdowns have the same left edge and width as the card’s Default effort dropdown, followed by Floor under Add model
 - **AND** all tiers, On demand and numbered rules share the same column alignment, with no # heading, row-number cells or space reserved for them at any width
 - **AND** the visible gap from column labels to the first model controls matches the Coordinator label-to-dropdown gap in every populated table, including numbered rules
 - **AND** neither wide nor narrow rows display Agent or Quota left cells, their Next marker or space for those columns; the remaining values and controls stay aligned with their fields
@@ -43,12 +44,14 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 
 #### Scenario: Space and actions in worker rows
 - **WHEN** a populated tier or numbered rule renders at wide or narrow width
-- **THEN** the Model field including × is separated from Account by the same gap as Floor from Effort, including when controls wrap to the next line
+- **THEN** the Model field including × is immediately followed by the Edit model pencil, then Account, Effort, Floor and the row grip, separated by the shared gap
+- **AND** when narrow, Model, pencil and grip remain on the first line; Account, Effort and Floor wrap together below
 - **AND** the leading header mark, Model heading when shown, Model field border and wrapped controls line start at the same left card inset as Coordinator fields, not at the title text after the mark
 - **AND** Model text and Add model use the same horizontal padding as compact Effort; long names truncate without obscuring × or interfering with its separate action
-- **AND** each row ends with one plain outline Edit model pencil matching Edit rule immediately followed by the row drag grip, with no other row edit affordance for that dialog
+- **AND** the plain outline Edit model pencil matches Edit rule and is the only row control that opens Edit model
 - **AND** the row pencils align in one column and the row grips align in the rightmost column directly under the card grips, including when fields wrap; Edit rule stays beside its title
 - **AND** the pencil opens Edit model for applicable account, reasoning effort and quota floor settings, while × removes the row and Effort remains directly adjustable
+- **AND** for a provider-managed login, Reasoning effort follows the model name without a login explanation, account selector or reserved space
 
 #### Scenario: Replace a worker model in place
 - **WHEN** the person accepts a different model from a tier or numbered rule row's Model field
@@ -85,7 +88,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 #### Scenario: Effective order and account refresh
 - **WHEN** account or model availability is displayed or explicitly refreshed
 - **THEN** only recent, attributable evidence affects order; known exhausted, signed-out or unavailable choices are skipped, unknown quota retains position and below-floor choices come last in relative order
-- **AND** the below-floor hint lists usable models in effective order using their displayed names instead of row numbers
+- **AND** the below-floor hint lists usable models in effective order using their displayed names instead of row numbers, adding the safe account label only for names repeated in the list
 - **AND** the display never reorders stored rows, auto-selects On demand or substitutes another list when none is usable
 - **AND** the page uses passive evidence and offers no account discovery dialog
 
@@ -155,3 +158,65 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 - **WHEN** an eligible concrete equivalent exists for a bare Claude opus, sonnet or haiku alias
 - **THEN** model choices show the concrete entry rather than a duplicate alias, retaining different versions, providers and aliases without an eligible equivalent
 - **AND** filtering the display never changes saved identities or the agent used for dispatch
+
+### Requirement: Coordinator choice and account safety
+The editor SHALL keep the home-wide launch preference independent of worker scopes. It SHALL distinguish pending edits from saved policy and retain skipped reasons and blocked remedies without displaying routine running or next-start summaries. Unknown values SHALL remain unknown.
+
+#### Scenario: Coordinator card without routine status
+- **WHEN** the section renders at any width, including with a live coordinator
+- **THEN** the Coordinator heading has no Next start tag or How it works link and no running status row or live dot follows it
+- **AND** a usable saved choice or profile settings alone produce no next-start line or reserved space
+
+#### Scenario: Coordinator needs attention
+- **WHEN** launch edits are pending or the saved plan is blocked
+- **THEN** pending Coordinator edits show Apply and Discard without “Apply to update the next start.” or any replacement line or gap in the card or footer
+- **AND** required account and invalid draft messages remain visible; without pending Coordinator edits an account requirement prompts account selection and other unusable choices prompt review
+- **AND** skipped reasons and actionable notices remain available outside the three-field card, without presenting the fallback list or directing the person to a removed editor
+
+#### Scenario: Compact coordinator controls
+- **WHEN** the Coordinator section is displayed
+- **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing above their cards, without a Coordinator icon
+- **AND** the Coordinator heading remains outside its card, which frames only Model, Account and Effort with the same border, radius, background and padding as a worker tier at every width
+- **AND** all three fields use the same compact select appearance and inner horizontal padding as worker row Effort, with labels above the controls
+- **AND** the Model heading and field border start at the left content edge of the card at every width
+- **AND** at wide widths Model, Account and Effort match the left edges and widths of their worker columns, and Effort also aligns with Default effort in the worker card headers
+- **AND** at narrow widths Model fills the card content width; Account and Effort evenly split the next line with the shared gap and no worker gutter
+- **AND** there is no Fallback order row, divider, summary, Edit order pencil, reserved vertical space or fallback editor, even with cached data or saved backups
+
+#### Scenario: Choose a coordinator model
+- **WHEN** a person activates the coordinator field labelled and accessible as Model
+- **THEN** it opens the same Add model dialog as the worker tiers, with search, scrolling results, Cancel and Accept
+- **AND** neither Profile settings nor Auto is a picker entry; accepting a model changes the launch draft only and cancellation changes nothing
+
+#### Scenario: Saved coordinator mode
+- **WHEN** the saved choice uses the profile or automatic fallback order
+- **THEN** the Model field reads “Profile settings” or “Auto” respectively, with no model substituted or draft created
+- **AND** opening and dismissing the picker or applying worker-only changes leaves that mode and its launch behavior intact
+
+#### Scenario: Exact accounts and ordered backups
+- **WHEN** selecting a coordinator model, changing its account or setting effort with saved backups present
+- **THEN** Claude requires an explicitly selected saved account and never offers account Auto, while provider-managed choices cannot pin a login
+- **AND** saved model Auto shows “Automatic” for Account, follows Crew’s order and leaves effort Auto independent; no caption or remedy references the removed list
+- **AND** Herdr validates only the visible Coordinator choice; hidden backups never disable Apply or change on worker-only edits
+
+#### Scenario: Crew rejects an unusable hidden account
+- **WHEN** a person applies a valid launch edit with saved backups
+- **THEN** the original backups are submitted unchanged for preview, including their identities, account bindings and order
+- **AND** on account refusal Apply omits Claude Auto backups first, previews again and preserves signed-out accounts if accepted; only a remaining account refusal permits omitting no-longer-saved Claude accounts
+- **AND** all other backups stay in order and a successful preview at the same revision is required before a single write
+- **AND** an unrelated refusal, uncertain result or changed revision cannot cause a cleanup write or write replay
+
+#### Scenario: Auto with no usable choices
+- **WHEN** a saved Auto launch edit would leave no usable choice after rejected backups are excluded
+- **THEN** no write occurs and the person sees “Choose a coordinator model.” instead of a generic refusal or a reference to the removed list
+- **AND** opening a blocked Auto choice points to Model, not the disabled Account; unrelated worker refusals retain their own messages
+
+#### Scenario: Saved Claude Auto
+- **WHEN** an existing preferred choice or backup has a Claude Auto account
+- **THEN** no account is silently selected; an invalid preferred choice prompts “Pick a Claude account for the coordinator” but a valid preferred choice remains editable and applicable despite a Claude Auto backup
+
+#### Scenario: Account display and remediation
+- **WHEN** accounts appear in a row, menu, detail, tooltip or accessible name
+- **THEN** only local-part labels with safe collision disambiguation or a known Copilot GitHub login are used, never a full address or opaque reference as a caption
+- **AND** account labels, addresses and raw payloads stay out of logs, preferences and command arguments
+- **AND** the page does not switch a login or change account policy

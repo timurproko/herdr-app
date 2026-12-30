@@ -7,8 +7,9 @@ Row numbers take space from model names, and the Edit model pencil pushes the ro
 ## What Changes
 
 - Remove the `#` heading, row numbers and their space from every worker list, including On demand and rules. Keep the remaining columns aligned with Coordinator.
-- Name models in the below-floor order hint instead of referring to removed row numbers.
-- Place Edit model immediately before the rightmost row grip at both wide and narrow widths. Leave Edit rule beside its title.
+- Name models in the below-floor order hint instead of referring to removed row numbers. Add safe account labels for repeated captions.
+- Keep the row grip at the right edge. Put Edit model immediately after Model even when the row wraps. Leave Edit rule beside its title. Omit the redundant provider-login note in the editor.
+- Align Effort with Default effort, then show Floor under Add model. Keep the wide Coordinator fields aligned with the same grid.
 - Remove bright selection outlines in the shared Add model picker. Keep the subtle background, multi-select checkboxes and keyboard focus feedback.
 
 ## Capabilities
