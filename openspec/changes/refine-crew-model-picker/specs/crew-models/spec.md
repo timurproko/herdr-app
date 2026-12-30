@@ -1,0 +1,158 @@
+## MODIFIED Requirements
+
+### Requirement: Coordinator choice and account safety
+The editor SHALL keep the home-wide launch preference independent of worker scopes. It SHALL distinguish pending edits from saved policy and retain skipped reasons and blocked remedies without displaying routine running or next-start summaries. Unknown values SHALL remain unknown.
+
+#### Scenario: Coordinator card without routine status
+- **WHEN** the section renders at any width, including with a live coordinator
+- **THEN** the Coordinator heading has no Next start tag or How it works link and no running status row or live dot follows it
+- **AND** a usable saved choice or profile settings alone produce no next-start line or reserved space under Fallback order
+
+#### Scenario: Coordinator needs attention
+- **WHEN** launch edits are pending or the saved plan is blocked
+- **THEN** pending edits prompt the person to apply them for the next start, otherwise an account requirement prompts account selection and other unusable choices prompt review
+- **AND** skipped choices still show their reasons
+
+#### Scenario: Compact coordinator controls
+- **WHEN** the Coordinator section is displayed
+- **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing to their content, without a Coordinator icon, card border, fill or reserved inset
+- **AND** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls and Fallback order below the fields
+
+#### Scenario: Choose a coordinator model
+- **WHEN** a person activates the coordinator field labelled and accessible as Model
+- **THEN** it opens the same Add model dialog as the worker tiers, with search, scrolling results, Cancel and Accept
+- **AND** neither Profile settings nor Auto · use fallback order is a picker entry; accepting a model changes the launch draft only and cancellation changes nothing
+
+#### Scenario: Saved coordinator mode
+- **WHEN** the saved choice uses the profile or automatic fallback order
+- **THEN** the Model field reads “Profile settings” or “Auto · use fallback order” respectively, with no model substituted or draft created
+- **AND** opening and dismissing the picker or applying worker-only changes leaves that mode and its launch behavior intact
+
+#### Scenario: Exact accounts and ordered backups
+- **WHEN** selecting a coordinator model, adding or changing backups, removing or reordering them, or setting effort
+- **THEN** Claude requires an explicitly selected saved account for each row and never offers account Auto, while provider-managed choices cannot pin a login
+- **AND** model Auto follows approved order and effort Auto remains independent
+
+#### Scenario: Saved Claude Auto
+- **WHEN** an existing preferred choice or backup has a Claude Auto account
+- **THEN** the row stays visible as skipped with “Pick a Claude account for the coordinator” and no account is silently selected
+- **AND** submitting a changed launch list requires correcting or removing invalid rows, without rewriting launch choices on unrelated worker edits
+
+#### Scenario: Account display and remediation
+- **WHEN** accounts appear in a row, menu, detail, tooltip or accessible name
+- **THEN** only catalog local-part labels with safe collision disambiguation are used, never a full address or opaque reference as a caption
+- **AND** account labels, addresses and raw payloads stay out of logs, preferences and command arguments
+- **AND** the page does not switch a login or change account policy
+
+### Requirement: Ordered worker editing
+Worker models SHALL support Normal, Hard, Simple, On demand and existing global numbered rules while preserving saved coordinator, project and role overrides. Editing SHALL preserve unmodified fields, scoped inheritance, rule numbers and on-demand positions. Local drafts SHALL support the approved pointer and keyboard interactions.
+
+#### Scenario: Navigate worker cards
+- **WHEN** a person views worker lists or navigates them by keyboard or drag
+- **THEN** the default order is On demand, Hard, Normal, Simple, Not in use; a saved display order replaces that default, with numbered rules always grouped immediately after Normal
+- **AND** Not in use presents its heading, hint and chips in the same bordered card layout as the tiers
+- **AND** the display order alone changes neither saved configuration nor dispatch or fallback order
+
+#### Scenario: Tier and rule headings
+- **WHEN** a person views a worker tier or numbered rule, including empty or collapsed cards
+- **THEN** the header keeps its title and applicable controls without a description beside the title or space reserved for one
+- **AND** rule titles, saved conditions, editing and dispatch semantics are unchanged
+
+#### Scenario: Empty tier
+- **WHEN** a tier has no models
+- **THEN** only its header row is shown, without filler or reserved space, with Add model and drag targets still available
+- **AND** inheritance and the manual-only nature of On demand are unchanged
+
+#### Scenario: Read a worker list
+- **WHEN** a worker list has rows
+- **THEN** the wide table shows #, Model, Account, Floor and Effort in order, with account values left-aligned to the Account heading
+- **AND** the visible gap from column labels to the first model controls matches the Coordinator label-to-dropdown gap in every populated table, including numbered rules
+- **AND** neither wide nor narrow rows display Agent or Quota left cells, their Next marker or space for those columns; the remaining values and controls stay aligned with their fields
+- **AND** new model choices retain the resolved agent internally and editing settings without changing the model preserves its configured agent for dispatch
+
+#### Scenario: Space and actions in worker rows
+- **WHEN** a populated tier or numbered rule renders at wide or narrow width
+- **THEN** the Model field including × is separated from Account by the same gap as Floor from Effort, including when controls wrap to the next line
+- **AND** one plain outline Edit model pencil matching Edit rule occupies a narrow aligned column at the far right after Effort, with no other row edit affordance for that dialog
+- **AND** the pencil opens Edit model for applicable account, reasoning effort and quota floor settings, while × removes the row and Effort remains directly adjustable
+
+#### Scenario: Replace a worker model in place
+- **WHEN** the person accepts a different model from a tier or numbered rule row's Model field
+- **THEN** only that draft row changes, retaining its list, position, effort and floor and using the selected model's normal dispatch binding
+- **AND** a saved account valid for the new choice is kept; otherwise the row uses the same account default as a fresh add (Auto for Claude workers, provider login for managed choices)
+- **AND** a rejected duplicate or invalid model leaves the original row intact and explains the problem without closing the picker
+
+#### Scenario: Not in use spacing
+- **WHEN** Not in use has models
+- **THEN** its hint sits the same distance above the first chip row as Coordinator labels above their controls, without adding table columns
+
+#### Scenario: Edit and move rows
+- **WHEN** a person adds, edits, removes, drags, Alt-copies, reorders with Alt plus arrows or uses the grip menu to move or copy a row
+- **THEN** the target list and position reflect the action, copies are independent, and invalid duplicate insertions do not lose the source
+- **AND** Claude workers retain Auto or a specific account, row Auto inherits list effort and no floor is distinct from a numeric floor
+
+#### Scenario: Find choices
+- **WHEN** the person uses search, custom worker ID entry or Not in use
+- **THEN** results and navigation use the selected scope and local catalog without per-keystroke calls, and saved unlisted rows remain editable without claiming availability
+- **AND** the heading reads Workers visually and accessibly and leads directly into the lists without Accounts, Overrides, Jump to, the drag hint row, How Crew picks link or a gap for them
+
+#### Scenario: Scroll a long Add model list
+- **WHEN** a person opens Add model for a tier with more choices than fit in the dialog
+- **THEN** a visible Settings scrollbar controls the list and the mouse wheel over the dialog scrolls its list rather than the page underneath
+- **AND** while the modal is open the background stays fixed even at either list limit or over the backdrop, and closing restores page scrolling at the previous position
+
+#### Scenario: Scoped rules and overrides
+- **WHEN** a person edits global rule text or models with saved overrides present
+- **THEN** saved overrides and accounts remain available for dispatch without an override editor or account management dialog, and unchanged masked text is not written back
+- **AND** Creative work uses the saved first rule when present, not a second list; only the last rule can be deleted and the page offers no Add rule control or empty space for it
+
+#### Scenario: Effective order and account refresh
+- **WHEN** account or model availability is displayed or explicitly refreshed
+- **THEN** only recent, attributable evidence affects order; known exhausted, signed-out or unavailable choices are skipped, unknown quota retains position and below-floor choices come last in relative order
+- **AND** the display never reorders stored rows, auto-selects On demand or substitutes another list when none is usable
+- **AND** the page uses passive evidence and offers no account discovery dialog
+
+### Requirement: Shared Add model picker
+The Coordinator Model field, each worker Add model action and each worker row's Model field SHALL open the same bounded Add model picker. Choosing a row SHALL select it without changing the draft. Only accepting a valid selection SHALL update the calling draft and close the picker.
+
+#### Scenario: Settings bounds and scrolling
+- **WHEN** any caller opens a long list, including in short, narrow or zoomed Settings
+- **THEN** the entire picker stays inside Settings with a margin on all sides and its title, search and Cancel and Accept footer remain visible
+- **AND** only the results scroll, with a visible scrollbar, keyboard focus reveal and no background scrolling
+
+#### Scenario: Select before accepting
+- **WHEN** the Coordinator or worker add picker opens or a new search clears the selection
+- **THEN** Accept is disabled and Enter cannot add, replace or set a model
+- **WHEN** the person clicks a result or selects it by keyboard, other than the unchanged model in a replacement
+- **THEN** one clearly highlighted, accessibly selected result enables Accept without closing the picker or editing the draft
+- **AND** Tab, arrow navigation and Space remain usable and Show more never selects a model
+
+#### Scenario: Start a replacement
+- **WHEN** the person activates a worker Model field without dragging
+- **THEN** the current provider and model are visibly preselected, even beyond the initial results or when no longer listed, without claiming availability
+- **AND** Accept stays disabled and Enter makes no change until a different model is selected; returning to the same provider and model by search or custom ID disables acceptance again
+
+#### Scenario: Commit or abandon a selection
+- **WHEN** the person uses Accept or presses Enter with an enabled selection
+- **THEN** a valid selection sets the coordinator choice, adds a worker model or replaces the targeted worker model exactly once and closes the picker without another dialog or a policy write
+- **AND** normal worker defaults and coordinator account requirements still apply, and a rejected choice explains the error without a partial edit
+- **WHEN** the person cancels, closes or presses Escape instead
+- **THEN** the draft is unchanged and a stale selection cannot be applied later
+
+#### Scenario: Enter a custom ID in search
+- **WHEN** nonempty text is not an exact raw or qualified catalog ID and either matches no results or contains a slash
+- **THEN** a selectable “Use <text>” row follows any real matches, retaining the original ID and validation for all callers without a separate entry action or agent selector
+- **AND** an unmatched plain word offers that row, as does openai-codex/gpt-6.2 when only openai-codex/gpt-6.2-sol is listed
+- **WHEN** a plain search such as astra matches models, the search is empty or the text exactly matches a catalog ID
+- **THEN** no custom row appears, even for an exact ID excluded from Coordinator results, and custom input cannot bypass coordinator eligibility
+
+#### Scenario: Read and search the catalog
+- **WHEN** the person browses results
+- **THEN** each model shows a narrow muted provider column such as Claude, Codex or Copilot, a readable name such as Claude Opus 5.5 or GPT-6.2 Sol, and muted right-aligned current worker use
+- **AND** use reflects the draft, including hard tasks, normal tasks, simple tasks, on demand or not in use, without hiding additional memberships or treating a rule model as unused
+- **AND** the agent is not printed as part of the row but search still matches provider, readable name, raw model, agent and qualified IDs such as anthropic/claude-opus-4-7
+
+#### Scenario: Duplicate catalog aliases
+- **WHEN** an eligible concrete equivalent exists for a bare Claude opus, sonnet or haiku alias
+- **THEN** model choices show the concrete entry rather than a duplicate alias, retaining different versions, providers and aliases without an eligible equivalent
+- **AND** filtering the display never changes saved identities or the agent used for dispatch
