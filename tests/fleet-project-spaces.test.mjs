@@ -5,7 +5,7 @@ const state={'custom.plugins':{crew:{enabled:true}},'custom.spaces.preferences':
 let groups=[],all=[],list=[];
 const host={shared:k=>state[k],setShared:(k,v)=>state[k]=v,spaces:()=>groups,panes:()=>all,terminals:()=>list,machines:()=>[{name:null,layout:'ready'},{name:'pc2',layout:'ready'}],checking:()=>false};
 const {f,r,links}=await loadMod({host,entry:'import * as f from "./plugins/crew/fleet.js";import * as r from "./plugins.js";import * as links from "./workspace-links.js";export {f,r,links};',modules:{'workspace-links.js':'src/shared/workspace-links.js','space-color-state.js':'src/shared/space-color-state.js'}});
-const storage=new Map(),drag={view:null,active:false,item:e=>e,sourceLayer:e=>e,guard:fn=>fn,control:e=>e};
+const storage=new Map(),drag={view:null,active:false,item:e=>e,sourceLayer:e=>e,guard:fn=>fn,click:fn=>fn,control:e=>e};
 const {Main:Spaces}=await loadMod({mod:'custom-spaces',host:{...host,openOverlay(){},watchFolder(){throw Error('No IO');},props:()=>null,settings:()=>({zoom:1}),theme:()=>t,window:()=>({active:false}),layout:()=>({id:'sidebar',size:{px:268}})},
  globals:{localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)}},modules:{
   'main.js':'src/features/spaces/main.js','space-title.js':'src/ui/space-title.js','workspace-links.js':'src/shared/workspace-links.js','ui.js':'src/ui/ui.js',

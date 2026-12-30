@@ -36,13 +36,13 @@ const mod = await load('./reorder.js'); await mod.evaluate();
 const {ReorderDrag, insertionIndex, insertionSlot, groupedInsertion} = mod.namespace;
 const timers = [], cx = {notify(){},stop_propagation(){},timer:{after(ms,fn){timers.push({ms,fn});}}};
 const press = {position:{x:120,y:140},bounds:{x:110,y:130,width:56,height:56}};
-const motion = {position:{x:160,y:180},local_position:{x:60,y:80},bounds:{height:400,width:600}};
+const motion = {pressed_button:'left',position:{x:160,y:180},local_position:{x:60,y:80},bounds:{height:400,width:600}};
 const t = {border:'#333333',popover:'#222222',foreground:'#ffffff'};
 for (const variant of ['strip','list','icons']) {
   const drag = new ReorderDrag({variant}), clicked = [];
   const action = drag.guard(() => clicked.push('action'));
   drag.begin('a',press,cx,{scale:2,target:0});
-  drag.over({position:{x:123,y:140}},1,cx); assert.equal(drag.active,false,'Motion below 5px remains a click');
+  drag.over({pressed_button:'left',position:{x:123,y:140}},1,cx); assert.equal(drag.active,false,'Motion below 5px remains a click');
   assert.ok(drag.control(element(),{hover:s=>s.bg('hover'),tooltip:'tip'}).hoverStyle);
   drag.over(motion,1,cx); drag.track(motion,cx);
   assert.equal(drag.active,true); assert.equal(drag.current.point.x,40,'Preview coordinates are zoom free');
@@ -90,6 +90,38 @@ for(const grabbed of ['coordinator','fleet']) {
  assert.equal(blockDrag.preview('pair',t,{icon,label}).kids[1].kids[0],label,'Returning chip keeps grabbed-row label');
  phases[1].fn(cx);assert.equal(blockDrag.dimmed('coordinator'),false);assert.equal(blockDrag.dimmed('fleet'),false);
  phases[2].fn(cx);assert.equal(blockDrag.view,null);
+}
+// A reorder needs a held button. A control's click can take the release, leaving the
+// press behind: the next plain move must drop it, not drag with it.
+{
+  const {pressed_button, ...hover} = motion;
+  for (const move of ['over','track']) {
+    const drag = new ReorderDrag({variant:'list'});
+    drag.begin('a',press,cx);
+    if (move==='over') drag.over(hover,1,cx); else drag.track(hover,cx);
+    assert.equal(drag.current,null,`${move} without a held button drops the press`);
+    assert.equal(drag.view,null,'A click leaves no dimmed source, chip or line');
+    drag.begin('a',press,cx);drag.track(motion,cx);assert.equal(drag.active,true);
+    if (move==='over') drag.over(hover,1,cx); else drag.track(hover,cx);
+    assert.equal(drag.current,null,'A release lost during a drag cancels it');timers.length=0;
+  }
+  const drag = new ReorderDrag({variant:'list'});let clicks=0;
+  drag.begin('a',press,cx);drag.guard(()=>clicks++)();
+  assert.equal(drag.current.id,'a','A guarded hover or scroll between press and move keeps the press');
+  drag.over(motion,1,cx);assert.equal(drag.active,true,'So the held move still drags');drag.reset();
+  clicks=0;drag.begin('a',press,cx);drag.click(()=>clicks++)();
+  assert.equal(clicks,1);assert.equal(drag.current,null,'A click action drops the press it was part of');
+
+  // Cards drag from their grip; `anywhere` keeps a gripless card list draggable.
+  const theme={muted:'#aaaaaa',dim:'#888888',accent:'#ffffff'};
+  const grip=drag.cardGrip(theme,'grip','Label',element(),false);
+  const card=drag.card(element(),'a',['a','b'],theme,{id:'card'});
+  card.events.on_mouse_down(press,cx);assert.equal(drag.current,null,'The card body is not a drag source');
+  grip.events.on_mouse_down(press,cx);card.events.on_mouse_down(press,cx);
+  assert.equal(drag.current.id,'a');drag.reset();
+  card.events.on_mouse_down(press,cx);assert.equal(drag.current,null,'One grip press arms one gesture');
+  drag.card(element(),'b',['a','b'],theme,{id:'card',anywhere:true}).events.on_mouse_down(press,cx);
+  assert.equal(drag.current.id,'b');
 }
 assert.throws(()=>new ReorderDrag({variant:'unknown'}),/Unknown reorder variant/);
 const custom = new ReorderDrag({variant:'icons',threshold:10,cancel:'clear',offset:{x:2,y:3}});
@@ -169,7 +201,7 @@ for (const feature of ['tabs','spaces','workspace-chrome']) {
   assert.equal(JSON.stringify(movedOrder(['codex','copilot','claude'],'codex','claude')),JSON.stringify(['copilot','claude','codex']),'Dragged down: lands after the target');
   assert.equal(movedOrder(['codex','claude'],'codex','codex'),null);assert.equal(movedOrder(['codex'],'gone','codex'),null);
   const drag = new ReorderDrag({variant:'list'}), keys = ['files','git','crew'], tt = {...t, accent:'#0af'};
-  const b = drag.card(element(), 'git', keys, tt, {id:'st-plugin', scale:1.3});
+  const b = drag.card(element(), 'git', keys, tt, {id:'st-plugin', scale:1.3, anywhere:true});
   b.events.on_mouse_down(press, cx);
   assert.equal(drag.current.id, 'git'); assert.equal(drag.current.scale, 1.3, 'Zoom-aware like Usage');
   drag.over(motion, 'crew', cx);
@@ -196,7 +228,7 @@ for (const feature of ['tabs','spaces','workspace-chrome']) {
   assert.equal(tabsDrag.options.axis, 'x');assert.equal(cards.options.axis, 'y');
   assert.deepEqual(slotOrder(['a','b','c'], 'c', 0), ['c','a','b']);assert.deepEqual(slotOrder(['a','b','c'], 'a', 3), ['b','c','a']);
   assert.equal(slotOrder(['a','b','c'], 'b', 1), null, 'Dropping in place moves nothing');assert.equal(slotOrder(['a','b'], 'z', 0), null);
-  const ev = x => ({local_position: {x, y: 4}, bounds: {width: 200, height: 32}});
+  const ev = x => ({pressed_button:'left',local_position: {x, y: 4}, bounds: {width: 200, height: 32}});
   assert.equal(edgeDirection(ev(5)), -1);assert.equal(edgeDirection(ev(100)), 0);assert.equal(edgeDirection(ev(195)), 1);assert.equal(edgeDirection({}), 0);
 }
 { // One drag hand for every reorder: the pointing hand on Windows (GPUI shows the arrow for its

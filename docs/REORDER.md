@@ -25,6 +25,11 @@ feature-local drag implementations. Keep one fixed configuration per instance.
 
 ## Wiring a surface
 
+A gesture lives only while the left button is held: a move that reports no held button
+drops the press, or cancels a shown drag. A control's `on_click` stops propagation, so the
+surface may never see that press's release. Test fixtures pass `pressed_button: 'left'`
+on drag moves.
+
 1. `begin(id, event, cx, {meta, target, scale, scrollOffset})` captures a press,
    source bounds and domain identity. A new press invalidates older return callbacks.
 2. `over(event, target, cx)` activates after the threshold and records the target.
@@ -42,6 +47,8 @@ feature-local drag implementations. Keep one fixed configuration per instance.
 5. Wrap action callbacks with `guard(callback)`. It also blocks stale pre-drag
    handlers and accidental control activation from the drop release (100ms).
    A fresh press starts a fresh gesture. Normal hover returns immediately on drop.
+   Use `click(callback)` for click actions: it is `guard` that also drops the pending press.
+   Keep `guard` for hover and scroll callbacks, which run between a press and its drag.
 6. `take(clickedId, cx)` clears the gesture and returns `null`, a `kind: 'click'`
    result, or `kind: 'drop'` with `{id, meta, target}`. Validate fresh domain facts
    and commit at most one action in the adapter. `reset(cx?)` clears immediately.
@@ -74,8 +81,9 @@ the host view: Usage cancels a current tab gesture before it would close the dia
 ## Card lists
 
 Usage and Intelligence use `card(element, key, keys, theme, options)` with
-`cardGrip(theme, id, label, icon, hovered)` in the trailing header slot. The grip
-shares the card's press; child controls and row gestures consume their own presses.
+`cardGrip(theme, id, label, icon, hovered)` in the trailing header slot. Only a press
+on the grip starts the card drag. A list whose cards have no grip (Settings › Plugins)
+passes `anywhere: true` to drag by the card; its child controls consume their own presses.
 Use `canStart` to reject busy or conflicting gestures and a separately keyed list
 for nested row drags. The optional `canDrop(nextKeys)` rejects a proposed order
 and clears its insertion line and any earlier target. Intelligence checks the same

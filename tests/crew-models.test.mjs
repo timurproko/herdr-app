@@ -400,7 +400,7 @@ assert.equal(s.content.groups[2].list.profiles[0].floor,0);assert.equal(s.conten
 const grip=find(render(),'model-2-0-move');grip.attrs.on_key_down[0]({key:'down',modifiers:{alt:true}},cx);
 assert.equal(s.content.groups[2].rows[1][0],'unlisted');
 const press=find(render(),'model-2-1-move').attrs.on_mouse_down[1];press({position:{x:1,y:1}},cx);
-const target=find(render(),'model-group-1'), over={position:{x:1,y:20},modifiers:{alt:true}};
+const target=find(render(),'model-group-1'), over={pressed_button:'left',position:{x:1,y:20},modifiers:{alt:true}};
 target.attrs.on_mouse_move[0](over,cx);target.attrs.on_mouse_up[1](over,cx);
 assert.equal(s.content.groups[2].rows.length,2);assert.equal(s.content.groups[1].rows[0][0],'unlisted');
 assert.match(s.move(2,1,1,1),/already/);assert.equal(s.content.groups[2].rows.length,2);
@@ -919,14 +919,12 @@ function bubble(root,target,event,data){
   }
 }
 const down={position:{x:1,y:2}};
-function dragCard(from,to,column,allowed=true){
+function dragCard(from,to,allowed=true){
   const tree=render(), source=find(tree,`model-card-${from}`), target=find(tree,`model-card-${to}`);
   assert.ok(find(source,`model-grip-${from}`).attrs.cursor_grab);
   const surface=cards.cardSurface({},element().child(tree));
-  const origin=column===undefined?find(source,`model-grip-${from}`):source.kids[0].kids[1].kids[0].kids[column];
-  if(column!==undefined)assert.deepEqual(words(origin),[column===0?'Model':'Account']);
-  bubble(surface,origin,'on_mouse_down',down);assert.equal(cards.cards.current.id,from);
-  const event={position:{x:1,y:60},local_position:{x:1,y:60},bounds:{height:400}};
+  bubble(surface,find(source,`model-grip-${from}`),'on_mouse_down',down);assert.equal(cards.cards.current.id,from);
+  const event={pressed_button:'left',position:{x:1,y:60},local_position:{x:1,y:60},bounds:{height:400}};
   bubble(surface,target,'on_mouse_move',event);
   assert.equal(find(render(),`model-card-${from}`).attrs.opacity[0],0.5);
   assert.ok(find(cards.cardSurface({},element()),'model-card-preview'));
@@ -939,9 +937,20 @@ for(const width of [410,900]){
   render().attrs.on_size_change[0]({width},cx);
   checkGrid(cards,renderFrame(),width);
 }
-for(const column of [0,2])dragCard('hard','hard',column)();
+// Only the grip drags a card, and a press there without movement is a click.
+for(const column of [0,2]){
+  const tree=render(), source=find(tree,'model-card-hard'), origin=source.kids[0].kids[1].kids[0].kids[column];
+  assert.deepEqual(words(origin),[column===0?'Model':'Account']);
+  bubble(cards.cardSurface({},element().child(tree)),origin,'on_mouse_down',down);assert.equal(cards.cards.current,null);
+}
+{
+  const tree=render(), surface=cards.cardSurface({},element().child(tree)), grip=find(tree,'model-grip-hard');
+  bubble(surface,grip,'on_mouse_down',down);bubble(surface,grip,'on_mouse_up',{});
+  assert.equal(cards.cards.current,null);assert.equal(cards.cards.view,null);
+}
+dragCard('hard','hard')();
 const beforeBlocked=h.writes.length;
-dragCard('rule-1','rule-2',undefined,false)();dragCard('rule-2','normal',undefined,false)();
+dragCard('rule-1','rule-2',false)();dragCard('rule-2','normal',false)();
 assert.equal(h.writes.length,beforeBlocked);assert.deepEqual(shown(),originalOrder);
 dragCard('rule-2','simple')();assert.equal(shown().indexOf('rule-2'),5);
 ordered.rule(2,null);assert.ok(!shown().includes('rule-2'));
@@ -962,13 +971,24 @@ for(const id of ['rule-3','group-3-add','group-3-effort','group-1-effort','group
   const root=cards.cardSurface({},element().child(render())),control=find(root,id);
   bubble(root,control,'on_mouse_down',down);
   assert.equal(cards.cards.current,null,`${id} must not arm a card`);
-  if(['model-1-0-move','model-1-0-model','unused-0'].includes(id))assert.ok(cards.drag.current);
+  if(['model-1-0-move','unused-0'].includes(id))assert.ok(cards.drag.current);
   bubble(root,control,'on_mouse_up',{});assert.equal(cards.drag.current,null);
 }
-const dragFrame=renderFrame(), dragModel=find(dragFrame,'model-1-0-model');
-dragModel.mouse.left(down,cx);find(dragFrame,'model-1-0').attrs.on_mouse_move[0](over,cx);
-assert.ok(cards.drag.active);cards.drag.take('model-1-0',cx);dragModel.attrs.on_click[0](over,cx);
-assert.ok(!cards.dialog);cards.drag.suppressClickUntil=0;
+// As in the host, a click takes the release: nothing above the control sees it.
+const hover={position:{x:1,y:60},local_position:{x:1,y:60},bounds:{height:400}};
+const rowDimmed=()=>find(render(),'model-1-0').attrs.opacity[0]!==1;
+const grab=id=>{const root=cards.cardSurface({},element().child(render()));bubble(root,find(root,id),'on_mouse_down',down);return root;};
+const move=(root,event)=>bubble(root,find(root,'model-1-0'),'on_mouse_move',event);
+let root=grab('model-1-0-model');assert.equal(cards.drag.current,null,'The Model field is not a drag source');
+find(root,'model-1-0-model').attrs.on_click[0]({},cx);assert.equal(cards.dialog.kind,'add','The click opens the picker');cards.escape(cx);
+move(root,{...hover,pressed_button:'left'});assert.ok(!cards.drag.active&&!rowDimmed());
+root=grab('model-1-0-move');find(root,'model-1-0-move').attrs.on_click[0]({},cx);cards.escape(cx);
+move(root,hover);assert.equal(cards.drag.current,null);assert.ok(!rowDimmed(),'A grip click leaves no drag behind');
+root=grab('model-1-0-move');bubble(root,find(root,'model-1-0-move'),'on_mouse_up',{});
+assert.equal(cards.drag.current,null);assert.ok(!rowDimmed(),'Press and release without movement never drags');
+root=grab('model-1-0-move');move(root,{...hover,pressed_button:'left'});
+assert.ok(cards.drag.active&&rowDimmed(),'A held grip drag beyond the threshold starts');
+move(root,hover);assert.equal(cards.drag.current,null);assert.ok(!rowDimmed(),'A release lost during a drag cancels it');
 click(render(),'model-1-0-move');assert.deepEqual(words(find(cards.overlay({}),'model-target')),['Normal']);cards.escape(cx);
 click(render(),'model-1-0-edit');cards.dialog.input.set_value('21');click(cards.overlay({}),'model-save');
 const scopes=ordered.changes.filter(c=>c.op==='set-list');

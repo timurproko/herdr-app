@@ -322,7 +322,7 @@ assert.ok(find(tree,`${P}-row-0`));assert.equal(find(tree,`${P}-remove-0`).attrs
   const before=JSON.parse(ids());assert.ok(before.indexOf('files')<before.indexOf('crew'));
   let page=render();
   find(page,'st-plugin-crew').attrs.on_mouse_down[1]({position:{x:10,y:900},bounds:{x:0,y:880,width:800,height:200}},cx);
-  find(page,'st-plugin-files').attrs.on_mouse_move[0]({position:{x:10,y:100},local_position:{x:10,y:20},bounds:{width:800,height:120}},cx);
+  find(page,'st-plugin-files').attrs.on_mouse_move[0]({pressed_button:'left',position:{x:10,y:100},local_position:{x:10,y:20},bounds:{width:800,height:120}},cx);
   page=render();
   assert.ok(find(page,'st-plugin-drop-line-files'),'The drop line is on the card it lands on');
   assert.ok(find(page,'st-plugin-drag-preview'),'The dragged card’s name follows the pointer');

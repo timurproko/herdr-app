@@ -146,7 +146,7 @@ function press(id, x, scale = 1) {
   find(view.render(cx), id).attrs.on_mouse_down_left({ position: { x, y: 12 }, bounds: { x: x - 14 * scale, y: 4 * scale, width: 28 * scale } }, cx);
 }
 function move(x, scale = 1) {
-  find(view.render(cx), 'sidebar-footer-controls').attrs.on_mouse_move[0]({ position: { x, y: 12 }, local_position: { x, y: 12 }, bounds: { width: 248 * scale } }, cx);
+  find(view.render(cx), 'sidebar-footer-controls').attrs.on_mouse_move[0]({ pressed_button:'left', position: { x, y: 12 }, local_position: { x, y: 12 }, bounds: { width: 248 * scale } }, cx);
 }
 function release(id = null) {
   find(view.render(cx), id ?? 'sidebar-footer-controls').attrs.on_mouse_up_left({}, cx);

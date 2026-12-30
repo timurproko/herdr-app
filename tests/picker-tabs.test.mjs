@@ -62,7 +62,7 @@ assert.equal(find(off,'off-b').attrs.on_click,undefined,'A disabled tab cannot b
   const scroll={offset:()=>({x:40,y:0}),viewport_size:()=>({width:200,height:32}),content_size:()=>({width:600,height:32}),scroll_to_item:i=>revealed.push(i)};
   let opts=options;
   const render=(value='a')=>pickerTabs(t,'acc',opts,value,v=>chosen.push(v),true,{underline:true,reorder:{drag,onMove:(order,cx)=>moves.push(order),scroll,scale:1}});
-  const at=(x,w=100)=>({position:{x,y:10},local_position:{x:x%w,y:10},bounds:{x:0,y:0,width:w,height:32}});
+  const at=(x,w=100)=>({pressed_button:'left',position:{x,y:10},local_position:{x:x%w,y:10},bounds:{x:0,y:0,width:w,height:32}});
   let strip=render();
   assert.equal(strip.attrs.on_mouse_down[0],'left','The strip still keeps presses to itself, so the card never drags from a tab');
   const tab=v=>find(strip,`acc-${v}`);
@@ -90,7 +90,7 @@ assert.equal(find(off,'off-b').attrs.on_click,undefined,'A disabled tab cannot b
   // Near the right edge of an overflowing strip, each tick reveals one more tab and moves the slot.
   strip=render();tab('a').attrs.on_mouse_down[1](at(20),cx);strip=render();tab('b').attrs.on_mouse_move[0](at(130),cx);strip=render();
   assert.equal(drag.target,1);timers.length=0;
-  strip.attrs.on_mouse_move[0]({position:{x:198,y:10},local_position:{x:198,y:10},bounds:{x:0,y:0,width:200,height:32}},cx);
+  strip.attrs.on_mouse_move[0]({pressed_button:'left',position:{x:198,y:10},local_position:{x:198,y:10},bounds:{x:0,y:0,width:200,height:32}},cx);
   assert.deepEqual(revealed,[1]);assert.equal(drag.target,2);timers.shift()(cx);assert.deepEqual(revealed,[1,2]);assert.equal(drag.target,3);
   timers.shift()?.(cx);assert.equal(drag.target,3,'It stops at the end');drag.reset();timers.length=0;
   // A refresh replaces the accounts mid-drag: the slot keeps its tab, or the drop is cancelled.
@@ -109,7 +109,7 @@ assert.equal(find(off,'off-b').attrs.on_click,undefined,'A disabled tab cannot b
 }
 { // Drag feedback of the draggable strip: tooltips, drop line in the gap, room at the ends, cursor.
   const cx={notify(){},stop_propagation(){},timer:{after(){}}};
-  const at=(x,w=100)=>({position:{x,y:10},local_position:{x:x%w,y:10},bounds:{x:0,y:0,width:w,height:32}});
+  const at=(x,w=100)=>({pressed_button:'left',position:{x,y:10},local_position:{x:x%w,y:10},bounds:{x:0,y:0,width:w,height:32}});
   const four=[['a','first@example.test'],['b','second@example.test',{note:'Sign-in required'}],['c','third@example.test'],['d','fourth@example.test']];
   for(const platform of ['windows','macos',undefined]){
     const drag=new ReorderDrag({variant:'strip',platform}),render=()=>pickerTabs(t,'fb',four,'a',()=>{},true,{underline:true,maxWidth:180,reorder:{drag,onMove(){},scale:1}});

@@ -1192,7 +1192,8 @@ function card(view, t, plugin) {
     .when(available && (settings.length || plugin.settingsActions?.length), el => el.child(settingsBlock(view,t,plugin,settings)));
 }
 
-// Cards are reordered the way Usage's are (reorder.js `card`): press a card and drag it.
+// Cards are reordered with Usage's component (reorder.js `card`). These have no grip, so
+// press anywhere on a card and drag it.
 // The order is the person's (orderedPlugins); one plugin's own page has nothing to reorder.
 const pluginDrag = view => reorder(view.pluginReorder ??= {}, 'list');
 const pluginIcon = plugin => plugin.icon.includes('/') ? plugin.icon : I(plugin.icon);
@@ -1205,7 +1206,7 @@ export function pluginsPage(view, t) {
     .child(view.heading(t, target ? `${target.name} settings` : 'Plugins', target
       ? 'Configure this plugin’s requirements and preferences.' : 'Optional integrations. Each does something only while it’s on.'))
     .children(shown.map(plugin => target ? card(view, t, plugin)
-      : drag.card(card(view, t, plugin), plugin.id, keys, t, { id: 'st-plugin', scale: settings()?.zoom })))
+      : drag.card(card(view, t, plugin), plugin.id, keys, t, { id: 'st-plugin', scale: settings()?.zoom, anywhere: true })))
     .when(Boolean(dragged), el => el.child(drag.preview('st-plugin-drag', t, { icon: svg(pluginIcon(dragged)).size(U.smallIcon).text_color(t.muted), label: dragged.name })));
   if (target) return page;
   return drag.surface(page, { release: (_id, cx) => { const next = drag.dropOrder(keys, cx); if (next) setPluginOrder(next); cx.notify(); } });

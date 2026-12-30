@@ -4,7 +4,7 @@ import {Popover} from './choice-menu.mjs';
 import {element,svg,t} from './git-row.mjs';
 export async function spacesGeometryHarness({ui='src/ui/ui.js',width=300,compact=false}={}) {
   const spaces=[{id:'coordinator',name:'Coordinator',machine:null},{id:'fleet',name:'Fleet',machine:null},{id:'ordinary',name:'Ordinary',machine:null}];
-  const drag={view:null,control:e=>e,item:e=>e,sourceLayer:e=>e,surface:e=>e,guard:fn=>fn};
+  const drag={view:null,control:e=>e,item:e=>e,sourceLayer:e=>e,surface:e=>e,guard:fn=>fn,click:fn=>fn};
   const fail=()=>{throw Error('Geometry must not perform host actions');};
   const {Main}=await loadMod({mod:'custom-spaces',host:{spaces:()=>spaces,panes:()=>[],machines:()=>[],theme:()=>t,
     props:()=>null,layout:()=>({id:'sidebar',size:{px:compact?44:width}}),shared:()=>undefined,run:fail,setShared:fail,openOverlay:fail,watchFolder:fail,settings:()=>({zoom:1})},

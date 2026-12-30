@@ -6,7 +6,7 @@ In Intelligence, a plain click on a worker's Model field leaves the list in drag
 
 - A reorder starts only while the left button is still held; a press whose release was lost is dropped.
 - Intelligence worker rows drag only from their six-dot grip, never from the Model field.
-- Intelligence, Usage and Settings › Plugins cards drag only from a header grip; Plugins cards gain that grip.
+- Intelligence and Usage cards drag only from their header grip. Settings › Plugins cards have no grip and keep dragging by the card.
 
 ## Capabilities
 
@@ -18,7 +18,7 @@ None.
 
 - `workspace-experience`: adds the shared rule for when a press becomes a reorder.
 - `crew-models`: rows and cards drag from their grips only.
-- `plugin-integrations`: Usage cards drag from their grip only; Plugins cards get a grip.
+- `plugin-integrations`: Usage cards drag from their grip only.
 
 ## Impact
 

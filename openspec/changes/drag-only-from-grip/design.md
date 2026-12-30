@@ -10,12 +10,12 @@
 
 ## Decisions
 
-- **Held button in the component.** A move that does not report the left button held drops the press (and cancels an active gesture) in `ReorderDrag`, so every user benefits. `guard` also drops an inactive press when a click action runs. Alternative: repair each control's release handling; rejected because any future control would repeat the bug.
+- **Held button in the component.** A move that does not report the left button held drops the press (and cancels an active gesture) in `ReorderDrag`, so every user benefits. Click actions use `click`, which is `guard` that also drops the pending press; hover and scroll callbacks keep `guard`, because they run between a press and its drag. Alternative: repair each control's release handling; rejected because any future control would repeat the bug.
 - **Grip-only cards in `card`/`cardGrip`.** The grip marks the press and `card` begins only for a marked press, so the preview and return motion still use the card's bounds.
 - **Model field.** Its drag begin is removed; it keeps swallowing the press so the card does not drag.
-- **Plugins cards** get the same `cardGrip` as Usage, shown when there are at least two cards. Without it grip-only would remove their reordering.
+- **Plugins cards** have no grip and are out of scope: `card` takes `anywhere: true` for them.
 
 ## Risks / Trade-offs
 
 - A host that omitted `pressed_button` on a held move would stop all drags. The SDK declares the field for held buttons; check one real drag after deployment.
-- People who drag Usage or Plugins cards by their body must now use the grip.
+- People who drag Usage cards by their body must now use the grip.
