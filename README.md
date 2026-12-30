@@ -165,17 +165,18 @@ With **+ Add model**, click or press
 Space to check several models across searches. Checks hidden by the search
 stay pinned above the results so you can uncheck them. Enter or **Accept (N)**
 adds them in check order with list defaults, skipping models already there.
-For a custom ID, select **Use** followed by
-your typed ID. This appears for unmatched text or an unlisted qualified ID
-such as `provider/model`, even when longer IDs match. **Cancel** makes no change.
+Search only filters Crew’s catalog, grouped by provider. You can’t add a model
+by typing its ID. If nothing matches, you’ll see **No matching models**.
+Previously saved models outside the catalog still appear in your settings,
+where you can replace or remove them. **Cancel** makes no change.
 The Coordinator picker offers models only. A saved **Profile settings** or
 **Auto · use fallback order** still appears in the field and stays in effect
 until you change it. Auto uses the ordered backups. Each Claude coordinator choice
 needs one saved account, including a backup. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 
-Under **Workers**, click a row’s Model field to replace it. The current model
-is selected until you choose another. Replacing keeps position, supported effort (otherwise Auto), floor
+Under **Workers**, click a row’s Model field to replace it. If the current
+model is still listed, it starts selected. Replacing keeps position, supported effort (otherwise Auto), floor
 and a valid account; otherwise it uses Auto for Claude or the provider login.
 With one fresh Usage account on that machine, Account shows the Codex email
 prefix or Copilot GitHub login. Otherwise it keeps **Provider login**. This

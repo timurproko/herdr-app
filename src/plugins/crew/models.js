@@ -81,8 +81,6 @@ function indexCatalog(s) {
   const {catalog}=s.facts;
   s.names=new Map(catalog.accounts.map(a=>[a.accountRef,a.label]));
   s.accounts=catalog.accounts.filter(a=>a.availability==='saved');
-  // Keep the catalog provider searchable even when the launch format omits it.
-  s.catalogIds=new Set(catalog.models.flatMap(m=>m.provider?[m.model,`${m.provider}/${m.model}`]:[m.model]));
   s.modelNames=new Map();
   for(const entry of catalog.models){
     const {key,name}=modelLabel(entry);
@@ -167,23 +165,11 @@ export function modelSession(machine, current, send) {
     modelLabel:p=>modelLabel(p,s.modelNames), model:p=>s.modelLabel(p).caption, workerModel, launchModel, title,
     efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
-    customChoice(id,coordinator){
-      const slash=id.indexOf('/');
-      if(s.catalogIds.has(id))return {error:'Choose an available model from the list.'};
-      if(/\s/.test(id)||slash===0||slash===id.length-1)return {error:'Enter a valid model ID.'};
-      const candidate=slash<0?{harness:models.accountAgent,model:id}:
-        {harness:models.agents[0],provider:id.slice(0,slash),model:id.slice(slash+1)};
-      const key=modelLabel(candidate).key;
-      const listed=s.facts.catalog.models.filter(m=>modelLabel(m).key===key);
-      const entry=listed.length?listed.find(m=>!coordinator||m.coordinator==='supported'):candidate;
-      return entry?{key,entry}:{error:'This model cannot run the coordinator.'};
-    },
     addModels(gi,choices){
       const group=s.content.groups[gi], list=copy(group.list??blank());
       const seen=new Set(list.profiles.map(row=>modelLabel(row).key));
       const before=list.profiles.length;
       for(const choice of choices){
-        if(choice.error)return choice.error;
         const row=workerModel(choice.entry), key=modelLabel(row).key;
         if(seen.has(key))continue;
         seen.add(key);list.profiles.push(row);
@@ -192,7 +178,6 @@ export function modelSession(machine, current, send) {
       group.save(list);project(s);
     },
     acceptModel(coordinator,gi,choice,index){
-      if(choice.error)return choice.error;
       const {entry}=choice;
       if(coordinator){
         const current=s.launch?.preferred;

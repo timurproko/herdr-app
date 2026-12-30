@@ -36,16 +36,17 @@ export function modelChoices(models,names){
   }
   // Suppress the alias row, not its search terms. The caller has already
   // filtered eligibility, so an unsupported alias cannot grant access.
-  const result=[];
+  const byProvider=new Map();
   for(const {terms,...choice} of choices.values()){
     const {entry,brand}=choice;
     if(families.has(`${brand}/${entry.model}`))continue;
     const family=/^claude-(opus|sonnet|haiku)-\d/i.exec(entry.model)?.[1];
     const alias=family&&choices.get(modelLabel({...entry,model:family}).key);
     if(alias)terms.push(...alias.terms);
-    result.push({...choice,search:terms.join(' ').toLowerCase()});
+    if(!byProvider.has(choice.provider))byProvider.set(choice.provider,[]);
+    byProvider.get(choice.provider).push({...choice,search:terms.join(' ').toLowerCase()});
   }
-  return result;
+  return [...byProvider.values()].flat();
 }
 
 export function workerUses(groups){

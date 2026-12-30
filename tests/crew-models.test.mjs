@@ -303,16 +303,23 @@ assert.match(s.move(2,1,1,1),/already/);assert.equal(s.content.groups[2].rows.le
 s.effort(1,'low');assert.equal(s.content.groups[2].effort,'Medium');
 s.move(1,0,4,0);assert.equal(s.content.groups[1].list,undefined);assert.equal(s.content.groups[4].rows.length,1);
 click(renderFrame(),'group-0-add');page.dialog.input.set_value('no result');
-click(expectDialog('Add model','model-search','model-accept'),'model-custom');
-click(dialog(),'model-accept');assert.match(page.dialog.error,/valid model ID/);
+function noMatches(modal){
+  const body=find(modal,'model-editor-body');
+  assert.deepEqual(words(body),['No matching models']);
+  assert.ok(!find(body,'model-custom')&&!find(body,'model-pick-0')&&!body.kids.at(-1).attrs.on_click);
+  assert.ok(find(modal,'model-accept').attrs.disabled[0]);
+}
+noMatches(expectDialog('Add model','model-search','model-accept'));
+page.dialog.input.set_value('opus');page.dialog.input.events.change({},cx);click(dialog(),'model-pick-0');
 page.dialog.input.set_value('provider/custom');page.dialog.input.events.change({},cx);
 assert.deepEqual(words(find(dialog(),'model-accept')),['Accept (1)']);
-click(dialog(),'model-pinned-0');assert.equal(find(dialog(),'model-accept').attrs.disabled[0],true);
-click(dialog(),'model-custom');click(dialog(),'model-accept');assert.equal(page.dialog,null);
-assert.equal(s.content.groups[0].rows[0][1],'provider/custom');
-assert.equal(s.content.groups[0].list.profiles[0].harness,'a1');
-assert.equal(s.changes.find(c=>c.scope?.level==='on-demand').list.profiles[0].model,'provider/custom');
-checkAccount(find(render(),'model-0-0-login'),'Provider login');
+assert.deepEqual(words(find(dialog(),'model-editor-body').kids.at(-1)),['No matching models']);
+click(dialog(),'model-pinned-0');noMatches(dialog());
+page.dialog.input.set_value('opus');page.dialog.input.events.change({},cx);
+click(dialog(),'model-pick-0');click(dialog(),'model-accept');assert.equal(page.dialog,null);
+assert.equal(s.content.groups[0].rows[0][1],'opus');
+assert.equal(s.changes.find(c=>c.scope?.level==='on-demand').list.profiles[0].model,'opus');
+checkAccount(find(render(),'model-0-0-login'),'Auto');
 assert.equal(s.content.groups[2].list.profiles[1].harness,'claude');
 assert.ok(!find(render(),'model-new-rule'));assert.ok(!show().includes('+ Add rule'));
 click(render(),'rule-3');assert.ok(words(overlay()).includes('Edit rule'));
@@ -411,7 +418,7 @@ assert.equal(find(picker(),'model-accept').attrs.disabled[0],false);assert.equal
 const staleAccept=picker();click(picker(),'model-cancel');click(staleAccept,'model-accept');assert.equal(draft.changes.length,0);
 pickModel();view.modelPage.dialog.input.set_value('github-copilot/claude-haiku-5-5');
 assert.ok(!find(picker(),'model-custom'));assert.ok(find(picker(),'model-accept').attrs.disabled[0]);
-assert.match(words(picker()).join(' '),/not available/);click(picker(),'model-cancel');
+noMatches(picker());click(picker(),'model-cancel');
 const key=(root,id,key)=>find(root,id).attrs.on_key_down[0]({key},cx);
 // GPUI dispatches a click on key release, including after a rerender.
 function pressRow(id,value){
@@ -467,8 +474,7 @@ view.modelPage.dialog.input.set_value('openai-codex/gpt-6.2-sol');
 assert.ok(words(find(picker(),'model-pick-0')).some(v=>v.includes('GPT-6.2 Sol')));
 key(picker(),'model-search','down');key(picker(),'model-pick-0','enter');
 assert.deepEqual({...draft.launch.preferred},{harness:'a1',provider:'openai-codex',model:'gpt-6.2-sol'});
-pickModel();view.modelPage.dialog.input.set_value('provider/custom/v1');click(picker(),'model-custom');click(picker(),'model-accept');
-assert.deepEqual({...draft.launch.preferred},{harness:'a1',provider:'provider',model:'custom/v1'});
+pickModel();view.modelPage.dialog.input.set_value('provider/custom/v1');noMatches(picker());click(picker(),'model-cancel');
 assert.deepEqual(Array.from(draft.changes,c=>c.op),['set-coordinator-launch']);
 key(render(),'group-1-add','enter');view.modelPage.dialog.input.set_value('pi');
 key(picker(),'model-search','down');pressRow('model-pick-0','space');pressRow('model-pick-0','enter');
@@ -478,18 +484,21 @@ const beforeDuplicate=draft.content;
 click(picker(),'model-pick-0');click(picker(),'model-accept');assert.equal(view.modelPage.dialog,null);
 assert.equal(draft.content,beforeDuplicate,'An all-duplicate add is a no-op');
 assert.equal(draft.changes.find(c=>c.scope?.level==='hard').list.profiles[0].model,'openai-codex/gpt-6.2-sol');
-for(const trigger of ['model-primary','group-4-add']){
+for(const trigger of ['model-primary','group-4-add','model-2-0-model']){
   click(render(),trigger);
-  const literal='openai-codex/gpt-6.2';view.modelPage.dialog.input.set_value(literal);
+  const input=view.modelPage.dialog.input, before=draft.content;
+  input.set_value('openai-codex/gpt-6.2');
   const list=find(picker(),'model-editor-body');
   assert.ok(words(find(list,'model-pick-0')).includes('GPT-6.2 Sol'));
-  assert.deepEqual(words(list.kids.at(-1)),[`Use ${literal}`]);
-  click(picker(),'model-custom');click(picker(),'model-accept');assert.equal(view.modelPage.dialog,null);
-  if(trigger==='model-primary')assert.deepEqual({...draft.launch.preferred},{harness:'a1',provider:'openai-codex',model:'gpt-6.2'});
-  else assert.equal(draft.content.groups[4].list.profiles[0].model,literal);
+  assert.equal(list.kids.length,1);assert.ok(!find(list,'model-custom'));
+  click(picker(),'model-pick-0');const stale=picker();
+  if(trigger==='group-4-add')click(picker(),'model-pick-0');
+  for(const query of ['notlisted','example/Mixed/Case','unknown/provider']){
+    input.set_value(query);input.events.change({},cx);noMatches(picker());
+    key(picker(),'model-search','enter');assert.ok(view.modelPage.dialog);
+  }
+  click(stale,'model-accept');assert.equal(draft.content,before);click(picker(),'model-cancel');
 }
-pickModel();view.modelPage.dialog.input.set_value('example/Mixed/Case');click(picker(),'model-custom');click(picker(),'model-accept');
-assert.equal(draft.launch.preferred.model,'Mixed/Case');
 close();
 for(const launch of [null,{preferred:'auto',backups:[backup],effort:'high'}]){
   policy.coordinatorLaunch=launch;open();await flush();
@@ -502,7 +511,8 @@ for(const launch of [null,{preferred:'auto',backups:[backup],effort:'high'}]){
 }
 const catalogBefore=replies.catalog.models;
 const astra=Array.from({length:4},(_,i)=>({harness:'a1',provider:'openai-codex',model:`astra-${i}`,coordinator:'supported'}));
-replies.catalog.models=[...catalogBefore,...astra];
+const listedWorkers=['low-only','other-claude','more'].map(model=>({model,provider:'anthropic',harness:'claude'}));
+replies.catalog.models=[...catalogBefore,...astra,...listedWorkers];
 open();await flush();
 for(const trigger of ['model-primary','group-1-add']){
   click(renderFrame(),trigger);const input=view.modelPage.dialog.input;
@@ -510,17 +520,15 @@ for(const trigger of ['model-primary','group-1-add']){
   input.set_value('astra');assert.ok(find(picker(),'model-pick-3'));
   assert.ok(!find(picker(),'model-pick-4')&&!find(picker(),'model-custom'));
   input.set_value('astra-1');assert.ok(!find(picker(),'model-custom'));
-  input.set_value('other-model');assert.deepEqual(words(find(picker(),'model-custom')),['Use other-model']);
-  click(picker(),'model-custom');click(picker(),'model-accept');
-  const session=view.modelPage.session;
-  assert.equal((trigger==='model-primary'?session.launch.preferred:session.content.groups[1].list.profiles[0]).model,'other-model');
+  input.set_value('other-model');noMatches(picker());click(picker(),'model-cancel');
+  assert.equal(view.modelPage.session.changes.length,0);
 }
 close();
 // Replacement shares the picker and its single-use builders, not the row editor.
 open();await flush();
 const replacing=view.modelPage.session, profiles=gi=>replacing.content.groups[gi].list.profiles;
 const search=query=>view.modelPage.dialog.input.set_value(query);
-const chooseId=id=>{search(id);click(picker(),'model-custom');};
+const chooseId=id=>{search(id);click(picker(),'model-pick-0');};
 const replaceAt=(gi,i)=>click(renderFrame(),`model-${gi}-${i}-model`);
 const rowBefore=JSON.stringify(profiles(2));
 replacing.edit(2,0,worker('long-'.repeat(50)));
@@ -553,27 +561,29 @@ for(const gi of [2,3]){
   assert.equal(find(picker(),'model-check-pick-0').attrs.checked[0],false);
   assert.equal(find(picker(),'model-check-pick-2').attrs.checked[0],true);
   click(picker(),'model-pick-0');countChecks(3);
-  filter('bad id');click(picker(),'model-custom');pressRow('model-custom','enter');countChecks(4);
-  assert.match(view.modelPage.dialog.error,/valid model ID/);assert.equal(JSON.stringify(profiles(gi)),before);
-  click(picker(),'model-custom');filter('custom/name');click(picker(),'model-custom');filter('');countChecks(4);
-  assert.ok(find(picker(),'model-check-pinned-0').attrs.checked[0]);
+  filter('bad id');countChecks(3);assert.equal(JSON.stringify(profiles(gi)),before);
+  filter('custom/name');countChecks(3);assert.ok(!find(picker(),'model-custom'));
+  assert.ok(find(picker(),'model-check-pinned-2').attrs.checked[0]);
+  assert.deepEqual(words(find(picker(),'model-editor-body').kids.at(-1)),['No matching models']);
   assert.equal(replacing.changes.length,0);key(picker(),'model-search','enter');
   assert.equal(replacing.changes.length,1);assert.equal(calls.length,reads);
   const added=profiles(gi).slice(JSON.parse(before).length);
-  assert.deepEqual(Array.from(added,r=>r.model),['openai-codex/astra-2','claude-opus-4-7','openai-codex/astra-0','custom/name']);
+  assert.deepEqual(Array.from(added,r=>r.model),['openai-codex/astra-2','claude-opus-4-7','openai-codex/astra-0']);
   assert.ok(added.every(r=>r.effort==='auto'&&r.floor===null&&r.accountRef===null));
   assert.equal(replacing.content.groups[gi].list.effort,'medium');
   click(renderFrame(),`group-${gi}-add`);filter('astra');click(picker(),'model-pick-0');click(picker(),'model-pick-1');
-  click(picker(),'model-accept');assert.equal(profiles(gi).length,JSON.parse(before).length+5);
+  click(picker(),'model-accept');assert.equal(profiles(gi).length,JSON.parse(before).length+4);
   assert.equal(profiles(gi).at(-1).model,'openai-codex/astra-1');replacing.discard();
 }
 pickModel();assert.ok(!find(picker(),'model-check-pick-0'));click(picker(),'model-cancel');
+assert.deepEqual(words(find(renderFrame(),'model-2-0-model')),['Claude Unlisted']);
+click(renderFrame(),'model-2-0-remove');assert.equal(profiles(2).length,1);replacing.discard();
 replaceAt(2,0);
-assert.deepEqual(words(find(picker(),'model-pick-0')),['Claude','Unlisted','current']);
+assert.ok(!words(picker()).includes('Unlisted')&&!find(picker(),'model-pick-0').attrs.border_1);
 assert.ok(!find(picker(),'model-check-pick-0'));
 key(picker(),'model-search','enter');assert.ok(view.modelPage.dialog);
-chooseId('unlisted');assert.ok(find(picker(),'model-accept').attrs.disabled[0]);
-chooseId('anthropic/unlisted');assert.ok(find(picker(),'model-accept').attrs.disabled[0]);
+filter('unlisted');noMatches(picker());
+filter('anthropic/unlisted');noMatches(picker());
 search('astra');click(picker(),'model-pick-0');const canceled=picker();
 click(canceled,'model-cancel');click(canceled,'model-accept');assert.equal(JSON.stringify(profiles(2)),rowBefore);
 replaceAt(2,0);search('claude-opus-4-7');click(picker(),'model-pick-0');click(picker(),'model-accept');
@@ -596,12 +606,15 @@ click(obsolete,'model-accept');assert.equal(profiles(3)[0].model,'other-claude')
 replies.catalog.models=catalogBefore.filter(m=>m.harness!=='pi');
 for(const [binding,query,id] of [
   [{harness:'pi',provider:'openai-codex',model:'gpt-6.2-sol'},'openai-codex/gpt-6.2-sol','model-pick-0'],
-  [{harness:'claude',accountRef:'ref1',model:'my-literal'},'my-literal','model-custom']
+  [{harness:'claude',accountRef:'ref1',model:'my-literal'},'my-literal',null]
 ]){
   policy.coordinatorLaunch={preferred:binding,backups:[backup],effort:'auto'};
   open();await flush();const retained=view.modelPage.session;
   retained.effort(2,'high');const previous=JSON.stringify(retained.changes);
-  pickModel();view.modelPage.dialog.input.set_value(query);click(picker(),id);click(picker(),'model-accept');
+  if(!id)assert.deepEqual(words(find(renderFrame(),'model-primary')),['Claude My Literal']);
+  pickModel();view.modelPage.dialog.input.set_value(query);
+  if(id){click(picker(),id);click(picker(),'model-accept');}
+  else {noMatches(picker());click(picker(),'model-cancel');}
   assert.deepEqual({...retained.launch.preferred},binding);assert.equal(JSON.stringify(retained.changes),previous);
   assert.equal(retained.invalid,null);close();
 }
@@ -884,7 +897,8 @@ for(const [,,caption] of names.slice(3,7))assert.ok(words(orderDialog).includes(
 menu(orderDialog,'model-backup');const backups=words(options(picker(),'model-backup'));
 for(const [,,caption] of names)assert.ok(backups.includes(caption),caption);
 click(picker(),'model-cancel');click(renderFrame(),'model-2-1-edit');assert.ok(words(picker()).includes('Claude Fable 5.2'));click(picker(),'model-cancel');
-pickModel();for(const [i,[,,caption]] of names.entries())assert.equal(words(find(picker(),`model-pick-${i}`)).slice(0,2).join(' '),caption);
+pickModel();const grouped=[0,3,5,7,1,2,4,6]; // first-seen provider, then catalog order
+for(const [i,index] of grouped.entries())assert.equal(words(find(picker(),`model-pick-${i}`)).slice(0,2).join(' '),names[index][2]);
 filter('gpt-6-astra-mini');assert.ok(!find(picker(),'model-pick-1'));click(picker(),'model-cancel');
 click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(),'unused-0')),['Codex','GPT-6 Astra Mini']);close();
 console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);

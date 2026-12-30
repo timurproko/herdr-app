@@ -25,8 +25,8 @@ export function select(t,p,id,label,options,value,apply,{compact=false,caption,d
 const pageSize=24;
 function pickerPage(d,cx,limit){
   d.limit=limit;
-  // Allow for pinned checks, a custom ID and Show more.
-  while(d.focusRows.length<limit+2+(d.checked?.size??0))d.focusRows.push(cx.focus_handle());
+  // Allow for pinned checks and Show more.
+  while(d.focusRows.length<limit+1+(d.checked?.size??0))d.focusRows.push(cx.focus_handle());
 }
 export function open(p,cx,kind,values={}) {
   if(!p.current()||p.busy)return;
@@ -118,37 +118,31 @@ export function editor(t,p) {
       const models=d.coordinator?s.coordinatorChoices:s.workerChoices;
       const matches=models.filter(m=>m.search.includes(q));
       if(d.original&&!q){
-        // Keep even a saved alias or unlisted model visible without adding it to discovery.
-        const index=matches.findIndex(m=>m.key===d.original.key);
-        matches.unshift(index<0?{...d.original,currentOnly:true}:matches.splice(index,1)[0]);
+        // Bring the current model and its provider forward only if still offered.
+        const rank=m=>m.key===d.original.key?0:m.provider===d.original.provider?1:2;
+        if(matches.some(m=>m.key===d.original.key))matches.sort((a,b)=>rank(a)-rank(b));
       }
-      const rows=[];
-      matches.slice(0,limit).forEach((choice,i)=>rows.push({...choice,id:`pick-${i}`}));
-      if(matches.length>limit)rows.push({more:true,id:'more',caption:'Show more'});
-      // A qualified prefix can itself be a valid ID; a matching keyword is just a search.
-      if(query&&!s.catalogIds.has(query)&&(!matches.length||query.includes('/')))rows.push({...s.customChoice(query,d.coordinator),custom:query,id:'custom',caption:`Use ${query}`});
-      else if(query&&!matches.length)note('This model is not available for this choice.');
-      const identity=row=>row.key??`custom:${row.custom}`;
+      const rows=matches.slice(0,limit).map((choice,i)=>({...choice,id:`pick-${i}`}));
+      if(matches.length>limit)rows.push({more:true,id:'more',key:'more',caption:'Show more'});
       const {checked}=d;
       if(checked){
-        // Pin only checks that aren't already visible on this page. Pinned
-        // choices are not search hits and never affect custom-ID eligibility.
-        const visible=new Set(rows.filter(row=>!row.more).map(identity));
-        const hidden=[...checked.values()].filter(row=>!visible.has(identity(row)));
+        // Pin only checks that aren't already visible on this page.
+        const visible=new Set(rows.map(row=>row.key));
+        const hidden=[...checked.values()].filter(row=>!visible.has(row.key));
         rows.unshift(...hidden.map((row,i)=>({...row,id:`pinned-${i}`,pinned:true})));
       }
-      const selected=rows.find(row=>!row.more&&identity(row)===d.selected);
+      const selected=rows.find(row=>!row.more&&row.key===d.selected);
       const current=()=>live()&&d.input.value().trim()===query;
       const accept=action('accept',checked?`Accept (${checked.size})`:'Accept',()=>{
         if(current()&&checked?.size)return s.addModels(d.gi,checked.values());
-        if(current()&&selected&&identity(selected)===d.selected)return s.acceptModel(d.coordinator,d.gi,selected,d.i);
+        if(current()&&selected&&selected.key===d.selected)return s.acceptModel(d.coordinator,d.gi,selected,d.i);
         return 'Select a model.';
-      },{primary:true,enabled:checked?checked.size>0:!!selected&&identity(selected)!==d.original?.key});
+      },{primary:true,enabled:checked?checked.size>0:!!selected&&selected.key!==d.original?.key});
       function choose(index,cx){
         if(!current())return;
         if(index<0){d.input.focus();return;}
         const row=rows[index];if(!row)return;
-        if(!checked&&!row.more){d.selected=identity(row);d.error=null;}
+        if(!checked&&!row.more){d.selected=row.key;d.error=null;}
         d.focusRows[index].focus();d.scroll?.scroll_to_item(index);cx.notify();
       }
       function activate(i,cx,desired){
@@ -156,7 +150,7 @@ export function editor(t,p) {
         const row=rows[i];
         if(row.more){pickerPage(d,cx,limit+pageSize);cx.notify();return;}
         if(checked){
-          const key=identity(row);
+          const {key}=row;
           if(desired??!checked.has(key))checked.set(key,row);
           else checked.delete(key);
           d.error=null;pickerPage(d,cx,limit);
@@ -176,7 +170,7 @@ export function editor(t,p) {
           activate(i,cx);
         }else if(e.key==='enter'&&rows[i]?.more)activate(i,cx);
         else if(e.key==='enter'){
-          if(i>=0)d.enterRow=identity(rows[i]);
+          if(i>=0)d.enterRow=rows[i].key;
           accept(e,cx);
         }
         else return;
@@ -184,23 +178,25 @@ export function editor(t,p) {
       };
       search=searchField(t,d.input,{id:'model-search'}).flex_none().on_key_down(keys(-1));
       rows.forEach((row,i)=>{
-        const use=row.currentOnly?'current':row.entry&&!row.custom?[...(data.uses.get(row.key)??['not in use'])].join(', '):'';
+        const use=row.more?'':[...(data.uses.get(row.key)??['not in use'])].join(', ');
         const label=row.brand!==undefined?line().min_w(0).child(text(t,row.brand).w(68).flex_none().text_color(t.muted))
           .child(text(t,row.short).flex_1().tooltip(row.caption)):row.caption;
         const trailing=use?text(t,use).max_w(112).text_color(t.muted).tooltip(use):null;
-        const chosen=checked?checked.has(identity(row)):row===selected;
+        const chosen=checked?checked.has(row.key):row===selected;
         const check=checked&&!row.more?Checkbox.new(`model-check-${row.id}`).checked(chosen).tab_index(-1)
           .accessibility_label(row.caption).on_change((value,cx)=>{cx.stop_propagation();activate(i,cx,value);})
           .child(checkboxMark(t,chosen)):null;
         bodyRows.push(menuRow(t,{id:`model-${row.id}`,icon:check,label,trailing,highlighted:chosen,
           accessibility:[row.caption,use,chosen?'selected':''].filter(Boolean).join(', '),onClick:(_e,cx)=>{
-            if(d.enterRow===identity(row)){d.enterRow=null;return;}
+            if(d.enterRow===row.key){d.enterRow=null;return;}
             activate(i,cx,!chosen);
           }})
           .on_mouse_down('left',()=>{d.enterRow=null;})
           .when(chosen,e=>e.bg(t.selected).border_1().border_color(t.accent))
           .track_focus(d.focusRows[i]).tab_index(0).focus(el=>el.bg(chosen?t.selected:t.hover)).on_key_down(keys(i)));
-      });break;
+      });
+      if(!matches.length)note('No matching models');
+      break;
     }
     case 'edit': {
       const row=d.row; title=d.i<0?'Add model':'Edit model';note(s.model(row));if(d.pool)target();
