@@ -101,7 +101,10 @@ function checkHeading(tree){
   const coordinatorLine=find(tree,'model-coordinator').kids[view.modelPage.narrow?1:0];
   const columnGap=coordinatorLine.attrs.gap[0];
   const rail=find(tree,'model-2-0-edit').attrs.size[0]+columnGap;
-  if(!view.modelPage.narrow)assert.equal(coordinatorLine.attrs.pr[0],2*rail);
+  if(!view.modelPage.narrow){
+    assert.equal(coordinatorLine.kids[0].attrs.mr[0],rail);
+    assert.equal(coordinatorLine.attrs.pr[0],rail);
+  }
   for(const [gi,g] of session.content.groups.entries()){
     const bar=find(tree,`model-group-${gi}`).kids[0];
     assert.ok(words(bar).includes(g.label));assert.ok(!words(bar).includes(''));
@@ -257,18 +260,18 @@ function checkGrid(page,rowFrame,width){
     let x=outer.pl[0]+inset+(line.attrs.pl?.[0]??0);
     const end=width-outer.pr[0]-inset-(line.attrs.pr?.[0]??0);
     const sizes=line.kids.map(({attrs:a})=>a.flex_1?null:a.w?.[0]??a.size?.[0]);
+    const margins=line.kids.map(cell=>cell.attrs.mr?.[0]??0);
     const count=sizes.filter(w=>w===null).length;
     assert.ok(count>0);
-    const flexible=(end-x-gap*(sizes.length-1)-sizes.reduce((sum,w)=>sum+(w??0),0))/count;
+    const flexible=(end-x-gap*(sizes.length-1)-sizes.reduce((sum,w,i)=>sum+(w??0)+margins[i],0))/count;
     assert.ok(flexible>0);
-    return sizes.map(w=>{const cell={x,width:w??flexible};x+=cell.width+gap;return cell;});
+    return sizes.map((w,i)=>{const cell={x,width:w??flexible};x+=cell.width+gap+margins[i];return cell;});
   }
   const card=find(rowFrame,'model-coordinator'), line=card.kids[page.narrow?1:0];
   const modelTracks=tracks(card,card.kids[0]), accountTracks=tracks(card,line);
   const coordinatorModel=modelTracks[0], account=accountTracks.at(-2), effort=accountTracks.at(-1);
   assert.equal(accountTracks.length,page.narrow?2:3,'No empty Floor track in Coordinator');
   assert.equal(account.x+account.width+line.attrs.gap[0],effort.x,'Only the shared gap before Effort');
-  if(!page.narrow)assert.equal(coordinatorModel.x+coordinatorModel.width+line.attrs.gap[0],account.x);
   const left=rowFrame.kids[0].attrs.pl[0]+card.attrs.p[0]+1;
   const right=width-rowFrame.kids[0].attrs.pr[0]-card.attrs.p[0]-1;
   assert.equal(coordinatorModel.x,left);
@@ -286,7 +289,7 @@ function checkGrid(page,rowFrame,width){
     const id=`model-${gi}-${i}`, group=find(rowFrame,`model-group-${gi}`);
     const row=find(group,id), cells=page.narrow?row.kids[1].kids:row.kids;
     const pencil=find(row,id+'-edit'),rule=find(rowFrame,'rule-3');
-    const [login,floor,reason]=cells.slice(page.narrow?0:1);
+    const [login,floor,reason]=cells.slice(page.narrow?0:2);
     assert.ok(find(reason,id+'-effort'));
     const modelLine=page.narrow?row.kids[0]:row, tools=page.narrow?row.kids[1]:row;
     const gap=tools.attrs.gap[0],chip=modelLine.kids[0];
@@ -300,13 +303,13 @@ function checkGrid(page,rowFrame,width){
     assert.deepEqual(chip.kids[0].attrs.px,find(reason,id+'-effort').attrs.px);
     const columns=tracks(group,tools), main=tracks(group,modelLine), modelCell=main[0];
     assert.equal(main.length,page.narrow?3:6,'Only Model, optional fields and two actions');
-    assert.equal(modelLine.kids.at(-2),pencil);
+    assert.equal(modelLine.kids[1],pencil);
     assert.equal(modelLine.kids.at(-1),find(row,id+'-move'));
     const bar=group.kids[0], lead=bar.kids[0], mark=lead.kids[0];
     const cardGrip=find(bar,`model-grip-${g.key||'normal'}`), size=cardGrip.attrs.size[0];
     assert.equal(bar.kids.at(-1).kids.at(-1),cardGrip);
     assert.deepEqual(main.at(-1),{x:right-size,width:size},`${id} grip aligns with card grip`);
-    assert.deepEqual(main.at(-2),{x:right-2*size-line.attrs.gap[0],width:size},`${id} pencil precedes grip`);
+    assert.deepEqual(main[1],{x:modelCell.x+modelCell.width+gap,width:size},`${id} pencil follows Model`);
     const markX=rowFrame.kids[0].attrs.pl[0]+group.attrs.p[0]+1+(bar.attrs.pl?.[0]??0)+(lead.attrs.pl?.[0]??0)+(mark.attrs.ml?.[0]??0);
     assert.equal(markX,left);assert.equal(modelCell.x,left);
     assert.equal(columns[0].x,left);
@@ -319,9 +322,9 @@ function checkGrid(page,rowFrame,width){
     }else{
       assert.equal(login.attrs.w[0],156);
       assert.deepEqual(modelCell,coordinatorModel,`${id} Model at ${width}px`);
-      assert.deepEqual(columns[3],effort,`${id} Effort at ${width}px`);
-      assert.equal(account.x,columns[1].x,`${id} Account left edge at ${width}px`);
-      assert.equal(account.width,columns[1].width+gap+columns[2].width,
+      assert.deepEqual(columns[4],effort,`${id} Effort at ${width}px`);
+      assert.equal(account.x,columns[2].x,`${id} Account left edge at ${width}px`);
+      assert.equal(account.width,columns[2].width+gap+columns[3].width,
         `${id} Coordinator Account spans Account and Floor at ${width}px`);
       const header=group.kids[1].kids[0];
       assert.deepEqual(words(header),['Model','Account','Floor','Effort']);
@@ -426,6 +429,10 @@ s.edit(2,0,{...s.content.groups[2].list.profiles[0],floor:20});
 await s.refresh();assert.ok(calls.every(c=>!c.command.includes('--refresh')));
 assert.equal(s.content.groups[2].effective.sequence.join(','),'1,0','Auto does not borrow a pinned account quota');
 assert.ok(words(find(render(),'model-group-2')).includes('Below-floor choices go last: Claude Unlisted, then Claude Opus.'));
+s.edit(2,-1,worker('opus','ref2'));
+assert.ok(words(find(render(),'model-group-2')).includes(
+  'Below-floor choices go last: Claude Unlisted, then Claude Opus · sample (2), then Claude Opus · sample (1).'));
+s.edit(2,2,null);
 for(const state of ['exhausted','unavailable','signed-out']){
   replies.catalog.quota=[observation('opus','ref1',state,null)];await s.refresh();assert.equal(s.content.groups[2].effective.sequence.join(','),'1');
 }
@@ -908,7 +915,7 @@ function dragCard(from,to,column,allowed=true){
   assert.ok(find(source,`model-grip-${from}`).attrs.cursor_grab);
   const surface=cards.cardSurface({},element().child(tree));
   const origin=column===undefined?find(source,`model-grip-${from}`):source.kids[0].kids[1].kids[0].kids[column];
-  if(column!==undefined)assert.deepEqual(words(origin),[['Model','Account'][column]]);
+  if(column!==undefined)assert.deepEqual(words(origin),[column===0?'Model':'Account']);
   bubble(surface,origin,'on_mouse_down',down);assert.equal(cards.cards.current.id,from);
   const event={position:{x:1,y:60},local_position:{x:1,y:60},bounds:{height:400}};
   bubble(surface,target,'on_mouse_move',event);
@@ -923,7 +930,7 @@ for(const width of [410,900]){
   render().attrs.on_size_change[0]({width},cx);
   checkGrid(cards,renderFrame(),width);
 }
-for(const column of [0,1])dragCard('hard','hard',column)();
+for(const column of [0,2])dragCard('hard','hard',column)();
 const beforeBlocked=h.writes.length;
 dragCard('rule-1','rule-2',undefined,false)();dragCard('rule-2','normal',undefined,false)();
 assert.equal(h.writes.length,beforeBlocked);assert.deepEqual(shown(),originalOrder);
@@ -1042,6 +1049,13 @@ open();await flush();const named=renderFrame();
 for(const [i,[,,caption]] of names.entries())assert.deepEqual(words(find(named,`model-2-${i}-model`)),[caption]);
 assert.deepEqual(words(find(named,'model-primary')),[names[0][2]]);
 onlyFields(named);
+click(renderFrame(),'model-2-0-edit');
+const providerEditor=expectDialog('Edit model','model-effort','model-input');
+assert.ok(!find(providerEditor,'model-account')&&!words(providerEditor).includes('Uses the provider login.'));
+const providerFields=find(providerEditor,'model-editor-body').kids[0].kids;
+assert.deepEqual(words(providerFields[0]),[names[0][2]]);
+assert.ok(find(providerFields[1],'model-effort'),'Reasoning effort immediately follows the model name');
+click(providerEditor,'model-cancel');
 click(renderFrame(),'model-2-1-edit');assert.ok(words(picker()).includes('Claude Fable 5.2'));click(picker(),'model-cancel');
 pickModel();const grouped=[0,3,5,7,9,1,2,8,10,11,12,4,6,13]; // first-seen provider, then catalog order
 for(const [i,index] of grouped.entries())assert.equal(words(find(picker(),`model-pick-${i}`)).slice(0,2).join(' '),names[index][2]);

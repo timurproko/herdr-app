@@ -67,7 +67,7 @@ const textCell = (t,id,label) => text(t,label).id(id).px(0).justify_start();
 const batch=16, visibleRules=2;
 // Wide Coordinator shares the worker grid; Account also spans Floor. On narrow
 // cards there is no worker gutter: Model fills its line, Account and Effort split the next.
-const columnGap=U.gap, trailingWidth=2*(U.insetControl+columnGap);
+const columnGap=U.gap, actionInset=U.insetControl+columnGap;
 const accountWidth=156, floorWidth=42, effortWidth=92;
 const columns=()=>line().gap(columnGap);
 const accountColumn=(cell,narrow)=>narrow?cell.flex_1():cell.w(accountWidth).flex_none();
@@ -88,7 +88,7 @@ function coordinator(t,p) {
     .child(description(t,d.fields[i][0])).child(item));
   return card(t).id('model-coordinator')
     .when(p.narrow,e=>e.child(columns().child(fields[0])))
-    .child(columns().when(!p.narrow,e=>e.pr(trailingWidth).child(fields[0]))
+    .child(columns().when(!p.narrow,e=>e.pr(actionInset).child(fields[0].mr(actionInset)))
       .child(fields[1]).child(fields[2]));
 }
 
@@ -136,9 +136,9 @@ function worker(t,p,g,gi,i) {
     floorCell(text(t,floor)).id(id+'-floor').tooltip('Quota floor'),
     div().w(effortWidth).flex_none().child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort}))];
   const pencil=keyboardAction(icon(t,id+'-edit','pencil','Edit model',edit,!p.busy),t,edit);
-  const row=columns().h(p.narrow?KIT.actionHeight:U.field).child(chip);
+  const row=columns().h(p.narrow?KIT.actionHeight:U.field).child(chip).child(pencil);
   if(!p.narrow)row.children(tools);
-  row.child(pencil).child(grip);
+  row.child(grip);
   const block=p.narrow?v_flex().w_full().py(4).gap(columnGap).child(row).child(columns().children(tools)):row;
   // Row controls own a press, but plain column headings still drag the card.
   block.on_mouse_down('left',(_e,cx)=>cx.stop_propagation());
@@ -184,10 +184,12 @@ function group(t,p,g,gi,key) {
   }
   // Compact controls are centered in a taller hit row. Count its top inset once.
   const table=cardBody(t).gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
-  if(!p.narrow)table.child(columns().children([0,accountWidth,floorWidth,effortWidth].map((w,i)=>
-    i===2?floorCell(text(t,s.content.columns[i]).text_color(t.muted)):
-    text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w).flex_none()).when(!w,e=>e.flex_1())))
-    .child(div().size(U.insetControl).flex_none()).child(div().size(U.insetControl).flex_none()));
+  if(!p.narrow){
+    const [model,account,floor,effort]=s.content.columns.map(label=>text(t,label).text_color(t.muted));
+    table.child(columns().child(model.flex_1()).child(div().size(U.insetControl).flex_none())
+      .child(accountColumn(account,false)).child(floorCell(floor)).child(effort.w(effortWidth).flex_none())
+      .child(div().size(U.insetControl).flex_none()));
+  }
   el.child(table.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start)))));
   const move=delta=>(_e,cx)=>{p.start[gi]=start+delta;cx.notify();};
   if(g.rows.length>batch)el.child(line().child(actionButton(t,`prev-${gi}`,'Previous',move(-batch),{enabled:!p.busy&&start>0}))

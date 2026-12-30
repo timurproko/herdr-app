@@ -12,7 +12,7 @@
 
 ## 3. Keep model edits beside the field and clarify account information
 
-- [ ] 3.1 Move Edit model directly after Model, keeping the grip last, and update the README. Check pencil positions at both widths, provider-login editors without a note or gap, and below-floor hints with safe account labels only for repeated captions in `tests/crew-models.test.mjs`.
+- [x] 3.1 Move Edit model directly after Model, keeping the grip last, and update the README. Check pencil positions at both widths, provider-login editors without a note or gap, and below-floor hints with safe account labels only for repeated captions in `tests/crew-models.test.mjs`.
 
 ## 4. Align Effort with Default effort
 

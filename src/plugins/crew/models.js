@@ -51,6 +51,13 @@ function globalDefaults({global}) {
   return {lists,rules:global.rules};
 }
 
+function floorHint(s,profiles,sequence) {
+  const captions=profiles.map(s.model), counts=new Map();
+  for(const name of captions)counts.set(name,(counts.get(name)??0)+1);
+  const order=sequence.map(i=>counts.get(captions[i])>1?`${captions[i]} · ${s.login(profiles[i])}`:captions[i]);
+  return `Below-floor choices go last: ${order.join(', then ')}.`;
+}
+
 function project(s) {
   const {plan,saved,catalog} = s.facts, launch = s.launch;
   const preferred = launch?.preferred, scope = s.draft;
@@ -104,7 +111,7 @@ function project(s) {
       const profiles=g.list?.profiles??[], effective=order(profiles,facts);
       const hint=g.key==='on-demand' || !profiles.length ? '' :
         !effective.sequence.length?'No usable candidate. Crew stops and asks for help.':
-        effective.below?`Below-floor choices go last: ${effective.sequence.map(i=>s.model(profiles[i])).join(', then ')}.`:'';
+        effective.below?floorHint(s,profiles,effective.sequence):'';
       return {...g,moveTarget:g.key===''?alternate:normal,effort:title(g.list?.effort),hint,effective,
         empty:g.number?'Add a model to keep this rule.':null,
         rows:profiles.map(p=>[p.model??'Agent default',s.login(p),p.floor==null?'—':`${p.floor}%`,title(p.effort)])};

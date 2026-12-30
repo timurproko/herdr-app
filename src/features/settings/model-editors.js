@@ -183,7 +183,6 @@ export function editor(t,p) {
     case 'edit': {
       const row=d.row; title=d.i<0?'Add model':'Edit model';note(s.model(row));if(d.pool)target();
       if(row.harness===def.accountAgent)field('account','Account',accounts(s,true),row.accountRef??'',v=>row.accountRef=v||null,s.login(row));
-      else note('Uses the provider login.');
       field('effort','Reasoning effort',s.efforts(row.harness),row.effort,v=>row.effort=v);
       input('Quota floor (%)');note('Auto uses the list effort. Below the floor, try this choice last.');
       confirm(d.i<0?'Add model':'Done',()=>{
