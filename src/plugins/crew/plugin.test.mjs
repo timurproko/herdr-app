@@ -242,11 +242,12 @@ same(plugin.prerequisites.map(p => p.id), ['git', 'node', 'hc', 'crew', 'home',
   assert.ok(hcCalls.filter(a => a[0] === 'exec').every(a => a[1] === '--on' && a[2] === 'pc2'), 'Checks run on the chosen machine');
   ({ table, psRules } = saved);
 }
-same(plugin.settings.map(s => [s.key, s.type, s.place ?? 'settings']), [['showSpaceLabel', 'toggle', 'settings'], ['separateProjectSpaces', 'toggle', 'settings'], ['machine', 'machine', 'requirements'], ['profiles', 'profiles', 'settings'], ['models', 'modelLists', 'card'], ['claudeAccount', 'select', 'settings'], ['pooledCopies', 'toggle', 'settings']], 'Complete declaration includes global project-space intent and the unchanged machine-scoped controls');
+same(plugin.settings.map(s => [s.key, s.type, s.place ?? 'settings']), [['showSpaceLabel', 'toggle', 'settings'], ['separateProjectSpaces', 'toggle', 'settings'], ['machine', 'machine', 'requirements'], ['profiles', 'profiles', 'settings'], ['claudeAccount', 'select', 'settings'], ['pooledCopies', 'toggle', 'settings']], 'Complete declaration includes global project-space intent and the unchanged machine-scoped controls');
 const labelSetting=plugin.settings.find(s=>s.key==='showSpaceLabel');assert.equal(labelSetting.hidden,true);assert.equal(labelSetting.default,true);
 const projectSpacesSetting = plugin.settings.find(s => s.key === 'separateProjectSpaces');
 same([projectSpacesSetting.hidden, projectSpacesSetting.default], [true, false], 'Global intent defaults off and is contributed to Spaces, not duplicated in the Plugins card');
-same(plugin.settings.filter(s => !s.hidden).map(s => s.key), ['machine', 'profiles', 'models', 'claudeAccount', 'pooledCopies'], 'Models follows Profiles in declaration order');
+same(plugin.settings.filter(s => !s.hidden).map(s => s.key), ['machine', 'profiles', 'claudeAccount', 'pooledCopies'], 'Intelligence is not a Crew card setting');
+same([plugin.modelPage.type,plugin.modelPage.section],['modelLists','intelligence']);
 // The switch is live: its value is the machine's, not a saved setting of this plugin.
 const pooledSetting = plugin.settings.find(s => s.key === 'pooledCopies');
 assert.ok(typeof pooledSetting.live.state === 'function' && typeof pooledSetting.live.set === 'function');

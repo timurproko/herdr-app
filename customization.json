@@ -355,6 +355,7 @@
     "mods/custom-picker/space-title.js": "src/ui/space-title.js",
     "mods/custom-picker/ui.js": "src/ui/ui.js",
     "mods/custom-settings/agent.svg": "src/features/settings/agent.svg",
+    "mods/custom-settings/brain.svg": "src/features/settings/brain.svg",
     "mods/custom-settings/arrow-down.svg": "src/features/settings/arrow-down.svg",
     "mods/custom-settings/arrow-up.svg": "src/features/settings/arrow-up.svg",
     "mods/custom-settings/bell.svg": "src/features/settings/bell.svg",

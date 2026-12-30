@@ -37,6 +37,8 @@ The manifest also records 37 LF-normalized exact SVG matches to Herdr v0.1.16, f
 ## Lucide / Feather
 
 Lucide: https://github.com/lucide-icons/lucide (ISC).
+
+`src/features/settings/brain.svg` uses [Lucide Brain 0.468.0](https://github.com/lucide-icons/lucide/blob/0.468.0/icons/brain.svg) with the sidebar class and 1.5 stroke. Copyright (c) Lucide Contributors 2022. See `LICENSES/Herdr-Lucide.txt` for the ISC terms.
 Feather: https://github.com/feathericons/feather (MIT).
 
 28 original SVGs explicitly retain Lucide markers, overlapping the Herdr matches. Exact original download versions are unrecorded. `LICENSES/Herdr-Lucide.txt` reproduces the complete relevant notice from Herdr v0.1.16, including Copyright (c) 2026 Lucide Icons and Contributors, the Feather-derived icon list, and Copyright (c) 2013-present Cole Bemis with the full MIT grant. The applicable Lucide/Feather portion of Herdr's THIRD-PARTY-NOTICES is reproduced by that complete text; unrelated native library/font notices do not apply to components not distributed here.

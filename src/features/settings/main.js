@@ -14,7 +14,7 @@ import { terminalSpacingLabel, changeTerminalSpacing } from './terminal-spacing.
 import { spacesPage } from './spaces-ui.js';
 import { settingsSections } from './settings-sections.js';
 import { statusbarSection, sidebarLookPage, lookBackButton, LOOK_BACK_LABEL_INSET } from './sidebar-ui.js';
-import { initPlugins, reloadPlugins, pluginsPage, pluginConfirmation, pluginTextPage, pluginTextActions, pluginTextOpen, pluginTextChanged, closePluginTextPage, clearPluginForms, provideProfiles, followSettingsMachine, pluginsChecking, recheckAllPlugins, reloadRolePage, roleLinks as pluginRoleLinks, openRoleLink as openPluginRoleLink } from './plugins-ui.js';
+import { initPlugins, reloadPlugins, openModelSection, pluginsPage, pluginConfirmation, pluginTextPage, pluginTextActions, pluginTextOpen, pluginTextChanged, closePluginTextPage, clearPluginForms, provideProfiles, followSettingsMachine, pluginsChecking, recheckAllPlugins, reloadRolePage, roleLinks as pluginRoleLinks, openRoleLink as openPluginRoleLink } from './plugins-ui.js';
 import { closeBrowser } from './folder-browser.js';
 import { settingsBackButton, initSettingsPageScroll, settingsPageScroll } from './settings-back.js';
 import { initProfiles, reloadProfiles, profilesSurface, cancelProfileEdit, profileEditorActions } from './profiles-ui.js';
@@ -129,6 +129,7 @@ export default class Settings extends View {
     initCustomizationUpdates(this, cx, 'custom-settings');
     initPlugins(this, cx, this.section === 'plugins' ? props()?.plugin : null, {section:props()?.pluginSection,search:props()?.pluginSearch});
     if (this.section === 'plugins') { followSettingsMachine(this); reloadPlugins(this, cx, this.pluginTarget); }
+    openModelSection(this,cx,SECTIONS.find(s=>s.id===this.section));
     initDesign(this, cx);
     watchSettingsLayout(this, cx);
     cx.spawn(async (cx) => {
@@ -760,9 +761,7 @@ export default class Settings extends View {
   closePluginPage(cx,confirmed=false) {
     if (!confirmed && this.leaveModels(cx,next=>this.closePluginPage(next,true))) return;
     const from = this.pluginTextFrom; this.pluginTextFrom = null;
-    const models = this.modelPage;
     closePluginTextPage(this);
-    if (models) for (const id of followSettingsMachine(this)) reloadPlugins(this,cx,id);
     if (from === 'profiles') { this.selectSection('profiles'); reloadProfiles(this, cx); }
   }
 
@@ -802,7 +801,7 @@ export default class Settings extends View {
     if (!this.machineSection()) return null;
     const section=this.section, profiles=section==='profiles', core=section==='core';
     const tools=h_flex().id('st-header-tools').gap(12).items_center().child(this.machinePicker(t));
-    if (section==='plugins' && this.modelPage) {
+    if (this.modelPage) {
       const page = this.modelPage;
       return tools.child(refreshButton(t, {id:'st-models-refresh', icon:I('refresh'), label:page.def.refresh,
         busy:page.busy, spinning:page.busy, enabled:!page.busy, owner:this, scope:JSON.stringify(['models',page.machine]),
@@ -993,6 +992,7 @@ export default class Settings extends View {
     const subpage = this.section === 'look' && this.lookPage ? `look-${this.lookPage}`
       : this.section === 'plugins' && pluginTextOpen(this) ? `plugin-text-${this.pluginTextPage.plugin}-${this.pluginTextPage.key}`
       : this.section === 'plugins' && this.pluginTarget ? `plugin-${this.pluginTarget}` : null;
+    const pluginEditor = this.modelPage || (this.section === 'plugins' && pluginTextOpen(this));
     if (this.modelPage) this.modelPage.zoom = settings().zoom || 1;
     const bodyId = this.section === 'look' && this.lookPage ? `st-body-${this.lookPage}` : 'st-body';
     const u = updates();
@@ -1009,7 +1009,7 @@ export default class Settings extends View {
         sections.map((s) => {
           const on = s.id === this.section;
           return h_flex()
-            .id(`st-s-${s.id}`)
+            .id(`st-s-${s.id}`).accessibility_label(s.title)
             .gap(U.gap)
             .px(8)
             .h(U.field)
@@ -1023,6 +1023,7 @@ export default class Settings extends View {
               if(!confirmed && this.leaveModels(cx,next=>navigate.call(this,null,next,true)))return;
               cancelProfileDrag(this);cancelTerminalDrag(this);
               this.selectSection(s.id);
+              openModelSection(this,cx,s);
               this.pluginTarget = null; this.pluginTextFrom = null;
               this.pluginConfirm=null;this.pluginChoice=null;
               this.lookPage = null;
@@ -1081,6 +1082,7 @@ export default class Settings extends View {
           else if (this.section === 'plugins' && pluginTextOpen(this)) this.closePluginPage(cx);
           else if (this.section === 'look' && this.lookPage) this.lookPage = null;
           else if (this.section === 'plugins' && this.pluginTarget) this.backToPlugins(cx);
+          else if (this.leaveModels(cx,()=>this.dismiss())) { cx.stop_propagation(); return; }
           else return this.dismiss();
           this.handle.focus();
         } else return;
@@ -1100,6 +1102,7 @@ export default class Settings extends View {
         v_flex().id('st-content').flex_1().min_w(0).min_h(0).h_full()
           .child(this.section==='profiles'?profilesSurface(this,t,cx):div().relative().flex_1().min_w(0).min_h(0).h_full()
           .child(dialogScrollFrame(div()).id('st-scroll-frame').absolute().inset_0()
+          .when(this.modelPage?.cards.active,el=>this.modelPage.cards.cursor(el,true))
           .child(
             this.modelPage ? pluginTextPage(this,t,cx).id(bodyId).size_full().overflow_y_scroll().track_scroll(this.modelPage.scroll) : div()
               .id(bodyId)
@@ -1135,10 +1138,11 @@ export default class Settings extends View {
                   ),
               ),
           )
-          .child(dialogScrollbar(Scrollbar.vertical(bodyId), { mode: 'always' }))))
-          .when(this.section==='core'||(this.section==='plugins'&&pluginTextOpen(this)&&pluginTextChanged(this))||(this.section==='profiles'&&Boolean(this.profileEdit))||(this.section==='terminals'&&Boolean(this.terminalEdit)),el=>el.child(
+          .child(dialogScrollbar(Scrollbar.vertical(bodyId), { mode: 'always' })))
+          .when(Boolean(this.modelPage),el=>this.modelPage.cardSurface(t,el)))
+          .when(this.section==='core'||(pluginEditor&&pluginTextChanged(this))||(this.section==='profiles'&&Boolean(this.profileEdit))||(this.section==='terminals'&&Boolean(this.terminalEdit)),el=>el.child(
             modalFooter(t,h_flex()).id('st-editor-footer').justify_end().bg(t.background)
-              .child(this.section==='core'?coreEditorActions(this,t):this.section==='plugins'?pluginTextActions(this,t):this.section==='profiles'?profileEditorActions(this,t):terminalEditorActions(this,t)))),
+              .child(this.section==='core'?coreEditorActions(this,t):pluginEditor?pluginTextActions(this,t):this.section==='profiles'?profileEditorActions(this,t):terminalEditorActions(this,t)))),
       ))
       .when(Boolean(this.modelPage?.dialog),el=>el.child(this.modelPage.overlay(t)))
       .when(this.section==='plugins'&&Boolean(this.pluginConfirm)&&pluginIsEnabled(this.pluginConfirm.plugin),el=>el.child(pluginConfirmation(this,t)));

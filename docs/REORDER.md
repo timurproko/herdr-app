@@ -71,6 +71,14 @@ a tooltip only for its note or a label measured at its cap. The strip still keep
 presses to itself, so a reorderable parent card never drags from a tab. Escape belongs to
 the host view: Usage cancels a current tab gesture before it would close the dialog.
 
+## Card lists
+
+Usage and Intelligence use `card(element, key, keys, theme, options)` with
+`cardGrip(theme, id, label, icon, hovered)` in the trailing header slot. The grip
+shares the card's press; child controls and row gestures consume their own presses.
+Use `canStart` to reject busy or conflicting gestures and a separately keyed list
+for nested row drags. Only a non-null `dropOrder(keys, cx)` changes display order.
+
 ## Drag hand
 
 `grabCursor(element, platform, held)` is the one cursor rule for every grip, draggable row,

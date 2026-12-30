@@ -43,8 +43,8 @@ const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,ex
   return {code:0,stdout:JSON.stringify({root:'/fake/home',reply})};
 }});
 const {view,ui,cx,registry,flush}=h, plugin=registry.pluginById('crew');
-registry.setPluginEnabled(plugin,true);view.section='plugins';ui.initPlugins(view,cx,'crew');
-async function open(){h.click('st-plugin-crew-models');await flush();return view.modelPage;}
+registry.setPluginEnabled(plugin,true);view.section='intelligence';ui.initPlugins(view,cx);
+async function open(){ui.openModelSection(view,cx,{plugin:'crew',id:view.section});await flush();return view.modelPage;}
 let p=await open();
 const change=()=>p.session.edit(p.session.content.normal,-1,{harness:'pi',model:'provider/secret-model',effort:'auto'});
 const footer=()=>ui.pluginTextActions(view,{});

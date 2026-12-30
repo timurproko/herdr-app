@@ -383,7 +383,7 @@ async function load(file, deps, context) {
   plans.push(first,first); g = await start(); assert.equal(g.ok,true,g.reason);
   assert.equal(g.value.cwd,'D:\\Chosen home\\coordinator'); assert.equal(g.value.managed.home,'D:\\Chosen home');
   assert.ok(!scripts.includes('init')&&!hcCalls.some(args=>args[0]==='ls'));
-  same(presented,[['opus · claude · example (2)','first']]); assert.equal(g.value.managed.choiceToken,first.choiceToken);
+  same(presented,[['Claude Opus · example (2)','first']]); assert.equal(g.value.managed.choiceToken,first.choiceToken);
   assert.ok(!scripts.includes('accounts')); same(Object.keys(g.value.env),['PATH']);
   plans.push(backup); g = await start(false); assert.ok(g.value.managed.cancelled); assert.equal(presented.at(-1)[1],'backup');
   plans.push(backup,first,first); g = await start(); assert.equal(g.value.managed.choiceToken,first.choiceToken);

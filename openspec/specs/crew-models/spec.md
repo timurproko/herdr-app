@@ -7,16 +7,26 @@ Let people inspect and safely change the next coordinator and worker model choic
 ## Requirements
 
 ### Requirement: Read the selected home's saved settings
-Settings → Plugins → Crew → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the Coordinator card above Workers, with usable narrow layouts and a draft-only Apply/Discard footer.
+Settings → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the plain Coordinator section above Workers, with usable narrow layouts and a draft-only Apply/Discard footer.
 
 #### Scenario: Open the renamed page
-- **WHEN** a person navigates from the Crew card by pointer or keyboard
-- **THEN** the row and its accessible name are Intelligence, the page title and any accessible rendering of it are Crew Intelligence and the back action still leads to Plugins
-- **AND** directions to this page use Intelligence and the same saved settings remain available without migration
+- **WHEN** a person opens Intelligence from the Settings sidebar
+- **THEN** the top-level entry and its accessible name are Intelligence, with the matching outline brain icon after Usage and before Plugins, and the page title is Crew Intelligence
+- **AND** the page opens directly without a Plugins back action, the Crew plugin card no longer offers Intelligence and directions point to Settings → Intelligence without migrating saved settings
+
+#### Scenario: Crew plugin availability
+- **WHEN** the Crew plugin is missing or disabled
+- **THEN** the Intelligence entry is hidden and direct or stale navigation cannot open a model session or start reads
+- **AND** disabling Crew while Intelligence is open retires the page and returns Settings to Plugins without writing a draft
+
+#### Scenario: Top-level page lifecycle
+- **WHEN** a person opens Intelligence directly or switches Settings sections
+- **THEN** model reads start only on entry, the machine selector and Refresh target this page, and Apply and Discard remain available for pending edits
+- **AND** leaving a dirty page, closing Settings or switching machine still requires an explicit decision before discarding changes
 
 #### Scenario: Shared page insets
 - **WHEN** Intelligence is shown at the same width and zoom as Plugins, including a narrow layout
-- **THEN** the Coordinator card, Workers heading, and list cards use the same left and right content boundaries as Plugins cards
+- **THEN** the Coordinator heading and content, Workers heading, and list cards use the same left and right content boundaries as Plugins cards
 - **AND** content stays clear of the scrollbar and every list remains reachable by scrolling
 
 #### Scenario: Configured home
@@ -43,7 +53,7 @@ Settings → Plugins → Crew → Intelligence SHALL use the selected machine's 
 The editor SHALL keep the home-wide launch preference independent of worker scopes. It SHALL distinguish pending edits from saved policy and retain skipped reasons and blocked remedies without displaying routine running or next-start summaries. Unknown values SHALL remain unknown.
 
 #### Scenario: Coordinator card without routine status
-- **WHEN** the card renders at any width, including with a live coordinator
+- **WHEN** the section renders at any width, including with a live coordinator
 - **THEN** the Coordinator heading has no Next start tag or How it works link and no running status row or live dot follows it
 - **AND** a usable saved choice or profile settings alone produce no next-start line or reserved space under Fallback order
 
@@ -53,13 +63,14 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **AND** skipped choices still show their reasons
 
 #### Scenario: Compact coordinator controls
-- **WHEN** the Coordinator card is displayed
-- **THEN** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls
+- **WHEN** the Coordinator section is displayed
+- **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing to their content, without a Coordinator icon, card border, fill or reserved inset
+- **AND** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls and Fallback order below the fields
 
 #### Scenario: Choose a coordinator model
 - **WHEN** a person activates the coordinator field labelled and accessible as Model
-- **THEN** it opens the same Add model dialog as the worker tiers, with search, scrolling results, Cancel and Enter model ID
-- **AND** choosing a coordinator model changes the launch draft only, cancellation changes nothing and Profile settings and Auto remain available
+- **THEN** it opens the same Add model dialog as the worker tiers, with search, scrolling results, Cancel and Accept
+- **AND** accepting a coordinator model changes the launch draft only, cancellation changes nothing and Profile settings and Auto remain available
 
 #### Scenario: Exact accounts and ordered backups
 - **WHEN** selecting a coordinator model, adding or changing backups, removing or reordering them, or setting effort
@@ -82,9 +93,14 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 
 #### Scenario: Navigate worker cards
 - **WHEN** a person views worker lists or navigates them by keyboard or drag
-- **THEN** the tiers follow On demand, Hard, Normal, Simple in that order, with numbered rules still grouped after Normal and Not in use last
+- **THEN** the default order is On demand, Hard, Normal, Simple, Not in use; a saved display order replaces that default, with numbered rules always grouped immediately after Normal
 - **AND** Not in use presents its heading, hint and chips in the same bordered card layout as the tiers
 - **AND** the display order alone changes neither saved configuration nor dispatch or fallback order
+
+#### Scenario: Tier and rule headings
+- **WHEN** a person views a worker tier or numbered rule, including empty or collapsed cards
+- **THEN** the header keeps its title and applicable controls without a description beside the title or space reserved for one
+- **AND** rule titles, saved conditions, editing and dispatch semantics are unchanged
 
 #### Scenario: Empty tier
 - **WHEN** a tier has no models
@@ -94,8 +110,13 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 #### Scenario: Read a worker list
 - **WHEN** a worker list has rows
 - **THEN** the wide table shows #, Model, Account, Floor and Effort in order, with account values left-aligned to the Account heading
+- **AND** the visible gap from column labels to the first model controls matches the Coordinator label-to-dropdown gap in every populated table, including numbered rules
 - **AND** neither wide nor narrow rows display Agent or Quota left cells, their Next marker or space for those columns; the remaining values and controls stay aligned with their fields
-- **AND** adding or editing a model retains its agent information and the saved agent still determines dispatch
+- **AND** new choices retain the resolved agent internally and editing an existing model preserves its configured agent for dispatch
+
+#### Scenario: Not in use spacing
+- **WHEN** Not in use has models
+- **THEN** its hint sits the same distance above the first chip row as Coordinator labels above their controls, without adding table columns
 
 #### Scenario: Edit and move rows
 - **WHEN** a person adds, edits, removes, drags, Alt-copies, reorders with Alt plus arrows or uses the grip menu to move or copy a row
@@ -140,3 +161,93 @@ Each draft SHALL retain its machine, home and original source revision. Apply SH
 - **WHEN** the person views the page or resets worker levels
 - **THEN** Reset uses the opening snapshot and changes only the global worker draft without clearing overrides or launch policy
 - **AND** the page provides no Original setup, conversion or restore controls and does not modify stored backups or receipts or suppress Crew’s normal backup on Apply
+
+### Requirement: Shared Add model picker
+The Coordinator Model field and each worker Add model action SHALL open the same bounded picker. Choosing a row SHALL select it without changing the draft. Only accepting a valid selection SHALL update the calling draft and close the picker.
+
+#### Scenario: Settings bounds and scrolling
+- **WHEN** either caller opens a long list, including in short, narrow or zoomed Settings
+- **THEN** the entire picker stays inside Settings with a margin on all sides and its title, search and Cancel and Accept footer remain visible
+- **AND** only the results scroll, with a visible scrollbar, keyboard focus reveal and no background scrolling
+
+#### Scenario: Select before accepting
+- **WHEN** the picker opens or a new search clears the selection
+- **THEN** Accept is disabled and Enter cannot add or set a model
+- **WHEN** the person clicks a result or selects it by keyboard
+- **THEN** one clearly highlighted, accessibly selected result enables Accept without closing the picker or editing the draft
+- **AND** Tab, arrow navigation and Space remain usable and Show more never selects a model
+
+#### Scenario: Commit or abandon a selection
+- **WHEN** the person uses Accept or presses Enter with a selected model
+- **THEN** a valid selection sets the coordinator choice or adds the model once to the intended worker list and closes the picker without another dialog or a policy write
+- **AND** normal worker defaults and coordinator account requirements still apply, and a rejected choice explains the error without a partial edit
+- **WHEN** the person cancels, closes or presses Escape instead
+- **THEN** the draft is unchanged and a stale selection cannot be applied later
+
+#### Scenario: Enter a custom ID in search
+- **WHEN** nonempty search text is not an exact raw or qualified catalog ID, even if it matches part of a listed ID
+- **THEN** a selectable “Use <text>” row replaces the separate Enter model ID action, retaining the original ID and validation for both callers without an agent selector
+- **AND** the row follows any real matches so either caller can choose openai-codex/gpt-6.2 even when openai-codex/gpt-6.2-sol is listed
+- **AND** an empty query or an exact catalog ID offers no custom row, and unsupported coordinator choices cannot bypass eligibility through custom input
+
+#### Scenario: Read and search the catalog
+- **WHEN** the person browses results
+- **THEN** each model shows a narrow muted provider column such as Claude, Codex or Copilot, a readable name such as Claude Opus 5.5 or GPT-6.2 Sol, and muted right-aligned current worker use
+- **AND** use reflects the draft, including hard tasks, normal tasks, simple tasks, on demand or not in use, without hiding additional memberships or treating a rule model as unused
+- **AND** the agent is not printed as part of the row but search still matches provider, readable name, raw model, agent and qualified IDs such as anthropic/claude-opus-4-7
+
+#### Scenario: Duplicate catalog aliases
+- **WHEN** an eligible concrete equivalent exists for a bare Claude opus, sonnet or haiku alias
+- **THEN** model choices show the concrete entry rather than a duplicate alias, retaining different versions, providers and aliases without an eligible equivalent
+- **AND** filtering the display never changes saved identities or the agent used for dispatch
+
+### Requirement: One choice per provider and model
+All model selection surfaces SHALL present a consistent provider and readable model name without a runner label or selector. Each eligible provider and model pair SHALL appear once in a choice list even when multiple agents can run it. The saved dispatch configuration SHALL retain the required agent information.
+
+#### Scenario: Consistent model captions
+- **WHEN** a person sees the Coordinator field, worker rows, Add model, Not in use, model editing or move dialogs, fallback summaries, the fallback editor or a launch choice confirmation
+- **THEN** the same provider and model use the same readable naming, with no agent suffix or runner in tooltips or accessible names
+- **AND** provider or model branding such as Claude remains visible, and account, effort and skipped-choice information remain distinct from the model name
+
+#### Scenario: Multiple eligible runners
+- **WHEN** more than one agent can run the same provider and model
+- **THEN** search, paging and filtering still yield a single choice, and searching by hidden agent or qualified ID does not change its execution default
+- **AND** only eligible variants participate for that caller, existing bindings survive unchanged, and new choices use the applicable default without asking for an agent
+- **AND** separate saved rows, accounts, list order and fallback positions are never silently merged, removed or reassigned
+
+#### Scenario: Compact unused model chips
+- **WHEN** the person views Not in use
+- **THEN** compact rounded pills wrap across lines in the normal app font with muted provider followed by model name, for example Claude Opus 5.6, Copilot GPT-6 Luna, Copilot Claude Haiku 5.5 or Codex GPT-6.2 Sol
+- **AND** the count and pages reflect unique unused models; use by any variant in a worker list removes the chip until the last use is removed
+
+#### Scenario: Act on an unused chip
+- **WHEN** a person activates a chip or drags it onto a populated or empty tier
+- **THEN** activation offers the existing destination choice and dropping targets the indicated tier and position, even after card reordering
+- **AND** cancel changes nothing, adding updates just the intended list and removing the last worker occurrence makes the chip available again
+
+### Requirement: Reorder worker cards for display
+People SHALL be able to reorder On demand, Hard, Normal, Simple and Not in use with the Usage card drag interaction. A changed order SHALL persist immediately per selected machine by stable card identity, independently of Crew policy, drafts, model order and routing.
+
+#### Scenario: Drag a card
+- **WHEN** the person drags a top-right six-dot grip or a noninteractive part of a worker card, including an empty tier
+- **THEN** the grip, hover emphasis, hand cursor, dimmed source, floating label and insertion line match Usage
+- **AND** dropping moves the card before an earlier target or after a later target as indicated, moving Normal with its numbered rules as one unit
+
+#### Scenario: Reopen for the same or another machine
+- **WHEN** the person returns after a drop, including after restarting or discarding draft edits
+- **THEN** each machine shows its own saved order without requiring Apply; unknown or duplicate keys are ignored and missing cards follow in default order
+- **AND** opening alone never writes the preference
+
+#### Scenario: Tier identity survives a move
+- **WHEN** Hard is moved above On demand and Normal and Not in use change position
+- **THEN** all tier contents, default efforts, pending edits and rule numbers stay attached to their original identities and the move creates no Crew edit
+- **AND** adding or editing a Hard model still targets Hard, its row grip still defaults to Normal rather than On demand, and unused models still default to Normal
+
+#### Scenario: Independent gestures
+- **WHEN** the person uses a model grip, drags a row or unused chip, or operates an embedded control
+- **THEN** no card reorder starts and model actions continue to target the intended tier, regardless of its position
+- **AND** dragging a card never triggers a row action or opens a control
+
+#### Scenario: Canceled or stale card drag
+- **WHEN** a drag is canceled, ends without a move, or becomes stale on refresh, navigation, machine change or plugin disablement
+- **THEN** no display order or Crew edit is written and no stale drop can affect another page

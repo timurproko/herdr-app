@@ -88,6 +88,11 @@ const chromeModule = await load('./chrome.js'); await chromeModule.evaluate();
 const model = cache.get('./sidebar-footer.js').namespace;
 const catalog = cache.get('./settings-sections.js').namespace;
 assert.ok(catalog.settingsSections('windows').some(section => section.id === 'future'), 'Navigation sees the new section');
+const ids=Array.from(catalog.settingsSections('windows'),s=>s.id),at=ids.indexOf('intelligence');
+assert.deepEqual(ids.slice(at-1,at+2),['usage','intelligence','plugins']);
+const intelligence=catalog.settingsShortcuts().find(s=>s.id==='intelligence');
+assert.equal(intelligence.plugin,'crew');assert.ok(intelligence.machineScoped);
+assert.equal(intelligence.defaultVisible,false);assert.equal(intelligence.icon,'mods/custom-settings/brain.svg');
 assert.equal(model.FOOTER_ITEMS.filter(item => item.id === 'future').length, 1);
 assert.equal(model.footerVisible('future'), false, 'New shortcuts start off without altering saved choices');
 const sidebar = await load('./sidebar-ui.js'); await sidebar.evaluate();
@@ -153,6 +158,8 @@ try {
   assert.deepEqual(get('shared.json')['custom.plugins'].git.settings.ciFixStates,['idle','done','error']);
   assert.equal(get('shared.json').session,'preserved');
   const { output } = build();
+  const brain=fs.readFileSync(path.join(output,intelligence.icon),'utf8');
+  assert.match(brain,/lucide-brain/);assert.match(brain,/stroke-width="1.5"/);
   assert.equal(fs.readFileSync(path.join(output, 'scripts/settings-sections.js'), 'utf8'), original,
     'Packaged snapshot tooling receives the canonical catalog, not a source-dependent bridge');
 } finally { fs.rmSync(temp, { recursive: true, force: true }); }

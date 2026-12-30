@@ -151,19 +151,24 @@ core privileges are **not** part of `npm test` and require separate approval.
 
 ## Crew Intelligence
 
-In **Settings → Plugins**, click **Intelligence** on the Crew card, between Projects
-and Settings. You don’t need to expand Settings. **Plugins** takes you back to
-the same scroll position. The page shows the selected machine’s saved choices.
-The Coordinator card shows skipped choices and tells you when to apply edits or
+Open **Settings → Intelligence** in the sidebar after Usage. The entry appears
+when the Crew plugin is enabled. The page shows the selected machine’s saved choices.
+The Coordinator section shows skipped choices and tells you when to apply edits or
 fix a blocked choice. Edits do not change running sessions. Click **Model** or
-a tier’s **+ Add model** to search the catalog or enter a model ID. Use Tab or
-the arrow keys to reach a result and Enter to select it.
+a tier’s **+ Add model** to search by provider, model or qualified ID. Each model
+appears once per provider with its current use. Select a row by click or arrow
+keys, then press Enter or **Accept**. For a custom ID, select **Use** followed by
+your typed ID. **Cancel** makes no change. Edit the new row to adjust its defaults.
 Model Auto uses the ordered backups. Each Claude coordinator choice
 needs one saved account, including a backup. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 
-Under **Workers**, drag between lists, Alt-drop to copy, or use the grip
-menu and Alt + Up/Down. Default effort belongs to a list. A row’s Auto inherits
+Under **Workers**, drag the top-right grip to arrange the cards. This saves the
+view per machine, not model order or routing. Numbered rules move with Normal.
+To move a model, drag between lists, Alt-drop to copy, or use the row grip
+menu and Alt + Up/Down. Under **Not in use**, select a pill to choose a list or
+drag it to a row or empty tier. Removing the last use returns the pill to the pool.
+Default effort belongs to a list. A row’s Auto inherits
 it. A quota floor moves a low choice behind the others without changing saved
 positions. Unknown quota is not exhaustion. On demand never runs automatically.
 You can edit existing global numbered rules but not create new ones here.
