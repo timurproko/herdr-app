@@ -124,27 +124,28 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
     // equalities still hold: old padding, old header slot and an extra border.
     if(mode==='coordinator' && agent && state==='OPEN') {
       const row=find(tree,'pr-owner/repo#17'),header=find(tree,'task-repo-header-owner/repo');
-      row.pr(6);
-      assert.notEqual(inset(rowGeometry(tree,width,zoom,600),row,find(row,'pr-title-owner/repo#17')),zoom);row.pr(1);
-      header.pr(6);
-      assert.notEqual(inset(rowGeometry(tree,width,zoom,600),header,header.kids.at(-1)),expectedInset);header.pr(1);
-      header.kids.at(-1).size(16);
+      // Perturb the recorded geometry, not the already-consumed builders.
+      row.attrs.pr=[6];
+      assert.notEqual(inset(rowGeometry(tree,width,zoom,600),row,find(row,'pr-title-owner/repo#17')),zoom);row.attrs.pr=[1];
+      header.attrs.pr=[6];
+      assert.notEqual(inset(rowGeometry(tree,width,zoom,600),header,header.kids.at(-1)),expectedInset);header.attrs.pr=[1];
+      header.kids.at(-1).attrs.size=[16];
       near(inset(rowGeometry(tree,width,zoom,600),header,header.kids.at(-1)),expectedInset,'Inset alone cannot detect a shrunken chevron slot');
-      assert.notEqual(rowGeometry(tree,width,zoom,600).get(header.kids.at(-1)).width,24*zoom);header.kids.at(-1).size(24);
-      find(tree,'task-pulls-scroll').border_1();
+      assert.notEqual(rowGeometry(tree,width,zoom,600).get(header.kids.at(-1)).width,24*zoom);header.kids.at(-1).attrs.size=[24];
+      find(tree,'task-pulls-scroll').attrs.border_1=[];
       const changed=rowGeometry(tree,width,zoom,600);
       near(inset(changed,row,find(row,'pr-title-owner/repo#17')),zoom,'Inset alone cannot detect a shifted highlight');
       assert.throws(()=>gitHighlight(changed,row,width,zoom),/Git highlight matches/);
       delete find(tree,'task-pulls-scroll').attrs.border_1;
       const viewport=nodes(tree).find(node=>String(node.attrs.id?.[0]).startsWith('task-pulls-content-'));
       for(const side of ['pl','pr']) {
-        viewport[side](6);
+        viewport.attrs[side]=[6];
         assert.throws(()=>gitHighlight(rowGeometry(tree,width,zoom,600),row,width,zoom),/Git highlight matches/,'Either asymmetric gutter must fail');
         delete viewport.attrs[side];
       }
-      row.rounded(4);
+      row.attrs.rounded=[4];
       assert.throws(()=>gitHighlight(rowGeometry(tree,width,zoom,600),row,width,zoom),/Spaces radius/);
-      row.rounded(6);
+      row.attrs.rounded=[6];
     }
   }
 }
