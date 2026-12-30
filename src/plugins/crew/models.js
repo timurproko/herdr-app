@@ -128,11 +128,8 @@ export function modelSession(machine, current, send) {
       try{return await preview();}
       catch(error){
         if(!error.refused)throw error;
-        if(!launch.backups?.length){
-          if(changes.length===1&&launch.preferred==='auto'&&error.code==='invalid-change')error.message=chooseModel;
-          throw error;
-        }
-        if(!['claude-account-required','unknown-account-ref'].includes(error.code))throw error;
+        const emptyAuto=launch.preferred==='auto'&&!launch.backups?.length;
+        if(!['claude-account-required','unknown-account-ref'].includes(error.code)&&!(emptyAuto&&error.code==='invalid-change'))throw error;
         if(!saved){
           // A combined preview may instead have rejected a worker account.
           const workers=changes.filter(c=>c.op!=='set-coordinator-launch');
@@ -141,6 +138,8 @@ export function modelSession(machine, current, send) {
             if(check.revision!==expect)throw failure('stale-revision');
             if(!check.policy||typeof check.changed!=='boolean')throw failure('read');
           }
+          if(emptyAuto){error.message=chooseModel;throw error;}
+          if(!launch.backups?.length)throw error;
           const catalog=await client.call('catalog');
           if(catalog.revision!==expect)throw failure('stale-revision');
           saved=new Set(catalog.accounts.filter(a=>a.availability==='saved').map(a=>a.accountRef));

@@ -136,6 +136,15 @@ for(const code of ['invalid-change','unknown-account-ref']){
   assert.ok(!verbs().slice(from).includes('apply'));assert.equal(p.session.launch.backups.length,1);
   p.session.discard();p.session.setLaunch({effort:'high'});
 }
+policy.coordinatorLaunch={preferred:'auto',backups:[],effort:'auto'};
+p.session.discard();await p.session.refresh();
+for(const workerRefused of [true,false]){
+  change();p.session.setLaunch({effort:'high'});
+  previewErrors.push('invalid-change');if(workerRefused)previewErrors.push('invalid-change');
+  from=requests.length;click(footer(),'models-apply');await flush();
+  assert.match(p.notice,workerRefused?/could not accept/:/^Choose a coordinator model\.$/);
+  assert.deepEqual(verbs().slice(from),['preview','preview','read']);p.session.discard();
+}
 policy.coordinatorLaunch=null;
 version='legacy';view.settingsMachine='other';p.switchMachine(cx);await flush();p=view.modelPage;
 assert.ok(!words(ui.pluginTextPage(view,{},cx)).includes('Original setup'));
