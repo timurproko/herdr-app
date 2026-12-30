@@ -143,8 +143,6 @@ export function modelSession(machine, current, send) {
     efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
     acceptModel(coordinator,gi,choice){
-      if(coordinator && choice.mode==='profile')return s.setLaunch(null);
-      if(coordinator && choice.mode==='auto')return s.setLaunch({preferred:'auto'});
       let entry=choice.entry;
       if(choice.custom){
         const id=choice.custom, slash=id.indexOf('/');

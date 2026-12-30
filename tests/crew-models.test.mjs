@@ -333,12 +333,12 @@ let focused;
 const previousFocus=cx.focus_handle;
 cx.focus_handle=()=>({focus(){focused=this;}});
 key(render(),'model-primary','enter');
-for(const id of ['model-profile','model-auto','model-pick-0']){
+assert.ok(!find(picker(),'model-profile')&&!find(picker(),'model-auto'));
+for(const id of ['model-pick-0','model-pick-1']){
   const row=find(picker(),id);assert.equal(row.attrs.tab_index[0],0);assert.ok(row.attrs.focus);
 }
-key(picker(),'model-search','down');assert.equal(focused,find(picker(),'model-profile').attrs.track_focus[0]);
-key(picker(),'model-profile','down');assert.equal(focused,find(picker(),'model-auto').attrs.track_focus[0]);
-key(picker(),'model-auto','down');assert.equal(focused,find(picker(),'model-pick-0').attrs.track_focus[0]);
+key(picker(),'model-search','down');assert.equal(focused,find(picker(),'model-pick-0').attrs.track_focus[0]);
+assert.equal(draft.changes.length,0);
 key(picker(),'model-pick-0','enter');assert.equal(view.modelPage.dialog,null);
 cx.focus_handle=previousFocus;
 assert.equal(draft.launch.preferred.model,'gpt-6.2-sol');assert.equal(draft.launch.backups.length,1);
@@ -371,8 +371,6 @@ assert.deepEqual({...draft.launch.preferred},{harness:'a1',provider:'openai-code
 pickModel();view.modelPage.dialog.input.set_value('provider/custom/v1');click(picker(),'model-custom');click(picker(),'model-accept');
 assert.deepEqual({...draft.launch.preferred},{harness:'a1',provider:'provider',model:'custom/v1'});
 assert.deepEqual(Array.from(draft.changes,c=>c.op),['set-coordinator-launch']);
-pickModel();click(picker(),'model-auto');click(picker(),'model-accept');assert.equal(draft.launch.preferred,'auto');
-pickModel();click(picker(),'model-profile');click(picker(),'model-accept');assert.equal(draft.launch,null);
 key(render(),'group-1-add','enter');view.modelPage.dialog.input.set_value('pi');
 key(picker(),'model-search','down');key(picker(),'model-pick-0','enter');
 assert.equal(draft.content.groups[1].list.profiles[0].harness,'a1','Searching for pi cannot change the preferred runner');
@@ -393,6 +391,15 @@ for(const trigger of ['model-primary','group-4-add']){
 pickModel();view.modelPage.dialog.input.set_value('example/Mixed/Case');click(picker(),'model-custom');click(picker(),'model-accept');
 assert.equal(draft.launch.preferred.model,'Mixed/Case');
 close();
+for(const launch of [null,{preferred:'auto',backups:[backup],effort:'high'}]){
+  policy.coordinatorLaunch=launch;open();await flush();
+  const caption=launch?'Auto · use fallback order':'Profile settings';
+  assert.deepEqual(words(find(renderFrame(),'model-primary')),[caption]);
+  pickModel();assert.ok(!words(picker()).includes(caption));
+  click(picker(),'model-pick-0');click(picker(),'model-cancel');
+  assert.deepEqual(JSON.parse(JSON.stringify(view.modelPage.session.launch)),launch);
+  assert.equal(view.modelPage.session.changes.length,0);close();
+}
 const catalogBefore=replies.catalog.models;
 replies.catalog.models=catalogBefore.filter(m=>m.harness!=='pi');
 for(const [binding,query,id] of [

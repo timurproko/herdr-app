@@ -25,8 +25,8 @@ export function select(t,p,id,label,options,value,apply,{compact=false,caption,d
 const pageSize=24;
 function pickerPage(d,cx,limit){
   d.limit=limit;
-  // Coordinator modes, a custom ID and Show more may surround the rows.
-  while(d.focusRows.length<limit+4)d.focusRows.push(cx.focus_handle());
+  // A custom ID and Show more may follow the rows.
+  while(d.focusRows.length<limit+2)d.focusRows.push(cx.focus_handle());
 }
 export function open(p,cx,kind,values={}) {
   if(!p.current()||p.busy)return;
@@ -112,13 +112,12 @@ export function editor(t,p) {
       const models=d.coordinator?s.coordinatorChoices:s.workerChoices;
       const matches=models.filter(m=>m.search.includes(q));
       const rows=[];
-      if(d.coordinator&&!q)rows.push({mode:'profile',caption:'Profile settings'},{mode:'auto',caption:'Auto · use fallback order'});
       matches.slice(0,limit).forEach((choice,i)=>rows.push({...choice,id:`pick-${i}`}));
       if(matches.length>limit)rows.push({more:true,id:'more',caption:'Show more'});
       // A prefix can itself be a valid unlisted ID. Only exact IDs belong exclusively to the catalog.
       if(query&&!s.catalogIds.has(query))rows.push({custom:query,id:'custom',caption:`Use ${query}`});
       else if(query&&!matches.length)note('This model is not available for this choice.');
-      const identity=row=>row.key??(row.mode?`mode:${row.mode}`:`custom:${row.custom}`);
+      const identity=row=>row.key??`custom:${row.custom}`;
       const selected=rows.find(row=>!row.more&&identity(row)===d.selected);
       const current=()=>live()&&d.input.value().trim()===query;
       const accept=action('accept','Accept',()=>{
@@ -152,7 +151,7 @@ export function editor(t,p) {
           .child(text(t,row.name).flex_1().tooltip(row.caption)):row.caption;
         const trailing=use?text(t,use).max_w(112).text_color(t.muted).tooltip(use):null;
         const chosen=row===selected;
-        bodyRows.push(menuRow(t,{id:`model-${row.id??row.mode}`,label,trailing,highlighted:chosen,
+        bodyRows.push(menuRow(t,{id:`model-${row.id}`,label,trailing,highlighted:chosen,
           accessibility:[row.caption,use,chosen?'selected':''].filter(Boolean).join(', '),onClick:(_e,cx)=>activate(i,cx)})
           .when(chosen,e=>e.bg(t.selected).border_1().border_color(t.accent))
           .track_focus(d.focusRows[i]).tab_index(0).focus(el=>el.bg(chosen?t.selected:t.hover)).on_key_down(keys(i)));

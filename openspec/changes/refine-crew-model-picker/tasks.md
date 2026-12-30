@@ -2,8 +2,8 @@
 
 ## 1. Coordinator model choices
 
-- [ ] 1.1 Remove the two mode results and their selection handlers. Document the saved captions in README and check that loading either mode or cancelling leaves the launch draft unchanged.
-- [ ] 1.2 Exercise the real page and modal together in the strict single-use harness in `tests/crew-models.test.mjs`: the first arrow selects a model, neither mode is offered, and only acceptance changes the launch draft.
+- [x] 1.1 Remove the two mode results and their selection handlers. Document the saved captions in README and check that loading either mode or cancelling leaves the launch draft unchanged.
+- [x] 1.2 Exercise the real page and modal together in the strict single-use harness in `tests/crew-models.test.mjs`: the first arrow selects a model, neither mode is offered, and only acceptance changes the launch draft.
 
 ## 2. Custom ID visibility
 
