@@ -40,7 +40,7 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 
 #### Scenario: Account display and remediation
 - **WHEN** accounts appear in a row, menu, detail, tooltip or accessible name
-- **THEN** only catalog local-part labels with safe collision disambiguation are used, never a full address or opaque reference as a caption
+- **THEN** only local-part labels from the catalog or known worker provider login with safe collision disambiguation are used, never a full address or opaque reference as a caption
 - **AND** account labels, addresses and raw payloads stay out of logs, preferences and command arguments
 - **AND** the page does not switch a login or change account policy
 
@@ -69,6 +69,11 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 - **AND** the visible gap from column labels to the first model controls matches the Coordinator label-to-dropdown gap in every populated table, including numbered rules
 - **AND** neither wide nor narrow rows display Agent or Quota left cells, their Next marker or space for those columns; the remaining values and controls stay aligned with their fields
 - **AND** new model choices retain the resolved agent internally and editing settings without changing the model preserves its configured agent for dispatch
+
+#### Scenario: Worker provider login captions
+- **WHEN** an existing report identifies the selected machine's provider email for a worker tier or rule row
+- **THEN** Account displays just the email local part, never the full address, without new requests or login changes
+- **AND** an unknown or ambiguous provider identity displays Provider login, while Claude Auto remains Auto and specific Claude accounts retain their catalog captions
 
 #### Scenario: Space and actions in worker rows
 - **WHEN** a populated tier or numbered rule renders at wide or narrow width

@@ -20,6 +20,8 @@ Keep selection local until Accept and all changes local until Apply. Reuse the c
 - Share one table gap across headings, rows and wrapped controls instead of padding Account. Constrain the flexible chip so its × fits inside its boundary. Use the same gap between the model and controls lines when wrapped. Preserve existing label alignment and label-to-control spacing.
 - Suppress only the confirmed success notice in Crew's `publish`, not the shared notice renderer. A boolean `changed` (including false) still requires the authoritative reread. The clean draft removes the footer. Preserve all error, stale-revision, unknown-write and failed-reread messages.
 
+- Let Usage expose only safe account captions through the existing plugin boundary. Read existing fresh reports for the selected machine, never a selected display tab, another machine or historical pins. Match Codex and Copilot by provider. Require an unambiguous email in the account email or label; a GitHub username alone is not an email. Keep only the part before `@` for worker display. Ambiguous, disabled, stale or missing sources keep Provider login. No collection, writes, account binding, or changes to Claude Auto or Coordinator captions.
+
 ## Risks / Trade-offs
 
 - Stale callbacks or a drag ending over Model could edit the wrong row. Exercise cancellation, changed content, reordered cards, row dragging, duplicate rejection and keyboard acceptance through the production page and modal together.

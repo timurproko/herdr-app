@@ -29,4 +29,8 @@
 ## 6. Quiet Apply success
 
 - [ ] 6.1 Omit the success notice only after a confirmed Apply and keep the reread. In `node --experimental-vm-modules tests/crew-models-apply.test.mjs` render with strict ownership checks and assert a clean page without a footer or success line; keep stale, refused, uncertain and failed reread feedback covered.
-- [ ] 6.2 Deliver a windowless screenshot preview showing both widths, spacing and pencils, Edit model, Coordinator and replacement picker states multi-select with checks across searches and the clean post-Apply page. Paste the supplied zoom snippet before `</body>` and check click-to-enlarge without opening a visible window.
+
+## 7. Provider account captions
+
+- [ ] 7.1 Project existing selected-machine Usage emails into worker account local parts only, without collecting or binding logins. Document the fallback and cover known, ambiguous, missing, wrong-machine and Claude Auto in strict tier and rule renders, checking no extra requests or address leaks.
+- [ ] 7.2 Deliver a windowless screenshot preview showing both widths, spacing and pencils, Edit model, Coordinator and replacement picker states, synthetic provider captions, multi-select with checks across searches and the clean post-Apply page. Paste the supplied zoom snippet before `</body>` and check click-to-enlarge without opening a visible window.

@@ -14,6 +14,8 @@ The Coordinator picker offers two modes where people expect model names. Workers
 - Give Model and Account the same separation as Floor and Effort in wide and narrow tables.
 - After a successful Apply and reread, dismiss the draft footer without a success message under Coordinator. Keep failures and conflicts visible.
 
+- In Workers, replace Provider login with the known provider account's email local part from existing machine-local Usage results. Keep Provider login for unknown identities and Auto for Claude Auto.
+
 ## Capabilities
 
 ### New Capabilities
@@ -26,4 +28,4 @@ None.
 
 ## Impact
 
-Settings model lists and editors, Crew's local draft and choice helpers, Intelligence documentation and focused render tests. No Crew command, saved format, deployment or running-session changes.
+Settings model lists and editors, a passive Usage label lookup, Crew's local draft and choice helpers, Intelligence documentation and focused render tests. No Crew command, saved format, deployment or running-session changes.
