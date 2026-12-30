@@ -205,6 +205,12 @@ const start=performance.now();const tree=render();const elapsed=performance.now(
 assert.ok(elapsed<50);assert.equal(words(tree).filter(x=>x.startsWith('test-')).length,16);
 assert.equal(words(tree).filter(x=>x.startsWith('row-')).length,32);
 const longPage=view.modelPage;
+const unused=find(tree,'model-unused'),tier=find(tree,'model-group-0');
+for(const key of ['p','gap','rounded','border_1','border_color','bg'])assert.deepEqual(unused.attrs[key],tier.attrs[key]);
+assert.deepEqual(unused.kids[0].attrs,tier.kids[0].attrs);
+assert.ok(words(unused).includes('Not in use · 500'));
+click(unused,'model-more-unused');click(render(),'unused-0');
+assert.equal(longPage.dialog.row.model,'m-16');longPage.escape(cx);
 longPage.scroll={offset:185};
 click(tree,'group-0-add');
 const modal=longPage.overlay({}), viewport=find(modal,'model-editor-body');

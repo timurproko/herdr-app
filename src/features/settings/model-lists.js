@@ -121,6 +121,8 @@ function worker(t,p,g,gi,i,cx) {
   const block=p.narrow?v_flex().py(4).child(row).child(line().pl(30).children(tools)):row;
   return destination(drag.item(block.id(id),id),p,gi,i,t);
 }
+const groupHeader = () => line().flex_wrap();
+const groupTitle = (t,label) => text(t,label).font_semibold();
 function group(t,p,g,gi,cx) {
   const s=p.session,start=g.rows.length>(p.start[gi]??0)?p.start[gi]??0:0;
   const add=(_e,cx)=>open(p,cx,'add',{gi});
@@ -131,10 +133,10 @@ function group(t,p,g,gi,cx) {
     .child(text(t,`Rule ${g.number} · ${g.label}`).font_semibold().flex_1().tooltip(g.when))
     .child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();})));
   const level=({'':2,hard:3,simple:1})[g.key];
-  const el=card(t).id(`model-group-${gi}`).child(line().flex_wrap()
+  const el=card(t).id(`model-group-${gi}`).child(groupHeader()
     .when(!!level,e=>e.child(h_flex().gap(2).items_end().children([1,2,3].map(n=>div().w(3).h(1+n*4).rounded(1).bg(n>level?t.border:[null,t.done,t.accent,t.ansi3][level])))))
     .when(!level,e=>e.child(text(t,g.number?'✦':'☝').text_color(t.ansi5)))
-    .child(text(t,g.label).font_semibold().tooltip(g.when??g.label))
+    .child(groupTitle(t,g.label).tooltip(g.when??g.label))
     .when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();})))
     .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}))))
     .child(description(t,p.narrow?'':g.detail).flex_1().min_w(0).truncate())
@@ -172,12 +174,14 @@ export function modelLists(view,t,cx) {
       },{caption:'Jump to…'}))))
     .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
     .child(v_flex().gap(8).when(d.owner,e=>e.child(quiet(t,'model-new-rule','+ Add rule',(_e,cx)=>open(p,cx,'rule'))))
-      .child(text(t,`Not in use · ${d.unused.length}`).font_semibold()).child(description(t,'Drag a model to a list or select it to choose where it goes.'))
+      .child(card(t).id('model-unused')
+      .child(groupHeader().child(groupTitle(t,`Not in use · ${d.unused.length}`)))
+      .child(description(t,'Drag a model to a list or select it to choose where it goes.'))
       .child(line().flex_wrap().children(d.unused.slice(p.pool??0,(p.pool??0)+batch).map((m,i)=>{
         const id=`unused-${i}`;
         return small(t,id,s.model(m),p.drag.guard((_e,cx)=>editRow(p,cx,0,-1,s.workerModel(m),null,true)))
           .on_mouse_down('left',(e,cx)=>{p.drag.begin(id,e,cx,{meta:{pool:m}});cx.stop_propagation();});
-      }))).when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{p.pool=(p.pool??0)+batch;if(p.pool>=d.unused.length)p.pool=0;cx.notify();})))
+      }))).when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{p.pool=(p.pool??0)+batch;if(p.pool>=d.unused.length)p.pool=0;cx.notify();}))))
       .when(s.scopes.keys().next().value!==s.scope,e=>e.child(quiet(t,'model-remove-scope','Remove override',(_e,cx)=>open(p,cx,'removeScope')).text_color(t.blocked))))
     .child(line().flex_none().flex_wrap().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset')))
       .child(div().flex_1()).child(quiet(t,'model-original','Original setup',(_e,cx)=>{

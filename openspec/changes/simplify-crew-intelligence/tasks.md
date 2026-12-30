@@ -38,7 +38,7 @@
 
 ## 10. Present Not in use as a tier card
 
-- [ ] 10.1 Reuse the tier card and heading row around Not in use, its hint and chips. Compare card styling and exercise unused-model selection and paging in a windowless fixture.
+- [x] 10.1 Reuse the tier card and heading row around Not in use, its hint and chips. Compare card styling and exercise unused-model selection and paging in a windowless fixture.
 
 ## 11. Reorder worker blocks
 
