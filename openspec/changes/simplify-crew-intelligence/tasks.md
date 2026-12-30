@@ -26,7 +26,7 @@
 
 ## 7. Match Plugins content spacing
 
-- [ ] 7.1 Share the Plugins insets with the Intelligence page. Compare both edges in Settings fixtures at wide and narrow widths, including toolbar and cards, and check Jump to and parent scroll restoration.
+- [x] 7.1 Share the Plugins insets with the Intelligence page. Compare both edges in Settings fixtures at wide and narrow widths, including toolbar and cards, and check Jump to and parent scroll restoration.
 
 ## 8. Remove the Quota left display column
 

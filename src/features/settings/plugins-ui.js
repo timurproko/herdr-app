@@ -1199,7 +1199,7 @@ export function pluginsPage(view, t) {
   const shown = target ? [target] : orderedPlugins(), keys = shown.map(plugin => plugin.id), drag = pluginDrag(view);
   if (drag.current && (target || !keys.includes(drag.current.id))) drag.reset();
   const dragged = !target && drag.view ? PLUGINS.find(plugin => plugin.id === drag.view.id) : null;
-  const page = v_flex().id('st-plugins-page').relative().w_full().gap(12).pr(16)
+  const page = v_flex().id('st-plugins-page').relative().w_full().gap(12).pr(M.bodyInset)
     .child(view.heading(t, target ? `${target.name} settings` : 'Plugins', target
       ? 'Configure this plugin’s requirements and preferences.' : 'Optional integrations. Each does something only while it’s on.'))
     .children(shown.map(plugin => target ? card(view, t, plugin)

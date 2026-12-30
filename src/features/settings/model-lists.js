@@ -3,7 +3,7 @@ import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { U, description, button, dialogScrollBody } from './ui.js';
 import { settingsCardInset, actionButton } from './settings-kit.js';
-import { editorActionButton } from './modal-layout.js';
+import { M, editorActionButton } from './modal-layout.js';
 import { pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
 import { line, text, icon, select, choices, accounts, editor, editRow, open, dismiss } from './model-editors.js';
@@ -161,7 +161,8 @@ function group(t,p,g,gi,cx) {
 }
 export function modelLists(view,t,cx) {
   const p=view.modelPage,s=p.session,d=s.content;
-  const stack=dialogScrollBody(v_flex()).w_full().pl(16).py(12);
+  // Unlike Plugins, the groups are direct scroll children. Include the page inset here.
+  const stack=dialogScrollBody(v_flex(),{trailingInset:M.bodyInset}).w_full().pl(M.bodyInset).py(12);
   if(p.error)return stack.child(description(t,p.error));
   stack.child(view.heading(t,p.def.title??p.def.label));
   if(!d)return stack.child(description(t,p.def.loading));

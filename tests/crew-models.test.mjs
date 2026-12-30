@@ -61,6 +61,10 @@ function checkAccount(cell,label){
   assert.ok(cell.attrs.justify_start);assert.equal(cell.attrs.px[0],0);
 }
 function checkHeading(tree){
+  const inset=find(h.render(),'st-plugins-page').attrs.pr[0];
+  assert.equal(tree.attrs.pl[0],inset);
+  assert.equal(tree.attrs.pr[0],inset+16,'Plugins inset plus shared scrollbar gutter');
+  for(const child of tree.kids.slice(1,4))assert.ok(child.attrs.w_full);
   const row=find(tree,'model-0-0');
   assert.ok(!words(row).includes('claude'));
   checkAccount(find(row,'model-0-0-login'),'sample (2)');
@@ -81,6 +85,9 @@ const click=(tree,id)=>find(tree,id).attrs.on_click[0]({},cx);
 click(render(),'model-scope');click(page.overlay({}),'scope-1');assert.ok(show().includes('special'));
 s.select(0);
 const menu=(tree,id)=>find(tree,id+'-popup').attrs.on_open_change[0](true,cx);
+let jumped;page.scroll={scroll_to_item:i=>{jumped=i;}};
+menu(render(),'model-jump');click(render(),'model-jump-2');
+assert.equal(render().kids[jumped].attrs.id[0],'model-group-2');
 menu(render(),'model-login');
 const loginWords=words(find(render(),'model-login-popup'));
 assert.ok(!loginWords.includes('Auto'));assert.ok(loginWords.includes('sample (1)'));
