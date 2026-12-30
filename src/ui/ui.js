@@ -209,13 +209,13 @@ export function menuSeparator(t, id) {
 }
 // A small label pill ("Max", "Owner", "Needs you"); the first letter is capitalised.
 // `compact` fits a meta line; `tone` (a color) tints it for a status ("Needs you").
-export function tag(t, id, label, { compact = false, tone = null } = {}) {
+export function tag(t, id, label, { compact = false, tone = null, content = null } = {}) {
   const text = String(label ?? '').trim();
   return div().id(id).flex_none().px(6).rounded(tone ? 5 : 4).bg(tone ? `${tone}26` : t.hover).text_color(tone ?? t.muted)
     .when(Boolean(tone), el => el.font_semibold())
     .when(compact || Boolean(tone), el => el.h(tone ? 18 : 16).flex().items_center().text_size(tone ? 10.5 : 10))
     .when(!compact && !tone, el => el.py(2).text_size(U.meta))
-    .child(text.charAt(0).toUpperCase() + text.slice(1));
+    .child(content ?? (text.charAt(0).toUpperCase() + text.slice(1)));
 }
 // One menu contract: equal insets, explicit footprint parts, a shared minimum width that
 // grows with content up to the maximum, and one trigger-to-menu gap for every trigger.

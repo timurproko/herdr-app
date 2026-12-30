@@ -167,7 +167,9 @@ stays visible but is skipped until corrected. Workers can still use Auto.
 Under **Workers**, drag the top-right grip to arrange the cards. This saves the
 view per machine, not model order or routing. Numbered rules move with Normal.
 To move a model, drag between lists, Alt-drop to copy, or use the row grip
-menu and Alt + Up/Down. Default effort belongs to a list. A row’s Auto inherits
+menu and Alt + Up/Down. Under **Not in use**, select a pill to choose a list or
+drag it to a row or empty tier. Removing the last use returns the pill to the pool.
+Default effort belongs to a list. A row’s Auto inherits
 it. A quota floor moves a low choice behind the others without changing saved
 positions. Unknown quota is not exhaustion. On demand never runs automatically.
 You can edit existing global numbered rules but not create new ones here.

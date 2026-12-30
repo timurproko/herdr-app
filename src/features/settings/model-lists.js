@@ -1,7 +1,7 @@
 // One Settings subpage. Keep all page work behind entry, never a render hook.
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, description, button, dialogScrollBody } from './ui.js';
+import { U, description, button, dialogScrollBody, tag } from './ui.js';
 import { KIT, settingsCardInset, actionButton } from './settings-kit.js';
 import { M, editorActionButton } from './modal-layout.js';
 import { pluginEnabled } from './plugins.js';
@@ -169,16 +169,28 @@ function group(t,p,g,gi,key) {
   return el;
 }
 function unused(t,p,d){
-  const s=p.session;
+  const s=p.session, start=(p.pool??0)<d.unused.length?p.pool??0:0;
+  const chip=(m,i)=>{
+    const id=`unused-${i}`, {brand,short,caption}=s.modelLabel(m);
+    const add=p.drag.guard((_e,cx)=>editRow(p,cx,d.normal,-1,s.workerModel(m),null,true));
+    const content=h_flex().min_w(0).items_center().gap(U.descriptionGap)
+      .when(!!brand,e=>e.child(text(t,brand).text_color(t.muted)))
+      .child(text(t,short));
+    const pill=tag(t,id,caption,{content}).max_w_full().rounded(U.control).role('button').accessibility_label(caption)
+      .on_click(add).on_mouse_down('left',(e,cx)=>{
+        if(p.current()&&!p.busy)p.drag.begin(id,e,cx,{meta:{pool:m}});
+        cx.stop_propagation();
+      });
+    return p.drag.cursor(p.drag.item(keyboardAction(pill,t,add),id,{hover:e=>e.bg(t.selected),tooltip:caption}));
+  };
   return card(t).id('model-unused')
       .child(groupHeader().child(groupTitle(t,`Not in use · ${d.unused.length}`).flex_1()).child(grip(t,p,'unused')))
       .child(v_flex().w_full().gap(U.descriptionGap)
       .child(description(t,'Drag a model to a list or select it to choose where it goes.'))
-      .child(line().flex_wrap().children(d.unused.slice(p.pool??0,(p.pool??0)+batch).map((m,i)=>{
-        const id=`unused-${i}`;
-        return small(t,id,s.model(m),p.drag.guard((_e,cx)=>editRow(p,cx,d.normal,-1,s.workerModel(m),null,true)))
-          .on_mouse_down('left',(e,cx)=>{p.drag.begin(id,e,cx,{meta:{pool:m}});cx.stop_propagation();});
-      })))).when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{p.pool=(p.pool??0)+batch;if(p.pool>=d.unused.length)p.pool=0;cx.notify();})));
+      .child(line().flex_wrap().children(d.unused.slice(start,start+batch).map(chip))))
+      .when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{
+        p.pool=start+batch<d.unused.length?start+batch:0;cx.notify();
+      })));
 }
 
 // Only the outer blocks move. Row actions always receive the original group index.

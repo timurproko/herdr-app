@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {realUi} from './support/panel-kit.mjs';
 import { formsHarness, find, words, element } from './support/plugin-forms.mjs';
 
 const worker = (model,accountRef=null) => ({harness:'claude',model,accountRef,effort:'auto',floor:null,quotaFamily:null});
@@ -441,4 +442,25 @@ assert.equal(h.writes.length,savedWrites);assert.deepEqual(shown(),['on-demand',
 close();view.settingsMachine=null;open();await flush();assert.deepEqual(shown(),reordered);close();
 h.shared[orderKey]=['unused','unknown','unused',3];open();await flush();
 assert.deepEqual(shown(),['unused','on-demand','hard','normal','simple']);assert.equal(h.writes.length,savedWrites);close();
+assert.deepEqual(words(realUi(element).tag({},'plain','max')),['Max']);
+const variant={harness:'pi',provider:'github-copilot',model:'claude-haiku-5-5'};
+replies.catalog.models=[variant,{...variant,harness:'a1'},{harness:'claude',provider:'anthropic',model:'claude-opus-5-6'}];
+open();await flush();const poolPage=view.modelPage;
+const chips=()=>find(render(),'model-unused').kids[1].kids[1];
+assert.ok(chips().attrs.flex_wrap);assert.equal(chips().kids.length,2);
+assert.deepEqual(words(chips()),['Copilot','Claude Haiku 5.5','Claude','Opus 5.6']);
+assert.equal(find(chips(),'unused-0').attrs.accessibility_label[0],'Copilot Claude Haiku 5.5');
+key(render(),'unused-0','enter');assert.equal(poolPage.dialog.gi,2);poolPage.escape(cx);
+function dropChip(target){
+  find(chips(),'unused-0').attrs.on_mouse_down[1]({position:{x:1,y:1}},cx);
+  const node=find(render(),target);node.attrs.on_mouse_move[0](over,cx);node.attrs.on_mouse_up[1](over,cx);
+  assert.equal(poolPage.cards.current,null);assert.equal(poolPage.dialog.gi,1);
+  click(poolPage.overlay({}),'model-save');assert.equal(chips().kids.length,1);
+  assert.equal(poolPage.session.content.groups[1].list.profiles[0].model,'github-copilot/claude-haiku-5-5');
+}
+dropChip('model-1-0');click(render(),'model-1-0-remove');assert.equal(chips().kids.length,2);
+click(render(),'model-1-0-remove');dropChip('model-group-1');
+poolPage.session.edit(2,-1,{...poolPage.session.workerModel(variant),harness:'a1'});
+click(render(),'model-1-0-remove');assert.equal(chips().kids.length,1);
+click(render(),'model-2-1-remove');assert.equal(chips().kids.length,2);close();
 console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);

@@ -30,8 +30,8 @@
 
 ## 5. Wrapping Not in use pills
 
-- [ ] 5.1 Reuse the shared tag style with muted provider and readable name. Test compound and ordinary tags, wrapping, hidden runners, unique unused counts, paging and membership across agents and accounts.
-- [ ] 5.2 Keep chip activation, drag to populated and empty tiers, cancel and tier removal. Check the selected destination after card reorder, unchanged adjacent lists and chip return after last removal. Document these actions.
+- [x] 5.1 Reuse the shared tag style with muted provider and readable name. Test compound and ordinary tags, wrapping, hidden runners, unique unused counts, paging and membership across agents and accounts.
+- [x] 5.2 Keep chip activation, drag to populated and empty tiers, cancel and tier removal. Check the selected destination after card reorder, unchanged adjacent lists and chip return after last removal. Document these actions.
 
 ## 6. Top-level Intelligence page
 
