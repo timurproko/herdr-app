@@ -1,0 +1,26 @@
+# Design
+
+## Context
+
+The Crew plugin supplies the page labels and display rows. Settings renders these with shared controls. The current `crew-models` spec explicitly calls for the old page name, running facts, next choice and both help entry points, so this change revises those requirements before implementation.
+
+## Goals / Non-Goals
+
+Keep one settings page, its navigation state and its stored choices. No new layout engine, migration, command changes, changes to Start Crew confirmations or changes to dispatch.
+
+## Decisions
+
+- Use `label: 'Intelligence'` and `title: 'Crew Intelligence'` in the existing declaration. Preserve `models`, element IDs and the Plugins back destination. Update launch messages that direct people to the page, not model terminology such as Worker models.
+- Remove the two obsolete link targets and their text rather than hiding buttons. Keep the existing worker toolbar as one scroll child and preserve per-list warnings, reordering and Jump to.
+- Drop the running display fields and dot, not the underlying coordinator inspection. Make the fallback message optional: pending edits take priority; otherwise omit routine managed and legacy summaries and keep blocked guidance. Render no blank description when absent.
+- Remove the display-only harness cell and its width together with the Agent heading. Update account, floor, effort and quota lookups together. Use the original profile for agent-dependent edits and dispatch, never the projected cells.
+- The generic button centers its child and the small variant adds horizontal padding. Use shared table text-cell styling to align account text at the header’s leading edge rather than nudging it or changing unrelated buttons. Keep click targets and truncation.
+- Plugins adds a page inset beyond `dialogScrollBody`; the model page currently uses that helper on the scrolling element itself. Share the Plugins content inset across both paths, including the scrollbar gutter, without hard-coding screenshot pixels. Keep the native scroll handle and list children addressable by index rather than wrapping all groups in one scroll item.
+
+- In a separate final table change, remove the Quota left heading, width and status cell, including its Next marker. Keep quota evidence and effective ordering independent of this presentation. Recheck the five remaining columns and compact tools row.
+
+## Risks / Trade-offs
+
+- Removing summaries could hide actionable guidance. Exercise blocked, pending, usable and legacy plans independently and retain skipped reasons.
+- Shifting display cells could bind a value to the wrong field. Check representative rows and editor round trips at wide and narrow widths.
+- Less horizontal room can crowd controls. Compare rendered structure and logical insets with Plugins in windowless fixtures, including narrow mode and Jump to. These checks do not prove native pixel rendering.

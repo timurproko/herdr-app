@@ -1,0 +1,30 @@
+# Proposal
+
+## Why
+
+Crew’s settings page covers coordinator and worker choices, not just models. Calling it Intelligence and removing routine status text makes the settings and problems that need attention easier to find.
+
+## What Changes
+
+- Rename the Crew card entry and its accessible name to Intelligence, the page to Crew Intelligence, and update directions to the page. Keep the existing `models` identity and saved settings.
+- Remove the Coordinator header’s Next start tag and How it works link, along with its unused dialog and copy.
+- Remove the running status row, live dot and routine next-start summaries. Keep draft reminders, skipped reasons and remedies for blocked choices.
+- Hide the Agent column in worker lists without changing the agent used for editing or dispatch.
+- Left-align account values with the Account heading.
+- Remove the worker hint row and How Crew picks dialog without leaving an empty gap.
+- Match the Plugins page’s content insets on both sides, including at narrow widths.
+- Remove the Quota left column and its Next marker without changing quota reads, floor controls or effective ordering.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `crew-models`: change the navigation name, coordinator feedback and worker list presentation in Settings.
+
+## Impact
+
+Crew’s plugin declaration, presentation data and launch guidance, the shared Plugins layout, model-list renderer and dialog, navigation and model fixtures, and user documentation. No change to the Crew command contract, storage, launch decisions or worker editing.

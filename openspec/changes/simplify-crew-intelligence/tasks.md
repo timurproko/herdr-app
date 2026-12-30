@@ -1,0 +1,33 @@
+# Tasks
+
+## 1. Rename the page and its entry
+
+- [ ] 1.1 Set the visible and accessible row name to Intelligence and the title to Crew Intelligence. Update page references in launch guidance and docs. Cover both navigation paths, unchanged IDs and return to Plugins in `tests/settings-back-button.test.mjs`.
+
+## 2. Simplify the Coordinator heading
+
+- [ ] 2.1 Remove the Next start tag, How it works action, orphaned help dialog and copy. Assert the heading remains without either control at both widths in `tests/crew-models.test.mjs`.
+
+## 3. Keep actionable coordinator feedback
+
+- [ ] 3.1 Remove the running row, dot and unused display composition. Render fallback guidance only when needed. Update README and exercise live, usable, legacy, pending, skipped and blocked cases in the Crew models fixture, retaining account privacy checks.
+
+## 4. Remove the Agent display column
+
+- [ ] 4.1 Update worker display rows, headings, widths and cell bindings together. Check wide and narrow rows, actual account, floor, effort and quota values, and preserved harness selection through add and edit in the Crew models fixture.
+
+## 5. Align Account text
+
+- [ ] 5.1 Use shared table text-cell alignment rather than offsets. Assert the start alignment of provider and named account labels and that clicking still opens the editor in the windowless fixture.
+
+## 6. Remove the worker hint row
+
+- [ ] 6.1 Remove the hint, How Crew picks link, orphaned picking dialog and copy. Check the toolbar leads directly to lists, without a placeholder, and retain group hints, Jump to and reorder coverage in the Crew models fixture.
+
+## 7. Match Plugins content spacing
+
+- [ ] 7.1 Share the Plugins insets with the Intelligence page. Compare both edges in Settings fixtures at wide and narrow widths, including toolbar and cards, and check Jump to and parent scroll restoration.
+
+## 8. Remove the Quota left display column
+
+- [ ] 8.1 Remove its heading, width, status cells and Next marker. Assert the five remaining fields line up in both layouts and retain the Crew models fixture’s quota discovery, floor and effective-order checks.
