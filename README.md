@@ -152,7 +152,8 @@ core privileges are **not** part of `npm test` and require separate approval.
 ## Crew Intelligence
 
 Open **Settings → Intelligence** in the sidebar after Usage. The entry appears
-when the Crew plugin is enabled. While refreshing, the cards show the selected
+when the Crew plugin is enabled. While refreshing, the Settings header’s Refresh
+icon spins without adding a loading line above the cards. The cards show the selected
 machine’s last confirmed choices from this session or placeholders on first use.
 Editing starts only when fresh reads agree on the saved revision. Opening the
 page does not refresh model discovery.

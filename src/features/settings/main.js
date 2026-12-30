@@ -804,7 +804,8 @@ export default class Settings extends View {
     if (this.modelPage) {
       const page = this.modelPage;
       return tools.child(refreshButton(t, {id:'st-models-refresh', icon:I('refresh'), label:page.def.refresh,
-        busy:page.busy, spinning:page.busy, enabled:!page.busy, owner:this, scope:JSON.stringify(['models',page.machine]),
+        // Busy already blocks clicks. Disabling the control also stops its native rotation.
+        busy:page.busy, owner:page, scope:page.machine,
         onClick:(_e,cx)=>page.refresh(cx)}));
     }
     // Plugins: re-run every check of every plugin on the header's machine.

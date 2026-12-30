@@ -19,5 +19,5 @@
 
 ## 4. Keep refresh feedback in the Settings header
 
-- [ ] 4.1 Remove the loading line and use the shared Refresh button’s busy animation and duplicate-click guard. Check disabled initial and cached content, no extra vertical space and unchanged error recovery in `tests/crew-models.test.mjs`.
-- [ ] 4.2 Cover header rotation on entry, manual refresh, failure, completion and machine changes in `tests/settings-refresh.test.mjs`. Check existing feedback timing and other sections with `tests/refresh-feedback.test.mjs` and describe the indicator in `README.md`.
+- [x] 4.1 Remove the loading line and use the shared Refresh button’s busy animation and duplicate-click guard. Check disabled initial and cached content, no extra vertical space and unchanged error recovery in `tests/crew-models.test.mjs`.
+- [x] 4.2 Cover header rotation on entry, manual refresh, failure, completion and machine changes in `tests/settings-refresh.test.mjs`. Check existing feedback timing and other sections with `tests/refresh-feedback.test.mjs` and describe the indicator in `README.md`.

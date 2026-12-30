@@ -3,7 +3,6 @@ import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { U, description, button, control, slot, dialogScrollBody, tag } from './ui.js';
 import { KIT, settingsCardInset, actionButton, countLabel } from './settings-kit.js';
-import { panelMessage } from './panel-kit.js';
 import { M, editorActionButton } from './modal-layout.js';
 import { PLUGINS, pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
@@ -252,7 +251,6 @@ export function modelLists(view,t,cx) {
   if(p.error)return stack.child(description(t,p.error));
   stack.child(view.heading(t,p.def.title??p.def.label));
   stack.gap(U.gutter)
-    .when(!s.content,e=>e.child(panelMessage(t,'model-refreshing',{loading:true})))
     .on_size_change(({width},cx)=>{const narrow=width/(page.zoom??1)<660;if(page.current()&&narrow!==!!page.narrow){page.narrow=narrow;cx.notify();}})
     .child(heading(t,d.heading))
     .child(coordinator(t,p))

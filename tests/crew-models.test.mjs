@@ -41,7 +41,13 @@ assert.equal(calls.length,0);
 open();
 const cold=element().child(render());
 assert.ok(find(cold,'model-coordinator')&&words(cold).includes('Workers'));
-assert.ok(words(cold).includes('Refreshing…')&&!words(cold).includes('Loading models…'));
+function stableStart(body){
+  assert.ok(!find(body,'model-refreshing'));
+  assert.doesNotMatch(words(body).join(' '),/Refreshing…|Loading models…/);
+  assert.deepEqual(words(body.kids[1]),['Coordinator']);
+  assert.equal(body.kids[2],find(body,'model-coordinator'));
+}
+stableStart(cold.kids[0]);assert.ok(view.modelPage.busy);
 function onlyFields(tree){
   const card=find(tree,'model-coordinator');
   assert.deepEqual(card.kids.flatMap(line=>line.kids.map(field=>words(field)[0])),['Model','Account','Effort']);
@@ -62,7 +68,7 @@ function disabledGrips(root){
 disabledGrips(cold);
 assert.equal(ui.pluginTextChanged(view),false);assert.equal(calls.length,0);
 await flush();assert.equal(find(render(),'model-primary').attrs.disabled[0],false);
-assert.ok(!find(render(),'model-refreshing'));
+stableStart(render());assert.ok(!view.modelPage.busy);
 assert.deepEqual(calls.map(c=>c.verb),['--capabilities','read','catalog','inspect','plan']);
 assert.ok(calls.slice(1).every(c=>c.command.includes('/fake/home')&&!c.command.includes('--refresh')));
 assert.ok(show().includes('Pick a Claude account for the coordinator'));
@@ -417,7 +423,7 @@ const close=()=>ui.closePluginTextPage(view);
 close();assert.equal(ui.pluginTextOpen(view),false);
 global.levels.hard.default=list(worker('hard-only'));
 open();const warm=renderFrame(), loading=view.modelPage;
-assert.ok(find(warm,'model-refreshing')&&find(warm,'model-2-0-model'));
+stableStart(warm.kids[0]);assert.ok(loading.busy&&find(warm,'model-2-0-model'));
 assert.ok(!words(warm).includes('Claude Hard Only'));
 assert.ok(!find(warm,'models-apply')&&!loading.session.facts);
 onlyFields(warm);disabledGrips(warm);assert.ok(!find(warm,'model-2-0-move').attrs.cursor_grab);
@@ -431,7 +437,8 @@ const staleEvents=()=>{
   assert.ok(!loading.dialog&&!loading.drag.current);assert.equal(loading.session.changes.length,0);
 };
 staleEvents();const readStart=calls.length;await loading.session.publish();assert.equal(calls.length,readStart);
-await flush();staleEvents();assert.ok(words(renderFrame()).includes('Claude Hard Only'));
+await flush();staleEvents();stableStart(render());assert.ok(!loading.busy);
+assert.ok(words(renderFrame()).includes('Claude Hard Only'));
 assert.equal(find(renderFrame(),'model-2-0-remove').attrs.disabled[0],false);
 const moving=view.modelPage;
 find(render(),'model-1-0-move').attrs.on_key_down[0]({key:'enter'},cx);
@@ -447,6 +454,7 @@ close();delete global.levels.hard.default;
 open();const prior=renderFrame();
 assert.deepEqual(words(find(prior,'model-1-0-model')),['Claude Hard Only'],'A pending move never moves the cached row');
 replies.plan.revision='other';await flush();assert.match(show().join(' '),/changed/);
+assert.equal(view.modelPage.busy,false);
 assert.ok(!find(renderFrame(),'group-2-add')&&!ui.pluginTextChanged(view));
 assert.equal(view.modelPage.session.facts,undefined);close();delete replies.plan.revision;
 const blockedPlan=replies.plan, storedLaunch=policy.coordinatorLaunch;
