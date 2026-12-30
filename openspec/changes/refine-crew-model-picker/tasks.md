@@ -7,8 +7,8 @@
 
 ## 2. Custom ID visibility
 
-- [ ] 2.1 Update the shared result filter and README so a matching plain query has no Use row, while an unmatched word or unlisted slash-qualified ID can still be selected.
-- [ ] 2.2 Cover `astra` with four matches, `openai-codex/gpt-6.2` beside its longer match, an unmatched plain word, empty and exact queries and blocked coordinator IDs through the strict picker harness. Check both rendered results and acceptance.
+- [x] 2.1 Update the shared result filter and README so a matching plain query has no Use row, while an unmatched word or unlisted slash-qualified ID can still be selected.
+- [x] 2.2 Cover `astra` with four matches, `openai-codex/gpt-6.2` beside its longer match, an unmatched plain word, empty and exact queries and blocked coordinator IDs through the strict picker harness. Check both rendered results and acceptance.
 
 ## 3. Worker replacement and editing
 

@@ -114,8 +114,8 @@ export function editor(t,p) {
       const rows=[];
       matches.slice(0,limit).forEach((choice,i)=>rows.push({...choice,id:`pick-${i}`}));
       if(matches.length>limit)rows.push({more:true,id:'more',caption:'Show more'});
-      // A prefix can itself be a valid unlisted ID. Only exact IDs belong exclusively to the catalog.
-      if(query&&!s.catalogIds.has(query))rows.push({custom:query,id:'custom',caption:`Use ${query}`});
+      // A qualified prefix can itself be a valid ID; a matching keyword is just a search.
+      if(query&&!s.catalogIds.has(query)&&(!matches.length||query.includes('/')))rows.push({custom:query,id:'custom',caption:`Use ${query}`});
       else if(query&&!matches.length)note('This model is not available for this choice.');
       const identity=row=>row.key??`custom:${row.custom}`;
       const selected=rows.find(row=>!row.more&&identity(row)===d.selected);

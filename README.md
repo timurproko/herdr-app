@@ -158,7 +158,8 @@ fix a blocked choice. Edits do not change running sessions. Click **Model** or
 a tier’s **+ Add model** to search by provider, model or qualified ID. Each model
 appears once per provider with its current use. Select a row by click or arrow
 keys, then press Enter or **Accept**. For a custom ID, select **Use** followed by
-your typed ID. **Cancel** makes no change. Edit the new row to adjust its defaults.
+your typed ID. This appears for unmatched text or an unlisted qualified ID
+such as `provider/model`, even when longer IDs match. **Cancel** makes no change. Edit the new row to adjust its defaults.
 The Coordinator picker offers models only. A saved **Profile settings** or
 **Auto · use fallback order** still appears in the field and stays in effect
 until you change it. Auto uses the ordered backups. Each Claude coordinator choice

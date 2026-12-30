@@ -401,6 +401,21 @@ for(const launch of [null,{preferred:'auto',backups:[backup],effort:'high'}]){
   assert.equal(view.modelPage.session.changes.length,0);close();
 }
 const catalogBefore=replies.catalog.models;
+const astra=Array.from({length:4},(_,i)=>({harness:'a1',provider:'openai-codex',model:`astra-${i}`,coordinator:'supported'}));
+replies.catalog.models=[...catalogBefore,...astra];
+open();await flush();
+for(const trigger of ['model-primary','group-1-add']){
+  click(renderFrame(),trigger);const input=view.modelPage.dialog.input;
+  assert.ok(!find(picker(),'model-custom'));
+  input.set_value('astra');assert.ok(find(picker(),'model-pick-3'));
+  assert.ok(!find(picker(),'model-pick-4')&&!find(picker(),'model-custom'));
+  input.set_value('astra-1');assert.ok(!find(picker(),'model-custom'));
+  input.set_value('other-model');assert.deepEqual(words(find(picker(),'model-custom')),['Use other-model']);
+  click(picker(),'model-custom');click(picker(),'model-accept');
+  const session=view.modelPage.session;
+  assert.equal((trigger==='model-primary'?session.launch.preferred:session.content.groups[1].list.profiles[0]).model,'other-model');
+}
+close();
 replies.catalog.models=catalogBefore.filter(m=>m.harness!=='pi');
 for(const [binding,query,id] of [
   [{harness:'pi',provider:'openai-codex',model:'gpt-6.2-sol'},'openai-codex/gpt-6.2-sol','model-pick-0'],
