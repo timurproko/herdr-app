@@ -9,7 +9,7 @@ The Coordinator picker offers two modes where people expect model names. Workers
 - Offer only models in the Coordinator picker. A saved **Profile settings** or **Auto · use fallback order** still appears in the closed Model field and stays in effect until explicitly changed.
 - Hide **Use** for plain searches with matches, but keep unmatched custom IDs and unlisted qualified IDs even beside partial matches.
 - Let **+ Add model** collect multiple checks across searches. Show **Accept (N)** and pin otherwise hidden checks above the results for review and removal. Append new models in check order in one draft edit, skipping those already in that tier or rule.
-- Open the shared **Add model** picker from a tier or numbered rule's Model field. Preselect the current model and require a different choice to replace it. Keep position, effort, floor and a valid account; otherwise use fresh-add account defaults.
+- Open the shared **Add model** picker from a tier or numbered rule's Model field. Preselect the current model and require a different choice to replace it. Keep position, supported effort (otherwise Auto), floor and a valid account; otherwise use fresh-add account defaults.
 - Put one **Edit model** pencil after Effort, matching **Edit rule**, for account, effort and floor edits. Keep × for removal.
 - Give Model and Account the same separation as Floor and Effort in wide and narrow tables.
 - After a successful Apply and reread, dismiss the draft footer without a success message under Coordinator. Keep failures and conflicts visible.

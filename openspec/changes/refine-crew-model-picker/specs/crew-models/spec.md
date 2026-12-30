@@ -141,7 +141,8 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 
 #### Scenario: Replace a worker model in place
 - **WHEN** the person accepts a different model from a tier or numbered rule row's Model field
-- **THEN** only that draft row changes, retaining its list, position, effort and floor and using the selected model's normal dispatch binding
+- **THEN** only that draft row changes, retaining its list, position, supported effort and floor and using the selected model's normal dispatch binding
+- **AND** if the replacement does not support the previous effort, effort falls back to Auto
 - **AND** a saved account valid for the new choice is kept; otherwise the row uses the same account default as a fresh add (Auto for Claude workers, provider login for managed choices)
 - **AND** a rejected duplicate or invalid model leaves the original row intact and explains the problem without closing the picker
 

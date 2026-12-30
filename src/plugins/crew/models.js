@@ -179,7 +179,7 @@ export function modelSession(machine, current, send) {
       const next=workerModel(entry);
       const previous=s.content.groups[gi].list.profiles[index];
       if(modelLabel(previous).key===choice.key)return 'Choose a different model.';
-      next.effort=previous.effort;
+      next.effort=s.efforts(next.harness).some(([value])=>value===previous.effort)?previous.effort:'auto';
       next.floor=previous.floor;
       if(next.harness===models.accountAgent && previous.harness===models.accountAgent &&
         s.accounts.some(a=>a.accountRef===previous.accountRef))next.accountRef=previous.accountRef;

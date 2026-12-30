@@ -170,7 +170,7 @@ needs one saved account, including a backup. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 
 Under **Workers**, click a row’s Model field to replace it. The current model
-is selected until you choose another. Replacing keeps position, effort, floor
+is selected until you choose another. Replacing keeps position, supported effort (otherwise Auto), floor
 and a valid account; otherwise it uses Auto for Claude or the provider login.
 The pencil after Effort edits row settings. The × removes the row.
 Drag the top-right grip to arrange the cards. This saves the
