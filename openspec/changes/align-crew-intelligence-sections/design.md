@@ -34,6 +34,10 @@ Match the existing headings and control spacing. Make five worker blocks indepen
 - Keep the existing Crew `modelLists` declaration as the page provider through the plugin registry, not as a visible Crew setting. Resolve it from the section's plugin metadata and use the shared Settings selection and initial-section paths to open the existing view-local model session once. Do not invent a panel for Crew (unlike Usage it owns no panel), import plugin internals into Settings, or mount a hidden Plugins subpage. Retire the obsolete Intelligence row and back target, not other plugin subpages. Update directions to Settings → Intelligence.
 - Move the model session's current-page check, scroll ownership, header refresh, machine switch, overlay, Escape and dirty footer guards off the Plugins-only path. Keep the existing leave confirmation for navigation and dismissal. Use `sectionAvailable` and `pluginIsEnabled` to hide the entry when the Crew plugin is disabled or absent, reject stale entry callbacks and fall back to Plugins on live disablement. A missing command on a selected machine is different: keep the existing setup or compatibility message without probing other machines or creating a home.
 
+### Tier and rule headings
+
+Remove the secondary `g.detail` text and the empty narrow placeholder from `group()` together with the unused tier descriptions in the Crew projection. Let the title area flex so header controls and grips stay aligned. Keep rule titles (including a fallback Rule N title), saved conditions and edit controls. The Not in use hint below the header and actionable list warnings are not title descriptions.
+
 ## Risks / Trade-offs
 
 - A nested drag could also move its parent or activate a button → exercise both gesture directions, cancellation, stale callbacks and Usage regressions with the shared component.

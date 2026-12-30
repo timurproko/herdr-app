@@ -13,6 +13,7 @@ Crew Intelligence is buried in Plugins, inconsistent spacing makes it hard to sc
 - Use one provider and model label everywhere a person chooses a model, including fallback choices. Collapse runner variants into one choice without changing dispatch configuration.
 - Show unused models as compact wrapping pills. Keep click-to-add, drag-to-tier and removal from a tier.
 - Move Intelligence to the Settings sidebar after Usage with the Lucide brain icon. Hide it when the Crew plugin is absent or disabled. Remove the Crew card link and Plugins back action.
+- Remove the descriptions beside tier and rule titles without removing the titles or controls.
 
 ## Capabilities
 

@@ -93,6 +93,11 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 - **AND** Not in use presents its heading, hint and chips in the same bordered card layout as the tiers
 - **AND** the display order alone changes neither saved configuration nor dispatch or fallback order
 
+#### Scenario: Tier and rule headings
+- **WHEN** a person views a worker tier or numbered rule, including empty or collapsed cards
+- **THEN** the header keeps its title and applicable controls without a description beside the title or space reserved for one
+- **AND** rule titles, saved conditions, editing and dispatch semantics are unchanged
+
 #### Scenario: Empty tier
 - **WHEN** a tier has no models
 - **THEN** only its header row is shown, without filler or reserved space, with Add model and drag targets still available
