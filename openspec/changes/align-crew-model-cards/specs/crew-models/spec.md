@@ -96,13 +96,18 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 #### Scenario: Exact accounts and ordered backups
 - **WHEN** selecting a coordinator model, changing its account or setting effort with saved backups present
 - **THEN** Claude requires an explicitly selected saved account and never offers account Auto, while provider-managed choices cannot pin a login
-- **AND** applying an edit preserves the saved backups, identities, accounts and order unchanged; saved model Auto follows Crew’s order and effort Auto remains independent
-- **AND** invalid saved backups never silently change or bypass validation; a blocked launch edit explains that the saved choice needs attention in Crew without blocking unrelated worker-only changes
+- **AND** saved model Auto shows “Automatic” for Account, follows Crew’s order and leaves effort Auto independent; no caption or remedy references the removed list
+- **AND** Herdr validates only the visible Coordinator choice; hidden backups never disable Apply or change on worker-only edits
+
+#### Scenario: Crew rejects an unusable hidden account
+- **WHEN** a person applies a valid launch edit with saved backups
+- **THEN** the original backups are submitted unchanged for preview, including their identities, account bindings and order
+- **AND** only if Crew rejects the preview for unusable accounts, Apply omits only Claude backups with Auto or no longer saved accounts, preserves all others in order and requires a successful corrected preview at the same revision before a single write
+- **AND** an unrelated refusal, uncertain result or changed revision cannot cause a cleanup write or write replay
 
 #### Scenario: Saved Claude Auto
 - **WHEN** an existing preferred choice or backup has a Claude Auto account
-- **THEN** no account is silently selected; an invalid preferred choice prompts “Pick a Claude account for the coordinator” and an invalid hidden backup points to Crew for correction
-- **AND** submitting a changed launch requires correcting invalid choices, without rewriting launch choices on unrelated worker edits
+- **THEN** no account is silently selected; an invalid preferred choice prompts “Pick a Claude account for the coordinator” but a valid preferred choice remains editable and applicable despite a Claude Auto backup
 
 #### Scenario: Account display and remediation
 - **WHEN** accounts appear in a row, menu, detail, tooltip or accessible name
@@ -124,7 +129,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 - **THEN** the header keeps its title and applicable controls without a description beside the title or space reserved for one
 - **AND** rule titles, saved conditions, editing and dispatch semantics are unchanged
 - **AND** On demand has a manual pointer mark, Creative and other numbered rules a star, and Hard, Normal and Simple retain their level bars
-- **AND** each mark is a flat theme-tinted graphic with the same visual size and vertical alignment as Hard, never a font or emoji symbol
+- **AND** each mark precedes the title, followed by any edit pencil and then the right-side controls, and is a flat theme-tinted graphic with the same visual size and vertical alignment as Hard, never a font or emoji symbol
 
 #### Scenario: Empty tier
 - **WHEN** a tier has no models
@@ -300,6 +305,10 @@ People SHALL be able to reorder On demand, Hard, Normal, Simple, each numbered r
 - **THEN** each machine shows its own saved order without requiring Apply; unknown or duplicate keys are ignored and missing cards follow in default order
 - **AND** opening alone never writes the preference
 - **AND** a legacy order without rule positions places rules after Normal, missing rules leave no blank cards and newly visible rules enter in numeric order without duplicating cards or disturbing saved tier order
+
+#### Scenario: A staged deletion is discarded after another card moves
+- **WHEN** the last rule is moved below Simple, its deletion is staged, another visible card is moved and the draft is discarded
+- **THEN** the restored rule retains its saved slot and the other move persists because drops replace only visible slots in the full order
 
 #### Scenario: Tier identity survives a move
 - **WHEN** Hard is moved above On demand and Normal and Not in use change position
