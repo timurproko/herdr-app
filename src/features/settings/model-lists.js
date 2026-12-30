@@ -168,20 +168,18 @@ function group(t,p,g,gi,key) {
   const add=(_e,cx)=>open(p,cx,'add',{gi});
   // Keep the four levels, first rules and at most one extra rule mounted.
   const extra=g.number>visibleRules, expanded=p.openRule===g.number;
-  const markKey=g.key||'normal';
-  if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(groupHeader(t,markKey,g.collapsedLabel,
-    quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();},!p.busy),
-    {hint:g.when||g.collapsedLabel}));
   // Wrap the controls together rather than stranding the grip on its own line.
-  const controls=h_flex().items_center().gap(columnGap).flex_none()
-    .when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();},!p.busy)))
+  const controls=h_flex().items_center().gap(columnGap).flex_none();
+  if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(groupHeader(t,key,g.collapsedLabel,
+    controls.child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();},!p.busy))
+      .child(grip(t,p,key)),{hint:g.when||g.collapsedLabel}));
+  controls.when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();},!p.busy)))
     .when(!p.narrow,e=>e.child(description(t,'Default effort')))
     .child(div().w(98).on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
     .child(keyboardAction(small(t,`group-${gi}-add`,'+ Add model',add,!p.busy).w(effortWidth),t,add))
-    .when(!g.number,e=>e.child(grip(t,p,key)));
+    .child(grip(t,p,key));
   const edit=g.number&&icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}),!p.busy);
-  const el=card(t).id(`model-group-${gi}`).child(groupHeader(t,markKey,g.label,controls,{hint:g.when||g.label,edit})
-    .when(!!g.number,e=>e.pr(actionInset)));
+  const el=card(t).id(`model-group-${gi}`).child(groupHeader(t,key,g.label,controls,{hint:g.when||g.label,edit}));
   if(!g.rows.length){
     if(g.empty)el.child(quiet(t,`group-${gi}-empty`,g.empty,add,!p.busy).w_full().text_color(t.muted));
     return destination(el,p,gi,0,t,true);
@@ -232,16 +230,13 @@ function workerCards(t,p,d){
   p.accountLabels=PLUGINS.find(plugin=>plugin.modelAccountLabels&&pluginEnabled(plugin))?.modelAccountLabels(p.machine);
   p.labels=new Map([['unused','Not in use']]);
   d.groups.forEach((g,i)=>{
-    const key=g.number?'normal':g.key||'normal';
-    if(!g.number){
-      p.labels.set(key,g.label);
-      blocks.set(key,v_flex().w_full().flex_none().gap(U.gutter));
-    }
-    blocks.get(key).child(group(t,p,g,i,key));
+    const key=g.key||'normal';
+    p.labels.set(key,g.label);
+    blocks.set(key,v_flex().w_full().flex_none().child(group(t,p,g,i,key)));
   });
   blocks.set('unused',v_flex().w_full().flex_none().child(unused(t,p,d)));
   return keys.map(key=>p.cards.card(blocks.get(key).id(`model-card-${key}`),key,keys,t,{
-    id:'model-card',scale:p.zoom,canStart:()=>p.current()&&!p.busy&&!p.dialog&&!p.drag.current&&keys===p.session.cardOrder
+    id:'model-card',scale:p.zoom,canDrop:p.session.canDropCards,canStart:()=>p.current()&&!p.busy&&!p.dialog&&!p.drag.current&&keys===p.session.cardOrder
   }).on_hover((over,cx)=>{
     const next=over?key:p.hovered===key?null:p.hovered;
     if(p.hovered!==next){p.hovered=next;cx.notify();}

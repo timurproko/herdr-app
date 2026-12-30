@@ -77,7 +77,11 @@ Usage and Intelligence use `card(element, key, keys, theme, options)` with
 `cardGrip(theme, id, label, icon, hovered)` in the trailing header slot. The grip
 shares the card's press; child controls and row gestures consume their own presses.
 Use `canStart` to reject busy or conflicting gestures and a separately keyed list
-for nested row drags. Only a non-null `dropOrder(keys, cx)` changes display order.
+for nested row drags. The optional `canDrop(nextKeys)` rejects a proposed order
+and clears its insertion line and any earlier target. Intelligence checks the same
+constraint on release: visible cards fill only visible slots, so a temporarily hidden
+rule retains its position and rule numbers never cross. Only a non-null
+`dropOrder(keys, cx)` changes display order.
 
 ## Drag hand
 

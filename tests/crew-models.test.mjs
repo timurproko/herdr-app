@@ -107,13 +107,9 @@ function checkHeading(tree){
     assert.ok(controls.attrs.flex_none&&controls.attrs.items_center&&bar.attrs.flex_wrap);
     assert.ok(!bar.attrs.pl&&!bar.kids[0].attrs.justify_end,'No inset before the tier or rule icon');
     assert.deepEqual(words(bar.kids[0].kids[1].kids[0]),[g.label]);
-    if(g.number){
-      assert.ok(find(bar,`rule-${gi}`)&&!words(bar).includes(`Rule ${g.number}`));
-      assert.equal(controls.kids.at(-1),add);assert.equal(bar.attrs.pr[0],rail);
-    }else{
-      assert.equal(controls.kids.at(-1),find(bar,`model-grip-${g.key||'normal'}`));
-      assert.equal(controls.kids.at(-2),add);assert.equal(controls.kids.at(-1).attrs.size[0]+columnGap,rail);
-    }
+    if(g.number)assert.ok(find(bar,`rule-${gi}`)&&!words(bar).includes(`Rule ${g.number}`));
+    assert.equal(controls.kids.at(-1),find(bar,`model-grip-${g.key||'normal'}`));
+    assert.equal(controls.kids.at(-2),add);assert.equal(controls.kids.at(-1).attrs.size[0]+columnGap,rail);
   }
   const row=find(tree,'model-2-0');
   assert.doesNotMatch(words(row).join(' '),/claude|Next ·|Unknown/);
@@ -168,8 +164,8 @@ function checkHeading(tree){
     for(const attr of ['h','px','gap','text_size'])assert.deepEqual(trigger.attrs[attr],reference.attrs[attr]);
     assert.deepEqual(trigger.kids.at(-1).attrs.size,reference.kids.at(-1).attrs.size);
   }
-  assert.deepEqual(cards.map(n=>n.attrs.id[0]),['on-demand','hard','normal','simple','unused'].map(k=>'model-card-'+k));
-  assert.ok(find(cards[2],'model-group-3'));assert.ok(find(cards[4],'model-unused'));
+  assert.deepEqual(cards.map(n=>n.attrs.id[0]),['on-demand','hard','normal','rule-1','simple','unused'].map(k=>'model-card-'+k));
+  assert.ok(find(cards[3],'model-group-3'));assert.ok(find(cards[5],'model-unused'));
   assert.doesNotMatch(words(tree).join(' '),/New workers only|How Crew picks/);
   // Help was removed from Intelligence; it has no dialog entry point.
   assert.ok(!find(tree,'model-next')&&!find(tree,'model-help'));
@@ -759,6 +755,7 @@ global.default.profiles=Array.from({length:128},(_,i)=>worker(`test-${i}`));
 replies.catalog.models=Array.from({length:500},(_,i)=>({harness:'claude',provider:'anthropic',model:`m-${i}`}));
 open();await flush();close();open();
 const loadingLong=renderFrame();disabledGrips(loadingLong);
+assert.ok(find(loadingLong,'model-grip-rule-100').attrs.disabled[0]);
 for(const id of ['rule-show-5','model-more-unused','next-2']){
   assert.equal(find(loadingLong,id).attrs.disabled[0],true);click(loadingLong,id);
 }
@@ -847,6 +844,7 @@ for(const [gi,title] of [[5,'Rule 3 · Design'],[6,'Rule 4 · Design'],[7,'Rule 
   assert.deepEqual(words(collapsed),[title,'Show models (16) ›']);
   assert.equal(collapsed.kids[0].kids[0].kids[1].kids[0].attrs.tooltip[0],global.rules[gi-3].when);
   assert.equal(markOf(collapsed).kids[0].attrs.asset[0],'mods/custom-workspace-chrome/star-filled.svg');
+  assert.ok(find(collapsed,`model-grip-rule-${gi-2}`).attrs.cursor_grab);
 }
 click(tree,'rule-show-102');assert.ok(show().includes('Claude Row 99.15'));
 assert.ok(!words(find(render(),'model-group-102')).includes('Rule 100'));
@@ -854,7 +852,7 @@ click(render(),'rule-show-5');assert.equal(show().filter(x=>x.startsWith('Claude
 assert.equal(calls.length,before);close();await flush();assert.equal(calls.length,before);
 // Card order is a per-machine view, never an index into the editor's scopes.
 view.settingsMachine=null;
-global.default=list(worker('regular'));global.rules=[{number:1,when:'Design',use:list(worker('design'))}];
+global.default=list(worker('regular'));global.rules=[{number:1,when:'Creative work',use:list(worker('design'))},{number:2,when:'Review',use:list(worker('review'))}];
 for(const level of ['hard','simple','on-demand'])global.levels[level]={default:list(worker(level))};
 open();await flush();
 const cards=view.modelPage, ordered=cards.session, orderKey='custom.crew.local.modelCardOrder';
@@ -873,7 +871,7 @@ function bubble(root,target,event,data){
   }
 }
 const down={position:{x:1,y:2}};
-function dragCard(from,to,column){
+function dragCard(from,to,column,allowed=true){
   const tree=render(), source=find(tree,`model-card-${from}`), target=find(tree,`model-card-${to}`);
   assert.ok(find(source,`model-grip-${from}`).attrs.cursor_grab);
   const surface=cards.cardSurface({},element().child(tree));
@@ -884,18 +882,31 @@ function dragCard(from,to,column){
   bubble(surface,target,'on_mouse_move',event);
   assert.equal(find(render(),`model-card-${from}`).attrs.opacity[0],0.5);
   assert.ok(find(cards.cardSurface({},element()),'model-card-preview'));
-  if(from!==to)assert.ok(find(render(),`model-card-drop-line-${to}`));
+  if(from!==to)assert.equal(!!find(render(),`model-card-drop-line-${to}`),allowed);
   return ()=>bubble(surface,target,'on_mouse_up',{});
 }
+const originalOrder=['on-demand','hard','normal','rule-1','rule-2','simple','unused'];
+assert.deepEqual(shown(),originalOrder);
 for(const column of [0,1])dragCard('hard','hard',column)();
+const beforeBlocked=h.writes.length;
+dragCard('rule-1','rule-2',undefined,false)();dragCard('rule-2','normal',undefined,false)();
+assert.equal(h.writes.length,beforeBlocked);assert.deepEqual(shown(),originalOrder);
+dragCard('rule-2','simple')();assert.equal(shown().indexOf('rule-2'),5);
+ordered.rule(2,null);assert.ok(!shown().includes('rule-2'));
+dragCard('hard','on-demand')();assert.equal(h.shared[orderKey][5],'rule-2');
+ordered.discard();assert.deepEqual(shown(),['hard','on-demand','normal','rule-1','simple','rule-2','unused']);
+dragCard('rule-1','hard')();assert.equal(shown()[0],'rule-1');
+assert.equal(ordered.changes.length,0);assert.equal(ordered.content.groups[3].label,'Creative work');
+await ordered.refresh();assert.equal(shown()[0],'rule-1');
 ordered.effort(1,'high');const pending=JSON.stringify(ordered.changes), count=calls.length;
-dragCard('hard','on-demand')();dragCard('normal','unused')();
-const reordered=['hard','on-demand','simple','unused','normal'];
+dragCard('normal','unused')();
+const reordered=['rule-1','hard','on-demand','simple','rule-2','unused','normal'];
 assert.deepEqual(shown(),reordered);assert.deepEqual([...h.shared[orderKey]],reordered);
 assert.equal(JSON.stringify(ordered.changes),pending);assert.equal(calls.length,count);
-assert.ok(find(find(render(),'model-card-normal'),'model-group-3'));
+assert.ok(!find(find(render(),'model-card-normal'),'model-group-3'));
+assert.ok(find(find(render(),'model-card-rule-1'),'model-group-3'));
 assert.equal(ordered.content.groups[1].list.profiles[0].model,'hard');
-for(const id of ['group-1-effort','group-1-add','model-1-0-effort','model-1-0-login','model-1-0-move','model-1-0-model','model-1-0-edit','unused-0']){
+for(const id of ['rule-3','group-3-add','group-3-effort','group-1-effort','group-1-add','model-1-0-effort','model-1-0-login','model-1-0-move','model-1-0-model','model-1-0-edit','unused-0']){
   const root=cards.cardSurface({},element().child(render())),control=find(root,id);
   bubble(root,control,'on_mouse_down',down);
   assert.equal(cards.cards.current,null,`${id} must not arm a card`);
@@ -916,10 +927,13 @@ const savedWrites=h.writes.length;
 dragCard('hard','hard')();assert.equal(h.writes.length,savedWrites);
 const cancel=dragCard('simple','normal');cards.cards.reset();cancel();assert.equal(h.writes.length,savedWrites);
 const stale=dragCard('unused','hard');view.settingsMachine='other-machine';cards.switchMachine(cx);stale();await flush();
-assert.equal(h.writes.length,savedWrites);assert.deepEqual(shown(),['on-demand','hard','normal','simple','unused']);
+assert.equal(h.writes.length,savedWrites);assert.deepEqual(shown(),originalOrder);
 close();view.settingsMachine=null;open();await flush();assert.deepEqual(shown(),reordered);close();
 h.shared[orderKey]=['unused','unknown','unused',3];open();await flush();
-assert.deepEqual(shown(),['unused','on-demand','hard','normal','simple']);assert.equal(h.writes.length,savedWrites);close();
+assert.deepEqual(shown(),['unused','on-demand','hard','normal','rule-1','rule-2','simple']);assert.equal(h.writes.length,savedWrites);close();
+h.shared[orderKey]=['simple','rule-2','normal','rule-1','unused','hard','on-demand'];open();await flush();
+assert.deepEqual(shown(),['simple','normal','rule-1','rule-2','unused','hard','on-demand']);assert.equal(h.writes.length,savedWrites);close();
+global.rules.pop();
 assert.deepEqual(words(realUi(element).tag({},'plain','max')),['Max']);
 const variant={harness:'pi',provider:'github-copilot',model:'claude-haiku-5-5'};
 replies.catalog.models=[variant,{...variant,harness:'a1'},{harness:'claude',provider:'anthropic',model:'claude-opus-5-6'}];

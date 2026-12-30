@@ -6,9 +6,33 @@ import { actions, blank, copy, evidence, identity, launchModel, moveRow, order, 
 // Presentation order only. Draft reads and writes use the stored level key.
 const levels = [['on-demand','On demand'],['hard','Hard'],['','Normal'],['simple','Simple']];
 const cardKeys = [...levels.map(([key])=>key||'normal'),'unused'];
-function cardOrder(value) {
-  const saved=Array.isArray(value)?value.filter(key=>cardKeys.includes(key)):[];
-  return [...new Set([...saved,...cardKeys])];
+const ruleKey=key=>typeof key==='string' && /^rule-[1-9]\d*$/.test(key);
+function numericRules(keys){
+  let last=0;
+  for(const key of keys)if(ruleKey(key)){
+    const number=Number(key.slice(5));
+    if(number<=last)return false;
+    last=number;
+  }
+  return true;
+}
+function cardOrder(value,groups){
+  const saved=Array.isArray(value)?value.filter(key=>cardKeys.includes(key)||ruleKey(key)):[];
+  // Old preferences have no rule positions. Ignore malformed rule ordering
+  // without throwing away the person's tier order.
+  const keys=[...new Set([...(numericRules(saved)?saved:saved.filter(key=>!ruleKey(key))),...cardKeys])];
+  const rules=groups.filter(g=>g.number).map(g=>g.key);
+  const visible=new Set([...cardKeys,...rules]);
+  let previous='normal';
+  for(const key of rules){
+    if(!keys.includes(key)){
+      const later=keys.findIndex(k=>ruleKey(k)&&Number(k.slice(5))>Number(key.slice(5)));
+      const after=keys.indexOf(previous)+1;
+      keys.splice(later<0?after:Math.min(after,later),0,key);
+    }
+    previous=key;
+  }
+  return {full:keys,visible:keys.filter(key=>visible.has(key))};
 }
 const chooseModel='Choose a coordinator model.';
 const title = s => s==='xhigh'?'Extra high':s?s[0].toUpperCase()+s.slice(1):'Auto';
@@ -37,6 +61,7 @@ function project(s) {
     return {key:`rule-${r.number}`,label:prefix||number,collapsedLabel:prefix?`${number} · ${prefix}`:number,
       when:r.when,number:r.number,list:r.use,save(list){r.use=list;}};
   }));
+  s.syncCards(groups);
   // Preserve the original move defaults independently of presentation order.
   const alternate=groups.findIndex(g=>g.key===(scope.rules.length?'rule-1':'hard'));
   const next = plan.candidates[plan.next], facts=evidence(catalog,Date.now());
@@ -186,13 +211,25 @@ export function modelSession(machine, current, send) {
     finally{s.writing=false;}
   }
   const orderKey=`custom.crew.${machine==null?'local':`remote:${machine}`}.modelCardOrder`;
-  const s={changes:[],publish,pending:displays.get(machine)??placeholder,
-    cardOrder:cardOrder(shared(orderKey)),
+  const pending=displays.get(machine)??placeholder;
+  let order=cardOrder(shared(orderKey),pending.groups);
+  // A staged deletion hides a rule but must not discard its saved position.
+  function mergeCards(keys){
+    const visible=new Set(order.visible);
+    if(keys.length!==visible.size||new Set(keys).size!==visible.size||!keys.every(key=>visible.has(key)))return null;
+    let i=0;
+    const full=order.full.map(key=>visible.has(key)?keys[i++]:key);
+    return numericRules(full)?full:null;
+  }
+  const s={changes:[],publish,pending,
+    get cardOrder(){return order.visible;},
+    syncCards(groups){order=cardOrder(order.full,groups);},
+    canDropCards:keys=>!!mergeCards(keys),
     reorderCards(keys){
-      if(!current())return;
-      const next=cardOrder(keys);
-      if(next.every((key,i)=>s.cardOrder[i]===key))return;
-      setShared(orderKey,next);s.cardOrder=next;
+      if(!current()||!s.content||keys.every((key,i)=>order.visible[i]===key))return;
+      const full=mergeCards(keys);
+      if(!full)return;
+      setShared(orderKey,full);order={full,visible:keys};
     },
     discard(){if(!s.writing&&!s.reconcile)accept(s.latest??s.facts);s.latest=null;},
     reset(){s.draft=copy(globalDefaults(s.opening.policy));project(s);},

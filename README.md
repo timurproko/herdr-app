@@ -186,7 +186,9 @@ prefix or Copilot GitHub login. Otherwise it keeps **Provider login**. This
 doesn't change the login or fetch usage. Claude Auto stays Auto.
 The pencil after Effort edits row settings. The × removes the row.
 Drag the top-right grip to arrange the cards. This saves the
-view per machine, not model order or routing. Numbered rules move with Normal.
+view per machine, not model order or routing. Each numbered rule, including
+Creative work, has its own grip. Move it among the tiers independently of Normal;
+rules cannot cross one another because their numbers determine priority.
 To move a model, drag between lists, Alt-drop to copy, or use the row grip
 menu and Alt + Up/Down. Under **Not in use**, select a pill to choose a list or
 drag it to a row or empty tier. Removing the last use returns the pill to the pool.

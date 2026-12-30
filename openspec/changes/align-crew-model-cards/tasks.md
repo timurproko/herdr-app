@@ -14,8 +14,8 @@
 
 ## 3. Persist independent rule cards
 
-- [ ] 3.1 Render each rule with its own stable card key and trailing grip. Use the shared reorder interaction with legal targets only; cover independent moves, blocked rule crossings, canceled and stale drops, nested actions and unchanged default drag behavior in `tests/reorder.test.mjs` and `tests/crew-models.test.mjs`.
-- [ ] 3.2 Reconcile per-machine preferences against visible rules without writing on load. Cover legacy and malformed orders, refresh, merging visible slots after staging deletion of the last rule below Simple, dragging another card and discarding, restart, machine isolation and unchanged draft and dispatch identities in the model fixture. Update `README.md` and `docs/REORDER.md` with the display-only ordering constraint.
+- [x] 3.1 Render each rule with its own stable card key and trailing grip. Use the shared reorder interaction with legal targets only; cover independent moves, blocked rule crossings, canceled and stale drops, nested actions and unchanged default drag behavior in `tests/reorder.test.mjs` and `tests/crew-models.test.mjs`.
+- [x] 3.2 Reconcile per-machine preferences against visible rules without writing on load. Cover legacy and malformed orders, refresh, merging visible slots after staging deletion of the last rule below Simple, dragging another card and discarding, restart, machine isolation and unchanged draft and dispatch identities in the model fixture. Update `README.md` and `docs/REORDER.md` with the display-only ordering constraint.
 
 ## 4. Keep refresh feedback in the Settings header
 
