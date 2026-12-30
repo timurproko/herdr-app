@@ -10,6 +10,13 @@ import { settings } from './host.js';
 import { sectionRow } from './modal-layout.js';
 import { U, WORKING_STATUS, SETTINGS_COLUMN, settingsControlInset, settingsChevronInset, button, inactiveButton, control, spinner, itemHover, description, dropdown, menuSurface, menuWidth, menuRow, collapsible, raisedHover, subtleActionFill } from './ui.js';
 
+// Checkbox supplies state and events; the caller must attach its visible box.
+export function checkboxMark(t,checked){
+  return div().size(14).flex_none().rounded(3).border_1().border_color(checked?t.solid:t.input)
+    .bg(checked?t.solid:'#00000000').flex().items_center().justify_center()
+    .when(checked,e=>e.child(svg('mods/custom-settings/check.svg').size(10).text_color(t.solid_foreground)));
+}
+
 // Keep Settings geometry here: the generic modal helper is also deployed as
 // custom-modal-layout.js in the Feedback frame, without a sibling ui.js.
 export function settingsSectionRow(t, element, options) {

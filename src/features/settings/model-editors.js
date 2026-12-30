@@ -1,7 +1,7 @@
 import { div } from 'gpui-kit';
 import { h_flex, v_flex, InputState, Input, Scrollbar, Checkbox } from 'gpui-base';
 import { U, description, button, iconButton, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
-import { actionInput, optionDropdown } from './settings-kit.js';
+import { actionInput, checkboxMark, optionDropdown } from './settings-kit.js';
 import { M, modalFooter } from './modal-layout.js';
 
 export const line = () => h_flex().w_full().items_center().gap(U.gap);
@@ -166,9 +166,19 @@ export function editor(t,p) {
       }
       const keys=i=>(e,cx)=>{
         if(!current())return;
+        // Focusable menu rows receive a native click on Space/Enter release.
+        // Space toggles only there. Enter accepts instead, even if a disabled
+        // or rejected acceptance leaves this row mounted across a rerender.
+        d.enterRow=null;
         if(e.key==='down'||(i>=0&&e.key==='up'))choose(i+(e.key==='down'?1:-1),cx);
-        else if(i>=0&&(['space',' '].includes(e.key)||(e.key==='enter'&&rows[i].more)))activate(i,cx);
-        else if(e.key==='enter')accept(e,cx);
+        else if(i>=0&&['space',' '].includes(e.key)){
+          if(checked)return;
+          activate(i,cx);
+        }else if(e.key==='enter'&&rows[i]?.more)activate(i,cx);
+        else if(e.key==='enter'){
+          if(i>=0)d.enterRow=identity(rows[i]);
+          accept(e,cx);
+        }
         else return;
         cx.stop_propagation();
       };
@@ -180,9 +190,14 @@ export function editor(t,p) {
         const trailing=use?text(t,use).max_w(112).text_color(t.muted).tooltip(use):null;
         const chosen=checked?checked.has(identity(row)):row===selected;
         const check=checked&&!row.more?Checkbox.new(`model-check-${row.id}`).checked(chosen).tab_index(-1)
-          .accessibility_label(row.caption).on_change((value,cx)=>{cx.stop_propagation();activate(i,cx,value);}):null;
+          .accessibility_label(row.caption).on_change((value,cx)=>{cx.stop_propagation();activate(i,cx,value);})
+          .child(checkboxMark(t,chosen)):null;
         bodyRows.push(menuRow(t,{id:`model-${row.id}`,icon:check,label,trailing,highlighted:chosen,
-          accessibility:[row.caption,use,chosen?'selected':''].filter(Boolean).join(', '),onClick:(_e,cx)=>activate(i,cx,!chosen)})
+          accessibility:[row.caption,use,chosen?'selected':''].filter(Boolean).join(', '),onClick:(_e,cx)=>{
+            if(d.enterRow===identity(row)){d.enterRow=null;return;}
+            activate(i,cx,!chosen);
+          }})
+          .on_mouse_down('left',()=>{d.enterRow=null;})
           .when(chosen,e=>e.bg(t.selected).border_1().border_color(t.accent))
           .track_focus(d.focusRows[i]).tab_index(0).focus(el=>el.bg(chosen?t.selected:t.hover)).on_key_down(keys(i)));
       });break;

@@ -351,6 +351,12 @@ pickModel();view.modelPage.dialog.input.set_value('github-copilot/claude-haiku-5
 assert.ok(!find(picker(),'model-custom'));assert.ok(find(picker(),'model-accept').attrs.disabled[0]);
 assert.match(words(picker()).join(' '),/not available/);click(picker(),'model-cancel');
 const key=(root,id,key)=>find(root,id).attrs.on_key_down[0]({key},cx);
+// GPUI dispatches a click on key release, including after a rerender.
+function pressRow(id,value){
+  const prior=view.modelPage.dialog;
+  key(picker(),id,value);
+  if(view.modelPage.dialog===prior)click(picker(),id);
+}
 for(const trigger of ['model-primary','group-1-add']){
   for(const cancel of ['enter','space']){
     click(render(),trigger);view.modelPage.dialog.input.set_value('anthropic/opus');
@@ -384,7 +390,7 @@ for(const width of [900,410]){
     view.modelPage.dialog.input.set_value('anthropic/claude-opus-4-7');
     assert.ok(words(find(picker(),'model-pick-0')).some(v=>v.includes('Opus 4.7')),`${trigger} at ${width}px`);
     assert.ok(!find(picker(),'model-pick-1'));assert.ok(!find(picker(),'model-custom'));
-    key(picker(),'model-pick-0','space');key(picker(),'model-pick-0','enter');
+    pressRow('model-pick-0','space');pressRow('model-pick-0','enter');
     assert.equal(view.modelPage.dialog,null);
     if(trigger==='model-primary'){
       assert.deepEqual({...draft.launch.preferred},{harness:'claude',model:'claude-opus-4-7',accountRef:null});
@@ -403,7 +409,7 @@ pickModel();view.modelPage.dialog.input.set_value('provider/custom/v1');click(pi
 assert.deepEqual({...draft.launch.preferred},{harness:'a1',provider:'provider',model:'custom/v1'});
 assert.deepEqual(Array.from(draft.changes,c=>c.op),['set-coordinator-launch']);
 key(render(),'group-1-add','enter');view.modelPage.dialog.input.set_value('pi');
-key(picker(),'model-search','down');key(picker(),'model-pick-0','space');key(picker(),'model-pick-0','enter');
+key(picker(),'model-search','down');pressRow('model-pick-0','space');pressRow('model-pick-0','enter');
 assert.equal(draft.content.groups[1].list.profiles[0].harness,'a1','Searching for pi cannot change the preferred runner');
 key(render(),'group-1-add','enter');assert.ok(words(find(picker(),'model-pick-0')).includes('hard tasks'));
 const beforeDuplicate=draft.content;
@@ -470,8 +476,12 @@ const filter=value=>{search(value);view.modelPage.dialog.input.events.change({},
 for(const gi of [2,3]){
   const before=JSON.stringify(profiles(gi)), reads=calls.length;
   click(renderFrame(),`group-${gi}-add`);countChecks(0);filter('astra');
-  key(picker(),'model-search','down');key(picker(),'model-pick-0','enter');countChecks(0);
-  key(picker(),'model-pick-2','space');countChecks(1);
+  key(picker(),'model-search','down');pressRow('model-pick-0','enter');countChecks(0);
+  const box=()=>find(picker(),'model-check-pick-2').kids[0];
+  assert.ok(box().attrs.border_1);assert.equal(box().attrs.size[0],14);assert.equal(box().kids.length,0);
+  pressRow('model-pick-2','space');countChecks(1);assert.equal(box().kids[0].attrs.size[0],10);
+  pressRow('model-pick-2','space');countChecks(0);assert.equal(box().kids.length,0);
+  pressRow('model-pick-2','space');countChecks(1);
   const checkbox=find(picker(),'model-check-pick-0');assert.equal(checkbox.attrs.checked[0],false);
   checkbox.attrs.on_change[0](true,cx);countChecks(2);
   filter('');filter('opus');assert.ok(find(picker(),'model-check-pinned-0').attrs.checked[0]);
@@ -481,7 +491,7 @@ for(const gi of [2,3]){
   assert.equal(find(picker(),'model-check-pick-0').attrs.checked[0],false);
   assert.equal(find(picker(),'model-check-pick-2').attrs.checked[0],true);
   click(picker(),'model-pick-0');countChecks(3);
-  filter('bad id');click(picker(),'model-custom');click(picker(),'model-accept');
+  filter('bad id');click(picker(),'model-custom');pressRow('model-custom','enter');countChecks(4);
   assert.match(view.modelPage.dialog.error,/valid model ID/);assert.equal(JSON.stringify(profiles(gi)),before);
   click(picker(),'model-custom');filter('custom/name');click(picker(),'model-custom');filter('');countChecks(4);
   assert.ok(find(picker(),'model-check-pinned-0').attrs.checked[0]);

@@ -6,7 +6,7 @@ import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
 import { U, slot, description, button, inactiveButton, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
 import { KIT, descriptionHint, badge, statusText, workingStatus, requirementFeedback, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
-  disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
+  checkboxMark, disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
 import { reorder } from './reorder.js';
 import { openModels, modelLists, modelActions } from './model-lists.js';
@@ -929,9 +929,7 @@ function multiselectField(view, t, plugin, def, id, value) {
         setPluginSetting(plugin,def.key,def.options.filter(([option]) => option === v ? checked : selected.includes(option)).map(([option]) => option));
         cx.notify();
       })
-      .child(div().size(14).flex_none().rounded(3).border_1().border_color(value.includes(v)?t.solid:t.input)
-        .bg(value.includes(v)?t.solid:'#00000000').flex().items_center().justify_center()
-        .when(value.includes(v),e => e.child(svg(I('check')).size(10).text_color(t.solid_foreground))))
+      .child(checkboxMark(t,value.includes(v)))
       .child(div().child(label))));
   return dropdown(`${id}-popup`,trigger,list,{open:view.pluginOpen[key]===true,openFill:t.hover,focus:view.pluginFocus[key],
     onOpen:(open,cx) => {if (!open || alive()) view.pluginOpen[key]=open;cx.notify();}});
@@ -1115,9 +1113,7 @@ export function pluginPage(owner, t, page) {
             if(typeof checked!=='boolean'||!open||!latest||state.pluginOpen[groupId]!==true||
               !latest.groups.some(a=>a.id===account.id&&a.options.some(o=>o.key===option.key)))return;
             body.set(scope,option.key,checked,cx);cx.notify();})
-          .child(div().size(14).flex_none().rounded(3).border_1().border_color(selected.includes(option.key)?t.solid:t.input)
-            .bg(selected.includes(option.key)?t.solid:'#00000000').flex().items_center().justify_center()
-            .when(selected.includes(option.key),e=>e.child(svg(I('check')).size(10).text_color(t.solid_foreground))))
+          .child(checkboxMark(t,selected.includes(option.key)))
           .child(div().child(option.label));
         const optionRow=(account,option)=>h_flex().w_full().min_w(0).gap(U.gap).items_center()
           .child(check(account,option).flex_1().min_w(0))
