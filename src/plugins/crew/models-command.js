@@ -127,7 +127,7 @@ export function modelClient(machine, current, send = invoke) {
     if (!current()) throw failure('obsolete');
     const reply = result?.reply;
     if (reply?.version !== 1) throw failure(args.includes('--capabilities') || reply?.version ? 'unsupported' : 'read');
-    if (reply.ok !== true) throw Object.assign(failure(reply.error?.code ?? 'read'),{refused:true,backup:reply.error?.backup});
+    if (reply.ok !== true) throw Object.assign(failure(reply.error?.code ?? 'read'),{refused:true});
     if (root && root !== result.root) throw failure('invalid-home');
     root = result.root;
     if (args.includes('--capabilities')) folder = result.folder;

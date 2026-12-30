@@ -96,33 +96,26 @@ export function modelSession(machine, current, send) {
   const client=modelClient(machine,current,send);
   function accept(facts){
     s.latest=null;s.facts=facts;s.opening??=facts.saved;
-    if(facts.saved.recoveryBackup)s.receipt=facts.saved.recoveryBackup;
     s.base=scopes(facts.saved.policy);s.scopes=scopes(copy(facts.saved.policy));s.launch=copy(facts.saved.policy.coordinatorLaunch);
     if(!s.scopes.has(s.scope))s.scope=root;
     s.reconcile=false;indexCatalog(s);project(s);
   }
-  async function publish(restore=false,convert=false){
-    if(s.writing||s.reconcile||!current()||!s.facts)return;
-    if(restore && (!s.receipt||s.changes.length) || convert && (s.facts.saved.policyVersion!=='legacy'||s.changes.length))return;
-    if(!restore&&!convert&&(!s.changes.length||s.invalid))return;
-    const expect=s.facts.saved.revision,changes=convert?[{op:'convert'}]:copy(s.changes);
+  async function publish(){
+    if(s.writing||s.reconcile||!current()||!s.facts||!s.changes.length||s.invalid)return;
+    const expect=s.facts.saved.revision,changes=copy(s.changes);
     let sent=false,notice,reloaded;
     s.writing=true;
     try{
-      if(!restore){
-        const preview=await client.call('preview',[],{changes});
-        if(!current())return;
-        if(preview.revision!==expect)throw failure('stale-revision');
-        if(!preview.policy||typeof preview.changed!=='boolean')throw failure('read');
-      }
-      sent=true;
-      const result=await client.call(restore?'restore':'apply',[],restore?{expect,backup:s.receipt}:{expect,changes});
+      const preview=await client.call('preview',[],{changes});
       if(!current())return;
-      if(result.backup)s.receipt=result.backup;
-      notice=typeof result.changed==='boolean' ? restore?'Backup restored.':'Saved for future work. Running sessions are unchanged.' : 'Write outcome unknown. Check the reloaded settings.';
+      if(preview.revision!==expect)throw failure('stale-revision');
+      if(!preview.policy||typeof preview.changed!=='boolean')throw failure('read');
+      sent=true;
+      const result=await client.call('apply',[],{expect,changes});
+      if(!current())return;
+      notice=typeof result.changed==='boolean' ? 'Saved for future work. Running sessions are unchanged.' : 'Write outcome unknown. Check the reloaded settings.';
     } catch(e) {
       if(!current())return;
-      if(e.backup)s.receipt=e.backup;
       // Validation can fail against another editor's changes before Preview
       // returns a revision. Compare a passive read, never retry the preview.
       if(!sent && e.refused && e.code!=='stale-revision'){
@@ -144,19 +137,6 @@ export function modelSession(machine, current, send) {
       const item=s.scopes.get(s.scope), original=scopes(copy(s.opening.policy)).get(s.scope);
       if(original){item.lists=original.lists;item.rules=original.rules;project(s);}
       else return 'No starting lists for this scope. Use Remove override instead.';
-    },
-    async original(){
-      const saved=s.receipt?await client.call('read',['--backup',s.receipt]):s.opening;
-      const lines=[];
-      for(const item of scopes(saved.policy).values()){
-        const label=scopeName(s,item.at);
-        for(const [key,name] of levels)if(item.lists[key])lines.push([`${label} · ${name}`,item.lists[key]]);
-        for(const r of item.rules)lines.push([`${label} · Rule ${r.number}: ${r.when}`,r.use??blank()]);
-      }
-      const launch=saved.policy.coordinatorLaunch;
-      return [launch?`Coordinator: ${launch.preferred==='auto'?'Auto':s.choice(launch.preferred)} · ${title(launch.effort)}`:'Coordinator: profile settings',
-        ...(launch?.backups??[]).map(p=>s.choice(p)),...lines.flatMap(([label,list])=>[`${label} · ${title(list.effort)}`,
-          ...list.profiles.map((p,i)=>`${i+1}. ${model(p)} · ${s.login(p)} · ${title(p.effort)} · ${p.floor==null?'No floor':p.floor+'% floor'}`)])];
     },
     account(ref){return s.names.get(ref)??'Account unavailable';},
     login(p,coordinator=false){return p.harness!=='claude'?'Provider login':!p.accountRef||p.accountRef==='auto'?coordinator?PICK:'Auto':s.account(p.accountRef);},

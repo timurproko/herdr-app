@@ -215,7 +215,7 @@ global.levels.hard.default={effort:'high',profiles:[]};
 global.default=list();
 open();await flush();const sparse=view.modelPage.session;
 assert.ok(show().includes('Design'));assert.ok(show().includes('Rule 2'));
-assert.ok((await sparse.original()).some(line=>line.includes('Design')));
+assert.ok(!find(render(),'model-original'));assert.ok(find(render(),'model-reset'));
 assert.equal(sparse.changes.length,0);assert.equal(sparse.invalid,null);
 sparse.effort(1,'low');assert.equal(sparse.changes.length,1);assert.equal(sparse.invalid,null);
 assert.equal(sparse.changes[0].list.effort,'low');assert.equal(sparse.changes[0].list.profiles.length,0);

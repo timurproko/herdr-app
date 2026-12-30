@@ -63,18 +63,6 @@ export function editor(t,p) {
     case 'reset':
       title='Reset to starting levels?';note('Reset the lists and rules in this scope to the opening snapshot. Other overrides and the coordinator stay unchanged.');
       confirm('Reset levels',()=>s.reset());break;
-    case 'original':
-      title=s.receipt?'Original setup · backup':'Original setup';d.lines.forEach(note);
-      if(s.changes.length)note('Apply or discard your draft before conversion or restore.');
-      else if(s.receipt)action('restore','Restore…',cx=>open(p,cx,'restore'));
-      else if(s.facts.saved.policyVersion==='legacy')action('convert','Convert…',cx=>open(p,cx,'convert'));
-      break;
-    case 'restore': case 'convert': {
-      const restore=d.kind==='restore';
-      title=restore?'Restore this backup?':'Convert original setup?';
-      note(restore?'Replace the saved setup with this backup. The current version will be backed up.':'Keep the saved choices and convert them to the new format.');
-      confirm(restore?'Restore':'Convert',cx=>{p.run(cx,()=>s.publish(restore,!restore));});break;
-    }
     case 'order': {
       title=`${data.heading} fallback order`;
       note('A preferred choice goes first and is not retried. Auto starts at row 1.');

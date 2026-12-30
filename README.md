@@ -170,10 +170,8 @@ provider-wide estimate. **Open Usage** handles account help.
 revision you started with. A conflict reloads the latest settings without
 retrying the write. **Discard** only drops your draft. Reset returns the current
 scope’s worker lists and rules to their opening values, not the coordinator or
-other scopes. **Original setup** shows the opening settings or the retained
-Crew backup. Conversion and restoring a backup require separate confirmation.
-Backup actions are available only for receipts from this home in this page
-session. An older Crew without the contract shows just an update message.
+other scopes. Crew still makes its normal backup on Apply. An older Crew
+without the contract shows just an update message.
 
 **Start Crew** in **+** and on the Start page uses the saved choice on the
 profile’s machine. One click shows the first eligible saved model and account

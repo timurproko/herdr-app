@@ -58,7 +58,7 @@
 
 ## 15. Remove Original setup
 
-- [ ] 15.1 Retire Original setup, its exclusive dialogs and unused paths. Cover absence, Reset, guarded Apply and no writes to stored backups or receipts in windowless tests and update documentation.
+- [x] 15.1 Retire Original setup, its exclusive dialogs and unused paths. Cover absence, Reset, guarded Apply and no writes to stored backups or receipts in windowless tests and update documentation.
 
 ## 16. Remove the worker toolbar
 

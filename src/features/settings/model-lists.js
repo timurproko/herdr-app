@@ -181,10 +181,7 @@ export function modelLists(view,t,cx) {
           .on_mouse_down('left',(e,cx)=>{p.drag.begin(id,e,cx,{meta:{pool:m}});cx.stop_propagation();});
       }))).when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{p.pool=(p.pool??0)+batch;if(p.pool>=d.unused.length)p.pool=0;cx.notify();}))))
       .when(s.scopes.keys().next().value!==s.scope,e=>e.child(quiet(t,'model-remove-scope','Remove override',(_e,cx)=>open(p,cx,'removeScope')).text_color(t.blocked))))
-    .child(line().flex_none().flex_wrap().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset')))
-      .child(div().flex_1()).child(quiet(t,'model-original','Original setup',(_e,cx)=>{
-        p.run(cx,async()=>{const lines=await s.original();if(p.current())p.dialog={kind:'original',lines};});
-      })));
+    .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'))));
   return p.drag.surface(stack,{release:(_,cx)=>p.drag.reset(cx)});
 }
 
