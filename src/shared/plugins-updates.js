@@ -28,7 +28,9 @@ const providers = () => PLUGINS.flatMap(plugin => (plugin.prerequisites ?? [])
   .filter(pre => pre.updates === true).map(pre => ({ plugin, pre })));
 const id = pluginOperationId;
 const connected = machine => machine === null || machines().some(m => m.name === machine && m.layout === 'ready');
-export const pluginUpdateAvailable = () => (pluginUpdateSnapshot().rows ?? []).some(row => row.pending && connected(row.machine));
+export const pluginUpdateAvailable = (snapshot = pluginUpdateSnapshot()) => (snapshot.rows ?? []).some(row => row.pending && connected(row.machine));
+export const pluginUpdateActive = snapshot => Boolean(snapshot.batch?.running ||
+  (snapshot.scan?.checkOwner && updateSettingsOpen(snapshot.scan.checkOwner)));
 const problem = result => result.problem === 'RUNTIME_MISSING' ? 'RUNTIME_MISSING' : null;
 const publish = value => setShared(PLUGIN_UPDATES_KEY, value);
 const generation = plugin => JSON.stringify((plugin.settings ?? []).filter(def => def.type !== 'machine').map(def => [def.key, pluginSetting(plugin, def.key)]));
@@ -335,7 +337,8 @@ export function refreshPluginUpdates(owner, cx, { force = false } = {}) {
   const captured = configuration();
   if (before.batch?.running || (before.scan?.expires > now && before.scan.configuration === captured) || (!force && before.nextCheck > now)) return;
   const feedback = owner.pluginUpdateAsked;
-  const token = `${now}-${Math.random()}`, scan = { token, configuration: captured, expires: now + LEASE };
+  const token = `${now}-${Math.random()}`, scan = { token, configuration: captured, expires: now + LEASE,
+    ...(force && owner.updateSettingsId ? { checkOwner: owner.updateSettingsId } : {}) };
   publish({ ...before, scan, check: { ...before.check, attempted: now } });
   let task;
   task = cx.spawn(async taskContext => {
@@ -352,7 +355,7 @@ export function refreshPluginUpdates(owner, cx, { force = false } = {}) {
       publish({ ...pluginUpdateSnapshot(), rows: kept, machines: targets });
       for (const machine of targets) for (const { plugin, pre } of providers()) {
         if (!current()) return;
-        publish({ ...pluginUpdateSnapshot(), scan: { token, configuration: captured, expires: Date.now() + LEASE } });
+        publish({ ...pluginUpdateSnapshot(), scan: { ...scan, expires: Date.now() + LEASE } });
         let result;
         try {
           result = await checkPluginUpdate(plugin, pre, pluginMachineContext(plugin, {

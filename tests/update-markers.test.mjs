@@ -231,8 +231,45 @@ const settingsEntry = () => {
 };
 const surfaces = () => [find(footer.tree, 'settings'), find(compact.tree, 'footer-menu'), settingsEntry(), find(settings.tree, 'st-s-updates')];
 const markers = () => surfaces().map((tree, i) => marker(tree, i === 3 ? 7 : 6));
+function assertFooterDots(state, context) {
+  for (const [copy, id] of [[footer, 'settings'], [compact, 'footer-menu']]) {
+    const control = find(copy.tree, id), message = `${id}: ${context}`;
+    const dots = control.kids.filter(child => child.attrs.absolute);
+    assert.equal(dots.length, state === 'hidden' ? 0 : 1, message);
+    if (!dots.length) continue;
+    const { size, bg, top, right, rounded_full, loop } = dots[0].attrs;
+    assert.deepEqual([size, bg, top, right, rounded_full], [[6], [theme.accent], [2], [2], []], message);
+    if (state === 'pulse') {
+      assert.equal(loop?.[0], 'opacity', message);
+      assert.deepEqual({ ...loop[1] }, { from: 0.25, to: 1, period: 1100, easing: 'ease-in-out' }, message);
+    } else assert.equal(loop, undefined, message);
+    assert.equal(copy.timers.length + copy.afters.length, 0, 'No footer timer or polling');
+  }
+}
+const redrawFooters = () => { footer.render(); compact.render(); };
 assert.deepEqual(markers().map(Boolean), [false, false, false, false]);
 assert.equal(footer.timers.length, 0, 'Footer reader has no polling/controller');
+// Automatic checks contribute availability, never activity. Simulate the
+// independent controllers changing while the same two roots stay mounted.
+{
+  const custom = store.get(KEY), plugins = store.get(pluginsKey);
+  nativeStatus = { checking: true };
+  store.set(KEY, { checking: true });
+  store.set(pluginsKey, { scan: { expires: clock + 90000 } });
+  redrawFooters(); assertFooterDots('hidden', 'scheduled checks with no pending update');
+  nativeReady = true; redrawFooters(); assertFooterDots('steady', 'scheduled checks retain availability');
+  nativeStatus = { core: { updating: true } }; redrawFooters();
+  assertFooterDots('pulse', 'installing Core replaces the pending marker');
+  nativeReady = false;
+  store.set(KEY, { job: { state: 'running', deadline: clock + 1 } });
+  nativeStatus = { core: { error: 'failed' } }; redrawFooters();
+  assertFooterDots('pulse', 'Core failure cannot end a live Custom pulse');
+  store.set(KEY, { job: { state: 'running', deadline: clock - 1 } });
+  redrawFooters(); assertFooterDots('hidden', 'expired job and failure alone have no marker');
+  store.set(KEY, { launch: { deadline: clock - 1 }, check: { available: true } });
+  redrawFooters(); assertFooterDots('steady', 'expired launch no longer pulses');
+  nativeStatus = {}; store.set(KEY, custom); store.set(pluginsKey, plugins); redrawFooters();
+}
 assert.ok(header.afters.some(timer => timer.at === clock+120000));
 // Capture descriptions from the real Settings renderer, retaining its native
 // row/control markup. Every native branch is audited, not just Custom running.
@@ -289,9 +326,13 @@ nativeButton.attrs.on_click[0]({}, settings.cx); nativeButton.attrs.on_click[0](
 assert.equal(nativeCommands.length, beforeCommands + 1, 'both native rows keep one duplicate-guarded native check command');
 settings.render();
 assert.ok(find(settings.tree, 'st-check-core').kids.includes('Checking…'), 'queued native check does not reuse cached success');
-nativeStatus = { checking: true, checked: null }; settings.render();
+nativeStatus = { checking: true, checked: null }; settings.render(); redrawFooters();
+assertFooterDots('pulse', 'explicit native check');
+assert.deepEqual(markers().map(Boolean), [true, true, false, false], 'no new menu or navigation marker');
 assert.deepEqual(captureUpdateRows().slice(0, 2).map(row => row.description), beforeNative);
-clock += 6000; nativeStatus = { checking: false, checked: 1700000010 }; settings.render();
+clock += 6000; nativeStatus = { checking: false, checked: 1700000010 }; settings.render(); redrawFooters();
+assertFooterDots('hidden', 'recent success is not checking');
+settings.timers.find(timer => timer.ms === 300).fn(settings.cx);
 for (const id of ['st-check-app', 'st-check-core']) assert.ok(find(settings.tree, id).kids.includes('✓ Up to date'));
 const completedNative = captureUpdateRows().slice(0, 2).map(row => row.description);
 clock += 2999; settings.render();
@@ -308,7 +349,10 @@ const beforeManualPlugin = pluginReads.length;
 pluginsButton.attrs.on_click[0]({}, settings.cx); pluginsButton.attrs.on_click[0]({}, settings.cx);
 settings.render(); assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('Checking…'));
 assert.equal(captureUpdateRows()[3].description, pluginDescription);
+await until(() => pluginReads.length > beforeManualPlugin, 'explicit scan reaches provider after lease renewal');
+assertFooterDots('pulse', 'explicit plugin check');
 clock += 6000; releasePlugin(); pluginHold = null; await settle();
+assertFooterDots('hidden', 'completed plugin check');
 assert.equal(pluginReads.length, beforeManualPlugin + 1, 'the real explicit button starts exactly one fresh local discovery despite duplicate clicks');
 assert.ok(find(settings.tree, 'st-update-plugins').kids.includes('✓ Up to date'));
 const pluginCompletedDescription = captureUpdateRows()[3].description;
@@ -321,8 +365,11 @@ nativeStatus = {}; settings.render();
 // A frozen clock makes this exactly within the native three-second window.
 const cachedCheck = JSON.stringify(store.get(KEY).check);
 failExec = true;
+settings.timers.find(timer => timer.ms === 300).fn(settings.cx);
 find(settings.tree, 'st-check-customizations').attrs.on_click[0](null, settings.cx);
+redrawFooters(); assertFooterDots('pulse', 'explicit Custom check');
 await settle();
+assertFooterDots('hidden', 'failed check has no error dot');
 assert.ok(find(settings.tree, 'st-check-customizations').kids.includes('Check now'));
 failExec = false;
 find(settings.tree, 'st-s-updates').attrs.on_click[0]({}, settings.cx);
@@ -341,6 +388,7 @@ assert.equal(calls.at(-1).kind, 'settings'); assert.equal(calls.at(-1).action, '
 assert.equal(calls.at(-1).force, true);
 assert.deepEqual(markers().map(Boolean), [true, true, true, true], 'manual publication refreshes all already-mounted marker roots');
 assert.ok(copies.every((copy, i) => copy.renders > before[i]));
+assertFooterDots('steady', 'available but not running');
 const customSignatures = markers().map(signature);
 assert.deepEqual(find(footer.tree, 'settings').attrs.relative, []);
 assert.deepEqual(markers()[0].attrs.top, [2]); assert.deepEqual(markers()[0].attrs.right, [2]);
@@ -437,6 +485,22 @@ const navKey = 'custom.settings.navigation'; // ignored legacy runtime records
 const closes = () => calls.filter(call => call.action === 'closeOverlay').length;
 const beforeReplacement = closes();
 retire(settings); // native/backdrop dismissal or shutdown: no dismiss() call
+// A torn-down Settings copy cannot publish its reply. Another open window
+// must not keep that abandoned explicit check flashing until the next poll.
+{
+  const other = await mount('settings', { section: 'look' }); await settle();
+  const checking = await mount('settings', { section: 'updates' }); await settle();
+  let finish;
+  transport = () => new Promise(resolve => { finish = resolve; });
+  find(checking.tree, 'st-check-customizations').attrs.on_click[0](null, checking.cx);
+  await until(() => Boolean(markers()[0]?.attrs.loop), 'both footers observe the active request');
+  assertFooterDots('pulse', 'check before closing Settings');
+  retire(checking);
+  finish({ code: 0, stdout: JSON.stringify(next) }); await settle(); transport = null;
+  assert.equal(store.get(KEY).checking, true, 'closed owner discarded its late reply');
+  assertFooterDots('hidden', 'stale checking flag has no live initiator');
+  retire(other);
+}
 store.set(navKey, { version: 1, dialogs: [{ overlay: 'o1', section: 'updates' }] });
 for (const section of [undefined, 'privacy']) {
   const reused = await mount('settings', { overlay: 'o1', section }); await settle();
@@ -473,6 +537,7 @@ assert.equal(calls.filter(call => call.action === 'launch').length, launchBefore
 retire(initiating);
 await until(() => calls.filter(call => call.action === 'launch').length > launchBefore, 'chrome sends the accepted launch after Settings closes');
 assert.equal(calls.at(-1).kind, 'workspace-chrome');
+assertFooterDots('pulse', 'accepted launch outlives the initiating Settings window');
 const launchJobs = jobs.splice(0);
 const replacing = await mount('settings', settings.props); await settle();
 const rowButton = copy => find(copy.tree, 'st-check-customizations');
@@ -504,6 +569,10 @@ for (const destination of [undefined, 'privacy']) {
 }
 const final = { revision: 'b'.repeat(40), job: { ...running.job, state: 'complete', finished: clock }, check: { attempted: clock + 1, checked: clock + 1, available: false } };
 next = final;
+assertFooterDots('pulse', 'running with Settings closed');
+const busyRetry = header.afters.findLast(timer => timer.ms === 30000);
+busyRetry.fn(header.cx); await settle();
+assertFooterDots('hidden', 'chrome observed completion without reopening Settings');
 const completing = await mount('settings', settings.props); await settle();
 assert.equal(completing.view.section, 'updates');
 assert.match(text(completing), /herdr-custom bbbbbbb/); assert.match(text(completing), /Up to date\. Checked at/);
@@ -594,6 +663,7 @@ async function batchOffer() {
   assert.deepEqual(fixture.writes, [], 'Settings only reserves the run');
   await until(() => inventories === 1, 'one chrome claims the inventory request');
   retire(modal); retire(other);
+  assertFooterDots('pulse', 'plugin batch continues without either Settings window');
   const duringInventory = await openUpdates();
   assert.equal(batch().token, token);
   assert.equal(updateButton(duringInventory).attrs.disabled[0], true);
@@ -614,6 +684,7 @@ async function batchOffer() {
   pressUpdate(reopened);
   peerCheck.open(); await settle();
   assert.equal(inventories, 1);
+  assertFooterDots('hidden', 'all plugin updates complete');
   assert.deepEqual(fixture.writes, [null, ...peers], 'no replay and later targets finish');
   assert.equal(batch().token, token);
   assert.match(pluginRowText(reopened), /^Up to date\. Checked at/);
@@ -676,6 +747,7 @@ async function batchOffer() {
   assert.equal(updateButton(observing).attrs.disabled[0], false);
   await settle();
   assert.equal(batch().running, false);
+  assertFooterDots('steady', 'expired batch stops pulsing but confirmed pending updates remain');
   assert.equal(batchRow(peers[0]).error, 'Not updated.');
   // The fake checkout can already look current while the process still runs.
   fixture.pending.delete(null);

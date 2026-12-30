@@ -42,8 +42,8 @@ export function inlineRename(t,{id,target,input,inputLabel,applyId,cancelId,onAp
 export const WORKING_STATUS = Object.freeze({ gap: 4 });
 // Working is a softly flashing bulb; finished uses the same-sized solid bulb.
 // Native opacity animation avoids rotating/raster-resampling a tiny icon.
-export function activity(color) {
-  return div().size(U.statusSize).flex_none().rounded_full().bg(color)
+export function activity(color, size = U.statusSize) {
+  return div().size(size).flex_none().rounded_full().bg(color)
     .loop("opacity", { from: 0.25, to: 1, period: 1100, easing: "ease-in-out" });
 }
 // Compatibility for private clones that still use the old helper name.

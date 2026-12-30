@@ -504,6 +504,7 @@ const confirm = render(api, confirming).button;
 respond = request => { assert.equal(request.action, 'retry'); assert.equal(request.identity, retryable.recovery.identity); assert.equal(request.confirmedStopped, true); return reply(running); };
 confirm.callback(null, confirming.cx); confirm.callback(null, confirming.cx);
 assert.equal(calls.length, beforeRecovery, 'confirmation queues only the chrome handoff');
+assert.equal(api.customizationUpdateActive(api.customizationUpdateSnapshot()), true, 'previous unknown job cannot mask an accepted retry');
 retire(confirming); service(); service(); await receiver.settle();
 assert.equal(calls.length, beforeRecovery + 1, 'two confirmation presses dispatch only one request');
 assert.equal(render(api, confirming).button.label, 'Updating…'); retire(confirming);
@@ -554,7 +555,9 @@ assert.ok(calls.slice(automaticClearStart).every(call => call.action === 'check'
 clearChrome.customUpdateClosed = true; respond = null;
 const settings = fs.readFileSync('src/features/settings/main.js', 'utf8'), chromeSource = fs.readFileSync('src/features/workspace-chrome/main.js', 'utf8');
 assert.match(settings, /u\.app\.ready \|\| \(u\.core\.ready && !u\.core\.managed\) \|\| customizationUpdateAvailable\(\)/);
-assert.equal((chromeSource.match(/updates\(\)\.app\.ready \|\| customizationUpdateAvailable\(\)/g) || []).length, 2, 'expanded Settings and compact More preserve native predicates');
+assert.match(chromeSource, /native\.app\.ready \|\| customizationUpdateAvailable\(custom\) \|\| pluginUpdateAvailable\(plugins\)/);
+assert.equal((chromeSource.match(/el => withUpdateDot\(el, t\)/g) || []).length, 2, 'expanded Settings and compact More share the availability and activity predicates');
+assert.match(chromeSource, /updates\(\)\.app\.ready \|\| customizationUpdateAvailable\(\) \|\| pluginUpdateAvailable\(\)/, 'the menu row retains availability alone');
 const nativeModel = fs.readFileSync('src/shared/native-update-model.js', 'utf8');
 for (const command of ['app.check_updates', 'app.update', 'app.update_core', 'app.whats_new']) assert.ok(settings.includes(command) || nativeModel.includes(command), command);
 assert.equal((settings.match(/\.child\(customizationUpdateRow\(this, t\)\)/g) || []).length, 1);
