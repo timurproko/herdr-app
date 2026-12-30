@@ -26,7 +26,7 @@ const h = await formsHarness({exec:async (name,args,options)=>{
   if (offline) throw Error('private transport error');
   if (absent) return {code:67};
   return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:true,revision:'r1',...replies[verb]}})};
-}},null,{'ui.js':'src/ui/ui.js'});
+}},null,{'ui.js':'src/ui/ui.js','gpui-kit':{div:element,image:element,svg:name=>element().asset(name)}});
 const {ui,registry,view,cx,flush}=h, plugin=registry.pluginById('crew');
 registry.setPluginEnabled(plugin,true);
 view.section='intelligence';ui.initPlugins(view,cx);
@@ -48,6 +48,7 @@ function onlyFields(tree){
   assert.ok(!find(tree,'model-order')&&!words(card).includes('Fallback order'));
 }
 onlyFields(cold);
+assert.deepEqual(words(find(cold,'model-unused').kids[0]),['Not in use']);
 for(const id of ['model-primary','model-login','model-reason','model-reset',...['0','1','2','3'].map(i=>`group-${i}-add`)]){
   assert.equal(find(cold,id).attrs.disabled[0],true,id);
 }
@@ -73,7 +74,7 @@ assert.doesNotMatch(show().join(' '),/@|ref1|ref2/);
 assert.deepEqual(Array.from(session.content.groups,g=>g.label),['On demand','Hard','Normal','Design','Simple']);
 assert.equal(session.changes.length,0);
 assert.deepEqual(session.content.groups[2].rows.map(r=>r[1]).join(','),'unlisted,opus');
-assert.deepEqual([...session.content.columns],['#','Model','Account','Floor','Effort']);
+assert.deepEqual([...session.content.columns],['Model','Account','Floor','Effort','#']);
 assert.deepEqual([...session.content.groups[2].rows[0]],['1','unlisted','sample (2)','37%','High']);
 function checkAccount(cell,label){
   assert.deepEqual(words(cell),[label]);
@@ -94,18 +95,18 @@ function checkHeading(tree){
   const coordinatorLine=find(tree,'model-coordinator').kids[view.modelPage.narrow?1:0];
   const columnGap=coordinatorLine.attrs.gap[0];
   const rail=find(tree,'model-2-0-edit').attrs.size[0]+columnGap;
-  if(!view.modelPage.narrow)assert.equal(coordinatorLine.attrs.pr[0],rail);
+  if(!view.modelPage.narrow)assert.equal(coordinatorLine.attrs.pr[0],2*rail+16+columnGap);
   for(const [gi,g] of session.content.groups.entries()){
     const bar=find(tree,`model-group-${gi}`).kids[0];
     assert.ok(words(bar).includes(g.label));assert.ok(!words(bar).includes(''));
     const add=find(bar,`group-${gi}-add`),effort=find(bar,`group-${gi}-effort`);
     assert.ok(bar.attrs.items_center&&bar.attrs.justify_end&&add.attrs.border_1&&!add.attrs.border_0);
-    for(const attr of ['border_color','bg','rounded','h','text_size'])assert.deepEqual(add.attrs[attr],effort.attrs[attr]);
+    for(const attr of ['border_color','bg','rounded','h','text_size','px'])assert.deepEqual(add.attrs[attr],effort.attrs[attr]);
     const controls=bar.kids.at(-1);
     assert.equal(bar.attrs.gap[0],columnGap);assert.equal(controls.attrs.gap[0],columnGap);
     assert.ok(controls.attrs.flex_none&&controls.attrs.items_center&&bar.attrs.flex_wrap);
     assert.ok(!bar.attrs.pl&&!bar.kids[0].attrs.justify_end,'No inset before the tier or rule icon');
-    assert.deepEqual(words(bar.kids[1].kids[0]),[g.label]);
+    assert.deepEqual(words(bar.kids[0].kids[1].kids[0]),[g.label]);
     if(g.number){
       assert.ok(find(bar,`rule-${gi}`)&&!words(bar).includes(`Rule ${g.number}`));
       assert.equal(controls.kids.at(-1),add);assert.equal(bar.attrs.pr[0],rail);
@@ -123,7 +124,7 @@ function checkHeading(tree){
     const header=find(tree,'model-group-2').kids[1].kids[0];
     assert.deepEqual(words(header),[...session.content.columns]);
     const widths=cell=>cell.attrs.w?.[0]??cell.attrs.size?.[0];
-    assert.deepEqual(header.kids.map(widths),row.kids.slice(1).map(widths));
+    assert.deepEqual(header.kids.map(widths),row.kids.map(widths));
   }
   checkAccount(find(row,'model-2-0-login'),'sample (2)');
   assert.deepEqual(words(find(row,'model-2-0-floor')),['37%']);
@@ -145,6 +146,8 @@ function checkHeading(tree){
   onlyFields(tree);
   const fields=content.kids.slice(0,view.modelPage.narrow?2:1).flatMap(line=>line.kids);
   const reference=find(row,'model-2-0-effort');
+  assert.ok(reference.attrs.px[0]>0);
+  for(const id of ['model-2-0-model','model-3-0-model','group-3-add'])assert.deepEqual(find(tree,id).attrs.px,reference.attrs.px);
   const gap=fields[0].attrs.gap[0];
   assert.equal(gap,4);
   assert.equal(find(tree,'model-unused').kids[1].attrs.gap[0],gap);
@@ -173,6 +176,21 @@ function checkHeading(tree){
   assert.ok(!words(tree).some(v=>v==='Next start'||v.startsWith('How it works')));
 }
 checkHeading(render());
+const marked=ui.pluginTextPage(view,{muted:'quiet',ansi5:'purple',border:'line'},cx);
+const markOf=card=>card.kids[0].kids[0].kids[0];
+const hardMark=markOf(find(marked,'model-group-1'));
+for(const [id,asset] of [['model-group-0','pointer'],['model-group-3','star-filled'],['model-unused','archive']]){
+  const mark=markOf(find(marked,id));
+  assert.deepEqual(mark.attrs,hardMark.attrs);
+  assert.ok(mark.attrs.items_center&&mark.attrs.justify_center);
+  assert.ok(mark.kids[0].attrs.asset[0].endsWith(`/${asset}.svg`));
+  assert.equal(mark.kids[0].attrs.text_color[0],asset==='archive'?'quiet':'purple');
+}
+const unusedTitle=find(marked,'model-unused').kids[0].kids[0].kids[1];
+assert.deepEqual(words(unusedTitle),['Not in use','0 models']);
+assert.equal(unusedTitle.kids[1].attrs.text_color[0],'quiet');
+assert.equal(unusedTitle.kids[1].attrs.text_size[0],realUi(element).U.meta);
+assert.ok(!unusedTitle.kids[1].attrs.font_semibold);
 render().attrs.on_size_change[0]({width:410},cx);assert.equal(view.modelPage.narrow,true);
 checkHeading(render());
 assert.ok(show().includes('Claude Unlisted'));
@@ -198,7 +216,7 @@ const expectDialog=(title,...ids)=>{
 };
 for(const width of [900,410]){
   render().attrs.on_size_change[0]({width},cx);
-  const title=find(renderFrame(),'model-group-3').kids[0].kids[1];
+  const title=find(renderFrame(),'model-group-3').kids[0].kids[0].kids[1];
   assert.deepEqual(words(title.kids[0]),['Design']);assert.ok(!title.kids[0].attrs.flex_1);
   assert.equal(title.kids[1],find(title,'rule-3'));assert.equal(title.attrs.gap[0],4);
   click(renderFrame(),'rule-3');
@@ -218,8 +236,10 @@ for(const width of [900,410]){
   assert.equal(s.content.scope.rules[0].when,'Design: visuals');
   assert.equal(s.changes.length,0);
 }
-for(const width of [900,410]){
-  render().attrs.on_size_change[0]({width},cx);
+for(const [width,zoom] of [[900,1],[410,1],[660,1.3],[510,1.3]]){
+  page.zoom=zoom;
+  render().attrs.on_size_change[0]({width:width*zoom},cx);
+  assert.equal(!!page.narrow,width<660);
   const rowFrame=renderFrame(), model=find(rowFrame,'model-2-1-model');
   // Resolve equal flexible tracks from the actual strict render, not UI constants.
   function tracks(card,line){
@@ -241,8 +261,8 @@ for(const width of [900,410]){
   if(!page.narrow)assert.equal(coordinatorModel.x+coordinatorModel.width+line.attrs.gap[0],account.x);
   const left=rowFrame.kids[0].attrs.pl[0]+card.attrs.p[0]+1;
   const right=width-rowFrame.kids[0].attrs.pr[0]-card.attrs.p[0]-1;
+  assert.equal(coordinatorModel.x,left);
   if(page.narrow){
-    assert.equal(coordinatorModel.x,left);
     assert.equal(account.x,left);
     assert.equal(account.width,effort.width,'Account and Effort split the narrow row equally');
     assert.equal(coordinatorModel.x+coordinatorModel.width,right);
@@ -255,34 +275,41 @@ for(const width of [900,410]){
   for(const id of ['model-2-0','model-2-1','model-3-0']){
     const row=find(rowFrame,id), cells=page.narrow?row.kids[1].kids:row.kids;
     const pencil=find(row,id+'-edit'),rule=find(rowFrame,'rule-3');
-    assert.equal(cells.at(-1),pencil);assert.ok(find(cells.at(-2),id+'-effort'));
+    const [login,floor,reason]=cells.slice(page.narrow?0:1);
+    assert.equal(cells.at(-1),pencil);assert.ok(find(reason,id+'-effort'));
     const modelLine=page.narrow?row.kids[0]:row, tools=page.narrow?row.kids[1]:row;
-    const gap=tools.attrs.gap[0],chip=modelLine.kids[2];
+    const gap=tools.attrs.gap[0],chip=modelLine.kids[0];
     assert.ok(gap>0&&chip.attrs.overflow_hidden&&chip.attrs.min_w[0]===0);
     assert.equal(chip.kids.at(-1),find(row,id+'-remove'));
-    assert.equal(cells.at(-4),find(row,id+'-login'));
-    assert.equal(cells.at(-3),find(row,id+'-floor'));
-    assert.ok(cells.at(-3).attrs.justify_end,'Floor text ends at its column edge');
-    assert.equal(cells.at(-3).attrs.w[0],42);assert.equal(cells.at(-2).attrs.w[0],92);
+    assert.equal(login,find(row,id+'-login'));
+    assert.equal(floor,find(row,id+'-floor'));
+    assert.ok(floor.attrs.justify_end,'Floor text ends at its column edge');
+    assert.equal(floor.attrs.w[0],42);assert.equal(reason.attrs.w[0],92);
+    assert.ok(chip.kids[0].kids[0].attrs.truncate);
+    assert.deepEqual(chip.kids[0].attrs.px,find(reason,id+'-effort').attrs.px);
     const group=find(rowFrame,'model-group-'+id.split('-')[1]);
-    const columns=tracks(group,tools), [grip,number,modelCell]=tracks(group,modelLine);
-    const bar=group.kids[0], mark=bar.kids[0];
-    const markX=rowFrame.kids[0].attrs.pl[0]+group.attrs.p[0]+1+(bar.attrs.pl?.[0]??0)+(mark.attrs.ml?.[0]??0);
-    assert.equal(markX,grip.x,`${id} header icon starts at the grip at ${width}px`);
+    const columns=tracks(group,tools), main=tracks(group,modelLine), modelCell=main[0];
+    const [number,grip]=main.slice(page.narrow?1:4);
+    assert.ok(modelCell.x<number.x&&number.x<grip.x);
+    assert.equal(modelLine.kids[page.narrow?2:5],find(row,id+'-move'));
+    const bar=group.kids[0], lead=bar.kids[0], mark=lead.kids[0];
+    const markX=rowFrame.kids[0].attrs.pl[0]+group.attrs.p[0]+1+(bar.attrs.pl?.[0]??0)+(lead.attrs.pl?.[0]??0)+(mark.attrs.ml?.[0]??0);
+    assert.equal(markX,left);assert.equal(modelCell.x,left);
+    assert.equal(columns[0].x,left);
     assert.ok(find(row,id+'-effort').attrs.w_full);
     if(page.narrow){
-      assert.ok(grip.x<number.x&&number.x<modelCell.x&&cells.at(-4).attrs.flex_1);
-      assert.equal(columns.at(-4).x,modelCell.x,'Wrapped Account starts at Model, beyond grip and number');
-      assert.ok(columns.at(-4).width>=90,'Room for a typical account prefix at 410px');
+      assert.ok(login.attrs.flex_1);
+      assert.equal(columns[0].x,modelCell.x,'Wrapped Account starts at Model');
+      assert.ok(columns[0].width>=90,'Room for a typical account prefix at 410px');
     }else{
-      assert.equal(cells.at(-4).attrs.w[0],156);
+      assert.equal(login.attrs.w[0],156);
       assert.deepEqual(modelCell,coordinatorModel,`${id} Model at ${width}px`);
-      assert.deepEqual(columns.at(-2),effort,`${id} Effort at ${width}px`);
-      assert.equal(account.x,columns.at(-4).x,`${id} Account left edge at ${width}px`);
-      assert.equal(account.width,columns.at(-4).width+gap+columns.at(-3).width,
+      assert.deepEqual(columns[3],effort,`${id} Effort at ${width}px`);
+      assert.equal(account.x,columns[1].x,`${id} Account left edge at ${width}px`);
+      assert.equal(account.width,columns[1].width+gap+columns[2].width,
         `${id} Coordinator Account spans Account and Floor at ${width}px`);
       const header=tracks(group,group.kids[1].kids[0]);
-      assert.deepEqual([header[1],header[2].x,header[4]],[coordinatorModel,account.x,effort],`${id} column labels align`);
+      assert.deepEqual(header,columns,`${id} column labels align`);
     }
     assert.equal(row.attrs.gap[0],gap);assert.equal(modelLine.attrs.gap[0],gap);
     if(page.narrow)assert.equal(modelLine.attrs.h[0],chip.attrs.h[0]);
@@ -308,6 +335,7 @@ for(const width of [900,410]){
     const viewport=find(tree,'model-editor-body');
     assert.ok(viewport.attrs.overflow_y_scroll);
     assert.ok(find(viewport,'model-account')&&find(viewport,'model-effort')&&find(viewport,'model-input'));
+    assert.equal(find(viewport,'model-effort').attrs.px[0],10,'Noncompact selectors retain standard padding');
     assert.ok(find(tree,'model-save'));
   }
   assert.notEqual(find(first,'model-editor-body'),find(second,'model-editor-body'));
@@ -317,6 +345,7 @@ for(const width of [900,410]){
   click(dialog(),'model-cancel');assert.equal(page.dialog,null);
   assert.equal(s.changes.length,0);
 }
+page.zoom=1;
 for(const id of ['model-reason','group-2-effort','model-2-1-effort']){
   menu(renderFrame(),id);
   assert.ok(find(options(renderFrame(),id),`${id}-0`),`${id} opens its option rows`);
@@ -744,11 +773,14 @@ const longPage=view.modelPage;
 const unused=find(tree,'model-unused'),tier=find(tree,'model-group-0');
 for(const key of ['p','gap','rounded','border_1','border_color','bg'])assert.deepEqual(unused.attrs[key],tier.attrs[key]);
 assert.deepEqual(unused.kids[0].attrs,tier.kids[0].attrs);
-assert.ok(words(unused).includes('Not in use · 500'));
+assert.deepEqual(words(unused.kids[0]),['Not in use','500 models']);
 for(const width of [410,900]){
   render().attrs.on_size_change[0]({width},cx);
   const page=render(),pool=find(page,'model-unused').kids[1];
   assert.ok(find(pool.kids[1],'unused-0'));
+  const table=find(page,'model-group-2').kids[1];
+  for(const attr of ['border_t','border_color','pt'])assert.deepEqual(pool.attrs[attr],table.attrs[attr]);
+  assert.equal(pool.attrs.border_t[0],1);assert.ok(!table.kids[0].attrs.border_t);
   assert.equal(pool.attrs.gap[0],page.kids[2].kids[0].kids[0].attrs.gap[0]);
 }
 click(unused,'model-more-unused');click(render(),'unused-0');
@@ -813,7 +845,8 @@ click(modal,'model-cancel');assert.equal(longPage.dialog,null);assert.equal(long
 for(const [gi,title] of [[5,'Rule 3 · Design'],[6,'Rule 4 · Design'],[7,'Rule 5'],[8,'Rule 6'],[102,'Rule 100 · Design 99']]){
   const collapsed=find(tree,`model-group-${gi}`);
   assert.deepEqual(words(collapsed),[title,'Show models (16) ›']);
-  assert.equal(collapsed.kids[0].kids[0].attrs.tooltip[0],global.rules[gi-3].when);
+  assert.equal(collapsed.kids[0].kids[0].kids[1].kids[0].attrs.tooltip[0],global.rules[gi-3].when);
+  assert.equal(markOf(collapsed).kids[0].attrs.asset[0],'mods/custom-workspace-chrome/star-filled.svg');
 }
 click(tree,'rule-show-102');assert.ok(show().includes('Claude Row 99.15'));
 assert.ok(!words(find(render(),'model-group-102')).includes('Rule 100'));
@@ -845,7 +878,7 @@ function dragCard(from,to,column){
   assert.ok(find(source,`model-grip-${from}`).attrs.cursor_grab);
   const surface=cards.cardSurface({},element().child(tree));
   const origin=column===undefined?find(source,`model-grip-${from}`):source.kids[0].kids[1].kids[0].kids[column];
-  if(column!==undefined)assert.deepEqual(words(origin),[['#','Model'][column]]);
+  if(column!==undefined)assert.deepEqual(words(origin),[['Model','Account'][column]]);
   bubble(surface,origin,'on_mouse_down',down);assert.equal(cards.cards.current.id,from);
   const event={position:{x:1,y:60},local_position:{x:1,y:60},bounds:{height:400}};
   bubble(surface,target,'on_mouse_move',event);
@@ -903,7 +936,8 @@ function dropChip(target){
   click(poolPage.overlay({}),'model-save');assert.equal(chips().kids.length,1);
   assert.equal(poolPage.session.content.groups[1].list.profiles[0].model,'github-copilot/claude-haiku-5-5');
 }
-dropChip('model-1-0');click(render(),'model-1-0-remove');assert.equal(chips().kids.length,2);
+dropChip('model-1-0');assert.deepEqual(words(find(render(),'model-unused').kids[0]),['Not in use','1 model']);
+click(render(),'model-1-0-remove');assert.equal(chips().kids.length,2);
 click(render(),'model-1-0-remove');dropChip('model-group-1');
 poolPage.session.edit(2,-1,{...poolPage.session.workerModel(variant),harness:'a1'});
 click(render(),'model-1-0-remove');assert.equal(chips().kids.length,1);

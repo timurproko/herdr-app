@@ -71,7 +71,7 @@ function project(s) {
     workers:'Workers',normal,
     scope,
     uses, unused:s.workerChoices.filter(c=>!uses.has(c.key)).map(c=>c.entry),
-    columns:['#','Model','Account','Floor','Effort'],
+    columns:['Model','Account','Floor','Effort','#'],
     groups:groups.map(g=>{
       const profiles=g.list?.profiles??[], effective=order(profiles,facts);
       const hint=g.key==='on-demand' || !profiles.length ? '' : !effective.sequence.length?'No usable candidate. Crew stops and asks for help.':effective.below?`Below-floor choices go last. Order now: ${effective.sequence.map(i=>i+1).join(' → ')}.`:'';

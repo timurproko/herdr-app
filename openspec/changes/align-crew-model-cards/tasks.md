@@ -7,10 +7,10 @@
 
 ## 2. Align fields and standardize worker card headers
 
-- [ ] 2.1 Share Effort’s fitted padding through the Settings kit and use shared button/control chrome for Model and Add model. Check compact padding, long-name truncation, independent removal, replacement, inactive states and unchanged noncompact selectors in `tests/crew-models.test.mjs`.
-- [ ] 2.2 Align headers and fields on one grid with trailing row positions and grips. Exercise Coordinator, tiers and numbered rules at narrow, wide and zoomed sizes, including wrapped tools, keyboard moves and row drag/copy in the layout fixture.
-- [ ] 2.3 Share the leading mark slot at the field inset, following title and content divider across worker cards. Map the pointer asset, reuse the star and archive, and check tint, baseline, spacing, empty and collapsed cases, one divider and unchanged grip and pencil actions in the model fixture.
-- [ ] 2.4 Reuse the selected-count renderer beside Not in use. Cover unknown, zero, singular, plural and paged totals without a dot and compare style with the existing Settings count in the Crew and Settings fixtures.
+- [x] 2.1 Share Effort’s fitted padding through the Settings kit and use shared button/control chrome for Model and Add model. Check compact padding, long-name truncation, independent removal, replacement, inactive states and unchanged noncompact selectors in `tests/crew-models.test.mjs`.
+- [x] 2.2 Align headers and fields on one grid with trailing row positions and grips. Exercise Coordinator, tiers and numbered rules at narrow, wide and zoomed sizes, including wrapped tools, keyboard moves and row drag/copy in the layout fixture.
+- [x] 2.3 Share the leading mark slot at the field inset, following title and content divider across worker cards. Map the pointer asset, reuse the star and archive, and check tint, baseline, spacing, empty and collapsed cases, one divider and unchanged grip and pencil actions in the model fixture.
+- [x] 2.4 Reuse the selected-count renderer beside Not in use. Cover unknown, zero, singular, plural and paged totals without a dot and compare style with the existing Settings count in the Crew and Settings fixtures.
 
 ## 3. Persist independent rule cards
 

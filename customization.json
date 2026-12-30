@@ -370,6 +370,7 @@
     "mods/custom-settings/design.js": "src/features/settings/design.js",
     "mods/custom-settings/gauge.svg": "src/shared/gauge.svg",
     "mods/custom-settings/grip.svg": "src/features/settings/grip.svg",
+    "mods/custom-settings/pointer.svg": "src/features/settings/pointer.svg",
     "mods/custom-settings/keyboard.svg": "src/features/settings/keyboard.svg",
     "mods/custom-settings/look.js": "src/ui/look.js",
     "mods/custom-settings/machine-picker.js": "src/ui/machine-picker.js",

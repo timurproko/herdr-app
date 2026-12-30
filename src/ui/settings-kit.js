@@ -28,6 +28,7 @@ export const settingsCardInset = () => SETTINGS_COLUMN.inset;
 // One geometry for every plugin: row buttons, status badges and the Add popups.
 export const KIT = Object.freeze({
   action: 80,       // every row button (Check, Install, Add, Remove, Cancel)
+  compactPadding: 6,
   actionHeight: 24, // row buttons; popup footer buttons are `footerButton` tall
   badge: 72,        // every status badge, so the buttons beside them line up
   dropdown: 150,    // scope dropdowns (machine, account)
@@ -260,7 +261,7 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
   // Inside a list row it is a row button's size, so it fits the line.
   // It spans the header's Check and badge columns (80 + 10 + 72), from Check's left edge.
   if (row) trigger.w(KIT.action + 10 + KIT.badge).min_w(KIT.action + 10 + KIT.badge).max_w(KIT.action + 10 + KIT.badge).h(KIT.actionHeight).px(8).gap(6).text_size(12);
-  if (fit) trigger.w_full().min_w(0).max_w_full().h(compact ? KIT.actionHeight : U.field).gap(4).px(compact ? 6 : 10).text_size(compact ? U.meta : U.font);
+  if (fit) trigger.w_full().min_w(0).max_w_full().h(compact ? KIT.actionHeight : U.field).gap(4).px(compact ? KIT.compactPadding : 10).text_size(compact ? U.meta : U.font);
   if (row) trigger.track_focus(row.trigger).tab_index(0)
     .when(row.quiet, e => e.bg('#00000000').border_color('#00000000').text_color(t.muted))
     .on_key_down((e, cx) => {
@@ -382,11 +383,12 @@ export function pickerHeader(t, id, ...children) {
   return h_flex().id(id).w_full().flex_none().h(KIT.picker.header).px(U.gutter).gap(8).items_center().border_b(1).border_color(t.border).children(children);
 }
 export const pickerListHeight = (height = KIT.picker.height) => height - KIT.picker.header - 1 - (KIT.picker.footerButton + 2 * U.gutter + 1) - 2;
+export const countLabel = (t, label) => div().text_size(U.meta).text_color(t.muted).child(label);
 export function pickerFooter(t, id, { loading = false, count = '', onCancel, confirm, onConfirm, enabled }) {
   const footerButton = (bid, label, click, options) => button(t, bid, label, click, options).h(KIT.picker.footerButton).w(KIT.action).flex_none().text_size(12);
   return h_flex().w_full().flex_none().p(U.gutter).gap(8).items_center().justify_end().border_t(1).border_color(t.border)
     .when(loading, el => el.child(loadingStatus(t, `${id}-loading`)))
-    .when(!loading && Boolean(count), el => el.child(div().id(`${id}-count`).flex_1().min_w(0).truncate().text_size(U.meta).text_color(t.muted).child(count)))
+    .when(!loading && Boolean(count), el => el.child(countLabel(t,count).id(`${id}-count`).flex_1().min_w(0).truncate()))
     .child(footerButton(`${id}-cancel`, 'Cancel', (_e, cx) => onCancel(cx)))
     .child(footerButton(`${id}-choose`, confirm, (_e, cx) => onConfirm(cx), { primary: true, enabled }));
 }
