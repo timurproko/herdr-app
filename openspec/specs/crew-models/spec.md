@@ -85,7 +85,7 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **AND** the Coordinator heading remains outside its card, which frames only Model, Account and Effort with the same border, radius, background and padding as a worker tier at every width
 - **AND** all three fields use the same compact select appearance and inner horizontal padding as worker row Effort, with labels above the controls
 - **AND** the Model heading and field border start at the left content edge of the card at every width
-- **AND** at wide widths each field starts at its worker column: Model and Effort match their worker widths, while Account spans Account and Floor up to the shared gap before Effort
+- **AND** at wide widths Model, Account and Effort match the left edges and widths of their worker columns, and Effort also aligns with Default effort in the worker card headers
 - **AND** at narrow widths Model fills the card content width; Account and Effort evenly split the next line with the shared gap and no worker gutter
 - **AND** there is no Fallback order row, divider, summary, Edit order pencil, reserved vertical space or fallback editor, even with cached data or saved backups
 
@@ -150,7 +150,9 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 
 #### Scenario: Read a worker list
 - **WHEN** a worker list has rows
-- **THEN** the wide table shows Model, Account, Floor, Effort and # in order, with account values left-aligned to the Account heading and row positions under #
+- **THEN** the wide table shows only Model, Account, Effort and Floor as column headings in that order, with account values left-aligned to the Account heading
+- **AND** the Effort heading and dropdowns have the same left edge and width as the card’s Default effort dropdown, followed by Floor under Add model
+- **AND** all tiers, On demand and numbered rules share the same column alignment, with no # heading, row-number cells or space reserved for them at any width
 - **AND** the visible gap from column labels to the first model controls matches the Coordinator label-to-dropdown gap in every populated table, including numbered rules
 - **AND** neither wide nor narrow rows display Agent or Quota left cells, their Next marker or space for those columns; the remaining values and controls stay aligned with their fields
 - **AND** new model choices retain the resolved agent internally and editing settings without changing the model preserves its configured agent for dispatch
@@ -167,11 +169,14 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 
 #### Scenario: Space and actions in worker rows
 - **WHEN** a populated tier or numbered rule renders at wide or narrow width
-- **THEN** the Model field including × is separated from Account by the same gap as Floor from Effort, including when controls wrap to the next line
-- **AND** the leading header mark, Model heading when shown, Model field border and wrapped controls line start at the same left card inset as Coordinator fields, not at the title text after the mark; the row number and grip remain visible on the trailing side
+- **THEN** the Model field including × is immediately followed by the Edit model pencil, then Account, Effort, Floor and the row grip, separated by the shared gap
+- **AND** when narrow, Model, pencil and grip remain on the first line; Account, Effort and Floor wrap together below
+- **AND** the leading header mark, Model heading when shown, Model field border and wrapped controls line start at the same left card inset as Coordinator fields, not at the title text after the mark
 - **AND** Model text and Add model use the same horizontal padding as compact Effort; long names truncate without obscuring × or interfering with its separate action
-- **AND** one plain outline Edit model pencil matching Edit rule occupies a narrow aligned column at the far right after Effort, with no other row edit affordance for that dialog
+- **AND** the plain outline Edit model pencil matches Edit rule and is the only row control that opens Edit model
+- **AND** the row pencils align in one column and the row grips align in the rightmost column directly under the card grips, including when fields wrap; Edit rule stays beside its title
 - **AND** the pencil opens Edit model for applicable account, reasoning effort and quota floor settings, while × removes the row and Effort remains directly adjustable
+- **AND** for a provider-managed login, Reasoning effort follows the model name without a login explanation, account selector or reserved space
 
 #### Scenario: Replace a worker model in place
 - **WHEN** the person accepts a different model from a tier or numbered rule row's Model field
@@ -208,6 +213,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 #### Scenario: Effective order and account refresh
 - **WHEN** account or model availability is displayed or explicitly refreshed
 - **THEN** only recent, attributable evidence affects order; known exhausted, signed-out or unavailable choices are skipped, unknown quota retains position and below-floor choices come last in relative order
+- **AND** the below-floor hint lists usable models in effective order using their displayed names instead of row numbers, adding the safe account label only for names repeated in the list
 - **AND** the display never reorders stored rows, auto-selects On demand or substitutes another list when none is usable
 - **AND** the page uses passive evidence and offers no account discovery dialog
 
@@ -315,6 +321,11 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 - **WHEN** the person clicks or keyboard-selects a single-choice result other than the unchanged model in a replacement
 - **THEN** one clearly highlighted, accessibly selected result enables Accept without closing the picker or editing the draft
 - **AND** Tab, arrow navigation and Space remain usable and Show more never selects a model
+
+#### Scenario: Distinguish selection from focus
+- **WHEN** a result is selected for Coordinator or replacement, or models are checked or pinned in a worker picker
+- **THEN** selected rows show a subtle background without a row outline and keep their accessible selection state; multi-select rows also show the checked checkbox
+- **AND** only the currently focused row has additional subtle focus feedback, even among multiple checked rows or beneath a resting pointer
 
 #### Scenario: Check models across searches
 - **WHEN** a person opens + Add model for a tier or numbered rule
