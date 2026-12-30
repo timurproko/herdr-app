@@ -12,6 +12,7 @@ export const SETTINGS_SECTIONS = [
     defaultVisible: true, order: 0, icon: 'mods/custom-usage/gauge.svg',
     action: { command: 'mod.open', args: { name: 'custom-usage' } },
   } },
+  { id: 'intelligence', title: 'Intelligence', icon: 'brain', plugin: 'crew', machineScoped: true },
   { id: 'plugins', title: 'Plugins', icon: 'plug', shortcut: { defaultVisible: true, side: 'right', order: 2 } },
   { id: 'alerts', title: 'Alerts', icon: 'bell' },
   { id: 'updates', title: 'Updates', icon: 'refresh' },

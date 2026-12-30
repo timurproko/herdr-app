@@ -26,15 +26,17 @@ function element(asset) {
 const nodes = el => el && typeof el === 'object' ? [el, ...el.kids.flatMap(nodes)] : [];
 const find = (el, id) => nodes(el).find(n => n.attrs.id?.[0] === id);
 const noop = () => {};
-let pluginUI;
+let pluginUI,registry,initialSection;
 const values = {
   settings:()=>({zoom:1}),
-  ...Object.fromEntries(['pluginsPage','pluginTextOpen','pluginTextPage','closePluginTextPage','followSettingsMachine'].map(key=>[key,(...args)=>pluginUI?.[key](...args)])),
+  pluginIsEnabled:id=>registry?.pluginIsEnabled(id)??false,
+  ...Object.fromEntries(['pluginsPage','pluginTextOpen','pluginTextPage','closePluginTextPage','followSettingsMachine','openModelSection','pluginTextChanged','initPlugins'].map(key=>[key,(...args)=>pluginUI?.[key](...args)])),
   View: class {}, div: element, svg: element, image: element, h_flex: element, v_flex: element,
   U: { field: 32, control: 28, icon: 16, smallIcon: 14, font: 13, meta: 12, gap: 8, radius: 6, rowGap: 2 },
   DIALOG_SCROLL: { inset: 8, gutter: 8 },
   liveTheme: () => ({}), updates: () => ({ app: {}, core: {} }), window: () => ({ platform: 'windows' }),
-  props: () => ({}), shared: () => undefined,
+  props: () => ({section:initialSection}), shared: () => undefined, spaces:()=>[],
+  InputState:{new:()=>({on(){}})},
   dialogSurface: (_t, el) => el,
   dialogHeader: (_t, title, close, tools) => element().id('dialog-header').child(title).child(tools),
   dialogScrollFrame: el => el, dialogScrollBody: el => el, dialogScrollbar: el => el,
@@ -134,7 +136,7 @@ extra.attrs.on_click[0]({},cx);assert.equal(navigated,1,'New callers automatical
 assert.throws(()=>component(view,{}, {id:'invalid-parent',onBack(){}}),/parent section name/);
 // Use the real plugin card, disclosure and page entry. Test both a full
 // catalog and a plugin reached by a deep link (already at child depth).
-const h=await formsHarness();pluginUI=h.ui;
+const h=await formsHarness();pluginUI=h.ui;registry=h.registry;
 h.registry.setPluginEnabled(h.registry.pluginById('crew'),true);
 for(const target of [null,'crew']){
   const page=new main.namespace.default();
@@ -146,25 +148,32 @@ for(const target of [null,'crew']){
     assert.equal(find(parent,'st-plugin-back'),undefined);
   }
   const scroll=scrollOf(parent,'st-body'),resets=scroll.resets;scroll.offset=175;
-  const card=find(parent,'st-plugin-crew'), item=find(card,'st-plugin-crew-models');
-  assert.ok(card.kids.includes(item));assert.equal(nodes(parent).filter(n=>n.attrs.id?.[0]==='st-plugin-crew-models').length,1);
-  assert.equal(find(find(card,'st-plugin-crew-settings-body'),'st-plugin-crew-models'),undefined);
-  const rows=['requirements-toggle','projects-toggle','models','settings-toggle'].map(id=>find(card,'st-plugin-crew-'+id));
-  assert.ok(rows.every((row,i)=>row&&row.attrs.h[0]===item.attrs.h[0]&&(!i||nodes(card).indexOf(rows[i-1])<nodes(card).indexOf(row))));
-  assert.equal(item.attrs.px[0],rows[0].attrs.px[0]);assert.equal(item.attrs.pr[0],rows[0].attrs.pr[0]);
-  assert.equal(item.attrs.accessibility_label[0],'Intelligence');assert.ok(item.attrs.hover&&item.attrs.focus);
-  assert.equal(item.kids.length,2);assert.equal(item.kids[0].kids[0],'Intelligence');assert.equal(item.kids[1],find(item,'st-plugin-crew-models-chevron'));
-  if(target)item.attrs.on_key_down[0]({key:'enter'},h.cx);else item.attrs.on_click[0]({},h.cx);
-  assert.equal(page.pluginTarget,target);
-  const child=page.render(h.cx),back=find(child,'st-plugin-text-back');
-  assert.deepEqual(find(back,'st-plugin-text-back-label').kids,['Plugins']);
+  const card=find(parent,'st-plugin-crew'), item=find(parent,'st-s-intelligence');
+  assert.ok(card);assert.equal(find(card,'st-plugin-crew-models'),undefined);
+  assert.ok(find(card,'st-plugin-crew-settings-toggle'));assert.ok(find(card,'st-plugin-crew-projects-toggle'));
+  assert.equal(item.attrs.accessibility_label[0],'Intelligence');
+  assert.ok(nodes(item).some(n=>n.asset==='mods/custom-settings/brain.svg'));
+  assert.equal(page.modelPage,null);item.attrs.on_click[0]({},h.cx);
+  const child=page.render(h.cx),session=page.modelPage;
+  assert.ok(session.current());assert.equal(page.section,'intelligence');assert.equal(page.pluginTextPage,null);
+  assert.ok(!find(child,'st-plugin-text-back')&&!find(child,'st-plugin-back'));
   assert.ok(nodes(find(child,'st-body')).some(n=>n.kids.includes('Crew Intelligence')));
   assert.notEqual(scrollOf(child,'st-body'),scroll);
-  back.attrs.on_click[0]({},h.cx);await h.flush();
-  const returned=page.render(h.cx);
-  assert.equal(page.pluginTarget,target);assert.equal(!!page.pluginOpen['crew-settings'],settingsOpen);
-  assert.ok(find(returned,'st-plugin-crew-models'));assert.equal(scrollOf(returned,'st-body'),scroll);
-  if(!target){assert.ok(find(returned,'st-plugin-git'));assert.equal(find(returned,'st-plugin-back'),undefined);}
-  assert.equal(scroll.offset,175);assert.equal(scroll.resets,resets);
+  session.session.changes.push({});
+  child.attrs.on_key_down[0]({key:'escape'},h.cx);assert.equal(session.dialog.kind,'leave');session.escape(h.cx);
+  find(child,'st-s-plugins').attrs.on_click[0]({},h.cx);assert.equal(session.dialog.kind,'leave');session.escape(h.cx);
+  registry.setPluginEnabled(registry.pluginById('crew'),false);
+  const returned=page.render(h.cx);assert.equal(page.section,'plugins');assert.equal(page.modelPage,null);
+  assert.ok(!find(returned,'st-s-intelligence'));item.attrs.on_click[0]({},h.cx);assert.equal(page.modelPage,null);
+  assert.equal(scroll.offset,175);assert.equal(scroll.resets,resets);await h.flush();
+  registry.setPluginEnabled(registry.pluginById('crew'),true);
+}
+initialSection='intelligence';
+for(const enabled of [true,false]){
+  registry.setPluginEnabled(registry.pluginById('crew'),enabled);
+  const direct=new main.namespace.default();
+  direct.init({}, {...h.cx,timer:{every(){}},spawn(){}});
+  assert.equal(direct.section,enabled?'intelligence':'look');assert.equal(!!direct.modelPage,enabled);
+  assert.equal(direct.pluginTextPage,null);
 }
 console.log('PASS: shared parent-section header component derives destination/accessibility labels, preserves geometry and supports click/Escape navigation');

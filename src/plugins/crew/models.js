@@ -192,6 +192,6 @@ export function modelSession(machine, current, send) {
   return s;
 }
 
-export const models={key:'models',type:'modelLists',place:'card',label:'Intelligence',title:'Crew Intelligence',
+export const models={section:'intelligence',type:'modelLists',label:'Intelligence',title:'Crew Intelligence',
   open:modelSession,refresh:'Refresh models',loading:'Loading models…',failed:'Could not read Crew settings. Try Refresh.',
   agents:['a1','pi','claude'], accountAgent:'claude'};

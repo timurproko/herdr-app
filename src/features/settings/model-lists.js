@@ -9,10 +9,9 @@ import { reorder, insertionSlot } from './reorder.js';
 import { line, text, icon, select, accounts, keyboardAction, editor, editRow, open, dismiss } from './model-editors.js';
 
 export function openModels(view,cx,plugin,def) {
-  if (view.pluginClosed || !pluginEnabled(plugin)) return;
-  view.pluginTextPage = {plugin:plugin.id,key:def.key};
+  if (view.pluginClosed || view.section!==def.section || !pluginEnabled(plugin)) return;
   const machine = view.settingsMachine ?? null;
-  const current = () => view.modelPage === page && !view.pluginClosed && view.section === 'plugins' &&
+  const current = () => view.modelPage === page && !view.pluginClosed && view.section === def.section &&
     (view.settingsMachine ?? null) === machine && pluginEnabled(plugin);
   const page = view.modelPage = {view,def,machine,current,session:def.open(machine,current),busy:false,start:{},
     scroll:view.settingsPageScroll?.newPage(),

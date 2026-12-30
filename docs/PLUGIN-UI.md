@@ -463,14 +463,15 @@ attachment presentation facts. The former `agentGroupFirst` contribution is remo
 
 ## Ordered model lists
 
-A `modelLists`, `profiles` or standalone `longtext` page may declare `place: 'card'`.
+A `profiles` or standalone `longtext` page may declare `place: 'card'`.
 This puts a single label and right chevron after the card’s list sections and
 before Settings, not inside that disclosure. The whole row opens the page on
 click, Enter or Space. It follows the card’s enabled and setup availability
 rules. Back retains the parent scroll position and disclosure state.
 
-`type: 'modelLists'` opens a machine-scoped subpage, not a portable setting.
-`label` names the row and `title` names the page. Its `open(machine, current)` creates a view-local session only
+A plugin's `modelPage` declaration (`type: 'modelLists'`) opens a machine-scoped
+Settings section, not a portable setting or a Plugins subpage. Match `section`
+to the plugin-gated catalog entry in `settings-sections.js`. `title` names the page. Its `open(machine, current)` creates a view-local session only
 on entry. `refresh()` supplies `content` (the primary choice, ordered backups,
 and grouped worker lists); check `current()` before every command and publication.
 The header refresh belongs to this page while open. Switching machine creates a

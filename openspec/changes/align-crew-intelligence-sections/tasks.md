@@ -35,9 +35,9 @@
 
 ## 6. Top-level Intelligence page
 
-- [ ] 6.1 Register the machine-scoped Intelligence section after Usage with the Lucide brain icon. Package and attribute the SVG and test catalog order, icon resolution and Crew gating in the Settings catalog fixture.
-- [ ] 6.2 Open the existing model session directly on entry. Remove the Crew card link and Plugins back action, update directions, and cover sidebar and initial navigation, unrelated plugin pages, live disablement, absent plugin and stale entry callbacks in the Settings navigation tests.
-- [ ] 6.3 Check machine switching, Refresh, scroll, dirty navigation, Escape, Apply and Discard on the new route in targeted Crew model and publication fixtures. Ensure unrelated sections do not start model reads.
+- [x] 6.1 Register the machine-scoped Intelligence section after Usage with the Lucide brain icon. Package and attribute the SVG and test catalog order, icon resolution and Crew gating in the Settings catalog fixture.
+- [x] 6.2 Open the existing model session directly on entry. Remove the Crew card link and Plugins back action, update directions, and cover sidebar and initial navigation, unrelated plugin pages, live disablement, absent plugin and stale entry callbacks in the Settings navigation tests.
+- [x] 6.3 Check machine switching, Refresh, scroll, dirty navigation, Escape, Apply and Discard on the new route in targeted Crew model and publication fixtures. Ensure unrelated sections do not start model reads.
 
 ## 7. Tier and rule titles without descriptions
 

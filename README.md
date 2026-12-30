@@ -151,9 +151,8 @@ core privileges are **not** part of `npm test` and require separate approval.
 
 ## Crew Intelligence
 
-In **Settings → Plugins**, click **Intelligence** on the Crew card, between Projects
-and Settings. You don’t need to expand Settings. **Plugins** takes you back to
-the same scroll position. The page shows the selected machine’s saved choices.
+Open **Settings → Intelligence** in the sidebar after Usage. The entry appears
+when the Crew plugin is enabled. The page shows the selected machine’s saved choices.
 The Coordinator section shows skipped choices and tells you when to apply edits or
 fix a blocked choice. Edits do not change running sessions. Click **Model** or
 a tier’s **+ Add model** to search by provider, model or qualified ID. Each model

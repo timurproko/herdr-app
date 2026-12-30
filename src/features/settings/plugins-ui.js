@@ -160,11 +160,18 @@ function openTextPage(view, cx, plugin, def) {
 // use the same page slot, back button and title.
 function openTextDef(view) {
   const page = view.pluginTextPage, plugin = PLUGINS.find(p => p.id === page?.plugin);
-  const def = plugin?.settings?.find(d => d.key === page.key && (d.type === 'longtext' || d.type === 'profiles' || d.type === 'modelLists'));
+  const def = plugin?.settings?.find(d => d.key === page.key && (d.type === 'longtext' || d.type === 'profiles'));
   if (!def || !pluginEnabled(plugin)) return null;
   if (def.type !== 'longtext') return { plugin, def, field: null };
   const field = view.pluginTextareas[`${plugin.id}-${def.key}`];
   return field ? { plugin, def, field } : null;
+}
+export function openModelSection(view,cx,section) {
+  if(!section?.plugin || section.id!==view.section || view.modelPage?.current())return;
+  const plugin=PLUGINS.find(p=>p.id===section.plugin);
+  if(plugin?.modelPage?.section!==section.id||!pluginEnabled(plugin))return;
+  closePluginTextPage(view);
+  openModels(view,cx,plugin,plugin.modelPage);
 }
 export function closePluginTextPage(view) { view.pluginTextPage = null; view.rolePage = null; view.modelPage = null; }
 export function pluginTextOpen(view) { return Boolean(openTextDef(view)); }
@@ -231,9 +238,9 @@ function rolePageContent(view, t, plugin, def) {
 }
 
 export function pluginTextPage(view, t, cx) {
+  if(view.modelPage?.current())return modelLists(view,t,cx);
   const open = openTextDef(view);
   if (!open) return div();
-  if (open.def.type === 'modelLists') return modelLists(view, t, cx);
   if (open.def.type === 'profiles') return rolePageContent(view, t, open.plugin, open.def);
   const { plugin, def, field } = open, id = `st-plugin-${plugin.id}-${def.key}`;
   const usesDefault = tidyText(field.state.value()) === tidyText(def.default);
@@ -975,7 +982,7 @@ const liveState = (view, plugin, def) => def.live.state(viewContext(view, plugin
 // A machine setting is never a field: the Settings header's machine picker sets it.
 const shownSettings = (view, plugin) => (plugin.settings ?? []).filter(d => !d.hidden && d.type !== 'machine' && d.place !== 'requirements' && (!d.live || liveState(view, plugin, d)?.shown === true));
 
-const cardPage = def => def.place === 'card' && (def.type === 'profiles' || def.type === 'modelLists' || (def.type === 'longtext' && !def.toggle));
+const cardPage = def => def.place === 'card' && (def.type === 'profiles' || (def.type === 'longtext' && !def.toggle));
 function settingField(view, t, plugin, def) {
   const value = pluginSetting(plugin, def.key), id = `st-plugin-${plugin.id}-${def.key}`;
   if (def.live && ['toggle', 'choice'].includes(def.type)) {
@@ -998,17 +1005,16 @@ function settingField(view, t, plugin, def) {
     const onOpen = cx => {
       if (view.pluginClosed || !pluginEnabled(plugin) || setupUnavailable(view,plugin)) return;
       if (def.type === 'profiles') openRolePage(view,cx,plugin,def);
-      else if (def.type === 'longtext') openTextPage(view,cx,plugin,def);
-      else openModels(view,cx,plugin,def);
+      else openTextPage(view,cx,plugin,def);
     };
     return settingsRow(t,id,{label:def.label,context:'card',onOpen})
       .child(div().flex_1().min_w(0).truncate().text_size(U.font).text_color(t.foreground).child(def.label))
       .child(chevronSlot(t,'right',`${id}-chevron`));
   }
-  if (def.type === 'profiles' || def.type === 'modelLists') {
+  if (def.type === 'profiles') {
     // A machine-scoped subpage, not a stored plugin preference.
     return settingsRow(t, id, { tall: Boolean(def.about), context: 'card', label: def.about ? `${def.label}: ${def.about}` : def.label })
-      .on_click((_e, cx) => def.type === 'profiles' ? openRolePage(view, cx, plugin, def) : openModels(view, cx, plugin, def))
+      .on_click((_e, cx) => openRolePage(view, cx, plugin, def))
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().text_size(U.font).text_color(t.foreground).child(def.label))
         .when(Boolean(def.about), e => e.child(description(t, def.about))))

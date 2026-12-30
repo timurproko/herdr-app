@@ -1088,6 +1088,7 @@ export default {
   description: 'Run a coordinator agent that hands work to worker agents, each in its own terminal and working copy.',
   defaultEnabled: false,
   settingsRows: workerSpaceRows,
+  modelPage: models,
   settings: [
     { key:'showSpaceLabel',type:'toggle',default:true,hidden:true },
     { key: WORKER_SPACE_SETTING, type: 'toggle', hidden: true, default: false },
@@ -1099,7 +1100,6 @@ export default {
     // Profiles links to it with `addLabel`.
     { key: 'profiles', type: 'profiles', role: 'firstmate', label: 'Profiles', title: 'Crew profiles', addLabel: 'Add a crew profile',
       about: 'Which profiles can start a crew coordinator: Start Crew on their row in + and on the Start page.' },
-    models,
     { key: 'claudeAccount', type: 'select', default: '', label: 'Claude account', about: 'The saved account Claude Code workers start as.',
       empty: 'No saved accounts on this machine', options: cx => knownClaudeAccounts(cx.setting('machine') ?? null) },
     // Lives on the machine, not in this plugin's saved settings: shown where treehouse is
