@@ -167,9 +167,9 @@ for(const done of [0,1,2])for(const state of ['success','failure','pending','unk
   // Neither the too-high line-box centre nor the former too-low 1.5px drop
   // may silently replace the measured x-height offset on either line.
   for(const line of [byline,meta])for(const offset of [0,1.5]) {
-    const dot=line.kids.find(n=>!n.attrs.id);dot.top(offset);
+    const dot=line.kids.find(n=>!n.attrs.id);dot.attrs.top=[offset];
     assert.notEqual(rowGeometry(tree,390,zoom).get(dot).y,geometry.get(dot).y,'Incorrect separator offsets are detected');
-    dot.top(1);
+    dot.attrs.top=[1];
   }
   assert.notEqual(unshifted.get(icons[0]).y,geometry.get(icons[0]).y,'A missing icon offset is detected');
 }
@@ -224,22 +224,22 @@ for(const width of [280,320,360,390,480])for(const zoom of [0.75,1,1.25,1.3,1.5,
 for(const coordinator of [false,true])for(const ghost of [false,true])for(const zoom of [0.75,1,1.25,1.5,2])for(const [kind,value] of [['title-line',20],['byline',18],['meta',18]]) {
   const pr={...screenshot,number:17};if(coordinator)pr.key='owner/repo#17';
   const row=panel.pullRow(t,pr,ghost),cell=find(row,`${ghost?'swap-':''}pr-${kind}-${pr.key??17}`);
-  assertTextFits(rowGeometry(row,480,zoom),row);cell.line_height(value);
+  assertTextFits(rowGeometry(row,480,zoom),row);cell.attrs.line_height=[value];
   assert.throws(()=>assertTextFits(rowGeometry(row,480,zoom),row),/text line height .* exceeds cell/);
 }
-// Mutations: removing the title reservation, stretching a fitting group,
-// adding artificial fixed budgets or clipping the full checks count must fail.
+// Mutate the recorded tree, not consumed GPUI builders: a title reservation,
+// stretched group, fixed budgets or clipping the full checks count must fail.
 h.setZoom(1);h.setAgent(false);
 const sample=h.settle(()=>panel.pullRow(t,screenshot),390),row=sample.tree;
-const title=find(row,'pr-title-41'),before=sample.geometry.get(title);find(row,'pr-title-line-41').child(element().w(80).h(20).flex_none());
+const title=find(row,'pr-title-41'),before=sample.geometry.get(title);find(row,'pr-title-line-41').kids.push(element().w(80).h(20).flex_none());
 assert.notEqual(rowGeometry(row,390).get(title).width,before.width);
-const meta=find(row,'pr-meta-41'),tasks=find(row,'pr-tasks-41');tasks.flex_grow(1);
+const meta=find(row,'pr-meta-41'),tasks=find(row,'pr-tasks-41');tasks.attrs.flex_grow=[1];
 assert.throws(()=>assertNaturalRun(rowGeometry(row,390),meta,1),/stretched|natural widths|undefined/);
-delete tasks.attrs.flex_grow;tasks.w(60);
+delete tasks.attrs.flex_grow;tasks.attrs.w=[60];
 assert.throws(()=>assertNaturalRun(rowGeometry(row,390),meta,1),/natural widths/);
 delete tasks.attrs.w;
 meta.kids.push(element().id('pr-meta-41-right'));
 assert.throws(()=>assertNaturalRun(rowGeometry(row,390),meta,1),/right-hand label reservation/);meta.kids.pop();
-find(row,'pr-checks-41').w(18).overflow_hidden();
+Object.assign(find(row,'pr-checks-41').attrs,{w:[18],overflow_hidden:[]});
 assert.throws(()=>assertChecksFit(rowGeometry(row,390),row),/Full count .* must fit/);
 console.log(`PASS ${comparisons} row comparisons: ordinary/pin/list/coordinator/ghost, Open/Closed/merged, 280/320/360/390/480px, 75–200% zoom including 130%, natural left runs without a right-hand label reservation, priority shortening, complete checks, fixed title/vertical geometry and line-height/clipping mutations (synthetic, not GPUI pixels)`);
