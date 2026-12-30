@@ -152,17 +152,22 @@ core privileges are **not** part of `npm test` and require separate approval.
 ## Crew Intelligence
 
 Open **Settings → Intelligence** in the sidebar after Usage. The entry appears
-when the Crew plugin is enabled. The page shows the selected machine’s saved choices.
+when the Crew plugin is enabled. While refreshing, the cards show the selected
+machine’s last confirmed choices from this session or placeholders on first use.
+Editing starts only when fresh reads agree on the saved revision. Opening the
+page does not refresh model discovery.
 The Coordinator section shows skipped choices and tells you when to apply edits or
 fix a blocked choice. Edits do not change running sessions. Click **Model** or
 a tier’s **+ Add model** to search by provider, model or qualified ID. Each model
 appears once per provider with its current use. For Coordinator or replacement,
-select one model by click or arrow keys. With **+ Add model**, click or press
+select one model by click or arrow keys, then use Enter or **Accept**.
+With **+ Add model**, click or press
 Space to check several models across searches. Checks hidden by the search
 stay pinned above the results so you can uncheck them. Enter or **Accept (N)**
-adds them in check order with list defaults, skipping models already there. For a custom ID, select **Use** followed by
+adds them in check order with list defaults, skipping models already there.
+For a custom ID, select **Use** followed by
 your typed ID. This appears for unmatched text or an unlisted qualified ID
-such as `provider/model`, even when longer IDs match. **Cancel** makes no change. Edit the new row to adjust its defaults.
+such as `provider/model`, even when longer IDs match. **Cancel** makes no change.
 The Coordinator picker offers models only. A saved **Profile settings** or
 **Auto · use fallback order** still appears in the field and stays in effect
 until you change it. Auto uses the ordered backups. Each Claude coordinator choice

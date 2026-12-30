@@ -3,6 +3,7 @@ import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { U, description, button, dialogScrollBody, tag } from './ui.js';
 import { KIT, settingsCardInset, actionButton } from './settings-kit.js';
+import { panelMessage } from './panel-kit.js';
 import { M, editorActionButton } from './modal-layout.js';
 import { PLUGINS, pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
@@ -61,8 +62,8 @@ export function openModels(view,cx,plugin,def) {
 
 const card = t => v_flex().w_full().flex_none().gap(U.gap).p(settingsCardInset()).rounded(8).border_1().border_color(t.border);
 const heading = (t,str) => line().child(text(t,str).flex_1().font_semibold().text_size(16).accessibility_label(str));
-const small = (t,id,label,fn) => button(t,id,label,fn).h(24).text_size(U.meta).px(6);
-const quiet = (t,id,label,fn) => small(t,id,label,fn).border_0().bg('#00000000');
+const small = (t,id,label,fn,enabled=true) => button(t,id,label,fn,{enabled}).h(24).text_size(U.meta).px(6);
+const quiet = (t,id,label,fn,enabled=true) => small(t,id,label,fn,enabled).border_0().bg('#00000000');
 const textCell = (t,id,label) => text(t,label).id(id).px(0).justify_start();
 const batch=16, visibleRules=2;
 const columnGap=U.gap, gripInset=U.insetControl+columnGap;
@@ -82,7 +83,7 @@ function coordinator(t,p) {
     .child(line().children(p.narrow?fields.slice(1):fields))
     .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
     .child(line().border_t(1).border_color(t.border).pt(6).child(text(t,d.order).font_semibold().flex_1())
-      .child(quiet(t,'model-order','Edit order ›',(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]})).text_color(t.accent)))
+      .child(quiet(t,'model-order','Edit order ›',(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]}),!p.busy).text_color(t.accent)))
     .when(d.backups.length>0,e=>e.child(description(t,d.backups.join(' → '))))
     .children(d.skipped.map(reason=>description(t,reason).text_color(t.blocked)))
     .when(!!d.next,e=>e.child(description(t,d.next)));
@@ -111,7 +112,7 @@ function worker(t,p,g,gi,i) {
   });
   const edit=drag.guard((_e,cx)=>editRow(p,cx,gi,i,profile));
   const move=drag.guard((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:g.moveTarget}));
-  const grip=drag.cursor(icon(t,id+'-move','grip','Move or copy',move).tab_index(0)
+  const grip=drag.cursor(icon(t,id+'-move','grip','Move or copy',move,!p.busy).tab_index(p.busy?-1:0)
     .when(p.moved===id,e=>e.track_focus(p.gripFocus))
     .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();})
     .on_key_down((e,cx)=>{
@@ -124,13 +125,13 @@ function worker(t,p,g,gi,i) {
       cx.stop_propagation();cx.notify();
     }));
   const chip=h_flex().flex_1().min_w(0).overflow_hidden().h(U.insetControl).rounded(U.radius).border_1().border_color(t.border).bg(t.surface).items_center()
-    .child(keyboardAction(quiet(t,id+'-model',text(t,model).flex_1(),replace),t,replace).min_w(0).px(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`)
+    .child(keyboardAction(quiet(t,id+'-model',text(t,model).flex_1(),replace,!p.busy),t,replace).min_w(0).px(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`)
       .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
-    .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy){s.edit(gi,i,null);cx.notify();}}));
+    .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy&&p.current()&&s.content.groups[gi]===g){s.edit(gi,i,null);cx.notify();}},!p.busy));
   const tools=[textCell(t,id+'-login',account).tooltip(account).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(110)),
     textCell(t,id+'-floor',floor).w(42).tooltip('Quota floor'),
     div().w(92).child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort})),
-    keyboardAction(icon(t,id+'-edit','pencil','Edit model',edit),t,edit)];
+    keyboardAction(icon(t,id+'-edit','pencil','Edit model',edit,!p.busy),t,edit)];
   const row=columns().h(p.narrow?U.insetControl:U.field).child(grip).child(text(t,number).w(16)).child(chip);
   if(!p.narrow)row.children(tools);
   const block=p.narrow?v_flex().w_full().py(4).gap(columnGap).child(row).child(columns().pl(gripInset).children(tools)):row;
@@ -155,14 +156,14 @@ function group(t,p,g,gi,key) {
     .when(!level,e=>e.child(text(t,g.number?'✦':'☝').text_color(t.ansi5)))
     .child(h_flex().flex_1().min_w(72).items_center().gap(U.descriptionGap)
       .child(groupTitle(t,g.label).flex_shrink(1).tooltip(g.when||g.label))
-      .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when})))))
+      .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}),!p.busy))))
     .when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();})))
     .when(!p.narrow,e=>e.child(description(t,'Default effort')))
     .child(div().w(98).on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
-    .child(keyboardAction(quiet(t,`group-${gi}-add`,'+ Add model',add),t,add))
+    .child(keyboardAction(quiet(t,`group-${gi}-add`,'+ Add model',add,!p.busy),t,add))
     .when(!g.number,e=>e.child(grip(t,p,key))));
   if(!g.rows.length){
-    if(g.empty)el.child(quiet(t,`group-${gi}-empty`,g.empty,add).w_full().text_color(t.muted));
+    if(g.empty)el.child(quiet(t,`group-${gi}-empty`,g.empty,add,!p.busy).w_full().text_color(t.muted));
     return destination(el,p,gi,0,t,true);
   }
   // Compact controls are centered in a taller hit row. Count its top inset once.
@@ -190,10 +191,11 @@ function unused(t,p,d){
         if(p.current()&&!p.busy)p.drag.begin(id,e,cx,{meta:{pool:m}});
         cx.stop_propagation();
       });
+    if(p.busy)return pill.disabled(true).opacity(0.4);
     return p.drag.cursor(p.drag.item(keyboardAction(pill,t,add),id,{hover:e=>e.bg(t.selected),tooltip:caption}));
   };
   return card(t).id('model-unused')
-      .child(groupHeader().child(groupTitle(t,`Not in use · ${d.unused.length}`).flex_1()).child(grip(t,p,'unused')))
+      .child(groupHeader().child(groupTitle(t,d.columns?`Not in use · ${d.unused.length}`:'Not in use').flex_1()).child(grip(t,p,'unused')))
       .child(v_flex().w_full().gap(U.descriptionGap)
       .child(description(t,'Drag a model to a list or select it to choose where it goes.'))
       .child(line().flex_wrap().children(d.unused.slice(start,start+batch).map(chip))))
@@ -224,18 +226,22 @@ function workerCards(t,p,d){
   }));
 }
 export function modelLists(view,t,cx) {
-  const p=view.modelPage,s=p.session,d=s.content;
+  const page=view.modelPage,s=page.session,d=s.content??s.pending;
+  // Pending controls capture an inert view, not the live one that will become
+  // editable after the read. Even a delayed event can't target fresh rows.
+  const p=s.content?page:{...page,busy:true,current:()=>false,
+    session:{content:d,cardOrder:s.cardOrder,accounts:[],efforts:()=>[],modelLabel:s.modelLabel}};
   const stack=dialogScrollBody(v_flex(),{trailingInset:M.bodyInset}).w_full().pl(M.bodyInset).py(12);
   if(p.error)return stack.child(description(t,p.error));
   stack.child(view.heading(t,p.def.title??p.def.label));
-  if(!d)return stack.child(description(t,p.def.loading));
   stack.gap(U.gutter)
-    .on_size_change(({width},cx)=>{const narrow=width/(p.zoom??1)<660;if(p.current()&&narrow!==!!p.narrow){p.narrow=narrow;cx.notify();}})
+    .when(!s.content,e=>e.child(panelMessage(t,'model-refreshing',{loading:true})))
+    .on_size_change(({width},cx)=>{const narrow=width/(page.zoom??1)<660;if(page.current()&&narrow!==!!page.narrow){page.narrow=narrow;cx.notify();}})
     .child(heading(t,d.heading))
     .child(coordinator(t,p))
     .child(heading(t,d.workers))
     .children(workerCards(t,p,d))
-    .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'))));
+    .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'),!p.busy)));
   return p.drag.surface(stack,{release:(_,cx)=>p.drag.reset(cx)});
 }
 

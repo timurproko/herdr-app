@@ -87,9 +87,27 @@ for(const {name,folder,markers=[],override,root,error,homeReply,inspectReply} of
     const managed=await start.startPlan(()=>true);
     assert.equal(page.home,root,name);assert.equal(managed.home,root,name);assert.equal(start.folder,folder,name);
     const load=['read','catalog','inspect','plan'];
-    assert.deepEqual(calls,[...probe,...load,...load,...probe,'plan','plan'],name);
+    assert.deepEqual(calls,[...probe,'read','catalog','plan',...load,...probe,'plan','plan'],name);
   }
   const allowed=override || homeReply || !path.isAbsolute(folder)?[]:[marker(folder),child(folder),marker(path.dirname(folder))];
   assert.ok(checked.every(file=>allowed.includes(file)),name);
 }
-console.log('PASS: passive Crew home markers, ambiguity, explicit homes, first launch and unrelated project/task isolation');
+// Hold the reads until every independent command has been dispatched.
+const {modelClient}=await loadMod({host:{},entry:`export {modelClient} from './plugins/crew/models-command.js';`});
+const pending=[],release=[];
+const sample={version:1,ok:true,revision};
+const results={read:{policy:{global:{},coordinators:[]}},catalog:{models:[],accounts:[]},plan:{mode:'legacy',candidates:[]},inspect:{running:{state:'inactive'}}};
+const client=modelClient('peer',()=>true,async(_machine,_current,args)=>{
+  assert.ok(!args.includes('--refresh'));
+  if(args.includes('--capabilities'))return {root:chosen,inspection:{...sample,...results.inspect},reply:{...sample,
+    capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply'],coordinator:['inspect','plan','launch']}};
+  const verb=args[0]==='coordinator'?args[1]:args[2];pending.push(verb);
+  await new Promise(resolve=>release.push(resolve));
+  return {root:chosen,reply:{...sample,...results[verb]}};
+});
+for(const expected of [['read','catalog','plan'],['read','catalog','inspect','plan']]){
+  const reading=client.load();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(pending.splice(0),expected);
+  release.splice(0).reverse().forEach(fn=>fn());await reading;
+}
+console.log('PASS: passive parallel Crew reads, one initial inspection, home markers, ambiguity, first launch and unrelated project/task isolation');

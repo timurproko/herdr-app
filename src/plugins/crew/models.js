@@ -88,12 +88,31 @@ function indexCatalog(s) {
   s.coordinatorChoices=modelChoices(catalog.models.filter(p=>p.coordinator==='supported'));
   s.coordinatorModels=s.coordinatorChoices.map(c=>c.entry);
 }
+// A first frame is display data only. Keep neither a live session nor any
+// policy, revision, account reference, command payload or edit callback here.
+const displays=new Map();
+export const clearModelDisplays=()=>displays.clear();
+const placeholder={heading:'Coordinator',workers:'Workers',order:'Fallback order',
+  fields:['Model','Account','Effort'].map(label=>[label,'—']),backups:[],skipped:[],unused:[],
+  groups:levels.map(([key,label])=>({key,label,effort:'—',rows:[]}))};
+function remember(machine,d){
+  const {heading,workers,fields,order,backups,skipped,warning,next,columns,unused}=d;
+  const displayModel=({harness,provider,model,effort})=>({harness,provider,model,effort});
+  const groups=d.groups.map(({key,number,label,collapsedLabel,effort,rows,list,hint})=>({
+    key,number,label,collapsedLabel,effort,rows,hint,
+    list:list&&{effort:list.effort,profiles:list.profiles.map(displayModel)}
+  }));
+  displays.delete(machine);
+  displays.set(machine,{heading,workers,fields,order,backups,skipped,warning,next,columns,groups,unused:unused.map(displayModel)});
+  if(displays.size>8)displays.delete(displays.keys().next().value);
+}
 export function modelSession(machine, current, send) {
   const client=modelClient(machine,current,send);
   function accept(facts){
     s.latest=null;s.facts=facts;s.opening??=facts.saved;
     s.base=globalDefaults(facts.saved.policy);s.draft=copy(s.base);s.launch=copy(facts.saved.policy.coordinatorLaunch);
     s.reconcile=false;indexCatalog(s);project(s);
+    remember(machine,s.content);s.pending=null;
   }
   async function publish(){
     if(s.writing||s.reconcile||!current()||!s.facts||!s.changes.length||s.invalid)return;
@@ -127,7 +146,7 @@ export function modelSession(machine, current, send) {
     finally{s.writing=false;}
   }
   const orderKey=`custom.crew.${machine==null?'local':`remote:${machine}`}.modelCardOrder`;
-  const s={changes:[],publish,
+  const s={changes:[],publish,pending:displays.get(machine)??placeholder,
     cardOrder:cardOrder(shared(orderKey)),
     reorderCards(keys){
       if(!current())return;
@@ -215,5 +234,5 @@ export function modelSession(machine, current, send) {
 }
 
 export const models={section:'intelligence',type:'modelLists',label:'Intelligence',title:'Crew Intelligence',
-  open:modelSession,refresh:'Refresh models',loading:'Loading models…',failed:'Could not read Crew settings. Try Refresh.',
+  open:modelSession,refresh:'Refresh models',failed:'Could not read Crew settings. Try Refresh.',
   agents:['a1','pi','claude'], accountAgent:'claude'};

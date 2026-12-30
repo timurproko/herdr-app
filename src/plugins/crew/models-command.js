@@ -36,7 +36,7 @@ try{reply=JSON.parse(r.stdout)}catch{
   if(process.argv.includes('--capabilities') && /usage:|unknown (command|option)|unrecognized/i.test(r.stderr+r.stdout))process.exit(66);
   process.exit(1);
 }
-const send=(root,folder)=>process.stdout.write(JSON.stringify({root,folder,reply}));
+const send=(root,folder,inspection)=>process.stdout.write(JSON.stringify({root,folder,reply,inspection}));
 if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.explicitHome){
   const where=run(['home']),explicit=process.env.CREW_HOME;
   if(where.error)process.exit(68);
@@ -60,7 +60,7 @@ if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.exp
   let check;
   try{check=JSON.parse(inspection.stdout)}catch{process.exit(68);}
   if(check?.version!==1 || check.ok!==true)process.exit(68);
-  send(root,folder);
+  send(root,folder,check);
 }else send(args[args.indexOf('--home')+1]);`;
 
 // The mod host has no stdin option. Transfer edits via a create-only local
@@ -121,7 +121,7 @@ export function privateAccounts(accounts) {
 }
 
 export function modelClient(machine, current, send = invoke) {
-  let home, root, folder;
+  let home, root, folder, inspection;
   async function request(args,input) {
     if (!current()) throw failure('obsolete');
     const result = await send(machine, current, [...args, '--json',...(input?['--input','-']:[])],input);
@@ -131,7 +131,7 @@ export function modelClient(machine, current, send = invoke) {
     if (reply.ok !== true) throw Object.assign(failure(reply.error?.code ?? 'read'),{refused:true});
     if (root && root !== result.root) throw failure('invalid-home');
     root = result.root;
-    if (args.includes('--capabilities')) folder = result.folder;
+    if (args.includes('--capabilities')) {folder=result.folder;inspection=result.inspection;}
     return reply;
   }
   async function probe() {
@@ -144,11 +144,15 @@ export function modelClient(machine, current, send = invoke) {
   }
   const call = (verb, extra = [], input) => request([...(verb === 'plan' || verb === 'inspect' ? ['coordinator'] : ['config','dispatch']), verb, '--home', home, ...extra],input);
   async function load(saved) {
-    if (!home) await probe();
-    saved ??= await call('read');
-    const catalog = await call('catalog');
+    // The adapter already validated the selected home with coordinator inspect.
+    // Reuse it only on this initial read, never for a refresh or after Apply.
+    let initial;
+    if (!home) {await probe();initial=inspection;inspection=null;}
+    const [policy,catalog,inspect,plan]=await Promise.all([
+      saved??call('read'),call('catalog'),initial??call('inspect'),call('plan')
+    ]);
+    saved=policy;
     catalog.accounts = privateAccounts(catalog.accounts);
-    const inspect = await call('inspect'), plan = await call('plan');
     if (!saved.policy?.global || !Array.isArray(saved.policy.coordinators) || !Array.isArray(catalog.models) ||
         !inspect.running || inspect.policyReadable === false || !['legacy','managed'].includes(plan.mode) || !Array.isArray(plan.candidates) ||
         !(saved.revision === null || typeof saved.revision === 'string')) throw failure('read');
