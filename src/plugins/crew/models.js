@@ -61,7 +61,11 @@ function project(s) {
       ['Effort', launch?title(launch.effort):'From profile'],
     ],
     warning,
-    skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>`${s.choice(p)} · ${p.reason===PICK?(preferred==='auto'?'Account unavailable':PICK):p.reason?.replace(/-/g,' ')}`),
+    skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>{
+      const login=s.login(p,true);
+      const reason=p.reason===PICK?'Account unavailable':p.reason?.replace(/-/g,' ');
+      return [s.model(p),login===PICK?null:login,reason].filter(Boolean).join(' · ');
+    }),
     next:pending||plan.mode==='legacy'||next?null:preferred==='auto'?chooseModel:
       plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
     workers:'Workers',normal,
@@ -195,7 +199,6 @@ export function modelSession(machine, current, send) {
     reset(){s.draft=copy(globalDefaults(s.opening.policy));project(s);},
     account(ref){return s.names.get(ref)??'Account unavailable';},
     login(p,coordinator=false){return p.harness!=='claude'?'Provider login':!p.accountRef||p.accountRef==='auto'?coordinator?PICK:'Auto':s.account(p.accountRef);},
-    choice(p){return `${s.model(p)} · ${s.login(p,true)}`;},
     modelLabel:p=>modelLabel(p,s.modelNames), model:p=>s.modelLabel(p).caption, workerModel, title,
     efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
