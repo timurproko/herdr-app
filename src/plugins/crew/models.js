@@ -32,7 +32,11 @@ function project(s) {
     else scope.lists[key]=list;
   }}));
   const normal=groups.findIndex(g=>g.key==='');
-  groups.splice(normal+1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0] || `Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
+  groups.splice(normal+1,0,...scope.rules.map(r=>{
+    const prefix=r.when.split(':',1)[0].trim(), number=`Rule ${r.number}`;
+    return {key:`rule-${r.number}`,label:prefix||number,collapsedLabel:prefix?`${number} · ${prefix}`:number,
+      when:r.when,number:r.number,list:r.use,save(list){r.use=list;}};
+  }));
   // Preserve the original move defaults independently of presentation order.
   const alternate=groups.findIndex(g=>g.key===(scope.rules.length?'rule-1':'hard'));
   const next = plan.candidates[plan.next], facts=evidence(catalog,Date.now());

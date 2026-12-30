@@ -139,7 +139,7 @@ function group(t,p,g,gi,key) {
   // Keep the four levels, first rules and at most one extra rule mounted.
   const extra=g.number>visibleRules, expanded=p.openRule===g.number;
   if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(line()
-    .child(groupTitle(t,g.label).flex_1().tooltip(g.when||g.label))
+    .child(groupTitle(t,g.collapsedLabel).flex_1().tooltip(g.when||g.collapsedLabel))
     .child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();})));
   const level=({'':2,hard:3,simple:1})[g.key];
   const el=card(t).id(`model-group-${gi}`).child(groupHeader()

@@ -365,6 +365,10 @@ sparse.rule(2,null);sparse.edit(3,-1,worker('opus'));assert.equal(sparse.invalid
 assert.equal(sparse.changes.find(c=>c.number===1).rule.use.profiles[0].model,'opus');
 sparse.rule(1,null);assert.equal(sparse.changes.find(c=>c.number===1).rule,null);close();
 global.rules=Array.from({length:100},(_,i)=>({number:i+1,when:`Design ${i}`,use:list(...Array.from({length:16},(_,j)=>worker(`row-${i}-${j}`)))}));
+global.rules[2].when='Design: buttons';
+global.rules[3].when='Design: spacing';
+global.rules[4].when='   : no title';
+global.rules[5].when=': no prefix';
 global.default.profiles=Array.from({length:128},(_,i)=>worker(`test-${i}`));
 replies.catalog.models=Array.from({length:500},(_,i)=>({harness:'claude',provider:'anthropic',model:`m-${i}`}));
 open();await flush();const before=calls.length;
@@ -430,7 +434,11 @@ for(const [target,delta,expected] of [[hit,-40,0],[hit,40,40],[modal,40,40],[hit
   assert.equal(longPage.scroll.offset,185,'Modal wheel must never reach the page');
 }
 click(modal,'model-cancel');assert.equal(longPage.dialog,null);assert.equal(longPage.scroll.offset,185);
-assert.deepEqual(words(find(tree,'model-group-102')),['Design 99','Show models (16) ›']);
+for(const [gi,title] of [[5,'Rule 3 · Design'],[6,'Rule 4 · Design'],[7,'Rule 5'],[8,'Rule 6'],[102,'Rule 100 · Design 99']]){
+  const collapsed=find(tree,`model-group-${gi}`);
+  assert.deepEqual(words(collapsed),[title,'Show models (16) ›']);
+  assert.equal(collapsed.kids[0].kids[0].attrs.tooltip[0],global.rules[gi-3].when);
+}
 click(tree,'rule-show-102');assert.ok(show().includes('Claude row-99-15'));
 assert.ok(!words(find(render(),'model-group-102')).includes('Rule 100'));
 click(render(),'rule-show-5');assert.equal(show().filter(x=>x.startsWith('Claude row-')).length,48);assert.ok(!show().includes('Claude row-99-15'));
