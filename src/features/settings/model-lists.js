@@ -6,7 +6,7 @@ import { settingsCardInset, actionButton } from './settings-kit.js';
 import { M, editorActionButton } from './modal-layout.js';
 import { pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
-import { line, text, icon, select, accounts, editor, editRow, open, dismiss } from './model-editors.js';
+import { line, text, icon, select, accounts, keyboardAction, editor, editRow, open, dismiss } from './model-editors.js';
 
 export function openModels(view,cx,plugin,def) {
   if (view.pluginClosed || !pluginEnabled(plugin)) return;
@@ -139,7 +139,7 @@ function group(t,p,g,gi,cx) {
     .child(description(t,p.narrow?'':g.detail).flex_1().min_w(0).truncate())
     .when(!p.narrow,e=>e.child(description(t,'Default effort')))
     .child(div().w(98).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
-    .child(quiet(t,`group-${gi}-add`,'+ Add model',add)));
+    .child(keyboardAction(quiet(t,`group-${gi}-add`,'+ Add model',add),t,add)));
   if(!g.rows.length){
     if(g.empty)el.child(quiet(t,`group-${gi}-empty`,g.empty,add).w_full().text_color(t.muted));
     return destination(el,p,gi,0,t,true);
