@@ -10,7 +10,7 @@
 
 ## 3. Keep actionable coordinator feedback
 
-- [ ] 3.1 Remove the running row, dot and unused display composition. Render fallback guidance only when needed. Update README and exercise live, usable, legacy, pending, skipped and blocked cases in the Crew models fixture, retaining account privacy checks.
+- [x] 3.1 Remove the running row, dot and unused display composition. Render fallback guidance only when needed. Update README and exercise live, usable, legacy, pending, skipped and blocked cases in the Crew models fixture, retaining account privacy checks.
 
 ## 4. Remove the Agent display column
 

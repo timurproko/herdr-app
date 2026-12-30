@@ -36,15 +36,13 @@ export function scopes(policy) {
 }
 
 function project(s) {
-  const {plan,running,saved,catalog} = s.facts, launch = s.launch;
+  const {plan,saved,catalog} = s.facts, launch = s.launch;
   const preferred = launch?.preferred, scope = s.scopes.get(s.scope), owner = isOwner(scope.at);
   const groups = levels.map(([key,label,detail]) => ({key,label,detail,list:scope.lists[key],save(list,keepEmpty=false){
     if(!keepEmpty && !list.profiles.length && (key || !owner)) delete scope.lists[key];
     else scope.lists[key]=list;
   }}));
   if (owner) groups.splice(1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0] || `Rule ${r.number}`, detail:`Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
-  const current = [running.harness, running.accountRef && s.account(running.accountRef),
-    running.state === 'live' && (running.model || 'Model unknown'), running.effort].filter(Boolean).join(' · ');
   const next = plan.candidates[plan.next], facts=evidence(catalog,Date.now());
   const used = new Set(groups.flatMap(g=>(g.list?.profiles??[]).map(p=>identity({...p,accountRef:null}))));
   s.changes=actions(s.base,s.scopes,saved.policy.coordinatorLaunch,launch);
@@ -62,14 +60,15 @@ function project(s) {
   s.invalid=pending && invalid ? PICK : pending && preferred==='auto' && !launch.backups.length?'Add at least one choice to the fallback order.'
     : incomplete?'Normal and edited rules need a model. Edited rules also need a description.':null;
   s.content = {
-    heading:'Coordinator', current:running.state==='live'?`Running: ${current}`:[title(running.state),current].filter(Boolean).join(' · '), live:running.state==='live', fields:[
+    heading:'Coordinator', fields:[
       ['Provider, model & agent', !launch?'Profile settings':preferred==='auto'?'Auto · use fallback order':model(preferred)],
       ['Account', !launch?'From profile':preferred==='auto'?'From ordered list':s.login(preferred,true)],
       ['Effort', launch?title(launch.effort):'From profile'],
     ],
     warning:invalid?PICK:null, order:'Fallback order', backups:launch?.backups.map(p=>s.choice(p)) ?? [],
     skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>`${s.choice(p)} · ${p.reason===PICK?PICK:p.reason?.replace(/-/g,' ')}`),
-    next:pending?'Apply to update the next start.':plan.mode==='legacy'?'Next start: profile settings':next?`Next start: ${s.choice(next)}`:plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
+    next:pending?'Apply to update the next start.':plan.mode==='legacy'||next?null:
+      plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
     workers:'Worker models', hint:'New workers only. Drag to reorder or move. Alt-drop to copy. Select the grip for more options.',
     scopes:[...s.scopes.values()].map(item=>scopeName(s,item.at)), scope,owner,scopeLabel:s.scope===root?'Overrides':scopeName(s,scope.at),
     unused:catalog.models.filter(p=>!used.has(identity(workerModel(p)))),

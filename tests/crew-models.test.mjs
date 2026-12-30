@@ -42,7 +42,16 @@ open();await flush();
 assert.deepEqual(calls.map(c=>c.verb),['--capabilities','read','catalog','inspect','plan']);
 assert.ok(calls.slice(1).every(c=>c.command.includes('/fake/home')&&!c.command.includes('--refresh')));
 assert.ok(show().includes('Pick a Claude account for the coordinator'));
-assert.match(show().join(' '),/sample \(1\).*Model unknown.*unlisted.*sample \(2\).*opus.*sample \(1\).*Design/);
+assert.doesNotMatch(show().join(' '),/Running:|Model unknown|Next start:/);
+assert.match(show().join(' '),/unlisted.*sample \(2\).*opus.*sample \(1\).*Design/);
+const session=view.modelPage.session, plan=session.facts.plan;
+assert.equal(session.content.next,'Pick a Claude account for the coordinator');
+plan.blocked=null;session.select(0);
+assert.ok(show().includes('No usable choice. Review the coordinator choices.'));
+plan.candidates=[{...worker('opus','ref1'),status:'skipped',reason:'signed-out'},worker('opus','ref2')];
+plan.next=1;session.select(0);
+assert.equal(session.content.next,null);assert.ok(show().some(v=>v.includes('signed out')));
+assert.doesNotMatch(show().join(' '),/Next start:/);
 assert.doesNotMatch(show().join(' '),/@|ref1|ref2/);
 assert.deepEqual(view.modelPage.session.content.groups[0].rows.map(r=>r[1]).join(','),'unlisted,opus');
 function checkHeading(tree){
@@ -63,6 +72,7 @@ menu(render(),'model-login');
 const loginWords=words(find(render(),'model-login-popup'));
 assert.ok(!loginWords.includes('Auto'));assert.ok(loginWords.includes('sample (1)'));
 click(render(),'model-login-0');assert.equal(s.launch.preferred.accountRef,'ref1');
+assert.ok(show().includes('Apply to update the next start.'));
 click(render(),'model-order');const overlay=()=>page.overlay({});
 menu(overlay(),'model-backup');click(overlay(),'model-backup-0');
 assert.equal(find(overlay(),'backup-add').attrs.disabled[0],true);
@@ -128,7 +138,7 @@ replies.read={ok:false,error:{code:'invalid-home',message:'raw private message'}
 for(const version of ['missing','legacy']) {
   replies.read={policyVersion:version,revision:version==='missing'?null:'r1',policy:{global:{...global,default:null,rules:[],levels:{}},coordinators:[],coordinatorLaunch:null}};
   for(const key of ['catalog','inspect','plan'])replies[key].revision=replies.read.revision;
-  replies.plan.mode='legacy';open();await flush();assert.ok(show().includes('Profile settings'));assert.ok(!show().includes('opus'));close();
+  replies.plan.mode='legacy';open();await flush();assert.ok(show().includes('Profile settings'));assert.ok(!show().includes('opus'));assert.doesNotMatch(show().join(' '),/Next start:/);close();
 }
 replies.read=saved;
 // Incomplete stored rules and empty lists do not invalidate unrelated edits.

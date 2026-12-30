@@ -68,14 +68,14 @@ function coordinator(t,p) {
     .child(description(t,d.fields[i][0])).child(item));
   return card(t).when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
     .child(line().child(svg('mods/custom-settings/agent.svg').size(16).text_color(t.accent)).child(heading(t,d.heading)))
-    .child(line().when(d.live,e=>e.child(div().size(U.statusSize).rounded_full().bg(t.done))).child(description(t,d.current).flex_1().min_w(0)))
     .when(p.narrow,e=>e.child(line().child(fields[0])))
     .child(line().children(p.narrow?fields.slice(1):fields))
     .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
     .child(line().border_t(1).border_color(t.border).pt(6).child(text(t,d.order).font_semibold().flex_1())
       .child(quiet(t,'model-order','Edit order ›',(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]})).text_color(t.accent)))
     .when(d.backups.length>0,e=>e.child(description(t,d.backups.join(' → '))))
-    .children(d.skipped.map(reason=>description(t,reason).text_color(t.blocked))).child(description(t,d.next));
+    .children(d.skipped.map(reason=>description(t,reason).text_color(t.blocked)))
+    .when(!!d.next,e=>e.child(description(t,d.next)));
 }
 
 function destination(element,p,gi,i,t,empty=false){
