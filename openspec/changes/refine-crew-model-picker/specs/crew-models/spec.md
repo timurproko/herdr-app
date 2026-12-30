@@ -112,8 +112,31 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 - **AND** the display never reorders stored rows, auto-selects On demand or substitutes another list when none is usable
 - **AND** the page uses passive evidence and offers no account discovery dialog
 
+### Requirement: Revision-bound publication and recovery
+Each draft SHALL retain its machine, home and original source revision. Apply SHALL preview the exact typed changes, require a matching source revision and apply once with that expectation, including null for absence. A successful write SHALL reread Crew. Changes SHALL affect only future selections, never running work.
+
+#### Scenario: Successful Apply
+- **WHEN** Crew confirms Apply and the authoritative reread succeeds
+- **THEN** the draft footer disappears and no success message or reserved line appears under Coordinator
+- **AND** errors, stale revisions and uncertain outcomes still show their recovery messages
+
+#### Scenario: Refresh, leave or discard
+- **WHEN** refreshing a dirty page, navigating back, switching machines, closing or pressing Escape
+- **THEN** refresh preserves the draft and its revision, and leaving cannot silently discard edits or retarget them to another home
+- **AND** Discard and confirmed abandonment drop local edits only
+
+#### Scenario: Another editor or ambiguous submission
+- **WHEN** preview sees another revision, Crew refuses a stale write, or the outcome of a submitted write is uncertain
+- **THEN** the page explains the condition and reloads authoritative settings before further writes, without automatic rebasing, overwriting or replay
+- **AND** a refused preview never proceeds to apply
+
+#### Scenario: Original setup and recovery
+- **WHEN** the person views the page or resets worker levels
+- **THEN** Reset uses the opening snapshot and changes only the global worker draft without clearing overrides or launch policy
+- **AND** the page provides no Original setup, conversion or restore controls and does not modify stored backups or receipts or suppress Crew’s normal backup on Apply
+
 ### Requirement: Shared Add model picker
-The Coordinator Model field, each worker Add model action and each worker row's Model field SHALL open the same bounded Add model picker. Choosing a row SHALL select it without changing the draft. Only accepting a valid selection SHALL update the calling draft and close the picker.
+The Coordinator Model field, each worker Add model action and each worker row's Model field SHALL open the same bounded Add model picker. Worker adds SHALL allow multiple checks; Coordinator and replacement SHALL remain single-choice. Selection alone SHALL NOT edit the draft. Only acceptance of valid choices SHALL update the calling draft and close the picker.
 
 #### Scenario: Settings bounds and scrolling
 - **WHEN** any caller opens a long list, including in short, narrow or zoomed Settings
@@ -121,11 +144,26 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 - **AND** only the results scroll, with a visible scrollbar, keyboard focus reveal and no background scrolling
 
 #### Scenario: Select before accepting
-- **WHEN** the Coordinator or worker add picker opens or a new search clears the selection
-- **THEN** Accept is disabled and Enter cannot add, replace or set a model
-- **WHEN** the person clicks a result or selects it by keyboard, other than the unchanged model in a replacement
+- **WHEN** the Coordinator picker opens or a new search clears a single selection
+- **THEN** Accept is disabled and Enter cannot replace or set a model; Coordinator and replacement results have no checkboxes
+- **WHEN** the person clicks or keyboard-selects a single-choice result other than the unchanged model in a replacement
 - **THEN** one clearly highlighted, accessibly selected result enables Accept without closing the picker or editing the draft
 - **AND** Tab, arrow navigation and Space remain usable and Show more never selects a model
+
+#### Scenario: Check models across searches
+- **WHEN** a person opens + Add model for a tier or numbered rule
+- **THEN** each model result has the standard checkbox and Accept (0) is disabled; arrow keys move the highlight without checking and Show more is not a choice
+- **WHEN** the person clicks a row or checkbox or presses Space on a highlighted model
+- **THEN** that check toggles once, the Accept count reflects all checks and clearing the last check disables Accept and Enter
+- **WHEN** two Astra models are checked and the person searches for Opus and checks another model
+- **THEN** Accept (3) includes the two still-checked Astra models pinned above the results, where they can be unchecked without clearing the search
+- **AND** changing or clearing search and paging retain checks without duplicating a displayed choice, including checked custom IDs
+
+#### Scenario: Add the checked models together
+- **WHEN** the person presses Enter or accepts one or more checked models
+- **THEN** the target tier or rule gains all new models in check order as one draft edit with normal add defaults, inheriting list effort with no floor
+- **AND** provider/model pairs already present or repeated are skipped without changing existing rows, an all-duplicate selection creates no change and an invalid choice cannot partially add the others
+- **AND** there is no policy write until Apply; cancelling drops all checks
 
 #### Scenario: Start a replacement
 - **WHEN** the person activates a worker Model field without dragging
@@ -134,7 +172,7 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 
 #### Scenario: Commit or abandon a selection
 - **WHEN** the person uses Accept or presses Enter with an enabled selection
-- **THEN** a valid selection sets the coordinator choice, adds a worker model or replaces the targeted worker model exactly once and closes the picker without another dialog or a policy write
+- **THEN** a valid selection sets the coordinator choice, adds the checked worker models or replaces the targeted worker model exactly once and closes the picker without another dialog or a policy write
 - **AND** normal worker defaults and coordinator account requirements still apply, and a rejected choice explains the error without a partial edit
 - **WHEN** the person cancels, closes or presses Escape instead
 - **THEN** the draft is unchanged and a stale selection cannot be applied later
