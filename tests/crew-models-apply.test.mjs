@@ -44,7 +44,7 @@ const {view,ui,cx,registry,flush}=h, plugin=registry.pluginById('crew');
 registry.setPluginEnabled(plugin,true);view.section='plugins';ui.initPlugins(view,cx,'crew');
 async function open(){h.click('st-plugin-crew-models');await flush();return view.modelPage;}
 let p=await open();
-const change=()=>p.session.edit(0,-1,{harness:'pi',model:'provider/secret-model',effort:'auto'});
+const change=()=>p.session.edit(p.session.content.normal,-1,{harness:'pi',model:'provider/secret-model',effort:'auto'});
 const footer=()=>ui.pluginTextActions(view,{});
 const click=(node,id)=>find(node,id).attrs.on_click[0]({},cx);
 const verbs=()=>requests.map(r=>r.verb);

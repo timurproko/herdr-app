@@ -135,4 +135,4 @@ Each draft SHALL retain its machine, home and original source revision. Apply SH
 #### Scenario: Original setup and recovery
 - **WHEN** the person views the page or resets worker levels
 - **THEN** Reset uses the opening snapshot and changes only the global worker draft without clearing overrides or launch policy
-- **AND** the page provides no Original setup, conversion or restore controls and does not modify stored backups or receipts
+- **AND** the page provides no Original setup, conversion or restore controls and does not modify stored backups or receipts or suppress Crew’s normal backup on Apply

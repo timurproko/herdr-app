@@ -1,7 +1,8 @@
 import { modelClient, PICK, privateAccounts, failure } from './models-command.js';
 import { actions, blank, copy, evidence, identity, inherited, launchModel, moveRow, order, scopeKey, workerModel } from './models-draft.js';
 
-const levels = [['','Normal','Default for regular work'],['hard','Hard','Complex or open-ended work'],['simple','Simple','Small, well-defined edits'],['on-demand','On demand','Only when explicitly requested']];
+// Presentation order only. Draft reads and writes use the stored level key.
+const levels = [['on-demand','On demand','Only when explicitly requested'],['hard','Hard','Complex or open-ended work'],['','Normal','Default for regular work'],['simple','Simple','Small, well-defined edits']];
 const title = s => s==='xhigh'?'Extra high':s?s[0].toUpperCase()+s.slice(1):'Auto';
 const display = id => (id??'Agent default').replace(/^openai-codex\//,'Codex · ').replace(/^github-copilot\//,'Copilot · ')
   .replace(/\bgpt-(\d+\.\d+)-(sol|terra|astra)$/i,(_,v,name)=>`GPT-${v} ${title(name)}`)
@@ -42,7 +43,8 @@ function project(s) {
     if(!keepEmpty && !list.profiles.length && (key || !owner)) delete scope.lists[key];
     else scope.lists[key]=list;
   }}));
-  if (owner) groups.splice(1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0] || `Rule ${r.number}`, detail:`Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
+  const normal=groups.findIndex(g=>g.key==='');
+  if (owner) groups.splice(normal+1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0] || `Rule ${r.number}`, detail:`Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
   const next = plan.candidates[plan.next], facts=evidence(catalog,Date.now());
   const used = new Set(groups.flatMap(g=>(g.list?.profiles??[]).map(p=>identity({...p,accountRef:null}))));
   s.changes=actions(s.base,s.scopes,saved.policy.coordinatorLaunch,launch);
@@ -69,7 +71,7 @@ function project(s) {
     skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>`${s.choice(p)} · ${p.reason===PICK?PICK:p.reason?.replace(/-/g,' ')}`),
     next:pending?'Apply to update the next start.':plan.mode==='legacy'||next?null:
       plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
-    workers:'Worker models',
+    workers:'Worker models',normal,
     scopes:[...s.scopes.values()].map(item=>scopeName(s,item.at)), scope,owner,scopeLabel:s.scope===root?'Overrides':scopeName(s,scope.at),
     unused:catalog.models.filter(p=>!used.has(identity(workerModel(p)))),
     columns:['#','Model','Account','Floor','Effort'],

@@ -3,7 +3,7 @@ import { formsHarness, find, words } from './support/plugin-forms.mjs';
 
 const worker = (model,accountRef=null) => ({harness:'claude',model,accountRef,effort:'auto',floor:null,quotaFamily:null});
 const list = (...profiles) => ({effort:'medium',profiles});
-const global = {default:list(worker('unlisted','ref2'),worker('opus','ref1')),roles:{},projects:{},
+const global = {default:list({...worker('unlisted','ref2'),floor:37,effort:'high'},worker('opus','ref1')),roles:{},projects:{},
   rules:[{number:1,when:'Design: visuals',why:'[private]',use:list(worker('sonnet'))}],
   levels:{hard:{roles:{},projects:{demo:{roles:{ship:list(worker('special'))}}}}}};
 const policy = {global,coordinators:[],coordinatorLaunch:{preferred:{harness:'claude',model:'opus',accountRef:'auto'},backups:[],effort:'high'}};
@@ -49,9 +49,11 @@ assert.equal(session.content.next,'Pick a Claude account for the coordinator');
 plan.blocked=null;session.select(0);
 assert.ok(show().includes('No usable choice. Review the coordinator choices.'));
 assert.doesNotMatch(show().join(' '),/@|ref1|ref2/);
-assert.deepEqual(view.modelPage.session.content.groups[0].rows.map(r=>r[1]).join(','),'unlisted,opus');
+assert.deepEqual(Array.from(session.content.groups,g=>g.label),['On demand','Hard','Normal','Design','Simple']);
+assert.equal(session.changes.length,0);
+assert.deepEqual(session.content.groups[2].rows.map(r=>r[1]).join(','),'unlisted,opus');
 assert.deepEqual([...session.content.columns],['#','Model','Account','Floor','Effort']);
-assert.deepEqual([...session.content.groups[0].rows[0]],['1','unlisted','sample (2)','—','Auto']);
+assert.deepEqual([...session.content.groups[2].rows[0]],['1','unlisted','sample (2)','37%','High']);
 function checkAccount(cell,label){
   assert.deepEqual(words(cell),[label]);
   assert.ok(cell.attrs.justify_start);assert.equal(cell.attrs.px[0],0);
@@ -61,21 +63,23 @@ function checkHeading(tree){
   assert.equal(tree.attrs.pl[0],inset);
   assert.equal(tree.attrs.pr[0],inset+16,'Plugins inset plus shared scrollbar gutter');
   for(const child of tree.kids.slice(1,4))assert.ok(child.attrs.w_full);
-  const row=find(tree,'model-0-0');
+  const row=find(tree,'model-2-0');
   assert.doesNotMatch(words(row).join(' '),/claude|Next ·|Unknown/);
   assert.ok(!words(tree).includes('Quota left'));
   if(view.modelPage.narrow)assert.equal(row.kids[0].kids.length,3);
   else {
     assert.equal(row.kids.length,6); // grip plus five columns
-    const header=tree.kids[3].kids[1];
+    const header=find(tree,'model-group-2').kids[1];
     assert.deepEqual(words(header),[...session.content.columns]);
     assert.deepEqual(header.kids.map(cell=>cell.attrs.w?.[0]),row.kids.slice(1).map(cell=>cell.attrs.w?.[0]));
   }
-  checkAccount(find(row,'model-0-0-login'),'sample (2)');
-  assert.deepEqual(words(find(row,'model-0-0-floor')),['—']);
+  checkAccount(find(row,'model-2-0-login'),'sample (2)');
+  assert.deepEqual(words(find(row,'model-2-0-floor')),['37%']);
+  assert.deepEqual(words(find(row,'model-2-0-effort')),['High']);
   assert.ok(words(tree).includes('Coordinator'));
   assert.ok(words(tree.kids[2]).includes('Worker models'));
-  assert.equal(tree.kids[3],find(tree,'model-group-0'));
+  for(const [i,g] of session.content.groups.entries())assert.ok(words(tree.kids[3+i]).includes(g.label));
+  assert.ok(find(tree.kids[3+session.content.groups.length],'model-unused'));
   assert.doesNotMatch(words(tree).join(' '),/New workers only|How Crew picks/);
   assert.ok(!find(tree,'model-next')&&!find(tree,'model-help'));
   assert.ok(!words(tree).some(v=>v==='Next start'||v.startsWith('How it works')));
@@ -104,38 +108,39 @@ menu(overlay(),'model-backup-account');click(overlay(),'model-backup-account-1')
 click(overlay(),'backup-add');click(overlay(),'model-save');assert.equal(s.launch.backups[0].accountRef,'ref2');
 assert.equal(s.backups([...s.launch.backups,...s.launch.backups]),'That choice is already in the list.');
 s.setLaunch({preferred:'auto'});assert.match(s.backups([]),/Auto/);
-click(render(),'model-0-0-login');assert.equal(page.dialog.kind,'edit');page.escape(cx);
-click(render(),'model-0-0-edit');menu(overlay(),'model-account');assert.ok(words(overlay()).includes('Auto'));
+click(render(),'model-2-0-login');assert.equal(page.dialog.kind,'edit');page.escape(cx);
+click(render(),'model-2-0-edit');menu(overlay(),'model-account');assert.ok(words(overlay()).includes('Auto'));
 click(overlay(),'model-account-0');page.dialog.input.set_value('0');click(overlay(),'model-save');
-assert.equal(s.content.groups[0].list.profiles[0].floor,0);assert.equal(s.content.groups[0].list.profiles[0].accountRef,null);
-const grip=find(render(),'model-0-0-move');grip.attrs.on_key_down[0]({key:'down',modifiers:{alt:true}},cx);
-assert.equal(s.content.groups[0].rows[1][1],'unlisted');
-const press=find(render(),'model-0-1-move').attrs.on_mouse_down[1];press({position:{x:1,y:1}},cx);
-const target=find(render(),'group-2-empty'), over={position:{x:1,y:20},modifiers:{alt:true}};
+assert.equal(s.content.groups[2].list.profiles[0].floor,0);assert.equal(s.content.groups[2].list.profiles[0].accountRef,null);
+const grip=find(render(),'model-2-0-move');grip.attrs.on_key_down[0]({key:'down',modifiers:{alt:true}},cx);
+assert.equal(s.content.groups[2].rows[1][1],'unlisted');
+const press=find(render(),'model-2-1-move').attrs.on_mouse_down[1];press({position:{x:1,y:1}},cx);
+const target=find(render(),'group-1-empty'), over={position:{x:1,y:20},modifiers:{alt:true}};
 target.attrs.on_mouse_move[0](over,cx);target.attrs.on_mouse_up[1](over,cx);
-assert.equal(s.content.groups[0].rows.length,2);assert.equal(s.content.groups[2].rows[0][1],'unlisted');
-assert.match(s.move(0,1,2,1),/already/);assert.equal(s.content.groups[0].rows.length,2);
-s.effort(2,'low');assert.equal(s.content.groups[0].effort,'Medium');
-s.move(2,0,3,0);assert.equal(s.content.groups[2].list,undefined);assert.equal(s.content.groups[3].rows.length,1);
-click(render(),'group-4-add');page.dialog.input.set_value('no result');assert.match(words(overlay()).join(' '),/No matching/);
+assert.equal(s.content.groups[2].rows.length,2);assert.equal(s.content.groups[1].rows[0][1],'unlisted');
+assert.match(s.move(2,1,1,1),/already/);assert.equal(s.content.groups[2].rows.length,2);
+s.effort(1,'low');assert.equal(s.content.groups[2].effort,'Medium');
+s.move(1,0,4,0);assert.equal(s.content.groups[1].list,undefined);assert.equal(s.content.groups[4].rows.length,1);
+click(render(),'group-0-add');page.dialog.input.set_value('no result');assert.match(words(overlay()).join(' '),/No matching/);
 click(overlay(),'model-custom');page.dialog.input.set_value('provider/custom');click(overlay(),'model-save');click(overlay(),'model-save');
-assert.equal(s.content.groups[4].rows[0][1],'provider/custom');
-assert.equal(s.content.groups[4].list.profiles[0].harness,'a1');
-checkAccount(find(render(),'model-4-0-login'),'Provider login');
-assert.equal(s.content.groups[0].list.profiles[1].harness,'claude');
+assert.equal(s.content.groups[0].rows[0][1],'provider/custom');
+assert.equal(s.content.groups[0].list.profiles[0].harness,'a1');
+assert.equal(s.changes.find(c=>c.scope?.level==='on-demand').list.profiles[0].model,'provider/custom');
+checkAccount(find(render(),'model-0-0-login'),'Provider login');
+assert.equal(s.content.groups[2].list.profiles[1].harness,'claude');
 s.rule(null,'Later');assert.match(s.rule(1,null),/last/);s.rule(2,null);s.rule(1,'Changed');
 assert.deepEqual(Object.keys(s.changes.find(c=>c.op==='set-rule').rule),['when']);
-s.openScope({project:'demo'});assert.equal(s.content.groups[0].rows.length,2);assert.equal(s.content.groups[1].list,undefined);
+s.openScope({project:'demo'});assert.equal(s.content.groups[2].rows.length,2);assert.equal(s.content.groups[1].list,undefined);
 s.removeScope();s.openScope({coordinatorRef:'ref1'});s.openScope({coordinatorRef:'ref1',role:'ship'});assert.ok(s.changes.some(c=>c.op==='create-coordinator'));
 s.openScope({coordinatorRef:'ref1'});s.removeScope();assert.ok(!s.changes.some(c=>c.op==='create-coordinator'));
 assert.equal(calls.length,5,'No edit or search requests');
 const observation=(model,accountRef,status,remaining)=>({harness:'claude',model,accountRef,provider:'anthropic',observedAt:new Date().toISOString(),status,remaining});
 replies.catalog.quota=[observation('opus','ref1','ok',15),observation('unlisted','ref2','exhausted',0)];
-s.edit(0,0,{...s.content.groups[0].list.profiles[0],floor:20});
+s.edit(2,0,{...s.content.groups[2].list.profiles[0],floor:20});
 click(render(),'model-accounts');click(overlay(),'model-discover');await flush();assert.ok(calls.at(-1).command.includes('--refresh'));
-assert.equal(s.content.groups[0].effective.sequence.join(','),'1,0','Auto does not borrow a pinned account quota');
+assert.equal(s.content.groups[2].effective.sequence.join(','),'1,0','Auto does not borrow a pinned account quota');
 for(const state of ['exhausted','unavailable','signed-out']){
-  replies.catalog.quota=[observation('opus','ref1',state,null)];await s.discover();assert.equal(s.content.groups[0].effective.sequence.join(','),'1');
+  replies.catalog.quota=[observation('opus','ref1',state,null)];await s.discover();assert.equal(s.content.groups[2].effective.sequence.join(','),'1');
 }
 click(overlay(),'account-0');assert.ok(words(overlay()).includes('sample (1)'));page.escape(cx);
 assert.equal(h.writes.length,writes);
@@ -192,9 +197,9 @@ open();await flush();const sparse=view.modelPage.session;
 assert.ok(show().includes('Design'));assert.ok(show().includes('Rule 2'));
 assert.ok((await sparse.original()).some(line=>line.includes('Design')));
 assert.equal(sparse.changes.length,0);assert.equal(sparse.invalid,null);
-sparse.effort(3,'low');assert.equal(sparse.changes.length,1);assert.equal(sparse.invalid,null);
+sparse.effort(1,'low');assert.equal(sparse.changes.length,1);assert.equal(sparse.invalid,null);
 assert.equal(sparse.changes[0].list.effort,'low');assert.equal(sparse.changes[0].list.profiles.length,0);
-sparse.rule(2,null);sparse.edit(1,-1,worker('opus'));assert.equal(sparse.invalid,null);
+sparse.rule(2,null);sparse.edit(3,-1,worker('opus'));assert.equal(sparse.invalid,null);
 assert.equal(sparse.changes.find(c=>c.number===1).rule.use.profiles[0].model,'opus');
 sparse.rule(1,null);assert.equal(sparse.changes.find(c=>c.number===1).rule,null);close();
 global.rules=Array.from({length:100},(_,i)=>({number:i+1,when:`Design ${i}`,use:list(...Array.from({length:16},(_,j)=>worker(`row-${i}-${j}`)))}));
@@ -210,7 +215,7 @@ for(const key of ['p','gap','rounded','border_1','border_color','bg'])assert.dee
 assert.deepEqual(unused.kids[0].attrs,tier.kids[0].attrs);
 assert.ok(words(unused).includes('Not in use · 500'));
 click(unused,'model-more-unused');click(render(),'unused-0');
-assert.equal(longPage.dialog.row.model,'m-16');longPage.escape(cx);
+assert.equal(longPage.dialog.gi,2);assert.equal(longPage.dialog.row.model,'m-16');longPage.escape(cx);
 longPage.scroll={offset:185};
 click(tree,'group-0-add');
 const modal=longPage.overlay({}), viewport=find(modal,'model-editor-body');
@@ -226,7 +231,7 @@ for(const target of [viewport,modal])for(const delta of [-1,1]){
   assert.ok(stopped,'No wheel propagation at list edges or over the backdrop');
 }
 click(modal,'model-cancel');assert.equal(longPage.dialog,null);assert.equal(longPage.scroll.offset,185);
-click(tree,'rule-show-100');assert.ok(show().includes('row-99-15'));
-click(render(),'rule-show-3');assert.equal(show().filter(x=>x.startsWith('row-')).length,48);assert.ok(!show().includes('row-99-15'));
+click(tree,'rule-show-102');assert.ok(show().includes('row-99-15'));
+click(render(),'rule-show-5');assert.equal(show().filter(x=>x.startsWith('row-')).length,48);assert.ok(!show().includes('row-99-15'));
 assert.equal(calls.length,before);close();await flush();assert.equal(calls.length,before);
 console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);

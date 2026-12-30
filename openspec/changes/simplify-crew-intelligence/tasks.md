@@ -42,7 +42,7 @@
 
 ## 11. Reorder worker blocks
 
-- [ ] 11.1 Present On demand, Hard, Normal, Simple and finally Not in use. Cover rule placement, Jump to, keyboard and drag destinations and preserved policy keys in targeted Crew models and apply fixtures.
+- [x] 11.1 Present On demand, Hard, Normal, Simple and finally Not in use. Cover rule placement, Jump to, keyboard and drag destinations and preserved policy keys in targeted Crew models and apply fixtures.
 
 ## 12. Remove rule creation
 
