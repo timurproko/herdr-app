@@ -185,7 +185,7 @@ and a valid account; otherwise it uses Auto for Claude or the provider login.
 With one fresh Usage account on that machine, Account shows the Codex email
 prefix or Copilot GitHub login. Otherwise it keeps **Provider login**. This
 doesn't change the login or fetch usage. Claude Auto stays Auto.
-The pencil after Effort edits row settings. The × removes the row.
+The pencil beside Model edits row settings. The × removes the row.
 Drag the top-right grip to arrange the cards. This saves the
 view per machine, not model order or routing. Each numbered rule, including
 Creative work, has its own grip. Move it among the tiers independently of Normal;

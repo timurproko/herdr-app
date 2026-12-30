@@ -1,6 +1,6 @@
 import { div } from 'gpui-kit';
 import { h_flex, v_flex, InputState, Input, Scrollbar, Checkbox } from 'gpui-base';
-import { U, description, button, iconButton, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
+import { U, description, button, iconButton, itemHover, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
 import { actionInput, checkboxMark, optionDropdown } from './settings-kit.js';
 import { M, modalFooter } from './modal-layout.js';
 
@@ -174,8 +174,10 @@ export function editor(t,p) {
             activate(i,cx,!chosen);
           }})
           .on_mouse_down('left',()=>{d.enterRow=null;})
-          .when(chosen,e=>e.bg(t.selected).border_1().border_color(t.accent))
-          .track_focus(d.focusRows[i]).tab_index(0).focus(el=>el.bg(chosen?t.selected:t.hover)).on_key_down(keys(i)));
+          // Hover can replace the focus fill. Reserve a quiet focus mark without shifting the row.
+          .border_l(2).border_color('#00000000').hover(el=>el.bg(chosen?t.selected:t.hover))
+          .track_focus(d.focusRows[i]).tab_index(0)
+          .focus(el=>el.bg(itemHover(t,chosen)).border_color(t.muted)).on_key_down(keys(i)));
       });
       if(!matches.length)note('No matching models');
       break;
@@ -183,7 +185,6 @@ export function editor(t,p) {
     case 'edit': {
       const row=d.row; title=d.i<0?'Add model':'Edit model';note(s.model(row));if(d.pool)target();
       if(row.harness===def.accountAgent)field('account','Account',accounts(s,true),row.accountRef??'',v=>row.accountRef=v||null,s.login(row));
-      else note('Uses the provider login.');
       field('effort','Reasoning effort',s.efforts(row.harness),row.effort,v=>row.effort=v);
       input('Quota floor (%)');note('Auto uses the list effort. Below the floor, try this choice last.');
       confirm(d.i<0?'Add model':'Done',()=>{
