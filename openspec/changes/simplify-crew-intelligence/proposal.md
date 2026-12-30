@@ -17,6 +17,7 @@ Crew’s settings page covers coordinator and worker choices, not just models. C
 - Give overflowing Add model lists a visible Settings scrollbar and keep wheel input inside the open modal so the page behind it stays put.
 - Put Not in use in the same card and heading layout as the worker tiers.
 - Show On demand, Hard, Normal and Simple in that order, with Not in use last. Keep navigation in sync without changing policy order.
+- Remove Add rule without disturbing existing numbered rules or their editing controls.
 
 ## Capabilities
 

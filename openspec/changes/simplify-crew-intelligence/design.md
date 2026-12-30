@@ -22,6 +22,8 @@ Keep one settings page, its navigation state and its stored choices. No new layo
 - Reuse the tier card and heading row for Not in use, including its hint, chips and paging. Keep scope actions outside the card.
 - Order the displayed groups once so Jump to, drag targets and keyboard destinations agree. Retain numbered rules with Normal in their existing relative order and leave Not in use last. Keep stable list keys and the default Normal destination for unused picks; do not reorder policy data.
 
+- Remove the Add rule action and creation-only editor and draft branches. Leave existing rule edits, last-rule removal, serialization and dispatch intact.
+
 ## Risks / Trade-offs
 
 - Removing summaries could hide actionable guidance. Exercise blocked, pending, usable and legacy plans independently and retain skipped reasons.

@@ -97,7 +97,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand, numbered rules and 
 #### Scenario: Scoped rules and overrides
 - **WHEN** a person selects a scope, copies inherited choices, creates or removes an override, or edits rule text or models
 - **THEN** only explicit edits change that scope, dependent removal requires confirmation, and unchanged masked text is not written back
-- **AND** Creative work uses the saved first rule when present, not a second list; additions append and only the last rule can be deleted
+- **AND** Creative work uses the saved first rule when present, not a second list; only the last rule can be deleted and the page offers no Add rule control or empty space for it
 
 #### Scenario: Effective order and account refresh
 - **WHEN** account or model availability is displayed or explicitly refreshed
