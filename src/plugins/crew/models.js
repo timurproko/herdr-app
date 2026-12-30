@@ -1,6 +1,6 @@
 import { modelLabel, modelChoices, workerUses } from './model-choices.js';
 import { shared, setShared } from '../api.js';
-import { modelClient, PICK, failure } from './models-command.js';
+import { clearLaunchNames, modelClient, PICK, failure } from './models-command.js';
 import { actions, blank, copy, evidence, identity, launchModel, moveRow, order, workerModel } from './models-draft.js';
 
 // Presentation order only. Draft reads and writes use the stored level key.
@@ -11,7 +11,6 @@ function cardOrder(value) {
   return [...new Set([...saved,...cardKeys])];
 }
 const title = s => s==='xhigh'?'Extra high':s?s[0].toUpperCase()+s.slice(1):'Auto';
-const model = p => modelLabel(p).caption;
 
 // Only global defaults enter the draft. Project, role and coordinator overrides
 // stay in Crew and cannot be rewritten by Apply or Reset.
@@ -56,7 +55,7 @@ function project(s) {
     : incomplete?'Normal and edited rules need a model. Edited rules also need a description.':null;
   s.content = {
     heading:'Coordinator', fields:[
-      ['Model', !launch?'Profile settings':preferred==='auto'?'Auto · use fallback order':model(preferred)],
+      ['Model', !launch?'Profile settings':preferred==='auto'?'Auto · use fallback order':s.model(preferred)],
       ['Account', !launch?'From profile':preferred==='auto'?'From ordered list':s.login(preferred,true)],
       ['Effort', launch?title(launch.effort):'From profile'],
     ],
@@ -82,11 +81,29 @@ function indexCatalog(s) {
   const {catalog}=s.facts;
   s.names=new Map(catalog.accounts.map(a=>[a.accountRef,a.label]));
   s.accounts=catalog.accounts.filter(a=>a.availability==='saved');
-  // Keep the catalog provider searchable even when the launch format omits it.
-  s.catalogIds=new Set(catalog.models.flatMap(m=>m.provider?[m.model,`${m.provider}/${m.model}`]:[m.model]));
-  s.workerChoices=modelChoices(catalog.models);
-  s.coordinatorChoices=modelChoices(catalog.models.filter(p=>p.coordinator==='supported'));
+  s.modelNames=s.facts.names;
+  s.workerChoices=modelChoices(catalog.models,s.modelNames);
+  s.coordinatorChoices=modelChoices(catalog.models.filter(p=>p.coordinator==='supported'),s.modelNames);
   s.coordinatorModels=s.coordinatorChoices.map(c=>c.entry);
+}
+// A first frame is display data only. Keep neither a live session nor any
+// policy, revision, account reference, command payload or edit callback here.
+const displays=new Map();
+export const clearModelDisplays=()=>{displays.clear();clearLaunchNames();};
+const placeholder={heading:'Coordinator',workers:'Workers',order:'Fallback order',
+  fields:['Model','Account','Effort'].map(label=>[label,'—']),backups:[],skipped:[],unused:[],
+  groups:levels.map(([key,label])=>({key,label,effort:'—',rows:[]}))};
+function remember(machine,d,names){
+  const {heading,workers,fields,order,backups,skipped,warning,next,columns,unused}=d;
+  const displayModel=row=>({harness:row.harness,provider:row.provider,model:row.model,effort:row.effort,
+    displayName:names.size?names.get(modelLabel(row).key):undefined});
+  const groups=d.groups.map(({key,number,label,collapsedLabel,effort,rows,list,hint,empty})=>({
+    key,number,label,collapsedLabel,effort,rows,hint,empty,
+    list:list&&{effort:list.effort,profiles:list.profiles.map(displayModel)}
+  }));
+  displays.delete(machine);
+  displays.set(machine,{heading,workers,fields,order,backups,skipped,warning,next,columns,groups,unused:unused.map(displayModel)});
+  if(displays.size>8)displays.delete(displays.keys().next().value);
 }
 export function modelSession(machine, current, send) {
   const client=modelClient(machine,current,send);
@@ -94,6 +111,7 @@ export function modelSession(machine, current, send) {
     s.latest=null;s.facts=facts;s.opening??=facts.saved;
     s.base=globalDefaults(facts.saved.policy);s.draft=copy(s.base);s.launch=copy(facts.saved.policy.coordinatorLaunch);
     s.reconcile=false;indexCatalog(s);project(s);
+    remember(machine,s.content,s.modelNames);s.pending=null;
   }
   async function publish(){
     if(s.writing||s.reconcile||!current()||!s.facts||!s.changes.length||s.invalid)return;
@@ -108,7 +126,7 @@ export function modelSession(machine, current, send) {
       sent=true;
       const result=await client.call('apply',[],{expect,changes});
       if(!current())return;
-      notice=typeof result.changed==='boolean' ? 'Saved for future work. Running sessions are unchanged.' : 'Write outcome unknown. Check the reloaded settings.';
+      if(typeof result.changed!=='boolean')notice='Write outcome unknown. Check the reloaded settings.';
     } catch(e) {
       if(!current())return;
       // Validation can fail against another editor's changes before Preview
@@ -127,7 +145,7 @@ export function modelSession(machine, current, send) {
     finally{s.writing=false;}
   }
   const orderKey=`custom.crew.${machine==null?'local':`remote:${machine}`}.modelCardOrder`;
-  const s={changes:[],publish,
+  const s={changes:[],publish,pending:displays.get(machine)??placeholder,
     cardOrder:cardOrder(shared(orderKey)),
     reorderCards(keys){
       if(!current())return;
@@ -139,26 +157,24 @@ export function modelSession(machine, current, send) {
     reset(){s.draft=copy(globalDefaults(s.opening.policy));project(s);},
     account(ref){return s.names.get(ref)??'Account unavailable';},
     login(p,coordinator=false){return p.harness!=='claude'?'Provider login':!p.accountRef||p.accountRef==='auto'?coordinator?PICK:'Auto':s.account(p.accountRef);},
-    choice(p){return `${model(p)} · ${s.login(p,true)}`;}, model, modelLabel, workerModel, launchModel, title,
+    choice(p){return `${s.model(p)} · ${s.login(p,true)}`;},
+    modelLabel:p=>modelLabel(p,s.modelNames), model:p=>s.modelLabel(p).caption, workerModel, launchModel, title,
     efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
-    acceptModel(coordinator,gi,choice){
-      if(coordinator && choice.mode==='profile')return s.setLaunch(null);
-      if(coordinator && choice.mode==='auto')return s.setLaunch({preferred:'auto'});
-      let entry=choice.entry;
-      if(choice.custom){
-        const id=choice.custom, slash=id.indexOf('/');
-        if(s.catalogIds.has(id))return 'Choose an available model from the list.';
-        if(/\s/.test(id)||slash===0||slash===id.length-1)return 'Enter a valid model ID.';
-        entry=slash<0?{harness:models.accountAgent,model:id}:
-          {harness:models.agents[0],provider:id.slice(0,slash),model:id.slice(slash+1)};
-        const key=modelLabel(entry).key;
-        const listed=s.facts.catalog.models.filter(m=>modelLabel(m).key===key);
-        if(listed.length){
-          entry=listed.find(m=>!coordinator||m.coordinator==='supported');
-          if(!entry)return 'This model cannot run the coordinator.';
-        }
+    addModels(gi,choices){
+      const group=s.content.groups[gi], list=copy(group.list??blank());
+      const seen=new Set(list.profiles.map(row=>modelLabel(row).key));
+      const before=list.profiles.length;
+      for(const choice of choices){
+        const row=workerModel(choice.entry), key=modelLabel(row).key;
+        if(seen.has(key))continue;
+        seen.add(key);list.profiles.push(row);
       }
+      if(list.profiles.length===before)return;
+      group.save(list);project(s);
+    },
+    acceptModel(coordinator,gi,choice,index){
+      const {entry}=choice;
       if(coordinator){
         const current=s.launch?.preferred;
         // Reselecting a model is not consent to change its runner or account,
@@ -166,7 +182,14 @@ export function modelSession(machine, current, send) {
         if(current && current!=='auto' && modelLabel(current).key===modelLabel(entry).key)return;
         return s.setLaunch({preferred:launchModel(entry)});
       }
-      return s.edit(gi,-1,workerModel(entry));
+      const next=workerModel(entry);
+      const previous=s.content.groups[gi].list.profiles[index];
+      if(modelLabel(previous).key===choice.key)return 'Choose a different model.';
+      next.effort=s.efforts(next.harness).some(([value])=>value===previous.effort)?previous.effort:'auto';
+      next.floor=previous.floor;
+      if(next.harness===models.accountAgent && previous.harness===models.accountAgent &&
+        s.accounts.some(a=>a.accountRef===previous.accountRef))next.accountRef=previous.accountRef;
+      return s.edit(gi,index,next);
     },
     backups(rows){if((s.launch?.preferred??'auto')==='auto'&&!rows.length)return 'Auto needs at least one choice.';
       if(new Set(rows.map(identity)).size!==rows.length)return 'That choice is already in the list.';
@@ -198,5 +221,5 @@ export function modelSession(machine, current, send) {
 }
 
 export const models={section:'intelligence',type:'modelLists',label:'Intelligence',title:'Crew Intelligence',
-  open:modelSession,refresh:'Refresh models',loading:'Loading models…',failed:'Could not read Crew settings. Try Refresh.',
+  open:modelSession,refresh:'Refresh models',failed:'Could not read Crew settings. Try Refresh.',
   agents:['a1','pi','claude'], accountAgent:'claude'};

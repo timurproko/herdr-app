@@ -41,7 +41,9 @@ for(const {name,folder,markers=[],override,root,error,homeReply,inspectReply} of
   const calls=[], checked=[];
   const replies={
     '--capabilities':{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']},
-    read:{policy:{global:{},coordinators:[]}}, catalog:{accounts:[],models:[]}, inspect:{running:{state:'inactive'}},
+    read:{policy:{global:{},coordinators:[]}}, catalog:{accounts:[],models:[
+      {provider:'other',model:'test',displayName:'Wrong provider'},
+      {provider:'demo',model:'test',displayName:'Named Choice'}]}, inspect:{running:{state:'inactive'}},
     plan:{running:{state:'inactive'},mode:'managed',candidates:[{harness:'pi',model:'test',provider:'demo',status:'next'}],next:0,choiceToken},
   };
   const spawnSync=(_exe,[script,...args])=>{
@@ -84,12 +86,41 @@ for(const {name,folder,markers=[],override,root,error,homeReply,inspectReply} of
     assert.deepEqual(calls,[...probe,...probe],name);
   }else{
     await page.load();await page.load();
-    const managed=await start.startPlan(()=>true);
+    const managed=await start.startPlan(detail=>{assert.equal(detail,'Demo Named Choice · Provider login');return true;});
     assert.equal(page.home,root,name);assert.equal(managed.home,root,name);assert.equal(start.folder,folder,name);
     const load=['read','catalog','inspect','plan'];
-    assert.deepEqual(calls,[...probe,...load,...load,...probe,'plan','plan'],name);
+    assert.deepEqual(calls,[...probe,'read','catalog','plan',...load,...probe,'plan','plan'],name);
+    // Neither unavailable catalog data nor an old display name gates a provider login.
+    replies.plan.revision='c'.repeat(64);
+    for(const catalog of [replies.catalog,{ok:false,error:{code:'offline'}}]){
+      replies.catalog=catalog;calls.length=0;
+      const launch=await start.startPlan(detail=>{assert.equal(detail,'Demo Test · Provider login');return true;});
+      assert.equal(launch.revision,replies.plan.revision);
+      assert.deepEqual(calls,[...probe,'plan','plan'],'No catalog round trip on the launch path');
+    }
+    replies.plan.candidates=[{harness:'claude',accountRef:'saved',model:'opus',status:'next'}];
+    replies.catalog={revision,accounts:[]};
+    await assert.rejects(start.startPlan(()=>assert.fail('Claude still requires fresh accounts')),{code:'stale-revision'});
   }
   const allowed=override || homeReply || !path.isAbsolute(folder)?[]:[marker(folder),child(folder),marker(path.dirname(folder))];
   assert.ok(checked.every(file=>allowed.includes(file)),name);
 }
-console.log('PASS: passive Crew home markers, ambiguity, explicit homes, first launch and unrelated project/task isolation');
+// Hold the reads until every independent command has been dispatched.
+const {modelClient}=await loadMod({host:{},entry:`export {modelClient} from './plugins/crew/models-command.js';`});
+const pending=[],release=[];
+const sample={version:1,ok:true,revision};
+const results={read:{policy:{global:{},coordinators:[]}},catalog:{models:[],accounts:[]},plan:{mode:'legacy',candidates:[]},inspect:{running:{state:'inactive'}}};
+const client=modelClient('peer',()=>true,async(_machine,_current,args)=>{
+  assert.ok(!args.includes('--refresh'));
+  if(args.includes('--capabilities'))return {root:chosen,inspection:{...sample,...results.inspect},reply:{...sample,
+    capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply'],coordinator:['inspect','plan','launch']}};
+  const verb=args[0]==='coordinator'?args[1]:args[2];pending.push(verb);
+  await new Promise(resolve=>release.push(resolve));
+  return {root:chosen,reply:{...sample,...results[verb]}};
+});
+for(const expected of [['read','catalog','plan'],['read','catalog','inspect','plan']]){
+  const reading=client.load();await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(pending.splice(0),expected);
+  release.splice(0).reverse().forEach(fn=>fn());await reading;
+}
+console.log('PASS: passive parallel Crew reads, one initial inspection, home markers, ambiguity, first launch and unrelated project/task isolation');

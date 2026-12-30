@@ -1,7 +1,7 @@
 // The desktop contract runs next to the selected machine's Crew installation.
 // Never run home --ensure, read configuration files or forward CLI diagnostics.
 import { exec, appHome, writeTextFile } from '../api.js';
-import { modelLabel } from './model-choices.js';
+import { catalogNames, modelLabel } from './model-choices.js';
 
 export const UPDATE = 'Crew needs an update.';
 export const PICK = 'Pick a Claude account for the coordinator';
@@ -36,7 +36,7 @@ try{reply=JSON.parse(r.stdout)}catch{
   if(process.argv.includes('--capabilities') && /usage:|unknown (command|option)|unrecognized/i.test(r.stderr+r.stdout))process.exit(66);
   process.exit(1);
 }
-const send=(root,folder)=>process.stdout.write(JSON.stringify({root,folder,reply}));
+const send=(root,folder,inspection)=>process.stdout.write(JSON.stringify({root,folder,reply,inspection}));
 if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.explicitHome){
   const where=run(['home']),explicit=process.env.CREW_HOME;
   if(where.error)process.exit(68);
@@ -60,7 +60,7 @@ if(args.includes('--capabilities') && reply.version===1 && reply.ok && reply.exp
   let check;
   try{check=JSON.parse(inspection.stdout)}catch{process.exit(68);}
   if(check?.version!==1 || check.ok!==true)process.exit(68);
-  send(root,folder);
+  send(root,folder,check);
 }else send(args[args.indexOf('--home')+1]);`;
 
 // The mod host has no stdin option. Transfer edits via a create-only local
@@ -120,8 +120,13 @@ export function privateAccounts(accounts) {
   });
 }
 
+// Display hints only. A provider-managed start must never wait for a catalog
+// read, and a different machine, home or policy must not supply its names.
+const launchNames=new Map();
+export const clearLaunchNames=()=>launchNames.clear();
+
 export function modelClient(machine, current, send = invoke) {
-  let home, root, folder;
+  let home, root, folder, inspection;
   async function request(args,input) {
     if (!current()) throw failure('obsolete');
     const result = await send(machine, current, [...args, '--json',...(input?['--input','-']:[])],input);
@@ -131,7 +136,7 @@ export function modelClient(machine, current, send = invoke) {
     if (reply.ok !== true) throw Object.assign(failure(reply.error?.code ?? 'read'),{refused:true});
     if (root && root !== result.root) throw failure('invalid-home');
     root = result.root;
-    if (args.includes('--capabilities')) folder = result.folder;
+    if (args.includes('--capabilities')) {folder=result.folder;inspection=result.inspection;}
     return reply;
   }
   async function probe() {
@@ -144,16 +149,24 @@ export function modelClient(machine, current, send = invoke) {
   }
   const call = (verb, extra = [], input) => request([...(verb === 'plan' || verb === 'inspect' ? ['coordinator'] : ['config','dispatch']), verb, '--home', home, ...extra],input);
   async function load(saved) {
-    if (!home) await probe();
-    saved ??= await call('read');
-    const catalog = await call('catalog');
+    // The adapter already validated the selected home with coordinator inspect.
+    // Reuse it only on this initial read, never for a refresh or after Apply.
+    let initial;
+    if (!home) {await probe();initial=inspection;inspection=null;}
+    const [policy,catalog,inspect,plan]=await Promise.all([
+      saved??call('read'),call('catalog'),initial??call('inspect'),call('plan')
+    ]);
+    saved=policy;
     catalog.accounts = privateAccounts(catalog.accounts);
-    const inspect = await call('inspect'), plan = await call('plan');
     if (!saved.policy?.global || !Array.isArray(saved.policy.coordinators) || !Array.isArray(catalog.models) ||
         !inspect.running || inspect.policyReadable === false || !['legacy','managed'].includes(plan.mode) || !Array.isArray(plan.candidates) ||
         !(saved.revision === null || typeof saved.revision === 'string')) throw failure('read');
     if ([catalog,inspect,plan].some(r => r.revision !== saved.revision)) throw failure('stale-revision');
-    return {saved, catalog, running:inspect.running, plan};
+    const names=catalogNames(catalog.models);
+    launchNames.delete(machine);
+    launchNames.set(machine,{home,revision:saved.revision,names});
+    if(launchNames.size>8)launchNames.delete(launchNames.keys().next().value);
+    return {saved, catalog, names, running:inspect.running, plan};
   }
   // First launch lets the existing legacy gate create the default home.
   async function startPlan(present) {
@@ -173,15 +186,18 @@ export function modelClient(machine, current, send = invoke) {
           ![revision,choiceToken].every(v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)) ||
           !['claude','a1','pi'].includes(row.harness) || typeof row.model !== 'string' || !row.model ||
           (row.harness !== 'claude' && (!row.provider || row.accountRef != null))) throw Error('Check the coordinator choices in Settings → Intelligence.');
+      const cached=launchNames.get(machine);
+      let names=cached?.home===home && cached.revision===revision ? cached.names : undefined;
       let account = 'Provider login';
       if (row.harness === 'claude') {
         if (!row.accountRef || row.accountRef === 'auto') throw failure('claude-account-required');
         const catalog = await call('catalog');
         if (catalog.revision !== revision || !Array.isArray(catalog.accounts)) throw failure('stale-revision');
+        if (Array.isArray(catalog.models)) names=catalogNames(catalog.models);
         account = privateAccounts(catalog.accounts).find(a => a.accountRef === row.accountRef && a.availability === 'saved')?.label;
         if (!account) throw failure('claude-account-required');
       }
-      const detail = [modelLabel(row).caption, account, row.effort].filter(Boolean).join(' · ');
+      const detail = [modelLabel(row, names).caption, account, row.effort].filter(Boolean).join(' · ');
       if (!await present(detail, attempt ? 'changed' : next ? 'backup' : 'first')) return {cancelled:true};
       // Check once more after presentation, especially if a dialog was open.
       // Final admission (including races after this check) belongs to Crew.

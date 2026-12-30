@@ -1,7 +1,7 @@
 import { div } from 'gpui-kit';
-import { h_flex, v_flex, InputState, Input, Scrollbar } from 'gpui-base';
+import { h_flex, v_flex, InputState, Input, Scrollbar, Checkbox } from 'gpui-base';
 import { U, description, button, iconButton, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
-import { actionInput, optionDropdown } from './settings-kit.js';
+import { actionInput, checkboxMark, optionDropdown } from './settings-kit.js';
 import { M, modalFooter } from './modal-layout.js';
 
 export const line = () => h_flex().w_full().items_center().gap(U.gap);
@@ -25,8 +25,8 @@ export function select(t,p,id,label,options,value,apply,{compact=false,caption,d
 const pageSize=24;
 function pickerPage(d,cx,limit){
   d.limit=limit;
-  // Coordinator modes, a custom ID and Show more may surround the rows.
-  while(d.focusRows.length<limit+4)d.focusRows.push(cx.focus_handle());
+  // Allow for pinned checks and Show more.
+  while(d.focusRows.length<limit+1+(d.checked?.size??0))d.focusRows.push(cx.focus_handle());
 }
 export function open(p,cx,kind,values={}) {
   if(!p.current()||p.busy)return;
@@ -34,6 +34,10 @@ export function open(p,cx,kind,values={}) {
   const d=p.dialog={kind,...values};
   if(kind==='add'){
     d.focusRows=[];d.scroll=p.view.settingsPageScroll?.newPage();d.content=p.session.content;
+    if(d.replace){
+      d.original=p.session.modelLabel(d.replace);
+      d.selected=d.original.key;
+    }else if(!d.coordinator)d.checked=new Map();
     pickerPage(d,cx,pageSize);
   }
   if(['add','edit','rule'].includes(kind)) {
@@ -55,9 +59,9 @@ export function editor(t,p) {
   const d=p.dialog, s=p.session, data=s.content, def=p.def;
   const bodyId='model-editor-body', picker=d.kind==='add';
   const bodyRows=[], actions=[];
-  let title, search;
+  let title, search, destructive;
   const live=()=>p.current()&&p.dialog===d&&(!picker||d.content===s.content)&&(!p.busy||d.kind==='leave');
-  const action=(id,label,fn,primary=false,enabled=true)=>{
+  const action=(id,label,fn,{primary=false,enabled=true,danger=false}={})=>{
     const activate=(_e,cx)=>{
       if(!live()||!enabled)return;
       const error=fn(cx);
@@ -65,7 +69,9 @@ export function editor(t,p) {
     };
     const available=enabled&&(!p.busy||d.kind==='leave');
     const control=button(t,`model-${id}`,label,activate,{primary,enabled:available});
-    actions.push(available?keyboardAction(control,t,activate):control);
+    const item=available?keyboardAction(control,t,activate):control;
+    if(danger)destructive=item.text_color(t.ansi1);
+    else actions.push(item);
     return activate;
   };
   const note=str=>bodyRows.push(description(t,str));
@@ -73,7 +79,7 @@ export function editor(t,p) {
     .child(select(t,p,`model-${id}`,label,options,value,apply,{caption})));
   const input=label=>bodyRows.push(actionInput(t,{id:'model-input',label,widget:Input.new(d.input)}));
   const target=()=>field('target','Destination',data.groups.map((g,i)=>[String(i),g.label]),String(d.gi),v=>d.gi=Number(v));
-  const confirm=(label,fn)=>action('save',label,fn,true);
+  const confirm=(label,fn)=>action('save',label,fn,{primary:true});
   switch(d.kind){
     case 'leave':
       title='Discard changes?';note('Leaving drops the local draft. A write already sent to the machine cannot be cancelled.');
@@ -111,52 +117,86 @@ export function editor(t,p) {
       const query=d.input.value().trim(), q=query.toLowerCase(), limit=d.limit;
       const models=d.coordinator?s.coordinatorChoices:s.workerChoices;
       const matches=models.filter(m=>m.search.includes(q));
-      const rows=[];
-      if(d.coordinator&&!q)rows.push({mode:'profile',caption:'Profile settings'},{mode:'auto',caption:'Auto · use fallback order'});
-      matches.slice(0,limit).forEach((choice,i)=>rows.push({...choice,id:`pick-${i}`}));
-      if(matches.length>limit)rows.push({more:true,id:'more',caption:'Show more'});
-      // A prefix can itself be a valid unlisted ID. Only exact IDs belong exclusively to the catalog.
-      if(query&&!s.catalogIds.has(query))rows.push({custom:query,id:'custom',caption:`Use ${query}`});
-      else if(query&&!matches.length)note('This model is not available for this choice.');
-      const identity=row=>row.key??(row.mode?`mode:${row.mode}`:`custom:${row.custom}`);
-      const selected=rows.find(row=>!row.more&&identity(row)===d.selected);
+      if(d.original&&!q){
+        // Bring the current model and its provider forward only if still offered.
+        const rank=m=>m.key===d.original.key?0:m.provider===d.original.provider?1:2;
+        if(matches.some(m=>m.key===d.original.key))matches.sort((a,b)=>rank(a)-rank(b));
+      }
+      const rows=matches.slice(0,limit).map((choice,i)=>({...choice,id:`pick-${i}`}));
+      if(matches.length>limit)rows.push({more:true,id:'more',key:'more',caption:'Show more'});
+      const {checked}=d;
+      if(checked){
+        // Pin only checks that aren't already visible on this page.
+        const visible=new Set(rows.map(row=>row.key));
+        const hidden=[...checked.values()].filter(row=>!visible.has(row.key));
+        rows.unshift(...hidden.map((row,i)=>({...row,id:`pinned-${i}`,pinned:true})));
+      }
+      const selected=rows.find(row=>!row.more&&row.key===d.selected);
       const current=()=>live()&&d.input.value().trim()===query;
-      const accept=action('accept','Accept',()=>{
-        if(current()&&selected&&identity(selected)===d.selected)return s.acceptModel(d.coordinator,d.gi,selected);
+      const accept=action('accept',checked?`Accept (${checked.size})`:'Accept',()=>{
+        if(current()&&checked?.size)return s.addModels(d.gi,checked.values());
+        if(current()&&selected&&selected.key===d.selected)return s.acceptModel(d.coordinator,d.gi,selected,d.i);
         return 'Select a model.';
-      },true,!!selected);
+      },{primary:true,enabled:checked?checked.size>0:!!selected&&selected.key!==d.original?.key});
       function choose(index,cx){
         if(!current())return;
         if(index<0){d.input.focus();return;}
         const row=rows[index];if(!row)return;
-        if(!row.more){d.selected=identity(row);d.error=null;}
+        if(!checked&&!row.more){d.selected=row.key;d.error=null;}
         d.focusRows[index].focus();d.scroll?.scroll_to_item(index);cx.notify();
       }
-      function activate(i,cx){
+      function activate(i,cx,desired){
         if(!current())return;
-        if(rows[i].more){pickerPage(d,cx,limit+pageSize);cx.notify();}
-        else choose(i,cx);
+        const row=rows[i];
+        if(row.more){pickerPage(d,cx,limit+pageSize);cx.notify();return;}
+        if(checked){
+          const {key}=row;
+          if(desired??!checked.has(key))checked.set(key,row);
+          else checked.delete(key);
+          d.error=null;pickerPage(d,cx,limit);
+          if(row.pinned&&!checked.has(key)){d.input.focus();cx.notify();return;}
+        }
+        choose(i,cx);
       }
       const keys=i=>(e,cx)=>{
         if(!current())return;
+        // Focusable menu rows receive a native click on Space/Enter release.
+        // Space toggles only there. Enter accepts instead, even if a disabled
+        // or rejected acceptance leaves this row mounted across a rerender.
+        d.enterRow=null;
         if(e.key==='down'||(i>=0&&e.key==='up'))choose(i+(e.key==='down'?1:-1),cx);
-        else if(i>=0&&(['space',' '].includes(e.key)||(e.key==='enter'&&rows[i].more)))activate(i,cx);
-        else if(e.key==='enter')accept(e,cx);
+        else if(i>=0&&['space',' '].includes(e.key)){
+          if(checked)return;
+          activate(i,cx);
+        }else if(e.key==='enter'&&rows[i]?.more)activate(i,cx);
+        else if(e.key==='enter'){
+          if(i>=0)d.enterRow=rows[i].key;
+          accept(e,cx);
+        }
         else return;
         cx.stop_propagation();
       };
       search=searchField(t,d.input,{id:'model-search'}).flex_none().on_key_down(keys(-1));
       rows.forEach((row,i)=>{
-        const use=row.entry?[...(data.uses.get(row.key)??['not in use'])].join(', '):'';
-        const label=row.entry?line().min_w(0).child(text(t,row.brand).w(68).flex_none().text_color(t.muted))
-          .child(text(t,row.name).flex_1().tooltip(row.caption)):row.caption;
+        const use=row.more?'':[...(data.uses.get(row.key)??['not in use'])].join(', ');
+        const label=row.brand!==undefined?line().min_w(0).child(text(t,row.brand).w(68).flex_none().text_color(t.muted))
+          .child(text(t,row.short).flex_1().tooltip(row.caption)):row.caption;
         const trailing=use?text(t,use).max_w(112).text_color(t.muted).tooltip(use):null;
-        const chosen=row===selected;
-        bodyRows.push(menuRow(t,{id:`model-${row.id??row.mode}`,label,trailing,highlighted:chosen,
-          accessibility:[row.caption,use,chosen?'selected':''].filter(Boolean).join(', '),onClick:(_e,cx)=>activate(i,cx)})
+        const chosen=checked?checked.has(row.key):row===selected;
+        const check=checked&&!row.more?Checkbox.new(`model-check-${row.id}`).checked(chosen).tab_index(-1)
+          .accessibility_label(row.caption).on_change((value,cx)=>{cx.stop_propagation();activate(i,cx,value);})
+          .child(checkboxMark(t,chosen)):null;
+        bodyRows.push(menuRow(t,{id:`model-${row.id}`,icon:check,label,trailing,highlighted:chosen,
+          accessibility:[row.caption,use,chosen?'selected':''].filter(Boolean).join(', '),onClick:(_e,cx)=>{
+            if(d.enterRow===row.key){d.enterRow=null;return;}
+            activate(i,cx,!chosen);
+          }})
+          .on_mouse_down('left',()=>{d.enterRow=null;})
           .when(chosen,e=>e.bg(t.selected).border_1().border_color(t.accent))
           .track_focus(d.focusRows[i]).tab_index(0).focus(el=>el.bg(chosen?t.selected:t.hover)).on_key_down(keys(i)));
-      });break;
+      });
+      if(!matches.length)note('No matching models');
+      break;
     }
     case 'edit': {
       const row=d.row; title=d.i<0?'Add model':'Edit model';note(s.model(row));if(d.pool)target();
@@ -171,8 +211,8 @@ export function editor(t,p) {
     }
     case 'rule':
       title='Edit rule';input('When');
-      if(d.number===data.scope.rules.length)action('remove','Remove rule',cx=>open(p,cx,'removeRule',{number:d.number}));
-      confirm('Done',()=>s.rule(d.number,d.input.value()));break;
+      if(d.number===data.scope.rules.length)action('remove','Delete',cx=>open(p,cx,'removeRule',{number:d.number}),{danger:true});
+      confirm('Apply',()=>s.rule(d.number,d.input.value()));break;
     case 'removeRule': title='Remove rule?';note('Remove its list and description from this draft.');confirm('Remove',()=>s.rule(d.number,null));break;
   }
   // GPUI consumes a builder on attachment. Assemble the whole body from fresh
@@ -196,5 +236,7 @@ export function editor(t,p) {
         .child(viewport)
         .child(dialogScrollbar(Scrollbar.vertical(bodyId),{mode:'always'})))
       .when(Boolean(d.error),e=>e.child(description(t,d.error).px(16).text_color(t.blocked)))
-      .child(modalFooter(t,h_flex()).gap(8).justify_end().child(picker?keyboardAction(cancelButton,t,cancel):cancelButton).children(actions)));
+      .child(modalFooter(t,h_flex()).gap(U.gap).justify_end()
+        .when(!!destructive,e=>e.child(destructive).child(div().flex_1()))
+        .child(picker?keyboardAction(cancelButton,t,cancel):cancelButton).children(actions)));
 }

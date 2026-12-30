@@ -12,7 +12,7 @@ import { fleetError, fleetGeneration } from './fleet-diagnostics.js';
 import { fleetStatusScript } from './fleet-command.js';
 import { workerSpaceRows, WORKER_SPACE_SETTING } from './worker-space-state.js';
 import { refreshWorkerSpaces, invalidateWorkerSpaces, observeWorkerHome } from './worker-space.js';
-import { models } from './models.js';
+import { clearModelDisplays, models } from './models.js';
 import { modelClient } from './models-command.js';
 import { workerSpaceScript } from './worker-space-command.js';
 import { PROJECT_KINDS, readProjectKinds } from './project-kinds.js';
@@ -1166,7 +1166,7 @@ export default {
   pullPresentationContexts: ({spaces,snapshot}) => fleetPullPresentations(spaces,snapshot),
   pullContext: ({space,presentation = false}) => fleetPullContext(space,{presentation}),
   pullPaintContext: ({space,presentation,token}) => fleetPaintPullContext(space,{presentation,token}),
-  onEnabledChange: () => { invalidateFleet(); invalidateWorkerSpaces(); },
+  onEnabledChange: () => { invalidateFleet(); invalidateWorkerSpaces(); clearModelDisplays(); },
   // The Spaces sidebar's tag for a space the coordinator or crew workers run in.
   spaceTags: (space, {surface,setting} = {}) => {
     if(surface==='spaces' && setting?.('showSpaceLabel')===false)return [];
