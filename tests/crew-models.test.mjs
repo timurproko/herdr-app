@@ -74,7 +74,7 @@ function checkHeading(tree){
   if(view.modelPage.narrow)assert.equal(row.kids[0].kids.length,3);
   else {
     assert.equal(row.kids.length,6); // grip plus five columns
-    const header=find(tree,'model-group-2').kids[1];
+    const header=find(tree,'model-group-2').kids[1].kids[0];
     assert.deepEqual(words(header),[...session.content.columns]);
     assert.deepEqual(header.kids.map(cell=>cell.attrs.w?.[0]),row.kids.slice(1).map(cell=>cell.attrs.w?.[0]));
   }
@@ -93,8 +93,21 @@ function checkHeading(tree){
   assert.ok(words(content).includes('Fallback order'));
   const fields=content.kids.slice(0,view.modelPage.narrow?2:1).flatMap(line=>line.kids);
   const reference=find(row,'model-2-0-effort');
+  const gap=fields[0].attrs.gap[0];
+  assert.equal(gap,4);
+  assert.equal(find(tree,'model-unused').kids[1].attrs.gap[0],gap);
+  for(const gi of [2,3]){
+    const table=find(tree,`model-group-${gi}`).kids[1];
+    if(view.modelPage.narrow)assert.equal(table.kids.length,1);
+    else {
+      const rows=table.kids[1].kids;
+      assert.equal(table.attrs.gap[0]+(rows[0].attrs.h[0]-reference.attrs.h[0])/2,gap);
+      for(const r of rows)assert.ok(r.attrs.h[0]===32&&r.attrs.on_mouse_up);
+    }
+  }
   for(const [i,id] of ['model-primary','model-login','model-reason'].entries()){
     const label=['Model','Account','Effort'][i], trigger=find(fields[i].kids[1],id);
+    assert.equal(fields[i].attrs.gap[0],gap);
     assert.deepEqual(words(fields[i].kids[0]),[label]);
     assert.equal(trigger.attrs.accessibility_label[0],label);
     for(const attr of ['h','px','gap','text_size'])assert.deepEqual(trigger.attrs[attr],reference.attrs[attr]);

@@ -7,8 +7,8 @@
 
 ## 2. Consistent label spacing
 
-- [ ] 2.1 Use the shared description gap for Coordinator fields, worker column labels and the Not in use hint. Check the visible first-control gap including row centering in the windowless Crew fixture, not just the parent gap.
-- [ ] 2.2 Cover populated tiers, numbered rules, empty cards, chip rows and the narrow layout in `tests/crew-models.test.mjs`; check that subsequent rows and drag targets keep their size.
+- [x] 2.1 Use the shared description gap for Coordinator fields, worker column labels and the Not in use hint. Check the visible first-control gap including row centering in the windowless Crew fixture, not just the parent gap.
+- [x] 2.2 Cover populated tiers, numbered rules, empty cards, chip rows and the narrow layout in `tests/crew-models.test.mjs`; check that subsequent rows and drag targets keep their size.
 
 ## 3. Persistent worker card order
 

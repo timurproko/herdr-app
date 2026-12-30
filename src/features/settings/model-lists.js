@@ -2,7 +2,7 @@
 import { div } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { U, description, button, dialogScrollBody } from './ui.js';
-import { settingsCardInset, actionButton } from './settings-kit.js';
+import { KIT, settingsCardInset, actionButton } from './settings-kit.js';
 import { M, editorActionButton } from './modal-layout.js';
 import { pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
@@ -63,7 +63,7 @@ function coordinator(t,p) {
       onPick:cx=>open(p,cx,'add',{coordinator:true})}),
     select(t,p,'model-login','Account',accounts(s),pref?.accountRef,v=>s.setLaunch({preferred:{...pref,accountRef:v}}),{compact:true,disabled:!pin,caption:d.fields[1][1]}),
     select(t,p,'model-reason','Effort',s.efforts(pref?.harness),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
-  ].map((item,i)=>v_flex().min_w(0).gap(4).when(p.narrow||i===0,e=>e.flex_1()).when(!p.narrow&&i>0,e=>e.w(i===1?168:140))
+  ].map((item,i)=>v_flex().min_w(0).gap(U.descriptionGap).when(p.narrow||i===0,e=>e.flex_1()).when(!p.narrow&&i>0,e=>e.w(i===1?168:140))
     .child(description(t,d.fields[i][0])).child(item));
   return v_flex().w_full().flex_none().gap(U.gap)
     .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
@@ -144,9 +144,11 @@ function group(t,p,g,gi,cx) {
     if(g.empty)el.child(quiet(t,`group-${gi}-empty`,g.empty,add).w_full().text_color(t.muted));
     return destination(el,p,gi,0,t,true);
   }
-  if(!p.narrow)el.child(line().gap(5).pl(29).border_t(1).border_color(t.border).pt(4).children([16,0,110,42,92].map((w,i)=>
+  // Compact controls are centered in a taller hit row. Count its top inset once.
+  const table=v_flex().w_full().gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
+  if(!p.narrow)table.child(line().gap(5).pl(29).border_t(1).border_color(t.border).pt(4).children([16,0,110,42,92].map((w,i)=>
     text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w)).when(!w,e=>e.flex_1()))));
-  el.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start,cx))));
+  el.child(table.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start,cx)))));
   const move=delta=>(_e,cx)=>{p.start[gi]=start+delta;cx.notify();};
   if(g.rows.length>batch)el.child(line().child(actionButton(t,`prev-${gi}`,'Previous',move(-batch),{enabled:start>0}))
     .child(description(t,`${start+1}–${Math.min(start+batch,g.rows.length)} / ${g.rows.length}`))
@@ -169,12 +171,13 @@ export function modelLists(view,t,cx) {
     .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
     .child(card(t).id('model-unused')
       .child(groupHeader().child(groupTitle(t,`Not in use · ${d.unused.length}`)))
+      .child(v_flex().w_full().gap(U.descriptionGap)
       .child(description(t,'Drag a model to a list or select it to choose where it goes.'))
       .child(line().flex_wrap().children(d.unused.slice(p.pool??0,(p.pool??0)+batch).map((m,i)=>{
         const id=`unused-${i}`;
         return small(t,id,s.model(m),p.drag.guard((_e,cx)=>editRow(p,cx,d.normal,-1,s.workerModel(m),null,true)))
           .on_mouse_down('left',(e,cx)=>{p.drag.begin(id,e,cx,{meta:{pool:m}});cx.stop_propagation();});
-      }))).when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{p.pool=(p.pool??0)+batch;if(p.pool>=d.unused.length)p.pool=0;cx.notify();}))))
+      })))).when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{p.pool=(p.pool??0)+batch;if(p.pool>=d.unused.length)p.pool=0;cx.notify();}))))
     .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'))));
   return p.drag.surface(stack,{release:(_,cx)=>p.drag.reset(cx)});
 }
