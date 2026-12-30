@@ -153,11 +153,16 @@ core privileges are **not** part of `npm test` and require separate approval.
 
 In **Settings → Plugins**, click **Intelligence** on the Crew card, between Projects
 and Settings. You don’t need to expand Settings. **Plugins** takes you back to
-the same scroll position. The page shows the selected machine’s saved choices. The Coordinator card shows skipped choices and tells you when to apply edits or fix a blocked choice. Edits do not change running sessions. Click the coordinator choice or a tier’s **+ Add model** to search the catalog or enter a model ID in **Add model**. Model Auto uses the ordered backups. Each Claude coordinator choice
+the same scroll position. The page shows the selected machine’s saved choices.
+The Coordinator card shows skipped choices and tells you when to apply edits or
+fix a blocked choice. Edits do not change running sessions. Click **Model** or
+a tier’s **+ Add model** to search the catalog or enter a model ID. Use Tab or
+the arrow keys to reach a result and Enter to select it.
+Model Auto uses the ordered backups. Each Claude coordinator choice
 needs one saved account, including a backup. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 
-Under **Worker models**, drag between lists, Alt-drop to copy, or use the grip
+Under **Workers**, drag between lists, Alt-drop to copy, or use the grip
 menu and Alt + Up/Down. Default effort belongs to a list. A row’s Auto inherits
 it. A quota floor moves a low choice behind the others without changing saved
 positions. Unknown quota is not exhaustion. On demand never runs automatically.
@@ -169,7 +174,8 @@ evidence from Crew, not a provider-wide estimate.
 **Apply** previews your edits and saves them only if the home still has the
 revision you started with. A conflict reloads the latest settings without
 retrying the write. **Discard** only drops your draft. Reset returns global worker
-lists and rules to their opening values, not the coordinator or overrides. Crew still makes its normal backup on Apply. An older Crew
+lists and rules to their opening values, not the coordinator or overrides.
+Crew still makes its normal backup on Apply. An older Crew
 without the contract shows just an update message.
 
 **Start Crew** in **+** and on the Start page uses the saved choice on the

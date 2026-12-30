@@ -164,7 +164,7 @@ export function modelLists(view,t,cx) {
   stack.gap(12)
     .on_size_change(({width},cx)=>{const narrow=width/(p.zoom??1)<660;if(p.current()&&narrow!==!!p.narrow){p.narrow=narrow;cx.notify();}})
     .child(coordinator(t,p))
-    .child(line().child(heading(t,d.workers)))
+    .child(line().child(heading(t,d.workers).accessibility_label(d.workers)))
     .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
     .child(card(t).id('model-unused')
       .child(groupHeader().child(groupTitle(t,`Not in use · ${d.unused.length}`)))

@@ -74,4 +74,4 @@
 
 ## 19. Rename the worker section
 
-- [ ] 19.1 Use Workers as the heading and accessible name, update the README and assert both labels in the rendered fixture.
+- [x] 19.1 Use Workers as the heading and accessible name, update the README and assert both labels in the rendered fixture.

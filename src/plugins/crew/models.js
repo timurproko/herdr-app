@@ -56,7 +56,7 @@ function project(s) {
     skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>`${s.choice(p)} · ${p.reason===PICK?PICK:p.reason?.replace(/-/g,' ')}`),
     next:pending?'Apply to update the next start.':plan.mode==='legacy'||next?null:
       plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
-    workers:'Worker models',normal,
+    workers:'Workers',normal,
     scope,
     unused:catalog.models.filter(p=>!used.has(identity(workerModel(p)))),
     columns:['#','Model','Account','Floor','Effort'],

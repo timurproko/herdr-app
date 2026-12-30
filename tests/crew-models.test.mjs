@@ -91,7 +91,8 @@ function checkHeading(tree){
     for(const attr of ['h','px','gap','text_size'])assert.deepEqual(trigger.attrs[attr],reference.attrs[attr]);
     assert.deepEqual(trigger.kids.at(-1).attrs.size,reference.kids.at(-1).attrs.size);
   }
-  assert.ok(words(tree.kids[2]).includes('Worker models'));
+  assert.deepEqual(words(tree.kids[2]),['Workers']);
+  assert.equal(tree.kids[2].kids[0].attrs.accessibility_label[0],'Workers');
   for(const [i,g] of session.content.groups.entries())assert.ok(words(tree.kids[3+i]).includes(g.label));
   assert.ok(find(tree.kids[3+session.content.groups.length],'model-unused'));
   assert.doesNotMatch(words(tree).join(' '),/New workers only|How Crew picks/);
@@ -104,7 +105,6 @@ checkHeading(render());
 assert.ok(show().includes('unlisted'));
 const page=view.modelPage, s=page.session;
 const click=(tree,id)=>find(tree,id).attrs.on_click[0]({},cx);
-assert.deepEqual(words(render().kids[2]),['Worker models']);
 for(const id of ['model-accounts','model-scope','model-jump','model-remove-scope'])assert.ok(!find(render(),id));
 assert.ok(!show().includes('special'));
 const menu=(tree,id)=>find(tree,id+'-popup').attrs.on_open_change[0](true,cx);
