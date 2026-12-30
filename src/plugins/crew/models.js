@@ -157,8 +157,9 @@ export function modelSession(machine, current, send) {
       }
       if(coordinator){
         const current=s.launch?.preferred;
-        if(current && current!=='auto' && modelLabel(current).key===modelLabel(entry).key &&
-          s.facts.catalog.models.some(m=>m.coordinator==='supported'&&m.harness===current.harness&&modelLabel(m).key===modelLabel(entry).key))return;
+        // Reselecting a model is not consent to change its runner or account,
+        // even when that saved binding has disappeared from discovery.
+        if(current && current!=='auto' && modelLabel(current).key===modelLabel(entry).key)return;
         return s.setLaunch({preferred:launchModel(entry)});
       }
       return s.edit(gi,-1,workerModel(entry));

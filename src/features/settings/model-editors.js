@@ -182,17 +182,19 @@ export function editor(t,p) {
       confirm('Done',()=>s.rule(d.number,d.input.value()));break;
     case 'removeRule': title='Remove rule?';note('Remove its list and description from this draft.');confirm('Remove',()=>s.rule(d.number,null));break;
   }
+  const cancel=(_e,cx)=>{if(p.dialog===d)dismiss(p,cx);};
+  const cancelButton=button(t,'model-cancel',actions.length?'Cancel':'Done',cancel);
   return div().absolute().inset_0().bg('#00000077').flex().items_center().justify_center().on_mouse_down('left',(_e,cx)=>cx.stop_propagation())
     // Native list scrolling runs first. Don't pass edge or backdrop wheel events to Settings.
     .on_scroll_wheel((_e,cx)=>cx.stop_propagation())
     .when(picker,e=>e.p(M.bodyInset))
     .child(dialogSurface(t,v_flex()).id('model-dialog').track_focus(p.dialogFocus).w(480).max_w_full().overflow_hidden()
       .when(picker,e=>e.h(540).max_h_full())
-      .child(dialogHeader(t,title,(_e,cx)=>{if(p.dialog===d)dismiss(p,cx);}))
+      .child(dialogHeader(t,title,cancel))
       .when(picker,e=>e.child(div().flex_none().px(M.bodyInset).pt(U.gap).child(search)))
       .child(dialogScrollFrame(div()).when(picker,e=>e.flex_1())
         .child(viewport)
         .child(dialogScrollbar(Scrollbar.vertical(bodyId),{mode:'always'})))
       .when(Boolean(d.error),e=>e.child(description(t,d.error).px(16).text_color(t.blocked)))
-      .child(modalFooter(t,h_flex()).gap(8).justify_end().child(button(t,'model-cancel',actions.length?'Cancel':'Done',(_e,cx)=>{if(p.dialog===d)dismiss(p,cx);})).children(actions)));
+      .child(modalFooter(t,h_flex()).gap(8).justify_end().child(picker?keyboardAction(cancelButton,t,cancel):cancelButton).children(actions)));
 }

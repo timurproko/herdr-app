@@ -237,6 +237,15 @@ pickModel();view.modelPage.dialog.input.set_value('github-copilot/claude-haiku-5
 assert.ok(!find(picker(),'model-custom'));assert.ok(find(picker(),'model-accept').attrs.disabled[0]);
 assert.match(words(picker()).join(' '),/not available/);click(picker(),'model-cancel');
 const key=(root,id,key)=>find(root,id).attrs.on_key_down[0]({key},cx);
+for(const trigger of ['model-primary','group-1-add']){
+  for(const cancel of ['enter','space']){
+    click(render(),trigger);view.modelPage.dialog.input.set_value('anthropic/opus');
+    assert.deepEqual(words(find(picker(),'model-pick-0')).slice(0,2),['Claude','Claude Opus 4.7']);
+    assert.ok(!find(picker(),'model-pick-1')&&!find(picker(),'model-custom'));
+    click(picker(),'model-pick-0');assert.equal(find(picker(),'model-cancel').attrs.tab_index[0],0);
+    key(picker(),'model-cancel',cancel);assert.equal(view.modelPage.dialog,null);assert.equal(draft.changes.length,0);
+  }
+}
 let focused;
 const previousFocus=cx.focus_handle;
 cx.focus_handle=()=>({focus(){focused=this;}});
@@ -296,7 +305,21 @@ for(const trigger of ['model-primary','group-4-add']){
 }
 pickModel();view.modelPage.dialog.input.set_value('example/Mixed/Case');click(picker(),'model-custom');click(picker(),'model-accept');
 assert.equal(draft.launch.preferred.model,'Mixed/Case');
-close();replies.plan=blockedPlan;policy.coordinatorLaunch=storedLaunch;
+close();
+const catalogBefore=replies.catalog.models;
+replies.catalog.models=catalogBefore.filter(m=>m.harness!=='pi');
+for(const [binding,query,id] of [
+  [{harness:'pi',provider:'openai-codex',model:'gpt-6.2-sol'},'openai-codex/gpt-6.2-sol','model-pick-0'],
+  [{harness:'claude',accountRef:'ref1',model:'my-literal'},'my-literal','model-custom']
+]){
+  policy.coordinatorLaunch={preferred:binding,backups:[backup],effort:'auto'};
+  open();await flush();const retained=view.modelPage.session;
+  retained.effort(2,'high');const previous=JSON.stringify(retained.changes);
+  pickModel();view.modelPage.dialog.input.set_value(query);click(picker(),id);click(picker(),'model-accept');
+  assert.deepEqual({...retained.launch.preferred},binding);assert.equal(JSON.stringify(retained.changes),previous);
+  assert.equal(retained.invalid,null);close();
+}
+replies.catalog.models=catalogBefore;replies.plan=blockedPlan;policy.coordinatorLaunch=storedLaunch;
 for (const retire of [close,()=>registry.setPluginEnabled(plugin,false),()=>{view.settingsMachine='third';view.modelPage.switchMachine(cx);}]) {
   registry.setPluginEnabled(plugin,true);
   const before=calls.length;

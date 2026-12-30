@@ -28,8 +28,18 @@ export function modelChoices(models){
     if(!choices.has(key))choices.set(key,{...label,entry,terms:[caption,label.name]});
     choices.get(key).terms.push(entry.harness,entry.model,entry.provider,`${entry.provider??''}/${entry.model}`);
   }
-  return [...choices.values()].filter(c=>!families.has(`${c.brand}/${c.entry.model}`))
-    .map(({terms,...choice})=>({...choice,search:terms.join(' ').toLowerCase()}));
+  // Suppress the alias row, not its search terms. The caller has already
+  // filtered eligibility, so an unsupported alias cannot grant access.
+  const result=[];
+  for(const {terms,...choice} of choices.values()){
+    const {entry,brand}=choice;
+    if(families.has(`${brand}/${entry.model}`))continue;
+    const family=/^claude-(opus|sonnet|haiku)-\d/i.exec(entry.model)?.[1];
+    const alias=family&&choices.get(modelLabel({...entry,model:family}).key);
+    if(alias)terms.push(...alias.terms);
+    result.push({...choice,search:terms.join(' ').toLowerCase()});
+  }
+  return result;
 }
 
 export function workerUses(groups){
