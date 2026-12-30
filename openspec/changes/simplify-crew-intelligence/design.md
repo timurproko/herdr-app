@@ -24,6 +24,8 @@ Keep one settings page, its navigation state and its stored choices. No new layo
 
 - Remove the Add rule action and creation-only editor and draft branches. Leave existing rule edits, last-rule removal, serialization and dispatch intact.
 
+- Route the coordinator control into the same Add model dialog as tiers. Pass the caller context through search and custom entry; coordinator choices update the draft launch preference, not a worker list. Keep Auto, Profile settings, supported catalog filtering, provider/model separation and explicit Claude account selection. Reuse the field description for the Model accessible name.
+
 ## Risks / Trade-offs
 
 - Removing summaries could hide actionable guidance. Exercise blocked, pending, usable and legacy plans independently and retain skipped reasons.

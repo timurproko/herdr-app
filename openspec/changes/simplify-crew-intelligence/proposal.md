@@ -19,6 +19,9 @@ Crew’s settings page covers coordinator and worker choices, not just models. C
 - Show On demand, Hard, Normal and Simple in that order, with Not in use last. Keep navigation in sync without changing policy order.
 - Remove Add rule without disturbing existing numbered rules or their editing controls.
 
+- Open one searchable Add model dialog from worker tiers and the coordinator, retaining coordinator-specific modes and account checks.
+- Label the coordinator field Model, including its accessible name.
+
 ## Capabilities
 
 ### New Capabilities

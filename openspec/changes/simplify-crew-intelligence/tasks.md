@@ -47,3 +47,11 @@
 ## 12. Remove rule creation
 
 - [ ] 12.1 Remove the Add rule button, unused creation path and its space. Check absence and existing numbered-rule editing and deletion with saved-rule fixtures.
+
+## 13. Share the Add model picker
+
+- [ ] 13.1 Open the shared Add model dialog from Coordinator and tiers. Cover title, search, cancellation, custom IDs, scroll binding, launch-only selection and legacy/Auto modes with windowless tests.
+
+## 14. Shorten the coordinator field label
+
+- [ ] 14.1 Set the coordinator field label and accessible name to Model and assert both in the rendered fixture.

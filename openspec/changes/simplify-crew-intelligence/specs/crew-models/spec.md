@@ -48,6 +48,11 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **THEN** pending edits prompt the person to apply them for the next start, otherwise an account requirement prompts account selection and other unusable choices prompt review
 - **AND** skipped choices still show their reasons
 
+#### Scenario: Choose a coordinator model
+- **WHEN** a person activates the coordinator field labelled and accessible as Model
+- **THEN** it opens the same Add model dialog as the worker tiers, with search, scrolling results, Cancel and Enter model ID
+- **AND** choosing a coordinator model changes the launch draft only, cancellation changes nothing and Profile settings and Auto remain available
+
 #### Scenario: Exact accounts and ordered backups
 - **WHEN** selecting a coordinator model, adding or changing backups, removing or reordering them, or setting effort
 - **THEN** Claude requires an explicitly selected saved account for each row and never offers account Auto, while provider-managed choices cannot pin a login
