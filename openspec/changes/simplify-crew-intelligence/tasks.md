@@ -6,7 +6,7 @@
 
 ## 2. Simplify the Coordinator heading
 
-- [ ] 2.1 Remove the Next start tag, How it works action, orphaned help dialog and copy. Assert the heading remains without either control at both widths in `tests/crew-models.test.mjs`.
+- [x] 2.1 Remove the Next start tag, How it works action, orphaned help dialog and copy. Assert the heading remains without either control at both widths in `tests/crew-models.test.mjs`.
 
 ## 3. Keep actionable coordinator feedback
 

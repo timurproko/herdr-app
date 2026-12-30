@@ -217,7 +217,6 @@ export function modelSession(machine, current, send) {
 export const models={key:'models',type:'modelLists',place:'card',label:'Intelligence',title:'Crew Intelligence',
   open:modelSession,refresh:'Refresh models',loading:'Loading models…',failed:'Could not read Crew settings. Try Refresh.',
   pickingLabel:'How Crew picks',
-  help:'Auto follows the ordered list. A preferred choice goes first. Each Claude choice needs one saved account. Other agents use the provider login. Auto effort leaves reasoning to the agent. Changes never switch a running conversation.',
   picking:'Crew uses Normal unless given a level or numbered rule. On demand is never automatic. Exhausted, signed-out and unavailable choices are skipped. Unknown quota keeps its place. Below-floor rows go last. Use the grip or Alt + ↑ / ↓ to reorder.',
   roles:['scout','ship','review','fix'], agents:['a1','pi','claude'], accountAgent:'claude',
   usage:{plugin:'usage',mod:'custom-usage'},accountHelp:'Open Usage for plan and sign-in options. Viewing an account never switches its login.',

@@ -1,7 +1,7 @@
 // One Settings subpage. Keep all page work behind entry, never a render hook.
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, description, button, dialogScrollBody, tag } from './ui.js';
+import { U, description, button, dialogScrollBody } from './ui.js';
 import { settingsCardInset, actionButton } from './settings-kit.js';
 import { editorActionButton } from './modal-layout.js';
 import { pluginEnabled } from './plugins.js';
@@ -67,9 +67,7 @@ function coordinator(t,p) {
   ].map((item,i)=>v_flex().min_w(0).gap(4).when(p.narrow||i===0,e=>e.flex_1()).when(!p.narrow&&i>0,e=>e.w(i===1?168:140))
     .child(description(t,d.fields[i][0])).child(item));
   return card(t).when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
-    .child(line().child(svg('mods/custom-settings/agent.svg').size(16).text_color(t.accent)).child(heading(t,d.heading))
-    .when(!p.narrow,e=>e.child(tag(t,'model-next','Next start')))
-    .child(quiet(t,'model-help','How it works ›',(_e,cx)=>open(p,cx,'help'))))
+    .child(line().child(svg('mods/custom-settings/agent.svg').size(16).text_color(t.accent)).child(heading(t,d.heading)))
     .child(line().when(d.live,e=>e.child(div().size(U.statusSize).rounded_full().bg(t.done))).child(description(t,d.current).flex_1().min_w(0)))
     .when(p.narrow,e=>e.child(line().child(fields[0])))
     .child(line().children(p.narrow?fields.slice(1):fields))

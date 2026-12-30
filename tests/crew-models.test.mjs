@@ -45,7 +45,14 @@ assert.ok(show().includes('Pick a Claude account for the coordinator'));
 assert.match(show().join(' '),/sample \(1\).*Model unknown.*unlisted.*sample \(2\).*opus.*sample \(1\).*Design/);
 assert.doesNotMatch(show().join(' '),/@|ref1|ref2/);
 assert.deepEqual(view.modelPage.session.content.groups[0].rows.map(r=>r[1]).join(','),'unlisted,opus');
+function checkHeading(tree){
+  assert.ok(words(tree).includes('Coordinator'));
+  assert.ok(!find(tree,'model-next')&&!find(tree,'model-help'));
+  assert.ok(!words(tree).some(v=>v==='Next start'||v.startsWith('How it works')));
+}
+checkHeading(render());
 render().attrs.on_size_change[0]({width:410},cx);assert.equal(view.modelPage.narrow,true);
+checkHeading(render());
 assert.ok(show().includes('unlisted'));
 const page=view.modelPage, s=page.session;
 const click=(tree,id)=>find(tree,id).attrs.on_click[0]({},cx);

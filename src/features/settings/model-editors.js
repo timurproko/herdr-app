@@ -73,7 +73,6 @@ export function editor(t,p) {
       note(restore?'Replace the saved setup with this backup. The current version will be backed up.':'Keep the saved choices and convert them to the new format.');
       confirm(restore?'Restore':'Convert',cx=>{p.run(cx,()=>s.publish(restore,!restore));});break;
     }
-    case 'help': title='How it works';note(def.help);break;
     case 'picking':
       title='How to pick a worker';note(def.picking);
       for(const g of data.groups)if(g.rows.length && g.key!=='on-demand')note(`${g.label}: ${g.effective.sequence.map(i=>'#'+(i+1)).join(' → ')||'No usable candidate'}`);
