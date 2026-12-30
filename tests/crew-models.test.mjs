@@ -411,18 +411,33 @@ for(const level of ['hard','simple','on-demand'])global.levels[level]={default:l
 open();await flush();
 const cards=view.modelPage, ordered=cards.session, orderKey='custom.crew.local.modelCardOrder';
 const shown=()=>render().kids.slice(4,9).map(n=>n.attrs.id[0].slice('model-card-'.length));
-function dragCard(from,to){
+function bubble(root,target,event,data){
+  function path(node){
+    if(node===target)return [node];
+    for(const child of node.kids??[]){const result=path(child);if(result)return [...result,node];}
+  }
+  let stopped=false;
+  for(const node of path(root,target)){
+    node.attrs[event]?.at(-1)(data,{...cx,stop_propagation(){stopped=true;}});
+    if(stopped)break;
+  }
+}
+const down={position:{x:1,y:2}};
+function dragCard(from,to,column){
   const tree=render(), source=find(tree,`model-card-${from}`), target=find(tree,`model-card-${to}`);
   assert.ok(find(source,`model-grip-${from}`).attrs.cursor_grab);
-  const surface=cards.cardSurface({},element());
-  source.attrs.on_mouse_down[1]({position:{x:1,y:2}},cx);
+  const surface=cards.cardSurface({},element().child(tree));
+  const origin=column===undefined?find(source,`model-grip-${from}`):source.kids[0].kids[1].kids[0].kids[column];
+  if(column!==undefined)assert.deepEqual(words(origin),[['#','Model'][column]]);
+  bubble(surface,origin,'on_mouse_down',down);assert.equal(cards.cards.current.id,from);
   const event={position:{x:1,y:60},local_position:{x:1,y:60},bounds:{height:400}};
-  target.attrs.on_mouse_move[0](event,cx);surface.attrs.on_mouse_move[0](event,cx);
+  bubble(surface,target,'on_mouse_move',event);
   assert.equal(find(render(),`model-card-${from}`).attrs.opacity[0],0.5);
   assert.ok(find(cards.cardSurface({},element()),'model-card-preview'));
   if(from!==to)assert.ok(find(render(),`model-card-drop-line-${to}`));
-  return ()=>surface.attrs.on_mouse_up[1]({},cx);
+  return ()=>bubble(surface,target,'on_mouse_up',{});
 }
+for(const column of [0,1])dragCard('hard','hard',column)();
 ordered.effort(1,'high');const pending=JSON.stringify(ordered.changes), count=calls.length;
 dragCard('hard','on-demand')();dragCard('normal','unused')();
 const reordered=['hard','on-demand','simple','unused','normal'];
@@ -430,7 +445,18 @@ assert.deepEqual(shown(),reordered);assert.deepEqual([...h.shared[orderKey]],reo
 assert.equal(JSON.stringify(ordered.changes),pending);assert.equal(calls.length,count);
 assert.ok(find(find(render(),'model-card-normal'),'model-group-3'));
 assert.equal(ordered.content.groups[1].list.profiles[0].model,'hard');
+for(const id of ['group-1-effort','group-1-add','model-1-0-effort','model-1-0-login','model-1-0-move','model-1-0-edit','unused-0']){
+  const root=cards.cardSurface({},element().child(render())),control=find(root,id);
+  bubble(root,control,'on_mouse_down',down);
+  assert.equal(cards.cards.current,null,`${id} must not arm a card`);
+  if(['model-1-0-move','model-1-0-edit','unused-0'].includes(id))assert.ok(cards.drag.current);
+  bubble(root,control,'on_mouse_up',{});assert.equal(cards.drag.current,null);
+}
 click(render(),'model-1-0-move');assert.deepEqual(words(find(cards.overlay({}),'model-target')),['Normal']);cards.escape(cx);
+click(render(),'model-1-0-edit');cards.dialog.input.set_value('21');click(cards.overlay({}),'model-save');
+const scopes=ordered.changes.filter(c=>c.op==='set-list');
+assert.deepEqual(Array.from(scopes,c=>c.scope.level),['hard']);assert.equal(scopes[0].list.profiles[0].floor,21);
+assert.equal(ordered.content.groups[0].list.profiles[0].floor,null);
 click(render(),'unused-0');assert.equal(cards.dialog.gi,ordered.content.normal);cards.escape(cx);
 const savedWrites=h.writes.length;
 dragCard('hard','hard')();assert.equal(h.writes.length,savedWrites);

@@ -126,6 +126,8 @@ function worker(t,p,g,gi,i) {
   const row=line().gap(5).h(U.field).child(grip).child(text(t,number).w(16)).child(chip);
   if(!p.narrow)row.children(tools);
   const block=p.narrow?v_flex().py(4).child(row).child(line().pl(30).children(tools)):row;
+  // Row controls own a press, but plain column headings still drag the card.
+  block.on_mouse_down('left',(_e,cx)=>cx.stop_propagation());
   return destination(drag.item(block.id(id),id),p,gi,i,t);
 }
 const groupHeader = () => line().flex_wrap();
@@ -156,7 +158,7 @@ function group(t,p,g,gi,key) {
     return destination(el,p,gi,0,t,true);
   }
   // Compact controls are centered in a taller hit row. Count its top inset once.
-  const table=v_flex().w_full().on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
+  const table=v_flex().w_full().gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
   if(!p.narrow)table.child(line().gap(5).pl(29).border_t(1).border_color(t.border).pt(4).children([16,0,110,42,92].map((w,i)=>
     text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w)).when(!w,e=>e.flex_1()))));
   el.child(table.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start)))));
