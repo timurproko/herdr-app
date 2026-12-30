@@ -185,7 +185,8 @@ Default effort belongs to a list. A row’s Auto inherits
 it. A quota floor moves a low choice behind the others without changing saved
 positions. Unknown quota is not exhaustion. On demand never runs automatically.
 You can edit existing global numbered rules but not create new ones here.
-Only the last rule can be removed. Saved coordinator, project and role overrides
+The pencil beside a rule title opens **Edit rule**. Its **Apply** stages the
+change; only the last rule offers **Delete**, with confirmation. Saved coordinator, project and role overrides
 still apply to dispatch and aren’t edited here. The page uses exact quota
 evidence from Crew, not a provider-wide estimate.
 

@@ -153,8 +153,16 @@ const expectDialog=(title,...ids)=>{
 };
 for(const width of [900,410]){
   render().attrs.on_size_change[0]({width},cx);
+  const title=find(renderFrame(),'model-group-3').kids[0].kids[1];
+  assert.deepEqual(words(title.kids[0]),['Design']);assert.ok(!title.kids[0].attrs.flex_1);
+  assert.equal(title.kids[1],find(title,'rule-3'));assert.equal(title.attrs.gap[0],4);
   click(renderFrame(),'rule-3');
   const first=expectDialog('Edit rule','model-input','model-save','model-remove');
+  const styled=find(page.overlay({surface:'secondary',solid:'primary',ansi1:'red'}),'model-dialog');
+  const [del,space,cancel,apply]=styled.kids.at(-1).kids;
+  assert.deepEqual(words(styled.kids.at(-1)),['Delete','Cancel','Apply']);
+  assert.equal(del.attrs.bg[0],'secondary');assert.equal(del.attrs.text_color[0],'red');
+  assert.ok(space.attrs.flex_1);assert.equal(cancel.attrs.bg[0],'secondary');assert.equal(apply.attrs.bg[0],'primary');
   assert.equal(page.dialog.input.value(),'Design: visuals');
   page.dialog.input.set_value('A draft rule');
   const second=expectDialog('Edit rule','model-input','model-save','model-remove');
@@ -560,6 +568,7 @@ assert.ok(!find(render(),'model-original'));assert.ok(find(render(),'model-reset
 assert.equal(sparse.changes.length,0);assert.equal(sparse.invalid,null);
 sparse.effort(1,'low');assert.equal(sparse.changes.length,1);assert.equal(sparse.invalid,null);
 assert.equal(sparse.changes[0].list.effort,'low');assert.equal(sparse.changes[0].list.profiles.length,0);
+click(renderFrame(),'rule-3');assert.ok(!find(dialog(),'model-remove'));click(dialog(),'model-cancel');
 assert.match(sparse.rule(1,null),/last/);
 sparse.rule(2,null);sparse.edit(3,-1,worker('opus'));assert.equal(sparse.invalid,null);
 assert.equal(sparse.changes.find(c=>c.number===1).rule.use.profiles[0].model,'opus');

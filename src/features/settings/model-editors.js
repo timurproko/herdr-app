@@ -59,9 +59,9 @@ export function editor(t,p) {
   const d=p.dialog, s=p.session, data=s.content, def=p.def;
   const bodyId='model-editor-body', picker=d.kind==='add';
   const bodyRows=[], actions=[];
-  let title, search;
+  let title, search, destructive;
   const live=()=>p.current()&&p.dialog===d&&(!picker||d.content===s.content)&&(!p.busy||d.kind==='leave');
-  const action=(id,label,fn,primary=false,enabled=true)=>{
+  const action=(id,label,fn,{primary=false,enabled=true,danger=false}={})=>{
     const activate=(_e,cx)=>{
       if(!live()||!enabled)return;
       const error=fn(cx);
@@ -69,7 +69,9 @@ export function editor(t,p) {
     };
     const available=enabled&&(!p.busy||d.kind==='leave');
     const control=button(t,`model-${id}`,label,activate,{primary,enabled:available});
-    actions.push(available?keyboardAction(control,t,activate):control);
+    const item=available?keyboardAction(control,t,activate):control;
+    if(danger)destructive=item.text_color(t.ansi1);
+    else actions.push(item);
     return activate;
   };
   const note=str=>bodyRows.push(description(t,str));
@@ -77,7 +79,7 @@ export function editor(t,p) {
     .child(select(t,p,`model-${id}`,label,options,value,apply,{caption})));
   const input=label=>bodyRows.push(actionInput(t,{id:'model-input',label,widget:Input.new(d.input)}));
   const target=()=>field('target','Destination',data.groups.map((g,i)=>[String(i),g.label]),String(d.gi),v=>d.gi=Number(v));
-  const confirm=(label,fn)=>action('save',label,fn,true);
+  const confirm=(label,fn)=>action('save',label,fn,{primary:true});
   switch(d.kind){
     case 'leave':
       title='Discard changes?';note('Leaving drops the local draft. A write already sent to the machine cannot be cancelled.');
@@ -141,7 +143,7 @@ export function editor(t,p) {
         if(current()&&checked?.size)return s.addModels(d.gi,checked.values());
         if(current()&&selected&&identity(selected)===d.selected)return s.acceptModel(d.coordinator,d.gi,selected,d.i);
         return 'Select a model.';
-      },true,checked?checked.size>0:!!selected&&identity(selected)!==d.original?.key);
+      },{primary:true,enabled:checked?checked.size>0:!!selected&&identity(selected)!==d.original?.key});
       function choose(index,cx){
         if(!current())return;
         if(index<0){d.input.focus();return;}
@@ -198,8 +200,8 @@ export function editor(t,p) {
     }
     case 'rule':
       title='Edit rule';input('When');
-      if(d.number===data.scope.rules.length)action('remove','Remove rule',cx=>open(p,cx,'removeRule',{number:d.number}));
-      confirm('Done',()=>s.rule(d.number,d.input.value()));break;
+      if(d.number===data.scope.rules.length)action('remove','Delete',cx=>open(p,cx,'removeRule',{number:d.number}),{danger:true});
+      confirm('Apply',()=>s.rule(d.number,d.input.value()));break;
     case 'removeRule': title='Remove rule?';note('Remove its list and description from this draft.');confirm('Remove',()=>s.rule(d.number,null));break;
   }
   // GPUI consumes a builder on attachment. Assemble the whole body from fresh
@@ -223,5 +225,7 @@ export function editor(t,p) {
         .child(viewport)
         .child(dialogScrollbar(Scrollbar.vertical(bodyId),{mode:'always'})))
       .when(Boolean(d.error),e=>e.child(description(t,d.error).px(16).text_color(t.blocked)))
-      .child(modalFooter(t,h_flex()).gap(8).justify_end().child(picker?keyboardAction(cancelButton,t,cancel):cancelButton).children(actions)));
+      .child(modalFooter(t,h_flex()).gap(U.gap).justify_end()
+        .when(!!destructive,e=>e.child(destructive).child(div().flex_1()))
+        .child(picker?keyboardAction(cancelButton,t,cancel):cancelButton).children(actions)));
 }

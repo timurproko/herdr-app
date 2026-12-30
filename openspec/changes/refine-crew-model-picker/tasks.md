@@ -36,7 +36,7 @@
 
 ## 8. Rule editor
 
-- [ ] 8.1 Place the pencil beside the rule title. Check wide and narrow renders and the shared footer with left secondary red-text Delete only on the last rule, right secondary Cancel and primary Apply, unchanged confirmation and draft-only edits.
+- [x] 8.1 Place the pencil beside the rule title. Check wide and narrow renders and the shared footer with left secondary red-text Delete only on the last rule, right secondary Cancel and primary Apply, unchanged confirmation and draft-only edits.
 
 ## 9. Coordinator card
 
