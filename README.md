@@ -1835,6 +1835,12 @@ by being an entry in the bar's ordered `items` list: `{ id, element, value? }`, 
 `{ id, loading: true }` while its value is read (falsy entries are skipped); no
 per-item fade code.
 
+A `Lavish` item (a page published by `crew show`) is removed once its page is
+gone. The item on screen is checked when it appears and every 10s, on the machine
+that serves the page: an ended Lavish session removes it at once, a server that
+stops answering after two checks in a row. Publishing the page again brings it
+back. Other localhost items are never checked.
+
 ## Claude session account in the status bar
 
 **New Claude sessions opened through Custom's + → Claude Code profile or the normal
