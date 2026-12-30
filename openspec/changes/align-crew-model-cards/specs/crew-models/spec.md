@@ -316,6 +316,10 @@ People SHALL be able to reorder On demand, Hard, Normal, Simple, each numbered r
 - **WHEN** the last rule is moved below Simple, its deletion is staged, another visible card is moved and the draft is discarded
 - **THEN** the restored rule retains its saved slot and the other move persists because drops replace only visible slots in the full order
 
+#### Scenario: A rule has left the saved policy
+- **WHEN** a deletion is applied or an external deletion is loaded, including with a stale saved placement
+- **THEN** the removed key cannot block a remaining rule’s drag and the next saved drop omits the key; a later rule of that number joins in numeric order
+
 #### Scenario: Tier identity survives a move
 - **WHEN** Hard is moved above On demand and Normal and Not in use change position
 - **THEN** all tier contents, default efforts, pending edits and rule numbers stay attached to their original identities and the move creates no Crew edit

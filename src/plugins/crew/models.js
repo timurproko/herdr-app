@@ -16,13 +16,16 @@ function numericRules(keys){
   }
   return true;
 }
-function cardOrder(value,groups){
-  const saved=Array.isArray(value)?value.filter(key=>cardKeys.includes(key)||ruleKey(key)):[];
+function cardOrder(value,groups,savedRules=[]){
+  const rules=groups.filter(g=>g.number).map(g=>g.key);
+  const visible=new Set([...cardKeys,...rules]);
+  // Only a draft deletion can leave a hidden slot. Once the saved policy
+  // loses a rule its old preference must not constrain the remaining cards.
+  const known=new Set([...visible,...savedRules.map(r=>`rule-${r.number}`)]);
+  const saved=Array.isArray(value)?value.filter(key=>known.has(key)):[];
   // Old preferences have no rule positions. Ignore malformed rule ordering
   // without throwing away the person's tier order.
   const keys=[...new Set([...(numericRules(saved)?saved:saved.filter(key=>!ruleKey(key))),...cardKeys])];
-  const rules=groups.filter(g=>g.number).map(g=>g.key);
-  const visible=new Set([...cardKeys,...rules]);
   let previous='normal';
   for(const key of rules){
     if(!keys.includes(key)){
@@ -212,7 +215,9 @@ export function modelSession(machine, current, send) {
   }
   const orderKey=`custom.crew.${machine==null?'local':`remote:${machine}`}.modelCardOrder`;
   const pending=displays.get(machine)??placeholder;
-  let order=cardOrder(shared(orderKey),pending.groups);
+  // Placeholders and cached groups are not authoritative for pruning.
+  const stored=shared(orderKey);
+  let order={full:stored,visible:cardOrder(stored,pending.groups).visible};
   // A staged deletion hides a rule but must not discard its saved position.
   function mergeCards(keys){
     const visible=new Set(order.visible);
@@ -223,7 +228,7 @@ export function modelSession(machine, current, send) {
   }
   const s={changes:[],publish,pending,
     get cardOrder(){return order.visible;},
-    syncCards(groups){order=cardOrder(order.full,groups);},
+    syncCards(groups){order=cardOrder(order.full,groups,s.base.rules);},
     canDropCards:keys=>!!mergeCards(keys),
     reorderCards(keys){
       if(!current()||!s.content||keys.every((key,i)=>order.visible[i]===key))return;
