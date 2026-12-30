@@ -93,7 +93,7 @@ function coordinator(t,p) {
   return card(t).id('model-coordinator')
     .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
     .when(p.narrow,e=>e.child(columns().pl(modelInset).child(fields[0])))
-    .child(columns().pr(actionInset).when(!p.narrow,e=>e.pl(modelInset).child(fields[0]))
+    .child(columns().pl(modelInset).pr(actionInset).when(!p.narrow,e=>e.child(fields[0]))
       .child(fields[1]).child(div().w(floorWidth).flex_none()).child(fields[2]))
     .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
     .child(line().border_t(1).border_color(t.border).pt(6).child(text(t,d.order).font_semibold().flex_1())
@@ -149,7 +149,7 @@ function worker(t,p,g,gi,i) {
     keyboardAction(icon(t,id+'-edit','pencil','Edit model',edit,!p.busy),t,edit)];
   const row=columns().h(p.narrow?U.insetControl:U.field).child(grip).child(text(t,number).w(numberWidth).flex_none()).child(chip);
   if(!p.narrow)row.children(tools);
-  const block=p.narrow?v_flex().w_full().py(4).gap(columnGap).child(row).child(columns().children(tools)):row;
+  const block=p.narrow?v_flex().w_full().py(4).gap(columnGap).child(row).child(columns().pl(modelInset).children(tools)):row;
   // Row controls own a press, but plain column headings still drag the card.
   block.on_mouse_down('left',(_e,cx)=>cx.stop_propagation());
   return destination(drag.item(block.id(id),id),p,gi,i,t);
@@ -162,22 +162,25 @@ function group(t,p,g,gi,key) {
   const add=(_e,cx)=>open(p,cx,'add',{gi});
   // Keep the four levels, first rules and at most one extra rule mounted.
   const extra=g.number>visibleRules, expanded=p.openRule===g.number;
-  if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(line()
+  if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(line().when(p.narrow,e=>e.pl(modelInset))
     .child(groupTitle(t,g.collapsedLabel).flex_1().tooltip(g.when||g.collapsedLabel))
     .child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();},!p.busy)));
   const level=({'':2,hard:3,simple:1})[g.key];
-  const el=card(t).id(`model-group-${gi}`).child(groupHeader()
-    .when(!!level,e=>e.child(h_flex().gap(2).items_end().children([1,2,3].map(n=>div().w(3).h(1+n*4).rounded(1).bg(n>level?t.border:[null,t.done,t.accent,t.ansi3][level])))))
-    .when(!level,e=>e.child(text(t,g.number?'✦':'☝').text_color(t.ansi5)))
-    .child(h_flex().flex_1().min_w(72).items_center().gap(U.descriptionGap)
-      .child(groupTitle(t,g.label).flex_shrink(1).tooltip(g.when||g.label))
-      .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}),!p.busy))))
+  const mark=level?h_flex().gap(2).items_end().children([1,2,3].map(n=>div().w(3).h(1+n*4).rounded(1).bg(n>level?t.border:[null,t.done,t.accent,t.ansi3][level])))
+    :text(t,g.number?'✦':'☝').text_color(t.ansi5);
+  // Wrap the controls together rather than stranding the grip on its own line.
+  const controls=h_flex().items_center().gap(columnGap).flex_none()
     .when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();},!p.busy)))
     .when(!p.narrow,e=>e.child(description(t,'Default effort')))
     .child(div().w(98).on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
     .child(keyboardAction(small(t,`group-${gi}-add`,'+ Add model',add,!p.busy).w(effortWidth),t,add))
-    .when(!g.number,e=>e.child(grip(t,p,key)))
-    .when(!!g.number,e=>e.pr(actionInset)));
+    .when(!g.number,e=>e.child(grip(t,p,key)));
+  const el=card(t).id(`model-group-${gi}`).child(groupHeader()
+    .child(p.narrow?h_flex().w(modelInset-columnGap).flex_none().justify_end().child(mark):mark)
+    .child(h_flex().flex_1().min_w(p.narrow?104:72).items_center().gap(U.descriptionGap)
+      .child(groupTitle(t,g.label).flex_shrink(1).tooltip(g.when||g.label))
+      .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}),!p.busy))))
+    .child(controls).when(!!g.number,e=>e.pr(actionInset)));
   if(!g.rows.length){
     if(g.empty)el.child(quiet(t,`group-${gi}-empty`,g.empty,add,!p.busy).w_full().text_color(t.muted));
     return destination(el,p,gi,0,t,true);

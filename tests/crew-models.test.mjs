@@ -93,13 +93,19 @@ function checkHeading(tree){
     const add=find(bar,`group-${gi}-add`),effort=find(bar,`group-${gi}-effort`);
     assert.ok(bar.attrs.items_center&&bar.attrs.justify_end&&add.attrs.border_1&&!add.attrs.border_0);
     for(const attr of ['border_color','bg','rounded','h','text_size'])assert.deepEqual(add.attrs[attr],effort.attrs[attr]);
-    assert.equal(bar.attrs.gap[0],columnGap);
+    const controls=bar.kids.at(-1);
+    assert.equal(bar.attrs.gap[0],columnGap);assert.equal(controls.attrs.gap[0],columnGap);
+    assert.ok(controls.attrs.flex_none&&controls.attrs.items_center&&bar.attrs.flex_wrap);
+    if(view.modelPage.narrow){
+      assert.equal(bar.kids[0].attrs.w[0]+columnGap,coordinatorLine.attrs.pl[0]);
+      assert.deepEqual(words(bar.kids[1].kids[0]),[g.label]);
+    }
     if(g.number){
       assert.ok(find(bar,`rule-${gi}`)&&!words(bar).includes(`Rule ${g.number}`));
-      assert.equal(bar.kids.at(-1),add);assert.equal(bar.attrs.pr[0],rail);
+      assert.equal(controls.kids.at(-1),add);assert.equal(bar.attrs.pr[0],rail);
     }else{
-      assert.equal(bar.kids.at(-1),find(bar,`model-grip-${g.key||'normal'}`));
-      assert.equal(bar.kids.at(-2),add);assert.equal(bar.kids.at(-1).attrs.size[0]+columnGap,rail);
+      assert.equal(controls.kids.at(-1),find(bar,`model-grip-${g.key||'normal'}`));
+      assert.equal(controls.kids.at(-2),add);assert.equal(controls.kids.at(-1).attrs.size[0]+columnGap,rail);
     }
   }
   const row=find(tree,'model-2-0');
@@ -245,8 +251,11 @@ for(const width of [900,410]){
       `${id} Model, Account and Effort left edges and widths at ${width}px`);
     assert.ok(find(row,id+'-effort').attrs.w_full);
     if(page.narrow){
-      assert.ok(cells.at(-4).attrs.flex_1&&!tools.attrs.pl);
-      assert.ok(columns.at(-4).width>=145,'Narrow account uses the full remaining line');
+      const bar=group.kids[0], [grip,number,model]=tracks(group,modelLine);
+      assert.ok(grip.x<number.x&&number.x<model.x&&cells.at(-4).attrs.flex_1);
+      assert.equal(grip.x+bar.kids[0].attrs.w[0]+bar.attrs.gap[0],model.x,'Title starts at Model');
+      assert.equal(columns.at(-4).x,model.x,'Wrapped Account starts at Model, beyond grip and number');
+      assert.ok(columns.at(-4).width>=90,'Room for a typical account prefix at 410px');
     }else{
       assert.equal(cells.at(-4).attrs.w[0],156);
       const header=tracks(group,group.kids[1].kids[0]);
