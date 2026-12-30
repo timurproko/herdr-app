@@ -83,6 +83,11 @@ Worker models SHALL support Normal, Hard, Simple, On demand, numbered rules and 
 - **THEN** results and navigation use the selected scope and local catalog without per-keystroke calls, and saved unlisted rows remain editable without claiming availability
 - **AND** the Worker models heading and controls lead directly into the lists without the drag hint row, How Crew picks link or a gap for them
 
+#### Scenario: Scroll a long Add model list
+- **WHEN** a person opens Add model for a tier with more choices than fit in the dialog
+- **THEN** a visible Settings scrollbar controls the list and the mouse wheel over the dialog scrolls its list rather than the page underneath
+- **AND** while the modal is open the background stays fixed even at either list limit or over the backdrop, and closing restores page scrolling at the previous position
+
 #### Scenario: Scoped rules and overrides
 - **WHEN** a person selects a scope, copies inherited choices, creates or removes an override, or edits rule text or models
 - **THEN** only explicit edits change that scope, dependent removal requires confirmation, and unchanged masked text is not written back

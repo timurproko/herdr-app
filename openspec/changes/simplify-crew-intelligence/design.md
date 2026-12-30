@@ -16,11 +16,13 @@ Keep one settings page, its navigation state and its stored choices. No new layo
 - Remove the display-only harness cell and its width together with the Agent heading. Update account, floor, effort and quota lookups together. Use the original profile for agent-dependent edits and dispatch, never the projected cells.
 - The generic button centers its child and the small variant adds horizontal padding. Use shared table text-cell styling to align account text at the header’s leading edge rather than nudging it or changing unrelated buttons. Keep click targets and truncation.
 - Plugins adds a page inset beyond `dialogScrollBody`; the model page currently uses that helper on the scrolling element itself. Share the Plugins content inset across both paths, including the scrollbar gutter, without hard-coding screenshot pixels. Keep the native scroll handle and list children addressable by index rather than wrapping all groups in one scroll item.
-
 - In a separate final table change, remove the Quota left heading, width and status cell, including its Next marker. Keep quota evidence and effective ordering independent of this presentation. Recheck the five remaining columns and compact tools row.
+
+- The shared model editor body uses bare vertical overflow and its overlay only stops mouse presses. Reuse the Settings scroll frame, inner content and visible scrollbar bound to the dialog body, independent of the page handle. Let native list scrolling consume the wheel first, then contain remaining events at the modal boundary, including the backdrop and list limits. Apply this to the shared editor rather than building a picker-specific scroller.
 
 ## Risks / Trade-offs
 
 - Removing summaries could hide actionable guidance. Exercise blocked, pending, usable and legacy plans independently and retain skipped reasons.
 - Shifting display cells could bind a value to the wrong field. Check representative rows and editor round trips at wide and narrow widths.
 - Less horizontal room can crowd controls. Compare rendered structure and logical insets with Plugins in windowless fixtures, including narrow mode and Jump to. These checks do not prove native pixel rendering.
+- Blocking wheel events too early could also disable list scrolling. Exercise a long catalog with the windowless harness, checking scrollbar targeting, event containment and the retained page offset after closing. Native wheel routing is not directly observable in this fixture.

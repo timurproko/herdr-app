@@ -31,3 +31,7 @@
 ## 8. Remove the Quota left display column
 
 - [ ] 8.1 Remove its heading, width, status cells and Next marker. Assert the five remaining fields line up in both layouts and retain the Crew models fixture’s quota discovery, floor and effective-order checks.
+
+## 9. Contain modal scrolling
+
+- [ ] 9.1 Reuse the Settings scroll frame and visible scrollbar in the shared model dialog and contain wheel input without intercepting native list scrolling. Add a windowless long-catalog test for scrollbar binding, modal wheel containment including boundaries and backdrop, and unchanged background position on dismissal.

@@ -14,6 +14,7 @@ Crew’s settings page covers coordinator and worker choices, not just models. C
 - Remove the worker hint row and How Crew picks dialog without leaving an empty gap.
 - Match the Plugins page’s content insets on both sides, including at narrow widths.
 - Remove the Quota left column and its Next marker without changing quota reads, floor controls or effective ordering.
+- Give overflowing Add model lists a visible Settings scrollbar and keep wheel input inside the open modal so the page behind it stays put.
 
 ## Capabilities
 
