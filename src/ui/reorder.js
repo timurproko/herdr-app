@@ -156,10 +156,12 @@ export class ReorderDrag {
   // surface while `active`, never on the surface itself: restyling the element that tracks
   // hover mid-drag makes the native shell report it unhovered, which cancels the drag.
   cursor(element, held = Boolean(this.view)) { return grabCursor(element, this.options.platform, held); }
-  cardGrip(t, id, label, icon, hovered) {
-    return this.cursor(div().id(id)).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
-      .tooltip('Drag to reorder').accessibility_label(`Drag to reorder ${label}`)
-      .text_color(hovered?t.muted:t.dim).opacity(hovered?1:0.5).child(icon.size(U.smallIcon));
+  cardGrip(t, id, label, icon, hovered, enabled = true) {
+    return div().id(id).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+      .accessibility_label(`Drag to reorder ${label}`)
+      .when(enabled, el => this.cursor(el).tooltip('Drag to reorder'))
+      .when(!enabled, el => el.disabled(true))
+      .text_color(enabled && hovered ? t.muted : t.dim).opacity(!enabled ? 0.2 : hovered ? 1 : 0.5).child(icon.size(U.smallIcon));
   }
   dimmed(id) { const d = this.view; return Boolean(d && (d.id === id || d.meta?.sources?.includes(id)) && d.phase !== 'fade'); }
   item(element, id, options) {

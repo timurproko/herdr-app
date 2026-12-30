@@ -98,8 +98,8 @@ const placeholder={heading:'Coordinator',workers:'Workers',order:'Fallback order
 function remember(machine,d){
   const {heading,workers,fields,order,backups,skipped,warning,next,columns,unused}=d;
   const displayModel=({harness,provider,model,effort})=>({harness,provider,model,effort});
-  const groups=d.groups.map(({key,number,label,collapsedLabel,effort,rows,list,hint})=>({
-    key,number,label,collapsedLabel,effort,rows,hint,
+  const groups=d.groups.map(({key,number,label,collapsedLabel,effort,rows,list,hint,empty})=>({
+    key,number,label,collapsedLabel,effort,rows,hint,empty,
     list:list&&{effort:list.effort,profiles:list.profiles.map(displayModel)}
   }));
   displays.delete(machine);

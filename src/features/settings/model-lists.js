@@ -112,7 +112,8 @@ function worker(t,p,g,gi,i) {
   });
   const edit=drag.guard((_e,cx)=>editRow(p,cx,gi,i,profile));
   const move=drag.guard((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:g.moveTarget}));
-  const grip=drag.cursor(icon(t,id+'-move','grip','Move or copy',move,!p.busy).tab_index(p.busy?-1:0)
+  const grip=icon(t,id+'-move','grip','Move or copy',move,!p.busy).tab_index(p.busy?-1:0)
+    .when(!p.busy,e=>drag.cursor(e))
     .when(p.moved===id,e=>e.track_focus(p.gripFocus))
     .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();})
     .on_key_down((e,cx)=>{
@@ -123,7 +124,7 @@ function worker(t,p,g,gi,i) {
         if(to>=0&&to<g.rows.length){s.move(gi,i,gi,to>i?i+2:i-1);p.start[gi]=Math.floor(to/batch)*batch;p.moved=`model-${gi}-${to}`;p.gripFocus.focus();}
       }else return;
       cx.stop_propagation();cx.notify();
-    }));
+    });
   const chip=h_flex().flex_1().min_w(0).overflow_hidden().h(U.insetControl).rounded(U.radius).border_1().border_color(t.border).bg(t.surface).items_center()
     .child(keyboardAction(quiet(t,id+'-model',text(t,model).flex_1(),replace,!p.busy),t,replace).min_w(0).px(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`)
       .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
@@ -141,7 +142,7 @@ function worker(t,p,g,gi,i) {
 }
 const groupHeader = () => line().flex_wrap();
 const groupTitle = (t,label) => text(t,label).font_semibold();
-const grip=(t,p,key)=>p.cards.cardGrip(t,`model-grip-${key}`,p.labels.get(key),svg('mods/custom-settings/grip.svg'),p.hovered===key);
+const grip=(t,p,key)=>p.cards.cardGrip(t,`model-grip-${key}`,p.labels.get(key),svg('mods/custom-settings/grip.svg'),p.hovered===key,!p.busy);
 function group(t,p,g,gi,key) {
   const s=p.session,start=g.rows.length>(p.start[gi]??0)?p.start[gi]??0:0;
   const add=(_e,cx)=>open(p,cx,'add',{gi});
@@ -149,7 +150,7 @@ function group(t,p,g,gi,key) {
   const extra=g.number>visibleRules, expanded=p.openRule===g.number;
   if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(line()
     .child(groupTitle(t,g.collapsedLabel).flex_1().tooltip(g.when||g.collapsedLabel))
-    .child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();})));
+    .child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();},!p.busy)));
   const level=({'':2,hard:3,simple:1})[g.key];
   const el=card(t).id(`model-group-${gi}`).child(groupHeader()
     .when(!!level,e=>e.child(h_flex().gap(2).items_end().children([1,2,3].map(n=>div().w(3).h(1+n*4).rounded(1).bg(n>level?t.border:[null,t.done,t.accent,t.ansi3][level])))))
@@ -157,7 +158,7 @@ function group(t,p,g,gi,key) {
     .child(h_flex().flex_1().min_w(72).items_center().gap(U.descriptionGap)
       .child(groupTitle(t,g.label).flex_shrink(1).tooltip(g.when||g.label))
       .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}),!p.busy))))
-    .when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();})))
+    .when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();},!p.busy)))
     .when(!p.narrow,e=>e.child(description(t,'Default effort')))
     .child(div().w(98).on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
     .child(keyboardAction(quiet(t,`group-${gi}-add`,'+ Add model',add,!p.busy),t,add))
@@ -172,9 +173,9 @@ function group(t,p,g,gi,key) {
     text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w)).when(!w,e=>e.flex_1()))).child(div().size(U.insetControl).flex_none()));
   el.child(table.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start)))));
   const move=delta=>(_e,cx)=>{p.start[gi]=start+delta;cx.notify();};
-  if(g.rows.length>batch)el.child(line().child(actionButton(t,`prev-${gi}`,'Previous',move(-batch),{enabled:start>0}))
+  if(g.rows.length>batch)el.child(line().child(actionButton(t,`prev-${gi}`,'Previous',move(-batch),{enabled:!p.busy&&start>0}))
     .child(description(t,`${start+1}–${Math.min(start+batch,g.rows.length)} / ${g.rows.length}`))
-    .child(actionButton(t,`next-${gi}`,'Next',move(batch),{enabled:start+batch<g.rows.length})));
+    .child(actionButton(t,`next-${gi}`,'Next',move(batch),{enabled:!p.busy&&start+batch<g.rows.length})));
   if(g.hint)el.child(description(t,g.hint));
   return el;
 }
@@ -201,7 +202,7 @@ function unused(t,p,d){
       .child(line().flex_wrap().children(d.unused.slice(start,start+batch).map(chip))))
       .when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{
         p.pool=start+batch<d.unused.length?start+batch:0;cx.notify();
-      })));
+      },!p.busy)));
 }
 
 // Only the outer blocks move. Row actions always receive the original group index.

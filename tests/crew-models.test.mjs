@@ -45,6 +45,14 @@ assert.ok(words(cold).includes('Refreshing…')&&!words(cold).includes('Loading 
 for(const id of ['model-primary','model-login','model-reason','model-order','model-reset',...['0','1','2','3'].map(i=>`group-${i}-add`)]){
   assert.equal(find(cold,id).attrs.disabled[0],true,id);
 }
+function disabledGrips(root){
+  for(const key of ['normal','simple','hard','on-demand','unused']){
+    const grip=find(root,`model-grip-${key}`);
+    assert.ok(grip.attrs.disabled[0]&&grip.attrs.opacity[0]<0.5);
+    assert.ok(!grip.attrs.cursor_grab&&!grip.attrs.cursor_pointer&&!grip.attrs.tooltip);
+  }
+}
+disabledGrips(cold);
 assert.equal(ui.pluginTextChanged(view),false);assert.equal(calls.length,0);
 await flush();assert.equal(find(render(),'model-primary').attrs.disabled[0],false);
 assert.ok(!find(render(),'model-refreshing'));
@@ -320,6 +328,7 @@ open();const warm=renderFrame(), loading=view.modelPage;
 assert.ok(find(warm,'model-refreshing')&&find(warm,'model-2-0-model'));
 assert.ok(!words(warm).includes('Claude hard-only'));
 assert.ok(!find(warm,'models-apply')&&!loading.session.facts);
+disabledGrips(warm);assert.ok(!find(warm,'model-2-0-move').attrs.cursor_grab);
 for(const id of ['model-2-0-model','model-2-0-edit','model-2-0-remove','model-2-0-effort','model-2-0-move','rule-3','group-2-add']){
   assert.equal(find(warm,id).attrs.disabled[0],true,id);
 }
@@ -617,6 +626,12 @@ assert.match(sparse.rule(1,null),/last/);
 sparse.rule(2,null);sparse.edit(3,-1,worker('opus'));assert.equal(sparse.invalid,null);
 assert.equal(sparse.changes.find(c=>c.number===1).rule.use.profiles[0].model,'opus');
 sparse.rule(1,null);assert.equal(sparse.changes.find(c=>c.number===1).rule,null);close();
+open();const cachedEmpty=renderFrame();
+for(const gi of [3,4]){
+  const inert=find(cachedEmpty,`group-${gi}-empty`);
+  assert.deepEqual(words(inert),['Add a model to keep this rule.']);assert.ok(inert.attrs.disabled[0]);
+}
+await flush();assert.equal(find(renderFrame(),'group-3-empty').attrs.disabled[0],false);close();
 global.rules=Array.from({length:100},(_,i)=>({number:i+1,when:`Design ${i}`,use:list(...Array.from({length:16},(_,j)=>worker(`row-${i}-${j}`)))}));
 global.rules[2].when='Design: buttons';
 global.rules[3].when='Design: spacing';
@@ -624,7 +639,15 @@ global.rules[4].when='   : no title';
 global.rules[5].when=': no prefix';
 global.default.profiles=Array.from({length:128},(_,i)=>worker(`test-${i}`));
 replies.catalog.models=Array.from({length:500},(_,i)=>({harness:'claude',provider:'anthropic',model:`m-${i}`}));
-open();await flush();const before=calls.length;
+open();await flush();close();open();
+const loadingLong=renderFrame();disabledGrips(loadingLong);
+for(const id of ['rule-show-5','model-more-unused','next-2']){
+  assert.equal(find(loadingLong,id).attrs.disabled[0],true);click(loadingLong,id);
+}
+assert.ok(!view.modelPage.openRule&&!view.modelPage.pool&&!view.modelPage.start[2]);
+await flush();const before=calls.length;
+for(const id of ['rule-show-5','model-more-unused','next-2'])assert.equal(find(renderFrame(),id).attrs.disabled[0],false);
+assert.ok(find(renderFrame(),'model-2-0-move').attrs.cursor_grab);
 const start=performance.now();const tree=render();const elapsed=performance.now()-start;
 assert.ok(elapsed<50);assert.equal(words(tree).filter(x=>x.startsWith('Claude test-')).length,16);
 assert.equal(words(tree).filter(x=>x.startsWith('Claude row-')).length,32);

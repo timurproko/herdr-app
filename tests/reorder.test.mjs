@@ -235,11 +235,14 @@ for (const feature of ['tabs','spaces','workspace-chrome']) {
   assert.ok(grip(false).style.cursor_pointer);
   assert.equal(grip(false).style.opacity[0],0.5);assert.equal(grip(true).style.opacity[0],1);
   assert.equal(grip(true).style.accessibility_label[0],'Drag to reorder Hard');
+  const disabled=cards.cardGrip(t,'test-grip','Hard',element('grip'),true,false);
+  assert.ok(disabled.style.disabled[0]&&disabled.style.opacity[0]<grip(false).style.opacity[0]);
+  assert.deepEqual(styles(disabled),[]);assert.ok(!disabled.style.tooltip);
   cards.card(element(),'a',['a','b'],t,{canStart:()=>false}).events.on_mouse_down(press,cx);
   assert.equal(cards.current,null);
   const lists=fs.readFileSync(new URL('../'+models,import.meta.url),'utf8');
   assert.match(lists,/page\.drag=reorder\(page,'list',\{[^}]*platform:view\.modelPlatform/,'Models uses the shared platform-aware list drag');
-  assert.match(lists,/drag\.cursor\(icon\(t,id\+'-move','grip'/,'The Models grip uses the list drag’s hand');
+  assert.match(lists,/icon\(t,id\+'-move','grip'[^;]*\.when\(!p\.busy,e=>drag\.cursor\(e\)\)/,'Only an available Models grip uses the list drag’s hand');
   const all=fs.readdirSync(new URL('../src/',import.meta.url),{recursive:true}).filter(f=>/\.js$/.test(f)&&!/native-patches/.test(f));
   for(const f of all){const src=fs.readFileSync(new URL('../src/'+f.replaceAll('\\','/'),import.meta.url),'utf8');if(src.includes('Drag to reorder'))assert.ok(f.replaceAll('\\','/')==='ui/reorder.js'||grips.includes('src/'+f.replaceAll('\\','/')),`New grip ${f} is listed here`);}
 }
