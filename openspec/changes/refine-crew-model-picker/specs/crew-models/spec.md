@@ -15,7 +15,8 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 
 #### Scenario: Compact coordinator controls
 - **WHEN** the Coordinator section is displayed
-- **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing to their content, without a Coordinator icon, card border, fill or reserved inset
+- **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing above their cards, without a Coordinator icon
+- **AND** the Coordinator heading remains outside its card, which frames the fields and Fallback order with the same border, radius, background and padding as a worker tier at every width
 - **AND** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls and Fallback order below the fields
 
 #### Scenario: Choose a coordinator model
@@ -40,7 +41,7 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 
 #### Scenario: Account display and remediation
 - **WHEN** accounts appear in a row, menu, detail, tooltip or accessible name
-- **THEN** only local-part labels from the catalog or known worker provider login with safe collision disambiguation are used, never a full address or opaque reference as a caption
+- **THEN** only local-part labels with safe collision disambiguation or a known Copilot GitHub login are used, never a full address or opaque reference as a caption
 - **AND** account labels, addresses and raw payloads stay out of logs, preferences and command arguments
 - **AND** the page does not switch a login or change account policy
 
@@ -71,9 +72,14 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 - **AND** new model choices retain the resolved agent internally and editing settings without changing the model preserves its configured agent for dispatch
 
 #### Scenario: Worker provider login captions
-- **WHEN** an existing report identifies the selected machine's provider email for a worker tier or rule row
-- **THEN** Account displays just the email local part, never the full address, without new requests or login changes
-- **AND** an unknown or ambiguous provider identity displays Provider login, while Claude Auto remains Auto and specific Claude accounts retain their catalog captions
+- **WHEN** an existing fresh Usage report identifies the selected machine's provider account for a worker tier or rule row
+- **THEN** Account displays the Codex email local part or Copilot GitHub login, never a full address, without new requests or login changes
+- **AND** disabled Usage, stale reports and unknown or ambiguous provider identities display Provider login, while Claude Auto remains Auto and specific Claude accounts retain their catalog captions
+
+#### Scenario: Edit a numbered rule
+- **WHEN** a person opens the pencil immediately after a rule title
+- **THEN** Edit rule has secondary Cancel and primary Apply on the right; only the last rule offers secondary Delete with red text on the left
+- **AND** Delete opens the existing confirmation, Cancel stages nothing and Apply stages the edit without publishing it until page Apply
 
 #### Scenario: Space and actions in worker rows
 - **WHEN** a populated tier or numbered rule renders at wide or narrow width
@@ -121,7 +127,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 Each draft SHALL retain its machine, home and original source revision. Apply SHALL preview the exact typed changes, require a matching source revision and apply once with that expectation, including null for absence. A successful write SHALL reread Crew. Changes SHALL affect only future selections, never running work.
 
 #### Scenario: Successful Apply
-- **WHEN** Crew confirms Apply and the authoritative reread succeeds
+- **WHEN** Crew confirms Apply, including an unchanged result, and the authoritative reread succeeds
 - **THEN** the draft footer disappears and no success message or reserved line appears under Coordinator
 - **AND** errors, stale revisions and uncertain outcomes still show their recovery messages
 

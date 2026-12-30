@@ -13,8 +13,10 @@ The Coordinator picker offers two modes where people expect model names. Workers
 - Put one **Edit model** pencil after Effort, matching **Edit rule**, for account, effort and floor edits. Keep × for removal.
 - Give Model and Account the same separation as Floor and Effort in wide and narrow tables.
 - After a successful Apply and reread, dismiss the draft footer without a success message under Coordinator. Keep failures and conflicts visible.
+- Show a known Codex email local part or Copilot GitHub login from existing machine-local Usage results. Keep Provider login for unknown identities and Auto for Claude Auto.
+- Place Edit rule beside the rule title. Its footer puts red-text secondary Delete on the left when permitted, secondary Cancel and primary Apply on the right.
 
-- In Workers, replace Provider login with the known provider account's email local part from existing machine-local Usage results. Keep Provider login for unknown identities and Auto for Claude Auto.
+- Frame Coordinator fields and Fallback order in the same card as a worker tier, below the plain Coordinator heading.
 
 ## Capabilities
 

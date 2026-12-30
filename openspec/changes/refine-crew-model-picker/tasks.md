@@ -28,9 +28,17 @@
 
 ## 6. Quiet Apply success
 
-- [ ] 6.1 Omit the success notice only after a confirmed Apply and keep the reread. In `node --experimental-vm-modules tests/crew-models-apply.test.mjs` render with strict ownership checks and assert a clean page without a footer or success line; keep stale, refused, uncertain and failed reread feedback covered.
+- [ ] 6.1 Omit the success notice only after a confirmed Apply and check the authoritative reread for both changed:true and changed:false. In `node --experimental-vm-modules tests/crew-models-apply.test.mjs` render with strict ownership checks and assert a clean page without a footer or success line; keep stale, refused, uncertain and failed reread feedback covered.
 
 ## 7. Provider account captions
 
-- [ ] 7.1 Project existing selected-machine Usage emails into worker account local parts only, without collecting or binding logins. Document the fallback and cover known, ambiguous, missing, wrong-machine and Claude Auto in strict tier and rule renders, checking no extra requests or address leaks.
-- [ ] 7.2 Deliver a windowless screenshot preview showing both widths, spacing and pencils, Edit model, Coordinator and replacement picker states, synthetic provider captions, multi-select with checks across searches and the clean post-Apply page. Paste the supplied zoom snippet before `</body>` and check click-to-enlarge without opening a visible window.
+- [ ] 7.1 Show existing selected-machine Usage Codex local parts and Copilot GitHub logins, without collecting or binding logins. Document the fallback and cover known, ambiguous, missing, disabled, stale, wrong-machine and Claude Auto in strict tier and rule renders, checking no extra requests or address leaks.
+
+## 8. Rule editor
+
+- [ ] 8.1 Place the pencil beside the rule title. Check wide and narrow renders and the shared footer with left secondary red-text Delete only on the last rule, right secondary Cancel and primary Apply, unchanged confirmation and draft-only edits.
+
+## 9. Coordinator card
+
+- [ ] 9.1 Reuse the worker tier card for Coordinator fields and fallback order. In strict wide and narrow renders compare card styles, inset, heading placement and heading-to-card spacing to Workers.
+- [ ] 9.2 Deliver a windowless screenshot preview showing both widths, spacing and pencils, the Coordinator card, Edit model, Coordinator and replacement picker states, Edit rule, synthetic Codex and GitHub captions, multi-select with checks across searches and the clean post-Apply page. Paste the supplied zoom snippet before `</body>` and check click-to-enlarge without opening a visible window.
