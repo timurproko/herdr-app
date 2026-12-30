@@ -156,6 +156,11 @@ export class ReorderDrag {
   // surface while `active`, never on the surface itself: restyling the element that tracks
   // hover mid-drag makes the native shell report it unhovered, which cancels the drag.
   cursor(element, held = Boolean(this.view)) { return grabCursor(element, this.options.platform, held); }
+  cardGrip(t, id, label, icon, hovered) {
+    return this.cursor(div().id(id)).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
+      .tooltip('Drag to reorder').accessibility_label(`Drag to reorder ${label}`)
+      .text_color(hovered?t.muted:t.dim).opacity(hovered?1:0.5).child(icon.size(U.smallIcon));
+  }
   dimmed(id) { const d = this.view; return Boolean(d && (d.id === id || d.meta?.sources?.includes(id)) && d.phase !== 'fade'); }
   item(element, id, options) {
     return this.control(element, options)
@@ -190,11 +195,11 @@ export class ReorderDrag {
   // A card in a vertical list of cards (Usage's providers, Settings' plugins), one interaction
   // for all of them: press anywhere on the card and drag; a line in the gap shows where it
   // lands. `keys` are the cards' keys in shown order; `id` prefixes the line's element ids.
-  card(element, key, keys, t, {id, scale = 1, offset = -8, inset = 12} = {}) {
+  card(element, key, keys, t, {id, scale = 1, offset = -8, inset = 12, canStart = () => true} = {}) {
     const d = this.view, from = d ? keys.indexOf(d.id) : -1, at = keys.indexOf(key);
     return this.item(element.relative(), key)
       .when(Boolean(d) && d.target === key && d.id !== key, el => el.child(this.marker(`${id}-drop-line-${key}`, t.accent, {edge: from < at ? 'after' : 'before', offset, inset})))
-      .on_mouse_down('left', (e, cx) => this.begin(key, e, cx, {scale}))
+      .on_mouse_down('left', (e, cx) => { if (canStart()) this.begin(key, e, cx, {scale, scrollOffset:this.scrollOffset?.() ?? 0}); })
       .on_mouse_move((e, cx) => { if (this.current) this.over(e, key, cx); });
   }
   // On release: the cards' new order, or null when it was a click or nothing moved.

@@ -162,7 +162,9 @@ Model Auto uses the ordered backups. Each Claude coordinator choice
 needs one saved account, including a backup. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 
-Under **Workers**, drag between lists, Alt-drop to copy, or use the grip
+Under **Workers**, drag the top-right grip to arrange the cards. This saves the
+view per machine, not model order or routing. Numbered rules move with Normal.
+To move a model, drag between lists, Alt-drop to copy, or use the row grip
 menu and Alt + Up/Down. Default effort belongs to a list. A row’s Auto inherits
 it. A quota floor moves a low choice behind the others without changing saved
 positions. Unknown quota is not exhaustion. On demand never runs automatically.

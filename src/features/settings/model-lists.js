@@ -1,5 +1,5 @@
 // One Settings subpage. Keep all page work behind entry, never a render hook.
-import { div } from 'gpui-kit';
+import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { U, description, button, dialogScrollBody } from './ui.js';
 import { KIT, settingsCardInset, actionButton } from './settings-kit.js';
@@ -19,6 +19,14 @@ export function openModels(view,cx,plugin,def) {
     menuFocus:cx.focus_handle(),pickerFocus:cx.focus_handle(),dialogFocus:cx.focus_handle(),gripFocus:cx.focus_handle(),
     switchMachine(next) { if (view.modelPage === page && (view.settingsMachine ?? null) !== machine) openModels(view,next,plugin,def); },
     overlay(t){return editor(t,page);},
+    cardSurface(t,surface){
+      const {cards,session}=page, keys=session.cardOrder;
+      const preview=cards.preview('model-card',t,{label:page.labels?.get(cards.view?.id)});
+      return cards.surface(surface,{scrollOffset:()=>typeof page.scroll?.offset==='function'?page.scroll.offset()?.y??0:0,release:(_,cx)=>{
+        const next=cards.dropOrder(keys,cx);
+        if(next&&keys===session.cardOrder&&current()&&!page.busy&&!page.dialog)session.reorderCards(next);
+      }}).when(!!preview,e=>e.child(preview));
+    },
     leave(cx,proceed){
       if(!page.session.changes.length)return false;
       page.menu=null;page.dialog={kind:'leave',proceed};page.dialogFocus.focus();cx.notify();return true;
@@ -27,13 +35,14 @@ export function openModels(view,cx,plugin,def) {
       if(page.menu)page.menu=null;
       else if(page.dialog)dismiss(page,cx);
       else if(page.drag.current)page.drag.reset(cx);
+      else if(page.cards.current)page.cards.cancel(cx);
       else return false;
       cx.notify();return true;
     },
     refresh(cx){if(!page.dialog)page.run(cx,()=>page.session.refresh());},
     run(cx,fn){
       if(!current()||page.busy)return;
-      page.drag.reset();page.menu=null;page.busy=true;page.error=page.notice=null;
+      page.cards.reset();page.drag.reset();page.menu=null;page.busy=true;page.error=page.notice=null;
       cx.spawn(async cx=>{
         if(!current())return;
         try{page.notice=await fn();page.start={};}
@@ -46,6 +55,7 @@ export function openModels(view,cx,plugin,def) {
       });
       cx.notify();
     }};
+  page.cards=reorder(page,'list',{key:'cards',platform:view.modelPlatform});
   page.drag=reorder(page,'list',{cancel:'reset',platform:view.modelPlatform});
   page.refresh(cx);
 }
@@ -91,7 +101,7 @@ function destination(element,p,gi,i,t,empty=false){
       cx.stop_propagation();cx.notify();
     });
 }
-function worker(t,p,g,gi,i,cx) {
+function worker(t,p,g,gi,i) {
   const [number,model,account,floor,effort]=g.rows[i], profile=g.list.profiles[i], s=p.session, id=`model-${gi}-${i}`, drag=p.drag;
   const edit=drag.guard((_e,cx)=>editRow(p,cx,gi,i,profile));
   const move=drag.guard((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:g.moveTarget}));
@@ -121,7 +131,8 @@ function worker(t,p,g,gi,i,cx) {
 }
 const groupHeader = () => line().flex_wrap();
 const groupTitle = (t,label) => text(t,label).font_semibold();
-function group(t,p,g,gi,cx) {
+const grip=(t,p,key)=>p.cards.cardGrip(t,`model-grip-${key}`,p.labels.get(key),svg('mods/custom-settings/grip.svg'),p.hovered===key);
+function group(t,p,g,gi,key) {
   const s=p.session,start=g.rows.length>(p.start[gi]??0)?p.start[gi]??0:0;
   const add=(_e,cx)=>open(p,cx,'add',{gi});
   // Keep the four levels, first rules and at most one extra rule mounted.
@@ -138,17 +149,18 @@ function group(t,p,g,gi,cx) {
     .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}))))
     .child(description(t,p.narrow?'':g.detail).flex_1().min_w(0).truncate())
     .when(!p.narrow,e=>e.child(description(t,'Default effort')))
-    .child(div().w(98).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
-    .child(keyboardAction(quiet(t,`group-${gi}-add`,'+ Add model',add),t,add)));
+    .child(div().w(98).on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
+    .child(keyboardAction(quiet(t,`group-${gi}-add`,'+ Add model',add),t,add))
+    .when(!g.number,e=>e.child(grip(t,p,key))));
   if(!g.rows.length){
     if(g.empty)el.child(quiet(t,`group-${gi}-empty`,g.empty,add).w_full().text_color(t.muted));
     return destination(el,p,gi,0,t,true);
   }
   // Compact controls are centered in a taller hit row. Count its top inset once.
-  const table=v_flex().w_full().gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
+  const table=v_flex().w_full().on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
   if(!p.narrow)table.child(line().gap(5).pl(29).border_t(1).border_color(t.border).pt(4).children([16,0,110,42,92].map((w,i)=>
     text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w)).when(!w,e=>e.flex_1()))));
-  el.child(table.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start,cx)))));
+  el.child(table.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start)))));
   const move=delta=>(_e,cx)=>{p.start[gi]=start+delta;cx.notify();};
   if(g.rows.length>batch)el.child(line().child(actionButton(t,`prev-${gi}`,'Previous',move(-batch),{enabled:start>0}))
     .child(description(t,`${start+1}–${Math.min(start+batch,g.rows.length)} / ${g.rows.length}`))
@@ -156,28 +168,51 @@ function group(t,p,g,gi,cx) {
   if(g.hint)el.child(description(t,g.hint));
   return el;
 }
-export function modelLists(view,t,cx) {
-  const p=view.modelPage,s=p.session,d=s.content;
-  // Unlike Plugins, the groups are direct scroll children. Include the page inset here.
-  const stack=dialogScrollBody(v_flex(),{trailingInset:M.bodyInset}).w_full().pl(M.bodyInset).py(12);
-  if(p.error)return stack.child(description(t,p.error));
-  stack.child(view.heading(t,p.def.title??p.def.label));
-  if(!d)return stack.child(description(t,p.def.loading));
-  stack.gap(12)
-    .on_size_change(({width},cx)=>{const narrow=width/(p.zoom??1)<660;if(p.current()&&narrow!==!!p.narrow){p.narrow=narrow;cx.notify();}})
-    .child(heading(t,d.heading))
-    .child(coordinator(t,p))
-    .child(heading(t,d.workers))
-    .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
-    .child(card(t).id('model-unused')
-      .child(groupHeader().child(groupTitle(t,`Not in use · ${d.unused.length}`)))
+function unused(t,p,d){
+  const s=p.session;
+  return card(t).id('model-unused')
+      .child(groupHeader().child(groupTitle(t,`Not in use · ${d.unused.length}`).flex_1()).child(grip(t,p,'unused')))
       .child(v_flex().w_full().gap(U.descriptionGap)
       .child(description(t,'Drag a model to a list or select it to choose where it goes.'))
       .child(line().flex_wrap().children(d.unused.slice(p.pool??0,(p.pool??0)+batch).map((m,i)=>{
         const id=`unused-${i}`;
         return small(t,id,s.model(m),p.drag.guard((_e,cx)=>editRow(p,cx,d.normal,-1,s.workerModel(m),null,true)))
           .on_mouse_down('left',(e,cx)=>{p.drag.begin(id,e,cx,{meta:{pool:m}});cx.stop_propagation();});
-      })))).when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{p.pool=(p.pool??0)+batch;if(p.pool>=d.unused.length)p.pool=0;cx.notify();}))))
+      })))).when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{p.pool=(p.pool??0)+batch;if(p.pool>=d.unused.length)p.pool=0;cx.notify();})));
+}
+
+// Only the outer blocks move. Row actions always receive the original group index.
+function workerCards(t,p,d){
+  const keys=p.session.cardOrder, blocks=new Map();
+  p.labels=new Map([['unused','Not in use']]);
+  d.groups.forEach((g,i)=>{
+    const key=g.number?'normal':g.key||'normal';
+    if(!g.number){
+      p.labels.set(key,g.label);
+      blocks.set(key,v_flex().w_full().flex_none().gap(U.gutter));
+    }
+    blocks.get(key).child(group(t,p,g,i,key));
+  });
+  blocks.set('unused',v_flex().w_full().flex_none().child(unused(t,p,d)));
+  return keys.map(key=>p.cards.card(blocks.get(key).id(`model-card-${key}`),key,keys,t,{
+    id:'model-card',scale:p.zoom,canStart:()=>p.current()&&!p.busy&&!p.dialog&&!p.drag.current&&keys===p.session.cardOrder
+  }).on_hover((over,cx)=>{
+    const next=over?key:p.hovered===key?null:p.hovered;
+    if(p.hovered!==next){p.hovered=next;cx.notify();}
+  }));
+}
+export function modelLists(view,t,cx) {
+  const p=view.modelPage,s=p.session,d=s.content;
+  const stack=dialogScrollBody(v_flex(),{trailingInset:M.bodyInset}).w_full().pl(M.bodyInset).py(12);
+  if(p.error)return stack.child(description(t,p.error));
+  stack.child(view.heading(t,p.def.title??p.def.label));
+  if(!d)return stack.child(description(t,p.def.loading));
+  stack.gap(U.gutter)
+    .on_size_change(({width},cx)=>{const narrow=width/(p.zoom??1)<660;if(p.current()&&narrow!==!!p.narrow){p.narrow=narrow;cx.notify();}})
+    .child(heading(t,d.heading))
+    .child(coordinator(t,p))
+    .child(heading(t,d.workers))
+    .children(workerCards(t,p,d))
     .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'))));
   return p.drag.surface(stack,{release:(_,cx)=>p.drag.reset(cx)});
 }

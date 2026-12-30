@@ -12,11 +12,11 @@
 
 ## 3. Persistent worker card order
 
-- [ ] 3.1 Share the existing Usage grip through `src/ui/reorder.js`, document its API and check cursor, hover, drag feedback, cancellation and single-card behavior in the reorder and Usage summary fixtures.
-- [ ] 3.2 Use the shared card drag for five keyed blocks with rules attached to Normal. Cover moves in both directions, grip and card presses, markers, preview, empty targets and independent row, chip and control gestures in windowless Settings tests.
-- [ ] 3.3 Store the display keys through Crew's per-machine shared preference. Check default and malformed orders, reopen, machine isolation, canceled and obsolete drops, and absence of redundant writes or Crew commands.
-- [ ] 3.4 Exercise distinct populated tiers before and after a drop with pending edits. Assert unchanged contents, rule placement, effort and draft actions; confirm Hard edits still target Hard and its grip and unused picks default to Normal, not On demand.
-- [ ] 3.5 Document how to rearrange cards and check the README distinguishes display order from dispatch and model order.
+- [x] 3.1 Share the existing Usage grip through `src/ui/reorder.js`, document its API and check cursor, hover, drag feedback, cancellation and single-card behavior in the reorder and Usage summary fixtures.
+- [x] 3.2 Use the shared card drag for five keyed blocks with rules attached to Normal. Cover moves in both directions, grip and card presses, markers, preview, empty targets and independent row, chip and control gestures in windowless Settings tests.
+- [x] 3.3 Store the display keys through Crew's per-machine shared preference. Check default and malformed orders, reopen, machine isolation, canceled and obsolete drops, and absence of redundant writes or Crew commands.
+- [x] 3.4 Exercise distinct populated tiers before and after a drop with pending edits. Assert unchanged contents, rule placement, effort and draft actions; confirm Hard edits still target Hard and its grip and unused picks default to Normal, not On demand.
+- [x] 3.5 Document how to rearrange cards and check the README distinguishes display order from dispatch and model order.
 
 ## 4. Shared model choices and Add model picker
 

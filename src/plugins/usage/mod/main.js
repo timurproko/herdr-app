@@ -363,11 +363,7 @@ export default class Usage extends View {
   // Shown only when there is something to reorder; the whole card stays the drag source,
   // so a press on the grip starts the same drag (Settings' grip, src/ui/reorder.js).
   grip(t,entry,hovered) {
-    // The shared drag hand (reorder.js grabCursor): the pointing hand on Windows.
-    return this.drag.cursor(div().id(`usage-grip-${entry.id}`)).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
-      .tooltip('Drag to reorder').accessibility_label(`Drag to reorder ${entry.sourceLabel??'provider'}`)
-      .text_color(hovered?t.muted:t.dim).opacity(hovered?1:0.5)
-      .child(svg(I('grip')).size(U.smallIcon));
+    return this.drag.cardGrip(t,`usage-grip-${entry.id}`,entry.sourceLabel??'provider',svg(I('grip')),hovered);
   }
   // Drag a card to reorder the providers; the order is a Usage preference.
   get drag() { return reorder(this,'list',{platform:appWindow()?.platform}); }

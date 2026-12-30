@@ -1100,6 +1100,7 @@ export default class Settings extends View {
         v_flex().id('st-content').flex_1().min_w(0).min_h(0).h_full()
           .child(this.section==='profiles'?profilesSurface(this,t,cx):div().relative().flex_1().min_w(0).min_h(0).h_full()
           .child(dialogScrollFrame(div()).id('st-scroll-frame').absolute().inset_0()
+          .when(this.modelPage?.cards.active,el=>this.modelPage.cards.cursor(el,true))
           .child(
             this.modelPage ? pluginTextPage(this,t,cx).id(bodyId).size_full().overflow_y_scroll().track_scroll(this.modelPage.scroll) : div()
               .id(bodyId)
@@ -1135,7 +1136,8 @@ export default class Settings extends View {
                   ),
               ),
           )
-          .child(dialogScrollbar(Scrollbar.vertical(bodyId), { mode: 'always' }))))
+          .child(dialogScrollbar(Scrollbar.vertical(bodyId), { mode: 'always' })))
+          .when(Boolean(this.modelPage),el=>this.modelPage.cardSurface(t,el)))
           .when(this.section==='core'||(this.section==='plugins'&&pluginTextOpen(this)&&pluginTextChanged(this))||(this.section==='profiles'&&Boolean(this.profileEdit))||(this.section==='terminals'&&Boolean(this.terminalEdit)),el=>el.child(
             modalFooter(t,h_flex()).id('st-editor-footer').justify_end().bg(t.background)
               .child(this.section==='core'?coreEditorActions(this,t):this.section==='plugins'?pluginTextActions(this,t):this.section==='profiles'?profileEditorActions(this,t):terminalEditorActions(this,t)))),

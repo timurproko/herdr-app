@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { formsHarness, find, words } from './support/plugin-forms.mjs';
+import { formsHarness, find, words, element } from './support/plugin-forms.mjs';
 
 const worker = (model,accountRef=null) => ({harness:'claude',model,accountRef,effort:'auto',floor:null,quotaFamily:null});
 const list = (...profiles) => ({effort:'medium',profiles});
@@ -113,8 +113,8 @@ function checkHeading(tree){
     for(const attr of ['h','px','gap','text_size'])assert.deepEqual(trigger.attrs[attr],reference.attrs[attr]);
     assert.deepEqual(trigger.kids.at(-1).attrs.size,reference.kids.at(-1).attrs.size);
   }
-  for(const [i,g] of session.content.groups.entries())assert.ok(words(tree.kids[4+i]).includes(g.label));
-  assert.ok(find(tree.kids[4+session.content.groups.length],'model-unused'));
+  assert.deepEqual(tree.kids.slice(4,9).map(n=>n.attrs.id[0]),['on-demand','hard','normal','simple','unused'].map(k=>'model-card-'+k));
+  assert.ok(find(tree.kids[6],'model-group-3'));assert.ok(find(tree.kids[8],'model-unused'));
   assert.doesNotMatch(words(tree).join(' '),/New workers only|How Crew picks/);
   assert.ok(!find(tree,'model-next')&&!find(tree,'model-help'));
   assert.ok(!words(tree).some(v=>v==='Next start'||v.startsWith('How it works')));
@@ -360,4 +360,40 @@ click(modal,'model-cancel');assert.equal(longPage.dialog,null);assert.equal(long
 click(tree,'rule-show-102');assert.ok(show().includes('row-99-15'));
 click(render(),'rule-show-5');assert.equal(show().filter(x=>x.startsWith('row-')).length,48);assert.ok(!show().includes('row-99-15'));
 assert.equal(calls.length,before);close();await flush();assert.equal(calls.length,before);
+// Card order is a per-machine view, never an index into the editor's scopes.
+view.settingsMachine=null;
+global.default=list(worker('regular'));global.rules=[{number:1,when:'Design',use:list(worker('design'))}];
+for(const level of ['hard','simple','on-demand'])global.levels[level]={default:list(worker(level))};
+open();await flush();
+const cards=view.modelPage, ordered=cards.session, orderKey='custom.crew.local.modelCardOrder';
+const shown=()=>render().kids.slice(4,9).map(n=>n.attrs.id[0].slice('model-card-'.length));
+function dragCard(from,to){
+  const tree=render(), source=find(tree,`model-card-${from}`), target=find(tree,`model-card-${to}`);
+  assert.ok(find(source,`model-grip-${from}`).attrs.cursor_grab);
+  const surface=cards.cardSurface({},element());
+  source.attrs.on_mouse_down[1]({position:{x:1,y:2}},cx);
+  const event={position:{x:1,y:60},local_position:{x:1,y:60},bounds:{height:400}};
+  target.attrs.on_mouse_move[0](event,cx);surface.attrs.on_mouse_move[0](event,cx);
+  assert.equal(find(render(),`model-card-${from}`).attrs.opacity[0],0.5);
+  assert.ok(find(cards.cardSurface({},element()),'model-card-preview'));
+  if(from!==to)assert.ok(find(render(),`model-card-drop-line-${to}`));
+  return ()=>surface.attrs.on_mouse_up[1]({},cx);
+}
+ordered.effort(1,'high');const pending=JSON.stringify(ordered.changes), count=calls.length;
+dragCard('hard','on-demand')();dragCard('normal','unused')();
+const reordered=['hard','on-demand','simple','unused','normal'];
+assert.deepEqual(shown(),reordered);assert.deepEqual([...h.shared[orderKey]],reordered);
+assert.equal(JSON.stringify(ordered.changes),pending);assert.equal(calls.length,count);
+assert.ok(find(find(render(),'model-card-normal'),'model-group-3'));
+assert.equal(ordered.content.groups[1].list.profiles[0].model,'hard');
+click(render(),'model-1-0-move');assert.deepEqual(words(find(cards.overlay({}),'model-target')),['Normal']);cards.escape(cx);
+click(render(),'unused-0');assert.equal(cards.dialog.gi,ordered.content.normal);cards.escape(cx);
+const savedWrites=h.writes.length;
+dragCard('hard','hard')();assert.equal(h.writes.length,savedWrites);
+const cancel=dragCard('simple','normal');cards.cards.reset();cancel();assert.equal(h.writes.length,savedWrites);
+const stale=dragCard('unused','hard');view.settingsMachine='other-machine';cards.switchMachine(cx);stale();await flush();
+assert.equal(h.writes.length,savedWrites);assert.deepEqual(shown(),['on-demand','hard','normal','simple','unused']);
+close();view.settingsMachine=null;open();await flush();assert.deepEqual(shown(),reordered);close();
+h.shared[orderKey]=['unused','unknown','unused',3];open();await flush();
+assert.deepEqual(shown(),['unused','on-demand','hard','normal','simple']);assert.equal(h.writes.length,savedWrites);close();
 console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);

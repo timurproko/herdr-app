@@ -1,8 +1,14 @@
+import { shared, setShared } from '../api.js';
 import { modelClient, PICK, failure } from './models-command.js';
 import { actions, blank, copy, evidence, identity, launchModel, moveRow, order, workerModel } from './models-draft.js';
 
 // Presentation order only. Draft reads and writes use the stored level key.
 const levels = [['on-demand','On demand','Only when explicitly requested'],['hard','Hard','Complex or open-ended work'],['','Normal','Default for regular work'],['simple','Simple','Small, well-defined edits']];
+const cardKeys = [...levels.map(([key])=>key||'normal'),'unused'];
+function cardOrder(value) {
+  const saved=Array.isArray(value)?value.filter(key=>cardKeys.includes(key)):[];
+  return [...new Set([...saved,...cardKeys])];
+}
 const title = s => s==='xhigh'?'Extra high':s?s[0].toUpperCase()+s.slice(1):'Auto';
 const display = id => (id??'Agent default').replace(/^openai-codex\//,'Codex · ').replace(/^github-copilot\//,'Copilot · ')
   .replace(/\bgpt-(\d+\.\d+)-(sol|terra|astra)$/i,(_,v,name)=>`GPT-${v} ${title(name)}`)
@@ -115,7 +121,15 @@ export function modelSession(machine, current, send) {
     catch{throw Error('Settings may have changed. Refresh before editing again.');}
     finally{s.writing=false;}
   }
+  const orderKey=`custom.crew.${machine==null?'local':`remote:${machine}`}.modelCardOrder`;
   const s={changes:[],publish,
+    cardOrder:cardOrder(shared(orderKey)),
+    reorderCards(keys){
+      if(!current())return;
+      const next=cardOrder(keys);
+      if(next.every((key,i)=>s.cardOrder[i]===key))return;
+      setShared(orderKey,next);s.cardOrder=next;
+    },
     discard(){if(!s.writing&&!s.reconcile)accept(s.latest??s.facts);s.latest=null;},
     reset(){s.draft=copy(globalDefaults(s.opening.policy));project(s);},
     account(ref){return s.names.get(ref)??'Account unavailable';},

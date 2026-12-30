@@ -229,12 +229,19 @@ for (const feature of ['tabs','spaces','workspace-chrome']) {
   }
   assert.match(fs.readFileSync(new URL('../src/features/settings/profiles-ui.js',import.meta.url),'utf8'),/hand=el=>el\.when\([^;]*grabCursor\(el,appWindow\(\)\?\.platform,held\)\)/,'Profiles: one hand rule for the row and its grip');
   const usage=fs.readFileSync(new URL('../src/plugins/usage/mod/main.js',import.meta.url),'utf8');
-  assert.match(usage,/this\.drag\.cursor\(div\(\)\.id\(`usage-grip-/,'The Usage grip uses the card drag\'s hand');
+  assert.match(usage,/this\.drag\.cardGrip\(/);
+  const cards=new ReorderDrag({variant:'list',platform:'windows'});
+  const grip=hover=>cards.cardGrip(t,'test-grip','Hard',element('grip'),hover);
+  assert.ok(grip(false).style.cursor_pointer);
+  assert.equal(grip(false).style.opacity[0],0.5);assert.equal(grip(true).style.opacity[0],1);
+  assert.equal(grip(true).style.accessibility_label[0],'Drag to reorder Hard');
+  cards.card(element(),'a',['a','b'],t,{canStart:()=>false}).events.on_mouse_down(press,cx);
+  assert.equal(cards.current,null);
   const lists=fs.readFileSync(new URL('../'+models,import.meta.url),'utf8');
   assert.match(lists,/page\.drag=reorder\(page,'list',\{[^}]*platform:view\.modelPlatform/,'Models uses the shared platform-aware list drag');
   assert.match(lists,/drag\.cursor\(icon\(t,id\+'-move','grip'/,'The Models grip uses the list drag’s hand');
   const all=fs.readdirSync(new URL('../src/',import.meta.url),{recursive:true}).filter(f=>/\.js$/.test(f)&&!/native-patches/.test(f));
-  for(const f of all){const src=fs.readFileSync(new URL('../src/'+f.replaceAll('\\','/'),import.meta.url),'utf8');if(src.includes('Drag to reorder'))assert.ok(grips.includes('src/'+f.replaceAll('\\','/')),`New grip ${f} is listed here`);}
+  for(const f of all){const src=fs.readFileSync(new URL('../src/'+f.replaceAll('\\','/'),import.meta.url),'utf8');if(src.includes('Drag to reorder'))assert.ok(f.replaceAll('\\','/')==='ui/reorder.js'||grips.includes('src/'+f.replaceAll('\\','/')),`New grip ${f} is listed here`);}
 }
 const manifest=JSON.parse(fs.readFileSync(new URL('../customization.json',import.meta.url),'utf8'));
 for(const mod of ['custom-tabs','custom-spaces','custom-workspace-chrome','custom-settings']) assert.equal(manifest.files[`mods/${mod}/reorder.js`],'src/ui/reorder.js');
