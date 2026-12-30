@@ -20,13 +20,13 @@
 
 ## 4. Shared model choices and Add model picker
 
-- [ ] 4.1 Constrain the full shared picker inside Settings with a margin. Exercise short, narrow, zoomed and long-list fixtures for visible header, search and footer, internal scrolling, focus reveal, wheel containment and retained page position.
-- [ ] 4.2 Use one provider/model label helper for Coordinator, worker fields, Add model, unused choices, edit/move dialogs, fallback options and summaries, and launch confirmation. Check captions and accessibility across these surfaces without changing Edit order mechanics.
-- [ ] 4.3 Group eligible variants before search and paging. Test runner and alias deduplication, preserved versions and providers, hidden-agent and qualified-ID search, supported defaults, and unchanged saved runners, accounts and order.
-- [ ] 4.4 Render muted provider, readable model and right-aligned draft use with shared row controls. Cover each tier, multiple uses, unused and rule models.
-- [ ] 4.5 Implement local single selection and Cancel/Accept in both callers. Test initial disabled state, highlighting, keyboard and pointer selection, Enter, filtering, pagination, cancellation, stale events, duplicate rejection and exactly one draft edit on acceptance with no follow-up dialog.
+- [x] 4.1 Constrain the full shared picker inside Settings with a margin. Exercise short, narrow, zoomed and long-list fixtures for visible header, search and footer, internal scrolling, focus reveal, wheel containment and retained page position.
+- [x] 4.2 Use one provider/model label helper for Coordinator, worker fields, Add model, unused choices, edit/move dialogs, fallback options and summaries, and launch confirmation. Check captions and accessibility across these surfaces without changing Edit order mechanics.
+- [x] 4.3 Group eligible variants before search and paging. Test runner and alias deduplication, preserved versions and providers, hidden-agent and qualified-ID search, supported defaults, and unchanged saved runners, accounts and order.
+- [x] 4.4 Render muted provider, readable model and right-aligned draft use with shared row controls. Cover each tier, multiple uses, unused and rule models.
+- [x] 4.5 Implement local single selection and Cancel/Accept in both callers. Test initial disabled state, highlighting, keyboard and pointer selection, Enter, filtering, pagination, cancellation, stale events, duplicate rejection and exactly one draft edit on acceptance with no follow-up dialog.
 - [ ] 4.6 Replace Enter model ID with the selectable unmatched query and retain validation without a runner selector. Test both targets with mixed-case and qualified IDs, invalid and unsupported choices, Profile settings, Auto, and Claude account requirements.
-- [ ] 4.7 Update the README and check that picker directions describe selection, explicit acceptance and custom search without suggesting a runner choice.
+- [x] 4.7 Update the README and check that picker directions describe selection, explicit acceptance and custom search without suggesting a runner choice.
 
 ## 5. Wrapping Not in use pills
 

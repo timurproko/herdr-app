@@ -156,8 +156,10 @@ and Settings. You don’t need to expand Settings. **Plugins** takes you back to
 the same scroll position. The page shows the selected machine’s saved choices.
 The Coordinator section shows skipped choices and tells you when to apply edits or
 fix a blocked choice. Edits do not change running sessions. Click **Model** or
-a tier’s **+ Add model** to search the catalog or enter a model ID. Use Tab or
-the arrow keys to reach a result and Enter to select it.
+a tier’s **+ Add model** to search by provider, model or qualified ID. Each model
+appears once per provider with its current use. Select a row by click or arrow
+keys, then press Enter or **Accept**. For a custom ID, select **Use** followed by
+your typed ID. **Cancel** makes no change. Edit the new row to adjust its defaults.
 Model Auto uses the ordered backups. Each Claude coordinator choice
 needs one saved account, including a backup. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.

@@ -1,6 +1,7 @@
 // The desktop contract runs next to the selected machine's Crew installation.
 // Never run home --ensure, read configuration files or forward CLI diagnostics.
 import { exec, appHome, writeTextFile } from '../api.js';
+import { modelLabel } from './model-choices.js';
 
 export const UPDATE = 'Crew needs an update.';
 export const PICK = 'Pick a Claude account for the coordinator';
@@ -180,7 +181,7 @@ export function modelClient(machine, current, send = invoke) {
         account = privateAccounts(catalog.accounts).find(a => a.accountRef === row.accountRef && a.availability === 'saved')?.label;
         if (!account) throw failure('claude-account-required');
       }
-      const detail = [row.provider, row.model, row.harness, account, row.effort].filter(Boolean).join(' · ');
+      const detail = [modelLabel(row).caption, account, row.effort].filter(Boolean).join(' · ');
       if (!await present(detail, attempt ? 'changed' : next ? 'backup' : 'first')) return {cancelled:true};
       // Check once more after presentation, especially if a dialog was open.
       // Final admission (including races after this check) belongs to Crew.

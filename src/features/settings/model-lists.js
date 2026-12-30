@@ -102,7 +102,7 @@ function destination(element,p,gi,i,t,empty=false){
     });
 }
 function worker(t,p,g,gi,i) {
-  const [number,model,account,floor,effort]=g.rows[i], profile=g.list.profiles[i], s=p.session, id=`model-${gi}-${i}`, drag=p.drag;
+  const [number,,account,floor,effort]=g.rows[i], profile=g.list.profiles[i], s=p.session, model=s.model(profile), id=`model-${gi}-${i}`, drag=p.drag;
   const edit=drag.guard((_e,cx)=>editRow(p,cx,gi,i,profile));
   const move=drag.guard((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:g.moveTarget}));
   const grip=drag.cursor(icon(t,id+'-move','grip','Move or copy',move).tab_index(0)
@@ -118,7 +118,7 @@ function worker(t,p,g,gi,i) {
       cx.stop_propagation();cx.notify();
     }));
   const chip=h_flex().flex_1().min_w(0).h(24).rounded(U.radius).border_1().border_color(t.border).bg(t.surface).items_center()
-    .child(textCell(t,id+'-edit',s.display(model),edit).flex_1().tooltip(model)
+    .child(textCell(t,id+'-edit',model,edit).flex_1().tooltip(model)
       .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
     .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy){s.edit(gi,i,null);cx.notify();}}));
   const tools=[textCell(t,id+'-login',account,edit).tooltip(account).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(110)),
