@@ -4,7 +4,8 @@ const providers = new Map([['anthropic','Claude'],['claude','Claude'],['openai-c
 const capital = word => word.charAt(0).toUpperCase()+word.slice(1);
 // Humanize only the label. Raw IDs still key search, dispatch and saved choices.
 function readable(id){
-  return id.replace(/(\d)-(?=\d)/g,'$1.').split(/[-_\s/]+/).filter(Boolean)
+  return id.replace(/-20\d{2}-?\d{2}-?\d{2}$/,'').replace(/\b(\d+)-(\d+)\b/,'$1.$2')
+    .split(/[-_\s/]+/).filter(Boolean)
     .map(word=>/^gpt$/i.test(word)?'GPT':capital(word)).join(' ')
     .replace(/^GPT (?=\d)/,'GPT-');
 }
@@ -21,6 +22,17 @@ export function modelLabel(row,names) {
   const name=typeof known==='string'&&known.trim()&&known!==id?known.trim():readable(raw);
   const short=brand && name.startsWith(brand+' ')?name.slice(brand.length+1):name;
   return {key,provider,brand,short,name,caption:id?[brand,short].filter(Boolean).join(' '):'Default model'};
+}
+
+// Use the same provider-scoped display names in Settings and launch confirmations.
+export function catalogNames(models){
+  const names=new Map();
+  for(const entry of models){
+    if(!entry.displayName)continue;
+    const {key,name}=modelLabel(entry);
+    if(!names.has(key))names.set(key,name);
+  }
+  return names;
 }
 
 // Keep the first eligible catalog record as the default. A search can find another

@@ -41,7 +41,9 @@ for(const {name,folder,markers=[],override,root,error,homeReply,inspectReply} of
   const calls=[], checked=[];
   const replies={
     '--capabilities':{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']},
-    read:{policy:{global:{},coordinators:[]}}, catalog:{accounts:[],models:[]}, inspect:{running:{state:'inactive'}},
+    read:{policy:{global:{},coordinators:[]}}, catalog:{accounts:[],models:[
+      {provider:'other',model:'test',displayName:'Wrong provider'},
+      {provider:'demo',model:'test',displayName:'Named Choice'}]}, inspect:{running:{state:'inactive'}},
     plan:{running:{state:'inactive'},mode:'managed',candidates:[{harness:'pi',model:'test',provider:'demo',status:'next'}],next:0,choiceToken},
   };
   const spawnSync=(_exe,[script,...args])=>{
@@ -84,10 +86,12 @@ for(const {name,folder,markers=[],override,root,error,homeReply,inspectReply} of
     assert.deepEqual(calls,[...probe,...probe],name);
   }else{
     await page.load();await page.load();
-    const managed=await start.startPlan(()=>true);
+    const managed=await start.startPlan(detail=>{assert.equal(detail,'Demo Named Choice · Provider login');return true;});
     assert.equal(page.home,root,name);assert.equal(managed.home,root,name);assert.equal(start.folder,folder,name);
     const load=['read','catalog','inspect','plan'];
-    assert.deepEqual(calls,[...probe,'read','catalog','plan',...load,...probe,'plan','plan'],name);
+    assert.deepEqual(calls,[...probe,'read','catalog','plan',...load,...probe,'plan','catalog','plan'],name);
+    replies.catalog.revision='c'.repeat(64);
+    await assert.rejects(start.startPlan(()=>assert.fail('Stale names must not be presented')),{code:'stale-revision'});
   }
   const allowed=override || homeReply || !path.isAbsolute(folder)?[]:[marker(folder),child(folder),marker(path.dirname(folder))];
   assert.ok(checked.every(file=>allowed.includes(file)),name);

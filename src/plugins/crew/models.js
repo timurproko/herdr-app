@@ -1,4 +1,4 @@
-import { modelLabel, modelChoices, workerUses } from './model-choices.js';
+import { catalogNames, modelLabel, modelChoices, workerUses } from './model-choices.js';
 import { shared, setShared } from '../api.js';
 import { modelClient, PICK, failure } from './models-command.js';
 import { actions, blank, copy, evidence, identity, launchModel, moveRow, order, workerModel } from './models-draft.js';
@@ -81,11 +81,7 @@ function indexCatalog(s) {
   const {catalog}=s.facts;
   s.names=new Map(catalog.accounts.map(a=>[a.accountRef,a.label]));
   s.accounts=catalog.accounts.filter(a=>a.availability==='saved');
-  s.modelNames=new Map();
-  for(const entry of catalog.models){
-    const {key,name}=modelLabel(entry);
-    if(entry.displayName&&!s.modelNames.has(key))s.modelNames.set(key,name);
-  }
+  s.modelNames=catalogNames(catalog.models);
   s.workerChoices=modelChoices(catalog.models,s.modelNames);
   s.coordinatorChoices=modelChoices(catalog.models.filter(p=>p.coordinator==='supported'),s.modelNames);
   s.coordinatorModels=s.coordinatorChoices.map(c=>c.entry);

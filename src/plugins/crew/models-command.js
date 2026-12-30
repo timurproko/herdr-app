@@ -1,7 +1,7 @@
 // The desktop contract runs next to the selected machine's Crew installation.
 // Never run home --ensure, read configuration files or forward CLI diagnostics.
 import { exec, appHome, writeTextFile } from '../api.js';
-import { modelLabel } from './model-choices.js';
+import { catalogNames, modelLabel } from './model-choices.js';
 
 export const UPDATE = 'Crew needs an update.';
 export const PICK = 'Pick a Claude account for the coordinator';
@@ -177,15 +177,17 @@ export function modelClient(machine, current, send = invoke) {
           ![revision,choiceToken].every(v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)) ||
           !['claude','a1','pi'].includes(row.harness) || typeof row.model !== 'string' || !row.model ||
           (row.harness !== 'claude' && (!row.provider || row.accountRef != null))) throw Error('Check the coordinator choices in Settings → Intelligence.');
+      if (row.harness === 'claude' && (!row.accountRef || row.accountRef === 'auto')) throw failure('claude-account-required');
+      const catalog = await call('catalog');
+      if (catalog.revision !== revision) throw failure('stale-revision');
+      const names = catalogNames(Array.isArray(catalog.models) ? catalog.models : []);
       let account = 'Provider login';
       if (row.harness === 'claude') {
-        if (!row.accountRef || row.accountRef === 'auto') throw failure('claude-account-required');
-        const catalog = await call('catalog');
-        if (catalog.revision !== revision || !Array.isArray(catalog.accounts)) throw failure('stale-revision');
+        if (!Array.isArray(catalog.accounts)) throw failure('stale-revision');
         account = privateAccounts(catalog.accounts).find(a => a.accountRef === row.accountRef && a.availability === 'saved')?.label;
         if (!account) throw failure('claude-account-required');
       }
-      const detail = [modelLabel(row).caption, account, row.effort].filter(Boolean).join(' · ');
+      const detail = [modelLabel(row, names).caption, account, row.effort].filter(Boolean).join(' · ');
       if (!await present(detail, attempt ? 'changed' : next ? 'backup' : 'first')) return {cancelled:true};
       // Check once more after presentation, especially if a dialog was open.
       // Final admission (including races after this check) belongs to Crew.

@@ -70,6 +70,7 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing above their cards, without a Coordinator icon
 - **AND** the Coordinator heading remains outside its card, which frames the fields and Fallback order with the same border, radius, background and padding as a worker tier at every width
 - **AND** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls and Fallback order below the fields
+- **AND** each field starts at the same horizontal position and has the same width as its worker column, including when wrapped; the Edit order pencil occupies the same trailing column as Edit model
 
 #### Scenario: Choose a coordinator model
 - **WHEN** a person activates the coordinator field labelled and accessible as Model
@@ -199,8 +200,16 @@ Each draft SHALL retain its machine, home and original source revision. Apply SH
 - **THEN** Reset uses the opening snapshot and changes only the global worker draft without clearing overrides or launch policy
 - **AND** the page provides no Original setup, conversion or restore controls and does not modify stored backups or receipts or suppress Crew’s normal backup on Apply
 
+## REMOVED Requirements
+
 ### Requirement: Shared Add model picker
-The Coordinator Model field, each worker Add model action and each worker row's Model field SHALL open the same bounded Add model picker. Worker adds SHALL allow multiple checks; Coordinator and replacement SHALL remain single-choice. Selection alone SHALL NOT edit the draft. Only acceptance of valid choices SHALL update the calling draft and close the picker.
+**Reason**: The former picker allowed entering arbitrary model IDs. The catalog-only picker below supersedes that contract.
+**Migration**: Existing unlisted choices remain saved. Search now filters the eligible catalog without creating choices.
+
+## ADDED Requirements
+
+### Requirement: Shared catalog-only Add model picker
+The Coordinator Model field, each worker Add model action and each worker row's Model field SHALL open the same bounded Add model picker offering only eligible Crew catalog models. Worker adds SHALL allow multiple checks; Coordinator and replacement SHALL remain single-choice. Selection alone SHALL NOT edit the draft. Only acceptance of valid choices SHALL update the calling draft and close the picker.
 
 #### Scenario: Settings bounds and scrolling
 - **WHEN** any caller opens a long list, including in short, narrow or zoomed Settings
@@ -241,7 +250,7 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 - **WHEN** the person cancels, closes or presses Escape instead
 - **THEN** the draft is unchanged and a stale selection cannot be applied later
 
-#### Scenario: Enter a custom ID in search
+#### Scenario: Filter catalog models without creating custom IDs
 - **WHEN** any single- or multi-select picker opens or the person searches by word or qualified ID
 - **THEN** only eligible Crew catalog models are offered, grouped by provider; this reverses the earlier custom ID requirement: typed text never creates a choice, even beside a longer partial match
 - **WHEN** no eligible model matches
@@ -251,7 +260,7 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 #### Scenario: Read and search the catalog
 - **WHEN** the person browses results
 - **THEN** each model shows a narrow muted provider column such as Claude, Codex or Copilot, a readable name such as Claude Opus 5.5 or GPT-6.2 Sol, and muted right-aligned current worker use
-- **AND** rows, chips, editors and fallback lists share the provider and catalog display name or a humanized ID such as GPT-6 Astra Mini or Claude Fable 5.2; identical names from different providers remain distinguishable
+- **AND** rows, chips, editors, fallback lists and launch confirmations share the provider and catalog display name or a humanized ID such as GPT-6 Astra Mini or Claude Fable 5.2; trailing date stamps are omitted and identical names from different providers remain distinguishable
 - **AND** use reflects the draft, including hard tasks, normal tasks, simple tasks, on demand or not in use, without hiding additional memberships or treating a rule model as unused
 - **AND** the agent is not printed as part of the row but search still matches provider, readable name, raw model, agent and qualified IDs such as anthropic/claude-opus-4-7
 

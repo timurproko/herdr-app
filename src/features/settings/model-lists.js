@@ -88,6 +88,8 @@ function coordinator(t,p) {
     .when(i===1,e=>accountColumn(e,p.narrow))
     .when(i===2,e=>e.w(effortWidth).flex_none())
     .child(description(t,d.fields[i][0])).child(item));
+  const editOrder=(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]});
+  const pencil=icon(t,'model-order','pencil','Edit order',editOrder,!p.busy);
   return card(t).id('model-coordinator')
     .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
     .when(p.narrow,e=>e.child(columns().pl(modelInset).child(fields[0])))
@@ -95,7 +97,7 @@ function coordinator(t,p) {
       .child(fields[1]).child(div().w(floorWidth).flex_none()).child(fields[2]))
     .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
     .child(line().border_t(1).border_color(t.border).pt(6).child(text(t,d.order).font_semibold().flex_1())
-      .child(quiet(t,'model-order','Edit order ›',(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]}),!p.busy).text_color(t.accent)))
+      .child(p.busy?pencil:keyboardAction(pencil,t,editOrder)))
     .when(d.backups.length>0,e=>e.child(description(t,d.backups.join(' → '))))
     .children(d.skipped.map(reason=>description(t,reason).text_color(t.blocked)))
     .when(!!d.next,e=>e.child(description(t,d.next)));

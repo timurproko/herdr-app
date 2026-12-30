@@ -222,6 +222,10 @@ for(const width of [900,410]){
   const card=find(rowFrame,'model-coordinator'), line=card.kids[page.narrow?1:0];
   const modelTracks=tracks(card,card.kids[0]), accountTracks=tracks(card,line);
   const coordinator=[modelTracks[0],accountTracks.at(-3),accountTracks.at(-1)];
+  const order=find(card,'model-order'), orderLine=card.kids.find(n=>n.kids.includes(order));
+  assert.deepEqual(words(orderLine),['Fallback order']);
+  assert.equal(order.attrs.tooltip[0],'Edit order');assert.equal(order.attrs.accessibility_label[0],'Edit order');
+  const orderSlot=tracks(card,orderLine).at(-1);
   for(const id of ['model-primary','model-login','model-reason'])assert.ok(find(card,id).attrs.w_full);
   for(const id of ['model-2-0','model-2-1','model-3-0']){
     const row=find(rowFrame,id), cells=page.narrow?row.kids[1].kids:row.kids;
@@ -252,6 +256,8 @@ for(const width of [900,410]){
     if(page.narrow)assert.equal(modelLine.attrs.h[0],chip.attrs.h[0]);
     else assert.equal(find(rowFrame,'model-group-2').kids[1].kids[0].attrs.gap[0],gap);
     assert.equal(pencil.attrs.accessibility_label[0],'Edit model');
+    assert.deepEqual(orderSlot,columns.at(-1),'Edit order shares the trailing Edit model column');
+    assert.deepEqual(order.kids[0].attrs,pencil.kids[0].attrs);
     assert.deepEqual(pencil.attrs.size,rule.attrs.size);
     assert.deepEqual(pencil.kids[0].attrs,rule.kids[0].attrs);
     for(const field of ['-login','-floor'])assert.ok(!find(row,id+field).attrs.on_click);
@@ -906,6 +912,8 @@ const names=[
   ['openai-codex','gpt-6-astra','Codex GPT-6 Astra'],
   ['github-copilot','gpt-6-astra','Copilot GPT-6 Astra'],
   ['openai-codex','model-with-display-name','Codex Named Choice','Named Choice'],
+  ['anthropic','claude-haiku-4-5-20251001','Claude Haiku 4.5'],
+  ['openai-codex','gpt-6.1-2026-01-15','Codex GPT-6.1'],
 ];
 replies.catalog.models=names.map(([provider,model,,displayName])=>({provider,model,displayName,
   harness:provider==='anthropic'?'claude':'a1',coordinator:'supported'}));
@@ -919,8 +927,10 @@ for(const [,,caption] of names.slice(3,7))assert.ok(words(orderDialog).includes(
 menu(orderDialog,'model-backup');const backups=words(options(picker(),'model-backup'));
 for(const [,,caption] of names)assert.ok(backups.includes(caption),caption);
 click(picker(),'model-cancel');click(renderFrame(),'model-2-1-edit');assert.ok(words(picker()).includes('Claude Fable 5.2'));click(picker(),'model-cancel');
-pickModel();const grouped=[0,3,5,7,1,2,4,6]; // first-seen provider, then catalog order
+pickModel();const grouped=[0,3,5,7,9,1,2,8,4,6]; // first-seen provider, then catalog order
 for(const [i,index] of grouped.entries())assert.equal(words(find(picker(),`model-pick-${i}`)).slice(0,2).join(' '),names[index][2]);
-filter('gpt-6-astra-mini');assert.ok(!find(picker(),'model-pick-1'));click(picker(),'model-cancel');
+filter('gpt-6-astra-mini');assert.ok(!find(picker(),'model-pick-1'));
+filter('claude-haiku-4-5-20251001');assert.deepEqual(words(find(picker(),'model-pick-0')).slice(0,2),['Claude','Haiku 4.5']);
+click(picker(),'model-cancel');
 click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(),'unused-0')),['Codex','GPT-6 Astra Mini']);close();
 console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);
