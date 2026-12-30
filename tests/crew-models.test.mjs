@@ -172,6 +172,15 @@ for(const width of [900,410]){
     const row=find(rowFrame,id), cells=page.narrow?row.kids[1].kids:row.kids;
     const pencil=find(row,id+'-edit'),rule=find(rowFrame,'rule-3');
     assert.equal(cells.at(-1),pencil);assert.ok(find(cells.at(-2),id+'-effort'));
+    const modelLine=page.narrow?row.kids[0]:row, tools=page.narrow?row.kids[1]:row;
+    const gap=tools.attrs.gap[0],chip=modelLine.kids[2];
+    assert.ok(gap>0&&chip.attrs.overflow_hidden&&chip.attrs.min_w[0]===0);
+    assert.equal(chip.kids.at(-1),find(row,id+'-remove'));
+    assert.equal(cells.at(-4),find(row,id+'-login'));
+    assert.equal(cells.at(-3),find(row,id+'-floor'));
+    assert.equal(row.attrs.gap[0],gap);assert.equal(modelLine.attrs.gap[0],gap);
+    if(page.narrow)assert.equal(modelLine.attrs.h[0],chip.attrs.h[0]);
+    else assert.equal(find(rowFrame,'model-group-2').kids[1].kids[0].attrs.gap[0],gap);
     assert.equal(pencil.attrs.accessibility_label[0],'Edit model');
     assert.deepEqual(pencil.attrs.size,rule.attrs.size);
     assert.deepEqual(pencil.kids[0].attrs,rule.kids[0].attrs);
@@ -438,6 +447,13 @@ const search=query=>view.modelPage.dialog.input.set_value(query);
 const chooseId=id=>{search(id);click(picker(),'model-custom');};
 const replaceAt=(gi,i)=>click(renderFrame(),`model-${gi}-${i}-model`);
 const rowBefore=JSON.stringify(profiles(2));
+replacing.edit(2,0,worker('long-'.repeat(50)));
+for(const width of [660,410]){
+  render().attrs.on_size_change[0]({width},cx);
+  const label=find(renderFrame(),'model-2-0-model');
+  assert.ok(label.attrs.flex_1&&label.attrs.min_w[0]===0&&label.kids[0].attrs.truncate);
+}
+replacing.discard();
 const countChecks=n=>{
   const button=find(picker(),'model-accept');
   assert.deepEqual(words(button),[`Accept (${n})`]);assert.equal(button.attrs.disabled[0],n===0);

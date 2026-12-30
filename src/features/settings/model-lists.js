@@ -65,6 +65,8 @@ const small = (t,id,label,fn) => button(t,id,label,fn).h(24).text_size(U.meta).p
 const quiet = (t,id,label,fn) => small(t,id,label,fn).border_0().bg('#00000000');
 const textCell = (t,id,label) => text(t,label).id(id).px(0).justify_start();
 const batch=16, visibleRules=2;
+const columnGap=U.gap, gripInset=U.insetControl+columnGap;
+const columns=()=>line().gap(columnGap);
 function coordinator(t,p) {
   const s=p.session,d=s.content, pref=s.launch?.preferred, pin=pref?.harness===p.def.accountAgent;
   const fields=[
@@ -119,17 +121,17 @@ function worker(t,p,g,gi,i) {
       }else return;
       cx.stop_propagation();cx.notify();
     }));
-  const chip=h_flex().flex_1().min_w(0).h(24).rounded(U.radius).border_1().border_color(t.border).bg(t.surface).items_center()
-    .child(keyboardAction(quiet(t,id+'-model',text(t,model),replace),t,replace).min_w(0).px(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`)
+  const chip=h_flex().flex_1().min_w(0).overflow_hidden().h(U.insetControl).rounded(U.radius).border_1().border_color(t.border).bg(t.surface).items_center()
+    .child(keyboardAction(quiet(t,id+'-model',text(t,model).flex_1(),replace),t,replace).min_w(0).px(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`)
       .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
     .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy){s.edit(gi,i,null);cx.notify();}}));
   const tools=[textCell(t,id+'-login',account).tooltip(account).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(110)),
     textCell(t,id+'-floor',floor).w(42).tooltip('Quota floor'),
     div().w(92).child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort})),
     keyboardAction(icon(t,id+'-edit','pencil','Edit model',edit),t,edit)];
-  const row=line().gap(5).h(U.field).child(grip).child(text(t,number).w(16)).child(chip);
+  const row=columns().h(p.narrow?U.insetControl:U.field).child(grip).child(text(t,number).w(16)).child(chip);
   if(!p.narrow)row.children(tools);
-  const block=p.narrow?v_flex().py(4).child(row).child(line().pl(30).children(tools)):row;
+  const block=p.narrow?v_flex().w_full().py(4).gap(columnGap).child(row).child(columns().pl(gripInset).children(tools)):row;
   // Row controls own a press, but plain column headings still drag the card.
   block.on_mouse_down('left',(_e,cx)=>cx.stop_propagation());
   return destination(drag.item(block.id(id),id),p,gi,i,t);
@@ -162,7 +164,7 @@ function group(t,p,g,gi,key) {
   }
   // Compact controls are centered in a taller hit row. Count its top inset once.
   const table=v_flex().w_full().gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
-  if(!p.narrow)table.child(line().gap(5).pl(29).border_t(1).border_color(t.border).pt(4).children([16,0,110,42,92].map((w,i)=>
+  if(!p.narrow)table.child(columns().pl(gripInset).border_t(1).border_color(t.border).pt(4).children([16,0,110,42,92].map((w,i)=>
     text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w)).when(!w,e=>e.flex_1()))).child(div().size(U.insetControl).flex_none()));
   el.child(table.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start)))));
   const move=delta=>(_e,cx)=>{p.start[gi]=start+delta;cx.notify();};

@@ -23,8 +23,8 @@
 
 ## 5. Worker column spacing
 
-- [ ] 5.1 Share the table gap and trailing action geometry across headers, wide rows and narrow wrapped lines. In strict tier and rule renders compare Model including × to Account separation with Floor to Effort, including long labels and aligned pencils.
-- [ ] 5.2 Run `node --experimental-vm-modules tests/crew-models.test.mjs` for picker and row regressions.
+- [x] 5.1 Share the table gap and trailing action geometry across headers, wide rows and narrow wrapped lines. In strict tier and rule renders compare Model including × to Account separation with Floor to Effort, including long labels and aligned pencils.
+- [x] 5.2 Run `node --experimental-vm-modules tests/crew-models.test.mjs` for picker and row regressions.
 
 ## 6. Quiet Apply success
 
