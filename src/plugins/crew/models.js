@@ -1,5 +1,5 @@
-import { modelClient, PICK, privateAccounts, failure } from './models-command.js';
-import { actions, blank, copy, evidence, identity, inherited, launchModel, moveRow, order, scopeKey, workerModel } from './models-draft.js';
+import { modelClient, PICK, failure } from './models-command.js';
+import { actions, blank, copy, evidence, identity, launchModel, moveRow, order, workerModel } from './models-draft.js';
 
 // Presentation order only. Draft reads and writes use the stored level key.
 const levels = [['on-demand','On demand','Only when explicitly requested'],['hard','Hard','Complex or open-ended work'],['','Normal','Default for regular work'],['simple','Simple','Small, well-defined edits']];
@@ -8,55 +8,38 @@ const display = id => (id??'Agent default').replace(/^openai-codex\//,'Codex · 
   .replace(/\bgpt-(\d+\.\d+)-(sol|terra|astra)$/i,(_,v,name)=>`GPT-${v} ${title(name)}`)
   .replace(/^claude-opus-(\d+)-(\d+)$/,'Claude · Opus $1.$2');
 const model = p => [display(p.provider && p.harness!=='claude'?`${p.provider}/${p.model}`:p.model),p.harness].join(' · ');
-const scopeName = (s,at) => [at.coordinatorRef && s.account(at.coordinatorRef), at.project, at.role].filter(Boolean).join(' · ') || 'All work';
-const isOwner = at => !at.project && !at.role;
-const root = scopeKey({});
-const emptyScope = at => ({at,lists:{},rules:[]});
-const ownerKey = at => scopeKey({coordinatorRef:at.coordinatorRef});
 
-// Keep every explicit scope, including projects with only a single role/level.
-export function scopes(policy) {
-  const result = new Map();
-  for (const owner of [policy.global,...policy.coordinators]) {
-    const coordinatorRef = owner.accountRef;
-    function put(project, role, level, list) {
-      const at = {coordinatorRef,project,role}, key = scopeKey(at);
-      if (!result.has(key)) result.set(key,{at, lists:{}, rules:isOwner(at) ? owner.rules : []});
-      if (list) result.get(key).lists[level] = list;
-    }
-    for (const [level, block] of [['',owner],...Object.entries(owner.levels)]) {
-      put(undefined,undefined,level,block.default);
-      for (const [role,list] of Object.entries(block.roles)) put(undefined,role,level,list);
-      for (const [project, p] of Object.entries(block.projects)) {
-        if (p.default) put(project,undefined,level,p.default);
-        for (const [role,list] of Object.entries(p.roles)) put(project,role,level,list);
-      }
-    }
+// Only global defaults enter the draft. Project, role and coordinator overrides
+// stay in Crew and cannot be rewritten by Apply or Reset.
+function globalDefaults({global}) {
+  const lists={};
+  for(const [key] of levels){
+    const list=key?global.levels[key]?.default:global.default;
+    if(list)lists[key]=list;
   }
-  return result;
+  return {lists,rules:global.rules};
 }
 
 function project(s) {
   const {plan,saved,catalog} = s.facts, launch = s.launch;
-  const preferred = launch?.preferred, scope = s.scopes.get(s.scope), owner = isOwner(scope.at);
+  const preferred = launch?.preferred, scope = s.draft;
   const groups = levels.map(([key,label,detail]) => ({key,label,detail,list:scope.lists[key],save(list,keepEmpty=false){
-    if(!keepEmpty && !list.profiles.length && (key || !owner)) delete scope.lists[key];
+    if(!keepEmpty && !list.profiles.length && key) delete scope.lists[key];
     else scope.lists[key]=list;
   }}));
   const normal=groups.findIndex(g=>g.key==='');
-  if (owner) groups.splice(normal+1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0] || `Rule ${r.number}`, detail:`Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
+  groups.splice(normal+1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0] || `Rule ${r.number}`, detail:`Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
   const next = plan.candidates[plan.next], facts=evidence(catalog,Date.now());
   const used = new Set(groups.flatMap(g=>(g.list?.profiles??[]).map(p=>identity({...p,accountRef:null}))));
-  s.changes=actions(s.base,s.scopes,saved.policy.coordinatorLaunch,launch);
+  s.changes=actions(s.base,s.draft,saved.policy.coordinatorLaunch,launch);
   const pending=s.changes.some(c=>c.op==='set-coordinator-launch');
   const invalid=launch && [preferred,...launch.backups].some(p=>p?.harness==='claude' && !s.accounts.some(a=>a.accountRef===p.accountRef));
   // Crew accepts incomplete stored rules and empty lists. Only validate a
   // required field when the draft will actually submit its containing edit.
   const incomplete=s.changes.some(c=>{
-    if(c.op==='create-coordinator')return !c.default.profiles.length;
-    if(c.op==='set-list')return !c.scope.level && isOwner(c.scope) && c.list?.profiles.length===0;
+    if(c.op==='set-list')return !c.scope.level && c.list?.profiles.length===0;
     if(c.op!=='set-rule'||!c.rule)return false;
-    const rule=s.scopes.get(ownerKey(c)).rules[c.number-1];
+    const rule=scope.rules[c.number-1];
     return !rule.when.trim() || !rule.use?.profiles.length;
   });
   s.invalid=pending && invalid ? PICK : pending && preferred==='auto' && !launch.backups.length?'Add at least one choice to the fallback order.'
@@ -72,14 +55,14 @@ function project(s) {
     next:pending?'Apply to update the next start.':plan.mode==='legacy'||next?null:
       plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
     workers:'Worker models',normal,
-    scopes:[...s.scopes.values()].map(item=>scopeName(s,item.at)), scope,scopeLabel:s.scope===root?'Overrides':scopeName(s,scope.at),
+    scope,
     unused:catalog.models.filter(p=>!used.has(identity(workerModel(p)))),
     columns:['#','Model','Account','Floor','Effort'],
     groups:groups.map(g=>{
       const profiles=g.list?.profiles??[], effective=order(profiles,facts);
       const hint=g.key==='on-demand' || !profiles.length ? '' : !effective.sequence.length?'No usable candidate. Crew stops and asks for help.':effective.below?`Below-floor choices go last. Order now: ${effective.sequence.map(i=>i+1).join(' → ')}.`:'';
       return {...g,effort:title(g.list?.effort),hint,effective,
-        empty:g.key==='on-demand'?'No saved picks. Nothing here runs automatically.':g.number?'Add a model to keep this rule.':g.key===''&&owner?'No saved models.':'Uses inherited choices.',
+        empty:g.key==='on-demand'?'No saved picks. Nothing here runs automatically.':g.number?'Add a model to keep this rule.':g.key===''?'No saved models.':'Uses inherited choices.',
         rows:profiles.map((p,i)=>[String(i+1),p.model??'Agent default',s.login(p),p.floor==null?'—':`${p.floor}%`,title(p.effort)])};
     }),
   };
@@ -90,14 +73,12 @@ function indexCatalog(s) {
   s.names=new Map(catalog.accounts.map(a=>[a.accountRef,a.label]));
   s.accounts=catalog.accounts.filter(a=>a.availability==='saved');
   s.coordinatorModels=catalog.models.filter(p=>p.coordinator==='supported').map(launchModel);
-  s.projects=s.facts.saved.projects;
 }
 export function modelSession(machine, current, send) {
   const client=modelClient(machine,current,send);
   function accept(facts){
     s.latest=null;s.facts=facts;s.opening??=facts.saved;
-    s.base=scopes(facts.saved.policy);s.scopes=scopes(copy(facts.saved.policy));s.launch=copy(facts.saved.policy.coordinatorLaunch);
-    if(!s.scopes.has(s.scope))s.scope=root;
+    s.base=globalDefaults(facts.saved.policy);s.draft=copy(s.base);s.launch=copy(facts.saved.policy.coordinatorLaunch);
     s.reconcile=false;indexCatalog(s);project(s);
   }
   async function publish(){
@@ -131,18 +112,13 @@ export function modelSession(machine, current, send) {
     catch{throw Error('Settings may have changed. Refresh before editing again.');}
     finally{s.writing=false;}
   }
-  const s={scope:root,changes:[],publish,
+  const s={changes:[],publish,
     discard(){if(!s.writing&&!s.reconcile)accept(s.latest??s.facts);s.latest=null;},
-    reset(){
-      const item=s.scopes.get(s.scope), original=scopes(copy(s.opening.policy)).get(s.scope);
-      if(original){item.lists=original.lists;item.rules=original.rules;project(s);}
-      else return 'No starting lists for this scope. Use Remove override instead.';
-    },
+    reset(){s.draft=copy(globalDefaults(s.opening.policy));project(s);},
     account(ref){return s.names.get(ref)??'Account unavailable';},
     login(p,coordinator=false){return p.harness!=='claude'?'Provider login':!p.accountRef||p.accountRef==='auto'?coordinator?PICK:'Auto':s.account(p.accountRef);},
     choice(p){return `${model(p)} · ${s.login(p,true)}`;}, model, display, workerModel, title,
     efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
-    select(index){s.scope=[...s.scopes.keys()][index];project(s);},
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
     customLaunch(harness,id){
       const slash=id.indexOf('/');
@@ -162,7 +138,6 @@ export function modelSession(machine, current, send) {
       group.save(list);project(s);
     },
     effort(gi,effort){const g=s.content.groups[gi];g.save({...g.list,effort},true);project(s);},
-    quota(){return [...evidence(s.facts.catalog,Date.now()).values()];},
     move(...args){const error=moveRow(s.content.groups,...args);if(!error)project(s);return error;},
     rule(number,when){
       const {rules}=s.content.scope;
@@ -171,27 +146,6 @@ export function modelSession(machine, current, send) {
       else if(!when.trim() || when.length>4000)return 'Enter a rule description of up to 4000 characters.';
       else rules[number-1].when=when;
       project(s);
-    },
-    openScope(at){
-      const key=scopeKey(at);
-      if(!s.scopes.has(key)){
-        if(!isOwner(at)&&!s.scopes.has(ownerKey(at)))return 'Create a coordinator default first.';
-        const source=isOwner(at)?s.scopes.get(root).lists['']:inherited(s.scopes,at,'');
-        if(!source?.profiles.length)return 'Add a Normal default first.';
-        const item=emptyScope(at);item.lists['']=copy(source);s.scopes.set(key,item);
-      }
-      s.scope=key;project(s);
-    },
-    removeScope(){
-      if(s.scope===root)return;
-      for(const [key,item] of s.scopes)if(key===s.scope||ownerKey(item.at)===s.scope)s.scopes.delete(key);
-      s.scope=root;project(s);
-    },
-    async discover(){
-      const catalog=await client.call('catalog',['--refresh']);
-      if(!current())return;
-      if(catalog.revision!==s.facts.saved.revision)return 'Crew settings changed. Refresh the page.';
-      catalog.accounts=privateAccounts(catalog.accounts);s.facts.catalog=catalog;indexCatalog(s);project(s);
     },
     async refresh(){
       const facts=await client.load();if(!current())return;
@@ -205,6 +159,4 @@ export function modelSession(machine, current, send) {
 
 export const models={key:'models',type:'modelLists',place:'card',label:'Intelligence',title:'Crew Intelligence',
   open:modelSession,refresh:'Refresh models',loading:'Loading models…',failed:'Could not read Crew settings. Try Refresh.',
-  roles:['scout','ship','review','fix'], agents:['a1','pi','claude'], accountAgent:'claude',
-  usage:{plugin:'usage',mod:'custom-usage'},accountHelp:'Open Usage for plan and sign-in options. Viewing an account never switches its login.',
-  overrideHelp:'Project + role → project → role → default. Create copies the inherited Normal list only. Coordinator policies are independent.'};
+  agents:['a1','pi','claude'], accountAgent:'claude'};

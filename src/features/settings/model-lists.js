@@ -125,7 +125,6 @@ function group(t,p,g,gi,cx) {
   const s=p.session,start=g.rows.length>(p.start[gi]??0)?p.start[gi]??0:0;
   const add=(_e,cx)=>open(p,cx,'add',{gi});
   // Keep the four levels, first rules and at most one extra rule mounted.
-  // Each collapsed rule stays a direct scroll child for Jump to.
   const extra=g.number>visibleRules, expanded=p.openRule===g.number;
   if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(line()
     .child(text(t,`Rule ${g.number} · ${g.label}`).font_semibold().flex_1().tooltip(g.when))
@@ -159,20 +158,12 @@ export function modelLists(view,t,cx) {
   if(p.error)return stack.child(description(t,p.error));
   stack.child(view.heading(t,p.def.title??p.def.label));
   if(!d)return stack.child(description(t,p.def.loading));
-  const jump=[...d.groups.map(g=>g.label),'Not in use','Reset…'];
   stack.gap(12)
     .on_size_change(({width},cx)=>{const narrow=width/(p.zoom??1)<660;if(p.current()&&narrow!==!!p.narrow){p.narrow=narrow;cx.notify();}})
     .child(coordinator(t,p))
-    .child(line().flex_wrap().child(heading(t,d.workers))
-      .child(small(t,'model-accounts',`Accounts ${s.facts.catalog.accounts.length}`,(_e,cx)=>open(p,cx,'accounts')))
-      .child(small(t,'model-scope',d.scopeLabel,(_e,cx)=>open(p,cx,'scope',{at:{...d.scope.at}})).max_w(190))
-      .child(div().w(112).child(select(t,p,'model-jump','Jump to',jump.map((label,i)=>[String(i),label]),'',v=>{
-        const rule=d.groups[v]?.number;if(rule>visibleRules)p.openRule=rule;
-        p.scroll?.scroll_to_item(Number(v)+3);
-      },{caption:'Jump to…'}))))
+    .child(line().child(heading(t,d.workers)))
     .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
-    .child(v_flex().gap(8)
-      .child(card(t).id('model-unused')
+    .child(card(t).id('model-unused')
       .child(groupHeader().child(groupTitle(t,`Not in use · ${d.unused.length}`)))
       .child(description(t,'Drag a model to a list or select it to choose where it goes.'))
       .child(line().flex_wrap().children(d.unused.slice(p.pool??0,(p.pool??0)+batch).map((m,i)=>{
@@ -180,7 +171,6 @@ export function modelLists(view,t,cx) {
         return small(t,id,s.model(m),p.drag.guard((_e,cx)=>editRow(p,cx,d.normal,-1,s.workerModel(m),null,true)))
           .on_mouse_down('left',(e,cx)=>{p.drag.begin(id,e,cx,{meta:{pool:m}});cx.stop_propagation();});
       }))).when(d.unused.length>batch,e=>e.child(small(t,'model-more-unused','Next models',(_e,cx)=>{p.pool=(p.pool??0)+batch;if(p.pool>=d.unused.length)p.pool=0;cx.notify();}))))
-      .when(s.scopes.keys().next().value!==s.scope,e=>e.child(quiet(t,'model-remove-scope','Remove override',(_e,cx)=>open(p,cx,'removeScope')).text_color(t.blocked))))
     .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'))));
   return p.drag.surface(stack,{release:(_,cx)=>p.drag.reset(cx)});
 }

@@ -161,16 +161,15 @@ Under **Worker models**, drag between lists, Alt-drop to copy, or use the grip
 menu and Alt + Up/Down. Default effort belongs to a list. A row’s Auto inherits
 it. A quota floor moves a low choice behind the others without changing saved
 positions. Unknown quota is not exhaustion. On demand never runs automatically.
-Use **Overrides** for a coordinator, project or role and **Jump to** for a list.
-You can edit existing numbered rules but not create new ones here. Only the last rule can be removed. **Accounts → Refresh** asks Crew
-for model discovery; the page uses only exact quota evidence from Crew, not a
-provider-wide estimate. **Open Usage** handles account help.
+You can edit existing global numbered rules but not create new ones here.
+Only the last rule can be removed. Saved coordinator, project and role overrides
+still apply to dispatch and aren’t edited here. The page uses exact quota
+evidence from Crew, not a provider-wide estimate.
 
 **Apply** previews your edits and saves them only if the home still has the
 revision you started with. A conflict reloads the latest settings without
-retrying the write. **Discard** only drops your draft. Reset returns the current
-scope’s worker lists and rules to their opening values, not the coordinator or
-other scopes. Crew still makes its normal backup on Apply. An older Crew
+retrying the write. **Discard** only drops your draft. Reset returns global worker
+lists and rules to their opening values, not the coordinator or overrides. Crew still makes its normal backup on Apply. An older Crew
 without the contract shows just an update message.
 
 **Start Crew** in **+** and on the Start page uses the saved choice on the

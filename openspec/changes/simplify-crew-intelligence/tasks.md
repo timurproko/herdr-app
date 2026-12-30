@@ -62,7 +62,7 @@
 
 ## 16. Remove the worker toolbar
 
-- [ ] 16.1 Retire Accounts, Overrides, Jump to and exclusive dialogs. Cover the heading, passive quota evidence and preservation of saved overrides and account selectors in fixtures and update documentation.
+- [x] 16.1 Retire Accounts, Overrides, Jump to and exclusive dialogs. Cover the heading, passive quota evidence and preservation of saved overrides and account selectors in fixtures and update documentation.
 
 ## 17. Show header-only empty tiers
 

@@ -3,7 +3,6 @@ import { h_flex, v_flex, InputState, Input, Scrollbar } from 'gpui-base';
 import { U, description, button, iconButton, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
 import { actionInput, optionDropdown } from './settings-kit.js';
 import { modalFooter } from './modal-layout.js';
-import { pluginIsEnabled } from './plugins.js';
 
 export const line = () => h_flex().w_full().items_center().gap(U.gap);
 export const text = (t,str) => div().min_w(0).truncate().text_size(U.meta).text_color(t.foreground).child(str);
@@ -61,7 +60,7 @@ export function editor(t,p) {
       title='Discard changes?';note('Leaving drops the local draft. A write already sent to the machine cannot be cancelled.');
       confirm('Discard',cx=>{dismiss(p,cx);d.proceed(cx);});break;
     case 'reset':
-      title='Reset to starting levels?';note('Reset the lists and rules in this scope to the opening snapshot. Other overrides and the coordinator stay unchanged.');
+      title='Reset to starting levels?';note('Reset global lists and rules to their opening values. Overrides and the coordinator stay unchanged.');
       confirm('Reset levels',()=>s.reset());break;
     case 'order': {
       title=`${data.heading} fallback order`;
@@ -125,39 +124,12 @@ export function editor(t,p) {
         return s.edit(d.gi,d.i,{...row,floor:n?Number(n):null},d.pos);
       });break;
     }
-    case 'scope': {
-      title='Project, role & coordinator overrides';const a=d.at;
-      field('owner','Coordinator policy',[['','Global policy'],...accounts(s)],a.coordinatorRef,v=>a.coordinatorRef=v||undefined);
-      field('project','Project',[['','All projects'],...pairs(s.projects)],a.project,v=>a.project=v||undefined);
-      field('role','Role',[['','All roles'],...pairs(def.roles)],a.role,v=>a.role=v||undefined);note(def.overrideHelp);
-      body.children(data.scopes.map((label,i)=>pick(`scope-${i}`,label,cx=>{s.select(i);p.start={};dismiss(p,cx);})));
-      confirm('Open or create',()=>{p.start={};return s.openScope(a);});break;
-    }
     case 'rule':
       title='Edit rule';input('When');
       if(d.number===data.scope.rules.length)action('remove','Remove rule',cx=>open(p,cx,'removeRule',{number:d.number}));
       confirm('Done',()=>s.rule(d.number,d.input.value()));break;
     case 'removeRule': title='Remove rule?';note('Remove its list and description from this draft.');confirm('Remove',()=>s.rule(d.number,null));break;
-    case 'removeScope': title='Remove this override?';note('This scope will inherit again. Its dependent overrides will also be removed.');confirm('Remove',()=>s.removeScope());break;
-    case 'accounts': {
-      title=`Accounts on ${p.machine || 'this computer'}`;note(def.accountHelp);
-      const catalog=s.facts.catalog;
-      for(const [i,a] of [...catalog.accounts,...(catalog.providers??[]).filter(r=>r.login==='provider-managed')].entries()){
-        const label=a.label??a.provider;
-        body.child(pick(`account-${i}`,`${label} · ${a.availability??'Provider login'}`,cx=>open(p,cx,'detail',{label,account:a})));
-      }
-      body.child(button(t,'model-discover',p.busy?'Refreshing…':'Refresh',(_e,cx)=>{if(live())p.run(cx,()=>s.discover());},{enabled:!p.busy}));
-      break;
-    }
-    case 'detail': {
-      title=d.label;note(def.accountHelp);
-      const facts=s.quota().filter(q=>d.account.accountRef?q.accountRef===d.account.accountRef:q.provider===d.account.provider&&!q.accountRef);
-      if(!facts.length)note('Quota unknown');
-      for(const q of facts)note(`${s.model(q)} · ${q.remaining==null?q.status:q.remaining+'%'}`);
-      action('accounts','Accounts',cx=>open(p,cx,'accounts'));break;
-    }
   }
-  if(['accounts','detail'].includes(d.kind)&&pluginIsEnabled(def.usage.plugin))confirm('Open Usage',()=>{p.view.openModelUsage(def.usage,p.machine);});
   return div().absolute().inset_0().bg('#00000077').flex().items_center().justify_center().on_mouse_down('left',(_e,cx)=>cx.stop_propagation())
     // Native list scrolling runs first. Don't pass edge or backdrop wheel events to Settings.
     .on_scroll_wheel((_e,cx)=>cx.stop_propagation())
