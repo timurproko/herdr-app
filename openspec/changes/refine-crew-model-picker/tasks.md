@@ -41,4 +41,9 @@
 ## 9. Coordinator card
 
 - [ ] 9.1 Reuse the worker tier card for Coordinator fields and fallback order. In strict wide and narrow renders compare card styles, inset, heading placement and heading-to-card spacing to Workers.
-- [ ] 9.2 Deliver a windowless screenshot preview showing both widths, spacing and pencils, the Coordinator card, Edit model, Coordinator and replacement picker states, Edit rule, synthetic Codex and GitHub captions, multi-select with checks across searches and the clean post-Apply page. Paste the supplied zoom snippet before `</body>` and check click-to-enlarge without opening a visible window.
+
+## 10. Immediate Intelligence layout and faster reads
+
+- [ ] 10.1 Reuse the validated inspection and overlap independent reads. Check adapter process counts, passive commands and matching revisions and report before/after timings with a slow fake client.
+- [ ] 10.2 Render disabled placeholders or the machine's last confirmed display immediately. Document the behavior and check cold, cached, failed and fresh states, stale controls and no stale Apply through strict page renders.
+- [ ] 10.3 Deliver a windowless screenshot preview showing loading, both widths, spacing and pencils, the Coordinator card, Edit model, Coordinator and replacement picker states, Edit rule, synthetic Codex and GitHub captions, multi-select with checks across searches and the clean post-Apply page. Paste the supplied zoom snippet before `</body>` and check click-to-enlarge without opening a visible window.

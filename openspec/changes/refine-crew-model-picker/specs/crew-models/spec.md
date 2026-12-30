@@ -1,5 +1,57 @@
 ## MODIFIED Requirements
 
+### Requirement: Read the selected home's saved settings
+Settings → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the Coordinator section above Workers, with usable narrow layouts and a draft-only Apply/Discard footer.
+
+#### Scenario: Immediate, read-only first paint
+- **WHEN** Intelligence opens before fresh data arrives
+- **THEN** the Coordinator card, Workers heading and tier cards appear immediately with muted refreshing feedback, using the machine's last confirmed in-memory display or disabled placeholders on first use, never a bare loading line
+- **AND** cached data cannot stage edits, reorder, publish, leak another machine's choices or supply the write revision; only a fresh consistent response enables editing in place
+
+#### Scenario: Passive concurrent reads
+- **WHEN** the selected home has been validated
+- **THEN** independent reads proceed concurrently within host capacity, without duplicate inspection or catalog refresh, and inconsistent revisions do not enable editing
+
+#### Scenario: Open the renamed page
+- **WHEN** a person opens Intelligence from the Settings sidebar
+- **THEN** the top-level entry and its accessible name are Intelligence, with the matching outline brain icon after Usage and before Plugins, and the page title is Crew Intelligence
+- **AND** the page opens directly without a Plugins back action, the Crew plugin card no longer offers Intelligence and directions point to Settings → Intelligence without migrating saved settings
+
+#### Scenario: Crew plugin availability
+- **WHEN** the Crew plugin is missing or disabled
+- **THEN** the Intelligence entry is hidden and direct or stale navigation cannot open a model session or start reads
+- **AND** disabling Crew while Intelligence is open retires the page and returns Settings to Plugins without writing a draft
+
+#### Scenario: Top-level page lifecycle
+- **WHEN** a person opens Intelligence directly or switches Settings sections
+- **THEN** model reads start only on entry, the machine selector and Refresh target this page, and Apply and Discard remain available for pending edits
+- **AND** leaving a dirty page, closing Settings or switching machine still requires an explicit decision before discarding changes
+
+#### Scenario: Shared page insets
+- **WHEN** Intelligence is shown at the same width and zoom as Plugins, including a narrow layout
+- **THEN** the Coordinator heading and content, Workers heading, and list cards use the same left and right content boundaries as Plugins cards
+- **AND** content stays clear of the scrollbar and every list remains reachable by scrolling
+
+#### Scenario: Configured home
+- **WHEN** the person opens Intelligence on a supported machine
+- **THEN** the saved preference, backups, effort, global lists and rules remain accessible, including unlisted choices, with saved row order preserved within each list; card order is presentation-only
+- **AND** no effective fallback, current session, fixture or guessed default replaces saved values
+- **AND** opening neither writes nor refreshes discovery, signs in, starts work or creates a home
+
+#### Scenario: Empty or legacy setup
+- **WHEN** Crew reports missing policy, no managed launch or inherited levels
+- **THEN** the page shows the actual empty, legacy or inherited state without selecting a model or converting the policy
+
+#### Scenario: Unsupported tool
+- **WHEN** Crew lacks the required contract or advertises an incompatible version
+- **THEN** the page body shows only “Crew needs an update.” with no model controls
+- **AND** offline machines, missing homes, refused operations and failed reads have distinct feedback instead of a false empty policy or update claim
+
+#### Scenario: Page is no longer active
+- **WHEN** the page closes, changes machine or home, or Crew is disabled
+- **THEN** obsolete callbacks cannot publish results or dispatch queued or follow-up work
+- **AND** the closed editor runs no background work, adds no render work to other panels and never rewrites unchanged shared values
+
 ### Requirement: Coordinator choice and account safety
 The editor SHALL keep the home-wide launch preference independent of worker scopes. It SHALL distinguish pending edits from saved policy and retain skipped reasons and blocked remedies without displaying routine running or next-start summaries. Unknown values SHALL remain unknown.
 

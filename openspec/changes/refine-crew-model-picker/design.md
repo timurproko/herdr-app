@@ -24,6 +24,9 @@ Keep selection local until Accept and all changes local until Apply. Reuse the c
 
 - Reuse the tier `card` container for Coordinator content only, keeping both plain section headings as page-level siblings with the same stack gap.
 
+- The adapter currently launches a Node wrapper for each request and spawns Crew separately for capabilities, home and inspection, then sequential read, catalog, another inspection and plan. Keep the validated home gate, return its inspection with the probe and consume it once. Run the independent passive reads concurrently through existing host admission. Subsequent loads require fresh inspection. Keep revision equality checks and reuse a supplied read during recovery.
+- Cache only the last confirmed presentation per machine in bounded process memory, never drafts, callbacks or a write revision. No general persistent plugin cache is required. Render the same Coordinator and worker components from that snapshot or disabled placeholders immediately. Mark pending data as refreshing. Block pointer, keyboard, drag, stale callbacks and Apply until fresh facts for the current page arrive. Failed reads show recovery instead of unlocking cached data. No cross-machine borrowing or fallback to stale policy.
+
 ## Risks / Trade-offs
 
 - Stale callbacks or a drag ending over Model could edit the wrong row. Exercise cancellation, changed content, reordered cards, row dragging, duplicate rejection and keyboard acceptance through the production page and modal together.

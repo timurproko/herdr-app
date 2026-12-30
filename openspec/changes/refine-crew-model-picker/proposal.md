@@ -18,6 +18,8 @@ The Coordinator picker offers two modes where people expect model names. Workers
 
 - Frame Coordinator fields and Fallback order in the same card as a worker tier, below the plain Coordinator heading.
 
+- Paint read-only Intelligence cards immediately from session data or placeholders. Shorten fresh reads by reusing the home probe's inspection and overlapping independent requests, without refreshing discovery.
+
 ## Capabilities
 
 ### New Capabilities
