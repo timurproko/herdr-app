@@ -139,16 +139,15 @@ function group(t,p,g,gi,key) {
   // Keep the four levels, first rules and at most one extra rule mounted.
   const extra=g.number>visibleRules, expanded=p.openRule===g.number;
   if(extra&&!expanded)return card(t).id(`model-group-${gi}`).child(line()
-    .child(text(t,`Rule ${g.number} · ${g.label}`).font_semibold().flex_1().tooltip(g.when))
+    .child(groupTitle(t,g.label).flex_1().tooltip(g.when||g.label))
     .child(quiet(t,`rule-show-${gi}`,`Show models (${g.rows.length}) ›`,(_e,cx)=>{p.openRule=g.number;cx.notify();})));
   const level=({'':2,hard:3,simple:1})[g.key];
   const el=card(t).id(`model-group-${gi}`).child(groupHeader()
     .when(!!level,e=>e.child(h_flex().gap(2).items_end().children([1,2,3].map(n=>div().w(3).h(1+n*4).rounded(1).bg(n>level?t.border:[null,t.done,t.accent,t.ansi3][level])))))
     .when(!level,e=>e.child(text(t,g.number?'✦':'☝').text_color(t.ansi5)))
-    .child(groupTitle(t,g.label).tooltip(g.when??g.label))
+    .child(groupTitle(t,g.label).flex_1().min_w(72).tooltip(g.when||g.label))
     .when(extra,e=>e.child(quiet(t,`rule-hide-${gi}`,'Hide',(_e,cx)=>{p.openRule=null;cx.notify();})))
     .when(!!g.number,e=>e.child(icon(t,`rule-${gi}`,'pencil','Edit rule',(_e,cx)=>open(p,cx,'rule',{number:g.number,value:g.when}))))
-    .child(description(t,p.narrow?'':g.detail).flex_1().min_w(0).truncate())
     .when(!p.narrow,e=>e.child(description(t,'Default effort')))
     .child(div().w(98).on_mouse_down('left',(_e,cx)=>cx.stop_propagation()).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
     .child(keyboardAction(quiet(t,`group-${gi}-add`,'+ Add model',add),t,add))

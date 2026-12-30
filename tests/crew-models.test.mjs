@@ -66,7 +66,13 @@ function checkHeading(tree){
     assert.ok(find(empty,`group-${gi}-add`)&&find(empty,`group-${gi}-effort`));
     assert.ok(empty.attrs.on_mouse_up&&empty.attrs.on_mouse_move);
   }
-  assert.doesNotMatch(words(tree).join(' '),/Uses inherited choices|No saved picks/);
+  assert.doesNotMatch(words(tree).join(' '),/Uses inherited choices|No saved picks|Only when explicitly requested|Complex or open-ended work|Default for regular work|Small, well-defined edits/);
+  for(const [gi,g] of session.content.groups.entries()){
+    const bar=find(tree,`model-group-${gi}`).kids[0];
+    assert.ok(words(bar).includes(g.label));assert.ok(!words(bar).includes(''));
+    if(g.number)assert.ok(find(bar,`rule-${gi}`)&&!words(bar).includes(`Rule ${g.number}`));
+    else assert.equal(bar.kids.at(-1),find(bar,`model-grip-${g.key||'normal'}`));
+  }
   const row=find(tree,'model-2-0');
   assert.doesNotMatch(words(row).join(' '),/claude|Next ·|Unknown/);
   assert.ok(!words(tree).includes('Quota left'));
@@ -424,7 +430,9 @@ for(const [target,delta,expected] of [[hit,-40,0],[hit,40,40],[modal,40,40],[hit
   assert.equal(longPage.scroll.offset,185,'Modal wheel must never reach the page');
 }
 click(modal,'model-cancel');assert.equal(longPage.dialog,null);assert.equal(longPage.scroll.offset,185);
+assert.deepEqual(words(find(tree,'model-group-102')),['Design 99','Show models (16) ›']);
 click(tree,'rule-show-102');assert.ok(show().includes('Claude row-99-15'));
+assert.ok(!words(find(render(),'model-group-102')).includes('Rule 100'));
 click(render(),'rule-show-5');assert.equal(show().filter(x=>x.startsWith('Claude row-')).length,48);assert.ok(!show().includes('Claude row-99-15'));
 assert.equal(calls.length,before);close();await flush();assert.equal(calls.length,before);
 // Card order is a per-machine view, never an index into the editor's scopes.

@@ -4,7 +4,7 @@ import { modelClient, PICK, failure } from './models-command.js';
 import { actions, blank, copy, evidence, identity, launchModel, moveRow, order, workerModel } from './models-draft.js';
 
 // Presentation order only. Draft reads and writes use the stored level key.
-const levels = [['on-demand','On demand','Only when explicitly requested'],['hard','Hard','Complex or open-ended work'],['','Normal','Default for regular work'],['simple','Simple','Small, well-defined edits']];
+const levels = [['on-demand','On demand'],['hard','Hard'],['','Normal'],['simple','Simple']];
 const cardKeys = [...levels.map(([key])=>key||'normal'),'unused'];
 function cardOrder(value) {
   const saved=Array.isArray(value)?value.filter(key=>cardKeys.includes(key)):[];
@@ -27,12 +27,12 @@ function globalDefaults({global}) {
 function project(s) {
   const {plan,saved,catalog} = s.facts, launch = s.launch;
   const preferred = launch?.preferred, scope = s.draft;
-  const groups = levels.map(([key,label,detail]) => ({key,label,detail,list:scope.lists[key],save(list,keepEmpty=false){
+  const groups = levels.map(([key,label]) => ({key,label,list:scope.lists[key],save(list,keepEmpty=false){
     if(!keepEmpty && !list.profiles.length && key) delete scope.lists[key];
     else scope.lists[key]=list;
   }}));
   const normal=groups.findIndex(g=>g.key==='');
-  groups.splice(normal+1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0] || `Rule ${r.number}`, detail:`Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
+  groups.splice(normal+1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0] || `Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
   // Preserve the original move defaults independently of presentation order.
   const alternate=groups.findIndex(g=>g.key===(scope.rules.length?'rule-1':'hard'));
   const next = plan.candidates[plan.next], facts=evidence(catalog,Date.now());
