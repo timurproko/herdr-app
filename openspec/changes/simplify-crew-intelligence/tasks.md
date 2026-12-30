@@ -55,3 +55,19 @@
 ## 14. Shorten the coordinator field label
 
 - [ ] 14.1 Set the coordinator field label and accessible name to Model and assert both in the rendered fixture.
+
+## 15. Remove Original setup
+
+- [ ] 15.1 Retire Original setup, its exclusive dialogs and unused paths. Cover absence, Reset, guarded Apply and no writes to stored backups or receipts in windowless tests and update documentation.
+
+## 16. Remove the worker toolbar
+
+- [ ] 16.1 Retire Accounts, Overrides, Jump to and exclusive dialogs. Cover the heading, passive quota evidence and preservation of saved overrides and account selectors in fixtures and update documentation.
+
+## 17. Show header-only empty tiers
+
+- [ ] 17.1 Remove empty tier filler and use the header as a drop destination. Assert header-only layout, Add model and drag behavior in wide and narrow fixtures.
+
+## 18. Match compact select styling
+
+- [ ] 18.1 Use the worker Effort compact select variant for Model, Account and Effort. Compare trigger attributes and above-field labels in windowless tests.

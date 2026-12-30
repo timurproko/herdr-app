@@ -13,11 +13,11 @@ Settings → Plugins → Crew → Intelligence SHALL use the selected machine's 
 #### Scenario: Shared page insets
 - **WHEN** Intelligence is shown at the same width and zoom as Plugins, including a narrow layout
 - **THEN** the Coordinator card, Worker models heading and controls, and list cards use the same left and right content boundaries as Plugins cards
-- **AND** content stays clear of the scrollbar and Jump to still reaches each list
+- **AND** content stays clear of the scrollbar and every list remains reachable by scrolling
 
 #### Scenario: Configured home
 - **WHEN** the person opens Intelligence on a supported machine
-- **THEN** the saved preference, backups, effort, all explicit lists, scoped overrides, rules and row fields are accessible in their stored order, including unlisted choices
+- **THEN** the saved preference, backups, effort, global lists and rules remain accessible, including unlisted choices, with saved row order preserved within each list; card order is presentation-only
 - **AND** no effective fallback, current session, fixture or guessed default replaces saved values
 - **AND** opening neither writes nor refreshes discovery, signs in, starts work or creates a home
 
@@ -48,6 +48,10 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **THEN** pending edits prompt the person to apply them for the next start, otherwise an account requirement prompts account selection and other unusable choices prompt review
 - **AND** skipped choices still show their reasons
 
+#### Scenario: Compact coordinator controls
+- **WHEN** the Coordinator card is displayed
+- **THEN** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls
+
 #### Scenario: Choose a coordinator model
 - **WHEN** a person activates the coordinator field labelled and accessible as Model
 - **THEN** it opens the same Add model dialog as the worker tiers, with search, scrolling results, Cancel and Enter model ID
@@ -67,16 +71,21 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **WHEN** accounts appear in a row, menu, detail, tooltip or accessible name
 - **THEN** only catalog local-part labels with safe collision disambiguation are used, never a full address or opaque reference as a caption
 - **AND** account labels, addresses and raw payloads stay out of logs, preferences and command arguments
-- **AND** account details and sign-in options hand off to Usage without switching a login or changing policy
+- **AND** the page does not switch a login or change account policy
 
 ### Requirement: Ordered worker editing
-Worker models SHALL support Normal, Hard, Simple, On demand, numbered rules and coordinator, project and role overrides. Editing SHALL preserve unmodified fields, scoped inheritance, rule numbers and on-demand positions. Local drafts SHALL support the approved pointer and keyboard interactions.
+Worker models SHALL support Normal, Hard, Simple, On demand and existing global numbered rules while preserving saved coordinator, project and role overrides. Editing SHALL preserve unmodified fields, scoped inheritance, rule numbers and on-demand positions. Local drafts SHALL support the approved pointer and keyboard interactions.
 
 #### Scenario: Navigate worker cards
-- **WHEN** a person views worker lists or navigates them by Jump to, keyboard or drag
+- **WHEN** a person views worker lists or navigates them by keyboard or drag
 - **THEN** the tiers follow On demand, Hard, Normal, Simple in that order, with numbered rules still grouped after Normal and Not in use last
 - **AND** Not in use presents its heading, hint and chips in the same bordered card layout as the tiers
 - **AND** the display order alone changes neither saved configuration nor dispatch or fallback order
+
+#### Scenario: Empty tier
+- **WHEN** a tier has no models
+- **THEN** only its header row is shown, without filler or reserved space, with Add model and drag targets still available
+- **AND** inheritance and the manual-only nature of On demand are unchanged
 
 #### Scenario: Read a worker list
 - **WHEN** a worker list has rows
@@ -90,9 +99,9 @@ Worker models SHALL support Normal, Hard, Simple, On demand, numbered rules and 
 - **AND** Claude workers retain Auto or a specific account, row Auto inherits list effort and no floor is distinct from a numeric floor
 
 #### Scenario: Find choices
-- **WHEN** the person uses search, custom worker ID entry, Not in use or Jump
+- **WHEN** the person uses search, custom worker ID entry or Not in use
 - **THEN** results and navigation use the selected scope and local catalog without per-keystroke calls, and saved unlisted rows remain editable without claiming availability
-- **AND** the Worker models heading and controls lead directly into the lists without the drag hint row, How Crew picks link or a gap for them
+- **AND** the Worker models heading leads directly into the lists without Accounts, Overrides, Jump to, the drag hint row, How Crew picks link or a gap for them
 
 #### Scenario: Scroll a long Add model list
 - **WHEN** a person opens Add model for a tier with more choices than fit in the dialog
@@ -100,12 +109,30 @@ Worker models SHALL support Normal, Hard, Simple, On demand, numbered rules and 
 - **AND** while the modal is open the background stays fixed even at either list limit or over the backdrop, and closing restores page scrolling at the previous position
 
 #### Scenario: Scoped rules and overrides
-- **WHEN** a person selects a scope, copies inherited choices, creates or removes an override, or edits rule text or models
-- **THEN** only explicit edits change that scope, dependent removal requires confirmation, and unchanged masked text is not written back
+- **WHEN** a person edits global rule text or models with saved overrides present
+- **THEN** saved overrides and accounts remain available for dispatch without an override editor or account management dialog, and unchanged masked text is not written back
 - **AND** Creative work uses the saved first rule when present, not a second list; only the last rule can be deleted and the page offers no Add rule control or empty space for it
 
 #### Scenario: Effective order and account refresh
 - **WHEN** account or model availability is displayed or explicitly refreshed
 - **THEN** only recent, attributable evidence affects order; known exhausted, signed-out or unavailable choices are skipped, unknown quota retains position and below-floor choices come last in relative order
 - **AND** the display never reorders stored rows, auto-selects On demand or substitutes another list when none is usable
-- **AND** only explicit catalog refresh requests discovery and any available exact Usage evidence
+- **AND** the page uses passive evidence and offers no account discovery dialog
+
+### Requirement: Revision-bound publication and recovery
+Each draft SHALL retain its machine, home and original source revision. Apply SHALL preview the exact typed changes, require a matching source revision and apply once with that expectation, including null for absence. A successful write SHALL reread Crew. Changes SHALL affect only future selections, never running work.
+
+#### Scenario: Refresh, leave or discard
+- **WHEN** refreshing a dirty page, navigating back, switching machines, closing or pressing Escape
+- **THEN** refresh preserves the draft and its revision, and leaving cannot silently discard edits or retarget them to another home
+- **AND** Discard and confirmed abandonment drop local edits only
+
+#### Scenario: Another editor or ambiguous submission
+- **WHEN** preview sees another revision, Crew refuses a stale write, or the outcome of a submitted write is uncertain
+- **THEN** the page explains the condition and reloads authoritative settings before further writes, without automatic rebasing, overwriting or replay
+- **AND** a refused preview never proceeds to apply
+
+#### Scenario: Original setup and recovery
+- **WHEN** the person views the page or resets worker levels
+- **THEN** Reset uses the opening snapshot and changes only the global worker draft without clearing overrides or launch policy
+- **AND** the page provides no Original setup, conversion or restore controls and does not modify stored backups or receipts

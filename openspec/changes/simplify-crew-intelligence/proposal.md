@@ -18,9 +18,14 @@ Crew’s settings page covers coordinator and worker choices, not just models. C
 - Put Not in use in the same card and heading layout as the worker tiers.
 - Show On demand, Hard, Normal and Simple in that order, with Not in use last. Keep navigation in sync without changing policy order.
 - Remove Add rule without disturbing existing numbered rules or their editing controls.
-
 - Open one searchable Add model dialog from worker tiers and the coordinator, retaining coordinator-specific modes and account checks.
 - Label the coordinator field Model, including its accessible name.
+
+- Remove Original setup and its conversion and restore dialogs, leaving stored backups and receipts untouched.
+- Remove Accounts, Overrides and Jump to and their exclusive dialogs. Retain the saved accounts and overrides used by Crew.
+- Show only the header row for empty tiers, retaining Add model and drop support.
+
+- Match all three coordinator fields to the compact worker Effort select and retain labels above them.
 
 ## Capabilities
 
@@ -34,4 +39,4 @@ None.
 
 ## Impact
 
-Crew’s plugin declaration, presentation data and launch guidance, the shared Plugins layout, model-list renderer and dialog, navigation and model fixtures, and user documentation. No change to the Crew command contract, storage, launch decisions or worker editing.
+Crew’s plugin declaration, presentation data and launch guidance, the shared Plugins layout, model-list renderer and dialog, navigation and model fixtures, and user documentation. Settings retains editing and deletion of existing rules but removes rule creation. No change to the Crew command contract, stored overrides, launch decisions or dispatch.
