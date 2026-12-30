@@ -88,19 +88,10 @@ function coordinator(t,p) {
     .when(!p.narrow&&i===1,e=>e.w(accountWidth+columnGap+floorWidth).flex_none())
     .when(!p.narrow&&i===2,e=>e.w(effortWidth).flex_none())
     .child(description(t,d.fields[i][0])).child(item));
-  const editOrder=(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]});
-  const pencil=icon(t,'model-order','pencil','Edit order',editOrder,!p.busy);
   return card(t).id('model-coordinator')
-    .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
     .when(p.narrow,e=>e.child(columns().child(fields[0])))
     .child(columns().when(!p.narrow,e=>e.pl(modelInset).pr(actionInset).child(fields[0]))
-      .child(fields[1]).child(fields[2]))
-    .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
-    .child(line().border_t(1).border_color(t.border).pt(6).child(text(t,d.order).font_semibold().flex_1())
-      .child(p.busy?pencil:keyboardAction(pencil,t,editOrder)))
-    .when(d.backups.length>0,e=>e.child(description(t,d.backups.join(' → '))))
-    .children(d.skipped.map(reason=>description(t,reason).text_color(t.blocked)))
-    .when(!!d.next,e=>e.child(description(t,d.next)));
+      .child(fields[1]).child(fields[2]));
 }
 
 function destination(element,p,gi,i,t,empty=false){
@@ -259,6 +250,7 @@ export function modelLists(view,t,cx) {
     .on_size_change(({width},cx)=>{const narrow=width/(page.zoom??1)<660;if(page.current()&&narrow!==!!page.narrow){page.narrow=narrow;cx.notify();}})
     .child(heading(t,d.heading))
     .child(coordinator(t,p))
+    .children([...new Set([p.notice,d.warning,...d.skipped,d.next].filter(Boolean))].map(message=>description(t,message).w_full().text_color(t.blocked)))
     .child(heading(t,d.workers))
     .children(workerCards(t,p,d))
     .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'),!p.busy)));

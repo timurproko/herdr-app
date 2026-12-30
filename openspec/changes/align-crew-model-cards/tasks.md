@@ -2,8 +2,8 @@
 
 ## 1. Simplify Coordinator without changing saved launches
 
-- [ ] 1.1 Remove the fallback row, pencil, dialog, dead actions and projections, obsolete dialog tests and routine Apply hint. In `tests/crew-models.test.mjs` check that cold, cached and loaded cards contain only the three fields with no gap, and that notices, validation, Apply and Discard still work.
-- [ ] 1.2 Validate only visible fields and preserve saved Auto and ordered backups unless Crew refuses unusable Claude accounts on preview. Cover a valid preferred choice plus a Claude Auto backup, missing accounts, preserved valid bindings, no write replay and no launch change on worker-only Apply in the Crew model and publication fixtures. Update `README.md` to describe the retained data and remove obsolete instructions.
+- [x] 1.1 Remove the fallback row, pencil, dialog, dead actions and projections, obsolete dialog tests and routine Apply hint. In `tests/crew-models.test.mjs` check that cold, cached and loaded cards contain only the three fields with no gap, and that notices, validation, Apply and Discard still work.
+- [x] 1.2 Validate only visible fields and preserve saved Auto and ordered backups unless Crew refuses unusable Claude accounts on preview. Cover a valid preferred choice plus a Claude Auto backup, missing accounts, preserved valid bindings, no write replay and no launch change on worker-only Apply in the Crew model and publication fixtures. Update `README.md` to describe the retained data and remove obsolete instructions.
 
 ## 2. Align fields and standardize worker card headers
 

@@ -156,8 +156,8 @@ when the Crew plugin is enabled. While refreshing, the cards show the selected
 machine’s last confirmed choices from this session or placeholders on first use.
 Editing starts only when fresh reads agree on the saved revision. Opening the
 page does not refresh model discovery.
-The Coordinator section shows skipped choices and tells you when to apply edits or
-fix a blocked choice. Edits do not change running sessions. Click **Model** or
+The Coordinator card contains Model, Account and Effort. Skipped choices and
+blocked-choice messages appear below the card. Edits do not change running sessions. Click **Model** or
 a tier’s **+ Add model** to search by provider, model or qualified ID. Each model
 appears once per provider with its current use. For Coordinator or replacement,
 select one model by click or arrow keys, then use Enter or **Accept**.
@@ -170,9 +170,11 @@ by typing its ID. If nothing matches, you’ll see **No matching models**.
 Previously saved models outside the catalog still appear in your settings,
 where you can replace or remove them. **Cancel** makes no change.
 The Coordinator picker offers models only. A saved **Profile settings** or
-**Auto · use fallback order** still appears in the field and stays in effect
-until you change it. Auto uses the ordered backups. Each Claude coordinator choice
-needs one saved account, including a backup. A previously saved account Auto
+**Auto** still appears in the field and stays in effect until you change it.
+Auto uses Crew’s saved backups. Intelligence no longer edits them. If Crew
+rejects a launch preview for unusable Claude accounts, Apply omits only backups
+with Auto or missing accounts and previews again before saving. Worker edits
+alone never change the launch. A Claude coordinator needs a saved account. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 
 Under **Workers**, click a row’s Model field to replace it. If the current

@@ -13,7 +13,6 @@ export function keyboardAction(element,t,activate){
   });
 }
 export const accounts = (s,auto=false) => [...(auto?[['','Auto']]:[]),...s.accounts.map(a=>[a.accountRef,a.label])];
-const choices = s => s.coordinatorModels.map((p,i)=>[String(i),s.model(p)]);
 export function select(t,p,id,label,options,value,apply,{compact=false,caption,disabled=false,onPick}={}) {
   const open=p.menu===id, modal=p.dialog;
   const live=()=>p.current() && modal===p.dialog && !p.busy;
@@ -87,23 +86,6 @@ export function editor(t,p) {
     case 'reset':
       title='Reset to starting levels?';note('Reset global lists and rules to their opening values. Overrides and the coordinator stay unchanged.');
       confirm('Reset levels',()=>s.reset());break;
-    case 'order': {
-      title=`${data.heading} fallback order`;
-      note('A preferred choice goes first and is not retried. Auto starts at row 1.');
-      d.rows.forEach((row,i)=>{
-        function shift(by){return (_e,cx)=>{if(!live())return;d.rows.splice(i,1);if(by)d.rows.splice(i+by,0,row);cx.notify();};}
-        bodyRows.push(line().child(text(t,String(i+1))).child(v_flex().flex_1().min_w(0).child(text(t,s.model(row)))
-          .when(row.harness===def.accountAgent,e=>e.child(select(t,p,`backup-login-${i}`,'Account',accounts(s),row.accountRef,v=>d.rows[i]={...row,accountRef:v},{caption:s.login(row,true)}))))
-          .child(icon(t,`backup-up-${i}`,'arrow-up','Move up',shift(-1),i>0))
-          .child(icon(t,`backup-down-${i}`,'arrow-down','Move down',shift(1),i+1<d.rows.length))
-          .child(icon(t,`backup-remove-${i}`,'close','Remove',shift(0))));
-      });
-      field('backup','Model',choices(s),d.index,v=>{d.index=v;d.choice=s.launchModel(s.coordinatorModels[v]);});
-      if(d.choice?.harness===def.accountAgent)field('backup-account','Account',accounts(s),d.choice.accountRef,v=>d.choice.accountRef=v);
-      bodyRows.push(button(t,'backup-add','Add',(_e,cx)=>{if(!live()||!d.choice)return;d.rows.push(d.choice);d.choice=d.index=null;cx.notify();},
-        {enabled:!!d.choice && (d.choice.harness!==def.accountAgent || !!d.choice.accountRef) && d.rows.length<32}));
-      confirm('Use order',()=>s.backups(d.rows));break;
-    }
     case 'move': {
       const g=data.groups[d.from];title='Move or copy';note(`${s.model(g.list.profiles[d.i])} · ${g.label} · ${d.i+1} of ${g.rows.length}`);
       for(const by of [-1,1]) bodyRows.push(button(t,`model-move-${by}`,by<0?'Move up':'Move down',(_e,cx)=>{
