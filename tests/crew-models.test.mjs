@@ -85,11 +85,22 @@ function checkHeading(tree){
     assert.ok(empty.attrs.on_mouse_up&&empty.attrs.on_mouse_move);
   }
   assert.doesNotMatch(words(tree).join(' '),/Uses inherited choices|No saved picks|Only when explicitly requested|Complex or open-ended work|Default for regular work|Small, well-defined edits/);
+  const coordinatorLine=find(tree,'model-coordinator').kids[view.modelPage.narrow?1:0];
+  const rail=coordinatorLine.attrs.pr[0], columnGap=coordinatorLine.attrs.gap[0];
   for(const [gi,g] of session.content.groups.entries()){
     const bar=find(tree,`model-group-${gi}`).kids[0];
     assert.ok(words(bar).includes(g.label));assert.ok(!words(bar).includes(''));
-    if(g.number)assert.ok(find(bar,`rule-${gi}`)&&!words(bar).includes(`Rule ${g.number}`));
-    else assert.equal(bar.kids.at(-1),find(bar,`model-grip-${g.key||'normal'}`));
+    const add=find(bar,`group-${gi}-add`),effort=find(bar,`group-${gi}-effort`);
+    assert.ok(bar.attrs.items_center&&bar.attrs.justify_end&&add.attrs.border_1&&!add.attrs.border_0);
+    for(const attr of ['border_color','bg','rounded','h','text_size'])assert.deepEqual(add.attrs[attr],effort.attrs[attr]);
+    assert.equal(bar.attrs.gap[0],columnGap);
+    if(g.number){
+      assert.ok(find(bar,`rule-${gi}`)&&!words(bar).includes(`Rule ${g.number}`));
+      assert.equal(bar.kids.at(-1),add);assert.equal(bar.attrs.pr[0],rail);
+    }else{
+      assert.equal(bar.kids.at(-1),find(bar,`model-grip-${g.key||'normal'}`));
+      assert.equal(bar.kids.at(-2),add);assert.equal(bar.kids.at(-1).attrs.size[0]+columnGap,rail);
+    }
   }
   const row=find(tree,'model-2-0');
   assert.doesNotMatch(words(row).join(' '),/claude|Next ·|Unknown/);
@@ -207,6 +218,14 @@ for(const width of [900,410]){
     assert.equal(chip.kids.at(-1),find(row,id+'-remove'));
     assert.equal(cells.at(-4),find(row,id+'-login'));
     assert.equal(cells.at(-3),find(row,id+'-floor'));
+    assert.ok(cells.at(-3).attrs.justify_end,'Floor text ends at its column edge');
+    assert.equal(cells.at(-3).attrs.w[0],42);assert.equal(cells.at(-2).attrs.w[0],92);
+    const rail=find(rowFrame,'model-coordinator').kids[page.narrow?1:0].attrs.pr[0];
+    assert.equal(pencil.attrs.size[0]+gap,rail);
+    if(page.narrow){
+      assert.ok(cells.at(-4).attrs.flex_1&&!tools.attrs.pl);
+      assert.ok(width-48-30-rail-92-42-2*gap>=145,'Narrow account uses the full remaining line');
+    }else assert.equal(cells.at(-4).attrs.w[0],156);
     assert.equal(row.attrs.gap[0],gap);assert.equal(modelLine.attrs.gap[0],gap);
     if(page.narrow)assert.equal(modelLine.attrs.h[0],chip.attrs.h[0]);
     else assert.equal(find(rowFrame,'model-group-2').kids[1].kids[0].attrs.gap[0],gap);
