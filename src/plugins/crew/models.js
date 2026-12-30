@@ -64,7 +64,7 @@ function project(s) {
       const profiles=g.list?.profiles??[], effective=order(profiles,facts);
       const hint=g.key==='on-demand' || !profiles.length ? '' : !effective.sequence.length?'No usable candidate. Crew stops and asks for help.':effective.below?`Below-floor choices go last. Order now: ${effective.sequence.map(i=>i+1).join(' → ')}.`:'';
       return {...g,moveTarget:g.key===''?alternate:normal,effort:title(g.list?.effort),hint,effective,
-        empty:g.key==='on-demand'?'No saved picks. Nothing here runs automatically.':g.number?'Add a model to keep this rule.':g.key===''?'No saved models.':'Uses inherited choices.',
+        empty:g.number?'Add a model to keep this rule.':null,
         rows:profiles.map((p,i)=>[String(i+1),p.model??'Agent default',s.login(p),p.floor==null?'—':`${p.floor}%`,title(p.effort)])};
     }),
   };

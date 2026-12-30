@@ -61,6 +61,13 @@ function checkHeading(tree){
   assert.equal(tree.attrs.pl[0],inset);
   assert.equal(tree.attrs.pr[0],inset+16,'Plugins inset plus shared scrollbar gutter');
   for(const child of tree.kids.slice(1,4))assert.ok(child.attrs.w_full);
+  for(const gi of [0,1,4]){
+    const empty=find(tree,`model-group-${gi}`);
+    assert.equal(empty.kids.length,1);
+    assert.ok(find(empty,`group-${gi}-add`)&&find(empty,`group-${gi}-effort`));
+    assert.ok(empty.attrs.on_mouse_up&&empty.attrs.on_mouse_move);
+  }
+  assert.doesNotMatch(words(tree).join(' '),/Uses inherited choices|No saved picks/);
   const row=find(tree,'model-2-0');
   assert.doesNotMatch(words(row).join(' '),/claude|Next ·|Unknown/);
   assert.ok(!words(tree).includes('Quota left'));
@@ -114,7 +121,7 @@ assert.equal(s.content.groups[2].list.profiles[0].floor,0);assert.equal(s.conten
 const grip=find(render(),'model-2-0-move');grip.attrs.on_key_down[0]({key:'down',modifiers:{alt:true}},cx);
 assert.equal(s.content.groups[2].rows[1][1],'unlisted');
 const press=find(render(),'model-2-1-move').attrs.on_mouse_down[1];press({position:{x:1,y:1}},cx);
-const target=find(render(),'group-1-empty'), over={position:{x:1,y:20},modifiers:{alt:true}};
+const target=find(render(),'model-group-1'), over={position:{x:1,y:20},modifiers:{alt:true}};
 target.attrs.on_mouse_move[0](over,cx);target.attrs.on_mouse_up[1](over,cx);
 assert.equal(s.content.groups[2].rows.length,2);assert.equal(s.content.groups[1].rows[0][1],'unlisted');
 assert.match(s.move(2,1,1,1),/already/);assert.equal(s.content.groups[2].rows.length,2);
@@ -224,6 +231,8 @@ global.levels.hard.default={effort:'high',profiles:[]};
 global.default=list();
 open();await flush();const sparse=view.modelPage.session;
 assert.ok(show().includes('Design'));assert.ok(show().includes('Rule 2'));
+assert.equal(find(render(),'model-group-2').kids.length,1);
+assert.ok(show().includes('Add a model to keep this rule.'));
 assert.ok(!find(render(),'model-original'));assert.ok(find(render(),'model-reset'));
 assert.equal(sparse.changes.length,0);assert.equal(sparse.invalid,null);
 sparse.effort(1,'low');assert.equal(sparse.changes.length,1);assert.equal(sparse.invalid,null);

@@ -66,7 +66,7 @@
 
 ## 17. Show header-only empty tiers
 
-- [ ] 17.1 Remove empty tier filler and use the header as a drop destination. Assert header-only layout, Add model and drag behavior in wide and narrow fixtures.
+- [x] 17.1 Remove empty tier filler and use the header as a drop destination. Assert header-only layout, Add model and drag behavior in wide and narrow fixtures.
 
 ## 18. Match compact select styling
 

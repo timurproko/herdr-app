@@ -140,7 +140,10 @@ function group(t,p,g,gi,cx) {
     .when(!p.narrow,e=>e.child(description(t,'Default effort')))
     .child(div().w(98).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
     .child(quiet(t,`group-${gi}-add`,'+ Add model',add)));
-  if(!g.rows.length)return el.child(destination(quiet(t,`group-${gi}-empty`,g.empty,add).w_full().text_color(t.muted),p,gi,0,t,true));
+  if(!g.rows.length){
+    if(g.empty)el.child(quiet(t,`group-${gi}-empty`,g.empty,add).w_full().text_color(t.muted));
+    return destination(el,p,gi,0,t,true);
+  }
   if(!p.narrow)el.child(line().gap(5).pl(29).border_t(1).border_color(t.border).pt(4).children([16,0,110,42,92].map((w,i)=>
     text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w)).when(!w,e=>e.flex_1()))));
   el.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start,cx))));
