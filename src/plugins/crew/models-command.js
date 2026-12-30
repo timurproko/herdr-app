@@ -120,6 +120,11 @@ export function privateAccounts(accounts) {
   });
 }
 
+// Display hints only. A provider-managed start must never wait for a catalog
+// read, and a different machine, home or policy must not supply its names.
+const launchNames=new Map();
+export const clearLaunchNames=()=>launchNames.clear();
+
 export function modelClient(machine, current, send = invoke) {
   let home, root, folder, inspection;
   async function request(args,input) {
@@ -157,7 +162,11 @@ export function modelClient(machine, current, send = invoke) {
         !inspect.running || inspect.policyReadable === false || !['legacy','managed'].includes(plan.mode) || !Array.isArray(plan.candidates) ||
         !(saved.revision === null || typeof saved.revision === 'string')) throw failure('read');
     if ([catalog,inspect,plan].some(r => r.revision !== saved.revision)) throw failure('stale-revision');
-    return {saved, catalog, running:inspect.running, plan};
+    const names=catalogNames(catalog.models);
+    launchNames.delete(machine);
+    launchNames.set(machine,{home,revision:saved.revision,names});
+    if(launchNames.size>8)launchNames.delete(launchNames.keys().next().value);
+    return {saved, catalog, names, running:inspect.running, plan};
   }
   // First launch lets the existing legacy gate create the default home.
   async function startPlan(present) {
@@ -177,13 +186,14 @@ export function modelClient(machine, current, send = invoke) {
           ![revision,choiceToken].every(v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)) ||
           !['claude','a1','pi'].includes(row.harness) || typeof row.model !== 'string' || !row.model ||
           (row.harness !== 'claude' && (!row.provider || row.accountRef != null))) throw Error('Check the coordinator choices in Settings → Intelligence.');
-      if (row.harness === 'claude' && (!row.accountRef || row.accountRef === 'auto')) throw failure('claude-account-required');
-      const catalog = await call('catalog');
-      if (catalog.revision !== revision) throw failure('stale-revision');
-      const names = catalogNames(Array.isArray(catalog.models) ? catalog.models : []);
+      const cached=launchNames.get(machine);
+      let names=cached?.home===home && cached.revision===revision ? cached.names : undefined;
       let account = 'Provider login';
       if (row.harness === 'claude') {
-        if (!Array.isArray(catalog.accounts)) throw failure('stale-revision');
+        if (!row.accountRef || row.accountRef === 'auto') throw failure('claude-account-required');
+        const catalog = await call('catalog');
+        if (catalog.revision !== revision || !Array.isArray(catalog.accounts)) throw failure('stale-revision');
+        if (Array.isArray(catalog.models)) names=catalogNames(catalog.models);
         account = privateAccounts(catalog.accounts).find(a => a.accountRef === row.accountRef && a.availability === 'saved')?.label;
         if (!account) throw failure('claude-account-required');
       }

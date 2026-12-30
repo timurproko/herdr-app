@@ -86,7 +86,9 @@ function checkHeading(tree){
   }
   assert.doesNotMatch(words(tree).join(' '),/Uses inherited choices|No saved picks|Only when explicitly requested|Complex or open-ended work|Default for regular work|Small, well-defined edits/);
   const coordinatorLine=find(tree,'model-coordinator').kids[view.modelPage.narrow?1:0];
-  const rail=coordinatorLine.attrs.pr[0], columnGap=coordinatorLine.attrs.gap[0];
+  const columnGap=coordinatorLine.attrs.gap[0];
+  const rail=find(tree,'model-order').attrs.size[0]+columnGap;
+  if(!view.modelPage.narrow)assert.equal(coordinatorLine.attrs.pr[0],rail);
   for(const [gi,g] of session.content.groups.entries()){
     const bar=find(tree,`model-group-${gi}`).kids[0];
     assert.ok(words(bar).includes(g.label));assert.ok(!words(bar).includes(''));
@@ -97,7 +99,7 @@ function checkHeading(tree){
     assert.equal(bar.attrs.gap[0],columnGap);assert.equal(controls.attrs.gap[0],columnGap);
     assert.ok(controls.attrs.flex_none&&controls.attrs.items_center&&bar.attrs.flex_wrap);
     if(view.modelPage.narrow){
-      assert.equal(bar.kids[0].attrs.w[0]+columnGap,coordinatorLine.attrs.pl[0]);
+      assert.ok(!coordinatorLine.attrs.pl&&!coordinatorLine.attrs.pr);
       assert.deepEqual(words(bar.kids[1].kids[0]),[g.label]);
     }
     if(g.number){
@@ -214,14 +216,15 @@ for(const width of [900,410]){
 for(const width of [900,410]){
   render().attrs.on_size_change[0]({width},cx);
   const rowFrame=renderFrame(), model=find(rowFrame,'model-2-1-model');
-  // Resolve the single flexible track from the actual strict render, not UI constants.
+  // Resolve equal flexible tracks from the actual strict render, not UI constants.
   function tracks(card,line){
     const outer=rowFrame.kids[0].attrs, inset=card.attrs.p[0]+1, gap=line.attrs.gap[0];
     let x=outer.pl[0]+inset+(line.attrs.pl?.[0]??0);
     const end=width-outer.pr[0]-inset-(line.attrs.pr?.[0]??0);
     const sizes=line.kids.map(({attrs:a})=>a.flex_1?null:a.w?.[0]??a.size?.[0]);
-    assert.equal(sizes.filter(w=>w===null).length,1);
-    const flexible=end-x-gap*(sizes.length-1)-sizes.reduce((sum,w)=>sum+(w??0),0);
+    const count=sizes.filter(w=>w===null).length;
+    assert.ok(count>0);
+    const flexible=(end-x-gap*(sizes.length-1)-sizes.reduce((sum,w)=>sum+(w??0),0))/count;
     assert.ok(flexible>0);
     return sizes.map(w=>{const cell={x,width:w??flexible};x+=cell.width+gap;return cell;});
   }
@@ -234,7 +237,14 @@ for(const width of [900,410]){
   const order=find(card,'model-order'), orderLine=card.kids.find(n=>n.kids.includes(order));
   assert.deepEqual(words(orderLine),['Fallback order']);
   assert.equal(order.attrs.tooltip[0],'Edit order');assert.equal(order.attrs.accessibility_label[0],'Edit order');
-  const orderSlot=tracks(card,orderLine).at(-1);
+  const [fallback,orderSlot]=tracks(card,orderLine);
+  if(page.narrow){
+    assert.equal(coordinatorModel.x,fallback.x,'Model starts at Fallback order');
+    assert.equal(account.x,fallback.x,'Account starts at Fallback order');
+    assert.equal(account.width,effort.width,'Account and Effort split the narrow row equally');
+    assert.equal(coordinatorModel.x+coordinatorModel.width,orderSlot.x+orderSlot.width);
+    assert.equal(effort.x+effort.width,orderSlot.x+orderSlot.width);
+  }
   for(const id of ['model-primary','model-login','model-reason']){
     const trigger=find(card,id);
     assert.ok(trigger.attrs.w_full&&trigger.attrs.max_w_full,`${id} fills its track at ${width}px`);
@@ -253,11 +263,6 @@ for(const width of [900,410]){
     assert.equal(cells.at(-3).attrs.w[0],42);assert.equal(cells.at(-2).attrs.w[0],92);
     const group=find(rowFrame,'model-group-'+id.split('-')[1]);
     const columns=tracks(group,tools);
-    assert.deepEqual(tracks(group,modelLine)[2],coordinatorModel,`${id} Model at ${width}px`);
-    assert.deepEqual(columns.at(-2),effort,`${id} Effort at ${width}px`);
-    assert.equal(account.x,columns.at(-4).x,`${id} Account left edge at ${width}px`);
-    assert.equal(account.width,columns.at(-4).width+gap+columns.at(-3).width,
-      `${id} Coordinator Account spans Account and Floor at ${width}px`);
     assert.ok(find(row,id+'-effort').attrs.w_full);
     if(page.narrow){
       const bar=group.kids[0], [grip,number,model]=tracks(group,modelLine);
@@ -267,6 +272,11 @@ for(const width of [900,410]){
       assert.ok(columns.at(-4).width>=90,'Room for a typical account prefix at 410px');
     }else{
       assert.equal(cells.at(-4).attrs.w[0],156);
+      assert.deepEqual(tracks(group,modelLine)[2],coordinatorModel,`${id} Model at ${width}px`);
+      assert.deepEqual(columns.at(-2),effort,`${id} Effort at ${width}px`);
+      assert.equal(account.x,columns.at(-4).x,`${id} Account left edge at ${width}px`);
+      assert.equal(account.width,columns.at(-4).width+gap+columns.at(-3).width,
+        `${id} Coordinator Account spans Account and Floor at ${width}px`);
       const header=tracks(group,group.kids[1].kids[0]);
       assert.deepEqual([header[1],header[2].x,header[4]],[coordinatorModel,account.x,effort],`${id} column labels align`);
     }
@@ -931,12 +941,18 @@ const names=[
   ['github-copilot','gpt-6-astra','Copilot GPT-6 Astra'],
   ['openai-codex','model-with-display-name','Codex Named Choice','Named Choice'],
   ['anthropic','claude-haiku-4-5-20251001','Claude Haiku 4.5'],
-  ['openai-codex','gpt-6.1-2026-01-15','Codex GPT-6.1'],
+  ['openai-codex','gpt-6.1-2026-01-15','Codex GPT-6.1 (2026-01-15)'],
+  ['anthropic','claude-opus-4','Claude Opus 4'],
+  ['anthropic','claude-opus-4-20250514','Claude Opus 4 (2025-05-14)'],
+  ['anthropic','claude-opus-4-20250601','Claude Opus 4 (2025-06-01)'],
+  ['github-copilot','claude-opus-4-20250514','Copilot Claude Opus 4'],
 ];
 replies.catalog.models=names.map(([provider,model,,displayName])=>({provider,model,displayName,
   harness:provider==='anthropic'?'claude':'a1',coordinator:'supported'}));
 policy.coordinatorLaunch={preferred:replies.catalog.models[0],backups:replies.catalog.models.slice(3,7),effort:'auto'};
 global.default=list(...replies.catalog.models.map(m=>m.harness==='claude'?worker(m.model):providerRow(`${m.provider}/${m.model}`)));
+// Another runner for the same dated ID must not create a collision.
+replies.catalog.models.push({...replies.catalog.models[13],harness:'pi'});
 open();await flush();const named=renderFrame();
 for(const [i,[,,caption]] of names.entries())assert.deepEqual(words(find(named,`model-2-${i}-model`)),[caption]);
 assert.deepEqual(words(find(named,'model-primary')),[names[0][2]]);
@@ -945,10 +961,11 @@ for(const [,,caption] of names.slice(3,7))assert.ok(words(orderDialog).includes(
 menu(orderDialog,'model-backup');const backups=words(options(picker(),'model-backup'));
 for(const [,,caption] of names)assert.ok(backups.includes(caption),caption);
 click(picker(),'model-cancel');click(renderFrame(),'model-2-1-edit');assert.ok(words(picker()).includes('Claude Fable 5.2'));click(picker(),'model-cancel');
-pickModel();const grouped=[0,3,5,7,9,1,2,8,4,6]; // first-seen provider, then catalog order
+pickModel();const grouped=[0,3,5,7,9,1,2,8,10,11,12,4,6,13]; // first-seen provider, then catalog order
 for(const [i,index] of grouped.entries())assert.equal(words(find(picker(),`model-pick-${i}`)).slice(0,2).join(' '),names[index][2]);
 filter('gpt-6-astra-mini');assert.ok(!find(picker(),'model-pick-1'));
 filter('claude-haiku-4-5-20251001');assert.deepEqual(words(find(picker(),'model-pick-0')).slice(0,2),['Claude','Haiku 4.5']);
+filter('anthropic/claude-opus-4-20250514');assert.deepEqual(words(find(picker(),'model-pick-0')).slice(0,2),['Claude','Opus 4 (2025-05-14)']);
 click(picker(),'model-cancel');
 click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(),'unused-0')),['Codex','GPT-6 Astra Mini']);close();
 console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);

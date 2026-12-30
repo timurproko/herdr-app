@@ -66,13 +66,13 @@ const small = (t,id,label,fn,enabled=true) => button(t,id,label,fn,{enabled}).h(
 const quiet = (t,id,label,fn,enabled=true) => small(t,id,label,fn,enabled).border_0().bg('#00000000');
 const textCell = (t,id,label) => text(t,label).id(id).px(0).justify_start();
 const batch=16, visibleRules=2;
-// Coordinator reserves the worker grip, number and pencil slots. Its Account
-// field spans both the Account and Floor tracks, leaving one gap before Effort.
+// Wide Coordinator shares the worker grid; Account also spans Floor. On narrow
+// cards there is no worker gutter: Model fills its line, Account and Effort split the next.
 const columnGap=U.gap, actionInset=U.insetControl+columnGap;
 const numberWidth=16, modelInset=actionInset+numberWidth+columnGap;
 const accountWidth=156, floorWidth=42, effortWidth=92;
 const columns=()=>line().gap(columnGap);
-const accountColumn=(cell,narrow,width=accountWidth)=>narrow?cell.flex_1():cell.w(width).flex_none();
+const accountColumn=(cell,narrow)=>narrow?cell.flex_1():cell.w(accountWidth).flex_none();
 // End-align the value, not just its box: empty space inside Floor otherwise
 // looks like an extra gap before Effort.
 const floorCell=label=>h_flex().w(floorWidth).flex_none().justify_end().child(label);
@@ -84,16 +84,16 @@ function coordinator(t,p) {
     select(t,p,'model-login','Account',accounts(s),pref?.accountRef,v=>s.setLaunch({preferred:{...pref,accountRef:v}}),{compact:true,disabled:!pin,caption:d.fields[1][1]}),
     select(t,p,'model-reason','Effort',s.efforts(pref?.harness),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
   ].map((item,i)=>v_flex().min_w(0).gap(U.descriptionGap)
-    .when(i===0,e=>e.flex_1())
-    .when(i===1,e=>accountColumn(e,p.narrow,accountWidth+columnGap+floorWidth))
-    .when(i===2,e=>e.w(effortWidth).flex_none())
+    .when(p.narrow||i===0,e=>e.flex_1())
+    .when(!p.narrow&&i===1,e=>e.w(accountWidth+columnGap+floorWidth).flex_none())
+    .when(!p.narrow&&i===2,e=>e.w(effortWidth).flex_none())
     .child(description(t,d.fields[i][0])).child(item));
   const editOrder=(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]});
   const pencil=icon(t,'model-order','pencil','Edit order',editOrder,!p.busy);
   return card(t).id('model-coordinator')
     .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
-    .when(p.narrow,e=>e.child(columns().pl(modelInset).child(fields[0])))
-    .child(columns().pl(modelInset).pr(actionInset).when(!p.narrow,e=>e.child(fields[0]))
+    .when(p.narrow,e=>e.child(columns().child(fields[0])))
+    .child(columns().when(!p.narrow,e=>e.pl(modelInset).pr(actionInset).child(fields[0]))
       .child(fields[1]).child(fields[2]))
     .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
     .child(line().border_t(1).border_color(t.border).pt(6).child(text(t,d.order).font_semibold().flex_1())

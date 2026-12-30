@@ -70,7 +70,8 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing above their cards, without a Coordinator icon
 - **AND** the Coordinator heading remains outside its card, which frames the fields and Fallback order with the same border, radius, background and padding as a worker tier at every width
 - **AND** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls and Fallback order below the fields
-- **AND** each field starts at its worker column and fills the available width, including when wrapped: Model and Effort match their worker widths, while Account spans Account and Floor up to the shared gap before Effort
+- **AND** at wide widths each field starts at its worker column: Model and Effort match their worker widths, while Account spans Account and Floor up to the shared gap before Effort
+- **AND** at narrow widths Model fills the card content width from the left edge of Fallback order; Account and Effort evenly split the next line with the shared gap and no worker gutter
 - **AND** the Edit order pencil occupies the same trailing column as Edit model
 
 #### Scenario: Choose a coordinator model
@@ -262,7 +263,8 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 #### Scenario: Read and search the catalog
 - **WHEN** the person browses results
 - **THEN** each model shows a narrow muted provider column such as Claude, Codex or Copilot, a readable name such as Claude Opus 5.5 or GPT-6.2 Sol, and muted right-aligned current worker use
-- **AND** rows, chips, editors, fallback lists and launch confirmations share the provider and catalog display name or a humanized ID such as GPT-6 Astra Mini or Claude Fable 5.2; trailing date stamps are omitted and identical names from different providers remain distinguishable
+- **AND** rows, chips, editors, fallback lists and launch confirmations share the provider and catalog display name or a humanized ID such as GPT-6 Astra Mini or Claude Fable 5.2; trailing date stamps are omitted unless needed to distinguish same-provider names, in which case a suffix such as (2025-05-14) identifies the dated choice
+- **AND** a provider-managed start uses matching known names or a readable fallback without depending on an extra catalog read; Claude still requires validated saved account data
 - **AND** use reflects the draft, including hard tasks, normal tasks, simple tasks, on demand or not in use, without hiding additional memberships or treating a rule model as unused
 - **AND** the agent is not printed as part of the row but search still matches provider, readable name, raw model, agent and qualified IDs such as anthropic/claude-opus-4-7
 

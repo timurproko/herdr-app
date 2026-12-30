@@ -89,9 +89,18 @@ for(const {name,folder,markers=[],override,root,error,homeReply,inspectReply} of
     const managed=await start.startPlan(detail=>{assert.equal(detail,'Demo Named Choice · Provider login');return true;});
     assert.equal(page.home,root,name);assert.equal(managed.home,root,name);assert.equal(start.folder,folder,name);
     const load=['read','catalog','inspect','plan'];
-    assert.deepEqual(calls,[...probe,'read','catalog','plan',...load,...probe,'plan','catalog','plan'],name);
-    replies.catalog.revision='c'.repeat(64);
-    await assert.rejects(start.startPlan(()=>assert.fail('Stale names must not be presented')),{code:'stale-revision'});
+    assert.deepEqual(calls,[...probe,'read','catalog','plan',...load,...probe,'plan','plan'],name);
+    // Neither unavailable catalog data nor an old display name gates a provider login.
+    replies.plan.revision='c'.repeat(64);
+    for(const catalog of [replies.catalog,{ok:false,error:{code:'offline'}}]){
+      replies.catalog=catalog;calls.length=0;
+      const launch=await start.startPlan(detail=>{assert.equal(detail,'Demo Test · Provider login');return true;});
+      assert.equal(launch.revision,replies.plan.revision);
+      assert.deepEqual(calls,[...probe,'plan','plan'],'No catalog round trip on the launch path');
+    }
+    replies.plan.candidates=[{harness:'claude',accountRef:'saved',model:'opus',status:'next'}];
+    replies.catalog={revision,accounts:[]};
+    await assert.rejects(start.startPlan(()=>assert.fail('Claude still requires fresh accounts')),{code:'stale-revision'});
   }
   const allowed=override || homeReply || !path.isAbsolute(folder)?[]:[marker(folder),child(folder),marker(path.dirname(folder))];
   assert.ok(checked.every(file=>allowed.includes(file)),name);

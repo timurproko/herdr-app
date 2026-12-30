@@ -3,8 +3,9 @@
 const providers = new Map([['anthropic','Claude'],['claude','Claude'],['openai-codex','Codex'],['github-copilot','Copilot']]);
 const capital = word => word.charAt(0).toUpperCase()+word.slice(1);
 // Humanize only the label. Raw IDs still key search, dispatch and saved choices.
+const dateStamp=/-(20\d{2})-?(\d{2})-?(\d{2})$/;
 function readable(id){
-  return id.replace(/-20\d{2}-?\d{2}-?\d{2}$/,'').replace(/\b(\d+)-(\d+)\b/,'$1.$2')
+  return id.replace(dateStamp,'').replace(/\b(\d+)-(\d+)\b/,'$1.$2')
     .split(/[-_\s/]+/).filter(Boolean)
     .map(word=>/^gpt$/i.test(word)?'GPT':capital(word)).join(' ')
     .replace(/^GPT (?=\d)/,'GPT-');
@@ -26,11 +27,24 @@ export function modelLabel(row,names) {
 
 // Use the same provider-scoped display names in Settings and launch confirmations.
 export function catalogNames(models){
-  const names=new Map();
+  const names=new Map(), unique=new Map();
   for(const entry of models){
-    if(!entry.displayName)continue;
     const {key,name}=modelLabel(entry);
-    if(!names.has(key))names.set(key,name);
+    unique.set(key,entry);
+    if(entry.displayName&&!names.has(key))names.set(key,name);
+  }
+  // Duplicate runners are the same choice. Only distinct IDs whose visible
+  // captions collide under one provider need their release dates restored.
+  const groups=new Map();
+  for(const entry of unique.values()){
+    const {key,provider,caption,name}=modelLabel(entry,names);
+    const group=JSON.stringify([provider,caption]);
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push({key,name,date:dateStamp.exec(entry.model)});
+  }
+  for(const group of groups.values()){
+    if(group.length<2)continue;
+    for(const {key,name,date} of group)if(date)names.set(key,`${name} (${date.slice(1).join('-')})`);
   }
   return names;
 }

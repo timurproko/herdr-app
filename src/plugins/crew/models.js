@@ -1,6 +1,6 @@
-import { catalogNames, modelLabel, modelChoices, workerUses } from './model-choices.js';
+import { modelLabel, modelChoices, workerUses } from './model-choices.js';
 import { shared, setShared } from '../api.js';
-import { modelClient, PICK, failure } from './models-command.js';
+import { clearLaunchNames, modelClient, PICK, failure } from './models-command.js';
 import { actions, blank, copy, evidence, identity, launchModel, moveRow, order, workerModel } from './models-draft.js';
 
 // Presentation order only. Draft reads and writes use the stored level key.
@@ -81,7 +81,7 @@ function indexCatalog(s) {
   const {catalog}=s.facts;
   s.names=new Map(catalog.accounts.map(a=>[a.accountRef,a.label]));
   s.accounts=catalog.accounts.filter(a=>a.availability==='saved');
-  s.modelNames=catalogNames(catalog.models);
+  s.modelNames=s.facts.names;
   s.workerChoices=modelChoices(catalog.models,s.modelNames);
   s.coordinatorChoices=modelChoices(catalog.models.filter(p=>p.coordinator==='supported'),s.modelNames);
   s.coordinatorModels=s.coordinatorChoices.map(c=>c.entry);
@@ -89,7 +89,7 @@ function indexCatalog(s) {
 // A first frame is display data only. Keep neither a live session nor any
 // policy, revision, account reference, command payload or edit callback here.
 const displays=new Map();
-export const clearModelDisplays=()=>displays.clear();
+export const clearModelDisplays=()=>{displays.clear();clearLaunchNames();};
 const placeholder={heading:'Coordinator',workers:'Workers',order:'Fallback order',
   fields:['Model','Account','Effort'].map(label=>[label,'—']),backups:[],skipped:[],unused:[],
   groups:levels.map(([key,label])=>({key,label,effort:'—',rows:[]}))};
