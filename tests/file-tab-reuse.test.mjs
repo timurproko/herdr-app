@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {kitModule,withKitUi} from './support/panel-kit.mjs';
+import {kitModule,loadingLineModule,withKitUi} from './support/panel-kit.mjs';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
@@ -10,7 +10,7 @@ async function harness(root='D:/project',on='pc2') {
   const spaces=[{id:place.space,machine:on,active:true,tabs:[]}],panes=[];
   const context=vm.createContext({Date:class extends Date {static now(){return now;}},
     sessionStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
-  const host={spaces:()=>spaces,panes:()=>panes,terminals:()=>[],focused:()=>({}),home:()=>'',
+  const host={settings:()=>({}),spaces:()=>spaces,panes:()=>panes,terminals:()=>[],focused:()=>({}),home:()=>'',
     layout:()=>({id:'files'}),run:(name,args)=>{if(fail)throw Error('creation failed');calls.push([name,JSON.parse(JSON.stringify(args))]);
       if(name==='tab.new')queued.push(JSON.parse(JSON.stringify(args)));},
     readTextFile:(...args)=>{reads.push(args);throw Error('Reusing a tab must not reread files');},
@@ -18,7 +18,7 @@ async function harness(root='D:/project',on='pc2') {
     window:()=>({platform:'windows'}),props:()=>({}),openOverlay(){},closeOverlay(){},nextCommand(){}};
   const modules={
     './panel-pin.js':{panelPin(){}},'./panel-state.js':{changePanel(){}},
-    'gpui-kit':{View:class{},div(){},svg(){},image(){}},'gpui-base':{v_flex(){},h_flex(){},Editor:{},EditorState:{}},
+    'gpui-kit':{View:class{},div(){},svg(){},image(){},PathBuilder:{},Background:{}},'gpui-base':{v_flex(){},h_flex(){},Editor:{},EditorState:{}},
     './host.js':host,'./ui.js':{U:{},slot(){},headerTools(){},reveal(){},subtleActionFill(){},panelTitle(){},refreshButton(){},emptyState(){},menuSurface(){},dialogSurface(){},dialogHeader(){},dialogBody(){},description(){},button(){}},
     './delete-entry.js':{deleteEntry(){throw Error('No deletion during file tab reuse');}},
     './file-icons.js':{fileIconAsset(){}},'./preview-font.js':{previewFont(){}},'./location.js':{location:()=>place},'./plugins.js':{runPluginHook(){},sidebarPanelEnabled:()=>true},'./sidebar-title.js':{sidebarTitle(){}},
@@ -27,6 +27,7 @@ async function harness(root='D:/project',on='pc2') {
   let headers;
   const panelKit=kitModule(context);withKitUi(modules['./ui.js']);
   await main.link(name=>{
+    if(name==='./loading-line.js')return loadingLineModule(context);
     if(name==='./panel-kit.js')return panelKit;
     if(name==='./file-header.js')return headers=new vm.SourceTextModule(fs.readFileSync(new URL('../src/shared/file-header.js',import.meta.url),'utf8'),{context});
     assert.ok(modules[name],name);

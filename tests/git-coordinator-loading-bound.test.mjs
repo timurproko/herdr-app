@@ -11,7 +11,7 @@ for(const scope of ['tasks','all'])for(const remote of [false,true])for(const wa
  assert.ok(token);assert.equal(token.task.is_done(),false,'The hung native task still appears live');
  await f.advance(60001,{settle:false});await spin();
  assert.equal(f.p.aggregateCold(),false,'Finite bound does not require task completion/finally');
- assert.match(text(f),/interrupted; refresh to retry/);assert.doesNotMatch(text(f),/No open pull requests|Loading/);
+ assert.match(text(f),/interrupted; refresh to retry/);assert.doesNotMatch(text(f),/No open pull requests|Loading|Refreshing…/);
  assert.equal(owner.busy,false,'Expired flights release their presentation lease');assert.equal(token.retired,true);
  assert.equal(token.task.is_done(),true,'Retirement cancels the adopted script task');
  assert.ok(gate.release,'The independent transport remains held until explicitly settled');
@@ -20,7 +20,7 @@ for(const scope of ['tasks','all'])for(const remote of [false,true])for(const wa
  f.data.get(1).title='Newer replacement';f.p.requestRefresh(f.cx);await spin();
  assert.equal(owner.presentationRows('open').length,4);assert.equal(owner.entries.get(repos[0]+'#1').pr.title,'Newer replacement');
  gate.release();await f.drain();await settle(f);assert.equal(owner.entries.get(repos[0]+'#1').pr.title,'Newer replacement');
- assert.doesNotMatch(text(f),/interrupted|Loading/);
+ assert.doesNotMatch(text(f),/interrupted|Loading|Refreshing…/);
 }
 console.log('PASS cold/warm never-settling native reads retire script tasks, keep rows, recover and reject late cleanup in both scopes/routes');
 for(const scope of ['tasks','all'])for(const mode of ['unverified','denied','offline']){
@@ -33,7 +33,7 @@ for(const scope of ['tasks','all'])for(const mode of ['unverified','denied','off
  }
  f.render();await spin();
  await f.advance(60001,{settle:false});await spin();assert.equal(f.p.aggregateCold(),false,mode);
- assert.match(text(f),/interrupted; refresh to retry/,mode);assert.doesNotMatch(text(f),/No open pull requests|Loading/,mode);
+ assert.match(text(f),/interrupted; refresh to retry/,mode);assert.doesNotMatch(text(f),/No open pull requests|Loading|Refreshing…/,mode);
  // Re-enable genuine provider/admission rather than treating expiry as authority.
  f.context.stale=false;if(mode!=='unverified')f.p.groupReadToken=()=>1;
  if(mode==='denied'&&scope==='all')f.p.aggregate.readToken=()=>1;
@@ -77,19 +77,19 @@ console.log('PASS real shared admission retains native reservations through dead
     const store=new Map([['custom.git.coordinator.scope',JSON.stringify({version:1,revision:1,scope})]]);
     const f=await fixture({store});Object.assign(f.context,{stale:true,links:[],scope:'fleet-waiting-0'});
     for(let i=0;i<4;i++){f.render();await f.drain();}
-    assert.match(text(f),/Loading/,`${churn}/${scope}: a waiting coordinator starts on Loading`);
+    assert.match(text(f),/Refreshing…/,`${churn}/${scope}: a waiting coordinator starts on Loading`);
     for(let n=1;n<=10;n++){
       await f.advance(20000);
       if(churn!=='generation')f.context.scope=`fleet-waiting-${n}`;
       if(churn!=='scope')f.context.presentationGeneration=n;
       for(let i=0;i<3;i++){f.render();await f.drain();}
     }
-    assert.doesNotMatch(text(f),/Loading/,`${churn}/${scope}: churning waiting identity cannot hold Loading past its bound`);
+    assert.doesNotMatch(text(f),/Loading|Refreshing…/,`${churn}/${scope}: churning waiting identity cannot hold Loading past its bound`);
     assert.match(text(f),/refresh to retry/);
     // A verified scope for the same coordinator is a new episode: rows, not the old notice.
     Object.assign(f.context,{stale:false,scope:'verified'});f.links();
     for(let i=0;i<6;i++){f.render();await f.drain();}
-    assert.doesNotMatch(text(f),/Loading|refresh to retry/,`${churn}/${scope}: verification replaces the waiting notice`);
+    assert.doesNotMatch(text(f),/Loading|Refreshing…|refresh to retry/,`${churn}/${scope}: verification replaces the waiting notice`);
   }
 }
 console.log('PASS a waiting coordinator whose provisional scope churns still leaves Loading within its bound, and verification starts fresh');

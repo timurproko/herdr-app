@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {kitModule,withKitUi} from './support/panel-kit.mjs';
+import {kitModule,loadingLineModule,withKitUi} from './support/panel-kit.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,11 +24,11 @@ const exec = (command, args, options) => {
   }));
 };
 const imports = {
-  'gpui-kit': { View: class {}, div: element, svg: element, image: element },
+  'gpui-kit': { View: class {}, div: element, svg: element, image: element, PathBuilder: {}, Background: {} },
   'gpui-base': { v_flex: element, h_flex: () => element(), Editor: {}, EditorState: {} },
   './ui.js': { U: {}, slot: v => v, headerTools: v => v, reveal: v => v, subtleActionFill: () => '', panelTitle: element, refreshButton: element, emptyState: element, menuSurface: element, dialogSurface: element, dialogHeader: element, dialogBody: element, description: element, button: element },
   './delete-entry.js': { deleteEntry() { throw Error('No deletion during folder listings'); } },
-  './host.js': { spaces: () => [], panes: () => [], terminals: () => [], focused: () => null, home: () => '', exec, readTextFile: () => '', writeTextFile: async () => null, notify: () => {}, watchFolder: () => {}, layout: () => ({}), theme: () => ({}), window: () => ({ platform }), run: () => {}, props: () => ({}), openOverlay: () => {}, closeOverlay: () => {}, nextCommand: () => new Promise(() => {}) },
+  './host.js': { settings: () => ({}), spaces: () => [], panes: () => [], terminals: () => [], focused: () => null, home: () => '', exec, readTextFile: () => '', writeTextFile: async () => null, notify: () => {}, watchFolder: () => {}, layout: () => ({}), theme: () => ({}), window: () => ({ platform }), run: () => {}, props: () => ({}), openOverlay: () => {}, closeOverlay: () => {}, nextCommand: () => new Promise(() => {}) },
   './file-icons.js': { fileIconAsset: name => `file:${name}` },
   './file-header.js': { fullFilePath: () => '', fileHeader: (_tab, fallback) => fallback, publishFileHeader: () => {}, fileViewerRoute: () => null, beginFileViewerOpen: () => null, cancelFileViewerOpen: () => {}, acknowledgeFileViewers: () => {}, fileReloadStamp: () => '', finishFileReload: () => {} },
   './preview-font.js': { previewFont: () => ({}) },
@@ -40,7 +40,7 @@ const imports = {
 const context = vm.createContext({});
 const mod = new vm.SourceTextModule(fs.readFileSync(new URL('../src/plugins/files/mod/main.js', import.meta.url), 'utf8'), { context });
 const panelKit=kitModule(context);withKitUi(imports['./ui.js'],element);
-await mod.link(name => name === './panel-kit.js' ? panelKit : new vm.SyntheticModule(Object.keys(imports[name]), function () {
+await mod.link(name => name === './loading-line.js' ? loadingLineModule(context) : name === './panel-kit.js' ? panelKit : new vm.SyntheticModule(Object.keys(imports[name]), function () {
   for (const [key, value] of Object.entries(imports[name])) this.setExport(key, value);
 }, { context }));
 await mod.evaluate();

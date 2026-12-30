@@ -79,7 +79,7 @@ Object.assign(place,{space:'coordinator',terminal:'owner',cwd:'/home'});context=
 tree=h.render(()=>p.renderPanel(cx));assert.ok(find(tree,'pr-fixture/repo#1'));assert.ok(find(tree,'task-repo-header-fixture/repo'));assert.equal(find(tree,'git-task-waiting'),undefined);assert.equal(find(tree,'active-pull'),undefined);
 // A different machine cannot borrow that section, even with the same repo name.
 context=null;Object.assign(place,{space:'remote-worker',terminal:'pc2/worker',cwd:'/worktree-a',on:'pc2'});
-tree=h.render(()=>p.renderPanel(cx));assert.equal(find(tree,'pr-1'),undefined);assert.equal(p.counts,null);assert.ok(words(tree).join(' ').includes('Loading'));
+tree=h.render(()=>p.renderPanel(cx));assert.equal(find(tree,'pr-1'),undefined);assert.equal(p.counts,null);assert.ok(words(tree).join(' ').includes('Refreshing…'));
 // Off/on without an intermediate render invalidates the active seed and held root reply.
 for(let i=0;i<20;i++)await Promise.resolve();const staleRoot=calls.shift();assert.equal(staleRoot.args[0],'rev-parse');epoch++;
 staleRoot.resolve({code:0,stdout:'/stale-root'});for(let i=0;i<20;i++)await Promise.resolve();assert.equal(p.root,null,'old enable epoch cannot publish root after off/on');

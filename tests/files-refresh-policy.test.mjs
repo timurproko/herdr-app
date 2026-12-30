@@ -18,9 +18,10 @@ const terminals=panes.map(p=>({address:p.terminal,foreground:{name:'node',cwd:p.
 let focus={space:'space',tab:'tab1',pane:'p1',terminal:'agent1',cwd:'/repo'},revision=1,gate=null,rendering=false;
 const calls=[],jobs=[],timers=[];
 const listing=()=>({code:0,stdout:`d1\0src\0f\0snapshot-${revision}.txt\0`});
+let reduced=true;
 const native={
   spaces:()=>[space],panes:()=>panes,terminals:()=>terminals,focused:()=>focus,props:()=>({}),layout:()=>tree,
-  home:()=>'/home',theme:()=>({}),settings:()=>({}),window:()=>({platform:'linux'}),shared:()=>null,setShared(){},
+  home:()=>'/home',theme:()=>({dim:'#777777',accent:'#55aaff'}),settings:()=>({reduced_motion:reduced}),window:()=>({platform:'linux'}),shared:()=>null,setShared(){},
   run(){},openOverlay(){},readTextFile:async()=>'',watchFolder:()=>assert.fail('Files must not register a folder watcher'),
   exec:(cmd,args,options)=>{
     calls.push({cmd,args,options});
@@ -30,11 +31,11 @@ const native={
     return Promise.resolve({code:0,stdout:args.includes('--show-toplevel')?`${options.cwd}\n`:''});
   },
 };
-const context=vm.createContext({}),cache=new Map();
+const context=vm.createContext({window:{paint_path:()=>element()}}),cache=new Map();
 function synthetic(values){return new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context});}
 function moduleFor(file){if(!cache.has(file))cache.set(file,new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context,identifier:file}));return cache.get(file);}
 const main=moduleFor(path.join(root,'main.js'));
-await main.link((name,ref)=>name==='websocket'?synthetic({WebSocket:{connect:()=>assert.fail('Files cannot open relay transport')}}):name==='herdr'?synthetic(native):name==='gpui-kit'?synthetic({View:class{},div:()=>element(),svg:asset=>element(asset),image:asset=>element(asset)}):name==='gpui-base'?synthetic({h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Editor:{},EditorState:{},Popover:{new:id=>element().id(id)},Input:{},Toggle:{new:id=>element('toggle').id(id)}}):moduleFor(path.resolve(path.dirname(ref.identifier),name)));
+await main.link((name,ref)=>name==='websocket'?synthetic({WebSocket:{connect:()=>assert.fail('Files cannot open relay transport')}}):name==='herdr'?synthetic(native):name==='gpui-kit'?synthetic({View:class{},div:()=>element(),svg:asset=>element(asset),image:asset=>element(asset),PathBuilder:{fill:()=>element()},Background:{linear_gradient:()=>element()}}):name==='gpui-base'?synthetic({h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col(),Editor:{},EditorState:{},Popover:{new:id=>element().id(id)},Input:{},Toggle:{new:id=>element('toggle').id(id)}}):moduleFor(path.resolve(path.dirname(ref.identifier),name)));
 await main.evaluate();
 const view=new main.namespace.default();
 const cx={spawn:fn=>jobs.push(fn(cx)),stop_propagation(){},notify:()=>assert.equal(rendering,false,'Render must not notify synchronously'),
@@ -48,29 +49,37 @@ view.init({},cx);render();assert.equal(calls.length,0,'Hidden panel does not lis
 panel.hidden=false;stack.active='changes';render();assert.equal(calls.length,0,'An inactive Files stack child stays quiet');
 stack.active='files';
 const loadingView=render(),text=node=>node&&typeof node==='object'?(node.kids??[]).flatMap(child=>typeof child==='string'?[child]:text(child)):[];
-assert.ok(text(loadingView).includes('Loading')&&!text(loadingView).includes('Loading…'),'Files matches the Git loading label: no ellipsis');
-assert.ok(!text(loadingView).includes('Loading files…'));
+const message=find(loadingView,'files-empty');
+assert.deepEqual(text(message),['Refreshing…']);assert.equal(message.kids.length,1);
+assert.equal(message.attrs.text_color[0],'#777777');
+const track=find(loadingView,'files-header-progress');assert.equal(track.attrs.top[0],32);
+assert.equal(track.attrs.opacity[0],0.35);assert.equal(find(track,'files-loading-line').attrs.loop,undefined);
+assert.equal(timers.length,0,'Reduced motion has no arming callbacks');
+reduced=false;
+const animated=render();assert.equal(find(animated,'files-loading-line').attrs.loop[1].period,2400);
+assert.deepEqual(timers.map(timer=>timer.ms),[16]);
+const viewer=new main.namespace.default();viewer.viewer=true;
+const preview=viewer.render(cx);assert.deepEqual(text(preview),['Refreshing…']);
+assert.equal(find(preview,'files-header-progress'),undefined);assert.equal(find(preview,'file-viewer-loading').kids.length,1);
 await drain();assert.equal(count(),1);assert.ok(names().includes('snapshot-1.txt'));
-const loadedView=render();
+const loadedView=render();assert.equal(find(loadedView,'files-header-progress'),undefined);
+timers.shift().fn(cx);assert.equal(view.loadingLineState,null,'Late reveal cannot restart progress');
+const rows=view.entries;view.entries=new Map([['',[]]]);const emptyView=render();view.entries=rows;
+assert.deepEqual(text(find(emptyView,'files-empty')),['No files']);
+assert.deepEqual(message.attrs,find(emptyView,'files-empty').attrs);
 // Independent pre-change oracle (8f80ce5): 8px row inset + 12px disclosure +
 // 8px gap + 16px icon + 8px gap = x52; width280 leaves 220px before the 8px end inset.
-// Compare loaded rows to that baseline too: matching Loading to a shifted filename
-// alone would miss widening the icon slot from 16 to 28.
+// Pending messages match No files, not the filename's disclosure and icon slots.
 for(const zoom of [1,1.3])for(const width of [280,390]){
  const a=rowGeometry(loadingView,width,zoom,600),b=rowGeometry(loadedView,width,zoom,600);
  const loading=find(loadingView,'files-empty-text'),row=find(loadedView,'file-src'),label=row.kids.find(n=>n.kids?.includes('src'));
  const before=a.get(loading),after=b.get(label);
  assert.equal(after.height,21*zoom,'Independent native filename oracle: 21px, not the old synthetic 19.5px default');
- assert.equal(before.height,21*zoom,'Loading uses the replacement filename line box');
  assert.equal(row.attrs.line_height[0],'21px','Filename line box is explicit, rather than a synthetic inherited default');
- for(const field of ['y','height'])assert.ok(Math.abs(before[field]-after[field])<1e-6,`Files Loading/filename ${field} is stable`);
- const message=find(loadingView,'files-empty'),dot=message.kids[0],dotBox=a.get(dot);
- assert.ok(dot.attrs.rounded_full);assert.equal(message.kids[1],loading);assert.equal(message.kids.length,2,'No trailing dot');
- assert.ok(Math.abs(dotBox.x-after.x)<1e-6,'Files dot starts at the first filename anchor');
- assert.ok(Math.abs(before.x-dotBox.x-dotBox.width-4*zoom)<1e-6,'Checking gap before Loading');
- assert.ok(Math.abs(dotBox.y+dotBox.height/2-before.y-before.height/2)<1e-6,'Dot is vertically centred');
- assert.ok(Math.abs(a.get(message).height-b.get(row).height)<1e-6,'Loading and filename row heights match');
- assert.equal(a.textLines.find(n=>n.text==='Loading').fontSize,b.textLines.find(n=>n.text==='src').fontSize,'Files Loading uses filename text size');
+ const empty=rowGeometry(emptyView,width,zoom,600),expected=empty.get(find(emptyView,'files-empty-text'));
+ for(const field of ['x','y','height'])assert.ok(Math.abs(before[field]-expected[field])<1e-6,`Files pending/empty ${field} is stable`);
+ assert.ok(Math.abs(a.get(message).height-b.get(row).height)<1e-6,'Message and filename row heights match');
+ assert.equal(a.textLines.find(n=>n.text==='Refreshing…').fontSize,empty.textLines.find(n=>n.text==='No files').fontSize);
  const isolated=rowGeometry(row,width,zoom),nameBox=isolated.get(label),iconBox=isolated.get(row.kids[1]);
  for(const [actual,expected,message]of [[nameBox.x,52*zoom,'Loaded filename keeps its baseline x52'],
   [nameBox.width,(width-60)*zoom,'Loaded filename keeps its baseline width220 at 280px'],

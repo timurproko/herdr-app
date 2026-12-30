@@ -1,4 +1,4 @@
-// One native loading-line/motion policy for Git. No animation polling.
+// One native loading-line/motion policy for sidebar panels. No animation polling.
 import {div,PathBuilder,Background} from 'gpui-kit';
 import {h_flex} from 'gpui-base';
 export const BREATHE_MS=2400,LINE_FADE_MS=140;
@@ -8,23 +8,26 @@ export function syncMotionPreference(owner,cx,{explicit,shown,closed,platform,ex
   if(owner.motionObserved||(owner.motionTask?.is_done&&!owner.motionTask.is_done()))return;owner.motionObserved=true;
   if(!platform){owner.motionReduced=false;return;}
   owner.motionReduced=true;
+  // Admission can outlive the frame that requested this read. Recheck the
+  // live plugin switch and panel visibility at dispatch and on delivery.
+  const current=()=>!closed()&&owner.motionObserved&&shown();
   owner.motionTask=cx.spawn(async view=>{
-    await Promise.resolve();if(closed()||!shown())return;
+    await Promise.resolve();if(!current())return;
     const command=platform==='windows'?'powershell.exe':platform==='macos'?'defaults':'gsettings';
     const args=platform==='windows'?['-NoProfile','-NonInteractive','-Command',
       `Add-Type '[System.Runtime.InteropServices.DllImport("user32.dll")]public static extern bool SystemParametersInfo(uint a,uint b,out int c,uint d);' -Name GitMotion -Namespace Native;$enabled=0;if(![Native.GitMotion]::SystemParametersInfo(0x1042,0,[ref]$enabled,0)){exit 1};if($enabled -eq 0){'true'}else{'false'}`]
       :platform==='macos'?['read','com.apple.universalaccess','reduceMotion']:['get','org.gnome.desktop.interface','enable-animations'];
-    try{const result=await exec(command,args,{timeout:5000,read:true,current:()=>!closed()});
-      if(closed()||!shown()||!owner.motionObserved)return;
+    try{const result=await exec(command,args,{timeout:5000,read:true,current});
+      if(!current())return;
       const value=result?.stdout?.trim();if(result?.code===0&&['true','false','0','1'].includes(value))owner.motionReduced=platform==='linux'?value==='false':['true','1'].includes(value);
     }catch{}finally{if(!closed()&&shown())view.notify();}
   });
 }
 export function clearLoadingLine(owner){owner.loadingLineState?.task?.cancel?.();owner.loadingLineState=null;}
-export function syncLoadingLine(owner,active,cx,{scope,shown,closed,cold=false,initial}){
+export function syncLoadingLine(owner,active,cx,{scope,shown,closed,initial}){
   const key=initial?.scope??scope(),visible=initial?.shown??shown();
-  if(cold||!visible||owner.loadingLineScope!==key||owner.motionReduced){clearLoadingLine(owner);owner.loadingLineScope=key;}
-  if(cold||!visible)return false;if(owner.motionReduced)return active;
+  if(!visible||owner.loadingLineScope!==key||owner.motionReduced){clearLoadingLine(owner);owner.loadingLineScope=key;}
+  if(!visible)return false;if(owner.motionReduced)return active;
   let line=owner.loadingLineState;
   const current=()=>!closed()&&shown()&&owner.loadingLineState===line&&scope()===key;
   if(active){if(!line){line=owner.loadingLineState={phase:'hidden',exit:null,scope:key};line.task=cx.timer?.after(16,arm=>{if(!current())return;line.phase='armed';arm.notify();});}

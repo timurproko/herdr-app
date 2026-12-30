@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {agentAction} from './support/git-agent-action.mjs';
-import {rowHarness,rowGeometry,find,t} from './support/git-row.mjs';
+import {rowHarness,rowGeometry,find,words,t} from './support/git-row.mjs';
 import {loadMod} from '../tools/plugin-harness.mjs';
 
 const tick=async()=>{for(let i=0;i<80;i++)await Promise.resolve();};
@@ -135,7 +135,8 @@ const cases=[
       const saved=p.repositoryOwner().snapshot();saved.root=savedRoot;p.root=savedRoot;
       p.aggregate.presentations.set(JSON.stringify(['repository',null,'owner/repo']),saved);
       Object.assign(h.place,{cwd:'/new-worktree',space:'worker-b',terminal:'unknown',app:'claude-code'});
-      let tree=h.render(()=>p.renderPanel(h.cx));assert.ok(find(tree,'git-association-pending'));await tick();
+      let tree=h.render(()=>p.renderPanel(h.cx));assert.ok(find(tree,'git-association-pending'));
+      assert.deepEqual(words(find(tree,'git-agent-loading')),['Refreshing…']);assert.ok(find(tree,'git-loading-track'));await tick();
       h.calls.shift().resolve(failure);await tick();p.headerHovered=true;
       tree=h.render(()=>p.renderPanel(h.cx));assert.ok(find(tree,'pr-1'),'Failed verification retains cached rows without known association');
       assert.equal(Boolean(find(tree,'git-read-error')),!failure.timed_out);assert.equal(find(tree,'git-association-pending'),undefined);assert.equal(p.associationPending(),false);

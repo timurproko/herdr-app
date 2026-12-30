@@ -360,7 +360,7 @@ Automatic background reads keep Refresh at its normal contrast and position,
 without rotation. Manual refreshes still dim and rotate the initiating icon.
 Git reveals Refresh on header hover like Pin and Close, or on keyboard focus.
 Once revealed it stays static, enabled and at normal contrast during background
-work, with its stationary under-header breathing line for warm loading. A manual
+work, with its stationary under-header breathing line for first loads and updates. A manual
 click uses Usage's shared rotating icon and brief 600 ms disabled feedback to
 prevent duplicate clicks; the same timer restores clickability even if the read
 is abandoned, without waiting on a stuck busy latch. A busy click supersedes
@@ -389,7 +389,7 @@ Transient GitHub server/network failures retry silently with jittered exponentia
 backoff (2 seconds up to 60 seconds), honoring Retry-After and quota reset deadlines.
 The same policy covers pages, targeted PRs, counts, checks, discovery and footer
 association; uncertainty never clears known rows, pagination or the selected pin.
-Cold first reads normally stay Loading. Coordinators instead leave Loading after
+First reads normally show **Refreshing…**. Coordinators leave that state after
 60 seconds without authoritative progress, including blocked verification/admission
 or an abandoned native read, and show existing recovery feedback with any known rows.
 Confirmed coordinator rate limits show the existing rate-limit notice immediately,
@@ -408,16 +408,16 @@ pin measurements while a same-context refresh runs or a Git-root/branch probe
 fails inconclusively. An older active PR also stays pinned during its targeted
 reread after page-one refresh. Only an authoritative replacement, proven
 non-repository or actual context change clears incompatible facts. Ordinary and coordinator Git tabs read only **Open** and **Closed**, without count bubbles, badge space or count tooltips. Each label retains equal 8px side padding and its accessible name. Repository section counts remain, including the count of unpinned rows beneath an ordinary section header. Internal scoped totals and their uncertainty remain separate from the label-only tabs. On a cold coordinator visit, unresolved first reads (including quiet deferrals)
-share one standard **Loading** row directly below Open/Closed, with its dot before the label; partial
-successful sections stay hidden until the admitted first reads settle. Actionable
-repository notices remain visible immediately, without section headers while Loading is shown. Neither Git view shows a repository header or count beside cold Loading; headers and rows replace it together. Returning to a previously shown
-coordinator, or any background refresh, retains the previous list with no body
-Loading: only the moving line below Git's header animates during the update,
-stops when work finishes or fails, and replacement sections update in place.
-Git has no header activity bulb or tooltip. Cold Loading retains the existing
-shared pulsing dot at the first repository header's text anchor in both views, followed by a 4px gap and blue text on the header's baseline, without the moving line; Git Refresh stays static and usable
+share one muted **Refreshing…** row directly below Open/Closed. It sits exactly
+where **No open pull requests** appears, with no dot or spinner. In both Git
+views the line between the header and tabs pulses while the list loads.
+Repository headers, counts and rows appear together when the first reads settle;
+actionable notices remain visible immediately. Returning to a previously shown
+coordinator or refreshing in the background keeps the list in place. Only the
+line pulses, stopping on completion or failure.
+Git has no header activity bulb or tooltip. Git Refresh stays static and usable
 during background work; only an accepted manual click rotates and briefly disables
-it through the shared 600 ms feedback timer. Other panels are unchanged. No Stale
+it through the shared 600 ms feedback timer. No Stale
 label appears. Unknown-only repositories never flash empty headers. Cooldown expiry
 still retries without a new event; warm refusals keep their rows and counts. Cold loading
 and coordinator verification remain panel feedback, never
@@ -543,7 +543,7 @@ visible without a header and cannot be hidden by a saved fold; a settled tab
 without rows or failures shows one empty message, not one per repository, even
 when a fold was saved or the final PR just left that tab.
 Nonempty sections retain their existing folds and connected-child order.
-Cold Loading starts its leading dot at the first header's text anchor and retains the header's baseline and 28px row. Its 7px dot, 4px gap, working colour and pulse match Plugins Checking; the label intentionally follows the dot. Files uses the same component with its filename-prefix slots, text size and real 21px filename line box, eliminating the old Loading/filename vertical mismatch.
+Files uses the same muted **Refreshing…** row in place of **No files**, with the same glow under its header. A file viewer without a sidebar header shows just the text. Settings and Plugins Checking keep their own indicators.
 
 The main Git header contains only **Git**, its title chevron, existing refresh/status
 feedback and **Pin · Refresh · Close**. Repository identity lives in the list's
@@ -837,21 +837,20 @@ open Add repo, select the repository and confirm Add yourself. The header **‹ 
 to the full catalog. Transport backoff and local agent discovery are
 separate from CI checking.
 
-Cold ordinary and coordinator Git show only their pulsing **Loading** message.
-Warm returns and background updates retain their list and use one stationary,
+First loads, warm returns and background updates in both Git views use one stationary,
 full-width 1px accent line **immediately below the header**, above Open/Closed.
 Its horizontal glow fades to transparent at both ends and is strongest in the middle.
 The line eases in from transparent, breathes between 0% and 65% opacity on a
 native 2.4-second ease-in-out cycle, and eases back to transparent on completion.
-It never travels or shifts the list. Git's cold dot keeps its 25%–65% pulse.
+It never travels or shifts the list.
 Reduced motion uses static 35% opacity without entry/exit animation. Git reads this local accessibility preference once on
 show (Windows client-area animations, macOS reduceMotion, Linux GNOME animations),
 outside render, with a static fallback on refusal; hide/show rechecks it. An
 explicit boolean `reduced_motion`/`reducedMotion` host setting takes precedence.
-Other panels' dots keep their existing rhythm. There are no JavaScript frame timers.
+Files follows the same motion preference. There are no JavaScript frame timers.
 The line's native exit takes 140ms after completion or failure; overlapping work
 continues the same presentation, while hide or context retirement removes it
-immediately. Dormant retry cooldowns and unknown totals alone do not animate. The pinned block and its bottom divider stay still.
+immediately. Dormant warm retry cooldowns and unknown totals alone do not animate. The pinned block and its bottom divider stay still.
 
 An open PR with GitHub's explicit `CONFLICTING` mergeability replaces its normal
 PR icon with a **red outlined circle and X**, using the same stroke style as PR icons. Hover that icon for **Merge conflicts**.
@@ -1100,11 +1099,10 @@ pairing alone waits for successful verification; names never invent a link.
 also save immediately; new-space actions, close actions and empty-space
 reconciliation read their current values without waiting for Settings to close.
 Fleet verification failures and discarded replies retain sanitized reason/time/generation
-facts in runtime-only `custom.fleet.diagnostics`. Hover the Git cold **Loading**
-message for the last relevant failure; warm header activity and its tooltip are
-removed, while local diagnostics/logs remain available. No Stale label is shown.
-Empty verification uses a pulsing blue dot and **Loading**, without extra header text; a cold
-candidate never invents attachment or a PR list.
+facts in runtime-only `custom.fleet.diagnostics`. Hover **Refreshing…** for the last
+relevant failure. Warm updates have no header tooltip; local diagnostics and logs
+remain available. No Stale label is shown. Pending verification never invents
+an attachment or PR list.
 The local `.customizations/fleet-verification.log` keeps at most 128 lines / 64 KiB,
 deduplicating an unchanged reason episode without raw command output or secrets.
 Neither diagnostics nor the log is a portable preference. Log-write errors cannot
@@ -1242,10 +1240,9 @@ missing native spaces clears it; transport failures alone do not.
 Retained visuals are not operational permission: Git/worker actions
 still require fresh exact live identity; space-only ordering uses the captured
 displayed relationship. An unverified coordinator Git panel keeps its loaded rows
-and folds with the moving line below the header during pending work, or shows the
-standard **Loading** text and pulsing dot
-without special header text on cold start. After off/on, a slow or failed first
-read shows **Loading**, not **Not a git repository**, for the current coordinator
+and folds with the glow below the header during pending work, or shows that glow
+with **Refreshing…** on cold start. After off/on, a slow or failed first
+read shows **Refreshing…**, not **Not a git repository**, for the current coordinator
 candidate. Off clears the inventory; on never restores a previous toggle's list.
 Only authoritative negative evidence for the current dependency identity returns
 to ordinary folder Git; a previous owner's result cannot suppress Loading. No new GitHub
@@ -1324,8 +1321,8 @@ Names use the released width and truncate with a full-name tooltip only when the
 do not fit. Open and Closed totals remain in the panel's top tabs and still include
 folded sections. These counts cover distinct linked PRs only, never all repository PRs.
 Returning to the same coordinator restores compatible last-visit sections from
-bounded runtime memory while verification/reconciliation runs, with the under-header moving line
-only and no body Loading. Cold Loading is above the scroller, never at its bottom.
+bounded runtime memory while verification/reconciliation runs, with only the glow
+under the header. On first load, **Refreshing…** appears above the scroller.
 The prior list remains during background updates until replacement is ready;
 actionable notices bypass staging, while quiet cooldowns retain facts and retry
 without new error UI. Collected cold partial facts are not a published return list. Memory holds at most four coordinator

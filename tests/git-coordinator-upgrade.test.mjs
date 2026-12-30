@@ -21,7 +21,7 @@ for(const scope of ['absent','tasks','all'])for(const fold of ['expanded','colla
  const f=await setup({scope,fold,remote,view});await settle(f);const label=JSON.stringify({scope,fold,remote,view}),a=f.p.aggregate,tree=f.render();
  assert.equal(f.p.scopeChoice(),scope==='absent'?'tasks':scope,label);assert.equal(f.p.aggregateCold(),false,label);
  assert.equal(a.presentationRows(view).length,4,label);
- assert.ok(!words(tree).includes('Loading'),label);
+ assert.doesNotMatch(words(tree).join(' '),/Loading|Refreshing…/,label);
  for(const repo of repos)assert.ok(find(tree,`task-repo-header-${repo}`),`${label}: real header ${repo}`);
  assert.equal(f.folds.collapsed,fold==='collapsed',label);if(['individual','legacy'].includes(fold))assert.equal(f.folds.has(repos[1]),true,label);
  if(fold!=='legacy')assert.equal(f.folds.storage.getItem('custom.git.repositories.disclosure'),legacy.records[fold]['custom.git.repositories.disclosure'],'Restoration does not rewrite pre-138 bytes');
@@ -33,12 +33,12 @@ console.log(`PASS ${cases} pre-138 writer/older legacy migration paths: absent/t
 for(const scope of ['tasks','all'])for(const remote of [false,true])for(const stderr of ['HTTP 403 API rate limit exceeded','HTTP 429 secondary rate limit exceeded']){
  const f=await setup({scope,remote,fold:'collapsed'});f.setFailure({code:1,stderr,headers:{'retry-after':'1200'}});await settle(f);
  assert.equal(f.p.aggregateCold(),false,'Confirmed refusal is not cold Loading');assert.match(words(f.render()).join(' '),/GitHub rate limit exceeded/);
- assert.doesNotMatch(words(f.render()).join(' '),/No open pull requests|not responding|Loading/);
+ assert.doesNotMatch(words(f.render()).join(' '),/No open pull requests|not responding|Loading|Refreshing…/);
  if(scope==='tasks')assert.equal(f.p.aggregate.entries.size,8,'Unknown targets are not absent');
  else {assert.equal(f.p.aggregate.pages.size,4);assert.ok([...f.p.aggregate.pages.values()].every(p=>p.open.keys===null&&p.open.count===null),'Unread pages are not empty');}const calls=f.calls.length;
  await f.advance(70000);await settle(f);assert.equal(f.calls.length,calls,'Server cooldown remains authoritative');
  f.setFailure(null);await f.advance(1200000);await settle(f);assert.equal(f.p.aggregate.presentationRows('open').length,4,'Scheduled recovery needs no new navigation');
- assert.doesNotMatch(words(f.render()).join(' '),/rate limit|Loading/);
+ assert.doesNotMatch(words(f.render()).join(' '),/rate limit|Loading|Refreshing…/);
  // Warm expanded refresh retains its last rows while refusing again.
  f.folds.setAll(false);f.p.invalidateDisclosure(f.cx);await settle(f);
  f.setFailure({code:1,stderr});f.p.requestRefresh(f.cx);await settle(f);assert.equal(f.p.aggregate.presentationRows('open').length,4);assert.match(words(f.render()).join(' '),/rate limit/);

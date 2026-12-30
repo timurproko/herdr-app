@@ -329,23 +329,14 @@ lookup; casing facts arrive through the same normalization used by production re
 ## Stable sidebar Loading anchors
 
 `node --experimental-vm-modules tests/sidebar-loading-anchor.test.mjs` compares the real
-Git section-header label and shared loading row at two widths and both zooms. The
-leading dot's left edge equals the header text anchor; label baseline-producing line
-box, font size and row height match. Git delegates to `panel-kit.panelMessage`, using
-Plugins Checking's 7px dot, shared 4px gap and 1100ms opacity pulse (0.25 to 1).
-Reduced motion stays static; the separate warm line retains its 2400ms lifecycle.
-The `empty-state`, `fleet-git`, `git-rate-quiet` and `panel-kit` fixtures assert the
-real dot-before-label tree with no trailing slot, preserving lifecycle/authority checks.
-Files describes its unchanged 12px disclosure / 16px icon slots to that same component,
-not the unrelated 28px control slot. Its isolated loaded row retains x52 / width220 at
-280px panel width, with base-relative checks at two widths and both zooms; matching only
-the loading and loaded labels would miss a shared unwanted shift. After a build,
-`node --experimental-vm-modules tests/files-refresh-policy.test.mjs` additionally compares
-its production Loading dot anchor with the first filename at both zooms, keeping
-label y/height and row-height assertions. An independent native 21px filename-line
-oracle catches PR 160's old fixed 19.5px Loading box; Files passes its row's line-height
-token to the generic builder, while Git passes its 19.5px header token. Existing cold/warm
-loading, bootstrap, transient-retention and mounted-row-budget tests remain unchanged.
+Git section-header label, `Refreshing…` and `No open pull requests` at two widths
+and both zooms. Text position, line box, font size and row height match. The
+`empty-state`, `fleet-git`, `git-rate-quiet` and `panel-kit` fixtures assert the
+single muted label without a dot or spinner, preserving lifecycle and authority checks.
+After a build, `node --experimental-vm-modules tests/files-refresh-policy.test.mjs`
+compares `Refreshing…` with `No files`, checks sidebar progress and text-only viewers,
+and independently pins the loaded filename's 21px line box, 16px icon slot and
+x52 / width220 at 280px panel width.
 
 Native paired Git proof:
 `node tests/features/git-loading-native.mjs --run --alignment --zoom 1 --output <outside>`
@@ -359,11 +350,9 @@ That historical proof describes PR 160, before the dot-first correction.
 Current paired proof adds `--sidebar` (without `--alignment`) to the native command,
 at zoom 1 and 1.3, with `--baseline 7613d6a` for current-main comparison. It renders
 actual ordinary/coordinator Git, Files and Plugins Checking side by side, measuring
-native label/dot/row boxes through targeted mouse observations. Checking's content
-anchor excludes its production label padding. Dot x equals replacement text x;
-label y/height and row height equal the real loaded row. Files intentionally corrects
-its old native Loading y73/height19.5 to filename y72.5/height21 at 100%; loaded rows
-and Git vertical geometry remain unchanged. Screenshots/crops and coordinate receipts
+native label and row boxes through targeted mouse observations. Git text aligns with
+the repository header. Files text starts at the empty row inset rather than after
+filename prefix slots. Plugins Checking retains its separate dot and gap. Screenshots/crops and coordinate receipts
 stay outside the checkout. All runs stop their isolated App and Core in finally.
 
 CI run `47066628841` exposed the same two failures on Windows and Ubuntu. Packaged
@@ -372,7 +361,7 @@ keep that loader strict and the generic modal helper independent of Settings UI.
 Settings consumers import their row helper from the Settings kit instead. After a
 build, run `node --experimental-vm-modules dist/scripts/feedback.test.mjs` and
 `dist/scripts/modal-layout.test.mjs`. `tests/git-rate-quiet.test.mjs` now uses the real
-panel kit instead of a partial mock requiring an explicit label: Loading is the shared
+panel kit instead of a partial mock requiring an explicit label: `Refreshing…` is the shared
 component's default. Its rate/refusal/backoff, retained-content and recovery assertions
 remain, with additional real-label/leading-dot checks. Run it with the same VM flag.
 No assertion was relaxed to hide a product regression.
@@ -1525,16 +1514,15 @@ outside folder, and finally verifies both processes stop.
 
 `git-motion-preference.test.mjs` fakes Windows/macOS/Linux accessibility reads,
 checking local routing, static unknown/refused defaults and no per-frame reads.
-`git-loading-line.test.mjs` checks 2400ms opacity-only line/dot cadence,
-zero-based line breathing, unchanged nonzero cold-dot bounds, static reduced-motion
+`git-loading-line.test.mjs` checks the single 2400ms opacity-only header glow,
+zero-based line breathing, static message text, static reduced-motion
 feedback and unchanged work admission. It also checks the two mirrored horizontal
 native gradients (transparent ends, full accent centre), equal flex halves, cached
 paint values, live-accent updates and absence of width measurements. Fake one-shot timers cover initial hiding,
 zero-target transition arming, reveal, 140ms exit, overlap/resumption, short work,
 context/hide/disable/close retirement and no per-render pulse reset. It also checks
-plus the cold ordinary/coordinator
-Loading, equal message placement at 100%/130%, no simultaneous repository headers
-or moving line, warm/background/verification/safety line activity, overlap,
+cold ordinary/coordinator `Refreshing…` against the settled empty row at 100%/130%,
+no simultaneous repository headers, warm/background/verification/safety line activity, overlap,
 completion, cooldown and retired callbacks. Folded cold failures stay visible.
 Refresh remains static and usable at normal contrast during background work;
 manual activation reuses Usage's rotation and bounded 600 ms disabled feedback;
@@ -1549,11 +1537,9 @@ The deferred-redraw case drains callbacks without rendering and requires that
 reveal remain unqueued until the armed zero-opacity tree is actually built.
 `tests/features/git-loading-native.mjs --run --zoom 1|1.3 --output <outside>`
 uses a checksum-verified release 0.1.18 executable, synthetic data and isolated
-app/Core homes. It captures ordinary/coordinator cold Loading (two pulse phases),
-loaded Open/Closed, warm/background activity and visible failures. Both views'
-Loading blue pixels occupy y=241–261 at 100% and y=312–338 at 130% in the same
-2560×1640 capture geometry; dot brightness changes while text stays fixed. Cold
-frames have no repository header or line, and loaded tabs have no badge space.
+app/Core homes. It captures ordinary/coordinator first loads (two header glow phases),
+loaded Open/Closed, warm/background activity and visible failures. Cold frames
+should show a muted `Refreshing…` row without repository headers or inline animation.
 `--stress` adds frequent four-PR updates beside a repainting sibling; see
 [GIT-RENDER-BUDGET.md](GIT-RENDER-BUDGET.md) for that renderer-only non-reproduction
 and the later successful production-provider reproduction.
@@ -2631,7 +2617,7 @@ negative completing before any Git render followed by off/on (Loading then only
 fresh rows), and a previous owner's negative followed by a changed labelled owner
 with a pending read (Loading, not ordinary Git). Existing same-context Stale
 retention is unchanged; no additional presentation cache exists. Cold waiting
-uses the actual standard panelMessage Loading bulb, with no Verifying header;
+uses the standard `Refreshing…` message and header glow, with no Verifying header;
 leaving a cold waiting context without any cache is covered too.
 
 `tests/git-right-edge.test.mjs` additionally compares complete ordinary and

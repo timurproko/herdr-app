@@ -36,7 +36,7 @@ if(baseline)for(const [file,source]of [['native-main.js','src/plugins/git/mod/ma
 if(alignment){
  const observe=(file,needle,key='fixture.loading-label')=>{const full=path.join(home,'mods/custom-changes',file),source=fs.readFileSync(full,'utf8');assert.ok(source.includes(needle));fs.writeFileSync(full,`import {setShared as __anchor} from './host.js';\n`+source.replace(needle,needle+`.on_mouse_move(e=>__anchor('${key}',{...e.bounds,at:Date.now()}))`));};
  if(baseline)observe('native-main.js',"div().text_size(U.meta).text_color(t.working).child('Loading')");
- else {observe('panel-kit.js','div().id(`${id}-text`)');observe('ui.js','.rounded_full().bg(color)','fixture.loading-dot');}
+ else observe('panel-kit.js','div().id(`${id}-text`)');
 }
 put('mods/custom-changes/host.js',`export * from './native-host.js';export const spaces=()=>[],panes=()=>[],terminals=()=>[],agents=()=>[],machines=()=>[];export const exec=()=>{throw Error('No live IO');};export const hc=exec;export const run=exec;`);
 put('mods/custom-changes/location.js',`export const location=()=>({cwd:'/fixture',on:null,terminal:'fixture',space:'fixture-space'});export const namedPullNumber=()=>null;`);
@@ -83,7 +83,7 @@ const capture=name=>{const file=path.join(root,name+'.png');app(['shot',file]);r
 const pointer=path.join(root,'pointer.ps1');
 if(alignment||sidebar)fs.writeFileSync(pointer,`param([int]$AppPid,[double]$X,[double]$Y)\nAdd-Type @'\nusing System;using System.Runtime.InteropServices;public class Pointer{[DllImport("user32.dll")]public static extern bool SetProcessDPIAware();[DllImport("user32.dll")]public static extern uint GetDpiForWindow(IntPtr h);[StructLayout(LayoutKind.Sequential)]public struct R{public int L,T,Rt,B;}[DllImport("user32.dll")]public static extern bool GetClientRect(IntPtr h,out R r);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);}\n'@\n[void][Pointer]::SetProcessDPIAware();$w=(Get-Process -Id $AppPid).MainWindowHandle;$r=New-Object Pointer+R;[void][Pointer]::GetClientRect($w,[ref]$r);$scale=[Pointer]::GetDpiForWindow($w)/96.0;$px=[int]($X*$scale);$py=[int]($Y*$scale);[void][Pointer]::PostMessage($w,0x0200,[IntPtr]0,[IntPtr](($py -shl 16) -bor ($px -band 65535)));@{width=$r.Rt/$scale;height=$r.B/$scale;scale=$scale}|ConvertTo-Json -Compress`);
 const point=(x,y)=>JSON.parse(execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',pointer,'-AppPid',String(child.pid),'-X',String(x),'-Y',String(y)],{encoding:'utf8',timeout:10000}));
-const observeAnchor=async phase=>{const viewport=point(5,5),key=phase.includes('cold')?'fixture.loading-label':'fixture.header-label',since=Date.now();for(let y=60*zoom;y<125*zoom;y+=4*zoom){point(viewport.width-460*zoom+70*zoom,y);await sleep(100);const b=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))[key];if(b?.at>=since){receipt.anchors[phase]=b;if(phase.includes('cold')&&!baseline){point(b.x-8*zoom,b.y+b.height/2);await sleep(150);receipt.anchors[phase+'-dot']=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))['fixture.loading-dot'];}return;}}throw Error('Missing native text bounds '+phase);};
+const observeAnchor=async phase=>{const viewport=point(5,5),key=phase.includes('cold')?'fixture.loading-label':'fixture.header-label',since=Date.now();for(let y=60*zoom;y<125*zoom;y+=4*zoom){point(viewport.width-460*zoom+70*zoom,y);await sleep(100);const b=JSON.parse(fs.readFileSync(path.join(home,'shared.json')))[key];if(b?.at>=since){receipt.anchors[phase]=b;return;}}throw Error('Missing native text bounds '+phase);};
 const shots=[];
 try{
  for(let i=0;i<150;i++){await sleep(100);assert.equal(child.exitCode,null);if(snapshot())break;}assert.ok(snapshot());
@@ -109,10 +109,8 @@ try{
  if(phase.includes('cold')||phase.includes('background')){await sleep(350);capture(phase+'-phase2');}
  }
  if(alignment&&!baseline)for(const mode of ['coordinator']){
-  const cold=receipt.anchors[mode+'-cold'],header=receipt.anchors[mode+'-open'],dot=receipt.anchors[mode+'-cold-dot'];
-  for(const axis of ['y','height'])assert.ok(Math.abs(cold[axis]-header[axis])<0.6,`${mode} text ${axis} stays fixed`);
-  assert.ok(dot&&Math.abs(dot.x-header.x)<0.6,`${mode} leading dot shares the header text anchor`);
-  assert.ok(Math.abs(cold.x-header.x-11*zoom)<0.6,`${mode} label follows dot and Checking gap`);
+  const cold=receipt.anchors[mode+'-cold'],header=receipt.anchors[mode+'-open'];
+  for(const axis of ['x','y','height'])assert.ok(Math.abs(cold[axis]-header[axis])<0.6,`${mode} text ${axis} stays fixed`);
  }
  if(stress){fs.writeFileSync(control,'stress');for(let i=0;i<400&&snapshot()?.updates<240;i++)await sleep(50);assert.equal(snapshot()?.updates,240);capture('stress-complete');receipt.stressUpdates=240;}
  receipt.status=JSON.parse(app(['status']));receipt.nativeLog=fs.readFileSync(logfile,'utf8');receipt.builds=[...receipt.nativeLog.matchAll(/GIT_LOADING_BUILD (.+)/g)].map(m=>JSON.parse(m[1]));delete receipt.nativeLog;

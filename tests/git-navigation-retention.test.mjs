@@ -31,7 +31,7 @@ for(const zoom of [1,1.3]) {
     const list=p.pulls.open;
     Object.assign(h.place,{terminal:'footer',app:'claude-code'});p.syncAgent(h.cx);await tick();
     assert.equal(p.associationPending(),true,'The destination association is still unknown');
-    for(let i=0;i<3;i++){const held=paint();assert.equal(layout(held),'pin-3','Previous coherent layout stays while the footer is held');assert.equal(rows(held),9);assert.doesNotMatch(words(held).join(' '),/Loading/);}
+    for(let i=0;i<3;i++){const held=paint();assert.equal(layout(held),'pin-3','Previous coherent layout stays while the footer is held');assert.equal(rows(held),9);assert.doesNotMatch(words(held).join(' '),/Loading|Refreshing…/);}
     assert.equal(p.pullFeedback().cold,false,'No cold activity state while the list is shown');
     assert.equal(p.pulls.open,list,'Same row array: nothing was reloaded');
     assert.equal(execs(),0);assert.equal(reads.length,1,'One footer read, no repository reads');
@@ -48,7 +48,7 @@ for(const zoom of [1,1.3]) {
     assert.equal(layout(paint()),'pin-3');
     if(failure==='reject'||failure==='reset')reads[0].reject(Error(failure==='reset'?'connection reset by peer':'offline'));
     else reads[0].resolve(failure==='timeout'?{code:0,timed_out:true}:failure==='auth'?{code:1,stderr:'HTTP 401: Bad credentials'}:{code:1,stdout:''});await tick();
-    const failed=paint();assert.equal(rows(failed),9);assert.equal(layout(failed),'pin-3');assert.equal(Boolean(find(failed,'git-read-error')),failure==='auth');assert.doesNotMatch(words(failed).join(' '),/Loading|Bad credentials|connection reset/);
+    const failed=paint();assert.equal(rows(failed),9);assert.equal(layout(failed),'pin-3');assert.equal(Boolean(find(failed,'git-read-error')),failure==='auth');assert.doesNotMatch(words(failed).join(' '),/Loading|Refreshing…|Bad credentials|connection reset/);
     if(failure==='auth')assert.match(words(failed).join(' '),/Sign in/);
     p.syncAgent(h.cx);await tick();assert.equal(reads.length,1,'Unresolved footer cannot hot-loop from rendering');
     const deadline=p.agentRetry.until;setTime(deadline);
@@ -81,12 +81,12 @@ for(const zoom of [1,1.3]) {
     reads[0].resolve(footer(99));await tick();
     assert.equal(layout(paint()),'pin-3','Footer resolved to an older PR: previous layout stays');
     p.loadRelatedPull(h.cx);await tick();assert.equal(targets.length,1,'The targeted read is in flight');
-    for(let i=0;i<3;i++){const held=paint();assert.equal(layout(held),'pin-3',`${outcome}: held target read keeps the painted pin`);assert.equal(rows(held),9);assert.doesNotMatch(words(held).join(' '),/Loading/);}
+    for(let i=0;i<3;i++){const held=paint();assert.equal(layout(held),'pin-3',`${outcome}: held target read keeps the painted pin`);assert.equal(rows(held),9);assert.doesNotMatch(words(held).join(' '),/Loading|Refreshing…/);}
     if(outcome==='success')targets[0]({code:0,stdout:JSON.stringify({data:{repository:{pr99:metadata(99)}}})});
     else if(outcome==='503')targets[0]({code:1,stderr:'HTTP 503 Service Unavailable'});
     else targets[0]({code:1,stderr:'GraphQL: Could not resolve to a PullRequest with the number of 99.',stdout:JSON.stringify({data:{repository:{pr99:null}},errors:[{path:['repository','pr99'],message:'Could not resolve to a PullRequest with the number of 99.'}]})});
     await tick();
-    const settled=paint();assert.equal(rows(settled),9);assert.doesNotMatch(words(settled).join(' '),/Loading/);
+    const settled=paint();assert.equal(rows(settled),9);assert.doesNotMatch(words(settled).join(' '),/Loading|Refreshing…/);
     if(outcome==='success')assert.ok(find(find(settled,'active-pull'),'pr-99'),'The resolved older PR is pinned once it arrives');
     if(outcome==='503'){
       assert.equal(layout(settled),'pin-3');assert.equal(find(settled,'git-read-error'),undefined,'Transient target failure keeps the list without red text');

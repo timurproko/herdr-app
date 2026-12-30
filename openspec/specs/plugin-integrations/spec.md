@@ -92,7 +92,7 @@ Fresh fleet action bindings SHALL require a live Crew owner and exact machine-qu
 
 #### Scenario: Remembered coordinator without current inventory
 - **WHEN** attachment is enabled or restored from host-local memory before current status and inventory are verified
-- **THEN** the selected remembered coordinator shows the standard Loading working bulb rather than ordinary folder Git or a restored prior-toggle PR inventory
+- **THEN** the selected remembered coordinator shows the standard `Refreshing…` row and under-header line rather than ordinary folder Git or a restored prior-toggle PR inventory
 - **AND** presentation memory contains no PR/task inventory, grants no action freshness and does not alter Crew ownership, task records or running agents
 
 ### Requirement: Coordinator task pull request overview
@@ -360,18 +360,18 @@ Refreshing fleet status SHALL distinguish pending or failed transport from a com
 - **AND** no extra healthy polling loop, companion or cross-machine inference is introduced; bounded unverified-fleet recovery uses the existing periodic lifecycle without a second scheduler
 
 ### Requirement: Stale coordinator presentation without action authority
-When strict fleet action context is unavailable, the coordinator SHALL retain its shown same-home list with only the under-header moving line for pending reconciliation, no body Loading and no Stale label. Cold context SHALL show top-left Loading below Open/Closed. Retained context SHALL NOT authorize GitHub reads or worker navigation. Fresh verification SHALL restore operation or replace invalid context. PR/task inventory SHALL NOT persist for restart.
+When strict fleet action context is unavailable, the coordinator SHALL retain its shown same-home list with only the under-header glow for pending reconciliation, no body progress text and no Stale label. Cold context SHALL show `Refreshing…` below Open/Closed with that glow. Retained context SHALL NOT authorize GitHub reads or worker navigation. Fresh verification SHALL restore operation or replace invalid context. PR/task inventory SHALL NOT persist for restart.
 
 #### Scenario: Status unavailable beyond action freshness
 - **WHEN** a status read fails or times out after strict action freshness expires while the verified pair's native spaces still exist
-- **THEN** the sidebar stays attached and previously shown Git rows, counts and folds remain with the moving line while reconciliation is pending, no body Loading and no Stale label
+- **THEN** the sidebar stays attached and previously shown Git rows, counts and folds remain with the breathing line while reconciliation is pending, no body Loading and no Stale label
 - **AND** no new aggregate read or robot navigation uses the retained context as authorization
 - **AND** Stale, the removed task heading and the generic incomplete-list notice do not appear in the header
 - **AND** the line stops when work finishes or fails rather than animating solely because a retry deadline or unresolved total remains
 
 #### Scenario: Cold restart before verification
 - **WHEN** the selected coordinator is restored from durable pair identity but no task/PR facts have been verified in this runtime
-- **THEN** Git shows its standard top-left Loading text and pulsing dot without repository headers/counts or the moving line, rather than switching to folder-based non-repository mode or showing partial sections
+- **THEN** Git shows its standard muted `Refreshing…` row and under-header glow without repository headers or counts, rather than switching to folder-based non-repository mode or showing partial sections
 - **AND** only a fresh verified same-home status result can start task-linked GitHub reads
 
 #### Scenario: Different selected space or confirmed home change
@@ -599,7 +599,7 @@ Verification SHALL use recorded-only status, preferring an explicitly advertised
 - **AND** later enrichment cannot renew verification age, change pair identity or discard unchanged discovered links during the next recorded refresh
 
 ### Requirement: Selected-tab coordinator repository visibility
-Coordinator Git SHALL withhold cold partial successes until first reads settle, with top-left pulsing Loading below Open/Closed and no headers, counts or warm line. Warm return/refresh SHALL retain the list with the under-header line, no body Loading and in-place completion. Actionable notices SHALL appear immediately, without headers for zero-PR selected-tab sections. Eligibility SHALL precede folding; enrollment SHALL use full eligible inventory independently of section visibility.
+Coordinator Git SHALL withhold cold partial successes until first reads settle, with `Refreshing…` below Open/Closed, the under-header glow and no repository headers or counts. Warm return/refresh SHALL retain the list with the under-header line, no body Loading and in-place completion. Actionable notices SHALL appear immediately, without headers for zero-PR selected-tab sections. Eligibility SHALL precede folding; enrollment SHALL use full eligible inventory independently of section visibility.
 
 #### Scenario: Open and Closed contain different repositories
 - **WHEN** one repository has only Open or Draft task PRs and another has only eligible Merged or Closed task PRs, with no unresolved task PRs
@@ -625,7 +625,7 @@ Coordinator Git SHALL withhold cold partial successes until first reads settle, 
 #### Scenario: Empty settled tab
 - **WHEN** no repository has an eligible row or applicable read notice and no unresolved work remains in a settled verified tab
 - **THEN** ordinary Git's No open pull requests or No closed pull requests appears once at the first repository header text position without empty repository headers
-- **AND** pending or unverified work uses one standard panel Loading text indication instead of a false empty state
+- **AND** pending or unverified work uses one muted `Refreshing…` row instead of a false empty state
 
 #### Scenario: Hidden section remains an enrollment choice
 - **WHEN** a confirmed unenrolled repository has eligible PRs only in the other tab
@@ -634,16 +634,16 @@ Coordinator Git SHALL withhold cold partial successes until first reads settle, 
 
 #### Scenario: Mixed successful repositories and a quietly deferred cold repository
 - **WHEN** no compatible sections have previously been shown and admitted links include unread PRs in one repository while healthy siblings have supplied rows
-- **THEN** only one standard top-left pulsing dot and Loading text appear as body inventory feedback, with successful sibling headers and rows withheld until all admitted first reads settle
+- **THEN** only one muted `Refreshing…` row appears as body inventory feedback, with successful sibling headers and rows withheld until all admitted first reads settle
 - **AND** queued, in-flight and quietly deferred work remain unresolved; genuine applicable failures may show their scoped notice immediately below Loading without repository headers or counts
 - **AND** no error or rate-limit wording, placeholder PR, per-repository Loading flash or falsely complete global total is introduced
-- **AND** no under-header line appears while body Loading is shown
+- **AND** the shared under-header line is the only progress animation while the row is shown
 
 #### Scenario: Retry fills the existing section
 - **WHEN** the existing cooldown expires while the panel remains shown, enabled and freshly verified, and its automatic retry succeeds
 - **THEN** the complete eligible selected-tab success sections appear together when no unresolved first reads remain, without requiring a new event or manual refresh
 - **AND** previously shown compatible section identities, folds, reveal depth and scroll anchors remain stable without clearing healthy last-good rows
-- **AND** confirmed missing PRs, other-tab-only rows and expired history leave no empty section, while top-left Loading remains until unresolved work finishes
+- **AND** confirmed missing PRs, other-tab-only rows and expired history leave no empty section, while `Refreshing…` remains until unresolved work finishes
 
 #### Scenario: Return to a previously visited coordinator
 - **WHEN** the user returns to the same coordinator machine, owner, home and enable generation during the same runtime
@@ -654,7 +654,7 @@ Coordinator Git SHALL withhold cold partial successes until first reads settle, 
 
 #### Scenario: One cold repository fails while others load
 - **WHEN** one admitted repository has an actionable first-read failure and other repositories have pending or deferred first reads
-- **THEN** one top-left pulsing Loading indication remains and the failed repository's applicable scoped notice appears beneath it without any repository header or count
+- **THEN** one muted `Refreshing…` row remains with the under-header glow and the failed repository's applicable scoped notice appears beneath it without any repository header or count
 - **AND** successful partial sections remain withheld; when all remaining reads succeed, confirm absence or fail actionably, eligible successes and headerless failure-only notices appear and Loading disappears
 - **AND** actionable failures without authoritative PR state keep internal totals uncertain rather than inventing exact totals, even after the body Loading disappears
 
@@ -702,22 +702,22 @@ Same-context refresh SHALL retain rows, pins and pagination until replacement is
 
 #### Scenario: Loading and fleet verification
 - **WHEN** the panel has unresolved first reads or the same coordinator home temporarily loses fresh verification
-- **THEN** previously shown compatible rows remain with only the under-header moving line for pending work, no body Loading and no Stale text anywhere
-- **AND** cold verification uses the ordinary top-left pulsing dot and Loading wording without the moving line or repository headers/counts, extra Verifying header, invented PRs, skeleton values or partial success sections
+- **THEN** previously shown compatible rows remain with only the under-header breathing line for pending work, no body Loading and no Stale text anywhere
+- **AND** cold verification uses the ordinary `Refreshing…` row and under-header glow without repository headers/counts, extra Verifying header, invented PRs, skeleton values or partial success sections
 
 #### Scenario: Off and on with slow or failed first verification
 - **WHEN** a verified coordinator list is switched off and back on and the first current read is slow, interrupted or fails
-- **THEN** off uses ordinary Git and clears inventory; on shows standard top-left Loading for the current candidate, never Not a git repository while verification is pending or awaiting retry
+- **THEN** off uses ordinary Git and clears inventory; on shows `Refreshing…` for the current candidate, never Not a git repository while verification is pending or awaiting retry
 - **AND** no previous inventory returns across off/on and retained presentation grants no reads or worker navigation
 
 #### Scenario: Negative completes before toggle without a panel render
 - **WHEN** authoritative absence completes without a Git render, then attachment is switched off/on and new verification is pending or fails
-- **THEN** top-left Loading appears without old inventory or Stale resurrection
+- **THEN** `Refreshing…` appears without old inventory or Stale resurrection
 - **AND** only current fresh verification can populate the list
 
 #### Scenario: Changed coordinator owner with verification pending
 - **WHEN** a previous owner has a positive or negative result and a different labelled owner begins verification
-- **THEN** the current candidate shows top-left Loading rather than ordinary folder Git or the previous inventory
+- **THEN** the current candidate shows `Refreshing…` rather than ordinary folder Git or the previous inventory
 - **AND** only a witnessed authoritative negative matching current dependency identity can suppress Loading
 
 #### Scenario: Authoritative context or membership change
@@ -820,8 +820,8 @@ Failed, unmatched and discarded fleet verification attempts SHALL retain a bound
 
 #### Scenario: Existing verification feedback
 - **WHEN** the selected coordinator has a relevant last verification failure
-- **THEN** cold top-left Loading retains sanitized reason/time in its tooltip with the shared pulsing dot, without Stale text or notifications
-- **AND** warm header activity and its tooltip are absent; bounded runtime diagnostics and the local log remain available without a replacement header tooltip
+- **THEN** the cold `Refreshing…` row retains sanitized reason/time in its tooltip without a dot, Stale text or notifications
+- **AND** the former warm header bulb and its tooltip are absent; bounded runtime diagnostics and the local log remain available without a replacement header tooltip
 - **AND** a cold unverified coordinator candidate gains no attachment, PR inventory, GitHub-read permission or worker-navigation authority from that feedback
 
 #### Scenario: Runtime privacy and retention
@@ -1443,11 +1443,12 @@ Stage chips and PR-menu related-agent actions SHALL share guarded navigation-fir
 - **AND** no destination pin-swap animation, optimistic source change or automatic unpin occurs
 
 ### Requirement: One complete-lifecycle Git loading animation
-Ordinary and coordinator Git SHALL show one loading animation at a time: a cold Loading dot matching Plugins Checking or a stationary full-width 1px accent line immediately below the header for warm work. The line SHALL ease from zero opacity, breathe from zero on a 2400ms ease-in-out cycle, and ease back to zero on completion. The cold dot SHALL retain a nonzero breathing minimum. Reduced motion SHALL stay static. Other loading lifecycles SHALL remain unchanged.
+Ordinary and coordinator Git SHALL use the same stationary full-width 1px accent glow between the Git header and Open/Closed for cold and warm progress. The line SHALL ease from zero opacity, breathe from zero on a 2400ms ease-in-out cycle, and ease back to zero on completion. Reduced motion SHALL stay static. The list SHALL NOT contain a loading dot or spinner.
 
 #### Scenario: Cold ordinary and coordinator work
 - **WHEN** enabled shown Git begins work without compatible previously shown content
-- **THEN** cold Loading shows a leading 7px dot at the first header text anchor, followed by a 4px gap and blue 12px text with the header's vertical geometry, using Plugins Checking's 1100ms ease-in-out opacity pulse from 0.25 to 1 and no moving line or repository headers
+- **THEN** the header glow accompanies a single muted `Refreshing…` row below Open/Closed, without repository headers, a spinner or a dot
+- **AND** the same line continues without restarting if cold results appear while other work remains active
 - **AND** actionable failures, coherent inventory publication and count uncertainty remain unchanged
 
 #### Scenario: Warm background and manual work
@@ -1458,7 +1459,7 @@ Ordinary and coordinator Git SHALL show one loading animation at a time: a cold 
 
 #### Scenario: Idle failure cooldown and retired callbacks
 - **WHEN** work completes or fails
-- **THEN** the warm line eases smoothly to zero before its presentation retires, without changing list geometry or asserting additional active work
+- **THEN** the cold or warm line eases smoothly to zero before its presentation retires, without changing list geometry or asserting additional active work
 - **AND** hide, disable or context retirement removes obsolete feedback immediately; obsolete work cannot retain or clear a newer context's loading feedback
 - **AND** dormant cooldowns and uncertain totals do not assert active warm work; unresolved cold inventory may retain Loading only while active work or a scheduled eligible retry exists
 
@@ -1468,8 +1469,8 @@ Ordinary and coordinator Git SHALL show one loading animation at a time: a cold 
 
 #### Scenario: Reduced motion
 - **WHEN** reduced motion is requested
-- **THEN** Git uses a static dim line or dot with the same geometry and work admission conditions, without an animation loop or animated entrance or exit
-- **AND** other panels' loading feedback retains its existing reduced-motion behavior
+- **THEN** Git uses a static dim line with the same geometry and work admission conditions, without an animation loop or animated entrance or exit
+- **AND** the cold row remains plain text with no substitute animation
 
 ### Requirement: Shared warm Git repository entry
 Coordinator and worker entry SHALL share immediate compatible cached presentation, existing header activity and coherent in-place refresh. Worker entry SHALL show only its resolved repository section with the coordinator's header, count and chevron. Warm refresh SHALL NOT show body Loading or a blank frame. An unresolved destination without compatible cached presentation SHALL use existing cold Loading, never another destination's rows.
@@ -1707,16 +1708,16 @@ Ordinary and coordinator Git panels SHALL display only Open and Closed labels in
 - **AND** removing tab badges changes no repository eligibility, order, cursor, pin or selected tab
 
 ### Requirement: Exclusive cold Git loading presentation
-Ordinary and coordinator Git panels SHALL never show repository section headers or their counts together with body Loading. Unresolved cold reads SHALL show one pulsing Loading message at the same position below Open/Closed in both views. Successful partial sections SHALL wait for coherent publication. Actionable failures SHALL remain visible without a section header while Loading remains; failure-only sections SHALL remain headerless after Loading ends.
+Ordinary and coordinator Git SHALL show one muted `Refreshing…` row at the empty-state position below Open/Closed with the shared under-header glow during cold reads. Repository headers, counts and partial successes SHALL wait for coherent publication. Actionable failures SHALL remain visible without headers during loading; failure-only sections SHALL remain headerless afterward.
 
 #### Scenario: Ordinary identity arrives before its first page
 - **WHEN** the repository identity is known but no compatible selected-tab page or published section is ready
-- **THEN** only the standard pulsing Loading message represents the pending list, without a repository header or zero section count
+- **THEN** the standard `Refreshing…` row and header glow represent the pending list, without a repository header or zero section count
 - **AND** the header and eligible rows appear together when ready, replacing Loading; an empty result instead shows its single header-position empty text without a header
 
 #### Scenario: Coordinator mixed pending success and failure
 - **WHEN** a cold coordinator has successful sibling reads and unresolved first reads, with or without actionable repository failures
-- **THEN** one pulsing Loading message remains, all repository headers/counts and successful partial rows are withheld, and applicable failures remain visible as scoped notices
+- **THEN** one `Refreshing…` row remains with the header glow, all repository headers/counts and successful partial rows are withheld, and applicable failures remain visible as scoped notices
 - **AND** failures are not hidden by saved folds while their headers are withheld
 - **AND** after first reads settle, eligible nonempty sections use their ordinary headers, failure-only sections remain headerless and Loading disappears
 
@@ -1860,7 +1861,7 @@ A PR changing during a detail read or an obsolete/superseded refresh SHALL be di
 - **AND** an eligible bounded later retry can publish a coherent replacement without a new immediate retry loop
 
 ### Requirement: Header-position Git body feedback
-Ordinary and coordinator Git SHALL place list-replacing empty and non-read informational text at the first repository header text's left edge and vertical position, with the same single-line row height at the current zoom. Confirmed repository absence SHALL use the standard muted body empty state. Applicable read failures and status notices SHALL use the pinned notice footer instead. Shared feedback in other panels SHALL remain unchanged.
+Ordinary and coordinator Git SHALL place list-replacing empty and non-read informational text at the first repository header text's left edge and vertical position, with the same single-line row height at the current zoom. Confirmed repository absence SHALL use the standard muted body empty state. Applicable read failures and status notices SHALL use the pinned notice footer instead. Cold progress SHALL use the same muted row as the empty state.
 
 #### Scenario: Empty tab replaces a repository list
 - **WHEN** Open or Closed has no qualifying PRs and its empty text replaces the first repository header
@@ -1884,9 +1885,9 @@ Ordinary and coordinator Git SHALL place list-replacing empty and non-read infor
 - **AND** rate limits and transient failures retain their existing quiet retry and neutral outage-notice policy
 
 #### Scenario: Existing loading presentation
-- **WHEN** unresolved cold data shows pulsing Loading or a warm list refreshes
-- **THEN** the existing cold dot/text placement and lack of repository headers remain unchanged, and warm work retains its list with only the stationary under-header breathing line
-- **AND** no global change moves Files or another panel's messages
+- **WHEN** ordinary, selected-agent or coordinator Git waits for a first result or refreshes a warm list
+- **THEN** the cold `Refreshing…` row uses the same component, colour, font size, weight, padding, baseline, height and position as `No open pull requests` at 100% and 130% zoom without a repository header
+- **AND** the same stationary under-header line indicates both updates, while warm work retains the existing list or known empty state without `Refreshing…`
 
 ### Requirement: Zero-row repository header suppression
 Ordinary and coordinator Git SHALL omit a repository's header, count and chevron when the selected tab contains no qualifying PRs for it. Applicable actionable notices SHALL remain visible without a zero-row header. An authoritatively empty tab without notices SHALL show exactly one tab-specific empty text. Header visibility SHALL NOT change inventory, saved folds or repository ordering.
@@ -2760,18 +2761,22 @@ Every Settings page SHALL use the Plugins reference right-column rule through sh
 - **THEN** shared logical spacing scales consistently and labels can yield width without overlapping trailing controls or pushing them beneath the scrollbar
 
 ### Requirement: Stable sidebar Loading text anchor
-Shared sidebar loading rows SHALL align the leading status dot's left edge to the first replacement header or filename text anchor. Loading SHALL follow with Plugins Checking's 7px dot, 4px gap, working colour, pulse and vertical centring. Label baseline, row height and text size SHALL match the replacement row. No trailing dot or gutter hanging SHALL remain. Read admission, loading lifecycle and warm-content retention SHALL remain unchanged.
+Shared panel loading rows SHALL read `Refreshing…` in the same muted style and position as the panel's empty message, without a dot, spinner or extra indentation. Sidebars SHALL show the existing progress glow under their header while that row is shown, static under reduced motion. Read admission, loading lifetime and warm-content retention SHALL remain unchanged.
 
 #### Scenario: Loading replaced by repository header
 - **WHEN** a cold Git read finishes and its Loading row is replaced by the first repository header
-- **THEN** the dot's former left edge equals the header text's left edge and the Loading label keeps the header's baseline, line-box height and row height
-- **AND** before completion the label follows the leading dot with a 4px gap, without a trailing dot or gutter hanging
+- **THEN** the former `Refreshing…` text and the header text share their left edge, baseline, line-box height and row height
+- **AND** no indicator or gap shifts the label away from the empty-state anchor
 
 #### Scenario: Shared consumer parity
 - **WHEN** Files or another shared sidebar consumer replaces its loading row with content
-- **THEN** the dot's left edge uses the first filename or content text column and the Loading label retains first-row vertical geometry and text size
-- **AND** dot diameter, gap, colour, pulse and vertical centring match Plugins Checking at 100% and 130% zoom
-- **AND** Files Loading matches its real 21px filename line box rather than preserving the old 19.5px Loading box; its loaded filename geometry stays unchanged
+- **THEN** `Refreshing…` occupies the same muted empty-message position at 100% and 130% zoom without a filename prefix or indicator
+- **AND** the Files sidebar uses the shared header glow during that message and retains its loaded filename geometry
+
+#### Scenario: Headerless and separate surfaces
+- **WHEN** a headerless file viewer waits for content or a Settings popup loads
+- **THEN** the viewer uses the shared muted `Refreshing…` message without adding a header, dot or spinner
+- **AND** Settings loading and Plugins Checking retain their own presentation
 
 ### Requirement: Canonical Git repository display casing
 Git SHALL display repository names with canonical casing from existing GitHub repo or PR responses, falling back to remote-URL casing before those facts are available. Open/Closed group headers, tooltips, held-source labels and other repository text SHALL share that display name. Case-insensitive grouping, caches, pins and read routing SHALL retain normalized identities. Display casing SHALL NOT trigger extra requests.

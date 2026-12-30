@@ -102,7 +102,7 @@ export function repositorySection(self,t, {repo, items}, scope, window) {
       .child(self.repositoryHeader(t,repo,scope,window.repositoryCounts.get(repo).value,window.repositoryCounts.get(repo).loading))))
     .when(!folded && body.length>0, el => el.child(v_flex().id(`task-repo-body-${repo}`).flex_none()
       .children(body.map(item=>div().id(`task-item-${item.key}`).flex_none().h(item.height+item.gap)
-        .child(item.row ? self.pullRow(t,item.row) : item.more ? self.repositoryPageMore(t,repo,scope) : item.loading ? self.loadingMessage(t,`task-loading-${repo}`,false) : self.renderPart(`repository-notice:${repo}`,()=>div().id(`task-error-${repo}`).flex_none().w_full()
+        .child(item.row ? self.pullRow(t,item.row) : item.more ? self.repositoryPageMore(t,repo,scope) : item.loading ? self.loadingMessage(t,`task-loading-${repo}`) : self.renderPart(`repository-notice:${repo}`,()=>div().id(`task-error-${repo}`).flex_none().w_full()
           .child(self.bodyMessage(t,`task-notice-measure-${window.measurement}-${encodeURIComponent(item.measureKey)}`,item.error,{error:true})
           .on_size_change((size,cx)=>{
             if(!self.taskWindowCurrent(window,scope) || !window.items.some(current=>current.measureKey===item.measureKey) || !Number.isFinite(size.height))return;

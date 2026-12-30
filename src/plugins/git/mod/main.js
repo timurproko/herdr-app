@@ -515,9 +515,9 @@ export default class Changes extends View {
 
   lineScope(frame) {return JSON.stringify([this.context,this.view,frame?.epoch??this.readEpoch(),this.aggregate?.presentationGeneration]);}
   lineContext() {return {scope:()=>this.lineScope(),shown:()=>this.shown(),closed:()=>this.renderClosed};}
-  syncLoadingLine(active,cx,cold=false,frame) {
+  syncLoadingLine(active,cx,frame) {
     const initial=frame?{scope:this.lineScope(frame),shown:this.shown(frame)}:undefined;
-    return syncLoadingLine(this,active,cx,{...this.lineContext(),cold,initial});
+    return syncLoadingLine(this,active,cx,{...this.lineContext(),initial});
   }
   loadingLine(t,cx) {return loadingLine(this,t,cx,{...this.lineContext(),id:'git-loading-track',pulseId:'git-ci-line',label:'Loading Git'});}
 

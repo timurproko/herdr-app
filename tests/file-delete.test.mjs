@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {kitModule,withKitUi} from './support/panel-kit.mjs';
+import {kitModule,loadingLineModule,withKitUi} from './support/panel-kit.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -138,12 +138,12 @@ function element() {
 const tasks = [], overlays = [], commands = [], closes = [], deletions = [], notifications = [];
 let properties = {}, release, failDelete = false;
 const context = vm.createContext({});
-const host = { props: () => properties, spaces: () => [], panes: () => [], terminals: () => [], focused: () => null, home: () => '',
+const host = { settings: () => ({}), props: () => properties, spaces: () => [], panes: () => [], terminals: () => [], focused: () => null, home: () => '',
   exec() { throw Error('Unexpected process'); }, readTextFile() {}, writeTextFile() {}, theme: () => ({}), window: () => ({ platform: 'windows' }),
   notify: value => notifications.push(value), run: name => commands.push(name), openOverlay: spec => overlays.push(plain(spec)), closeOverlay: id => closes.push(id),
   layout: () => ({}), nextCommand: () => new Promise(() => {}) };
 const imports = {
-  'gpui-kit': { View: class {}, div: element, svg: element, image: element },
+  'gpui-kit': { View: class {}, div: element, svg: element, image: element, PathBuilder: {}, Background: {} },
   'gpui-base': { v_flex: element, h_flex: element, Editor: {}, EditorState: {} }, './host.js': host,
   './ui.js': { U: { row: 28 }, slot: x => x, headerTools: x => x, reveal: x => x, subtleActionFill() {}, panelTitle: element, refreshButton: element, emptyState: element,
     menuSurface: (_t, el) => el, dialogSurface: (_t, el) => el, dialogBody: el => el,
@@ -156,7 +156,7 @@ const imports = {
 };
 const main = new vm.SourceTextModule(fs.readFileSync(new URL('../src/plugins/files/mod/main.js', import.meta.url), 'utf8'), { context });
 const panelKit=kitModule(context);withKitUi(imports['./ui.js'],element);
-await main.link(name => name === './panel-kit.js' ? panelKit : new vm.SyntheticModule(Object.keys(imports[name]), function () { for (const [k, v] of Object.entries(imports[name])) this.setExport(k, v); }, { context }));
+await main.link(name => name === './loading-line.js' ? loadingLineModule(context) : name === './panel-kit.js' ? panelKit : new vm.SyntheticModule(Object.keys(imports[name]), function () { for (const [k, v] of Object.entries(imports[name])) this.setExport(k, v); }, { context }));
 await main.evaluate(); const Files = main.namespace.default;
 const cx = { spawn: fn => tasks.push(fn(cx)), notify() {}, stop_propagation() {}, focus_handle: () => ({ focus() {} }), write_to_clipboard() {} };
 const nodes = node => node && typeof node === 'object' ? [node, ...node.kids.flatMap(nodes)] : [];

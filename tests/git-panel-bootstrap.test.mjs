@@ -19,7 +19,7 @@ for(const coordinator of [true,false])for(const mixed of [false,true]) {
   assert.equal(f.folds.signature(),saved,'Cold pointer/keyboard activation cannot change saved folds');
   for(let i=0;i<200&&!gate.release;i++){await Promise.resolve();if(i%20===19)f.render();}
   assert.ok(gate.release,`Saved folds must not prevent first reads (${coordinator}/${mixed}): ${JSON.stringify(calls)}`);
-  tree=f.render();assert.match(words(tree).join(' '),/Loading/);
+  tree=f.render();assert.match(words(tree).join(' '),/Refreshing…/);
   assert.equal(find(tree,'task-repo-header-owner/repo'),undefined,'No fabricated/partial header beside cold Loading');
   assert.ok(p.loading||p.pullLoading||p.aggregate?.busy||f.timers.some(timer=>!timer.cancelled),'Loading has live work or a scheduled wake');
   gate.release();await f.drain();tree=f.render();await f.drain();tree=f.render();
@@ -29,7 +29,7 @@ for(const coordinator of [true,false])for(const mixed of [false,true]) {
   assert.equal(f.folds.signature(),saved,'Bootstrap never rewrites saved disclosure');
   assert.ok(find(tree,'task-repo-header-owner/repo'),'First load establishes a real nonempty header');
   assert.equal(Boolean(find(tree,'pr-owner/repo#1')||find(tree,'pr-1')),mixed,'Saved folds apply only after real facts exist');
-  assert.doesNotMatch(words(tree).join(' '),/Loading/);
+  assert.doesNotMatch(words(tree).join(' '),/Loading|Refreshing…/);
   calls.length=0;
   if(coordinator)p.aggregate.refresh(cx);else p.loadPulls('open',cx,true);
   await f.drain();
@@ -42,7 +42,7 @@ for(const coordinator of [true,false])for(const quiet of [true,false]) {
   const f=await fixture({collapsed:true,coordinator,store}),{p}=f;
   f.setFailure({code:1,stderr:quiet?'HTTP 502: Bad Gateway':'HTTP 401: Bad credentials'});
   for(let i=0;i<4;i++){f.render();await f.drain();}
-  const tree=f.render(),loading=/Loading/.test(words(tree).join(' '));
+  const tree=f.render(),loading=/Refreshing…/.test(words(tree).join(' '));
   if(quiet) {
     assert.equal(loading,true,'Quiet first failure retains cold Loading');
     assert.ok(p.loading||p.pullLoading||p.aggregate?.busy||f.timers.some(timer=>!timer.cancelled),'Deferred Loading has an eligible scheduled retry');
@@ -74,7 +74,7 @@ console.log('PASS partial initial failure retries only unresolved groups while s
   for(const [key,token]of f.p.aggregate.pending)if(key==='owner/repo#1')token.task.done=true;
   f.render();
   assert.equal(f.p.aggregate.busy,false);assert.equal(f.p.aggregate.waiting,false);
-  assert.doesNotMatch(words(f.render()).join(' '),/Loading/);
+  assert.doesNotMatch(words(f.render()).join(' '),/Loading|Refreshing…/);
   assert.match(words(f.render()).join(' '),/interrupted; refresh to retry/);
   assert.equal(reservations.get(EXEC_LEDGER).active.length,1,'Retiring a dead domain task does not release its dispatched native reservation');
   assert.ok(abandoned.every(job=>job.consumers.every(current=>!current())),'Abandoned subscriber authority retires, not just the panel token');

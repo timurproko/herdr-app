@@ -7,6 +7,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const source = fs.readFileSync(new URL('../../src/ui/panel-kit.js', import.meta.url), 'utf8');
 const uiSource = fs.readFileSync(new URL('../../src/ui/ui.js', import.meta.url), 'utf8');
+// Non-rendering Files fixtures still link the production header progress helper.
+export function loadingLineModule(context) {
+  return new vm.SourceTextModule(fs.readFileSync(new URL('../../src/ui/loading-line.js', import.meta.url), 'utf8'), { context, identifier: 'loading-line.js' });
+}
 export function kitModule(context) {
   return new vm.SourceTextModule(source, { context, identifier: 'panel-kit.js' });
 }

@@ -25,7 +25,7 @@ for(const [failure,message]of cases){
  h.cx.timer={after(ms,fn){timers.push({at:clock+ms,fn});}};
  p.loadPulls('open',h.cx,true);await tick();
  assert.equal(p.repo,null);assert.equal(p.pullError,message);const text=words(h.render(()=>p.renderPulls(t))).join(' ');
- assert.ok(text.includes(message));assert.doesNotMatch(text,/Loading|ENOENT|Bad credentials|internal or external|Resource not accessible by integration/);
+ assert.ok(text.includes(message));assert.doesNotMatch(text,/Loading|Refreshing…|ENOENT|Bad credentials|internal or external|Resource not accessible by integration/);
  assert.equal(p.outageNotice(),null);assert.equal(p.pullsDue('open'),false);assert.equal(calls.length,1);
  for(let i=0;i<3;i++){p.loadPulls('open',h.cx);await tick();}assert.equal(calls.length,1,'A visible actionable failure never retries per render');
  const recheck=p.repositoryOwner().pullRechecks.open;assert.equal(recheck.retryAt-clock,h.facts.READ_RECHECK_INTERVAL);const wake=timers.find(timer=>timer.at===recheck.retryAt);assert.ok(wake);

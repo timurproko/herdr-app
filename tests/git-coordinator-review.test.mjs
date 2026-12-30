@@ -12,7 +12,7 @@ for(const scope of ['tasks','all']){
  await spin();assert.ok(gate.release);gate.release();await f.drain();await settle(f);
  const a=f.p.aggregate;assert.equal(a.presentationRows('open').length,3,'Successful siblings publish while failed repository retains retry demand');
  assert.equal(a.dirty,true);assert.equal(a.publicationPending,false);assert.equal(a.counts().open,null,'Partial inventory never becomes complete totals');
- assert.match(text(f),/rate limit/);assert.doesNotMatch(text(f),/Loading|No open pull requests/);
+ assert.match(text(f),/rate limit/);assert.doesNotMatch(text(f),/Loading|Refreshing…|No open pull requests/);
  for(const repo of repos.filter(r=>r!==repos[1]))assert.ok(find(f.render(),`task-repo-header-${repo}`));
  const count=f.calls.length;await f.advance(60001);await settle(f);assert.equal(f.calls.length,count);assert.equal(a.presentationRows('open').length,3);
  f.setFailure(null);await f.advance(1200000);await settle(f);assert.equal(a.presentationRows('open').length,4);assert.doesNotMatch(text(f),/rate limit/);
@@ -22,7 +22,7 @@ for(const siblings of [false,true]){
  const f=await setup();f.context.links=f.context.links.filter(l=>siblings||l.url.includes('/.xrbuild/')).map(l=>l.url.includes('/.xrbuild/')?{...l,terminal:null,historical:true}:l);
  const gate=f.hold(c=>c.repo===repos[0]);f.render();await spin();assert.ok(gate.release);
  await f.advance(60001,{settle:false});await spin();
- assert.equal(f.p.aggregateCold(),false);assert.match(text(f),/interrupted; refresh to retry/);assert.doesNotMatch(text(f),/No open pull requests|Loading/);
+ assert.equal(f.p.aggregateCold(),false);assert.match(text(f),/interrupted; refresh to retry/);assert.doesNotMatch(text(f),/No open pull requests|Loading|Refreshing…/);
  assert.equal(f.p.aggregate.presentationRows('open').length,siblings?3:0);
  for(const view of ['closed','open']){f.p.setView(view,f.cx);await spin();assert.match(text(f),/interrupted/);assert.doesNotMatch(text(f),/No .* pull requests/);}
  await f.advance(10001,{settle:false});await spin();assert.equal(f.p.aggregate.presentationRows('open').length,siblings?4:1);assert.doesNotMatch(text(f),/interrupted/);
@@ -42,7 +42,7 @@ for(const scope of ['tasks','all']){
  const current=f.p.fallbackRequest;assert.notEqual(current,old);assert.equal(oldJob.running,true);assert.equal(reservations.get(EXEC_LEDGER).active.length,2);
  gate.release();await spin();assert.equal(f.p.fallbackRequest,current,'Late old cleanup cannot clear replacement request');assert.equal(oldJob.running,true);
  replacement.release();await f.drain();await settle(f);assert.equal(scheduler.jobs.get(repos[0]).running,false);assert.equal(f.p.fallbackRequest,null);
- assert.equal(reservations.get(EXEC_LEDGER).active.length,0);assert.doesNotMatch(text(f),/interrupted|Loading/);
+ assert.equal(reservations.get(EXEC_LEDGER).active.length,0);assert.doesNotMatch(text(f),/interrupted|Loading|Refreshing…/);
  const count=f.calls.length;await f.advance(45001);await settle(f);assert.ok(f.calls.length>count,'Normal automatic CI safety cadence resumes');
 }
 console.log('PASS expired safety request and scheduler leases retire together, retry automatically and preserve native/late-reply accounting in both scopes');
@@ -64,7 +64,7 @@ for(const view of ['closed','open']){
   assert.equal(a.pages.get('owner/repo').open.depth,3);f.data.get(1).title='Fresh healthy slow title';slow=true;f.event('owner/repo');await f.drain();await settle(f);
   assert.equal(a.entries.get('owner/repo#1').pr.title,'Fresh healthy slow title');
  }
- assert.equal(a.presentationRows(view).length,view==='closed'?10:30);assert.equal(a.pages.get('owner/repo')[view].error,null);assert.doesNotMatch(text(f),/interrupted|Loading/);
+ assert.equal(a.presentationRows(view).length,view==='closed'?10:30);assert.equal(a.pages.get('owner/repo')[view].error,null);assert.doesNotMatch(text(f),/interrupted|Loading|Refreshing…/);
  const calls=f.calls.length;await f.advance(10001);await settle(f);assert.equal(f.calls.length,calls,'Healthy slow operation does not enter a retry loop');
 }
 console.log('PASS 21-second successful Closed list/target/detail and retained depth-three Open refresh exceed a minute without losing progress');
@@ -72,7 +72,7 @@ for(const scope of ['tasks','all']){
  const f=await setup({scope});await settle(f);f.setFailure({code:1,stderr:'HTTP 429 secondary rate limit exceeded',headers:{'retry-after':'1200'}});
  const a=f.p.aggregate,rows=a.presentationRows('open').filter(pr=>pr.repo===repos[0]);
  await f.p.readPendingChecks({name:repos[0],rows},f.cx,()=>true);assert.equal(a.entries.get(repos[0]+'#1').checksDeferred.kind,'rate');
- assert.match(a.readNotice(repos[0],'open'),/rate limit/);assert.match(text(f),/rate limit/);assert.equal(a.presentationRows('open').length,4);assert.doesNotMatch(text(f),/Loading/);
+ assert.match(a.readNotice(repos[0],'open'),/rate limit/);assert.match(text(f),/rate limit/);assert.equal(a.presentationRows('open').length,4);assert.doesNotMatch(text(f),/Loading|Refreshing…/);
 }
 console.log('PASS All and tasks both project rate-refused safety reads while retaining rows');
 {

@@ -40,6 +40,6 @@ for(const state of ['open','closed'])for(const route of ['queued-event','infligh
  for(let i=0;i<5;i++){if(p.pullsDue(state))p.loadPulls(state,h.cx);await tick();}
  for(const timer of [...timers].filter(timer=>timer.at===deadline))timer.fn(h.cx);await tick();
  assert.equal(queries.length,recovered,'Recovered content cannot read once per render or revive retired rechecks');
- assert.doesNotMatch(words(h.render(()=>p.renderPulls(t))).join(' '),/Loading|sign in|not responding/);
+ assert.doesNotMatch(words(h.render(()=>p.renderPulls(t))).join(' '),/Loading|Refreshing…|sign in|not responding/);
 }
 console.log('PASS cold page plus failed event recovery, queued/event/render rechecks, first-page publication and no counts-only/render loop on either tab');

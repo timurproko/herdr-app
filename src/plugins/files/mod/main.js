@@ -3,7 +3,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
 import { U, menuFootprint, trailingWidth, trailingInset, slot, panelHeaderTools, reveal, subtleActionFill, refreshButton } from "./ui.js";
-import { spaces, panes, terminals, focused, home, exec, readTextFile, writeTextFile, notify, theme, window, run, props, openOverlay, closeOverlay, nextCommand, layout } from "./host.js";
+import { spaces, panes, terminals, focused, home, exec, readTextFile, writeTextFile, notify, theme, settings, window, run, props, openOverlay, closeOverlay, nextCommand, layout } from "./host.js";
 import { fileIconAsset } from './file-icons.js';
 import { fullFilePath, fileHeader, publishFileHeader, fileViewerRoute, beginFileViewerOpen, cancelFileViewerOpen, acknowledgeFileViewers, fileReloadStamp, finishFileReload } from './file-header.js';
 import { previewFont } from './preview-font.js';
@@ -14,6 +14,7 @@ import { panelPin } from './panel-pin.js';
 import { changePanel } from './panel-state.js';
 import { deleteEntry } from './delete-entry.js';
 import { headerTool, contextMenu, confirmDialog, panelMessage } from './panel-kit.js';
+import { syncMotionPreference, syncLoadingLine, loadingLine, clearLoadingLine } from './loading-line.js';
 // Match the other panels: normalize separators/trailing slashes and compare
 // Windows paths without case sensitivity. Remote homes come from that terminal.
 function folderName(root, on) {
@@ -32,9 +33,8 @@ function folderName(root, on) {
 }
 const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", toml: "yaml", jsonc: "json", svelte: "html", vue: "html" };
 const PER_FOLDER = 500, TOTAL = 5000;
-// The same prefix slots position real filenames and shared Loading text.
+// Disclosure and icon slots belong to filenames, not to panel messages.
 const ROW_LEADING = [U.tinyIcon, U.icon];
-// Native filename line box; Loading stands in for this same first row.
 const ROW_LINE_HEIGHT = '21px';
 // Automatic re-reads skip anything read more recently than this.
 const FRESH_MS = 4000, REREAD_MS = 1000;
@@ -199,7 +199,11 @@ export default class Files extends View {
   sync(cx, notify = true) {
     const shown = this.shown(), opening = shown && !this.panelShown;
     this.panelShown = shown;
-    if (!shown) return;
+    if (!shown) {
+      clearLoadingLine(this);
+      this.motionObserved = false;
+      return;
+    }
     // A newly opened panel gets a fresh read, even if a hidden read is pending.
     if (opening && this.loading) { this.context = {...this.context}; this.loading = false; }
     const place = location(this.context);
@@ -301,7 +305,7 @@ export default class Files extends View {
     if (!cwd || this.loading) return;
     const context = this.context;
     this.loading = true;
-    // Opening/context reads stay quiet; only an explicit Refresh click animates.
+    // Only an explicit Refresh click rotates the button.
     this.refreshing = manual;
     this.limited = false;
     if (notify) cx.notify();
@@ -559,7 +563,7 @@ export default class Files extends View {
     }
     if (changed) cx.spawn(async cx => { await cx.sleep(0); globalThis.window.refresh(); });
     return v_flex().id('file-viewer').size_full().min_h(0).bg(t.background).text_color(t.foreground)
-      .child(this.code ? this.previewEditor() : panelMessage(t,'file-viewer-loading',{loading:!this.fileError,text:this.fileError ?? 'Loading…'}));
+      .child(this.code ? this.previewEditor() : panelMessage(t,'file-viewer-loading',{loading:!this.fileError,text:this.fileError}));
   }
 
   rows(prefix, depth, out, t) {
@@ -581,6 +585,12 @@ export default class Files extends View {
     return out;
   }
 
+  close() {
+    this.closed = true;
+    clearLoadingLine(this);
+    this.motionTask?.cancel?.();
+  }
+
   render(cx) {
     if (this.fileDelete) return this.renderDeleteConfirmation(theme());
     if (this.fileMenu) return this.renderFileMenu(theme());
@@ -588,7 +598,13 @@ export default class Files extends View {
     this.sync(cx, false);
     if (!sidebarPanelEnabled('files')) return div();
     const t = theme();
-    return v_flex().id("files").size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
+    const pending = this.file ? !this.code && !this.fileError : !this.error && !this.entries.get('')?.length && Boolean(this.loading);
+    const line = {scope: () => this.context, shown: () => this.shown(), closed: () => this.closed};
+    if (pending && this.panelShown) {
+      const prefs = settings();
+      syncMotionPreference(this, cx, {...line, explicit: prefs.reduced_motion ?? prefs.reducedMotion, platform: window()?.platform, exec});
+    }
+    return v_flex().id("files").relative().size_full().min_h(0).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
       .on_hover((hovered, cx) => { if (hovered) this.freshen(cx); })
       .child(h_flex().id('files-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
         .on_hover((hovered,cx)=>{this.headerHovered=hovered;cx.notify();})
@@ -604,8 +620,11 @@ export default class Files extends View {
           pin:panelPin(t,{id:'files-pin',enabled:this.headerHovered}),
           close:headerTool(t,{id:'files-close',icon:'mods/custom-pane/close.svg',label:'Close file explorer',enabled:this.headerHovered,onClick:()=>changePanel({open:false})})}),this.headerHovered)))
       .when(!this.file, el => el.child(v_flex().id("files-tree").flex_1().min_h(0).gap(U.rowGap).overflow_y_scrollbar().p(4).children(this.rows("", 0, [], t))
-        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(panelMessage(t,'files-empty',{loading:!this.error&&Boolean(this.loading),leading:ROW_LEADING,fontSize:U.font,lineHeight:ROW_LINE_HEIGHT,text:this.error||(this.loading?'Loading…':this.root?'No files':'No folder')})))
+        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(panelMessage(t,'files-empty',{loading:pending,text:this.error||(this.root?'No files':'No folder')})))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
-      .when(Boolean(this.file), el => el.child(this.code ? this.previewEditor() : panelMessage(t,'files-file-loading',{loading:!this.fileError,text:this.fileError||'Loading…'})));
+      .when(Boolean(this.file), el => el.child(this.code ? this.previewEditor() : panelMessage(t,'files-file-loading',{loading:pending,text:this.fileError})))
+      .when((pending || this.loadingLineState) && syncLoadingLine(this, pending, cx, line), el => el.child(loadingLine(this, t, cx, {
+        ...line, id: 'files-header-progress', pulseId: 'files-loading-line', label: 'Refreshing files',
+      }).top(U.section)));
   }
 }
