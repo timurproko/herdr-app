@@ -16,6 +16,7 @@
 - Map the existing effective sequence to the same provider and model captions displayed in rows. This changes only the below-floor hint, not how the order is calculated.
 - Remove the number width and gap from the table and Coordinator. Reserve only the two existing inset control widths and their gaps after Effort on wide cards. Let Model absorb the released width.
 - Append the existing pencil and grip in that order on the Model line, after Effort when wide. When narrow, wrap only Account, Floor and Effort below. Keeping the grip on the first line avoids squeezing those fields and aligns it with the trailing header grip without offsets. Leave the rule header alone.
+- The white border comes from the chosen-row override in `model-editors.js`, not the checkbox or focus ring. Remove that override for all picker callers. Reuse the shared menu highlight and apply a subtle theme-based fill on native focus so keyboard users can distinguish the focused row among several checks. Leave unrelated menus and checkbox borders alone.
 
 ## Risks / Trade-offs
 
