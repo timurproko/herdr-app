@@ -65,16 +65,13 @@ export function evidence(catalog,now) {
   }
   return facts;
 }
-export function order(profiles,facts,manual) {
+export function order(profiles,facts) {
   const first=[], last=[];
-  const states=profiles.map((p,i)=>{
+  profiles.forEach((p,i)=>{
     const fact=facts.get(identity(p));
-    if(['exhausted','signed-out','unavailable'].includes(fact?.status)) return {text:({'signed-out':'Signed out',exhausted:'Exhausted',unavailable:'Unavailable'})[fact.status],bad:true};
+    if(['exhausted','signed-out','unavailable'].includes(fact?.status)) return;
     const known=fact?.status==='ok' && fact.remaining>0, low=known && p.floor!=null && fact.remaining<p.floor;
     (low?last:first).push(i);
-    return {text:known?`${low?'Low · ':''}${fact.remaining}%`:'Unknown',low,known};
   });
-  const sequence=[...first,...last];
-  if(!manual && sequence.length) states[sequence[0]].next=true;
-  return {states,sequence,below:!!last.length};
+  return {sequence:[...first,...last],below:!!last.length};
 }

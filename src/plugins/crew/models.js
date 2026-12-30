@@ -72,13 +72,13 @@ function project(s) {
     workers:'Worker models',
     scopes:[...s.scopes.values()].map(item=>scopeName(s,item.at)), scope,owner,scopeLabel:s.scope===root?'Overrides':scopeName(s,scope.at),
     unused:catalog.models.filter(p=>!used.has(identity(workerModel(p)))),
-    columns:['#','Model','Account','Floor','Effort','Quota left'],
+    columns:['#','Model','Account','Floor','Effort'],
     groups:groups.map(g=>{
-      const profiles=g.list?.profiles??[], effective=order(profiles,facts,g.key==='on-demand');
+      const profiles=g.list?.profiles??[], effective=order(profiles,facts);
       const hint=g.key==='on-demand' || !profiles.length ? '' : !effective.sequence.length?'No usable candidate. Crew stops and asks for help.':effective.below?`Below-floor choices go last. Order now: ${effective.sequence.map(i=>i+1).join(' → ')}.`:'';
       return {...g,effort:title(g.list?.effort),hint,effective,
         empty:g.key==='on-demand'?'No saved picks. Nothing here runs automatically.':g.number?'Add a model to keep this rule.':g.key===''&&owner?'No saved models.':'Uses inherited choices.',
-        rows:profiles.map((p,i)=>[String(i+1),p.model??'Agent default',s.login(p),p.floor==null?'—':`${p.floor}%`,title(p.effort),effective.states[i].text])};
+        rows:profiles.map((p,i)=>[String(i+1),p.model??'Agent default',s.login(p),p.floor==null?'—':`${p.floor}%`,title(p.effort)])};
     }),
   };
 }

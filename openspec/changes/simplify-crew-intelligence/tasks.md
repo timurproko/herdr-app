@@ -30,7 +30,7 @@
 
 ## 8. Remove the Quota left display column
 
-- [ ] 8.1 Remove its heading, width, status cells and Next marker. Assert the five remaining fields line up in both layouts and retain the Crew models fixture’s quota discovery, floor and effective-order checks.
+- [x] 8.1 Remove its heading, width, status cells and Next marker. Assert the five remaining fields line up in both layouts and retain the Crew models fixture’s quota discovery, floor and effective-order checks.
 
 ## 9. Contain modal scrolling
 

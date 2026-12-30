@@ -54,8 +54,8 @@ assert.equal(session.content.next,null);assert.ok(show().some(v=>v.includes('sig
 assert.doesNotMatch(show().join(' '),/Next start:/);
 assert.doesNotMatch(show().join(' '),/@|ref1|ref2/);
 assert.deepEqual(view.modelPage.session.content.groups[0].rows.map(r=>r[1]).join(','),'unlisted,opus');
-assert.deepEqual([...session.content.columns],['#','Model','Account','Floor','Effort','Quota left']);
-assert.deepEqual([...session.content.groups[0].rows[0]],['1','unlisted','sample (2)','—','Auto','Unknown']);
+assert.deepEqual([...session.content.columns],['#','Model','Account','Floor','Effort']);
+assert.deepEqual([...session.content.groups[0].rows[0]],['1','unlisted','sample (2)','—','Auto']);
 function checkAccount(cell,label){
   assert.deepEqual(words(cell),[label]);
   assert.ok(cell.attrs.justify_start);assert.equal(cell.attrs.px[0],0);
@@ -66,7 +66,15 @@ function checkHeading(tree){
   assert.equal(tree.attrs.pr[0],inset+16,'Plugins inset plus shared scrollbar gutter');
   for(const child of tree.kids.slice(1,4))assert.ok(child.attrs.w_full);
   const row=find(tree,'model-0-0');
-  assert.ok(!words(row).includes('claude'));
+  assert.doesNotMatch(words(row).join(' '),/claude|Next ·|Unknown/);
+  assert.ok(!words(tree).includes('Quota left'));
+  if(view.modelPage.narrow)assert.equal(row.kids[0].kids.length,3);
+  else {
+    assert.equal(row.kids.length,6); // grip plus five columns
+    const header=tree.kids[3].kids[1];
+    assert.deepEqual(words(header),[...session.content.columns]);
+    assert.deepEqual(header.kids.map(cell=>cell.attrs.w?.[0]),row.kids.slice(1).map(cell=>cell.attrs.w?.[0]));
+  }
   checkAccount(find(row,'model-0-0-login'),'sample (2)');
   assert.deepEqual(words(find(row,'model-0-0-floor')),['—']);
   assert.ok(words(tree).includes('Coordinator'));
