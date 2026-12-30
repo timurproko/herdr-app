@@ -22,7 +22,7 @@
 
 ## 6. Remove the worker hint row
 
-- [ ] 6.1 Remove the hint, How Crew picks link, orphaned picking dialog and copy. Check the toolbar leads directly to lists, without a placeholder, and retain group hints, Jump to and reorder coverage in the Crew models fixture.
+- [x] 6.1 Remove the hint, How Crew picks link, orphaned picking dialog and copy. Check the toolbar leads directly to lists, without a placeholder, and retain group hints, Jump to and reorder coverage in the Crew models fixture.
 
 ## 7. Match Plugins content spacing
 

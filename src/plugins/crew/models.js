@@ -69,7 +69,7 @@ function project(s) {
     skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>`${s.choice(p)} · ${p.reason===PICK?PICK:p.reason?.replace(/-/g,' ')}`),
     next:pending?'Apply to update the next start.':plan.mode==='legacy'||next?null:
       plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
-    workers:'Worker models', hint:'New workers only. Drag to reorder or move. Alt-drop to copy. Select the grip for more options.',
+    workers:'Worker models',
     scopes:[...s.scopes.values()].map(item=>scopeName(s,item.at)), scope,owner,scopeLabel:s.scope===root?'Overrides':scopeName(s,scope.at),
     unused:catalog.models.filter(p=>!used.has(identity(workerModel(p)))),
     columns:['#','Model','Account','Floor','Effort','Quota left'],
@@ -215,8 +215,6 @@ export function modelSession(machine, current, send) {
 
 export const models={key:'models',type:'modelLists',place:'card',label:'Intelligence',title:'Crew Intelligence',
   open:modelSession,refresh:'Refresh models',loading:'Loading models…',failed:'Could not read Crew settings. Try Refresh.',
-  pickingLabel:'How Crew picks',
-  picking:'Crew uses Normal unless given a level or numbered rule. On demand is never automatic. Exhausted, signed-out and unavailable choices are skipped. Unknown quota keeps its place. Below-floor rows go last. Use the grip or Alt + ↑ / ↓ to reorder.',
   roles:['scout','ship','review','fix'], agents:['a1','pi','claude'], accountAgent:'claude',
   usage:{plugin:'usage',mod:'custom-usage'},accountHelp:'Open Usage for plan and sign-in options. Viewing an account never switches its login.',
   overrideHelp:'Project + role → project → role → default. Create copies the inherited Normal list only. Coordinator policies are independent.'};

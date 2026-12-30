@@ -169,14 +169,13 @@ export function modelLists(view,t,cx) {
   stack.gap(12)
     .on_size_change(({width},cx)=>{const narrow=width/(p.zoom??1)<660;if(p.current()&&narrow!==!!p.narrow){p.narrow=narrow;cx.notify();}})
     .child(coordinator(t,p))
-    .child(v_flex().gap(4).child(line().flex_wrap().child(heading(t,d.workers))
+    .child(line().flex_wrap().child(heading(t,d.workers))
       .child(small(t,'model-accounts',`Accounts ${s.facts.catalog.accounts.length}`,(_e,cx)=>open(p,cx,'accounts')))
       .child(small(t,'model-scope',d.scopeLabel,(_e,cx)=>open(p,cx,'scope',{at:{...d.scope.at}})).max_w(190))
       .child(div().w(112).child(select(t,p,'model-jump','Jump to',jump.map((label,i)=>[String(i),label]),'',v=>{
         const rule=d.groups[v]?.number;if(rule>visibleRules)p.openRule=rule;
         p.scroll?.scroll_to_item(Number(v)+3);
       },{caption:'Jump to…'}))))
-      .child(line().flex_wrap().child(description(t,d.hint).min_w(0).max_w_full()).child(quiet(t,'model-picking',p.def.pickingLabel+' ›',(_e,cx)=>open(p,cx,'picking')).text_color(t.accent))))
     .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
     .child(v_flex().gap(8).when(d.owner,e=>e.child(quiet(t,'model-new-rule','+ Add rule',(_e,cx)=>open(p,cx,'rule'))))
       .child(text(t,`Not in use · ${d.unused.length}`).font_semibold()).child(description(t,'Drag a model to a list or select it to choose where it goes.'))

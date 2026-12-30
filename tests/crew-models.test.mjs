@@ -66,6 +66,9 @@ function checkHeading(tree){
   checkAccount(find(row,'model-0-0-login'),'sample (2)');
   assert.deepEqual(words(find(row,'model-0-0-floor')),['—']);
   assert.ok(words(tree).includes('Coordinator'));
+  assert.ok(words(tree.kids[2]).includes('Worker models'));
+  assert.equal(tree.kids[3],find(tree,'model-group-0'));
+  assert.doesNotMatch(words(tree).join(' '),/New workers only|How Crew picks/);
   assert.ok(!find(tree,'model-next')&&!find(tree,'model-help'));
   assert.ok(!words(tree).some(v=>v==='Next start'||v.startsWith('How it works')));
 }
