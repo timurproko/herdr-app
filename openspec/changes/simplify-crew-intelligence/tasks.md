@@ -46,7 +46,7 @@
 
 ## 12. Remove rule creation
 
-- [ ] 12.1 Remove the Add rule button, unused creation path and its space. Check absence and existing numbered-rule editing and deletion with saved-rule fixtures.
+- [x] 12.1 Remove the Add rule button, unused creation path and its space. Check absence and existing numbered-rule editing and deletion with saved-rule fixtures.
 
 ## 13. Share the Add model picker
 

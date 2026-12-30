@@ -162,7 +162,7 @@ menu and Alt + Up/Down. Default effort belongs to a list. A row’s Auto inherit
 it. A quota floor moves a low choice behind the others without changing saved
 positions. Unknown quota is not exhaustion. On demand never runs automatically.
 Use **Overrides** for a coordinator, project or role and **Jump to** for a list.
-Only the last numbered rule can be removed. **Accounts → Refresh** asks Crew
+You can edit existing numbered rules but not create new ones here. Only the last rule can be removed. **Accounts → Refresh** asks Crew
 for model discovery; the page uses only exact quota evidence from Crew, not a
 provider-wide estimate. **Open Usage** handles account help.
 

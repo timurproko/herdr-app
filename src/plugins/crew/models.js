@@ -72,7 +72,7 @@ function project(s) {
     next:pending?'Apply to update the next start.':plan.mode==='legacy'||next?null:
       plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
     workers:'Worker models',normal,
-    scopes:[...s.scopes.values()].map(item=>scopeName(s,item.at)), scope,owner,scopeLabel:s.scope===root?'Overrides':scopeName(s,scope.at),
+    scopes:[...s.scopes.values()].map(item=>scopeName(s,item.at)), scope,scopeLabel:s.scope===root?'Overrides':scopeName(s,scope.at),
     unused:catalog.models.filter(p=>!used.has(identity(workerModel(p)))),
     columns:['#','Model','Account','Floor','Effort'],
     groups:groups.map(g=>{
@@ -177,11 +177,11 @@ export function modelSession(machine, current, send) {
     quota(){return [...evidence(s.facts.catalog,Date.now()).values()];},
     move(...args){const error=moveRow(s.content.groups,...args);if(!error)project(s);return error;},
     rule(number,when){
-      const {scope}=s.content, {rules}=scope;
+      const {rules}=s.content.scope;
+      if(!rules[number-1])return 'Choose an existing rule.';
       if(when===null){if(number!==rules.length)return 'Only the last rule can be removed.';rules.pop();}
       else if(!when.trim() || when.length>4000)return 'Enter a rule description of up to 4000 characters.';
-      else if(number)rules[number-1].when=when;
-      else rules.push({number:rules.length+1,when,use:copy(scope.lists['']??blank())});
+      else rules[number-1].when=when;
       project(s);
     },
     openScope(at){

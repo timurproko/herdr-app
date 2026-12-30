@@ -173,7 +173,7 @@ export function modelLists(view,t,cx) {
         p.scroll?.scroll_to_item(Number(v)+3);
       },{caption:'Jump to…'}))))
     .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
-    .child(v_flex().gap(8).when(d.owner,e=>e.child(quiet(t,'model-new-rule','+ Add rule',(_e,cx)=>open(p,cx,'rule'))))
+    .child(v_flex().gap(8)
       .child(card(t).id('model-unused')
       .child(groupHeader().child(groupTitle(t,`Not in use · ${d.unused.length}`)))
       .child(description(t,'Drag a model to a list or select it to choose where it goes.'))

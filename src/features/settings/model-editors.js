@@ -136,7 +136,7 @@ export function editor(t,p) {
       confirm('Open or create',()=>{p.start={};return s.openScope(a);});break;
     }
     case 'rule':
-      title=d.number?'Edit rule':'Add rule';input('When');if(!d.number)note('Starts with an independent copy of Normal.');
+      title='Edit rule';input('When');
       if(d.number===data.scope.rules.length)action('remove','Remove rule',cx=>open(p,cx,'removeRule',{number:d.number}));
       confirm('Done',()=>s.rule(d.number,d.input.value()));break;
     case 'removeRule': title='Remove rule?';note('Remove its list and description from this draft.');confirm('Remove',()=>s.rule(d.number,null));break;
