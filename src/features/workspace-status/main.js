@@ -139,7 +139,9 @@ export default class WorkspaceStatus extends View {
         if (this.shownLavish(target)?.id !== page.id) return;
         if (state === "alive") this.lavishMissed = null;
         else if (state === "ended" || (state === "gone" && this.lavishMissed)) {
-          this.closePreview(cx, target, page.link);
+          // Only this terminal's item. Connections and SSH forwards are per machine and
+          // port, which other Lavish pages there share, so they are left alone.
+          await this.clearPreviewLabels(target.terminal);
         } else if (state === "gone") this.lavishMissed = {id: page.id};
       } catch { /* Offline machine or busy host: keep the link. */ }
       finally { this.lavishChecking = false; }
@@ -202,12 +204,23 @@ export default class WorkspaceStatus extends View {
         this.previewHasTunnel = Array.from(this.previewConnections?.keys() ?? []).some(key => Boolean(JSON.parse(key)[0]));
         const latest = previewLink(terminals().find(t => t.address === target.terminal)?.labels?.["custom.preview.url"]);
         if (latest?.url !== link.url) return;
-        const saved = await exec("hc", ["label", target.terminal, "custom.preview.url="], {timeout: 5000});
-        if (saved.code !== 0) throw new Error(saved.stderr || "Cannot remove preview URL");
+        await this.clearPreviewLabels(target.terminal);
       } catch (error) {
         notify({title: "Could not close preview", body: String(error.message).slice(0, 1400), level: "error"});
       } finally { this.previewClosing = null; cx.notify(); }
     });
+  }
+  // Removes a terminal's preview item: its address, then the name it was published under.
+  async clearPreviewLabels(terminal) {
+    const labels = () => terminals().find(t => t.address === terminal)?.labels;
+    const stamp = labels()?.["custom.preview.open"], named = Boolean(labels()?.["custom.preview.label"]);
+    const clear = async key => {
+      const saved = await exec("hc", ["label", terminal, `${key}=`], {timeout: 5000});
+      if (saved.code !== 0) throw new Error(saved.stderr || "Cannot remove preview URL");
+    };
+    await clear("custom.preview.url");
+    // Published again meanwhile: the name now belongs to the new page.
+    if (named && labels()?.["custom.preview.open"] === stamp) await clear("custom.preview.label");
   }
   showPreviewMenu(target, link, itemOnly = false) {
     const request = `${Date.now()}-${Math.random().toString(36).slice(2)}`;

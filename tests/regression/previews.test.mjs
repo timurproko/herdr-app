@@ -351,15 +351,40 @@ test('metadata-only rendering, zero background reads, uniform geometry and expli
   tick(); await answer('gone');
   assert.equal(pending.length,0,'Publishing again starts the count again');
   tick(); await answer('gone');
-  assert.equal(pending[0].args[1],'disconnect','Two silent answers in a row close the preview');
-  await answer('{}');
-  assert.deepEqual(Array.from(pending[0].args),['label','pc2/t44','custom.preview.url=']);
+  const labelled = () => Array.from(pending[0].args);
+  assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.url='],'Two silent answers in a row remove the item, without a disconnect');
   records[0].labels['custom.preview.url']=''; await answer('');
+  assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.label=']);
+  records[0].labels['custom.preview.label']=''; await answer('');
   assert.ok(!draw().includes('Lavish'),'The status bar item is gone');
   tick(); assert.equal(pending.length,0,'Nothing left to check');
   publish('1000000000003'); assert.ok(draw().includes('Lavish'),'A new page brings the item back');
   await answer('ended');
-  assert.equal(pending[0].args[1],'disconnect','An ended session needs no second check');
-  await answer('{}'); await answer('');
+  assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.url='],'An ended session needs no second check');
+  // Published again while the address is being cleared: the new page keeps its name.
+  publish('1000000000004'); await answer('');
+  assert.equal(pending.length,0);
+
+  // Two terminals on one machine share the Lavish port, so its forward and cached link stay.
+  const other = 'http://127.0.0.1:4387/session/def456';
+  records.push({address:'pc2/t45',labels:{'custom.preview.url':other,'custom.preview.label':'Lavish'}});
+  view.previewConnections = new Map([[JSON.stringify(['pc2',other]),'http://127.0.0.1:55400/session/def456']]);
+  view.previewHasTunnel = true;
+  for (const states of [['ended'],['gone','gone']]) {
+    publish(`200000000000${states.length}`);
+    for (const state of states) { tick(); await answer(state); }
+    assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.url=']);
+    await answer(''); await answer('');
+    assert.equal(pending.length,0,'No disconnect');
+    assert.equal(view.previewConnections.size,1,'The other terminal keeps its connection');
+    assert.equal(records[1].labels['custom.preview.url'],other);
+  }
+
+  // Manual Close removes the name too.
+  publish('1000000000005');
+  view.closePreview(cx,{terminal:'pc2/t44',on:'pc2'},{url:lavish});
+  assert.equal(pending[0].args[1],'disconnect'); await answer('{}');
+  assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.url=']); await answer('');
+  assert.deepEqual(labelled(),['label','pc2/t44','custom.preview.label=']); await answer('');
   await Promise.all(tasks);
 });
