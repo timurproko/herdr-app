@@ -29,6 +29,8 @@ function project(s) {
   }}));
   const normal=groups.findIndex(g=>g.key==='');
   groups.splice(normal+1,0,...scope.rules.map(r=>({key:`rule-${r.number}`, label:r.when.split(':')[0] || `Rule ${r.number}`, detail:`Rule ${r.number}`, when:r.when, number:r.number, list:r.use, save(list){r.use=list;}})));
+  // Preserve the original move defaults independently of presentation order.
+  const alternate=groups.findIndex(g=>g.key===(scope.rules.length?'rule-1':'hard'));
   const next = plan.candidates[plan.next], facts=evidence(catalog,Date.now());
   const used = new Set(groups.flatMap(g=>(g.list?.profiles??[]).map(p=>identity({...p,accountRef:null}))));
   s.changes=actions(s.base,s.draft,saved.policy.coordinatorLaunch,launch);
@@ -61,7 +63,7 @@ function project(s) {
     groups:groups.map(g=>{
       const profiles=g.list?.profiles??[], effective=order(profiles,facts);
       const hint=g.key==='on-demand' || !profiles.length ? '' : !effective.sequence.length?'No usable candidate. Crew stops and asks for help.':effective.below?`Below-floor choices go last. Order now: ${effective.sequence.map(i=>i+1).join(' → ')}.`:'';
-      return {...g,effort:title(g.list?.effort),hint,effective,
+      return {...g,moveTarget:g.key===''?alternate:normal,effort:title(g.list?.effort),hint,effective,
         empty:g.key==='on-demand'?'No saved picks. Nothing here runs automatically.':g.number?'Add a model to keep this rule.':g.key===''?'No saved models.':'Uses inherited choices.',
         rows:profiles.map((p,i)=>[String(i+1),p.model??'Agent default',s.login(p),p.floor==null?'—':`${p.floor}%`,title(p.effort)])};
     }),

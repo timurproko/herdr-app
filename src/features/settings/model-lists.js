@@ -94,7 +94,7 @@ function destination(element,p,gi,i,t,empty=false){
 function worker(t,p,g,gi,i,cx) {
   const [number,model,account,floor,effort]=g.rows[i], profile=g.list.profiles[i], s=p.session, id=`model-${gi}-${i}`, drag=p.drag;
   const edit=drag.guard((_e,cx)=>editRow(p,cx,gi,i,profile));
-  const move=drag.guard((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:gi?0:1}));
+  const move=drag.guard((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:g.moveTarget}));
   const grip=drag.cursor(icon(t,id+'-move','grip','Move or copy',move).tab_index(0)
     .when(p.moved===id,e=>e.track_focus(p.gripFocus))
     .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();})
