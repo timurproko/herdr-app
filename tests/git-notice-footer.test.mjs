@@ -34,10 +34,10 @@ for(const coordinator of [false,true])for(const long of [false,true])for(const z
    const settings=p.liveCIInfo(t,'setup'),sg=rowGeometry(settings,388,zoom);
    near(fb.height,sg.get(settings).height,'One-line retry uses the Settings footer content height, not its cap');
    assert.equal(footer.kids[0].attrs.bg[0],settings.kids[0].attrs.bg[0],'Same existing raised card style');
-   // Feed two/three-line content sizes into the shell using this model's 18px
-   // line box. The opt-in native fixture separately measures actual shaped text.
+   // Feed two/three-line heights to the geometry model, not the consumed builder.
+   // The opt-in native fixture separately measures actual shaped text.
    for(const lines of [2,3]) {
-    messageNode.h(lines*18);
+    messageNode.attrs.h=[lines*18];
     near(rowGeometry(tree,390,zoom,height).get(footer).height,(lines*18+20)*zoom,'Wrapped content grows only by its actual lines and padding');
    }
    delete messageNode.attrs.h;

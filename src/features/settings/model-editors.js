@@ -54,15 +54,8 @@ export function editRow(p,cx,gi,i,row,pos,pool=false) {
 export function editor(t,p) {
   const d=p.dialog, s=p.session, data=s.content, def=p.def;
   const bodyId='model-editor-body', picker=d.kind==='add';
-  let search;
-  const body=dialogScrollBody(v_flex()).w_full().gap(10);
-  // Picker rows are direct scroll children so keyboard focus can reveal them.
-  const viewport=(d.kind==='add'?body:div().child(body.flex_none()))
-    .id(bodyId).w_full().min_h(0).when(picker,e=>e.h_full().gap(U.rowGap))
-    .when(!picker,e=>e.max_h(400)).overflow_y_scroll()
-    .when(!!d.scroll,el=>el.track_scroll(d.scroll));
-  const actions=[];
-  let title;
+  const bodyRows=[], actions=[];
+  let title, search;
   const live=()=>p.current()&&p.dialog===d&&(!picker||d.content===s.content)&&(!p.busy||d.kind==='leave');
   const action=(id,label,fn,primary=false,enabled=true)=>{
     const activate=(_e,cx)=>{
@@ -75,10 +68,10 @@ export function editor(t,p) {
     actions.push(available?keyboardAction(control,t,activate):control);
     return activate;
   };
-  const note=str=>body.child(description(t,str));
-  const field=(id,label,options,value,apply,caption)=>body.child(v_flex().gap(4).child(description(t,label))
+  const note=str=>bodyRows.push(description(t,str));
+  const field=(id,label,options,value,apply,caption)=>bodyRows.push(v_flex().gap(4).child(description(t,label))
     .child(select(t,p,`model-${id}`,label,options,value,apply,{caption})));
-  const input=label=>body.child(actionInput(t,{id:'model-input',label,widget:Input.new(d.input)}));
+  const input=label=>bodyRows.push(actionInput(t,{id:'model-input',label,widget:Input.new(d.input)}));
   const target=()=>field('target','Destination',data.groups.map((g,i)=>[String(i),g.label]),String(d.gi),v=>d.gi=Number(v));
   const confirm=(label,fn)=>action('save',label,fn,true);
   switch(d.kind){
@@ -93,7 +86,7 @@ export function editor(t,p) {
       note('A preferred choice goes first and is not retried. Auto starts at row 1.');
       d.rows.forEach((row,i)=>{
         function shift(by){return (_e,cx)=>{if(!live())return;d.rows.splice(i,1);if(by)d.rows.splice(i+by,0,row);cx.notify();};}
-        body.child(line().child(text(t,String(i+1))).child(v_flex().flex_1().min_w(0).child(text(t,s.model(row)))
+        bodyRows.push(line().child(text(t,String(i+1))).child(v_flex().flex_1().min_w(0).child(text(t,s.model(row)))
           .when(row.harness===def.accountAgent,e=>e.child(select(t,p,`backup-login-${i}`,'Account',accounts(s),row.accountRef,v=>d.rows[i]={...row,accountRef:v},{caption:s.login(row,true)}))))
           .child(icon(t,`backup-up-${i}`,'arrow-up','Move up',shift(-1),i>0))
           .child(icon(t,`backup-down-${i}`,'arrow-down','Move down',shift(1),i+1<d.rows.length))
@@ -101,13 +94,13 @@ export function editor(t,p) {
       });
       field('backup','Model',choices(s),d.index,v=>{d.index=v;d.choice=s.launchModel(s.coordinatorModels[v]);});
       if(d.choice?.harness===def.accountAgent)field('backup-account','Account',accounts(s),d.choice.accountRef,v=>d.choice.accountRef=v);
-      body.child(button(t,'backup-add','Add',(_e,cx)=>{if(!live()||!d.choice)return;d.rows.push(d.choice);d.choice=d.index=null;cx.notify();},
+      bodyRows.push(button(t,'backup-add','Add',(_e,cx)=>{if(!live()||!d.choice)return;d.rows.push(d.choice);d.choice=d.index=null;cx.notify();},
         {enabled:!!d.choice && (d.choice.harness!==def.accountAgent || !!d.choice.accountRef) && d.rows.length<32}));
       confirm('Use order',()=>s.backups(d.rows));break;
     }
     case 'move': {
       const g=data.groups[d.from];title='Move or copy';note(`${s.model(g.list.profiles[d.i])} · ${g.label} · ${d.i+1} of ${g.rows.length}`);
-      for(const by of [-1,1]) body.child(button(t,`model-move-${by}`,by<0?'Move up':'Move down',(_e,cx)=>{
+      for(const by of [-1,1]) bodyRows.push(button(t,`model-move-${by}`,by<0?'Move up':'Move down',(_e,cx)=>{
         if(live()){s.move(d.from,d.i,d.from,d.i+(by<0?-1:2));dismiss(p,cx);}
       },{enabled:by<0?d.i>0:d.i+1<g.rows.length}));
       target();const send=copy=>s.move(d.from,d.i,d.gi,data.groups[d.gi].rows.length,copy);
@@ -159,7 +152,7 @@ export function editor(t,p) {
           .child(text(t,row.name).flex_1().tooltip(row.caption)):row.caption;
         const trailing=use?text(t,use).max_w(112).text_color(t.muted).tooltip(use):null;
         const chosen=row===selected;
-        body.child(menuRow(t,{id:`model-${row.id??row.mode}`,label,trailing,highlighted:chosen,
+        bodyRows.push(menuRow(t,{id:`model-${row.id??row.mode}`,label,trailing,highlighted:chosen,
           accessibility:[row.caption,use,chosen?'selected':''].filter(Boolean).join(', '),onClick:(_e,cx)=>activate(i,cx)})
           .when(chosen,e=>e.bg(t.selected).border_1().border_color(t.accent))
           .track_focus(d.focusRows[i]).tab_index(0).focus(el=>el.bg(chosen?t.selected:t.hover)).on_key_down(keys(i)));
@@ -182,6 +175,13 @@ export function editor(t,p) {
       confirm('Done',()=>s.rule(d.number,d.input.value()));break;
     case 'removeRule': title='Remove rule?';note('Remove its list and description from this draft.');confirm('Remove',()=>s.rule(d.number,null));break;
   }
+  // GPUI consumes a builder on attachment. Assemble the whole body from fresh
+  // rows; the picker uses that body as its viewport for keyboard scroll reveal.
+  const body=dialogScrollBody(v_flex()).w_full().gap(picker?U.rowGap:10).children(bodyRows);
+  const viewport=(picker?body:div().child(body.flex_none()))
+    .id(bodyId).w_full().min_h(0).when(picker,e=>e.h_full())
+    .when(!picker,e=>e.max_h(400)).overflow_y_scroll()
+    .when(!!d.scroll,el=>el.track_scroll(d.scroll));
   const cancel=(_e,cx)=>{if(p.dialog===d)dismiss(p,cx);};
   const cancelButton=button(t,'model-cancel',actions.length?'Cancel':'Done',cancel);
   return div().absolute().inset_0().bg('#00000077').flex().items_center().justify_center().on_mouse_down('left',(_e,cx)=>cx.stop_propagation())

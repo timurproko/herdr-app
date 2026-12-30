@@ -8,6 +8,8 @@ import { project } from './build.mjs';
 import { withKitUi } from '../tests/support/panel-kit.mjs';
 import { pluginLayout, indexSource, whereSource } from './plugins.mjs';
 
+export { element } from '../tests/support/panel-kit.mjs';
+
 // host: the fake ./host.js exports. modules: other mod files, { 'name.js': exportsObject
 // | 'src/path.js' }. entry: module source placed at the mod's root.
 export async function loadMod({ host, modules = {}, entry, mod = 'custom-settings', globals = {}, root = project }) {
