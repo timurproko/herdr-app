@@ -136,7 +136,7 @@ function checkHeading(tree){
   for(const attr of ['border_1','border_color','bg','p','rounded','gap','w_full'])assert.deepEqual(content.attrs[attr],tier.attrs[attr]);
   assert.ok(content.attrs.border_1&&content.attrs.p[0]>0);
   assert.ok(words(content).includes('Fallback order'));
-  const fields=content.kids.slice(0,view.modelPage.narrow?2:1).flatMap(line=>line.kids).filter(cell=>cell.kids.length);
+  const fields=content.kids.slice(0,view.modelPage.narrow?2:1).flatMap(line=>line.kids);
   const reference=find(row,'model-2-0-effort');
   const gap=fields[0].attrs.gap[0];
   assert.equal(gap,4);
@@ -227,12 +227,18 @@ for(const width of [900,410]){
   }
   const card=find(rowFrame,'model-coordinator'), line=card.kids[page.narrow?1:0];
   const modelTracks=tracks(card,card.kids[0]), accountTracks=tracks(card,line);
-  const coordinator=[modelTracks[0],accountTracks.at(-3),accountTracks.at(-1)];
+  const coordinatorModel=modelTracks[0], account=accountTracks.at(-2), effort=accountTracks.at(-1);
+  assert.equal(accountTracks.length,page.narrow?2:3,'No empty Floor track in Coordinator');
+  assert.equal(account.x+account.width+line.attrs.gap[0],effort.x,'Only the shared gap before Effort');
+  if(!page.narrow)assert.equal(coordinatorModel.x+coordinatorModel.width+line.attrs.gap[0],account.x);
   const order=find(card,'model-order'), orderLine=card.kids.find(n=>n.kids.includes(order));
   assert.deepEqual(words(orderLine),['Fallback order']);
   assert.equal(order.attrs.tooltip[0],'Edit order');assert.equal(order.attrs.accessibility_label[0],'Edit order');
   const orderSlot=tracks(card,orderLine).at(-1);
-  for(const id of ['model-primary','model-login','model-reason'])assert.ok(find(card,id).attrs.w_full);
+  for(const id of ['model-primary','model-login','model-reason']){
+    const trigger=find(card,id);
+    assert.ok(trigger.attrs.w_full&&trigger.attrs.max_w_full,`${id} fills its track at ${width}px`);
+  }
   for(const id of ['model-2-0','model-2-1','model-3-0']){
     const row=find(rowFrame,id), cells=page.narrow?row.kids[1].kids:row.kids;
     const pencil=find(row,id+'-edit'),rule=find(rowFrame,'rule-3');
@@ -247,8 +253,11 @@ for(const width of [900,410]){
     assert.equal(cells.at(-3).attrs.w[0],42);assert.equal(cells.at(-2).attrs.w[0],92);
     const group=find(rowFrame,'model-group-'+id.split('-')[1]);
     const columns=tracks(group,tools);
-    assert.deepEqual([tracks(group,modelLine)[2],columns.at(-4),columns.at(-2)],coordinator,
-      `${id} Model, Account and Effort left edges and widths at ${width}px`);
+    assert.deepEqual(tracks(group,modelLine)[2],coordinatorModel,`${id} Model at ${width}px`);
+    assert.deepEqual(columns.at(-2),effort,`${id} Effort at ${width}px`);
+    assert.equal(account.x,columns.at(-4).x,`${id} Account left edge at ${width}px`);
+    assert.equal(account.width,columns.at(-4).width+gap+columns.at(-3).width,
+      `${id} Coordinator Account spans Account and Floor at ${width}px`);
     assert.ok(find(row,id+'-effort').attrs.w_full);
     if(page.narrow){
       const bar=group.kids[0], [grip,number,model]=tracks(group,modelLine);
@@ -259,7 +268,7 @@ for(const width of [900,410]){
     }else{
       assert.equal(cells.at(-4).attrs.w[0],156);
       const header=tracks(group,group.kids[1].kids[0]);
-      assert.deepEqual([header[1],header[2],header[4]],coordinator,`${id} column labels align`);
+      assert.deepEqual([header[1],header[2].x,header[4]],[coordinatorModel,account.x,effort],`${id} column labels align`);
     }
     assert.equal(row.attrs.gap[0],gap);assert.equal(modelLine.attrs.gap[0],gap);
     if(page.narrow)assert.equal(modelLine.attrs.h[0],chip.attrs.h[0]);

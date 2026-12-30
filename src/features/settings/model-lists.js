@@ -66,13 +66,13 @@ const small = (t,id,label,fn,enabled=true) => button(t,id,label,fn,{enabled}).h(
 const quiet = (t,id,label,fn,enabled=true) => small(t,id,label,fn,enabled).border_0().bg('#00000000');
 const textCell = (t,id,label) => text(t,label).id(id).px(0).justify_start();
 const batch=16, visibleRules=2;
-// Coordinator reserves the worker grip, number, Floor and pencil slots. On
-// narrow cards only Model stays on the first line; Account fills the second.
+// Coordinator reserves the worker grip, number and pencil slots. Its Account
+// field spans both the Account and Floor tracks, leaving one gap before Effort.
 const columnGap=U.gap, actionInset=U.insetControl+columnGap;
 const numberWidth=16, modelInset=actionInset+numberWidth+columnGap;
 const accountWidth=156, floorWidth=42, effortWidth=92;
 const columns=()=>line().gap(columnGap);
-const accountColumn=(cell,narrow)=>narrow?cell.flex_1():cell.w(accountWidth).flex_none();
+const accountColumn=(cell,narrow,width=accountWidth)=>narrow?cell.flex_1():cell.w(width).flex_none();
 // End-align the value, not just its box: empty space inside Floor otherwise
 // looks like an extra gap before Effort.
 const floorCell=label=>h_flex().w(floorWidth).flex_none().justify_end().child(label);
@@ -85,7 +85,7 @@ function coordinator(t,p) {
     select(t,p,'model-reason','Effort',s.efforts(pref?.harness),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
   ].map((item,i)=>v_flex().min_w(0).gap(U.descriptionGap)
     .when(i===0,e=>e.flex_1())
-    .when(i===1,e=>accountColumn(e,p.narrow))
+    .when(i===1,e=>accountColumn(e,p.narrow,accountWidth+columnGap+floorWidth))
     .when(i===2,e=>e.w(effortWidth).flex_none())
     .child(description(t,d.fields[i][0])).child(item));
   const editOrder=(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]});
@@ -94,7 +94,7 @@ function coordinator(t,p) {
     .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
     .when(p.narrow,e=>e.child(columns().pl(modelInset).child(fields[0])))
     .child(columns().pl(modelInset).pr(actionInset).when(!p.narrow,e=>e.child(fields[0]))
-      .child(fields[1]).child(div().w(floorWidth).flex_none()).child(fields[2]))
+      .child(fields[1]).child(fields[2]))
     .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
     .child(line().border_t(1).border_color(t.border).pt(6).child(text(t,d.order).font_semibold().flex_1())
       .child(p.busy?pencil:keyboardAction(pencil,t,editOrder)))

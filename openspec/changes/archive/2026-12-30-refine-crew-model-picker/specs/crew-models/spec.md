@@ -70,7 +70,8 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing above their cards, without a Coordinator icon
 - **AND** the Coordinator heading remains outside its card, which frames the fields and Fallback order with the same border, radius, background and padding as a worker tier at every width
 - **AND** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls and Fallback order below the fields
-- **AND** each field starts at the same horizontal position and has the same width as its worker column, including when wrapped; the Edit order pencil occupies the same trailing column as Edit model
+- **AND** each field starts at its worker column and fills the available width, including when wrapped: Model and Effort match their worker widths, while Account spans Account and Floor up to the shared gap before Effort
+- **AND** the Edit order pencil occupies the same trailing column as Edit model
 
 #### Scenario: Choose a coordinator model
 - **WHEN** a person activates the coordinator field labelled and accessible as Model
