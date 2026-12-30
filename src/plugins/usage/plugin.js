@@ -1,7 +1,8 @@
 import { shared, setShared } from '../api.js';
 import { syncSidebarUsage } from './sidebar.js';
-import { syncAutomaticUsage } from './store.js';
+import { modelAccountLabels, syncAutomaticUsage } from './store.js';
 export default {
+  modelAccountLabels,
   id:'usage', name:'Usage', category:'Tools', version:'1.0.0',
   icon:'mods/custom-usage/gauge.svg', defaultEnabled:true,
   description:'Account quotas, the Usage dialog, sidebar summaries, and machine-specific settings.',

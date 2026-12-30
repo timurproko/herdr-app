@@ -32,7 +32,7 @@
 
 ## 7. Provider account captions
 
-- [ ] 7.1 Show existing selected-machine Usage Codex local parts and Copilot GitHub logins, without collecting or binding logins. Document the fallback and cover known, ambiguous, missing, disabled, stale, wrong-machine and Claude Auto in strict tier and rule renders, checking no extra requests or address leaks.
+- [x] 7.1 Show existing selected-machine Usage Codex local parts and Copilot GitHub logins, without collecting or binding logins. Document the fallback and cover known, ambiguous, missing, disabled, stale, wrong-machine and Claude Auto in strict tier and rule renders, checking no extra requests or address leaks.
 
 ## 8. Rule editor
 

@@ -172,6 +172,9 @@ stays visible but is skipped until corrected. Workers can still use Auto.
 Under **Workers**, click a row’s Model field to replace it. The current model
 is selected until you choose another. Replacing keeps position, supported effort (otherwise Auto), floor
 and a valid account; otherwise it uses Auto for Claude or the provider login.
+With one fresh Usage account on that machine, Account shows the Codex email
+prefix or Copilot GitHub login. Otherwise it keeps **Provider login**. This
+doesn't change the login or fetch usage. Claude Auto stays Auto.
 The pencil after Effort edits row settings. The × removes the row.
 Drag the top-right grip to arrange the cards. This saves the
 view per machine, not model order or routing. Numbered rules move with Normal.

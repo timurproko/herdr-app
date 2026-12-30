@@ -743,4 +743,27 @@ click(render(),'model-1-0-remove');dropChip('model-group-1');
 poolPage.session.edit(2,-1,{...poolPage.session.workerModel(variant),harness:'a1'});
 click(render(),'model-1-0-remove');assert.equal(chips().kids.length,1);
 click(render(),'model-2-1-remove');assert.equal(chips().kids.length,2);close();
+// Use only current machine report identities, never a selected Usage tab or another host.
+const providerRow=model=>({...worker(model),harness:'a1'});
+global.default=list(providerRow('openai-codex/gpt-6.2-sol'),worker('opus'),worker('opus','ref1'));
+global.rules[0].use=list(providerRow('github-copilot/claude-haiku-5-5'));
+view.settingsMachine='peer';open();await flush();const readCount=calls.length;
+const usage=registry.pluginById('usage'), cacheKey='custom.usage.remote:peer.cache';
+const report=(sourceId,account)=>({sourceId,account,checkedAt:Date.now(),report:{status:'available'}});
+const codex=report('codex',{label:'fixture.dev@example.invalid'}), copilot=report('copilot',{login:'fixture-git'});
+const cached={version:5,reports:[codex,copilot]};
+function accountRows(codexName='Provider login',copilotName='Provider login'){
+  const tree=renderFrame();
+  for(const [id,label] of [['2-0',codexName],['3-0',copilotName],['2-1','Auto'],['2-2','sample (1)']]){
+    const cell=find(tree,`model-${id}-login`);checkAccount(cell,label);assert.equal(cell.attrs.tooltip[0],label);
+  }
+  assert.doesNotMatch(words(tree).join(' '),/@/);assert.equal(calls.length,readCount);
+  assert.equal(view.modelPage.session.changes.length,0);
+}
+h.shared['custom.usage.local.cache']=cached;accountRows();
+h.shared[cacheKey]=cached;accountRows('fixture.dev','fixture-git');
+registry.setPluginEnabled(usage,false);accountRows();registry.setPluginEnabled(usage,true);
+h.shared[cacheKey]={...cached,reports:cached.reports.map(r=>({...r,checkedAt:Date.now()-601000}))};accountRows();
+h.shared[cacheKey]={...cached,reports:[codex,copilot,report('codex',{email:'second@example.invalid'})]};accountRows(undefined,'fixture-git');
+h.shared[cacheKey]={...cached,reports:[report('codex',{email:'other@example.invalid'}),report('copilot',{login:'not@valid'})]};accountRows('other');close();
 console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);

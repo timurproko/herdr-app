@@ -14,7 +14,7 @@ export function modelLabel(row) {
     .replace(/^(opus|sonnet|haiku)$/i,capital)
     .replace(/^gpt-(\d+(?:\.\d+)?)(?:-([a-z]+))?$/i,(_,version,suffix)=>`GPT-${version}${suffix?' '+capital(suffix):''}`);
   const short=brand && name.startsWith(brand+' ')?name.slice(brand.length+1):name;
-  return {key:JSON.stringify([provider??'',id]),brand,short,name,caption:id?[brand,short].filter(Boolean).join(' '):'Default model'};
+  return {key:JSON.stringify([provider??'',id]),provider,brand,short,name,caption:id?[brand,short].filter(Boolean).join(' '):'Default model'};
 }
 
 // Keep the first eligible catalog record as the default. A search can find another

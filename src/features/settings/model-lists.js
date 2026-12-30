@@ -4,7 +4,7 @@ import { h_flex, v_flex } from 'gpui-base';
 import { U, description, button, dialogScrollBody, tag } from './ui.js';
 import { KIT, settingsCardInset, actionButton } from './settings-kit.js';
 import { M, editorActionButton } from './modal-layout.js';
-import { pluginEnabled } from './plugins.js';
+import { PLUGINS, pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
 import { line, text, icon, select, accounts, keyboardAction, editor, editRow, open, dismiss } from './model-editors.js';
 
@@ -103,7 +103,9 @@ function destination(element,p,gi,i,t,empty=false){
     });
 }
 function worker(t,p,g,gi,i) {
-  const [number,,account,floor,effort]=g.rows[i], profile=g.list.profiles[i], s=p.session, model=s.model(profile), id=`model-${gi}-${i}`, drag=p.drag;
+  const [number,,login,floor,effort]=g.rows[i], profile=g.list.profiles[i], s=p.session, id=`model-${gi}-${i}`, drag=p.drag;
+  const {caption:model,provider}=s.modelLabel(profile);
+  const account=profile.harness===p.def.accountAgent?login:p.accountLabels?.get(provider)??login;
   const replace=drag.guard((_e,cx)=>{
     if(!p.dialog&&s.content.groups[gi]===g)open(p,cx,'add',{gi,i,replace:profile});
   });
@@ -202,6 +204,7 @@ function unused(t,p,d){
 // Only the outer blocks move. Row actions always receive the original group index.
 function workerCards(t,p,d){
   const keys=p.session.cardOrder, blocks=new Map();
+  p.accountLabels=PLUGINS.find(plugin=>plugin.modelAccountLabels&&pluginEnabled(plugin))?.modelAccountLabels(p.machine);
   p.labels=new Map([['unused','Not in use']]);
   d.groups.forEach((g,i)=>{
     const key=g.number?'normal':g.key||'normal';

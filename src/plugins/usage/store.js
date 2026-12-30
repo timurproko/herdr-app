@@ -5,6 +5,22 @@ const generation=()=>Number(shared('custom.usage.generation'))||0;
 const key = (machine,part) => `custom.usage.${machineKey(machine)}.${part}`;
 export const preferences = machine => prefs(shared(key(machine,'preferences')));
 const VERSION = 5; // account-aware reports and compact worker transport
+// Display hints only. A Usage tab selection is not evidence of which login
+// runs a model. Never borrow pin history, reset publications or another host.
+export function modelAccountLabels(machine){
+  const labels=new Map(), data=shared(key(machine,'cache'));
+  if(data?.version!==VERSION||data.error||!Array.isArray(data.reports)||!preferences(machine).enabled)return labels;
+  for(const [source,provider] of [['codex','openai-codex'],['copilot','github-copilot']]){
+    const reports=data.reports.filter(entry=>entry?.sourceId===source);
+    if(reports.length!==1||!reportFresh(reports[0]))continue;
+    const account=reports[0].account;
+    const value=source==='codex'?account?.email??account?.label:account?.login;
+    if(typeof value!=='string')continue;
+    const label=source==='codex'?/^([^\s@]+)@[^\s@]+$/.exec(value)?.[1]:/^[a-z\d][a-z\d-]{0,38}$/i.exec(value)?.[0];
+    if(label)labels.set(provider,label);
+  }
+  return labels;
+}
 export const cache = machine => {
   let value=shared(key(machine,'cache'));
   if(value?.version!==VERSION)return {};
