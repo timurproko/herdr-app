@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Read the selected home's saved settings
-Settings → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the Coordinator section above Workers, with usable narrow layouts and a draft-only Apply/Discard footer.
+Settings → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the plain Coordinator heading and its card above Workers, with usable narrow layouts and a draft-only Apply/Discard footer.
 
 #### Scenario: Immediate, read-only first paint
 - **WHEN** Intelligence opens before fresh data arrives
@@ -29,7 +29,7 @@ Settings → Intelligence SHALL use the selected machine's existing absolute hom
 
 #### Scenario: Shared page insets
 - **WHEN** Intelligence is shown at the same width and zoom as Plugins, including a narrow layout
-- **THEN** the Coordinator heading and content, Workers heading, and list cards use the same left and right content boundaries as Plugins cards
+- **THEN** the plain Coordinator and Workers headings and the outer edges of their cards share the Plugins card boundaries, with Coordinator fields inset inside the card like tier content
 - **AND** content stays clear of the scrollbar and every list remains reachable by scrolling
 
 #### Scenario: Configured home

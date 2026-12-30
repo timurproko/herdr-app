@@ -1,5 +1,5 @@
 import { div } from 'gpui-kit';
-import { h_flex, v_flex, InputState, Input, Scrollbar } from 'gpui-base';
+import { h_flex, v_flex, InputState, Input, Scrollbar, Checkbox } from 'gpui-base';
 import { U, description, button, iconButton, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
 import { actionInput, optionDropdown } from './settings-kit.js';
 import { M, modalFooter } from './modal-layout.js';
@@ -25,8 +25,8 @@ export function select(t,p,id,label,options,value,apply,{compact=false,caption,d
 const pageSize=24;
 function pickerPage(d,cx,limit){
   d.limit=limit;
-  // A custom ID and Show more may follow the rows.
-  while(d.focusRows.length<limit+2)d.focusRows.push(cx.focus_handle());
+  // Allow for pinned checks, a custom ID and Show more.
+  while(d.focusRows.length<limit+2+(d.checked?.size??0))d.focusRows.push(cx.focus_handle());
 }
 export function open(p,cx,kind,values={}) {
   if(!p.current()||p.busy)return;
@@ -37,7 +37,7 @@ export function open(p,cx,kind,values={}) {
     if(d.replace){
       d.original=p.session.modelLabel(d.replace);
       d.selected=d.original.key;
-    }
+    }else if(!d.coordinator)d.checked=new Map();
     pickerPage(d,cx,pageSize);
   }
   if(['add','edit','rule'].includes(kind)) {
@@ -127,23 +127,40 @@ export function editor(t,p) {
       if(query&&!s.catalogIds.has(query)&&(!matches.length||query.includes('/')))rows.push({...s.customChoice(query,d.coordinator),custom:query,id:'custom',caption:`Use ${query}`});
       else if(query&&!matches.length)note('This model is not available for this choice.');
       const identity=row=>row.key??`custom:${row.custom}`;
+      const {checked}=d;
+      if(checked){
+        // Pin only checks that aren't already visible on this page. Pinned
+        // choices are not search hits and never affect custom-ID eligibility.
+        const visible=new Set(rows.filter(row=>!row.more).map(identity));
+        const hidden=[...checked.values()].filter(row=>!visible.has(identity(row)));
+        rows.unshift(...hidden.map((row,i)=>({...row,id:`pinned-${i}`,pinned:true})));
+      }
       const selected=rows.find(row=>!row.more&&identity(row)===d.selected);
       const current=()=>live()&&d.input.value().trim()===query;
-      const accept=action('accept','Accept',()=>{
+      const accept=action('accept',checked?`Accept (${checked.size})`:'Accept',()=>{
+        if(current()&&checked?.size)return s.addModels(d.gi,checked.values());
         if(current()&&selected&&identity(selected)===d.selected)return s.acceptModel(d.coordinator,d.gi,selected,d.i);
         return 'Select a model.';
-      },true,!!selected&&identity(selected)!==d.original?.key);
+      },true,checked?checked.size>0:!!selected&&identity(selected)!==d.original?.key);
       function choose(index,cx){
         if(!current())return;
         if(index<0){d.input.focus();return;}
         const row=rows[index];if(!row)return;
-        if(!row.more){d.selected=identity(row);d.error=null;}
+        if(!checked&&!row.more){d.selected=identity(row);d.error=null;}
         d.focusRows[index].focus();d.scroll?.scroll_to_item(index);cx.notify();
       }
-      function activate(i,cx){
+      function activate(i,cx,desired){
         if(!current())return;
-        if(rows[i].more){pickerPage(d,cx,limit+pageSize);cx.notify();}
-        else choose(i,cx);
+        const row=rows[i];
+        if(row.more){pickerPage(d,cx,limit+pageSize);cx.notify();return;}
+        if(checked){
+          const key=identity(row);
+          if(desired??!checked.has(key))checked.set(key,row);
+          else checked.delete(key);
+          d.error=null;pickerPage(d,cx,limit);
+          if(row.pinned&&!checked.has(key)){d.input.focus();cx.notify();return;}
+        }
+        choose(i,cx);
       }
       const keys=i=>(e,cx)=>{
         if(!current())return;
@@ -159,9 +176,11 @@ export function editor(t,p) {
         const label=row.entry&&!row.custom?line().min_w(0).child(text(t,row.brand).w(68).flex_none().text_color(t.muted))
           .child(text(t,row.name).flex_1().tooltip(row.caption)):row.caption;
         const trailing=use?text(t,use).max_w(112).text_color(t.muted).tooltip(use):null;
-        const chosen=row===selected;
-        bodyRows.push(menuRow(t,{id:`model-${row.id}`,label,trailing,highlighted:chosen,
-          accessibility:[row.caption,use,chosen?'selected':''].filter(Boolean).join(', '),onClick:(_e,cx)=>activate(i,cx)})
+        const chosen=checked?checked.has(identity(row)):row===selected;
+        const check=checked&&!row.more?Checkbox.new(`model-check-${row.id}`).checked(chosen).tab_index(-1)
+          .accessibility_label(row.caption).on_change((value,cx)=>{cx.stop_propagation();activate(i,cx,value);}):null;
+        bodyRows.push(menuRow(t,{id:`model-${row.id}`,icon:check,label,trailing,highlighted:chosen,
+          accessibility:[row.caption,use,chosen?'selected':''].filter(Boolean).join(', '),onClick:(_e,cx)=>activate(i,cx,!chosen)})
           .when(chosen,e=>e.bg(t.selected).border_1().border_color(t.accent))
           .track_focus(d.focusRows[i]).tab_index(0).focus(el=>el.bg(chosen?t.selected:t.hover)).on_key_down(keys(i)));
       });break;

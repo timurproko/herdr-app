@@ -156,8 +156,11 @@ when the Crew plugin is enabled. The page shows the selected machine’s saved c
 The Coordinator section shows skipped choices and tells you when to apply edits or
 fix a blocked choice. Edits do not change running sessions. Click **Model** or
 a tier’s **+ Add model** to search by provider, model or qualified ID. Each model
-appears once per provider with its current use. Select a row by click or arrow
-keys, then press Enter or **Accept**. For a custom ID, select **Use** followed by
+appears once per provider with its current use. For Coordinator or replacement,
+select one model by click or arrow keys. With **+ Add model**, click or press
+Space to check several models across searches. Checks hidden by the search
+stay pinned above the results so you can uncheck them. Enter or **Accept (N)**
+adds them in check order with list defaults, skipping models already there. For a custom ID, select **Use** followed by
 your typed ID. This appears for unmatched text or an unlisted qualified ID
 such as `provider/model`, even when longer IDs match. **Cancel** makes no change. Edit the new row to adjust its defaults.
 The Coordinator picker offers models only. A saved **Profile settings** or

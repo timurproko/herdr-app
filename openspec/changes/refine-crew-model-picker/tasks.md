@@ -18,8 +18,8 @@
 
 ## 4. Multi-select worker adds
 
-- [ ] 4.1 Add standard checkboxes, Accept (N) and pinned otherwise-hidden checked rows only to tier and rule adds. In strict renders check row and checkbox clicks, arrow focus, Space, zero-count gating, two Astra checks plus Opus across searches, paging, unchecking and cancellation. Check both single-choice callers still have no checkboxes.
-- [ ] 4.2 Resolve the ordered checks in one list edit and document the interaction in README. Exercise Enter and Accept, list defaults, custom choices, duplicate and all-duplicate selections, invalid input, one draft change for tiers and rules and no write before Apply.
+- [x] 4.1 Add standard checkboxes, Accept (N) and pinned otherwise-hidden checked rows only to tier and rule adds. In strict renders check row and checkbox clicks, arrow focus, Space, zero-count gating, two Astra checks plus Opus across searches, paging, unchecking and cancellation. Check both single-choice callers still have no checkboxes.
+- [x] 4.2 Resolve the ordered checks in one list edit and document the interaction in README. Exercise Enter and Accept, list defaults, custom choices, duplicate and all-duplicate selections, invalid input, one draft change for tiers and rules and no write before Apply.
 
 ## 5. Worker column spacing
 

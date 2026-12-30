@@ -153,6 +153,19 @@ export function modelSession(machine, current, send) {
       const entry=listed.length?listed.find(m=>!coordinator||m.coordinator==='supported'):candidate;
       return entry?{key,entry}:{error:'This model cannot run the coordinator.'};
     },
+    addModels(gi,choices){
+      const group=s.content.groups[gi], list=copy(group.list??blank());
+      const seen=new Set(list.profiles.map(row=>modelLabel(row).key));
+      const before=list.profiles.length;
+      for(const choice of choices){
+        if(choice.error)return choice.error;
+        const row=workerModel(choice.entry), key=modelLabel(row).key;
+        if(seen.has(key))continue;
+        seen.add(key);list.profiles.push(row);
+      }
+      if(list.profiles.length===before)return;
+      group.save(list);project(s);
+    },
     acceptModel(coordinator,gi,choice,index){
       if(choice.error)return choice.error;
       const {entry}=choice;
@@ -164,7 +177,6 @@ export function modelSession(machine, current, send) {
         return s.setLaunch({preferred:launchModel(entry)});
       }
       const next=workerModel(entry);
-      if(index===undefined)return s.edit(gi,-1,next);
       const previous=s.content.groups[gi].list.profiles[index];
       if(modelLabel(previous).key===choice.key)return 'Choose a different model.';
       next.effort=previous.effort;
