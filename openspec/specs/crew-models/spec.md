@@ -7,7 +7,16 @@ Let people inspect and safely change the next coordinator and worker model choic
 ## Requirements
 
 ### Requirement: Read the selected home's saved settings
-Settings → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the plain Coordinator section above Workers, with usable narrow layouts and a draft-only Apply/Discard footer.
+Settings → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the plain Coordinator heading and its card above Workers, with usable narrow layouts and a draft-only Apply/Discard footer.
+
+#### Scenario: Immediate, read-only first paint
+- **WHEN** Intelligence opens before fresh data arrives
+- **THEN** the Coordinator card, Workers heading and tier cards appear immediately with muted refreshing feedback, using the machine's last confirmed in-memory display or disabled placeholders on first use, never a bare loading line
+- **AND** cached data cannot stage edits, reorder, publish, leak another machine's choices or supply the write revision; only a fresh consistent response enables editing in place
+
+#### Scenario: Passive concurrent reads
+- **WHEN** the selected home has been validated
+- **THEN** independent reads proceed concurrently within host capacity, without duplicate inspection or catalog refresh, and inconsistent revisions do not enable editing
 
 #### Scenario: Open the renamed page
 - **WHEN** a person opens Intelligence from the Settings sidebar
@@ -26,7 +35,7 @@ Settings → Intelligence SHALL use the selected machine's existing absolute hom
 
 #### Scenario: Shared page insets
 - **WHEN** Intelligence is shown at the same width and zoom as Plugins, including a narrow layout
-- **THEN** the Coordinator heading and content, Workers heading, and list cards use the same left and right content boundaries as Plugins cards
+- **THEN** the plain Coordinator and Workers headings and the outer edges of their cards share the Plugins card boundaries, with Coordinator fields inset inside the card like tier content
 - **AND** content stays clear of the scrollbar and every list remains reachable by scrolling
 
 #### Scenario: Configured home
@@ -64,13 +73,19 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 
 #### Scenario: Compact coordinator controls
 - **WHEN** the Coordinator section is displayed
-- **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing to their content, without a Coordinator icon, card border, fill or reserved inset
+- **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing above their cards, without a Coordinator icon
+- **AND** the Coordinator heading remains outside its card, which frames the fields and Fallback order with the same border, radius, background and padding as a worker tier at every width
 - **AND** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls and Fallback order below the fields
 
 #### Scenario: Choose a coordinator model
 - **WHEN** a person activates the coordinator field labelled and accessible as Model
 - **THEN** it opens the same Add model dialog as the worker tiers, with search, scrolling results, Cancel and Accept
-- **AND** accepting a coordinator model changes the launch draft only, cancellation changes nothing and Profile settings and Auto remain available
+- **AND** neither Profile settings nor Auto · use fallback order is a picker entry; accepting a model changes the launch draft only and cancellation changes nothing
+
+#### Scenario: Saved coordinator mode
+- **WHEN** the saved choice uses the profile or automatic fallback order
+- **THEN** the Model field reads “Profile settings” or “Auto · use fallback order” respectively, with no model substituted or draft created
+- **AND** opening and dismissing the picker or applying worker-only changes leaves that mode and its launch behavior intact
 
 #### Scenario: Exact accounts and ordered backups
 - **WHEN** selecting a coordinator model, adding or changing backups, removing or reordering them, or setting effort
@@ -84,7 +99,7 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 
 #### Scenario: Account display and remediation
 - **WHEN** accounts appear in a row, menu, detail, tooltip or accessible name
-- **THEN** only catalog local-part labels with safe collision disambiguation are used, never a full address or opaque reference as a caption
+- **THEN** only local-part labels with safe collision disambiguation or a known Copilot GitHub login are used, never a full address or opaque reference as a caption
 - **AND** account labels, addresses and raw payloads stay out of logs, preferences and command arguments
 - **AND** the page does not switch a login or change account policy
 
@@ -112,7 +127,30 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 - **THEN** the wide table shows #, Model, Account, Floor and Effort in order, with account values left-aligned to the Account heading
 - **AND** the visible gap from column labels to the first model controls matches the Coordinator label-to-dropdown gap in every populated table, including numbered rules
 - **AND** neither wide nor narrow rows display Agent or Quota left cells, their Next marker or space for those columns; the remaining values and controls stay aligned with their fields
-- **AND** new choices retain the resolved agent internally and editing an existing model preserves its configured agent for dispatch
+- **AND** new model choices retain the resolved agent internally and editing settings without changing the model preserves its configured agent for dispatch
+
+#### Scenario: Worker provider login captions
+- **WHEN** an existing fresh Usage report identifies the selected machine's provider account for a worker tier or rule row
+- **THEN** Account displays the Codex email local part or Copilot GitHub login, never a full address, without new requests or login changes
+- **AND** disabled Usage, stale reports and unknown or ambiguous provider identities display Provider login, while Claude Auto remains Auto and specific Claude accounts retain their catalog captions
+
+#### Scenario: Edit a numbered rule
+- **WHEN** a person opens the pencil immediately after a rule title
+- **THEN** Edit rule has secondary Cancel and primary Apply on the right; only the last rule offers secondary Delete with red text on the left
+- **AND** Delete opens the existing confirmation, Cancel stages nothing and Apply stages the edit without publishing it until page Apply
+
+#### Scenario: Space and actions in worker rows
+- **WHEN** a populated tier or numbered rule renders at wide or narrow width
+- **THEN** the Model field including × is separated from Account by the same gap as Floor from Effort, including when controls wrap to the next line
+- **AND** one plain outline Edit model pencil matching Edit rule occupies a narrow aligned column at the far right after Effort, with no other row edit affordance for that dialog
+- **AND** the pencil opens Edit model for applicable account, reasoning effort and quota floor settings, while × removes the row and Effort remains directly adjustable
+
+#### Scenario: Replace a worker model in place
+- **WHEN** the person accepts a different model from a tier or numbered rule row's Model field
+- **THEN** only that draft row changes, retaining its list, position, supported effort and floor and using the selected model's normal dispatch binding
+- **AND** if the replacement does not support the previous effort, effort falls back to Auto
+- **AND** a saved account valid for the new choice is kept; otherwise the row uses the same account default as a fresh add (Auto for Claude workers, provider login for managed choices)
+- **AND** a rejected duplicate or invalid model leaves the original row intact and explains the problem without closing the picker
 
 #### Scenario: Not in use spacing
 - **WHEN** Not in use has models
@@ -147,6 +185,11 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 ### Requirement: Revision-bound publication and recovery
 Each draft SHALL retain its machine, home and original source revision. Apply SHALL preview the exact typed changes, require a matching source revision and apply once with that expectation, including null for absence. A successful write SHALL reread Crew. Changes SHALL affect only future selections, never running work.
 
+#### Scenario: Successful Apply
+- **WHEN** Crew confirms Apply, including an unchanged result, and the authoritative reread succeeds
+- **THEN** the draft footer disappears and no success message or reserved line appears under Coordinator
+- **AND** errors, stale revisions and uncertain outcomes still show their recovery messages
+
 #### Scenario: Refresh, leave or discard
 - **WHEN** refreshing a dirty page, navigating back, switching machines, closing or pressing Escape
 - **THEN** refresh preserves the draft and its revision, and leaving cannot silently discard edits or retarget them to another home
@@ -163,32 +206,53 @@ Each draft SHALL retain its machine, home and original source revision. Apply SH
 - **AND** the page provides no Original setup, conversion or restore controls and does not modify stored backups or receipts or suppress Crew’s normal backup on Apply
 
 ### Requirement: Shared Add model picker
-The Coordinator Model field and each worker Add model action SHALL open the same bounded picker. Choosing a row SHALL select it without changing the draft. Only accepting a valid selection SHALL update the calling draft and close the picker.
+The Coordinator Model field, each worker Add model action and each worker row's Model field SHALL open the same bounded Add model picker. Worker adds SHALL allow multiple checks; Coordinator and replacement SHALL remain single-choice. Selection alone SHALL NOT edit the draft. Only acceptance of valid choices SHALL update the calling draft and close the picker.
 
 #### Scenario: Settings bounds and scrolling
-- **WHEN** either caller opens a long list, including in short, narrow or zoomed Settings
+- **WHEN** any caller opens a long list, including in short, narrow or zoomed Settings
 - **THEN** the entire picker stays inside Settings with a margin on all sides and its title, search and Cancel and Accept footer remain visible
 - **AND** only the results scroll, with a visible scrollbar, keyboard focus reveal and no background scrolling
 
 #### Scenario: Select before accepting
-- **WHEN** the picker opens or a new search clears the selection
-- **THEN** Accept is disabled and Enter cannot add or set a model
-- **WHEN** the person clicks a result or selects it by keyboard
+- **WHEN** the Coordinator picker opens or a new search clears a single selection
+- **THEN** Accept is disabled and Enter cannot replace or set a model; Coordinator and replacement results have no checkboxes
+- **WHEN** the person clicks or keyboard-selects a single-choice result other than the unchanged model in a replacement
 - **THEN** one clearly highlighted, accessibly selected result enables Accept without closing the picker or editing the draft
 - **AND** Tab, arrow navigation and Space remain usable and Show more never selects a model
 
+#### Scenario: Check models across searches
+- **WHEN** a person opens + Add model for a tier or numbered rule
+- **THEN** each model result has the standard checkbox and Accept (0) is disabled; arrow keys move the highlight without checking and Show more is not a choice
+- **WHEN** the person clicks a row or checkbox or presses Space on a highlighted model
+- **THEN** that check toggles once, the Accept count reflects all checks and clearing the last check disables Accept and Enter
+- **WHEN** two Astra models are checked and the person searches for Opus and checks another model
+- **THEN** Accept (3) includes the two still-checked Astra models pinned above the results, where they can be unchecked without clearing the search
+- **AND** changing or clearing search and paging retain checks without duplicating a displayed choice, including checked custom IDs
+
+#### Scenario: Add the checked models together
+- **WHEN** the person presses Enter or accepts one or more checked models
+- **THEN** the target tier or rule gains all new models in check order as one draft edit with normal add defaults, inheriting list effort with no floor
+- **AND** provider/model pairs already present or repeated are skipped without changing existing rows, an all-duplicate selection creates no change and an invalid choice cannot partially add the others
+- **AND** there is no policy write until Apply; cancelling drops all checks
+
+#### Scenario: Start a replacement
+- **WHEN** the person activates a worker Model field without dragging
+- **THEN** the current provider and model are visibly preselected, even beyond the initial results or when no longer listed, without claiming availability
+- **AND** Accept stays disabled and Enter makes no change until a different model is selected; returning to the same provider and model by search or custom ID disables acceptance again
+
 #### Scenario: Commit or abandon a selection
-- **WHEN** the person uses Accept or presses Enter with a selected model
-- **THEN** a valid selection sets the coordinator choice or adds the model once to the intended worker list and closes the picker without another dialog or a policy write
+- **WHEN** the person uses Accept or presses Enter with an enabled selection
+- **THEN** a valid selection sets the coordinator choice, adds the checked worker models or replaces the targeted worker model exactly once and closes the picker without another dialog or a policy write
 - **AND** normal worker defaults and coordinator account requirements still apply, and a rejected choice explains the error without a partial edit
 - **WHEN** the person cancels, closes or presses Escape instead
 - **THEN** the draft is unchanged and a stale selection cannot be applied later
 
 #### Scenario: Enter a custom ID in search
-- **WHEN** nonempty search text is not an exact raw or qualified catalog ID, even if it matches part of a listed ID
-- **THEN** a selectable “Use <text>” row replaces the separate Enter model ID action, retaining the original ID and validation for both callers without an agent selector
-- **AND** the row follows any real matches so either caller can choose openai-codex/gpt-6.2 even when openai-codex/gpt-6.2-sol is listed
-- **AND** an empty query or an exact catalog ID offers no custom row, and unsupported coordinator choices cannot bypass eligibility through custom input
+- **WHEN** nonempty text is not an exact raw or qualified catalog ID and either matches no results or contains a slash
+- **THEN** a selectable “Use <text>” row follows any real matches, retaining the original ID and validation for all callers without a separate entry action or agent selector
+- **AND** an unmatched plain word offers that row, as does openai-codex/gpt-6.2 when only openai-codex/gpt-6.2-sol is listed
+- **WHEN** a plain search such as astra matches models, the search is empty or the text exactly matches a catalog ID
+- **THEN** no custom row appears, even for an exact ID excluded from Coordinator results, and custom input cannot bypass coordinator eligibility
 
 #### Scenario: Read and search the catalog
 - **WHEN** the person browses results
