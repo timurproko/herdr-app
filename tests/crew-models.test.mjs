@@ -130,7 +130,7 @@ function checkHeading(tree){
   for(const attr of ['border_1','border_color','bg','p','rounded','gap','w_full'])assert.deepEqual(content.attrs[attr],tier.attrs[attr]);
   assert.ok(content.attrs.border_1&&content.attrs.p[0]>0);
   assert.ok(words(content).includes('Fallback order'));
-  const fields=content.kids.slice(0,view.modelPage.narrow?2:1).flatMap(line=>line.kids);
+  const fields=content.kids.slice(0,view.modelPage.narrow?2:1).flatMap(line=>line.kids).filter(cell=>cell.kids.length);
   const reference=find(row,'model-2-0-effort');
   const gap=fields[0].attrs.gap[0];
   assert.equal(gap,4);
@@ -208,6 +208,21 @@ for(const width of [900,410]){
 for(const width of [900,410]){
   render().attrs.on_size_change[0]({width},cx);
   const rowFrame=renderFrame(), model=find(rowFrame,'model-2-1-model');
+  // Resolve the single flexible track from the actual strict render, not UI constants.
+  function tracks(card,line){
+    const outer=rowFrame.kids[0].attrs, inset=card.attrs.p[0]+1, gap=line.attrs.gap[0];
+    let x=outer.pl[0]+inset+(line.attrs.pl?.[0]??0);
+    const end=width-outer.pr[0]-inset-(line.attrs.pr?.[0]??0);
+    const sizes=line.kids.map(({attrs:a})=>a.flex_1?null:a.w?.[0]??a.size?.[0]);
+    assert.equal(sizes.filter(w=>w===null).length,1);
+    const flexible=end-x-gap*(sizes.length-1)-sizes.reduce((sum,w)=>sum+(w??0),0);
+    assert.ok(flexible>0);
+    return sizes.map(w=>{const cell={x,width:w??flexible};x+=cell.width+gap;return cell;});
+  }
+  const card=find(rowFrame,'model-coordinator'), line=card.kids[page.narrow?1:0];
+  const modelTracks=tracks(card,card.kids[0]), accountTracks=tracks(card,line);
+  const coordinator=[modelTracks[0],accountTracks.at(-3),accountTracks.at(-1)];
+  for(const id of ['model-primary','model-login','model-reason'])assert.ok(find(card,id).attrs.w_full);
   for(const id of ['model-2-0','model-2-1','model-3-0']){
     const row=find(rowFrame,id), cells=page.narrow?row.kids[1].kids:row.kids;
     const pencil=find(row,id+'-edit'),rule=find(rowFrame,'rule-3');
@@ -220,12 +235,19 @@ for(const width of [900,410]){
     assert.equal(cells.at(-3),find(row,id+'-floor'));
     assert.ok(cells.at(-3).attrs.justify_end,'Floor text ends at its column edge');
     assert.equal(cells.at(-3).attrs.w[0],42);assert.equal(cells.at(-2).attrs.w[0],92);
-    const rail=find(rowFrame,'model-coordinator').kids[page.narrow?1:0].attrs.pr[0];
-    assert.equal(pencil.attrs.size[0]+gap,rail);
+    const group=find(rowFrame,'model-group-'+id.split('-')[1]);
+    const columns=tracks(group,tools);
+    assert.deepEqual([tracks(group,modelLine)[2],columns.at(-4),columns.at(-2)],coordinator,
+      `${id} Model, Account and Effort left edges and widths at ${width}px`);
+    assert.ok(find(row,id+'-effort').attrs.w_full);
     if(page.narrow){
       assert.ok(cells.at(-4).attrs.flex_1&&!tools.attrs.pl);
-      assert.ok(width-48-30-rail-92-42-2*gap>=145,'Narrow account uses the full remaining line');
-    }else assert.equal(cells.at(-4).attrs.w[0],156);
+      assert.ok(columns.at(-4).width>=145,'Narrow account uses the full remaining line');
+    }else{
+      assert.equal(cells.at(-4).attrs.w[0],156);
+      const header=tracks(group,group.kids[1].kids[0]);
+      assert.deepEqual([header[1],header[2],header[4]],coordinator,`${id} column labels align`);
+    }
     assert.equal(row.attrs.gap[0],gap);assert.equal(modelLine.attrs.gap[0],gap);
     if(page.narrow)assert.equal(modelLine.attrs.h[0],chip.attrs.h[0]);
     else assert.equal(find(rowFrame,'model-group-2').kids[1].kids[0].attrs.gap[0],gap);

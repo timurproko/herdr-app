@@ -66,10 +66,13 @@ const small = (t,id,label,fn,enabled=true) => button(t,id,label,fn,{enabled}).h(
 const quiet = (t,id,label,fn,enabled=true) => small(t,id,label,fn,enabled).border_0().bg('#00000000');
 const textCell = (t,id,label) => text(t,label).id(id).px(0).justify_start();
 const batch=16, visibleRules=2;
-// The last control ends one action slot before the card edge on every line.
+// Coordinator reserves the worker grip, number, Floor and pencil slots. On
+// narrow cards only Model stays on the first line; Account fills the second.
 const columnGap=U.gap, actionInset=U.insetControl+columnGap;
+const numberWidth=16, modelInset=actionInset+numberWidth+columnGap;
 const accountWidth=156, floorWidth=42, effortWidth=92;
 const columns=()=>line().gap(columnGap);
+const accountColumn=(cell,narrow)=>narrow?cell.flex_1():cell.w(accountWidth).flex_none();
 // End-align the value, not just its box: empty space inside Floor otherwise
 // looks like an extra gap before Effort.
 const floorCell=label=>h_flex().w(floorWidth).flex_none().justify_end().child(label);
@@ -80,12 +83,16 @@ function coordinator(t,p) {
       onPick:cx=>open(p,cx,'add',{coordinator:true})}),
     select(t,p,'model-login','Account',accounts(s),pref?.accountRef,v=>s.setLaunch({preferred:{...pref,accountRef:v}}),{compact:true,disabled:!pin,caption:d.fields[1][1]}),
     select(t,p,'model-reason','Effort',s.efforts(pref?.harness),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
-  ].map((item,i)=>v_flex().min_w(0).gap(U.descriptionGap).when(p.narrow||i===0,e=>e.flex_1()).when(!p.narrow&&i>0,e=>e.w(i===1?168:140))
+  ].map((item,i)=>v_flex().min_w(0).gap(U.descriptionGap)
+    .when(i===0,e=>e.flex_1())
+    .when(i===1,e=>accountColumn(e,p.narrow))
+    .when(i===2,e=>e.w(effortWidth).flex_none())
     .child(description(t,d.fields[i][0])).child(item));
   return card(t).id('model-coordinator')
     .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
-    .when(p.narrow,e=>e.child(line().child(fields[0])))
-    .child(columns().pr(actionInset).children(p.narrow?fields.slice(1):fields))
+    .when(p.narrow,e=>e.child(columns().pl(modelInset).child(fields[0])))
+    .child(columns().pr(actionInset).when(!p.narrow,e=>e.pl(modelInset).child(fields[0]))
+      .child(fields[1]).child(div().w(floorWidth).flex_none()).child(fields[2]))
     .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
     .child(line().border_t(1).border_color(t.border).pt(6).child(text(t,d.order).font_semibold().flex_1())
       .child(quiet(t,'model-order','Edit order ›',(_e,cx)=>open(p,cx,'order',{rows:[...(s.launch?.backups??[])]}),!p.busy).text_color(t.accent)))
@@ -134,11 +141,11 @@ function worker(t,p,g,gi,i) {
     .child(keyboardAction(quiet(t,id+'-model',text(t,model).flex_1(),replace,!p.busy),t,replace).min_w(0).px(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`)
       .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
     .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy&&p.current()&&s.content.groups[gi]===g){s.edit(gi,i,null);cx.notify();}},!p.busy));
-  const tools=[textCell(t,id+'-login',account).tooltip(account).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(accountWidth).flex_none()),
+  const tools=[accountColumn(textCell(t,id+'-login',account).tooltip(account),p.narrow),
     floorCell(text(t,floor)).id(id+'-floor').tooltip('Quota floor'),
     div().w(effortWidth).flex_none().child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort})),
     keyboardAction(icon(t,id+'-edit','pencil','Edit model',edit,!p.busy),t,edit)];
-  const row=columns().h(p.narrow?U.insetControl:U.field).child(grip).child(text(t,number).w(16)).child(chip);
+  const row=columns().h(p.narrow?U.insetControl:U.field).child(grip).child(text(t,number).w(numberWidth).flex_none()).child(chip);
   if(!p.narrow)row.children(tools);
   const block=p.narrow?v_flex().w_full().py(4).gap(columnGap).child(row).child(columns().children(tools)):row;
   // Row controls own a press, but plain column headings still drag the card.
@@ -175,7 +182,7 @@ function group(t,p,g,gi,key) {
   }
   // Compact controls are centered in a taller hit row. Count its top inset once.
   const table=v_flex().w_full().gap(Math.max(0,U.descriptionGap-(U.field-KIT.actionHeight)/2));
-  if(!p.narrow)table.child(columns().pl(actionInset).border_t(1).border_color(t.border).pt(4).children([16,0,accountWidth,floorWidth,effortWidth].map((w,i)=>
+  if(!p.narrow)table.child(columns().pl(actionInset).border_t(1).border_color(t.border).pt(4).children([numberWidth,0,accountWidth,floorWidth,effortWidth].map((w,i)=>
     i===3?floorCell(text(t,s.content.columns[i]).text_color(t.muted)):
     text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w).flex_none()).when(!w,e=>e.flex_1()))).child(div().size(U.insetControl).flex_none()));
   el.child(table.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start)))));
