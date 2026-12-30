@@ -3022,12 +3022,13 @@ The Codex card SHALL NOT show a Credits balance, whatever its value, including f
 - **AND** Copilot's AI credits still appear
 
 ### Requirement: Usage card drag grip
-When at least two Usage cards can be reordered, each card SHALL show a quiet six-dot grip in its header's trailing slot, aligned with the pin column, stronger on card hover, with a Drag to reorder tooltip and the shared drag hand cursor. Pressing the grip or the card SHALL start the shared card drag. With one card the grip SHALL NOT show.
+When at least two Usage cards can be reordered, each card SHALL show a quiet six-dot grip in its header's trailing slot, aligned with the pin column, stronger on card hover, with a Drag to reorder tooltip and the shared drag hand cursor. Only the grip SHALL start the shared card drag; the rest of the card SHALL NOT. With one card the grip SHALL NOT show.
 
 #### Scenario: Several cards
 - **WHEN** the Usage dialog shows two or more provider cards
 - **THEN** each card header ends with the grip, muted at rest and stronger on hover
-- **AND** dragging from the grip reorders cards and saves the order as dragging the card does
+- **AND** dragging from the grip reorders cards and saves the order
+- **AND** pressing and moving elsewhere on a card starts no drag
 
 #### Scenario: One card
 - **WHEN** only one provider card is shown
@@ -3201,7 +3202,7 @@ In a Usage card with two or more accounts, the person SHALL be able to drag an a
 - **AND** while dragging near an edge of an overflowing strip, the strip scrolls
 
 #### Scenario: Tab and card drags stay apart
-- **WHEN** the person drags a tab, or drags the card by its body or grip
+- **WHEN** the person drags a tab, or drags the card by its grip
 - **THEN** a tab drag never starts a card drag and a card drag never reorders tabs
 
 #### Scenario: Accounts come and go
