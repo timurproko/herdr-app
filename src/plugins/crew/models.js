@@ -11,7 +11,6 @@ function cardOrder(value) {
   return [...new Set([...saved,...cardKeys])];
 }
 const title = s => s==='xhigh'?'Extra high':s?s[0].toUpperCase()+s.slice(1):'Auto';
-const model = p => modelLabel(p).caption;
 
 // Only global defaults enter the draft. Project, role and coordinator overrides
 // stay in Crew and cannot be rewritten by Apply or Reset.
@@ -56,7 +55,7 @@ function project(s) {
     : incomplete?'Normal and edited rules need a model. Edited rules also need a description.':null;
   s.content = {
     heading:'Coordinator', fields:[
-      ['Model', !launch?'Profile settings':preferred==='auto'?'Auto · use fallback order':model(preferred)],
+      ['Model', !launch?'Profile settings':preferred==='auto'?'Auto · use fallback order':s.model(preferred)],
       ['Account', !launch?'From profile':preferred==='auto'?'From ordered list':s.login(preferred,true)],
       ['Effort', launch?title(launch.effort):'From profile'],
     ],
@@ -84,8 +83,13 @@ function indexCatalog(s) {
   s.accounts=catalog.accounts.filter(a=>a.availability==='saved');
   // Keep the catalog provider searchable even when the launch format omits it.
   s.catalogIds=new Set(catalog.models.flatMap(m=>m.provider?[m.model,`${m.provider}/${m.model}`]:[m.model]));
-  s.workerChoices=modelChoices(catalog.models);
-  s.coordinatorChoices=modelChoices(catalog.models.filter(p=>p.coordinator==='supported'));
+  s.modelNames=new Map();
+  for(const entry of catalog.models){
+    const {key,name}=modelLabel(entry);
+    if(entry.displayName&&!s.modelNames.has(key))s.modelNames.set(key,name);
+  }
+  s.workerChoices=modelChoices(catalog.models,s.modelNames);
+  s.coordinatorChoices=modelChoices(catalog.models.filter(p=>p.coordinator==='supported'),s.modelNames);
   s.coordinatorModels=s.coordinatorChoices.map(c=>c.entry);
 }
 // A first frame is display data only. Keep neither a live session nor any
@@ -95,9 +99,10 @@ export const clearModelDisplays=()=>displays.clear();
 const placeholder={heading:'Coordinator',workers:'Workers',order:'Fallback order',
   fields:['Model','Account','Effort'].map(label=>[label,'—']),backups:[],skipped:[],unused:[],
   groups:levels.map(([key,label])=>({key,label,effort:'—',rows:[]}))};
-function remember(machine,d){
+function remember(machine,d,names){
   const {heading,workers,fields,order,backups,skipped,warning,next,columns,unused}=d;
-  const displayModel=({harness,provider,model,effort})=>({harness,provider,model,effort});
+  const displayModel=row=>({harness:row.harness,provider:row.provider,model:row.model,effort:row.effort,
+    displayName:names.size?names.get(modelLabel(row).key):undefined});
   const groups=d.groups.map(({key,number,label,collapsedLabel,effort,rows,list,hint,empty})=>({
     key,number,label,collapsedLabel,effort,rows,hint,empty,
     list:list&&{effort:list.effort,profiles:list.profiles.map(displayModel)}
@@ -112,7 +117,7 @@ export function modelSession(machine, current, send) {
     s.latest=null;s.facts=facts;s.opening??=facts.saved;
     s.base=globalDefaults(facts.saved.policy);s.draft=copy(s.base);s.launch=copy(facts.saved.policy.coordinatorLaunch);
     s.reconcile=false;indexCatalog(s);project(s);
-    remember(machine,s.content);s.pending=null;
+    remember(machine,s.content,s.modelNames);s.pending=null;
   }
   async function publish(){
     if(s.writing||s.reconcile||!current()||!s.facts||!s.changes.length||s.invalid)return;
@@ -158,7 +163,8 @@ export function modelSession(machine, current, send) {
     reset(){s.draft=copy(globalDefaults(s.opening.policy));project(s);},
     account(ref){return s.names.get(ref)??'Account unavailable';},
     login(p,coordinator=false){return p.harness!=='claude'?'Provider login':!p.accountRef||p.accountRef==='auto'?coordinator?PICK:'Auto':s.account(p.accountRef);},
-    choice(p){return `${model(p)} · ${s.login(p,true)}`;}, model, modelLabel, workerModel, launchModel, title,
+    choice(p){return `${s.model(p)} · ${s.login(p,true)}`;},
+    modelLabel:p=>modelLabel(p,s.modelNames), model:p=>s.modelLabel(p).caption, workerModel, launchModel, title,
     efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
     customChoice(id,coordinator){

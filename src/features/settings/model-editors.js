@@ -185,8 +185,8 @@ export function editor(t,p) {
       search=searchField(t,d.input,{id:'model-search'}).flex_none().on_key_down(keys(-1));
       rows.forEach((row,i)=>{
         const use=row.currentOnly?'current':row.entry&&!row.custom?[...(data.uses.get(row.key)??['not in use'])].join(', '):'';
-        const label=row.entry&&!row.custom?line().min_w(0).child(text(t,row.brand).w(68).flex_none().text_color(t.muted))
-          .child(text(t,row.name).flex_1().tooltip(row.caption)):row.caption;
+        const label=row.brand!==undefined?line().min_w(0).child(text(t,row.brand).w(68).flex_none().text_color(t.muted))
+          .child(text(t,row.short).flex_1().tooltip(row.caption)):row.caption;
         const trailing=use?text(t,use).max_w(112).text_color(t.muted).tooltip(use):null;
         const chosen=checked?checked.has(identity(row)):row===selected;
         const check=checked&&!row.more?Checkbox.new(`model-check-${row.id}`).checked(chosen).tab_index(-1)
