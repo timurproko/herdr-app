@@ -108,7 +108,7 @@ export function modelSession(machine, current, send) {
       sent=true;
       const result=await client.call('apply',[],{expect,changes});
       if(!current())return;
-      notice=typeof result.changed==='boolean' ? 'Saved for future work. Running sessions are unchanged.' : 'Write outcome unknown. Check the reloaded settings.';
+      if(typeof result.changed!=='boolean')notice='Write outcome unknown. Check the reloaded settings.';
     } catch(e) {
       if(!current())return;
       // Validation can fail against another editor's changes before Preview

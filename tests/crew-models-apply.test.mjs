@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { formsHarness, find, words } from './support/plugin-forms.mjs';
+import { element, formsHarness, find, words } from './support/plugin-forms.mjs';
 
 // Model the host handoff in memory. All identities, machines and receipts here
 // are synthetic. No real process, home or account is touched.
 const requests=[], handoffs=new Map(), codes=[], backups=['prior-receipt'];
-let revision=null, version='missing', during, lastPreview, refusePreview=false, failRead=false;
+let changed=true, revision=null, version='missing', during, lastPreview, refusePreview=false, failRead=false;
 const policy={global:{default:null,roles:{},projects:{},rules:[],levels:{}},coordinators:[],coordinatorLaunch:null};
 const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,expected)=>{
   assert.equal(handoffs.get(path)??null,expected);handoffs.set(path,text);
@@ -36,12 +36,15 @@ const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,ex
     else {
       assert.equal(body.expect,revision);
       assert.deepEqual(body,{expect:revision,changes:lastPreview.changes});
-      backups.push(`receipt-r${requests.length}`);
-      revision=`r${requests.length}`;version=1;Object.assign(reply,{revision,backup:`receipt-${revision}`,changed:true});
+      if(changed){
+        backups.push(`receipt-r${requests.length}`);
+        revision=`r${requests.length}`;version=1;Object.assign(reply,{revision,backup:`receipt-${revision}`});
+      }
+      reply.changed=changed;
     }
   }
   return {code:0,stdout:JSON.stringify({root:'/fake/home',reply})};
-}});
+}},null,{'ui.js':'src/ui/ui.js'});
 const {view,ui,cx,registry,flush}=h, plugin=registry.pluginById('crew');
 registry.setPluginEnabled(plugin,true);view.section='intelligence';ui.initPlugins(view,cx);
 async function open(){ui.openModelSection(view,cx,{plugin:'crew',id:view.section});await flush();return view.modelPage;}
@@ -57,7 +60,16 @@ const f=footer();click(f,'models-apply');click(f,'models-apply');await flush();
 assert.equal(verbs().filter(x=>x==='apply').length,1);assert.equal(requests.find(r=>r.verb==='apply').body.expect,null);
 assert.ok(!p.session.changes.length);assert.equal(handoffs.size,0);
 assert.deepEqual(backups,['prior-receipt',`receipt-${revision}`],'Apply keeps normal Crew backup behavior');
-assert.ok(!find(ui.pluginTextPage(view,{},cx),'model-original'));
+const frame=()=>element().child(ui.pluginTextPage(view,{},cx)).when(ui.pluginTextChanged(view),e=>e.child(footer()));
+function clean(){
+  const tree=frame();assert.ok(!p.notice);assert.equal(p.session.changes.length,0);
+  assert.ok(!find(tree,'models-apply')&&!find(tree,'models-discard')&&!find(tree,'model-original'));
+  assert.doesNotMatch(words(tree).join(' '),/Saved for future work|Running sessions are unchanged/);
+}
+clean();changed=false;change();const noOp=requests.length;
+click(frame(),'models-apply');await flush();
+assert.deepEqual(verbs().slice(noOp),['preview','apply','read','catalog','inspect','plan']);
+assert.equal(p.session.facts.saved.revision,revision);clean();changed=true;
 change();const base=p.session.facts.saved.revision;revision='changed';p.refresh(cx);await flush();
 assert.equal(p.session.facts.saved.revision,base);assert.ok(p.session.changes.length);
 const before=requests.length;click(footer(),'models-apply');await flush();
@@ -65,7 +77,7 @@ assert.deepEqual(verbs().slice(before),['preview','read','catalog','inspect','pl
 assert.equal(p.session.facts.saved.revision,revision);
 for(const code of ['stale-revision','unknown']){
   codes.push(code);const start=requests.length;change();click(footer(),'models-apply');await flush();
-  assert.deepEqual(verbs().slice(start),['preview','apply','read','catalog','inspect','plan']);assert.match(p.notice,/changed elsewhere|unknown/);
+  assert.deepEqual(verbs().slice(start),['preview','apply','read','catalog','inspect','plan']);assert.match(p.notice,/changed elsewhere|unknown/);assert.ok(words(frame()).includes(p.notice));
 }
 codes.push('unknown-account-ref');change();
 assert.equal(await p.session.publish(),'Refresh models and choose a saved account again.');

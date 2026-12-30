@@ -28,7 +28,7 @@
 
 ## 6. Quiet Apply success
 
-- [ ] 6.1 Omit the success notice only after a confirmed Apply and check the authoritative reread for both changed:true and changed:false. In `node --experimental-vm-modules tests/crew-models-apply.test.mjs` render with strict ownership checks and assert a clean page without a footer or success line; keep stale, refused, uncertain and failed reread feedback covered.
+- [x] 6.1 Omit the success notice only after a confirmed Apply and check the authoritative reread for both changed:true and changed:false. In `node --experimental-vm-modules tests/crew-models-apply.test.mjs` render with strict ownership checks and assert a clean page without a footer or success line; keep stale, refused, uncertain and failed reread feedback covered.
 
 ## 7. Provider account captions
 
