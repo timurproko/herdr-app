@@ -30,7 +30,8 @@ let pluginUI,registry,initialSection;
 const values = {
   settings:()=>({zoom:1}),
   pluginIsEnabled:id=>registry?.pluginIsEnabled(id)??false,
-  ...Object.fromEntries(['pluginsPage','pluginTextOpen','pluginTextPage','closePluginTextPage','followSettingsMachine','openModelSection','pluginTextChanged','initPlugins'].map(key=>[key,(...args)=>pluginUI?.[key](...args)])),
+  modalFooter:(_t,el)=>el,
+  ...Object.fromEntries(['pluginsPage','pluginTextActions','pluginTextOpen','pluginTextPage','closePluginTextPage','followSettingsMachine','openModelSection','pluginTextChanged','initPlugins'].map(key=>[key,(...args)=>pluginUI?.[key](...args)])),
   View: class {}, div: element, svg: element, image: element, h_flex: element, v_flex: element,
   U: { field: 32, control: 28, icon: 16, smallIcon: 14, font: 13, meta: 12, gap: 8, radius: 6, rowGap: 2 },
   DIALOG_SCROLL: { inset: 8, gutter: 8 },
@@ -136,7 +137,15 @@ extra.attrs.on_click[0]({},cx);assert.equal(navigated,1,'New callers automatical
 assert.throws(()=>component(view,{}, {id:'invalid-parent',onBack(){}}),/parent section name/);
 // Use the real plugin card, disclosure and page entry. Test both a full
 // catalog and a plugin reached by a deep link (already at child depth).
-const h=await formsHarness();pluginUI=h.ui;registry=h.registry;
+const replies={
+  '--capabilities':{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply'],coordinator:['inspect','plan','launch']},
+  read:{policy:{global:{default:null,rules:[],levels:{hard:{default:{effort:'auto',profiles:[{harness:'pi',model:'provider/example'}]}}}},coordinators:[],coordinatorLaunch:null}},
+  catalog:{accounts:[],models:[],harnesses:[],quota:[]},inspect:{running:{state:'inactive'}},plan:{mode:'legacy',candidates:[]},
+};
+const h=await formsHarness({exec:async(_name,args)=>{
+  const command=args.slice(args.indexOf('--')+1),verb=command[0]==='coordinator'?command[1]:command[2];
+  return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:true,revision:'r1',...replies[verb]}})};
+}});pluginUI=h.ui;registry=h.registry;
 h.registry.setPluginEnabled(h.registry.pluginById('crew'),true);
 for(const target of [null,'crew']){
   const page=new main.namespace.default();
@@ -159,7 +168,21 @@ for(const target of [null,'crew']){
   assert.ok(!find(child,'st-plugin-text-back')&&!find(child,'st-plugin-back'));
   assert.ok(nodes(find(child,'st-body')).some(n=>n.kids.includes('Crew Intelligence')));
   assert.notEqual(scrollOf(child,'st-body'),scroll);
-  session.session.changes.push({});
+  // Isolate footer routing from the transport tested in crew-models-apply.
+  await h.flush();assert.ok(!session.error);
+  const draft=session.session,applied=[];
+  draft.publish=()=>{applied.push(...draft.changes);draft.discard();};
+  const remove=()=>find(page.render(h.cx),'model-1-0-remove').attrs.on_click[0]({},h.cx);
+  for(const id of ['models-discard','models-apply']){
+    assert.ok(!find(page.render(h.cx),'st-editor-footer'));
+    remove();
+    const footer=find(page.render(h.cx),'st-editor-footer');
+    assert.ok(find(footer,'models-discard')&&find(footer,'models-apply'));
+    find(footer,id).attrs.on_click[0]({},h.cx);await h.flush();
+  }
+  assert.equal(applied.length,1);assert.equal(applied[0].scope.level,'hard');
+  assert.ok(!find(page.render(h.cx),'st-editor-footer'));
+  remove();
   child.attrs.on_key_down[0]({key:'escape'},h.cx);assert.equal(session.dialog.kind,'leave');session.escape(h.cx);
   find(child,'st-s-plugins').attrs.on_click[0]({},h.cx);assert.equal(session.dialog.kind,'leave');session.escape(h.cx);
   registry.setPluginEnabled(registry.pluginById('crew'),false);

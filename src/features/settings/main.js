@@ -992,6 +992,7 @@ export default class Settings extends View {
     const subpage = this.section === 'look' && this.lookPage ? `look-${this.lookPage}`
       : this.section === 'plugins' && pluginTextOpen(this) ? `plugin-text-${this.pluginTextPage.plugin}-${this.pluginTextPage.key}`
       : this.section === 'plugins' && this.pluginTarget ? `plugin-${this.pluginTarget}` : null;
+    const pluginEditor = this.modelPage || (this.section === 'plugins' && pluginTextOpen(this));
     if (this.modelPage) this.modelPage.zoom = settings().zoom || 1;
     const bodyId = this.section === 'look' && this.lookPage ? `st-body-${this.lookPage}` : 'st-body';
     const u = updates();
@@ -1139,9 +1140,9 @@ export default class Settings extends View {
           )
           .child(dialogScrollbar(Scrollbar.vertical(bodyId), { mode: 'always' })))
           .when(Boolean(this.modelPage),el=>this.modelPage.cardSurface(t,el)))
-          .when(this.section==='core'||((this.modelPage||this.section==='plugins'&&pluginTextOpen(this))&&pluginTextChanged(this))||(this.section==='profiles'&&Boolean(this.profileEdit))||(this.section==='terminals'&&Boolean(this.terminalEdit)),el=>el.child(
+          .when(this.section==='core'||(pluginEditor&&pluginTextChanged(this))||(this.section==='profiles'&&Boolean(this.profileEdit))||(this.section==='terminals'&&Boolean(this.terminalEdit)),el=>el.child(
             modalFooter(t,h_flex()).id('st-editor-footer').justify_end().bg(t.background)
-              .child(this.section==='core'?coreEditorActions(this,t):this.section==='plugins'?pluginTextActions(this,t):this.section==='profiles'?profileEditorActions(this,t):terminalEditorActions(this,t)))),
+              .child(this.section==='core'?coreEditorActions(this,t):pluginEditor?pluginTextActions(this,t):this.section==='profiles'?profileEditorActions(this,t):terminalEditorActions(this,t)))),
       ))
       .when(Boolean(this.modelPage?.dialog),el=>el.child(this.modelPage.overlay(t)))
       .when(this.section==='plugins'&&Boolean(this.pluginConfirm)&&pluginIsEnabled(this.pluginConfirm.plugin),el=>el.child(pluginConfirmation(this,t)));
