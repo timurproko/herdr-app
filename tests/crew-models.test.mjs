@@ -114,6 +114,14 @@ assert.ok(!loginWords.includes('Auto'));assert.ok(loginWords.includes('sample (1
 click(render(),'model-login-0');assert.equal(s.launch.preferred.accountRef,'ref1');
 assert.ok(show().includes('Apply to update the next start.'));
 click(render(),'model-order');const overlay=()=>page.overlay({});
+const firstOrder=overlay(), nextOrder=overlay();
+for(const tree of [firstOrder,nextOrder]){
+  assert.ok(words(tree).includes('Coordinator fallback order'));
+  const viewport=find(tree,'model-editor-body');
+  assert.ok(viewport.attrs.overflow_y_scroll&&find(viewport,'model-backup')&&find(viewport,'backup-add'));
+  assert.ok(find(tree,'model-save'));
+}
+assert.notEqual(find(firstOrder,'model-backup'),find(nextOrder,'model-backup'));
 menu(overlay(),'model-backup');click(overlay(),'model-backup-0');
 assert.equal(find(overlay(),'backup-add').attrs.disabled[0],true);
 menu(overlay(),'model-backup-account');click(overlay(),'model-backup-account-1');

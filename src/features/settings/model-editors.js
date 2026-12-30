@@ -56,10 +56,6 @@ export function editor(t,p) {
   const d=p.dialog, s=p.session, data=s.content, def=p.def;
   const bodyId='model-editor-body';
   const body=dialogScrollBody(v_flex()).w_full().gap(10);
-  // Picker rows are direct scroll children so keyboard focus can reveal them.
-  const viewport=(d.kind==='add'?body:div().child(body.flex_none()))
-    .id(bodyId).w_full().min_h(0).max_h(400).overflow_y_scroll()
-    .when(!!d.scroll,el=>el.track_scroll(d.scroll));
   const actions=[];
   let title;
   const live=()=>p.current()&&p.dialog===d&&(!p.busy||d.kind==='leave');
@@ -174,6 +170,11 @@ export function editor(t,p) {
       confirm('Done',()=>s.rule(d.number,d.input.value()));break;
     case 'removeRule': title='Remove rule?';note('Remove its list and description from this draft.');confirm('Remove',()=>s.rule(d.number,null));break;
   }
+  // Attach only after filling the body: GPUI consumes it on insertion.
+  // Picker rows are direct scroll children so keyboard focus can reveal them.
+  const viewport=(d.kind==='add'?body:div().child(body.flex_none()))
+    .id(bodyId).w_full().min_h(0).max_h(400).overflow_y_scroll()
+    .when(!!d.scroll,el=>el.track_scroll(d.scroll));
   return div().absolute().inset_0().bg('#00000077').flex().items_center().justify_center().on_mouse_down('left',(_e,cx)=>cx.stop_propagation())
     // Native list scrolling runs first. Don't pass edge or backdrop wheel events to Settings.
     .on_scroll_wheel((_e,cx)=>cx.stop_propagation())
