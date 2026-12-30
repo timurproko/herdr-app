@@ -81,8 +81,17 @@ function checkHeading(tree){
   checkAccount(find(row,'model-2-0-login'),'sample (2)');
   assert.deepEqual(words(find(row,'model-2-0-floor')),['37%']);
   assert.deepEqual(words(find(row,'model-2-0-effort')),['High']);
-  assert.ok(words(tree).includes('Coordinator'));
-  const fields=tree.kids[1].kids.slice(1,view.modelPage.narrow?3:2).flatMap(line=>line.kids);
+  const [,coordinator,content,workers]=tree.kids;
+  for(const [heading,name] of [[coordinator,'Coordinator'],[workers,'Workers']]){
+    assert.equal(heading.kids.length,1);
+    assert.deepEqual(words(heading),[name]);
+    assert.equal(heading.kids[0].attrs.accessibility_label[0],name);
+    assert.ok(heading.kids[0].attrs.font_semibold);
+  }
+  assert.deepEqual(coordinator.attrs,workers.attrs);
+  for(const attr of ['border_1','bg','p','rounded'])assert.equal(content.attrs[attr],undefined);
+  assert.ok(words(content).includes('Fallback order'));
+  const fields=content.kids.slice(0,view.modelPage.narrow?2:1).flatMap(line=>line.kids);
   const reference=find(row,'model-2-0-effort');
   for(const [i,id] of ['model-primary','model-login','model-reason'].entries()){
     const label=['Model','Account','Effort'][i], trigger=find(fields[i].kids[1],id);
@@ -91,10 +100,8 @@ function checkHeading(tree){
     for(const attr of ['h','px','gap','text_size'])assert.deepEqual(trigger.attrs[attr],reference.attrs[attr]);
     assert.deepEqual(trigger.kids.at(-1).attrs.size,reference.kids.at(-1).attrs.size);
   }
-  assert.deepEqual(words(tree.kids[2]),['Workers']);
-  assert.equal(tree.kids[2].kids[0].attrs.accessibility_label[0],'Workers');
-  for(const [i,g] of session.content.groups.entries())assert.ok(words(tree.kids[3+i]).includes(g.label));
-  assert.ok(find(tree.kids[3+session.content.groups.length],'model-unused'));
+  for(const [i,g] of session.content.groups.entries())assert.ok(words(tree.kids[4+i]).includes(g.label));
+  assert.ok(find(tree.kids[4+session.content.groups.length],'model-unused'));
   assert.doesNotMatch(words(tree).join(' '),/New workers only|How Crew picks/);
   assert.ok(!find(tree,'model-next')&&!find(tree,'model-help'));
   assert.ok(!words(tree).some(v=>v==='Next start'||v.startsWith('How it works')));
@@ -190,8 +197,8 @@ replies.plan={mode:'managed',blocked:null,next:1,candidates:[{...preferred,statu
 open();await flush();
 for(const width of [900,410]){
   render().attrs.on_size_change[0]({width},cx);
-  const card=render().kids[1];
-  assert.ok(find(card.kids[1],'model-primary'),'Fields immediately follow the heading, without a running row');
+  const card=render().kids[2];
+  assert.ok(find(card.kids[0],'model-primary'),'Fields immediately follow the heading, without a running row');
   const nodes=n=>n?.kids?[n,...n.kids.flatMap(nodes)]:[];
   assert.ok(!nodes(card).some(n=>n.attrs.rounded_full&&n.attrs.size?.[0]===7),'No live dot');
   assert.match(words(card.kids.at(-1)).join(' '),/signed out/,'No summary or spacer follows skipped reasons');

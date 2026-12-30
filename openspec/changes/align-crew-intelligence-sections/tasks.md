@@ -2,8 +2,8 @@
 
 ## 1. Plain Coordinator section
 
-- [ ] 1.1 Reuse the Workers heading row and spacing for Coordinator and remove its icon, card and inset. Check both headings, accessible labels, fields, fallback row and feedback at wide and narrow widths in `tests/crew-models.test.mjs`.
-- [ ] 1.2 Update the README so the Intelligence instructions describe the section without referring to a Coordinator card.
+- [x] 1.1 Reuse the Workers heading row and spacing for Coordinator and remove its icon, card and inset. Check both headings, accessible labels, fields, fallback row and feedback at wide and narrow widths in `tests/crew-models.test.mjs`.
+- [x] 1.2 Update the README so the Intelligence instructions describe the section without referring to a Coordinator card.
 
 ## 2. Consistent label spacing
 

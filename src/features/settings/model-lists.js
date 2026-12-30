@@ -1,5 +1,5 @@
 // One Settings subpage. Keep all page work behind entry, never a render hook.
-import { div, svg } from 'gpui-kit';
+import { div } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { U, description, button, dialogScrollBody } from './ui.js';
 import { settingsCardInset, actionButton } from './settings-kit.js';
@@ -51,7 +51,7 @@ export function openModels(view,cx,plugin,def) {
 }
 
 const card = t => v_flex().w_full().flex_none().gap(U.gap).p(settingsCardInset()).rounded(8).border_1().border_color(t.border);
-const heading = (t,str) => text(t,str).flex_1().font_semibold().text_size(16);
+const heading = (t,str) => line().child(text(t,str).flex_1().font_semibold().text_size(16).accessibility_label(str));
 const small = (t,id,label,fn) => button(t,id,label,fn).h(24).text_size(U.meta).px(6);
 const quiet = (t,id,label,fn) => small(t,id,label,fn).border_0().bg('#00000000');
 const textCell = (t,id,label,edit) => quiet(t,id,text(t,label),edit).min_w(0).px(0).justify_start();
@@ -65,8 +65,8 @@ function coordinator(t,p) {
     select(t,p,'model-reason','Effort',s.efforts(pref?.harness),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
   ].map((item,i)=>v_flex().min_w(0).gap(4).when(p.narrow||i===0,e=>e.flex_1()).when(!p.narrow&&i>0,e=>e.w(i===1?168:140))
     .child(description(t,d.fields[i][0])).child(item));
-  return card(t).when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
-    .child(line().child(svg('mods/custom-settings/agent.svg').size(16).text_color(t.accent)).child(heading(t,d.heading)))
+  return v_flex().w_full().flex_none().gap(U.gap)
+    .when(!!p.notice,e=>e.child(description(t,p.notice).text_color(t.blocked)))
     .when(p.narrow,e=>e.child(line().child(fields[0])))
     .child(line().children(p.narrow?fields.slice(1):fields))
     .when(!!d.warning,e=>e.child(description(t,d.warning).text_color(t.blocked)))
@@ -163,8 +163,9 @@ export function modelLists(view,t,cx) {
   if(!d)return stack.child(description(t,p.def.loading));
   stack.gap(12)
     .on_size_change(({width},cx)=>{const narrow=width/(p.zoom??1)<660;if(p.current()&&narrow!==!!p.narrow){p.narrow=narrow;cx.notify();}})
+    .child(heading(t,d.heading))
     .child(coordinator(t,p))
-    .child(line().child(heading(t,d.workers).accessibility_label(d.workers)))
+    .child(heading(t,d.workers))
     .children(d.groups.map((g,i)=>group(t,p,g,i,cx)))
     .child(card(t).id('model-unused')
       .child(groupHeader().child(groupTitle(t,`Not in use · ${d.unused.length}`)))
